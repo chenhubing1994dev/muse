@@ -276,6 +276,8 @@ def run_supervisor(workspace: str | Path, *, once: bool = False) -> int:
 
 
 def install_startup_task(workspace: str | Path) -> dict[str, object]:
+    from muse.process_utils import decode_subprocess_bytes, no_console_window_kwargs
+
     if os.name != "nt":
         raise RuntimeError("Windows Task Scheduler is only available on Windows")
     root = Path(workspace).resolve()
@@ -284,24 +286,30 @@ def install_startup_task(workspace: str | Path) -> dict[str, object]:
     command = f'"{sys.executable}" -m muse.model_supervisor --workspace "{root}"'
     result = subprocess.run(
         ["schtasks.exe", "/Create", "/SC", "ONLOGON", "/TN", task_name, "/TR", command, "/F"],
-        capture_output=True, text=True, errors="replace", timeout=30, check=False,
+        capture_output=True, text=False, timeout=30, check=False,
+        **no_console_window_kwargs(),
     )
+    output = decode_subprocess_bytes(result.stdout) + decode_subprocess_bytes(result.stderr)
     return {
         "success": result.returncode == 0, "task_name": task_name,
-        "returncode": result.returncode, "output": (result.stdout + result.stderr)[-2000:],
+        "returncode": result.returncode, "output": output[-2000:],
     }
 
 
 def remove_startup_task() -> dict[str, object]:
+    from muse.process_utils import decode_subprocess_bytes, no_console_window_kwargs
+
     if os.name != "nt":
         raise RuntimeError("Windows Task Scheduler is only available on Windows")
     result = subprocess.run(
         ["schtasks.exe", "/Delete", "/TN", "MuseLocalModelSupervisor", "/F"],
-        capture_output=True, text=True, errors="replace", timeout=30, check=False,
+        capture_output=True, text=False, timeout=30, check=False,
+        **no_console_window_kwargs(),
     )
+    output = decode_subprocess_bytes(result.stdout) + decode_subprocess_bytes(result.stderr)
     return {
         "success": result.returncode == 0, "returncode": result.returncode,
-        "output": (result.stdout + result.stderr)[-2000:],
+        "output": output[-2000:],
     }
 
 

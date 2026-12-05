@@ -36,7 +36,7 @@ def main() -> int:
             "py", "-3.14", "-m", "muse.video_highlights", "rank-cantonese",
             str(VIDEO), str(output), "--model-dir", str(MODEL),
             "--device", "cpu", "--compute-type", "int8", "--spectral-2-4khz",
-        ], cwd=ROOT, env=environment, capture_output=True, text=True, timeout=600, check=False)
+        ], cwd=ROOT, env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, check=False)
         if completed.returncode != 0 or not output.is_file():
             raise RuntimeError(
                 "rank-cantonese CLI failed: " + (completed.stderr or completed.stdout)[-3000:]

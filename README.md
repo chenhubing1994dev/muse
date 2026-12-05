@@ -4,7 +4,7 @@
 >
 > **让知识之火不断传递，让未知成为探索的起点。**
 
-状态快照：**2026-11-24（B390）** · 持续开发中 · 本地优先
+状态快照：**2026-12-05（B402 · 自主优化实测基线）** · 持续开发中 · 本地优先
 本介绍按「已验证 / 已实现待验收 / 开发中 / 规划中」诚实分层，不把路线图包装成现成功能。
 
 Muse 是一个由创造者发起的长期智能体项目：以唯一的 **Muse Commander** 为调度中枢，把长期记忆、研究求证、专家协作、内容创作与验证改进连接进同一条可追溯、可审计的工作循环。它不是单轮聊天助手，也不是要堆叠一群聊天机器人；"意识体""宇宙最强"等表述仅作品牌修辞与长期愿景，**不代表软件已被证明拥有主观意识或客观排名**。
@@ -55,16 +55,16 @@ Muse 的品牌叙事与对外介绍有一套独立的宣传资料，本处统一
 
 ---
 
-## 四、当前状态速览（2026-11-24 / B390）
+## 四、当前状态速览（2026-12-05 / B402）
 
 | 成熟度 | 能力 | 证据 |
 |---|---|---|
-| **已验证** | 本地任务队列、Worker 租约/心跳、崩溃回收、Watchdog；SQLite 双轨记忆与修订历史；受约束 DAG 规划、专家路由、独立审查门禁；公开来源研究管线与 Research Wiki 图谱；Web Portal 登录态/只读状态 API；Linux x86_64 原生构建与 Debian 包 | 隔离 Linux 副本全仓 **2,475 tests / 0 failures / 0 errors**；Node **66/66**；Rust `cargo test` **15 passed**，`clippy -D warnings` 通过；Debian 包 smoke test 通过。详见 [`docs/PROGRESS_B384_LINUX_NATIVE_CROSS_PLATFORM.md`](docs/PROGRESS_B384_LINUX_NATIVE_CROSS_PLATFORM.md) |
-| **已实现待完整验收** | 粤语本地 TTS/ASR 与旁白封装；视频产品打包与 ZIP 哈希校验；GPU 资源租约与 Supervisor 让位；Web Portal 离线产品原型库（预览/下载受控代理）；创作者反馈回写 Research Wiki | 有真实本地合成/测试封装记录与专项回归，但人工听感、真实 Wan 镜头旁白、端到端发布门禁仍未完成。详见 [`docs/MUSE_PRODUCT_EVIDENCE_MAP_2026-11-17.md`](docs/MUSE_PRODUCT_EVIDENCE_MAP_2026-11-17.md)、[`docs/PROGRESS_B387_PORTAL_PRODUCT_VAULT.md`](docs/PROGRESS_B387_PORTAL_PRODUCT_VAULT.md)、[`docs/PROGRESS_B135_GPU_RESOURCE_ARBITRATION.md`](docs/PROGRESS_B135_GPU_RESOURCE_ARBITRATION.md) |
-| **开发中（本轮 B386–B390）** | TaskQueue 锁等待后的租约时钟重采样；自主运行状态语义修复（停止不再误报 stale）；失败诊断只记录受限 `exception_type`、不落盘异常消息；严格 JSON 解析（拒绝重复键）；产品反馈回链到源灵感 claim（`tested_by`）；插件执行沙箱审计（默认 fail-closed） | B390 专项：Worker 40/40、失败分类 149/149、自主运行+Status API+Portal 168/168、Portal 19/19；反馈 import 6/6、跨管线 38/38。详见 `docs/PROGRESS_B38{6,7,8,9}_*.md` 与 `docs/PROGRESS_B390_*.md` |
+| **已验证** | 本地任务队列、Worker 租约/心跳、崩溃回收、Watchdog；SQLite 双轨记忆与修订历史；受约束 DAG 规划、专家路由、Ed25519 独立审查签名门；公开来源研究管线与 Research Wiki 图谱；Web Portal 登录态/只读状态 API；Sidecar 子进程生命周期；`crates/muse-skill-core` Rust 技能契约/注册中心/项目上下文；Linux x86_64 原生构建与 Debian 包 | 本机 Windows 一键聚合 `scripts/run_all_checks.py` **5/5 verified**：`pytest`（`D:\venvs\muse_dev`）**3,356+ passed / 0 failed / 1 skipped / 0 warnings**（337 subtests）；Rust `muse-skill-core` `cargo fmt --check` + `clippy -D warnings` + `cargo test` **21 passed**；`ui-prototype` Vite 构建 178 modules 通过；`muse_e2e`（E1 13/13 + E2 10/10）全绿。另含隔离 Linux 副本 2,475 tests 与 Debian 包 smoke 记录（[`docs/PROGRESS_B384_LINUX_NATIVE_CROSS_PLATFORM.md`](docs/PROGRESS_B384_LINUX_NATIVE_CROSS_PLATFORM.md)） |
+| **已实现待完整验收** | 粤语本地 TTS/ASR 与旁白封装；IndexTTS-2 MLX / SoulX-Podcast 本地 TTS 适配器（当前 Windows/AMD 仅验证 fail-closed）；OpenMotion Studio 多镜头恢复与导出 QA；视频产品打包与 ZIP 哈希校验；GPU 资源租约与 Supervisor 让位；Web Portal 离线产品原型库；创作者反馈回写 Research Wiki | 有本地合成/封装记录与专项回归，但 Apple Silicon / Linux CUDA 真实 TTS 合成、人工听感、真实 Wan 镜头旁白与端到端发布门禁仍未在目标硬件执行。详见 [`docs/PROGRESS_B400_TTS_HYPERFUSION.md`](docs/PROGRESS_B400_TTS_HYPERFUSION.md)、[`docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md`](docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md) |
+| **持续演进（B391–B402 & 自主优化）** | 意识主循环 `muse-mind` 与十维遥测；FFmpeg 沙箱与隔离视频执行器（Windows AppContainer + Job Object + `IsProcessInJob`/创建时间核验）；全仓子进程 OEM/UTF-8 编码守卫；环回 `NO_PROXY` 自动保护；半小时运营报告改读 `CHANGELOG.md`/`QUICK_STATE.md` | 详见 [`QUICK_STATE.md`](QUICK_STATE.md)、[`CHANGELOG.md`](CHANGELOG.md) 与 [`docs/AUTONOMY_LOG.md`](docs/AUTONOMY_LOG.md) |
 | **规划中** | 经用户授权的 Windows 常驻服务与无人值守；多平台 OAuth/API 发布、数据回流与收益复盘；Android APK/AAB、iOS/macOS 构建与真机 PWA 验收；动态插件执行（WASM 隔离 + 能力代理 + 资源配额 + 审批 + 回滚）；公网部署与反向代理安全验收 | 尚无对应实现/授权，不作已可用宣传。Android 仅完成只读 preflight（报告 JDK/SDK/Rust target 缺失，未构建） |
 
-> 统计口径：2,475 为 B385 隔离副本全量基线；B386–B390 多为**专项回归**而非重跑全量，逐项范围以对应进度文档为准。正式 `data/` 曾因早期并行测试留下历史写入痕迹，已做 workspace 隔离修复，历史记录未被删除或回滚，后续只做只读取证。
+> 统计口径：2026-12-05 实测全量聚合以 `scripts/run_all_checks.py` 为准（`pytest` 3,356+ passed / 0 failed / 1 skipped，唯一跳过为可选包 `celestial-calendar==0.8.0` 未安装）；历史 B385 Linux 隔离副本基线（2,475 tests）见对应进度文档。正式 `data/` 早期写入痕迹不做删除，后续保持 workspace 隔离。
 
 ---
 
@@ -169,9 +169,10 @@ scripts\Muse-Desktop.ps1
 **一键冒烟测试（推荐先跑）**：不联网、不需要模型/GPU，在临时目录中验证 编译 → 全模块导入 → 配置检查 → 任务入队/审批/执行 → 灵感生成离线产品包 → 研究状态机 → Status API，结果写入 `reports\qw_smoke\latest.log` 与 `latest.json`。
 ```powershell
 cd "<MUSE_ROOT>"
-& ".\.venv\Scripts\python.exe" "scripts\muse_smoke.py"          # 冒烟 + 重点回归测试
-& ".\.venv\Scripts\python.exe" "scripts\muse_smoke.py" --full   # 冒烟 + 全量 unittest
-& "<MUSE_ROOT>\run_smoke.bat"                              # 一键：自动 .venv + UTF-8 + 21 阶段分层体检与通过率汇总
+py -3.11 scripts\muse_smoke.py          # 冒烟 + 重点回归测试
+py -3.11 scripts\muse_smoke.py --full   # 冒烟 + 全量 unittest
+py -3.11 scripts\run_all_checks.py      # 五步聚合检查（py_compile + Rust + pytest + Vite + muse_e2e）
+& "<MUSE_ROOT>\run_smoke.bat"           # 一键：自动解析可用 Python + UTF-8 + 21 阶段分层体检
 ```
 
 **全量诊断（推荐）**：一次运行原冒烟测试 + 6 层全量诊断（静态编译/未定义名、全模块与测试导入、配置与持久化、子系统单元、离线 Mock LLM 全脑闭环、API 全路由），汇总到 `reports\qw_smoke\latest.log`、`latest.json`、`diag_matrix.json`：
@@ -217,7 +218,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 ## 八、验证证据与复现口径
 
-- **全量基线（B385，隔离 Linux 副本）**：Python 2,475 passed / 0 failures / 0 errors / 59 skipped，`compileall` 通过；Node 类型检查 + 66/66 tests + Vite 构建通过；Rust fmt/test/clippy/check 通过，Debian 包 6,432,880 bytes，SHA-256 `cd2b20cea19411798993191e9b4281e0d15b42c6d35b53e9250ce384b7ef6be1`，包内 Status API smoke test（loopback / Bearer / health）通过。
+- **当前 Windows 全量聚合基线（2026-12-05，`scripts/run_all_checks.py`）**：5/5 阶段已运行验证通过——`scripts/` 语法检查 119 文件 0 错误、`crates/muse-skill-core` `cargo fmt --check` + `clippy -D warnings` + `cargo test` 通过、`pytest`（项目外 `D:\venvs\muse_dev`）**3,356+ passed / 0 failed / 1 skipped / 0 warnings**、`ui-prototype` Vite 生产构建 178 modules 通过、`scripts/muse_e2e.py` 子进程 E1+E2 全通过。
+- **历史 Linux 全量基线（B385，隔离 Linux 副本）**：Python 2,475 passed / 0 failures / 0 errors / 59 skipped，`compileall` 通过；Node 类型检查 + 66/66 tests + Vite 构建通过；Rust fmt/test/clippy/check 通过，Debian 包 6,432,880 bytes，SHA-256 `cd2b20cea19411798993191e9b4281e0d15b42c6d35b53e9250ce384b7ef6be1`，包内 Status API smoke test（loopback / Bearer / health）通过。
 - **B390 专项**：Worker 40/40（canonical Windows 副本）、失败分类 149/149、自主运行 + Research + Status API + Portal 168/168、Portal 19/19、产品反馈 import 6/6、跨管线 38/38；Python `py_compile` 与 `node --check` 通过。
 - **宣传/视频样片**：《火种不灭》QA 全项 PASS（见 [`ember-fire/QA_REPORT.md`](ember-fire/QA_REPORT.md)）；PROMETHEUS 66s 片与 B169 演示均有 ZIP CRC 与 Dashboard 路由校验记录。
 - **事实核验底稿**：[`docs/MUSE_PRODUCT_EVIDENCE_MAP_2026-11-17.md`](docs/MUSE_PRODUCT_EVIDENCE_MAP_2026-11-17.md) 记录两批目标测试（8 文件 140 项 + 7 文件扩展）与 Research Wiki 只读快照；运行环境为项目 `.venv` Python 3.11.9，标准库 `unittest`；**环境无 pytest，不宣称 pytest 验证通过**。
@@ -230,7 +232,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 | 路径 | 用途 |
 |---|---|
 | `src/muse/` | 核心运行时：Commander、任务队列、记忆、研究、审查、视频、状态 API 等 |
-| `tests/` | unittest 回归（全仓 2,475 项隔离基线） |
+| `tests/` | pytest / unittest 全量回归（当前实测 3,356+ passed） |
 | `scripts/` | 启动/停止、桌面构建、GitHub 同步、视频、宣传片生成、反馈导入、Linux/Android 预检等 |
 | `docs/` | 产品宪章、架构、路线图、品牌与宣传资料、逐批进度与事实核验底稿；从 [`docs/PROGRESS.md`](docs/PROGRESS.md) 起步 |
 | `ember-fire/` | 原创竖屏宣传短片《火种不灭》工程（导演方案、风格规则、QA 报告、海报、字幕、源码） |
@@ -255,3 +257,54 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 7. 宣传素材只用有来源/授权记录的内容；未完成的粤语旁白、自动发布、收益闭环、无人值守运行不宣传为已全面可用。
 
 详细运行手册见 [`docs/WEBCODEX_INTERFACE.md`](docs/WEBCODEX_INTERFACE.md)，Git 工作流见 [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md)，功能逐项交付规范见 [`docs/MUSE_FEATURE_DELIVERY_DOCTRINE.md`](docs/MUSE_FEATURE_DELIVERY_DOCTRINE.md)。
+
+## 十一、DemoLab Agent Skills（研究与前端设计）
+
+Muse 集成了 Google Gemini DemoLab 的两份项目级 Agent Skills：
+
+- deep-research：用于复杂、多角度研究；要求优先核实一手来源、拆分研究问题、控制检索预算并给出引用与未解决事项。
+- gemini-frontend-design：用于前端界面设计/改造；强调内容优先的布局、可读性、明确的动效属性、移动端和 reduced-motion 验证。
+
+技能文件位于：
+
+- .agents/skills/deep-research/SKILL.md
+- .agents/skills/gemini-frontend-design/SKILL.md
+
+### 安装或更新
+
+在 Muse 仓库根目录执行：
+
+~~~powershell
+npx skills add google-gemini/demolab --list
+npx skills add google-gemini/demolab --skill deep-research
+npx skills add google-gemini/demolab --skill gemini-frontend-design
+~~~
+
+首次使用时，Skills CLI 可能需要下载 skills npm CLI。选择 Project scope 可安装到当前项目的 .agents/skills/；请在阅读风险摘要后再确认安装。两份技能声明 Apache-2.0。每次更新上游后应审阅技能正文及版本变更，不应无审查地让第三方 Skill 指引取得执行权限。
+
+Skills CLI 会在仓库根目录维护 skills-lock.json，用于固定上游提交和技能内容哈希。应将该锁文件与 .agents/skills/ 一并纳入版本管理，并在更新后复核差异。
+
+### 如何调用
+
+在支持 Agent Skills 的编码 Agent 中打开 Muse 项目，让它根据任务目标使用技能；例如：
+
+- 研究请求：“使用 deep-research 技能，围绕……分轨研究，优先核验一手资料，输出引用和未解决项。”
+- 界面请求：“使用 gemini-frontend-design 技能，按 Muse 既有曜石、铜金与玉色体系改造……并检查桌面与移动端。”
+
+在 WebCodex 项目运行时，可按精确名称调用项目 Skill 发现接口 load_skill，参数为当前项目 ID 和 name: "deep-research" 或 name: "gemini-frontend-design"。让当前 Agent 先加载对应技能定义，再按其中的工作流程完成任务。技能加载是只读指导载入，并不自动启动 research 子 Agent，也不增加工具权限；研究执行仍受当前可用工具、项目权限与 Muse Commander 约束。
+
+### 与 Muse 内部能力的分工
+
+.agents/skills/ 是 AgentSkills 目录，不等于 plugins/。Muse 插件系统保持声明式和审批门禁，不直接执行第三方插件源码；Muse skillify 负责将成功运行沉淀为候选技能并经测试/人工批准。当前 Dashboard 的 Runner 技能目录仍为只读展示，不代表应用内置了任意 Skill 执行器。
+
+完整来源分析、平台目录核对、源码对接点与限制见 [RESEARCH.md](RESEARCH.md)；本轮决策和备份记录见 [NOTES.md](NOTES.md)。
+
+## B400：本地 TTS 超融合（2026-11-29）
+
+Muse 现有旁白链路支持显式选择 IndexTTS-2 MLX（engine=index_mlx）或 SoulX-Podcast（engine=soulx_podcast），配置随已批准的 creator brief 进入 VideoProductBuilder，并绑定到生成输入 fingerprint。产品库展示旁白引擎、模型 revision、license、non-commercial 状态与音频 SHA，但不会向 UI 暴露参考音频本地路径。未知引擎、平台不支持、依赖/许可证/参考音频来源缺失时均 fail-closed，不回退到 Canto 或云端 API。
+
+- IndexTTS-2 MLX：仅 Apple Silicon/macOS；模型权重按 index-model-license 非商业处理。没有书面授权记录时发布门禁拒绝。当前 Windows/AMD 只验证 unsupported 路径，真实合成未执行。
+- SoulX-Podcast：固定版本依赖 Linux + CUDA；保留 Apache-2.0 LICENSE。当前 Windows/AMD 不执行真实合成。
+- 每次参考声音输入必须记录路径、SHA-256、来源说明与调用者声明的授权状态。Muse 核验文件 hash 与记录，不判断授权真实性。
+- 配置与平台部署步骤：IndexTTS [tts-engines/IndexTTS-2/DEPLOYMENT.md](tts-engines/IndexTTS-2/DEPLOYMENT.md)；SoulX [tts-engines/SoulX-Podcast/DEPLOYMENT.md](tts-engines/SoulX-Podcast/DEPLOYMENT.md)。Mac/Linux 手动验收脚本和限制见 [docs/MUSE_VIDEO_NARRATION.md](docs/MUSE_VIDEO_NARRATION.md)、[docs/PROGRESS_B400_TTS_HYPERFUSION.md](docs/PROGRESS_B400_TTS_HYPERFUSION.md)。固定上游 revision、模型文件 size/LFS SHA256、四栏侦察和能力映射见 reports/patches/B400_*。
+- 状态：代码已实现、Windows 单测与静态诊断通过；Apple Silicon / Linux CUDA 真实 TTS 合成仍未执行，不得标记为已验证。

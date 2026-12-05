@@ -42,6 +42,8 @@ with tempfile.TemporaryDirectory(prefix="muse-bgm-video-smoke-") as temporary_di
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
         check=False,
     )

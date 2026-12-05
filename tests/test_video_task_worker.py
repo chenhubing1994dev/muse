@@ -14,7 +14,10 @@ from muse.commander_planner import CommanderPlan, PlannedStep
 from muse.initiative_engine import InitiativeStore
 from muse.task_queue import TaskQueue
 from muse.video_commander_admission import VideoAdmissionRequest
-from muse.video_task_worker import VideoTaskWorker, VideoAdmissionBlocked, _VideoAttemptLeaseHeartbeat
+from muse.video_task_worker import (
+    VideoTaskWorker, VideoAdmissionBlocked, _VideoAttemptLeaseHeartbeat,
+    _verify_background_music_reference,
+)
 from muse.video_recipe_trace import build_video_recipe_trace
 from muse.video_studio import build_video_studio_batches
 from muse.commander_planner import CommanderPlanner
@@ -260,6 +263,29 @@ class VideoTaskWorkerTests(unittest.TestCase):
         )
 
 
+    def test_worker_verifies_background_music_reference_digest_and_license(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            music = Path(tmp) / "download.mp3"
+            content = b"ID3 background music verification fixture"
+            music.write_bytes(content)
+            attribution = "Music: Chinese Restaurant Background 8 by Sascha Ende, CC BY 4.0."
+            reference = {
+                "path": str(music.resolve()), "name": music.name, "bytes": len(content),
+                "sha256": hashlib.sha256(content).hexdigest(), "license": "CC BY 4.0",
+                "source_url": "https://ende.app/en/song/12397-chinese-restaurant-background-8",
+                "attribution": attribution,
+                "modifications": [
+                    "trimmed_to_video_duration", "faded_out", "sidechain_ducked_under_narration",
+                ],
+            }
+            resolved, metadata = _verify_background_music_reference(reference)
+            self.assertEqual(resolved, music.resolve())
+            self.assertEqual(metadata["license"], "CC BY 4.0")
+            self.assertEqual(metadata["attribution"], attribution)
+            tampered = dict(reference, sha256="0" * 64)
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                _verify_background_music_reference(tampered)
+
     def test_worker_accepts_creator_initiative_ticket_only_after_matching_human_approval(self):
         task_database = self.root / "data" / "tasks" / "muse.sqlite3"
         with InitiativeStore(self.database) as store:
@@ -444,9 +470,9 @@ class VideoTaskWorkerTests(unittest.TestCase):
                 def issue_video_admission_grant(inner_self, store, request):
                     grant = super().issue_video_admission_grant(store, request)
                     with TaskQueue(root / "data" / "tasks" / "muse.sqlite3") as queue:
-                        queue._record_event(
-                            request.approval_task_id, "human.decision", "test-operator",
-                            {"decision": "rejected"},
+                        queue.record_human_decision(
+                            request.approval_task_id, decision="rejected", actor="human:test-operator",
+                            confirmation="REJECT", source="video-admission-revocation-test",
                         )
                         queue._connection.commit()
                     return grant
@@ -746,9 +772,9 @@ class VideoTaskWorkerTests(unittest.TestCase):
     def test_commander_approval_revocation_overrides_an_earlier_approval(self):
         with InitiativeStore(self.database) as store, TaskQueue(self.root / "data" / "tasks" / "muse.sqlite3") as queue:
             attempt = store.get_video_attempt("worker-test")
-            queue._record_event(
-                self.approval_task_id, "human.decision", "test-operator",
-                {"decision": "rejected"},
+            queue.record_human_decision(
+                self.approval_task_id, decision="rejected", actor="human:test-operator",
+                confirmation="REJECT", source="commander-approval-revocation-test",
             )
             queue._connection.commit()
             self.assertFalse(VideoTaskWorker._commander_approval_is_valid(store, queue, attempt))
@@ -1797,3 +1823,115 @@ class VideoTaskWorkerTests(unittest.TestCase):
                 approval_task_id="", approval_event_id="", approved_by="",
                 worker_id="invalid-dispatch",
             )
+
+    def test_worker_routes_index_and_soulx_configs_without_canto_fallback(self):
+        def run_brief(brief, attempt_id, worker_id):
+            with tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                database = root / "data" / "initiatives" / "muse.sqlite3"
+                database.parent.mkdir(parents=True)
+                with InitiativeStore(database) as store:
+                    initiative = store.propose(
+                        "外部 TTS Worker 路由", kind="creative_output", creator_value="测试外部旁白引擎",
+                        concept=json.dumps({"creator_brief": {"video": brief}}, ensure_ascii=False),
+                        first_step="生成旁白视频", expected_output="带来源记录的旁白视频",
+                    )
+                self._queue_approved_attempt(root, initiative["id"], attempt_id, brief)
+                builder = FakeVideoBuilder()
+                result = self._worker(
+                    root, builder=builder, worker_id=worker_id,
+                )._run_approved_attempt()
+                return result, builder
+
+        index_config = {
+            "engine": "index_mlx",
+            "runtime": {
+                "code_dir": "D:/not-run/mlx-indextts",
+                "model_dir": "D:/not-run/IndexTTS-2-fp16",
+                "python_executable": "D:/not-run/python.exe",
+                "code_revision": "1026564f418e633e885df349e42ccf31a0ea9884",
+                "model_revision": "9208353496b58eedc40f31e22296acefd80111ce",
+                "license_path": "D:/not-run/WEIGHTS_LICENSE.md",
+            },
+            "reference_audio": {
+                "path": "D:/not-run/reference.wav", "sha256": "a" * 64,
+                "source_description": "test-only routing fixture",
+                "authorization_status": "authorized",
+            },
+            "parameters": {"diffusion_steps": 40, "emo_alpha": 0.28, "seed": 7},
+        }
+        index_brief = {
+            "title": "Index TTS Worker 路由", "prompt": "A calm observatory scene",
+            "aspect_ratio": "16:9", "duration_seconds": 2, "steps": 8,
+            "narration": {
+                "enabled": True, "language": "zh-HK", "engine": "index_mlx",
+                "segments": 3, "engine_config": index_config,
+            },
+        }
+        index_result, index_builder = run_brief(index_brief, "index-tts-worker-route", "index-tts-worker")
+        self.assertEqual(index_result["status"], "succeeded", index_result)
+        self.assertEqual(len(index_builder.calls), 1)
+        index_options = index_builder.calls[0][1]
+        self.assertEqual(index_options["narration_engine_config"], index_config)
+        self.assertTrue(index_options["narration_script"])
+        self.assertIsNone(index_options["narration_model_dir"])
+        self.assertIsNone(index_options["narration_prosody_plan"])
+
+        soulx_dialogue = {
+            "speakers": {
+                "S1": {"prompt_audio": "D:/not-run/s1.wav", "prompt_text": "大家好"},
+                "S2": {"prompt_audio": "D:/not-run/s2.wav", "prompt_text": "你好"},
+            },
+            "text": [["S1", "大家好，欢迎收听。"], ["S2", "你好。"]],
+        }
+        soulx_sources = {
+            speaker: {
+                "path": f"D:/not-run/{speaker}.wav",
+                "sha256": ("b" if speaker == "S1" else "c") * 64,
+                "source_description": "test-only routing fixture",
+                "authorization_status": "authorized",
+            }
+            for speaker in ("S1", "S2")
+        }
+        soulx_config = {
+            "engine": "soulx_podcast",
+            "runtime": {
+                "code_dir": "D:/not-run/SoulX-Podcast",
+                "model_dir": "D:/not-run/SoulX-Podcast-1.7B-dialect",
+                "python_executable": "D:/not-run/python.exe",
+                "code_revision": "5ac9c0e1cfe596396200c7d38e3fd53b7b3fbf4b",
+                "model_revision": "34057a258f54e06250eaec7ed3fb74c065a9d81b",
+                "license_path": "D:/not-run/SoulX-Podcast/LICENSE",
+            },
+            "model_variant": "dialect",
+            "dialogue_script": soulx_dialogue,
+            "reference_audio_sources": soulx_sources,
+            "timeout_seconds": 1800,
+        }
+        soulx_brief = {
+            "title": "SoulX Worker 路由", "prompt": "A two-host Cantonese podcast scene",
+            "aspect_ratio": "16:9", "duration_seconds": 2, "steps": 8,
+            "narration": {
+                "enabled": True, "language": "zh-HK", "engine": "soulx_podcast",
+                "engine_config": soulx_config,
+            },
+        }
+        soulx_result, soulx_builder = run_brief(soulx_brief, "soulx-worker-route", "soulx-worker")
+        self.assertEqual(soulx_result["status"], "succeeded", soulx_result)
+        self.assertEqual(len(soulx_builder.calls), 1)
+        soulx_options = soulx_builder.calls[0][1]
+        normalized_dialogue = soulx_options["narration_engine_config"]["dialogue_script"]
+        self.assertEqual(soulx_options["narration_engine_config"]["runtime"]["model_variant"], "dialect")
+        self.assertEqual(normalized_dialogue["text"], soulx_dialogue["text"])
+        self.assertEqual(normalized_dialogue["speakers"]["S1"]["dialect_prompt"], "")
+        self.assertEqual(soulx_options["narration_script"], "大家好，欢迎收听。" + chr(10) + "你好。")
+        self.assertIsNone(soulx_options["narration_prosody_plan"])
+
+        unsupported_brief = {
+            "title": "Unknown TTS must not fall back", "prompt": "A test scene",            "narration": {"enabled": True, "language": "zh-HK", "engine": "unknown_engine"},
+        }
+        unsupported_result, unsupported_builder = run_brief(
+            unsupported_brief, "unknown-tts-worker", "unknown-tts-worker",
+        )
+        self.assertNotEqual(unsupported_result["status"], "succeeded")
+        self.assertEqual(unsupported_builder.calls, [])

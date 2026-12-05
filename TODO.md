@@ -1,0 +1,119 @@
+# TODO — Muse 全项目交付清单
+
+> 基线盘点：2026-11-29（本轮接手）
+> 状态定义：**通过**=本轮有可复现真实输出；**部分通过**=代码/专项证据存在但闭环未全验；**失败**=已复现错误；**未验收**=缺本轮证据；**外部阻塞**=依赖当前环境/账号/实体设备。
+> 不把文件存在、历史进度文档、mock 或测试夹具等同端到端可用。
+
+## 当前阶段
+
+| 工作域 | 状态 | 基线证据 / 缺口 |
+|---|---|---|
+| 项目身份、保护现有工作区 | 部分通过 | 实测当前分支 b391-full-fusion，不是用户指定 main；工作树存在未提交改动，本轮不切分支、不 stash/reset/clean、不提交混合文件 |
+| Python 3.11 核心与配置 | 通过（B400 回归） | 全量 unittest 3132 passed / 0 failed / 0 errors / 1 skipped（在最后一次 SoulX helper output_path 签名修复前）；修复后 TTS/Video 专项 150 passed，diagnostics 28/28、168/168 通过 |
+| 一键安装、启动、停止、恢复 | 未验收 | 存在 start_muse.bat、scripts/Muse-Start.ps1、Muse-Desktop.ps1、计划任务；没有本轮从零安装/启动实测 |
+| Muse Commander / TaskQueue / Worker / 审批 | 部分通过 | 既有进度报告有历史专项证据；需本轮复验真实任务入队、审批、领取、执行、取消、重启恢复，确认仅一个 Commander |
+| Agent / Provider / DAG / 插件 | 部分通过 | 注册、路由、插件与安全模块存在；插件执行默认禁用是安全状态，不视为功能故障；需逐项验证授权、拒绝与审计 |
+| User/Agent 双轨记忆、Obsidian | 部分通过 | SQLite、修订记录、镜像模块存在；需验证来源、授权、数据隔离、导入导出与恢复 |
+| 研究 / Research Wiki / 反证 / 引用 | 部分通过 | 节点/关系/来源/引用/审查模块及既有数据存在；需确认正反证任务与证据审查能由 Commander 闭环驱动 |
+| 灵感 / 玄学假设 / 自我改进 | 部分通过 | 启发、假设、改进提案/审查模块存在；需要验证玄学只作灵感、用户事实不自动写入、提案审批不可自批 |
+| 提醒 / Routine / Watchdog / 自主 Runtime | 部分通过 | 运行时和持久化租约相关模块存在；需验证暂停/恢复/停止/崩溃恢复/重复任务幂等 |
+| 本地模型 / GPU 资源租约 | 未验收 | 已有 supervisor 与 GPU lease 模块；本轮需复验真实配置探测、租约拒绝/释放/心跳，不得假设硬件余量 |
+| 粤语 TTS / ASR / 旁白 / 字幕 | 部分通过 | 曾有真实 Canto WAV、ASR、SRT 和合成视频封装证据；本轮未重新做人耳听感/对齐/响度/字幕验收 |
+| IndexTTS-2 MLX / SoulX-Podcast 超融合 | 已实现待验收 | B400 两个适配器、许可门禁、reference hash、GPU lease 与 VideoTaskWorker 单镜头/多镜头入口已接线；Windows/AMD 不支持真实推理，目标平台未执行 |
+| 视频工厂 / Wan / 剪辑 / QA / 产品 ZIP | 部分通过 | 多条生产路径、QA、产品 manifest 与 ZIP 有历史真实样片证据；需从 Commander Admission 到视频任务、旁白、QA、下载完整验收 |
+| OpenMotion / OpenFilm / Remotion / 编辑工程 | 部分通过 | 适配与 QA 回流模块存在；B399 说明 Studio 导入/播放/导出待本机 GUI 验收 |
+| Web Portal / Status API / Dashboard | 部分通过 | 有 API/Portal/离线产品库；需本轮启动、鉴权、拒绝、浏览器页面与下载流程验收 |
+| Desktop Tauri / Android / iOS / macOS | 外部阻塞 + 部分通过 | Windows Rust/Tauri 15 tests、Clippy、release build 通过；Android SDK/NDK/JDK 与 Apple Xcode/macOS 构建机尚未证实 |
+| 创作者内容 / Website / Leads / 社交发布 | 部分通过 | 商业内容包、Lead Intake、Social Kit、网站预览与追踪模块存在；真实账号 OAuth、外部发布和到账证明未提供 |
+| 收入账本 / 单位经济模型 | 部分通过 | 收入 ledger / monetization 模块存在；无可核实结算回执，不得标成已产生收入 |
+| 安全 / Reviewer / 签名 / 恢复 / 审计 | 未验收 | 模块和既有安全门禁存在；需全链路重新执行攻击/失败用例，确认 fail-closed |
+| README / 用户教学 / 发布包 | 部分通过 | README 已新增 B400 TTS 限制/配置入口；从零安装、全系统部署与发布流程仍未本轮验收 |
+
+## P0 — 先保证代码可用和 TTS 主链
+
+- [ ] P0-01 修复 VideoProductBuilder.build_from_prompt：新外部 TTS 配置不得误走旧 Canto preflight/wrapper；Index/SoulX 应先合成、再 Wan、再 mux、QA、manifest。
+- [ ] P0-02 确认 build_from_scenes 外部 TTS 接线、GPU lease、duration allocation、产品 manifest 的完整路径；补足单元与集成测试。
+- [ ] P0-03 确认 package_generated_clip、恢复打包与 Commander publish gate 都读取同一份 TTS 许可证、模型 revision、授权证据、参考音频来源与输出 SHA。
+- [ ] P0-04 验证 Canto 原旁白链未回归；保留原始默认引擎，不静默切换引擎。
+- [ ] P0-05 固定 upstream/model revisions、文件列表/大小/哈希；修正文档中未验证/不正确的 model LICENSE 描述。
+- [ ] P0-06 修复所有新增测试、原有旁白/视频测试和全仓测试失败。
+- [ ] P0-07 运行 py -3.11 -m muse.main --check、离线 smoke；对受支持本机主流程做一次真实端到端验证。
+- [ ] P0-08 提供明确的外部环境验证脚本，不在 Windows 上假称 MLX 或 CUDA/NVIDIA 运行成功。
+
+## P1 — 全项目运行闭环
+
+- [ ] P1-01 全仓 Python unittest 与编译检查：记录发现数、通过数、跳过数、失败/错误完整日志。
+- [ ] P1-02 Node UI：依赖锁定检查、逻辑单测、类型检查、生产构建。
+- [ ] P1-03 Rust/Tauri：fmt、test、clippy、check、Windows 可执行文件构建（依赖可用时）。
+- [ ] P1-04 验证 Commander：submit → waiting_approval → named approval → dispatch → worker → evidence → complete；未批准不可执行。
+- [ ] P1-05 验证记忆/研究/灵感：source provenance、hash、counter-evidence、review、用户轨/Agent 轨写入边界。
+- [ ] P1-06 验证 Routine/Runtime：start/pause/resume/stop、lease heartbeat/TTL/fencing、crash recovery。
+- [ ] P1-07 验证 Status API / Web Portal / Desktop：本机 health、Bearer、权限拒绝、产品预览/下载、文件哈希。
+- [ ] P1-08 验证视频 Admission：审批前拒绝、审批后任务可执行、取消/权限撤销后阻断。
+- [ ] P1-09 验证视频成片：真实 MP4 完整解码、音轨、字幕同步、视频/音频 QA、product.zip CRC/哈希、下载。
+- [ ] P1-10 验证 OpenMotion 导入/Studio 回流（GUI 可用时）；不使用 mock MP4 作为产品验收。
+- [ ] P1-11 验证内容→网站/Lead→社交平台→结算回执的收入闭环；无真实账号/密钥时保持待授权。
+- [ ] P1-12 重建 README、配置样例、安装/启动/停止/升级/备份恢复/部署手册。
+
+## P2 — 平台与发布
+
+- [ ] P2-01 Windows 一键安装/启动/关闭/健康检查在当前主机完成实测。
+- [ ] P2-02 Linux 原生构建与 Debian 包使用当前源码重建并 smoke test。
+- [ ] P2-03 Android APK/AAB + 真机；需要 SDK/NDK/JDK 和设备。
+- [ ] P2-04 macOS + Apple Silicon IndexTTS 环境验收；需要真实 Mac。
+- [ ] P2-05 Linux + NVIDIA CUDA SoulX 验收；需要支持的 Linux GPU 主机。
+- [ ] P2-06 iOS/macOS Tauri 构建；需要 macOS/Xcode 与签名材料（只在用户授权的情况下签名）。
+- [ ] P2-07 公网部署 / DNS / TLS / reverse proxy / OAuth / social account integrations：需要域名、账号、密钥、目标环境与发布授权。
+- [ ] P2-08 建立本轮可复现全量测试脚本和 CI 工作流。
+
+## 本轮完成证据
+
+- 2026-11-29 B400：共用 TTS 契约、两个适配器、许可证与发布门禁测试已加入；上一轮观察到的定向测试 Job outcome=passed，但 raw log 尚未从 Windows PowerShell 输出中提取精确测试统计。
+- 已读取既有 README、AGENTS、MUSE_FEATURE_DELIVERY_DOCTRINE、MUSE_VIDEO_NARRATION、B399 与 B384 进度。README 自报的 2,475 项全仓测试来自 B385 隔离 Linux 副本，属于历史证据，不是本轮通过。
+- 历史状态（先前会话）：WebCodex 曾报告 Git 不可用；本轮已重新核实 Git 2.56.0 可用，但工作区有其他任务的未提交改动，因此仍不提交。MLX 必须 Apple Silicon；SoulX 固定代码依赖 Linux + CUDA；相关模型真实推理仍需对应硬件验收。
+
+## DemoLab 技能融合（2026-11-29）
+
+> 本节只跟踪本次明确任务，不覆盖其他会话已有的全项目 TTS/OpenMotion 清单。状态必须以本轮实际运行结果为准。
+
+### P0：安装与调用
+
+- [x] P0-D1 运行 npx skills add google-gemini/demolab --list，记录仓库实际技能清单与 exit code。
+- [x] P0-D2 尝试安装 deep-research；远端存在，Project scope 安装成功，无降级。
+- [x] P0-D3 安装 gemini-frontend-design 到 Project scope。
+- [x] P0-D4 读取两份安装后 SKILL.md，核对内容完整性及 SHA-256。
+- [x] P0-D5 使用 Muse 项目级 load_skill 按精确名称分别加载两项，均成功且无名称冲突。
+- [x] P0-D6 确认插件系统安全边界：Skill 是指导文本，不是权限授予或可执行 Plugin。
+
+### P1：研究与文档
+
+- [x] P1-D1 完成 DemoLab README、plugin.json、各平台 Plugin manifest/marketplace 和两份 Skill 的来源核验。
+- [x] P1-D2 盘点 Muse 技术栈、目录、UI、插件、Skillify 和 Commander 对接点及冲突。
+- [x] P1-D3 新建 RESEARCH.md，逐项标明上游链接和本地源文件。
+- [x] P1-D4 追加本轮备份、安装、工具结果和保守决策至 NOTES.md。
+- [x] P1-D5 README 增加安装、调用、兼容条件和安全限制。
+
+### P2：前端视觉融合与验证
+
+- [x] P2-D1 新增 DemoLab design override 并在 App.svelte 中最后加载，保留 Muse 原品牌。
+- [x] P2-D2 统一主要弱文本对比、正文层级、局部创作主题和键盘焦点态。
+- [x] P2-D3 全 ui-prototype/src 静态扫描 transition: all 为 0；加入 prefers-reduced-motion 覆盖。
+- [x] P2-D4 Svelte check 0 errors / 0 warnings；Node tests 89/89；Vite production build 178 modules、2.01s。
+- [x] P2-D5 从零启动生产 dist 静态预览；首页、主 CSS、主 JS、preload 资源均 HTTP 200（Python 标准库 server）。
+- [x] P2-D6 生成并检查桌面 1440×1000 与移动 390×844 首屏截图；截图及 SHA-256 保存在 .muse-backups/demolab-20261129-025651/screenshots/。
+- [x] P2-D7 限定路径检查本轮改动、安装文件和 Git 状态；修复 git diff --check 发现的 README EOF 空行。其他 OpenMotion/TTS 脏改动保持原样。
+- [ ] P2-D8 原生 Vite dev/preview 在当前 Windows 环境文件扫描报 Access is denied；首屏以下所有视图/交互的完整浏览器视觉回归尚未完成。不得把静态预览替代描述为 Vite dev server 通过。
+
+## B400 — TTS 与视频成片链路超融合
+
+| 工作域 | 状态 | 证据 / 缺口 |
+|---|---|---|
+| 共享 TTS provenance / license / manifest / afftdn | 通过（单测） | src/muse/tts_hyperfusion.py；来源记录、SHA256、未设置值、参数校验、manifest 与 ffmpeg 参数构造有 unittest |
+| IndexTTS-2 MLX adapter | 已实现待验收 | 固定 model revision；Mac 验证脚本已写；Windows/AMD 明确 unsupported，真实合成未执行 |
+| SoulX-Podcast adapter | 已实现待验收 | 固定 code commit/base+dialect revisions；Linux CUDA 门禁与脚本已写；当前 Windows/AMD unsupported，真实合成未执行 |
+| VideoTaskWorker / VideoProductBuilder | 通过（模拟路由 + 现有链路回归） | 批准 brief 的 engine_config 进入 builder 与 generation fingerprint；单镜头/多镜头走同一旁白入口；未知引擎不 fallback |
+| QA / non-commercial 发布门禁 | 通过（单测） | 复用 video_qa 与 publish_gate；Index 缺书面授权记录时拒绝发布 |
+| 产品库引擎/许可证显示 | 通过（API + UI） | status_api 安全投影 engine/model revision/license/non_commercial/audio SHA；UI 显示许可，不暴露参考音频本地路径；API 单测通过、svelte-check 0 warning、Vite build 通过 |
+| 固定上游模型文件清单 | 通过（远端元数据） | reports/patches/B400_*_FILES.json；权重未下载，LFS SHA256 未本机重算 |
+| 目标平台真实合成 | 外部阻塞 | 需要 Apple Silicon/macOS 和 Linux + NVIDIA CUDA 两种独立环境 |
+| Git 小结提交 | 外部阻塞 | 当前分支 b391-full-fusion 不是 main，工作树含混合未提交改动；本轮不提交混合文件 |

@@ -88,6 +88,13 @@ class VideoStudioTests(unittest.TestCase):
         self.assertFalse(preview["commander_batching"]["checkpoint_persistence_available"])
         self.assertFalse(preview["commander_batching"]["execution_eligible"])
         self.assertTrue(all(not batch["execution_eligible"] for batch in preview["commander_batching"]["batches"]))
+        self.assertEqual(preview["upstream_fusion"]["source_count"], 8)
+        self.assertFalse(preview["upstream_fusion"]["execution_eligible"])
+
+    def test_commercial_explainer_plan_blocks_noncommercial_upstream(self):
+        preview = build_video_studio_preview(sample_storyboard(), "animated_explainer", commercial=True)
+        self.assertIn("anything2explainer", preview["upstream_fusion"]["blocked_by_license"])
+        self.assertFalse(preview["upstream_fusion"]["execution_eligible"])
 
     def test_long_plan_is_split_into_deterministic_dependency_safe_preview_batches(self):
         _, plan = build_video_studio_plan(sample_storyboard(), "product_ad")

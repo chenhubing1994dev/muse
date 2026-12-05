@@ -87,3 +87,50 @@
 - `muse.software_recreation` 只產生授權感知計劃；排程、執行與恢復仍由 Muse Commander、現有 TaskQueue/Worker、Approval、TestRunner、ReviewGate、ProductBuilder 負責。
 - REA 負責靜態/結構分析與證據；Craft Anything 負責已授權 Study/Check 與後續建構；ego-lite 負責公開網頁搜尋、動態頁面觀察和素材採集。桌面 app 尚未安裝，Craft 的 website Study 仍被 provider consent gate 阻擋；Build/Check 未作實機完工標記。
 - 詳見 `docs/UPSTREAM_FUSION_RESEARCH.md`、`docs/SOFTWARE_RECREATION_ENGINE.md`、`docs/EGO_LITE_INTEGRATION.md`。ChatGPT 不會在對話結束後自行持續運算；長期運行仍依賴本機服務與既有授權流程。
+
+## Rust 技能注册中心与项目上下文设计提案（2026-11-30，AWS Quick，设计提案，尚未实现）
+
+> 本节是对补充指令「二/三」的架构响应，**只是设计提案**，没有对应代码落地（现状见 `docs/COVERAGE.md`）。落地前需先完成 `docs/BLOCKERS.md` RB-001（本 Agent 的 cargo 执行通道）与 RB-005（Commander 两条派发路径的内部统一），否则新规划器会对着仍在分裂的调度核心设计契约。
+
+### 技能 trait（提案）
+
+```rust
+/// 所有技能统一实现的 trait；不是能力声明文档，是可被注册中心反射探测的接口。
+pub trait Skill: Send + Sync {
+    /// 稳定技能标识，如 "skill.subtitle.timeline"；版本遵循 semver，变更输入/输出契约必须升主版本号。
+    fn id(&self) -> SkillId;
+    fn version(&self) -> semver::Version;
+
+    /// 本技能依赖哪些其它技能（用于注册中心做依赖图与缺失阻断，不是隐式调用）。
+    fn dependencies(&self) -> &[SkillId];
+
+    /// 资源占用类型；调度器据此决定 GPU 串行 / CPU·IO 并行。
+    fn resource_kind(&self) -> ResourceKind; // Gpu | Cpu | Io | Network
+
+    /// 成本类型：本地免费 or 云端付费；付费技能默认 disabled，需显式人工开启（延续既有「成本主权」红线）。
+    fn cost_kind(&self) -> CostKind;
+
+    /// 真实探测健康状态，不是缓存的静态标志；探测失败要给出可读原因，不能静默返回 Healthy。
+    fn health_check(&self) -> SkillHealth; // Healthy | Degraded{reason} | Unavailable{reason}
+
+    /// 执行；输入输出必须是具体的 serde 类型，禁止用字符串拼接传参（对应补充指令「三.2」）。
+    fn execute(&self, input: Self::Input, ctx: &ProjectContext) -> Result<Self::Output, SkillError>;
+
+    /// 超时与重试策略；由技能自己声明，调度器执行，不由调度器硬编码单一策略。
+    fn retry_policy(&self) -> RetryPolicy; // {max_attempts, backoff, timeout}
+
+    type Input: serde::de::DeserializeOwned;
+    type Output: serde::Serialize;
+}
+```
+
+- 技能后端（FFmpeg/ComfyUI/本地模型服务）通过实现 `Skill` 的适配层接入，核心不感知具体后端；新增后端只改配置文件 + 一个适配实现，不改调度核心（对应补充指令「二.4」"插件机制，不是第三方 agent"）。
+- 注册中心启动时对每个已注册技能跑一次 `health_check()`；缺失依赖的技能标记 `Unavailable` 并列出缺什么（对应补充指令「二.3」"明确阻断…不静默降级"），**不**自动切换到付费云端后端——这条继承自项目既有的成本主权红线（`docs/VISION.md`「安全与成本原则」）。
+
+### 项目上下文（提案）
+
+- 单个创作项目的主题、研究笔记、灵感（含玄学灵感的象征标签）、风格设定、角色/主体设定、分镜、素材引用、质检报告、历史反馈统一存一张 SQLite 库（`muse-project-context`），与现有 `research_knowledge.py`/`memory.py`/`task_queue.py` 的 SQLite 表是**同类机制在 Rust 侧的对应**，不是全新发明；迁移时优先考虑"Rust 读写同一份 SQLite 文件"而不是"另起一份数据库再做双向同步"，避免产生新的两套真相源问题（参考 `docs_quick_state/03_ISSUES_LEDGER.md` P1-02 两套派发路径的教训）。
+- 每条产物记录来源链：`{skill_id, skill_version, input_hash, upstream_artifact_ids[], created_at}`，可沿链回溯到"由哪个技能、哪个版本、哪组参数生成"（对应补充指令「三.1」）。
+- 玄学灵感↔研究的双向链接：灵感记录可以是研究任务的 `seed`（切入角度），研究产出的 `claim`/`evidence` 也可以反向关联到灵感记录，形成补充指令「三.3」要求的双向联动；但灵感记录本身必须始终携带"玄学推演／待验证假设"标签，不能因为被研究引用过就升级为事实（继承 `docs/VISION.md`「四大核心支柱」第 1 条红线）。
+- 配音真实时间戳驱动字幕/镜头时长：`skill-voiceover` 的输出结构必须包含逐句/逐词时间戳，`skill-subtitle` 和分镜时长计算只读这个字段，不允许任何技能自己估算时长后硬编码（对应补充指令「三.3」）。
+- 质检失败的返工路由：`skill-qa` 的失败输出必须标注失败所属环节（`subtitle`/`script`/`shot`/`audio`），调度器据此只重新入队对应技能的任务节点，其余节点复用已有产物（而不是重跑整条链）——这是补充指令「六.场景 B」的直接实现要求，当前没有代码，落地顺序见 `docs/BLOCKERS.md` RB-004。

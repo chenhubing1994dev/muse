@@ -38,6 +38,9 @@ HUMAN_PREFIXES = ("user:", "human:")
 ROLE_WORKLOAD = {"research": "research", "researcher": "research", "developer": "coding", "programmer": "coding",
                  "operator": "operations", "writer": "writing", "video": "media", "media": "media"}
 Handler = Callable[[dict[str, Any]], dict[str, Any]]
+# A timed-out handler gets a bounded cooperative-cancellation window to finish
+# subprocess, ACL, and staging cleanup before Commander returns to its caller.
+HANDLER_CANCELLATION_CLEANUP_GRACE_SECONDS = 15.0
 
 
 def sha256_text(text: str) -> str:
@@ -96,7 +99,8 @@ class MuseCommander:
         self._cancel_events: dict[str, threading.Event] = {}
 
     def close(self) -> None:
-        for closer in (self.queue.close, self.safety.close, self.review_store.close, self.usage.close):
+        for closer in (self.queue.close, self.safety.close, self.review_store.close, self.usage.close,
+                       getattr(getattr(self, "_gemini_registry", None), "close", lambda: None)):
             try:
                 closer()
             except Exception as exc:
@@ -246,7 +250,12 @@ class MuseCommander:
         thread.join(timeout)
         if thread.is_alive():
             ctx["cancel_event"].set()
-            return {"_failure": "timeout", "detail": f"handler exceeded {timeout}s; cancel signalled"}
+            thread.join(timeout=HANDLER_CANCELLATION_CLEANUP_GRACE_SECONDS)
+            cleanup_wait = "finished" if not thread.is_alive() else "expired"
+            return {
+                "_failure": "timeout",
+                "detail": f"handler exceeded {timeout}s; cancel signalled; cleanup_wait={cleanup_wait}",
+            }
         if "error" in box:
             exc = box["error"]
             return {"_failure": "handler_exception", "detail": f"{type(exc).__name__}: {exc}"[:500]}
@@ -256,7 +265,7 @@ class MuseCommander:
         return result
 
     def run_next(self, *, worker_id: str = "commander-worker", timeout_seconds: float = 30.0,
-                 task_id: str | None = None) -> dict[str, Any]:
+                 task_id: str | None = None, approval_credential: str | None = None) -> dict[str, Any]:
         gate = self.safety.check()
         if not gate.get("allowed"):
             return {"status": "blocked", "gate": gate}
@@ -304,7 +313,8 @@ class MuseCommander:
         cancel_event = threading.Event()
         self._cancel_events[task_id] = cancel_event
         try:
-            outcome_record = self._execute(task_id, payload, handler, cancel_event, worker_id, timeout_seconds)
+            outcome_record = self._execute(task_id, payload, handler, cancel_event, worker_id, timeout_seconds,
+                                            approval_credential=approval_credential)
             self._persist_result(task_id, outcome_record)
             return outcome_record
         finally:
@@ -341,11 +351,12 @@ class MuseCommander:
         return outcomes
 
     def _execute(self, task_id: str, payload: dict[str, Any], handler: Handler, cancel_event: threading.Event,
-                 worker_id: str, timeout_seconds: float) -> dict[str, Any]:
+                 worker_id: str, timeout_seconds: float, *, approval_credential: str | None = None) -> dict[str, Any]:
         if True:  # body kept at the original indentation of the pre-refactor try-block
             attempts = []
             for attempt in range(self.max_review_retries + 1):
                 ctx = {"task_id": task_id, "payload": payload, "attempt": attempt, "cancel_event": cancel_event,
+                       "approval_credential": approval_credential,
                        "grant": (self.adapters.issue_grant(adapter=str(payload["adapter"]), task_id=task_id)
                                  if payload.get("adapter") else None),
                        "adapters": self.adapters, "commander_root": str(self.root), "worker_id": worker_id}
@@ -367,10 +378,44 @@ class MuseCommander:
                     lineage=f"task={task_id};artifact_sha256={sha256_text(artifact)}")
                 attempts.append({"attempt": attempt, "review_id": review.review_id, "approved": review.approved})
                 if review.approved:
+                    experience = None
+                    post_success = outcome.get("_post_success")
+                    if post_success is not None:
+                        if not callable(post_success):
+                            post_success_error = TypeError("post-success hook is not callable")
+                        else:
+                            try:
+                                experience = post_success()
+                                if not isinstance(experience, dict) or experience.get("status") != "captured":
+                                    raise RuntimeError("post-success hook did not return a durable capture receipt")
+                                post_success_error = None
+                            except Exception as exc:
+                                post_success_error = exc
+                        if post_success_error is not None:
+                            result = {
+                                "error_code": "commander.post_success_hook_failed",
+                                "failure_category": "storage",
+                                "retryable": False,
+                                "detail": type(post_success_error).__name__,
+                            }
+                            try:
+                                self.queue.record_event(
+                                    task_id, "commander.post_success_hook_failed",
+                                    actor="system:commander", payload={"error_type": type(post_success_error).__name__},
+                                )
+                            except Exception:
+                                pass
+                            self.queue.finish(task_id, status="failed", result=result, worker_id=worker_id)
+                            self.safety.record_result(False, error="post_success_hook_failed")
+                            return {"status": "failed", "task_id": task_id, "result": result}
                     receipt = self._receipt(task_id, payload, artifact, review, builder_id)
-                    result = {"artifact_sha256": sha256_text(artifact), "review_id": review.review_id,
-                              "receipt_sha256": receipt["receipt_sha256"], "attempts": attempts,
-                              "files": outcome.get("files", []), "output": outcome.get("output")}
+                    result = {
+                        "artifact_sha256": sha256_text(artifact), "review_id": review.review_id,
+                        "receipt_sha256": receipt["receipt_sha256"], "attempts": attempts,
+                        "files": outcome.get("files", []), "output": outcome.get("output"),
+                    }
+                    if experience is not None:
+                        result["experience"] = experience
                     self.queue.finish(task_id, status="succeeded", result=result, worker_id=worker_id)
                     self.safety.record_result(True)
                     return {"status": "succeeded", "task_id": task_id, "result": result}

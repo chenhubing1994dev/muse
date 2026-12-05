@@ -30,7 +30,7 @@ def main() -> int:
              "-f", "lavfi", "-i", "testsrc2=size=512x288:rate=12:duration=2",
              "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
              "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(base)],
-            capture_output=True, text=True, timeout=120, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, check=False,
         )
         if generated.returncode != 0 or not base.is_file():
             raise RuntimeError("Could not create the temporary audio/video fixture: " + generated.stderr[-800:])
@@ -42,7 +42,7 @@ def main() -> int:
                 [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                  "-f", "lavfi", "-i", f"color=c={color}:s=512x288",
                  "-frames:v", "1", str(still)],
-                capture_output=True, text=True, timeout=60, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
             )
             if still_result.returncode != 0 or not still.is_file():
                 raise RuntimeError("Could not create a temporary still-scene fixture")
@@ -56,13 +56,13 @@ def main() -> int:
         )
         timeline_decode = subprocess.run(
             [ffmpeg, "-hide_banner", "-v", "error", "-i", str(timeline_output), "-f", "null", "-"],
-            capture_output=True, text=True, timeout=180, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180, check=False,
         )
         if timeline_decode.returncode != 0:
             raise RuntimeError("Scene timeline full decode failed: " + timeline_decode.stderr[-800:])
         timeline_qa = subprocess.run(
             [sys.executable, "-m", "muse.video_qa", str(timeline_output)],
-            capture_output=True, text=True, timeout=180, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180, check=False,
         )
         if timeline_qa.returncode != 0:
             raise RuntimeError("Scene timeline Muse QA failed to execute: " + timeline_qa.stderr[-800:])
@@ -82,13 +82,13 @@ def main() -> int:
             )
             decoded = subprocess.run(
                 [ffmpeg, "-hide_banner", "-v", "error", "-i", str(output), "-f", "null", "-"],
-                capture_output=True, text=True, timeout=180, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180, check=False,
             )
             if decoded.returncode != 0:
                 raise RuntimeError("Full decode failed: " + decoded.stderr[-800:])
             qa = subprocess.run(
                 [sys.executable, "-m", "muse.video_qa", str(output)],
-                capture_output=True, text=True, timeout=180, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180, check=False,
             )
             if qa.returncode != 0:
                 raise RuntimeError("Muse video QA failed to execute: " + qa.stderr[-800:])
@@ -118,7 +118,7 @@ def main() -> int:
                 [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                  "-f", "lavfi", "-i", f"color=c={color}:s=1920x1080",
                  "-frames:v", "1", str(still)],
-                capture_output=True, text=True, timeout=60, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
             )
             if still_result.returncode != 0 or not still.is_file():
                 raise RuntimeError("Could not create source-build still-scene fixture")
@@ -127,7 +127,7 @@ def main() -> int:
             [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
              "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=48000:duration=3",
              "-c:a", "pcm_s16le", str(music)],
-            capture_output=True, text=True, timeout=120, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, check=False,
         )
         if music_result.returncode != 0:
             raise RuntimeError("Could not create the temporary music fixture")

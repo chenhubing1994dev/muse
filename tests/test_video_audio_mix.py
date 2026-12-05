@@ -44,7 +44,9 @@ class VideoAudioMixTests(unittest.TestCase):
         self.assertIn("0.1", expression)
         no_speech = build_bgm_envelope_expression([], 5.0, fade_out_seconds=0)
         self.assertEqual(no_speech, "0.22")
-        self.assertIn("if(lt(t,3.5),1,max(0,(5-t)/1.5))", build_bgm_envelope_expression([], 5.0))
+        fade_expression = build_bgm_envelope_expression([], 5.0)
+        self.assertIn("isnan(t)", fade_expression)
+        self.assertIn("if(isnan(t),1,if(lt(t,3.5),1,max(0,(5-t)/1.5)))", fade_expression)
 
     def test_fade_out_window_is_bounded_by_media_duration(self):
         with self.assertRaisesRegex(ValueError, "fade_out_seconds"):

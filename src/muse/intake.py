@@ -128,84 +128,88 @@ class TriggerStore:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self.connection = sqlite3.connect(self.database, timeout=10)
-        self.connection.row_factory = sqlite3.Row
-        self.connection.execute("PRAGMA busy_timeout=10000")
-        self.connection.execute("PRAGMA foreign_keys=ON")
-        # Two first-use connections can race while switching a new database to WAL.
-        # Retry only this idempotent journal-mode transition; all other errors fail closed.
-        for attempt in range(8):
-            try:
-                journal_mode = self.connection.execute("PRAGMA journal_mode").fetchone()[0]
-                if str(journal_mode).lower() != "wal":
-                    self.connection.execute("PRAGMA journal_mode=WAL")
-                break
-            except sqlite3.OperationalError as exc:
-                if "locked" not in str(exc).lower() or attempt == 7:
-                    raise
-                time.sleep(min(0.025 * (2 ** attempt), 0.4))
-        self.connection.executescript(            """
-            CREATE TABLE IF NOT EXISTS triggers (
-                trigger_id TEXT PRIMARY KEY,
-                source TEXT NOT NULL,
-                event_id TEXT NOT NULL,
-                actor_id TEXT NOT NULL,
-                addressed INTEGER NOT NULL CHECK(addressed IN (0, 1)),
-                strength TEXT CHECK(strength IN ('explicit', 'inferred') OR strength IS NULL),
-                payload_json TEXT NOT NULL,
-                policy_version TEXT NOT NULL,
-                policy_fingerprint TEXT NOT NULL,
-                status TEXT NOT NULL CHECK(status IN ('ignored', 'candidate', 'would_accept', 'accepted', 'unavailable')),
-                reason TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
-                UNIQUE(source, event_id)
-            );
-            CREATE TABLE IF NOT EXISTS trigger_decisions (
-                decision_id TEXT PRIMARY KEY,
-                trigger_id TEXT NOT NULL UNIQUE REFERENCES triggers(trigger_id),
-                policy_version TEXT NOT NULL,
-                policy_fingerprint TEXT NOT NULL,
-                status TEXT NOT NULL,
-                reason TEXT NOT NULL DEFAULT '',
-                assessed_rules_json TEXT NOT NULL DEFAULT '{}',
-                created_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS mandates (
-                mandate_id TEXT PRIMARY KEY,
-                trigger_id TEXT NOT NULL UNIQUE REFERENCES triggers(trigger_id),
-                source TEXT NOT NULL,
-                actor_id TEXT NOT NULL,
-                scope TEXT NOT NULL,
-                strength TEXT NOT NULL CHECK(strength IN ('explicit', 'inferred')),
-                policy_version TEXT NOT NULL,
-                policy_fingerprint TEXT NOT NULL,
-                matched_rules_json TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-            CREATE TRIGGER IF NOT EXISTS mandates_reject_update
-            BEFORE UPDATE ON mandates BEGIN
-                SELECT RAISE(ABORT, 'mandates are immutable');
-            END;
-            CREATE TRIGGER IF NOT EXISTS mandates_reject_delete
-            BEFORE DELETE ON mandates BEGIN
-                SELECT RAISE(ABORT, 'mandates are immutable');
-            END;
-            CREATE INDEX IF NOT EXISTS idx_triggers_status_created
-                ON triggers(status, created_at);
-            CREATE TABLE IF NOT EXISTS intake_outbox (
-                outbox_id TEXT PRIMARY KEY,
-                trigger_id TEXT NOT NULL UNIQUE REFERENCES triggers(trigger_id),
-                idempotency_key TEXT NOT NULL UNIQUE,
-                payload_json TEXT NOT NULL,
-                status TEXT NOT NULL CHECK(status IN ('pending', 'delivered')),
-                task_id TEXT,
-                created_at TEXT NOT NULL,
-                delivered_at TEXT
-            );
-            CREATE INDEX IF NOT EXISTS idx_intake_outbox_pending
-                ON intake_outbox(status, created_at);
-            """
-        )
-        self.connection.commit()
+        try:
+            self.connection.row_factory = sqlite3.Row
+            self.connection.execute("PRAGMA busy_timeout=10000")
+            self.connection.execute("PRAGMA foreign_keys=ON")
+            # Two first-use connections can race while switching a new database to WAL.
+            # Retry only this idempotent journal-mode transition; all other errors fail closed.
+            for attempt in range(8):
+                try:
+                    journal_mode = self.connection.execute("PRAGMA journal_mode").fetchone()[0]
+                    if str(journal_mode).lower() != "wal":
+                        self.connection.execute("PRAGMA journal_mode=WAL")
+                    break
+                except sqlite3.OperationalError as exc:
+                    if "locked" not in str(exc).lower() or attempt == 7:
+                        raise
+                    time.sleep(min(0.025 * (2 ** attempt), 0.4))
+            self.connection.executescript(            """
+                CREATE TABLE IF NOT EXISTS triggers (
+                    trigger_id TEXT PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    event_id TEXT NOT NULL,
+                    actor_id TEXT NOT NULL,
+                    addressed INTEGER NOT NULL CHECK(addressed IN (0, 1)),
+                    strength TEXT CHECK(strength IN ('explicit', 'inferred') OR strength IS NULL),
+                    payload_json TEXT NOT NULL,
+                    policy_version TEXT NOT NULL,
+                    policy_fingerprint TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('ignored', 'candidate', 'would_accept', 'accepted', 'unavailable')),
+                    reason TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    UNIQUE(source, event_id)
+                );
+                CREATE TABLE IF NOT EXISTS trigger_decisions (
+                    decision_id TEXT PRIMARY KEY,
+                    trigger_id TEXT NOT NULL UNIQUE REFERENCES triggers(trigger_id),
+                    policy_version TEXT NOT NULL,
+                    policy_fingerprint TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    reason TEXT NOT NULL DEFAULT '',
+                    assessed_rules_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS mandates (
+                    mandate_id TEXT PRIMARY KEY,
+                    trigger_id TEXT NOT NULL UNIQUE REFERENCES triggers(trigger_id),
+                    source TEXT NOT NULL,
+                    actor_id TEXT NOT NULL,
+                    scope TEXT NOT NULL,
+                    strength TEXT NOT NULL CHECK(strength IN ('explicit', 'inferred')),
+                    policy_version TEXT NOT NULL,
+                    policy_fingerprint TEXT NOT NULL,
+                    matched_rules_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TRIGGER IF NOT EXISTS mandates_reject_update
+                BEFORE UPDATE ON mandates BEGIN
+                    SELECT RAISE(ABORT, 'mandates are immutable');
+                END;
+                CREATE TRIGGER IF NOT EXISTS mandates_reject_delete
+                BEFORE DELETE ON mandates BEGIN
+                    SELECT RAISE(ABORT, 'mandates are immutable');
+                END;
+                CREATE INDEX IF NOT EXISTS idx_triggers_status_created
+                    ON triggers(status, created_at);
+                CREATE TABLE IF NOT EXISTS intake_outbox (
+                    outbox_id TEXT PRIMARY KEY,
+                    trigger_id TEXT NOT NULL UNIQUE REFERENCES triggers(trigger_id),
+                    idempotency_key TEXT NOT NULL UNIQUE,
+                    payload_json TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('pending', 'delivered')),
+                    task_id TEXT,
+                    created_at TEXT NOT NULL,
+                    delivered_at TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_intake_outbox_pending
+                    ON intake_outbox(status, created_at);
+                """
+            )
+            self.connection.commit()
+        except BaseException:
+            self.connection.close()
+            raise
 
     def close(self) -> None:
         self.connection.close()

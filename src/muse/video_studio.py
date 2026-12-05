@@ -661,6 +661,7 @@ def build_video_studio_preview(
     role_registry: Any | None = None,
     handler_registry: Mapping[str, Any] | None = None,
     authorization_scope: str = "video_studio",
+    commercial: bool = False,
 ) -> dict[str, Any]:
     """Build a non-executing preview, optionally checking Commander-owned registries."""
     profile, plan = build_video_studio_plan(storyboard, pipeline_id)
@@ -676,6 +677,8 @@ def build_video_studio_preview(
         role_registry=role_registry, handler_registry=handler_registry,
         authorization_scope=authorization_scope,
     )
+    from muse.video_upstream_fusion import build_video_upstream_fusion_plan
+    upstream_fusion = build_video_upstream_fusion_plan(profile.pipeline_id, commercial=commercial)
     return {
         "status": "preview_only",
         "storyboard_validation": "passed",
@@ -699,6 +702,7 @@ def build_video_studio_preview(
             } for step in plan.steps],
         },
         "creative_gates": list(profile.creative_gates),
+        "upstream_fusion": upstream_fusion,
         "commander_admission": admission,
         "commander_batching": {
             "status": "preview_only_worker_integration_pending",
@@ -721,6 +725,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     plan_parser = sub.add_parser("plan", help="preview a profile-specific Commander DAG; never executes it")
     plan_parser.add_argument("storyboard_json")
     plan_parser.add_argument("--pipeline", choices=tuple(_PROFILE_BY_ID), default="animated_explainer")
+    plan_parser.add_argument("--commercial", action="store_true", help="apply commercial-use license gates to upstream sources")
     args = parser.parse_args(argv)
 
     if args.command == "pipelines":
@@ -736,7 +741,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         storyboard = json.loads(Path(args.storyboard_json).read_text(encoding="utf-8"))
-        result = build_video_studio_preview(storyboard, args.pipeline)
+        result = build_video_studio_preview(storyboard, args.pipeline, commercial=args.commercial)
     except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
         print(json.dumps({"status": "invalid_video_studio_plan", "error": str(exc)}, ensure_ascii=False))
         return 2

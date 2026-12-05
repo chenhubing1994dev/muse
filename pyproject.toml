@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "muse-personal-agent"
 version = "0.1.0"
@@ -26,6 +30,10 @@ muse-media = "muse.media:main"
 muse-ffmpeg-skill = "muse.ffmpeg_skill:main"
 muse-video = "muse.video_factory:main"
 muse-video-studio = "muse.video_studio:main"
+muse-video-fusion = "muse.video_upstream_fusion:main"
+muse-video-talking-head = "muse.video_adapters.chengfeng_videocut:main"
+muse-video-herk = "muse.video_adapters.herk_edit_kit:main"
+
 muse-video-clips = "muse.video_highlights:main"
 muse-piper-tts = "muse.piper_tts:main"
 muse-video-product = "muse.video_product_builder:main"
@@ -124,5 +132,17 @@ local-llm = [
 # canto_tts (muse.cantonese_tts) runs only in the isolated Python 3.14 env
 # .muse-canto-tts-py314 and is intentionally not declared here.
 
+[tool.setuptools.packages.find]
+where = ["src"]
+
 [tool.setuptools.package-data]
-muse = ["video_pipelines.yaml", "video_stages.yaml"]
+muse = ["video_pipelines.yaml", "video_stages.yaml", "video_upstream_fusion_manifest.json"]
+
+[tool.pytest.ini_options]
+# Without this, pytest's default rootdir-recursive collection walks into
+# data/handoff/.../*_test.py (data artifacts that happen to match the
+# test-file glob) and imports them as test modules. Those scripts raise
+# SystemExit on import as a safety guard against overwriting existing
+# output files, which previously crashed the whole collection phase with
+# "no tests ran" before any real test executed.
+testpaths = ["tests"]

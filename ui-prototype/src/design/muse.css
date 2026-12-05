@@ -1460,6 +1460,28 @@ textarea {
   .dock-item span {
     display: none;
   }
+  .dock {
+    min-width: 0;
+    gap: 2px;
+    padding: 7px 4px;
+    justify-content: space-around;
+  }
+
+  .dock-item {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 6px 2px 5px;
+  }
+
+  .dock-key {
+    flex: 0 0 42px;
+    margin: 0 2px;
+  }
+
+  .dock-key button {
+    width: 42px;
+    height: 42px;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1484,4 +1506,13 @@ textarea {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Compact the desktop-style titlebar for narrow browser/mobile viewports. */
+@media (max-width: 720px) {
+  .tb-window { display: none; }
+  .tb-right { margin-right: 0; gap: 4px; }
+  .tb-mid { display: none; }
+  .tb-tools { gap: 2px; }
+  .tb-tools .btn { padding-inline: 7px; }
 }

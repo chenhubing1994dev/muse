@@ -330,7 +330,8 @@ class LeaseManager:
             return self._result("suspected_hung", current, "live PID with expired heartbeat; --force-takeover required")
         if alive and force_takeover and (not expected or not observed or expected != observed):
             raise LeaseError("force takeover requires matching recorded and observed process identity")
-        if not alive and current.get("desired_state") != "running":            return self._result("stale", current, "desired_state is not running")
+        if not alive and current.get("desired_state") != "running":
+            return self._result("stale", current, "desired_state is not running")
         identity = self.process_identity(pid)
         if not identity:
             raise LeaseError("new owner process identity cannot be verified")

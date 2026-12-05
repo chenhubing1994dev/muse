@@ -54,7 +54,7 @@ SRC = ROOT / "src"
 TESTS = ROOT / "tests"
 REPORT_DIR = ROOT / "reports" / "qw_smoke"
 
-for entry in (str(SRC), str(TESTS)):
+for entry in (str(ROOT), str(SRC), str(TESTS)):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
@@ -62,7 +62,6 @@ OPTIONAL_PACKAGES = {
     "faster_whisper", "canto_tts", "celestial_calendar", "llama_cpp", "PIL", "piper",
     "cryptography", "scrapling", "cv2", "numpy", "ziwei", "playwright",
 }
-
 TARGETED_TESTS = [
     "test_research_state_machine", "test_research_task_handler", "test_worker", "test_task_queue",
     "test_product_builder", "test_autonomous_runtime", "test_status_api", "test_local_dashboard",
@@ -628,7 +627,7 @@ def stage_memory(r: Report, work: Path) -> None:
             st.check(all(item["id"] != b["id"] for item in memory.search("SQLite 权威")), "soft-deleted memory not searchable")
             candidate = memory.propose("候选：每周一复盘", project="muse", source="smoke-extractor", confidence=0.6)
             st.check(all("每周一复盘" not in item["content"] for item in memory.search("每周一 复盘")), "pending candidate not searchable")
-            approved = memory.approve_candidate(int(candidate["id"]), approved_by="smoke-human")
+            approved = memory.approve_candidate(int(candidate["id"]), approved_by="user:smoke-human")
             st.check(approved.get("status") == "approved", "candidate approval path")
             rejected = memory.reject_candidate(int(memory.propose("候选：不可靠", source="smoke")["id"]),
                                                rejected_by="smoke-human", reason="smoke")
@@ -857,7 +856,7 @@ def stage_mind_loop(r: Report, work: Path, llm_url: str | None) -> None:
             st.check(turn["memory_candidates_created"] >= 1, "new preference staged as memory candidate (not auto-approved)")
             candidate_id = turn["memory_candidate_ids"][0] if turn["memory_candidate_ids"] else None
             if candidate_id is not None:
-                memory.approve_candidate(candidate_id, approved_by="smoke-human")
+                memory.approve_candidate(candidate_id, approved_by="user:smoke-human")
                 st.check(any("复盘" in m["content"] for m in memory.search("每周一 复盘")), "approved candidate becomes retrievable")
 
         # 3 plan

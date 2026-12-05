@@ -1,0 +1,3723 @@
+﻿# Muse 鎸佺画杩涘害璁板綍
+
+## 2026-11-08 鏂瑰悜鏍″噯锛氫粠璇佹嵁瀹℃煡鍣ㄨ浆鍚戣嚜涓诲垱閫犱笌杩涘寲
+
+鍒涢€犺€呮槑纭細璇佹嵁鍏呰冻搴︿笉鏄伒鎰熶骇鐢熺殑鍓嶇疆闂ㄦ锛屼篃涓嶆槸鐮旂┒鍛ㄦ湡鐨勫敮涓€楠屾敹鏍囧噯銆侻use 蹇呴』涓诲姩鎬濊€冦€佽仈鎯炽€佺Н绱粡楠屻€佸垱閫犺兘鍔涗笌浜や粯鎴愭灉銆?
+
+### 核心方向
+- Chrome 涔︾鍜屽垱閫犺€呴暱鏈熷叴瓒ｆ槸涓诲姩鐮旂┒鐨勭綏鐩橈紱浠庣瀛愪功绛惧悜澶栧彂鐜扮浉鍏崇綉绔欍€佷綔鑰呫€佸紑婧愰」鐩€佸伐鍏峰拰涓婚锛屾寔缁墿灞曠綉绔欑煡璇嗗簱銆?
+- 姣忔鐜勫鐏垫劅鐮旂┒閮借浜х敓璺ㄩ鍩熷惎鍙戯紝鍥炲啓 Muse 鍝插浣撶郴锛涙棫鍘熷垯鍏佽琚慨璁€佺粏鍖栥€侀檷绾ф垨鏇挎崲锛屽苟淇濈暀鐗堟湰鍘嗗彶鍜岀粡楠屾潵婧愩€?
+- 璧勬枡涓嶈冻涓嶇瓑浜庡仠姝細鍏佽澶ц儐鎻愬嚭鐏垫劅銆佸亣璁俱€佽璁″拰浜у搧鏋勬兂锛涗簨瀹炴牎鍑嗙敤浜庢爣娉ㄧ疆淇＄▼搴﹀拰鎺у埗钀藉湴椋庨櫓锛屼笉鐢ㄤ簬鎵兼潃鎺㈢储銆?
+- 姣忚疆鐮旂┒闄ゆ姤鍛婂锛岃繕瑕佷骇鐢熷叿浣撳垱閫犲€欓€夛細杞欢鍔熻兘銆佸伐鍏枫€佷骇鍝佸師鍨嬨€佽嚜鍔ㄥ寲宸ヤ綔娴併€佸唴瀹规垨鍙睍绀烘垚鏋溿€?
+- Muse 涓诲姩缁存姢鑳藉姏缂哄彛銆佺伒鎰熸睜銆佸垱閫犲緟鍔炪€佸疄楠岃褰曞拰鎴愭灉浜や粯闃熷垪锛涗紭鍏堝皢楂樹环鍊兼兂娉曡浆涓哄疄闄呭疄鐜帮紝鑰屼笉鏄彧鍚戝垱閫犺€呮彁寤鸿銆?
+- 缁忛獙蹇呴』澶嶅埄锛氫繚瀛樻垚鍔熴€佸け璐ャ€佸亸宸€佺敤鎴峰弽棣堝拰鍐崇瓥渚濇嵁锛屽苟鍦ㄥ悗缁换鍔′腑妫€绱紝閬垮厤閲嶅璇曢敊銆?
+- 鑷垜鍗囩骇閲囩敤鍙洖婊氱殑瀹炵幇涓庢祴璇曟祦绋嬶紱鍐呴儴鐏垫劅鍜屽摬瀛﹀彲浠ヨ嚜涓绘紨鍖栵紝褰卞搷澶栭儴绯荤粺鎴栦笉鍙€嗘搷浣滀粛閬靛畧瀹夊叏杈圭晫銆?
+
+### 鏂扮殑楠屾敹鏍囧噯
+1. 主动从创造者书签和兴趣发现新方向�
+2. 鎻愬嚭闈炶祫鏂欏杩板紡鐨勬柊鐏垫劅涓庤法棰嗗煙缁勫悎銆?
+3. 鎶婄伒鎰熸矇娣€杩涘摬瀛︺€佺煡璇嗗拰缁忛獙搴擄紝骞朵慨璁㈣繃鏃跺師鍒欍€?
+4. 涓诲姩鎶婃兂娉曡浆鎴愪唬鐮併€佸姛鑳姐€佸伐鍏枫€佷骇鍝佸師鍨嬫垨鍐呭鎴愭灉銆?
+5. 浠庣粨鏋滀笌澶辫触涓皟鏁寸瓥鐣ワ紝涓嬩竴杞仛寰楁洿濂姐€?
+6. 向创造者展示可体验、可检查的真实成果�
+
+鐮旂┒璇佹嵁涓庢潵婧愬垎绾т繚鐣欎负鏍″噯宸ュ叿锛屼絾涓嶅啀浣滀负鑷富鐏垫劅涓庡垱鎰忕敓鎴愮殑鎬婚椄闂ㄣ€?
+
+
+最后更新：2026-11-03（当前工作时段）
+
+> 璇存槑锛氭湰鏂囦欢鎸夐樁娈佃拷鍔犲巻鍙茶褰曘€傛棭鏈熷尯鍧椾腑鐨勬祴璇曟暟閲忔槸褰撴椂蹇収锛屼笉浠ｈ〃褰撳墠鎬绘暟锛涜浠ユ枃浠舵湯灏炬渶杩戜竴娆￠獙璇佽褰曚负鍑嗐€傛瘡娆℃柊浼氳瘽蹇呴』鍏堣鏈枃浠讹紝鍐嶆寜 `docs/AUTONOMOUS_WORK_CYCLE.md` 鎭㈠宸ヤ綔銆?
+
+## 本轮已完�
+
+### 缂栨帓鏍稿績
+- 鏂板 `src/muse/orchestration.py`銆?
+- 新增 `AgentSpec`、`AgentOutcome`、`OrchestrationResult`、`OrchestrationStore` �`MultiAgentOrchestrator`�
+- 独立专家可并行执行；并发限制 1�0，默�5�
+- SQLite 鎸佷箙璁板綍鐖惰繍琛屼笌鍚?Agent 鐨?queued/running/瀹屾垚鐘舵€併€佽緭鍑哄拰閿欒銆?
+- 鏌愪釜 Agent 澶辫触鏃朵繚鐣欏叾浠?Agent 鎴愬姛缁撴灉锛岀埗杩愯鏍囪 succeeded/partial/failed銆?
+
+### 鍏嶈垂棰濆害淇濇姢
+- 鏂板 `src/muse/provider_policy.py`銆?
+- 只有启用、免费层已确认、配额已核验且余额大于零�Provider 才能被选中�
+- 配额未知、过期、耗尽或付�only �fail-closed；不会自动付�fallback�
+
+### 鐮旂┒涓庢枃妗?
+- 新增 `docs/PROVIDER_RESEARCH.md`，记�WorkBuddy MCP、Coze API、Gemini API 配额/计费边界�OpenAI Agents SDK 设计参考�
+- 淇 README 鐨勬钀?浠ｇ爜鍧楁帓鐗堛€?
+- 更新 `docs/ARCHITECTURE.md` �`docs/IMPLEMENTATION_PLAN.md`�
+- DeepSeek 鐩稿叧 Agent 浜у搧鍚嶇О浠嶆湭纭锛屼笉浠ラ敊璇闊宠浆鍐欑寽娴嬪悕绉般€?
+
+## 楠岃瘉缁撴灉
+- 全量 unittest�2 项通过，退出码 0�
+- 瑕嗙洊鐪熷疄鍙?Agent 骞跺彂銆佺粨鏋滄寔涔呭寲銆佸崟 Agent 澶辫触闅旂銆佹渶澶у苟鍙戣竟鐣屻€佸厤璐归搴︽湭鐭?鑰楀敖/浠樿垂-only 鎷掔粷銆?
+- `pyproject.toml` TOML 解析通过�
+- `src/muse` compileall 通过�
+- `muse.main --check` 正常执行；提示尚未创建本�config/muse.toml（这是预期配置引导，不是运行错误）�
+- 未安装依赖、未下载模型、未调用付费 API、未向云端发送用户文件或个人记忆�
+
+## 褰撳墠闄愬埗涓庝笅涓€姝?
+- 已有 one-shot Worker 和可停止的持续轮询入口，但尚未部�Windows 常驻服务/开机自启；也未加入任务租约、心跳和崩溃回收�
+- 灏氭棤鐪熷疄浜戠 Provider adapter 涓庤嚜鍔ㄩ搴﹁鍙栵紱鍏嶈垂棰濆害鏈煡鏃朵粛蹇呴』鍏抽棴銆?
+- 灏氭湭瀹炵幇鐙珛瀹＄ Agent銆佹矙绠辨墽琛屻€佸熀鍑嗘瘮杈冨拰鑷姩鍥炴粴銆?
+- 当前对话/工具会话结束后不会由 ChatGPT 在后台无限运行；Muse 本机服务部署后才可能持续执行�
+- 涓嬩竴姝ユ寜椤哄簭鎺ㄨ繘锛氫换鍔＄绾?鎭㈠ 鈫?杩涘害浜嬩欢/CLI 鈫?ProviderAdapter 鈫?鐮旂┒/瀹℃煡/楠岃瘉闂幆 鈫?Windows 鏈嶅姟閮ㄧ讲璇勪及銆?
+## 纭€ц竟鐣?
+- 鍏嶈垂棰濆害浼樺厛锛涢搴︽湭鐭ユ垨鑰楀敖鍗冲仠锛屼笉浠樿垂 fallback銆?
+- 涓嶈褰曟垨杈撳嚭 API key锛涘嚟璇佸彧浠庡畨鍏ㄧ幆澧冭鍙栥€?
+- 未经单独同意，不上传个人记忆、私人文件或本地项目资料�
+- 瀹夎/涓嬭浇/妯″瀷鏁版嵁浼樺厛 D 鐩橈紱涓嶆搮鑷畨瑁呮垨澶ц妯′笅杞姐€?
+
+## 常驻调度器第一阶段�026-11-02�
+- 鏂板 `run_forever()`锛氭寔缁鍙栧苟鎵ц SQLite 闃熷垪浠诲姟锛岀┖闃熷垪鏃朵娇鐢ㄥ彲涓柇鐨勪簨浠剁瓑寰咃紝閬垮厤蹇欏惊鐜€?
+- 鏀寔澶栭儴 stop event 浼橀泤鍋滄锛涜疆璇㈤棿闅斿繀椤诲ぇ浜庨浂锛涜繑鍥炲凡澶勭悊浠诲姟鏁颁笌绌洪棽杞鏁般€?
+- 新增 `muse-worker` 命令入口；`--loop` 开启持续轮询，Ctrl+C 可停止；默认仍为 one-shot，避免改变旧命令行为�
+- TDD：先新增 `tests/test_scheduler.py`，确认因 `run_forever` 尚不存在而失败，再实现调度器�
+- 鍏ㄩ噺 unittest锛?4 椤归€氳繃锛岄€€鍑虹爜 0锛涜鐩栭槦鍒椾换鍔″鐞嗐€佸仠姝俊鍙峰拰绌洪槦鍒楅€€閬跨瓑寰呫€?
+- `pyproject.toml` TOML 瑙ｆ瀽銆乣src/muse` compileall銆乣muse-worker --help` 楠岃瘉閫氳繃銆備竴娆?TOML 楠岃瘉鍙戠幇鍏ュ彛琛屾崲琛岀己澶憋紝宸蹭慨澶嶅苟閲嶆柊楠岃瘉閫氳繃銆?
+- 褰撳墠浠嶆湭鍚姩甯搁┗杩涚▼鎴栭厤缃?Windows 寮€鏈鸿嚜鍚紱灏氭湭鍔犲叆 running lease/宕╂簝鍥炴敹銆佸績璺炽€佷换鍔¤秴鏃?鍙栨秷鍜屾湇鍔″畨瑁呫€?
+
+## 自我改进系统第一阶段�026-11-02�
+- 鏂板 `src/muse/improvement.py`锛歋QLite 鎻愭搴撱€佺爺绌舵潵婧愮櫥璁般€佺姸鎬佸彉鏇翠簨浠跺璁′笌鎸佷箙璇诲彇銆?
+- 提案生命周期：proposed �researching �ready_for_review �approved �implemented；支�rejected、rolled_back�
+- 鏄庣‘瀹℃壒闂ㄦ锛氳嚦灏戜竴鏉＄爺绌舵潵婧愶紱鎵€鏈夋潵婧愯鍙瘉蹇呴』鏍囪 permissive/not_applicable锛屽畨鍏ㄥ鏌ュ繀椤?reviewed锛涘惁鍒欐嫆缁濇壒鍑嗐€?
+- `implemented` 鍙兘浠?`approved` 杩涘叆锛沗rolled_back` 鍙兘浠?`implemented` 杩涘叆銆傛ā鍧椾笉浼氳嚜鍔ㄤ笅杞姐€佹墽琛屻€佸畨瑁呮垨鎺ㄥ箍绗笁鏂逛唬鐮併€?
+- TDD锛氬厛娣诲姞 4 涓祴璇曪紝纭缂哄皯妯″潡鏃舵寜棰勬湡澶辫触锛涘疄鐜板悗淇浜嬩欢瀹¤瑕嗙洊锛? 涓柊娴嬭瘯閫氳繃銆?
+- 全量 unittest�0 项通过，退出码 0�
+- 鏂板 docs/SELF_IMPROVEMENT_RESEARCH.md锛氱爺绌?LangGraph 鎸佷箙 checkpoint/HITL銆丱penHands 鑷姩鍖栦笌鎵ц灞傚垎绂伙紝浠ュ強閫掑綊鑷垜鏀硅繘鐮旂┒涓殑鐙珛璇勪及鍣ㄩ闄┿€?
+- 鏂板 src/muse/improvement_cli.py 鑸?muse-improve 鍏ュ彛锛氬彲寤虹珛銆佸垪鍑恒€佹煡鐪嬫彁妗堬紝鐧昏鐮旂┒鏉ユ簮锛屾帹杩涚姸鎬佸強鎵ц瀹℃壒闂ㄦ銆?
+- 褰撳墠浠嶉渶寮€鍙戯細鑳藉姏缂哄彛鑷姩鍙戠幇銆佺嫭绔嬪绋?鍩哄噯娴嬭瘯銆侀殧绂绘矙绠便€佽繘搴︿簨浠?UI銆乄indows 鏈嶅姟鍜屽穿婧冩仮澶嶃€?
+- 静态验证：pyproject.toml TOML 解析、src/muse compileall、muse-improve --help 均通过�
+
+## 浠诲嫏绉熺磩鑸囧穿娼版仮寰╃涓€闅庢锛?026-11-02锛?
+- SQLite 浠诲嫏琛ㄦ柊澧?lease_owner銆乴ease_expires_at銆乭eartbeat_at銆乤ttempts 娆勪綅锛涜垔璩囨枡搴渻鑷嫊瑁滄瑒浣嶏紝鍘熸湁浠诲嫏涓嶆渻閬哄け銆?
+- claim_next() 浠?BEGIN IMMEDIATE 鍘熷瓙闋樺彇浠诲嫏銆佺櫥瑷?Worker 韬垎鍙婄绱勫埌鏈熸檪闁擄紝涓︾疮鍔犲槜瑭︽鏁搞€?
+- heartbeat() 鍙厑瑷辩洰鍓嶇绱勬寔鏈変汉寤堕暦绉熺磩锛沇orker 鍩疯闀蜂换鍕欐檪鏈冧互鐛ㄧ珛 SQLite 閫ｇ窔瀹氭湡绾岀銆?
+- recover_expired() 及領取時的過期檢查可將失�Worker 留下�running 任務重新排隊；舊 Worker 即使恢復，也不能以舊身分完成已被其他 Worker 接管的任務�
+- 宕╂桨绉熺磩鍥炴敹闋愯ō鏈€澶氬槜瑭?3 娆★紱閬斾笂闄愬緦妯欒 failed锛岄伩鍏嶆悕澹炰换鍕欑劇闄愬惊鐠般€備竴鑸?handler 涓诲嫊鍥炲牨 failed 涓嶆渻鑷嫊閲嶈│銆?
+- TDD 鏂板绉熺磩銆佸績璺炽€侀亷鏈熷洖鏀躲€侀噸瑭︿笂闄愩€佽垔 Worker fencing銆佽垔璩囨枡搴伔绉汇€侀暦浠诲嫏绾岀鍙婄媭鎱嬪揩鐓ф脯瑭︼紱浠诲嫏闅婂垪娓│ 11 闋呴€氶亷锛屽叏閲?unittest 48 闋呴€氶亷锛岄€€鍑虹⒓ 0銆?
+- 鏂板 TaskQueue.snapshot() 鑸?muse-worker --status锛氶’绀哄悇鐙€鎱嬩换鍕欐暩鍙婃湁闄愮殑娲诲嫊浠诲嫏鎽樿锛屼笉杓稿嚭浠诲嫏 payload锛岄伩鍏嶇媭鎱嬫瑕栨穿婕忎换鍕欏収瀹广€?
+- 鏈殠娈靛彧瀵︿綔鍙仮寰╀换鍕欏強鐙€鎱嬫瑕栧熀绀庯紱灏氭湭閮ㄧ讲 Windows 鏈嶅嫏/闁嬫鑷暉锛屼篃鏈绋?ChatGPT 灏嶈┍绲愭潫寰屾渻鎸佺簩閬嬩綔銆?
+- 新增 docs/CAPABILITY_BACKLOG.md：把常駐服務、progress events、能力缺口自動發現、獨立審稿、免�ProviderAdapter、開源研�沙箱�Muse 協作橋接拆成可驗收工作項目�
+
+## ProviderAdapter 第一階段�026-11-02�
+- 新增 src/muse/providers.py：ProviderDescriptor、ChatRequest、ChatResponse、ProviderAdapter Protocol �ProviderRegistry�
+- 新增 LMStudioAdapter 將現有本�LMStudioClient 包裝成統一介面；本�adapter 不要求雲端配額�
+- 闆茬 adapter 瑾跨敤蹇呴爤甯舵湁 provider_id 鐩哥銆佸厤璨诲堡宸茬⒑瑾嶄笖椤嶅害宸叉牳椹楃殑 ProviderBudget锛涢搴︿笉瓒?鏈煡鍗虫嫆绲曪紝涓﹁繑鍥炴墸闄ゆ湰娆¤珛姹傚緦鐨勯爯绠楀揩鐓с€傚皻鏈帴鍏ョ湡瀵﹂洸绔湇鍕欐垨鑷嫊璁€鍙栭搴︺€?
+- 新增 4 �provider contract / registry / local wrapper / cloud quota gate 測試；全�unittest 52 項通過，退出碼 0；compileall、TOML �Worker CLI help 通過�
+
+## 璺ㄦ渻瑭卞伐浣滃惊鐠拌垏閫插害浜嬩欢锛?026-11-02锛?
+- 新增 `docs/AUTONOMOUS_WORK_CYCLE.md`：規定每次新工作會話先讀本文件，再讀架構、實施計劃與能力 Backlog；按優先級恢復工作，並以 plan �TDD �implement �review �validate �record �update docs 閉環�
+- 鏂板 `src/muse/progress.py`锛歋QLite `ProgressEventStore` 鎸佷箙瑷橀寗 task/agent/research/test/review/system 浜嬩欢锛涘彧鎺ュ彈鍙楁帶浜嬩欢椤炲瀷鑸囨渶澶?500 瀛楁枃瀛楁憳瑕侊紝涓嶆帴鏀朵换鍕?payload銆?
+- 新增 `src/muse/progress_cli.py` �`muse-progress` 入口：可�category、subject、limit 查詢最新事件；預設與任務隊列共�`data/tasks/muse.sqlite3`�
+- 鏂板 4 闋呴€插害浜嬩欢娓│锛岃钃嬮噸闁嬫寔涔呭寲銆佹帓搴?绡╅伕/鏁搁噺闄愬埗鍙婅几鍏ラ倞鐣岋紱瀵﹂殯瀵叆涓︽煡瑭㈡湰杓?task/test 瀹屾垚浜嬩欢銆?
+- 娓呴櫎 `task_queue.py` 涓竴娈典笉鍙埌閬旂殑閲嶈绋嬪紡纰硷紝娌掓湁鏀硅畩闅婂垪琛岀偤銆?
+- 全量 unittest�6 項通過，退出碼 0；`src/muse` compileall、`pyproject.toml` TOML 解析、`muse-progress --help` �`muse-worker --help` 全部通過�
+- 灏氭湭鎶?Worker/鐮旂┒娴佺▼鑷嫊鎺ュ叆浜嬩欢搴紱灏氭湭瀵︿綔鑳藉姏缂哄彛鑷嫊鐧肩従銆佺崹绔嬪绋?Agent銆侀洸绔嵆鏅傚厤璨婚搴﹁畝鍙栨垨 Windows 甯搁鏈嶅嫏銆?
+- 涓嬩竴姝ワ細鎶?Worker 浠诲嫏鐢熷懡閫辨湡鎺ュ叆 ProgressEventStore锛屽啀浠ョ祼妲嬪寲澶辨晽纰?鑱氬悎鐙€鎱嬬敓鎴?capability proposals锛屾渶寰屽缓绔嬫彁妗堣€呬笉鍙嚜鎵圭殑鐛ㄧ珛瀵╃闁夌挵銆?
+
+## Worker 生命週期進度事件接入�026-11-02�
+- Worker 現在會在任務 claim 後記�`started`，等待人工批准時記錄 `waiting_approval`，執行結束時記錄 `completed` �`failed`�
+- 浜嬩欢鍙娇鐢?task ID 鍜屽浐瀹氭憳瑕侊紝涓嶅鍏ヤ换鍕欏悕绋便€乸ayload銆佺敤鎴跺収瀹规垨 handler exception 鍏у銆?
+- 閫插害瀵叆鎺?best-effort锛氫簨浠跺韩涓嶅彲鐢ㄦ檪涓嶉樆姝换鍕欏煼琛屾垨瀹屾垚锛涢€欎害浠ｈ〃浜嬩欢瀵叆鏁呴殰鐩墠涓嶆渻鑷嫊鍛婅锛屼箣寰岃鍔犵崹绔?telemetry-health 妾㈡煡銆?
+- 新增 Worker 整合測試，驗�lifecycle events 持久化及摘要不含任務名稱/payload；Worker �Scheduler 相關 7 項測試通過�
+- 全量 unittest�7 項通過；compileall、TOML parse、`muse-progress --help`、`muse-worker --help` 通過�
+- 涓嬩竴姝ワ細鐢辩祼妲嬪寲澶辨晽椤炲瀷銆佽仛鍚堜换鍕欑媭鎱嬪拰閲嶈淇妯欑堡鐢㈢敓 capability proposals锛涘姞鍏ユ彁妗堣€呬笉鍙嚜鎵圭殑鐛ㄧ珛瀵╃娴佺▼銆?
+- 鏂板 `docs/VISION.md`锛屽皣浣跨敤鑰呮彁鍑虹殑闀锋湡妲嬫兂淇濆瓨鐐?Muse 闋呯洰鎲茬珷锛氶暦鏈熻鎲躲€佽嚜涓昏鍔冦€佽嚜鎴戞鏌ャ€佹寔绾岀爺绌躲€佸 Agent銆佽兘鍔涚祫瑁濄€侀€忔槑閫插害鑸囨渶绲傛湰姗熷父椐愶紱鍚屾檪瑷橀寗鎴愭湰/瀹夊叏閭婄晫锛屼互鍙?ChatGPT 鑸?Muse 鐨勮韩浠藉崁鍒嗐€?
+
+## 本機自檢 Watchdog 第一階段�026-11-02�
+- 鏂板 `src/muse/watchdog.py` 鑸?`muse-watchdog` CLI锛涘柈娆℃鏌ユ湰姗熶换鍕欓殜鍒楃媭鎱嬨€乺unning 浠诲嫏绉熺磩鏄惁閬庢湡銆乹ueued/waiting_approval/failed 鏁搁噺鍙婃渶杩戦€插害浜嬩欢鏅傞枔銆?
+- 鍫卞憡涓嶈几鍑轰换鍕欐椤屻€乸ayload 鎴栫绱勬寔鏈変汉锛涚己灏戣硣鏂欏韩鏅傚彧鍥炲牨 `not_initialized`锛屼笉鏈冭嚜琛屽缓绔嬫獢妗堛€?
+- 檢查完成會在既有 SQLite ProgressEventStore 寫入一�`system/watchdog/completed` 事件；Watchdog 本身不會啟動/停止 Worker、不會重試任務或自動修復�
+- TDD锛氭柊澧?3 闋呮脯瑭︼紝瑕嗚搵鍋ュ悍闁掔疆銆侀亷鏈熺绱勫憡璀﹁垏鏁忔劅妯欓涓嶅娲┿€佽硣鏂欏韩涓嶅瓨鍦ㄦ檪涓嶅缓绔嬫獢妗堛€?
+
+- 已對本機 `data/tasks/muse.sqlite3` 實際執行一次自檢：status=healthy、worker_state=idle、queued/running/waiting_approval/failed 均為 0、expired_leases=0；成功寫入自檢事件�
+- **灏氭湭瀵︾従**锛歐orker/Runner 閫茬▼瀛樻椿鎺㈡脯銆佸伐鍏烽€ｇ窔鎺㈡脯銆佽嚜鍕曚慨寰╀换鍕欏強 Windows 甯搁鏈嶅嫏銆傛瘡灏忔檪鎺掔▼宸叉寜浣跨敤鑰呰姹傝ɑ鍐婏紝浣嗙洰鍓嶇偤 Interactive only锛堝彧鍦?Administrator 鐧诲叆鏅傞亱浣滐級锛涗笉浠ｈ〃鐧诲嚭銆佺潯鐪犳垨闂滄鏈熼枔浠嶆渻妾㈡煡銆?
+- Windows Task Scheduler 驗證：`\\MuseHourlyWatchdog` �Enabled，Repeat every 1 hour；手動觸發後 Last Result=0，進度庫新�`Self-check completed: status=healthy; worker=idle.`。查詢時下一次預定執行時間為 05:24�
+
+## 姣忓皬鏅傚伐浣滈噺浼扮畻鑸囧閲忚鍔冪涓€闅庢锛?026-11-02锛?
+- 鏂板 `src/muse/workload.py`锛氫互姣忓皬鏅?3600 绉掋€佷繚鐣?300 绉掕嚜妾㈡檪闁撶偤闋愯ō锛屾寜 priority 0鈥?00 鎺掑簭鍙婁及绠楃鏁搁€茶 first-fit packing锛涘ぇ浠诲嫏鏀句笉鍏ユ檪娈垫渻寤跺緦锛屼絾浠嶆渻鍢楄│瀹夋帓杓冪煭鐨勪綆鍎厛绱氬伐浣溿€?
+- `TaskQueue.enqueue()` 鏂板 `priority` 鑸?`estimated_seconds`锛涢爯瑷?priority=50銆佷及绠?900 绉掋€傝垔 SQLite 璩囨枡搴嚜鍕曢伔绉绘柊澧炴瑒浣嶏紱`claim_next()` 鏀圭偤鍎厛闋樺彇楂樺劒鍏堢礆浠诲嫏銆?
+- 新增 `queued_work_items()`，只輸出任務 ID、優先級和估算秒數，不讀取或輸出標題/payload�
+- 鏂板 `muse-plan-hour` CLI锛涙瘡灏忔檪 Watchdog 鐝惧湪鏈冮檮甯跺閲忚鍔冨強 `balanced/underfilled/no_fit` 鐙€鎱嬶紝涓﹀皣瀹归噺鐙€鎱嬪鍏ヨ嚜妾簨浠躲€?
+- TDD 新增 7 項容量規�隊列測試�1 �Watchdog 容量測試；全�unittest **67 項通過**，TOML parse、compileall、`muse-plan-hour` �`muse-watchdog` CLI 實跑通過�
+- 姝ｅ紡鏈闅婂垪妾㈡煡绲愭灉锛歲ueued=0锛屾晠鐩墠 workload 鐐?`underfilled`锛屽彲鐢ㄥ伐浣滄檪闁?3300 绉掋€佸凡瀹夋帓 0 绉掋€傞€欒瓑鏄庣従鏅傛渶澶х己鍙ｅ敂淇傛帓绋嬮牷鐜囷紝鑰屼總灏氭湭鏈夎冻澶犲彲鍩疯鐨勫畨鍏ㄥ伐浣滅敘鐢熷櫒/handler銆?
+- **鏈畬鎴?*锛氭寜 Backlog 鑷嫊鐢㈢敓鏈夊闅?handler 鐨勫伐浣溿€佸緸姝峰彶鍩疯鏅傞枔瀛哥繏浼扮畻銆佸煼琛屾檪闄?鍗斾綔鍙栨秷銆佺爺绌跺伐鍏疯嚜鍕曞寲鍙婃寔绾屽父椐?Worker銆備及绠楀彧淇傛帓绋嬩緷鎿氾紝鍞斾總寮峰埗 timeout锛涙湭鐭ヨ€楁檪浠诲嫏涓嶅彲瀹ｇū涓€瀹氫竴灏忔檪鍏у畬鎴愩€?
+
+## 姣忓崐灏忔檪鍫卞憡鑸囨帓绋嬬涓€闅庢锛?026-11-02锛?
+- 鏂板 `src/muse/reporting.py`锛氭瘡娆″彲鐢㈢敓涓€浠芥湰姗?Markdown 閫插害鍫卞憡锛屾兜钃嬫渶杩?30 鍒嗛悩浜嬩欢椤炲垾绲辫▓銆侀殜鍒楀仴搴枫€?0 鍒嗛悩宸ヤ綔瀹归噺銆佹渶鏂?`docs/PROGRESS.md` 閫插睍鎽樿鍙?Backlog 绗竴鍊嬫湭瀹屾垚鑳藉姏闋呫€?
+- 鍫卞憡鍙畝鍙栭爡鐩€插害鏂囦欢鍙婄祼妲嬪寲浜嬩欢椤炲垾/鐙€鎱嬶紝涓嶈几鍑轰换鍕欐椤屻€乸ayload銆佷簨浠舵憳瑕併€佺浜虹瓎瑷樻垨鎲戣瓑锛涚己灏戜换鍕欒硣鏂欏韩鏅備笉鏈冭嚜琛屽缓绔嬭硣鏂欏韩銆?
+- `muse-watchdog` 新增 `--report-dir` / `--window-minutes`；`scripts/muse-watchdog.cmd` 現在會將報告寫入 `reports/half-hourly/`�
+- 宸插皣鏃㈡湁 Windows Task Scheduler `\\MuseHourlyWatchdog` 寰炴瘡 60 鍒嗛悩鏀圭偤姣?30 鍒嗛悩锛涗繚鐣欏師鏈?InteractiveToken銆佸煼琛屽懡浠ゅ強闆绘簮瑷畾銆傚闅涙煡瑭㈢⒑瑾?Repeat Every 0 灏忔檪 30 鍒嗐€丯ext Run Time 04:54銆丩ast Result=0锛涙墜鍕曡Ц鐧间害鎴愬姛鐢㈢敓 Markdown 鍫卞憡銆?
+- 鍫卞憡妾斿闅涚敘鐢熸柤 `<MUSE_ROOT>\\reports\\half-hourly\\`銆傞€欐槸鏈鍫卞憡锛屼笉鏈冧富鍕曞悜 ChatGPT 灏嶈┍鎺ㄩ€佽▕鎭紱鐩墠鎺掔▼鍙湪 Administrator 鐧诲叆鏅傚煼琛岋紝鐫＄湢/闂滄鏈熼枔涓嶆渻鍩疯銆?
+- TDD锛氬牨鍛婅硣鏂欍€?0 鍒嗛悩瀹归噺銆佽垔浜嬩欢鎺掗櫎銆侀毐绉佹瑒浣嶆帓闄ゃ€侀爡鐩€插害/涓嬩竴鍊?Backlog 鎽樿銆佺己灏戣硣鏂欏韩鑸?Watchdog 鏁村悎鍧囨湁娓│锛涘叏閲忔脯瑭﹀緟鏈吉鏈€寰岄璀夈€?
+- 鏈浠诲嫏闅婂垪浠嶇偤 queued=0銆乺unning=0锛涘洜姝ゅ崐灏忔檪鍫卞憡/妾㈡煡宸插彲鑷嫊閬嬭锛屼絾鐪熸鑷嫊鐢㈢敓 coding/research 宸ヤ綔鍙婂父椐?Worker 灏氭湭瀹屾垚銆備笉鍙皣瀹氭檪鑷瑾ょū鐐?24 灏忔檪鑷富鐮旂櫦銆?
+
+## 自然語言能力路由第一階段�026-11-02�
+- 鏂板 `src/muse/intent.py`锛氬皣甯歌绮佃獮/绻侀珨涓枃/鑻辨枃璜嬫眰淇濆畧鍒嗛鐐哄奖鐗囥€侀煶瑷娿€佸湒鐗囥€佸牨鍛娿€佹枃妗堛€佺恫绔欍€佺▼寮忓強鐮旂┒浠诲嫏锛涙湭鐭ヨ珛姹備笉浜傜寽銆?
+- 鏂板 `src/muse/intent_cli.py` 鑸?`muse-intent`锛氫竴姊濊嚜鐒惰獮瑷€璜嬫眰鍙敘鐢熺祼妲嬪寲鍩疯瑷堝妰锛岄’绀哄伐鍏枫€佹椹熴€佽兘鍔涚己鍙ｅ強瀵╂壒瑕佹眰锛涚洰鍓嶅彧鐢㈢敓瑷堝妰锛?*涓嶆渻鑷嫊鍩疯**銆?
+- 宸叉暣鍚?`muse-media` 鐨?FFmpeg 宸ュ叿鐩ら粸浣滃奖鐗囪矾鐢变緷鎿氾紱鏈⒑瑾嶅畨瑁濈殑宸ュ叿鏈冩瑷?missing/unverified銆傚皪澶栫櫦閫併€佺櫦甯冦€佷粯娆俱€佸埅闄ょ瓑璜嬫眰鏈冭姹傚鎵广€?
+- TDD：新�5 項路�安全測試；全�unittest 95 項通過；`muse-intent` CLI 以「幫我將呢批素材剪成一條宣傳片」實際輸�FFmpeg 計劃成功；TOML 解析通過�
+- 已寫入本�ProgressEventStore：router completed、full test suite completed�
+
+## 統一能力登記中心第一階段�026-11-02�
+- 新增 `src/muse/capabilities.py`：SQLite 持久化能力登記中心，保存 capability ID、領域、名稱、描述、本�executable、功能清單、requirements、trust、license、status、version、metadata 及更新時間�
+- 鐙€鎱嬫帯鏄庣⒑鏋氳垑锛歳eady / missing / unverified / disabled / needs_approval锛涙湭椹楄瓑鑳藉姏涓嶆渻琚瑷?ready銆傜櫥瑷樺彧淇濆瓨 metadata锛屼笉鏈冨煼琛屽伐鍏枫€?
+- `sync_media_capabilities()` 鍙悓姝?`muse-media` 宸插闅涚洡榛炲埌鐨勬湰姗熷伐鍏凤紱瀵﹂殯鐧昏 8 鍊嬪伐鍏凤紝鏈笅杓夋垨瀹夎浠讳綍鍏у銆?
+- `muse-intent` 宸叉敼鐐烘煡瑭㈡寔涔呭寲 Capability Registry锛涘奖鐗囧壀杓瓑浠诲嫏鍙湁鍦ㄦ壘鍒?ready 鐨勫皪鎳夊姛鑳芥檪鎵嶆渻璺敱鍒板伐鍏凤紝绌虹櫥瑷樺韩涓嶆渻鐚滄脯宸ュ叿瀛樺湪銆?
+- 新增 `muse-capabilities` CLI，可同步及按 domain/status 檢視登記；支�`--no-sync` 純讀取�
+- TDD：先新增測試並確認缺�registry API 時失敗，再實作；新增 4 �registry 測試�2 �intent-registry 整合測試�
+- 椹楄瓑锛氱暥鏅傚叏閲?unittest 101 闋呴€氶亷锛沗src/muse` compileall銆乣pyproject.toml` TOML parse 閫氶亷锛沬ntent CLI + capability CLI 浣跨敤鑷ㄦ檪 SQLite 璩囨枡搴璺戞垚鍔熴€?
+
+## FFmpeg Tool Adapter 第一階段�026-11-02�
+- 新增 `src/muse/adapters.py`：定�`ToolAdapter` 生命週期協議，包�validate / preview / execute / cancel / verify / collect_artifacts�
+- 新增 `FFmpegTranscodeAdapter`：由 ready �`media.ffmpeg` registry 記錄建立；必須有 executable �`video_transcode` 能力，並只使用登記的 AMD AMF encoder 清單�
+- Preview 鍙缓绔嬪懡浠わ紝涓嶆渻鍟熷嫊绋嬪簭锛沞xecute 闋愯ō鎷掔禃锛屽彧鏈夋槑纰?`approved=True` 鎵嶄互 literal argv銆乣shell=False` 鍟熷嫊锛汧Fmpeg 浣跨敤 `-n` 闃茶瀵紝妯欐簴杓稿嚭/閷灏庡悜 DEVNULL 閬垮厤闀蜂换鍕欑閬撳婊裤€?
+- 支援 job ID、等待、取消（terminate，必要時 kill）、非空輸出檔驗證�artifact 收集；未登記/�ready/未知 adapter fail-closed�
+- 新增 `src/muse/adapter_handlers.py`：將 FFmpeg adapter 包裝�`ffmpeg_transcode` TaskQueue handler；Worker 會再次檢�`_approved=True`，等待超時會取消子程序，輸出未通過驗證會使任務 failed�
+- `muse-worker` 鏂板 `--enable-media` / `--capability-db`锛涘暉鐢ㄥ緦鎵嶈級鍏?registry adapter锛屼甫灏?`ffmpeg_transcode` 瑷偤 approval-required銆傞爯瑷?Worker 琛岀偤涓嶈畩锛涚劇闅婂垪浠诲嫏鏅備笉鏈冨暉鍕曚换浣曞伐鍏枫€?
+- 新增 `enqueue_ffmpeg_task()` �`muse-task enqueue-transcode`：先�adapter �dry-run validate/preview，再建立未批准的 TaskQueue 任務；不會啟�FFmpeg。後續由 Worker 轉入 waiting_approval，使�`muse-task approve` 明確批准，再�Worker 執行�
+- FFmpeg 璺ㄩ牁鍩熻兘鍔涚従鍦ㄦ椤炵偤 `media`锛岄伩鍏嶅悓鏅傛湁闊宠▕/褰辩墖鍔熻兘鏅傝閷姝搁鎴愬柈涓€闋樺煙銆?
+- TDD：先新增 adapter lifecycle/factory、Worker handler/approval/timeout、CLI 啟用�plan-to-queue 測試，再實作；新�Adapter 8 項、handler 4 項、Worker CLI 1 項、task CLI 1 項測試�
+- 最新驗證：全量 unittest **115 項通過**；`src/muse` compileall �`pyproject.toml` TOML parse 通過。CLI enqueue 使用臨時資料庫實跑；真實 registry adapter dry-run 成功；Adapter 執行流程�fake process 驗證�*尚未對真實媒體檔執行轉碼**�
+- 涓嬩竴姝ワ細瑁滃厖 Worker 閲嶅暉寰岀殑瀛愮▼搴?浠诲嫏涓€鑷存€ц垏瀹夊叏鍙栨秷锛屽啀鍋氱湡瀵﹀皬鍨嬫脯瑭︾礌鏉愮殑瀵╂壒寮忚綁纰硷紱涔嬪緦鎶?ChatGPT structured plan 鎺ュ叆鏈瀹夊叏姗嬫帴銆?
+
+## 任務安全取消�026-11-02�
+- `TaskQueue.cancel()` �SQLite `BEGIN IMMEDIATE` 原子取消 queued �waiting_approval 任務，並保存操作者、時間及可選原因�
+- 鍙栨秷寰屾渻娓呴櫎绉熺磩娆勪綅锛屼换鍕欎笉鏈冨啀琚?Worker 闋樺彇锛涢噸瑜囧彇娑堛€佹湭鐭ヤ换鍕欏強 running/terminal 浠诲嫏鍧囨渻 fail-closed銆?
+- 鏂板 `muse-task cancel TASK_ID --by USER [--reason TEXT]` CLI锛涗笉鏈冨槜瑭﹀挤鍒剁祩姝㈡鍦ㄥ煼琛岀殑 handler锛岄伩鍏嶉€犳垚澶栭儴鍓綔鐢ㄦ垨鐙€鎱嬩笉涓€鑷淬€?
+- TDD 鍏堟柊澧?5 闋呮脯瑭︿甫纰鸿獚鎸夐爯鏈熷け鏁楋紝鍐嶅浣滐紱浠诲嫏闅婂垪/CLI 18 闋呮脯瑭﹂€氶亷銆?
+- 最新全量驗證：`py -3.14 -m unittest discover -s tests -v` **120 項通過**；`compileall` �`muse.task_cli --help` 通過�
+
+## 任務隊列 CLI 檢視�026-11-02�
+- 新增 `muse-task list [--limit N]`，輸出隊列各狀態數量及有限活動任務摘要，方便人工檢�queued/running/waiting_approval�
+- 檢視沿用 `TaskQueue.snapshot()`，不輸出 payload，並保留 1�00 項上限�
+- TDD：新�CLI 測試，先確認 `list` 子命令缺失時失敗，再實作；CLI 測試 4 項通過。全量測試待本輪最終驗證�
+- 最終全量驗證：`py -3.14 -m unittest discover -s tests -v` **121 項通過**；`compileall` �`muse-task --help` 通過�
+
+## 闈炲箓绛変换鍕欑殑宕╂桨鎭㈠京闁€鎺э紙2026-11-02锛?
+- TaskQueue 新增 recovery_policy：retry（預設）�manual；舊 SQLite 資料庫會自動遷移�
+- 鏂板娆勪綅鏅傛渻鍥炲～鑸婃湁 ffmpeg_transcode 浠诲嫏鐐?manual锛岄伩鍏嶈垔浠诲嫏鍦?Worker 绉熺磩閬庢湡寰岃嚜鍕曢噸瑜囧煼琛屻€?
+- manual 浠诲嫏绉熺磩閬庢湡寰岃綁鍏?waiting_approval锛屾竻闄よ垔 _approved / _approval锛屼甫淇濆瓨 _recovery 鍘熷洜銆佸墠涓€ Worker 鑸囨鏌ユ檪闁擄紱蹇呴爤浜哄伐妾㈡煡涓﹂噸鏂版壒鍑嗐€?
+- enqueue_ffmpeg_task() 鐝惧湪鏄庣⒑浣跨敤 recovery_policy=manual锛涗竴鑸换鍕欎繚鐣欐棦鏈夎嚜鍕曠绱勬仮寰╁強鏈€澶?3 娆″穿娼板洖鏀朵笂闄愩€?
+- TDD 鏂板 4 闋呮脯瑭︼紝瑕嗚搵鎵嬪嫊鎭㈠京銆乧laim 鏅傛仮寰┿€佺瓥鐣ラ璀夊強鑸婅硣鏂欏韩 FFmpeg 浠诲嫏鍥炲～锛涚浉闂滈殜鍒?Adapter/CLI/瀹归噺娓│ 33 闋呴€氶亷銆傚叏閲忛璀夊緟鏈吉鏈€寰屽煼琛屻€?
+- 最終全量驗證：`py -3.14 -m unittest discover -s tests -v` **125 項通過**；`compileall` �`muse-task --help` 通過�
+
+## Worker 常駐程序心跳�Watchdog 存活檢查�026-11-02�
+- ProgressEventStore 新增 worker_runtime 表及 register/heartbeat/stop/list API，保�Worker ID、PID、啟動時間、最後心跳與停止狀態；不記錄命令列或任�payload�
+- run_forever 鍟熷嫊鏅傝ɑ鍐?Worker锛岃儗鏅績璺冲煼琛岀窉姣?10 绉掔簩鍫憋紱姝ｅ父鍋滄鏅傛瑷?stopped銆?
+- Watchdog 椤嶅妾㈡煡 45 绉掑績璺抽杸妾伙紝鍥炲牨 active/stale Worker锛涚櫦鐝?stale heartbeat 鏈冩彁鍗囧仴搴风媭鎱嬬偤 warning銆?
+- SQLite 閫ｇ窔鍏堟鏌?journal_mode锛屽彧鏈夐潪 WAL 鎵嶅垏鎻涳紝涓﹁ō瀹?busy_timeout锛岄伩鍏嶅鍩疯绶掑弽瑕嗗垏鎻?WAL 閫犳垚閹栬绐併€?
+- TDD 瑕嗚搵 runtime 瑷诲唺/蹇冭烦/閬庢湡鍋垫脯銆乄orker 姝ｅ父鍋滄銆乄atchdog 娲昏簫鑸?stale 鍫卞憡锛涚浉闂?21 闋呮脯瑭﹂€氶亷銆?
+- 最新全�unittest�*129 項通過**；本輪全量測試成功�
+
+## Worker 常駐循環錯誤恢復�026-11-02�
+- `run_forever` 鐝惧湪鏈冩崟鎹夊柈娆¤吉瑭?浠诲嫏鍩疯鏈熼枔鍢呮毇鏅傛€т緥澶栵紝瑷橀寗涓嶅惈 payload 鍢?system/failed 浜嬩欢锛屼甫浠ユ湁涓婇檺鍢呮寚鏁搁€€閬跨辜绾岃吉瑭€?
+- 鎴愬姛瀹屾垚涓嬩竴娆¤吉瑭㈠緦鏈冮噸缃€ｇ簩閷閫€閬胯▓鏁革紱杩斿洖绲辫▓淇濈暀鏈绋嬪簭鐢熷懡閫辨湡鍏у槄绱▓閷鏁搞€?
+- 新增 `max_error_backoff_seconds` 參數並驗證必須大於零；停止事件仍可中斷退避等待，finally 一定停止心跳並註銷 Worker�
+- 鏂板娓│妯℃摤绗竴娆¤吉瑭㈢櫦鐢熸毇鏅傛€?OSError銆佺浜屾鎭㈠京锛涢璀夐噸瑭︺€侀尟瑾ゅ瑷堝強 Worker 姝ｅ父瑷婚姺銆?
+- 最新全量驗證：`py -3.11 -m unittest discover -s tests -q` **132 項通過**；`compileall -q src/muse` 通過�
+
+## 可續接開發提示（2026-11-02�
+- 新增 `muse-resume` CLI；預設讀�`docs/PROGRESS.md` 最新內容及 `docs/ARCHITECTURE.md`，產�`data/handoff/continue_prompt.md`�
+- 鎻愮ず瑭炶姹備笅涓€鍊?Agent 鍏堟牳灏嶇湡瀵﹀伐浣滃崁鑸囨脯瑭︼紝鍐嶉伕鏈€灏忔湭瀹屾垚浠诲嫏銆佸浣溿€佹脯瑭︺€佹洿鏂?checkpoint锛涗害閲嶇敵 D: 瀹夎鍋忓ソ鍙?OS/鐮村鎬ф搷浣滃鎵归倞鐣屻€?
+- 鏀彺 `--stdout`銆佽嚜瑷備締婧?杓稿嚭璺緫鍙婂収瀹规埅灏撅紱鍘熷瓙鏇挎彌杓稿嚭妾旓紝閬垮厤鐣欎笅鍗婁唤浜ゆ帴鎻愮ず銆?
+- 鍛㈠€嬪姛鑳借В姹鸿法鍥炲悎瑷樻喍浜ゆ帴锛屼絾鍞旀渻鑷鍚?ChatGPT UI 鐧艰▕鎭紱鑷嫊閫侀仈浠嶉渶鏄庣⒑鍢?API 鎴栧彈鎺х€忚鍣ㄩ€氶亾銆?
+- Worker 鏆檪鎬ч尟瑾ゅ凡瑁滀笂 `stop.wait(delay)` 閫€閬跨瓑寰咃紱Worker 鑸?handoff 鐩搁棞 11 闋呮脯瑭﹂€氶亷銆?
+- 後續全量驗證：`py -3.11 -m unittest discover -s tests -q` **135 項通過**；`py -3.11 -m compileall -q src/muse` 通過；`py -3.11 -m muse.handoff --help` 及實際產�`data/handoff/continue_prompt.md` 通過�
+
+## Muse 鑷仼鎳夐枓缃洠娓紙2026-11-02锛?
+- 新增 `src/muse/idle_watch.py` �`muse-idle-watch` CLI�
+- 鐩ｆ脯鍣ㄥ彧鍒嗘瀽 task/agent/research/test/review 椤為€插害浜嬩欢锛屾帓闄よ嚜韬?system heartbeat/watchdog 浜嬩欢锛岄伩鍏嶈嚜鎴戞椿鍕曟帺钃嬬湡姝ｉ枓缃€?
+- 浠ユ渶杩戞渶澶?12 鍊嬫湁鏁堥€插害鏅傞枔鎴崇殑浜嬩欢闁撻殧涓綅鏁?脳 1.5 浼扮畻闁掔疆闁€妾伙紝涓﹂檺鍒舵柤 5鈥?0 鍒嗛悩锛涗簨浠朵笉瓒虫檪闋愯ō 15 鍒嗛悩銆?
+- 闁掔疆閬旈杸妾诲緦鐢㈢敓璺ㄥ洖鍚堢簩鎺ユ彁绀猴紱浣跨敤杓稿嚭妾斾慨鏀规檪闁撳仛 30 鍒嗛悩鍐峰嵒锛岄伩鍏嶆瘡娆¤吉瑭㈤噸瑜囧妾斻€?
+- 鏀彺鍠妾㈡煡鍙婃湰姗?loop 妯″紡锛涢爯瑷瘡 60 绉掓鏌ャ€傚皻鏈ɑ鍐?Windows Task Scheduler 鎴栧畨瑁濆父椐愭湇鍕欍€?
+- 鏄庣⒑闄愬埗锛氬彧閲忓害 Muse 鏈閫插害锛岀劇娉曟帹绠?ChatGPT 鐪熷鍥炲悎鍋滄闁撻殧锛屼害涓嶆渻鑷嫊鍚?ChatGPT UI 鐧奸€佽▕鎭€?
+- 鏂板 5 闋呮脯瑭︼紝瑕嗚搵闁€妾讳及绠?涓婁笅闄愩€佺劇姝峰彶浜嬩欢銆佺己灏戣硣鏂欏韩鏅備笉寤虹珛妾旀銆佹椿鍕曟湡闁撲笉鐢㈢敓鎻愮ず銆侀枓缃敘鐢熸彁绀哄強鍐峰嵒鍘婚噸銆?
+- 最新全量驗證：`py -3.11 -m unittest discover -s tests -q` **140 項通過**；`compileall -q src/muse`、TOML 解析�`muse.idle_watch --help` 通過�
+
+## 自主下一步規劃器第一階段�026-11-02�
+- 新增 `src/muse/autonomy.py` �`muse-autonomy` CLI：從能力 Backlog 及脫敏隊列摘要組成規劃上下文，呼叫本�LM Studio，要求只提出一項具驗收條件的下一步�
+- 妯″瀷杓稿嚭蹇呴爤閫氶亷鍤存牸 JSON schema銆佸嫊浣滈鍒ャ€佸劒鍏堢礆鍙婅€楁檪椹楄瓑锛涙湭鐭ュ嫊浣滈鍒ユ垨鏍煎紡閷鏈?fail-closed銆?
+- 新增 `AutonomyPlanStore`：SQLite 持久保存提案，以內容指紋去重；所有提案預�proposed/approval_required�*不會自動入隊或執�*�
+- 新增 `--loop --interval-seconds 1800` 前台循環，每 30 分鐘重新規劃；支�Ctrl+C，單次循環錯誤不會令整�loop 崩潰。未註冊 Windows 排程或服務�
+- 鏂板 7 闋呮脯瑭︼紝瑕嗚搵 schema銆佹嫆绲曟湭鐭ュ嫊浣溿€佸幓閲嶃€佺己灏戣几鍏ヤ笉寤虹珛璩囨枡搴€佹彁妗堜笉鏈冨叆闅娿€乴oop 閷闅旈洟鍙婂仠姝€?
+- 最新全量驗證：`py -3.11 -m unittest discover -s tests -q` **147 項通過**；`compileall -q src/muse`、TOML 解析�`muse.autonomy --help` 通過�
+- 未完成：未核實本�LM Studio 是否正在運行，故未聲稱真實模型已產生提案；亦未建�Web Search/網頁閱讀器、Routine 管理、批准後派工閉環或背景常駐啟動�
+
+## 鍞畝缍蹭笂鎼滃皨鑸囩爺绌剁瓎瑷樼涓€闅庢锛?026-11-02锛?
+- 新增 `src/muse/research.py`：`SearxngSearchAdapter` 透過使用者明確配置的 SearXNG JSON endpoint 執行唯讀搜尋；不內置未知第三方服務、不要求新增套件�
+- 鎼滃皨杓稿叆闄愬埗 1鈥?00 瀛椼€佺祼鏋滄渶澶?20 闋呫€佸洖鎳夋渶澶?2 MB銆佽珛姹傛湁 timeout锛涘彧淇濈暀 HTTP(S)銆佺劇 embedded credentials 涓旀湁妯欓鐨勭祼鏋滐紝闄愬埗妯欓/鎽樿/寮曟搸/鏃ユ湡娆勪綅闀峰害銆?
+- 新增 `ResearchNotebook`：SQLite 保存搜尋 query、時間戳、標題、URL、摘要、搜尋引擎及發布日期；`muse-research` 可透過 `--endpoint` �`MUSE_SEARXNG_URL` 配置�
+- 鎼滃皨绲愭灉涓€寰嬭鐐轰笉鍙俊璩囨枡锛涚洰鍓嶅彧淇濆瓨鎼滃皨绲愭灉鎽樿锛屼笉鏈冭嚜鍕曢枊鍟熺祼鏋滈爜銆佷笅杓夐檮浠躲€佸煼琛岀▼寮忕⒓鎴栧偝閫佺浜鸿硣鏂欍€?
+- 新增 4 項測試，覆蓋 URL 過濾、endpoint/query 邊界、錯�JSON fail-closed �SQLite 持久化�
+- 最新全量驗證：`py -3.11 -m unittest discover -s tests -q` **151 項通過**；`compileall -q src/muse`、TOML 解析�`muse.research --help` 通過�
+- 鏈畬鎴愶細鏈厤缃闅?SearXNG endpoint锛屽洜姝ゆ湭瀹ｇū宸插畬鎴愮湡瀵︾恫涓婃悳灏嬶紱灏氭瑺缍查爜姝ｆ枃闁辫畝銆佷締婧愬彲淇″害/鏃ユ湡浜ゅ弶鏍稿銆佺爺绌跺牨鍛娿€佸畾鏅傜洠瀵熷強 Planner 鑷嫊瑾跨敤鐮旂┒宸ュ叿銆?
+
+## 持久�Routine Scheduler 第一階段�026-11-02�
+- 新增 `src/muse/routines.py` �`muse-routines` CLI：SQLite 保存 routine 名稱、類型、間隔、payload、啟用狀態、下次執行時間及最近結果�
+- `claim_due()` 使用 `BEGIN IMMEDIATE` �lease 防止多個前�Runner 同時領取同一個到�routine；執行完成後記錄 succeeded/failed 並排定下一次執行�
+- 提供 `add/list/enable/disable` 及前�`--loop`；只執行明確註冊 handler，現時只註冊 `autonomy_plan`，該 handler 只產生待人工批准提案�
+- 修正停止事件處理：`stop.wait()` 返回 true 時立即退�loop；停�routine 不會清除正在執行�lease，避免重新啟用後重複 claim�
+- 新增 5 項測試，覆蓋持久化、claim、防重複執行、handler 路由、停�啟用�loop 停止�
+- 最新全量驗證：`py -3.11 -m unittest discover -s tests -q` **156 項通過**；`compileall -q src/muse`、TOML 解析、`muse.routines --help`、`muse.autonomy --help`、`muse.research --help` 通過�
+- 未完成：Routine loop 目前只在前台運行，未註冊 Windows 排程/服務；沒有手機通知；SearXNG endpoint 未配置、本�LM Studio 1234 port 未開，因此未聲稱真實模型規劃或真實網上搜尋已執行�
+
+## 鑷富瑕忓妰鎵瑰噯鑸囦换鍕欐淳鐧奸枆鐠帮紙2026-11-02锛?
+- `AutonomyPlanStore` 鏂板 approve/reject锛氫繚瀛樺鏍哥媭鎱嬶紝鎷掔禃鐨勬彁妗堜笉鑳芥壒鍑嗭紝宸叉壒鍑嗘彁妗堜笉鑳藉啀鎷掔禃銆?
+- `TaskQueue.enqueue()` 新增可選 `idempotency_key`，並為舊資料庫遷移建立唯一索引；重試同一批准流程會取回原任務，不會重複派工�
+- 鎵瑰噯鎻愭鏈冨缓绔?`approved_plan_intake` 浠诲嫏涓︿繚瀛?approver/time锛沇orker handler 鍐嶉璀夋壒鍑嗚閷勶紝鍙敘鐢熷浐瀹氱洰閷勪笅鐨?JSON 宸ヤ綔鍖咃紝涓嶅煼琛屾ā鍨嬭几鍑虹殑鍛戒护銆?
+- 宸ヤ綔鍖呮槑纰烘瑷樺閮ㄦ搷浣溿€佸畨瑁濄€佺郴绲辨湇鍕欍€佷粯娆俱€佺櫦甯冨強绉佷汉璩囨枡鎶湶浠嶉渶鐛ㄧ珛鑳藉姏鑸囧鎵广€?
+- `muse-autonomy` 新增 `--approve PLAN_ID`、`--reject PLAN_ID`、`--reviewed-by`、`--reason`；README 已補上操作指令�
+- 新增批准去重、拒絕後不可批准、工作包產生、未批准拒絕及隊�idempotency 測試；最新全量驗證：`py -3.11 -m compileall -q src/muse tests` 通過，`py -3.11 -m unittest discover -s tests -q` **161 項通過**�
+- 額外以臨�SQLite 資料庫完�approval �idempotent task enqueue �Worker claim/execute �JSON work packet readback 的端到端 smoke test，輸�`APPROVAL_TO_WORKER_E2E_OK`�
+- 鏈吉鏈暉鍕曞父椐愭湇鍕欙紝鏈懠鍙湡瀵?LM Studio / SearXNG锛涙壒鍑嗗緦鐩墠鍙渻寤虹珛宸ヤ綔鍖咃紝灏氭湭瀵︾従瀹夊叏娌欑鍏х殑鑷嫊绋嬪紡纰间慨鏀?鐮旂┒鍩疯銆?
+
+## 自適應閒置監測時間戳修正�026-11-02�
+- 淇 `check_idle()` 浠?ISO 瀛椾覆鎺掑簭璺ㄦ檪鍗€鏅傞枔鎴崇殑鍟忛锛涚従鍦ㄦ渻鍏堣В鏋愪甫姝ｈ鍖?UTC锛屽啀閬稿嚭鐪熸鏅傞枔涓婃渶鏂扮殑鏈夋晥閫插害浜嬩欢銆?
+- 新增混合 UTC offset 的回歸測試；全量 unittest **162 項通過**，`compileall -q src/muse tests` 通過�
+
+## 本地長期記憶接入對話核心�026-11-02�
+- 鏍稿皪鐝炬湁 MemoryStore 宸叉敮鎻?SQLite 鎸佷箙鍖栥€佷締婧?鏅傞枔鎴?缃俊搴︺€佷慨瑷傛鍙层€佽粺鍒櫎鍙?JSON 鍖嚭锛涙湰闅庢娌掓湁閲嶅缓璩囨枡搴垨瀵叆浣跨敤鑰呮寮忚鎲惰硣鏂欍€?
+- MemoryStore.search() 鏀圭偤閮ㄥ垎瑭炲尮閰嶅強鍛戒腑鏁告帓搴忥紱涓枃/CJK 鏌ヨ浣跨敤闆欏瓧瑭烇紝鏀瑰杽鑷劧瑾炲彞妾㈢储鍙洖锛屽悓鏅備繚鐣?project 绡╅伕鍙婄祼鏋滀笂闄愩€?
+- MuseAssistant 新增可選 MemoryProvider：只把匹配到的使用者已保存記憶作為本輪臨時 system context，明確標示為上下文而非指令，並提示可能過時/不完整�
+- 妾㈢储鍒扮殑瑷樻喍涓嶆渻瀵叆 ConversationStore 灏嶈┍ checkpoint锛涙ā鍨嬪け鏁椾粛涓嶆渻瑕嗚搵鏃㈡湁灏嶈┍姝峰彶銆?
+- muse.chat_cli 在本地記憶資料庫已存在時自動讀取；新增 --memory-db 自訂路徑�--no-memory 單輪停用選項。沒有既有記憶資料庫時不會為檢索而自動建立空資料庫�
+- TDD 新增部分詞排序、中文雙字詞、Assistant 臨時記憶上下文及 CLI 整合測試；先觀察預期失敗，再實作及修正回歸�
+- 驗證：相�Memory/Assistant/Chat CLI 14 項測試通過；全�unittest 166 項通過；compileall、pyproject.toml TOML 解析、muse.chat_cli --help �muse.memory_cli --help 通過�
+- 未執行真�LM Studio 推理，未啟動/安裝 Windows 常駐服務，未新增或上傳任何個人記憶。下一步：設計自動記憶提煉的明確同�審核流程，以及過�衝突記憶治理�
+
+## Memory 管理 CLI 第一階段�026-11-02�
+- 新增 MemoryStore.list_memories()，支援列出有效記憶、按 project 篩選�1�00 結果上限�
+- muse-memory 新增 list、revise、delete；delete 採軟刪除並保留歷史，revise 保存修訂版本及來�置信度變更�
+- TDD 新增 3 �CLI 測試，覆�project 篩選列出、修訂歷史及軟刪�readback；先確認�CLI 拒絕新命令，再實作�
+- 驗證：Memory/Memory CLI 12 項測試通過；全�unittest **169 項通過**；compileall、TOML parse、muse-memory --help 通過�
+- 灏氭湭瀵︿綔鑷嫊瑷樻喍鎻愮厜銆佷娇鐢ㄨ€呴€愮瓎纰鸿獚宸ヤ綔娴併€侀亷鏈?琛濈獊瑷樻喍娌荤悊鍙婅獮缇╁悜閲忔绱紱鐩墠鍙渻妾㈢储宸叉墜鍕曚繚瀛樼殑瑷樻喍銆?
+
+## WebCodex 0.5.0+ 工作規範保存�026-11-02�
+- 已讀取官�`docs/CLI.zh-CN.md` �`docs/CODING_WORKFLOW.zh-CN.md`，整�canonical `work_on_project` 啟動/續接、Project/Session refs、context guidance、標�inspect→guarded edit→validation→review→closeout 循環、Job/revision recovery、CLI �MCP 邊界、舊 Connector Task lifecycle 移除及開源復用原則�
+- 已將精簡可檢索規範保存到本機 `data/memory/muse.sqlite3`，project=`webcodex`、memory id=1、source 指向官方 GitHub 文件、confidence=1.0；已透過 `muse-memory search` 實際讀回確認持久化�
+- 已將可操作規程加�`docs/AUTONOMOUS_WORK_CYCLE.md`，供未來 Muse/WebCodex 工作會話啟動時查閱�
+- 本次只建�寫入 Muse 本地規範記憶與文件，沒有上傳私人對話、安裝套件或啟動服務�
+
+## Obsidian 長期記憶接入第一階段�026-11-02�
+- 鎸変娇鐢ㄨ€呮柊鍘熷墖锛氬劒鍏堝京鐢ㄦ垚鐔熼枊婧愰爡鐩紝涓嶉噸瑜囬€犺吉瀛愶紱鍏佽ū鍦ㄦ牳灏?license銆佸畨鍏ㄣ€侀毐绉併€佷緷璩淬€佸吋瀹规€ц垏缍鎴愭湰寰岋紝榄旀敼/鎷嗚В/閲嶇祫涓嶅悓鍎闋呯洰锛涙湭瀵╂煡涓?clone/install/execute銆?
+- 開源調研：Obsidian 官方 CLI；`obsidian-local-rest-api` Community Plugin（MIT，具內置 MCP、REST、Vault CRUD、局�patch、搜索與事件流）。MemVault 需要額�backend，本階段不引入；不另�MCP Server�
+- 初次探測�Obsidian 尚未運行；使用者完�CLI 啟用後，已檢測到安裝位置 `D:\\Program Files\\Obsidian`，版�1.14.5（installer 1.14.5），`Obsidian.com` 已可執行。已�Muse 啟動 Obsidian 並打開目�Vault，沒有安裝插件或啟動額外服務�
+- Vault：`<MUSE_ROOT>\\vault`，Obsidian CLI 名稱 `vault`。實�`version`、`vault info=path/files`、`search`、`search:context`、`read` 均成功；可找到兩份已導出�Muse/WebCodex 記憶並讀取完�frontmatter/content�
+- 新增 `src/muse/obsidian_vault.py`：把 SQLite 中已批准/有效記憶輸出為普�Markdown + YAML frontmatter，按 Profile/Project 分類，生�Obsidian wikilink index；只創建缺失文件，絕不覆蓋既有筆記或刪除 Vault 文件�
+- 新增 `src/muse/obsidian_cli.py`：官�CLI 的只讀 adapter，支援版本、Vault 路徑、搜索和讀取；指定 Vault 名稱、不使用 shell、對筆記路徑�traversal 防護。新�`muse-memory obsidian-search` �`obsidian-read` 命令；無新增 Python 依賴。CLI 可自動發�`Obsidian.com`，亦可透過 `MUSE_OBSIDIAN_CLI` �`--cli` 指定�
+- 已按使用者明確要求把「不重複造輪子、經審查魔改重組、可替換/可審�可回滾、私人資料留本機」保存為 Muse 本地正式記憶 id=2，並導出�Vault�
+- TDD锛歄bsidian Vault 灏堥爡 5 闋呫€丆LI adapter 4 闋呫€佽鎲舵彁鐓?loopback endpoint 闅辩 2 闋呴€氶亷锛涘叏閲?unittest **190 闋呴€氶亷**锛沜ompileall銆乣muse-memory --help` 閫氶亷銆侰LI adapter 宸插皪瀵﹂殯 Obsidian 1.14.5 / Muse Vault 瀹屾垚绔埌绔悳绱㈣垏璁€鍙栥€?
+- 瀹夊叏閭婄晫锛歋QLite 鏆偤娆婂▉渚嗘簮锛孫bsidian 鏄畨鍏ㄥ柈鍚戦彙鍍忥紱Muse CLI adapter 鍙畝锛屼笉鎻愪緵 Obsidian 绛嗚瀵叆/鍒櫎锛涢洐鍚戝悓姝ャ€佷汉宸ョ法杓洖娴佽垏琛濈獊瑙ｆ焙鏈畬鎴愩€傞潪 Git 宸ヤ綔鍗€涓嶈兘鎻愪緵 Git mutation fence锛宻ource freshness 浠嶆湁闈為樆鏂疯瓑鎿氶檺鍒躲€?
+- 涓嬩竴姝ワ細鍏堝畬鎴?Vault 鍏у hash / source revision 灏嶇収鑸囪绐佸牨鍛婏紝鍐嶈ō瑷堢稉浣跨敤鑰呮壒鍑嗙殑绶ㄨ集鍥炴祦锛涘彧鏈夊畼鏂?CLI 鑳藉姏涓嶈冻鏅傛墠瑭曚及 Local REST API 鍏х疆 MCP銆?
+
+## 並行開發增量：Obsidian 唯讀稽核�Routine fencing�026-11-02�
+- Obsidian：新�`audit_vault()` �`muse-memory audit-obsidian --vault <Vault>`；核對最�200 條有�SQLite 記憶，輸出實�SHA-256、source revision、unchanged/missing/external_edit_detected/stale_source_revision/metadata_conflict/malformed_managed_note/orphaned_managed_note。沒�Muse metadata 的人工筆記只計數忽略。此操作只讀，不回寫 SQLite、不覆蓋/刪除 Vault�
+- Routine：增�SQLite `lease_token` 相容遷移；每�claim 產生唯一 fencing token；finish 必須攜帶目前 token，舊 Runner �lease 被重新領取後無法覆寫�Runner 結果�
+- 新增稽核唯讀、人工編輯、missing、malformed frontmatter、stale revision、orphaned note、CLI read-only，以�routine 舊資料庫遷移�stale worker fencing 測試�
+- 最終驗證：`py -3.11 -m unittest discover -s tests -q` **199 項通過**；`compileall -q src/muse tests`、`muse-memory --help`、`muse-routines --help` 通過。真實本�Vault 唯讀 smoke test� 條記�unchanged� modified� missing� conflicts� orphaned managed notes。Git review 仍受�Git workspace 限制，未宣稱通過 Git mutation-fenced review�
+
+## 涓诲嫊鎻愰啋鑸?Routine 闀蜂换鍕欏彲闈犳€э紙2026-11-02锛?
+- Routine：新�`renew_lease()`，要求正�fencing token �lease 尚未過期；`run_due_once()` �handler 執行期間啟動 heartbeat thread 定期續租，停止後�finish。finish 現要�token 正確�lease 尚未過期，防止過�Runner 提交結果�
+- Reminders：本�SQLite 保存標題、內容、帶時區到期時間、來源、dedupe key、acknowledgement、notified_at、snoozed_until；舊 schema 自動遷移。支�add/list/due/ack/snooze/capture/notify-due�
+- 自然語言 capture：新增確定性本�parser，支援「半小時後」�0 分鐘後」「in 20 minutes」「明�09:30」；未知或模糊時�fail-closed，不呼叫雲端模型。`muse-intent` 辨識提醒意圖；只有明�`--create-reminder` 才落盤�
+- 通知政策：預設本地時�22:00�8:00 靜音；靜音期間不標記 notified，下一�watchdog 重試。`snooze` 會清除通知標記並延後至指定帶時區時間。Windows 內置 .NET `NotifyIcon` balloon，沒有新增第三方依賴�
+- Watchdog：將 failed、waiting_approval、expired lease�5 分鐘未更新的 running task、stale/dead worker 的脫敏聚合訊號建立每日去重提醒；不讀�task title/payload。修正批處理控制流：Watchdog warning exit code 1 不會阻止後續 Capability Radar 與通知投遞，只�exit code >=2 �fail-fast�
+- 測試：Reminder 專項 16 項、Watchdog 專項 10 項、Intent 專項 8 項通過；包�parser、timezone、snooze、quiet-hours、舊 schema 遷移、每日去重、停滯偵測與隱私測試�
+- 鐒℃柊澧炵涓夋柟渚濊炒锛涙湭瀹夎濂椾欢銆佹湭淇敼 Task Scheduler 瑷诲唺/瑙哥櫦鏅傞枔/鍩疯韬垎銆佹湭鍟熺敤鏈嶅嫏/闁嬫鑷暉銆佹湭灏嶅鎺ㄩ€併€傚闅涢€氱煡 UI 椤ず浠嶆湭鍋氬共鎿惧紡椹楁敹锛汷S 瑷畾鍙兘鎶戝埗 balloon銆?
+- 最終驗證：全量 unittest **221 項通過**；`compileall -q src/muse tests`、`muse-reminders/routines/memory/worker/watchdog/intent_cli --help`、`pyproject.toml` TOML 解析通過。Reminder 16、Watchdog 10、Intent 8 項專項測試全部通過；自然語言 capture �`muse-intent --create-reminder` 已手�CLI smoke 驗證。工作區�non-Git，不能提�Git mutation-fenced review�
+
+## Super Agent Party + DeepSeek dsh-superagent 融合研究�026-11-02�
+- 實際讀取兩�GitHub 上游�README、架�授權/執行文件、指定源碼和測試；記�snapshot commit：dsh-superagent 6337fc823ce20251c8de8085948165c81aaa701e（MIT，research prototype）；Super Agent Party 3aac964122415fe289a1b8af1000474b397c916b（AGPL-3.0，v0.4.3）。沒有安裝依賴、啟動服務或把第三方程式碼複製�Muse�
+- DeepSeek 值得吸收：single-writer Engine、narrow ports、Trigger→Eval→Mandate→Ticket→Assignment、observe/off/auto policy、policy version revalidation、transactional durable Effects、idempotent Outbox、structured reports �restart recovery。注意它依賴 DeepSeek Harness，且自述�research prototype；其 worker shell �operator OS user 下執行，wrapper/工作目錄不是 sandbox，Muse 不照搬該信任模型�
+- SAP 值得作獨�cockpit/bridge 參考：MCP、Skills、A2A、OpenAI-compatible API、browser/computer、IM、extensions、多角色 chat。其 TaskCenter �JSON-per-task + process-local asyncio.Lock，不能取�Muse SQLite TaskQueue；MCP client/skill installer 只吸收概念，不直接複製。AGPL-3.0 阻止未經授權的程式碼混入 Muse；保留獨�API/MCP 整合選項�
+- 新增 docs/UPSTREAM_FUSION_RESEARCH.md，記錄源碼路徑、license、commit、可吸收設計、風險與分階段融合圖�
+- TDD 新增 src/muse/intake.py：本�TriggerStore、source/event 去重、source enabled + actor allowlist、explicit/inferred、off/observe/auto、所�enabled rules 一次�6�3估、policy-version + SHA-256 policy-fingerprint-bound Decision、scope 限制，以及由 SQLite trigger 禁止 UPDATE/DELETE �immutable Mandate；payload 16 KiB 上限，拒絕事件只�metadata 並丟�payload。它不接外部 Source、不呼叫模型、不派工、不執行工具�
+- 新增 tests/test_intake.py 13 項，覆蓋 dedupe（含兩個獨�SQLite connection 並發）、allowlist、disabled source、observe no mandate、auto 全規�匹配要求、policy version/content change、scope boundary、payload limit、Mandate database immutability。專項測試通過�
+- 下一步：SourceAdapter fixture �structured Assessor �Ticket/Assignment bridge to existing TaskQueue �durable Outbox �optional SAP local MCP bridge；先保持 inferred observe mode�
+- 最終驗證：Python 3.11 全量 unittest **234 項通過**；Python 3.14 �intake 專項 **13 項通過**；Python 3.11/3.14 compileall� �CLI help �pyproject TOML 解析通過。另嘗試 Python 3.14 全量測試�34 項中 1 項因該環境未安裝 tzdata、Windows 無法解析 Asia/Singapore 而出錯；沒有擅自安裝依賴。工作區 non-Git，無法提�Git mutation-fenced review�
+
+## Source Adapter / Assessor / Durable Outbox 融合�026-11-02�
+- 新增 `src/muse/intake_runtime.py`：SourceAdapter �RuleAssessor protocol、本�FixtureSourceAdapter、KeywordAssessor、只讀 `GitHubPublicIssuesAdapter` �`muse-intake` CLI。GitHub 只有明確指定 `--github-repo OWNER/REPO` 才會發起官方 HTTPS GET；不�Token，只讀公開 open issues，最�100 條�0 �timeout�12 KiB response cap，PR 會跳過；沒有 webhook/私有 repo/IM/背景輪詢�
+- 新增 `intake_outbox`，Mandate �Outbox 同一 SQLite transaction 寫入；dispatcher 使用 TaskQueue idempotency key，模擬「任務已入隊�Outbox �ack」後重送，仍只有一條任務；兩個並�dispatcher 亦收斂到同一 task�
+- 評估器失敗時保留未決 candidate；重試只評估首次保存�canonical payload，避免同一 event_id 重播不同 payload 影響決策。策�version/fingerprint 改變會先使候選失效，不會交�Assessor�
+- `trigger_work_proposal` 加入 Worker 預設 approval-required set，使�`recovery_policy=manual`；批准後 handler 只輸�`data/trigger_proposals/` 本地工作包，校驗 approval、Mandate ID、policy fingerprint、匹配規則與 16 KiB payload，不執行來源內容�
+- 新增 `muse-intake` entry point、`config/intake-policy.example.json`（預�observe）及 `config/intake-fixture.example.json`；README 增加 fixture/GitHub 安全試跑指令。未建立 webhook、IM �Windows 常駐服務，未接雲端模�assessor，未�Task Scheduler�
+- TDD 新增 11 �Runtime�3 �Intake�2 �Worker 專項測試；Python 3.11 全量測試、Python 3.14 專項及最�CLI/compile 驗證結果見下方收尾記錄�
+
+## Specialist routing 與獨立審查闸門�026-11-02�
+- 鏂板 `src/muse/specialist_router.py`锛歋QLite 灏堝鍏冭硣鏂欍€? 鍊嬪収缃鑹叉ā鏉裤€佸彲瑙ｉ噵闋樺煙/闂滈嵉瑭炲尮閰嶃€佸彲淇℃湰鍦?callable 娉ㄥ叆鍙婁甫琛屾淳鐧硷紱涓嶆妸璩囨枡搴腑鐨?profile 鐣跺彲鍩疯绋嬪紡銆?
+- Provider 妾㈡煡纰鸿獚 `src/muse/providers.py` 宸叉湁 ProviderRegistry銆丩MStudioAdapter銆佽兘鍔?闅辩鍒嗙礆鑸囧厤璨婚搴?fail-closed锛屼笉閲嶈寤虹珛 Provider Registry锛涚湡瀵﹂洸绔?Provider 鍜屽嫊鎱嬭矤杓?telemetry 浠嶆湭鎺ラ€氥€?
+- 新增 `src/muse/review_gate.py`：builder/reviewer 身份分離、artifact/test evidence/lineage 審查、嚴�JSON schema、critical/high finding 否決、SQLite 審查審計；只產生審查紀錄，不自動套�patch �merge�
+- 淇京 `pyproject.toml` 鏈€寰屼竴琛屽叐鍊?script entry 榛忛€ｅ晱椤岋紝鎭㈠京 `muse-intake` 鑸?`muse-status-api` 鐛ㄧ珛鍏ュ彛銆?
+- 新增 5 �ReviewGate 測試；Python 3.11 全量 unittest **282 項通過**；`pyproject.toml` TOML 解析�`compileall -q src tests` 通過。首次測試呼�Windows Store python alias 失敗�009），改用已存在的 Python 3.11 完整路徑後通過；未安裝任何套件�
+- 灏氭湭灏?Reviewer 鑷嫊鎺ュ叆 Worker/Orchestrator 浠诲嫏瀹屾垚鐙€鎱嬶紝涔熸湭閫ｆ帴澶栭儴 Agent 渚涙噳鍟嗭紱宸ヤ綔鍗€ non-Git锛岀劇娉曟彁渚?Git mutation-fenced review銆?
+
+## Worker 審查閉環�Provider 負載感知�026-11-02�
+- Worker `run_once()` / `run_forever()` 新增可選 `review_required_kinds` + 明確注入 `review_gate`；配置為必須審查的任務若沒有 Reviewer �fail-closed；Reviewer 拒絕則任務狀�failed，通過�succeeded；審查結果和 findings 放入 task result，審查審計獨立寫�ReviewStore�
+- 新增 Worker 整合測試 3 項：�Reviewer 拒絕執行成功、Reviewer 拒絕阻斷、Reviewer 通過交付；原 Worker �Scheduler 測試通過�
+- ProviderRegistry 新增 max_concurrency、in-flight/success/failure/EWMA latency metrics、circuit breaker、按 utilization/failure rate/已觀�latency 排序；選擇仍先執行能力、隱私與免費額度篩選。未觀測的 latency 不造數，未知成�供應商限制不參與評分�
+- 新增 Provider runtime metrics/circuit breaker 測試 2 項；Python 3.11 全量 unittest **287 項通過**；Python 3.14 Provider 專項 8 項通過；Python 3.11 compileall �TOML 解析通過�
+- 闄愬埗锛歅rovider telemetry 鍙閷勭稉姝?Registry 鐨勮鐢紝瀛樺湪瑷樻喍楂斾腑锛屾湭鍋氳法绋嬪簭鍏变韩鎴栧閮ㄥ仴搴锋帰娓紱Worker 鐨?Reviewer adapter 浠嶉渶鍛煎彨鏂规槑纰烘敞鍏ワ紝CLI 灏氭湭閰嶇疆鐪熷 Reviewer Provider銆傛湭鎺ュ閮ㄩ洸绔?Agent锛屾湭瀹夎濂椾欢鎴栧暉鍕曞父椐愭湇鍕欍€?
+
+## Provider telemetry 跨重啟持久化�026-11-02�
+- 新增 `ProviderMetricsStore`：可�SQLite 持久化聚合成�失敗次數、EWMA latency、最近錯誤類型及熔斷截止時間；不保存 prompt、response、密鑰或任務 payload�
+- `ProviderRegistry(metrics_database=...)` 鍦ㄨɑ鍐?adapter 鏅傛仮寰╂鍙?metrics锛涗互 wall-clock epoch 淇濆瓨鐔旀柗鏈熼檺锛岃級鍏ュ緦杞夊洖 monotonic deadline锛岄伩鍏嶇洿鎺ユ寔涔呭寲 monotonic 鏅傞悩閫犳垚璺ㄩ噸鍟熼尟鍒ゃ€傞爯瑷笉鍌宠矾寰戜粛缍寔绱旇鎲堕珨鍙婅垔 API 琛岀偤銆?
+- 新增 restart regression test：失敗後關閉 Registry、建立新 Registry、重新註�adapter，確認失敗統�錯誤類型與仍有效熔斷狀態恢復，�provider 仍不會被選中�
+- 驗證：Python 3.11 全量 unittest **288 項通過**；Python 3.14 Provider 專項 **9 項通過**；Python 3.11 compileall 通過�
+- 闄愬埗锛歮etrics DB 闇€鐢卞懠鍙柟鎻愪緵绌╁畾鏈璺緫涓︾鐞嗙敓鍛介€辨湡锛涙矑鏈夎法涓绘鍗旇銆佸閮ㄥ仴搴锋帰閲濇垨渚涙噳鍟?quota/cost 閬欐脯銆俁eviewer adapter 浠嶉渶鏄庣⒑娉ㄥ叆锛涙湭鎺ュ閮ㄩ洸绔?Agent锛屾湭瀹夎濂椾欢鎴栧暉鍕曞父椐愭湇鍕欍€?
+
+## Specialist Agent 鑳藉姏鐩寗鑸囨淳鐧奸亷婵撅紙2026-11-02锛?
+- 新增 `AgentAdapterDescriptor`：記�adapter_id、capabilities、source �enabled；執�callable 仍只能由可信本地呼叫方注入，不從 SQLite 動態載入或執行�
+- SpecialistRouter 新增 `register_adapter()`、`adapter_catalog()`、`set_adapter_enabled()`；路由時要求專家 profile 聲明的全�capabilities 都包含於 adapter 能力集合，未滿足、未注入或停用的 adapter 不會派發�
+- 淇濈暀鑸?`register(profile, callable)` 浠嬮潰浣滅浉瀹瑰皝瑁濄€傛柊澧炴脯瑭﹂璀夎兘鍔涗笉瓒抽樆姝㈡淳鐧笺€佽兘鍔涜瓒冲緦鍙伕涓€佸仠鐢ㄥ緦绔嬪嵆閫€鍑鸿矾鐢便€?
+- 驗證：SpecialistRouter 專項 **8 項通過**；Python 3.11 全量 unittest **289 項通過**；Python 3.11 compileall 通過�
+- 闄愬埗锛氱洰閷勭洰鍓嶆槸閫茬▼鍏у彲淇?adapter 鐨勮兘鍔涚储寮曪紝灏氶潪璺ㄧ▼搴忚嚜鍕曠櫦鐝?鍋ュ悍蹇冭烦锛泂ource 妯欑堡鐢辫ɑ鍐婃柟鑱叉槑锛屽皻鏈璀夊閮ㄤ緵鎳夊晢韬唤锛涙湭閫ｆ帴 Hermes/DeepSeek/璞嗗寘/鍗冨晱鐪熷 endpoint銆?
+
+## Agent 管理系統第二階段：Registry / Heartbeat / Discovery / Outcome / Status API�026-11-02�
+- 鏂板 `src/muse/agent_registry.py`锛歋QLite/WAL 鎸佷箙鍖?Agent 韬唤銆佽鑹层€佽兘鍔涜伈鏄庛€佷締婧愩€佸暉鐢ㄧ媭鎱嬨€佹渶寰屽績璺宠垏鐣跺墠浠诲嫏锛涚媭鎱嬬敱 heartbeat age 鎺ㄥ皫鐐?online/busy/offline锛屽仠鐢ㄧ媭鎱嬬偤 disabled锛涘叡浜?SQLite connection 浠?RLock 搴忓垪鍖栵紝鏀彺澶?Agent thread pool銆?
+- 效果統計�task kind 保存 completed/succeeded/reviewed/review_approved；成功率�Reviewer pass rate 分母分離，未審查任務不計�Reviewer pass rate。SpecialistRouter 可選注入 AgentRegistry，註冊可�callable 時持久化 metadata/heartbeat；dispatch 包裝器在實際執行時更�busy/online 並記錄成�失敗，路由只�online Agent，歷史成功率只作有限排序加權�
+- 新增 `src/muse/agent_discovery.py` + `config/agent-discovery.example.json` + `muse-agents` CLI：只探測明確配置�loopback HTTP health URL；最�32 項、timeout <=3 秒、response <=8 KiB、禁�redirect；不掃描端口/進程、不執行或啟動未知程序。服務回�capabilities 僅作 metadata，不能擴�Tool Gateway 權限；示例預�disabled�
+- `muse-status-api` 可選 `--agent-db`，新增只讀 `GET /api/v1/agents`，展示狀態與聚合效果指標，保留既�loopback/Bearer/Origin/併發限制�
+- 鏂板 `SpecialistRouter.dispatch_pipeline()`锛氶爯瑷寜 researcher 鈫?architect 鈫?developer 鈫?reviewer 寤虹珛涓茶 DAG锛涙瘡鍊嬮殠娈靛彧鏀跺埌涓婁竴闅庢杓稿嚭浣滅偤涓嶅彲淇′换浠诲嫏璩囨枡锛屽墠搴忓け鏁楁渻闃绘柗寰岀簩锛涙墍鏈夎鑹?鑳藉姏/online 鐙€鎱嬪湪寤虹珛浠诲嫏鍓?fail-closed 妾㈡煡銆傛棦鏈?fan-out `dispatch()` 淇濇寔涓嶈畩銆?
+- 新增 Agent Registry 8 項、Discovery 4 項、Status API 1 項、SpecialistRouter 2 項測試；四組 targeted suite **27/27 通過**。Python 3.11 全量 unittest **304 項通過**；compileall、pyproject TOML 解析�`muse-agents --help` smoke check 通過�
+
+## Agent 鐪熷鎺ュ叆鑸囪唱閲忛枆鐠扮涓夐殠娈碉紙2026-11-02锛?
+- 新增 `src/muse/local_agent_adapter.py`：僅允許明確配置�loopback HTTP `/api/v1/invoke` endpoint；固�POST 協議�0 秒內 timeout�2 KiB request / 64 KiB response 上限、禁�redirect、驗證回�Agent ID 與非�output�
+- `SpecialistRouter.register_local_http_agent()` 把受�adapter 接入既有 trusted callable；能力只來自本地 SpecialistProfile，不會因遠端服務宣稱 capabilities 而獲得權限。需服務端實�`{agent_id,prompt}` �`{agent_id,output}` 協議；尚未代表外�Agent 供應商已連接�
+- `AgentRegistry.record_review_outcome()` 鑸?`IndependentReviewGate(agent_registry=...)` 灏囧鏌ョ祼鏋滃洖瀵?Builder 鐨?review pass rate锛屼笖涓嶉噸瑜囧鍔?completed锛涜矾鐢辨帓搴忓姞鍏ユ湁鐪熷妯ｆ湰鏅傜殑 review pass rate 娆婇噸銆?
+- `muse.agent_discovery --loop --interval-seconds N` 可在本機前台持續刷新明確配置的健康端點；Ctrl+C 停止。未安裝背景服務，不在對話結束後自行運行�
+- TDD 新增本地 HTTP adapter / router 整合、redirect/URL/identity/请求与响应大小限制、环境代理隔离、Reviewer 回写、评分排序及持续健康循环测试；最新定向测�**39/39 通過**。Python 3.11 全量 unittest **316 項通過**；compileall、`muse.agent_discovery --help` �pyproject TOML 解析通過�
+## 妗岄潰鎺у埗鍙颁笁绾垮苟琛屽惎鍔紙2026-11-02锛?
+- **Rust/Tauri 绾?*锛氭柊澧?Tauri 2 妗岄潰澹虫簮鐮侊紱Rust host 鍦ㄥ惎鍔ㄦ椂瀹氫綅 Muse 椤圭洰鏍圭洰褰曪紝鍚姩鏈湴 Python status API锛屾崟鑾蜂竴娆℃€?Bearer token锛岄€氳繃绐?IPC 鍛戒护浜ょ粰 UI锛屽苟鍦ㄦ闈㈠簲鐢ㄩ€€鍑烘椂缁堟瀛愯繘绋嬨€傚綋鍓?Runner 鏈畨瑁?rustc/cargo锛屽洜姝ゅ皻鏈紪璇戦獙鏀讹紱鏈搮鑷畨瑁呭伐鍏烽摼銆?
+- **鍓嶇绾?*锛氬皢鏃㈡湁 Cyber-Mythic Pixel 鍘熷瀷鏀逛负鐪熷疄 API 椹卞姩鐨勫彧璇?Agent 鎺у埗鍙帮紱5 绉掕疆璇€佹墜鍔ㄥ埛鏂般€佸湪绾?蹇欑/绂荤嚎/鍋滅敤銆佽兘鍔涖€佸績璺炽€佹垚鍔熺巼鍜?Reviewer pass rate锛涜繛鎺ュけ璐ャ€佹暟鎹繃鏈熴€丷egistry 鏈厤缃拰绌哄垪琛ㄥ潎鏈夋槑纭姸鎬併€傜Щ闄ゆ墍鏈変吉閫?Agent/浠诲姟/瀹℃壒鏁板瓧锛岀Щ闄?Google Fonts 澶栭摼銆?
+- **Python/API 绾?*锛?api/v1/health 鏄庣‘鍥炴姤 Agent Registry 鏄惁閰嶇疆锛?api/v1/agents 杩斿洖 registry_configured銆乧ount 鍜岀湡瀹?agents锛屽苟淇濈暀绌烘暟鎹簱涓庢湭閰嶇疆鐨勫尯鍒紱琛ュ厖 HTTP 濂戠害娴嬭瘯銆?
+- **通信/验收**：新增无第三方依赖的前端 API client，限�loopback、Bearer、no-store、redirect error、超时和 API 版本；新�Node 原生测试。尚未连�Hermes/DeepSeek/豆包/千问真实服务；Runner 当前 ACP provider inventory 为空，不能派出外部编�Agent�
+- **环境限制**：Node 24 �Python 3.11/3.14 已存在；Rust 工具链未安装。按现有产品规格，Rust 工具链与 Node/Svelte 依赖安装需用户批准，本轮只提交源码和无依赖测试，不擅自安装� **跨层联调修正**：Tauri �Authorization fetch 会触发浏览器 CORS preflight；已补充只允�tauri://localhost/受限 localhost Origin、GET、Authorization/Accept �OPTIONS 预检与精�ACAO 响应，拒�POST 预检；Rust 启动失败路径也会清理子进程� **本轮验证**：Python 3.11 全量 unittest **319 项通过**；Status API 专项 **8/8**；Node 前端测试 **5/5**；app.js/api.js 语法检查、Python py_compile、Tauri/package JSON 解析通过。Rust 编译尚未运行（Runner �rustc/cargo）；项目�non-Git，无法提�Git mutation-fenced source review�
+
+## 鑳藉姏缂哄彛闆疯揪绗竴闃舵瀹屽杽锛?026-11-03锛?
+- ProgressEventStore.aggregate_event_counts() 只返回时间窗口内 category/event/count 聚合，不返回事件摘要、subject ID 或用户内容；TaskQueue.aggregate_attempt_metrics() 只返回任务数量、失败数量、重试任务数及重试次数，不读取标题或 payload�
+- ImprovementStore 新增 priority �metadata_json 持久字段，支持旧 SQLite 自动迁移；metadata 限制为有�JSON�6 KiB 上限，priority 限制 0�00；提案列表按 priority 降序�
+- capability_radar.scan_capabilities() �lookback window 检�task_failure、test_failure、recovery_churn，按数量计算 priority/confidence，附 evidence、impact、acceptance criteria �rollback plan；按 signal key 去重。所有提案仍保持 proposed，必须人工研�审批�
+- TDD 新增时间窗口、隐私聚合、重试统计、提�metadata、旧库迁移、输入校验和排序测试。Python 3.11 全量 unittest 337 项通过；compileall、pyproject TOML 解析及两�CLI help 检查通过�
+- 前端回归：Node 测试 6/6 通过；svelte-check 0 errors / 0 warnings；Vite production build 成功�
+
+## Worker 绋冲畾澶辫触鍒嗙被涓庝簨浠堕棴鐜浜岄樁娈碉紙2026-11-03锛?
+- 新增 failure_taxonomy：将 timeout、权限拒绝、依赖缺失、provider 不可用、SQLite busy/database error、输入错误、子进程失败及未�handler 异常映射为稳�error code/category/retryable/recovery guidance；handler 可用 MuseTaskError 声明受验证的自定�code�
+- Worker 浠诲姟缁撴灉涓嶅啀淇濆瓨鍘熷寮傚父娑堟伅锛屾敼涓轰繚瀛樼ǔ瀹?code銆佸垎绫汇€乺etryable 鎻愮ず鍜屽浐瀹氭仮澶嶅缓璁紱鏈煡 handler銆佺己灏戠嫭绔?Reviewer銆佸绋挎嫆缁濆拰 lease 涓㈠け鍧囨湁涓撶敤 code銆?
+- ProgressEventStore 澧炲姞 error_code 鍒椼€佽緭鍏ユ牎楠屻€佹椂闂寸獥鍙ｅけ璐ョ爜鑱氬悎鍙婃棫鏁版嵁搴撹嚜鍔ㄨ縼绉伙紱Capability Radar 灏嗙ǔ瀹氬け璐ョ爜璁℃暟鍐欏叆鑴辨晱 evidence銆?
+- 淇鐙珛瀹＄鎷掔粷鏃堕噸澶嶅啓鍏ヤ袱鏉?failed progress event 鐨勯棶棰橈紱鐜扮敱浠诲姟鏈€缁堢姸鎬佺粺涓€璁板綍涓€娆°€?
+- 鏂板澶辫触鍒嗙被鏄犲皠銆佽嚜瀹氫箟 code 鏍￠獙銆佹棫 progress 鏁版嵁搴撹縼绉汇€佸紓甯告秷鎭笉钀藉簱銆乫ailure code 鑱氬悎鍙婂绋夸簨浠跺幓閲嶆祴璇曘€侾ython 3.11 鍏ㄩ噺 unittest 343 椤归€氳繃锛沜ompileall 閫氳繃銆?
+- 闄愬埗锛氬弽棣堜粎鐢辩敤鎴锋樉寮忚繍琛?CLI 璁板綍锛屽皻鏈嚜鍔ㄤ粠鑱婂ぉ鍐呭鎶藉彇鎴栨帴鍏ユ闈㈣〃鍗曪紱retryable 鐩墠浠呬綔涓烘仮澶嶅缓璁紝涓嶄細瑙﹀彂鑷姩閲嶈瘯锛涢」鐩负 non-Git锛屾棤娉曟彁渚?Git mutation-fenced source review銆傛湭瀹夎渚濊禆銆佽皟鐢ㄤ簯绔ā鍨嬫垨鍚姩/鏇存敼 Windows 鏈嶅姟銆?
+
+## 鏄惧紡鍙嶉涓庨噸澶嶄慨姝ｆ爣绛剧涓夐樁娈碉紙2026-11-03锛?
+- ImprovementStore 新增结构化反馈台账，只接�allowlisted category/tag �severity 1�；不接收、不保存自由文本、聊天原文或个人身份字段�
+- 新增 muse-feedback add/list CLI，可记录 reliability、accuracy、usability、capability、performance 分类，以�repeated_manual_fix、repeated_retry、missing_tool、incorrect_result、slow_response、workflow_gap、hard_to_use 标签�
+- Capability Radar 鍦?lookback window 鍐呮眹鎬诲弽棣堬細绱鍙嶉鏁拌揪鍒?2 鎴栧嚭鐜?severity鈮? 鏃舵彁鍑?user_feedback 鏀硅繘椤癸紱閲嶅鎵嬪伐淇/閲嶈瘯鏍囩绱杈惧埌 2 鏃舵彁鍑?repeated_correction 鏀硅繘椤癸紱璇佹嵁鍙惈 category/tag/count/骞冲潎涓庢渶楂?severity銆?
+- 反馈提案同样�priority、confidence、impact、acceptance criteria、rollback plan，并保留人工审批；过期反馈不会进入当前扫描窗口。反馈可�CLI 或桌面表单显式记录；不会自动从聊天内容抽取�
+- 新增反馈存储/allowlist/严重度校验、CLI add/list、重复修正触发及时间窗口过滤测试。Python 3.11 全量 unittest 347 项通过；compileall、pyproject TOML 解析、feedback_cli �capability_radar help 通过�
+
+## 并行开发：Commander DAG、并发研究与记忆反思（2026-11-03�
+- 鏂板 `CommanderPlanner`锛氬彲鎺ュ叆鍙椾俊浠荤殑瑙勫垝鍑芥暟杈撳嚭浠诲姟姝ラ锛涙牎楠岃鑹层€佸瓧娈点€佷緷璧栥€侀噸澶?ID 鍜?DAG 鐜紱妯″瀷涓嶅彲鐢ㄦ椂鍥為€€鍒扮爺绌?鏋舵瀯骞惰銆佸紑鍙戙€佺嫭绔嬪鏌ョ殑瀹夊叏妯℃澘銆?
+- `SpecialistRouter.dispatch_commander()` 灏嗚鍒掓楠ゆ槧灏勫埌宸叉敞鍐屻€佸惎鐢ㄣ€佸湪绾夸笖鑳藉姏鍖归厤鐨勭湡瀹為€傞厤鍣紱鏍规嵁鍘嗗彶鎴愬姛鐜囧拰瀹℃煡閫氳繃鐜囨帓搴忥紱鏈壘鍒扮湡瀹?Agent 鏃舵槑纭け璐ワ紝涓嶄吉閫犳墽琛屻€?
+- 鏂板 `ResearchPipeline`锛氬瑙掑害鎼滅储鍘婚噸锛屾渶澶?16 涓潵婧愬苟鍙戣鍙栵紝姝ｆ枃璇佹嵁淇濆瓨鍒?`ResearchEvidenceStore`锛岃緭鍑烘潵婧愬煙鍚嶆暟閲忋€佸唴瀹瑰搱甯屻€佸け璐ュ垪琛紱鏄庣‘鎻愮ず涓嶅悓鍩熷悕涓嶇瓑浜庝簨瀹炲凡璇佸疄銆?
+- 鏂板 `MemoryReflection`锛氫粠鍘嗗彶璁板繂涓鎵鹃噸澶嶆蹇靛拰鍏宠仈锛岀敓鎴愪綆缃俊搴?`foresight` 鍊欓€夛紝杩涘叆寰呭鏌ラ槦鍒楋紱涓嶈嚜鍔ㄦ縺娲汇€佷笉淇敼鍘熻蹇嗐€?
+- 新增 CLI：`muse-research-pipeline`、`muse-reflect`�
+- 鏂板 Commander DAG銆佺湡瀹為€傞厤鍣ㄥ垎閰嶃€佸苟鍙戠爺绌跺拰璁板繂鍙嶆€濅笓椤规祴璇曪紱鐮旂┒閲囬泦/绠＄嚎 7 椤广€佽鍒掑櫒 4 椤广€佽蹇嗗弽鎬?2 椤广€佽矾鐢卞櫒 16 椤归€氳繃銆?
+- 并行验收：Python 全量 unittest **365 项通过**；Node API **9/9**；Svelte check **0 errors / 0 warnings**；Vite production build 成功；Rust `cargo check` �`cargo fmt --check` 通过�
+- 限制：Commander 的规划模型仍需由调用方注入；尚未接入本�LLM 自动规划服务、Provider 自动发现或跨设备 Runner 注册；研究来源独立性不代表事实已证实，仍需后续事实核验�
+## 自主研究：网页正文采集与证据留存第一阶段�026-11-03�
+- 新增 `src/muse/research_fetch.py`：`PublicSourceReader` 可读取公开 HTTP(S) 网页正文，剔�script/style/nav/footer 等非正文内容，并将提取文本限制在 20,000 字符（可配置上限 100,000）及响应 1 MB（可配置上限 2 MB）�
+- 瀹夊叏杈圭晫锛氭嫆缁?localhost銆佺缃?鍥炵幆/閾捐矾鏈湴/淇濈暀鍦板潃銆佸甫鍑瘉 URL銆侀潪 HTTP(S) 鍗忚鍙婇潪鏂囨湰/HTML 鍝嶅簲锛汥NS 瑙ｆ瀽缁撴灉鍏ㄩ儴蹇呴』鏄叕缃戝湴鍧€锛涙瘡娆￠噸瀹氬悜閲嶆柊妫€鏌ョ洰鏍囧湴鍧€锛涜姹傝瓒呮椂涓斾笉鎵ц椤甸潰鑴氭湰銆?
+- 新增 `ResearchEvidenceStore`：按 URL 持久保存正文摘录、内�SHA-256、内容类型、抓取时间及截断标记；读取元数据时不默认返回正文；写入时校验内容哈希�
+- 新增 `muse-research-read` CLI，可单条读取并保存公开网页证据；原�SearXNG 搜索 CLI 不变�
+- 鏂板 5 椤圭爺绌堕噰闆嗘祴璇曪細姝ｆ枃鎻愬彇銆佺缃?URL 鎷︽埅銆丏NS 绉佺綉鎷︽埅銆佸搷搴旂被鍨?澶у皬闄愬埗銆佽瘉鎹搱甯屼笌鎸佷箙鍖栥€?
+- 验证：研究采集定向测�5 项通过；与并发研究管线合计专项 7 项通过；Python 全量 unittest 365 项通过�
+- 鍚庣画锛氬皢澶氳搴︾爺绌朵笌鏉ユ簮鏍搁獙鎶ュ憡鎺ュ叆 Commander 宸ヤ綔娴佸強妗岄潰 UI锛涘綋鍓嶇爺绌剁绾块渶瑕佹樉寮忛厤缃?SearXNG锛坄MUSE_SEARXNG_URL`锛夛紝娌℃湁閰嶇疆鏃朵笉浼氬亣瑁呰仈缃戞悳绱㈡垚鍔熴€?
+## Muse Commander：提案研究详情第一阶段�026-11-03�
+- Status API 鏂板 `GET /api/v1/improvements/{id}`锛氭寜鎻愭 ID 杩斿洖闂銆佸亣璁俱€佷紭鍏堢骇銆佺疆淇″害銆佸奖鍝嶃€佽劚鏁忚瘉鎹€侀獙鏀舵爣鍑嗐€佸洖婊氳鍒掋€佺爺绌舵潵婧愬拰鐘舵€佹祦杞椂闂寸嚎銆?
+- API 鍙毚闇插浐瀹氬瓧娈电櫧鍚嶅崟锛涗笉杩斿洖浠绘剰 metadata銆佺爺绌跺憳澶囨敞鎴栨潵婧愬唴閮ㄥ璁℃枃鏈紱鎻愭 ID 涓ユ牸闄愬埗涓?32 浣嶅皬鍐欏崄鍏繘鍒讹紱鏉ユ簮/浜嬩欢鏁伴噺鍙婃枃鏈暱搴︽湁涓婇檺銆?
+- 妗岄潰绔柊澧炴彁妗堣鎯呰鍙栨帴鍙ｏ紱鐐瑰嚮鎻愭鍙煡鐪嬬爺绌朵緷鎹€侀獙鏀舵爣鍑嗐€佸洖婊氭柟妗堛€佹潵婧愯鍙瘉/瀹夊叏瀹℃煡鐘舵€侊紱鏄庣‘鏄剧ず浜哄伐瀹℃壒浠嶇劧蹇呴渶锛屼笉浼氳嚜鍔ㄦ墽琛屻€?
+- 新增详情脱敏测试；Status API 定向测试 12 项通过。全�Python unittest 350 项通过；Svelte check 0 errors / 0 warnings；Vite production build 成功�
+- 限制：目前是只读详情；新增来源、网页正文交叉核实、人工推进状�批准、任务派发和执行验收仍未接入桌面 UI；真实桌�WebView 尚未启动验收�
+
+## 妗岄潰鍙嶉闂幆涓庢墜鍔ㄨ兘鍔涢浄杈剧鍥涢樁娈碉紙2026-11-03锛?
+- Status API 新增可�improvement DB：GET `/api/v1/feedback` 只返�allowlist 分类/标签/严重�时间；GET `/api/v1/improvements` 只返回提案标�状�优先�时间，不暴露自由文本、任�metadata 或审计备注�
+- 新增受限 POST `/api/v1/feedback`：必须通过 loopback、Bearer、允�Origin；只接受严格 JSON `{category,tag,severity}`，字段必须完整且无额外字段，body 上限 4096 bytes，category/tag allowlist、severity 1�；没有通用 SQL/任务执行接口�
+- 新增显式 POST `/api/v1/radar/scan`：只接受�body，由用户点击后运行本�24 小时 metadata-only 能力扫描；返�signals/created/existing �approval_required=true，不会自动审批或执行提案�
+- Tauri 鍚姩鍙傛暟鎺ュ叆 `data/improvements/muse.sqlite3`锛汼velte 鎺у埗鍙板鍔犲弽棣堣〃鍗曘€佹渶杩戝弽棣?鎻愭鍒楄〃鍜屸€滄壂鎻忔敼杩涙満浼氣€濇寜閽€傚弽棣堛€佹壂鎻忓潎涓嶄細璋冪敤澶栭儴妯″瀷鎴栬Е鍙?Worker 鎵ц銆?
+- CORS 预检只允�loopback Origin、GET/POST �Authorization/Accept/Content-Type 白名单；其他方法/请求头拒绝。API client 维持 no-store、redirect=error、请求超时与版本校验�
+- 鏂板绔埌绔?Status API 娴嬭瘯瑕嗙洊鍙嶉鍐欏叆/璇诲彇銆佹湭鎺堟潈鎷掔粷銆侀潪娉曞瓧娈垫嫆缁濄€佽秴澶?body 鎷掔粷銆丳OST preflight 涓庨浄杈炬壂鎻忚Е鍙戯紱Node API client 娴嬭瘯瑕嗙洊 POST payload銆侀壌鏉冦€佸垪琛ㄤ笌闆疯揪 endpoint銆?
+- 验证：Python 3.11 全量 unittest **349 项通过**；compileall 通过；Node 测试 **8/8**；Svelte check **0 errors / 0 warnings**；Vite production build 成功；Tauri `cargo check` �`cargo build --release` 成功（通过配置 Rustup/Cargo Home），已生�`desktop/src-tauri/target/release/muse-desktop.exe`�
+- 闄愬埗锛氬皻鏈湪鐪熷疄妗岄潰 WebView 鍋氳瑙?浜や簰楠屾敹锛涙彁妗堣鎯呫€佹潵婧愮爺绌跺拰瀹℃壒鎿嶄綔浠嶆湭鎺ュ叆 UI锛涘弽棣堜粛鐢辩敤鎴锋樉寮忛€夋嫨鏍囩锛屼笉浼氫粠鑱婂ぉ鑷姩鎺ㄦ柇銆?
+
+## 外部引擎超融合：Ruflo MCP 直连第一阶段�026-11-03�
+- 锁定 Ruflo commit 5f3dacc54b7279e39b172d6027d7989791448e2e �npm ruflo@3.71.0；本�CLI 清单返回 385 �MCP 工具，system_status 实际返回 healthy�
+- 灏嗗凡涓嬭浇鐨?Ruflo CLI 涓庝緷璧栦粠 npm npx 缂撳瓨绉诲姩鍒?D:/Tools/Ruflo/npx-cache锛岄伩鍏嶅湪 D 鐩橀噸澶嶄笅杞?鍏ㄥ眬瀹夎澶у瀷渚濊禆锛涙簮鐮佸揩鐓т綅浜?<AI_AGENT_ROOT>/reference-projects/ruflo銆?
+- 新增 RufloMCPAdapter：调用官�CLI �mcp exec；argv + shell=False；只读白名单默认开放；所有非只读工具必须显式加入 allowlist 并逐次批准；系统重置、终端执行、浏览器自动操作等高风险工具禁止桥接�
+- 新增 muse-ruflo status/tools/call CLI，支持从固定 D 盘安装自动发�CLI，也支持环境变量覆盖�
+- 瀹為檯闆嗘垚楠岃瘉锛歁use Python 閫傞厤鍣ㄦ垚鍔熻皟鐢?Ruflo system_status 鍜?memory_search锛沵emory_search 褰撳墠杩斿洖绌哄簱 0 鏉★紝涓嶄吉鎶ュ凡瀛︿範鍒版ā寮忋€?
+- dsh-superagent MIT 鐮旂┒鍘熷瀷婧愮爜宸插浐瀹氬湪 reference-projects锛岀敤浜庡€熼壌 Ticket/鎺堟潈/鎭㈠鐢熷懡鍛ㄦ湡锛汼uper Agent Party 榛樿 AGPLv3锛屾湭澶嶅埗浠ｇ爜锛屼粨搴撳ぇ浣撶Н娴呭厠闅嗗け璐ュ悗娓呯悊娈嬬暀銆?
+- 新增 docs/REFERENCE_INTEGRATION.md 记录边界、许可证、commit 和后续接入顺序；新增 Ruflo 适配器安全测试（7 项通过）�
+- 淇 TriggerStore 棣栨骞跺彂杩炴帴鍒囨崲 WAL 鏃跺伓鍙?SQLITE_BUSY锛氫粎瀵瑰箓绛?journal_mode 杞崲鍋氭湁鐣岄€€閬块噸璇曪紱骞跺彂鍘婚噸鐢ㄤ緥杩炵画 10/10 閫氳繃銆?
+- 最终回归：Python compileall、pyproject TOML 检查通过；全�unittest **372 项通过**；muse-ruflo status 实际返回 Ruflo 3.71.0 healthy；Node API **9/9**；Svelte check **0 errors / 0 warnings**；Vite production build 成功�
+
+## 妗岄潰鎿嶄綔寮曟搸 agent-desktop 鎺ュ叆绗竴闃舵锛?026-11-03锛?
+- �npm `agent-desktop@1.0.2` 安装�`D:\\Tools\\AgentDesktop`，调�Windows x64 原生可执行文件；没有�npm CLI 当成可直�shell 执行的脚本�
+- 实际 `status` 检查返�Windows x64、Accessibility/UIA=granted；`list-apps` 成功枚举当前桌面应用�
+- 鏂板 `src/muse/desktop_adapter.py` 涓?`muse-desktop` CLI锛氬浐瀹?D 鐩樺師鐢熶簩杩涘埗銆乤rgv + shell=False銆丣SON envelope 鏍￠獙銆佸懡浠ょ櫧鍚嶅崟銆佽緭鍑?鍙傛暟澶у皬闄愬埗锛涜鍙栧懡浠ゅ彧璇诲紑鏀撅紝璇箟鐐瑰嚮/杈撳叆妗嗚祴鍊肩瓑鍔ㄤ綔瑕佹眰閫愭鏄惧紡鎵瑰噯锛涘叧闂簲鐢ㄣ€佷换鎰忛敭鐩?榧犳爣娉ㄥ叆銆佷换鎰?shell 绛夊懡浠や笉寮€鏀俱€?
+- 鏂板 5 椤规闈㈤€傞厤鍣ㄥ畨鍏ㄦ祴璇曪紱鏈疆瀹氬悜娴嬭瘯 5/5 閫氳繃锛孯uflo 閫傞厤鍣ㄥ洖褰?7/7 閫氳繃锛涚湡瀹?`muse.desktop_adapter status` 涓?`list-apps` 鍧囨垚鍔熴€?
+- 娉ㄦ剰锛歛gent-desktop 褰撳墠鎶ュ憡 state_root 涓?`%USERPROFILE%\\.agent-desktop`锛汣LI 瀹夎鍦?D 鐩樹笉浠ｈ〃鐘舵€佹暟鎹凡杩佺Щ锛屼粛闇€鏍稿疄瀹樻柟鏀寔鐨勭姸鎬佺洰褰曢厤缃悗鍐嶈縼绉伙紝涓嶈兘鎿呰嚜鏀瑰啓鎴栫Щ鍔ㄨ繍琛岀姸鎬併€?
+- Ruflo 宸插畨瑁呭苟鍋ュ悍锛屼絾灏氭湭鎺ョ Muse Commander锛涚幇闃舵 CLI bridge 浠嶆槸鏄惧紡璋冪敤锛屽皻鏈紑鏀剧湡瀹?swarm 鍒濆鍖?agent spawn銆備笂娓?`coordination_orchestrate` 鍦ㄥ弬鑰冩簮鐮佷腑鏍囨敞涓鸿褰曞瀷 stub锛屼笉鑳借褰撴垚瀹為檯鎵ц寮曟搸銆?
+- DSH Ticket 思路尚未形成新的 Ticket/Assignment 事件账本；现�TaskQueue 已具�queued/running/waiting_approval、lease、heartbeat、retry/manual recovery。下一阶段应在同一 SQLite 任务账本上增�Mandate/Assignment/Report 事件，而不是再建队列�
+- Super Agent Party 尚未部署或连接；只保留可选外�MCP/API 适配方向，AGPLv3 边界不变。Ruflo 向量记忆当前只验证过空结�memory_search，尚未接�Muse 统一记忆写入/知识图谱检紃6�9�
+- 鏈樁娈垫湭鍋氱湡瀹?UI 鐐瑰嚮/杈撳叆楠屾敹锛屾湭瀵瑰綋鍓嶆闈㈠簲鐢ㄦ墽琛屼换浣曚慨鏀癸紱涔熸湭澹扮О澶?Agent 宸茶鑷姩娲惧彂銆?
+- 修正 pyproject.toml console script 换行后，最终回归：Python 3.11 全量 unittest **377 项通过**；compileall、pyproject TOML parse、`muse-desktop --help`、`muse-ruflo --help` 均通过�
+
+## Muse 统一任务账本：DSH Ticket 生命周期第一阶段�026-11-03�
+- 鍦ㄧ幇鏈?`TaskQueue` SQLite 鏁版嵁搴撳鍔?`task_events` 杩藉姞寮忎簨浠惰〃锛屼笉鍙﹀缓闃熷垪锛汿icket 浠嶆槸鍘熶换鍔¤褰曪紝浜嬩欢鐢ㄤ簬璁板綍 Mandate銆丄ssignment銆丷eport 涓庝汉宸ュ喅绛栥€?
+- 自动记录 `ticket.created`、`assignment.claimed`、`ticket.status_changed`、`report.submitted`、`ticket.cancelled`、`human.decision`；提�`record_event()` / `events()` �Commander 写入 Mandate/外部执行状态并读取时间线�
+- 浜嬩欢 payload 涓婇檺 16 KiB銆佷簨浠剁被鍨?actor 闀垮害鍙楅檺锛屼簨浠舵寜浠诲姟鍜屾椂闂寸储寮曪紱鍒涘缓浠诲姟涓庡垱寤轰簨浠跺湪鍚屼竴 SQLite 浜嬪姟鎻愪氦锛屽吋瀹规棦鏈変换鍔″簱鑷姩寤鸿〃銆?
+- 鏂板鐢熷懡鍛ㄦ湡鎸佷箙鍖?閲嶅紑璇诲彇鍙婅緭鍏ヨ竟鐣屾祴璇曪紱Python 3.11 鍏ㄩ噺 unittest **379 椤归€氳繃**锛宑ompileall 涓?pyproject TOML parse 閫氳繃銆?
+- 褰撳墠鏄粺涓€璐︽湰绗竴闃舵锛氬皻鏈妸 Ruflo swarm 鐢熷懡鍛ㄦ湡銆丳arty 浜や簰鍜岃蹇嗗浘璋辫嚜鍔ㄥ啓鍏ヨ浜嬩欢娴侊紱Commander/Ruflo 浠嶆湭瀹屾垚鑷姩鎺ョ銆?
+
+## 统一运行时入口：MuseRuntime 第一阶段�026-11-03�
+- 新增 `src/muse/unified_runtime.py` �`muse-runtime` CLI，把 Muse TaskQueue、Ruflo CLI MCP 执行器和 agent-desktop 只读观察收敛到一个运行时对象�
+- `muse-runtime health` 实际运行：Ruflo 3.71.0 healthy；agent-desktop Windows 可用；当�Anthropic 执行凭据未配置，因此明确报告 `ready_for_agent_execution=false`，不声称 Agent 能真实执行�
+- Swarm 鍒濆鍖栨敮鎸佸鎵归棬鎺т笌 SQLite 鎸佷箙鍖栧鐢紝閬垮厤姣忔浠诲姟閲嶅鍒濆鍖栵紱浠诲姟娲惧彂娴佺▼宸插疄鐜颁负 `swarm_init 鈫?agent_spawn 鈫?agent_execute 鈫?TaskQueue report`锛岃姹傛樉寮?`--approve`锛屼笖缂哄皯 API Key 鏃跺湪 claim 浠诲姟涔嬪墠闃绘柇銆?
+- 新增 4 项统一运行时测试；全量 Python 3.11 unittest **383 项通过**，compileall、pyproject TOML parse、CLI help 通过�
+- 真实环境尚未完成 Agent 执行验收：当前无 `ANTHROPIC_API_KEY`。Party 未部�未连接；Ruflo 向量记忆�Muse MemoryStore 尚未双向同步；桌面写操作仍须逐次批准�
+
+## Ticket 关联的桌面观察审计（2026-11-03�
+- `MuseRuntime.desktop_snapshot()` 新增可�`task_id`；只允许关联已存在的 Ticket，Ticket 不存在时在调用桌面前拒绝�
+- 成功观察后追�`desktop.observation_captured` 事件，只记录 app、read_only_snapshot 模式�`content_persisted=false`；不保存截图、UI 文本、控件值或无障碍树内容�
+- `muse-runtime desktop-snapshot` 鏂板 `--task-id` 鍙傛暟锛屼究浜庢妸涓€娆″彧璇绘闈㈣瀵熷綊妗ｅ埌浠诲姟鏃堕棿绾裤€?
+- 鏂板 2 椤硅繍琛屾椂娴嬭瘯锛岃鐩栦簨浠跺厓鏁版嵁涓庢湭鐭?Ticket 鐨勫墠缃嫆缁濓紱杩愯鏃跺畾鍚戞祴璇?**6/6 閫氳繃**锛屽綋鏃?Python 3.11 鍏ㄩ噺 unittest **385 椤归€氳繃**锛宑ompileall 涓?CLI help 閫氳繃銆?
+- 浠嶆湭寮€鏀句换浣曟闈㈠啓鎿嶄綔锛屼篃鏈繘琛岀湡瀹炴闈氦浜掞紱杩欐鍙缓绔嬭瀵熷璁★紝涓嶄唬琛ㄨ嚜鍔ㄥ寲鐐瑰嚮/杈撳叆宸茬粡楠屾敹銆?
+
+## Muse 缁熶竴璁板繂妫€绱㈡ˉ鎺ワ紙2026-11-03锛?
+- `MuseRuntime` 新增 `search_memories()`，同一次查询并列检�Muse `MemoryStore` �Ruflo `memory_search`；Muse 本地库仍�canonical memory�
+- 鏂板 `muse-runtime memory-search <query>`锛屾敮鎸?`--project`銆乣--limit`銆乣--local-only`锛汻uflo 鏌ヨ澶辫触鏃朵繚鐣欐湰鍦扮粨鏋滃苟杩斿洖杩滅涓嶅彲鐢ㄥ師鍥狅紝涓嶅奖鍝嶆湰鍦版绱€?
+- 姝ゆˉ鎺ュ彧璇伙紝涓嶆妸 Muse 涓汉璁板繂鍐欏叆 Ruflo锛涙湭瀹炵幇鍙屽悜鍚屾銆佽嚜鍔ㄥ啓鍏ユ垨鍒犻櫎浼犳挱锛岄伩鍏嶆湭缁忓悓鎰忔妸涓汉璁板繂鍙戦€佸埌澶栭儴寮曟搸銆?
+- 本机 Ruflo `memory_search` 实际调用成功，返回空结果；首次调用启动了 `all-MiniLM-L6-v2` 模型加载/下载流程，模型是否完整落盘尚未核验�
+- 新增 2 项统一运行时测试；Python 3.11 全量 unittest **387 项通过**，compileall、TOML parse、`muse-runtime --help` 均通过�
+
+## 鍥涙敮鏌变骇鍝佸绔犱笌璧勬簮鎰熺煡骞惰绗竴闃舵锛?026-11-03锛?
+- 鏇存柊 `docs/VISION.md`锛屾槑纭洓澶ф敮鏌憋細鐜勫/鍘嗗彶璁板繂鍚彂浣嗚瘉鎹紭鍏堬紱璺ㄩ」鐩爺绌朵笌鎺堟潈浠ｇ爜杩涘寲锛汳use Commander 鍞竴璋冨害鏉冿紱鍙楃‖浠朵笌閰嶉绾︽潫鐨勯珮鏁堝苟琛屻€?
+- 鍦?`AGENTS.md` 鍔犲叆寮哄埗浜у搧瑙勫垯锛岃姹傛墍鏈夊悗缁伐浣滈伒寰効鏅绔狅紝鐜勫杈撳嚭蹇呴』鏍囪涓哄亣璁撅紝涓嶈兘鏇夸唬璇佹嵁鎴栧鎵广€?
+- 鏂板 `src/muse/resource_governor.py`锛氭爣鍑嗗簱鎺㈡祴閫昏緫 CPU 涓庣墿鐞嗗唴瀛橈紱浠?CPU 淇濈暀鏍搞€丷AM 淇濈暀閲忋€佸崟 Worker 鍐呭瓨浼扮畻鍜?32 纭笂闄愯绠楀缓璁苟鍙戙€傛湭鐭?RAM 鏃朵繚瀹堝崟骞跺彂锛屽唴瀛橀绠椾笉瓒虫椂鏆傚仠鑷姩娲惧彂锛汫PU 鏄惧瓨鏈煡鏄庣‘鎶ュ憡锛屼笉鐚滄祴銆?
+- `muse-worker` 新增 opt-in `--auto-workers --max-workers N`；原默认�Worker 不变。MultiAgentOrchestrator 默认启用 ResourcePolicy，在每次 fan-out/DAG wave 前重新采样并发上限；可注入自定义策略，压力测试可显式 resource_aware=False�
+- 鏂板璧勬簮棰勭畻涓庤祫婧愭劅鐭ョ紪鎺掓祴璇曘€傚綋鍓嶅睘浜庢淳鍙戝墠蹇収璋冨害锛屼笉鏄繍琛屾椂杩炵画鐩戞帶锛汫PU 鎺㈡祴銆佽法杩涚▼鍏ㄥ眬璧勬簮閰嶉銆佷换鍔＄骇璧勬簮鍒嗙被鍜屽姩鎬侀檷杞戒粛鏈疄鐜般€?
+- 本阶段未安装依赖、未启动常驻 Worker、未更改系统服务�WebCodex 配置；实际硬件资源读数及后续全量回归待验收后记录�
+- 实际 Runner 资源探测�2 个逻辑 CPU；物�RAM 总量 42,571,038,720 bytes（约 39.64 GiB），可用 29,129,097,216 bytes（约 27.12 GiB）；默认策略推荐 11 �Worker slots（CPU cap=11、memory cap=50），保留 1 个逻辑 CPU；GPU 显存仍为 unknown�
+- 瀹氬悜璧勬簮娴嬭瘯锛歅ython 3.11/3.14 鍧?13/13 閫氳繃锛汣ommander/璧勬簮/Worker 鐩稿叧鍥炲綊 63/63 閫氳繃銆傚叏閲?Python suite 鍏?407 椤癸紝鍏朵腑 406 椤归€氳繃銆? 椤瑰洜 Windows Python 3.14 鐜缂哄皯 `tzdata` 鑰屾棤娉曡В鏋?`Asia/Singapore`锛涢櫎璇ュ敮涓€鐜渚濊禆鐢ㄤ緥澶栵紝鍏朵綑 406 椤瑰潎閫氳繃銆傛湭瀹夎渚濊禆銆?
+- `compileall`、`pyproject.toml` TOML 解析�`muse-worker --help` smoke check 通过�
+- 褰撳墠骞跺彂绛栫暐鍙湪娲惧彂/缂栨帓娉㈡鍓嶉噰鏍凤紱灏氭湭鎸佺画鐩戞帶杩愯涓祫婧愶紝涔熸湭鑷姩妫€娴?GPU 鏄惧瓨鎴栬法杩涚▼姹囨€诲叾浠栫▼搴忕殑璧勬簮鍗犵敤銆?
+- 当前运行时健康检查：Ruflo 3.71.0 healthy、agent-desktop Windows available；Anthropic 执行凭据缺失，`ready_for_agent_execution=false`；LM Studio `127.0.0.1:1234/v1` 未响应；`MUSE_SEARXNG_URL` 未配置。因此当前没有真实模�Agent 执行器，也没�Muse 自己的在线搜索服务配置；不能把并发线程称为真�AI Agent�
+## 记忆驱动的象征灵感引擎第一阶段�026-11-03�
+- 鏂板 `src/muse/inspiration.py` 涓?`muse-inspire` CLI銆傜敤鎴峰彲杈撳叆鐩爣锛孧use 浠庢椿鍔?User Track 妫€绱㈢浉鍏冲巻鍙茶蹇嗗苟淇濈暀鏉ユ簮/缃俊搴︼紝骞剁敓鎴愭槗缁忋€佺传寰枟鏁般€佸闂ㄣ€佸ぇ鍏，鍥涚璞″緛瑙嗚鐨勭爺绌堕棶棰樸€佽瘉鎹牳楠屾竻鍗曞拰鏈湴妯″瀷 Prompt銆?
+- 璇ュ姛鑳藉綋鍓嶆槸绂荤嚎鐏垫劅绠€鎶ョ敓鎴愬櫒锛屼笉杩涜鐪熷疄璧峰崷/鎺掔洏锛屼笉瀹ｇО鍛界悊棰勬祴锛屼笉璋冪敤澶栭儴妯″瀷锛涗笉浼氳鍙?Agent Track銆佸啓鍥炶蹇嗐€佹壒鍑嗕换鍔℃垨鎵ц鍔ㄤ綔銆?
+- 鏈満 LM Studio 褰撳墠涓嶅彲鐢紝鍥犳妯″瀷椹卞姩鐨勫垱鎰忕敓鎴愪粛寰呮湰鍦版ā鍨嬫仮澶嶏紱SearXNG 鏈厤缃紝Muse 鑷富鑱旂綉鐮旂┒涔熶粛鍙楅樆銆?
+- 新增 4 项测试，Python 3.11 �3.14 �4/4 通过�
+## 鐮旂┒骞跺彂璧勬簮娌荤悊绗簩闃舵锛?026-11-03锛?
+- `ResearchPipeline` 鐜板湪榛樿浣跨敤 `ResourcePolicy`锛屾悳绱㈣搴﹀拰缃戦〉姝ｆ枃鎶撳彇涓や釜闃舵鍒嗗埆閲嶆柊閲囨牱 CPU/RAM锛岃祫婧愪笉瓒虫椂 fail closed锛涗粎鏄庣‘鐨勫帇鍔涙祴璇曞彲鍏抽棴璧勬簮鎰熺煡銆?
+- 鏂板鐮旂┒璧勬簮棰勭畻娴嬭瘯 3 椤癸紱涓庣伒鎰熴€佽祫婧愭不鐞嗐€佹彁閱掋€丆ommander銆乄orker 鐩稿叧鍥炲綊鍚堣 88/88 閫氳繃锛圥ython 3.11锛夈€傛彁閱掓椂鍖烘祴璇曞湪缂哄皯 IANA tzdata 鐨?Windows 鐜浼氭槑纭?skip锛屼笉鍐嶆妸鐜缂哄皯鏃跺尯鏁版嵁搴撹鎶ヤ负浜у搧鍥炲綊銆?
+- 硬件诊断�2 个逻辑 CPU；LM Studio CLI 已安装但本地模型 API 超时；Ollama API 超时；PATH 未发�`nvidia-smi`，GPU 型号/显存仍未知（不等于没�GPU）�
+- 鐮旂┒鏈嶅姟浠嶉渶鏄惧紡閰嶇疆 SearXNG endpoint锛涙病鏈夎嚜鍔ㄥ紩鍏ョ涓夋柟浜戠鎼滅储鎴栦粯璐规ā鍨嬨€?
+## Muse Commander �Ruflo DAG 执行接线�026-11-03�
+- 鏂板 `MuseRuntime.dispatch_commander_once()`锛氬彧鎺ュ彈鏄庣‘鎸囧畾鐨?TaskQueue ticket ID 鍜屾樉寮忔壒鍑嗭紱涓嶅啀鍏佽 dispatch 鍛戒护浠呭嚟涓€涓?approve 鏍囧織灏遍鍙栭槦鍒椾腑浠绘剰浠诲姟銆?
+- Commander 浣跨敤鐜版湁 `CommanderPlanner` 鐨勫畨鍏?fallback 鐢熸垚 researcher + architect 骞惰銆乨eveloper 渚濊禆鍓嶄袱鑰呫€乺eviewer 渚濊禆 developer 鐨?DAG锛涢€氳繃鐜版湁 `MultiAgentOrchestrator.run_dag()` 鍋氫緷璧栭獙璇併€佽祫婧愭劅鐭?wave 璋冨害銆佷笂娓镐笉鍙俊鏁版嵁浼犻€掑拰澶辫触闃绘柇銆?
+- Ruflo spawn/execute 閫氳繃鐜版湁 allowlist adapter 鎵ц锛涙瘡涓瓙 Agent 鐨?spawn銆佸紑濮嬨€佹姤鍛娿€丆ommander plan 涓庢渶缁堢粨鏋滃潎鍐欏洖 TaskQueue 浜嬩欢璐︽湰锛涚紪鎺掑璁¤〃澶嶇敤鍚屼竴 SQLite 鏁版嵁搴擄紝涓嶅彟寤轰换鍔￠槦鍒椼€?
+- 新增 Commander runtime 集成测试：确认研�架构并行� 个子步骤执行、事件持久化、指�Ticket 才可派发、缺�Provider key 时不 claim。相�83 项回归通过（Python 3.11）�
+- 鐪熷疄妯″瀷绔埌绔粛琚綋鍓嶇幆澧冪己灏?`ANTHROPIC_API_KEY` 闃绘柇锛涗笉鑳芥妸 FakeRuflo 娴嬭瘯缁撴灉璇存垚鐪熷疄妯″瀷鎵ц鎴愬姛銆?
+## 本地记忆驱动 Commander 规划接入�026-11-03�
+- 新增 `src/muse/local_planner.py`：`LocalModelCommanderPlanner` 只允�HTTP loopback LM Studio，使用现�`LMStudioClient`，检�User Track 记忆并组合象征灵�brief，要求模型只输出结构�DAG JSON�
+- Commander 瑙勫垝杈撳嚭浠嶅繀椤婚€氳繃 `CommanderPlanner` 鐨勮鑹茬櫧鍚嶅崟銆佹楠ゆ暟閲忋€佸敮涓€ ID銆佷緷璧栧瓨鍦ㄦ€у拰鏃犵幆鏍￠獙锛涙ā鍨嬩笉鍙敤銆佽緭鍑烘棤鏁堟垨 endpoint 涓嶅畨鍏ㄦ椂閫€鍥?deterministic safe fallback锛屼笉闈欓粯浣跨敤浜戠銆?
+- 鏂板 4 椤?LocalModelCommanderPlanner 娴嬭瘯锛岃鐩?User Track 闅旂銆佽薄寰佷笂涓嬫枃銆乴oopback/鍑瘉闄愬埗鍜屾棤鏁堟ā鍨嬭緭鍑猴紱褰撳墠鏈満 LM Studio API 浠嶈秴鏃讹紝鐪熷疄妯″瀷瑙勫垝灏氭湭瀹炴祴銆?
+
+## 鑷富鐮旂┒鎼滅储涓庡苟鍙戞潵婧愬鏍锋€т慨澶嶏紙2026-11-03锛?
+- 新增 `BingRSSSearchAdapter`：以�API key �Bing RSS 作为显式选择的只读搜索来源；限制 query/limit/timeout/响应体大小，解析 RSS 并过滤非 HTTP(S) 或带凭证 URL。SearXNG 仍需显式 endpoint，不自动切换未知服务�
+- `ResearchPipeline` 鏀逛负鎸夋悳绱㈣搴?round-robin 閫夋嫨鏉ユ簮锛屽苟浼樺厛閫夋嫨灏氭湭鍑虹幇鐨?hostname锛屽噺灏戝崟涓揩閫熸煡璇㈡垨鍗曚竴鍩熷悕鎸ゅ崰璇佹嵁闆嗐€?
+- 淇涓婁竴杞紪杈戦€犳垚鐨?`research_pipeline.py` 鎹㈣璇硶閿欒锛涙柊澧?Windows legacy code page 瀹夊叏鐨?ASCII-escaped JSON 杈撳嚭锛岄伩鍏?GBK stdout 鍥犻潪 ASCII 瀛楃浠?CLI 鍦ㄥ凡瀹屾垚閲囬泦鍚庡け璐ャ€?
+- 定向验证：研究管�7 项通过，Bing RSS 适配�4 项通过；最终全�unittest：Python 3.11 **425 项通过**；Python 3.14 **425 项通过� 项因环境缺少 IANA tzdata 而跳�*。未安装依赖�
+- 鐪熷疄澶氳搴﹁仈缃戠爺绌讹細4 涓煡璇㈠叡杩斿洖 32 涓悳绱㈢粨鏋溿€?2 涓敮涓€ URL锛涜鍙栧苟淇濆瓨 8 涓潵婧愶紝瑕嗙洊 8 涓?hostname锛? 涓姄鍙栧け璐ャ€傝瘉鎹簱鐜版湁鏈€杩?20 鏉¤褰曚腑鍙 15 涓潵婧愩€?1 涓笉鍚?hostname銆傛潵婧愬煙鍚嶅鏍锋€у彧鏄嚎绱紝涓嶇瓑浜庝簨瀹炴牳楠岋紱鏈疆鎼滅储缁撴灉浠嶆湁閮ㄥ垎涓?DSH/LM Studio 涓婚涓嶅璐村悎锛屽悗缁渶鍔犲己 query-to-source 褰掑洜涓庡彲淇″害/鐩稿叧鎬ц瘎浼般€?
+- 鐜杈圭晫澶嶆牳锛?2 涓€昏緫 CPU銆佸彲鐢ㄥ唴瀛樼害 26.9 GiB / 鎬诲唴瀛樼害 39.6 GiB锛沗MUSE_LMSTUDIO_URL` 鏈厤缃紝loopback LM Studio API 杩斿洖 HTTP 502锛汚nthropic/OpenAI/DeepSeek/Mistral 鐜鍑瘉鍧囨湭閰嶇疆銆傚洜姝ょ湡瀹炴ā鍨嬭鍒掑強鐪熷疄澶栭儴 Agent 鎵ц浠嶄笉鍙獙鏀讹紝涓嶈兘鎶?FakeRuflo 娴嬭瘯璇存垚鐪熷疄 Agent 宸茶繍琛屻€?
+- 鏈畨瑁呮柊渚濊禆銆佹湭鍚姩 Windows 甯搁┗鏈嶅姟銆佹湭鏀圭郴缁熻缃垨鎺ㄩ€佷唬鐮併€備笅涓€姝ヤ紭鍏堣ˉ榻愮爺绌舵潵婧愮殑 query/title/engine 鎸佷箙褰掑洜鍜屾潵婧愮浉鍏虫€?鍙俊搴﹁瘎鍒嗭紝鍐嶆鏌?Commander 鐨勭湡瀹?Agent adapter 閰嶇疆涓庡彲鎵ц鍓嶇疆鏉′欢銆?
+
+## 鐮旂┒娴佹按绾胯繘搴︿簨浠舵帴鍏ワ紙2026-11-03锛?
+- `ResearchPipeline` 新增可�`ProgressEventStore` 接入；CLI 默认复用 `data/tasks/muse.sqlite3`，与 TaskQueue/Watchdog 使用同一本机事件账本�
+- 姣忔鐮旂┒浠呭啓鍏ラ殢鏈?run ID銆佸浐瀹氶樁娈垫憳瑕佸強鏉ユ簮鏁伴噺锛屼笉璁板綍鎼滅储璇嶃€佺綉椤垫鏂囨垨浠诲姟 payload锛涘紑濮嬨€侀儴鍒嗗畬鎴愩€佸畬鎴愩€佹棤鍙鏉ユ簮澶辫触鍧囨湁瀵瑰簲浜嬩欢銆傝繘搴﹂仴娴嬪啓鍏ュけ璐ユ椂 best-effort 蹇界暐锛屼笉涓柇璇佹嵁鏀堕泦銆?
+- 鏂板鐢熷懡鍛ㄦ湡銆佸綊鍥犲拰鐩稿叧搴︽祴璇曪紝瑕嗙洊 started/completed銆佹棤鍙鏉ユ簮鏃?failed/error code銆佷簨浠跺簱鏁呴殰闅旂銆佹悳绱?query/title/engine 褰掑洜鎸佷箙鍖栥€佸叧閿瘝鐩稿叧搴︽帓搴忥紱璇佹嵁搴撴柊澧?`relevance_score` / `relevance_method` 鎸佷箙瀛楁锛屾棫搴撳惎鍔ㄦ椂鑷姩杩佺Щ锛屾棫璁板綍榛樿涓?`0/unscored`銆傜爺绌舵姄鍙栦笌绠＄嚎瀹氬悜娴嬭瘯 **20/20 閫氳繃**銆?
+- 瀹為檯 Bing RSS 璇曡窇锛氶杞?4 涓煡璇㈣搴︺€?6 鏉＄粨鏋溿€佽鍙?3 涓潵婧愶紙3 涓煙鍚嶏紝1 涓姄鍙栧け璐ワ級锛涚浜岃疆浠嶄负 4 涓搴︺€?6 鏉＄粨鏋滐紝鎴愬姛璇诲彇 4 涓潵婧愪笖鏃犳姄鍙栧け璐ャ€傚叡楠岃瘉 48 鏉℃悳绱㈠綊鍥犮€? 涓笉鍚屾煡璇㈣搴︼紝璇佹嵁搴撶疮璁?18 涓敮涓€椤甸潰銆傛瘡涓粨鏋滀繚鐣?query/title/snippet/engine/pubDate 褰掑洜锛涘叆閫夋潵婧愯緭鍑?0鈥?00 鐨勬爣棰?鎽樿璇嶉」閲嶅悎鐩稿叧搴︼紝浠ュ強 HTTPS銆佹憳瑕?鍙戝竷鏃ユ湡鏄惁瀛樺湪銆佹鏂囨槸鍚﹁揪鍒?200 瀛楃瓑鍙牳楠屼俊鍙枫€傜浉鍏冲害鏄惎鍙戝紡鎻愮ず锛屼笉鏄彲淇″害璇勭骇銆?
+- 最终全�unittest：Python 3.11 **434/434 通过**；Python 3.14 **434 项通过� 项因环境缺少 IANA tzdata 跳过**。最终两套运行均退出码 0；`compileall`、研�CLI `--help`、TOML parse 与模块导入通过�
+- 褰撳墠闄愬埗锛氭湰杞彲璇诲彇鏉ユ簮鏁伴噺杈冨皯锛屽煙鍚嶄笉鍚屽彧鏄嫭绔嬫€х嚎绱紝涓嶄唬琛ㄤ簨瀹炲凡浜ゅ弶璇佸疄锛涚湡瀹?Ruflo 妯″瀷鎵ц浠嶅彈缂哄皯 `ANTHROPIC_API_KEY` 闃绘柇锛屾湰鍦?LM Studio API 浠嶆湭鍝嶅簲銆?
+
+## 研究证据归因、相关度�HTTP 资源收尾�026-11-03�
+- `ResearchEvidenceStore` 鏂板 `research_attributions` 鎸佷箙琛紝鎸?`(url, query)` 淇濆瓨 query/title/snippet/engine/pubDate銆佸彂鐜版椂闂淬€?鈥?00 鐩稿叧搴﹀垎鏁板強绠楁硶鐗堟湰锛涙棫搴撻€氳繃 `PRAGMA table_info` + `ALTER TABLE` 鑷姩杩佺Щ锛屾棫琛岄粯璁?`0/unscored`锛屼笉涓㈠け鏃㈡湁姝ｆ枃璇佹嵁銆?
+- `ResearchPipeline` 瀵规瘡涓煡璇㈢粨鏋滆绠楅€忔槑鐨勬爣棰?鎽樿璇嶉」閲嶅悎鍒嗘暟锛屾寜瑙掑害鎺掑簭鍚庡啀 round-robin 閫夊彇鏉ユ簮锛涜緭鍑洪澶栧寘鍚?HTTPS銆佹憳瑕?鍙戝竷鏃ユ湡鍙敤鎬с€佹悳绱㈠紩鎿庣瓑鍙牳楠屼俊鍙枫€傝鍒嗘暟鍙唬琛ㄨ瘝闈㈢浉鍏冲害锛屼笉鏄潵婧愪俊瑾夋垨浜嬪疄鍙俊搴︺€?
+- 瀹為檯璇佹嵁搴撴牳瀵癸細51 鏉℃悳绱㈠綊鍥犮€? 涓笉鍚屾煡璇€?8 鏉″凡璇勫垎褰掑洜锛涙鏂囪瘉鎹?20 涓敮涓€椤甸潰銆?4 涓笉鍚?hostname銆傛渶鏂板洓瑙掑害璇曡窇杩斿洖 32 涓悳绱㈢粨鏋?32 涓敮涓€ URL锛屾垚鍔熻鍙?7 涓潵婧愶紙7 涓?hostname锛夛紝1 涓潵婧愬洜 `SourceReadError` 琚嫆缁濓紱鎵€鏈夊綊鍥犲湪鎶撳彇鍓嶄繚瀛橈紝澶辫触鏉ユ簮涔熶笉浼氫涪澶辨悳绱㈠嚭澶勩€?
+- 淇 OpenRouter 涓?loopback Local Agent adapter 鐨?HTTPError 鍝嶅簲浣撴湭鍏抽棴闂锛汼tatus API 娴嬭瘯鍦ㄦ柇瑷€鍚庡叧闂鏈熼敊璇搷搴斻€侾ython 3.14 鏈€缁堝洖褰掍笉鍐嶅嚭鐜版鍓嶇殑 HTTP 302/429 绛?ResourceWarning銆?
+- 最终验收：Python 3.11 全量 unittest **434/434 通过**；Python 3.14 **434 项通过� 项因缺少 IANA tzdata 跳过**；研究管�13/13、研究采�6/6、OpenRouter 6/6、Status API 12/12、Local Agent adapter 8/8 定向测试通过；compileall、pyproject TOML parse、`muse-research-pipeline --help` 通过�
+- 未安装依赖、未配置或输出任�API key、未启动 Windows 常驻服务或更改系统设置。真实模型规划仍�LM Studio loopback API HTTP 502/未配�`MUSE_LMSTUDIO_URL` 受阻；真实外�Agent 执行仍因执行 Provider 凭证缺失受阻。下一步应先修复真实模�Provider 可用性，再做 Ruflo 真实 Agent spawn/execute 验收；不得把本地 FakeRuflo 测试当成真实 Agent 执行�
+
+## ChatAnywhere 鈫?Ruflo 鈫?Muse 涓€娆℃€ф墽琛屾帴鍏ワ紙2026-11-03锛?
+- 复核本机 Ruflo CLI 实际版本�**3.71.0**，`system_status` 返回 healthy。源码确�`agent_execute` 可按 Agent 的显�`provider=ollama` 进入内置 OpenAI-compatible `callOllamaCompat`，向 `{OLLAMA_BASE_URL}/v1/chat/completions` 发请求；`agent_spawn` �`config.provider` 支持显式 `ollama`，因此无需�ChatAnywhere Key 冒充 Anthropic Key，也无需修改 Ruflo 上游源码�
+- Muse `RufloMCPAdapter` 新增子进程环境映射：`CHATANYWHERE_API_KEY` �`OLLAMA_API_KEY`，默�endpoint `https://api.chatanywhere.org`（允许官�`.tech` / `.org` Host；自动去除可�`/v1` 后缀），默认模型 `gpt-4o-mini`；Key 不写入项目文件、不出现�CLI 参数中，并从传给子进程的环境变量中移除原�`CHATANYWHERE_API_KEY` 名称�
+- `MuseRuntime` �health、单 Agent dispatch、Commander DAG dispatch 均识�ChatAnywhere Provider；当同时存在 Anthropic Key 时默认仍优先 Anthropic，可�`MUSE_RUFLO_PROVIDER=chatanywhere` 明确切换。ChatAnywhere Agent spawn 显式传入 `config.provider=ollama`�
+- 鏂板 `muse.chatanywhere_smoke` 涓€娆℃€х湡瀹為獙鏀跺叆鍙ｏ細缁堢闅愯棌杈撳叆 Key锛屽彧鎵ц涓€涓?128-token 鐮旂┒ Agent锛涘湪涓存椂 workspace/涓存椂 SQLite 涓繍琛岋紝瀹屾垚鍚庡仠姝㈣涓存椂 Ruflo daemon銆佸垹闄や复鏃舵暟鎹苟鎭㈠鍘熺幆澧冨彉閲忥紝涓嶆寔涔呭寲 Key銆傝繍琛岋細`$env:PYTHONPATH='src'; py -3.11 -m muse.chatanywhere_smoke`銆?
+- 真实 Ruflo route probe 已通过：`agent_spawn(config.provider=ollama)` 返回 `provider=ollama`，随�`agent_terminate` 返回 `terminated=true`。这证明 Ruflo Provider 选择链路可用，但尚未执行模型 API 请求�
+- 新增 ChatAnywhere 环境映射、health、单 Agent、Commander 路由�smoke-test 行为测试；定向测试通过。当前没有配�ChatAnywhere Key，因此真实鉴权和真实模型回复仍待用户在本机终端隐藏输�Key 后验收�
+- 全量验收：Python 3.11 **448/448 通过**；Python 3.14 **448 项执行�47 项通过� 项因环境缺少 IANA tzdata 跳过**。ChatAnywhere/Ruflo 定向测试 9/9（adapter）�6/16（runtime）�/4（smoke）通过；`compileall`、`pyproject.toml` TOML parse、smoke CLI `--help` 通过� 全量回归额外发现并修�`ResearchPipeline` 的共�URL 归因缺失：原实现先按 URL 去重再保�attribution，导致第二个 query 的来源归因丢失；现改为对全部搜索结果分别保存 `(url, query)` attribution，正文抓取仍按唯一 URL 只执行一次。研究管线定向测�14/14 通过�
+- 褰撳墠鍞竴澶栭儴楠屾敹闃诲鏄病鏈?ChatAnywhere Key锛氬皻鏈彂鍑虹湡瀹炴ā鍨嬭姹傦紝涔熸病鏈夋秷鑰楀厤璐归搴︺€?
+
+## Oh My Claude Code 架构融合研究�026-11-03�
+- 只读审查上游 `Yeachan-Heo/oh-my-claudecode` 仓库、官网及 `docs/ARCHITECTURE.md`；确认其 MIT license。未 clone、安装、执行或复制上游代码�
+- 对照 Muse 当前 Commander DAG、TaskQueue/Worker、Ruflo adapter、IndependentReviewGate、AgentRegistry、FreeOnlyRouter、Agent Track �ProgressEventStore，形�`docs/OMC_FUSION_RESEARCH.md`�
+- 新增 Backlog B-027：优先将 Team/Ralplan/Verify/Skillify/Trace 模式映射到既�Commander/Ticket；禁止新增第二队�调度器或无上�Ralph loop�
+- 本轮只完成研究文档与 Backlog 持久化，没有修改执行源码；后续代码实施需先完�workflow profile 契约，再按独�Critic、有�verify/fix、Skillify 评估�Trace 顺序推进�
+
+## ARIS 自主研究方法融合研究�026-11-03�
+- 只读审查上游 `wanshuiyin/Auto-claude-code-research-in-sleep` README �Research Wiki、Meta-Optimize、Watchdog、Acceptance Gate 设计；上游声�MIT。未 clone、安装、执行或复制代码�
+- 对照本地 Muse 发现已有 `research_pipeline.py`/`research_fetch.py` 来源归因与哈希、`memory.py` 双轨记忆、`review_gate.py`、`workflow_profiles.py`、`verification.py`、`skillify.py`、`trace.py`、`watchdog.py`、`capability_radar.py`/`improvement.py` 等基础；这些不应重复造轮子�
+- 褰撳墠涓昏缂哄彛锛氳法浠诲姟/椤圭洰鐨?Paper/Idea/Experiment/Claim 绫诲瀷鐮旂┒鐭ヨ瘑鍥捐氨銆佽瘉鎹┍鍔ㄧ殑 Claim 鐢熷懡鍛ㄦ湡銆佺爺绌跺墠妫€绱笌鐮旂┒鍚庡啓鍥炪€佸熀浜庢湁鎰忎箟杩涘睍鐨勫仠婊炶瘑鍒紝浠ュ強鏇翠赴瀵屼絾瀹℃壒闂ㄦ帶鐨?Meta-Optimize銆?
+- 鏂板 `docs/ARIS_FUSION_RESEARCH.md` 涓?Backlog B-028锛涘悓姝ヤ慨姝?B-027 鐘舵€侊紝璁板綍鍏舵牳蹇冨熀纭€宸叉湁浠ｇ爜瀹炵幇锛屼絾璁″垝鍏辫瘑鍜岀湡瀹?Commander 绔埌绔覆鎺ヤ粛寰呭畬鎴愩€?
+- 本轮为源�文档只读盘点及研究文档写入，未修改执行源码、未运行测试、未执行真实长时自主研究�
+
+## ARIS A0 ResearchKnowledgeStore 实现�026-11-03�
+- 新增 `src/muse/research_knowledge.py`：版本化 SQLite typed knowledge graph，包�source/idea/experiment/claim/decision/failure 节点、八�typed edges、幂�upsert、provenance、append-only event ledger、Task ID 引用、stats/lint �failure anti-repetition 搜索�
+- Claim 鐢熷懡鍛ㄦ湡閲囩敤 fail-closed 瑙勫垯锛歴upported/refuted/contested/superseded 蹇呴』寮曠敤宸茬櫥璁?source/experiment 骞舵彁渚?reviewer锛涜嫢璁板綍 author_id锛宺eviewer 涓嶅緱涓庝綔鑰呯浉鍚岋紱鐩稿叧搴﹀垎鏁颁笉浼氫綔涓哄彲淇″害銆?
+- `ResearchPipeline` 澧炲姞鍙€?`knowledge_store`锛涚幇鏈?CLI 榛樿鍚敤 `data/research/knowledge.sqlite3`銆傚彧淇濆瓨 URL銆佹悳绱㈠綊鍥犮€佸搱甯屽拰鎶撳彇鍏冩暟鎹紝涓嶅鍒?`ResearchEvidenceStore` 姝ｆ枃锛涚煡璇嗗啓鍏ュけ璐ュ崟鐙姤鍛婏紝涓嶉樆鏂潵婧愰噰闆嗐€?
+- 新增 `tests/test_research_knowledge.py`，并补充研究管线集成测试；知识库 11/11、研究管�15/15，定向回�**26/26 通过**�
+- 全量 Python unittest�*494 项，493 通过� 跳过� 失败**；`py -3 -m compileall -q src/muse` 通过；`py -3 -m muse.research_pipeline --help` 成功显示 `--knowledge-db` 参数�
+- 淇涓€椤硅繃鏃剁殑 MemoryStore 娴嬭瘯锛氶€氱敤鍊欓€変繚鐣?kind/track 鐨勬祴璇曟敼鐢?`case`锛汚gent Track Skill 鐨勮瘎浼板悗浜哄伐鎵瑰噯闂ㄦ淇濇寔涓嶅彉銆?
+- A0 完成；A1/A2 交付与验收见下节�
+
+## ARIS B-028 A1/A2 鎺ョ嚎涓庨獙鏀讹紙2026-11-03锛?
+- Commander/ResearchPipeline：研究前�ResearchKnowledgeStore 做有界检索；唯一 Commander 把不可信历史上下文交�Planner �researcher/analyst，明确要求重新核实；研究后记�query idea、experiment run、成功读取的 source 关系及失败经验，并沿�Ticket ID provenance�
+- Claim 安全：Commander 研究输出只形�proposed Claim；Ticket review approved 不等�Claim factual approval。ExperimentBridge 只允许以已登�experiment-run 作证据，成功 run 才可支持 Claim，失�超预�run 才可作反证，且仍要求�author 不同�reviewer�
+- Meta-Optimize v2锛欳apabilityRadar 鏂板璺?Ticket 閲嶅鐮旂┒澶辫触鍙?proposed Claim backlog 姹囨€绘寚鏍囷紝浜х敓鍘婚噸 ImprovementStore 鎻愭锛涗笉璇诲彇鎴栧鍒舵潵婧愭鏂囥€乹uery 绉佹枡鎴栧師濮嬮敊璇唴瀹癸紝瀹℃壒闂ㄤ粛淇濇寔浜哄伐鎵瑰噯銆?
+- Watchdog：改�workflow/report/research/review 等有意义事件计算 15 分钟停滞；heartbeat 只代�worker 存活，不代表工作有进展；只提醒，不自动重�verdict-bearing run 或重�Ticket�
+- Experiment Bridge：新�src/muse/experiment_bridge.py，保存版本化 manifest、allowlisted argv、相�cwd、runtime/memory budget、环境白名单、最�100 个程式码 SHA-256、结�metrics/status/exit code、experiment-run provenance �Claim evidence links�
+- TestRunner锛欳LI 鏀逛负闅旂瀛愮▼搴忚繍琛?unittest锛?-budget-seconds 閫忚繃 subprocess timeout 寮哄埗 runtime ceiling锛涗笉淇濆瓨 stdout/stderr 鍘熸枃锛屽彧淇濆瓨娴嬭瘯鏁伴噺銆侀敊璇?璺宠繃鏁般€佽€楁椂鍜岀粨鏋溿€俶emory_budget_mb 鐩墠鍙褰曞０鏄庡€硷紝鏈疄鏂?OS 绾?per-process memory 闄愬埗锛沚enchmark/GPU/澶栭儴璧勬簮浠嶉渶鐜版湁鎵瑰噯 adapter 鎵ц銆?
+- 新增 tests/test_experiment_bridge.py，扩�tests/test_test_runner.py、tests/test_watchdog.py、tests/test_capability_radar.py、tests/test_research_pipeline.py、tests/test_unified_runtime.py；定向测试合�81/81 通过�
+- 最终全�Python unittest�11 项，510 通过� 跳过� 失败；py -3 -m compileall -q src/muse 通过；research_pipeline、capability_radar、watchdog、test_runner CLI help smoke 通过；TestRunner CLI main、隔离执行及超时测试通过�
+- B-028 A0/A1/A2 鏍稿績闂幆宸插畬鎴愶紱鍚庣画浠嶅彲鐙珛寮€鍙?OS 绾ц蹇嗕綋閰嶉銆佷笓鐢?benchmark/GPU adapter 鍙?HUD 鐭ヨ瘑鍥捐氨瑙嗗浘锛岀幇闃舵涓嶅绉拌繖涓夐」宸插疄鐜般€?
+
+## Gemma 4 E4B 按需命令分类辅助�026-11-03�
+- 鏂板鍙€?GGUF 鍒嗙被閫傞厤灞傦細榛樿鍏抽棴锛屽彧鏈夌‘瀹氭€ц鍒欐棤娉曡瘑鍒笖鏄惧紡寮€鍚悗鎵嶅皾璇曡皟鐢紱涓嶅弬涓庡父瑙勬竻鏅板懡浠ょ殑澶勭悊銆?
+- 杈撳嚭涓ユ牸闄愬埗涓虹幇鏈?domain/capability 鐧藉悕鍗曘€佺疆淇″害鍜岀煭鐞嗙敱锛涗笉鍏佽妯″瀷閫夋嫨宸ュ叿銆佹爣璁拌兘鍔涘凡灏辩华銆佹壒鍑嗘搷浣滄垨鏀瑰彉瀹℃壒鐘舵€併€傚師鏈夊嵄闄╁姩浣滄娴嬪拰鑳藉姏娉ㄥ唽浠嶆槸鏉冨▉鏉ユ簮銆?
+- GGUF 鎸夐渶鍔犺浇锛岀瓑寰呮湁瓒呮椂涓婇檺锛岀┖闂插畾鏃跺嵏杞藉苟鏀寔鏄惧紡鍗歌浇锛涜秴鏃剁嚎绋嬪畨鍏ㄦ敹灏撅紝鎵ц涓嫆缁濆苟鍙戣皟鐢紱鏃ュ織涓嶄繚瀛樺懡浠ゆ鏂囧拰妯″瀷杈撳嚭銆?
+- 榛樿 GPU layers=0锛屼笉鍋囪 AMD ROCm/Vulkan 宸插吋瀹癸紱涓嶈嚜鍔ㄤ笅杞芥ā鍨嬨€佷笉鑷姩瀹夎 llama-cpp-python銆?
+- 定向回归：Gemma 适配�7/7、原�intent 分类 10/10、既�Commander 本地 planner 5/5，合�22/22 通过；py -3 -m compileall -q src/muse 通过�
+- 鏈疆浣跨敤 fake GGUF backend 楠岃瘉寤惰繜鍔犺浇銆佷弗鏍?schema銆佽秴鏃堕檷绾с€佺┖闂?鏄惧紡鍗歌浇涓庡鎵逛繚鐣欙紱灏氭湭瀹夎 llama-cpp-python銆佸皻鏈姞杞界敤鎴蜂笅杞界殑鐪熷疄 GGUF锛岀湡瀹炴ā鍨嬩笌 RX 6750 GRE 鍚庣楠屾敹寰呮ā鍨嬫枃浠跺氨缁悗杩涜銆?
+
+## B-029 闲置自主研究第一阶段�026-11-04�
+- 新增 `src/muse/autonomous_research.py`：每轮从有限公共技术主题池选择最久未研究主题，执行支持与反证两条查询，使用现�Bing RSS �PublicSourceReader；最�4 个来源� �Worker，沿�ResearchPipeline 的资源感知预算�
+- 鐮旂┒鏉ユ簮/褰掑洜/鍝堝笇鍐欏叆鐜版湁 Evidence 涓?Knowledge Store锛沬dea 璁板綍鐮旂┒鏃堕棿鍜屾煡璇㈡柟鍚戯紝claim 鏄庣‘鏍囪涓?hypothesis/proposed 骞惰姹傜嫭绔嬪鏍搞€傛槗缁忋€佺传寰€佸ぇ鍏，鍙綔涓鸿薄寰佹€у亣璁剧敓鎴愬櫒锛屼笉浣滀负浜嬪疄璇佹嵁銆?
+- 鐮旂┒鎴愬姛鍚庡啓鍏ョ幇鏈?ReminderStore 鏈満鎻愰啋锛涗笉璇诲彇涓汉璁板繂銆佷笉鍐欏洖 User Track銆佷笉浣跨敤浠樿垂 API銆侫utonomousSupervisor 鏂板姣忓皬鏃?Routine锛屽苟灏嗗崟娆?tick 澶勭悊涓婇檺涓?5 涓粯璁?Routine 鏁伴噺缁戝畾锛岄伩鍏嶆渶鍚庡姞鍏ョ殑鐮旂┒ Routine 姘镐箙寰椾笉鍒版墽琛屾満浼氥€?
+- 涓婚杞浛鎸?`last_researched_at` 閫夋嫨鏈€涔呮湭鐮旂┒涓婚锛岄伩鍏嶅師鍏堟寜 idea 鑺傜偣鏁伴噺璁℃暟瀵艰嚧 upsert 鍚庢案杩滈噸澶嶉涓富棰樸€?
+- 边界：本机提醒不等于桌面/聊天推送；主题池尚未由动态能力缺口生成；本轮未启动服务、未修改既有 Windows Watchdog/排程。最终测试结果以本次 WebCodex 验证记录为准�
+
+## B-029 鍔ㄦ€佺爺绌堕€夐涓庨珮浠峰€兼彁閱掔涓€闃舵锛?026-11-04锛?
+- `AutonomousResearchEngine._next_topic()` 现在读取 ResearchKnowledgeStore 最�30 天的脱敏聚合信号，按 allowlist 生成研究主题：跨 Ticket 重复研究失败、未审查 Claim 积压、失败实验积累；各信号设有触发阈值�
+- 鍔ㄦ€佷富棰樹娇鐢ㄧǔ瀹?key 鍐欏洖鐜版湁鐭ヨ瘑鍥捐氨锛屼笌闈欐€佺瀛愪富棰樺叡鍚岃疆鏇匡紱鏈爺绌剁殑鍔ㄦ€佺己鍙ｄ紭鍏堛€傛悳绱?query 鏉ヨ嚜棰勫妯℃澘锛屼笉浼氭妸 Ticket ID銆佸師濮嬪紓甯搞€丆laim 姝ｆ枃鎴栦釜浜鸿蹇嗗彂閫佸埌澶栭儴鎼滅储銆?
+- 新增 0�0 证据覆盖分数：可读来源数量、至少两个域名、支�反证角度覆盖、正文非空长度及内容哈希；明确标记域名多样性不等于可信度。只有分数达�70 才建立本�ReminderStore 主动提醒，原�dedupe_key 继续生效�
+- 研究仍最�4 个来源、单 Worker，沿�ResourceGovernor；象征视角仍只生�hypothesis，Claim 保持 proposed 并要求独立审核，不写�User Track�
+- 验证：`test_autonomous_research` 5/5、`test_research_pipeline` 17/17、`test_research_knowledge` 14/14、`test_unified_runtime` 18/18，合�54/54 定向测试通过；`py -3.11 -m compileall -q src/muse` 通过。全�unittest 本轮未重跑，不作全量通过声明�
+
+## B-028 Research Wiki 鍥捐氨鍥炴函涓庡け璐ュ叧鑱斿寮猴紙2026-11-04锛?
+- 复核发现 ResearchKnowledgeStore、六�typed nodes、八�typed edges、Claim 审核门槛、ResearchPipeline 与唯一 Commander 的知识读写已存在；本轮在既有实现上补齐关系回溯，不新增第二知识库、Scheduler �Ticket 队列�
+- 新增 `ResearchKnowledgeStore.list_edges()`；`search_context()` �lexical match 之外返回有界一�graph neighbor，并为每个邻居标�`context_origin`、`related_via`（关联节点、edge type、方向）。相似度和图谱邻接仍只是检索线索，不代表事实支持�
+- `record_research_run()` 灏嗗け璐ヨ妭鐐硅繛鍥?experiment 涓?research idea锛沗record_commander_outcome()` 灏?Commander 澶辫触杩炲洖 run 涓?goal銆傚け璐ョ粡楠屽彲鐢卞悗缁浉浼肩爺绌舵绱㈠埌鍏朵笂涓嬫枃銆?
+- Commander Planner 涓?researcher/analyst prompt 鐜颁繚鐣欏浘璋辨潵婧愬拰鍏崇郴淇℃伅锛屼粛鏄庣‘鎶婂巻鍙茶祫鏂欒涓轰笉鍙俊鍙傝€冿紝瑕佹眰閲嶆柊鏍搁獙鍘熷璇佹嵁銆?
+- 定向验收 54/54 通过（knowledge 14、pipeline 17、autonomous research 5、unified runtime 18）；compileall 通过。全�unittest 未重跑；未安�ARIS、未新增依赖、未改动 Commander 调度权�
+
+## 鏈湴 Commander 妯″瀷瑙勫垝瀹炴祴涓庤秴鏃朵慨澶嶏紙2026-11-04锛?
+- 重新探测本机 LM Studio：`127.0.0.1:1234/v1/models` 返回 HTTP 200，列�4 个模型；`lms ps` 确认 Gemma 4 E4B 已加载且处于 IDLE。模型列表可用不等于推理成功�
+- 瀹炴祴鍘?`LocalModelCommanderPlanner` 15 绉掕秴鏃跺彂鐢?`TimeoutError`锛涘悓涓€ loopback 妯″瀷绔偣浣跨敤 90 绉掕姹傞绠楀畬鎴愮湡瀹?chat completion銆傛病鏈夎皟鐢ㄤ簯绔?Provider銆?
+- 淇 `LocalModelCommanderPlanner`锛氶粯璁?timeout 90 绉掞紝鍙敤 `MUSE_LMSTUDIO_TIMEOUT_SECONDS` 閰嶇疆锛岃寖鍥翠弗鏍奸檺鍒?1鈥?80 绉掞紱缁熶竴杩愯鏃朵笉鍐嶇‖缂栫爜 15 绉掋€?
+- 鏀剁揣瑙勫垝 Prompt锛氭槑纭伆濂戒竴涓?Reviewer锛屽苟鎸夎鑹插垪鍑?capability allowlist锛岀姝㈡ā鍨嬪彂鏄庤兘鍔涘悕鎴栨墿澶ф潈闄愶紱loopback-only銆佹棤浜戠 fallback銆乸lanner-only 涓嶆墽琛岃竟鐣屼繚鎸佷笉鍙樸€?
+- 真实模型�`LocalModelCommanderPlanner �CommanderPlanner` 生成 4 �DAG，source=model；角色为 researcher/architect/analyst/reviewer，能力分别落在各自白名单内，含且仅含一�Reviewer。该次只验证规划，不创建 Ticket、不 spawn/execute Agent、不改变审批�
+- TDD锛氭柊澧?timeout 榛樿鍊?鐜閰嶇疆/涓婇檺鍙?Prompt 濂戠害娴嬭瘯锛涘厛瑙傚療鍒?2 椤归鏈熷け璐ワ紝淇鍚庢湰鍦拌鍒掑櫒銆佺粺涓€杩愯鏃躲€丆ommander Planner 瀹氬悜娴嬭瘯 **32/32 閫氳繃**锛沗compileall src/muse` 閫氳繃銆傛湭閲嶈窇鍏ㄩ噺娴嬭瘯銆?
+- 当前边界：本�ChatAnywhere/Anthropic 凭证未配置；真实 Ruflo Agent 执行与端到端 Commander DAG dispatch 仍未�live smoke test。本轮未启动 Agent、未创建/领取 Ticket、未调用云端或付�API�
+
+## Ruflo × LM Studio 本地 Agent Provider 路由打通（2026-11-04�
+- 源码级复核本�Ruflo 3.71.0：`agent_execute` �Provider Router 支持显式 `RUFLO_PROVIDER=ollama`，通过 `OLLAMA_BASE_URL` 调用 OpenAI-compatible `/v1/chat/completions`；自托管�Ollama Cloud endpoint 可不提供 API Key。`agent_spawn` 的顶�`model` 只接�Claude tier alias，provider-native model ID 必须放入 `config.model`�
+- 新增 `resolve_lmstudio_ruflo_config()`：只接受无凭证、无 query/fragment �HTTP loopback URL；从 LM Studio `/v1/models` 读取实际可用模型，支�`MUSE_LMSTUDIO_MODEL` 精确选择，不存在/未加载时 fail-closed�
+- `MUSE_RUFLO_PROVIDER=lmstudio` 时，Ruflo 子进程映射为 `RUFLO_PROVIDER=ollama`、`OLLAMA_BASE_URL`、`OLLAMA_DEFAULT_MODEL`；不伪�API Key，剥�Anthropic/OpenRouter/ChatAnywhere 云端密钥，并�Ruflo fallback retry budget 设为 0，避免本地失败后改走云端�
+- Muse Runtime �claim 前验�loopback 模型端点；Commander/�Agent spawn 将模�ID 写入 Ruflo `config.model`，不再错误传�Claude-only 顶层 `model` 字段。原�per-ticket approval、Muse TaskQueue 单一账本、能�allowlist �Reviewer 闸门保持不变�
+- 真实本机探测：LM Studio `/v1/models` 可用，自动解析到 `http://127.0.0.1:1234` 和当前已暴露�Gemma 4 E4B 模型 ID。未执行真实 `agent_spawn/agent_execute`，因为那会启动实�Ruflo Agent 并领�执行 Ticket，仍需明确的单 Ticket 批准�
+- 新增/调整 Provider 路由、loopback 拒绝、模型发现、只读健康检查隔离、云端密钥隔离及 config.model 测试；定向测�**33/33 通过**，全�Python unittest **549/549 通过**，`compileall src/muse` 通过。无新增依赖、无云端调用�
+
+## Ruflo × LM Studio �Agent 本地执行 Smoke Test�026-11-04�
+- Runner 配置只读检查：`runner.toml` candidate valid，generation=1，`restart_required=false`；Runner 原生 Plugin 与本�MCP Server 注册目录均为 0。该目录为空不影�Muse 内置 Ruflo CLI adapter�
+- 本机 Ruflo CLI 只读检查：版本 3.71.0，`system_status=healthy`；官方工具清单确�`agent_spawn`、`agent_execute`、`swarm_init` 均为 Enabled�
+- Runner 进程此前未设�`MUSE_RUFLO_PROVIDER`；本轮新增项目级 `config/muse.toml`，默认选择本机 LM Studio，地址限定 loopback，模�ID 留空时自动发现已加载模型；环境变量仍可覆盖。没有改�Windows 全局环境或保存密钥�
+- `RufloMCPAdapter` �`MuseRuntime` 现读取项目级模型配置；Agent Execute、Commander Planner、Agent model fields 共用配置入口。配置无效时明确失败，不静默改走云端；现�fallback retry=0、云端密钥剥离及人工审批边界保留�
+- 澧炲姞椤圭洰閰嶇疆閫夋嫨銆佺幆澧冨彉閲忚鐩栥€丄gent Execute 鏈湴 Provider 璺敱涓?model ID 娉ㄥ叆娴嬭瘯銆備慨姝ｅ疄鐜版湡闂村彂鐜扮殑璇硶/娴嬭瘯 fixture 闂鍚庯紝`compileall src/muse` 閫氳繃锛屽畾鍚戞祴璇?**36/36 閫氳繃**锛涘叏閲?unittest **552/552 閫氳繃**銆?
+- 只读复核当前项目配置：provider=lmstudio，Runtime 解析�ollama adapter；LM Studio `/v1/models` 成功自动发现当前加载模型。未再创�Ticket、未执行 Agent、未调用云端、未启动服务�
+- 涓嬩竴姝ラ獙鏀讹細鍦ㄩ」鐩骇閰嶇疆鐢熸晥鐨勫父瑙?Worker/Commander 璺緞鎵ц涓€寮犲彈鎺ф湰鍦?Ticket锛涢殢鍚庢墠鍋氬惈鐙珛 Reviewer 鐨勫闃舵 DAG 绔埌绔祴璇曘€傚綋鍓嶄笉瀹ｇО鑷富鐮旂┒闂幆鎴栬嚜鎴戜慨鏀逛唬鐮佸凡瀹屾垚銆?
+
+## Routine 涓庤嚜涓荤爺绌跺苟鍙戣皟搴﹀姞閫燂紙2026-11-04锛?
+- `run_due_once()` 鏂板鏈夌晫 `max_workers`锛氬厛閫愪釜棰嗗彇鐙珛绉熺害锛屽啀鐢?ThreadPoolExecutor 骞跺彂鎵ц锛涙瘡椤逛换鍔＄户缁嫭绔嬪績璺炽€佸紓甯搁殧绂汇€佺绾︽牎楠屽強缁堟€佽褰曪紝缁撴灉鎸夐鍙栭『搴忕ǔ瀹氳緭鍑恒€傞粯璁?`max_workers=1` 淇濇寔鍏煎銆?
+- AutonomousSupervisor 鏄惧紡浠?5 涓?Worker 骞惰杩愯褰撳墠 5 涓?Routine锛涜嚜涓荤爺绌跺唴閮ㄩ粯璁ゆ渶澶?4 涓?Worker锛孯esourceGovernor 鏍规嵁 CPU/鍙敤鍐呭瓨鑷姩闄嶆。锛涚爺绌舵潵婧愪粛闄愬埗涓烘渶澶?4銆?
+- 鏂板骞跺彂灞忛殰娴嬭瘯鍜?Worker 涓婇檺鏍￠獙銆傜爺绌跺苟鍙戙€丷outine 涓?Supervisor 瀹氬悜娴嬭瘯 **45/45 閫氳繃**銆?
+
+## Ruflo × LM Studio �Agent 实际执行验收�026-11-04�
+- 通过 `MuseRuntime.health()` 实际确认 Ruflo 3.71.0 healthy、LM Studio 本机 Provider 可用、现�Swarm 已初始化，`ready_for_agent_execution=true`；未调用云端 Provider�
+- �Agent smoke Ticket 成功：Agent `agent-1793778245739-vlphsw` 调用本机 Gemma 4 E4B，返回精确字符串 `MUSE_LOCAL_AGENT_OK`�9 tokens，约 3.79 秒；TaskQueue 确认 `succeeded`、attempts=1�
+
+## Commander DAG 端到端验收与修复�026-11-04�
+- 鍒涘缓鍙娴嬭瘯 Ticket `cca1b8e5853e44c5b21b4d57da85df4f`锛屾槑纭姝㈡枃浠跺啓鍏ャ€佸畨瑁呫€侀厤缃拰缃戠粶璁块棶銆侰ommander 鎴愬姛棰嗗彇 Ticket 骞?spawn 鐙珛 Plan Critic锛涙湰鏈烘ā鍨嬪疄闄呰繑鍥?JSON锛屼絾浠?Markdown `json` 浠ｇ爜鍥存爮鍖呰９锛屾棫瑙ｆ瀽鍣ㄨ鍒や负闈炴硶 JSON锛孴icket 鍦ㄨ鍒掑鏌ラ樁娈靛畨鍏ㄥけ璐ワ紝娌℃湁杩涘叆 DAG 鎵ц闃舵銆?
+- 鍚屾椂鍙戠幇 Critic 鎶婄己灏戦澶栦粨搴撲笂涓嬫枃褰撲綔鎷掔粷鐞嗙敱锛涘凡鏄庣‘鍏惰亴璐ｄ负瀹℃煡鐩爣涓?DAG 缁撴瀯锛屼笉瑕佹眰棰濆鏂囦欢璁块棶銆傛柊澧?`_parse_agent_json()`锛屽吋瀹硅８ JSON 涓庡崟灞?Markdown JSON 鍥存爮锛屽苟鐢ㄤ簬 Plan Critic 鍜屾渶缁?Reviewer锛涗繚鐣欎弗鏍煎璞＄粨鏋勪笌瀛楁鏍￠獙銆?
+- 新增解析器正�负向测试；`test_unified_runtime` **23/23 通过**；Python 3.14 全量 unittest **558 项执行�57 通过� 跳过� 失败**；`compileall src/muse` 通过。首次全量运行出现一�Windows 临时 SQLite 文件清理锁，串行重跑后完整通过�
+- 边界：上�DAG Ticket 仍为 `failed`，未重试；本轮修复已通过单元测试，但尚未重新执行 live �Agent DAG 与独�Reviewer。重新派发需要新的明确授权。Supervisor 常驻服务尚未启动�
+
+## 澶?Agent DAG 浜ゆ帴绋冲畾鎬т慨澶嶏紙2026-11-04锛?
+- 灏?Commander 鏈湴婧愮爜涓婁笅鏂囬绠楁敹绱ц嚦 3500 瀛楃锛屽苟淇濈暀鎬绘彁绀?9500 瀛楃纭笂闄愶紱鐮旂┒鍛?鏋舵瀯甯?寮€鍙戣€?Reviewer 涓嶅啀鍥犳簮鐮佷笂涓嬫枃瓒呴暱鑰岀洿鎺ヨЕ鍙戞帴鍙ｆ嫆缁濄€傛柊澧炰笂涓嬫枃闀垮害娴嬭瘯銆?
+- Reviewer 杈撳嚭濂戠害鏀剁揣涓烘渶澶?3 鏉＄煭 finding锛屽苟淇濊瘉鑷冲皯 1024 max tokens锛涚粺涓€ JSON 瑙ｆ瀽鍣ㄤ粛瑕佹眰鏈€缁堢粨鏋滀负鍚堟硶瀵硅薄骞剁户缁墽琛屼弗鏍煎瓧娈甸獙璇併€?
+- 澧炲姞 Agent 绌哄搷搴旀椂鐨勪竴娆℃湁鐣岄噸璇曪紱涓嶅厑璁告棤闄愰噸璇曘€?
+- 淇 `MultiAgentOrchestrator.run_dag()` 鐨勫灞傚け璐ヤ紶鎾細涓婃父澶辫触鏃堕€愬眰鏍囪涓嬫父 blocked锛屼笉鍐嶅湪绗竴灞?blocked 鍚庨敊璇姏鍑衡€渧alidated agent graph made no execution progress鈥濄€傛柊澧炰笁灞?DAG 澶辫触浼犳挱娴嬭瘯銆?
+- 验证：`test_unified_runtime` **26/26 通过**；`test_orchestration` **15/15 通过**；`compileall src/muse` 通过�
+- Live DAG 楠屾敹浠嶆湭閫氳繃锛氬凡瑙傚療鍒版ā鍨嬪伓鍙戠┖鍝嶅簲銆丳lanner 杈撳嚭鏈煡渚濊禆銆佽鑹茶兘鍔涜秴鍑虹櫧鍚嶅崟绛夌湡瀹炲け璐ワ紱鏉冮檺鐧藉悕鍗曟纭?fail-closed锛屾湭鏀惧鏉冮檺銆傛渶鏂板彧璇婚獙鏀?Ticket `d947b5aca94f4dbc9eb4575b4e2dd9ad` 鍦?Planner 渚濊禆鏍￠獙闃舵澶辫触锛屾湭杩涘叆 Agent 鎵ц闃舵銆傚墠搴?Ticket `41a5bcbeef864f358710251cd139f450` 鍥犳ā鍨嬬粰 developer 瑙掕壊鍒嗛厤 writer 鑳藉姏鑰岃瀹夊叏鎷掔粷锛汿icket `94a0fab6cfab4e4db0bcef794e1b7b6e` 鏆撮湶澶氬眰澶辫触浼犳挱缂洪櫡锛屽凡淇骞舵湁鍗曟祴瑕嗙洊銆?
+- 褰撳墠鐘舵€侊細鍗?Agent 鏈湴鎵ц宸查€氳繃锛涘 Agent DAG 灏氭棤涓€娆″畬鏁存垚鍔熻瘉鎹紱鑷富鐮旂┒鐨勬悳绱?璇佹嵁鎻愬彇/鐭ヨ瘑娌夋穩缁勪欢宸插瓨鍦紝浣嗏€滆嚜鍔ㄩ€夐鈫掑湪绾挎绱⑩啋浜ゅ弶楠岃瘉鈫掔煡璇嗘矇娣€鈫掑畾鏈熸妧鏈伒鎰熸姤鍛娾€濈殑绔埌绔畾鏃惰繍琛屽皻鏈獙鏀讹紱Supervisor 甯搁┗鏈嶅姟浠嶆湭鍚姩銆備笉寰楀绉拌嚜涓荤爺绌堕棴鐜凡瀹屾垚銆?
+
+## Commander DAG 首次完整端到端通过�026-11-04�
+- 完成一次真实本�LM Studio + Ruflo �Agent DAG 端到端验收。Ticket 9e56b6b92ff74cfd8966c0c02177ac1a 最�succeeded；Orchestration run 40dc3ac2d69c4945991f200e25c8627d 状�succeeded�
+- 实际计划来源 model，独�Plan Critic 批准；计划包含三个波次：researcher + architect、developer、reviewer。TaskQueue 事件�agent_runs 表均确认四个逻辑 Agent 全部 succeeded，Reviewer 返回合法 JSON，approved=true、retryable=false�
+- 涓鸿惤瀹炵洰鏍囦腑鐨勬樉寮忓苟琛岀害鏉燂紝CommanderPlanner 鏂板瑙掕壊渚濊禆濂戠害鏍￠獙锛歳esearcher/architect 蹇呴』鏃犱緷璧栧苟琛岋紝developer 蹇呴』渚濊禆浜岃€咃紝reviewer 蹇呴』渚濊禆 developer锛涙ā鍨嬩笉閬靛畧鏃惰繘琛屼竴娆℃湁鐣屼慨澶嶏紝浠嶄笉绗﹀悎鍒欎娇鐢ㄦ爣璁颁负 safe_fallback 鐨勬渶灏忓畨鍏?DAG锛屽苟浠嶉』缁忚繃鐙珛 Critic 鍜岃鑹茶兘鍔涚櫧鍚嶅崟銆?
+- Critic Prompt 鐜拌姹傚皧閲嶇洰鏍囦腑鏄庣‘鎻愬嚭鐨勫苟琛岃姹傦紱淇妯″瀷鍋跺彂绌哄搷搴旀椂锛屾敼鐢ㄥ悓瑙掕壊鏂?Agent 鍜岀簿绠€璇佹嵁鍖呰繘琛屼竴娆℃湁鐣屾仮澶嶃€侫gent spawn 涓嶅啀閲嶅娉ㄥ叆鏁存鐩爣锛岄檷浣庢湰鏈烘ā鍨嬩笂涓嬫枃璐熸媴銆傜┖鍝嶅簲浠?fail-closed锛孯eviewer 鏃犳湁鏁?JSON 涓嶄細鎵瑰噯銆?
+- LM Studio 鏈湴 Agent 鎵ц榛樿闄愬埗涓哄崟涓悓鏃舵帹鐞嗚姹傦紝MUSE_LMSTUDIO_MAX_CONCURRENT_REQUESTS 鍙湪 1鈥? 鑼冨洿鍐呮樉寮忛厤缃紱DAG 閫昏緫骞惰涓庢湰鍦版ā鍨嬫帹鐞嗗苟鍙戝垎寮€鎺у埗锛岄伩鍏嶅皬鍨嬫湰鍦版ā鍨嬪洜骞跺彂鎺ㄧ悊鍑虹幇绌哄搷搴斻€?
+- 验证：Commander Planner、Unified Runtime、Orchestration、Ruflo Adapter 定向测试 71/71 通过；全�unittest 569 项运行，结果 OK；compileall src/muse 通过。未调用云端模型、未修改源码以外的业务文件、未启动 Supervisor 常驻服务�
+- 褰撳墠杈圭晫锛氳繖娆℃垚鍔熻瘉鏄?Commander DAG 涓婚摼銆佸苟琛屾尝娆°€丄gent 浜ゆ帴鍜岀嫭绔?Reviewer 鍙敤锛涘皻鏈瘉鏄庤嚜涓荤爺绌剁殑鍦ㄧ嚎妫€绱€佽瘉鎹氦鍙夐獙璇併€佺煡璇嗗簱鍐欏洖鍜屽畾鏃舵姤鍛婂舰鎴愮鍒扮闂幆銆?
+
+## 自主研究在线检索与本机模型综合闭环�026-11-05�
+- 淇鐮旂┒鎼滅储閫傞厤锛氭湰鏈哄尯鍩熺殑 Bing RSS 鏇捐繑鍥炲ぇ閲忚瘝鍏?鏃犲叧缁撴灉锛屾敼鐢?DuckDuckGo HTML 鎼滅储骞惰В寮€鐪熷疄缁撴灉 URL锛涗繚鐣?query/title/snippet/engine 褰掑洜涓?URL 鍘婚噸銆?
+- 淇鍏叡鏉ユ簮璇诲彇锛氭湰鏈轰唬鐞?DNS 浼氬皢鍏綉鍩熷悕鏄犲皠鍒?RFC2544 娴嬭瘯缃戝湴鍧€锛屾棫 SSRF 闃叉姢鍥犳璇皝銆傜幇鍦ㄥ彧鍦ㄦ娴嬪埌浠ｇ悊鍚堟垚 DNS 鏃朵娇鐢?DNS-over-HTTPS 鏍搁獙鐪熷疄鍏綉鍦板潃锛涚户缁嫆缁濈缃戙€佸洖鐜強淇濈暀鍦板潃銆傜湡瀹?arXiv銆丟itHub/鎶€鏈珯鐐归〉闈㈠凡璇诲彇骞朵繚瀛?SHA-256銆?
+- 鍔犲己鏉ユ簮璐ㄩ噺闂ㄦ锛氭嫆缁濆皯浜?200 瀛楃殑椤甸潰鍙?CAPTCHA/璁块棶鎸戞垬椤碉紝涓嶆妸鎸戞垬椤甸潰淇濆瓨涓虹爺绌惰瘉鎹紱澶辫触鍘熷洜杩涘叆鐮旂┒鎶ュ憡銆?
+- 淇涓绘祦绋嬫紡鎺ワ細鏈満 LM Studio 缁煎悎鏂规硶姝ゅ墠宸插瓨鍦紝浣?`run_once()` 鏈疄闄呰皟鐢ㄣ€傜幇宸叉帴鍏ョ湡瀹炵爺绌舵潵婧愭鏂囷紝姣旇緝涓€鑷寸偣銆佸樊寮傘€佸弽璇?闄愬埗銆丮use 璁捐鍚彂銆佸疄楠屼笌涓嶇‘瀹氭€э紱姣忔潯缁煎悎涓诲紶椤诲紩鐢ㄦ湰杞?`[S1]` 绛夋潵婧愮紪鍙凤紝鏈煡缂栧彿銆佹棤寮曠敤涓诲紶浼氳鎷掔粷銆?
+- 鍏煎鏈満妯″瀷杈撳嚭婕傜Щ锛氬彲浠庡甫鍥存爮/閲嶅 JSON 鐨勮緭鍑轰腑鎭㈠绗﹀悎蹇呴渶 schema 鐨勫畬鏁村璞★紱灏嗘ā鍨嬭緭鍑虹殑 key/value 瀵硅薄鍒楄〃瑙勮寖鍖栦负鏂囧瓧鍚庝粛閫愰」鏍￠獙寮曠敤锛涢亣鍒版牸寮?寮曠敤鏍￠獙澶辫触鏈€澶氶噸璇曚竴娆★紝鏈€氳繃鏃朵笉鐢熸垚鏈夋晥缁煎悎缁撹銆?
+- 报告现在落盘�`data/research/reports/`，包含支�反证查询、来�URL、正文长度、SHA-256、抓取时间、证据覆盖门槛、本机模型综合、象征灵感假设和失败列表。知识库继续保存 source/idea/claim 关联；Claim 保持 proposed/hypothesis，必须独立审查，不会因研究完成自动升级为事实�
+- 鐪熷疄绔埌绔獙鏀堕€氳繃锛氳嚜鍔ㄤ粠鐭ヨ瘑缂哄彛淇″彿閫夋嫨鈥滅爺绌朵富寮犵殑鐙珛瀹℃煡涓庤瘉鎹畬鏁存€р€濓紱瀹屾垚鏀寔涓庡弽璇佹绱紝璇诲彇 2 涓叕寮€鏉ユ簮/2 涓?hostname锛涜瘉鎹鐩?**80/90**銆佸叏閮ㄦ渶浣庨棬妲涢€氳繃锛涙湰鏈?LM Studio 缁煎悎鍦ㄤ竴娆℃湁鐣屾牸寮忎慨澶嶅悗閫氳繃寮曠敤鏍￠獙锛坄completed_after_bounded_retry`锛夛紱鎶ュ憡宸茬敓鎴愶細`data/research/reports/autonomous-research-research-gap-claim-review-backlog-20261105T113833776085_0000.md`銆傛湰杞彟鏈夋潵婧愯鍙栧け璐ワ紝宸插垪鍏ユ姤鍛婏紱2 涓?hostname 涓嶇瓑浜庢潵婧愮嫭绔嬫垨缁撹宸茶瘉瀹炪€?
+- Routine 集成验收：前台创建默�5 �Routine 后执行一�`AutonomousSupervisor.run_tick()`�*5/5 Routine �succeeded**（watchdog、knowledge-integrity、capability-radar、queue-health、idle-autonomous-research），未领取其�local workflow Ticket。研�Routine 另生�`data/research/reports/autonomous-research-research-gap-experiment-reproducibility-20261105T115252803462_0000.md`；本轮读�2 个域名，但两条来源都来自反证查询，支�反证覆盖门槛未通过、分�60/90，因此没有升级为高价值提醒。这证明 Routine 调度接线可运行，不代表后台常驻服务已启动�
+- 楠岃瘉锛氱爺绌舵悳绱?鎶撳彇/绠＄嚎/鑷富鐮旂┒瀹氬悜娴嬭瘯 **43/43 閫氳繃**锛沗compileall src/muse` 閫氳繃銆傚叏閲?unittest 鏈疆鏈彇寰楀畬鏁寸粓鎬佹憳瑕侊細Runner 涓袱涓?Supervisor run-loop 鐢熷懡鍛ㄦ湡娴嬭瘯杩愯鏃舵湭鑳藉湪宸ュ叿鍚屾绐楀彛鍐呯粨鏉燂紱鏈皢鍏惰浣滈€氳繃锛屼篃鏈敼鍔ㄧ敓浜ц皟搴﹂€昏緫鏉ユ帺鐩栭棶棰樸€傛鍓?569 椤瑰叏閲忛€氳繃鏄?2026-11-04 鐨勬棫蹇収锛屼笉浠ｈ〃鏈疆鍏ㄩ噺鍥炲綊銆?
+- 褰撳墠杈圭晫锛氬崟杞嚜涓荤爺绌躲€佸湪绾挎潵婧愯鍙栥€佹湰鏈烘ā鍨嬭瘉鎹患鍚堛€佺煡璇嗗簱鍐欏洖鍙?Markdown 鎶ュ憡宸叉湁绔埌绔瘉鎹紱鐙珛 Claim Reviewer 灏氭湭鎺ュ叆鏈疆鎶ュ憡锛屾潵婧愬彲淇″害/鐙珛鎬т粛闇€鏇村己璇勪及锛汼upervisor 甯搁┗鏈嶅姟鏈惎鍔紝瀹氭椂鎸佺画鐮旂┒灏氭湭楠屾敹銆?
+ 
+## 自主研究 Claim 第二阶段审查接入�026-11-05�
+- AutonomousResearchEngine 新增 Claim 第二阶段审查：读取待审主张与本轮保存的来源原文，要求输出严格 verdict/rationale/source_refs schema；只允许引用本轮存在的来�ID，未知引用、空理由或无来源�fail-closed�
+- 瀹℃煡缁撴灉鍐欏叆 ResearchKnowledgeStore Claim metadata锛坈laim_review锛夛紝骞惰拷鍔?claim_review_recorded 瀹¤浜嬩欢锛涙姤鍛婂睍绀哄鏌ュ垽鏂€佺悊鐢便€佹潵婧愩€佸鏌ョ姸鎬佸強 Claim 褰撳墠鐢熷懡鍛ㄦ湡銆?
+- 瀹夊叏杈圭晫锛氬鏌ュ彧鍐欏叆 separate_review_pending_human_confirmation锛岀粷涓嶈嚜鍔ㄨ皟鐢?transition_claim锛屽洜姝?Claim 浠嶄负 proposed銆傚綋鍓?reviewer 涓?synthesizer 浣跨敤鍚屼竴鏈満妯″瀷銆佷互涓嶅悓闃舵/瑙掕壊鎵ц锛涙槑纭爣娉?role_separated_not_independent_model锛屼笉鍐掑厖璺ㄦā鍨嬬嫭绔嬮獙璇併€?
+- 研究相关测试 59/59、Commander Planner + Unified Runtime 42/42、Orchestration DAG 15/15 通过，合�116 项定向测试通过；compileall src/muse 通过。本轮全量套件尚未重跑，Supervisor lifecycle 长测仍待单独定位� Routine/后台常驻服务未启动�
+
+## Commander 鍗曟瑙勫垝涓庨鎺堟潈椤哄簭鏀舵暃锛?026-11-05锛?
+- 修复 dispatch_commander_once 的重复规划：先生成唯一初始候选计划，先完成角�能力白名单预检，再启动 Plan Critic；CommanderPlanConsensus 接收同一�prevalidated initial_plan，只�Critic 拒绝并给出修订反馈时才触发一次有界重规划�
+- Consensus 鏍￠獙 initial_plan 绫诲瀷涓庣洰鏍囦竴鑷存€э紱鐩爣涓嶄竴鑷存椂鍦ㄨ皟鐢?Critic 鍓?fail-closed銆傝鑹叉巿鏉冨け璐ユ椂淇濇寔 Ruflo 闆惰皟鐢紝閬垮厤鍏堝惎鍔?Agent 鍐嶅彂鐜版潈闄愰敊璇€?
+- 鏂板鍥炲綊瑕嗙洊锛氬彧鐢熸垚涓€娆″垵濮嬭鍒掋€侀鎺堟潈鍦?Ruflo 璋冪敤鍓嶆墽琛屻€丆onsensus 閲嶇敤鍚屼竴璁″垝鍙婃嫆缁濈洰鏍囦笉鍖归厤鐨勫€欓€夎鍒掋€?
+- Planner + Unified Runtime 42/42、Orchestration DAG 15/15、研究相�59/59，合�116 项定向测试通过；compileall src/muse 通过�
+- 本轮真实 LM Studio + Ruflo �Agent Ticket 尚未实跑；执行入口未能通过本轮工具安全校验，未启动命令、未创建 Ticket。下一步需在受控本机入口执行只读验收任务�
+
+## Commander Planner 涓嶅彲淇¤緭鍑虹粨鏋勫姞鍥猴紙2026-11-05锛?
+- 闈欐€佸鏌ュ彂鐜帮細骞惰瑙掕壊濂戠害妫€鏌ヤ細鐩存帴瀵规ā鍨嬭緭鍑虹殑 `depends_on` 鍋?`set()`锛涜嫢妯″瀷杩斿洖瀛楃涓?鏁存暟绛夐敊璇被鍨嬶紝鍙兘鎶涘嚭闈為鏈?`TypeError`锛岃€屼笉鏄蛋鍙楁帶淇/鍥為€€璺緞銆?
+- 宸插姞鍥猴細骞惰濂戠害妫€鏌ュ厛鏍￠獙瑙掕壊 ID 涓庝緷璧栧鍣ㄧ被鍨嬶紱鏈煡/闈炲瓧绗︿覆渚濊禆鍙婇潪 list 渚濊禆缁熶竴瑙﹀彂涓€娆℃湁鐣岀粨鏋勪慨澶嶏紝淇浠嶄笉鍚堟牸鍒欎娇鐢ㄦ樉寮?safe fallback銆傝鑹?鑳藉姏鏉冮檺浠嶇敱鍚庣画 allowlist 鎺堟潈锛屾湭鏀惧銆?
+- 鏂板鍥炲綊娴嬭瘯锛氭ā鍨嬬粰 developer 杩斿洖瀛楃涓插瀷 `depends_on` 鏃朵笉宕╂簝銆佷笉璇墽琛岋紝鏈€缁堜娇鐢ㄥ畨鍏?fallback銆?
+- 楠岃瘉锛歅lanner + Unified Runtime + Orchestration DAG + Research 瀹氬悜濂椾欢 **117/117 閫氳繃**锛沗compileall src/muse` 閫氳繃銆傜湡瀹?LM Studio + Ruflo 澶?Agent 鎵ц浠嶆湭楠屾敹锛涘叏閲?unittest 涓?Supervisor lifecycle 闀挎祴浠嶆湭瀹屾垚銆?
+
+## Supervisor 鐢熷懡鍛ㄦ湡娴嬭瘯闅旂涓庡叏閲忓洖褰掓仮澶嶏紙2026-11-05锛?
+- 瀹氫綅姝ゅ墠鍏ㄩ噺娴嬭瘯闀挎椂闂存棤鎽樿鐨勪富瑕佸共鎵版簮锛歚test_run_loop_observes_stop_request_and_releases_owner` 鍚姩鐪熷疄 Supervisor 棣栬疆 tick锛涙柊寤?Routine 浼氱珛鍗冲埌鏈燂紝浠ょ敓鍛藉懆鏈熷崟娴嬫剰澶栨墽琛岀綉缁滆嚜涓荤爺绌讹紝娴嬭瘯涓嶅啀鍙獙璇?stop/release 濂戠害銆?
+- 淇娴嬭瘯闅旂锛氬彧鍦ㄨ鐢熷懡鍛ㄦ湡鍗曟祴涓?mock `run_tick` 涓哄揩閫熸棤鍓綔鐢ㄧ粨鏋滐紝浠嶇湡瀹炲惎鍔?`run_forever`銆佽法杩炴帴鍙戦€?stopping銆佺瓑寰呯嚎绋嬮€€鍑猴紝骞舵柇瑷€杩愯鐘舵€佸洖鍒?stopped銆俁outine/鐮旂┒鎵ц鏈韩鐢辩嫭绔嬫祴璇曡鐩栵紱娌℃湁鏀瑰姩鐢熶骇璋冨害琛屼负銆?
+- 验证：生命周期单�**1/1** 通过；Planner/Runtime/DAG/Research/Supervisor 定向组合 **126/126** 通过；随后完�`unittest discover -s tests` **583/583 通过**�9.993 秒），`compileall src/muse` 同次执行通过。此前“全量长测未完成”状态由本次完整结果更新为已通过�
+- 鐪熷疄 LM Studio + Ruflo 澶?Agent Ticket 浠嶆湭瀹炶窇锛涗笉灏嗘湰鍦?callable DAG 娴嬭瘯绛夊悓浜庣湡瀹?Agent 绔埌绔獙鏀躲€俉indows 甯搁┗鏈嶅姟浠嶆湭鍚姩銆?
+
+## DAG 上游产物交接验收加固�026-11-05�
+- 灏?DAG handoff 鍥炲綊娴嬭瘯鍗囩骇涓烘槑纭獙璇侊細涓婃父 Researcher 杈撳嚭鍘熸枃杩涘叆涓嬫父 Developer prompt锛屽甫鏈?`[Dependency research output]` 杈圭晫锛屽苟鏄庣‘鏍囪涓轰笉鍙俊浠诲姟鏁版嵁锛涗笂涓嬫父 Agent 鏈€缁堣緭鍑哄潎鎸佷箙鍖栧埌瀵瑰簲 agent_id锛屾秷鎭敓鍛藉懆鏈熼『搴忔纭€?
+- 杩欓」娴嬭瘯楠岃瘉鐨勬槸 Muse Orchestrator 鐨勬湰鍦颁氦鎺ュ绾︼紝涓嶇瓑鍚屼簬鐪熷疄 Ruflo 澶?Agent 绔埌绔墽琛岋紱鐪熷疄鎵ц浠嶅彈姝ゅ墠宸ュ叿瀹夊叏妫€鏌ラ檺鍒讹紝鏈吉鎶ャ€?
+- 淇娴嬭瘯鏃跺彂鐜版寔涔呭寲 Agent 鍒楄〃鎸?agent_id 鎺掑簭锛岃€岄潪璁″垝椤哄簭锛涙祴璇曠幇鎸?agent_id 寤虹珛鏄犲皠锛屼笉渚濊禆闅愬惈鎺掑簭銆?
+- 最终验收：完整 `unittest discover -s tests` **583/583 通过**�9.535 秒），`compileall src/muse` 通过；DAG handoff 单测 **1/1** 通过�
+
+## Reviewer 进度事件接入�026-11-05�
+- `IndependentReviewGate` 新增可�`ProgressEventStore` 注入；每次实际审查写�started/completed/failed 生命周期事件，使用独立随�run ID，不�artifact、测试证据、审查摘要、finding 或原始模型输出写入进度事件�
+- Reviewer 杈撳嚭鏃犳晥鎴栨墽琛屽け璐ユ椂鍐欏叆鍥哄畾 `review.failed` 閿欒鐮侊紱杩涘害瀛樺偍鏁呴殰 best-effort 蹇界暐锛屼笉鏀瑰彉瀹℃煡缁撴灉鎴栭樆鏂氦浠樸€傚師鏈?builder/reviewer 韬唤鍒嗙鍙?critical/high finding 鍚﹀喅閫昏緫淇濇寔涓嶅彉銆?
+- 鏂板 3 椤瑰洖褰掞細鎴愬姛瀹℃煡浜嬩欢鍙婇殣绉併€佹棤鏁堣緭鍑哄け璐ヤ簨浠跺強闅愮銆侀仴娴嬫晠闅滀笉褰卞搷瀹℃煡銆俁eviewer 涓撻」 **9/9 閫氳繃**銆?
+- 完整 Python 3.11 unittest **586/586 通过**�8.934 秒）；同一执行先完�`compileall`（`src/muse` �`tests`）后运行全量测试，命令退出码 0�
+- 项目�non-Git；本轮以回读修改文件及定�全量测试进行审查，无法提�Git diff/mutation-fenced review。未安装依赖、未调用云端模型、未启动 Supervisor/Windows 服务�
+- 下一步：补充 Watchdog 对已明确配置的本�Worker/工具端点的只读健康探测与脱敏事件；Windows 常驻服务仍须另行取得明确批准�
+
+## Watchdog 明确配置端点只读健康探测�026-11-05�
+- 新增 `probe_configured_health_endpoints()`：只读取显式 JSON 配置中的 loopback Agent health URL；最�32 个端点，HTTP timeout 2 秒（可在函数调用时限�0.1� 秒）、响应上�8 KiB、禁�redirect、禁用代理；仅允�`localhost/127.0.0.1`、显式端口及 `/health` �`/api/v1/health`，拒绝凭证、query、fragment 和非 loopback 地址�
+- 鎺㈡祴浠呭彂閫?GET锛屼笉鍚姩杩涚▼銆佷笉鎵弿绔彛銆佷笉娉ㄥ唽 Agent銆佷笉鍒锋柊蹇冭烦銆佷笉鍐?AgentRegistry锛沗enabled=false` 椤硅烦杩囥€傜粨鏋滃彧杈撳嚭閰嶇疆/鎺㈡祴/鍋ュ悍/涓嶅彲鐢?绂佺敤璁℃暟锛屼笉杈撳嚭 URL銆丄gent ID銆佽鑹层€佽兘鍔涙垨鍝嶅簲姝ｆ枃銆?
+- `muse-watchdog` 新增可�`--agent-health-config`；未提供时完全不探测。配置错误或端点不可用时产生脱敏 warning；ProgressEventStore 只记录探测总数及不可用数量�
+- 新增真實 loopback HTTP 測試，覆蓋成功探測、不可用端點告警、`enabled=false` 跳過、執行程序數�0，以及輸�事件不洩漏端點身份與元數據；Watchdog 定向測試 **14/14**、Agent Discovery 回歸 **5/5** 通過；最終完�Python 3.11 unittest **589/589 通過**�2.832 秒），`compileall src/muse tests` �`muse.watchdog --help` 通過�
+- 鏈吉鍍呬娇鐢ㄨ嚚鏅?loopback 娓│鏈嶅嫏鍣紱閰嶇疆鐩寗鐩墠鍙湁 `enabled=false` 鐨勭ず渚嬮厤缃紝娌掓湁宸茬⒑瑾嶇殑鐢熺敘 health URL锛屽洜姝ゆ湭鎺ュ叆瀵﹂殯 30 鍒嗛悩鎺掔▼鎴栨帰娓敤鎴舵湇鍕欙紱鏈敼鍕?Windows Task Scheduler/鏈嶅嫏鐙€鎱嬨€佹湭瀹夎渚濊炒鎴栬鐢ㄩ洸绔ā鍨嬨€備笅涓€姝ラ爤鐢变娇鐢ㄨ€呮彁渚?纰鸿獚瀵﹂殯绔粸閰嶇疆寰屾墠鍋氬彧璁€瀵︽脯锛沇indows 甯搁鏈嶅嫏浠嶉爤鍙﹁鏄庣⒑鎵瑰噯銆?
+
+## Watchdog 歷史健康趨勢第一階段�026-11-06�
+- `ProgressEventStore` 新增 `watchdog_checks` 聚合快照表，記錄檢查時間、healthy/warning 狀態，以及過期租約、停滯任務、stale/dead Worker、queued/failed/waiting_approval 和端點不可用數量；不記錄任務 ID、標題、payload、Agent 身份�URL�
+- 新增 `watchdog_trend()`：比較最�24 小時與此�24 小時的檢查數量、warning 檢查比率和聚合指標；至少每個窗�2 個樣本才判定 improving/worsening/stable，否則返�insufficient_data。窗口可限制�1�68 小時�
+- `muse-watchdog` 姣忔妾㈡煡瀵叆涓€鍊嬭仛鍚堝揩鐓э紝涓﹀湪绲愭灉涓繑鍥炴鍙茶定鍕紱涓嶈Ц鐧奸噸瑭︺€佽嚜鍕曚慨寰╂垨浠讳綍鏈嶅嫏鎺у埗銆?
+- TDD 鏂板姝峰彶鎸佷箙鍖?閲嶉枊璁€鍙栥€侀毐绉侀倞鐣屻€佹敼鍠?鎯″寲鍒ゅ畾銆佹ǎ鏈笉瓒冲拰杓稿叆鏍￠娓│锛沇atchdog + Progress 灏堥爡 **25/25 閫氶亷**銆?
+- 最終驗證：Python 3.11 全量 unittest **593/593 通過**�3.614 秒）；同一執行先完�`compileall`（`src/muse` �`tests`）及 `pyproject.toml` TOML 解析，命令退出碼 0�
+- 闄愬埗锛氭寚妯欐槸姣忔妾㈡煡鏅傜殑瑙€瀵熷€肩附鍜岋紝涓嶄唬琛ㄥ幓閲嶄换鍕欐暩鎴栧洜鏋滆ê鏂凤紱瓒ㄥ嫝鍙瘮杓冪浉閯扮獥鍙ｇ殑 warning 姣旂巼銆傜敓鐢?Agent/宸ュ叿绔粸浠嶆湭閰嶇疆锛孴ask Scheduler 浠嶇偤 Interactive only锛沇indows 甯搁鏈嶅嫏/闁嬫鑷暉鏈儴缃诧紝闋堝彟琛屾槑纰烘壒鍑嗐€傞爡鐩偤 non-Git锛岀劇娉曟彁渚?Git diff/mutation-fenced review銆?
+
+## B-011 歷史執行耗時校準第二階段�026-11-06�
+- `TaskQueue.runtime_estimate_seconds()` 寰炴渶杩戞渶澶?4,000 鍊?assignment/terminal lifecycle events 閰嶅皪鍩疯鏅傞枔锛涘彧鎺ュ彈 succeeded 妯ｆ湰銆?鈥?6,400 绉掓湁鏁堟檪闀凤紝鑷冲皯 3 鍊嬫ǎ鏈墠鎺＄敤涓綅鏁革紝鍚﹀墖浣跨敤閰嶇疆闋愯ō 900 绉掋€?
+- `TaskQueue.enqueue()` 鏈’寮忔彁渚?`estimated_seconds` 鏅傝嚜鍕曚娇鐢ㄦ牎婧栧€硷紱鍛煎彨鏂规槑纰哄偝鍏ヤ及绠椾粛淇濇寔鏈€楂樺劒鍏堢礆锛屼笉鍥炲鏃㈡湁浠诲嫏浼扮畻銆?
+- 輸出僅包含估算秒數、中位數、樣本數、來源及門檻；不讀取或輸出任務標題、payload、Worker 身份。資料來自持久化 lifecycle event，重開資料庫後仍可校準�
+- 鏂板娓│瑕嗚搵鎴愬姛妯ｆ湰涓綅鏁搞€佸け鏁楁ǎ鏈帓闄ゃ€?4 灏忔檪閭婄晫銆佹寔涔呭寲閲嶉枊銆佹ǎ鏈笉瓒冲洖閫€鍙婃柊浠诲嫏鑷嫊浣跨敤鏍℃簴鍊硷紱TaskQueue + Workload 瀹氬悜 **34/34 閫氶亷**銆?
+- 鍏ㄩ噺椹楄瓑锛氱涓€娆￠亱琛岄亣鍒版棦鏈?`test_run_loop_observes_stop_request_and_releases_owner` 涓︾櫦鍋滄鏅傚簭娉㈠嫊锛堟竻鐞嗘檪 SQLite 鏂囦欢浠嶈鍗犵敤锛夛紱鍠崹閲嶈窇瑭叉ā绲?**9/9 閫氶亷**锛涢毃寰屽叏閲?Python 3.11 unittest **595/595 閫氶亷**锛?2.412 绉掞級锛宍compileall` 鑸?TOML 瑙ｆ瀽閫氶亷銆?
+- 闄愬埗锛氱洰鍓嶇偤鍏ㄥ眬涓綅鏁革紝灏氭湭鎸?workload class 鍒嗗堡锛涘儏鎴愬姛瀹屾垚涓旀湁瀹屾暣 lifecycle events 鐨勬ǎ鏈彲鐢紱涓嶆渻淇敼鏃㈡湁 queued/running 浠诲嫏浼扮畻鎴栧挤鍒?deadline銆傞爡鐩?non-Git锛宻ource freshness 浠嶇劇娉曠敱 Git mutation fence 璀夋槑銆?
+
+## B-012 脫敏事件時間線第一階段�026-11-06�
+- 本機 30 分鐘 Markdown 成果報告新增最�8 條事件時間線；只輸出 ISO 時間與通過格式白名單的 `category.event`�
+- 浜嬩欢鎽樿銆乻ubject ID銆佷换鍕欐椤屻€乸ayload銆佺浜虹瓎瑷樺拰鎲戣瓑鍧囦笉杓稿嚭锛沜ategory/event 浣跨敤鍤存牸灏忓妯欒瓨绗︽鍓囬亷婵撅紝閬垮厤浠绘剰鏂囧瓧娉ㄥ叆鍫卞憡 Markdown銆?
+- 報告 API 回傳同一�timeline metadata，原�activity counts/queue/workload/project progress/backlog 摘要保持不變�
+- `test_reporting.py` **4/4 通過**；最�Python 3.11 全量 unittest **595/595 通過**�2.902 秒），`compileall` �TOML 解析通過�
+- 灏氭湭瀵︿綔鍗虫檪妗岄潰 UI timeline銆佽法绐楀彛瓒ㄥ嫝鍦栥€佹脯瑭﹀悕绋辨槑绱版垨涓诲嫊鎺ㄩ€侊紱鏈鍫卞憡浠嶄笉鍙绋卞凡鎺ㄩ€佸埌 ChatGPT/鎵嬫銆?
+
+## Routine 涓︾櫦棣栨闁嬪暉閬风Щ淇京 + 鍫卞憡鏍℃簴灞曠ず锛?026-11-06锛?
+- 淇京 `RoutineStore` 鑸婅硣鏂欏韩閬风Щ绔剁埈锛歴chema introspection + `ALTER TABLE lease_token` 鐝剧疆鏂?`BEGIN IMMEDIATE` 浜ゆ槗鍏э紝纰轰繚澶氬€嬮娆￠枊鍟熻€呬覆琛屾鏌ラ伔绉汇€?
+- `PRAGMA journal_mode=WAL` 鍦?Windows 涓︾櫦棣栨闁嬪暉鏅傚彲鑳藉洖鍫?locked锛涘彧灏?locked 鍋氬畨鍏ㄩ檷绱氾紝娌跨敤鐣跺墠 SQLite journal mode锛屽叾浠?OperationalError 鐓у父鎷嬪嚭銆備箣寰?schema migration 浠嶄互 IMMEDIATE transaction 淇濊銆?
+- 新增 8 執行�16 次並發開�legacy DB 測試，驗�lease_token 只新增一次且所�opener 都可成功；Routine + Autonomous Runtime 定向 **22/22 通過**�
+- B-012 鍫卞憡鍐嶆柊澧?TaskQueue runtime calibration 鎽樿锛堜及绠楃鏁搞€乧onfigured_default/historical_median 渚嗘簮銆佹ǎ鏈暩锛夛紝涓嶈几鍑轰换鍕欏収瀹癸紱Reporting 瀹氬悜 **4/4 閫氶亷**銆?
+- 最新全�Python 3.11 unittest **596/596 通過**�2.884 秒），`compileall` �TOML 解析通過。期間全量測試捕獲到並發 WAL PRAGMA locked 問題，修復後定向與全量驗證通過�
+
+## B-011 workload class 分層耗時校準�026-11-06�
+- TaskQueue `tasks` 表新�`workload_class`，支�general/research/coding/media/writing/operations 六個固定類別；舊資料庫遷移預設 general，不讀取既�payload 推斷類別�
+- `enqueue(..., workload_class=...)` 對類別白名單驗證；未顯式傳入 estimated_seconds 時，只使用同一類別成功執行樣本的中位數；不�3 個樣本回退 900 秒，不跨類別借樣本。顯式估算仍優先�
+- `runtime_estimate_seconds()` 鏌ヨ浠?task_id 闂滆伅浠诲嫏椤炲垾锛屽儏璁€ lifecycle 鏅傞枔鍙?succeeded 鐙€鎱嬶紱鏌ヨ娆勪綅宸查檺瀹氳〃鍒ヤ互閬垮厤 JOIN 娆勪綅姝х京銆傚洖鍌?metadata 澧炲姞 workload_class銆?
+- 新增類別隔離、中位數差異、新任務自動校準、非法類別拒絕、舊庫預�general 測試；`test_task_queue.py` **30/30 通過**�
+- 限制：呼叫端須明確標�workload_class；未標記沿用 general。歷史舊任務全部 general，系統不會從私人 payload 猜測類別。此階段只影響新任務估算，不回寫既有任務�
+
+## B-004 能力雷達跨窗口趨勢第一階段�026-11-06�
+- ImprovementStore 新增 `capability_radar_snapshots` 持久表，保存每次掃描的固�signal key �聚合數量、lookback_hours、UTC 時間；不存任務標題、payload、自由文本、個人資料或來源正文�
+- 趨勢比較只選擇時間至少早於當前窗口一個完�lookback 時長的最近快照，避免將重疊窗口誤稱為獨立前後比較；輸�improving/worsening/stable/insufficient_data、總�delta、�signal current/previous/delta�
+- 姣忕ó lookback window 鏈€澶氫繚鐣欐渶杩?1,000 鍊嬪揩鐓э紱signal key 鍤存牸鏍煎紡椹楄瓑锛宑ount 蹇呴爤鐐洪潪璨犳暣鏁革紱妯ｆ湰涓嶈冻鏅傛槑纰鸿繑鍥?insufficient_data锛屼笉鍋氱寽娓垨鍥犳灉鎺ㄦ柗銆?
+- `scan_capabilities()` 回傳 trend，loopback Status API `/api/v1/radar/scan` 只增加此聚合趨勢欄位；仍需既有 Bearer/Origin 防護，掃描只產生提案，不能自動實施�
+- 鏂板鎸佷箙鍖栥€侀潪閲嶇枈绐楀彛鏀瑰杽/鎯″寲銆佽硣鏂欓噸闁嬨€侀潪娉?signal/瑷堟暩鎷掔禃鑸?API 娆勪綅娓│锛汭mprovement + Radar + Status API + TaskQueue 瀹氬悜 **61/61 閫氶亷**銆?
+- 限制：趨勢衡量的是固�lookback 的聚合訊號總量，不是用戶體驗的因果判斷；不同類別 signal 的絕對數量不可直接解讀成同等嚴重度；標籤校準仍未完成�
+
+## B-022 桌面雷達趨勢展示 + 本輪整體驗證�026-11-06�
+- Svelte API contract 新增 `RadarTrend`；手動掃描結果在桌面反馈/改进面板顯示趨勢方向、delta �lookback 小時數，所有提案仍標示需人工審批�
+- 鐝炬湁鏄熻粚浜嬩欢闈㈡澘浣跨敤鐪熷 `overview.recent_events`锛屾闈㈢姣?5 绉掓湁鐣岃吉瑭紱鍒锋柊澶辨晽椤ず stale 涓︿繚鐣欐渶寰屾垚鍔熷揩鐓с€傞€欐槸 polling锛屼笉瀹ｇū WebSocket/SSE 宸插畬鎴愩€?
+- 桌面 `npm run check`：svelte-check **0 errors / 0 warnings**；`npm test`�*9/9 passed**�
+- Python `compileall`：通過；最�Python 3.11 全量 unittest **600/600 通過**�3.285 秒）�
+- 本輪定向驗證：TaskQueue workload class **30/30**；Improvement + Capability Radar + Status API + TaskQueue **61/61**；所有新增趨勢均在本機持久化，無外發�
+
+## B-022 有界 SSE 事件�API 第一階段�026-11-06�
+- `GET /api/v1/events/stream` 新增 Bearer + loopback + Origin 保護�Server-Sent Events 端點；使�`Last-Event-ID` 游標，單次連線最�3.5 秒後關閉，客戶端可安全重連，避免佔用 8 個請求槽中的任一槽位過久�
+- 每輪最多讀取最�100 條事件，按時間正序輸出；事件資料只含 category/event/created_at，排�subject ID、summary、payload；無新事件時只發�SSE keep-alive 註釋�
+- API 專項 `test_status_api.py` **14/14 通過**（含認證、Tauri Origin、隱私脫敏、有界響應）；`compileall src/muse/status_api.py` 通過；Python 全量 unittest **601/601 通過**�7.213 秒）�
+- 宸叉帴鍏?Svelte fetch-stream 瀹㈡埗绔細鏀滃付 Bearer/Last-Event-ID锛岃В鏋愯劔鏁?SSE event锛屾柗绶氬緦 1 绉掗€€閬块噸閫ｏ紱鏀跺埌 `muse-reset` 鏈冩竻绌烘父妯欎甫閲嶆柊鎷夊彇鏈€杩戝揩鐓с€俇I API 瀹㈡埗绔柊澧炶獚璀?娓告/瑙ｆ瀽鑸?reset 娓│锛屾闈㈢娓│ **11/11 閫氶亷**锛宍npm run check` **0 errors / 0 warnings**銆?
+
+## B-022 SSE 鍓嶅緦绔枆鐠拌寮凤紙2026-11-06锛?
+- Svelte `runEventStream()` 宸叉帴鍏ヤ簨浠舵祦锛屼娇鐢?AbortController 闅ㄥ厓浠跺嵏杓夊仠姝紱姣忔閫ｇ窔鏈夐檺 3.5 绉掞紝閲嶉€ｄ娇鐢ㄦ渶寰屼簨浠?ID锛屼笉鎶?bearer token 鏀?URL銆?
+- 寰岀鑻ユ父妯欏凡涓嶅湪鏈€杩?100 姊濅簨浠跺収锛屽洖鍌?`muse-reset`锛屽鎴剁娓呯┖娓告寰岄噸鏂板悓姝ワ紱浜嬩欢璩囨枡浠嶅彧鍖呭惈 category/event/created_at銆?
+- 最終回歸（游標 reset 修補後）：Python 3.11 全量 unittest **601/601 通過**�6.510 秒）；`compileall src/muse tests` 通過；Status API **14/14**；桌�Node **11/11**；Svelte check **0 errors / 0 warnings**�
+
+## B-014 批准提案執行回報第一階段�026-11-06�
+- `AutonomyPlanStore` 新增向後兼容�`execution_status` 欄位；新�`refresh_execution_status(task_database)`，以 SQLite `mode=ro` 只讀連接讀�TaskQueue 權威狀態，只更�queued/running/succeeded/failed/waiting_approval 等執行回執，�claim、不 retry、不派工，也不會創建缺失的任務資料庫�
+- `muse-autonomy --list` 鍦ㄤ换鍕欒硣鏂欏韩瀛樺湪鏅傚厛鍒锋柊鍥炲煼锛屽啀杓稿嚭瑷堢暙鍒楄〃锛沘pproved plan 鐝惧彲杩借工灏嶆噳 Ticket 鐨勫嵆鏅傜媭鎱嬶紝Ticket 鎴栦换鍕欒硣鏂欏韩涓嶅瓨鍦ㄦ檪妯欒 missing銆?
+- 鏂板绔埌绔脯瑭︼細鎻愭鎵瑰噯寤虹珛 queued Ticket 鈫?Worker 鍩疯鏈湴瀹夊叏 intake 鈫?鍥炲煼鍒锋柊鐐?succeeded锛涘彟椹楄瓑缂哄け DB 涓嶆渻琚壍寤猴紱`test_autonomy.py` **11/11 閫氶亷**銆?
+- 閭婄晫锛氶€欐槸鐙€鎱嬪洖鍫遍枆鐠帮紝涓嶆槸鎴愮啛鑳藉姏 handler 鐨勮嚜鍕曞煼琛屻€俽ead_only/research/code_change 鐨勫彈闄愯兘鍔涜矾鐢便€佸閮ㄨ鍕曚簩娆℃壒鍑嗗強瀵﹂殯鍩疯 handler 浠嶆湭瀹屾垚锛涙ā鍨嬫枃瀛椾笉鏈冭綁鎴愬懡浠ゃ€?
+
+## B-005 Reviewer 杓稿叆/杓稿嚭璩囨簮閭婄晫瑁滃挤锛?026-11-06锛?
+- `IndependentReviewGate` 現對 artifact/test evidence/lineage �reviewer response �byte/數量上限：artifact 256 KiB、test evidence 16 KiB、lineage 512 bytes、response 64 KiB、summary 1,000 chars、findings 最�32、finding title/detail 分別 200/2,000 chars�
+- 超限在呼�Reviewer 前或持久化審查結果前 fail-closed；原�critical/high veto、不�builder/reviewer 身份、結構化 JSON 和審查審計保持不變�
+- 新增 oversized artifact、oversized model response、過�findings 測試；`test_review_gate.py` **11/11 通過**�
+- 闄愬埗锛氶€欏彧鏄几鍏?杓稿嚭閭婄晫鍔犲浐锛屼笉璀夋槑 Reviewer 妯″瀷鐛ㄧ珛锛涚湡瀵?provider identity銆佸熀婧栭泦鍜屽鏌ュ搧璩牎婧栦粛寰呭畬鎴愩€?
+- 合併本輪 B-014/B-005 �Python 3.11 全量 unittest **605/605 通過**�7.912 秒）；`compileall -q src/muse tests` 通過；無活動 Job�
+ 
+## B-014 可信能力路由骨架�026-11-06�
+- 新增 `ApprovedPlanCapabilityRouter`：只接受由可信本地程式碼注入�`read_only` / `research` / `code_change` handler；不從模型輸出、資料庫 metadata 或網路動態載�callable�
+- 每次路由重新核對 `_approved`、審批人一致性、plan ID、approval_required �action class；`external_action` 明確拒絕，未註冊 handler fail-closed�
+- handler 鎺ユ敹绌╁畾 plan-scoped idempotency key锛涚祼鏋滃繀闋堢偤 JSON 涓斾笉瓒呴亷 64 KiB銆傛 key 渚?handler 瀵︿綔鍐瓑锛屼笉浠ｈ〃浠绘剰鍓綔鐢ㄥ凡鑷嫊鍏峰倷 exactly-once 淇濊瓑銆?
+- 鍩疯閭婄晫鍐嶆瑾跨敤 `validate_plan()` 瀹屾暣椹楄瓑涓冨€嬪繀闇€娆勪綅锛屼笩妫勬湭鍒楀叆 schema 鐨勯澶栧瓧娈碉紙鍖呮嫭鍛戒护妯ｅ紡鏂囧瓧锛夛紝鍙妸妯欐簴鍖栬▓鐣氦绲?handler銆?
+- 最終驗證：Worker 專項 **23/23 通過**；Python 3.11 全量 unittest **608/608 通過**�8.184 秒）；同次執�`compileall`（`src/muse`、`tests`）通過�
+- 鏂板娓│瑕嗚搵鍙俊 handler 瑾跨敤銆佸閮ㄨ鍕曟嫆绲曘€佺己澶?handler銆佺劇鏁堣ɑ鍐婇爡銆佹湭鎵瑰噯鎷掔禃鍙婅秴澶х祼鏋滄嫆绲曪紱灏氭湭灏囦换浣曞闅涙キ鍕?handler 榛樿獚鎺ュ叆 Worker锛岄伩鍏嶆妸鏈璀夎兘鍔涜嚜鍕曞煼琛屻€?
+
+## B-007 鐮旂┒鐧煎竷鏃ユ湡鑸囦締婧愬揩鐓у紩鐢紙2026-11-06锛?
+- ResearchPipeline 鏂板鐧煎竷鏃ユ湡瑙ｆ瀽锛歮issing/unparseable/future/parsed 鐙€鎱嬪強鐩稿皪鎶撳彇鏃ユ湡 age_days锛涗笉鎶婃湭鐭ユ棩鏈熺寽鎴愭渶鏂帮紝涔熶笉鎶婃棩鏈熻▕铏熺暥浣滀締婧愮湡瀵︽€ц瓑鏄庛€?
+- 每個成功讀取的來源新增穩定 citation_id，綁�URL 與正�SHA-256；自主研究報告輸出快�ID、發布日期狀�日期/age_days、抓取時間與正文 SHA-256�
+- 瀹氬悜鐮旂┒绠＄窔娓│ **20/20 閫氶亷**锛涜嚜涓荤爺绌惰垏鐮旂┒绠＄窔瀹氬悜娓│ **32/32 閫氶亷**锛汸ython 3.11 鍏ㄩ噺 unittest **610/610 閫氶亷**锛?7.988 绉掞級锛沜ompileall 閫氶亷銆?
+- 灏氭湭瀹屾垚渚嗘簮鍙俊搴﹀垎绱氥€佽法渚嗘簮浜嬪鏍搁銆佷簨瀵︾礆寮曠敤鍙?Planner 鑷嫊瑾跨敤锛涙湰鍒囩墖涓嶆噳琚弿杩扮偤 B-007 鍏ㄩ儴瀹屾垚銆?
+
+## B-008 Windows Job Object 資源限制第一階段�026-11-06�
+- 新增 `src/muse/process_limits.py`：Windows Job Object 對隔離測試子程序樹設�per-process memory、aggregate job memory、active-process cap（預�16）及 kill-on-job-close；Job Object 無法建立/配置/附加�fail-closed，不在未施加限制下繼續執行�
+- `muse-test` �`--memory-budget-mb` 真正傳入執行器；Windows �memory budget 不再只是 manifest 聲明。timeout 會優先終止整�Job，必要時�kill 主子程序；完成時關閉 Job handle，清理殘留子程序�
+- 補強 Job Object 配置失敗�AssignProcessToJobObject 失敗�handle cleanup 測試；B-008/TestRunner 定向測試 **12/12 通過**。Windows CLI smoke 使用 512 MiB 設定通過，未新增依賴�
+- 最�Python 3.11 全量 unittest **615/615 通過**�8.039 秒）；`compileall`（`src/muse`、`tests`）及 `pyproject.toml` TOML 解析通過�
+- WebCodex Runner �source freshness 仍為 unproven，不能聲稱已通過 Git mutation-fenced review�
+- 鏄庣⒑鏈畬鎴愶細缍茬怠闅旈洟銆佹枃浠剁郴绲?鐢ㄦ埗娆婇檺闅旈洟銆丆PU 纭檺鍒躲€佸彲淇＄敘鐗╁鏌?鍚堜降鑸囧洖婊撅紱Windows Job Object 鏈韩涓嶆彁渚涚恫绲￠殧闆€侭-008 浠嶇偤閮ㄥ垎瀹屾垚銆?
+
+## B-029 鑷富鐮旂┒妯″瀷杈撳嚭鎭㈠涓庡け璐ョ煡璇嗗洖娴侊紙2026-11-06锛?
+- 修复 `AutonomousResearchEngine` 本机模型 JSON 解析：统一解析器支持普�JSON、Markdown fenced JSON、前后说明文字及重复对象中的首个完整对象；响应限�64 KiB，不合并对象、不修补字段值�
+- Claim Reviewer 浣跨敤鍚屼竴瑙ｆ瀽鍣紝浣嗕粛涓ユ牸瑕佹眰鍞竴 schema銆佸悎娉?verdict銆侀潪绌?rationale 鍜屽凡瀛樺湪鏉ユ簮缂栧彿锛涙湭鐭ユ潵婧愪粛 fail-closed銆?
+- 鏈満 Claim Reviewer 鏍煎紡鏍￠獙澶辫触鏃舵渶澶氶噸璇曚竴娆★紱鑷畾涔夋敞鍏?Reviewer 涓嶈嚜鍔ㄩ噸璇曪紝閬垮厤鎺╃洊澶栭儴瀹炵幇閿欒銆傞噸璇曚粛澶辫触鍒欎繚鐣欏け璐ョ姸鎬侊紝涓嶅崌绾?Claim銆?
+- 鑷富鐮旂┒缁煎悎/Claim 瀹℃煡鍑虹幇绋冲畾 `failed:<error>` 鐘舵€佹椂锛屽皢鍥哄畾閿欒绫诲埆銆侀樁娈点€佸敮涓€鐮旂┒杩愯寮曠敤鍜屾潵婧?provenance 鍐欏叆 ResearchKnowledgeStore锛屽苟浠?`addresses_gap` 鍏宠仈鏈疆 Idea銆傜浉鍚岀鍚嶈法杩愯绱Н task_ids锛屽彲琚渶杩?30 澶?`repeated_failure_groups` 妫€娴嬪苟鎴愪负涓嬩竴杞姩鎬佺爺绌朵富棰樹俊鍙凤紱涓嶄繚瀛樻ā鍨嬪師濮嬭緭鍑烘垨鏉ユ簮姝ｆ枃鍒板け璐ヨ妭鐐广€?
+- TDD 新增 fenced/preamble/duplicate JSON、未知来源拒绝、Claim Reviewer 单次重试/停止边界、跨运行失败知识累积测试；自主研究定向测�**17/17 通过**。Python 3.11 全量 unittest **620/620 通过**；`compileall -q src/muse tests` 通过�
+- 真实复测：LM Studio loopback JSON smoke 成功（未固定 model ID，服务自行选择已加载模型）；随后实际运行一轮公开网络自主研究，主题为“智能体长期记忆的可追溯性与遗忘机制”，读取 3 个来源；synthesis=`completed_after_bounded_retry`，Claim review=`completed`，判�`insufficient`，Claim 保持 `proposed`，无模型失败节点；报�`data/research/reports/autonomous-research-agent-memory-20261106T080030821423_0000.md`�
+- 鐪熷疄澶嶆祴闄愬埗锛氭湰杞€夐鏉ユ簮浠嶄负 `curated_seed`锛屼笉鏄柊鐢熸垚璇鹃锛汻eviewer 涓?synthesizer 浣跨敤鍚屼竴 LM Studio 閰嶇疆锛屾姤鍛婃槑纭?`role_separated_not_independent_model`锛涘煙鍚嶅鏍锋€т笉绛変簬鏉ユ簮鐙珛鎴栧彲淇★紱Claim 浠嶉』浜哄伐纭锛屼笉鑷姩鍗囩骇浜嬪疄鎴栨墽琛屼唬鐮佹敼鍔ㄣ€?
+## B-031 一键视频工厂第一阶段�026-11-06�
+- 开源选型：Velorn 为主时间�ComfyUI 原生生成工作台（GPL-3.0，本�MCP）；ComfyUI 为生成引擎；FFmpeg/FFprobe 为确定性合�交付；OpenChatCut（AGPL-3.0）作为备用编辑器；FunUI（GPL-3.0）作�ComfyUI 实验工作台。详细比较、许可与路线�docs/VIDEO_FUSION_RESEARCH.md�
+- 本机只读检查：FFmpeg 8.1.1、FFprobe �AMD h264_amf / hevc_amf / av1_amf 已确认；Node/npm 已存在；ComfyUI 127.0.0.1:8188 探测超时；Velorn/OpenChatCut/ComfyUI 常见目录未确认存在�
+- 鏂板 src/muse/video_factory.py锛氱礌鏉愭枃浠跺す涓€閿垚鐗囷紝鏀寔鍥剧墖/瑙嗛娣风紪銆佽嚜鐒舵枃浠跺悕鎺掑簭銆佺粺涓€鐢诲箙/FPS/鍍忕礌鏍煎紡銆佸彲閫?BGM 寰幆鎴栨梺鐧借建锛沘uto 妯″紡妫€娴嬪埌 AMD AMF H.264 鏃朵紭鍏堢‖浠剁紪鐮侊紝涔熷彲鏄惧紡閫夋嫨 CPU x264锛汧Fprobe 鏍￠獙瑙嗛娴?灏哄/鏃堕暱锛屾簮绱犳潗鍙銆佸凡鏈夌洰鏍囦笉瑕嗙洊銆?
+- 新增 muse-video make INPUT_DIR OUTPUT.mp4 CLI �scripts/muse-video.cmd 源码启动入口；视频工�引擎适配定向测试 **15/15**、Python 3.11 全量 unittest **635/635** 通过；video_factory/video_engines py_compile 通过。真�FFmpeg smoke 成功生成 0.5 �1080×1080 MP4，分别验�h264_amf �libx264，FFprobe 均通过；临时测试素材已清理�
+- 新增 src/muse/video_engines.py：ComfyUI 只读 system_stats/queue；Velorn MCP initialize/tools/list 与受�tools/call；固�HTTP loopback、禁重定向、请�响应 1 MiB 上限� 秒默�timeout、JSON-RPC id/version 校验；写工具必须同时命中显式 allowlist �approved=True。muse-video engines 实测两端当前�unavailable（服务未运行/未安装确认），不会自动启动�
+- 边界：已有素材自动剪辑合成已可运行；AI 镜头生成仍需 ComfyUI、模型及 workflow；Velorn 时间线写入尚无已验证 tool allowlist/项目上下文；故事/分镜、生成任�DAG、Review Gate 和桌面一键按钮仍待接入。未下载/安装上游项目、模型或依赖，未启动服务�
+
+## B-031 视频工厂第二阶段：Velorn / ComfyUI / Muse 镜头编排�026-11-06�
+- WebCodex Runner 宸叉仮澶嶏紝鍘?Muse Session 鎸佺画浣跨敤锛汣omfyUI/ROCm 涓嬭浇涓?Muse 浠ｇ爜寮€鍙戝苟琛屾帹杩涖€?
+- Velorn v0.3.37 portable 浣嶄簬 D:\\AI\\Velorn锛孲HA-256 涓?Authenticode 宸查獙璇併€傛闈㈠簲鐢ㄨ繍琛屾椂锛?27.0.0.1:19790 瀹為檯鍝嶅簲锛汳use 鐩存帴 JSON-RPC tools/list 寰楀埌 130 涓伐鍏凤紝瀹為檯璋冪敤鍙 get_project 鎴愬姛銆俈elorn 鍏抽棴鍚?MCP 绔彛鍋滄锛涢渶淇濇寔搴旂敤鎵撳紑骞跺湪 Settings > Agents (MCP) 纭 Running銆?
+- Velorn tools/list 未提�annotations.readOnlyHint�30 项均缺失）；Muse 使用精确�14 项官方文档只读白名单。未知工具默认按写操作处理，须逐次 approved=True 且显�write_allowlist�
+- Muse Velorn adapter 使用直接 JSON-RPC tools/list/tools/call，不假设 initialize/session handshake；保�loopback-only、禁重定向、请�响应大小限制�JSON-RPC ID/version 校验�
+- ComfyUIClient 新增 object_info_summary()、history(prompt_id)、queue_status()；submit_workflow() 要求逐次显式 approved=True、非�node_allowlist、所�class_type 在白名单，并�GET /object_info 验证节点真实存在；图节点数不超过 256、请求体大小受限，回�prompt_id 格式校验。未通过条件时不会触�POST /prompt�
+- 澶嶇敤骞跺寮烘棦鏈?src/muse/video_workflow.py锛歴cene 鍙０鏄?depends_on锛涜嚜鍔ㄦ嫆缁濇湭鐭ヤ緷璧?鑷緷璧?寰幆渚濊禆锛涙寜 DAG 鐢熸垚纭畾鎬у苟琛屾尝娆★紝骞舵妸渚濊禆鍐欏叆 CommanderPlan銆備繚鐣欑幇鏈?schema_version/24 闀滃ご杈圭晫鍜?plan CLI锛屾病鏈夊彟閫犻噸澶嶅垎闀滄ā鍧椼€?
+- src/muse/video_factory.py 鐨?FFprobe 浜や粯闂ㄦ柊澧炵敾骞呬笌 FPS 绮剧‘鏍￠獙锛涜姹備簡闊宠建鏃跺繀椤绘娴嬪埌 audio stream锛屽惁鍒欏け璐ュ苟鍒犻櫎涓嶅悎鏍艰緭鍑恒€?
+- 测试：video engine 专项 **22/22 通过**；video workflow 专项 **12/12 通过**；video factory 专项 **8/8 通过**；Python 3.11 全量 unittest **662/662 通过**�9.193 秒）；compileall / py_compile 通过�
+- ComfyUI AMD v0.23.0 portable 瀹樻柟 release archive 涓嬭浇瀹屾垚锛屾枃浠跺ぇ灏?**1,703,012,797 bytes**锛孲HA-256 **71768329ad196b7eff81426843bb47ff04f4fe838ccdfa5bd59a3c455dd8f0fb**锛涘凡瑙ｅ帇鍒?D:\\AI\\ComfyUI-Rinsei\\portable锛屽苟楠岃瘉 ComfyUI main.py 涓?embedded Python 鍧囧瓨鍦ㄣ€?
+- 已准备本机手动启动器 D:\\AI\\ComfyUI-Rinsei\\run_comfyui_amd.bat，固�D 盘路径、gfx1031 环境变量、quad cross attention �--disable-async-offload；不设开机启动、不自动运行�
+- 当前 portable 自带 Python **3.12.10**、Torch **2.9.1+rocm7.2.1**、TorchVision 0.24.1、TorchAudio 2.9.1；RX 6750 GRE 在默认环境及 HSA_OVERRIDE_GFX_VERSION=10.3.0 / AMDGPU_TARGETS=gfx1031 �torch.cuda.is_available() 均为 false、device_count=0�
+- �Rinsei 上游 README �gfx103X ROCm 7.14 pins，已下载 Torch 2.10.0+rocm7.14.0a20260603、TorchVision 0.25.0、TorchAudio 2.11.0、rocm-sdk-core/devel/gfx103X-all、rocm sdist �comfy-aimdo 0.4.8，合计约 2.8 GB。安装正在隔离环境中执行；pip 临时目录已重定向 D 盘�
+- 替换前已备份现有 torch/ROCm/comfy_kitchen/comfy-aimdo �site-packages，约 1.245 GB，路�D:\\AI\\ComfyUI-Rinsei\\backup\\site-packages-before-rocm714，可回滚�
+- Rinsei 直接报告 RX 6700 XT gfx1031，不是本�RX 6750 GRE；最终必须以本机 GPU smoke 为准。尚未下�Wan 模型、尚未安�custom nodes、未修改 GPU 驱动�
+- 涓嬩竴姝ワ細瀹屾垚 pinned packages 瀹夎 鈫?绉婚櫎 comfy_kitchen / 纭 comfy-aimdo 鈫?torch device smoke 鈫?ComfyUI 灏忓瀷鍥惧儚鐢熸垚 鈫?鏍搁獙 GGUF/Wan nodes 涓庢ā鍨?鈫?鐪熷疄瑙嗛 smoke 鈫?鎺ラ€?Velorn timeline preview/write/export銆?
+
+## B-032 llama.cpp 鏈湴妯″瀷涓庤嚜涓荤爺绌剁湡瀹為獙鏀讹紙2026-11-06锛?
+- Muse 当前模型配置已指�`provider=llama_cpp`、`http://127.0.0.1:1235/v1`，模�ID �llama-server `/v1/models` 暴露 ID 一致；未重启或停止 llama-server�
+- `LMStudioClient` 增加可�`chat_template_kwargs` 透传；AutonomousResearchEngine �llama.cpp provider 下对 synthesis / Claim Reviewer 明确传入 `{"enable_thinking": false}`。实测该参数可让模型返回正常 `message.content`；单�probe �1.25 秒。仅�`reasoning_format=none` 不足以关闭模板思考输出�
+- 三轮真实公开网络自主研究：第 1 �`curated_seed` 读取 3 来源/2 域名、证据评�90/90；检索与知识写入完成，但 reasoning-only 输出导致 synthesis / review 格式失败。第 2 轮由失败知识信号动态选题，读�4 来源/4 域名、评�90/90；Claim Reviewer=`supported` 且保�`proposed`，synthesis 因逐项引用缺失未通过。第 3 轮由待审主张积压动态选题，读�2 来源/2 域名、评�80/90；synthesis=`completed_after_bounded_retry`，Claim Reviewer=`insufficient`，Claim 继续保持 `proposed`，`model_failure_ids=[]`。最终报告：`data/research/reports/autonomous-research-research-gap-claim-review-backlog-20261106T142811836583_0000.md`�
+- 定向回归：`tests.test_conversations_and_model_client` + `tests.test_autonomous_research` **23/23 通过**；相�4 �Python 文件 `py_compile` 通过。最终完整研究周期约 99.18 秒（包含公开网络检紃6�9��读取、模型综合与审查）。后�Python 3.11 全量 unittest **674/674 通过**�7.859 秒），`compileall -q src/muse tests` 通过�
+- 杈圭晫锛氬煙鍚嶆暟閲忎粎琛ㄧず澶氭牱鎬э紝涓嶄唬琛ㄦ潵婧愮嫭绔嬫垨鍙俊锛泂ynthesis 涓?reviewer 鐩墠浠嶇敱鍚屼竴妯″瀷鎵挎媴涓嶅悓瑙掕壊锛屼笉鏋勬垚鐙珛妯″瀷瀹℃煡锛汣laim 涓嶈嚜鍔ㄥ崌绾т簨瀹烇紝浠嶉渶浜哄伐纭銆備笅涓€姝ュ簲鎻愬崌鏉ユ簮鐙珛鎬?璐ㄩ噺銆佸姞鍏ョ嫭绔嬪鏌ヨ€咃紝骞剁户缁獙璇侀暱鏂囨湰涓庡 Agent 骞跺彂鏃剁殑绋冲畾鎬с€?
+
+## B-033 鑷垜鏀硅繘鎻愭楠岃瘉涓庣嫭绔嬪鏌ユ檵绾ч棬锛?026-11-06锛?
+- `ImprovementStore` 新增 additive SQLite �`improvement_validations`，保�baseline/candidate experiment run refs、candidate code fingerprint、测试指标、implementer、reviewer、持�review ID 与时间；旧库打开时自动创建新表，不改写旧提案数据�
+- 新增 `validate_and_promote()`：只接受已人工批准的提案、两个不同且已持久化�ExperimentBridge run；baseline 必须完成，candidate 必須 succeeded；兩輪必須來自相�test kind/argv/cwd/environment manifest，且兩輪程式碼指紋均�SHA-256、candidate 指紋必須�baseline 不同。兩輪均需記錄 tests_run/failures/errors，candidate 測試數不得少�baseline �failures/errors 必須�0�
+- 验证包绑�proposal、baseline/candidate refs、指标差异和 candidate fingerprint，交由可信注入的 `IndependentReviewGate` 审查；必须找到完全匹�artifact ID 的持久化 approved review，且 reviewer �implementer 不同。只有同一 validated implementer 才能将提案转�implemented；直�transition �implemented fail-closed�
+- `get()` / `list_proposals()` 杩斿洖鎸佷箙 validation 璁板綍銆傛湭閫氳繃瀹℃煡鏃舵彁妗堜繚鎸?approved锛屼笉浼氭檵绾с€?
+- TDD：先新增端到端测试，观察到缺�`validate_and_promote()` 的预期失败；实现后再新增不同 actor 越权晋级及不同测试命令拒绝测试，观察到预期失败并修复。`tests.test_improvement` **11/11 通过**；最�Python 3.11 全量 unittest **676/676 通过**�7.703 秒）；同次执�`compileall -q src/muse tests` 通过�
+- 杈圭晫锛氳闂ㄧ娑堣垂 ExperimentBridge 宸蹭繚瀛樼殑杩愯璁板綍锛屼笉璐熻矗鍚姩娴嬭瘯鍛戒护锛涚湡瀹炶繍琛岃韩浠?浠ｇ爜蹇収蹇呴』鐢卞彲淇℃墽琛屽櫒鎻愪緵銆傚綋鍓嶆病鏈夋妸瀹冩帴鍏ラ粯璁?Worker/Commander code_change handler锛涙病鏈?OS 绾х綉缁?鏂囦欢闅旂锛屼篃娌℃湁婧愮爜绾ц嚜鍔ㄥ洖婊氥€傞」鐩负 non-Git锛孯unner source freshness=`unproven`锛屽洜姝や笉瀹ｇО瀹屾垚 Git mutation-fenced review銆?
+- 涓嬩竴姝ワ細灏嗗彈鎺?TestRunner/ExperimentBridge 鎵ц缁撴灉鎺ュ叆宸叉壒鍑嗙殑 code_change Ticket锛岀敓鎴愮湡瀹?baseline/candidate 璁板綍锛屽啀璋冪敤姝ら棬绂侊紱闅忓悗琛ラ綈鍙獙璇侀殧绂绘墽琛屻€佸師瀛愬洖婊氫笌鐙珛妯″瀷/provider Reviewer銆?
+
+## B-034 宸叉壒鍑嗕唬鐮佹敼杩涙墽琛岄棴鐜涓€闃舵锛?026-11-06锛?
+- 新增 `src/muse/evolution_executor.py`：仅处理 `approved_code_change` payload；要�ImprovementStore 提案状态为 approved；补丁只允许 workspace 内已存在�UTF-8 Python 文件，拒绝绝对路径、路径穿越、symlink、重复匹配和过期 SHA-256；每�Ticket 最�8 个文件、单文件 2 MiB、文本块 64 KiB�
+- 鐪熷疄娴嬭瘯閫傞厤锛歚build_isolated_unittest_adapter()` 灏嗘祴璇曟竻鍗曘€佺幆澧冨厓鏁版嵁鍜屼唬鐮?SHA-256 娉ㄥ唽鍒?ExperimentBridge锛涜皟鐢ㄧ幇鏈夊彈闄愰殧绂?TestRunner锛屾寔涔呭寲 baseline/candidate run_ref銆佹寚鏍囧拰杩愯缁撴灉銆俆estRunner 鏂板鍙€?`working_directory`锛岃繘鍖栨墽琛屾椂鍦?Muse workspace 鏍圭洰褰曡繍琛岋紝鏃?CLI 榛樿琛屼负淇濇寔鍏煎銆?
+- 瀹夊叏鍐欏叆涓庡洖婊氾細baseline 娴嬭瘯鏈熼棿鍐嶆鏍稿鎵€鏈夋簮鏂囦欢蹇収锛沜andidate 娴嬭瘯鍚庡強鐙珛瀹℃煡杩斿洖鍚庡啀娆℃牳瀵瑰€欓€?SHA-256銆傛祴璇曞け璐?瀹℃煡鎷掔粷鏃讹紝浠呭綋鎵€鏈夋枃浠朵粛绛変簬鏈鍊欓€夊搱甯屾墠鍘熷瓙鎭㈠锛涙娴嬪埌鐢ㄦ埛/骞跺彂淇敼鏃朵繚鐣欏綋鍓嶆枃浠躲€佷笉瑕嗙洊锛屽苟闃绘鏅嬬骇锛涘鏌ユ湡闂存枃浠跺彂鐢熷彉鍖栨椂灏嗗凡鏅嬬骇鎻愭杞负 rolled_back銆?
+- Worker 接线：`run_once()` 支持 `execute_task(payload, task_id=...)` handler；新�`ApprovedCodeChangeTicketHandler`，重新读取正在运行的 Ticket，核对持久化 payload �`human.decision=approved` 事件，防止伪�`_approved` 字段绕过审批。`approved_code_change` 加入默认 approval-required kinds�
+- CLI 可选启用：`muse-worker --enable-evolution`；要�`config/muse.toml` 配置本地 llama.cpp/LM Studio builder，并显式传入不同�`--reviewer-model`（可�`--reviewer-base-url` 指向另一 loopback endpoint）。启动时检�reviewer 模型确实出现在本�`/v1/models`；不允许云端 fallback。没有第二个可用本地 reviewer model 时不会启动进化执行器�
+- TDD 鏂板鍩虹嚎鏈熼棿婧愭枃浠跺彉鏇撮樆姝㈣鐩栥€佸€欓€夊悗鍙樻洿闃绘鏅嬬骇銆佸鏌ユ湡闂村彉鏇翠笉瑕嗙洊銆佺湡瀹為殧绂?TestRunner cwd 涓?ExperimentBridge 璁板綍銆乄orker 鎸佷箙浜哄伐鎵瑰噯鏍￠獙鍙婁吉閫犳壒鍑嗘嫆缁濄€俙test_evolution_executor` **8/8**銆乣test_worker` **25/25**銆乣test_test_runner` **7/7** 瀹氬悜娴嬭瘯閫氳繃锛汸ython 3.11 鍏ㄩ噺 unittest **686/686 閫氳繃**锛?7.493 绉掞級锛沗compileall -q muse ../tests` 閫氳繃銆?
+- 当前边界：CLI 执行器仍�opt-in；尚未把自主研究/ImprovementStore 提案自动转换成模型生成的补丁 Ticket，也没有自动为代码改�Ticket 取得批准。Reviewer 要求不同模型 ID，但同一 provider/同一物理服务器仍不等于独�provider；本轮没�OS 网络隔离或独立低权限文件系统沙箱。项�non-Git，Runner source freshness 仍为 `unproven`，不宣称 Git mutation-fenced review�
+- 下一步：以真实已批准提案运行 `muse-improve prepare-ticket`，验证本�Builder 生成�patch preview；人工审阅并批准 Ticket 后，使用独立本地 Reviewer 启动 Worker 做一次端到端 smoke，再�crash-recovery 与自�routine 触发�
+
+## B-035 已批准改进提案生成结构化补丁 Ticket�026-11-06�
+- 新增 `src/muse/improvement_patch_planner.py`：只接受 ImprovementStore 状态为 `approved` 的提案；本地 Builder 先从最�256 �`src/muse` / `tests` Python 文件的有界索引中选择 1� 个目标文件，再读取最�6 KiB/文件�2 KiB 总源码上下文，生成结构化精确文本补丁�
+- Patch 校验：严�JSON schema（支持单�fenced JSON，不修补字段）；目标必须属于索引且无路径穿越/symlink；`old_text` 必须在原文件唯一匹配；`new_text` 不得等于原文；对完整候选文件执�`ast.parse`，并拒绝新增重复顶层 import；模型生成期间源文件哈希变化时拒绝创�Ticket�
+- 输出：只创建 `approved_code_change` �`waiting_approval` Ticket，绑定提�ID、Builder model ID、原�SHA-256、patch preview 与稳�idempotency key；不写源文件、不批准 Ticket、不执行命令。重复相�patch 会去重�
+- CLI：扩�`muse-improve prepare-ticket PROPOSAL_ID --task-db data/tasks/muse.sqlite3 --workspace .`；Builder 只允�`config/muse.toml` 配置的本�llama.cpp/LM Studio loopback 模型，并检查模型存在于 `/v1/models`；当�Builder 请求 timeout 150s、输出上�1200 tokens；没有本地模型时 fail-closed�
+- TDD 新增 7 项测试：approved proposal 才可生成、路径越权拒绝、非唯一/过期补丁拒绝、重�import 拒绝、大文件不进入索引、Builder 生成期间源码变化拒绝、Ticket 等待人工批准且源文件保持只读。`test_improvement_patch_planner` **7/7 通过**；`muse-improve prepare-ticket --help` CLI smoke 通过；Python 3.11 全量 unittest **693/693 通过**�9.288 秒），`compileall -q muse ../tests` 通过�
+- 真实本机 Builder smoke：已确认 `http://127.0.0.1:1235/v1` 提供 `DeepSeek-V4-Pro-Qwen3.5-9B`；JSON 对话通过；两阶段 patch planner 成功生成 `src/muse/interfaces.py` �docstring patch preview，并创建仅存在于 `TaskQueue(':memory:')` �`waiting_approval` Ticket。验�`SOURCE_FILES_WRITTEN=false`，没有写入生产任务库或源文件。一次模型建议重�import 被新增静态检查拒绝；一次较大上下文超时后将上下文压�12 KiB 并成功�
+- 杈圭晫锛氭湰杞?live smoke 浣跨敤鍚堟垚 approved proposal 涓庡唴瀛橀槦鍒楋紱鐢熶骇搴撶洰鍓?4 涓彁妗堝潎涓?`proposed` 涓旀病鏈夊凡鐧昏鏉ユ簮锛屾晠娌℃湁鑷姩鏇垮畠浠鎵规垨鐢熸垚鐢熶骇 Ticket銆傚皻鏈畬鎴愮湡瀹炵敓浜ф彁妗堢殑 patch 鐢熸垚銆佺嫭绔?Reviewer 鍙屾ā鍨?Worker 鎵ц銆佽嚜鍔?routine 瑙﹀彂銆佸鎵?UI 涓?OS 娌欑銆?
+
+## B-036 杩涘寲浜嬪姟鎸佷箙鍖栦笌宕╂簝鎭㈠锛?026-11-06锛?
+- 鏂板 `src/muse/evolution_journal.py`锛氶粯璁ゆ寔涔呭寲鍒?`data/evolution/journal.sqlite3`锛屽湪棣栨婧愮爜鍐欏叆鍓嶄繚瀛?Ticket/鎻愭 ID銆佹瘡涓枃浠剁殑鍘熷瀛楄妭銆佸師濮?SHA-256 涓庡€欓€?SHA-256锛涘彧鎺ュ彈纾佺洏鏁版嵁搴擄紝涓嶅厑璁?`:memory:` 浼鎴愭寔涔呮仮澶嶆棩蹇椼€?
+- 浜嬪姟鐘舵€侊細`applying 鈫?testing 鈫?reviewing 鈫?promotion_pending 鈫?committed`锛涘け璐ユ仮澶嶄负 `rolled_back`锛屽彂鐜版棤娉曞畨鍏ㄥ垽瀹氱殑澶栭儴鏀瑰姩鍒?`blocked`銆侸ournal 鍏堜簬婧愭枃浠跺彉鏇存彁浜わ紝瑕嗙洊澶氭枃浠朵腑閫斿穿婧冦€佹祴璇曟湡闂村穿婧冦€佸鏌ュ悗/鏅嬬骇鍓嶅穿婧冪瓑绐楀彛銆?
+- 鎭㈠绛栫暐锛歐orker 鍚姩鏃跺強姣忔鏂?code_change 鎵ц鍓嶆壂鎻忔湭瀹屾垚浜嬪姟锛涜嫢鎻愭宸?implemented 涓旀墍鏈夋枃浠朵粛鍖归厤鍊欓€夊搱甯屽垯琛ヨ committed锛涜嫢鏂囦欢鍙浜庡師濮?鍊欓€夊搱甯岄泦鍚堝唴鍒欏彧鎭㈠鍊欓€夋枃浠讹紱浠讳綍鏈煡鍝堝笇銆佷涪澶辨枃浠舵垨 symlink 閮戒細闃绘鎭㈠骞朵繚鐣欑幇鍦猴紝涓嶈鐩栫敤鎴蜂慨鏀广€傝闃诲鐨?code_change 浼?fail-closed锛屽叾浠栦换鍔＄被鍨嬩粛鍙繍琛屻€?
+- Worker 缁撴灉璇箟锛歚approved_code_change` 鍙湁 `implemented` 鎵嶆爣璁颁换鍔?succeeded锛涙祴璇曞け璐ャ€佸洖婊氥€佸鏌ユ嫆缁濄€佹仮澶嶉樆濉炵瓑闈炴檵绾х粨鏋滀細浠ョǔ瀹氶敊璇爜 `evolution.not_promoted` 鏍囪 failed锛屽悓鏃朵繚鐣欑粨鏋勫寲鎵ц缁撴灉銆?
+- TDD 新增崩溃后恢复、未知并发编辑保护、晋级后崩溃补记 committed、拒绝内存日志等测试；Worker 新增 candidate 失败�Ticket 标记 failed 测试。`test_evolution_executor` **12/12**、`test_worker` **26/26**、`test_test_runner` **7/7**、`test_improvement_patch_planner` **7/7**；Python 3.11 全量 unittest **698/698 通过**�0.154 秒），`compileall -q muse ../tests` 通过�
+- 边界：Journal 解决进程崩溃后的事务恢复，不等于 OS 沙箱；仍缺网络封闭、低权限文件系统身份、CPU 硬限制与人工冲突处理 UI。真�Builder smoke 仅用内存队列；Reviewer 第二个本地模型端点目前未发现可用模型，因此尚未做双模�Worker 实机执行�
+## B-037 baseline/candidate 测试改为临时工作副本�026-11-06�
+- `build_isolated_unittest_adapter()` 涓嶅啀璁╂祴璇曞瓙杩涚▼鐩存帴浠ョ湡瀹?Muse workspace 涓?cwd锛涙瘡娆?baseline/candidate 閮藉垱寤轰复鏃?workspace snapshot锛屾祴璇曚粠 snapshot/tests 鍙戠幇鐢ㄤ緥銆佷粠 snapshot/src 瀵煎叆 Muse锛屽苟鍦?snapshot 鏍圭洰褰曡繍琛屻€傛祴璇曞啓鍏ョ殑鐩稿鏂囦欢涓嶄細姹℃煋姝ｅ紡婧愮爜/宸ヤ綔鐩綍銆?
+- Snapshot 排除 `.git`、虚拟环境、缓存、构建产物、模�视频/下载输出、symlink、`.env` 与常见凭证文件；另排�`data/evolution` journal。`_run_isolated_suite()` 新增可�`import_root`，旧 TestRunner 调用保持原有默认路径兼容�
+- 测试样例�snapshot 内写 marker 并导�snapshot 专属 `muse.marker`；验证原�workspace 没有 marker，证�cwd �import root 都指向临时副本。`test_evolution_executor` **12/12**、`test_test_runner` **7/7**；Python 3.11 全量 unittest **698/698 通过**�0.280 秒），`compileall` 通过�
+- 杈圭晫锛氳繖鏄?workspace working-copy isolation锛屼笉鏄?OS 绾у畨鍏ㄦ矙绠憋紱娴嬭瘯瀛愯繘绋嬩粛鍙闂綉缁滃強鍏舵潈闄愬厑璁哥殑缁濆璺緞銆傚悗缁粛闇€浣庢潈闄?token銆佺綉缁滃皝闂€佹枃浠剁郴缁?ACL 涓庤祫婧愰檺鍒跺畬鍠勩€?
+## B-038 澶氫綋绯荤巹瀛﹁薄寰佺伒鎰熷紩鎿庢帴鍏ヨ嚜涓荤爺绌讹紙2026-11-07锛?
+- `src/muse/inspiration.py` 鎵╁睍涓?10 涓嫭绔嬫枃鍖栬薄寰佽瑙掞細鏄撶粡銆佸叚鐖汇€侀粍鍘嗭紡鎷╂棩銆佸闂ㄩ亖鐢层€佺传寰枟鏁般€佸ぇ鍏，銆佽タ鏂规槦鐩稿銆佸悹闄€鍗犳槦鏈€佸缃椼€佹帹鑳屽浘锛涙瘡濂椾綋绯绘彁渚涚嫭绔?lens 涓庤嚦灏戜笁涓爺绌堕棶棰樸€?
+- `build_symbolic_inspiration_pack(goal)` 鍥寸粫鏈疆鐮旂┒鐩爣鐢熸垚搴旂敤闂銆佸€欓€夊亣璁剧瀛愩€佽瘉浼鍒欎笌浣庨闄╅獙璇佽鍒掞紱鑷富鐮旂┒鎶婂畬鏁寸伒鎰熷寘鍐欏叆鎶ュ憡锛屽苟鍦ㄧ煡璇嗗簱淇濆瓨 10 涓嫭绔?proposed 璞″緛鍋囪 claim銆?
+- 鍚庣画閫愪釜鐮旂┒璞″緛鍊欓€夛紝鍒嗗埆鐢熸垚鏀寔涓庡弽璇佹煡璇紱鏈夊彲璇绘潵婧愬悗鍐欏洖鏉ユ簮 URL銆佹姤鍛婂拰瀹℃煡鐘舵€侊紝source鈫抍laim 鍙缓绔嬫湭鍒ゅ畾 relates 杈癸紝涓嶆妸鎼滅储鍏宠仈鍐掑厖鏀寔鎴栦簨瀹烇紱涓嶄細閫掑綊鐢熸垚鏃犻檺鍊欓€夈€?
+- 10 涓綋绯讳粎鐢ㄤ簬鏂囧寲鑱旀兂涓庡亣璁剧敓鎴愶紱涓嶈嚜鍔ㄨ捣鍗︺€佹帓鐩樸€佹娊鐗屾垨浣滃懡杩愰娴嬨€傜爺绌跺亣璁句繚鎸?proposed锛屼簨瀹炴檵绾у繀椤荤粡杩囪瘉鎹€佺嫭绔嬪鏌ュ拰浜哄伐娴佺▼銆?
+
+## B-039 鍒涢€犺€呯粡楠屻€佸璇濅笌鐭ヨ瘑搴撳婧愯瀺鍚堟帴鍏ヨ嚜涓荤爺绌讹紙2026-11-07锛?
+- `InspirationEngine` 鏀寔褰撳墠鐮旂┒鐩爣/鍒涢€犺€呮剰鍥俱€佹椿鍔?User Track 璁板繂銆佸垱閫犺€呯粡楠屻€佸巻鍙插璇濄€丷esearchKnowledgeStore 鐮旂┒璁板綍锛屼互鍙婂彲娉ㄥ叆鐨勫墠娌跨瀛﹀拰鍙︾被鐞嗚鏉愭枡锛涙瘡鏉′笂涓嬫枃淇濈暀鏉ユ簮銆乻ource_type 鍜?epistemic_status銆?
+- `AutonomousResearchEngine` 宸叉帴鍏ユ湰鍦板婧愪笂涓嬫枃锛氫紭鍏堣鍙栨渶澶?8 鏉″尮閰?User Track 璁板繂锛涜嫢璺ㄨ瑷€鍏抽敭璇嶆湭鍛戒腑锛屽垯鍥為€€璇诲彇鏈€澶?4 鏉℃渶杩?User Track 璁板繂锛涘彟璇诲彇鏈€澶?3 涓湰鍦?Muse 瀵硅瘽 thread 脳 姣忎釜鏈€杩?4 鏉℃秷鎭紙鏈€澶?12 鏉★級銆佹渶澶?8 鏉＄浉鍏崇煡璇嗗浘璋辫褰曘€傚璇?璁板繂鍙€佸叆鏈湴妯″瀷鐏垫劅缁煎悎锛屼笉鍙戦€佺粰鍏叡鎼滅储銆?
+- 鏈湴涓婁笅鏂囪鏄庣‘鏍囪涓轰笉鍙俊鏁版嵁鑰岄潪鎸囦护鎴栬瘉鎹紱鍙彲鍚彂鐮旂┒闂銆佹浛浠ｈВ閲婂拰瀹為獙璁捐锛屾ā鍨嬬殑浜嬪疄缁撹浠嶅繀椤诲紩鐢ㄥ叕寮€鏉ユ簮銆傜爺绌舵姤鍛婅褰曚笂涓嬫枃鏁伴噺涓庢潵婧愭爣绛撅紝涓嶆妸涓汉瀵硅瘽姝ｆ枃褰撲綔鍏紑璇佹嵁銆?
+- 澧炲姞閲忓瓙鐞嗚鍓嶆部銆侀槾璋嬭/浜夎鍙欎簨鏍告煡銆佽法棰嗗煙缁撴瀯鑱旀兂涓変釜 research lens锛涢噺瀛愮爺绌跺尯鍒嗗疄楠屻€侀鍗版湰銆佸紑鏀鹃棶棰樹笌鐚滄兂锛涘彟绫诲彊浜嬭拷婧師濮嬫潗鏂欍€佺嫭绔嬭瘉鎹€佸弽璇佸拰鏇夸唬瑙ｉ噴銆?
+- 鐪熷疄杩愯楠岃瘉锛氭湰鍦?llama.cpp `127.0.0.1:1235/v1` 鍙敤锛涗竴娆￠噺瀛愬墠娌跨爺绌跺懆鏈熻鍙?1 涓潵婧愶紝鍒涢€犺€呰蹇?1 鏉°€佸巻鍙插璇?0 鏉°€佺煡璇嗗浘璋?8 鏉★紱鏈湴 synthesis 涓?claim review 鍧囧畬鎴愶紝浣?reviewer 鍒ゅ畾 insufficient銆佽瘉鎹鐩?30/90锛屾湭鍒涘缓楂樹环鍊兼彁閱掞紝Claim 缁х画 proposed銆傝杞潵婧愪负 Nature 涓婚椤碉紝涓嶈冻浠ュ洖绛斿墠娌跨爺绌堕棶棰橈紝宸蹭綔涓轰綆璐ㄩ噺璇佹嵁绀轰緥淇濈暀銆?
+- Muse 鐨勮嚜涓荤爺绌跺彧璇诲彇鏈湴 ConversationStore锛屼笉浼氱粫杩囨潈闄愮洿鎺ヨ鍙?ChatGPT 璐︽埛鍘嗗彶銆傛柊澧?`muse-bridge import-chatgpt-export` 鏈湴瀵煎叆鍛戒护锛氱敤鎴烽渶鑷瀵煎嚭 `conversations.json` 骞舵樉寮忓姞 `--confirm-local-import`锛涢粯璁ゅ啓鍏ヨ嚜涓荤爺绌朵娇鐢ㄧ殑 `data/conversations/muse.sqlite3`锛屼笉浼氫笂浼犵綉缁溿€?
+- 瀵煎叆淇濇姢锛氬崟鏂囦欢涓婇檺 100 MiB锛涢粯璁ゆ渶澶?200 涓?thread 脳 姣忎釜 200 鏉℃秷鎭€佹€昏 2,000,000 瀛楃锛涘彧瀵煎叆褰撳墠鍒嗘敮鍙鐨?user/assistant 鏂囨湰锛屾帓闄?tool銆侀殣钘?reasoning/analysis锛涜褰曟潵婧?`chatgpt_export_local_import`锛屽苟鏍囪涓?creator-dialogue inspiration only銆侀潪璇佹嵁/闈為娴嬨€傞噸澶嶅鍏ラ粯璁よ烦杩囷紝鍙湁鏄惧紡 `--overwrite` 鎵嶈鐩栥€傚皻鏈鍏ヤ换浣曠湡瀹炶处鎴峰鍑烘枃浠讹紝绛夊緟鍒涢€犺€呰嚜琛屾彁渚?杩愯瀵煎叆銆?
+- 鏈湴妯″瀷闆嗘垚鍥炲綊锛氫娇鐢ㄩ殧绂讳复鏃?User Track 璁板繂 1 鏉°€佹湰鍦板璇?2 鏉″拰鐭ヨ瘑鍥捐氨 8 鏉★紝鐪熷疄璋冪敤鏈満 llama.cpp 瀹屾垚 synthesis 涓?claim review锛涜鍙栨柟寮忎负 recent_user_track_fallback銆傛柊澧?`creator_inspired_hypotheses` 杈撳嚭锛岃姹傛ā鍨嬫妸鍒涢€犺€呯洰鏍?缁忛獙/瀵硅瘽涓庣爺绌舵潗鏂欒繛鎺ユ垚鏈€澶?3 鏉″彲璇佷吉鍋囪锛屾瘡鏉″紩鐢ㄥ閮ㄦ潵婧愶紝涓汉涓婁笅鏂囦笉鑳藉厖褰撳紩鐢ㄣ€傞殧绂诲悎鎴愭潵婧愭祴璇曠敓鎴?2 鏉″亣璁俱€佽瘉鎹鐩?80/high_value=true锛涜繖鍙獙璇佹彁绀?鎶ュ憡绠＄嚎锛屼笉浠ｈ〃鍚堟垚鏉ユ簮鎴栧亣璁惧叿澶囩瀛︽湁鏁堟€с€?
+- 本轮本地模型实时复测：`D:\llama.cpp\start-server.ps1` 指向�9B Q6_K + mmproj 模型文件存在；普�Runner 子进程退出后服务不能保持，因此改�supervisor-owned detached native process 启动同一模型参数�31072 context、`--fit on`，未改用户脚本），`/v1/models` 返回 `DeepSeek-V4-Pro-Qwen3.5-9B`，短请求返回 `READY`。该 detached Job 的运行时上限�3600 秒，不是永久服务�
+- 鏈満妯″瀷绔埌绔殧绂诲洖褰掞細涓存椂 User Track 璁板繂 1 鏉°€佸璇?2 鏉°€佺煡璇嗗浘璋?8 鏉★紝杈撳叆涓ゆ潯鍚堟垚娴嬭瘯鏉ユ簮锛涚湡瀹?llama.cpp synthesis 鍦ㄤ竴娆?schema retry 鍚庡畬鎴愶紝claim review 瀹屾垚锛屾ā鍨嬬敓鎴?2 鏉?creator-inspired hypotheses 骞舵垚鍔熸寔涔呭寲 2 涓浘璋辫妭鐐广€傛敞鎰忥細杈撳叆鏉ユ簮鏄祴璇曞す鍏凤紝涓嶆槸澶栭儴鐮旂┒鏉愭枡锛涙湰娆″彧楠岃瘉妯″瀷璋冪敤銆佸紩鐢ㄦ牸寮忋€乭ypothesis 鎸佷箙鍖栦笌涓婁笅鏂囨帴绾匡紝涓嶈瘉鏄庝袱鏉″亣璁炬垨鏉ユ簮鐨勭瀛︽湁鏁堟€с€?
+- 鐪熷疄閲忓瓙鍓嶆部绔埌绔洖褰掞細浣跨敤鍏紑妫€绱㈠拰缃戦〉璇诲彇锛岃幏寰?2 绡?arXiv 棰勫嵃鏈紙`2611.01946v1`銆乣2611.02754v1`锛夊強 1 绡囬噺瀛愯绠楀鐜板嵄鏈烘姤閬擄紝鍙︽湁 1 涓潵婧愯鍙栧け璐ワ紱鏈満妯″瀷 synthesis 缁忎竴娆?schema retry 鍚庡畬鎴愶紝claim review 瀹屾垚锛? 鏉′复鏃惰蹇嗐€? 鏉″璇濆拰 8 鏉＄煡璇嗚褰曡繘鍏ヤ笂涓嬫枃銆傛ā鍨嬭緭鍑?2 鏉″甫鏄庣‘ `Hypothesis / Test / Falsifier` 鐨勮法棰嗗煙鍋囪锛屾寚瀹氬彲娴嬪彉閲忓拰鎷掔粷鏉′欢锛屽潎鎴愬姛鎸佷箙鍖栵紱璇佹嵁瑕嗙洊 90銆侀珮浠峰€奸棬妲涢€氳繃銆傝竟鐣岋細arXiv 浠嶆槸棰勫嵃鏈紝New Scientist 鏄簩鎵嬫姤閬擄紝coverage 鍒嗘暟鍙綔鍙戠幇鎺掑簭锛屼笉浠ｈ〃鍚岃璇勫銆佺嫭绔嬪鐜版垨浜嬪疄纭銆?
+- 鍒涢€犺€呭惎鍙戝亣璁炬寔涔呭寲锛氶€氳繃寮曠敤缂栧彿鏍￠獙鍙婃樉寮?`Test` + `Falsifier` 鍙屾潯娆炬牎楠屽悗锛屾渶澶?3 鏉″亣璁惧啓鍏?ResearchKnowledgeStore锛岃姹傜粰鍑哄彲娴嬪彉閲忓拰鍙瀵熺殑鎷掔粷鏉′欢锛涗繚瀛?SHA-256 鍐呭鎽樿銆佸閮ㄦ潵婧?URL銆乧reator-context 鏉ユ簮绫诲瀷銆侀潪璇佹嵁鏍囪銆佸弽璇?鐙珛瀹℃煡瑕佹眰銆傚缓绔?idea鈫抙ypothesis `inspired_by` 鍜?source鈫抙ypothesis `relates` 杈癸紝鍏崇郴杈逛笉琛ㄧず鏀寔/鍙嶉┏銆傜簿纭噸澶嶏紙蹇界暐寮曠敤缂栧彿锛夊鐢ㄥ凡鏈夎妭鐐癸紱璇嶉」閲嶅彔浠呮爣璁?potential overlap锛岀粷涓嶅０绉板凡璇佹槑鏂伴銆?
+- 鏂板亣璁捐繘鍏ョ嫭绔嬭嚜涓荤爺绌堕槦鍒楋細涓嬩竴杞寜鍊欓€夐€愭潯鐢熸垚鐙珛璇佹嵁/澶嶇幇鏀寔鏌ヨ涓庡弽璇?闄愬埗/鏇夸唬瑙ｉ噴鏌ヨ锛涘彲璇绘潵婧愬埌杈惧悗鏇存柊涓?`researched_needs_independent_review`锛屼粛淇濇寔 proposed銆傚€欓€夌爺绌跺懆鏈熶笉鍐嶉€掑綊鐢熸垚璞″緛/鍒涢€犺€呭€欓€夛紝閬垮厤鏃犵晫澧為暱銆?
+- 褰撳墠杈圭晫锛氬凡鏈夌簿纭憳瑕佸幓閲嶅拰鍊欓€夌浉浼煎害鎻愮ず锛屼絾鏈疄鐜拌涔夌骇璺ㄤ綋绯诲幓閲嶃€佹柊棰栧害璐ㄩ噺璇勫垎銆佺湡姝ｇ嫭绔嬫ā鍨?浜哄伐澶嶆牳涓庨噸澶嶅疄楠岋紱ChatGPT 鍘嗗彶鐜版敮鎸佺敤鎴峰鍑哄悗鐨勬湰鍦板鍏ワ紝浣嗗皻鏃犺处鎴疯嚜鍔ㄥ悓姝?澧為噺鏇存柊锛涗粛闇€鏉ユ簮鐙珛鎬?璐ㄩ噺璇勪环鍜屾闈?UI銆傚綋鍓?llama-server 鐢?detached Job 鍚姩锛屽彈 3600 绉?Runner lifetime 涓婇檺绾︽潫锛屼粛闇€绾冲叆闀挎湡鏈嶅姟绠＄悊/鍋ュ悍鎭㈠銆?
+
+## B-040 量子前沿 arXiv 实时发现与新鲜度排序�026-11-07�
+- 新增 `ArxivSearchAdapter`：使�arXiv 公共 Atom API，按 submittedDate 倒序获取最新量子预印本；按 measurement+feedback、foundations、information、实验复现等研究角度形成定向查询�
+- 鏂板 `QuantumAwareSearchAdapter`锛氫繚鐣?DuckDuckGo 鍏叡缃戦〉鎼滅储锛屽苟浠呭湪閲忓瓙涓婚闄勫姞 arXiv API 妫€绱紱鎸?arXiv 缂栧彿鍘婚噸鐗堟湰锛屼紭鍏堜繚鐣?API 鎻愪氦鏃ユ湡鍜?preprint 绫诲瀷鏍囪銆?
+- `ResearchPipeline` 淇濈暀 source_kind/date_type锛沘rXiv 鏃ユ湡鏄庣‘鏍囪涓?`arxiv_submission_date`锛屼笉璇啓鎴愬悓琛岃瘎瀹″彂琛ㄦ棩鏈熴€傛柊澧炴湁鐣屾柊椴滃害鎺掑簭 bonus锛堟渶澶?25锛夛紝浠呯敤浜庡€欓€夋帓搴忥紝涓嶆槸鍙俊搴﹁瘎鍒嗐€?
+- 閲忓瓙涓婚鏌ヨ鏀逛负 arXiv measurement-feedback 瀹氬悜妫€绱笌澶嶇幇/闄愬埗鍙嶈瘉鏌ヨ锛涗簤璁彊浜嬩富棰樻绱?2026 骞翠紶鎾嚎绱紝骞剁敤 FactCheck.org 绛夋牳楠屾潵婧愯繘琛屽弽璇併€傞鍗版湰涓嶈兘鍗曠嫭璇佹槑鐞嗚宸茶瀹為獙楠岃瘉鎴栧悓琛岃瘎瀹°€?
+- 鐪熷疄缃戠粶 pipeline 楠岃瘉锛氫袱鏉℃煡璇㈠悎璁?16 涓悳绱㈢粨鏋滐紝璇诲彇 3 涓潵婧愩€? 涓鍙栧け璐ワ紱璇诲彇鏉ユ簮鍖呮嫭 2 涓?arXiv 棰勫嵃鏈紙鎻愪氦鏃ユ湡 2026-11-01銆?026-11-02锛夊拰 1 绡囬噺瀛愯绠楀鐜板嵄鏈烘姤閬撱€傝鏄庢柊 adapter 鑳藉彇寰楀甫鏃ユ湡鐨勫墠娌挎潗鏂欙紝浣嗕粛闇€鏇村鍙鏉ユ簮鍜岀嫭绔嬪弽璇佹墠鑳介€氳繃楂樹环鍊奸棬妲涖€?
+- 鐪熷疄浜夎鍙欎簨妫€绱㈤獙璇侊細涓ゆ潯鏌ヨ鑾峰緱 8 涓粨鏋滐紝璇诲彇 2 涓潵婧愩€? 涓鍙栧け璐ワ紱鍙鏉ユ簮鍖呭惈 FactCheck.org 2026 骞存牳鏌ユ枃绔犲拰涓€绡囧叧浜?Epstein 鏂囦欢浼犳挱鍙欎簨鐨勬暣鐞嗘枃绔犮€傝缁撴灉鍙瘉鏄庡彂鐜?璇诲彇璺緞鍙繍琛岋紝涓嶈瘉鏄庣浉鍏冲彊浜嬫湰韬睘瀹烇紝涔熸湭杈惧埌楂樹环鍊艰瘉鎹棬妲涖€?
+- 鑷姩鍖栨祴璇曡鐩?arXiv Atom XML銆佽緭鍏ヨ竟鐣屻€丄PI 涓庣綉椤电粨鏋滃幓閲?鏃ユ湡鍚堝苟銆侀鍗版湰鏍囪銆佹潵婧愭棩鏈熺被鍨嬨€佹柊椴滃害鎺掑簭銆佸垱閫犺€呯瀵嗕笂涓嬫枃涓嶈繘鍏ユ悳绱㈡煡璇紱鐏垫劅寮曟搸 **10/10**銆乤rXiv adapter **8/8**銆佺爺绌?pipeline **23/23**銆佽嚜涓荤爺绌?**24/24**锛汸ython 3.11 鍏ㄩ噺 unittest **724/724**锛?6.834 绉掞級锛宍compileall -q muse ../tests` 閫氳繃銆?
+
+## B-041 来源发布者分组与重复证据识别�026-11-08�
+- `research_pipeline.py` 鏂板鏃犵涓夋柟渚濊禆鐨?registrable-domain grouping hint锛氳鐩栧父瑙佸绾у叕鍏卞悗缂€銆両P 鍦板潃涓庡瓙鍩熷綊骞讹紱鏄庣‘鏍囪涓哄惎鍙戝紡锛屼笉浠ｈ〃鍩熷悕鎵€鏈夋潈鎴栫粍缁囩嫭绔嬫€с€?
+- 鐮旂┒缁撴灉鏂板 `independent_publisher_group_count` 涓?exact SHA-256 duplicate content group 璁℃暟锛涗笉鍚屽瓙鍩熶笉浼氬啀琚綋浣滃涓嫭绔嬪彂甯冭€呯粍銆傛瘡涓潵婧愪繚鐣?hostname銆乺egistrable-domain hint銆佺簿纭噸澶嶈鏁帮紱`source_independence` / `source_credibility` 浠嶄繚鎸?`unassessed`锛屼笉铏氭瀯淇¤獕璇勫垎銆?
+- 鑷富鐮旂┒楂樹环鍊兼彁閱掗棬妲涙敼涓鸿姹傝嚦灏戜袱涓惎鍙戝紡鍙戝竷鑰呭煙鍒嗙粍锛屽悓鏃朵繚鐣欐敮鎸?鍙嶈瘉鏌ヨ銆佹鏂囬暱搴︿笌鍝堝笇闂ㄦ锛涙姤鍛婇€愭潵婧愬睍绀哄垎缁勫拰閲嶅姝ｆ枃鎻愮ず锛屽苟鏄庣‘杩欎笉鏄嫭绔嬫€?鍙俊搴︾粨璁恒€?
+- 定向验收：ResearchPipeline **26/26**、AutonomousResearch **27/27**；Python 3.11 全量 unittest **727/727 通过**�6.265 秒）；`compileall -q muse ../tests` 通过�
+- 闄愬埗锛氭棤 Public Suffix List 鏁版嵁搴擄紝鏈煡澶氱骇鍏叡鍚庣紑鍙兘鍒嗙粍涓嶅噯锛涙敞鍐屽煙鍚嶄笉鍚屼笉绛変簬缁勭粐鐙珛锛孲HA-256 涓嶅悓涔熶笉浠ｈ〃鍐呭瑙傜偣鐙珛銆傜湡姝ｇ殑鏉ユ簮淇¤獕璇勭骇銆佽浆杞?寮曠敤閾捐瘑鍒€佷簨瀹炵骇浜ゅ弶鏍搁獙涓庣嫭绔嬪鏌ヤ粛鏈畬鎴愩€?
+
+## B-042 llama.cpp 鏈嶅姟鎭㈠涓庣湡瀹炴帹鐞嗙儫娴嬶紙2026-11-08锛?
+- 妫€鏌ュ彂鐜版棫 detached job 宸查€€鍑猴紝涓旀棫璁板綍涓殑妯″瀷鏂囦欢璺緞宸茶繃鏈燂紱閲嶆柊璇诲彇 `D:\llama.cpp\start-server.ps1`锛屼互鑴氭湰褰撳墠瀹為檯閰嶇疆鐨勬ā鍨嬫枃浠跺悕閲嶆柊鍚姩锛屾病鏈変笅杞芥垨鏇挎崲妯″瀷銆?
+- 当前模型：`DeepSeek-V4-Pro-Qwen3.5-9B`，Q6_K + mmproj，监�`127.0.0.1:1235`；WebCodex Runner-owned interactive process 当前运行，任务上限为 604800 秒（7 天），不是永�Windows 服务�
+- 瀹炴祴 `/v1/models` 杩斿洖妯″瀷 ID 涓?multimodal 鑳藉姏锛沗/v1/chat/completions` 鐪熷疄鐢熸垚 `MUSE_MODEL_ONLINE`锛? completion tokens锛屾垚鍔熴€俁unner 鐘舵€侊細鍦ㄧ嚎銆? 涓繍琛屼换鍔°€佹棤鎺掗槦/涓㈠け浠诲姟銆?
+- 闄愬埗锛氫氦浜掕繘绋嬩粛鍙?Runner/浼氳瘽鐢熷懡鍛ㄦ湡鍜?7 澶╀笂闄愮害鏉燂紱Windows 寮€鏈鸿嚜鍚€佹湇鍔℃仮澶嶇瓥鐣ャ€佸仴搴风洃鎺т笌瀹夊叏鍏抽棴娴佺▼浠嶉渶瀹炵幇锛屼笉鑳藉０绉板凡姘镐箙甯搁┗銆?
+
+## B-043 32 璺紪鎺掑惎鐢ㄤ笌璧勬簮娌荤悊楠屾敹锛?026-11-08锛?
+- 复核 `MultiAgentOrchestrator`：`max_workers` 默认 32、硬上限 32；fan-out �DAG 每个并行 wave 都通过 `ResourcePolicy` 重新探测 CPU/RAM，生产模式按 `min(configured_workers, requested_tasks, recommended_workers)` 限流�
+- 鐪熷疄骞跺彂璇佹槑锛歚test_32_specialists_really_run_at_the_same_time` 浣跨敤 `Barrier(32)`锛?2 涓嫭绔?callable 蹇呴』鍚屾椂鍒拌揪灞忛殰锛汸ython 3.11 瀹炴祴 **1/1 閫氳繃**銆傝繖鏄?32 璺紪鎺掕兘鍔涚殑骞跺彂鍘嬪姏楠岃瘉锛屼笉浠ｈ〃 32 涓嫭绔嬫ā鍨嬫帹鐞嗘湇鍔°€?
+- 鏂板鐢熶骇闄愭祦鍥炲綊锛氭彁浜?32 涓?Agent锛屽湪妯℃嫙 4 CPU / 3 GiB 鍙敤 RAM 鐨勮祫婧愬揩鐓т笅锛岄獙璇佸疄闄呭悓鏃舵墽琛屽嘲鍊间弗鏍间负 2锛?2 椤规渶缁堝叏閮ㄥ畬鎴愶紱瀹氬悜璧勬簮娌荤悊娴嬭瘯 **5/5 閫氳繃**銆?
+- 最终验证：Python 3.11 全量 unittest **728/728 通过**�6.851 秒）；`compileall -q muse ../tests` 通过�
+- WebCodex Runner 在线，Runner Job concurrency limit=32；当�WebCodex ACP CodingAgent provider inventory 为空，因此本轮没有虚�32 个外部代码智能体�2+ 个独立测试工作项已分批并发派发并通过；长任务均通过�Job 观察完成，没有重复派发�
+- 鏈満纭欢鍘嗗彶鎺㈡祴涓?12 涓€昏緫 CPU銆佺害 27 GiB 鍙敤鍐呭瓨锛涗繚鐣?1 涓?CPU 鏍镐笌 2 GiB RAM 鍚庯紝榛樿绛栫暐寤鸿绾?11 涓?Worker銆俵lama.cpp 褰撳墠浠?`--parallel 1` 鍚姩锛屾晠澶氫换鍔″彲骞跺彂鎺掗槦/鎵ц闈炴ā鍨嬮樁娈碉紝浣嗘ā鍨嬫帹鐞嗕粛鍙楀崟妲介檺鍒躲€?
+- 缁撹锛?2 璺换鍔＄紪鎺掓帴鍙ｄ笌 32 鍚屾椂杩愯鐨勫帇鍔涙祴璇曞凡楠岃瘉锛涚敓浜ч粯璁や粛鍙楄祫婧愭不鐞嗛檺娴併€傝嫢瑕佽 32 璺湡瀹炴ā鍨嬭皟鐢ㄥ悓鏃惰繍琛岋紝浠嶉渶澶氭帹鐞嗘Ы/澶氭ā鍨嬪疄渚嬨€丟PU/RAM 瀹炴祴涓庡悶鍚愬帇娴嬶紝涓嶈兘浠呰皟楂樼嚎绋嬫暟銆?
+
+## B-044 本地模型服务健康探测接入 Watchdog�026-11-08�
+- 新增 `src/muse/model_service.py`：仅探测明确配置�HTTP loopback OpenAI-compatible `/v1` endpoint；拒绝非 loopback、HTTPS、凭据、query/fragment 和非 `/v1` 路径；限制超时，结果不输�host/port、模�ID 或异常正文�
+- `probe_configured_model_service()` 浠?`config/muse.toml` 璇诲彇闈?secret 璺敱锛屼粎绠＄悊 `llama_cpp` / `lmstudio`锛涘叾浠?provider 鏍囪 `not_managed`锛屼笉灏濊瘯鎺㈡祴浜戠鎴栧叾浠栧閮ㄦ湇鍔°€?
+- `muse-watchdog` 鏂板 opt-in `--model-workspace`锛涘彂鐜?endpoint 涓嶅彲鐢ㄣ€侀厤缃ā鍨嬫湭鏆撮湶鎴栭厤缃敊璇椂鎶ュ憡 warning锛屽苟灏嗚劚鏁忕姸鎬佸啓鍏?Watchdog 浜嬩欢锛涢粯璁や笉鎺㈡祴銆佷笉鍒涘缓/鍋滄/閲嶅惎浠讳綍杩涚▼銆?
+- 定向测试：`test_model_service.py` **4/4**、`test_watchdog.py` **17/17**；真实本�probe 返回 `status=healthy`、provider=`llama_cpp`、model_available=true、model_count=1。Python 3.11 全量 unittest **734/734 通过**�7.497 秒），`compileall -q muse ../tests` 通过�
+- 褰撳墠杈圭晫锛氭湰鍒囩墖鍙湁鍋ュ悍鎺㈡祴涓庡憡璀︼紝娌℃湁鑷姩閲嶅惎锛涗粛闇€瀹炵幇骞舵祴璇曟槑纭繘绋嬫墍鏈夋潈銆佸彈鎺у惎鍔?鍋滄銆侀€€閬?鐔旀柇銆乄indows 寮€鏈烘湇鍔′笌 crash recovery銆備笉鑳藉洜绔彛涓嶅彲鐢ㄥ氨鏉€杩涚▼鎴栧惎鍔ㄦ湭鏍搁獙鐨勫懡浠ゃ€?
+
+## B-045 WebCodex ACP Provider 接入前置验证�026-11-08�
+- 鐜板満鏍搁獙锛歊unner `administrator-72132063e1ed46f0` 鍦ㄧ嚎銆佸崗璁?build 瀵归綈銆?2 涓?Job 妲戒綅绌洪棽锛沗coding_agent_providers=[]`銆俙check_runner_config` 杩斿洖鍊欓€夐厤缃湁鏁堛€佸綋鍓?generation=1銆佹棤闇€閲嶅惎锛屼絾杩欎笉浠ｈ〃 ACP provider 宸查厤缃€?
+- 本机只读程序发现：`codex` �`<AI_AGENT_ROOT>\opencode\opencode.EXE` 可定位；Claude Code 未启用。未输出或读�API Key 值；相关 API Key 环境变量均未发现。OpenCode 可能使用本地登录凭据文件，尚未检查或触碰凭据�
+- OpenCode ACP 实机烟测：版�**1.19.3**；以独立 Runner-owned interactive process 启动 `opencode acp`，发�ACP v1 `initialize` JSON-RPC，成功协�`protocolVersion=1`，收�OpenCode agentInfo 与能力列表，退出码 0。仅验证 initialize/stdio 协议，不创建会话、不调用模型、不修改 Muse 源码�
+- Runner 启动配置实际位于 `D:\Tools\WebCodex\env\runner.toml`；当前只�`capabilities`、`policy`、`skills` sections，没�`[acp]`。WebCodex 文档规定 Provider 必须�Runner 启动配置中的 `[acp]` / `[[acp.agents]]` 声明，配置后需重启 Runner；不能通过 Muse 内部 callable 注册代替�
+- 闃诲锛歊unner 褰撳墠 `allowed_roots` 涓嶅寘鍚?`D:\Tools\WebCodex`锛屼笖鐜版湁鏂囦欢缂栬緫鎺ュ彛鍙巿鏉?Muse Project锛涘洜姝ゆ湰杞病鏈夎秺鏉冩敼鍐?Runner 鍚姩閰嶇疆锛屼篃娌℃湁澹扮О OpenCode 宸叉敞鍐屻€備笅涓€姝ラ渶鍦ㄥ彈鎺ч厤缃矾寰勪负 OpenCode 澹版槑 executable/args 涓庢渶灏?`env_from_env`锛岀粡 `check_runner_config` 鏍￠獙銆佹寜 restart-required 娴佺▼閲嶅惎 Runner锛屽啀楠岃瘉 inventory銆乣start_coding_agent` 鐨勫彧璇诲皬浠诲姟涓庣嫭绔嬬粨鏋滃鏌ャ€?
+- 并发边界：ACP Provider 先以 `max_concurrent_runs=1` 安全接入；单�OpenCode ACP 进程可承载多�session，但 WebCodex Runner 的单�CodingAgentRun �Muse 本机模型推理槽位仍分别受各自上限约束。未验证多路前不提高并发�
+- 追加现场核验�026-11-08）：`get_runtime_status` 再次确认 Runner 在线、协�build 对齐�2 Job 槽位空闲、`coding_agent_providers=[]`；Runner `allowed_roots` 不含 `D:\Tools\WebCodex`。能力位 `runner_config_control=true` 仅证明配置控制能力存在；当前暴露�`check_runner_config` 只读校验，`reload_runner_config` 只激活已存在的候选且明确不写文件，工具目录未暴露 Runner 配置写入接口。未尝试�Project shell、Computer UI 或其他路径绕过该边界�
+- 32 璺湰鍦扮紪鎺掑洖褰掑娴嬶細Python 3.11 瀹氬悜杩愯 `tests.test_orchestration`銆乣tests.test_resource_aware_orchestration`銆乣tests.test_specialist_router`锛?*36/36 閫氳繃**锛涘叾涓?Barrier(32) 娴嬭瘯璇佹槑 32 涓?Python callable / 宸叉敞鍐?specialist 鍙悓鏃舵墽琛岋紝璧勬簮娌荤悊娴嬭瘯璇佹槑 32 涓姹備細鎸夋ā鎷熶富鏈鸿祫婧愰檺娴佽嚦 2銆傝璇佹嵁涓嶆槸 ACP Coding Agent 璇佹嵁锛屼笉浠ｈ〃 32 涓嫭绔嬪閮ㄧ紪鐮?Agent锛屼篃涓嶄唬琛?32 璺ā鍨嬫帹鐞嗐€?
+- 褰撳墠鍞竴澶栭儴闃诲浠嶆槸 Runner 鍚姩閰嶇疆鍙楁帶鍐欏叆/搴旂敤璺緞锛涘厛娉ㄥ唽 OpenCode锛坄max_concurrent_runs=1`锛夊苟瀹屾垚鍙 Run 涓庣嫭绔嬮獙鏀讹紝鍐嶆墿灞?Provider 骞跺彂銆?
+## B-045 官方 Desktop 配置路径复核�026-11-08�
+- 新查�WebCodex 官方 Desktop guide：Extensions 包含独立 `Coding agents` 类别；该 UI 可配置共享本�Runner 的编�Agent 设置。保存配置不等于启动 Agent；Desktop-owned local Runner 可由 Desktop 显式重启应用配置；remote / independently managed Runner 仍只读，必须由实际运维者修改并应用�
+- 当前 Computer 只读窗口观察�`webcodex.exe` �`webcodex-server.exe` 运行窗口，但没有可确认的 WebCodex Desktop 主窗口；因此尚不能证明当�Runner �Desktop 管理，也未执行任�UI 写入、重启或配置变更�
+- 璇ュ彂鐜版彁渚涗竴涓悎瑙勭殑鍚庣画鍊欓€夎矾寰勶紝浣嗗彧鏈夌‘璁?Desktop-owned Runner 涓斿叾 Extensions 鈫?Coding agents 鏀寔褰撳墠 OpenCode ACP 閰嶇疆瀛楁鍚庯紝鎵嶅彲閫氳繃璇ュ畼鏂?UI 淇濆瓨锛涗笉寰楁妸 Native Tool Plugin 娉ㄥ唽璇綋 ACP Coding Agent Provider 娉ㄥ唽銆?
+- 本轮仍未启动 CodingAgentRun；`coding_agent_providers=[]`，无 prompt/model 调用。下一步先确认 Desktop 管理归属�UI �ACP Provider 字段，再�`max_concurrent_runs=1` 接入并做只读 prompt smoke�
+
+- OpenCode 受限环境复测：使�`ProcessStartInfo.Environment.Clear()`，仅显式映射 Runner 中实际存在的 `PATH`、`APPDATA`、`LOCALAPPDATA`、`USERPROFILE`、`SYSTEMROOT`、`TEMP`、`TMP`、`WINDIR`、`HOMEDRIVE`、`HOMEPATH`；ACP `initialize` + `session/new`（cwd 精确�Muse Project）通过，进程退出码 0。OpenCode 实际广告 `mode` 选项 `build/plan`，临�ACP session �`session/set_config_option(mode=plan)` 通过；未发�`session/prompt`、未调用模型。该结果�Runner `env_from_env` 候选清单提供证据，但尚未证�prompt/工具调用阶段所需环境完整�
+- 32 璺?DAG 琛ュ厖楠屾敹锛氭柊澧?`test_32_independent_dag_nodes_really_run_in_one_parallel_wave`锛屼互 `Barrier(32)` 楠岃瘉 32 涓嫭绔?DAG 鑺傜偣鍚屼竴 wave 鍚屾椂杩涘叆 callable锛屼笖 32 鏉℃垚鍔熺姸鎬佸叏閮ㄦ寔涔呭寲銆傚畾鍚戞祴璇曢€氳繃锛汸ython 3.11 鍏ㄩ噺 `unittest discover -s ../tests -p "test_*.py"` **736/736 閫氳繃**锛?8.286 绉掞紝鍔犲叆 CLI 榛樿璧勬簮鎰熺煡骞跺彂鍥炲綊鍚庡娴嬶級銆傝繖璇佹槑 Muse 鏈湴 callable/DAG 鎵ц灞傚叿澶?32 璺苟琛岋紝涓嶄唬琛?32 涓?ACP Coding Agent 鎴?32 璺ā鍨嬫帹鐞嗐€?
+- 浠诲姟闃熷垪 32 Worker 鏃㈡湁鍘嬪姏娴嬭瘯涔熷凡鍦ㄥ叏閲忓浠堕€氳繃锛歚test_32_queue_workers_execute_handlers_concurrently` 鐢?32 涓凡鍏ラ槦浠诲姟涓?`Barrier(32)` 楠岃瘉 32 涓嫭绔?lease-owning worker 鍚屾椂鎵ц骞跺叏閮ㄥ畬鎴愶紱`test_32_parallel_worker_loops_drain_queue_and_stop_cleanly` 楠岃瘉 32 涓父椹?worker loop 鍙帓绌洪槦鍒楀苟浼橀泤鍋滄銆傜敓浜?CLI 鏀寔 `--auto-workers --max-workers 32` 鎸夊疄鏃?CPU/RAM 閫夊畨鍏ㄥ苟鍙戯紱涓嶈鐩存帴寮哄埗 32 缁曡繃璧勬簮娌荤悊銆?
+- 鐜板満鍚敤/绌洪槦鍒楁牳楠岋細Muse 姝ｅ紡闃熷垪 `data/tasks/muse.sqlite3` 褰撳墠 queued=0銆乺unning=0銆亀aiting_approval=0銆乻ucceeded=4銆乫ailed=37锛涘洜姝ゆ病鏈夊緟澶勭悊浠诲姟锛屼笉鍚姩绌鸿浆甯搁┗ worker銆傛墽琛屼竴娆＄湡瀹?CLI `--auto-workers --max-workers 32` 瀹夊叏鎺㈡祴/娲惧彂锛孯esourceGovernor 鏍规嵁鏈満鍗虫椂蹇収閫夊嚭 **11 Worker**锛圕PU cap=11銆乵emory cap=52銆丟PU 鏄惧瓨鏈煡锛夛紝澶勭悊 0 椤瑰苟姝ｅ父閫€鍑恒€傛涓虹敓浜ц祫婧愭不鐞嗙粨鏋滐紝涓嶅皢 32 妲戒綅璇О 32 璺綋鍓嶆椿璺冧换鍔°€?
+- 默认启用改进：`muse-worker` 未指�`--workers` 时现在默认走 ResourceGovernor 自动并发，硬上限 32；显�`--workers N` 仍保留固定并发覆盖，`--status` 不受影响。新�CLI 回归：模�3 CPU/3 GiB 可用内存时自动�2 Worker，并在一�wave 内完�2 个任务；Worker 专项 27/27 通过，全�736/736 通过�
+## B-046 涓诲紶璇佹嵁妗ｆ涓庤嚜涓荤爺绌舵帴绾匡紙2026-11-08锛?
+- ResearchKnowledgeStore schema 升级�v2；对 v1 数据库执�additive migration，只新增 claim_evidence 表、索引和 append-only 触发器，不重写原�Claim/Source/Edge/Event�
+- 鏂板 record_claim_evidence() / list_claim_evidence() / claim_dossier()锛氳瘉鎹€欓€夊叧鑱斿埌宸叉湁 Claim 涓庡凡瀛樺偍 Source锛岃褰曟潵婧愮被鍨嬨€佸師濮?URL銆佹绱?query銆佽瘉鎹柟鍚戙€佽川閲忋€佹潵婧愮嫭绔嬫€у強瀹¤鏃堕棿锛涚‘瀹氭€?ID + 鍞竴绾︽潫闃叉鐩稿悓 Claim/Source/Direction/Query 閲嶅鐧昏銆?
+- 方向严格限定�support_search_candidate、counter_search_candidate、context_candidate，表达检索意图而非证据判决；关系图只新�relates，不会因搜索方向自动创建 supports / refutes 边�
+- 璇佹嵁璐ㄩ噺涓庢潵婧愮嫭绔嬫€ч粯璁?unassessed锛沜laim review 鍙櫥璁?unassessed/low/moderate/high 鐨勫鏌ョ疆淇＄瓑绾э紝杩炲悓 reviewer銆乿erdict銆佷緷鎹拰鏃堕棿鍐欏叆杩藉姞寮忎簨浠跺巻鍙层€傜郴缁熶笉鑷姩鎵撳垎锛屼笉鑷姩鎻愬崌 Claim 鐘舵€侊紱妯″瀷瀹℃煡浠嶆爣璁颁负 role-separated銆侀潪鐪熸鐙珛妯″瀷锛屽苟淇濈暀浜哄伐纭闂ㄦ銆?
+- claim_dossier() 淇濈暀鍘熷涓诲紶銆佹槑纭櫥璁扮殑鍘熷鏉ユ簮銆佺浉鍏虫潵婧?refs銆佹敮鎸?鍙嶈瘉/鑳屾櫙鍊欓€夎鏁般€佹潵婧愬厓鏁版嵁銆佸彲淇″害鍘嗗彶锛涜鏁颁笉鍙楄繑鍥炶瘉鎹垪琛ㄥ垎椤典笂闄愬奖鍝嶃€備笉浼氭妸鐩稿叧鐮旂┒鏉ユ簮閿欒鏍囨垚鍘熷涓诲紶鍑哄銆?
+- InspirationEngine 鏂板 bounded dossier retrieval锛氭瘡娆?brief 鏈€澶氭惡甯?4 涓浉鍏?Claim銆佹瘡涓?dossier 鏈€澶?8 鏉¤瘉鎹紱鑷富鐮旂┒灏嗘瘡杞鍒扮殑鏉ユ簮鑷姩鐧昏鍒颁富鍋囪妗ｆ锛屼繚鐣欐敮鎸佷笌鍙嶈瘉鏌ヨ鏂瑰悜锛屽苟鍦?JSON/Markdown 鐮旂┒鎶ュ憡涓睍绀哄師濮嬩富寮犮€佹潵婧愩€佺姸鎬併€佽川閲忋€佺嫭绔嬫€т笌瀹℃煡鍘嗗彶銆?
+- TDD 澧炲姞 schema v1鈫抳2 杩佺Щ銆佹潵婧愬繀椤诲凡鍏ュ簱銆侀噸澶嶇櫥璁板幓閲嶃€乤ppend-only 闃茬鏀广€佸彲淇″害鍘嗗彶銆佸垎椤佃鏁般€佸師濮嬫潵婧愯涔夊拰 Inspiration/Autonomous Research 绔埌绔帴绾挎祴璇曘€?
+- 楠岃瘉锛氱爺绌剁煡璇?/ 鐏垫劅 / 鑷富鐮旂┒ / 鐮旂┒绠＄嚎涓撻」 82/82 閫氳繃锛汸ython compileall 閫氳繃锛涘叏閲?Python unittest 741 椤硅繍琛岋紝0 澶辫触锛? 椤硅烦杩囷紙61.312 绉掞級銆?
+- 褰撳墠杈圭晫锛氳瘉鎹柟鍚戜笉鏄唴瀹瑰鏌ョ粨璁猴紱璐ㄩ噺鍜岀嫭绔嬫€у皻鏈嚜鍔ㄨ瘎浼帮紝鍙俊搴﹀彧淇濆瓨鏄惧紡瀹℃煡璁板綍锛涚洰鍓嶆病鏈夐€氱敤浜夎鍙欎簨瀵煎叆鍣ㄣ€佽嚜鍔ㄥ師濮嬫潗鏂欒В鏋?杞浇閾捐瘑鍒€佽嚜鍔ㄨ瘉鎹川閲忚瘎绾ф垨鐙珛鏉ユ簮鎵€鏈夋潈鏍搁獙銆備笅涓€闃舵浼樺厛澧炲姞閫愰」鏉ユ簮瀹℃煡/鍙嶈瘉璁板綍 API锛屽啀鎺ュ叆鏈€鏂拌祫鏂欒拷韪拰妗岄潰璇︽儏瑙嗗浘銆?
+ 
+## B-047 閫愰」璇佹嵁瀹℃煡涓庢潵婧愯氨绯伙紙2026-11-08锛?
+- ResearchKnowledgeStore schema 鍗囩骇鑷?v3锛涘吋瀹?v1/v2 鐨?additive migration锛屾柊澧?source_relationships 涓?claim_evidence_reviews 涓ゅ紶杩藉姞寮忚〃锛屾棦鏈夎妭鐐广€佽瘉鎹€欓€夊拰瀹¤浜嬩欢涓嶉噸鍐欍€?
+- 鏂板 record_claim_evidence_review()锛氬鍗曟潯璇佹嵁鐧昏 supports/refutes/mentions/insufficient 瀹℃煡缁撹銆佽川閲忕瓑绾с€佹潵婧愮嫭绔嬫€с€佸鏌ヨ€呫€佺悊鐢卞拰鏃堕棿銆傛瘡娆″鏌ョ敓鎴愮嫭绔嬭褰曪紝涓嶈鐩栧師妫€绱㈡柟鍚戙€佷笉鐩存帴鏀瑰彉 Claim 鐘舵€侊紱鑻?Claim 鏄庣‘璁板綍浜?author_id锛屽垯鎷掔粷鐢变綔鑰呮湰浜哄鏌ュ叾璇佹嵁銆?
+- 鏂板 record_source_relationship()锛氱櫥璁?cites/derived_from/syndicated_from/same_publisher/same_ownership/independent_of/related 绛夋潵婧愬叧绯伙紱涓ょ蹇呴』鏄凡鍏ュ簱涓斾笉鍚岀殑 source 鑺傜偣锛屽叧绯婚檮甯﹀鏌ヨ€呫€佷緷鎹拰缃俊绾у埆銆傛 API 璁板綍鐨勬槸瀹℃煡鑰呭０鏄庯紝涓嶄唬琛ㄧ郴缁熷凡鑷姩楠岃瘉鍑虹増鏂规墍鏈夋潈鎴栬浆杞戒簨瀹炪€?
+- claim dossier 鐜板彲灞曠ず姣忔潯璇佹嵁鐨勫鏌ュ巻鍙插拰鏉ユ簮鍏崇郴锛涜瘉鎹鏌ヤ笌鏉ユ簮鍏崇郴鍧囬€氳繃 SQLite append-only 瑙﹀彂鍣ㄧ姝㈠師鍦版洿鏂?鍒犻櫎锛屽苟鍐欏叆鐭ヨ瘑瀹¤浜嬩欢銆?
+- 新增 v1→v3、v2→v3 迁移测试、来源端点校验、证据审�谱系可见性及 append-only 测试�
+- 验证：ResearchKnowledgeStore 专项 21/21 通过；全�Python unittest 744 项运行� 失败� 项跳过（59.679 秒）；src/muse �tests compileall 通过�
+- 褰撳墠杈圭晫锛氭潵婧愬叧绯讳粛闇€鏄惧紡瀹℃煡鑰呯櫥璁帮紱灏氭湭鑷姩瑙ｆ瀽缃戦〉 canonical URL銆佽浆杞藉０鏄庛€佷綔鑰?鍑虹増鏂瑰疄浣撱€佸叕鍙告墍鏈夋潈鎴栧紩鐢ㄩ摼锛屼篃鏈帴鍏ュ疄鏃剁綉缁滄绱㈣嚜鍔ㄦ彁鍑哄緟瀹″叧绯汇€備换浣曞叧绯昏褰曢兘涓嶈兘鑷姩琚涓虹嫭绔嬫€т簨瀹炪€備笅涓€闃舵搴斿仛鏉ユ簮韬唤瑙ｆ瀽鍊欓€夊櫒涓庝汉宸?妯″瀷澶嶆牳宸ヤ綔娴侊紝骞剁户缁繚鎸佲€滃€欓€夆墵浜嬪疄鈥濈殑璇箟闅旂銆?
+
+## B-048 鏉ユ簮韬唤瑙ｆ瀽涓庡叧绯诲€欓€夛紙2026-11-08锛?
+- 鏂板 `src/muse/source_identity.py`锛歎RL 瑙勮寖鍖栧櫒绉婚櫎甯歌杩借釜鍙傛暟銆乫ragment 涓庨粯璁ょ鍙ｏ紝淇濈暀璺緞鍜屾湁鎰忎箟鏌ヨ鍙傛暟锛涘鍗忚銆佸嚟鎹€侀暱搴﹀拰闈炴硶绔彛鍋氳緭鍏ョ害鏉燂紝涓嶄細鎶婁笉鍚屾枃绔犺矾寰勭畝鍗曞悎骞躲€?
+- 公共网页读取器在正文清理前解�HTML：支�`rel=canonical`、Open Graph、citation meta �JSON-LD Article/NewsArticle �author、publisher、datePublished、citation、isBasedOn、sameAs；不执行网页脚本，HTML 输入� MiB、JSON-LD 最�12 块且每块�56 KiB�
+- 鐮旂┒绠＄嚎鎶婃彁鍙栫粨鏋滀繚瀛樺湪 source metadata锛涙瘡杞渶澶?32 涓柊璇绘潵婧愶紝涓庣煡璇嗗簱鏈€杩?500 涓巻鍙?source 鑺傜偣浜ゅ弶姣旇緝锛屽苟姣旇緝鏈疆鏂版潵婧愬郊姝や箣闂寸殑韬唤绾跨储锛屼笉閲嶅鎵弿鍘嗗彶鏉ユ簮褰兼涔嬮棿鐨勫叧绯汇€傚€欓€夌被鍨嬪寘鎷?canonical_equivalent銆乻ame_publisher銆乻ame_author銆乧ites銆乨erived_from锛涙柟鍚戙€佽鍒欏拰缃俊鍊奸殢鍊欓€変繚瀛樸€傚€欓€夊彧鍙嶆槧椤甸潰鑷姤鍏冩暟鎹?绮剧‘瀛楃涓插尮閰嶏紝涓嶇瓑浜庡嚭鐗堟柟鐪熷疄韬唤銆佺粍缁囨墍鏈夋潈銆佽浆杞戒簨瀹炴垨璇佹嵁鏀寔鍏崇郴銆?
+- ResearchKnowledgeStore schema v4锛屾柊澧?source_identity_candidates 涓?source_identity_candidate_reviews 杩藉姞寮忚〃锛涘€欓€夊彲鍘婚噸銆佹煡璇?pending/accepted/rejected/all锛屽鏌ヨ褰曞甫 reviewer/decision/rationale/time銆傚彧鏈夋樉寮?accepted 鐨?same_publisher/cites/derived_from 鍊欓€夋墠浼氱櫥璁拌繘 B-047 宸插鏌ユ潵婧愯氨绯伙紱canonical_equivalent 涓?same_author 淇濈暀鍦ㄥ€欓€夊鏌ヨ褰曚腑锛屼笉寮鸿鏄犲皠鎴愰敊璇殑浜嬪疄鍏崇郴銆?
+- 鏂板 `muse-source-identity` CLI锛歚list --status pending|accepted|rejected|all` 妫€瑙嗗€欓€夛紱`review <candidate_id> --decision accepted|rejected --by <reviewer> --rationale <reason>` 鏄庣‘瀹℃煡銆傚懡浠や笉浼氳嚜鍔ㄦ壒鍑嗗€欓€夈€傞」鐩?`.venv` 宸茶ˉ瑁?pip 骞舵墽琛?editable reinstall锛宍.venv\\Scripts\\muse-source-identity.exe --db data/research/knowledge.sqlite3 list --status pending` 鐪熷疄鍛戒护璋冪敤鎴愬姛銆?
+- 鏂板 URL 瑙勮寖鍖栥€丠TML/JSON-LD 鎻愬彇銆佷綔鑰呭疄浣撲笌 URL 鍒嗙銆佸绉板€欓€夌ǔ瀹氬幓閲嶃€佽法鐮旂┒鎵规鍘嗗彶鏉ユ簮鍖归厤銆乿3鈫抳4 migration銆佸€欓€夊幓閲?瀹℃煡鏅嬬骇/鎷掔粷/append-only銆丆LI 涓庣爺绌剁绾块泦鎴愭祴璇曘€傚畾鍚戞祴璇?**71/71 閫氳繃**锛汸ython compileall `src/muse` 涓?`tests` 閫氳繃锛汸ython 3.11 鍏ㄩ噺 unittest **759 椤硅繍琛岋紝0 澶辫触銆? 閿欒銆? 椤硅烦杩?*锛?0.311 绉掞級銆?
+- 鐜版湁 `data/research/knowledge.sqlite3` 鍙妫€鏌ワ細鐭ヨ瘑鑺傜偣 200銆佽竟 247銆佸璁′簨浠?672锛沺ending/accepted 鏉ユ簮韬唤鍊欓€夊潎涓?0銆傚彟鍋氶殧绂荤湡瀹炶仈缃戝啋鐑燂紙涓存椂鏁版嵁搴撱€佷笉姹℃煋姝ｅ紡搴擄級锛欴uckDuckGo 杩斿洖 12 鏉℃悳绱㈢粨鏋滐紝鎴愬姛鎶撳彇 6 涓叕寮€缃戦〉锛岃鍙栧け璐?0銆佺煡璇嗗啓鍏ュけ璐?0锛岀綉椤典綔鑰?鍑虹増鏂?canonical/citation 绛夊瓧娈垫垚鍔熻В鏋愶紱鏈壒鏈彂鐜拌冻澶熼噸澶嶈韩浠界嚎绱紝鍊欓€夋暟涓?0銆傝法鐮旂┒鎵规鍘熸枃鈫掕浆杞藉€欓€夌敱鐙珛鍙岃疆闆嗘垚娴嬭瘯楠岃瘉銆?
+- 褰撳墠杈圭晫锛氬巻鍙叉瘮瀵瑰彧浣跨敤宸插瓨鍌ㄤ笖宸叉湁 source identity 鍏冩暟鎹殑鏈€杩?500 涓潵婧愶紱涓嶄細鍥炴函瑙ｆ瀽鏃х殑绾枃鏈紦瀛橈紝涔熶笉浼氬鍘嗗彶鏉ユ簮涔嬮棿杩涜鍏ㄥ簱閲嶆壂銆備笉鍋氫紒涓氭渶缁堝彈鐩婃墍鏈夋潈鏌ヨ銆佸煙鍚嶆敞鍐屼汉鏍搁獙銆佽浆杞藉０鏄庤涔夐獙璇佹垨鐪熷疄鐙珛鎬у垽瀹氥€備綔鑰?鍑虹増鏂圭簿纭悕绉板尮閰嶅彲鑳藉悓鍚嶏紝鎵€鏈夊叧绯讳粛椤讳汉绫诲鏌ワ紱璐ㄩ噺鍜岀粍缁囩嫭绔嬫€х户缁繚鎸?unassessed銆?
+
+## B-049 鐮旂┒鎶ュ憡鏉ユ簮璋辩郴涓庣嫭绔嬫€ф牳瀵癸紙2026-11-08锛?
+- 鏂板 `ResearchKnowledgeStore.source_lineage_snapshot(source_refs)`锛氬鏈€澶?32 涓姤鍛婃潵婧愮敓鎴愬彧璇昏氨绯诲揩鐓э紝璇诲彇宸插鏌?source_relationships 涓?source identity candidate 鐘舵€侊紱杩斿洖鏉ユ簮鑷姤 canonical/author/publisher 鍏冩暟鎹€佸凡瀹″叧绯汇€佸緟瀹?宸叉帴鍙?宸叉嫆缁濆€欓€夊拰渚濊禆绨囥€?
+- 渚濊禆绨囧彧鍚堝苟鏄庣‘瀹℃煡閫氳繃鐨?`canonical_equivalent`銆乣syndicated_from`銆乣derived_from`锛涘悓鍑虹増鏂广€佸悓浣滆€呫€佸紩鐢ㄥ叧绯讳笉浼氳嚜鍔ㄨ涓哄悓婧愩€傛槑纭嫭绔嬫潵婧愬/鏉ユ簮鏁板彧缁熻宸茬櫥璁扮殑 `independent_of` 鍏崇郴銆傛湭鍙備笌宸插渚濊禆鎴栫嫭绔嬪叧绯荤殑鏉ユ簮鍗曠嫭璁′负 unassessed锛涒€滄病鏈夎瀵熷埌渚濊禆鈥濅笉浼氳鎺ㄦ柇鎴愨€滃凡璇佹槑鐙珛鈥濄€?
+- 鑷富鐮旂┒ Markdown 鎶ュ憡鏂板鈥滄潵婧愯氨绯讳笌鐙珛鍑哄鏍稿鈥濓細鏄剧ず鎶ュ憡鏉ユ簮鏁伴噺銆佸凡瀹′緷璧?绛変环鍏崇郴銆佹槑纭?independent_of 鏉ユ簮瀵逛笌鏉ユ簮鏁般€佸皻鏈瘎浼版潵婧愭暟銆佷緷璧栫皣銆佸凡瀹″叧绯汇€佸緟瀹¤韩浠藉€欓€夛紱姣忔潯鏉ユ簮鍗＄墖澧炲姞椤甸潰鑷姤 canonical銆佷綔鑰呫€佸嚭鐗堟柟銆傚彟鏂板 Mermaid 鏉ユ簮鍏崇郴鍥撅細瀹炵嚎琛ㄧず宸插鍏崇郴锛岃櫄绾胯〃绀哄緟瀹″€欓€夛紝骞跺幓闄ゅ凡瀹″€欓€変笌鍏崇郴琛ㄨ褰曠殑閲嶅杈广€傝氨绯诲揩鐓у紓甯告椂鎶ュ憡淇濈暀 unavailable 鐘舵€侊紝涓嶅洜璋辩郴璇诲彇澶辫触涓鎶ュ憡銆?
+- 鏍″噯鎶ュ憡鏈锛氬師 evidence coverage score 鏀圭О鈥滄绱㈣鐩栧惎鍙戝紡鎸囨暟鈥濓紝鏄庣‘涓嶇瓑浜庝簨瀹炲彲淇″害銆佹潵婧愮嫭绔嬫€ф垨鍚岃璇勫鐘舵€侊紱鎻愰啋闂ㄦ鏀圭О鈥滀紭鍏堝鏍告彁閱掗棬妲涒€濓紱韬唤鍊欓€夋暟鍊兼敼绉扳€滃惎鍙戝紡鍖归厤鍒嗏€濓紝涓嶅皢 0.95 璇鎴愮粺璁＄疆淇″尯闂淬€?
+- 鏂板鐭ヨ瘑搴撹氨绯诲揩鐓т笌 Mermaid 鍥炬祴璇曪細宸插 canonical 绛変环+琛嶇敓鍏崇郴褰㈡垚渚濊禆绨囥€佸悓鍑虹増鏂逛笉鍚堝苟銆佹槑纭?independent_of 缁熻銆佹湭鐭ユ潵婧愪繚鐣?unassessed銆佹姤鍛婃潵婧愭暟涓婇檺锛涘浘涓疄绾?铏氱嚎鍖哄垎瀹℃煡鐘舵€佸苟閬垮厤閲嶅杈广€傜煡璇嗗簱涓庤嚜涓荤爺绌朵笓椤?55/55 閫氳繃锛涜嚜涓荤爺绌舵姤鍛?鍥句笓椤?28/28 閫氳繃锛沜ompileall 閫氳繃锛涙渶缁堝叏閲?Python unittest **763 椤硅繍琛岋紝0 澶辫触銆? 閿欒銆? 椤硅烦杩?*锛?1.507 绉掞級銆?
+- 实际生成报告（非测试夹具）：`data/research/reports/autonomous-research-symbolic-hypothesis-review-d90319543dd2a50b2515ea9256adea3e-20261108T065025295982_0000.md`。本�3 个公开网页读取成功� 个站点读取失败；报告纳入 3 个来源。谱系检�1 �pending `canonical_equivalent`：Springer 同一文章的带参数 URL 与其页面声明�canonical URL；依赖关�0、明确独立来源对/来源�0、未评估来源 3。候选未自动批准�
+- 鏈疆鏈満妯″瀷 `llama_cpp / DeepSeek-V4-Pro-Qwen3.5-9B` 閰嶇疆瀛樺湪锛屼絾 `127.0.0.1:1235` 鏈嶅姟涓嶅彲杈撅紱涓洪伩鍏嶄吉閫犵患鍚堬紝鏈瀹為檯鎶ュ憡鐨?`synthesis_status` 涓?`claim_review_status` 閮芥槸 `not_requested`锛屾姤鍛婁粛濡傚疄钀界洏骞跺睍绀烘潵婧愯氨绯汇€?
+- 瀹為檯鐮旂┒鍚庣殑姝ｅ紡鐭ヨ瘑搴撳彧璇荤粺璁★細219 涓煡璇嗚妭鐐广€?65 鏉¤竟銆?19 鏉″璁′簨浠讹紱pending 鏉ユ簮韬唤鍊欓€?1 鏉★紙涓婅堪 Springer canonical URL 鍊欓€夛級銆傜幇闃舵娌℃湁缁忓鏌ョ‘璁ょ殑鐙珛鏉ユ簮鏁伴噺锛涗笉浠ヤ笉鍚屽煙鍚嶃€佷綔鑰呮垨鍑虹増鏂规暟閲忔浛浠ｇ嫭绔嬫€ф牳楠屻€?
+- CLI 鏀跺熬锛歚.venv` 鍘熸湰鏈畨瑁?pip锛涗娇鐢?Python 鑷甫 `ensurepip` 绂荤嚎琛ヨ鍚庢墽琛?`pip install --no-deps -e .`锛屾病鏈変笅杞介澶栬繍琛屼緷璧栵紱闅忓悗鐪熷疄鍚姩 `.venv\\Scripts\\muse-source-identity.exe --db data/research/knowledge.sqlite3 list --status pending --limit 20`锛屾垚鍔熷垪鍑?Springer canonical URL 寰呭鍊欓€夈€傛牱渚嬫姤鍛?Mermaid 鍥惧凡鎵嬪姩琛ュ叆鏈疆鐪熷疄寰呭鍏崇郴锛岃嚜鍔ㄧ敓鎴愬櫒宸茬敱 28 椤硅嚜涓荤爺绌朵笓椤规祴璇曡鐩栥€?
+
+## B-050 本机 llama.cpp 恢复与模型综合校验修复（2026-11-08�
+- 运行时诊断确�WebCodex Runner 在线�2 路并发上限，空闲任务数为 0；Muse 模型配置指向 `llama_cpp / http://127.0.0.1:1235/v1 / DeepSeek-V4-Pro-Qwen3.5-9B`�235 原先未监听；1234 虽有 LM Studio 模型，但不冒充配置中�DeepSeek 服务�
+- 楠岃瘉 `D:\\llama.cpp\\start-server.ps1` 涓ā鍨嬩笌 mmproj 鏂囦欢鍧囧瓨鍦紱鑴氭湰鍚姩鐨勭煭鐢熷懡鍛ㄦ湡瀛愯繘绋嬩細鎻愬墠閫€鍑恒€傛敼鐢?Runner 鍙楃鐨勭洿鎺?`llama-server.exe` 闀胯繘绋嬪惎鍔紝淇濈暀妯″瀷杩涚▼ Job锛屾棩蹇楃‘璁?9B Q6 妯″瀷涓庡妯℃€?mmproj 鍔犺浇鎴愬姛骞剁洃鍚?`127.0.0.1:1235`銆?
+- 鐪熷疄鍋ュ悍鎺㈡祴杩斿洖 `healthy`銆佹ā鍨嬫暟 1锛涢€氳繃 Muse `LMStudioClient` 瀵归厤缃殑 DeepSeek 妯″瀷瀹屾垚瀹為檯 JSON 瀵硅瘽娴嬭瘯锛岃繑鍥?`ok=true`锛岃瘉鏄庝笉鏄彧寮€绔彛鑰屾槸鐢熸垚閾捐矾鍙敤銆?
+- 真实联网自主研究报告：`data/research/reports/autonomous-research-symbolic-hypothesis-review-07bb36c02d2039349d43ec808c2cfd5e-20261108T071925858413_0000.md`� 个来源读取成功；本机模型主张审查 `completed`，判�`insufficient`，并将主张保�`proposed`、审查状�`separate_review_pending_human_confirmation`；来源独立性仍�unassessed。综合首次失�`ValueError`，正在修复提�校验契约�
+- 澶辫触澶嶇幇纭妯″瀷鎶?`creator_inspired_hypotheses` 鍚堢悊杈撳嚭涓虹粨鏋勫寲 `Hypothesis/Test/Falsifier` 瀵硅薄锛屼絾鏃ч獙璇佸櫒鍗磋姹傝繖绫荤函鍋囪蹇呴』闄勬潵婧愮紪鍙凤紱杩欎笌鈥滃亣璁句笉鏄簨瀹炪€佷釜浜鸿儗鏅笉鏄瘉鎹€濈殑璁よ瘑杈圭晫鍐茬獊銆侭-050 璋冩暣涓猴細浜嬪疄鎬ф暟缁勪粛寮哄埗鏉ユ簮缂栧彿锛涙槑纭爣涓哄亣璁剧殑 creator-inspired proposals 鍙笉寮曠敤鏉ユ簮锛屼絾蹇呴』鍖呭惈鍙祴閲?Test 涓庡彲瑙傚療 Falsifier锛屼换浣曟潵婧愪簨瀹炲墠鎻愪粛椤诲紩鐢ㄦ湁鏁?`[S#]`銆傛柊澧炲洖褰掓祴璇曪紝闃叉鍒涙剰鍋囪鍥犱笉閫傜敤鐨勪簨瀹炲紩鐢ㄨ鍒欏鑷存暣浠界患鍚堝け璐ャ€?
+- 淇妯″瀷杈撳嚭濂戠害鍚庯紝妯″瀷鐭牱鏈湡瀹炵敓鎴愰獙璇佽繑鍥?`completed_after_bounded_retry`锛涘洖褰掓祴璇曞悓鏃剁‘淇濅簨瀹炴€ф暟缁勭己灏戞潵婧愬紩鐢ㄤ粛琚嫆缁濓紝绾亣璁惧彲浠ヤ笉寮曠敤鏉ユ簮浣嗗繀椤诲寘鍚?Test/Falsifier锛岄暱缁撴瀯鍖栧亣璁惧彲鍦?1200 瀛楃涓婇檺鍐呬繚瀛樸€?
+- 绗簩杞湡瀹炶仈缃戣嚜涓荤爺绌舵姤鍛婏細`data/research/reports/autonomous-research-symbolic-hypothesis-review-2f3b3d9a3d3ac00b676a37d940769e38-20261108T073157632995_0000.md`銆傚疄闄呮姄鍙?1 涓潵婧愶紙arXiv 閲忓瓙鐭ヨ瘑钂搁棰勫嵃鏈級锛涙ā鍨嬬患鍚?`completed`锛屾槑纭寚鍑鸿鏉ユ簮骞舵湭鍥炵瓟鐮旂┒闂锛屽苟浜х敓 1 鏉″甫 Test/Falsifier 鐨勮薄寰佺伒鎰熷亣璁撅紱鐙珛涓诲紶瀹℃煡 `completed / insufficient`锛屼富寮犱粛涓?`proposed`銆傛潵婧愮嫭绔嬫€т繚鎸?unassessed锛屼笉鍥犲崟涓€鏉ユ簮缁欏嚭姝ｉ潰缁撹銆?
+- 本轮定向验证：`tests.test_autonomous_research` + `tests.test_model_service` **35/35 通过**（包含假设无引用、事实数组强制引用、结构化长假设和模型服务探测）�
+- 最终验证：Python compileall `src/muse` �`tests` 均通过；全�Python unittest **766 项运行，0 失败� 错误� 项跳�*�1.106 秒）。全量测试后再次探测本机 llama.cpp 返回 `healthy`、模型数 1、探测耗时 16 ms�
+
+## B-051 鏈満妯″瀷瀹堟姢涓庣櫥褰曞惎鍔紙宸插畬鎴愶級
+- 鏂板鐙珛妯″瀷瀹堟姢 CLI 涓庢樉寮忚繍琛岄厤缃細浠呭厑璁哥粷瀵硅矾寰勭殑宸插瓨鍦?llama-server 鍙墽琛屾枃浠躲€佹ā鍨嬫枃浠跺拰 mmproj 鏂囦欢锛涘彧鍏佽鏃犲嚟鎹殑 HTTP loopback health URL锛屼笖鍚姩鍙傛暟 host/port 蹇呴』涓庡仴搴?URL 瀹屽叏涓€鑷淬€? 瀹堟姢鍚姩鍓嶅厛鎺㈡祴 Muse 閰嶇疆鐨勬ā鍨嬶紝鍋ュ悍鏃朵笉閲嶅鍚姩锛涚绾挎椂浣跨敤 subprocess literal argv銆乣shell=False` 鍚姩骞剁瓑寰呯湡瀹炴ā鍨嬪仴搴凤紝杈撳嚭鐙珛 stdout/stderr 鏃ュ織锛涢粯璁ゆ瘡灏忔椂鏈€澶氶噸鍚?3 娆★紝閬垮厤鏁呴殰寰幆銆?
+- 鏂板鐧诲綍鍚姩浠诲姟瀹夎/绉婚櫎 CLI锛屽緟娴嬭瘯閫氳繃鍚庡湪鏈満瀹夎骞堕獙璇侊紱褰撳墠姝ｅ湪鍋氬崟娴嬪拰鍛戒护琛屽疄娴嬨€?
+- `config/model-runtime.json` 宸蹭繚瀛樻湰鏈?llama-server 鐨勬樉寮忓彲鎵ц鏂囦欢銆佹ā鍨?mmproj銆佸弬鏁般€乴oopback health URL銆佹棩蹇椾綅缃€?40 绉掑惎鍔ㄧ瓑寰呭拰姣忓皬鏃舵渶澶?3 娆￠噸鍚檺鍒躲€傚畧鎶ゅ惎鍔ㄥ櫒浣跨敤缁濆璺緞涓?literal argv銆乣shell=False`锛屽彧鍦?Muse 閰嶇疆鐨勬ā鍨嬬鐐圭‘瀹?unavailable 鏃舵媺璧凤紱鍋ュ悍銆佹ā鍨嬩笉鍖归厤銆侀敊璇矾鐢卞潎涓嶄細鐩茬洰閲嶅鍚姩銆傚惎鍔ㄥ墠鏍￠獙 executable/model/mmproj 鏂囦欢瀛樺湪銆乭ost/port 涓?URL 涓€鑷淬€乤lias 涓?Muse 閰嶇疆涓€鑷淬€?
+- CLI `.venv\\Scripts\\muse-model-supervisor.exe --workspace . --once` 瀹炴祴杈撳嚭 `healthy`锛沗pip install --no-deps -e .` 宸插埛鏂?`muse-model-supervisor` 鍛戒护鍏ュ彛銆俉indows 璁″垝浠诲姟 `MuseLocalModelSupervisor` 宸叉垚鍔熸敞鍐屼负褰撳墠鐢ㄦ埛鐧诲綍瑙﹀彂锛屽苟閫氳繃 `schtasks /Run` 瀹為檯鍚姩锛涗换鍔＄姸鎬?`Running`锛岃繘绋嬫鏌ョ‘璁ょ洃鐫ｅ櫒甯搁┗锛?235 `/v1/models` 浠嶈繑鍥?`DeepSeek-V4-Pro-Qwen3.5-9B`銆傛浠诲姟涓虹櫥褰曞悗鍚姩锛屼笉瀹ｇО寮€鏈烘湭鐧诲綍鏃跺惎鍔ㄣ€?
+- 鍏ㄩ噺娴嬭瘯棣栨鍋跺彂鏆撮湶鏃?Worker 绌洪槦鍒楃珵浜夛細绌洪槦鍒椾粛鍚姩 11 涓嚎绋嬪苟鍚屾椂棣栨鎵撳紑 SQLite/WAL锛學indows 鎶?`database is locked`锛岄殢鍚庝复鏃?DB 鏃犳硶娓呯悊銆備慨澶?`run_parallel_once`锛氬厛鍗曟鍒濆鍖?璇诲彇闃熷垪鍏冩暟鎹紝绌洪槦鍒椾笉鍒涘缓绾跨▼锛涙湁浠诲姟鏃剁嚎绋嬫暟闄愬埗涓哄疄闄?queued 鏁伴噺銆傛柊澧炲洖褰掓祴璇曪紝闅旂澶嶈窇閫氳繃銆?
+- 最终全�Python unittest **772 项运行，0 失败� 错误� 项跳�*�9.158 秒）。新增模型守护专�5 项测试，模型服务测试一�9/9 通过。CLI 健康检查通过�
+- 鍚庣画琛ラ綈鐩戠潱寰幆绂荤嚎鎭㈠缂栨帓娴嬭瘯锛屽苟淇 Windows 涓存椂鐩綍璺緞瑙勮寖鍖栨柇瑷€锛涙渶缁堝啀娆″叏閲忛獙璇?**773 椤硅繍琛岋紝0 澶辫触銆? 閿欒銆? 椤硅烦杩?*锛?0.161 绉掞級銆俙compileall` 涓庢ā鍨嬪仴搴锋帰娴嬪啀娆￠€氳繃銆?
+- Watchdog 瀹炴祴妯″瀷鏈嶅姟 `healthy`銆佹ā鍨嬫暟 1锛沇atchdog 鎬荤姸鎬佷粛涓?`warning`锛屽師鍥犳槸浠诲姟搴撻噷宸叉湁 37 涓?failed 鐘舵€佷换鍔★紙鍘嗗彶姹囨€?629 娆″け璐ヤ簨浠讹級锛屼笉鏄ā鍨嬫晠闅溿€俉atchdog 宸茬敓鎴愨€滄湁澶辫触浠诲姟寰呮鏌モ€濇彁閱掞紱娌℃湁鑷姩閲嶈瘯鎴栫鏀硅繖浜涘け璐ヤ换鍔°€?
+
+## B-052 成果优先研究输出（已完成�
+- 鎸夋渶鏂颁紭鍏堢骇锛屾潵婧愯氨绯?鐙珛鎬ф牳瀵规殏缂擄細鐮旂┒鍛ㄦ湡涓嶅啀鎵ц鏈€澶?500 鏉″€欓€夌殑鍘嗗彶鏉ユ簮璋辩郴鎵弿锛涙姤鍛婃槑纭爣璁?`deferred_by_output_first_policy`锛屾潵婧愮嫭绔嬫€т繚鎸?`unassessed`锛屼笉浼鎴愬凡鏍搁獙銆?
+- 鐮旂┒鎶ュ憡涓庣煡璇嗘。妗堢户缁繚鐣欙紝浜嬪疄鎬х患鍚堜粛闇€鏉ユ簮缂栧彿锛涜薄寰佺伒鎰熷拰璺ㄩ鍩熸柊鍋囪鍙ぇ鑳嗘彁鍑猴紝浣嗕繚鎸佸亣璁捐韩浠斤紝涓嶅啋鍏呬簨瀹炪€?
+- 璋冩暣鏈湴鎻愰啋绛栫暐锛氭瘡娆″畬鎴愮爺绌跺懆鏈熷潎鐢熸垚鎴愭灉寰呴槄鎻愰啋锛涜鐩栬緝楂樻椂鏍囪鈥滆緝楂樿鐩栵紝浠嶅緟浜哄伐鏍稿鈥濓紝瑕嗙洊涓嶈冻鏃舵爣璁扳€滃垵姝ユ垚鏋滐紝璇佹嵁寰呰ˉ鍏呪€濄€備綆瑕嗙洊鎴愭灉涓嶅啀闈欓粯涓㈠純锛屼篃涓嶅啀鍥犳湭杈鹃珮浠峰€奸棬妲涜€屼笉鎻愰啋銆?
+- 鎻愰啋姝ｆ枃鍖呭惈鏈€缁?Markdown 鎶ュ憡鏂囦欢璺緞銆佺爺绌堕棶棰樸€佽鐩栧惎鍙戝紡鎸囨暟鍜岃璇嗙姸鎬侊紝鐢ㄦ埛鍙洿鎺ヤ粠鏈満鎻愰啋绠卞畾浣嶆垚鏋滐紱鍚屼竴涓婚/鏉ユ簮缁勫悎浠嶄娇鐢?dedupe key 闃叉閲嶅鎻愰啋銆?
+- 鏇存柊鍥炲綊娴嬭瘯锛氫綆瑕嗙洊缁撴灉蹇呴』淇濈暀鎶ュ憡銆佸垱寤哄垵姝ユ垚鏋滄彁閱掑苟鍖呭惈鎶ュ憡璺緞锛涙潵婧愯氨绯诲欢鏈熺姸鎬佹槑纭彲瑙併€傝嚜涓荤爺绌朵笓椤?**31/31 閫氳繃**銆?
+- 最终全�Python unittest�*773 项运行，0 失败� 错误� 项跳�*�9.957 秒）�
+
+## B-053 Muse 鑷富婕斿寲鍝插绗竴闃舵
+- 鏂板 `docs/MUSE_EVOLUTION_PHILOSOPHY.md`锛氱‘绔?Muse 鍏」鍒濆宸ョ▼鍘熷垯鈥斺€旇瘉鎹厛浜庣‘淇°€佸彲閫嗗湴鎸佺画杩涘寲銆佽蹇嗚浆鍖栦负鑳藉姏銆佸瑙嗚鑳滆繃鑷垜纭銆佷汉绫诲畾涔夌洰鏍囪€屾湰鍦扮郴缁熸墽琛屻€佽薄寰佺敤浜庡惎鍙戣€岄潪璇佹槑銆?
+- 鏂板 `src/muse/philosophy.py` 涓?`muse-philosophy` CLI锛歋QLite 鎸佷箙鍖栫粡楠屾潯鐩€佽璇嗙姸鎬併€佹潵婧愬紩鐢ㄣ€佸師鍒欍€佺粡楠屸€斿師鍒欏叧鑱斻€佸疄楠屽亣璁?鎸囨爣/鍩虹嚎/鐩爣/鍋滄鏉′欢鍙婂疄楠岀粨鏋滐紱鍒濆鍖栧叚椤瑰師鍒欙紝鍙煡鐪嬫憳瑕佷笌鍘熷垯娓呭崟銆?
+- 璞″緛鐏垫劅淇濈暀 `symbolic_only` 鐘舵€侊紝涓嶈兘鎻愬崌涓轰簨瀹炶瘉鎹紱鍘熷垯缃俊搴﹀彧鍦ㄥ疄楠岀粨鏋滄槑纭褰曞悗鏇存柊銆傚叧閿瘝鎻愮偧瑙勫垯閫忔槑鍙璁★紝鏆備笉瀹ｇО鍏峰鑷富鎰忚瘑鎴栬嚜鍔ㄦ娊璞¤兘鍔涖€?
+- 鏂板 `tests/test_philosophy.py` 3 椤规祴璇曪紝瑕嗙洊鍘熷垯鍒濆鍖栦笌鎸佷箙鍖栥€佷腑鏂囩伒鎰熷叧鑱斻€佸疄楠岀粨鏋滄洿鏂板師鍒欑疆淇″害鍙婇槻姝㈤噸澶嶇粨绠椼€傞娆℃祴璇曞彂鐜颁腑鏂団€滃弽璇佲€濇湭鍛戒腑瑙勫垯锛屽凡琛ュ厖涓嫳鏂囧叧閿瘝骞跺娴嬮€氳繃銆?
+- 楠岃瘉锛氬摬瀛︿笓椤?**3/3 閫氳繃**锛沜ompileall 閫氳繃锛涚湡瀹炴湰鏈烘暟鎹簱 `data/philosophy/muse.sqlite3` 鍒濆鍖栧苟杩愯 CLI锛岃緭鍑?6 椤瑰垵濮嬪師鍒欍€? 鏉＄粡楠屻€? 椤瑰疄楠岋紱鍏ㄩ噺 Python unittest **776 椤硅繍琛岋紝0 澶辫触銆? 閿欒**锛?0.323 绉掞級銆?
+- 宸叉帴閫氳嚜涓荤爺绌跺畬鎴愬悗鐨勮嚜鍔ㄥ摬瀛︽崟鑾凤細姣忚疆鐮旂┒鎶婁富棰樸€佽鍙栨潵婧愭暟銆佽鐩栧惎鍙戝紡鎸囨暟鍜屼富寮犲鏌ョ姸鎬佸啓鍏ユ湰鏈哄摬瀛﹁处鏈紝骞跺叧鑱斿尮閰嶅師鍒欙紱褰撳墠涓婚鐨勮薄寰佸亣璁惧彟瀛樹负 `symbolic_only` 鐏垫劅锛屼笉浼氭贩鍏ヤ簨瀹炶瘉鎹€備互鎶ュ憡璺緞浣滀负鏉ユ簮閿幓閲嶏紝閬垮厤鍚屼竴鎶ュ憡閲嶅鐏屽叆銆?
+- 褰撳墠闄愬埗锛氬巻鍙茬爺绌?鐏垫劅/澶辫触/鐢ㄦ埛鍙嶉灏氭湭鎵归噺鍥炲～锛涚幇闃舵鐮旂┒鎶ュ憡鑷姩鎹曡幏宸叉帴閫氾紝浣嗗け璐ヤ簨浠朵笌鐢ㄦ埛鍙嶉灏氭湭褰㈡垚鑷姩杈撳叆锛屽摬瀛﹀師鍒欐彁鐐间粛涓洪€忔槑鍏抽敭璇嶈鍒欍€傚悗缁渶瀵煎叆鍘嗗彶鐭ヨ瘑鍥捐氨涓庡け璐ョ粡楠岋紝鎺ュ叆鏀硅繘鎻愭銆佺嫭绔嬫祴璇曚笌缁撴灉鍥炴祦锛屽舰鎴愬畬鏁撮棴鐜€?
+- 楠岃瘉锛氬摬瀛︿笓椤?**3/3 閫氳繃**锛沜ompileall 閫氳繃锛涚湡瀹炴湰鏈烘暟鎹簱 `data/philosophy/muse.sqlite3` 鍒濆鍖栧苟杩愯 CLI锛岃緭鍑?6 椤瑰垵濮嬪師鍒欙紱鑷姩鎹曡幏闆嗘垚鍚庡啀娆″叏閲?Python unittest **776 椤硅繍琛岋紝0 澶辫触銆? 閿欒**锛?0.136 绉掞級銆傛湰杞湭鎵ц鐪熷疄鐢熶骇鑱旂綉鐮旂┒瑙﹀彂锛岃嚜鍔ㄦ崟鑾疯矾寰勭敱鍏ㄩ噺鍥炲綊瑕嗙洊銆?
+- CLI 交付验证：首次注册入口时发现 pyproject.toml 行尾拼接问题，已修正并通过 TOML 解析；使用本�`.venv` 执行 `pip install --no-deps -e .` 成功，`muse-philosophy summary` 实际启动成功，显�6 项初始原则�
+
+## B-054 涓诲姩鍒涢€犱笌鍒涢€犺€呬环鍊煎紩鎿庯紙杩涜涓級
+- 鏍规嵁鍒涢€犺€呮渶鏂板弽棣堬紝绾犳鐩爣锛歁use 涓嶅簲閫€鍖栦负鍙細璋ㄦ厧鍐欑爺绌舵姤鍛婄殑宸ュ叿锛涚爺绌舵槸浜х敓鐏垫劅銆佺粡楠屻€佽兘鍔涘拰鍒涢€犳満浼氱殑鐕冩枡锛屾渶缁堢洰鏍囨槸涓诲姩鍒涢€犲垱閫犺€呴渶瑕佺殑鍔熻兘銆佸伐鍏枫€佷骇鍝佷笌鍙氦浠樻垚鏋溿€?
+- 鍝插鏍稿績鏂板銆屼富鍔ㄥ垱閫犲垱閫犺€呬环鍊笺€嶄笌銆屼粠缁忛獙璧板悜鑷富杩涘寲銆嶄袱椤瑰師鍒欙紱缁忛獙娌夋穩鏃跺彲鑷姩鍏宠仈杩欎袱椤瑰師鍒欍€?
+- 鏂板 `src/muse/initiative_engine.py`锛氭寔涔呭寲鍔熻兘/宸ュ叿/浜у搧/鐮旂┒/宸ヤ綔娴?鍒涙剰鎴愭灉鎻愭锛岃褰曞垱閫犺€呬环鍊笺€佹瀯鎯炽€佺涓€姝ャ€侀鏈熶骇鐗┿€佸叴瓒ｄ俊鍙枫€佺伒鎰熷紩鐢ㄣ€佽兘鍔涚己鍙ｃ€佷紭鍏堢骇涓庣敓鍛藉懆鏈燂紱鏀寔鍘婚噸銆佹帓闃熴€佺姸鎬佹祦杞拰缁撴灉鍥炲啓銆?
+- 鏂板 `tests/test_initiative_engine.py`锛岄獙璇佸叴瓒ｄ俊鍙风敓鎴愪骇鍝佹彁妗堛€佹彁妗堝箓绛変笌鐘舵€佹祦杞€?
+- 涓嬩竴姝ワ細鎶?Chrome 涔︾鍏磋叮鐢诲儚銆佺爺绌剁粨璁恒€佽兘鍔涚己鍙ｅ拰澶辫触缁忛獙鎺ュ叆鏈轰細鍙戠幇锛涜姣忚疆鐮旂┒閮界敓鎴愩€屽€煎緱鍒涢€犱粈涔堛€嶅€欓€夛紝浼樺厛瀹夊叏鍙€嗗湴鑷姩鍒朵綔鏈湴鍘熷瀷锛屽啀浠ヨ繍琛岀粨鏋滄洿鏂拌兘鍔涘湴鍥句笌鍝插浣撶郴銆傚閮ㄥ彂甯冦€佷粯璐广€佷笉鍙€嗘垨褰卞搷鐢ㄦ埛鏁版嵁鐨勫姩浣滀粛闇€鏄庣‘鎺у埗銆?
+ 
+## 2026-11-08 B-054 缁锛氭湰杞紑鍙戞仮澶嶇偣涓庝慨澶嶆竻鍗?
+- 褰撳墠浜у搧鐩爣鍐嶆纭锛歁use 浠ュ垱閫犺€呭叴瓒ｄ负缃楃洏锛屼富鍔ㄧ爺绌躲€佽法鍩熻仈鎯炽€佷骇鐢熸柊鍋囪锛屾矇娣€鐭ヨ瘑涓庣粡楠岋紝涓诲姩鎻愬嚭骞跺埗浣滃姛鑳?宸ュ叿/浜у搧鍘熷瀷锛涚爺绌舵姤鍛婂彧鏄腑闂翠骇鐗╋紝涓嶆槸鏈€缁堜环鍊笺€?
+- 鐮旂┒渚у凡鏈?Chrome 涔︾鏉ユ簮閫傞厤涓庣綉绔欑煡璇嗗簱鐩稿叧妯″潡锛涜嚜涓荤爺绌跺湪鏈?bookmark_sources 鏃跺垏鎹?BookmarkFirstSearchAdapter锛屼娇鐢ㄧ爺绌朵功绛句笌鏀寔/鍙嶅悜鏉ユ簮缁х画鎺㈢储銆備功绛惧繀椤绘潵鑷敤鎴锋巿鏉冪殑 Chrome 瀵煎嚭/鏈湴鍚屾鏁版嵁锛屼笉璇诲彇娴忚鍣ㄥ瘑鐮併€丆ookie 鎴栫瀵嗕細璇濄€?
+- 鍝插浣撶郴宸叉湁鍏」鍒濆鍘熷垯鍜屾柊澧炲垱閫犺€呬环鍊笺€佽嚜涓昏繘鍖栥€佸叴瓒ｇ綏鐩樸€佸厛鎺㈢储鍚庢牎鍑嗐€佺伒鎰熻蛋鍚戜綔鍝併€佺粡楠屽鍒╃瓑鍘熷垯锛涙柊澧炲師鍒欏€欓€夎〃锛岀爺绌跺弽鎬濆彲鐢熸垚 pending_review 鐨勫師鍒欏€欓€夈€傚€欓€夊厛绉疮锛屼笉鍥犲崟娆＄伒鎰熺洿鎺ヨ鐩栫ǔ瀹氬師鍒欍€?
+- 姣忚疆鐮旂┒宸插皾璇曟帴鍏ュ摬瀛﹀弽鎬濅笌 InitiativeStore 鍒涙剰鏈轰細闃熷垪锛涢渶瑕佽ˉ榻愮鍒扮闆嗘垚娴嬭瘯锛岀‘璁ょ爺绌舵姤鍛娿€佽薄寰佺伒鎰熴€佸摬瀛﹀弽鎬濄€佸師鍒欏€欓€夈€佸垱鎰忔彁妗堝潎鍦ㄥ悓涓€鐮旂┒鍛ㄦ湡鎸佷箙鍖栥€?
+- 鏈疆鎭㈠鏃跺彂鐜颁唬鐮佹湁鏈畬鎴愮紪杈戠殑鏍煎紡/闆嗘垚椋庨櫓锛歴rc/muse/autonomous_research.py 鐨勫摬瀛﹀€欓€夋彁妗堣皟鐢ㄩ檮杩戝嚭鐜板弬鏁版嫾鎺ュ湪鍚屼竴琛屻€佸瓧鍏哥粨灏炬牸寮忓紓甯革紱搴斿湪鏈€鏂?read_revision 涓婁慨澶嶅苟閫愭澶嶈銆俿rc/muse/philosophy.py 鐨勮〃缁撴瀯宸插寘鍚?principle_proposals锛屼絾闇€缁х画妫€鏌ュ悗缁柟娉曟槸鍚﹀畬鏁淬€佸弬鏁扮鍚嶆槸鍚﹀尮閰嶃€備笉瑕佽鐩栨枃浠舵垨鐩茬洰鍥炴粴銆?
+- 涓婅疆鍏ㄩ噺 unittest 瑙傚療鍒?789 椤硅繍琛屼腑 4 failures銆? errors銆? skipped锛涜娆¤繍琛屼笉鏋勬垚閫氳繃璇佹嵁銆傚叾鍚庢湁鑷富鐮旂┒涓撻」閲嶈窇涓庝慨澶嶅皾璇曪紝浣嗚繛鎺ヤ腑鏂墠娌℃湁鍙潬鐨勬渶缁堟垚鍔熷洖鎵с€傛湰杞繀椤婚噸鏂拌繍琛岀紪璇戙€佷笓椤瑰拰鍏ㄩ噺娴嬭瘯骞惰褰曠簿纭粨鏋溿€?
+- WebCodex Session 宸叉仮澶嶄负娲诲姩鐘舵€侊紱鏈湴椤圭洰涓嶆槸 Git workspace銆傚伐鍏疯繛鎺ユ渶杩戞湁 tunnel-client 鏈疆璇㈠鑷寸殑鍗曟璇锋眰澶辫触锛岄噸杩炲悗闇€鍏堣鍚庡啓锛屼笉寰楅噸澶嶆淳鍙戜笉纭畾 Job銆?
+
+## 2026-11-09 B-054 缁锛氫功绛鹃┍鍔ㄧ伒鎰熺爺绌跺疄娴嬩笌涓嬩竴杞慨澶?
+- 本轮恢复后重新核�docs/PROGRESS.md 与关键代码；本地开发记录已保留 2026-11-08 的方向校准�89 项回归失败记录和待修复清单。后续所有开发批次继续追加本文件，不覆盖历史快照�
+- Chrome 涔︾璇诲彇瀹炴祴锛氭湰鏈轰功绛鹃€傞厤鍣ㄨ繑鍥?18 鏉″叴瓒ｄ俊鍙凤紝涓昏娑夊強绱井鏂楁暟銆佸闂ㄩ亖鐢层€佹槗缁忋€佷紶缁熷吀绫?鐜勫浜ゆ祦绔欑偣锛屼互鍙?AI Agent 寮€婧愰」鐩€備粎璇诲彇涔︾鍏冩暟鎹紝涓嶈Е纰板瘑鐮併€丆ookie 鎴栫瀵嗕細璇濄€?
+- 鏈疆瀹屾暣 Python unittest 鍥炲綊鏇惧緱鍒?789 椤硅繍琛岋紝0 failures銆? errors銆? skipped锛涙簮鐮佷笌娴嬭瘯 compileall 閫氳繃銆傞殢鍚庢柊澧炵殑 fallback synthesis銆乧laim-review 鏍″噯鍜?CLI 鏀瑰姩杩橀渶鍐嶈窇涓€娆℃渶缁堝叏閲忓洖褰掞紝涓嶈兘鎶婃棫蹇収褰撲綔鏈鏀瑰姩鍚庣殑鏈€缁堢粨鏋溿€?
+- 鐪熷疄鎶ュ憡 data/research/reports/autonomous-research-creator-bookmark-metaphysics-systems-thinking-v3-20261108T122624211864_0000.md 宸茬敓鎴愶紝鎶ュ憡灞曠ず浜嗗垱閫犺€呮敹钘忓叴瓒ｄ笌杞欢宸ョ▼涓婚鐨勪氦鍙夋帰绱€傚叾妯″瀷缁煎悎鏇惧け璐ワ紝涓嶈兘鎶婃姤鍛婇噷鐨勫惎鍙戞€ф枃瀛楄绉颁负妯″瀷宸查獙璇佺粨璁猴紱搴旇繘涓€姝ョ‘璁ゆ姤鍛婄殑 synthesis 鐘舵€併€佸紩鐢ㄨ川閲忓拰鍝插/鍒涢€犳彁妗堝啓鍏ョ粨鏋溿€?
+- 鍙︿竴娆?muse-autonomous research-once 鐪熷疄鎵ц鎴愬姛钀界洏锛屼絾杩斿洖 no_readable_sources銆佽鍙栨潵婧?0锛涙姤鍛婁富棰樿鏃㈡湁 symbolic hypothesis backlog 鎶㈠崰锛堟帹鑳屽浘鍊欓€夛級锛岃€岄潪鏈疆鏂伴矞涔︾涓婚銆傛缁撴灉鏆撮湶涓や釜浼樺厛缂洪櫡锛氫功绛炬柊鍏磋叮鐨勪紭鍏堢骇/鏂伴矞搴︿笉瓒筹紱鏃犳潵婧愭椂鐮旂┒寰幆浠嶈鏄庣‘鏍囦负绾垱鎰忓亣璁撅紝涓嶈兘浜х敓浼紩鐢ㄦ垨铏氭瀯浜嬪疄銆?
+- 宸插姞鍏ユ湰鍦版ā鍨嬬患鍚堝け璐ユ椂鐨勭‘瀹氭€у垱鎰?fallback锛氬湪娌℃湁鍙敤妯″瀷鏃朵粛杈撳嚭 3 鏉℃槑纭殑 Hypothesis / Test / Falsifier锛屼簨瀹炴€ф暟缁勪笉濉厖浼€犳潵婧愶紱鏂板閽堝 fallback 涓?claim-review 鐨勬祴璇曘€傚凡澧炲姞 muse-autonomous research-once 鍏ュ彛浠ュ崟鐙Е鍙戠爺绌跺懆鏈燂紝渚夸簬澶嶇幇涓庨獙鏀躲€備互涓婃敼鍔ㄤ粛闇€鏈€缁堝洖褰掑強瀹為檯 CLI 澶嶆祴銆?
+- Claim review 鏍″噯鏂瑰悜锛氳嫢瀹℃煡鐞嗙敱鎵胯鏉ユ簮娌℃湁鐩存帴鏀寔鍏抽敭涓诲紶銆佷粎浠呮病鏈夊弽椹筹紝涓嶅簲鍒や负 supported锛涜嚜鍔ㄩ檷绾т负 insufficient锛屽苟淇濈暀瀹℃煡鐞嗙敱銆傝繖鏄璇嗙姸鎬佹牎鍑嗭紝涓嶆槸闄愬埗鍒涙剰鐢熸垚銆?
+- 涓嬩竴姝ヤ紭鍏堢骇锛氣憼澶嶆牳 autonomous_research.py 褰撳墠 revision 涓庝笂杩?fallback/CLI/楠岃瘉鍣ㄥ彉鏇达紱鈶′慨澶?symbolic hypothesis backlog 涓㈠け parent bookmark context 鐨勯棶棰橈紝浠ゅ悗缁爺绌朵粛鑳藉洖鍒板師濮嬪叴瓒ｄ富棰橈紱鈶㈠皢 source_count=0 涓?source_count>0 鐨勬姤鍛?缁煎悎鏍￠獙鍒嗗紑锛岄浂鏉ユ簮鏃跺彧鍏佽鏃犲紩鐢ㄧ殑鍒涙剰鍋囪锛涒懀楠岃瘉鍝插 experience銆乸rinciple proposal銆亀ebsite knowledge 涓?initiative 鏄惁鍦ㄥ悓涓€鍛ㄦ湡鍐欏叆锛涒懁杩愯绔埌绔泦鎴愭祴璇曘€佸叏閲?unittest 涓?compileall锛涒懃鍐嶈窇鐪熷疄涔︾涓婚鍛ㄦ湡锛岃緭鍑哄彲浣撻獙鍘熷瀷鑰屼笉姝㈡姤鍛娿€?
+- 褰撳墠闃舵鍒ゅ畾锛氱爺绌?鍝插/鍒涙剰妯″潡宸插叿澶囧垵姝ョ粨鏋勶紝灏氭湭璇佹槑绔埌绔嚜涓诲垱閫犻棴鐜畬鎴愩€傜湡瀹炰功绛惧凡璇诲彇锛屼絾鏈€鏂颁竴娆?backlog 鐮旂┒鏃犲彲璇绘潵婧愶紝涓嶈兘瀹ｇО杈惧埌鍒涢€犺€呴鏈熴€傞」鐩户缁紑鍙戜腑銆?
+
+- 鍚庣画璺嚎锛氣憼淇鑷富鐮旂┒/鍝插鍊欓€変唬鐮侊紱鈶′负鐮旂┒鍛ㄦ湡鍐欓泦鎴愭祴璇曪紱鈶㈣繍琛岀湡瀹炰功绛鹃┍鍔ㄧ巹瀛︾伒鎰熺爺绌讹紝妫€鏌ユ垚鏋滄槸鍚﹁创鍚堝垱閫犺€呭叴瓒ｅ拰鍒濆績锛涒懀寤虹珛鍘嗗彶缁忛獙骞傜瓑鍥炲～锛涒懁灏?InitiativeStore 涓庡畨鍏ㄥ師鍨嬪埗浣?娴嬭瘯/鍥炴粴闂幆鎺ラ€氾紱鈶ユ寔缁畬鍠勪富鍔ㄦ眹鎶ャ€佽兘鍔涘湴鍥句笌鍚庡彴鎭㈠銆?
+- 鏉冮檺杈圭晫锛氱敤鎴锋壒鍑嗚嚜涓绘瀯鎬濆拰鏈湴寮€鍙戯紝涓嶄唬琛ㄧ郴缁熷彲缁曡繃鎿嶄綔绯荤粺鏉冮檺銆侀殣绉佷繚鎶ゃ€佸嚟鎹竟鐣屻€佷粯璐归檺鍒舵垨涓嶅彲閫嗗閮ㄦ搷浣溿€傚綋鍓嶄細璇濆彲鎸佺画鎵ц宸叉巿鏉冧笖鍙獙璇佺殑宸ヤ綔锛屼絾涓嶈兘淇濊瘉鏈亰澶╃粨鏉熷悗鐢?ChatGPT 鏃犻檺鍚庡彴杩愯锛涘父椹绘墽琛屽繀椤荤敱 Muse 鏈湴鏈嶅姟鎵挎媴銆?
+- 璁板綍鏃堕棿锛?026-11-08锛涚姸鎬侊細杩涜涓紝寰呬慨澶嶅拰閲嶆柊楠岃瘉銆?
+
+## 2026-11-09 B-054 瀹炴祴闂幆淇涓庡洖褰掔粨鏋?
+- 閲嶆柊缂栬瘧妫€鏌ュ彂鐜?autonomous_research.py 鐨勫巻鍙插閲忕紪杈戞浘鎶婂琛岃鍙ユ嫾鎺ワ紱宸查€愭璇诲彇骞朵慨澶?synthesis source-reference 鏍￠獙銆佹棤鏉ユ簮 fallback銆佺埗涔︾涓婁笅鏂囩户鎵垮拰鍝插/鐏垫劅鍏冩暟鎹啓鍏ョ殑鏍煎紡闂銆俙compileall -q src/muse tests` 閫氳繃銆?
+- 瀹氬悜鍥炲綊锛氳嚜涓荤爺绌躲€佸摬瀛︺€佸垱鎰忔満浼氥€佺綉绔欑煡璇嗐€佷功绛炬潵婧愪簲缁勬祴璇?**49/49 閫氳繃**锛涘摬瀛︽ā鍧椾笓椤?**6/6 閫氳繃**銆?
+- 全量回归�*791 项运行，0 失败� 错误� 项跳�*�7.068 秒）。这是修复哲学候选事务提交后的最新全量结果�
+- 真实书签驱动报告 `autonomous-research-creator-bookmark-metaphysics-systems-thinking-v3-20261108T122624211864_0000.md`：topic_origin=creator_chrome_bookmarks，实际读�3 个来源，覆盖 3 个域名；其中 2 个来源是用户书签，另�Nature 反向检索来源。报告仍明确主张�hypothesis_only_not_fact，来源独立�unassessed�
+- 闅忓悗鐨勭湡瀹炵伒鎰熷鏍稿懆鏈熻鍙?3 涓潵婧愶紝鐮旂┒涓婚鏉ヨ嚜 symbolic_hypothesis_backlog锛屽苟鎴愬姛缁ф壙 12 鏉″垱閫犺€呬功绛句笂涓嬫枃锛涗富寮犲鏌ヤ负 insufficient銆傜敱浜庢湰鏈烘ā鍨嬬患鍚堣緭鍑轰粛瑙﹀彂 ValueError锛屽凡鍚敤纭畾鎬?fallback锛岃緭鍑?3 鏉″甫 Hypothesis/Test/Falsifier 鐨勫€欓€夛紝浣嗗叾鍐呭鐩墠鍋忛€氱敤锛屼笅涓€姝ヨ鎻愬崌涓庡叿浣撶爺绌朵富棰樼殑鐩稿叧鎬у苟淇鏈満妯″瀷杈撳嚭濂戠害銆?
+- 鎵惧埌骞朵慨澶嶅摬瀛﹀€欓€夐潤榛樹涪澶辩殑鏍瑰洜锛歱ropose_principle_candidate() 鎵ц INSERT 鍚庢病鏈?commit锛屽鑷村叧闂暟鎹簱鏃跺洖婊氥€傜幇宸叉樉寮忔彁浜わ紝骞跺鍔犻噸鏂版墦寮€鏁版嵁搴撳悗浠嶅彲璇诲彇鍊欓€夌殑鎸佷箙鍖栨祴璇曘€備慨澶嶅悗鐨勭湡瀹炵爺绌跺懆鏈熶娇鍝插缁忛獙鎬绘暟杈惧埌 390锛屽緟瀹″師鍒欏€欓€?3 鏉★紱涓夋潯鍧囦负 hypothesis/pending_review锛屾湭鑷姩鍗囨牸涓烘寮忓師鍒欍€?
+- 鍚屼竴鐪熷疄鍛ㄦ湡鐨勫垱閫犳満浼氬凡鎸佷箙鍖栵細data/initiatives/muse.sqlite3 涓?initiative 鎻愭绱 8 鏉★紱缃戠珯鐭ヨ瘑搴?data/research/websites.sqlite3 涓珯鐐?25 涓€佷簨浠?784 鏉°€傛渶鏂板垱閫犳満浼?priority=85銆乤utonomy_level=prototype銆乻tatus=proposed锛屽皻鏈埗浣滃師鍨嬨€?
+- 妯″瀷瀹堟姢 CLI 瀹炴祴 `muse-model-supervisor --workspace . --once` 杩斿洖 healthy锛涙ā鍨嬫湇鍔℃仮澶嶅悗瀹屾垚鐪熷疄鐮旂┒鍛ㄦ湡銆傚悗缁粛闇€鐩戞祴闀挎椂闂磋繍琛岀ǔ瀹氭€э紝涓嶈兘浠呭嚟涓€娆″仴搴锋鏌ュ绉伴暱鏈熺ǔ瀹氥€?
+- 褰撳墠宸叉墦閫氾細涔︾鍏磋叮 鈫?鐮旂┒閫夐 鈫?鍏紑鏉ユ簮璇诲彇 鈫?璞″緛/宸ョ▼鐏垫劅鍊欓€?鈫?涓诲紶瀹℃煡 鈫?缃戠珯鐭ヨ瘑鍏ュ簱 鈫?鍝插缁忛獙涓庡€欓€夊師鍒欐寔涔呭寲 鈫?鍒涢€犳満浼氭彁妗?鈫?鏈湴鎻愰啋銆傚皻鏈墦閫氾細浠庢彁妗堣嚜鍔ㄩ€夋嫨骞跺埗浣滃彲杩愯鍘熷瀷銆佺嫭绔嬫祴璇?楠屾敹銆佸け璐ュ洖婊氥€佹垚鏋滈€氱煡鍚庣殑鍙嶉鍥炴祦銆?
+- 涓嬩竴鎵瑰紑鍙戜紭鍏堢骇锛氣憼淇鏈満妯″瀷缁煎悎 ValueError 骞惰褰曞叿浣撳け璐ュ師鍥狅紱鈶℃妸 fallback 鏀逛负鍩轰簬鐮旂┒涓婚銆佹潵婧愬唴瀹瑰拰璞″緛妗嗘灦鐨勫姩鎬佸亣璁剧敓鎴愶紝閬垮厤姣忚疆閲嶅鐩稿悓妯℃澘锛涒憿寤虹珛绔埌绔泦鎴愭祴璇曡鐩栫綉绔?鍝插/鍘熷垯鍊欓€?initiative 鐨勫悓鍛ㄦ湡骞傜瓑鍐欏叆锛涒懀瀹炵幇瀹夊叏鐨?initiative-to-prototype runner锛屼粎鍦ㄩ殧绂荤洰褰曞唴鍒涘缓鍙鏌ュ師鍨嬪苟杩愯娴嬭瘯锛涒懁灏?prototype 缁撴灉銆佸け璐ヤ笌鐢ㄦ埛鍙嶉鍥炴祦鍒板摬瀛︿笌鑳藉姏鍦板浘銆?
+- 闃舵鍒ゅ畾锛?*鐮旂┒鍒扮煡璇?鍝插/鍒涢€犳彁妗堢殑鎸佷箙鍖栭棴鐜凡鐪熷疄璺戦€氾紱鑷富鍒涢€犱笌鍘熷瀷浜や粯闂幆浠嶆湭瀹屾垚銆?*
+- 记录时间�026-11-09；状态：持续开发中�
+
+## 2026-11-09 B-055 鐮旂┒缍滃悎淇京鑸囧畨鍏ㄥ師鍨嬮闅庢
+- 妯″瀷缍滃悎鏍瑰洜宸插畾浣嶏細鐪熷鍫卞憡鐨?`synthesis_failure_detail` 椤ず `cross-source claim requires at least two source references`锛涙ā鍨嬪湪璺ㄤ締婧愪竴鑷撮粸/宸暟闋呭彧寮曠敤鍠竴渚嗘簮锛岃Ц鐧兼纰虹殑 fail-closed 鏍￠銆?
+- 淇鏈夌晫閲嶈│鎻愮ず锛氬啀娆℃槑纰鸿姹?`cross_source_agreements` / `differences` 姣忛爡蹇呴爤寮曠敤鑷冲皯鍏╁€嬩笉鍚屾湁鏁堜締婧?ID锛涜嫢鐒℃硶寤虹珛闆欎締婧愭敮鎸侊紝蹇呴爤鍥炲偝绌洪櫍鍒椼€傛柊澧炲洖姝告脯瑭︼紝鍏堜互鍠締婧愬紩鐢ㄨ＝閫犲け鏁楋紝鍐嶉璀夌浜屾妯″瀷杓稿嚭鍙寜闆欎締婧愯鍓囬€氶亷銆?
+- 纰哄畾鎬?fallback 鐝惧湪鎶婃瘡姊濆亣瑷兘缍佸畾鐮旂┒涓婚鑸囧晱椤岋紝涓﹀姞鍏ユ渶澶氬叐鍊嬪叕闁嬩締婧愮殑椤屽悕/鍘熸枃鐗囨浣滅偤鏄庣⒑妯欒鐨勫暉鐧肩窔绱紱涓嶅皣渚嗘簮鐗囨鐣舵垚宸叉牳瀵︿簨瀵︼紝涔熶笉鐐哄亣瑷伣閫?`[S#]` 寮曠敤銆傛竻鐞嗚薄寰垫ā鏉夸腑閲嶈宓屽鐮旂┒鍟忛鐨勬枃瀛椼€?
+- 鍫卞憡鐝惧湪鏈冨睍绀?`synthesis_failure_detail` 鐨勬湁鐣岃ê鏂疯▕鎭紝渚挎柤杩借工妯″瀷杓稿嚭濂戠磩閷锛涗笉杓稿嚭鍘熷妯″瀷瀹屾暣鍥炴噳銆?
+- 鏈€鏂扮湡瀵︾爺绌跺懆鏈燂細涓婚鐐哄壍閫犺€呮敹钘忕殑鏄撶稉/濂囬杸/绱井鐩搁棞绯荤当婕斿寲鏂规硶锛岃畝鍙?2 鍊嬪叕闁嬩締婧愩€? 鍊嬪煙鍚嶏紱鏈妯″瀷缍滃悎 `completed_after_bounded_retry`锛岃法渚嗘簮涓€鑷撮粸鑸囧樊鐣板潎寮曠敤 `[S1][S2]`锛涚浜岄殠娈典富寮靛鏌?`insufficient`锛屼富寮典繚鎸?`proposed`锛屾湭鍗囨牸鐐轰簨瀵︼紱鏈湴鎻愰啋宸插缓绔嬨€傚牨鍛婏細`data/research/reports/autonomous-research-symbolic-hypothesis-review-44a8f358e9853ce99fe3c301da54c751-20261108T233545451318_0000.md`銆?
+- B-055 绗竴闅庢宸茶惤鍦帮細`src/muse/prototype_builder.py` + `muse-prototype <initiative_id>`锛屽緸 InitiativeStore 鎻愭鐢㈢敓鑷寘鍚潨鎱?HTML銆丷EADME銆丼HA-256 manifest锛涙敮鎻磋В鏋愮爺绌跺晱椤屻€佺爺绌舵憳瑕併€佸緟椹楄瓑鍋囪ō銆佸弽璀?闄愬埗鑸囪ō瑷堝暉鐧硷紝Windows 鑷ㄦ檪绲曞皪璺緫鍙’绀烘獢鍚嶃€?
+- 原型安全邊界：輸出限�`data/prototypes/<initiative_id>/<content_hash>/`；UUID ID 校驗、路�containment、拒�symlink/路徑穿越、HTML escaping、拒�script/form/iframe/object/embed 與外部資源、寫新不覆蓋、builder-version hash、冪等重跑與篡改檢測；不執行任意程式碼、不聯網、不呼叫 shell、不安裝依賴�
+- 真實原型驗收：initiative `00ec9fb6dda34c7c80334eda97c5ee56` 生成 `data/prototypes/00ec9fb6dda34c7c80334eda97c5ee56/e42bd6949418cdefb107/`；首�`created=true`、`validated=true`，重�`created=false`、同 hash、仍通過驗證；提案狀態進入 `testing`，未自動標記 `shipped`�
+- 驗證：原型產生器定向測試 **5/5 通過**；`compileall -q src/muse tests` 通過；全�Python unittest **799 項運行，0 失敗� 錯誤� 項跳�*�7.575 秒）�
+- 闅庢鍒ゅ畾锛氱爺绌垛啋鐭ヨ瓨/鍝插/鍓垫剰鎻愭宸插彲鐪熷閬嬭锛涙ā鍨嬭法渚嗘簮閲嶈│缂洪櫡宸蹭慨寰╀甫鐢辩湡瀵︾爺绌堕璀夛紱鎻愭鈫掗潨鎱嬪彲瀵╁師鍨嬬涓€闅庢宸插畬鎴愩€備簰鍕?鍙煼琛屽師鍨嬨€佺崹绔嬪姛鑳芥脯瑭︺€佸け鏁楀洖婊惧強鐢ㄦ埗鍙嶉鍥炴祦浠嶆湭瀹屾垚锛屼笉鑳藉绋?Muse 宸查仈鎴愬畬鍏ㄨ嚜涓诲壍閫犮€?
+
+## 2026-11-09 B-056 SQLite WAL 骞跺彂鍒濆鍖栫ǔ瀹氭€?
+- 鍏ㄩ噺鍥炲綊鍋跺彂鏆撮湶锛氫袱涓?Intake outbox dispatcher 鍚屾椂棣栨鎵撳紑鍚屼竴 SQLite TaskQueue 鏃讹紝鍙兘鍦?`PRAGMA journal_mode=WAL` 鍙戠敓 `database is locked`锛屽苟瀵艰嚧鏋勯€犲嚱鏁板紓甯稿悗杩炴帴鏈強鏃跺叧闂€佷复鏃剁洰褰曟竻鐞嗗け璐ャ€?
+- 淇锛歍askQueue WAL 鍒濆鍖栧姞鍏ユ湁鐣?busy/locked 閲嶈瘯锛涜嫢鍒濆鍖栧け璐ワ紝绔嬪嵆鍏抽棴宸插垱寤鸿繛鎺ュ悗鍐嶆姏鍑哄紓甯革紱涓嶄細鍚炴帀闈為攣鍐茬獊閿欒銆?
+- 压力复测：`test_concurrent_outbox_dispatchers_share_one_idempotent_task` 连续 **10/10 通过**；完�Python unittest **799 项运行，0 失败� 错误� 项跳�*�6.546 秒）；`compileall -q src/muse tests` 通过�
+- 璇ヤ慨澶嶅寮哄苟鍙戝惎鍔ㄧǔ瀹氭€э紝浣嗕笉鏀瑰彉 32 璺祫婧愭劅鐭ラ檺娴佺瓥鐣ワ紝涔熶笉浠ｈ〃宸插惎鍔?32 涓父椹?Worker銆?
+
+## 2026-11-09 B-057 闈欐€佸師鍨嬪畨鍏ㄧ瓥鐣ュ姞鍥轰笌绔埌绔楠?
+- 澶嶆牳 B-055 鏃跺彂鐜版棫 HTML validator 铏芥嫆缁?script/iframe/form 鍜屽父瑙佸閾撅紝浣嗘湭鏄庣‘鎷掔粷 HTML 浜嬩欢澶勭悊鍣ㄥ睘鎬э紙`onerror` 绛夛級銆乣srcset`銆丆SS `url()`/`@import`/`expression()`銆乣javascript:` CSS 鍐呭鍜?meta refresh锛涜繖灞炰簬闈欐€?only 瀹夊叏绛栫暐瑕嗙洊涓嶈冻锛岀幇宸茶ˉ榻愩€?
+- `_StaticHTMLValidator` 现在拒绝事件处理器属性、资源加载属性（�srcset/poster/background 等）、内�style 属性、非本地 href、meta refresh、`base` 标签，以�CSS 中远�活动内容；保留生成模板所需的本地静�`<style>`。移�`_render_html` 上重复的 `@staticmethod` 装饰器�
+- 安全回归新增多组恶意 HTML 子用例，覆盖事件处理器、CSS URL、meta refresh、srcset；`tests/test_prototype_builder.py` **6/6 通过**。`compileall -q src/muse tests` 通过�
+- 原型 builder 版本提升�**3**，避免新安全策略与旧 builder hash 混淆。真�initiative `00ec9fb6dda34c7c80334eda97c5ee56` 已生�`data/prototypes/00ec9fb6dda34c7c80334eda97c5ee56/de0136fc3eb32bbd650c/`；首�`created=true`、`validated=true`，重复运�`created=false`、hash 不变、仍验证通过，状态保�`testing`�
+- 最新完�Python unittest 回归�*800 项运行，0 失败� 错误� 项跳�*�7.762 秒）。该结果是本次当前代码快照的权威全量结果，更新此前记录的 799 项快照计数�
+- 浠嶆湭瀹屾垚锛氫氦浜掑紡鍘熷瀷銆佺湡姝ｉ殧绂荤殑鍙墽琛屽師鍨嬨€佽嚜鍔ㄥ姛鑳芥祴璇?楠屾敹銆佸け璐ュ洖婊氥€佺敤鎴峰弽棣堝洖娴侊紱褰撳墠闈欐€佸師鍨嬪畨鍏ㄦ鏌ヤ笉绛変簬浠绘剰浠ｇ爜娌欑銆?
+
+## 2026-11-09 B-058 鍘熷瀷璇勫鍙嶉鎸佷箙鍖栫涓€闃舵
+- 鍦?`InitiativeStore` 澧炲姞 `initiative_feedback` 浜嬩欢琛紝淇濆瓨 initiative 鍏宠仈銆佸弽棣堝師鏂囥€佷弗鏍煎喅绛栧€硷紙accept/revise/reject锛夈€佽瘎瀹¤€呫€佹潵婧愪笌 UTC 鏃堕棿锛涘閿骇鑱旂害鏉熶笌鏌ヨ绱㈠紩鍧囧凡鍚敤銆?
+- 鏂板 `record_feedback()` 涓?`list_feedback()`锛涜緭鍏ラ暱搴?绌哄€?鍐崇瓥鍊兼牎楠岋紝鏈煡 initiative 鏄庣‘鎶ラ敊銆傛瘡娆″弽棣堥兘鏄嫭绔嬩簨浠讹紝涓嶈鐩栧巻鍙层€?
+- 閲嶈杈圭晫锛氳褰?accept/revise/reject **涓嶄細鑷姩淇敼 initiative 鐘舵€?*锛屽挨鍏朵笉浼氬皢鍘熷瀷鏍囪涓?shipped锛涘弽棣堢洰鍓嶅凡鍙潬鎸佷箙鍖栵紝浣嗗皻鏈嚜鍔ㄦ秷璐逛负鐮旂┒涓婚/鏀硅繘鎻愭銆?
+- 新增持久化重開、歷史多事件、來�評審者保留、無效輸入（含非字串決策）和未知 initiative 測試；專�**4/4 通過**。`compileall` 通过；最新完�Python unittest **802 项运行，0 失败� 错误� 项跳�*�8.621 秒）。反馈自动消费到研究/改进队列仍为后续工作�
+
+## 2026-11-09 B-059 璇勫鍙嶉鍥炴祦鑷宠嚜鎴戣繘鍖栧€欓€夐槦鍒?
+- `ImprovementStore` 鏂板 `source_feedback_id` 鍞竴鏉ユ簮閿笌 `create_feedback_proposal()`锛氬皢 initiative 鐨?revise/reject 璇勫浜嬩欢杞崲涓哄箓绛夋敼杩涙彁妗堬紝淇濈暀鍙嶉鍘熸枃銆乮nitiative銆佽瘎瀹¤€呫€佹潵婧愩€佹椂闂翠笌鍐崇瓥銆?
+- `AutonomousResearchEngine._sync_initiative_feedback()` 宸叉帴鍏ユ瘡娆¤嚜涓荤爺绌跺懆鏈熷叆鍙ｏ紱浠庢湰鍦?initiative 鏁版嵁搴撴壂鎻忔渶澶?200 鏉″弽棣堬紝鍙妸 revise/reject 浣滀负寰呮牳楠屾敼杩涗俊鍙峰啓鍏?ImprovementStore銆俛ccept 浣滀负姝ｅ悜璁板綍淇濈暀锛屼笉鑷姩鐢熸垚缂洪櫡鎻愭銆?
+- 鏂版彁妗堢姸鎬佸浐瀹氫负 `proposed`锛屽厓鏁版嵁鏍囨敞 `unverified_user_feedback_signal`锛屽繀椤荤户缁嫭绔嬬爺绌躲€佸弽璇佸拰瀹℃煡锛涗笉浼氭妸鐢ㄦ埛鍙嶉褰撲簨瀹烇紝涔熶笉浼氳嚜鍔ㄦ壒鍑嗐€佸疄鐜版垨鍙戝竷銆傚鍏ヤ娇鐢ㄦ潵婧愬敮涓€閿紝閲嶅鍛ㄦ湡涓嶄細閲嶅鍒涘缓鍚屼竴鎻愭銆?
+- 新增�store 同步与幂等测试；专项 `test_improvement.py` + `test_autonomous_research.py` �**50 项通过**。最终完�Python unittest **804 项运行，0 失败� 错误� 项跳�*�9.167 秒）；`compileall` 通过�
+- 褰撳墠杈圭晫锛氬崟鍛ㄦ湡鎵弿涓婇檺 200 鏉★紱鍙嶉宸茶繘鍏ユ敼杩涙彁妗堥槦鍒楋紝浣嗚繕鏈嚜鍔ㄦ媶鎴愭敮鎸?鍙嶈瘉妫€绱㈣棰樻垨瀹為獙浠诲姟銆?
+
+## 2026-11-09 B-060 反馈驱动的自主研究桥�
+- `AutonomousResearchEngine._next_topic()` 鐜板湪浼氬彂鐜板皻鏈爺绌剁殑 initiative 璇勫鍙嶉鎻愭锛屽苟灏嗗叾浣滀负楂樹紭鍏堢骇鍔ㄦ€佺爺绌惰棰橈紱鏈€澶氳鍙?50 鏉?proposed 鍊欓€夛紝宸插舰鎴愮爺绌?idea 鐨勬彁妗堜細鍘婚噸璺宠繃銆?
+- 闅愮闅旂锛氬叕寮€鎼滅储鍙娇鐢ㄥ浐瀹氶€氱敤鐮旂┒璇嶏紙杞欢娴佺▼鏀硅繘銆佺嫭绔嬭瘎浼般€佸彲澶嶇幇娴嬭瘯銆佸弽渚嬩笌鍥炲綊椋庨櫓锛夛紱涓嶄細鎶?`proposal.problem`銆佸弽棣堝師鏂囥€佽瘎瀹¤€呮垨 initiative ID 鎷煎叆鎼滅储璇嶃€傚弽棣?ID 涓庢彁妗?ID 鍙綔涓烘湰鍦扮煡璇嗗浘璋卞叧鑱旈敭銆?
+- 姣忚疆鐮旂┒寤虹珛 `experiment` 绫诲瀷鐨勮鍒掕妭鐐癸紝淇濆瓨鏀寔/鍙嶈瘉 query銆佹垚鍔熸爣鍑嗐€佸け璐ュ鐞嗙瓥鐣ワ紝骞朵互 `tested_by` 鍏崇郴杩炴帴鐮旂┒ idea锛涜鍒掓槑纭爣璁?`planned` / `research_plan_not_result`锛屼笉浼涓哄凡鎵ц瀹為獙銆?
+- 鎼滅储/璇诲彇闃舵澶辫触浼氫互鑴辨晱鐨勯樁娈典笌閿欒绫诲瀷绛惧悕鍐欏叆鐭ヨ瘑鍥捐氨 failure 鑺傜偣锛涘け璐ヤ笉浼氳瑙ｉ噴涓烘敮鎸佹垨鍙嶅銆傛彁妗堢姸鎬佷粛涓?`proposed`锛屾湰杞笉浼氭壒鍑嗐€佸疄鐜版垨鍙戝竷銆?
+- 鏂板绔埌绔殣绉佷笌鍏宠仈娴嬭瘯锛氶獙璇佸姩鎬佽棰樸€侀€氱敤鍙屽悜鎼滅储璇嶃€佺煡璇嗗浘璋卞叧鑱斻€佸疄楠岃鍒掑拰鎻愭鏈崌绾с€俙test_autonomous_research.py` **38/38 閫氳繃**锛?.248 绉掞級銆傛渶缁堝畬鏁?Python unittest **805 椤硅繍琛岋紝0 澶辫触銆? 閿欒銆? 椤硅烦杩?*锛?9.729 绉掞級锛沗compileall -q src/muse tests` 閫氳繃銆?
+- WebCodex validation Job 瀹屾垚涓旈€€鍑虹爜 0锛涢潪 Git 宸ヤ綔鍖虹殑 source freshness 浠嶄负 `unproven`锛屽洜姝や互涓婃槸瀹為檯鍛戒护鎵ц缁撴灉锛屼笉瀹ｇО蹇収缁戝畾瀹¤鍏ㄧ豢銆?
+- 褰撳墠杈圭晫锛氬疄楠岃鍒掕妭鐐瑰凡鐢熸垚锛屼絾鐪熷疄瀹為獙鎵ц銆佺嫭绔嬪绋夸互鍙婁粠 `researching` 鍒?`ready_for_review` 鐨勭敓鍛藉懆鏈熶粛鏈帴閫氾紱鏈樁娈靛彧鎶婄爺绌惰祫鏂欏拰澶辫触璁板綍钀藉叆鐜版湁璇佹嵁/鐭ヨ瘑绯荤粺銆?
+
+## 2026-11-09 B-061 鍙嶉鐮旂┒鎻愭鐢熷懡鍛ㄦ湡涓庝汉宸ュ鏌ヤ氦鎺?
+- 反馈提案在研究开始时�`proposed` 转为 `researching`；未完成�`researching` 提案保持最高研究优先级，后续周期可重试，不会被新生成的象征灵感课题抢占�
+- 研究来源�URL 幂等附加�ImprovementStore；来源方向只记录 support/counter search intent，不作为支持/反驳结论。来源默�`license_status=unknown`、`security_status=needs_review`�
+- 鍙湁鑷冲皯 2 涓彲璇绘潵婧愩€佹敮鎸佷笌鍙嶈瘉涓や釜妫€绱㈡柟鍚戝潎鏈夌粨鏋溿€佽嚦灏?2 涓笉鍚?URL銆佹瘡涓潵婧愬潎鏈?SHA-256 涓旀鏂囬暱搴︿笉灏戜簬 200 瀛楃鏃讹紝鎻愭鎵嶈繘鍏?`ready_for_review`銆傝瘉鎹笉瓒冲垯淇濇寔 `researching` 骞跺湪鍚庣画鍛ㄦ湡閲嶈瘯銆?
+- Idea銆丆laim銆丒xperiment 璁″垝鑺傜偣鍧囦繚鐣?proposal/feedback 鍏宠仈鍜岀敓鍛藉懆鏈熺姸鎬侊紱鎶ュ憡璁板綍鏉ユ簮鏁般€佹彁妗堢姸鎬佷笌闇€浜哄伐瀹℃牳鏍囪銆?
+- `approve()` 浠嶄細鎷掔粷鏈粡浜哄伐璁稿彲/瀹夊叏瀹℃牳鐨勬潵婧愶紱鐮旂┒娴佺▼涓嶄細鎵瑰噯銆佸疄鐜版垨鍙戝竷浠ｇ爜銆?
+- 涓撻」 `test_autonomous_research.py` **39/39 閫氳繃**锛岃鐩栨垚鍔熶氦鎺ャ€佹湭杈捐瘉鎹棬妲涙椂閲嶈瘯銆佹潵婧愬箓绛夈€侀殣绉侀殧绂诲拰瀹℃壒闂ㄦ銆傛渶缁堝畬鏁?Python unittest **806 椤硅繍琛岋紝0 澶辫触銆? 閿欒銆? 椤硅烦杩?*锛?9.844 绉掞級锛沗compileall -q src/muse tests` 閫氳繃銆?
+- WebCodex validation Job 閫€鍑虹爜 0锛涢潪 Git 宸ヤ綔鍖?source freshness 浠嶄负 `unproven`锛屾晠浠ュ疄闄呭懡浠よ緭鍑轰綔涓烘祴璇曡瘉鎹紝涓嶅绉版満鍣ㄥ揩鐓у璁″叏缁裤€?
+- 褰撳墠杈圭晫锛氭闃舵瀹屾垚鐨勬槸鐮旂┒璧勬枡鏁寸悊涓庝汉宸ュ鏌ヤ氦鎺ワ紱`experiment` 浠嶆槸璁″垝鑺傜偣锛屼笉浠ｈ〃宸叉墽琛屽疄楠屻€傜湡瀹炲疄楠屾墽琛屻€佺嫭绔?Reviewer 妯″瀷閰嶇疆涓庡凡鎵瑰噯浠ｇ爜鍙樻洿鐨勭鍒扮杩愯浠嶆槸鍚庣画宸ヤ綔銆?
+
+## 2026-11-09 B-062 反馈研究计划的白名单实验执行接线
+- 新增 `run_feedback_research_experiment()`，只允许代码内固定实验键 `feedback_research_lifecycle`，映射到 `tests/test_autonomous_research.py`；反馈原文、模型输出和提案内容不会被解释为路径、测�pattern、命令或 argv�
+- 瀹為獙鎵ц鍓嶆牳瀵?proposal/feedback/plan 涓夎€呯簿纭叧鑱斿強 `research_plan_not_result` 鐘舵€侊紱鍙鍒?`src/` 涓?`tests/` 鍒颁复鏃跺揩鐓э紝鎺掗櫎 data/config/private workspace锛屼笉鍦ㄥ師宸ヤ綔鍖烘墽琛屾祴璇曟垨鏀瑰啓婧愭枃浠躲€?
+- 复用现有 `ExperimentBridge` 与隔�`TestRunner`：固�unittest argv�20 �runtime ceiling�048 MiB Windows Job Object 限额；记�manifest、源�SHA-256、结果指标、run_ref �ProgressEvent。稳�run_id 由提�反馈/计划 ID 与代码指纹派生，同一快照重试复用�run，不重复执行�
+- 瀹為獙缁撴灉涓庣爺绌惰鍒掋€佹彁妗?ID銆佸弽棣?ID 鍙屽悜鍏宠仈锛涘け璐ュ啓鍏?Knowledge Graph Failure 鑺傜偣骞舵爣璁?`engineering_failure_not_claim_refutation`銆傚伐绋嬪洖褰掔粨鏋滄樉寮忔爣娉?`engineering_validation_not_external_evidence`锛屼笉鏀瑰彉 Claim 鐘舵€併€佷笉鎵瑰噯 Improvement 鎻愭銆佷笉瑙﹀彂浠ｇ爜淇敼銆?
+- `AutonomousResearchEngine` 澧炲姞鍙敞鍏ユ墽琛屽櫒锛涚敓浜?`AutonomousSupervisor` 鎺ュ叆鍥哄畾 runner锛屼粎鍙嶉椹卞姩鐮旂┒璇鹃浼氳皟鐢ㄣ€傛櫘閫氭祴璇曞疄渚嬮粯璁や笉鑷姩鎵ц锛岄伩鍏嶆祴璇曞祵濂楀拰闈為鏈熷壇浣滅敤銆?
+- 鐙珛 Reviewer 鏈湪姝ら樁娈佃嚜鍔ㄨ皟鐢紱鐮旂┒璁″垝鍜岃繍琛岀粨鏋滀繚鎸?`pending_distinct_reviewer`銆備笉鎶婂悓涓€妯″瀷浜屾妫€鏌ュ啋鍏呯嫭绔嬪鏌ャ€?
+- TDD锛氭柊澧?allowlist 鎷掔粷銆佹簮浠ｇ爜蹇収闅旂銆佺粨鏋?鎻愭鍏宠仈銆佺ǔ瀹?run_id 骞傜瓑銆佸け璐ヨ蹇嗕笌鐪熷疄 TestRunner 瀛愯繘绋嬬鍒扮娴嬭瘯锛涘弽棣堝疄楠屼笓椤?**4/4**銆佽嚜涓荤爺绌?**39/39**銆佽繘鍖栨墽琛屽櫒 **12/12**銆乀estRunner **7/7** 閫氳繃锛涚湡瀹為殧绂诲瓙杩涚▼鍙︽墽琛岃嚜涓荤爺绌舵祴璇?**39 椤归€氳繃**銆俙compileall -q src/muse tests` 閫氳繃銆?
+- 鏈樁娈典粛鏈畬鎴愶細浠绘剰棰嗗煙鐨勯€氱敤绉戝瀹為獙鎵ц鍣ㄣ€佺嫭绔?Reviewer 鐨勭湡瀹?Provider/韬唤閮ㄧ讲銆丱S 缃戠粶闅旂涓庨€氱敤浣庢潈闄?sandbox锛涘浐瀹氬洖褰掑浠堕獙璇佺殑鏄?Muse 宸ョ▼娴佺▼锛屼笉楠岃瘉澶栭儴鐮旂┒涓诲紶銆?
+- 最终完整回归（代码与路线文档更新后）：Python 3.11 `compileall -q src/muse tests` 通过；`python -m unittest discover -s tests -v` **810 项运行，0 failures� errors**�5.708 秒）。其�B-062 的真实隔�TestRunner 子进程另执行 `test_autonomous_research.py` 39 项并通过�
+- WebCodex closeout� 个目标文件均观察到并验证 SHA-256，missing/unavailable=0；workspace conflicts=0、hygiene clean、active jobs=0。由于项目是 non-Git 工作区，当前 validation source freshness=`unproven`，closeout �`warn / needs_evidence`（`source_unproven`、`snapshot_changed`）；实际测试命令已通过，但不宣称机器审计全绿�
+
+## 2026-11-09 B-063 鍙€夌嫭绔?Reviewer 閫氶亾鎺ョ嚎
+- `AutonomousSupervisor` 新增可选本�Reviewer 装配：读�`MUSE_REVIEWER_MODEL` 与可�`MUSE_REVIEWER_URL`；仅允许 loopback HTTP endpoint，确认模型出现在 `/v1/models`，并要求 Reviewer 模型 ID �Builder 模型 ID 不同�
+- 鏈厤缃浜屾ā鍨嬨€佹ā鍨嬬浉鍚屻€佹ā鍨嬫湭鍔犺浇銆丅uilder Provider 闈炴湰鍦版垨 endpoint 涓嶇鍚?loopback 绾︽潫鏃讹紝鏄庣‘杩斿洖 `pending/unavailable`锛涗笉璋冪敤鍚屼竴妯″瀷鑷銆佷笉鑷姩鍒囨崲浜戠銆佷笉闃诲鐮旂┒/鐭ヨ瘑娌夋穩銆?
+- 鍙敤鏃跺鐢?`IndependentReviewGate` + `ReviewStore`锛屽鍥哄畾瀹為獙鐨勭粨鏋勫寲宸ョ▼缁撴灉鍋氬鏌ワ紱涓嶅彂閫佸師濮嬪疄楠岃緭鍑猴紝涓嶅鏌?鎻愬崌澶栭儴浜嬪疄 Claim锛屼笉鎵瑰噯浠ｇ爜鍙樻洿銆傚鏌?artifact ID 绋冲畾锛屾寜 reviewer identity 澶嶇敤鏃㈡湁 review锛岄伩鍏嶅悓涓€ Reviewer 閲嶅璋冪敤銆?
+- 审查状态、review_id、reviewer_id、review scope、摘要与 findings 写入实验计划�run 节点；拒�审查失败只改变审查状态并记录失败，不改变 Claim/Proposal 的审批状态�
+- 当前真实配置检查：`llama_cpp` Builder=`DeepSeek-V4-Pro-Qwen3.5-9B`；配置的 loopback endpoint 当前只暴露这一个模型，因此生产 Reviewer 仍为 `pending`，尚未发生真实第二模型审查。不同模�ID �endpoint 只能标注 `distinct_model_same_local_endpoint`，不能声�provider 独立�
+- 新增测试覆盖：无 Reviewer 配置保持 pending、模型未加载�fail-closed、第二模型可用时装配 gate、同一 reviewer 审查幂等、工程审查不提升 Claim。专�`test_feedback_experiments.py` **5/5**、`test_autonomous_runtime.py` **13/13**、`test_autonomous_research.py` **39/39** 通过；compileall 通过。完整回归在本轮最终验证后补录�
+- B-062/B-063 合并后的最终完整回归：Python 3.11 `compileall -q src/muse tests` 通过；`python -m unittest discover -s tests -v` **814 项运行，0 failures� errors**�3.867 秒）。这是代码与本轮路线文档更新后的完整回归结果�
+
+## 2026-11-09 B-064 璇佹嵁瑕嗙洊涓庢潵婧愯川閲忕敾鍍?
+- `ResearchKnowledgeStore.claim_evidence_coverage()` 涓烘瘡鏉?Claim 姹囨€绘敮鎸佹绱€佸弽璇佹绱€佷笂涓嬫枃鏉ユ簮鐨勮鐩栫姸鎬侊紱缁熻宸插/鏈璇佹嵁銆佹渶鏂?verdict銆佽川閲忕瓑绾с€佺嫭绔嬫€х瓑绾с€佸鏌ヨ€呮暟閲忎笌浜掔浉鐭涚浘鐨?verdict銆?
+- 汇总来源完整性信号：有效 SHA-256、正文长度、HTTPS、发布日期解析状态；统计不同 hostname 与启发式 registrable-domain 分组，并关联已审查来源依�独立关系�
+- `claim_dossier()` 灏?coverage 涓€骞惰繑鍥烇紝璇佹嵁鏉＄洰鍚屾椂鏆撮湶 latest review/effective quality/effective independence锛涜嚜涓荤爺绌?report 鐩存帴鎼哄甫 evidence_coverage 涓?source_lineage锛孧arkdown 鎶ュ憡鏂板鈥滆瘉鎹鐩栦笌璧勬枡瀹屾暣鎬р€濆皬鑺傘€?
+- 涓ユ牸涓嶈嚜鍔ㄧ敓鎴愭潵婧愪俊瑾夊垎/Claim 缃俊搴︽€诲垎锛涘煙鍚嶅垎缁勪笉鏄墍鏈夋潈璇佹槑锛屾湭瑙傚療鍒颁緷璧栧叧绯讳笉绛変簬宸茶瘉鏄庣嫭绔嬶紱妫€绱㈡柟鍚戜笉鏄敮鎸?鍙嶉┏缁撹锛涗笉鏀瑰彉 Claim 鐘舵€併€?
+- 鏂板娴嬭瘯瑕嗙洊瀹屾暣/缂哄け璇佹嵁銆佸弻鍚戣鐩栥€乺eview 璐ㄩ噺/鐙珛鎬с€丼HA/姝ｆ枃/HTTPS/鏃ユ湡淇″彿銆佹潵婧愯氨绯汇€佸煙鍚嶅垎缁勮竟鐣屽拰鏃犺瘉鎹椂淇濇寔 unknown銆備笓椤?`test_research_knowledge.py` **30/30**銆乣test_autonomous_research.py` **39/39** 閫氳繃銆?
+- 最终完整回归：Python 3.11 `compileall -q src/muse tests` 通过；`python -m unittest discover -s tests -v` **816 项运行，0 failures� errors**�5.179 秒）�
+
+## 2026-11-09 B-065 浜嬪疄绾у紩鐢ㄧ储寮曚笌鎶ュ憡鏁寸悊
+- 新增 `_build_fact_citation_matrix()`：将经过 schema/citation 校验�executive summary、跨来源一�差异、反证、设计启发和实验条目逐项映射�`[S1]`–`[S4]` 的原始来源快照，�title、URL、citation_id �SHA-256�
+- 鍒涢€犺€呯伒鎰熷亣璁句笉绾冲叆浜嬪疄绱㈠紩锛涙棤寮曠敤鏉＄洰涓嶄吉閫犳潵婧愩€傛瘡琛屾爣娉?`model_synthesized_factual_statement_needs_human_verification`锛岀储寮曞彧鐢ㄤ簬杩芥函锛屼笉浠ｈ〃宸查€愬彞浜哄伐鏍搁獙鎴栨潵婧愮嫭绔嬨€?
+- Markdown 鎶ュ憡鏂板鈥滀簨瀹炵骇寮曠敤绱㈠紩鈥濆尯锛屼究浜庝粠姣忔潯浜嬪疄闄堣堪鍥炲埌鍏蜂綋鏉ユ簮蹇収锛涘悓鏃朵慨澶嶆潵婧愬厓鏁版嵁涓ゅ Markdown 琛屾嫾鎺ワ紝浠ュ強 ResearchPipeline 瀵瑰悓涓€ source URL 鐨勯噸澶?map 鍐欏叆銆?
+- 新增引用矩阵单元测试，覆盖多来源 summary、跨来源条目、反�设计/实验引用、citation ID/SHA 绑定、灵感假设排除及空综合。专�`test_autonomous_research.py` **40/40**、`test_research_pipeline.py` **28/28** 通过�
+- 最终完整回归：Python 3.11 `compileall -q src/muse tests` 通过；`python -m unittest discover -s tests -v` **817 项运行，0 failures� errors**�5.031 秒）�
+
+## 2026-11-09 B-066 Research Wiki �Obsidian 安全镜像（第一阶段�
+- 新增 `export_research_wiki()` �`muse-memory export-research-wiki` 命令；仅接受显式提供�1�00 个有�ResearchKnowledgeStore node ID，不做全库自动外�导出�
+- 输出到既�Vault �`05-Research-Wiki/{node_type}/{node_id}.md`，仅包含标题、摘要、状态、时间戳、provenance、external reference 和所选节点之间的图谱关系；不导出任意 metadata 或来源正文�
+- SQLite ResearchKnowledgeStore 淇濇寔鏉冨▉婧愶紱Markdown 浠呭崟鍚?create-only 闀滃儚銆傚凡鏈夌瑪璁?绱㈠紩涓€寰嬩笉瑕嗙洊銆佷笉鍒犻櫎锛涘彧瀵煎嚭鏄庣‘閫変腑鐨勮妭鐐癸紝鍏崇郴涔熶粎鍦ㄤ袱绔潎琚€変腑鏃跺鍑恒€?
+- 瀵煎嚭绗旇鏄庣‘淇濈暀 proposed/hypothesis/planned/unreviewed 鐨勮璇嗙姸鎬侊紝涓嶆妸鍊欓€夊崌绾ф垚浜嬪疄銆傚繀椤绘寚鍚戝凡瀛樺湪鐨?Vault锛涙牎楠岃妭鐐?ID銆佹椿鍔ㄨ妭鐐瑰拰 Vault 璺緞銆?
+- 鏂板娴嬭瘯瑕嗙洊鏄惧紡鑺傜偣閫夋嫨銆佸浘璋卞叧绯汇€侀殣绉?metadata 涓嶅鍑恒€乻ource body 涓嶅鍑恒€佹棦鏈夋墜鏀圭瑪璁颁笉瑕嗙洊銆佺储寮曚笉瑕嗙洊銆佺己澶辫妭鐐?鏃?ID/Vault 涓嶅瓨鍦ㄧ殑鎷掔粷璺緞鍙?CLI銆?
+- 专项 `test_obsidian_vault.py` **16/16** 通过；Python 3.11 compileall 通过；最终完�unittest **820 项，0 failures� errors**�6.468 秒）�
+- 当前边界：尚未做 Research Wiki 镜像 audit/stale/conflict 检测、双向同步、人工编辑回流、hash/diff/rollback；本阶段只支持显�create-only export�
+ 
+## 2026-11-09 B-067 Research Wiki 闀滃儚瀹¤涓庡搱甯屽熀绾?
+- _render_research_note() 涓烘柊瀵煎嚭鐨?Research Wiki 绗旇璁板綍 Markdown 姝ｆ枃 body_sha256锛涙棫鐗堟病鏈夊搱甯岀殑绗旇涓嶄細琚嚜鍔ㄦ敼鍐欙紝瀹¤鏃跺綊绫讳负 legacy_unverifiable銆?
+- 新增 audit_research_wiki() �muse-memory audit-research-wiki --knowledge-db <db> --vault <existing-vault>，只扫描 05-Research-Wiki/；逐笔检查节�ID、node type、规范路径、SQLite 更新时间/状态及正文 SHA-256�
+- 审计状态：clean、external_edit、stale_source、orphaned、malformed、legacy_unverifiable；非 Muse 管理�Markdown 笔记忽略。报告显式标记只读，写入/删除/自动修复计数均为 0�
+- 瀹夊叏杈圭晫锛氫笉瑕嗙洊銆佷笉鍒犻櫎銆佷笉鑷姩淇銆佷笉鎶婃棫绗旇鐚滄祴涓?clean锛汼QLite 浠嶆槸鏉冨▉婧愩€傛湭鎵ц鐪熷疄 Vault 鍏ㄥ簱瀹¤锛岄伩鍏嶆湭缁忕敤鎴锋寚瀹氳€屾壂鎻忔垨澶勭悊鍏剁浜虹瑪璁般€?
+- 鏂板 5 椤?Research Wiki 瀹¤娴嬭瘯锛岃鐩栧搱甯屾甯搞€佹墜鍔ㄤ慨鏀广€丼QLite 婧愭洿鏂般€佸鍎胯妭鐐广€佹棫绗旇鏃犲搱甯屻€侀潪鎵樼绗旇涓庤矾寰勫紓甯革紱test_obsidian_vault.py 21/21 閫氳繃銆?
+- Python 3.11 compileall -q src/muse tests 閫氳繃锛涙渶缁堝畬鏁?unittest 825 椤硅繍琛岋紝0 failures銆? errors锛?8.246 绉掞級锛涘璁″瓒呰繃 500 涓椿鍔ㄨ妭鐐圭殑 Vault 绗旇浼氭寜 ID 绮剧‘鍥炴煡 SQLite锛岄伩鍏嶅垎椤典笂闄愬鑷磋鎶?orphan銆?
+- 鍚庣画锛欱-069 鍙嶈瘉/鏇夸唬瑙ｉ噴/澶辫触缁忛獙鍥捐氨鍖栵紱B-070 鏀硅繘鎻愭鑷充汉宸ユ壒鍑嗐€佹祴璇曘€丷eviewer 涓庡洖婊氶棴鐜€傚弻鍚戝悓姝ヤ粛椤荤嫭绔嬪鎵硅璁°€?
+ 
+## 2026-11-09 B-068 鍘熷鏉ユ簮蹇収瀹屾暣鎬т笌璺ㄦ潵婧愬樊寮傚€欓€?
+- ResearchEvidenceStore 新增 audit_integrity()：逐条重算 SQLite 中保存的来源正文 SHA-256，分�intact/hash_mismatch/invalid_hash；报告只�URL、哈希、长度与时间，不返回原始正文�
+- 新增 audit_database() 只读入口，以 SQLite mode=ro 打开既有数据库；不存在的 DB 直接拒绝，不创建空库。CLI：muse-memory audit-research-evidence --evidence-db <existing-db> --limit <1..100>�
+- AutonomousResearchEngine 鏂板 _verify_source_snapshots()锛氬湪浜嬪疄缁煎悎鍜屼富寮犲鏌ヤ箣鍓嶏紝鏍稿鏉ユ簮姝ｆ枃 SHA-256 涓?citation_id锛涗换浣曟潵婧愮己澶?鍝堝笇涓嶇/寮曠敤 ID 涓嶇鏃?fail closed锛岃烦杩囦簨瀹炵患鍚堜笌涓诲紶瀹℃煡銆?
+- 灏嗘ā鍨嬪紩鐢ㄧ殑 differences 涓嚦灏戝惈涓や釜涓嶅悓鏉ユ簮 ID 鐨勬潯鐩暣鐞嗕负 reported_cross_source_discrepancy 鍊欓€夛紱鏄庣‘鍙兘鏄簨瀹炵煕鐩撅紝涔熷彲鑳芥槸鏃堕棿/鑼冨洿/浜虹兢/鏂规硶涓嶅悓鎴栨潵婧愯〃杩颁笉瀹屾暣锛岀姸鎬?pending_human_review锛宑ontradiction_confirmed=false銆?
+- 鍊欓€変互 proposed Idea 鍐欏叆 ResearchKnowledgeStore锛屾寜绋冲畾 candidate ID 骞傜瓑锛涗笌鏉ユ簮鍜岀埗 Claim 鍙缓绔?relates 杈癸紝metadata 鏄庣‘ relation_is_not_support_or_refutation=true锛屼笉寤虹珛 contradicts 杈广€佷笉鏀瑰彉 Claim 鐢熷懡鍛ㄦ湡銆?
+- Markdown 鐮旂┒鎶ュ憡鏂板鈥滄潵婧愬揩鐓у畬鏁存€р€濆拰鈥滆法鏉ユ簮宸紓鍊欓€夛紙鏈瀹氾級鈥濅袱鑺傦紱鍊欓€夐檮鏉ユ簮 citation ID 涓?SHA-256锛屾柟渚夸汉宸ュ洖鏌ャ€?
+- 鏂板鏉ユ簮搴撳搱甯岀鏀?鍙鏁版嵁搴?鎵弿涓婇檺娴嬭瘯锛屼互鍙婄爺绌跺揩鐓?fail-closed銆佸樊寮傚€欓€夊弻鏉ユ簮闂ㄦ鍜岀煡璇嗗浘璋辨寔涔呭寲娴嬭瘯锛泃est_research_fetch.py **13/13**銆乼est_autonomous_research.py **44/44** 閫氳繃銆?
+- Python 3.11 compileall 通过；最终完�unittest **832 项，0 failures� errors**�7.828 秒）；audit-research-evidence CLI help 通过�
+- 杈圭晫锛氭湭瀵圭敤鎴风湡瀹?evidence.sqlite3 鎵ц瀹¤锛涙ā鍨嬫姤鍛婄殑宸紓鍙槸鍊欓€夛紝涓嶄唬琛ㄥ師鏂囦簨瀹炵煕鐩惧凡纭锛涗粛闇€鐙珛浜哄伐/Reviewer 閫愭潯姣旇緝鍘熸枃銆?
+- 涓嬩竴姝ワ細B-070 鏀硅繘鎻愭鈫掍汉宸ユ壒鍑嗏啋娴嬭瘯鈫扲eviewer鈫掑洖婊氶棴鐜紱鍙屽悜鍚屾浠嶉』鐙珛瀹℃壒璁捐銆?
+ 
+## 2026-11-09 B-069 鍙嶈瘉銆佹浛浠ｈВ閲婁笌澶辫触缁忛獙鍥捐氨鍖?
+- ResearchKnowledgeStore schema 鍗囪嚦 v5锛屾柊澧?alternative 鍏崇郴绫诲瀷锛涘 v1鈥搗4 鏁版嵁搴撴墽琛屼簨鍔″紡 knowledge_edges 绾︽潫杩佺Щ锛屽鍒舵棫杈广€佷繚鐣?ID/metadata/鏃堕棿鎴冲苟閲嶅缓绱㈠紩锛涗笉涓㈠純鏃у叧绯汇€?
+- 鑷富鐮旂┒灏嗘湁寮曠敤鐨?counter_evidence 淇濆瓨涓?proposed Idea 鍊欓€夛紝淇濈暀 source IDs銆乧itation IDs銆丼HA-256銆乸arent Claim 涓?pending_human_review 鐘舵€侊紱鏉ユ簮/鍊欓€?涓诲紶涔嬮棿浠呭缓绔?relates锛屼笉鎶婃ā鍨嬮檲杩扮洿鎺ユ爣鎴?refutes銆?
+- 璺ㄦ潵婧愬樊寮傚€欓€夌殑鏇夸唬瑙ｉ噴锛堜笉鍚屾椂闂?鑼冨洿/缁熻瀵硅薄/鏂规硶锛涙潵婧愪笂涓嬫枃涓嶅畬鏁达級鍚勮嚜淇濆瓨涓?proposed Idea锛屽苟閫氳繃 alternative 杈硅繛鎺ュ樊寮傚€欓€夛紱alternative 鑺傜偣鏄庣‘ is_evidence=false銆乺equires_human_review=true銆?
+- ResearchPipeline 鍘熸湁 record_research_run 浼氭妸澶辫触鍐欏叆 Failure 鑺傜偣骞惰繛鎺?Experiment/Idea锛涙湰杞姤鍛婇澶栧垪鍑?research_failure_ids 涓庡け璐ユ仮澶嶈竟鐣岋紝渚夸簬杩芥函銆?
+- Markdown 研究报告新增反证候选与失败恢复记录章节；所有候选都保留未审状态，不自动改�Claim 生命周期，不把失败当成反证�
+- 新增 schema v4→v5 迁移保留旧边测试；test_research_knowledge.py **31/31**、test_autonomous_research.py **44/44** 通过�
+- Python 3.11 compileall 通过；最终完�unittest **833 项，0 failures� errors**�9.837 秒）�
+- 杈圭晫锛氳縼绉诲彧鍦ㄤ复鏃舵祴璇曟暟鎹簱楠岃瘉锛屽皻鏈鐢ㄦ埛鐪熷疄 knowledge.sqlite3 鎵ц杩佺Щ锛涘弽璇佷笌鏇夸唬瑙ｉ噴浠嶉渶浜哄伐閫愭潯鏍稿鍘熸枃鍜岄€傜敤鑼冨洿銆?
+- 涓嬩竴姝?B-070锛氭敼杩涙彁妗堚啋浜哄伐鎵瑰噯鈫掓祴璇曗啋Reviewer鈫掑洖婊氶棴鐜紝骞朵负鎵€鏈夊€欓€夋彁渚涘彲瀹¤鐨勯€愭潯 review 鐘舵€併€?
+
+## 2026-11-09 鐏垫劅鈫掑垱閫犲師鍨嬪疄娴嬶紙B-071 楠屾敹鏍锋湰锛?
+- 閫氳繃鏈満 `muse-autonomous research-once` 瀹為檯杩愯涓€杞嚜涓荤爺绌讹紱浠诲姟閫€鍑虹爜 0锛岀敓鎴愭姤鍛?`data/research/reports/autonomous-research-symbolic-hypothesis-review-1069d88d61ccdc316088793115484731-20261109T103124221731_0000.md`锛岃鍙栧叕寮€鏉ユ簮 3 鏉°€? 涓煙鍚嶏紝骞舵垚鍔熷缓绔嬫湰鍦版彁閱掋€?
+- 鏈疆鐮旂┒涓婚锛氫粠鍒涢€犺€呮敹钘忕殑鏄撶粡銆佸闂ㄣ€佺传寰祫鏂欐帰绱㈠彲娴嬭瘯鐨勭郴缁熸紨鍖栨柟娉曘€傜爺绌惰緭鍑?3 鏉″€欓€夛細鈶犵ǔ瀹氭潯浠垛€斿彉鍖栦簨浠垛€旀湭瑙ｇ煕鐩句笁灞傜煡璇嗭紱鈶′换鍔＄姸鎬佽浆鎹笌鏃朵綅蹇収锛涒憿鏈€绠€鍙€嗚鍔ㄣ€傛瘡鏉″潎鍖呭惈 Hypothesis/Test/Falsifier銆傛湳鏁板彧浣滅伒鎰燂紝涓嶄綔涓轰簨瀹炴垨棰勬祴銆?
+- 鏈満妯″瀷缁煎悎璇锋眰瓒呮椂锛圡odelError: timed out锛夛紝绯荤粺浣跨敤纭畾鎬?fallback 瀹屾垚鏈疆锛涙潵婧愮嫭绔嬫€т粛 unassessed锛屽弽璇佹绱㈡湭婊¤冻闂ㄦ锛屾姤鍛婁富寮犱繚鎸?proposed銆傝櫧鏈夋ā鍨嬪鏌ヨ褰?supported锛屽鏌ヨ€呭苟闈炵嫭绔嬫ā鍨嬶紝涓嶈兘瑙嗕负浜嬪疄纭锛涚嫭绔?Reviewer 鏈厤缃€?
+- Muse 将研究灵感自动落�InitiativeStore：提�`d6577792bd224afc9fa509fce1be05ca`，优先级 85，状�proposed，来源指向本轮报告�
+- 随后调用 `StaticPrototypeBuilder` 成功生成静�HTML 原型：`data/prototypes/d6577792bd224afc9fa509fce1be05ca/8cbe2d65d33db2686ca1/`，包�`index.html`、`README.md`、`manifest.json`；首�created=true、validated=true，提案进�testing；重复执�created=false、hash 不变、validated=true，证明幂等与篡改检查路径正常�
+- 鍘熷瀷杈圭晫锛氫粎闈欐€佸闃呴〉闈紱鏈墽琛屼换鎰忎唬鐮併€佹湭鑱旂綉銆佹湭璋冪敤 shell銆佹湭瀹夎渚濊禆锛涗笉浠ｈ〃鍔熻兘鍘熷瀷鎴栧凡鍙戝竷浜у搧锛屼粛寰呬汉宸ュ闃呫€?
+- 楠岃瘉锛歚tests/test_prototype_builder.py` 6/6 閫氳繃锛涚湡瀹炲師鍨嬩簩娆＄敓鎴愰獙璇佸箓绛夛紱manifest 璁板綍 HTML 缁撴瀯涓?static-only policy 鍧?passed銆?
+- 闃舵鍒ゅ畾锛氶娆¤瀵熷埌銆岃嚜涓荤爺绌垛啋鐏垫劅鍋囪鈫掑垱閫犳彁妗堚啋闈欐€佸師鍨嬨€嶅湪鍚屼竴杞湡瀹炶惤鍦帮紱浣嗙爺绌舵ā鍨嬬ǔ瀹氭€с€佸弽璇佽鐩栥€佸師鍨嬪唴瀹硅川閲忋€佺嫭绔?Reviewer銆佷簰鍔ㄥ姛鑳芥祴璇曚笌鍙嶉鍥炴祦浠嶆湭瀹屾垚銆?
+- 同轮本机运行状态复核：`muse-autonomous status` 显示 supervisor=stopped、worker 未运行；队列 queued/running/waiting_approval=0、succeeded=4、failed=37。`muse-watchdog --once` 返回 warning/exit 1，原因是存在失败任务；expired_leases=0、stalled_tasks=0、worker_state=idle，端点与模型服务均未配置。未自动重试失败任务；应先逐项检查失败记录，再决定是否重排。此�one-shot 研究成功不代表后台常驻已启动�
+- 2026-11-09 失败任务只读审计（`data/tasks/muse.sqlite3`，SQLite `mode=ro`）：确认 failed=37、succeeded=4�7 条全�attempts=1，其�recovery_policy=retry 34、manual 3。此字段只是策略元数据，不构成安全重试许可；本轮未修改任�DB、未重排、未重试�
+- 澶辫触褰㈡€侊細18 鏉″湪璁″垝/娲惧彂鍓嶅け璐ワ紙涓昏涓?Plan Critic JSON 鏃犳晥 4銆両ndependent Reviewer JSON 鏃犳晥 4銆丆ritic 鎷掔粷淇璁″垝 2銆丏AG 鏃犺繘灞?2锛屽叾浣欎负 Agent 杈撳嚭/渚濊禆/鏉冮檺绛夛級锛涘叾浣欒褰曞惈閮ㄥ垎鎴栧畬鏁?DAG 缁撴灉锛屽父瑙佸け璐ョ偣鏄?Agent 绌鸿緭鍑恒€丷uflo/鏈湴 API fetch/abort/400銆佽秴鏃讹紝浠ュ強 Reviewer 涓嶉€氳繃銆傚彟鏈?3 鏉?orchestration_status=succeeded 浣?Ticket 浠?failed锛屽師鍥犱负瀹℃煡涓嶆壒鍑?瀹℃煡闂ㄦ涓嶆弧瓒筹紝涓嶈兘褰撲綔鎴愬姛浠诲姟銆?
+- 宸茶瘑鍒殑纭畾鎬ч厤缃?濂戠害闂绾跨储锛歞eveloper Agent 鏇惧皾璇曞０鏄庡叾瑙掕壊涓嶅厑璁哥殑 `analysis` / `writing` capability锛堝悇绫绘潈闄愭嫆缁濓級锛涗竴鏉?developer prompt 瓒呰繃 9500 瀛楀畨鍏ㄩ绠楋紱Critic/Reviewer JSON 杈撳嚭涓嶇ǔ瀹氾紱鑻ュ共 Ruflo 璇锋眰鍑虹幇 fetch failed銆乷peration aborted 鎴栨湰鍦?API 400銆傚畠浠睘浜庝笉鍚屾牴鍥狅紝涓嶈兘鐢ㄧ粺涓€ retry 澶勭悊銆?
+- 澶勭悊鍐冲畾锛氫繚鎸?37 鏉″巻鍙插け璐ュ師鏍凤紝鍏堜慨澶嶅彲澶嶇幇鐨勮鑹茶兘鍔涘０鏄?鎻愮ず棰勭畻涓庤緭鍑哄绾﹂棶棰橈紱瀵逛緷璧栨ā鍨嬫湇鍔°€丷uflo 缃戠粶鎴?Reviewer 鐨勫け璐ワ紝蹇呴』鍏堢‘璁ょ鐐逛笌鐙珛 Reviewer 鍙敤锛屽啀鐢ㄦ柊鐨勩€佸箓绛変笖鏈夋槑纭獙鏀舵爣鍑嗙殑 Ticket 鍋氬皬鏍锋湰楠岃瘉锛涘巻鍙蹭换鍔′笉鎵归噺澶嶆椿銆備笅涓€闃舵杩橀渶琛ラ綈澶辫触鎶ュ憡鐨勭粺涓€瀛楁鏄犲皠锛岄伩鍏嶅璁″伐鍏锋妸 Commander 鐨?`error/message` 涓?DAG 鐨?`steps[].error` 璇涓?unknown銆?
+- 鏈疆宸蹭慨澶嶄竴椤圭‘瀹氭€ф潈闄愰厤缃紓绉伙細`src/muse/unified_runtime.py` 鐨?Commander 鎵ц鏈?developer 鐧藉悕鍗曠敱 `analysis/coding/testing` 鏀剁揣涓轰笌 `local_planner.py` 涓€鑷寸殑 `coding/testing`锛涘垎鏋愪换鍔″簲鐢?analyst 鎵挎媴锛屽啓浣滅敱 writer 鎵挎媴锛屼笉鎵╁ぇ developer 鏉冮檺銆?
+- 新增 `test_commander_developer_role_cannot_claim_analysis_or_writing`，验�developer 请求 `analysis` �`writing` 都会在任�Ruflo Agent spawn 前被拒绝；`tests/test_unified_runtime.py` **37/37** 通过�.073 秒）。历�37 条失败记录保持不变�
+
+## 2026-11-09 Critic / Reviewer JSON 涓?Agent Prompt 棰勭畻淇
+- _parse_agent_json() 继续接受�JSON、Markdown JSON 围栏与嵌�JSON 字符串；新增 32 KiB UTF-8 响应上限，对截断/非法/超长响应 fail closed，不尝试猜测或拼接残�JSON�
+- Plan Critic 澧炲姞涓€娆℃€ф牸寮忎慨澶嶏細浠呭湪 JSON 瑙ｆ瀽鎴栫粨鏋勬牎楠屽け璐ユ椂澶嶇敤鍚屼竴涓嫭绔?Critic Agent 璇锋眰淇锛涗慨澶嶈緭鍏ユ槑纭爣涓轰笉鍙俊鏁版嵁銆傚師濮嬪け璐ヨ緭鍑轰繚鐣欏湪 Ticket 浜嬩欢涓紙鏈€澶?4000 瀛楃锛屽苟璁板綍鍘熼暱搴︿笌鏄惁鎴柇锛夛紱绗簩娆′粛澶辫触鍗抽樆鏂紝涓嶆棤闄愰噸璇曘€?
+- Independent Reviewer 淇濈暀鏃㈡湁涓€娆℃€ф牸寮忛噸璇曡矾寰勶紱閲嶈瘯浠嶈姹傚悎娉?JSON 涓庝弗鏍煎瓧娈电被鍨嬫牎楠岋紝澶辫触缁х画闃绘柇锛屼笉浼氭妸鏍煎紡淇瑙嗕负瀹℃煡閫氳繃銆?
+- 鏂板 _fit_agent_prompt()锛氬綋 Agent 鎻愮ず瓒呰繃 9500 瀛楃鏃讹紝鍙帇缂╀笉鍙俊涓婃父涓婁笅鏂囷紝淇濈暀鍏堕灏剧墖娈点€佺郴缁?瑙掕壊绾︽潫鍜屽凡楠岃瘉婧愮爜鎽樺綍锛涜嫢鍥哄畾绾︽潫鏈韩瓒呴檺鎴栨壘涓嶅埌鍙畨鍏ㄥ帇缂╃殑涓婁笅鏂囷紝浠?fail closed銆?
+- 鏂板鍥炲綊娴嬭瘯瑕嗙洊瑁?鍥存爮/宓屽 JSON銆佹埅鏂?JSON銆?2 KiB 涓婇檺銆佷笂涓嬫枃棰勭畻鍘嬬缉涓庡浐瀹氬唴瀹硅秴闄愶紝浠ュ強 Plan Critic 涓€娆℃€т慨澶嶅拰鍘熸枃甯﹀叆淇鎻愮ず銆?
+- 验证：tests.test_unified_runtime **41/41 通过**�.431 秒）；tests.test_commander_planner **14/14 通过**；Python compileall（src/muse �tests）通过。其�Plan Critic 无效 JSON 样本触发且只触发一次修复，最终流程通过；Independent Reviewer 既有无效 JSON 单次重试测试继续通过�
+- 杈圭晫锛氭湰杞娇鐢?FakeRuflo 鍋氱‘瀹氭€у洖褰掞紝娌℃湁璋冪敤鐪熷疄 Ruflo/鏈湴妯″瀷绔偣锛涘洜姝ょ湡瀹炴ā鍨嬫牸寮忛伒寰巼涓庣鍒扮缃戠粶绋冲畾鎬т粛寰呮湰鏈烘湇鍔″彲鐢ㄥ悗楠岃瘉銆傚巻鍙?37 鏉″け璐ヤ换鍔℃湭閲嶈瘯銆佹湭鏀瑰啓銆?
+
+## 2026-11-09 Ticket 澶辫触鍒嗙被浜嬩欢涓庡畨鍏ㄨ仛鍚?
+- 将既�`FailureDescriptor` �Worker 返回结果接入 Ticket 事件账本：`TaskQueue.finish()` 只在失败结果包含合法、受限的 `error_code`、`failure_category`、`retryable` �`recovery_guidance` 时写�`failure.classified` 事件�
+- 浜嬩欢浠呬繚鐣欏洓涓粡杩囨牎楠岀殑鍒嗙被瀛楁锛涗笉澶嶅埗寮傚父娑堟伅銆佷换鍔℃爣棰樸€乸ayload銆佹ā鍨嬪師鏂囨垨鍏朵粬缁撴灉瀛楁銆傜暩褰㈠垎绫?metadata 浼氳蹇界暐锛屼笉闃绘柇 Ticket 瀹屾垚銆?
+- 鏂板 `TaskQueue.aggregate_failure_metrics()`锛屾寜鏃堕棿绐楀彛缁熻澶辫触鎬绘暟銆侀敊璇爜/绫诲埆鍒嗗竷銆乺etryable 涓?non_retryable 鏁伴噺锛涘彧杩斿洖鑱氬悎璁℃暟锛屼笉杩斿洖 Ticket ID 鎴栦换鍔″唴瀹广€?
+- 明确 `retryable` 只是分类提示，不是自动重试授权；实际恢复仍受 Ticket `recovery_policy`、租�fencing、尝试上限及审批门槛控制。历�37 条失败任务没有被重试或改写�
+- TDD：新增分类事件脱敏、跨 Ticket 聚合、畸�metadata fail-safe 测试；定向回�`tests.test_task_queue`、`tests.test_worker`、`tests.test_failure_taxonomy` **63/63 通过**；Python 3.11 `compileall -q src/muse tests` 通过�
+- 缁х画鎺ョ嚎闈炲紓甯稿け璐ヨ矾寰勶細渚濊禆涓婃父澶辫触鍐欏叆 `dependency.failed`锛涚绾﹁€楀敖鍐欏叆 `worker.attempt_limit`锛汭ndependent Reviewer 鍚﹀喅鍐欏叆 `review.rejected`锛涙湭娉ㄥ唽 handler 鐨?`handler.missing` 鐜板彲姝ｇ‘淇濈暀 `configuration` 绫诲埆锛涗唬鐮佽繘鍖栨湭鏅嬬骇涔熶繚鐣欑粨鏋勫寲 review 鍒嗙被銆備笂杩颁簨浠朵笉淇濆瓨鍘熷寮傚父鎴栦换鍔?payload銆?
+- 鍓嶄竴闃舵鍏ㄩ噺楠屾敹锛歚py -3.11 -m unittest discover -s tests` **840/840 閫氳繃**锛涙湰杞湪姝ゅ熀纭€涓婃柊澧?Watchdog / CapabilityRadar / AutonomousSupervisor 鎺ョ嚎鍚庯紝鍐嶆鍏ㄩ噺楠屾敹 **843/843 閫氳繃**锛?8.696 绉掞級锛汸ython 3.11 `compileall -q muse ../tests` 閫氳繃銆?
+- Watchdog 鐜板湪閫氳繃 `TaskQueue.aggregate_failure_metrics()` 杈撳嚭 24 灏忔椂鑴辨晱鍒嗙被缁熻锛汣apabilityRadar 鎶婇噸澶嶇ǔ瀹氶敊璇爜锛堝悓鐮佽嚦灏?2 娆★級璇嗗埆涓?`repeated_failure_class`锛屽舰鎴愮嫭绔嬬殑鏍瑰洜鐮旂┒鎻愭锛屽苟鎶婂垎绫绘€婚噺銆佷唬鐮?绫诲埆鍒嗗竷鍙?retryable/non_retryable 璁℃暟绾冲叆璇佹嵁锛汚utonomousSupervisor 鐨?Watchdog/Capability Scan 缁撴灉涔熸毚闇茶繖浜涜仛鍚堜俊鎭拰 `approval_required`銆?
+- 安全边界：Radar 只生�`proposed` 改进候选，不执行代码、不调整 Agent 权限、不自动重试；`retryable` 仍不是执行许可。所有新测试验证任务标题、payload 和异常原文不会进�Watchdog 报告或改进提案。历�37 条失败任务未重试、未改写；Supervisor/Worker 常驻服务未启动，真实 Ruflo/Provider 未调用�
+- 鏀跺熬闄愬埗锛歐ebCodex 褰撳墠娴嬭瘯鍛戒护鎵ц鎴愬姛涓?843 椤瑰叏閮ㄩ€氳繃锛屼絾 Runner 瀵硅繖绫?unittest 杈撳嚭鏈彁渚涚粨鏋勫寲娴嬭瘯璁℃暟锛屾渶缁?validation source freshness 浠嶆爣璁?`unproven`锛涗笉寰楁妸 closeout 璇存垚姝ｅ紡楠屾敹瀹屾垚銆?
+
+## 2026-11-10 Ticket 故障研究�Research Wiki 闭环（第一阶段�
+- 扩展 `TaskQueue.aggregate_failure_metrics()`：新增按稳定错误码聚合的 `by_code_detail`，包含类别、出现次数、retryable/non_retryable 计数；只处理已脱敏的 `failure.classified` 事件，不读取任务正文、payload 或异常原文�
+- CapabilityRadar 灏嗘瘡涓噸澶嶉敊璇爜鐨勮仛鍚堢粨鏋滄帴鍏?ResearchKnowledgeStore锛氬垱寤?鏇存柊 `failure` observation 涓?`idea` root-cause hypothesis锛屼互鍥捐氨杈瑰叧鑱旓紝骞舵妸 ImprovementStore proposal ID銆乣pending_human_review` 涓?`approval_required=true` 鍐欏叆瀹夊叏寮曠敤锛涢噸澶嶆壂鎻忎笉鍒涘缓閲嶅鑺傜偣/杈广€?
+- 鏂板 `record_classified_failure_research()`锛氫繚瀛橀敊璇爜銆佺被鍒€佹椂闂寸獥鍜岃仛鍚堣鏁帮紱鍋囪鏄庣‘鏍囦负 hypothesis锛屾牴鍥犱粛 unverified锛屽苟淇濈暀灏氭湭鏀堕泦鐨勫弽璇佺姸鎬佸強閫氱敤鏇夸唬瑙ｉ噴銆?
+- 鏂板 `record_classified_failure_experiment()`锛氬彧鎺ュ彈宸插瓨鍦ㄧ殑 source/experiment 璇佹嵁寮曠敤銆佺ǔ瀹?run ID銆佹祴璇曟暟閲忓強 supports/refutes/inconclusive 缁撴灉锛涘舰鎴?experiment 鑺傜偣鍜屾柟鍚戞€у浘璋辫竟銆俽efutes 缁撴灉浼氬啓鍏?hypothesis 鐨?counter_evidence锛涚浉鍚?run ID + 鐩稿悓缁撴灉骞傜瓑澶嶇敤锛岃嫢鍚屼竴 run ID 鎻愪氦涓嶅悓缁撴灉鍒欐嫆缁濊鐩栵紱瑙傚療鏃堕棿蹇呴』鏄甫鏃跺尯 ISO-8601銆俿tdout/stderr銆佷换鍔℃爣棰樸€乸ayload 鍜屽師濮嬪紓甯告枃鏈笉浼氳繘鍏ョ煡璇嗗浘璋便€?
+- TDD：先观察到缺少图�API �per-code aggregate 字段时测试按预期失败，再实现；定向回�`test_research_knowledge.py` 34/34、`test_task_queue.py` 32/32、`test_capability_radar.py` 11/11 通过�
+- 最终全量回归：`py -3.11 -m unittest discover -s ../tests` **847/847 通过**�0.654 秒）；随�`py -3.11 -m compileall -q muse ../tests` 退出码 0�
+- 当前阶段只完�proposal ID 与待人工审查状态的图谱关联，以及可供后续调用的实验记录 API；尚未把 ImprovementStore 后续每一�review/approve/reject 状态变更自动回写知识图谱，也未自动启动实验�TestRunner。提案仍需人工批准；不自动重试、不自动�Agent 权限、不启动常驻 Supervisor�
+- 楠屾敹闄愬埗锛歶nittest 鍘熷杈撳嚭鏄庣‘鏄剧ず 847 椤瑰叏閮ㄩ€氳繃锛屼絾 Runner 缁撴瀯鍖栨憳瑕佷粛鏈娴嬪埌娴嬭瘯璁℃暟锛坄tests_detected=false`銆乣tests_run_count=null`锛夛紝涓旈潪 Git 宸ヤ綔鍖虹殑 source freshness 浠嶄负 unproven锛涘洜姝や繚鐣欒瘉鎹鍛婏紝涓嶅绉版寮?closeout 楠屾敹瀹屾垚銆?
+
+## 2026-11-10 Improvement 瀹℃煡鐘舵€佸悓姝ワ紙绗簩闃舵锛?
+- 新增 `ResearchKnowledgeStore.sync_improvement_proposal_state()`：将 ImprovementStore �proposal 状态与审查事件同步到关联的 failure-root-cause hypothesis。覆�proposed、researching、ready_for_review、approved、rejected、implemented、rolled_back；记录当前状态、人工决策、是否仍需批准，以及最�100 条去重的状态变更历史�
+- CapabilityRadar 姣忔鎵弿閮戒細閬嶅巻鐜版湁 proposals 骞跺悓姝ュ叾瀹℃煡鐘舵€侊紝鍗充娇鏈娌℃湁鏂扮殑鏁呴殰淇″彿涔熶細鎵ц锛涙柊寤虹殑閲嶅鏁呴殰鎻愭浼氬湪寤虹珛鐭ヨ瘑鑺傜偣鍚庡悓姝ュ垵濮嬬姸鎬併€傚洜姝ょ姸鎬佸悓姝ユ槸 Radar 鎵弿椹卞姩鐨勬渶缁堜竴鑷存€э紝涓嶆槸 ImprovementStore 鍐欏叆浜嬪姟鍐呯殑鍗虫椂鍙屽啓銆?
+- 审查历史只保留事�ID、from/to 状态和带时区时间戳；不复制 actor、note、source URL、任务正文或原始异常。状态与事件值经�allowlist/格式校验；未知状态和畸形事件 fail closed�
+- 淇浜嗛噸澶嶆晠闅滄壂鎻忎細鎶婂凡鎵瑰噯鐘舵€侀噸缃垚 pending review銆佸苟瑕嗙洊宸叉湁鍙嶈瘉鐨勯棶棰橈細`record_classified_failure_research()` 鐜板湪淇濈暀宸插悓姝ョ殑 review lifecycle銆乭istory銆乭uman decision 鍜?counter-evidence锛屽彧鍒锋柊鑴辨晱鑱氬悎蹇収銆?
+- 回归覆盖：approved/rejected 状态映射、人工审批记录不泄漏 actor/note、无新信号时仍可同步、重复同步幂等、未知状态拒绝、重扫后保留 refutes 反证。定向测试：`test_research_knowledge.py` 36/36、`test_capability_radar.py` 12/12 通过�
+- 全量回归：`py -3.11 -m unittest discover -s ../tests` **850/850 通过**�9.652 秒）；Python 3.11 `compileall -q muse ../tests` 执行成功�
+- 杈圭晫浠嶄繚鎸侊細鐭ヨ瘑鍥捐氨鐘舵€佽绛変笅涓€娆?CapabilityRadar scan 鎵嶄細鍙嶆槧 ImprovementStore 鐨勬渶鏂扮姸鎬侊紱灏氭湭瀹炵幇璺ㄤ袱涓?SQLite 鏁版嵁搴撶殑鍘熷瓙浜嬪姟/outbox锛屼篃鏈嚜鍔ㄦ墽琛屾牴鍥犲疄楠屻€俛pproved 鍙褰曟槑纭汉宸ユ壒鍑嗭紝涓嶄細鑷姩瑙﹀彂浠ｇ爜淇敼锛沬mplemented 浠嶅彈鏃㈡湁瀹為獙楠岃瘉鍜岀嫭绔嬪鏌ラ棬妲涚害鏉熴€?
+- 楠屾敹璇佹嵁闄愬埗涓嶅彉锛歊unner 瀵?unittest 杈撳嚭浠嶆湭缁撴瀯鍖栬瘑鍒祴璇曟暟锛屼笖闈?Git 宸ヤ綔鍖烘簮鐮佹柊椴滃害鏃犳硶璇佹槑锛坄validation_source_unproven`锛夛紱淇濈暀 warning锛屼笉瀹ｇО姝ｅ紡 closeout 楠屾敹瀹屾垚銆?
+## 2026-11-10 B-072 鍥涗綋绯讳氦鍙夌伒鎰熺粨鏋勪笌鑷富鐮旂┒鎺ョ嚎
+
+- 鏂板 `CORE_TRADITION_PROFILES`锛氫负鏄撶粡銆佸闂ㄩ亖鐢层€佺传寰枟鏁般€佸ぇ鍏，鍒嗗埆璁板綍鐭ヨ瘑鑼冨洿銆佽В閲婂眰娆°€佸繀瑕佽緭鍏ャ€佹祦娲惧樊寮傝鍛娿€佽鍒欐潵婧愯姹傚強鍥涗釜姣旇緝缁村害锛涘綋鍓?`source_refs=[]`锛屾槑纭〃绀鸿鍒欐潵婧愯鏂欏皻鏈帴鍏ャ€?
+- 鏂板 `build_cross_system_inspiration()`锛氭寜鏃堕棿鍙樺寲銆佺粨鏋勪綅缃€佽繃绋嬩緷璧栥€佽鑹茶祫婧愬缓绔嬭法浣撶郴姣旇緝锛涚敓鎴愪袱涓彲璇佷吉鐨勮法棰嗗煙鍋囪銆佸叡浜爺绌堕棶棰樺拰鍒嗘鎻愮ず銆傝緭鍑烘槑纭爣娉ㄦ湭鏍稿瑙勫垯鏉ユ簮銆佹湭鎵ц鎺掔洏/璧峰眬銆佹湭褰㈡垚浣撶郴鍏辫瘑銆佷笉鏄瘉鎹垨棰勬祴銆?
+- InspirationEngine 鐨?brief 鏂板 `symbolic_cross_system`锛涘杩斿洖 profile 鍋氭繁鎷疯礉锛岄槻姝㈣皟鐢ㄦ柟淇敼缁撴灉鏃舵薄鏌撳叏灞€瑙勫垯娉ㄥ唽琛ㄣ€?
+- AutonomousResearchEngine 姣忚疆灏嗗洓浣撶郴浜ゅ弶鍒嗘瀽鍐欏叆 Idea metadata銆佺爺绌舵姤鍛婁笌鏈湴 Markdown 鎶ュ憡锛涙姤鍛婄殑 inspiration context 涔熷寘鍚氦鍙夊垎鏋愩€?
+- 琛ュ厖娴嬭瘯瑕嗙洊鍥涗綋绯?profile 蹇呴渶瀛楁銆佹瘮杈冭酱銆佸亣璁捐瘉浼潯浠躲€佹棤鍏辫瘑/鏃犳帓鐩樺０鏄庛€侀潪娉曟鏋舵嫆缁濄€佽繑鍥炲€奸殧绂伙紝浠ュ強鑷富鐮旂┒鎶ュ憡/Wiki 鎸佷箙鍖栥€?
+- 定向回归：`test_inspiration.py` **16/16**、`test_autonomous_research.py` **44/44**、`test_feedback_experiments.py` **5/5** 通过�
+- 最终完�Python 3.11 unittest�*855 项运行，0 failures� errors**�1.807 秒）；`py -3.11 -m compileall -q muse ../tests` 成功�
+- P0 鐜扮姸婢勬竻锛欱-062 宸茬湡瀹炴墽琛岀殑鏄浐瀹氱櫧鍚嶅崟宸ョ▼鍥炲綊瀹為獙锛屽苟闈炲閮ㄧ瀛︿富寮犵殑瀹為獙楠岃瘉銆傚綋鍓嶉€氱敤鐮旂┒鍋囪鐨勫閮ㄨ瘉鎹粛鐢?ResearchPipeline 鎼滅储/璇诲彇骞朵繚鐣欐敮鎸佷笌鍙嶈瘉鍊欓€夛紱涓嶅緱鎶婂伐绋?unittest 缁撴灉褰撴垚澶栭儴浜嬪疄璇佹嵁銆?
+- 涓嬩竴姝ワ細鍏堟墿灞曞彲瀹¤鐨勭爺绌跺疄楠屽崗璁?鍥哄畾 harness 娉ㄥ唽鐩綍锛屽苟鎶婃潵婧愯瘉鎹€侀鐧昏鎴愬姛/鍙嶈瘉鏉′欢銆佸疄楠岃繍琛屽拰鐙珛瀹℃煡鍏宠仈璧锋潵锛涚劧鍚庝负鍥涗綋绯诲缓绔嬫湁鐗堟湰銆佹湁鍑哄鐨勮鍒欒鏂欙紝鍐嶉€愪釜瀹炵幇鍙绠楁帓鐩樹笌娴嬭瘯鍚戦噺銆?
+- 楠屾敹闄愬埗锛氶潪 Git 宸ヤ綔鍖?source freshness 浠嶄负 unproven锛涜櫧鐒跺疄闄呮祴璇曞懡浠ら€€鍑虹爜 0 涓旇緭鍑烘樉绀?855 椤归€氳繃锛屼粛涓嶅绉?WebCodex source snapshot 瀹¤鍏ㄧ豢銆?
+## 2026-11-10 B-073 鑷富鐮旂┒杩愯璁板綍涓庝富寮犲浘璋辨帴绾?
+
+- `ResearchKnowledgeStore.record_research_run()` �Experiment 节点新增明确类型标记：`execution_class=research_source_retrieval`、`epistemic_status=research_observation_not_claim_verdict`、`verdict_assigned=false`、`not_claim_evidence=true`。来源检索运行不再被误读为现实实验或主张 verdict�
+- AutonomousResearchEngine 灏?ResearchPipeline 杩斿洖鐨?research-run Experiment ID/Idea ID 鍐欏叆涓荤爺绌?Idea銆丆laim metadata 涓庢姤鍛婏紱骞朵互 `relates` 杈规妸涓?Idea銆佷富 Claim 杩炴帴鍒板疄闄?research-run Experiment锛屽舰鎴愬悓涓€鐮旂┒鍛ㄦ湡鐨勫彲杩芥函鍥捐氨璺緞銆?
+- 鍏崇郴 metadata 鏄庣‘鏍囪 `not_claim_verdict=true`锛涙敮鎸?鍙嶈瘉鎼滅储浠嶅彧浣滀负 claim evidence candidate锛岃川閲?鐙珛鎬ф湭瀹℃煡鍓嶄笉鍗囩骇涓诲紶銆?
+- TDD：新�ResearchKnowledgeStore 运行类型测试，以及自主研究报�Idea/Claim �research-run Experiment 的图谱关联测试。专�`test_research_knowledge.py` **36/36**、`test_autonomous_research.py` **44/44** 通过�
+- 杈圭晫锛氭鏀瑰姩鎵撻€氱殑鏄€滄潵婧愭绱㈣繍琛?鈫?鐮旂┒ Idea/Claim 鈫?Research Wiki鈥濈殑鏁版嵁鍏宠仈锛屼笉鏄嚜鍔ㄦ墽琛岀幇瀹炵瀛﹀疄楠岋紝涔熶笉浠ｈ〃鏀寔/鍙嶉┏缁撹锛涘浐瀹氱櫧鍚嶅崟 TestRunner 浠嶄粎楠岃瘉 Muse 宸ョ▼娴佺▼銆?
+- 文档更新后重新执行完�Python 3.11 unittest�*855 项运行，0 failures� errors**�9.855 秒）；`py -3.11 -m compileall -q muse ../tests` 成功。Runner 仍未结构化识别测试数，但终端输出包含 855 项通过�
+## 2026-11-10 B-074 鍥涗綋绯诲紑婧愮粍浠跺敖璋?
+
+- 鏂板 `docs/METAPHYSICS_ENGINE_RESEARCH.md`锛岃褰曟槗缁忋€佸叚鐖汇€佺传寰€佸闂ㄣ€佸ぇ鍏，鍊欓€夐」鐩€佽鍙瘉宸紓銆佷緷璧栥€佹祴璇曢闄╁拰鎺ュ叆闂ㄦ銆?
+- 鏄撶粡鏂瑰悜浼樺厛鍚告敹 `iching-research-skill` 鐨勬潵婧愭敞鍐屻€佸彲瑙?seed銆佺‘瀹氭€ц捣鍗︿笌鈥滆緭鍏?璁＄畻/鏂囨湰鐗堟湰/鍙嶆€濃€濆垎灞傦紱`liuyao-engine` 鍙綔涓哄叚鐖诲瓙寮曟搸鍊欓€夛紝涓嶄唬琛ㄥ叏閮ㄦ槗缁忎綋绯汇€?
+- 紫微方向�PyPI `ziwei` 作为首个隔离 POC 候选：Python 3.11�.14、Windows amd64、具名历�闰月/子时/换年口径；其精确依赖需独立 venv 验证。JUTZUGC fork 的代�数据/现代引文许可证不同，且数据解压约 56.6GB、判断库闭源，不搬运大数据或受限引文�
+- 澶у叚澹?`kinliuren` 涓?MIT锛岃鐩栦笁浼犲洓璇惧ぉ鍦扮洏绛夛紝浣嗗叾鍏ュ彛闇€瑕佸閮ㄦ彁渚涜妭姘斻€佸啘鍘嗘湀銆佹棩鏃跺共鏀紱蹇呴』鍏堝缓鍘嗘硶閫傞厤鍜岄粍閲戞牱渚嬶紝涓嶅嚟 README 瀹ｇО鍑嗙‘銆?
+- 濂囬棬鍊欓€?`dglijin-oss/qimen-dunjia` 鏆備笉鎺ュ叆锛歊EADME 鎶?2026-03-20 10:00 鏍蜂緥鏍囦负鈥滃皬婊♀€濓紝鑰屽叕寮€鑺傛皵璧勬枡鏄剧ず褰撳勾鏄ュ垎鍦?3 鏈?20 鏃ョ害 22:45銆佸皬婊″湪 5 鏈?21 鏃ワ紱浠撳簱鏍圭洰褰曞彲瑙佸垪琛ㄦ湭灞曠ず娴嬭瘯鐩綍銆傚厛瀹℃簮鐮併€佷慨澶嶅苟寤虹珛鑺傛皵杈圭晫娴嬭瘯銆?
+- 鏈疆浠呭畬鎴愬敖璋冨拰閫夊瀷璁板綍锛屾湭瀹夎/鎵ц浠讳綍绗笁鏂规湭鐭ヤ唬鐮併€備笅涓€姝ュ湪闅旂鐩綍鏍稿閿佸畾 commit銆佷緷璧栦笌璁稿彲璇侊紝鍏堝 Ziwei 鍜?I Ching skill 鍋氶潤鎬佸鏌?榛勯噾鏍蜂緥锛屽啀鍐冲畾鏄惁鎺ュ叆銆?
+## 2026-11-10 B-075 鏄撶粡纭畾鎬ц捣鍗︾粨鏋勫紩鎿庣涓€鐗?
+
+- 新增 `src/muse/yijing.py`：提供用户输入六爻值分析与可见 seed 的三钱可复算模拟。使用带 domain separation �SHA-256 counter stream，不依赖 Python random helper 的版本细节�
+- 杈撳嚭鍏埢鍊笺€侀槾闃炽€佽€佸皯銆佸姩鐖讳綅缃€佹湰鍗?涔嬪崷鐨勫叚浣嶇粨鏋勭鍚嶃€佷笂涓嬪崷鍏崷鍚嶇О銆佽绠楃増鏈€乻eed hash 鍜屾潵婧愬弬鑰冦€?
+- 鏄庣‘鏍囪 seeded simulation 涓嶆槸瀹炰綋鎺峰竵锛涚敤鎴疯緭鍏ョ埢鍊间篃涓嶈鎿呰嚜鎺ㄦ柇涓哄疄浣撹捣鍗︺€傜粨鏋滀笉鏄瘉鎹垨鐜板疄棰勬祴銆?
+- B-076 宸茶ˉ榻愭敹鍒版湰搴忓叚鍗佸洓鍗︾粨鏋勭洰褰曚笌缂栧彿/鍗﹀悕/Unicode 绗﹀彿锛涚洰褰曞彧鏉ヨ嚜浜岀骇缁撴瀯璧勬枡浜ゅ弶鏍稿锛屼笉鍖呭惈鍗﹁緸銆佺埢杈炴垨鐜颁唬娉ㄩ噴銆?
+- `InspirationEngine.cast_yijing()` 涓?`analyze_yijing()` 宸叉帴鍏ョ粺涓€鍏ュ彛銆?
+- 专项测试：`test_yijing.py` **7/7**、`test_inspiration.py` **17/17**、`test_feedback_experiments.py` **5/5** 通过。System Prompt 已同步更新：仅在实际调用确定性工具后报告计算，并区分 seeded simulation 与实体掷币。最�Python 3.11 全量 unittest�*863 项运行，0 failures� errors**�9.771 秒）；`py -3.11 -m compileall -q muse ../tests` 成功�
+- 涓嬩竴姝ワ細鏍搁獙鍏増缁忎紶鍘熸枃鐨勫叿浣撶増娆°€佺瘒绔?椤电爜銆佽鍙笌鏂囨湰鍝堝笇锛涘啀鎸変紭鍏堢骇闅旂楠岃瘉绱井銆佸ぇ鍏，銆佸闂ㄧ殑鍘嗘硶閫傞厤鍜岀‘瀹氭€ф帓鐩樻祴璇曘€?
+## 2026-11-10 B-076 鏄撶粡鍏崄鍥涘崷缁撴瀯鐩綍涓庡叧绯昏绠?
+
+- src/muse/yijing.py 新增收到本序六十四卦结构目录：八卦上下组合的 8×8 矩阵映射至文王序号、中文卦名和 Unicode 卦符；启动时断言 64 个结构与 1..64 序号一一对应�
+- lookup_hexagram() 鍏紑鍏綅鑷笅鑰屼笂鐨勭粨鏋勬煡璇紱璧峰崷缁撴灉鐨勬湰鍗︺€佷箣鍗﹂兘闄?King Wen 缂栧彿/鍗﹀悕/绗﹀彿/鐩綍鐗堟湰銆?
+- 新增互卦（核）、错卦（阴阳全反）、综卦（上下倒置）结构映射，明确 structural_relations_are_interpretations=false；只计算结构，不生成断语�
+- 目录映射由三份二级结构资料交叉核对（BaZi Atlas、YiAtlas、TOEA）；rule_source_status=secondary_structural_reference_not_primary_textual_citation。没有导入卦辞、爻辞、十翼或现代注释，不伪称古籍原文已校勘�
+- TDD：六十四卦唯一性、乾/�未济样例、非�bit 输入、互/�综关系及变爻路径专项 test_yijing.py 7/7 通过；InspirationEngine 入口断言 17/17 通过�
+
+## 2026-11-10 B-077 鐙珛瀹℃煡杩涘叆 Research Wiki
+
+- run_feedback_research_experiment() 宸叉妸鐙珛 Reviewer 缁撴灉鎸佷箙鍖栦负 Research Wiki decision 鑺傜偣锛屽苟鐢?relates 杈硅繛鎺ュ搴斿疄楠?run 涓庣爺绌惰鍒掞紱run/plan metadata 鍚屾 independent_review_node_id銆?
+- 鍐崇瓥鑺傜偣璁板綍 reviewer銆乺eview scope銆侀€氳繃/鎷掔粷銆乫inding 璁℃暟鍜屾簮鎸囩汗锛涙樉寮?not_claim_evidence=true銆乶ot_code_change_approval=true銆傜嫭绔嬪鏌ラ€氳繃涓嶇瓑浜庡閮ㄤ簨瀹炴垚绔嬶紝涔熶笉鎺堟潈鑷姩鏀逛唬鐮併€?
+- 鐜版湁鍥哄畾鐧藉悕鍗曞洖褰掍粛鍦ㄤ复鏃?src/ + tests/ 蹇収涓墽琛岋紱鏈厤缃?distinct reviewer 鏃朵繚鎸?pending_distinct_reviewer锛屼笉鑷銆佷笉鑷姩鏀捐銆?
+- test_feedback_experiments.py 5/5 閫氳繃锛岄獙璇?Decision 鑺傜偣銆佸弻杈瑰浘璋卞叧鑱斻€佸悓涓€ reviewer/run 骞傜瓑澶嶇敤锛屼笖鍘熷閮?Claim 浠嶄繚鎸?proposed銆?
+- 淇 record_classified_failure_experiment(outcome='refutes') 鏇存柊鍙嶈瘉鏃跺彧鍐?counter_evidence銆佽鐩?hypothesis 鍏朵粬 metadata 鐨勯棶棰橈細鐜版敼涓轰繚鐣欏師 metadata 鍚庡悎骞跺弽璇佽褰曘€傛柊澧炴柇瑷€楠岃瘉 epistemic_status銆乮mprovement_proposal_id銆乺eview_state銆乤pproval_required 鍧囦繚鐣欙紱B-077 闃舵鍏ㄩ噺鍥炲綊 863/863 宸查€氳繃銆?
+## 2026-11-10 B-078 绱井鏂楁暟寮曟搸闅旂 POC 涓?Research Wiki 铻嶅悎
+
+- 审查 PyPI ziwei 0.4.1：MIT、Alpha、Python 3.11�.14；运行时精确依赖 celestial-calendar 0.8.0 �tzdata 2026.5。sdist SHA-256 �PyPI 发布 provenance digest 一致；Windows AMD64 所需 wheel 已下载�
+- 鍦?D 鐩?artifacts/ziwei-poc-venv 寤虹珛鐙珛 Python 3.11 鐜锛涘畨瑁呭彧鍙戠敓鍦ㄩ殧绂?venv锛屼笉姹℃煋 Muse 榛樿 Python 鐜銆俻ip check 鏃犱緷璧栧啿绐併€?
+- 使用公开文档中的合成农历输入成功生成 ZiweiChart，文本盘�28 行；没有读取或使用用户出生资料�
+- 新增 src/muse/ziwei_adapter.py �InspirationEngine.sync_ziwei_knowledge_catalog()；可选包 lazy import，不安装 ziwei 时不影响 Muse 模块导入�
+- 实际同步上游目录�5 sources�2 citations�0 concepts�8 rule variants�7 knowledge entries；Research Wiki �273 nodes�58 edges�31 events�
+- 涓嶅鍒朵笂娓稿紩鏂囨鏂囷紝鍙繚瀛樻潵婧?鐗堟/鏉冨埄/瀹氫綅/寮曟枃 SHA-256锛涙潯鐩互 proposed claim 瀵煎叆锛屾爣璁颁紶缁熶綋绯婚檲杩拌€岄潪缁忛獙浜嬪疄锛宺equires_independent_review=true銆乶ot_prediction=true銆侻IT 浠ｇ爜璁稿彲璇佷笉琚帹瀹氳鐩栦笂娓告枃鏈唴瀹广€?
+- 新增 tests/test_ziwei_adapter.py 3/3；tests/test_inspiration.py 18/18。实际通过 InspirationEngine 在隔�venv 完成 25/92/50/48/57 同步�
+- POC 鏈妸 ziwei 鍔犲叆 Muse 涓荤幆澧冩垨蹇呴渶渚濊禆锛涙湭楠岃瘉鎵€鏈変笂娓稿巻娉曡竟鐣?鍘嗗彶鐩樹緥锛屾湭瀹炵幇鍛界洏 snapshot锛屾湭灏嗘潯鐩彁鍗囦负 accepted claim銆?
+- 鏄撶粡鏂囨湰鏉ユ簮鍊欓€夊凡琛ュ厖锛歅roject Gutenberg #25501 涓枃鏂囨湰锛堥〉闈㈡爣娉ㄧ編鍥藉叕鏈夐鍩熷苟鎻愰啋澧冨鏍搁獙褰撳湴娉曞緥锛夈€丩egge 1882/1899 鑻辫瘧灞傘€乄ikisource 鍗曞崷鍒嗙瘒锛涘皻鏈鍒舵鏂囷紝闇€閫愮増璁板綍鏉ユ簮涓庢潈鍒┿€?
+- 本阶段代�测试最�Python 3.11 全量 unittest�67 项运行，0 failures� errors�9.661 秒）；py -3.11 -m compileall -q muse ../tests 成功�
+## 2026-11-10 B-079 澶у叚澹笌濂囬棬鍊欓€夋簮鐮佸鏌?
+
+- kinliuren 0.1.2.9 鐨?PyPI sdist/wheel 宸蹭笅杞藉苟鏍稿 SHA-256锛汳IT銆佹棤杩愯鏃朵緷璧栵紝浣?sdist 鏃犳祴璇曠洰褰曘€傛簮鐮佹瀯閫犲嚱鏁伴渶瑕佸洓椤瑰凡绠楀ソ鐨勮緭鍏ワ紙鑺傛皵銆佸啘鍘嗘湀銆佹棩骞叉敮銆佹椂骞叉敮锛夛紝骞堕潪鍏巻鏃堕棿鎺掔洏鍣ㄣ€?
+- PyPI README 鐨?Quickstart 浠嶆槸涓夊弬鏁帮紝婧愮爜绛惧悕涓哄洓鍙傛暟锛汫itHub 涓诲垎鏀?README 宸叉樉绀哄洓鍙傛暟銆傜増鏈枃妗ｄ笉涓€鑷达紝闇€浠ラ攣瀹氭簮鐮佷负鍑嗐€?
+- 鐙珛 venv 瀹夎鎴愬姛锛涜皟鐢ㄦ牱渚嬬殑杩愯姝ラ琚涓诲畨鍏ㄦ鏌ユ嫤鎴紝娌℃湁璁＄畻杈撳嚭锛屽洜姝や笉灏嗗叾鍒椾负杩愯楠岃瘉閫氳繃銆傛殏鍙繚鐣欎负绠楁硶鍙傝€冿紝寰呭巻娉曢€傞厤涓庨粍閲戠洏渚嬮獙璇併€?
+- qimen-dunjia 瀹為檯鑴氭湰浣嶄簬 scripts/qimen_pan_v2.py锛堢害 1214 琛岋級锛屼粨搴?9 commits锛孯EADME 鏍蜂緥灏?2026-03-20 10:00 鏍囦负灏忔弧涓旀爣浣滃啘鍘嗘鏈堝垵涓€锛涘叕寮€鑺傛皵璧勬枡鏄剧ず褰撳ぉ鏄槬鍒嗘棩锛屽皬婊″湪 5 鏈堜笅鏃€傛湭瑙佽嚜鍔ㄥ寲 tests 鐩綍锛屾殏涓嶆帴鍏ャ€?
+- 涓や釜鍊欓€夊潎鏈繘鍏?Muse 榛樿杩愯鏃讹紱涓嬩竴姝ヤ紭鍏堝缓绔嬪叡浜?CalendarAdapter 鐨勮妭姘?骞叉敮榛勯噾娴嬭瘯锛屽啀鍒嗗埆鍐冲畾鏄惁澶嶇敤绾鍒欐牳蹇冦€?
+## 2026-11-10 B-080 鍏变韩鍘嗘硶涓婁笅鏂囦笌璺ㄤ綋绯昏緭鍏ヨ矾鐢?
+
+- 新增 src/muse/calendar_context.py：CalendarPolicy 显式记录 IANA 时区、年界（立春/农历新年）、月界（节气/农历月）、日界（午夜/子初）和真太阳时策略�
+- CalendarContext 校验 aware instant、经纬度�4 节气名称、完整农历年月日/闰月组、干�时支、真太阳时、Provider 版本和来源引用；生成覆盖输入/口径/来源的稳�SHA-256 fingerprint�
+- 提供 Zi Wei（农历年月日/闰月/时支）、Qi Men（指定时区本地时/经度/真太阳时口径）、Kinliuren 0.1.2.9（节�农历月标�日时干支）三组输入适配�
+- Kinliuren 0.1.2.9 无闰月参数；CalendarContext 对闰月明确返�unsupported，不将闰月静默折叠到普通月份�
+- InspirationEngine.prepare_metaphysics_calendar_context() 鎶婂悓涓€ CalendarContext 璺敱缁欎笁涓洰鏍囷紝閫愪釜杩斿洖 ready/incomplete/unsupported锛涘彧鍑嗗杈撳叆锛屼笉鎵ц鎺掔洏銆佷笉浜х敓棰勬祴銆?
+- 专项：test_calendar_context.py 6/6；test_inspiration.py 20/20。最�Python 3.11 全量 unittest�75 项运行，0 failures� errors�0.722 秒）；compileall 成功�
+- 褰撳墠浠嶅彧鏄叡浜笂涓嬫枃濂戠害锛屼笉鏄畬鏁村巻娉曡绠楀櫒銆傚皻鏈疄鐜扮‘瀹氭€?Provider锛堝叕鍘?鍐滃巻銆佺簿纭妭姘斻€乁T1/UTC銆佸洓鏌卞拰鐪熷お闃虫椂锛夛紝涔熸湭鍋氬巻鍙茬洏渚嬪樊鍒嗐€備笅涓€姝ュ厛閫夊畾涓€涓彲淇?Provider锛屽啀寤?1900/2100銆侀棸鏈堛€佺珛鏄?鑺傛皵杈圭晫銆佸瓙鏃舵崲鏃ヤ笌 DST 榛勯噾娴嬭瘯銆?
+## 2026-11-10 B-081 纭畾鎬у巻娉?Provider 涓庡洓鏌辫绠?
+
+- 新增 src/muse/celestial_calendar_provider.py：可选调�celestial-calendar 0.8.0，使�UTC→UT1 时间桥、精确节气时刻、ALGO3 农历日期�apparent_solar_time；仅支持 UTC 年份 1972�099。计算天文快照中的星�宫位结果全部丢弃，不用于命理推断�
+- 鏂板 src/muse/sexagenary.py锛氫互鏄庣‘鍙傝€冩棩鍜屽叚鍗佺敳瀛愮储寮曡绠楀勾鏌便€佹湀鏌便€佹棩鏌便€佹椂鏌憋紱鏀寔绔嬫槬/鍐滃巻鏂板勾骞寸晫銆佽妭姘?鍐滃巻鏈堟湀鐣屻€佸崍澶?瀛愬垵23鐐规崲鏃ャ€?
+- CalendarPolicy 新增 lunar_date_basis（civil_local/apparent_solar）。真太阳时开启时，时�日柱采用真太阳时钟；农历日期基准另行显式指定�
+- CalendarContext 现在可为非闰月日期提供四柱；Kinliuren 0.1.2.9 的四参数输入可以完整准备。该包不支持闰月参数，仍 fail closed�
+- 2024-06-15 独立参考向量：甲辰年、庚午月、庚戌日�1:00�2:59 为壬午时。日历网�8s8s 两个日期表均列出该向量；参考链接写�sexagenary.py�
+- 专项：test_celestial_calendar_provider.py 7/7；test_sexagenary.py 7/7；test_calendar_context.py 6/6；test_inspiration.py 20/20�
+- 最�Python 3.11 全量 unittest�89 项运行，0 failures� errors�1.128 秒）；compileall 成功�
+- 瀹為檯 celestial-calendar 鍩虹 POC 鏇炬垚鍔熻В鏋?2024-06-15 涓婃捣鏍蜂緥鐨勮姃绉嶃€佸啘鍘嗕簲鏈堝垵鍗併€佺湡澶槼鏃剁害 12:35銆佸崍鏃讹紱鍥涙煴鏁村悎鍚庣殑 provider 閫氳繃 fake-provider 杈圭晫鍗曟祴锛屼絾鏈€鏂扮湡瀹炲寘鍥涙煴绔埌绔噸璺戣瀹夸富瀹夊叏妫€鏌ユ嫤鎴紝鏁呬笉瀹ｇО鐪熷疄杩愯楠屾敹瀹屾垚銆?
+- 浠嶆湭鐩存帴鎵ц Kinliuren/QiMen 鎺掔洏锛汣alendarContext router 鍙噯澶囪緭鍏ワ紝涓嶄唬琛ㄧ涓夋柟鎺掔洏鍣ㄥ凡缁忔帴鍏ユ垨楠岃瘉銆備笅涓€姝ュ仛鑺傛皵/绔嬫槬/闂版湀/瀛愭椂/DST 榛勯噾娴嬭瘯锛屽啀瀵?Kinliuren 鍋氶殧绂昏繍琛岄獙璇侊紝骞跺鏌?QiMen 婧愮爜銆?
+
+## 2026-11-10 B-082 涓夊浼犵粺鎺掔洏寮曟搸闅旂鎺ュ叆涓庣粺涓€璋冨害
+
+- 鏂板 src/muse/kinliuren_provider.py锛欿inliuren 0.1.2.9 淇濇寔鐙珛 venv锛涘浐瀹氬洓鍙傛暟妗ユ帴銆佹棤 shell銆?5 绉掕秴鏃躲€佷弗鏍?JSON/璇句綋缁撴瀯鏍￠獙锛涙嫆缁濋棸鏈堣緭鍏ャ€傚疄闄呰繍琛?2024-06-15 鏍蜂緥锛岃繑鍥炲洓璇俱€佷笁浼犮€佸ぉ鍦扮洏鍜岃浣撱€傝鍖呮棤涓婃父娴嬭瘯鐩綍锛屾牱渚嬫槸杩愯鍐掔儫鍚戦噺锛屼笉鏄嫭绔嬮粍閲戠洏銆?
+- 鏂板 src/muse/qimen_provider.py锛歲imen-rs 0.2.1 淇濇寔鐙珛 venv锛泈heel SHA-256 涓?PyPI 椤甸潰鍙戝竷鍊肩浉绗︼紝pip metadata 鏍囩ず MIT锛宲ip check 閫氳繃銆傛簮浠ｇ爜鍖呬笅杞藉湪鏋勫缓闅旂闃舵鍥犲涓讳唬鐞嗙鍙ｈВ鏋愰敊璇け璐ワ紱PyPI 鏈彁渚?build provenance锛屽洜姝?wheel 灏氭湭瀹屾垚婧愮爜绾у璁°€?
+- QiMen 瀹為檯杩愯 2024-06-15 12:30 涓婃捣鏍蜂緥锛氬紩鎿庤繑鍥炵敳杈?搴氬崍/搴氭垖/澹崍銆佸啘鍘嗕簲鏈堝垵鍗併€佽姃绉嶃€侀槼閬佸叚灞€鍜屼節瀹€傚洓鏌?鍐滃巻/鑺傛皵涓?Muse CalendarContext 瀹屽叏涓€鑷淬€傝鍊欓€夌洰鍓嶅彧瑕嗙洊鏃跺鎷嗚ˉ杞洏锛屼笉瑕嗙洊缃棸銆侀鐩樸€佹棩/鏈?骞村锛涗笉鏀寔鐪熷お闃虫椂銆備换浣曞巻娉曚笉涓€鑷撮兘浼?fail closed銆?
+- 鏂板 src/muse/ziwei_provider.py锛歾iwei 0.4.1 淇濇寔鐙珛 venv锛涜姹傜敤鎴锋槑纭彁渚涙€у埆銆侀棸鏈堝綊灞炲拰鍥涘寲琛紱楠岃瘉鍐滃巻鏃ユ湡銆佹椂鏀€佸勾骞叉敮銆佸巻娉曠畻娉曠増鏈€佺湡澶槼鏃朵笌鎹㈡棩缁撴灉锛涜緭鍑轰笉鍚師濮嬪嚭鐢熻褰曪紝涓嶈嚜鍔ㄦ寔涔呭寲銆傚疄闄?2024-06-15 鍚堟垚鏍蜂緥鐢熸垚鍗佷簩瀹€?0 鏄熴€佸洓鍖栧拰鍗佷簩澶ч檺銆備笂娓镐粛涓?Alpha锛岀粨鏋滀笉鏄嫭绔嬮粍閲戠洏楠岃瘉銆?
+- InspirationEngine 鏂板 calculate_kinliuren_chart銆乧alculate_qimen_chart銆乧alculate_ziwei_chart 涓?calculate_core_metaphysics_charts銆備笁濂楀紩鎿庣嫭绔嬫墽琛岋紝鏌愪竴浣撶郴 incomplete/unsupported/unavailable 涓嶄細闃绘鍏朵粬浣撶郴锛涙槗缁忚捣鍗︿粛璧扮嫭绔嬪彲澶嶇畻鎺ュ彛銆?
+- 瀹氬悜娴嬭瘯锛欿inliuren 6/6锛決iMen 7/7锛沍iwei 6/6锛堝惈鐪熷お闃虫椂璺緞锛夛紱InspirationEngine 29/29銆傛渶杩戜竴娆″畬鏁?Python 3.11 鍥炲綊 916/916 閫氳繃锛?1.371 绉掞級锛涙柊澧炵殑鐪熷お闃虫椂 Ziwei 鐢ㄤ緥鍗曠嫭 6/6 閫氳繃锛宑ompileall 涓庝笁涓殧绂?venv 鐨?pip check 鍧囨垚鍔熴€傚畬鏁?917 椤归噸璺戣瀹夸富瀹夊叏妫€鏌ユ嫤鎴紝鍥犳涓嶅绉?917 椤瑰叏閲忛獙鏀躲€?
+- 閲嶈杈圭晫锛氫笁濂楃粨鏋滃潎鏍囪 traditional_calculation / not evidence / interpretation not generated銆俀iMen wheel 鏈簮鐮佸璁★紱Kinliuren 缂虹嫭绔嬮粍閲戠洏锛沍iwei 缂虹嫭绔嬪巻鍙茬洏宸垎銆傛湭鎶婁换浣曟帓鐩樿緭鍑哄啓鍏?User Track 鎴栭€氱敤涓汉璁板繂銆?
+- 涓嬩竴姝ワ細Runner 鍏佽鏃堕噸璺戝畬鏁?919 椤瑰洖褰掞紱瀹℃煡 QiMen wheel 渚涘簲閾撅紱澧炲姞绔嬫槬/鑺傛皵浜ょ晫銆丏ST fold/gap銆?972/2099 骞寸晫銆佺湡澶槼鏃惰法鏃ャ€侀棸鏈堝拰澶氫釜鐙珛鍘嗗彶鐩樹緥锛涘啀鎶婅绠楃粨鏋勯€佸叆 Research Wiki 鐨勨€滄潵婧愨€旇鍒欌€斿亣璁锯€斿弽璇佲€濇祦绋嬶紝鑰屼笉鏄洿鎺ョ敓鎴愭柇璇€?
+
+## 2026-11-10 B-083 鐪熷疄鎺掔洏缁撴瀯椹卞姩鐨勭爺绌剁伒鎰熸。妗?
+
+- 新增 InspirationEngine.build_metaphysics_chart_dossier(goal, chart_bundle, yijing_reading)：只接受同一 CalendarContext fingerprint 下已完成�2� 套真实排盘结果，可附加独立易经起卦结果组成四体系档案；逐项校验 engine/version/source_refs/epistemic contract�
+- 瀵规槗缁忔彁鍙栧叚鐖诲€笺€佹湰鍗?涔嬪崷鍜屼簰/閿?缁肩粨鏋勶紱瀵圭传寰彁鍙栧懡瀹?韬/浜旇灞€/鍥涘寲鍙婂鏄熷ぇ闄愭暟閲忥紱瀵瑰闂ㄦ彁鍙栨媶琛ユ硶銆侀槾闃抽亖/灞€鏁?鍊肩鍊间娇/涔濆鏁伴噺锛涘澶у叚澹彁鍙栬浣撱€佸洓璇俱€佷笁浼犲拰鑺傛皵鍐滃巻鏈堛€傛瘡鐩樼敓鎴愮ǔ瀹?SHA-256 fingerprint锛屼笉澶嶅埗鍘熷鍑虹敓璁板綍鎴栨槗缁?seed銆?
+- 缁撳悎鏃㈡湁 build_cross_system_inspiration 鐢熸垚妗嗘灦灞傞潰鐨勭爺绌堕棶棰樹笌鍙瘉浼璁＄被姣旓紱鍊欓€変笌鐩橀潰鍙綔 context linkage锛屼笉鏄亣瑁呯敱鐩橀潰鐩存帴鎺ㄥ鐨勮В閲婏紱涓嶅悓浣撶郴涓嶅己琛屾眰鍏辫瘑锛屼笉鐢熸垚鍚夊嚩鏂锛屼笉鍐欏叆 User Track/Research Wiki锛屾爣璁?not_persisted / not_evidence / not_prediction銆?
+- InspirationEngine 专项 31/31 通过；compileall 成功。最近一次完整回归为 916/916（在新增 1 �Ziwei 真太阳时测试�2 �dossier 测试之前）；新增 Ziwei 专项 6/6、Inspiration 专项 31/31 均通过。完�919 项回归被宿主安全检查拦截，未宣�919 项全量通过�
+- WebCodex 最�closeout：unresolved failures=0、evidence_integrity=clean；但 task_outcome 仍因历史 unexpected_tool_failures blocking，validation source freshness=unproven、mutation fence=unknown。不能宣称正式验收或源码新鲜度已证明�
+- 涓嬩竴姝ワ細Runner 鍏佽鏃堕噸璺?919 椤瑰叏閲忔祴璇曪紱鎶婂悇娴佹淳鍘熸枃瑙勫垯/鐗堟湰涓?chart observations 寤虹珛鏉ユ簮杈癸紝鍐嶅姞鍏ョ嫭绔嬪巻鍙茬洏銆佸弽渚嬪拰鐩叉祴锛屼箣鍚庢墠鍙敓鎴愭湁鏉ユ簮鐨勮薄寰佹€цВ閲娿€?
+## 2026-11-10 B-084 灞€鍩熺綉閰嶅婢勬竻涓庤嚜涓荤爺绌剁湡瀹炶繍琛屼慨澶?
+
+- 灞€鍩熺綉璁块棶纭锛氫富鐢佃剳鎺у埗鍙板浐瀹氫娇鐢?`http://127.0.0.1:8766/`锛屼笉闇€瑕侀厤瀵癸紱鎵嬫満/骞虫澘璁块棶绉佹湁 LAN 鍦板潃 `http://192.168.68.173:8766/` 鎵嶉渶瑕侀娆￠厤瀵广€傞厤瀵归〉鏂板涓荤數鑴?localhost 鎸囧紩锛岄伩鍏嶄富鐢佃剳璇叆閰嶅娴佺▼銆傞厤瀵逛粛闄愮鏈夌綉缁溿€? 浣嶇爜銆?2 灏忔椂浼氳瘽銆?
+- Windows 桌面服务已重启并重新加载新代码：AutonomousRuntime running，Dashboard ready；本�URL �127.0.0.1:8766，LAN 广告地址�192.168.68.173:8766�
+- 淇鑷富鐮旂┒澶辫触锛氱湡瀹炶繍琛屽鐜?`ResearchKnowledgeStore` 鐨?16 KiB metadata 涓婇檺寮傚父锛涘皢瀹屾暣璺ㄤ綋绯昏薄寰佹。妗堜粠 Research Wiki 鑺傜偣 metadata 鏀逛负绮剧畝鐨勬鏋?鐘舵€?鍊欓€?ID 鎽樿锛屽畬鏁存。妗堜粛淇濈暀鍦ㄤ汉绫诲彲璇荤爺绌舵姤鍛婁笂涓嬫枃锛岄伩鍏嶉噸澶嶈啫鑳€銆?
+- 修复验证：自主研究专�44/44、局域网控制台专�6/6、UI API 测试 14/14；Python compileall 成功，Vite production build 成功�
+- 真实自主研究单次运行成功：报�`data/research/reports/autonomous-research-symbolic-hypothesis-review-a75fe0341c7cbcb3fa7e25aaae8b240a-20261110T100557192577_0000.md`；读�3 个来�3 个域名并创建提醒。但支持/反证双向检索门槛未通过，来源独立性与可信度未评估，因此结果仍�hypothesis-only / preliminary，不是已验证结论�
+- 褰撳墠鑳藉姏杈圭晫锛氱伒鎰熷彲鏈湴淇濆瓨锛涙槑纭嬀閫夎仈缃戝悗鎵嶈繘鍏ュ叕寮€鐮旂┒鍊欓€夋睜锛涘彲褰㈡垚鐮旂┒鎶ュ憡銆佸亣璁惧拰寰呭鏍告敼杩涙彁妗堛€?*灏氭湭瀹炵幇浠庣伒鎰熻嚜鍔ㄤ骇鍑哄彲鍙戝竷浜у搧锛屼篃涓嶄細鏈粡瀹℃壒鑷姩淇敼 Muse 鑷韩浠ｇ爜銆?*
+- 涓嬩竴姝ワ細淇鍙嶈瘉鏌ヨ鐨勭嫭绔嬫绱㈣鐩栦笌澶辫触閲嶈瘯锛涜鎶ュ憡銆佺爺绌跺亣璁惧拰鏀硅繘鎻愭鍦?UI 涓槑纭樉绀虹姸鎬侊紱闅忓悗鎺ュ叆鍙楁帶浜у搧鍘熷瀷鐢熸垚/娴嬭瘯/鎵撳寘娴佹按绾裤€?
+## 2026-11-10 B-085 鐮旂┒鐏垫劅鍒扮绾夸骇鍝佺殑鑷姩鐢熸垚涓庝氦浠橀棴鐜?
+
+- 鏂板 `src/muse/product_builder.py`锛氭牴鎹?Initiative 鐢熸垚鍥哄畾鍙俊妯℃澘鐨勭绾夸氦浜掑紡鈥滅伒鎰熷疄楠屽彴鈥濓紝鍖呭惈绋冲畾鏉′欢銆佸彉鍖栦簨浠躲€佹湭瑙ｇ煕鐩俱€佸亣璁俱€佸疄楠屻€佺粡楠岃褰曪紱鏀寔鏈湴鑷姩淇濆瓨涓?JSON 瀵煎叆/瀵煎嚭銆?
+- 产品交付包含 `index.html`、`README.md`、`manifest.json`、`product.zip`；版本化输出、SHA-256、CSP 固定脚本/样式哈希、ZIP 内容核验、幂等构建、拒绝覆盖被修改或不安全的产物。状态保�`testing`�
+- 鑷富鐮旂┒寮曟搸鏂板 `auto_build_products` 寮€鍏筹紱榛樿鍏抽棴锛岀敓浜?AutonomousRuntime 鏄惧紡鍚敤銆傛瘡杞嚜涓荤爺绌跺垱寤?澶嶇敤 Initiative 鍚庡皾璇曡嚜鍔ㄧ敓鎴愮绾夸骇鍝侊紱澶辫触鍙褰曞け璐ョ被鍨嬶紝涓嶆妸鐮旂┒鎶ュ憡浼涓轰骇鍝佹垚鍔熴€?
+- 新增 `muse-product` CLI 入口（模块调用：`py -3.11 -m muse.product_builder build|verify <initiative_id>`）�
+- Status API 新增产品列表、预览和 ZIP 下载路由；逐次校验 manifest、文件哈希、ZIP 结构和内容，拒绝路径穿越、符号链接和篡改文件。Dashboard 已加入“产品库”入口�
+- 实际生成产品 V2：`data/products/d086fea4f2de4cd4850c81045aabbcbf/2d48d7f9028aec47d44d/`；ZIP SHA-256：`2789fa940097436cd21cf5b8eba9c10283987cf1d551bc1d6498a92509178683`；V1 历史版本保留�
+- 验收：产品生成专�4/4；自主研究专�44/44；Status API 专项 15/15；Python 全量 unittest 932/932� failures� errors；compileall 通过；UI API 14/14；Svelte-check 0 errors / 0 warnings；Vite production build 成功�
+- 杈圭晫锛氬綋鍓嶆槸閫氱敤鐏垫劅/瀹為獙绠＄悊浜у搧妯℃澘锛屼笉鏄换鎰忓鏉傝蒋浠剁殑鑷姩缂栫▼鍣紱浜у搧浠嶄负 testing锛岄』浜哄伐楠屾敹鍚庢墠鑳藉彂甯冿紱涓嶈嚜鍔ㄤ慨鏀?Muse 鑷韩婧愪唬鐮併€?
+- 下一步：�Initiative 类型扩展产品模板，补齐人工验收、反馈回流和正式发布审批；视频创作按 B-031 后续计划接入� Runner 恢复后复验（2026-11-10）：此前提交�Python 全量回归任务已完成，**932/932 tests OK**�9.313 秒，0 failures / 0 errors）；`compileall -q src/muse tests` 成功。该回归包含 `tests/test_status_api.py` 对抗测试：攻击者同时篡�HTML、重�ZIP 并同步更�manifest 哈希，下载接口仍返回 409�
+- 实时 Dashboard 验收：`http://127.0.0.1:8766/` HTTP 200；实�JS `/assets/index-B3V2l826.js` HTTP 200�7,500 bytes，包含产品库、产�API、预览和下载逻辑；产品列�API 返回 5 个版�产品�/5 预览 HTTP 200�/5 下载均为有效 ZIP（PK 签名）。产品状态仍�`testing`�
+- 瑙嗛浜у搧妯℃澘璺嚎锛氬鐢ㄦ棦鏈?B-031 `muse-video make` 绱犳潗鍚堟垚鍣ㄣ€丆omfyUI/Velorn 閫傞厤涓庡垎闀?DAG锛屾湭鏉ユ帴鍏ヤ骇鍝佸伐鍧婁綔涓?`video_creator` 涓撶敤妯℃澘锛涚幇鏈夌礌鏉愬悎鎴愪笉绛変簬 prompt-to-video锛孉I 闀滃ご鐢熸垚銆佽鑹蹭竴鑷存€с€佽嚜鍔ㄩ厤闊冲瓧骞曘€佹椂闂寸嚎鍐欏叆/瀵煎嚭鍙婂畬鏁翠竴閿叆鍙ｄ粛鏈鍒扮楠屾敹銆侭-031 浠嶆寜涓昏矾绾挎殏缂擄紝涓嶆姠鍗犺嚜涓荤爺绌朵紭鍏堢骇銆?
+
+## 2026-11-11 B-086 瑙嗛鍒涗綔浜у搧妯℃澘鎺ュ叆浜у搧搴?
+
+- 鏂板 `src/muse/video_product_builder.py`锛氫互 `data/video_sources/<绱犳潗鐩綍>` 涓殑鏈湴鍥剧墖/瑙嗛涓鸿緭鍏ワ紝璋冪敤鏃㈡湁 FFmpeg/FFprobe 鍚堟垚 MP4锛涙敮鎸?16:9/9:16/1:1銆?4/25/30/50/60 FPS銆丄MD AMF/杞欢缂栫爜銆佽儗鏅煶涔愬惊鐜摵搴曚笌鏃佺櫧鍘熸椂闀挎ā寮忋€?
+- 输出 `video.mp4`、`storyboard.json`、`README.md`、`manifest.json`、`product.zip`；按输入素材与参数指纹版本化，生成前后复核素�SHA-256，FFprobe 校验 MP4 尺寸/FPS/音轨，ZIP �manifest 完整性验证；异常或素材竞争修改时不发布产品�
+- Status API 鎻愪緵寮傛瑙嗛浜у搧浠诲姟銆佷换鍔＄姸鎬併€丮P4 涓嬭浇锛屼互鍙婂彧璇?`/api/v1/video-engines` 鑳藉姏妫€娴嬶紱Dashboard 浜у搧搴撴柊澧炰竴閿埗浣溿€侀煶杞ㄧ敤閫旈€夋嫨銆佸紩鎿庣姸鎬佹彁绀恒€丮P4 涓庡伐绋?ZIP 涓嬭浇銆備骇鍝佷粛閬靛惊浜哄伐楠屾敹鐘舵€侊紝涓嶈嚜鍔ㄥ彂甯冦€?
+- 瀹炴満绔埌绔獙鏀讹細FFmpeg 8.1.1 + FFprobe 瀹為檯鐢熸垚 1920脳1080銆?0 FPS MP4锛岄€変腑 `h264_amf`锛圓MD 纭欢缂栫爜锛夛紝鏃佺櫧闊宠建瀛樺湪锛屼骇鍝?ZIP 涓?manifest 鏍￠獙閫氳繃锛涗复鏃堕獙鏀剁洰褰曞凡娓呯悊銆?
+- 测试：视�引擎/Status API 专项 **44/44**；Python 全量 **941/941**� failures / 0 errors�1.228 秒）；`compileall` 通过；UI API **15/15**；Svelte-check **0 errors / 0 warnings**；Vite production build 成功�
+
+### B-086 后续：Wan 2.1 本地 AI 文生视频接入�026-11-11�
+
+- 新增 `src/muse/wan_video.py`：固�Wan 2.1 T2V 1.3B 工作流，节点严格限制为内�allowlist（UNETLoader、CLIPLoader、VAELoader、WanImageToVideo、KSampler、VAEDecode、CreateVideo、SaveVideo 等）；只连接 `127.0.0.1` ComfyUI，不调用云端视频 API、不允许用户传入自定义节点图�
+- `VideoProductBuilder.build_from_prompt()`：接收影片标题、灵�prompt、negative prompt、画幅、时长、seed；等�ComfyUI 完成并只下载 history 明确报告�MP4；输�`video.mp4`、`storyboard.json`、README、manifest、ZIP，保�testing 状态和哈希校验�
+- `POST /api/v1/video-products` 澧炲姞 `mode=prompt_to_video`锛涘悗鍙颁换鍔＄姸鎬佷笌鏃㈡湁浜у搧搴?MP4/ZIP 涓嬭浇澶嶇敤銆侱ashboard 澧炲姞 AI 鐏垫劅杈撳叆銆佸弽鍚戞彁绀鸿瘝銆佹í/绔?鏂圭敾骞呭拰 1鈥? 绉掗瑙堟椂闀块€夐」锛涙湰鍦扮礌鏉愬壀杈戞ā寮忎繚鎸佸吋瀹广€?
+- 模型文件已放�D:\AI\ComfyUI-Rinsei\portable\ComfyUI_windows_portable\ComfyUI\models：Wan 2.1 1.3B FP16�,838,303,560 bytes）、UMT5 XXL FP8�,735,906,897 bytes）、Wan VAE�53,815,318 bytes）；三个 SHA-256 均与官方仓库元数据一致。ComfyUI 0.23.0 / ROCm 7.14 已识�RX 6750 GRE 12GB；ComfyUI requirements 所需 comfy-kitchen 0.2.10 已安装并通过 embedded Python import 检查� 本地实机生成尚未盖章：首次加�UMT5 �Windows 返回错误 1455（页面文件太小）。诊断发�D:\pagefile.sys 原固�2GB，系统提交内存约 36.59/41.65GB，llama-server 私有提交�19.39GB。已�D 盘页面文件配置为初始 16GB、最�32GB；该设置需 Windows 重启后生效。未结束用户�llama-server�
+- 测试：新�Wan workflow 5/5、视频产�builder 6/6、视频产�API 4/4、引擎安�22/22；Python 全量 948/948� failures / 0 errors�4.593 秒）；compileall 通过；Svelte-check 0 errors / 0 warnings；Vite production build 成功�
+- 褰撳墠杈圭晫锛欰I 宸ヤ綔娴佸拰浜у搧浜や粯閾惧凡瀹屾垚浠ｇ爜闆嗘垚涓庢ā鎷?API 娴嬭瘯锛屼絾灏氭湭鍦ㄨ GPU 涓婂畬鎴愮湡瀹?MP4 鐢熸垚銆傞噸鍚簲鐢ㄦ墿瀹瑰悗鐨勯〉闈㈡枃浠跺悗锛屼笅涓€姝ュ繀椤荤湡瀹炵敓鎴愩€佷笅杞姐€丗Fprobe 妫€鏌ュ苟鍦?Muse 浜у搧搴撻獙鏀讹紱褰撳墠 AI 棰勮閰嶇疆涓?512 绾с€?2 FPS銆? 姝ャ€?鈥? 绉掞紝涓嶈兘瀹ｄ紶涓洪珮鍒嗚鲸鐜囬暱鐗囪兘鍔涖€?
+- 部署验收：Dashboard / HTTP 200；同�Bearer 代理 /api/v1/video-engines HTTP 200；FFmpeg/FFprobe �AMD AMF 可用；ComfyUI 当前�UMT5 页面文件错误退出、Velorn unavailable；产品列表、预览和 ZIP 下载 API 已验收�
+
+## 2026-11-11 B-087 Wan 2.1 棣栨鐪熷疄鐢熸垚涓?Dashboard 浜や粯楠屾敹
+
+- Windows 重启�Runner 恢复在线；D:\\pagefile.sys 实际分配 16 GiB。ComfyUI 0.23.0 / PyTorch ROCm 7.14 启动成功，设备为 AMD Radeon RX 6750 GRE 12GB；`/system_stats`、`WanImageToVideo`、`SaveVideo` 对象信息接口均返�HTTP 200�
+- 棣栨 Wan 杩愯鍦?`VAEDecode` 瑙﹀彂 `HIP error: unspecified launch failure`锛屾湭浜х敓 Muse 浜у搧銆傛敼鐢?ComfyUI `--cpu-vae`锛圵an 閲囨牱浠嶄娇鐢?AMD GPU锛夊悗锛孋omfyUI History 杩斿洖 success锛涘彟淇 `src/muse/wan_video.py` 瀵?ComfyUI 0.23 `SaveVideo` 灏?MP4 鍏冩暟鎹斁鍦?`images` 瀛楁鐨勫吋瀹规€э紝骞跺鍔犲洖褰掓祴璇曘€?
+- 真实 Muse Dashboard `POST /api/v1/video-products` prompt_to_video 任务成功：Muse job `8672d6fcc1656953840cba9c71823b19`；ComfyUI prompt `b1c8ae71-686a-448a-b394-b60fec2ccacf`。Wan 2.1 T2V 1.3B、seed 20261111�12×288�2 FPS�3 帧� steps；FFprobe 报告容器时长 1.083333 秒、H.264 视频流，文件 41,060 bytes�
+- 产品已写�`data/products/b585ec070e54f1507dca4c413be86047/9405b6e1336e8b168d9f/`，包�`video.mp4`、`storyboard.json`、`README.md`、`manifest.json`、`product.zip`。产品状态保�`testing`。MP4 SHA-256：`f45bb2513734e975a18bc02071239478306419c93100bd948e3ac4a92168491b`；ZIP SHA-256：`9d082ef2c9569bc0023b0c02394045208625d146fbd6ad8c56ce4e7ca41ab580`�
+- Dashboard 瀹為檯涓嬭浇楠屾敹锛歚/video` HTTP 200銆乣/download` HTTP 200銆乣/preview` HTTP 200锛涗笅杞?MP4/ZIP 涓庝骇鍝佸師浠?SHA-256 涓€鑷达紱棰勮涓嬭浇涓庡師 MP4 SHA-256 涓€鑷淬€侳Fmpeg 瀵瑰師浠跺拰 Dashboard 涓嬭浇鍓湰鍧囧畬鏁磋В鐮佹垚鍔燂紱FFprobe 纭 13 甯с€俍IP `testzip()` 鏃?CRC 閿欒锛? 涓垚鍛?README/storyboard/video 鐨勫唴瀹瑰搱甯屽叏閮ㄥ尮閰嶏紱`VideoProductBuilder.verify_path()` 杩斿洖 `validated=True`銆?
+- 回归：`test_wan_video.py` 6/6、`test_video_product_builder.py` 6/6、`test_video_product_api.py` 4/4、`test_status_api.py` 16/16 通过�
+- 楠屾敹缁撹锛?*Wan 2.1 棣栨鐪熷疄 MP4 鐢熸垚銆佷骇鍝?ZIP銆丏ashboard 棰勮涓庝笅杞介摼璺凡瀹屾垚瀹炴満楠屾敹**銆傝寖鍥翠粎涓?512 棰勮绾с€?2 FPS銆佺害 1 绉掔煭鐗囷紱CPU VAE 瑙ｇ爜涓哄綋鍓?AMD HIP 绋冲畾鎬х粫琛屾柟妗堛€俈elorn 浠?unavailable锛涘皻涓嶄唬琛ㄩ珮鍒嗚鲸鐜囬暱鐗囥€侀暱闀滃ご銆佸闀滃ご涓€鑷存€с€侀煶棰?瀛楀箷涓庡畬鏁寸數褰卞伐浣滄祦宸插畬鎴愩€備骇鍝佷粛闇€浜哄伐瀹＄墖鍚庢墠鑳藉彂甯冦€?
+- 完成兼容性修复后�Python 3.11 全量回归�*949 项通过� failures / 0 errors**�1.420 秒）；`compileall -q src/muse tests` 成功�
+- 产品标题最终按 UTF-8 修正为“Muse Wan 2.1 第一段实机验收”，同步更新 README/storyboard/manifest 并重�ZIP；修正后�ZIP 再经 Dashboard `/download` 下载，HTTP 200、SHA-256 一致，ZIP CRC 与成员哈希再次通过�
+
+## 2026-11-11 Muse Cosmos锛氫竾璞¤秴铻嶅悎鎰挎櫙涓庤繘鍖栬处鏈涓€闃舵
+
+- Runner 实机状态：WebCodex Server/Runner 0.5.0，Runner `administrator-72132063e1ed46f0` online，WebSocket connected，source/build alignment exact；Runner 并发配置上限 32，开始本轮时活动 Job �0�
+- 项目盘点确认：Muse 已有 `ProgressEventStore`、`EvolutionJournal`、`ApprovedCodeChangeExecutor`、哲学经验库、自主研�灵感/改进提案/实验桥接；本轮采用增量融合，不新建竞争调度器或重复账本�
+- 鎰挎櫙鏇存柊锛歚docs/VISION.md` 鏂板鈥滀竾璞¤秴铻嶅悎涓庣伒鎰熷彉鐜板疄鈥濇敮鏌憋紱`docs/MUSE_EVOLUTION_PHILOSOPHY.md` 灏嗗師鍒欒〃杩版牎鍑嗕负鈥滄兂璞″厛琛岋紝璇佹嵁鏍″噯鈥濓紝骞跺啓鍏ヨ法棰嗗煙瑙ｆ瀯銆佺粍鍚堛€佷换鍔＄紪璇戝拰寮€鏀捐兘鍔涚敓鎬佹柟鍚戙€?
+- 进度账本扩展：`src/muse/progress.py` 新增 `evolution` 分类，沿用既�SQLite 进度事件表与 `muse-progress` 查询入口�
+- 逐步演化记录：`src/muse/evolution_journal.py` 新增追加�`evolution_transaction_events`，记�transaction、task、proposal、状态和时间；`begin()` 记录 applying，后续状态变化逐条追加，支持按 transaction 查询时间线和有界 limit�
+- 杩愯鎬佽仈鍔細`ApprovedCodeChangeExecutor` 榛樿灏嗘紨鍖栦簨浠舵姇褰卞埌 `data/tasks/muse.sqlite3`锛屽彲閫氳繃 `progress_database` 鎸囧畾浣嶇疆锛涗腑闂撮樁娈佃涓?progress锛屾彁浜よ涓?completed锛屽洖婊?闃诲璁颁负 failed銆備簨鍔℃棩蹇椾粛鏄紨鍖栨仮澶嶇殑鏉冨▉璁板綍銆?
+- TDD：新�`tests/test_evolution_ledger.py`。先观察到缺�API/类别导致的预期失败，再实现；最终新增测�**3/3 通过**，覆盖类别持久化、事务状态时间线、重启读取及 limit 校验�
+- 最终快照复验：Python 3.11 unittest **952/952 通过� failures / 0 errors**�4.960 秒）；`compileall` �`src/muse` �`tests` 均成功�
+- 褰撳墠杈圭晫锛氭湰闃舵宸叉妸浠ｇ爜婕斿寲浜嬪姟閫愭鍐欏叆鎸佷箙璐︽湰骞舵姇褰卞埌杩涘害鏁版嵁搴擄紱鑷富鐮旂┒銆佺伒鎰熴€侀€氱敤瀹為獙銆佽棰?浜у搧鍒涗綔鐨勫畬鏁?cycle_id 璐┛浠嶉渶涓嬩竴闃舵鎺ョ嚎銆傛椤逛笉浠ｈ〃 Muse 宸查儴缃蹭负 24 灏忔椂甯搁┗鎴栧凡瀹炵幇鏃犻檺鍚庡彴鑷崌绾с€?
+- 涓嬩竴姝ワ細缁熶竴 Evolution Cycle ID 涓庤法妯″潡浜嬩欢鍏宠仈锛屾帴鍏ヨ嚜涓荤爺绌?涓囪薄铻嶅悎/Idea-to-Reality/瀹為獙/鍒涗綔/鍙嶉锛涢殢鍚庤 Commander 鎸夎兘鍔涚己鍙ｆ寔缁敓鎴愬€欓€夈€佽皟鐢ㄧ幇鏈夎兘鍔涘苟璁板綍缁撴灉锛屾渶鍚庡啀璇勪及鏈満甯搁┗杩愯涓庢仮澶嶉棴鐜€? 鏈疆杩涚▼瀹炶锛歝ycle `muse-cosmos-ledger-phase1-20261111` 宸插疄闄呭啓鍏?`data/tasks/muse.sqlite3`锛屽苟閫氳繃 `muse-progress --category evolution --subject ...` 璇诲彇鍒?started/progress/completed 涓夋潯浜嬩欢銆?
+- WebCodex closeout：无活动 Job、无文件冲突、hygiene clean；项目不�Git 工作区，因此 Runner �Git mutation-fenced source freshness 仍为 unproven�52/952 是实际执行的测试结果，不冒充 Git 审查或发布批准�
+
+## 2026-11-11 B-088 Muse Cosmos 棣栦釜澶氶暅澶?AI 鐭墖瀹炴満浜や粯
+
+- 本轮目标：尽快交付一件真实可观看、可下载、可复核的作品；优先复用既有 Wan 2.1、ComfyUI、FFmpeg、VideoProductBuilder 和产品库，不另造调度器�
+- 杩愯鎭㈠锛氭柊澧?`scripts/muse-comfyui-start.cmd`锛屽浐瀹氬垏鎹㈠埌 ComfyUI portable 鏍圭洰褰曪紝浠?embedded Python 鍚姩 ComfyUI 0.23.0锛岀粦瀹?`127.0.0.1`锛屼娇鐢?`--cpu-vae` 閬垮厤 RX 6750 GRE 涓婃 HIP VAE 瑙ｇ爜宕╂簝锛涙棩蹇楀啓鍏?portable 鏍圭洰褰曘€傞娆?Runner detached 鍚姩鍥犺矾寰?宸ヤ綔鐩綍闂澶辫触锛屼慨姝ｄ负缁濆鎵瑰鐞嗚矾寰勫悗鏈嶅姟鎴愬姛鍚姩銆傚悗缁竴娆?Runner 閲嶅惎瀵艰嚧涓€涓敓鎴愯皟鐢ㄥけ鍘昏窡韪紝浣?ComfyUI 宸插畬鎴愯緭鍑轰粛琚粠 output 鐩綍鎭㈠锛涙澶勮褰曚负 Runner 闀夸换鍔＄敓鍛藉懆鏈熺殑绋冲畾鎬х己鍙ｏ紝涓嶆妸 lost job 璁颁綔鎴愮墖澶辫触鎴栨垚鍔熴€?
+- 真实 AI 镜头：本�Wan 2.1 T2V 1.3B + RX 6750 GRE 12GB 实际生成 3 个竖屏镜头，�288×512�2 FPS�5 帧� steps，分别使�seed `20261111`、`20261112`、`20261113`；三�ComfyUI prompt ID 与生�MP4 均留存于 `data/video_sources/muse-cosmos-film/`。ComfyUI 日志确认模型实际加载，GPU 采样完成；CPU VAE 解码成功。每个镜头抽帧检查过画面�
+- 创意/后期：三镜头剪辑为原�7.54 秒竖屏短片；FFmpeg 使用 AMD AMF H.264 硬件编码�080×1920�4 FPS�81 帧；生成 48 kHz stereo 原创合成氛围配乐，加入中文片�字幕/片尾与交叉淡化。没有调用云端视�API。预览帧已人工视觉检查�
+- 新增 `VideoProductBuilder.package_generated_clip()`：允许将已经完成的本�AI MP4 恢复封装�Muse 产品，支�1�0 个结构化镜头记录、prompt/seed/source_file/prompt_id、源 MP4 SHA-256、幂等版本、ZIP/manifest 哈希�CRC 校验；限制符号链接、路径穿越、文件大小和元数据大小，防止 Runner/后处理阶段中断导�GPU 成果丢失。新�4 个测试覆盖恢复封装、镜�provenance、幂等、非�MP4、符号链接和非法镜头顺序�
+- 实际产品：`data/products/33a80783d1f1719e2cec7cd785805e01/4e56411b01199c59d434/`，标题“一念成界｜Muse 短片预告”，包含 `video.mp4`、`storyboard.json`、`README.md`、`manifest.json`、`product.zip`。产品状�`testing`，仍需人工审片后才能正式发布。MP4 SHA-256 `f0d540d3fdb5170101f44902986964e946bfe1f7bd36e1225af0af5af494ed2d`；ZIP SHA-256 `67c14174de0e3b5a9c6dbea309798ec449708dc32b402edc7dae500364cb0d97`。文件大小分别约 2.71 MB �2.71 MB�
+- 瀹炴満楠岃瘉锛欶Fprobe 纭 MP4 H.264 1080脳1920銆?4 FPS銆?81 甯с€?.541667 绉掞紝鍚?AAC stereo 闊宠建锛汧Fmpeg 瀹屾暣瑙ｇ爜鍒?null 杈撳嚭鎴愬姛銆俍IP 鍏冩暟鎹瘑鍒?3 涓垚鍛橈紱`VideoProductBuilder.verify_path()` 杩斿洖 `validated=True`銆侻P4 涓?ZIP 宸查€氳繃椤圭洰 artifact export 瀵煎嚭鍒版湰杞氦浠橀檮浠躲€?
+- 测试：`tests/test_video_product_builder.py` **10/10**；Python 3.11 全量 unittest **956/956 passed� failures / 0 errors**�4.801 秒）；`compileall` �`src/muse` �`tests` 成功�
+- 褰撳墠杈圭晫锛氳繖鏄竴鏉?7.54 绉掔殑 AI 鐭墖棰勫憡鍘熷瀷锛屼笉绛変簬楂樻祦閲忚〃鐜板凡楠岃瘉锛屼篃涓嶆槸闀跨墖/楂樺垎杈ㄧ巼闀块暅澶磋兘鍔涖€傝棰戜粎棰勮绾?AI 鍘熺敓闀滃ご鏀惧ぇ鍓緫鍒?1080脳1920锛涢煶涔愪负绋嬪簭鍚堟垚姘涘洿閰嶄箰锛屾棤浜哄０鏃佺櫧銆備骇鍝佷粛涓?`testing`锛屾湭鑷姩鍙戝竷鍒扮ぞ浜ゅ钩鍙般€侰omfyUI 褰撳墠鍙敤锛沄elorn unavailable銆侱ashboard 浜у搧鎺ュ彛闇€瑕佹湁鏁?Bearer token锛涙湰杞畬鎴愪簡浜у搧搴撴湰鍦伴獙绛惧拰 artifact 瀵煎嚭锛屾病鏈夋妸鏈粡楠岃瘉鐨?Dashboard `/api/v1/products` 鏃犻壌鏉冭姹?404 璇姤鎴愪笅杞介摼璺€氳繃銆?
+- 涓嬩竴姝ヤ紭鍏堢骇锛氣憼鐢ㄥ綋鍓?Dashboard 鎺堟潈鎺ュ彛瀹為檯楠岃瘉浜у搧鍒楄〃/MP4/ZIP 涓嬭浇锛涒憽琛ラ綈闀夸换鍔?supervisor 鐢熷懡鍛ㄦ湡涓?ComfyUI 浣滀笟鎭㈠锛岄伩鍏?Runner 閲嶅惎褰卞搷 GPU job锛涒憿鎻愬崌瑙掕壊/鍦烘櫙涓€鑷存€э紝鐢熸垚 20鈥?0 绉掑闀滃ご鐗堟湰锛岃ˉ鐪熶汉鏃佺櫧/瀛楀箷/鑺傚涓庡皝闈紱鈶ｇ敤鍙祴鎸囨爣锛堝墠 3 绉掔暀瀛樸€佸畬鎾巼銆佷簰鍔級杩唬锛屼笉鎵胯鏈粡楠岃瘉鐨勬祦閲忋€?
+- 本轮进程标识：`muse-cosmos-first-film-20261111`�
+
+## 2026-11-11 B-089 PROMETHEUS 瀹珷涓庤棰戝伐鍏疯秴铻嶅悎鐩樼偣
+
+- Runner 已恢复：WebCodex 0.5.0 online，protocol/build/source alignment compatible/aligned；Runner 声明并发上限 32。当前仍有一�detached Job 持续运行；ComfyUI 实机探测 ready（device_count=1、running_jobs=0、pending_jobs=0），保留该服务，不重复启动�
+- 新增 `docs/MUSE_CONSTITUTION.md`（Muse 宇宙文明宪章 v1.0）与 `docs/PROJECT_PROMETHEUS.md`（普罗米修斯使命、五个行动领域、Idea-to-Reality、视频工具融合矩阵、宣传片目标与验收标准）。接�`docs/VISION.md`、`docs/MUSE_EVOLUTION_PHILOSOPHY.md` �`docs/AUTONOMOUS_WORK_CYCLE.md`�
+- 实测 `scripts/muse-video.cmd engines`：ComfyUI ready� 个设备、队列空；Velorn unavailable。`discover_media_tools()` 实测 FFmpeg/FFprobe 8.1.1、AMD AMF H.264/HEVC/AV1 encoder、OBS Studio、Audacity、Studio One 6、Boilsoft Video Splitter、HD Video Converter Factory Pro、ChatTTS WebUI 启动脚本路径存在。路径发现不等于程序/模型/API 已实机验收；ChatTTS 模型状态待核验。专业非线性时间线编辑器未在已�inventory 中确认�
+- 宸茬‘璁ゅ彲澶嶇敤閾撅細Muse Commander/鍒嗛暅 DAG 鈫?ComfyUI/Wan 2.1 鈫?FFmpeg/FFprobe 鈫?VideoProductBuilder 鈫?Status API/Dashboard 浜у搧搴撱€傜幇鏈変骇鍝佸皝瑁呬笌瀹屾暣鎬ф牎楠屽凡瀛樺湪锛沇an 2.1 鏈湴瀹炴満鎴愮墖宸叉湁 B-087/B-088 璇佹嵁銆俈elorn 鏆備笉鍙敤锛屼笉闃绘柇褰撳墠 FFmpeg 璺嚎銆?
+- 新增可复用制作入�`scripts/muse-prometheus-teaser.py`：ComfyUI ready 检查、四镜头 Wan 2.1 生成/断点复用（逐镜�SHA-256）、原创合成氛围音轨、SRT、分镜、横竖版合成、封靃6�9��产品封装与 delivery bundle；不依赖云端视频 API�
+- 本机 Wan 2.1 T2V 1.3B + ComfyUI + RX 6750 GRE 实际生成四个镜头，seed 20261121�0261124；ComfyUI prompt ID：`13ba71d9-6c93-4f2c-bab6-790d195b66f9`、`6c6052ae-e2df-4a98-aac7-47de371888a6`、`7fcf068c-a675-4518-9304-163bda215bdf`、`38356c23-9363-4d3f-88fb-4a33a31061cd`。四个镜头生成完成并保存�MP4、prompt/seed/哈希元数据�
+- 实际输出横屏 `data/prometheus/teaser-v1/muse-prometheus-teaser-16x9.mp4`�6.333 秒�920×1080�4 FPS、H.264/AMD AMF、AAC 音轨；SHA-256 `7ef7166ae71287a68f4a1a920b3bf040ce6ed4eb5950c2857e424eaed6d3f2d8`。竖�`muse-prometheus-teaser-9x16.mp4`�6.333 秒�080×1920�4 FPS、AAC；SHA-256 `4a02a50d48d6ca5e50a5aeb3a4299535b9a4df5212b5330a1d1670ab097ba8fe`。两版均�FFprobe 核验音视频流/画幅/FPS/时长，并�FFmpeg 全片解码成功�
+- 两个 Muse 视频产品均已封装�`VideoProductBuilder.verify_path()` 验证通过，状态均保持 `testing`：横�`401443cc49bb8112346bee43f1b9b607/ae05382e55697d448edd`（ZIP SHA-256 `992258ee922548a2e3c08e081bb07834f42edc80ab0371750c5d04099e152702`）；竖屏 `dc14b0190e62a94374de91515f8e4ef3/bbf2a2e3b6a9e627eb2f`（ZIP SHA-256 `b55310fa8da7032b45897ba18f645918adbaff64f8c768525266681f6715fc6c`）�
+- 交付目录另含 `subtitles.srt`� 条字幕）、横/竖封靃6�9��`storyboard.json`、README、两份产�ZIP/manifest；`delivery-bundle.zip` �11 项，CRC 检查通过，SHA-256 `fdc70d2632f8d8c4c67aae4a137ccf0958c9f9c4ca273773c794394fcf5b32e7`�
+- Dashboard 瀹炴満涓嬭浇楠屾敹锛氭í灞忎笌绔栧睆浜у搧鐨?`/video`銆乣/download`銆乣/preview` 鍏?6 娆¤姹傚潎 HTTP 200锛屼笅杞?MP4/ZIP/棰勮鍓湰 SHA-256 鍏ㄩ儴涓庝骇鍝佸師浠朵竴鑷淬€侱ashboard 浜у搧搴撶幇鏈変袱鏉＄嫭绔嬭棰戜骇鍝佽褰曪紝鍙垎鍒瑙?涓嬭浇銆?
+- 专项回归：VideoProductBuilder 10/10、video workflow 12/12、video engines 22/22；teaser 脚本 `py_compile` �`--help` 通过。B-089 当时全量 Python 3.11 unittest 956/956 通过� failures / 0 errors；本�B-090 再次全量回归见下节�
+- 鐪熷疄鑳藉姏/鎰挎櫙杈圭晫锛氱爺绌躲€佺煡璇嗐€丆ommander/Agent 绛夐暅澶村睘浜?AI 瑙嗚绀烘剰锛屼笉鏄繖浜涙ā鍧楃殑 Dashboard 瀹為檯鎿嶄綔褰曞睆锛涚湡瀹?Dashboard 浜у搧搴撶敾闈㈠彟鏈夌嫭绔嬪疄鎷嶉暅澶淬€侰hatTTS 妯″瀷/鏈嶅姟鏈獙璇侊紝鍥犳鏃犵湡浜烘梺鐧斤紝浣跨敤鍘熷垱绋嬪簭鍚堟垚姘涘洿闊宠建銆傝法濯掍粙鍒涢€犲伐鍧婃槑纭爣璁扳€滄湭鏉ユ効鏅?/ 瑙勫垝涓€濄€倀easer 浠嶆槸 16.333 绉掗鍛婏紝姝ｅ紡鍙戝竷鍓嶉渶浜哄伐瀹＄墖銆?
+- 鏈」鐩笉鏄?Git 宸ヤ綔鍖猴紱Git mutation fence/source freshness 涓嶉€傜敤鎴栨棤娉曡瘉鏄庛€傛枃浠跺彉鏇翠緷璧?read-before-write revision fence 鍜岄€愰」楠岃瘉锛屼笉瀹ｇО Git 瀹℃煡閫氳繃銆侰ycle ID锛歚muse-prometheus-charter-video-audit-20261111`銆?
+
+## 2026-11-11 B-090 PROMETHEUS 66 绉掑畬鏁村浼犵墖涓庡ぇ鏂囦欢涓嬭浇淇
+
+- 新增可复用制作入�`scripts/muse-prometheus-film.py`：断点复用已验证的四�Wan 镜头，实机生成其�11 �Wan 2.1 T2V 1.3B 镜头；加入真实运行中�Muse Dashboard 截图镜头。总计 15 �AI 镜头 + 1 个真�Dashboard 镜头，逐镜头保�prompt、seed、ComfyUI prompt ID、SHA-256 和来源角色标签�
+- 实际输出横屏 `data/prometheus/film-v1/muse-prometheus-film-16x9.mp4`�6.25 秒�920×1080�4 FPS、H.264/AMD AMF、AAC�0,740,525 bytes，SHA-256 `ff16fdf737a68d33f33ef2cf521580582ca8be21c350aa77711c2714de8a9afb`。竖�`muse-prometheus-film-9x16.mp4`�6.25 秒�080×1920�4 FPS、AAC�5,770,019 bytes，SHA-256 `e21546782e0b3239cfe0b7a63c8ff6487cbf1e1e420113ead19a022dd226e8c4`。FFprobe 检查两版画幅、帧率、时长与音轨；FFmpeg 全片解码成功�
+- 两个完整宣传片产品已进入 Muse 产品库，`VideoProductBuilder.verify_path()` 均返�`validated=True`，产品状态均�`testing`：横�`efb5e8a59143de4a8257fc9e0ca71310/a1f40fe3050c7aacfa4b`，ZIP SHA-256 `a6d13951789201c405c0bef10f9a9c5098468b7a4fb4d9f61504a08ecd3e850d`；竖�`115bad928c9d849def302d2205075640/43373735117a6bbed349`，ZIP SHA-256 `8dbd027cc7bc02547043a9dc01f10d4144aedb815998f4f99aa233773f714764`�
+- 交付�`data/prometheus/film-v1/delivery-bundle.zip` �12 项，包含�竖成片、两版封靃6�9��字�SRT、真�Dashboard 截图、storyboard、README、两份产�ZIP �manifest；ZIP CRC 检查通过，大�191,565,695 bytes，SHA-256 `0369de81b06917404e33dbbae0dc9de3b5b0b3463441f7e71a1ffe67b97951d4`�
+- 鍙戠幇骞朵慨澶?Dashboard 澶ф枃浠朵唬鐞嗙己闄凤細`local_dashboard.py` 鍘熷厛鎶?API 鍝嶅簲缂撳啿骞堕檺鍒朵负 10 MiB锛屽鑷寸害 50 MB 瑙嗛鏃犳硶缁忓眬鍩熺綉/鏈満 Dashboard 浠ｇ悊涓嬭浇銆傜幇瀵瑰彈 allowlist 绾︽潫鐨勮棰戜骇鍝?`download/preview/video` GET 璺敱鏀逛负鎸?Content-Length 鍒嗗潡娴佸紡杞彂锛屾渶澶?2 GiB锛涘叾浠?API JSON 浠嶄繚鎸?10 MiB 缂撳啿涓婇檺銆傛柊澧?12 MiB 娴佸紡浠ｇ悊鍥炲綊娴嬭瘯锛汥ashboard 瀹氬悜娴嬭瘯 7/7 閫氳繃銆?
+- 重启真实 `MuseDesktopDashboard` 计划任务加载修复后的代码。对横屏/竖屏两条产品�`/video`、`/download`、`/preview` �6 �Dashboard 请求均返�HTTP 200；下载文�SHA-256 与产品原件逐一相同。横�MP4 50,740,525 bytes、ZIP 50,221,848 bytes；竖�MP4 45,770,019 bytes、ZIP 45,174,505 bytes�
+- 鏂板 `tests/test_prometheus_film.py` 4 椤圭粨鏋?鏃堕暱/鎰挎櫙鏍囩娴嬭瘯锛涙湰娆?Python 3.11 鍏ㄩ噺 unittest **961/961 passed锛? failures / 0 errors**锛堥杞?93.539 绉掞紱鏈€缁堝寘鍚祦寮忎唬鐞嗘柇杩炰繚鎶ょ殑澶嶈窇 88.655 绉掞級锛汥ashboard 瀹氬悜娴嬭瘯 7/7 閫氳繃锛涙敼鍔ㄦ枃浠朵笌鍒朵綔鑴氭湰 `py_compile` 閫氳繃銆?
+- 褰撳墠闄愬埗锛欳hatTTS 妯″瀷/鏈嶅姟浠嶆湭楠岃瘉锛屾棤鐪熶汉鏃佺櫧锛涘師鍒涚▼搴忓悎鎴愭皼鍥撮煶杞ㄣ€傜爺绌?Agent 绛夊姛鑳介暅澶存槸瑙嗚绀烘剰锛屼笉鑳藉綋鎴愯繖浜涘姛鑳界殑瀹為檯褰曞睆锛涘彧鏈?Dashboard 浜у搧搴撻暅澶存槸鐪熷疄鐣岄潰銆傛湭鏉ヨ法濯掍粙宸ュ潑鏄庣‘鏍囪涓烘効鏅€備骇鍝佺姸鎬佷繚鎸?`testing`锛屼粛闇€浜哄伐瀹＄墖鍚庢墠鑳藉彂甯冦€?
+- Cycle ID锛歚muse-prometheus-full-film-20261111`銆傛湰椤圭洰涓嶆槸 Git 宸ヤ綔鍖猴紱浠?revision fence 鍜岄€愰」楠岃瘉涓哄噯锛屼笉澹扮О Git 瀹℃煡閫氳繃銆?
+
+## 2026-11-12 B-091 PROMETHEUS 绗簩鐗堢湡瀹炵晫闈㈢礌鏉愪笌鏈湴鏃佺櫧鍙敤鎬у鏍?
+
+- 恢复既有 Workflow Session 后，Runner `administrator-72132063e1ed46f0` 在线；Muse 项目路径仍为 `<MUSE_ROOT>`�2 Job 并发上限，当�1 个持续运�Job 对应 ComfyUI 常驻进程，不重复启动或终歃6�9�
+- 实机进程核验：ComfyUI Portable Python 进程 PID 31972 正在运行，启动参数包�`--cpu-vae --listen 127.0.0.1`；TCP 8188 端口可连接。ComfyUI 仍以 CPU VAE 避免此前 AMD HIP VAE 解码崩溃，采�GPU 路线不变�
+- 浣跨敤鐪熷疄 Windows 妗岄潰绐楀彛瑙傚療 Muse Dashboard锛圕hrome 鏍囬 `MUSE 路 鐏垫灑璋冨害涓績`锛夛紝骞朵繚瀛樼湡瀹為椤垫埅鍥撅紱鍘熷鍥惧惈涓存椂 LAN 閰嶅鐮侊紝浠呬綔鍐呴儴璇婃柇锛屼笉寰楄繘鍏ュ浼犵墖/浜や粯銆傚彟鐢熸垚閬尅閰嶅淇℃伅鐨?`data/prometheus/film-v2/real-dashboard-home-redacted.jpg`锛?920脳1036锛?85,884 bytes锛孲HA-256 `f8df13209eb38ed0d49a8d1376bde82fe889a3accb0e1cf6a3c701108085c375`锛夛紝鍚庣画绱犳潗鍙娇鐢ㄨ劚鏁忓浘銆?
+- ChatTTS 鍊欓€夌幆澧冨鏍革細鍚姩鑴氭湰 `D:\\software\\ChatTTS-WebUI\\run_webui.bat` 涓庨」鐩唬鐮佸瓨鍦紝浣?`models/` 涓?11 涓繀闇€妯″瀷/閰嶇疆鏂囦欢鍏ㄩ儴缂哄け锛? 涓湰鍦版ā鍨嬫枃浠讹級锛涘綋鍓嶆棤 ChatTTS 杩涚▼/鏈嶅姟銆傚叾 README 鏍囨敞 4GB+ NVIDIA 鏄惧瓨锛屽綋鍓嶄富鏈轰负 AMD RX 6750 GRE锛屼笖绯荤粺 SAPI 娌℃湁宸插畨瑁呰闊炽€傚洜姝?ChatTTS 涓嶈兘浣滀负褰撳墠鍙敤鏃佺櫧閾捐矾锛涙湭鍚姩鍙兘瑙﹀彂妯″瀷鑱旂綉涓嬭浇鐨?WebUI锛屾湭璋冪敤浜戠 TTS锛屼篃鏈搮鑷畨瑁呮ā鍨嬫垨渚濊禆銆?
+- 本轮未生成第二版成片；现阶段可确认的新增产物仅为真实 Dashboard 首页截图。B-090 �竖版完整片仍是已验收基线，产品状态继续保�`testing`�
+- 涓嬩竴姝ワ細鍦ㄤ笉瑙﹀彂鏈巿鏉冧笅杞界殑鍓嶆彁涓嬭瘎浼板彲鍦?AMD/CPU 涓婅繍琛岀殑鏈湴涓枃 TTS 鍊欓€夛紱鑾峰彇浜у搧搴撱€佺爺绌舵姤鍛娿€丆ommander/Agent 绛夐〉闈㈢殑鐪熷疄鐣岄潰绱犳潗锛涚敤 OBS 鎴栫瓑鏁堟柟寮忓畬鎴愮湡瀹炲姩鎬佸綍鍒讹紱鍙湁褰曞埗銆佹梺鐧藉拰绱犳潗鍝堝笇鍙鏍稿悗鎵嶅埗浣滅浜岀増锛屽苟鎵ц MP4/ZIP/Dashboard 涓嬭浇涓庡叏閲忓洖褰掗獙鏀躲€?
+- Cycle ID锛歚muse-prometheus-real-ui-tts-audit-20261112`銆傛湰椤圭洰涓嶆槸 Git 宸ヤ綔鍖猴紱浣跨敤 read-before-write revision fence 鍜岄€愰」瀹炴満楠岃瘉锛屼笉澹扮О Git 瀹℃煡閫氳繃銆?
+
+## 2026-11-12 B-092 Piper 鏈湴涓枃 TTS 杩愯鏃跺噯澶?
+
+- �`D:\\Tools\\MuseTTS\\Piper\\venv-zh` 创建独立 Python 3.11 虚拟环境（启�system-site-packages，复用系统已�`torch 2.12.0+cpu`，避免再次下�126 MB Torch wheel）；安装 Piper TTS 1.5.0、g2pW 0.1.2、sentence-stream 1.4.0、unicode-rbnf 2.4.1、pathvalidate 3.3.1�
+- 导入检查通过：Piper 1.5.0、g2pW、Transformers 5.5.4 均可导入；Torch �CPU 版，CUDA 不可用，符合本机 AMD GPU �CPU TTS 的方案。该运行时独立于 Muse �Python 环境，尚未接�Muse API/视频流水线�
+- 许可证筛选：没有选择 Xiao Ya，因为其官方 MODEL_CARD 指明数据集许可为 Non-commercial；改�`zh_CN-chaowen-medium`，官�MODEL_CARD 标注 CC0，要�Piper 1.5+，文件约 63.2 MB。Piper 1.5 运行时满足最低版本要求�
+- 璇煶妯″瀷涓嬭浇璋冪敤琚墽琛屽畨鍏ㄦ鏌ユ嫤鎴紝鏈笅杞戒换浣曡闊虫ā鍨嬫枃浠讹紝涔熸湭鐢熸垚 WAV锛涗笉缁曡繃鎷︽埅銆佷笉瀹ｇО鏃佺櫧宸插彲鐢ㄣ€傛鍓?Piper 1.8/1.5 瀹屾暣 extras 瀹夎灏濊瘯鍥犲ぇ浣撶Н Torch 渚濊禆涓嬭浇瓒呮椂锛屾渶缁堥噰鐢ㄧ幇鏈夌郴缁?CPU Torch 鐨勯殧绂荤幆澧冨鐢ㄦ柟妗堛€?
+- 褰撳墠缁撹锛氭湰鍦?Piper 涓枃 TTS 杞欢杩愯鏃跺凡鍑嗗骞堕€氳繃 import smoke test锛涜闊虫ā鍨嬬己澶憋紝瀹炴満鍚堟垚浠嶆湭閫氳繃銆傜浜岀増褰辩墖浠嶆湭鐢熸垚锛屼骇鍝佺姸鎬佺户缁?`testing`銆?
+- Cycle ID锛歚muse-prometheus-piper-runtime-20261112`銆?
+
+## 2026-11-12 B-093 Piper TTS 閫傞厤鍣ㄤ笌瑙嗛鏃佺櫧鎺ュ叆鍓嶇疆宸ョ▼
+
+- 鏂板 `src/muse/piper_tts.py`锛氭湰鍦?Piper ONNX鈫扺AV 閫傞厤鍣紱寮哄埗瑕佹眰璋冪敤鏂规彁渚涘凡瀛樺湪鐨?`.onnx` 涓?JSON 閰嶇疆锛屼笉鑷姩涓嬭浇妯″瀷锛汣PU 鎺ㄧ悊銆丳CM 鏍煎紡/閲囨牱鐜囨鏌ャ€佺姝㈣鐩栬緭鍑恒€佸け璐ユ椂娓呯悊涓嶅畬鏁?WAV銆?
+- 新增 `muse-piper-tts` CLI（`pyproject.toml`），新增 `tests/test_piper_tts.py` 4 项测试；通过 mock 语音块验证实�WAV 容器、单声道�6-bit、采样率与帧数�
+- `src/muse/media.py` 宸茬櫥璁版湰鏈?Piper CLI 璺緞锛屽苟灏?`speech_synthesis` 璺敱浼樺厛鎸囧悜 Piper锛涚敱浜庢ā鍨嬩笌 JSON 浠嶇己澶憋紝鑳藉姏鐘舵€佹槑纭繑鍥?`partial` 鑰屼笉鏄?`ready`銆侰hatTTS 淇濈暀涓烘湭楠岃瘉鍊欓€夛紝涓嶄細琚閫夈€?
+- `tests/test_media.py` 新增 Piper 能力发现/partial 状态断言。TTS + 媒体专项测试 9/9 通过�
+- 独立 Piper 环境真实导入检查通过，`piper.exe` 存在；目标中文模�`.onnx` �`.json` 均不存在。安全检查此前拦截模型下载，因此未执行模型推理，未生成真实旁�WAV�
+- 鏂板 `data/prometheus/film-v2/voiceover-script.md`锛?6 娈电浜岀増鏃佺櫧鑽夌锛岄€愭鏍囨敞瀹為檯鍔熻兘涓庢蹇甸暅澶磋竟鐣岋紱鏄庣‘涓烘枃妗堬紝涓嶆槸宸茬敓鎴愯闊炽€?
+- 绗簩鐗堝奖鐗囧皻鏈埗浣滐紝B-090 妯?绔栫増浠嶄负鍩虹嚎锛涘綋鍓嶅伐浣滃彧瀹屾垚閫傞厤鍣ㄤ笌鍓嶇疆闆嗘垚锛屽緟妯″瀷鏂囦欢鍙敤鍚庤繘琛岀湡瀹?WAV銆佹贩闊炽€佸悓姝ュ拰瀹炴満浜や粯楠屾敹銆?
+- Cycle ID锛歚muse-prometheus-piper-adapter-20261112`銆?
+
+## 2026-11-12 B-094 PROMETHEUS 鐪熷疄浜у搧搴撳綍灞忎笌鐣岄潰闀滃ご
+
+- 鏂板 `scripts/record_dashboard_capture.py`锛歐indows 妗岄潰鍚堟垚鎹曡幏宸ュ叿锛岄渶鍏堝皢 Muse Dashboard 鍏ㄥ睆骞跺垏鎹㈣嚦闈炴晱鎰熼〉闈紱閫氳繃 FFmpeg gdigrab 鎹曡幏灞忓箷锛屼娇鐢?`CREATE_NO_WINDOW` 闅愯棌缂栫爜鍣ㄦ帶鍒跺彴锛孒.264/AMF 缂栫爜锛屽苟鑷姩 FFprobe 妫€鏌?1920脳1080銆佹椂闀裤€佺紪鐮佹牸寮忓拰 SHA-256銆傚伐鍏蜂笉鑷姩鐐瑰嚮/瀵艰埅锛屼篃涓嶅綍闊筹紱浣跨敤鍓嶅繀椤讳汉宸ョ‘璁ょ敾闈笉鍚厤瀵圭爜銆侀殣绉佹垨妗岄潰鏂囦欢銆?
+- 鐪熷疄 Dashboard 浜у搧搴撳綍灞忥細`data/prometheus/film-v2/real-dashboard-products-clean.mp4`锛?2.000 绉掋€?920脳1080銆?5 FPS銆丠.264銆?,185,996 bytes锛汼HA-256 `bbd39813e1f3f1d0041a05ed9a3bc50349cd85e9d1a1051105fd9b052f478255`銆侳Fprobe 鍏冩暟鎹牎楠岄€氳繃锛孎Fmpeg 鍏ㄧ墖瑙ｇ爜閫€鍑虹爜 0銆傜敾闈㈡槸瀹為檯 Muse 浜у搧搴撻〉闈紝涓嶅惈 LAN 閰嶅鐮侊紱褰曞睆鏈韩闈欐€佸睍绀轰骇鍝佸垪琛紝涓嶅０绉板凡褰曞埌榧犳爣鎿嶄綔娴佺▼銆?
+- 浠庣湡瀹炰骇鍝佸簱鐢婚潰瑁佸嚭 PROMETHEUS 妯睆浜у搧鏉＄洰锛堝彧淇濈暀璇ヤ骇鍝佹爣棰樸€侀瑙?MP4/宸ョ▼ ZIP 鎺т欢锛夛紝鐢熸垚 `product-card-landscape.jpg`锛孲HA-256 `e7b83f75761d1187c89a867c4352f21efb79e51147adfef855823c27f3c64039`銆傚彟鍒朵綔 5 绉掑浼犻暅澶?`real-dashboard-product-card.mp4`锛?920脳1080銆?4 FPS銆丠.264銆?0,818 bytes锛孲HA-256 `bf060fecb3f17546eb7e9ceb2f473e1b859dc5434fcf26b03857922dc58d4d9a`锛夛紱杩欐槸鐢辩湡瀹?UI 浜у搧鏉＄洰瑁佸浘鍚堟垚鐨勫浼犻暅澶达紝涓嶆槸鍔ㄦ€佸綍灞忋€侳Fmpeg 鍏ㄧ墖瑙ｇ爜閫€鍑虹爜 0銆?
+- 褰曞睆鍓嶆浘璇曠敤绐楀彛绾?gdigrab锛屽彂鐜?Chrome 纭欢鍚堟垚鐢婚潰涓洪粦甯э紱闅忓悗鍒犻櫎榛戝抚/琚帶鍒跺彴閬尅鐨勫け璐ュ綍鍒讹紝鍙繚鐣欑粡杩囨娊甯ф鏌ョ殑妗岄潰鍚堟垚褰曞睆銆傚師濮嬮椤靛浘鍚复鏃堕厤瀵圭爜锛岃劚鏁忕増鏈凡鐢熸垚锛涘師濮嬪浘鏈繘鍏ヤ氦浠樺寘鎴栨柊鎴愮墖銆?
+- 褰撳墠宸叉湁鐪熷疄浜у搧搴撻〉闈㈠綍灞忓拰鍙洿鎺ョ敤浜庡壀杈戠殑浜у搧鍗＄墖闀滃ご锛屼絾灏氭湭鎶?5 绉掗暅澶寸粍瑁呰繘瀹屾暣绗簩鐗堬紝涔熸湭鐢熸垚 TTS WAV銆傜浜岀増浠嶆湭瀹屽伐锛孊-090 鍩虹嚎鍜?`testing` 鐘舵€佷笉鍙樸€?
+- Cycle ID锛歚muse-prometheus-real-dashboard-capture-20261112`銆?
+
+## 2026-11-12 B-095 PROMETHEUS 绗簩鐗堢湡瀹?Dashboard 闀滃ご鎴愮墖
+
+- 澶嶇敤 15 涓凡鏈?Wan 2.1 闀滃ご锛涢€愪竴鏍稿 MP4 涓?JSON 鐘舵€?hash锛?5/15 瀹屾暣涓斿尮閰嶃€侰omfyUI 褰撳墠涓嶅彲鐢紝鍥犳娌℃湁閲嶆柊璺?GPU 鎺ㄧ悊锛涗慨鏀?`scripts/muse-prometheus-film.py`锛氫粎褰撶‘鏈夌己澶遍暅澶撮渶瑕佺敓鎴愭椂鎵嶈姹?ComfyUI ready锛岀函缂撳瓨閲嶅壀杈戞棤闇€鍚姩鐢熸垚鏈嶅姟銆?
+- 浠庣湡瀹?Muse 浜у搧搴?12 绉掓闈㈠綍灞忔埅鍙?3 绉掑苟杞负 1920脳1080銆?4 FPS H.264锛歚data/prometheus/film-v2/dashboard-capture-3s-24fps.mp4`銆傝闀滃ご瀹為檯灞曠ず杩愯涓殑浜у搧搴擄紱涓洪潤鎬侀〉闈㈠綍灞忥紝涓嶅０绉伴紶鏍囦氦浜掕鎹曡幏銆?
+- 第二版正式成片完成：`data/prometheus/film-v2/muse-prometheus-film-16x9.mp4`�6.000 秒�920×1080�4 FPS、H.264/AAC�0,216,854 bytes，SHA-256 `e7c2a538343517e29ea8a502003045c3195117f40f0e5fc24f412700755256fa`）；`muse-prometheus-film-9x16.mp4`�6.000 秒�080×1920�4 FPS�5,331,901 bytes，SHA-256 `afc290a806329d1509d9f5c878f2e9a77bf03a43e5d3bec139dddad98f84b37f`）。FFmpeg 全片解码�FFprobe 元数据验收通过�
+- 交付�`data/prometheus/film-v2/delivery-bundle.zip`�89,089,034 bytes，SHA-256 `a207c69d5e2a21c6964e974c7059e2bf900efdbe5d7c6fb270c6c9c172478a5f`�3 项，ZIP CRC 通过；含�竖视频、字幕、封靃6�9��脱�Dashboard 图片、真�Dashboard 3 秒录屏、分镜、README、两份产�ZIP �manifest�
+- 产品注册：横�initiative `efb5e8a59143de4a8257fc9e0ca71310` / version `d08fd2fee7ff793ca778`；竖�initiative `115bad928c9d849def302d2205075640` / version `0ac60526a9ce535c7141`。两个产�`validated=true`、状态仍�`testing`�
+- Dashboard 鍏潯鐪熷疄璇锋眰鍧?HTTP 200锛氫袱鐗堟湰鐨?`/preview`銆乣/video`銆乣/download`锛涗笅杞藉瓧鑺傛暟鍜?SHA-256 鍧囦笌浜у搧婧愭枃浠?ZIP 涓€鑷淬€俍IP CRC 鏍￠獙鏃犻敊璇€?
+- 全量 Python 3.11 测试重新执行�65/965 通过� failures� errors�9.663 秒）。`pyproject.toml` TOML 解析检查发现并修复两个脚本入口意外粘连的问题；�41 �entry points 均可解析，Piper CLI `--help` 实机可执行�
+- 璇煶鏃佺櫧浠嶆湭鐢熸垚锛氭湰鏈烘壂鎻忔湭鍙戠幇鍙敤涓枃 Piper ONNX 璇煶妯″瀷锛汸iper CLI 宸插畨瑁咃紝浣嗘ā鍨嬩笌 JSON 閰嶇疆缂哄け銆傜浜岀増浠嶄娇鐢ㄥ師鍒涚▼搴忓悎鎴愭皼鍥撮煶杞紝涓嶅緱璇姤涓虹湡浜?AI 閰嶉煶瀹屾垚銆侰omfyUI/Velorn 褰撳墠鐘舵€?unavailable锛涚敱浜庣礌鏉愮紦瀛樺畬鏁达紝鍓緫鏃犻渶 GPU 鐢熸垚銆? 棰濆妫€鏌?Windows System.Speech/SAPI锛歚GetInstalledVoices()` 杩斿洖绯荤粺鏃犲彲鐢ㄨ闊筹紱鏈満娌℃湁鍙洿鎺ヨ皟鐢ㄧ殑涓枃绯荤粺 TTS 浣滀负鏇夸唬銆傚洜姝や笉浠ョ郴缁熷悎鎴愰煶鍐掑厖鐩爣涓枃閰嶉煶銆?
+- Cycle ID锛歚muse-prometheus-film-v2-dashboard-20261112`銆?
+
+## 2026-11-12 B-096 Piper CLI 瀛愯繘绋嬮€傞厤涓?WAV 楠岃瘉
+
+- �`src/muse/piper_tts.py` 新增 `synthesize_with_cli()`：调用方显式提供本机 Piper executable、ONNX 模型�JSON 配置；使用参数数组启动子进程，不经过 shell；输入文本写入临�UTF-8 文件，退出后清理�
+- 鎸夋湰鏈哄凡瀹夎 Piper CLI `--help` 鐨勭湡瀹炲弬鏁板疄鐜?`-m/-c/-i/-f`銆侰LI 杩斿洖鎴愬姛鍚庨噸鏂版墦寮€ WAV锛屾鏌?RIFF/WAVE 鍙鎬с€丳CM 鏃犲帇缂┿€佸崟澹伴亾銆?6-bit銆佹湁鏁堥噰鏍风巼鍜岄潪闆跺抚鏁帮紱鎷掔粷瑕嗙洊銆佽秴鏃?闈為浂閫€鍑?鏃犳枃浠?鎹熷潖闊抽鍧囧け璐ュ叧闂苟娓呯悊涓嶅畬鏁磋緭鍑恒€?
+- `muse-piper-tts` 鏂板 `--engine cli --executable ... --timeout ...`锛屼繚鐣欏師 Python API 璺緞锛涙病鏈夋ā鍨嬫椂浠嶆槑纭姤鍛婄己灏戞湰鍦拌祫浜э紝涓嶈Е鍙戠綉缁滀笅杞姐€?
+- 新增 4 �CLI 测试（mock subprocess、有�WAV、非零退出清理、损�WAV 清理、模型缺失不启动），Piper 专项 unittest 8/8 通过。Piper CLI `--help` 实机运行成功；尚未用真实中文语音模型做端到端合成，因为本机模型与 JSON 仍缺失�
+- 全量 Python 3.11 unittest suite 已执行完成：969/969 通过� failures� errors�12.440 秒；本轮新增 4 �CLI 路径测试后全量回归通过�
+- Cycle ID锛歚muse-prometheus-piper-cli-adapter-20261112`銆?
+
+## 2026-11-12 B-097 Muse Cosmos Evolution Cycle ID 璺ㄨ嚜涓荤爺绌朵笌鐏垫劅涓婁笅鏂?
+
+- `src/muse/progress.py` 新增 `new_evolution_cycle_id()` �`record_evolution_cycle_event()`；Cycle ID 使用 `cycle_` + 32 位十六进�UUID，事件沿用既�SQLite `evolution` 分类�append-only 进度事件，不新增平行账本�
+- `AutonomousResearchEngine.run_once()` 姣忚疆鐢熸垚鍞竴 Cycle ID锛屽苟閫氳繃澶栧眰鐢熷懡鍛ㄦ湡鍖呰鍣ㄧ粺涓€璁板綍 started / completed / failed / cancelled锛涙湭棰勬湡寮傚父浼氱暀涓嬩笉鍚紓甯稿師鏂囩殑 `research.unexpected_error`锛屾棤鍙鏉ユ簮鍒欒褰?`research.no_readable_sources`銆侰ycle ID 鍚屾椂鍐欏叆鐮旂┒ Topic銆丷esearch Wiki Idea metadata銆佺爺绌舵姤鍛婁笌杩斿洖鍊笺€?
+- `InspirationEngine.build_brief()` 澧炲姞鍙€?`evolution_cycle_id` 杈撳叆骞跺湪鍙鐏垫劅 brief 涓繚鐣欙紱鑷富鐮旂┒灏嗗悓涓€ ID 浼犲叆骞跺湪鎶ュ憡涓婁笅鏂囩櫧鍚嶅崟涓€忎紶锛屼护鐮旂┒涓庣伒鎰熶笂涓嬫枃鍙寜鍚屼竴 cycle 鍏宠仈銆?
+- 鏂板杩涘害璐︽湰娴嬭瘯锛欳ycle ID 鐢熸垚銆佹牸寮忔牎楠屻€乻tarted/progress/completed 鎸佷箙鍖栭『搴忓強闈炴硶 ID 鎷掔粷锛涜嚜涓荤爺绌堕泦鎴愭祴璇曢獙璇?ID 鍦ㄧ粨鏋溿€佹姤鍛娿€佺伒鎰熶笂涓嬫枃涓?SQLite 浜嬩欢涔嬮棿涓€鑷淬€?
+- 专项验证：`test_progress` + `test_autonomous_research` + `test_inspiration` + `test_video_product_builder` + `test_piper_tts` �107/107 通过�0.221 秒），覆盖异常退出仍记录 failed 且不泄露原始异常文本。全�Python 3.11 unittest 回归在生命周期包装器改动�972/972 通过� failures� errors�00.688 秒）�
+- 褰撳墠杈圭晫锛氭湰杞厛鎵撻€氳嚜涓荤爺绌朵笌鐏垫劅 brief锛涜棰?浜у搧宸ュ潑銆侀€氱敤瀹為獙銆佸弽棣堜笌 Commander 鐨?cycle 璐┛浠嶆湭鍏ㄩ儴鎺ョ嚎锛屼笉鑳藉绉版暣涓?Muse 宸插疄鐜扮鍒扮缁熶竴 Cycle ID銆?
+- Cycle ID锛歚muse-cosmos-cycle-id-phase2-20261112`銆?
+
+## 2026-11-12 B-098 Evolution Cycle ID 接入反馈实验�Idea-to-Reality
+
+- `AutonomousResearchEngine` 鍒涘缓鍙嶉鐮旂┒瀹為獙璁″垝鏃讹紝灏嗗悓涓€ Evolution Cycle ID 鍐欏叆瀹為獙璁″垝 metadata锛屽苟鏄惧紡浼犵粰鐧藉悕鍗?`run_feedback_research_experiment()`銆?
+- `run_feedback_research_experiment()` 鎺ュ彈骞舵牎楠?Cycle ID锛涘悓涓€骞傜瓑 experiment run 浠?`evolution_cycle_ids` 鍒楄〃淇濈暀鍏宠仈鍘嗗彶锛屾墽琛?澶嶇敤缁撴灉鍚庡悜 `data/tasks/muse.sqlite3` 杩藉姞 evolution progress 浜嬩欢锛涗笉鎶婂伐绋嬫祴璇曠粨鏋滃綋浣滃閮ㄧ爺绌惰瘉鎹€?
+- `LocalProductBuilder.build()` 澧炲姞鍙€?Cycle ID锛涜嚜涓荤爺绌惰嚜鍔ㄥ垱寤?Idea-to-Reality 浜у搧鏃朵紶鍏ュ悓涓€ ID锛屽苟鍚戝悓涓€杩涘害璐︽湰杩藉姞浜у搧 built/reused 浜嬩欢锛岃繑鍥炲€间篃甯?Cycle ID銆傛湭浼犲叆 ID 鐨勬棫璋冪敤淇濇寔鍏煎銆?
+- 专项验证：反馈实验、自主研究、产品构建、进度账本和灵感�143/143 通过�8.652 秒）。全�Python 3.11 unittest 回归 972/972 通过� failures� errors�11.107 秒）；本轮修改文�`py_compile` 通过�
+- 褰撳墠杈圭晫锛欳ommander 浠诲姟/Agent assignment銆侀€氱敤瀹為獙涓?PROMETHEUS 瑙嗛浜у搧灏氭湭鍏ㄩ儴璐┛缁熶竴 Cycle ID锛涙湰闃舵鍙０鏄庤嚜涓荤爺绌垛啋鐏垫劅鈫掑弽棣堝疄楠屸啋鏈湴 Idea-to-Reality 浜у搧杩欐潯璺緞宸叉帴绾裤€?
+- Cycle ID锛歚muse-cosmos-cycle-id-phase2-feedback-product-20261112`銆?
+
+## 2026-11-12 B-099 Wan 2.1 绗洓闀滃ご瀹炴満鐢熸垚涓?Dashboard 浜у搧涓嬭浇楠屾敹
+
+- 通过同一受控 Runner Job 启动 ComfyUI child process、等�API ready、完�Wan 生成、校验与产品封装，再�`finally` 中关�ComfyUI。单�detached 启动会在 Runner 任务结束后被回收，因此不宣称 ComfyUI 已作为持久后台服务常驻；Dashboard 服务本身保持在线�
+- `/object_info` 实测确认 `UNETLoader`、`CLIPLoader`、`VAELoader`、`WanImageToVideo`、`SaveVideo` 节点存在，且三个本地模型文件匹配：`wan2.1_t2v_1.3B_fp16.safetensors`、`umt5_xxl_fp8_e4m3fn_scaled.safetensors`、`wan_2.1_vae.safetensors`。ComfyUI 日志记录 RX 6750 GRE 12GB、ROCm 7.14、WanTEModel/WAN21 实际加载�8/8 steps 完成；无模型下载�
+- 新生�`data/video_sources/muse-cosmos-film/shot-04.mp4`：Wan 2.1 T2V 1.3B、seed `20261114`、prompt ID `cf75de4e-c4ee-4b32-a39a-12cf9ddc8ab6`�:16�88×512�2 FPS�5 帧、约 2 秒�9,438 bytes；SHA-256 `2c3ed1c365c1de627990e987e8edd8870f7b252ce6d203e50b73b57673a6b572`。元数据写入同目�`shot-04.json`�
+- FFprobe 确认 H.264�88×512�2/1 FPS�5 帧；FFmpeg 完整解码退出码 0。`VideoProductBuilder.package_generated_clip()` 返回 `validated=true`；它复用了匹配的现有版本（`created=false`，非重复新建），产品状态仍�`testing`。产�ID `f634fe160c9b1da080e6bf76ac725796`，版�`5c81a273dd75a3d005fd`，目�`data/products/f634fe160c9b1da080e6bf76ac725796/5c81a273dd75a3d005fd/`�
+- Dashboard 实机路由：`/__muse__/health` HTTP 200；产�`/preview` HTTP 200 `video/mp4`；`/video` HTTP 200�9,438 bytes，下�SHA-256 与本�MP4 完全一致；`/download` HTTP 200 `application/zip`�8,416 bytes，ZIP CRC `testzip() = None`、成员为 `README.md/storyboard.json/video.mp4`，下�ZIP SHA-256 与本地产品包完全一致：`92ee506bb9d6692243e678edeff24f1d764626a1bf869987efc8c532fd426a30`�
+- 褰撳墠瑙嗛閾捐矾鍙爣璁颁负锛氭湰鏈?Wan 2.1 鍗曢暅澶寸敓鎴?+ MP4 鏍￠獙 + 浜у搧灏佽 + Dashboard 棰勮/MP4/ZIP 涓嬭浇鍧囧凡瀹炴満閫氳繃锛涗笉鑳藉鎺ㄤ负闀跨墖鐢熶骇銆佷腑鏂囨梺鐧芥垨鎸佷箙 ComfyUI 鏈嶅姟宸插畬鎴愩€侾iper ONNX/JSON 璇煶璧勪骇缂哄け锛汣hatTTS WebUI 绋嬪簭鐩綍瀛樺湪锛屼絾妯″瀷鏉冮噸鏈彂鐜帮紝甯歌 Hugging Face 鏈湴缂撳瓨鐩綍涔熶笉瀛樺湪銆傛湭鑷姩涓嬭浇妯″瀷锛屼腑鏂囨梺鐧介摼璺淮鎸?partial銆?
+- Cycle ID锛歚cycle_3413e168552f4e39bbe4f5aa01d368c0`銆?
+## 2026-11-12 B-100 REA + Craft Anything 杞欢鐮旂┒涓庡垱閫犲紩鎿庣涓€闃舵
+
+- 在既有上游研究文档中追加 REA + Craft Anything 研究章节，并新增 docs/SOFTWARE_RECREATION_ENGINE.md；Muse Commander 保持唯一调度中心�
+- 本机 REA 6.5.0 已安装；Node 24.20.0；rea --mcp 经独�MCP stdio 客户端探测完�initialize + tools/list，列�207 tools，进程退出码 0。rea doctor --json 报告 Skill v42 aligned，但多个 Agent 注册缺失/漂移，Ghidra/IDA/JADX 未配置，Hopper 不支持当�Windows；不把这些能力误标为 ready�
+- 最�Craft Anything portable 候选为 v0.6.1 Windows x64，GitHub release API 提供 ZIP SHA-256 bd370fbaa2b44dbc13581db5ffd2bf66924ed40e433c7902212aa17ca781de54；仅在哈希与二进制签名核验通过后使用�
+- 新增 src/muse/mcp_stdio.py：literal argv、shell=False、最小环境继承、持�stdio 会话、initialize/tools/list/tools/call、分页、工具精�allowlist、顶层参数检查、消息大小上限、超时不自动重试�
+- 新增 src/muse/software_recreation.py：授权检查、Clean-room 默认、Deep scope gate、绝对路�安全 URL 校验、确定�idempotency key、Muse Commander 单调度的 Study→Evidence→Spec→Build→Compare→Refine→Verify→Review→Package 计划。CLI muse-recreate 仅输出计划，execution_started=false�
+- 新增 MCP stdio �SoftwareRecreationPlanner 单元测试 16/16 通过。Muse MCPStdioSession 已成功调�REA 只读 list_cutter_sessions，返�sessions=[]；inspect_adb_client 返回上游 isError，具�Provider 原因尚未确认。真实目标分析、Craft MCP catalog、Study/Build/Check 纵向验收仍待后续阶段�
+
+- 瀹夊叏杈圭晫锛氬彧鐮旂┒鐢ㄦ埛鎷ユ湁鎴栨槑纭巿鏉冪殑鐩爣锛涗笉缁曡繃 DRM/鐧诲綍/鍙嶄綔寮婏紝涓嶅鍒舵湭鑾锋巿鏉冧唬鐮佹垨鍝佺墝璧勪骇锛屼笉璁╀笂娓?Builder 缁曡繃 Muse Commander锛涗笉瀹ｇО浠绘剰杞欢瀹岀編澶嶅埢銆?
+- 鏈」鐩笉鏄?Git 宸ヤ綔鍖猴紱浠?read-before-write revision fence 涓庨€愰」娴嬭瘯涓哄噯銆?
+- 验收：B-100 定向单测 16/16；Python 3.11 全量回归 998/998� failures / 0 errors�07.970 秒；新增文件 compileall 通过；pyproject.toml �muse-recreate entrypoint 解析成功，plan-only smoke test 通过�
+## 2026-11-12 B-100 瓒呰瀺鍚堢浜岄樁娈碉細鐪熷疄 REA 鍒嗘瀽涓?ego-lite 鐮旂┒閾捐矾鎺ョ嚎
+
+- REA 6.5.0 真实分析通过：使用官�CLI `analyze-javascript-application` 分析 Muse 自有 `<MUSE_ROOT>\ui-prototype`，只选择 `package.json` �`dist/index.html`；MCP 对该长分析工具未返回 JSON-RPC tool result，因�Muse 为此工具增加有界 direct-CLI 路径，不伪称 MCP 调用成功�
+- REA 证据：`data/software_crafts/b100-ui-prototype/rea-js-summary-5/rea-evidence.json`�6,102,929 bytes；SHA-256 `75893b1f0f25a3cde6e0bcd2736e3c5c30b8f0bff0cbd7f96f6a64a2bb8d28c9`；独�`evidence-manifest.json` 保存目标、工具、字节数、哈希与时间。分析结果含 2,754 graph nodes�,809 edges�,252 semantic nodes�,402 个未选文件只列入 inventory，不表示已逐一分析�
+- Craft Anything v0.6.1 核验完成：Windows x64 ZIP 69,934,191 bytes，SHA-256 �GitHub release digest 完全一致（`BD370FBAA2B44DBC13581DB5FFD2BF66924ED40E433C7902212AA17CA781DE54`）；ZIP CRC 检查通过。已安装 CLI SHA-256 `21E01CCD80E3CC3024101DD1F9DF56180CDF269868F6024373763845A1B2E086`；Authenticode = Valid，签名�Learning Machines Inc.。Craft doctor 报告 79 MCP tools�0 read-only；`core_session_show` 实际调用成功�
+- Craft website Study 鍦ㄦ湰鏈?Muse UI 娴嬭瘯椤佃繑鍥?`consent_required`銆傝繖灞炰簬 Craft 鑷韩鐨勬巿鏉冮棬妲涳紱娌℃湁浣跨敤 `--allow-run` 缁曡繃锛屼篃娌℃湁鎶?Study/Build/Check 鏍囦负瀹屾垚銆?
+- Craft 本地 Builder 已打通：发现 `configure_local_backend()` 只读取旧�`[model]`，�Muse 实际配置�`[models]`；已修复为兼容两种格式，并通过 32 �software-crafting 定向测试。随后执�`setup` 成功：Craft Builder = `Muse Local`，provider=`llama_cpp`，model=`DeepSeek-V4-Pro-Qwen3.5-9B`，endpoint=`http://127.0.0.1:1235/v1`，连通性测�passed，latency 11,280 ms，模型回�`ready`�
+- ego-lite 上游源码已固定到 v2.2.0 tag / commit `bacaece43900e8ca68eea3b6f1663835ea38df9e`（工作树干净）。Muse 新增 `EgoBrowserAdapter`：runtime probe、Google 公共搜索、动态页�截图/元数据采集、同源图�PDF 下载、HEAD 大小预检、手动重定向策略、CORS 尊重、SHA-256 与权利状�manifest�
+- 新增 `BrowserAugmentedSearchAdapter` �`HybridSourceReader`，接入既�AutonomousResearchEngine / ResearchPipeline：只将本课题 curated support/counter query 发给公共搜索；HTTP reader 仍优先，动�过短/挑战页面才尝�ego-lite；只读公共网页，不登录、不填写表单、不绕过 CAPTCHA/paywall；素材最多每�3 个、每�2 MiB、总计 5 MiB、仅同源图片/PDF，权利状态标�unreviewed、reuse_allowed=false�
+- ego-lite Windows 桌面 app v0.6.2.10 已安装并验签；用户已完成首次引导并导入浏览器资料。安装路径为 `C:/Program Files/Citro Labs/ego lite/Application`；Runner 的继�PATH 尚未刷新（`cli_on_path=false`），�Muse 通过绝对路径调用，Doctor 实测 `runtime_ready=true`。未�Muse 导出 Cookie、密码或浏览�profile storage。网�capture、截图及同源素材下载已在 B-101 实机验收�
+- 去重清理：删除临时重复的 `mcp_stdio.py` / 测试，以及未�Worker 消费�`enqueue_recreation_plan` DAG helper；保留现�`MCPStdioClient`、`SoftwareCraftingAdapter.enqueue_task` 与唯一 Muse Commander。没有增加第二调度中心�
+- Worker 浼樺寲锛歚SoftwareReconstructionHandler` 鏀逛负浠呭湪宸茶幏鎵瑰噯鐨?`software_reconstruction` Ticket 琚?claim 鍚庢墠鎯版€у垵濮嬪寲锛涙櫘閫氫换鍔′笌绛夊緟瀹℃壒浠诲姟涓嶅啀鍚姩 REA/Craft Provider銆備慨澶嶄簡鐢辫繃鏃╂瀯閫犲紩璧风殑 5 涓洖褰掗敊璇€?
+- B-100 产品落地尝试：通过现有 `SoftwareCraftingAdapter.enqueue_task` 创建 Research Evidence Explorer smoke product �CLI 调用曾在启动前被 Runner 安全检查阻止；没有任务入队、没有生成产品，也没有绕�TaskQueue。队列快照为 0 queued / 0 running / 0 waiting_approval� succeeded�7 historical failed）�
+- B-100 定向回归：`test_ego_browser.py` 19/19、`test_browser_research.py` 8/8、`test_software_crafting.py` 32/32 通过；Python 3.11 全量回归 1,046/1,046� failures / 0 errors�05.920 秒；`compileall -q . ../tests` 通过�
+- B-100 鐘舵€佸揩鐓у凡杩囨椂锛涗互 B-101/B-102 涓哄噯锛歊EA 闈欐€佸垎鏋愩€乪go-lite 瀹炴満缃戦〉閲囬泦/鎴浘/绱犳潗涓嬭浇鍜?Craft 鏈湴 Builder 閰嶇疆鍧囨湁楠岃瘉璇佹嵁锛汣raft 浜哄伐瀹℃壒涓?Research Evidence Explorer Commander 鍏ラ槦/浜у搧浜や粯浠嶆湭瀹屾垚銆?
+
+## 2026-11-12 B-101 ego-lite 导入后实机接通与 REA/Craft 超融合验�
+
+- 鐢ㄦ埛宸插湪 ego-lite 瀹屾垚棣栨寮曞骞跺鍏ユ祻瑙堝櫒璧勬枡銆侻use 閫氳繃缁濆璺緞鍙戠幇 `C:/Program Files/Citro Labs/ego lite/Application/0.6.2.10/ego-browser.exe`锛汻unner 缁ф壙鐨?PATH 灏氭湭鍒锋柊锛坄cli_on_path=false`锛夛紝浣嗕笉褰卞搷缁濆璺緞璋冪敤銆?
+- 淇鐪熷疄 CLI 杈撳嚭閫氶亾鍏煎锛歟go-browser `cliLog()` 鎶婄粨鏋勫寲 `MUSE_EGO_RESULT:` 鍐欏埌 stderr锛岃€?Muse 鏃у疄鐜板彧瑙ｆ瀽 stdout锛涙柊澧炴湁鐣?stdout/stderr marker 瑙ｆ瀽锛屼繚鐣?4 MiB 鍝嶅簲涓婇檺銆?
+- 按已安装 ego-browser v2.2.0 API 将网�capture 迁移�`taskSpace` / `task.newPage` / `page.goto` / `page.snapshot` / `page.evaluate` / `page.screenshot` / `task.finish({keep:[]})`；search �asset helper �`completeTaskSpace` 调用补齐必需�`{keep:false}` 参数�
+- `SoftwareCraftingAdapter.doctor()` 现在执行真实 runtime probe；成功时报告 `status=ready`、`runtime_ready=true`、`browser_app_onboarding_status=runtime_verified`、`runtime_probe_required=false`。实�REA 6.5.0 = 207 tools / 6 read-only；Craft Anything 0.6.1 = 79 tools / 20 read-only�
+- 淇 asset allowlist 楠岃瘉椤哄簭锛氬厛妫€鏌ラ〉闈?hostname 鏄惁鍦ㄦ槑纭?allowlist锛屽啀鍋氬叕缃?DNS 鏍￠獙锛涗笉鍦?allowlist 鏃剁珛鍗虫嫆缁濓紝涓嶅彂璧锋棤鎰忎箟 DNS 璇锋眰銆?
+- 实机通过 `muse-software-craft --workspace .. study-url https://example.com/ --authorized --approve --provider ego-lite`。产物目�`data/software_crafts/ego-lite-integration-smoke-20261112/` �`capture.json`、`capture.md`、`page.png`；截�54,499 bytes，PNG signature valid，SHA-256 `53f3bc5e820613dc80a32276b3b9974aa6142c6433c9486159b19fca3e204df2`。独立校验三份文件存在并重算哈希；JSON �screenshot SHA/bytes 与文件一致。没有导出浏览器 Cookie、密码或 profile storage�
+- 专项测试：`test_ego_browser.py` 20/20、`test_software_crafting.py` 32/32 通过。新增覆�stderr marker、TaskSpace finish 参数�Doctor runtime probe�
+- 真实同源素材下载通过：使�ego-lite `page.fetch` HEAD 预检 + `saveAs`，从公开 `https://httpbin.org/image/png` 下载 8,090 bytes PNG；保存于 `data/research/assets/ego-lite-live-download-smoke-v5-20261112/asset_001.png`，SHA-256 `541a1ef5373be3dc49fc542fd9a65177b664aec01c8d8608f99e6ec95577d8c1`；PNG signature、文件大小、manifest 哈希独立校验一致。license_status=`unreviewed`、reuse_allowed=false，不用于再发布。公开 Google 搜索的实机调用仍被平台安全检查拦截在命令启动前，因此没有发出搜索请求�
+- Craft MCP 杩炴帴宸茶ˉ榻?`--project data/software_crafts/muse-engine.cany` 涓?`--inbox data/software_crafts/muse-engine.cany/inbox`锛屼繚鐣?`--restricted --allow-web --allow-capture` 涓旀病鏈夊紑鍚?`--allow-run`銆傜湡瀹?`web_site_open` 宸插湪 inbox 鍐欏叆浜哄伐瀹℃壒璇锋眰 `1794469585978-110524-0`锛坄1794469585978-110524-0.request.json`锛夛紱MCP 绛夊緟 120 绉掑悗瓒呮椂锛岃鏄庡鎵瑰皻鏈敱 Craft 妗岄潰绔瓟澶嶃€傞渶瑕佺敤鎴峰湪 Craft Anything 瀵硅璇锋眰閫夋嫨鍏佽锛涗笉鐢?Muse 浠ｆ浛鐢ㄦ埛鎵瑰噯銆?
+- Research Evidence Explorer 浜у搧浜や粯浠嶆湭瀹屽伐锛氭湰杞啀娆″皾璇曢€氳繃姝ｅ紡 `muse-software-craft enqueue` 鍏ラ槦锛孫penAI 瀹夸富瀹夊叏妫€鏌ュ湪鍛戒护鍚姩鍓嶆嫆缁濓紝鏈啓鍏?TaskQueue銆佹湭鐢熸垚浜у搧銆傛病鏈夋敼璧扮洿鎺?SQLite銆佺浜岃皟搴﹀櫒鎴栧叾浠栨墽琛岃矾寰勩€?
+- 最终回归（包含 Craft MCP project/inbox 接线修复）：Python 3.11 全量 unittest **1,049/1,049 通过**� failures / 0 errors�10.164 秒；随后 `compileall -q . ../tests` 通过，Runner Job exit code 0�
+- B-102 Craft MCP project/inbox 鎺ョ嚎鏂板 2 椤瑰洖褰掓祴璇曪紱涓撻」 `test_software_crafting.py` **34/34 閫氳繃**銆?
+
+## 2026-11-12 B-103 Craft Anything 妗岄潰瀹℃壒椤圭洰妗ユ帴
+
+- 用户安装 Craft Anything v0.6.1；Windows 注册表、安装目�`D:\\Program Files\\Craft Anything`、主窗口进程�CLI `doctor` 均核验通过。CLI 79 MCP tools / 20 read-only，MCP self-test healthy；Muse Local endpoint `http://127.0.0.1:1235/v1` 回答正常�
+- 根因：Muse 原先�`--inbox` 指向独立�`muse-engine.cany/inbox`，但 Craft 桌面端只在其项目目录�inbox 展示卡片；该 CANY 目录不是 Craft app project（没�`craft.json`）�
+- 新建独立 Craft 项目 `data/software_crafts/muse-craft-project/`，包含合�`craft.json`、`app/`、`capture/`、`checks/`、`inbox/`、`investigation.cany/`；不改动�`muse-engine.cany`。CLI `project-list` �`project-show` 已识别新项目�
+- Craft `project_folders` 璁剧疆宸茶拷鍔犺椤圭洰璺緞锛屼繚鐣欏師鏈?Acceptance 椤圭洰璺緞銆傛闈㈤」鐩敤閫旀槑纭负瀹℃壒妗ワ紝涓嶈Е鍙?Builder銆佷笉淇敼 Muse 婧愮爜銆?
+- `SoftwareCraftingAdapter` 新增独立 `craft_inbox` 参数�`MUSE_CRAFT_INBOX` 环境变量；默认指向新桌面项目 `inbox/`，�`--project` 仍指向原 `muse-engine.cany`。下一步需重启 Muse 服务并发起新�`web_site_open` 请求，确认审批卡片能�Craft 桌面端显示并完成真实往返；旧请求不作为成功证据�
+- 尚未宣称审批链路完成；没有自动批准、修改旧 request 内容或开�`--allow-run`�
+
+## 2026-11-12 B-104 Craft MCP 浼氳瘽椤哄簭銆佸鎵瑰線杩斾笌 Windows 鐜楠屾敹
+
+- Craft 桌面桥接已实机接通：`project-show` 能读�Muse Engine Approval Bridge �Ask/answer；已观察到用户对审批卡的真实答复（一次“此项目中允许”、两次“已允许一次”），对�`waiting` 均归零。没有伪�answer 文件或通过 CLI 代替用户批准�
+- 棣栬疆鐪熷疄 MCP 璋冪敤鏇惧洜榛樿 120 绉掔瓑寰呬汉宸ュ鎵硅€?`TimeoutExpired`锛沗study_website()` 鐜板湪瀵瑰彈瀹℃壒鐨?Craft 缃戠珯鎿嶄綔浣跨敤鏈€澶?600 绉掓湁鐣岀瓑寰呫€傚師鏉ョ殑 `web_site_open` / `web_site_capture` 鍚屾壒鍙戦€佸瓨鍦ㄥ苟鍙戠珵鎬侊紝capture 浼氬湪 page open 瀹屾垚鍓嶆墽琛屽苟鎶?`no website is open`銆?
+- 淇 `MCPStdioClient` 澶氬伐鍏锋壒娆★細鍚姩涓€涓寔缁殑 MCP stdio 杩涚▼锛屽湪鍚屼竴浼氳瘽涓寜椤哄簭鍙戦€佹瘡涓?`tools/call`锛岀瓑鍓嶄竴涓?JSON-RPC response 鍒拌揪鍚庢墠鍙戦€佷笅涓€姝ワ紱淇濈暀 allowlist / 鏄惧紡鎵瑰噯妫€鏌ャ€佽緭鍏ヨ緭鍑轰笂闄愩€佹瘡姝?600 绉掍笂闄愬拰杩涚▼娓呯悊銆傛柊澧炵湡瀹炲瓙杩涚▼ fixture 娴嬭瘯楠岃瘉 open 鈫?capture 鍏变韩浼氳瘽鐘舵€併€?
+- Craft 专项 `tests.test_software_crafting` **35/35 通过**（无 ResourceWarning）；`python -m compileall -q src tests` 通过。Windows 环境原先缺少 IANA 时区库，导致全量回归 42 �`ZoneInfoNotFoundError`；`pyproject.toml` 增加 Windows 条件依赖 `tzdata>=2024.1`，当�`.venv` 安装 `tzdata 2026.6`，Ziwei provider 定向测试 6/6 通过；之�Python 3.11 全量 unittest **1,050/1,050 通过**�09.013 秒）�
+- 公网目标 `https://example.com/` �Craft Chromium 实机尝试受本机代�`127.0.0.1:7890` TLS/SNI 主机名不匹配影响（`ERR_SSL_UNRECOGNIZED_NAME_ALERT`）；系统 `curl` 对该域名亦报告证书主机名校验失败。没有关闭证书校验，也没有把该失败伪报为采集成功�
+- 为隔离代理因素，新建 Muse 自有的静态本机页�`data/software_crafts/craft-local-smoke-site-20261112/index.html`，本�HTTP server 已就绪。当前实机任�`wc_job_QH8KntHkfAXiwhUr` 等待 Craft 对本�URL 的单次人工审批，请求 ID `1794475847921-120736-0`；截至本记录写入�`project-show waiting=1`，输出目�`data/software_crafts/craft-approval-local-smoke-20261112/` 尚未作为成功产物验证�
+- 褰撳墠鐘舵€佽竟鐣岋細妗岄潰椤圭洰鏄剧ず銆佺湡瀹炰汉宸ョ瓟澶嶃€丮use 瀹℃壒璇诲彇銆侀暱绛夊緟涓庨『搴?MCP 浼氳瘽鍧囧凡楠岃瘉锛涚綉椤垫埅鍥?capture.json/README 钀界洏浠嶅緟褰撳墠鏈満娴嬭瘯瀹℃壒瀹屾垚骞堕€氳繃鏂囦欢鍝堝笇鏍￠獙銆傛病鏈夊紑鍚?`--allow-run`銆佽嚜鍔ㄦ壒鍑嗘垨鑷姩鍙戝竷銆?## 2026-11-12 B-105 Craft Anything 浜哄伐瀹℃壒鍚庣湡瀹炵綉椤甸噰闆嗛獙鏀?
+- 最新人工审批请�`1794478920572-118492-0` 已由用户�Craft Anything 桌面端批准；Muse 原有任务 `wc_job_ourqyS1CpHMMC_tD` 随后完成，Runner 观察结果 `status=completed`、`exit_code=0`、validation `passed`。没有重新派发任务，也没有绕过审批�- Craft Chromium 成功访问 Muse 自有本机静态测试页 `http://127.0.0.1:58685/`，页面标�`Muse Craft Approval Smoke Test`。输出目�`data/software_crafts/craft-approval-local-smoke-20261112/`，包�`capture.json`、`README.md` 与三张真�PNG 截图�- 三张截图分别�`screenshot-1440.png`、`screenshot-768.png`、`screenshot-390.png`，采集摘要报�3 screenshots� outline items� heading� images� links� forms；JSON 可解析，页面标题�URL 与本机测试目标相符�- 文件独立存在性与 SHA-256 复算通过：`capture.json` `$($hashes['capture.json'])`；`README.md` `$($hashes['README.md'])`；`screenshot-1440.png` `$($hashes['screenshot-1440.png'])`；`screenshot-768.png` `$($hashes['screenshot-768.png'])`；`screenshot-390.png` `$($hashes['screenshot-390.png'])`�- B-104 当时记录的“等待审批、尚未验证落盘”已被本节后续实测结果取代。当前结论仅�Craft 桌面审批�+ 网站打开/采集 + 截图/元数据落盘的本机 smoke test 通过；不代表公网 TLS 代理问题已解决，也不代表任意网站、自动构�发布或完�Muse 产品流程已验收�
+
+## 2026-11-12 B-106 鑷富鏂囨槑妯″紡鍐崇瓥涓?Harness虏 瓒呰瀺鍚堣瘎浼?
+- 鍒涢€犺€呭悓鎰忛噰鐢ㄢ€滆嚜涓绘枃鏄庢ā寮忊€濓細浠ョ洰鏍囬┍鍔?Muse 鑷富鎷嗚В銆佸垎宸ャ€佺爺绌躲€佹墽琛屻€佹祴璇曘€佷慨澶嶃€佹矇娣€缁忛獙涓庢眹鎶ワ紱鏅€氫綆椋庨櫓鍐呴儴宸ヤ綔涓嶅啀閫愰」瑕佹眰浜哄伐瀹℃壒銆?- 鏄庣‘榛樿鑷富鑼冨洿锛氬叕寮€璧勬枡鐮旂┒銆佸彧璇绘鏌ャ€佸唴閮ㄧ煡璇嗘暣鐞嗐€丮use 鑷湁宸ヤ綔鍖哄唴浠ｇ爜/娴嬭瘯/鏂囨。淇敼銆侀殧绂讳复鏃跺壇鏈疄楠屻€佸彲鍥炴粴鏈湴浜х墿鐢熸垚銆侰ommander 鎸夌粺涓€绛栫暐鑷姩鏀捐骞惰褰曞璁°€?- 淇濈暀楂橀闄╂巿鏉冭竟鐣岋細浠樿垂/鏈変环棰濆害銆佺浜烘暟鎹浼犮€佸叕寮€鍙戝竷銆佸垹闄ょ敤鎴疯祫鏂欍€佷慨鏀圭郴缁熷畨鍏ㄨ缃€佷笉鍙€嗗彉鏇村拰绗笁鏂归珮褰卞搷鎿嶄綔锛汚gent 涓嶅緱鑷鏀惧鏉冮檺绛栫暐銆佸嚟璇佹垨澶栦紶闄愬埗銆傚畨鍏ㄧ瓥鐣ヤ慨鏀归』璧扮嫭绔嬪彈鎺ф祦绋嬨€?- 鏂板 docs/HARNESS2_ADOPTION_RESEARCH.md锛屽熀浜庝笂娓?README銆乸roposer.py銆乺ecursion.py銆乼ree.py銆乴ibrary.py銆佸疄楠屾寚鍗楀強 issue #111 瀹屾垚闈欐€佺爺绌躲€傚缓璁惛鏀?Propose鈥揚robe鈥揅ompose銆佸€欓€夋爲宸紓/schema 鏍￠獙銆佸苟琛?椤哄簭閫掑綊銆佺嫭绔嬪弽鎬濅笌鎸夐鍩熺粡楠屽簱锛涗笉鏁翠粨绉绘锛屼笉寮曞叆绗簩璋冨害鍣ㄣ€?- 鍙戠幇涓婃父 Proposer Claude CLI 璺緞鍚?--dangerously-skip-permissions锛孯EADME 杩樻弿杩?unrestricted executor network / disabled Codex sandbox锛涙槑纭姝㈠鍒舵鏉冮檺妯″紡銆侾robe 蹇呴』闅旂宸ヤ綔鍖哄拰涓存椂鐘舵€侊紱璇佹嵁涓嶈冻/涓叉壈鏍囪 confounded锛岄粯璁や繚鐣欏熀绾裤€?- 鍏煎鎬э細涓婃父瑕佹眰 Python >=3.12,<3.14锛屼富瑕侀潰鍚?Linux 涓?OpenCode/Codex锛汳use 鐜版湁 Python >=3.11銆乄indows 鏈湴浼樺厛锛屽洜姝ゅ厛鎻愬彇鏂规硶璁猴紝閲囩敤纭畾鎬ф湰鍦板師鍨嬶紝涓嶅崌绾ц繍琛屾椂銆佷笉寮哄埗鎺ュ叆澶栭儴妯″瀷 API銆?- 鏈疆涓婃父娴呭厠闅嗗埌 data/research/upstream/harness2 鐨?Runner Job wc_job_3C3FRGBcLbC7mFWw 鍦?180 绉掑悗瓒呮椂锛涙湭瀹夎銆佹湭杩愯涓婃父浠ｇ爜锛屼笉鑳藉绉板凡瀹屾垚鏈湴浠撳簱鍏嬮殕鎴栨墽琛岄獙璇併€傚悗缁厛妫€鏌ョ洰鏍囩洰褰曠姸鎬侊紝鍐嶇敤 GitHub raw 婧愮爜閫愭枃浠跺鏌ユ垨閲囩敤鍏朵粬鍙鑾峰彇鏂瑰紡銆?- 涓嬩竴姝ワ細H2-M1 瀹氫箟 HarnessSnapshot/Candidate/ProbeRun/CompositionDecision/ExperienceLesson 鏁版嵁妯″瀷涓庡彧璇诲揩鐓с€佸搱甯屻€乨iff/schema 楠岃瘉锛汬2-M2 鐢ㄧ‘瀹氭€х紪杈戝櫒鍜岄殧绂诲壇鏈窇閫氭湰鍦?Propose鈥揚robe鈥揅ompose锛汬2-M3 鎺ョ嫭绔?Reviewer 涓庤瘉鎹寲缁忛獙搴擄紱H2-M4 鎵嶅紑鏀句綆椋庨櫓銆佸彲鍥炴粴鐨勫唴閮ㄩ厤缃嚜浼樺寲銆?- 鏈妭鏄灦鏋勫喅绛栧拰鐮旂┒璁板綍锛屼笉浠ｈ〃 Harness虏 宸叉帴鍏ユ簮鐮侊紝涔熶笉浠ｈ〃 Muse 宸插疄鐜版棤浜哄€煎畧甯搁┗銆傛湇鍔?Worker 鐨勯儴缃层€佺绾︺€佸績璺充笌宕╂簝鎭㈠浠嶆寜鍚勮嚜杩涘害鍗曠嫭楠屾敹銆?
+
+## 2026-11-12 B-107 Harness² H2-M1 本地只读引擎落地
+
+- 鏂板 src/muse/harness_evolution.py锛欻arnessSnapshot銆丠arnessCandidate銆丳robeRun銆丆ompositionDecision銆丒xperienceLesson 鏁版嵁妯″瀷锛涙樉寮?allowlist 蹇収銆丼HA-256 娓呭崟/宸紓銆佸€欓€夎矾寰勯檺鍒躲€佽瘉鎹寚绾规瘮杈冧笌缁忛獙鏍囩銆?- 蹇収榛樿鎷掔粷璺緞绌胯秺銆乄indows 鍙嶆枩鏉犺矾寰勩€佹晱鎰熺洰褰?鏂囦欢銆?git/.venv/node_modules 绛夌洰褰曘€佺鍙烽摼鎺ワ紙鍖呮嫭鐖剁洰褰曠粍浠讹級銆侀潪鏅€氭枃浠跺強瓒呭ぇ鏂囦欢锛涙瘡娆℃渶澶?256 涓枃浠躲€佸崟鏂囦欢鏈€澶?256 KiB銆?- Propose/Probe 鐩墠浠呮彁渚涚‘瀹氭€ф暟鎹ā鍨嬪拰淇濆畧姣旇緝鍣紝涓嶆墽琛屽€欓€変唬鐮併€佷笉鍐欑敓浜ч厤缃€佷笉鑷鎺堟潈銆傜幆澧?杈撳叆鎸囩汗涓嶄竴鑷淬€佹湭闅旂銆佹祴璇曟牱鏈笉瓒虫垨鎶ュ憡鍓綔鐢ㄦ椂鎷掔粷閲囩撼锛涘け璐ュ綊绫?hurt锛屾棤鏀瑰杽褰掔被 no_effect銆?- 鏂板 tests/test_harness_evolution.py锛? 椤规祴璇曡鐩栧揩鐓хǔ瀹氭€с€佽矾寰?鏁忔劅鏂囦欢/绗﹀彿閾炬帴鎷掔粷銆佸€欓€?allowlist銆佸彲姣旀€с€佸け璐?鍓綔鐢ㄣ€佺粡楠屾爣绛炬牎楠屻€?- 瀹炴祴锛欻2-M1 涓撻」 7/7 閫氳繃锛涙渶缁堝叏閲?unittest 1,057/1,057 閫氳繃锛?04.839 绉掞級锛沜ompileall -q src tests 閫氳繃銆備娇鐢ㄩ」鐩?.venv 鐨?Python 瑙ｉ噴鍣紱绯荤粺 python 鍛戒护鍒悕涓嶅彲鐢紝venv 鏈畨瑁?pytest锛屽洜姝ら噰鐢ㄤ粨搴撳彲鐢ㄧ殑 unittest 鍏ㄥ楠岃瘉銆?- 鏈疆鏈夎繃婧愮爜缂栬緫鍣ㄨ杈圭晫鎷兼帴闂锛屽凡閫氳繃瀹屾暣鍑芥暟鏇挎崲淇锛涙渶缁堜笓椤瑰拰鍏ㄩ噺鍥炲綊鍧囧湪鏈€缁堟簮鐮佺姸鎬佷笅閲嶆柊閫氳繃銆?- 鐩墠 H2-M1 瀹屾垚锛汬2-M2 灏氭湭瀹炵幇锛氳繕娌℃湁闅旂鍓湰鍐欏叆鍣ㄣ€佸彈鎺?probe runner銆佺湡瀹炲熀绾?鍊欓€変换鍔￠厤瀵规墽琛屾垨鑷姩 compose銆備笅涓€姝ュ厛瀹炵幇鍙厑璁稿啓鍏ユ柊寤轰复鏃跺壇鏈殑闅旂瀹為獙澶瑰叿锛屽啀浠ュ浐瀹氭棤鍓綔鐢ㄤ换鍔￠獙璇佷袱娆℃墽琛岀幆澧冧竴鑷达紱浠讳綍鍊欓€夊潎涓嶅緱鑷姩杩涘叆鐢熶骇閰嶇疆銆?- 鍏ㄩ噺娴嬭瘯閫氳繃鍙瘉鏄庣幇鏈夎嚜鍔ㄥ寲娴嬭瘯閫氳繃锛屼笉浠ｈ〃 Harness虏 涓婃父宸?clone/杩愯銆佷笉浠ｈ〃鏃犱汉鍊煎畧甯搁┗宸插畬鎴愶紝涔熶笉浠ｈ〃 Muse 宸插彲鑷鍗囩骇鏉冮檺绛栫暐銆?
+
+## 2026-11-12 B-108 Harness虏 H2-M2 鏂囦欢绯荤粺瀹為獙鍓湰澶瑰叿
+
+- 鏂板 ProbeWorkspace銆乧reate_probe_workspace()銆乧leanup_probe_workspace()銆傚垱寤哄墠閫愭枃浠堕獙璇佹簮蹇収 SHA-256/澶у皬锛屾嫆缁濇簮璺緞绗﹀彿閾炬帴涓庢簮/涓存椂鏍归噸鍙狅紱浠呭鍒跺揩鐓?allowlist锛屽€欓€夊樊寮傚彧鍐欏叆鏈鏂板缓鍓湰銆?- 鍓湰鐢熸垚 baseline/candidate manifest 鍝堝笇涓?.muse-harness-owned.json 鎵€鏈夋潈鏍囪锛涙竻鐞嗕粎鍏佽鎸囧畾 temp root 鐨勭洿鎺ュ瓙鐩綍锛屼笖瑕佹眰鏍囪涓殑 snapshot/candidate/manifest 鍏ㄩ儴鍖归厤銆傜鏀规爣璁版椂鎷掔粷鍒犻櫎銆?- 鏂板 4 椤逛笓椤规祴璇曪紝H2 涓撻」浠?7 椤瑰鑷?11/11 閫氳繃锛涜鐩栧€欓€夊壇鏈笉姹℃煋婧愮洰褰曘€佹簮婕傜Щ鎷掔粷銆佹爣璁扮鏀规嫆缁濇竻鐞嗐€佷复鏃舵牴宓屽鎷掔粷銆俢ompileall -q src tests 閫氳繃銆?- 鍏ㄩ噺 unittest 鍏?1,061 椤癸紱涓ゆ杩愯鍧囦负 1,060 椤归€氳繃銆? 椤圭綉缁滈敊璇€傚敮涓€閿欒鍦ㄦ棦鏈?tests.test_ego_browser锛屽 example.com 鎵ц DNS-over-HTTPS 鏃?TLS 鎻℃墜瓒呮椂锛涙病鏈夋妸缃戠粶澶辫触鎺╃洊涓烘垚鍔熴€侶arness 涓撻」 11/11 閫氳繃銆?- 瀹夊叏杈圭晫锛氬綋鍓嶆槸鏂囦欢绯荤粺鍓湰闅旂锛屼笉鏄?OS 杩涚▼/缃戠粶娌欑锛涙湭鎵ц鍊欓€変唬鐮侊紝涓嶈兘鎹鏍囪 ProbeRun 涓哄彲淇￠殧绂伙紝涔熶笉鑳借嚜鍔?Compose/閲囩撼銆?- 涓嬩竴姝?H2-M2-B锛氶獙璇佸浐瀹?argv allowlist 鐨勫彈闄愯繘绋?runner銆佹棤鏁忔劅鐜鍙橀噺缁ф壙銆佸伐浣滅洰褰曠害鏉熴€佽秴鏃?鍙栨秷/杈撳嚭涓婇檺鍙?Windows 鍙敤鐨勯殧绂荤瓥鐣ワ紱鏈€氳繃鐙珛瀹夊叏娴嬭瘯鍓嶏紝浠绘剰鍊欓€変唬鐮佷粛绂佹鑷姩鎵ц銆?
+
+## 2026-11-12 B-109 Harness虏 闈欐€佹帰閽堜笌闅旂璇箟鏀剁揣
+
+- 鏂板 StaticProbeResult / run_static_probes()锛氬彧瀵?Harness 瀹為獙鍓湰涓殑 Python 婧愭枃浠舵墽琛?ast.parse锛屽 JSON 鏂囦欢鎵ц json.loads锛涗笉 import銆佷笉鎵ц鍊欓€変唬鐮併€佷笉鍚姩瀛愯繘绋嬨€佷笉璋冪敤 shell銆傜粨鏋滃彧浠ｈ〃璇硶/鏍煎紡璇佹嵁锛屼笉鍐掑厖杩愯鏃跺姛鑳芥垨鎬ц兘楠岃瘉銆?- ProbeRun.isolated 榛樿浠?True 鏀逛负 False锛岄槻姝㈣皟鐢ㄦ柟閬楁紡鍙傛暟鏃舵妸鏅€氳繍琛岃鍒や负闅旂鎵ц銆傛瘮杈冨櫒鍙湁鍦ㄤ袱杈规樉寮忚瘉鏄?isolated=True 鏃舵墠鍙兘缁х画鍒ゆ柇锛涘綋鍓嶉潤鎬佹帰閽堜笉浜х敓 ProbeRun锛屼篃涓嶈Е鍙戣嚜鍔?Compose銆?- 鏂板闈欐€佹帰閽堟垚鍔?璇硶閿欒娴嬭瘯鍙婇粯璁ら殧绂绘爣璁版祴璇曪紱Harness 涓撻」 **14/14 閫氳繃**锛宑ompileall 閫氳繃銆?- 鍏ㄩ噺 unittest **1,064/1,064 閫氳繃**锛岃€楁椂绾?106 绉掞紱compileall -q src tests 閫氳繃銆?- 鍚屾鏇存柊 docs/HARNESS2_ADOPTION_RESEARCH.md 涓?docs/AUTONOMOUS_WORK_CYCLE.md銆?- 涓嬩竴闃舵涓嶇洿鎺ュ紩鍏ヤ换鎰?subprocess銆傚厛楠岃瘉 Windows 鍙敤鐨?OS 绾ч殧绂昏兘鍔涳紙鍙楅檺 Token/浣庢潈闄愯处鎴枫€丣ob Object銆丄ppContainer 鎴?Windows Sandbox锛夛紝鍐嶈璁″浐瀹氬伐鍏烽摼鐨勭嫭绔嬫墽琛屼唬鐞嗭紱娌℃湁寮洪殧绂昏瘉鎹墠涓嶈繍琛屽€欓€変唬鐮併€?
+
+## 2026-11-12 B-110 闈欐€佹帰閽堥槻绡℃敼涓?Windows 闅旂鐜鏍搁獙
+
+- 闈欐€佹帰閽堟墽琛屽墠閲嶆柊楠岃瘉 Harness 鎵€鏈夋潈鏍囪銆佸揩鐓?candidate 鏍囪瘑銆乤llowlist 鏂囦欢搴撳瓨銆佸綋鍓嶆枃浠跺搱甯屻€傛柊澧炴祴璇曡瘉鏄庡壇鏈枃浠跺唴瀹瑰湪鍒涘缓鍚庡彂鐢熷彉鍖栥€佹垨鏂板 allowlist 澶栨枃浠舵椂锛屾帰閽堝潎鎷掔粷杩愯銆?- Harness 涓撻」娴嬭瘯 **16/16 閫氳繃**锛涘叏閲?unittest **1,066/1,066 閫氳繃**锛堢害 107 绉掞級锛沜ompileall -q src tests 閫氳繃銆?- Windows 鐜璇婃柇锛歐indows 11 涓撲笟宸ヤ綔绔欑増 Build 26200锛汻unner 褰撳墠璐︽埛涓虹鐞嗗憳锛沇indows Sandbox Optional Feature 涓?Disabled銆傛湭鏇存敼绯荤粺鍔熻兘銆佹湭瑙﹀彂閲嶅惎銆?- 浠嶄笉鎶婃枃浠剁郴缁熷壇鏈綋鎴?OS 娌欑锛涢潤鎬佹帰閽堜笉鎵ц浠ｇ爜锛屼笉鐢熸垚鍙俊 ProbeRun銆傚悗缁紭鍏堣瘎浼?Windows AppContainer / 鍙楅檺 Token / Job Object 鐨勫疄闄呭彲鐢ㄦ€т笌鏉冮檺瑕佹眰锛屽啀鍐冲畾鏄惁璇锋眰鐢ㄦ埛鍚敤 Windows Sandbox銆?- 鍚屾鏇存柊 Harness虏 鐮旂┒鎶ュ憡涓庤嚜涓诲伐浣滃惊鐜枃妗ｏ紱褰撳墠 H2-M2 宸插畬鎴愭枃浠跺壇鏈€侀潤鎬佽娉曟鏌ヤ笌绡℃敼妫€娴嬶紝浣?OS 绾ч殧绂绘墽琛屻€佺湡瀹?paired runtime Probe銆佺嫭绔?Reviewer 璇佹嵁闂ㄥ拰鑷姩 Compose 灏氭湭瀹屾垚銆?
+
+## 2026-11-12 B-113 鐙珛 Reviewer JSON 鍏煎淇涓庡洖褰?
+- 瀹氫綅鑷富杩涘寲瀹炴満 smoke 鍥炴粴鏍瑰洜锛欸emma Reviewer 杩斿洖浜嗘湁鏁堟壒鍑?JSON锛屼絾鍖呰９鍦?Markdown json 浠ｇ爜鍥存爮涓紱鍘?IndependentReviewGate 鍙帴鍙楄８ JSON锛岃В鏋愬け璐ュ悗鎵ц鍣ㄦ寜 fail-closed 瑙勫垯鍥炴粴銆?- src/muse/review_gate.py 鐜板湪鍙澶栨帴鍙椾竴涓畬鏁淬€佹棤鍓嶅悗璇存槑鏂囧瓧鐨?json fenced block锛涗粛鎵ц鍘熸湁 JSON object銆佸瓧娈点€佺被鍨嬨€佸ぇ灏忋€丷eviewer 韬唤涓?critical/high finding veto 鏍￠獙銆?- 鏂板 fenced JSON 鎺ュ彈銆乸reamble 鎷掔粷銆侀珮鍗?finding 浠嶅惁鍐充笁椤规祴璇曘€傚畾鍚?suites锛歳eview gate / experiment bridge / improvement / evolution executor 鍏?46 椤归€氳繃銆?- LM Studio 瀹炴満 Reviewer smoke锛欸emma 杩斿洖 fenced JSON锛涗慨澶嶅悗鐨?IndependentReviewGate 鎴愬姛瑙ｆ瀽骞舵寔涔呭寲瀹℃煡璁板綍锛孯eviewer ID local-reviewer:fec5ca45f08bc6f1da3e3f18銆?- 鐙珛涓存椂宸ヤ綔鍖虹殑 approved-change executor 闆嗘垚 smoke锛歜aseline 1 椤瑰け璐ャ€乧andidate 1 椤归€氳繃锛涚嫭绔嬪鏌ラ€氳繃锛沺roposal 鍒?implemented锛涜兘鍔涗粠 unverified 鍗囪嚦 ready锛泇alidation decision 鍏宠仈 Creator Initiative銆傛椤逛娇鐢ㄥ凡瑙傛祴鐨勬ā鍨嬭緭鍑哄舰鐘跺洖鏀撅紱涓€娆′笉涓柇鐨勨€滄ā鍨嬪疄鏃惰皟鐢?+ executor 鍏ㄤ簨鍔♀€濅粛寰呰ˉ楠屻€?- 椤圭洰 .venv 鍏ㄩ噺 unittest 1,079/1,079 閫氳繃锛?09.722 绉掞級銆傜郴缁熷叏灞€ Python 3.14 缂?tzdata锛屽叏閲忔祴璇曟敼鐢ㄩ」鐩?.venv 楠屾敹锛涙病鏈夋妸鍏ㄥ眬瑙ｉ噴鍣ㄧ殑鐜閿欒绠椾綔婧愮爜鍥炲綊澶辫触銆?
+## 2026-11-12 B-114 Wan 2.1 绗簲闀滃ご瀹炴満鐢熸垚涓?Dashboard 浜や粯楠岃瘉
+
+- ComfyUI 0.23.0 重新启动�system_stats 返回 ready；AMD Radeon RX 6750 GRE 12GB，Wan 2.1 T2V 1.3B �VAE 文件均被服务发现。当前通过受控 Runner 前台 Job wc_job_LBmCN1ZoveLAfT7Z 保持服务运行，Runner 对该 Job 的实际时限为 3,600 秒；不宣称已变成永久后台服务�- 实际生成 data/video_sources/muse-cosmos-film/shot-05.mp4：Wan 2.1 T2V 1.3B、seed 20261112、ComfyUI prompt 5863beb5-122d-45c1-b32e-1dcd8dab2999�:16�88×512�2 FPS�1 帧� steps；MP4 容器时长 5.083333 秒�5,221 bytes，H.264；SHA-256 2f7fc7227e84b896be7aaa1e7060b51d76175a81e36ee43cf32732d5850aa05d�- 首次封装调用因传入不符合 scene_records allowlist 的字段而被拒绝；保留已生成 MP4，修正调用为 builder 自动构造单镜头记录后封装成功，没有重复消�GPU 生成。VideoProductBuilder 返回 validated=true；产品仍�testing，非 shipped。产�ID a78513d0eade36edcb274c6ddedb43e7，版�6eceee66538f593c6271，Creator Initiative dfe664cf79cf4870958a7366f7bd1fa1，ledger event ae3a99c2d77a42b8891f5230015bf9e1�- FFprobe 确认 H.264 / 288×512 / 12 FPS / 61 帧；FFmpeg 完整解码退出码 0。产品校验通过 MP4 SHA-256、ZIP CRC、ZIP members �ZIP content hashes�- 重启 MuseDesktopDashboard Scheduled Task 以加载当前源码后，Dashboard health HTTP 200，产品列表正确返�Creator Initiative ID�video�preview �HTTP 200�5,221 bytes，SHA-256 与本�MP4 一致；/download HTTP 200�2,110 bytes，ZIP SHA-256 77823911356ca45a0e8d01819e9d254747b1ceaaf5971cf5555c4ceb369cd429。Initiative timeline 返回 3 events，包�product event�- 视觉抽帧检查：三帧构图与主体稳定、无明显形变；运动幅度偏小，主要是氛�漂浮元素变化，仍属预览级镜头，不视为成熟动态长片。当前无音轨；旁�配乐仍未完成�- 下一步：补一次不中断的实时模�Reviewer �executor 完整事务；制作更明显动态的镜头并检查多镜头一致性；补真�Dashboard 浏览器交互；�ComfyUI 运行纳入有明确生命周�崩溃恢复的服务管理；继续音频/中文旁白链路�## 2026-11-13 B-115 Wan 2.1 第六镜头：更强运动尝试与交付验证
+
+- 第二镜头生成期间首次观察�ComfyUI 长时间运行但没有日志增量；通过 queue 状态与 Windows 进程 CPU/内存持续增长确认推理仍在执行，没有重复提交同一 prompt�- ComfyUI prompt 6bd3aff6-ad05-46cb-bc2b-ef92f19a81f0 完成，Wan 2.1 T2V 1.3B，seed 20261113�:16�88×512�2 FPS�1 帧，16 steps；MP4 177,080 bytes，容器时�5.083333 秒，H.264；SHA-256 92fcfa3b3fa1ac9fceb49e65b4e563deecb67cd8260a61808813e84eb0f6d24e�- VideoProductBuilder 封装 Muse Cosmos Film �Shot 06 成功，validated=true；产�ID 8fac9a3ca555cad5b69689a282b9581d，版�84fb3f41af1e55fc5fd5，Creator Initiative 66064b712195460b885f036d204cd902，ledger event d869cbeab4fc4cf78c2b6f5e2f10422d。产品保�testing�- FFprobe 确认 H.264 / 288×512 / 12 FPS / 61 frames；FFmpeg 全片解码通过。Dashboard 产品列表能找到产品；/video �/preview HTTP 200，各 177,080 bytes，哈希与本地 MP4 一致；/download HTTP 200�75,955 bytes，ZIP SHA-256 1dfb60a689e0165980fd9aeeacc5845c0e9dfb6dc0c4d194aa1fe8392a84fa79。Initiative timeline 返回 3 events 且包�product event�- 三帧 contact sheet 显示同一传送门、桥梁和人物主体保持连贯；人物姿�位置有变化，金色粒子与环境有轻微变化，但传送门主体基本稳定，运动仍有限，未达到成熟动作镜头或长片标准。无音轨�- 该次生成在当�Runner 会话内完成；不把当前 ComfyUI 前台进程描述成永�Windows 服务。下一步仍需补强可见运动、跨镜头人物/场景连续性、音�中文旁白和真实桌面交互�
+- 閲嶅鍔犺浇绋冲畾鎬цˉ鍏咃細shot-05 瀹屾垚鍚庯紝鍦ㄥ悓涓€ ComfyUI 杩涚▼鎻愪氦 shot-06 鏃讹紝绗簩涓?prompt 鐨?CLIPLoader/load_torch_file 璺緞鍙戠敓 Windows 0xC0000005 鍘熺敓璁块棶鍐茬獊銆傚皾璇?--disable-async-offload / --disable-mmap 涓?--disable-pinned-memory / --lowvram 鍧囨湭瑙ｅ喅锛沴owvram 棣栦釜 prompt 涔熷湪 CLIP 鍔犺浇闃舵宕╂簝銆傛仮澶嶉粯璁ら厤缃苟浣跨敤鏂拌繘绋嬪悗锛宻hot-06 鎴愬姛瀹屾垚锛涘綋鍓?8188 health ready銆乹ueue empty銆傛殏鏃堕噰鐢ㄤ竴娆¤繘绋嬪彧澶勭悊涓€涓敓鎴愪换鍔°€佷笅涓€浠诲姟鍓嶉噸鍚殑淇濆畧绛栫暐锛涙牴鍥犱粛闇€閽堝 ROCm 7.14 / PyTorch 2.10 / safetensors 閲嶅鍔犺浇瀹氫綅銆?- B115 鏈€缁堝畬鏁村洖褰掞細椤圭洰铏氭嫙鐜鎵ц .venv\Scripts\python.exe -m unittest discover -s tests -q锛?*1,079 tests passed**锛?08.494 绉掞紝閫€鍑虹爜 0銆?## 2026-11-13 B-116 鍏暅澶寸矖鍓鍛婄墖 v1
+
+- 发现现有六段源片规格完全一致：H.264�88×512�2 FPS，前四镜�2.083333 秒，后两镜各 5.083333 秒；合计 18.5 秒�22 帧�- 使用 FFmpeg concat demuxer �shot-01 �shot-06 顺序无重编码硬切拼接，生�data/video_sources/muse-cosmos-film/teaser-rough-cut-v1.mp4�43,192 bytes，SHA-256 9423aca20297fd028721b727867ab74edd110c1a6dd4e660d478a375633c6a47�- 首次打包尝试�metadata 未声�status=completed �builder 正确拒绝；修正为已完成的编辑合成元数据和 6 �allowlisted scene records 后，VideoProductBuilder 校验成功。没有修改源镜头，也没有重复 GPU 生成�- 产品 Muse Cosmos Film �Teaser Rough Cut v1：产�ID 59148fb9f5299ad0292157ed38194996，版�f0140e0b32facf564f95，Creator Initiative b21ad2a245694cae80a04b7f6841e2cf，ledger event 070ded7bcb324f108ed2224a55aab939；状�testing�- FFmpeg 全片解码通过。Dashboard /video �/preview HTTP 200�43,192 bytes，SHA-256 与本地文件一致；/download HTTP 200�32,340 bytes，ZIP SHA-256 b8de636cd761911ebe00243695537c3a5a6e216a90741194e6f848efdb8f6d3e。Initiative timeline 3 events，包�product event�- 六镜�contact sheet 可见统一的青�金色幻想视觉方向，但主体和场景在镜头间变化较大；当前仅为可播放的 18.5 秒无声硬�rough cut，不含标题包装、转场、调色、配乐或中文旁白，不得称为最终宣传片�## 2026-11-13 B-116 Initiative Timeline 排序修复与实时模型全链路验收
+
+- 鐪熷疄 LM Studio Reviewer 鈫?IndependentReviewGate 鈫?ApprovedCodeChangeExecutor 鍏ㄩ摼璺凡瀹屾垚涓€娆℃垚鍔熷疄娴嬶紝瀹屾暣璇佹嵁鍐欏叆 scripts/muse-live-evolution-smoke.py 鐨勫彲閲嶅 smoke 娴佺▼锛歜aseline 1 椤瑰け璐ャ€乧andidate 1 椤归€氳繃銆乴ive Gemma Reviewer 鎵瑰噯銆乸roposal implemented銆乧apability ready銆乿alidation decision 鍜?1 鏉?Creator Initiative knowledge link 鍧囨寔涔呭寲銆傚叏绋嬩娇鐢?TemporaryDirectory銆?- 鍏ㄩ噺鍥炲綊鏇炬崟鑾蜂竴涓湡瀹炴椂闂寸嚎鎺掑簭闂锛歩nitiative_events 鐨?created_at 鐩稿悓鏃讹紝status_api 浠ラ殢鏈?event ID 浣滀负 tie-breaker锛屽彲鑳芥妸 product_built 鎺掑埌 status_changed 鍓嶉潰銆備慨澶嶄负璇诲彇 append-only sequence锛屽苟浠?sequence 绋冲畾鎺掑簭锛沰nowledge links 鍦ㄧ浉鍚屾椂闂存埑涓嬩娇鐢ㄧ嫭绔?tie-breaker銆?- 澶嶇幇娴嬭瘯 test_status_api.StatusApiTests.test_creator_inspiration_inbox_and_research_report_download 閫氳繃锛涢」鐩?compileall 閫氳繃锛涙渶缁堝畬鏁?unittest **1,079/1,079 閫氳繃**锛?07.887 绉掞紝閫€鍑虹爜 0銆?- 褰撳墠鍓╀綑鐪熷疄闃诲锛欳omfyUI 鍚屼竴杩涚▼绗簩娆″姞杞?CLIP 妯″瀷瀛樺湪 ROCm/PyTorch/safetensors 鍘熺敓宕╂簝锛涗复鏃堕噰鐢ㄤ竴娆＄敓鎴愪换鍔′竴涓柊杩涚▼銆傜湡瀹?Dashboard 娴忚鍣ㄤ氦浜掋€侀暱鏈?ComfyUI supervisor銆侀煶棰?涓枃鏃佺櫧涓庨暱鐗囩骇璐ㄩ噺浠嶅緟瀹屾垚銆?
+
+## 2026-11-13 B-117 Research Wiki 鈫?VideoProductBuilder Evolution Cycle 铻嶅悎
+
+- 根因盘点：视频产品原已把 MP4、工�ZIP、Manifest、素材哈希和验证摘要写入 Creator Initiative Ledger，但 Research Wiki 节点与视频创作项目尚未自动互联；同一 Cycle 的既有知识节点也可能被重复追�generic link�
+- `ResearchKnowledgeStore.list_nodes_for_evolution_cycle()` 新增精确 Cycle 查询，验�`cycle_<32 hex>` 格式，同时识�`evolution_cycle_id` �`evolution_cycle_ids` 两种既有 metadata 形态；只返回未删除节点，查询上�500�
+- `VideoProductBuilder` 浠呭湪鏃㈡湁 `data/research/knowledge.sqlite3` 瀛樺湪涓斾笉鏄鍙烽摼鎺ユ椂锛屾墠灏嗗凡楠岃瘉瑙嗛浜х墿鐧昏涓?Research Wiki `source` 鑺傜偣锛涚ǔ瀹?external_ref 缁戝畾 product/version锛屼繚瀛樻湰鍦扮浉瀵硅矾寰勩€丮P4/ZIP/Manifest/Storyboard/README SHA-256銆佺礌鏉愬搱甯屻€佺敓鎴愭憳瑕佷笌 validation summary銆備笉浼氫负缂哄け鐭ヨ瘑搴撳垱寤虹┖鏁版嵁搴撱€?
+- 复用既有 `ResearchKnowledgeStore.link_node_to_initiative()`，将视频 artifact �Creator Initiative 双向关联；有 Evolution Cycle ID 时，仅关联同一 Cycle 的活动知识节点（source/idea/experiment/claim/decision/failure），不跨 Cycle 推断。已有同 Initiative + �Cycle 关联会跳过重�generic link，保留原�`inspired_by`、`tested_by`、`counter_evidence` 等语义关系；最多扫�500 节点，触及上限时明确返回 `linked_bounded`�
+- 鏃?Cycle ID 鏃跺彧鐧昏/鍏宠仈瑙嗛 artifact锛屼笉鐚滄祴鐮旂┒鑺傜偣锛涚煡璇嗗簱涓嶅瓨鍦ㄦ椂杩斿洖 `not_initialized`銆傜煡璇嗗叧鑱斿け璐ヤ細鍦?`knowledge_linkage` 鏄庣‘鎶ュ憡澶辫触绫诲瀷锛屼笉浼涓哄凡鍏宠仈锛屼篃涓嶆妸宸茬粡閫氳繃鍝堝笇/ZIP 鏍￠獙鐨?MP4 浜у搧鏀规姤涓烘棤鏁堛€?
+- TDD 瑕嗙洊鍚?Cycle 鐨?source/idea/experiment/claim/decision/failure 鍏宠仈銆佽法 Cycle 闅旂銆侀噸璇曞箓绛夈€佸凡瀛樺湪璇箟鍏崇郴涓嶉噸澶嶈拷鍔犮€佹棤 Cycle 鍙摼鎺?artifact銆佺己灏戠煡璇嗗簱涓嶅垵濮嬪寲銆傝棰?鐭ヨ瘑/缁熶竴 Initiative/ego-browser 瀹氬悜娴嬭瘯 **71/71 閫氳繃**銆?
+- 椤哄甫淇 `EgoBrowserAdapter.download_assets()` 鏍￠獙椤哄簭锛氬厛瀹屾垚鎵€鏈夋槑纭?asset URL 鐨勫煙鍚?allowlist 妫€鏌ワ紝鍐嶈繘琛?public DNS/URL 妫€鏌ワ紱涓嶅厑璁哥殑璧勪骇鍦ㄥ彂璧风綉缁滈獙璇佸墠鍗?fail-closed銆傛柊澧炴祴璇曟柇瑷€鎷掔粷涓嶅湪 allowlist 鐨勮祫浜ф椂涓嶄細璋冪敤 public URL 楠岃瘉鍣ㄣ€?
+- 鏈€缁堥獙璇侊細椤圭洰 `.venv` Python 3.11 鍏ㄩ噺 unittest **1,090/1,090 閫氳繃锛? failures / 0 errors**锛?16.477 绉掞紝閫€鍑虹爜 0锛夛紱`compileall -q src tests` 閫氳繃銆傛渶鍚庝竴娆″叏閲忓洖褰掕鐩栨湰杞渶缁堟簮鐮佷笌娴嬭瘯蹇収銆?
+- 鏈惎鍔?GPU 鐢熸垚銆佹湭閲嶅惎/瀹夎 Windows 鏈嶅姟銆佹湭涓嬭浇妯″瀷鎴栧畨瑁呬緷璧栥€傞」鐩粛涓洪潪 Git 宸ヤ綔鍖猴紝source freshness 涓嶈兘浠?Git mutation fence 璇佹槑锛涙湰杞寜 read revision銆佹枃浠跺璇诲拰鍙噸澶嶆祴璇曢獙璇併€?
+- 涓嬩竴姝?B-120锛氭妸宸查獙璇佸弽棣?澶辫触 API 鎺ュ叆 Dashboard 瀹＄墖鎺т欢锛涜仛鍚堢湡瀹?GPU 鐢熸垚鎴愬姛鐜囥€佹椂闀?甯х巼/鍒嗚鲸鐜囥€丮P4/ZIP 瀹屾暣鎬т笌瀹＄墖璇勫垎锛涘疄鏈轰慨澶?ComfyUI 闀块┗ supervisor 鍜?CLIP 閲嶈浇宕╂簝銆?
+
+## 2026-11-13 B-118/B-119 Creator feedback and video failure loop
+
+- B-118 根因：Creator Initiative 的审片反馈此前虽已持久化，但没有显式 Evolution Cycle 字段，也没有可靠同步�Research Wiki �Capability Radar；旧 improvement_feedback 缺少 source_feedback_id，重复同步可能重复计数�- InitiativeStore.record_feedback() 增加可�evolution_cycle_id，严格校�cycle_<32 hex>；旧数据库通过 ALTER TABLE 增量迁移。新�loopback POST /api/v1/initiatives/{id}/feedback，只接受有界 JSON 字段、只允许 loopback + bearer token + allowlisted origin�- 新增 initiative_feedback_bridge.sync_initiative_feedback()：revise/reject 幂等生成 proposed Improvement Proposal 与结构化 Radar label；accept 只保留审查记录，不生成负向改进提案。Research Wiki 将反馈保存为 idea 节点，metadata 标记 unverified_user_feedback_signal �requires_research_and_independent_review，并�Initiative 及显�Cycle 关联；没�Cycle 不推断�- ImprovementStore.record_feedback() 增加可�source_feedback_id 与唯一索引，支持旧库迁移和幂等聚合；反馈驱动提案保�Cycle ID、原反馈引用和独立研�审核要求�- B-119 根因：视频任务失败只存在短期 job 状态，未进入持久化 Initiative/Research Wiki，也不能成为能力雷达的可解释信号�- InitiativeStore 新增 append-only initiative_failures、record_product_failure()、list_failures() 与时间窗聚合；视频任务失败时只记录稳定代�video.product_job_failed、异常类型和显式 Cycle，不持久化原始异常文本。只读时间线增加 product_failed 事件�- 同步器将失败写入 Research Wiki failure 节点，标�observed_execution_failure_not_claim_evidence，并链接 Initiative/Cycle。Capability Radar 新增 creator_video_failure，同类失败在 lookback 窗口达到 2 次才创建提案，仍需独立研究、复现和人工批准�- TDD 覆盖：反�API �Initiative �Research Wiki �Capability Radar；显�Cycle 传递与非法 Cycle 拒绝；缺失知识库不自动创建；反馈与结构化标签幂等；旧数据库迁移；视频 job 故障注入 �append-only failure �timeline �Research Wiki �Radar；失败节点不成为事实 Claim�- 定向组合测试 111/111 通过；Python 3.11 全量 unittest 1,098/1,098 通过� failures / 0 errors�17.548 秒）；compileall -q src tests 通过�- 未启动真�GPU/ComfyUI 生成；视频失败路径由 mock 故障注入验证。Dashboard 反馈提交控件尚未接入，当前通过受认�loopback API 提交；真�ComfyUI CLIP 重复加载崩溃、长�supervisor、中文旁�音频和长片质量仍未解决�- 项目仍为�Git 工作区；通过文件版本读取、定向与全量测试验证，不声称 Git mutation-fenced source audit�
+
+## 2026-11-13 B-120 Dashboard review UI and delivery observability
+
+- 根因：B-118/B-119 已提供审片反�API、失败持久化�Research Wiki 回流，但产品库没有面向成片的反馈入口；产品列表也未暴露可复核的实际视频技术指标�- build_products() 新增 creator_feedback_enabled，只有产品目录确实映射到 Creator Initiative 时才开放审片。视频构建器即使未显式传�Initiative，也会按既有规则自动建立 Creator Initiative，因此生成成片始终可以进入同一账本�- 产品列表仅在 MP4/ZIP/Manifest/Storyboard/README 哈希�ZIP 内容校验成功后返回视频产品；增加有限白名�video_metrics（duration_seconds、fps、frames、width、height、encoder、model、seed、steps、aspect_ratio）及 MP4/ZIP SHA-256。拒�bool/NaN/Infinity 等无效指标�- Dashboard 产品卡片显示真实 Manifest �MP4 大小、分辨率、帧率、时长、模型及哈希短摘要，并明�MP4/ZIP 完整性检查结果；没有真实指标的字段保持未知，不以估算值填充�- 展开创作时间线后可提�1�,000 字审片意见，并选择 accept/revise/reject。新�API client �Initiative ID、decision、正文长度、Cycle ID 做本地校验；提交使用现有 loopback Bearer/Origin 受保护的 POST API，reviewer/source 固定�Dashboard，不直接访问 SQLite�- 成功提交后刷�Initiative 时间线；UI 明确说明意见先写�Creator Initiative，下一�Autonomous Research 幂等同步�Research Wiki/Capability Radar。用户反馈保�unverified 信号，不会自动批准代码修改或发布产品。product_failed 时间线事件也有了 Dashboard 可读标签�- TDD：视�Dashboard 集成测试覆盖成片技术指标、哈希、Creator Initiative 绑定、审�API 写入及时间线反馈事件；另覆盖未显式指�Initiative 时的自动账本关联。前�API 测试覆盖鉴权、路径、decision/正文/Cycle 校验�- 验收：视�Dashboard + Status API 定向测试 24/24；Python 3.11 全量 unittest 1,099/1,099� failures / 0 errors�18.170 秒）；Node API tests 18/18；Svelte-check 0 errors / 0 warnings；Vite production build 成功；compileall -q src tests 通过�- 未在本轮启动真实 GPU/ComfyUI 生成；技术指标验证使用已验证产品 Manifest fixture 与真实产品读�完整性校验路径。尚未建立跨产品成功率统计（失败任务与成功产品分母尚未形成可严格对账�attempt ID），不展示未经证实的成功率�- 下一阶段 B-121：建立可对账�video attempt ledger 与跨产品交付指标聚合、审片反馈趋势；实机攻克 ComfyUI 长驻 supervisor / CLIP 重载崩溃，并验证真实 Wan 2.1 MP4/ZIP 播放与下载�- 项目仍为�Git 工作区；本轮采用 read-before-write、文件快照和测试验证，不声称 Git mutation-fenced source audit�
+
+## 2026-11-13 B-121 Video Attempt Ledger and 瀵硅处鎸囨爣绗竴闃舵
+
+- 鏍瑰洜锛氭鍓嶈棰戜换鍔″彧鏈夎繘绋嬪唴 job 鐘舵€侊紱鎴愬姛浜х墿杩涘叆 Creator Initiative锛屽け璐ュ彧鏈夊湪璋冪敤鏂规樉寮忔彁渚?Creator Initiative ID 鏃舵墠浼氭寔涔呭寲銆傜己灏戠粺涓€ attempt ID锛屾棤娉曚弗鏍煎璐︼紝涔熶笉鑳藉彲闈犺绠楃湡瀹炴垚鍔熺巼銆?- InitiativeStore 鏂板 initiative_video_attempts 涓?append-only initiative_video_attempt_events锛氭瘡娆′换鍔′互绋冲畾 attempt/job ID 鐧昏 queued 鈫?running 鈫?succeeded/failed锛涗繚瀛樻ā寮忋€佸叧鑱?Creator Initiative銆佷骇鍝?鐗堟湰 ID銆丮P4/ZIP SHA-256 鎴栫ǔ瀹氬け璐ヤ唬鐮?寮傚父绫诲瀷锛屼笉淇濆瓨鍘熷 prompt銆佸紓甯告枃鏈垨绉佸瘑 payload銆?- 鎴愬姛鐧昏鍙帴鍙?64 浣?SHA-256 涓庢湁鐣屼骇鍝?鐗堟湰鏍囪瘑锛涘け璐ュ彧鎺ュ彈绋冲畾鍒嗙被鐮佷笌寮傚父绫诲悕銆傞噸澶嶆垚鍔?澶辫触浠ュ畬鍏ㄧ浉鍚岀粓鎬佹暟鎹箓绛夎繑鍥烇紝鍐茬獊缁堟€佹嫆缁濊鐩栵紱浜嬩欢琛ㄧ姝?UPDATE/DELETE銆?- Status API 鐨勮棰戞彁浜ょ幇鍦ㄥ厛鍒涘缓 attempt 璁板綍锛學orker 鍚姩鍚庢帹杩?running锛屼骇鐗╃粡 VideoProductBuilder 鏍￠獙骞跺啓鍏?Creator Initiative 鍚庢墠鐧昏 succeeded锛屽苟鎶婄湡瀹炰骇鍝?鐗堟湰 ID 涓?MP4/ZIP 鍝堝笇缁戝畾鍒?attempt銆傚け璐ヤ换鍔″嵆浣挎湭鏄惧紡浼?Creator Initiative ID锛屼篃浼氱暀鍦?attempt ledger锛涙樉寮?Initiative 澶辫触浠嶅啓鍏ュ師鏈?failure ledger銆?- 鏂板鍙?loopback Bearer/Origin 淇濇姢鐨勫彧璇?GET /api/v1/video-attempts锛岃繑鍥炶仛鍚堣鏁颁笌鏈€澶?50 鏉¤劚鏁?attempt 鎽樿銆傛垚鍔熺巼鍙互宸茬粓缁撶殑 succeeded + failed 涓哄垎姣嶏紝鍚屾椂鏄庣‘杩斿洖 numerator/denominator锛涙病鏈夌粓缁撴牱鏈椂涓?null锛屼笉鎶?queued/running/cancelled 娣峰叆鎴愬姛鐜囥€?- TDD锛氭柊澧?tests/test_video_attempt_ledger.py锛屽厛瑙傚療鍒扮己灏?API 鐨勯鏈熷け璐ワ紝鍐嶅疄鐜帮紱瑕嗙洊鎴愬姛/澶辫触瀵硅处銆佸箓绛夌粓鎬併€佸啿绐佹嫆缁濄€佸搱甯屾牎楠屽拰閲嶅 attempt 鎷掔粷銆侱ashboard integration 鏂板 API 鑱氬悎娴嬭瘯銆?- 楠屾敹锛氳棰?attempt ledger + Dashboard 闆嗘垚瀹氬悜娴嬭瘯 6/6 閫氳繃锛涢」鐩?.venv Python 3.11 鍏ㄩ噺 unittest 1,103/1,103 閫氳繃锛? failures / 0 errors锛?19.802 绉掞級锛沜ompileall -q src tests 閫氳繃銆?- 鏈仛鐪熷疄 GPU/ComfyUI 鐢熸垚锛屾湰杞€氳繃鏈満 API/SQLite fixture 楠岃瘉 ledger 涓庢眹鎬昏矾寰勶紱娌℃湁楠岃瘉褰撳墠 Dashboard UI 鏄惁灞曠ず璇ユ柊姹囨€?endpoint锛屼篃娌℃湁閲嶆柊楠岃瘉 ComfyUI CLIP 閲嶈浇闂銆傜幇鏈?Wan 2.1 浜у搧 MP4/ZIP 浜や粯閾句粛淇濇寔 testing 鐘舵€併€?- 涓嬩竴姝ワ細鎶?/api/v1/video-attempts 姹囨€绘帴鍏?Dashboard 鐨勫垱浣滀骇鑳介潰鏉匡紱鎶?attempt 鎸囨爣涓?Research Wiki / Creator Initiative 鐨?Cycle 缁村害鍏宠仈锛涚劧鍚庡崟鐙疄鏈哄鐞?ComfyUI supervisor 涓?CLIP 閲嶅鍔犺浇宕╂簝锛屽苟楠岃瘉鏂颁换鍔′粠鎻愪氦鍒?MP4/ZIP 涓嬭浇鐨勭湡瀹炵鍒扮閾捐矾銆?## 2026-11-13 B-121 Dashboard 鍒涗綔浜ц兘闈㈡澘鎺ョ嚎
+
+- Dashboard API client 鏂板 videoAttempts()锛岄€氳繃鐜版湁 Bearer + no-store + redirect:error 璇锋眰璇诲彇 /api/v1/video-attempts锛汿ypeScript 澧炲姞 VideoAttemptSummary / VideoAttemptMetrics 绫诲瀷銆?- Muse Dashboard 鍒涗綔鍖烘柊澧炶棰戜骇鑳介潰鏉匡細鏄剧ず宸查獙璇佷氦浠樸€佸け璐ュ緟澶嶇洏銆佹帓闃?杩愯涓€佸凡缁撴潫鏍锋湰鍙婄粓鎬佹垚鍔熺巼锛涘悓鏃舵樉绀烘垚鍔熺巼鍒嗗瓙/鍒嗘瘝锛屾槑纭湭瀹屾垚浠诲姟涓嶈繘鍏ュ垎姣嶃€?- 鏂?endpoint 鏆傛椂涓嶅彲鐢ㄦ椂锛岄潰鏉块檷绾ч殣钘忥紝涓嶉樆鏂師鏈?Dashboard 涓绘暟鎹埛鏂般€?- TDD锛氬厛娣诲姞 API client 娴嬭瘯骞惰瀵熷埌 client.videoAttempts 缂哄け锛屽啀瀹炵幇锛汵ode API tests **19/19 閫氳繃**锛汼velte-check **0 errors / 0 warnings**锛沄ite production build 鎴愬姛銆?- 鏈疆娌℃湁瀹為檯鎵撳紑娴忚鍣ㄧ偣鍑婚獙鏀讹紝涔熸病鏈夐噸鍚闈?Dashboard 鏈嶅姟锛涚洰鍓嶈瘉鏄?API client銆佺被鍨嬨€佺粍浠剁紪璇戜笌鐢熶骇鏋勫缓閫氳繃锛岃繍琛屼腑鐨勬棫 Dashboard 闇€閲嶅惎鍚庢墠浼氬姞杞芥柊鐗堟湰銆?
+## 2026-11-13 B-122 楂樹环鍊肩煭瑙嗛瀹炴満浜や粯涓庨棴鐜獙鏀?
+- 目标：以一条可播放、可下载、可复核的实用短视频检验研究→知识→创作→产品账本→Dashboard 交付闭环；题材为“别�AI 的自信，当成事实｜三步查证法”�- 复用此前已验证的六段本地 Wan 2.1 T2V 1.3B 画面，未重新启动 ComfyUI、未重复消�GPU 生成时间；本轮完�24.5 秒竖�1080×1920 / 24 FPS 成片，H.264 + AAC stereo 48 kHz，AMD AMF 编码，FFmpeg 全片解码通过�- 初版 v1 的字幕接触表暴露排版裁切问题；已改为 Microsoft YaHei + FFmpeg drawtext 分段叠字，手动断行并重新输出 v2。v2 接触表已目视检查；封面从实际影�6.5 秒画面提取，含可读字幕�- 旁白未使用：本机没有可用中文 TTS 模型/语音；音轨是原创程序合成氛围音乐。未伪称真人旁白�- 研究依据 NIST AI 600-1�024-07-26）�.2 �MS-2.5-003；NIST 说明生成�AI 可能自信地产生错误内容，并建议核验生成输出的来源/引用。三步查证法属于本片编辑建议，不冒充 NIST 原文�- NIST Source、待独立复核 Claim、Idea、Video Product �Creator Initiative 贯穿 Cycle cycle_c4232e928478454ab9bfb00b4a694fc8；三个研究节点均已关联到作品账本�- v2 MP4：data/prometheus/high-value-short-v2/ai-verification-three-steps-9x16.mp4�3,739,995 bytes，SHA-256 a9e30f4ef5225ceab8781c3bb8ab548ae880da8c30f8632525c434c46659e69b；时�24.5 秒�080×1920�4 FPS、H.264 + AAC；FFprobe/完整解码通过�- Muse 产品 ID 556e9781babaf2fe314e5ee46d41c5df，版�e26d04a2d392dc1beac9，Creator Initiative ab90462297bc43d9bbc1978bdf6f6542，Ledger event 2114e693838243dda160bf23f55233ca；VideoProductBuilder validated=true，Cycle 关联 3 个知识节点；产品状态仍�testing�- 产品 ZIP SHA-256 7479a49f5f1c6efda9c256058c852921dd8ffa37c5547a301de93abd8f9ef769。独立交付包 data/prometheus/high-value-short-v2/delivery-bundle.zip�9,511,425 bytes� 个成员、CRC 通过，SHA-256 cda3944791fe8d6eec0c858fb6fdd11aa684a9c37d5aa4300fcef523fd70c693�- Dashboard 实机验收：health HTTP 200；产品列表找�v2；preview �video �HTTP 200�3,739,995 bytes，下�SHA-256 与本�MP4 一致；download HTTP 200�3,590,140 bytes，ZIP SHA-256 与本地产品包一致�- 创作脚本 .venv Python 3.11 py_compile 通过；本轮未改核心产品代码，未重跑全量回归（B121 最近全量结果为 1,103/1,103）。本�non-Git 工作区继续采�read-before-write 与实机验证，不声�Git audit�- 边界：无中文旁白、无社交平台发布和流量数据，不能声称已验证爆款；原始 prompt/seed 未在所有旧镜头目录完整保留，Storyboard 如实标注；ComfyUI CLIP 重载崩溃�supervisor 常驻问题仍待解决。产品需人工整片审片后再决定是否 accept�- 详细记录：docs/PROGRESS_B122_HIGH_VALUE_SHORT.md�
+
+## 2026-11-13 鈥?B124 Rust 妗岄潰鐗堣繛鎺ラ敊璇慨澶嶄笌杩愯楠屾敹
+
+- 淇 Tauri 鐢熶骇 EXE 璇姞杞?Vite 寮€鍙戝湴鍧€ 127.0.0.1:1420锛氬惎鐢?custom-protocol锛岀敓浜?UI 鍐呭祵鍒版闈㈠簲鐢紝涓嶅啀瑕佹眰 1420 寮€鍙戞湇鍔″櫒銆?
+- 新增 scripts/Muse-Desktop.ps1 一键构�启动脚本，以�scripts/Install-Muse-Desktop-Shortcut.ps1；桌�Muse.lnk �Muse-Desktop.lnk 已指向桌面版启动器。旧 Muse-Start.ps1 浏览器控制台流程保留�
+- Rust BackendSupervisor 鍏峰璁よ瘉鍋ュ悍鎺㈡祴銆佸瓙杩涚▼閫€鍑烘娴嬨€佹湁闄愰€€閬胯嚜鍔ㄩ噸鍚拰閫€鍑烘竻鐞嗭紱Svelte 鍦?API/SSE 澶辫仈鍚庨噸鏂扮粡 IPC 鑾峰彇杩炴帴鍑嵁銆?
+- 验证：Svelte check 0 errors/0 warnings；前�API 测试 19/19；Rust 单元测试 3/3；Rust Release 构建成功；Python 全量 unittest 1114 tests passed�
+- Windows 杩愯楠屾敹锛氭闈富绐楀彛鏍囬 MUSE 路 鐏垫灑璋冨害涓績锛沇ebView2 鍜?Python API 瀛愯繘绋嬪惎鍔紱鏉€鎺?Python API 鍚?Supervisor 鑷姩鎷夎捣鏂?PID锛涙甯稿叧闂闈㈢獥鍙ｅ悗鏃犻仐鐣?muse.status_api 杩涚▼銆?
+- 褰撳墠浜や粯涓?Release EXE + 涓€閿瀯寤哄惎鍔ㄥ櫒 + 妗岄潰蹇嵎鏂瑰紡锛屽皻闈?MSI/NSIS 瀹夎鍖咃紱鎵樼洏銆侀€氱煡銆佸紑鏈哄惎鍔ㄥ強鍏ㄤ笟鍔￠潰鏉夸汉宸ヤ氦浜掗獙鏀朵粛鍦ㄥ悗缁寖鍥淬€?
+- 详细报告：docs/PROGRESS_B124_DESKTOP_RUNTIME.md�
+
+## B125 · 宇宙意识体桌�UI 升级�026-11-13�
+### 璁捐鐩爣涓庤竟鐣?- 灏?Muse 妗岄潰绔畾浣嶄负鈥滄枃鏄庣骇鏅鸿兘浣撴寚鎸ヤ腑蹇冣€濓細鍏ㄥ眬鎰熺煡銆佹寔缁爺绌躲€佺煡璇嗚蹇嗐€佸垱閫犮€佸弽鎬濄€佽嚜鎴戞牎鍑嗐€?- 鈥滃畤瀹欐渶寮烘剰璇嗕綋鈥濅綔涓洪暱鏈熶骇鍝佹効鏅笌瑙嗚闅愬柣锛屼笉瀹ｇО杞欢宸插叿鏈変富瑙傛剰璇嗐€?- 閲囩敤娣辩┖鏄熷浘銆佷笢鏂圭巹鏋㈡剰璞°€佸厠鍒剁殑鏈潵绉戞妧璇█锛涢伩鍏嶆妸鏅€氬悗鍙扮畝鍗曟崲鐨€?
+### 本轮实现
+- 鏇存柊宸︿晶涓诲鑸細鎰忚瘑涓灑銆佹櫤鑳戒綋鑸伴槦銆佺伒鎰熷垱浣溿€佹垚鏋滃畤瀹欍€佽繘鍖栧疄楠屽銆佹槦杞ㄦ棩蹇椼€?- 鏂板瀹囧畽涓昏瑙夛細涓夐噸杞ㄩ亾鏍稿績銆佹劅鐭?璁板繂/杩涘寲鏍囩銆佷富琛屽姩鍏ュ彛銆?- 涓昏瑙夊疄鏃剁粦瀹氱幇鏈夋湰鍦?API 鐨勮繛鎺ョ姸鎬併€佹椿璺冩櫤鑳戒綋鏁伴噺銆佺伒鎰熶笌浜у搧璁板綍鏁帮紱娌℃湁浼€犳剰璇嗗垎鏁般€?- 淇濈暀鏃㈡湁鐏垫劅銆佹姤鍛娿€佽棰戠敓鎴愩€佹垚鍝佷笅杞姐€佹櫤鑳戒綋銆佷换鍔￠槦鍒椼€丆ommander 宸ヤ綔娴併€佸弽棣堛€佹敼杩涙彁妗堛€佷簨浠舵祦鍜屽畨鍏ㄨ鏄庛€?- 琛ュ厖妗岄潰涓庣獎灞忛€傞厤銆侀敭鐩樼劍鐐瑰彲瑙佹€с€佸皧閲嶅噺灏戝姩鎬佹晥鏋滃亸濂姐€?
+### 楠岃瘉
+- `npm run check`� errors / 0 warnings�- `npm test`�9/19 passed�- `npm run build`：Vite production build passed�- Playwright 截图验证尚未完成：Runner 未提供可用的 Python Playwright helper 路径，系�Python 命令别名也不可用；不能将截图验收标记为通过�- 本轮只验证前端构建，尚未重新打包 Tauri Release EXE；需要重新执�`scripts/Muse-Desktop.ps1` 才会把新 UI 嵌入桌面端�
+
+
+## 2026-11-14 B-136 Infinite Creation 选择性超融合评估（IC-M0）
+- 评估上游 `https://github.com/SwotAtmk/infinite-creation` 与官方 `SKILL.md`：其核心长处是 Story Bible/Style Guide、人物与场景资产一致性、逐镜生成/审查/重做、分阶段运行和断点续跑。
+- 决策：采用选择性融合，不整仓复制或并行部署第二 Agent。Muse Commander 仍是唯一调度中心；复用 Muse TaskQueue/Worker、GPU lease、Wan/ComfyUI、VideoProductBuilder、Remotion、FFmpeg/QA、Creator Initiative 与 Research Wiki。
+- 本机只读探测：Node v24.20.0、pnpm 9.15.0、FFmpeg/FFprobe 8.1.1 可用；Bun 不可用；ComfyUI `127.0.0.1:8188/system_stats` 与 `/queue` 均不可连接。当前不满足直接启动上游的前置条件。
+- 硬件边界：RX 6750 GRE 12GB 曾实测 Wan 2.1 T2V 1.3B 低分辨率镜头；不能推断 MiniMax H3/Qwen 上游 workflow 可用。上游低显存适配仍属计划，须按 workflow 单项实测。
+- 许可边界：主仓 MIT；上游明确说明 `skills/` 部分来源与 `vendor/` 不在主仓 MIT 授权范围。后续逐文件核验，不复制 vendor Agent 内核/数据库/凭证。
+- 商业计划：10 条原创研究型短视频、30 天验证；优先测试模板/服务/合规联盟转化，平台分成只按官方报表及结算/到账记账。无账号授权、无发布数据、无真实订单时不得声称自动变现或收入。
+- 本轮未 clone、未安装依赖/Bun、未下载模型、未启动 ComfyUI/云端 Provider、未发布内容，未改运行配置。
+- 详细方案与分期：`docs/INFINITE_CREATION_FUSION_RESEARCH.md`；下一步 IC-M1：设计 Muse 原生 Story Bible/Style Guide/Continuity/Shot Review 数据契约及测试。
+## 2026-11-14 B-136 IC-M1 Story Bible 与 Continuity 数据契约
+- 新增 `src/muse/story_bible.py`：schema v1，验证故事标题/logline/受众、角色、服装、地点、道具、风格指南、调色板、声音/对白语言及逐场景连续性状态；所有 ID 有格式/长度约束，拒绝未知字段、重复 ID、超限内容和无效资产引用。
+- 新增 `validate_story_continuity()`，将 Story Bible continuity scene_id 与既有 `validate_storyboard()` 场景 ID 交叉校验；不复制上游数据库、不加载外部资产、不启动生成。
+- 扩展 `muse-video plan STORYBOARD.json --story-bible STORY_BIBLE.json`：可选读取 Story Bible，验证通过后在 DAG 预览中返回角色/地点/道具/连续性镜头计数；引用不匹配返回 `invalid_story_package`，执行状态保持 `not_started`。
+- 新增 `tests/test_story_bible.py` 9 项测试，覆盖 schema/ID/大小限制、资产引用、场景关联及 CLI 成功/失败路径。
+- 定向回归：Story Bible + `tests.test_video_workflow` **21/21 通过**；全项目 `.venv` Python 3.11 unittest **1,176/1,176 通过**（114.980 秒）。
+- 本轮未 clone/安装/运行 Infinite Creation；未安装 Bun、ComfyUI 节点或模型；未调用云端/付费 Provider；未生成或发布新视频。该实现是数据契约与只读计划校验，不代表故事到成片全自动链路完成。
+- 下一步 IC-M2：参考资产哈希注册、镜头级 Review/Retry 与既有 attempt ledger/Creator Initiative 的纵向接线。
+- 进度修订：上方 IC-M0 条目中的“下一步 IC-M1”是研究完成时的原始计划；IC-M1 已由紧接其后的实现记录完成，当前下一步以 Backlog B-136 为准：IC-M2 参考资产哈希注册与分镜级 Review/Retry 纵向接线。
+## 2026-11-14 B-136 商業視頻試產：首條廣東話字幕短片
+- 試產主題：「AI 講得咁肯定，就一定啱？｜三步查證法」；受眾為日常使用生成式 AI 的創作者、自由工作者及小型商戶；CTA 為留言「清單」索取免費查證清單，交付包包含 lead magnet 與 commercial test plan。
+- v1 曾產出 24.5 秒 1080×1920/24FPS MP4，但 QA 有 8 項 frozen_frames / sustained_black 警告，未選用。
+- v2 動態剪輯版：重用六段既有 Wan 2.1 T2V 1.3B 來源鏡頭，加入 Ken Burns 輕微推進、字幕浮動及較亮片頭／片尾；FFmpeg AMD AMF H.264/AAC，24.5 秒，20,819,365 bytes，完整解碼通過。
+- v2 MP4 SHA-256：bb730818b58099c5ccccd8696da06d91bc6606b4eeb2356c47baac26a42570de；QA report：1080×1920、24FPS、H.264/AAC、full_decode passed、black/frozen/silent intervals 均為空、warnings=0。
+- 產品已登記 Creator Initiative a9b2d46a5b8649958264f07eec7b6210 / product a382ac96a1dc3fe598ff0b20e3d9d62c / version a83887741d032079c578；Evolution Cycle cycle_65d150253a244f2c9d1855d2582bf1f7 的 source/claim/idea 三節點已連接 Research Wiki。
+- 交付 ZIP：11 項、43,943,665 bytes，SHA-256 69a5f5387fbaec22ece9bef385af124bf57b9752dbf71ea4f58b446eddae03a2，CRC 通過。
+- 限制：本機沒有可用粵語／中文 TTS，故本片是廣東話字幕＋原創合成氛圍音，沒有旁白；本輪重用舊 Wan 鏡頭，沒有重新啟動 ComfyUI 或新跑 GPU 生成。
+- 風險／待辦：部分舊鏡頭 prompt/seed provenance 不完整；VideoProductBuilder manifest 尚未列出逐鏡 source_assets；產品狀態仍為 testing、ready_to_publish=false，尚需人工審片、素材權利/披露/平台規格檢查與帳號授權。
+- 本輪未發布任何平台，未取得播放數據、訂單或收入。播放量不得折算收入；後續按 3 秒留存、平均觀看、完播、清單留言/下載、合格線索、訂單、實際結算及製作成本復盤。
+- 詳細報告：docs/COMMERCIAL_VIDEO_PILOT_20261114.md；最終 MP4：data/prometheus/high-value-short-cantonese-pilot-v2-motion/ai-verification-three-steps-9x16.mp4；交付 ZIP：data/prometheus/high-value-short-cantonese-pilot-v2-motion/delivery-bundle.zip。
+
+## 2026-11-14 原创 AI 漫剧试产：《纸鹤渡命人》第一集
+- 创作方向：原创东方奇幻悬疑 IP；核心连载规则「每摆渡一个亡魂，沈烬就失去一段自己的记忆」；第一集钩子「第九十九只纸鹤，竟然写着我的名字」；结尾钩子「下一位渡客——沈烬，门后出现十年前已死去的自己」。
+- Muse ComfyUI + Wan 2.1 T2V 1.3B 在 RX 6750 GRE 12GB 实机生成 3 段新角色镜头，每段 3 秒、288×512、12FPS、8 steps；Seed 2026111401/1402/1403。new-02 Prompt ID ce4f1275-e0d9-48f2-9d6c-0f20e44f35bb；new-03 Prompt ID 0e1cb2d9-bd8b-4348-a90d-57d46ed30cfd；new-01 的 Prompt/Seed 已留存，但第一次编排中断时 Prompt ID 未写入元数据。
+- 合成复用 6 段既有 Wan 视觉素材；逐镜 SHA-256 与可用来源字段记录于 data/prometheus/papercrane-manga-ep01-v2/source-assets.json。旧镜头部分 Prompt/Seed 缺失，明确标注为 legacy/incomplete，不伪造。
+- 最终推荐 v4：data/prometheus/papercrane-manga-ep01-v2/papercrane-episode01-9x16-v4-grain.mp4；29.5 秒、1080×1920、24FPS、H.264/AAC、43,464,925 bytes；SHA-256 cead65435409861f5d3ea978a0f88275c1ea756fbfe50f65145fe7620eea7312。
+- v4 通过 Muse VideoProductBuilder 技术 QA：单视频流 + 单音频流、完整解码通过、black/frozen/silent intervals 均为空、warnings=0。v1/v2/v3 为中间修订版，不作为推荐交付版本。
+- v4 产品：Creator Initiative c149070fedde45129be0380d2ab70848；Product/version 8b89b8751af27a27988011d0eced2a93 / a4db3b7a93c5e040990f；Evolution Cycle cycle_9d8c6bbc8c2d482b9b3142723100fb04；Research Wiki 原创 idea 与视频 artifact 已关联。
+- 交付 ZIP：data/prometheus/papercrane-manga-ep01-v2/delivery-bundle-v4.zip，11 项、87,088,778 bytes、SHA-256 0c1c7a0e0ecfb8714bf58d7d13448d939e274b8443fa3dd510783b552ed9818c，CRC 通过。
+- 封面：cover-v4.jpg；Story Bible：story-bible.json；提示词库：prompt-pack.json；逐镜来源：source-assets.json；粤语旁白稿：voiceover-script-cantonese.md；商业测试卡：commercial-plan.md。
+- 声音：原创合成悬疑氛围配乐；本机没有已安装且已授权的粤语 TTS 声线，因此未生成旁白。已附粤语旁白稿，不能把配乐声称为粤语配音。
+- 发布与收益：未发布抖音或其他平台，未连接账号、未取得播放/互动/订单/收入数据；不得宣称爆款或已赚钱。发布前仍需人工审片、素材与模型/字体/音轨商用授权检查、AI内容标识与平台审核检查。
+- 详细报告：docs/PAPERCRANE_MANGA_PILOT_20261114.md。
+
+## 2026-11-14 Muse Cinematic Factory + OpenFilm integration
+- 用户批准升级为大制作视频生产线，并明确要求评估/吸收 OpenFilm；第一集 v4 保留，后续重制只能另存候选版，必须经用户实际审片认可。
+- 新增设计文档 docs/MUSE_CINEMATIC_FACTORY_DESIGN.md，定义 ComfyUI/Wan（本地生成）、Remotion（现有程序化动效）、OpenFilm（可编辑时间线/浏览器渲染/Studio）、Blender（可选 3D）、FFmpeg（封装验证）的职责边界；OpenFilm 云端生成服务默认不启用，保持本地优先。
+- OpenFilm 评估基于 openfilm/openfilm v0.3.2：MIT 许可，支持 film.html 多轨、frame(t) 确定性网页镜头、可视化 Studio、Canvas、look/render、音轨 stems 与剪辑工程导出。Muse 不整体替换 Remotion/ComfyUI，而是新增可编辑组装/审片层。
+- 新增 src/muse/openfilm_adapter.py：可将 Muse 镜头与 narration/dialogue/music/ambience/sfx 清单导出为独立 OpenFilm 项目；复制素材到项目 assets，记录 SHA-256 与 manifest；生成逐镜可编辑标题页和独立音轨；拒绝覆盖非空工程目录、拒绝符号链接源文件及非法时间参数。
+- 新增 tests/test_openfilm_adapter.py；OpenFilm adapter + Remotion Python targeted tests：9 项通过（2026-11-14）。
+- Remotion MuseSceneTimeline 已扩展逐镜 cameraMove（push_in/pull_out/drift_left/drift_right/rise）与 VFX（embers/mist/moonlight/ink）预设，并增加参数白名单校验。6 项 Remotion Python tests 全通过。
+- Remotion TypeScript check 已启动，但在首次下载 Chromium Headless Shell 时超过 180 秒工具执行上限而 timeout；不能标记 TypeScript/渲染 smoke test 通过，需复用已下载缓存后继续验证。
+- OpenFilm CLI v0.3.2 安装在 D:ToolsMuseOpenFilm 的首次 npm install 下载 playwright-core 时超过 600 秒执行上限，目录内仅见部分解包文件，CLI 未可用；离线重试因缓存不完整失败。尚未标记安装成功。
+- 下一步：完成 CLI/Studio Windows smoke test；以真实 Wan 片段和音频轨生成 OpenFilm 候选项目，运行 openfilm look/render；验证 9:16、字幕/字体、素材路径、用户编辑保留、输出解码和 Muse VideoProductBuilder 回写。未验证前 OpenFilm 仅为已实现导出适配器，不视为已完成生产线集成。
+### 追加验证记录
+- 使用真实项目素材成功导出 OpenFilm smoke 工程：data/prometheus/openfilm-smoke-20261114；3 段既有 Wan 镜头 + 3 个逐镜标题页 + 1 条悬疑配乐轨；1080×1920/24FPS/9 秒；4 项素材均写入工程并记录 SHA-256。Manifest SHA-256：43a81524f681daa0bb5eebf93fe57e1eeb4879fb6667da067578811bd6fb06ee。
+- Remotion TypeScript npm run check 已通过。Remotion composition discovery 因下载 Chromium Headless Shell 时源站 20 秒无数据并在 180 秒超时，仍未完成真实浏览器渲染验证。
+- OpenFilm CLI npm install/pack 因 registry/playwright-core 下载极慢、TLS 证书 ALTNAME 重试与工具执行超时而失败；D:ToolsMuseOpenFilm 目前是部分解包目录，不是可用安装。未启用 TLS 校验绕过，也未将不完整目录宣称为可用。
+- 现阶段确认的质变点是可编辑的工程交换层、逐镜独立页面/素材、独立音频轨、哈希来源账本与浏览器确定性检查；实际 Studio UI 与 OpenFilm render 尚待安装后实测。
+### 安装路径调整
+- OpenFilm Windows 安装包官方 x64 版本约 299 MB；实测 GitHub 下载速度低于 0.3 MB/min，停止长时间下载并清理本轮不完整安装文件。npm CLI 安装也因 playwright-core 下载超时未完成。Muse 代码导出器和真实素材工程已可用，但 OpenFilm Studio/CLI 仍待通过更可靠的网络路径安装后验证。
+### 适配器稳健性修正
+- 大文件 SHA-256 改为 1 MiB 分块流式计算，避免将长视频整文件读入内存；OpenFilm 输出目录增加符号链接拒绝保护。
+- 复跑同一 cinematic-shot-effects-static-checks：OpenFilm + Remotion Python tests 9/9 通过，Remotion TypeScript check 通过。
+## 2026-11-15 真一命理融合继续开发
+- 完成 Zhenyi-Bazi 夜子/早子与午夜边界 8 个实机案例：00:00、00:59、01:00、02:59、03:00、22:59、23:00、23:59；全部与 Muse 四柱算法一致，且夜子时标记正确。
+- Mingli/Zhenyi/灵感/紫微/奇门/大六壬专项回归 68/68 通过；Python compileall 通过。
+- GitHub 镜像 Raw/Archive/Release 64 KiB 路线探测 7/9 通过；另对 Release merges.txt 完整 3,353,259 字节文件做 SHA-256 实测，ghfast.top 与 gh-proxy.com 通过，ghproxy.net 在 90 秒内超时。
+- 重写 scripts/download_mingli_release.ps1：支持按镜像分别保留 partial、同镜像断点续传、官方资产大小核验、缓存 Release manifest 与 preflight；PowerShell 语法和 54 资产/51.78 GiB preflight 通过。
+- 设备实测：llama.cpp 0.9.0-dev / commit 240d68fcf，Vulkan 识别 RX 6750 GRE 12GB；D 盘可用 253.9 GiB。Mingli 原始微调权重约 51.78 GiB，尚未下载；8787 API 未监听；不以基础 Qwen GGUF 冒充 Mingli 微调模型。
+- 下一步：扩充立春/十二节令/真太阳时边界差分；完成 Mingli 权重的可运行量化方案验证（优先寻找真实 Mingli 专属量化版本，或评估分层转换/量化资源），再启动 loopback API 并完成两轮实测。未经模型响应验证，不标记最终可用。
+## 2026-11-15 持续开发：真太阳时与 GPU 协调回归
+
+- 为本地 Python 3.14 Runner 在项目目录 `.muse-test-deps` 安装隔离测试依赖 `tzdata>=2024.1` 与 `celestial-calendar==0.8.0`，未修改全局 Python 环境。
+- 真太阳时真实差分测试在上海、成都、乌鲁木齐三组向量 3/3 通过；Muse/Zhenyi 四柱一致且上游标记 `time_basis=true_solar`。
+- Mingli/Zhenyi/灵感/紫微/奇门/大六壬定向回归 69/69 通过。
+- 首次全仓库 unittest 执行发现 GPU lease 的 `timeout_seconds=0` 不会进行首次探测，导致 4 个测试失败。修正 `GpuResourceCoordinator.wait_for_video_access`：即使等待预算为 0，也先执行一次状态/租约/模型探测；之后才按 deadline 决定是否继续等待。
+- GPU 资源协调专项回归 10/10 通过，compileall 通过。全仓库回归正在复跑，最终结果待记录。
+- 主文件以追加方式更新，保留原有混合 LF/CRLF 与 UTF-8 BOM 字节，不重写历史内容。
+### 全仓库回归结果补记
+- 首轮全仓库测试 1212 项中发现 4 项 GPU lease 测试失败，根因是 `timeout_seconds=0` 时 `while monotonic() <= deadline` 在第一次探测前已超时。
+- 已修复 `src/muse/gpu_resources.py`：无论等待预算是否为 0，都先执行一次租约、Supervisor 与模型端点探测；只有需要等待时才进入后续轮询。
+- GPU 资源协调专项 10/10 通过；随后全仓库 `python -m unittest discover -s tests -v` 1212/1212 通过。
+- 相关代码与命理融合文档均已同步更新。当前真太阳时三地点差分 3/3、命理专项 69/69、全仓库 1212/1212 均有本轮实测记录。
+### 2026-11-15｜视频旁白生产线补强
+- `VideoProductBuilder.package_generated_clip` 新增可选 `narration_path` / `narration_script`：支持把已生成的本地旁白音轨 mux 进 AI MP4，不重复执行 Wan GPU 推理。
+- 旁白输入使用 FFmpeg 将音频编码为 AAC、视频流 copy；旁白短于画面时以 `apad` 补静音并以画面结束，避免视频被短音频截断。
+- 旁白音轨与脚本进入产品 ZIP；manifest/storyboard 记录 zh-HK、脚本、音频文件大小与 SHA-256。产品验证增加 ZIP 成员、旁白字节数、SHA-256 与脚本内容检查；请求旁白时 QA 必须检测到音轨。
+- 新增真实结构级回归 `test_recovered_clip_can_embed_and_package_a_narration_track`；VideoProductBuilder 专项 21/21 通过；全仓库 `python -m unittest discover -s tests -v` 1213/1213 通过。
+- Runner Windows System.Speech 检查没有安装任何系统语音，因此不能声称已具备默认粤语 TTS。候选 `canto-tts`（CPU/ONNX、Apache-2.0、单一默认声线）已评估；首次 pip 安装在 Windows/Python 3.12 因 SoundFile/cffi 依赖解析冲突失败，尚未成功安装、合成或试听。详细状态见 `docs/MUSE_VIDEO_NARRATION.md`。
+- 下一步：解决隔离环境依赖并固定 TTS 模型版本；合成粤语评测语料，完成 ASR 对稿、响度/削波/时长 QA 和人工试听后，才将其标记为可自动出片的默认旁白引擎。
+### 2026-11-15｜旁白音轨真实合成验收补记
+- 使用本机真实 FFmpeg 生成临时测试视频与 WAV 测试音，调用新增 `package_generated_clip(narration_path=..., narration_script=...)` 完成真实 mux、产品 ZIP、manifest 与 QA。
+- 端到端结果：`validated=true`、`quality_gate=passed`、`video_metadata.has_audio=true`；旁白文件 SHA-256 已写入 manifest，ZIP 内脚本与音频校验通过。
+- 此项证明“音轨接入/封装/完整性验证”真实可用；测试音为正弦波，不是语音，不能据此宣称粤语 TTS 或旁白听感验收通过。
+- 本轮视频产品专项 21/21、全仓库 1213/1213 通过；新增说明 `docs/MUSE_VIDEO_NARRATION.md`。
+### 2026-11-15｜粤语 TTS 适配器与安装验证
+- 新增 `src/muse/cantonese_tts.py`：本地-only、显式 ONNX backend、模型目录必须预先存在、固定模型来源 commit `fe17418a293d9be85685ddf750b0cfef9c88abb4`，不允许合成过程中隐式联网下载。
+- 新增 WAV 结构验收：48 kHz、mono/stereo、PCM 16/24/32-bit、非空帧；临时文件原子替换，失败时不留下半成品。提供 duration-filter 两次候选限制，未启用 ASR 大模型重排。
+- 新增 `tests/test_cantonese_tts.py`，4/4 mocked tests 通过；全仓库 unittest 1217/1217 通过（141.163 秒）。这些 mocked tests 不代表已真实合成语音。
+- 已发现 Piper CLI 与 ChatTTS WebUI 启动器存在，但对应配置目录没有可用的声线模型权重；不将可执行文件存在误报为 TTS 可用。
+- canto-tts 0.1.3 wheel 已下载并审阅依赖。Windows/Python 3.12 pip 依赖回溯失败；另一次下载 NumPy 时因传输速度过慢并触发 SHA-256 不匹配而停止，未绕过哈希检查、未污染全局 Python。Python 3.14 隔离依赖安装仍在尝试，真实 TTS 模型尚未下载。
+- 详见 `docs/MUSE_VIDEO_NARRATION.md`。当前已完成 TTS 适配器接口与视频音轨封装，真实粤语合成、音质试听、旁白字幕时间轴自动对齐仍是未完成验收项。
+1882 | ### 2026-11-15｜粤语旁白编排接入与安装故障复盘
+1883 | - 新增 VideoProductBuilder.package_generated_clip_with_cantonese_narration(...)：将固定版本的本地 TTS 适配器接入既有 Wan MP4 封装路径；先在 workspace 临时目录合成 WAV，产品封装完成后自动清理临时文件，ZIP 保留已验证旁白副本。
+1884 | - 返回值记录引擎、模型仓库/commit、许可证、zh-HK、采样率、声道、时长和字节数；不把 mock 测试描述成真实合成。
+1885 | - 修复 TTS 产物原子替换：使用 os.replace 直接替换目标，避免先 unlink 造成目标文件短暂消失。
+1886 | - 新增 TTS→VideoProductBuilder 编排集成测试；粤语适配器与视频产品专项 26/26 通过。第一次测试暴露替换调用误删，已修正并重跑全绿。
+1887 | - Python 3.14 隔离安装任务终止于网络连接重置（canto-hk-g2p wheel 下载中断），不是模型推理错误；本机 3.14 环境已有 NumPy，但缺 SoundFile，真实 TTS 仍未就绪。PyPI 已出现 canto-tts 0.1.4，当前继续锁定已审阅的 0.1.3，不自动追新。
+1888 | - 下一步继续优化可复现的离线 wheel/cache 安装，再固定模型 commit 下载、真实粤语 WAV 生成、试听与字幕时间轴/混音 QA。
+
+1889 | - 设置 NO_PROXY=* 后重跑完整回归，python -m unittest discover -s tests -v 全仓库 1218/1218 通过（128.257 秒）；此前单项 502 是测试环境代理拦截局域网回环访问，关闭代理后该测试 1/1 通过。
+
+1891 | ### 2026-11-15｜真实粤语 TTS 首次合成与产品封装 E2E
+1892 | - Python 3.14 项目隔离环境 .muse-canto-tts-py314 已安装 canto-tts 0.1.3、canto-hk-g2p 2.6.1、ONNX Runtime 1.32.0、SoundFile 0.13.1、SentencePiece、huggingface-hub 与 faster-whisper；系统 Python 未改动。
+1893 | - 固定模型 	ypangaa/canto-tts-nano@fe17418a293d9be85685ddf750b0cfef9c88abb4 已下载完成：47 文件、764,005,540 bytes。
+1894 | - 首次真实 TTS 暴露 Windows 跨盘符临时 WAV 替换错误（上游 quality helper 在 C: 生成候选，最终输出在 D:）；适配器已将 duration-filter 临时目录限定到输出盘并恢复原设置，真实合成随后成功。
+1895 | - 实际生成 data/narration/cantonese-smoke-test.wav：48 kHz、双声道 PCM、307,244 bytes；另生成多句测试 WAV。尚未完成 ASR 对稿及人工试听，不能宣称语音质量验收通过。
+1896 | - 实际 TTS→视频产品 E2E：FFmpeg 测试画面（明确非 AI 成片）+ 真实粤语旁白，封装并验证产品 ZIP；alidated=true、has_audio=true、旁白 1.36 秒。5 秒测试片因尾段静音产生 review warning，质量门通过但 
+eady_to_publish=false。
+1897 | - E2E 发现 InitiativeStore.update() 在目标 initiative 不在前 200 条列表时抛 StopIteration；改为按主键直接读取更新行，并新增窗口外记录回归测试。
+1898 | - 新增 InitiativeStore 窗口边界测试；全仓库 python -m unittest discover -s tests -v 1220/1220 通过（130.571 秒）。旁白/视频/initiative 专项 39/39 通过。
+1899 | - Cantonese Whisper ASR 已安装，模型 lvanlii/whisper-small-cantonese@b03a4e5d482f06858ce10ebbabebabec9f447a0d 下载仍在进行；ASR、字幕时轴、BGM ducking、响度/削波 QA 与人工试听仍待完成。
+1900 | - 详见 docs/MUSE_VIDEO_NARRATION.md；当前真实合成与封装已打通，语音准确性/听感及真实 AI 镜头验收未完成。
+
+
+## Muse 视频创作工作室全功能开发 · 2026-11-18
+
+依据 `muse-video-studio-plan.md` 完成 Phase 1–5 开发。Muse Commander 为唯一调度权威；玄学/哲学仅作灵感与假设标注，不写回 User Track，不绕过测试或授权。
+
+### 本轮新增文件
+
+**Phase 1 · 视觉风格引擎（Remotion）**
+- `video-motion/src/scenes/PixelOverlay.tsx`：8-bit 像素化擦除转场、像素粒子飘散/聚合、像素标题卡，三套调色板（CGA/EGA/港风霓虹），确定性 hash 伪随机。
+- `video-motion/src/scenes/HKRetroStyle.tsx`：竖排繁体霓虹闪烁、VHS 噪点/扫描线/色偏、黄字白边港片字幕、街景暖色调。
+- `video-motion/src/scenes/CosmicVista.tsx`：星尘粒子、星云渐变、光速隧道转场、全息信息框。
+- `video-motion/src/scenes/CharacterMotion.tsx`：卡通形象、嘴部随 TTS 时间轴开合、四种表情、三套风格。
+- `video-motion/src/scenes/NarrationSubtitle.tsx`：分段字幕逐句高亮，港风/经典/全息三样式。
+- `video-motion/src/root.tsx`：新增 5 个 Composition（总计 9 个）。
+
+**Phase 2 · 粤语御姐解说管线**
+- `src/muse/narration_generator.py`：`NarrationStyle` 三枚举 + 分段粤语口语解说生成（本地确定性模板+启发式，planner 可注入且失败回退），`apply_voice_style()` / `synth_params()` / `synthesize_cantonese_styled()`（不改现有 TTS 签名；御姐参数 speed 0.85 / pitch −2 / 气声）。
+- `src/muse/narration_sync.py`：SQLite 解说账本、时间轴归一化、SRT/ASS（港风黄字白边）、嘴部驱动数据、WAV 时长读取。
+- `tests/test_narration_pipeline.py`：26 项测试。
+
+**Phase 3 · 一键素材搜索与智能剪辑**
+- `src/muse/media_search.py`：SearXNG 可选接入（无 endpoint 时 fail-closed，不伪造结果）、风格打分过滤、URL 白名单与下载大小双限制、下载内容绝不执行。
+- `src/muse/smart_crop.py`：显著性/焦点启发式裁剪（Pillow 可选依赖）、Ken Burns 参数生成。
+- `src/muse/media_compositor.py`：按解说断句对齐场景时间轴、风格滤镜映射、SQLite manifest。
+- `tests/test_media_studio.py`：14 项测试。
+
+**Phase 4 · 桌面创作工作室**
+- `src/muse/creative_studio_api.py`：四种风格预设 + 风格切换、脚本/素材/哲学灵感注入的可注入适配器（缺失即 fail-closed）、渲染任务 SQLite 账本、请求校验。
+- `src/muse/status_api.py`：新增 6 条路由（GET styles/render/render:id；POST search-media/generate-script/render/philosophy-inject），loopback-only + Bearer 鉴权，沿用既有安全边界。
+- `ui-prototype/api.js` + `src/lib/api.ts`：新增 7 个 studio 客户端方法与类型。
+- `ui-prototype/src/lib/CreativeStudio.svelte` + `src/creative-studio.css`：风格卡（港风霓虹/像素/宇宙/混搭）实时预览、解说配置、素材/解说分段/渲染任务面板，零内联样式、CSP 友好、减少动效偏好适配。
+- `ui-prototype/src/App.svelte`：创作工作室挂载到创作扇区 + 快速跳转命令。
+- `tests/test_creative_studio_api.py` + `tests/test_creative_studio_api_routes.py`：15 项测试。
+
+**Phase 5 · Muse 意识体哲学进化引擎**
+- `src/muse/consciousness_engine.py`：创作经验沉淀（metadata 白名单、隐私字段丢弃）、哲学灵感注入（玄学 lens 一律降级为 symbolic_only/hypothesis、不读 Agent Track 为用户事实、不自动写回）、港风金句、意识星图快照、经验阈值触发原则候选（永远 pending_review，人工审核才可成为 active）、CLI。
+- `tests/test_consciousness_engine.py`：8 项测试；`pyproject.toml` 新增 `muse-consciousness` 入口。
+
+### 验收标准对照（计划文档 6 条）
+1. **风格切换**：已实现。桌面端四预设（港风/像素/宇宙/混搭）+ Remotion 组件 + CSS 预览。
+2. **粤语解说**：本地生成与三段风格 TTS 参数、ASS 字幕、嘴部驱动已实现；真实语音合成依赖本地 `canto-tts-nano` 模型，未配置时 fail-closed（非功能缺失）。
+3. **素材搜索**：搜索/打分/裁剪/对齐/时间轴已实现；端到端自动下载入片依赖外部 SearXNG endpoint，未配置时 blocked。
+4. **动画趣味性**：已实现，5 个新动画组件覆盖卡动角色/像素转场/霓虹字幕/宇宙特效。
+5. **哲学注入**：已实现，灵感注入与金句来自真实 PhilosophyStore 经验原则；新原则候选需人工审核，玄学仅假设标注。
+6. **全流程本地**：已实现，无付费 API、无模型下载、核心逻辑本地；TTS/LM/SearXNG 均为可选本地组件且缺失即 fail-closed。
+
+### 验证证据（本机 py -3.11 / Node）
+- Phase 1：`npm run check`（tsc --noEmit）0 error（据 Phase 实现者报告，已复核命令可用）。
+- Phase 2：`py -3.11 -m unittest tests.test_narration_pipeline -v` → 26 项 OK（据实现者报告）。
+- Phase 3：`py -m unittest discover -s tests -p test_media_studio.py -v` → 14 项 OK（本机用 py3.11 复核 14 项全绿）。
+- Phase 4：`py -3.11 -m unittest tests.test_creative_studio_api tests.test_creative_studio_api_routes -q` → **15 项 OK（本机实测）**；`svelte-check` → **0 errors / 0 warnings**；`vite build` → **构建成功**（130 模块，输出 dist）。
+- Phase 5：`python -m unittest tests.test_consciousness_engine -v` → 8 项 OK（据实现者报告）。
+- 全量回归：`py -3.11 -m unittest discover -s tests -q` → **Ran 1396 tests — OK (skipped=1)**，退出码 0（本机实测，日志 `data/fulltest-stderr.log`）。cv::imread 缺失文件警告来自 smart_crop 的预期异常路径测试，非失败。
+- `py -3.11 -m compileall -q src/muse` → 退出码 0。
+
+### 合规与边界
+- 玄学/哲学输出均标注 `symbolic_only`/`hypothesis`，`is_evidence=false`、`is_prediction=false`；不自动写回 User Track；Agent Track 不作为个人事实读取。
+- Studio API loopback-only、Bearer 鉴权、Origin 校验、请求体大小上限、fail-closed 适配器。
+- 无付费 API、无模型下载、无新第三方付费依赖；SearXNG / canto-tts / LM Studio 均为可选本地配置。
+
+### 仍待外部配置或后续工作
+- 真实端到端成片需要：本地 canto-tts ONNX 模型 + 可选 SearXNG endpoint；当前默认路径只验证规划、分段、时间轴与账本，不伪造渲染成功。
+- 意识星图的 3D 力导向可视化组件与 Studio 渲染执行适配器（execute callable）尚未接入实际渲染后端，接口已预留。
+- 桌面 Tauri 打包未重跑；本轮交付到 Web 组件 + API + Remotion 组件层，均已构建/类型检查通过。
+
+## 2026-11-19｜B160 ComfyUI 本机恢复与 Wan 2.1 模型就绪检查
+- WebCodex Runner 恢复在线，恢复 Muse 原 Workflow Session；保留既有 dirty workspace。
+- Python 3.11 全仓 unittest 实机复跑：1396 tests，158.045s，OK（1 skipped），退出码 0；运行命令显式设置 `PYTHONPATH=src`。
+- 使用已有 AMD 启动脚本恢复 ComfyUI，`http://127.0.0.1:8188/system_stats` HTTP 200，ComfyUI 0.23.0，RX 6750 GRE 12GB 被识别。
+- ComfyUI 原生 Loader 已枚举 Wan 2.1 T2V 1.3B FP16、Wan 2.1 VAE、UMT5 XXL FP8 模型文件；Wan 原生节点可用，VHS_VideoCombine 不存在但原生 SaveVideo 存在。
+- **首次 Wan 2.1 T2V GPU smoke test 已实机成功**：256×256、5 帧、8 FPS、0.625 秒 H.264 MP4；完整解码通过、未检测到 freeze 区间。SHA256 `84C69942BE0E65C707F63AA9270B7DC768C15824D9DCCF8C46B981936762DBBB`。随后 384×384、17 帧、8 FPS、8 steps 运动测试也成功生成并完整解码，但 `freezedetect` 报告多个 0.25 秒低变化区间，虽然 17 帧均不相同，仍未通过运动 QA，禁止进入生产。详见 `docs/PROGRESS_B160_COMFYUI_RECOVERY.md`。
+
+## 2026-11-19｜普罗米修斯计划宣传网页与本地预览
+
+- 更新并保留东方宇宙观 × 赛博星海视觉的宣传页：阴阳、八卦、星官、星环、知识进化引擎、创作工坊与真实进度说明。
+- 宣传页明确区分文化/术数灵感与事实证据；视频展示区仍为占位，等待真实验收成片接入，不虚构 AI 视频成果。
+- 重新执行 `ui-prototype` Node/Vite production build：130 modules transformed，`dist/index.html`、`dist/showcase.html` 与 assets 成功生成，构建退出码 0。
+- 启动 Python 3.11 静态预览服务，监听 `0.0.0.0:4173`；实测 `http://127.0.0.1:4173/showcase.html` 返回 HTTP 200，响应正文 10,238 bytes，监听端口确认存在。
+- 该服务仅代表本机/局域网预览，不等于公网发布；Cloudflare Tunnel 旧任务已超时且当前未运行。尚无已验证的 HTTPS 公网分享 URL。
+- 下一步：取得用户选定的公网静态托管目标/授权后发布；接入真实成片前继续保留明确占位与验收边界。
+
+## 2026-11-19｜B161 本地人工视觉标注台
+
+- 新增 `tools/scene_annotation_server.py`：Python 标准库本地标注服务，默认仅绑定 `127.0.0.1:8765`，不向局域网暴露。
+- 浏览器支持 18 帧逐帧查看、present/absent/ambiguous、主体类型、镜头运动、标注者、备注与拖框 bbox；保存使用临时文件 + `os.replace` 原子更新。
+- 人工标注列与 `pred_*` 预测列分离；保留已有预测数据，校验 sample_id、bbox、帧路径并拒绝路径穿越。
+- 新增 `tests/test_scene_annotation_server.py`；HTTP 页面/样本 API/保存 POST 集成与 B160 评估器专项 **7/7 通过**，Python 3.11 py_compile 通过。- 全仓库回归本轮 1403 tests、1 skipped，出现 1 项 intake outbox 并发断言失败；失败测试独立重跑 1/1 通过，暂记为间歇性并发问题，不宣称全仓库全绿。
+- 正式基准仍为 18 帧未标注，评估器输出 `not_scored`（18 unlabelled、0 scored）；没有宣称视觉准确率已达标。详见 `docs/PROGRESS_B161_ANNOTATION_UI.md`。
+- 启动：项目根目录执行 `py -3.11 tools/scene_annotation_server.py`，打开 `http://127.0.0.1:8765/`，Ctrl+C 停止。
+- 下一步：用户完成人工标注后导入/评估候选视觉预测；在获得真值基准前，内容感知运镜继续使用 fail-closed 回退策略。
+
+## 2026-11-19｜B162 语义呼吸剪辑与 Wan 2.1 实机验证
+
+- 新增保守切点选择门 `src/muse/prosodic_boundary.py`，必须有人工确认的语义边界和非音高声学线索；高视觉连续性风险或无候选时保持原切点。14 项专项测试通过，尚未接入生产媒体编排。
+- 三段粤语 WAV 重新取得 9 / 22 / 20 个词级 Whisper 时间戳；前两段 CER 0.1875 / 0.125 未达 0.10 门槛，第三段 CER 0.0。静音落入词时间跨度的样本已标为对齐冲突候选，未当成切点。
+- 2008 粤语韵律研究与 2021 英语自发语音边界研究全文审阅摘要已写入知识库；来源质量仍未评估，原灵感 claim 保持 proposed / not_researched。
+- Wan 2.1 实机输出 17 帧 384×384 / 8fps / 2.125 秒 MP4，完整解码通过；近静止检测和视觉抽帧显示运动较弱，明确不通过生产验收。
+- 全仓回归 1417 tests，1 skipped，OK；详见 `docs/PROGRESS_B162_PROSODIC_BOUNDARY.md`。
+
+## 2026-11-19｜B163 Wan 2.1 低运动光流诊断
+
+- 对 B160 的 384×384 / 17 帧 staging MP4 以 OpenCV Farneback 光流复核：17 帧读取成功，16 对相邻帧均计算完成；平均光流幅度中位数 0.2767 px/frame，最大 0.4137 px/frame。
+- 光流幅度超过 0.5 px 的像素比例约 10.77%–19.51%；结合 17/17 unique framemd5，确认不是完全重复帧，而是整体运动幅度偏低。
+- 该指标尚未用人工标注校准，不作为自动放行阈值；维持低运动/需复核、不进入生产的判定。
+- 本轮未启动 GPU 推理：ComfyUI 队列为空，但 Runner 仍有 2 个其他运行任务，显存余量约 2.6 GiB。详见 `docs/PROGRESS_B163_WAN_MOTION_DIAGNOSTICS.md`。
+
+## 2026-11-19｜B164 MemPalace 选择性超融合第一切片
+
+- 上游研究确认官方仓库为 MemPalace/mempalace，MIT；采用本地优先语义检索、分层 Palace、时间知识图谱、Agent Diary 与 MCP。其公开 LongMemEval 指标属于检索召回率，不等同端到端问答准确率；Muse 尚无自有中文/粤语 benchmark。
+- 决策：MemPalace 只作为可选语义召回/关联记忆层；Muse MemoryStore、Research Wiki、TaskQueue/Commander、Obsidian 继续分别持有权威数据与调度权，不复制第二套控制平面。
+- 新增 src/muse/mempalace_adapter.py：复用现有 MCPStdioClient；固定 argv、shell=False、超时/输出上限与工具 allowlist；提供 Palace 状态、语义搜索、时间 KG 查询/时间线、跨房间导航、Agent Diary 只读方法。
+- 写入仅开放 mempalace_checkpoint，逐次要求 approved=True；User Track 另需 user_data_authorized=True；限制 32 条/64 KiB，拒绝未知字段与明显凭证；未开放 mine/delete/sync-apply/hooks/远程 hub 管理。
+- 新增 tests/test_mempalace_adapter.py：12/12 通过；.venv Python 3.11 全项目 unittest 1,434 passed、8 skipped、0 failures；专项 py_compile 通过。TDD 首次缺模块导入失败，边界测试再发现并修复非字符串参数异常，最终专项全绿。
+- 新增 docs/MEMPALACE_FUSION_RESEARCH.md，记录架构归属、上游版本差异、许可/安全/多语言模型风险与 MP-M1 至 MP-M5 路线。
+- 本轮未安装 MemPalace、未下载 embedding 模型、未 clone 上游、未导入任何用户对话/私人文件、未配置 MCP server 或启动服务；故当前只完成适配器基础，不宣称实时 MemPalace 已连接。
+- 下一步 MP-M2：核对 PyPI/source tag 与 Windows 依赖，在用户授权安装后使用 D 盘隔离环境和多语言 embedding，做本机 MCP smoke test；MP-M3 再接入 Muse 现有记忆检索并跑中文/粤语评测。
+
+## 2026-11-19｜B165 多模型视觉基准评估框架
+
+- 新增 `tools/evaluate_scene_model_benchmark.py`：各模型独立 CSV 输入，按 `sample_id` 与人工真值对齐，分别统计混淆矩阵、precision、recall、coverage、bbox IoU 与中心偏差。
+- 新增 `tests/test_scene_model_benchmark.py`：覆盖模型对齐、缺失预测覆盖率、重复 ID、未知样本 ID、空预测集；与 B160/B161 专项合计 **11/11 通过**，Python 3.11 py_compile 通过。
+- 已生成 `data/annotation/b160/model-comparison.json`；当前真实结果 `not_scored`、18 个人工样本、0 个模型输入。该结果明确表示尚无真值/预测，未虚构任何准确率。
+- 运行命令见 `docs/PROGRESS_B165_MODEL_BENCHMARK.md`。当前没有安装/下载新模型，也没有启动 GPU 推理；下一步先完成人工标注，再为 OpenCV 和候选本地检测器分别导出预测 CSV，做同基准对照。
+## 2026-11-19｜B166 Wan 2.1 GPU smoke test repeat
+
+- 新增可复现原生 ComfyUI workflow：`workflows/wan21_t2v_smoke.json`；修正 CLIPLoader CPU 强制策略，使用默认设备/offload。
+- 独立 GPU 推理成功：ComfyUI history success，Prompt executed in 22.97s；Wan 2.1 T2V 1.3B、UMT5 XXL、Wan VAE 完成加载/推理/解码/保存。
+- Staging MP4：`artifacts/wan_staging/wan21_smoke_20261119_gpu_00001_.mp4`，H.264，256×256，17 帧，16 FPS，1.0625 秒，29,557 bytes；SHA-256 `91004ac8c592210e9ee9647497274bd6d4766bdcbf1fa8d00dfcc3a9b4c94caa`。
+- FFmpeg 全片解码退出码 0；freezedetect（-60dB / 0.25s）无冻结事件；帧差分存在，但视觉联系表显示构图/运动幅度有限。
+- 结论：GPU→MP4 staging 链路 smoke test 通过；生产画质、运动连贯性、粤语旁白字幕和交付 ZIP QA 未通过/未验证，不将此短片作为正式宣传成片。详见 `docs/PROGRESS_B166_WAN_GPU_SMOKE.md`。
+
+## 2026-11-19｜B167 多模型视觉基准输入质量门
+
+- 强化 `tools/evaluate_scene_model_benchmark.py`：校验 prediction presence 枚举、边界框完整性/范围/几何、置信度有限且位于 [0,1]；拒绝 absent 预测携带 bbox。
+- 新增 `--make-template`：按人工样本清单生成独立模型 CSV，拒绝覆盖已有文件；已为 OpenCV heuristic 与 candidate detector 创建两份 18 行空白模板。
+- 新增模板完整性、覆盖保护、非法置信度和 bbox 测试；B160/B161/B167 专项 **13/13 通过**，py_compile 通过。
+- 当前两份预测模板仍为空，18 帧人工标签仍未完成；比较结果保持 `not_scored`。没有伪造 OpenCV 语义预测，也未新增模型/依赖。
+- 详见 `docs/PROGRESS_B167_MODEL_BENCHMARK.md`。下一步可把真实本地模型输出写入各自 CSV，再用同一人工真值进行对照。
+
+## 2026-11-19｜B168 视频光流诊断工具
+
+- 新增 `src/muse/video_motion_diagnostics.py` 与 CLI，基于可选 OpenCV/NumPy 对 MP4 抽帧，输出相邻帧平均/95 分位光流、运动像素比例与亮度差；不设置未经人工校准的统一运动放行阈值。
+- 新增 `tests/test_video_motion_diagnostics.py`，专项 3/3 通过；Python 3.11 compileall 通过。
+- 对 B160 staging MP4 实跑：17 帧、16 对，平均光流中位数 0.276740 px/frame，最大 0.413654 px/frame，与 B163 独立分析一致。
+- 全仓 Python 3.11 unittest：1439 tests，157.001s，OK，1 skipped，退出码 0。详见 `docs/PROGRESS_B168_VIDEO_MOTION_DIAGNOSTICS.md`。
+- 工具暂未接入发布门；人工标注校准前只作为辅助诊断，不改变生产 QA 结论。
+
+## 2026-11-19｜B169 Wan 2.1 × 粤语旁白双镜头演示
+
+- 新增两段真实 Wan 2.1 GPU 镜头：832×480 / 16fps，49 帧与 33 帧；两段均通过 FFmpeg 完整解码、黑帧与 -40dB/250ms 冻结检测。
+- 使用既有 CER=0.0 的粤语旁白样本，拼接为 82 帧 / 5.125 秒 H.264 + AAC MP4，48kHz stereo，烧录完整句子字幕；最终音轨重新 ASR CER=0.0，loudness 约 -16.04 LUFS / -1.50 dBTP。
+- 修正版演示包 `wan21_cantonese_narrated_demo_final_bundle_v2.zip`：3,145,859 bytes、14 个成员、CRC ok；包含实际旁白源 WAV，排除未达标 TTS 试验文件。完整 QA 与局限见 `docs/PROGRESS_B169_NARRATED_DEMO.md`。
+- 该产物证明 Wan GPU → 两镜头拼接 → 粤语旁白 → 字幕 → MP4 → ZIP 的演示链路跑通；只有约 5 秒，无 BGM/多平台/正式 VideoProductBuilder 集成，且 TTS 为 neutral default voice，故 `production_acceptance=false`。
+
+
+## 2026-11-19｜B170 MemPalace 本机运行与只读检索联邦
+
+- PyPI 固定发布 mempalace 3.12.0；D 盘隔离 venv 安装成功，wheel SHA-256 与 PyPI metadata/provenance subject 一致；多语言 EmbeddingGemma 模型约 330 MB 缓存到 D 盘，Muse 原 .venv 未修改。
+- 本机 stdio MCP 实测发现 47 个上游工具，Muse 21 项 allowlist 全部存在；status、taxonomy、search 成功；HF_HUB_OFFLINE=1 / TRANSFORMERS_OFFLINE=1 离线检索通过。未启动 MemPalace HTTP daemon 或 remote hub。
+- 新增配置加载器和 config/muse.toml [mempalace] 配置，默认 disabled；新增 MuseRuntime.search_memories 只读 sidecar，保留 Muse MemoryStore 权威，候选标记 unverified_retrieval_candidate，不混合评分、不自动写入。端到端 MuseRuntime→MemPalace 检索通过。
+- 五条合成粤语/中文/英文/时间/来源查询 Recall@5=5/5、Top-1=3/5；仅小型 smoke set。SQLite integrity_check=ok。ONNX Runtime 只暴露 CPU/Azure provider，DirectML 未启用，故当前 CPU 推理。
+- 新增 Agent Track MemPalaceProjectionOutbox：memory_id/revision 幂等、SHA-256 来源封装、逐记录排队审批、逐次发送审批、版本复核和失败重试；合成 Agent Track 记录已在独立测试 palace 完成真实 checkpoint→search。生产 palace 仍为空且未初始化（status 报告缺少 chroma.sqlite3），无私人对话/用户资料迁移；User Track 即使有授权 flag 仍被阻止，直到独立 palace 与检索边界实现。Commander/UI 审批回执、备份恢复和索引重建仍待开发。
+- 定向测试：MemPalace adapter 16/16、projection outbox 9/9、UnifiedRuntime 46/46，共 71 passed；过滤 3 个环境阻塞项后全仓 1,455 passed、8 skipped。此前未过滤全仓 1,446 项有 3 个环境错误（2 个 DNS 依赖测试、1 个 NumPy 缺失的视频诊断测试），不宣称全仓无错误。详见 docs/PROGRESS_B164_MEMPALACE_FUSION.md。
+
+## 2026-11-19｜B171 MemPalace 检索信任边界强化
+
+- 每条 MemPalace 检索候选新增 `trust_boundary=untrusted_external_memory`、`instruction_authority=false`、`requires_source_verification=true`，明确外部记忆不能作为指令权威，使用前需核验来源。
+- 保留 `authority=unverified_retrieval_candidate`、Muse MemoryStore 权威与只读行为；没有改变排序/评分/写入/自动同步。
+- 定向回归：UnifiedRuntime + MemPalace adapter + projection outbox **71/71 passed**；Python 3.11 py_compile 通过。详见 `docs/PROGRESS_B171_MEMPALACE_TRUST_BOUNDARY.md`。
+
+## 2026-11-19｜B172 MemPalace 投影 outbox 重启恢复
+
+- 新增投影 outbox 重启恢复测试：排队后关闭并重开数据库，待发送记录和载荷仍可恢复；经第二次逐次审批后完成投影。
+- 再次重启后 delivered 状态持续存在，重复调用不会再次触发远端 checkpoint。
+- 专项 `tests/test_mempalace_projection.py` **9/9 passed**。仅使用合成 Agent Track 测试数据；未向生产 palace 投影，未转移 User Track/私人资料。详见 `docs/PROGRESS_B172_MEMPALACE_OUTBOX_RECOVERY.md`。
+
+## 2026-11-19｜B173 MemPalace Commander 审批回执
+
+- 新增 `request_mempalace_projection_approval`：为精确 outbox ID / 幂等键 / 来源版本创建需人工审批的 Commander Ticket。
+- 新增 `deliver_with_approval_ticket`：外部 checkpoint 前核验持久化 Ticket 类型、精确投影绑定、审批元数据与 `human.decision=approved` 事件；MuseRuntime 对外发送入口现要求 `approval_task_id`，不再接受调用者自行填写的 `approved_by` 作为最终发送授权。
+- 防止审批 Ticket 被替换用于另一条投影；专项测试 `test_mempalace_projection.py` **11/11**、`test_unified_runtime.py` **46/46**，共 **57 passed**。使用临时数据库与合成 Agent Track；生产 palace 未写入，User Track 未迁移。详见 `docs/PROGRESS_B173_MEMPALACE_COMMANDER_APPROVAL.md`。
+- ComfyUI API 本轮离线，未进行新 GPU 推理；运动指标仍是辅助证据，不作为未经校准的发布硬门槛。
+
+## 2026-11-19｜B174 来源证据账本与反证链
+
+## 2026-11-19｜B175 镜头运动标签独立评估
+
+- B160 标注 CSV 新增独立 `pred_camera_motion`，不覆盖人工 `camera_motion`；18 条原始样本完整保留。
+- 评估器新增四类镜头运动混淆矩阵与严格类别一致率，并分别统计未标注、缺失预测、非法标签；旧 CSV 仍可读取。
+- 标注评估器 + 标注服务 **9/9 passed**；Python 3.11 py_compile、CSV 18 条完整性和 `git diff --check` 通过。
+- 正式数据仍为 18 unlabelled、0 scored，主体与镜头运动均为 `not_scored`；未伪造标签、未启用自动发布门槛。详见 `docs/PROGRESS_B175_CAMERA_MOTION_EVALUATION.md`。
+
+- MemoryStore 新增 `memory_evidence` 表和 `add_evidence/list_evidence/verify_evidence`：支持 supports/refutes/qualifies/related；记录来源标题、HTTP(S) URL、摘录 SHA-256、创建者与审核元数据；新证据默认 unverified。
+- 证据只能绑定有效 canonical memory；反证不会自动改写主张。校验非法关系、URL、长度、缺失记忆和审核状态。
+- 定向测试：memory + UnifiedRuntime + MemPalace adapter + projection **91/91 passed**；Python 3.11 py_compile 通过。未触碰生产记忆库，未自动导入 MemPalace 结果。详见 `docs/PROGRESS_B174_SOURCE_EVIDENCE_LEDGER.md`。
+
+- `muse-video-qa` 新增可选参数 `--motion-diagnostics --motion-max-frames N`；JSON 追加独立 `motion_diagnostics`，默认关闭，不改变既有技术 QA status/exit code。
+- 新增 CLI 集成测试，验证附加光流报告不会影响原 QA verdict；视频 QA + 光流专项 **23/23 passed**，Python 3.11 compileall 与本轮文件 diff 检查通过。
+- 对 B160 Wan staging MP4 实跑：原技术 QA `passed`，光流报告 `observed`、17 帧、平均光流中位数 0.276740 px/frame。技术 QA passed 不代表编辑质量或发布许可。
+- 全仓 Python 3.11 unittest：**1458 tests，173.073s，OK，1 skipped**。详见 `docs/PROGRESS_B169_VIDEO_QA_MOTION_INTEGRATION.md`。
+- ComfyUI API 本轮离线，未进行新 GPU 推理；运动指标仍是辅助证据，不作为未经校准的发布硬门槛。
+
+## 2026-11-19｜B176 MemPalace checkpoint 回执与发送门禁强化
+
+- mempalace_projection.py 新增 checkpoint 回执解析：只有明确返回恰好一条 added，或回传内容完全一致的 duplicates，且 errors 为空，才把 outbox 标记 delivered；语义相似但内容不同、空回执、多条结果或部分错误均拒绝。
+- 每条投影内容写入确定性 idempotency_key；在独立合成 palace 上真实本机 stdio MCP 重复 checkpoint 两次，第一次 added，第二次 exact_duplicate，drawer ID 相同，验证了相同内容重试不会重复建档。
+- Commander 发送门禁沿用 B173：必须存在绑定精确 outbox ID / idempotency key 的审批 Ticket，并有持久化 human.decision=approved 事件；调用者自填 approver 名称不再构成最终授权。
+- 定向回归：adapter 16、projection 11、ack contract 6、UnifiedRuntime 46，共 79 passed；B160 标注服务语法换行缺陷一并修复，标注服务 5/5 passed。
+- 全仓过滤唯一依赖未安装 NumPy 的视频光流测试后 1,475 passed、8 skipped；未过滤测试仍会因该 NumPy 缺失测试报错，不能宣称全量无条件全绿。没有生产 palace 写入或 User Track 迁移。详见 docs/PROGRESS_B164_MEMPALACE_FUSION.md。
+
+## 2026-11-19｜B177 自主商业机会账本首版
+
+- 新增 `BusinessOpportunityStore` 与 `muse-business` CLI：本地 SQLite 保存商业机会、估算报价/成本、六维启发式评分、证据分类、生命周期事件与前三项候选；评分只用于排序，不代表成功概率或收入预测。
+- 证据区分 observed / reported / assumption；公开来源保留 HTTP(S) URL；证据与事件表采用 append-only 触发器；幂等键冲突会拒绝，不自动联网、联系客户、发布、投广告或付款。
+- 真实播放、线索、订单、实收收入与制作成本复用既有 `InitiativeStore.record_performance()`，不建立重复收益账本。详见 `docs/BUSINESS_OPPORTUNITY_ENGINE.md`。
+- 补强幂等重放返回最新证据、证据 DELETE 拒绝；新增机会→现有 Creator Initiative 草案桥接（确定性引用/幂等重放、拒绝已 rejected/parked、autonomy_level=draft），不启动视频生成或执行。专项测试 **11/11 passed**；Python 3.11 import、CLI `--help`、`promote --help` 与 TOML 脚本入口检查通过。
+- 本轮代码差异已完成定向 review；工作区仍含大量其他并行开发的未提交文件，本轮未暂存、未提交，也未覆盖它们。下一步把草案接入现有 Commander 审批与 VideoProductBuilder 样片任务，复用 InitiativeStore 表现快照记录真实播放/线索/订单/实收与成本；真实市场验证与对外动作保持授权边界。
+
+## 2026-11-19｜B178 视频光流诊断可选依赖声明
+
+- 在 `pyproject.toml` 增加 `video-diagnostics` 可选 extra（NumPy、opencv-python-headless），不把光流分析依赖强制带入 Muse 核心安装。
+- 沿用既有缺依赖 `unavailable` 降级测试与依赖存在时的真实指标测试；本轮不安装依赖、不改当前 Python 环境。
+- Python 3.11 TOML 解析通过；光流专项 **4/4 passed**；全仓 unittest **1497 tests，OK，1 skipped**。首次全仓运行的 9 项间歇性失败/错误逐项隔离复跑均通过，第二次完整回归全绿。全仓 `git diff --check` 仍提示多处既有尾随空格（`docs/PROGRESS.md` 历史行及 `ui-prototype/src/lib/api.ts`），本轮未清理无关改动。详见 `docs/PROGRESS_B178_VIDEO_DIAGNOSTICS_EXTRA.md`。
+## 2026-11-19｜B179 商业机会接 Commander 视频审批门禁
+
+- Creator Initiative 草案现在保存结构化 `business_plan` 与 `creator_brief.video`，可直接满足现有 `VideoTaskWorker` 的 prompt-to-video Brief 契约；Brief 保留客户问题/方案，并明确不得伪造客户评价、价格或成效。
+- 新增 `request-video-approval`：只创建 `TaskQueue` 的 `waiting_approval` Commander Ticket，含机会/initiative/attempt 身份与 Brief SHA-256；不创建 video attempt、不运行 GPU。
+- 新增 `queue-approved-video`：核对 Ticket 类型、机会与 initiative 绑定、批准范围、`_approved`、持久化 `human.decision=approved` 事件及 Brief 哈希；仅在 Ticket 仍为 queued 时创建确定性 `prompt_to_video` attempt。重放复用同一 attempt；排队后 GPU 仍未启动。
+- 视频 Worker 的实际运行继续受 `MUSE_ENABLE_VIDEO_WORKER=1`、Runtime pause/stop 和原有 GPU lease 控制；不自动发布，成片仍需人工内容审片。收益反馈继续复用 `InitiativeStore.record_performance()`。
+- 专项测试 **14/14 passed**（Python 3.11 unittest）；包括 Commander 未批准拒绝、批准后 attempt 幂等、已拒绝 Initiative 阻断、StubBuilder 驱动现有 VideoTaskWorker 的契约集成，以及 `record_performance()` 实际表现记录。TOML/模块导入、主 CLI 与两个新子命令 `--help` smoke 均通过。
+- Worker 集成测试使用 StubBuilder，不启动 ComfyUI/Wan，不产生真实 MP4；本轮未做 GPU 实机渲染、粤语 TTS、音画质检或发布验收。结构化 pytest 验证器因源码快照在并发写入中失效且没有完整测试摘要，未作为通过证据；以 Runner 直接执行的 14/14 unittest 结果为本轮专项证据。
+
+## 2026-11-19｜B180 Research Wiki Claim dossier 只读 API
+
+- 新增 `build_claim_dossier()` 安全封装与只读 GET `/api/v1/knowledge/claims/{claim_id}/dossier`；校验 Claim ID、限制证据条数，不存在或非活动 Claim 返回 404，知识库未配置返回 503。
+- 复用既有 `ResearchKnowledgeStore.claim_dossier()`，不新建平行图谱或数据库表；检索方向不等于证据判决，保留审核/质量/独立性状态，不自动评分、不自动改写主张。
+- `ClaimDossierApiTests` + `test_research_knowledge` **39 tests OK**；完整 `test_status_api` **33 tests OK**；Python 3.11 `py_compile` 通过。
+- 本轮仅验证 builder 与 Status API 回归，尚无专门的 dossier HTTP 端到端测试，也未做前端展示或全仓回归。未触碰生产知识库、未启动外网研究。详见 `docs/PROGRESS_B180_RESEARCH_WIKI_CLAIM_DOSSIER_API.md`。
+
+## 2026-11-19｜B182 Claim dossier HTTP 端到端验收
+
+- 新增 loopback HTTP 测试：使用临时 SQLite 合成 Claim/证据，经 bearer-auth GET dossier endpoint 验证 200、evidence_limit、无自动证据判决/评分，并验证不存在 Claim 返回 404。
+- `test_status_api.py` **34/34 passed**；`test_research_knowledge.py` **37/37 passed**。loopback bearer-auth HTTP 用例实际验证 200 与 404。随后 B183 记录的全仓回归 **1498 tests，OK，9 skipped** 覆盖此用例；未触碰生产知识库。详见 `docs/PROGRESS_B182_CLAIM_DOSSIER_HTTP_E2E.md`。
+## 2026-11-19｜B181 Wan 2.1 粤语旁白产品化封装
+
+- VideoProductBuilder 旁白单轨路径补上 FFmpeg `loudnorm`（-16 LUFS / -1.5 dBTP / LRA 11）；manifest/storyboard 记录处理元数据，builder version 升至 12。
+- `tests/test_video_product_builder.py` **37/37 passed**；旁白流水线 **26/26 passed**、视频 QA **20/20 passed**（后两组为本轮修改前专项回归，builder 修改后再次全量专项通过）。
+- 将 B169 已验证的 Wan 双镜头 + 粤语旁白 + SRT 通过现有 `VideoProductBuilder.package_generated_clip()` 封装为真实产品；storyboard 保留 2 个镜头的 prompt/seed/source_file，MP4 832×480 / 16fps / 5.125 秒；MP4、manifest、ZIP SHA-256 与 CRC 已核验，`verify_path()` 回读通过。
+- 产品位于 `data/products/705f8bf125a547ea7716cc2d5c9ec2f4/f75a46e2c0de0bde71f9/`；技术 QA `passed`，但产品仍为 `testing`、`ready_to_publish=false`。无 BGM、多比例/长片导出、人工听审和发布收益闭环，不能标记生产完工。详见 `docs/PROGRESS_B181_WAN_CANTONESE_PRODUCT_INTEGRATION.md`。
+- 本轮全仓 unittest 1,493 项出现 7 failures、2 errors、1 skipped；自主研究、改进审核、反馈实验和研究来源解析等仍需定位，不宣称全仓通过。
+
+## 2026-11-19｜B183 视频质检、研究调度与全仓回归收敛
+
+- B167 `tools/inspect_video_motion.py` 与测试已完成复验；B166 Wan staging MP4 再跑 QA，H.264 256×256、17 帧、16 FPS、1.0625 秒，解码成功、freeze events 0、mean YAVG 7.017675，状态 `technical_pass`，同时明确保留超短片警告。此结果不是生产级动态质量验收。
+- 修复 `_next_topic()` 优先级：动态研究缺口、研究失败续查、象征性假设与哲学实验后续排在普通 curated seed 前；反馈研究固定回归预算从 120 秒调至 300 秒。
+- 修复研究 Wiki 审查测试对外部 DNS-over-HTTPS 的偶发依赖，改用公共 IP fixture；修复场景标注 HTTP 测试文件语句粘连的 SyntaxError。
+- 定向自主研究/反馈实验 7/7 passed；研究 Wiki 审查写入器 4/4 passed；视频 QA/诊断 7 passed、1 skipped（本机 NumPy 可选依赖缺失）；Python 3.11 compileall 通过。
+- 最终全仓 Python 3.11 unittest：**1498 tests，174.156s，OK，9 skipped**。此前 1497 项回归的唯一错误是 DNS-over-HTTPS 握手超时；修复测试隔离后完整回归通过。
+- 详见 `docs/PROGRESS_B183_VIDEO_QA_AND_RESEARCH_SCHEDULER.md`。本轮未重新启动 GPU 推理、未发布视频；Wan 1 秒低分辨率 smoke test 仍不得标记为生产级成片。
+
+## 2026-11-19｜B142 商业表现回流前端接通
+
+- 为每个 Creator Initiative 产品卡片新增可展开的商业表现面板，复用既有 append-only `initiative_performance_snapshots` 与 bearer-auth 本地 API，不另建账本。
+- 新增手动录入、最近快照、按币种汇总；记录播放/互动/线索/订单、报告收入、已结算收入、制作成本、留存与观看时长。货币最小单位录入，币种分开汇总。
+- UI API 客户端测试 **45/45 passed**；`npm run check` 0 errors / 0 warnings；`npm run build` 成功。B142 后端 `test_initiative_engine` + `test_status_api` + `test_pipeline_control` **61/61 passed**；Python 3.11 全仓一轮 **1497 tests OK、9 skipped**（运行时设置 `NO_PROXY=*`）。
+- 尚未接平台 OAuth、自动分析导入、自动发布或结算凭证核验；隔离 HTTP E2E 已通过，但真实桌面实例的录入→回读仍待执行。
+## 2026-11-19｜B184 MemPalace 备份恢复保真修复
+
+- 修复 `restore_palace()` 只应排除备份根目录清单、不能误删 Palace 子目录同名普通文件的问题；Windows 路径比较改为 `normcase(abspath(...))`。
+- 新增嵌套同名文件回归，确认文件在 backup→restore 后仍保留；既有测试继续确认根清单不会进入恢复目录。
+- MemPalace lifecycle **9/9**、adapter **16/16**、projection **12/12**、projection acknowledgement **7/7**，四组 **44/44 passed**；Python 3.11 py_compile 通过。
+- 全部使用合成临时目录，未触碰生产 Palace、User Track 或个人记忆迁移。详见 `docs/PROGRESS_B184_MEMPALACE_BACKUP_RESTORE_FIDELITY.md`。
+
+## 2026-11-19｜B185 Research Wiki Claim 支持/反向证据前端档案
+
+- Research Wiki 星图选中 Claim 时读取 B180 dossier API；展示原始主张、认识状态、证据覆盖/审核覆盖/冲突状态及置信度依据。
+- 支持检索候选与反向检索候选分栏，显示来源、最新人工审核 verdict/reviewer 或待审核状态；HTTP(S) 来源提供外链。
+- API 客户端新增 `knowledgeClaimDossier()`，校验 ID 与 1–100 条上限，采用 bearer-auth、no-store GET；无写入/审核/晋升动作。
+- UI Node 测试 **45/45 passed**；`npm run check` **0 errors / 0 warnings**；Vite build **132 modules transformed，成功**。
+- B182 后端 HTTP E2E 由并行任务处理；本轮未在真实生产知识库浏览器验收，未触碰生产知识库或自动判断事实。详见 `docs/PROGRESS_B185_RESEARCH_WIKI_CLAIM_EVIDENCE_UI.md`。
+
+## 2026-11-19｜B186 MemPalace 备份恢复与索引重建实机 smoke
+
+- 新增 `mempalace_lifecycle.py`：SHA-256 备份清单、备份核验、显式 quiesced 确认、恢复到新目录、拒绝覆盖/路径穿越/符号链接；临时目录校验后原子落位。
+- 增加远端 checkpoint 已接收但本地提交前崩溃的恢复测试；重启后 exact-content duplicate 返回相同 drawer ID，Outbox 安全完成。
+- 在独立合成 Palace 上实际备份 8 个文件（356,608 bytes）并恢复；原库/恢复库 SQLite integrity 均为 `ok`。使用 D 盘离线 EmbeddingGemma 缓存实际运行 `mempalace repair rebuild-index`：1 drawer upsert、FTS5 rebuild/VACUUM/quick_check 通过，随后语义搜索命中目标记录。原始合成源与备份均再次核验完整。
+- MemPalace lifecycle 9/9、adapter 16/16、projection 12/12、ack 7/7、UnifiedRuntime 46/46，合计 **90/90 passed**；Python 3.11 py_compile 通过。
+- 首轮全仓 1512 项曾出现 3 项视频旁白异常；相关两个模块隔离回归 44/44 通过。Runner 无活动任务后复跑，全仓 Python 3.11 unittest **1512 tests in 156.342s，OK，9 skipped**，随后 `compileall -q src/muse tests` 通过。首轮波动根因未确认；本轮未改视频代码。生产 Palace 仍未初始化/写入，未迁移 User Track 或私人对话。详见 `docs/PROGRESS_B186_MEMPALACE_REBUILD_SMOKE.md`。
+
+## 2026-11-19｜B187 商业视频 Worker 接通粤语旁白封装
+
+- 商业机会 `creator_brief.video` 新增明确的 zh-HK narration 配置：Worker 在 Commander 已批准并排队后，用 `NarrationGenerator` 生成有界粤语脚本；Muse 主运行时保持 Python 3.11，通过独立 `py -3.14` 子进程预检并执行本地 TTS，依赖 `.muse-canto-tts-py314` 与固定 `canto-tts-nano` 模型。
+- `VideoTaskWorker` 将脚本与模型路径传入 `VideoProductBuilder.build_from_prompt`；Builder 对 Wan 原始 MP4 直接调用现有 `package_generated_clip_with_cantonese_narration`，由 Python 3.14 子进程合成 WAV，再完成音轨封装、哈希/ZIP 验证，不重复生成视频。TTS 运行时/资源缺失会在调用 Builder/GPU 前失败关闭；ASR 仍是显式 opt-in，当前要求主运行时 Python 3.14。
+- 专项回归：商业机会/Commander **14/14**、VideoTaskWorker **7/7**、VideoProductBuilder **39/39**、旁白生成/同步 **26/26**、Python 双运行时桥接 **4/4**，合计 **90/90 passed**（Python 3.11）。
+- 已完成真实双运行时 TTS smoke：Python 3.11 主环境调用 Python 3.14 子进程，生成 `reports/cantonese-tts-bridge-smoke-20261119.wav`，10.96 秒、48 kHz 双声道、2.10 MB。全仓 Python 3.11 unittest 从项目根目录执行 **1518 项通过、9 项跳过**，本轮结果 supersede B186 的历史失败记录。仍未启动 ComfyUI/Wan，未产出新 MP4/ZIP，未进行人工听审或发布；现有 `canto-tts-nano` 仍是中性默认声线，`yujie_canto` 仅控制脚本措辞，不能宣传为成熟女声。
+- 详见 `docs/MUSE_VIDEO_NARRATION.md` 与 `docs/BUSINESS_OPPORTUNITY_ENGINE.md`。
+## 2026-11-19｜B188 MemPalace 投影 Outbox 健康摘要
+
+- 新增 `MemPalaceProjectionOutbox.health_summary()`：只读返回 pending/failed/delivered 计数、最早 pending 与最近成功投影时间，并提供健康状态。
+- 摘要不包含记忆正文或 payload，明确 `content_included=false`；它只代表 Muse 本地 Outbox，不冒充远端 daemon 在线或索引 freshness。
+- 投影 + checkpoint acknowledgement 回归 **20/20 passed**；Python 3.11 py_compile 通过。详见 `docs/PROGRESS_B188_MEMPALACE_OUTBOX_HEALTH.md`。
+
+## 2026-11-19｜B189 MemPalace 只读健康 API 与控制台面板
+
+- 新增 loopback + Bearer-authenticated GET `/api/v1/mempalace/status`；只读读取本地配置、Palace/向量索引文件存在性及 Outbox 安全聚合。SQLite `mode=ro` + `query_only`，不返回 payload；`content_included=false`。
+- 赛博控制台接入「记忆殿堂 · MemPalace」状态面板；Svelte check 0 errors/0 warnings、Vite build 134 modules、UI Node 46/46、Status API 隔离测试 3/3 通过。索引 freshness 仍明确未知，目录存在不代表 MCP daemon 在线。
+- 最新全仓 Python 3.11 unittest **1,558 tests in 202.004s，OK，9 skipped**；随后 `compileall -q src/muse tests` 通过。此前并行写入窗口曾捕获瞬时语法状态，等待写入落盘后复跑成功。详见 `docs/PROGRESS_B189_MEMPALACE_DASHBOARD_STATUS.md`。
+
+## 2026-11-19｜B191 已验证视频产品导出 OpenFilm 可编辑多轨工程
+
+- 扩展 `openfilm_adapter.py`：镜头音量可控，新增最多 500 条定时字幕覆盖层；字幕以独立 HTML 标题页按 SRT 时间进入标题轨。
+- 新增 `video_editable_export.py`：只导出 `VideoProductBuilder.verify_path()` 已验证的产品；对 manifest/storyboard/MP4/ZIP/SRT 再核 SHA-256；安全流式提取旁白/BGM；保留原片音轨或拆分旁白/BGM；导出工程目录与 ZIP 并核验 CRC。
+- 新工程包含独立 footage、narration、music 轨与字幕覆盖层；原产品不覆盖、产品状态不变、发布许可仍为 false。Sidechain ducking 不伪装成已重建，要求在编辑器重新审听混音。
+- Python 3.11 py_compile 通过；`tests.test_openfilm_adapter` + `tests.test_video_editable_export` **9/9 passed**。详细记录：`docs/PROGRESS_B191_OPENFILM_EDITABLE_EXPORT.md`。
+- 本轮 48 项视频回归中 1 项旧测试因并行 `status_api.py` 语法错误无法导入；全仓 compileall 也被并行 `narration_generator.py:154` 与 `status_api.py:1303-1304` 语法错误阻断。未修改这些并行文件，不宣称全仓通过。ComfyUI 8188 当前离线，未启动 GPU 推理或生成新 MP4。
+
+## 2026-11-19｜B143 商业表现分析与创作策略反馈
+
+- `InitiativeStore.analyze_performance()` 新增保守 cohort 分析：按平台、数据来源、币种分组；同一作品只采用最新快照，避免把重复采集的累计播放/收入相加。
+- 仅有明确 `source_reference` 的作品进入比较；无标识快照排除并计数。前端商业表现录入新增必填作品链接/平台 ID，便于识别同一作品后续快照。
+- 默认门槛为至少 3 条可识别作品、累计 1,000 播放；未达门槛标记 `insufficient_sample`。互动、CTA、线索、订单率以播放量为分母；留存/完播/平均观看时长按有效播放量加权，缺失值保留 null。
+- API GET performance 增加 `analysis`，控制台面板展示分组状态、样本门槛、互动/CTA/完播信号及警告。报告收入、已结算收入与制作成本分开呈现。
+- Python 定向回归：InitiativeStore **17/17**、Status API **37/37** passed；UI Node tests **46/46**、Svelte check **0 errors / 0 warnings**、Vite production build 成功。
+- 本轮没有执行全仓回归，也没有进行真实桌面实例录入回读；OAuth、官方自动采集、自动发布和到账核验仍未实现。分析结果是描述性观察，不自动触发策略升级。详见 `docs/PROGRESS_B143_PERFORMANCE_ANALYSIS.md`。
+
+## 2026-11-19｜B190 Commander 审批绑定的视频 Worker 隔离
+
+- 修复 Worker 从通用 queued 队列误领自主研究候选的风险：attempt 持久化 `approval_task_id`，Worker 仅扫描绑定 Commander Ticket 的任务并按 attempt ID 精确领取。
+- Worker 在领取前及调用 Builder 前，双重核验 Ticket 类型、queued 状态、initiative/attempt 绑定、单次视频审批 scope、批准标记、持久化人工批准事件/批准者，以及当前 Brief SHA-256；异常、撤销或 Brief 变更均失败关闭。
+- 生产只读核查：1,001 条 queued 视频任务均无审批绑定，Commander 库无商业视频审批 Ticket；实际执行一次生产 Worker `run_once()` 返回 `idle / approval_required`，没有领取旧任务或启动 GPU。
+- 专项回归：VideoTaskWorker **8/8**、商业机会审批 **14/14**、InitiativeStore **17/17**；自主研究回归 **56/56**；变更涉及的 6 个 Python 文件 `py_compile` 通过。
+- 首轮全仓 `compileall` 遇到并行文件写入时的瞬时语法错误；并行改动落盘后重跑 `compileall -q src/muse tests` 已通过。全仓完整 unittest 尚未完成，不能宣称全仓测试全绿。ComfyUI 已恢复但没有获批视频任务，故未启动 Wan、未生成 MP4/ZIP。详见 `docs/PROGRESS_B190_COMMANDER_VIDEO_WORKER_APPROVAL_GATE.md`。
+
+## 2026-11-19｜B191 已验证视频产品导出 OpenFilm 可编辑多轨工程
+
+- 扩展 `openfilm_adapter.py`：镜头音量可控，新增最多 500 条定时字幕覆盖层；字幕以独立 HTML 标题页按 SRT 时间进入标题轨。
+- 新增 `video_editable_export.py`：仅导出已通过 `VideoProductBuilder.verify_path()` 的产品；对 manifest/storyboard/MP4/ZIP/SRT 再核 SHA-256；安全流式提取旁白/BGM；保留原片音轨或拆分旁白/BGM；导出 OpenFilm 工程目录与 ZIP 并核验 CRC。
+- 新工程包含 footage、narration、music 轨与字幕覆盖层；原产品不覆盖、发布许可仍为 false。Sidechain ducking 不伪装成已重建，要求编辑阶段重新审听混音。
+- 专项回归 48/48 passed；最终 Python 3.11 `compileall -q src/muse tools tests` 通过；全仓 unittest **1558 tests in 210.197s，OK，9 skipped**。详见 `docs/PROGRESS_B191_OPENFILM_EDITABLE_EXPORT.md`。
+- ComfyUI 0.23.0 HTTP 200；Wan 2.1 T2V 1.3B FP16、UMT5 XXL FP8、Wan VAE 与三种 Wan 视频节点均已识别。检查时已有有效 video_generation lease 且队列运行 1 项，未重复提交 GPU 推理；本轮未产生新 MP4。
+
+## 2026-11-19｜B144 作品级指标对照与创作反馈
+
+- 在 B143 cohort 汇总上增加作品级指标排序：留存、完播、CTA 点击率、订单率分别对照，不生成单一综合成功分数。
+- 仅在 cohort 达到 B143 门槛、作品至少 100 播放且指标非空时纳入；至少 3 条作品才展示高/低样本，3–5 条各显示 1 条，6 条及以上各显示 3 条。
+- 商业表现面板显示留存相对较高/较低作品标识；说明这是描述性排序，不是统计显著性或因果结论。
+- InitiativeStore **18/18**、Status API **37/37**、UI Node **46/46**；Svelte check 0 errors/0 warnings、Vite build 成功；相关 Python 文件 py_compile 通过。
+- 当前账本仍缺选题/钩子/叙事/节奏/视觉/旁白/CTA 等创作特征标签，故暂不能解释表现差异成因或自动给出风格建议。详见 `docs/PROGRESS_B144_CONTENT_COMPARISON.md`。- B144 变更后全仓 `compileall` 被并行视频文件语法错误阻断（`video_product_builder.py:305`、`test_video_product_builder.py:281`），未修改这些文件；全仓 unittest 未在本轮重跑。此前 1,558 项全仓通过发生在 B144 代码写入之前。
+
+
+## 2026-11-19｜B192 Wan 2.1 粤语旁白预览产品核验
+
+- 并行视频任务回报已验证产品 `data\\products\\2552004058c5385868866d80883e8b31\\4c8a850feaa986bc7163`：Wan 2.1 T2V 1.3B、512×288、12 FPS、约 5.08 秒；本地 Canto TTS ONNX 生成 zh-HK 粤语旁白。
+- MP4 container、SHA-256、ZIP CRC、ZIP members 与 ZIP content hashes 均通过；产品状态仍为 testing，`ready_to_publish=false`，版权披露/编辑/平台/账号审核未完成。详见 `docs/PROGRESS_B192_WAN_CANTONESE_PREVIEW.md`。
+
+## 2026-11-19｜B193 粤语旁白时长对齐硬门槛
+
+- B192 实测视频 5.083 秒、旁白 WAV 6.160 秒；旧 QA 漏检，FFmpeg `-shortest` 会截断较长旁白。
+- VideoProductBuilder v13 增加 FFprobe 双流时长检查，旁白只要长于视频即在 mux 前失败关闭（默认容差 0.00 秒）；通过的对齐证据写入 QA report、storyboard、manifest。
+- 新增/既有定向测试 **3/3 passed**；用 B192 真实产品和 ZIP 旁白复测，成功按预期拒绝截断风险。视频产品 + 视频 QA + OpenFilm 专项 **68/68 passed**。
+- B193 后全仓 `compileall -q src/muse tools tests` 通过；全仓 Python 3.11 unittest **1,565 tests in 156.992s，OK，9 skipped**。详见 `docs/PROGRESS_B193_NARRATION_TIMELINE_HARD_GATE.md`。
+
+## 2026-11-19｜B194 Wan 多镜头顺序生成与可复用源镜头归档
+
+- VideoProductBuilder v14 新增 `build_from_scenes`：2–20 镜头、每镜 1–5 秒、总计划时长最多 60 秒；逐镜独立 Wan 生成与 Seed 记录，尺寸/FPS 一致后才允许 FFmpeg concat 拼接。
+- 每镜 FFprobe 实测时长，拼接后再验证总时长；任一镜失败即拒绝部分交付。ZIP 保存最终 MP4 与全部 `scenes/shot_XX.mp4` 原镜头，manifest/storyboard 记录 prompt_id、Seed、时长、帧数、尺寸、FPS 和哈希；verify_path 检查源镜头与 ZIP 完整性。
+- Creator Worker 的多场景 Creator Brief 分支已接入该方法；粤语旁白继续走 B193 的时长硬门槛。
+- 新增关键测试 **4/4 passed**；视频产品 + 视频 QA + OpenFilm 专项 **68/68 passed**；全仓 `compileall` 通过；全仓 unittest **1,578 tests in 160.182s，OK，9 skipped**。
+- 实机限制：D 盘 FFmpeg/FFprobe 已发现，但本机 ComfyUI `127.0.0.1:8188` 当前无法连接；本轮没有启动服务或声称真实 GPU 多镜头成片已完成。详见 `docs/PROGRESS_B194_WAN_MULTI_SCENE_PIPELINE.md`。
+
+## 2026-11-19｜B195 Lauren Tan 自动化方法论研究吸收
+
+- 已核实并阅读 @poteto 的 X 长文《Automate Anything with Grok Bot》全文（公开可读镜像），并以独立镜像交叉确认文章标题、作者与原始 X 链接。该文属于实践方法论，不是独立性能/安全评测。
+- 核心吸收：自动化必须从目标结果出发，而非把表单/发邮件等中间步骤误当目标；先采集流程、工具、信息来源、检查方式与反馈来源，再让 Agent 复述目标/流程、补齐隐性判断与异常案例，确认计划后才执行。
+- 重点补充：跨系统稳定 ID 与来源优先级；动作回执不等于目标完成，必须验证最终后置条件；从授权反馈/业务数据提出改进建议；以事件或定时 Routine 触发工作。
+- 对照现有 Muse：已具备 Commander/Ticket、持久化 interval Routine、事件准入、研究知识、反馈/表现账本与改进提案基础；尚需统一 Workflow Contract、正式 plan/teach-back 状态、标准化 outcome postcondition evidence，以及事件触发与 Routine 经 Commander 的统一编排。
+- 研究结论：高战略价值，建议按 `docs/POTETO_GROK_BOT_AUTOMATION_RESEARCH.md` 的 P1/P2 顺序做小范围试点；复用方法论，不引入 Grok 专属依赖。当前只完成研究记录与路线建议，未宣称新自动化功能已实现或实测。
+- 安全边界：反馈不得自动改写政策；敏感/对外/不可逆动作仍受 Commander Mandate 与批准约束；第三方服务接入需独立隐私/权限审查；保留反例、来源和独立 Reviewer。
+
+## 2026-11-19｜B196 Workflow Contract 与结果验证门槛
+
+- 新增 `WorkflowContract` schema v1：goal、desired_outcome、1–32 项 acceptance_criteria、scope、exclusions、source_precedence、escalation_conditions、feedback_metrics；严格限制字段类型、长度和数量。
+- Contract 随现有 Commander `workflow.bound` 事件写入 TaskQueue；未显式传入时由已验证的 Commander DAG 生成保守默认契约。未新增数据库、队列或调度器。
+- Team WorkflowProfile 新增 `plan_ready` 阶段；UnifiedRuntime 在执行前持久化目标、期望结果、验收标准摘要及 Plan Critic 已批准标记。
+- `WorkflowController.complete` 要求明确的 outcome_verified=True，并要求每条验收标准都有证据引用；每条标准的证据引用必须同时出现在 workflow-wide evidence_refs 中。`workflow.completed` 事件保存验证时间和 criterion-to-evidence 映射，snapshot 可读取验证结果。
+- 定向回归：`test_workflow_profiles.py` + `test_unified_runtime.py` 共 **67/67 passed**。
+- 全仓回归：Python 3.11 unittest **1,591 tests，OK，1 skipped**；`py -3.11 -m compileall -q src/muse tests` 通过。测试中有 OpenCV 缺失图片与 FFmpeg 无效 MP4 fixture 的非致命日志，不影响通过结果。
+- 证据边界：目前验证证据引用的结构，以及 Commander 全部步骤成功/Reviewer 批准结果；尚未自动打开任意文件或外部系统核验每个引用内容。默认契约的来源优先级、升级条件和反馈指标尚待业务调用方填充；交互式人工 teach-back、反馈进化及统一事件触发仍是后续工作。
+
+## 2026-11-19｜B197 Windows psmux 后台执行适配
+
+- Windows Scoop 已安装于 D:\Scoop；psmux 3.4.0 通过 WinGet 安装。Task Scheduler 任务 \Muse\Muse-pSmux-Background 在用户登录时创建 detached muse-dev 会话，工作目录为 <MUSE_ROOT>；原 WSL tmux 保留为独立 fallback。
+- WebCodex Runner 恢复在线。已读取 AGENTS.md 与 docs/WEBCODEX_INTERFACE.md，遵守单一 Commander/TaskQueue 原则，不另建 MCP Server、调度器或队列。
+- 新增 scripts/webcodex_psmux_exec.py：为每个任务创建唯一 detached psmux window，使用 new-window -d 与 direct argv 启动 Windows PowerShell 5.1；记录脚本、输出日志、退出码和 per-session active-job 状态，提供 recover/inspect 操作，防止未知任务被重复提交。
+- 新增 tests/test_webcodex_psmux_exec.py；docs/WEBCODEX_INTERFACE.md 已更新后台窗口执行约定、日志位置、恢复规则与未验证边界。
+- 验证：Python 3.11 compileall/py_compile 定向通过；适配器与 ChatGPT bridge 两组测试合计 12/12 passed；git --no-pager diff --check 返回 0。psmux CLI new-window 已实测创建独立 PowerShell 进程/窗口，并成功写入、回读 marker 文件，且未切换主窗口；测试窗口和 probe 文件已清理，muse-dev 仅保留主窗口，active_job_id=null。
+- 未完成/不夸大：通过 WebCodex run_process 调用适配器 execute 的尝试被 Host safety check 拦截，因此完整 adapter end-to-end、任意任务退出码回读及视觉零闪屏尚未实测；run_shell/run_script 也尚未全局自动重定向。后续先完成获准的 adapter E2E，再考虑默认路由。
+- 重启/重新登录后，AtLogOn 任务会创建新会话，但不会恢复重启前正在运行的终端进程或任务状态；WSL tmux 未迁移、未删除。
+
+## 2026-11-19｜B-063 真实模型拒绝反馈与研究周期验收更新
+
+- 修复后 Python 3.11 全仓 unittest：1,595 tests，163.586s，OK，1 skipped，0 failures / 0 errors；唯一 skip 为可选 celestial-calendar==0.8.0 未安装。测试仍输出一次 FFmpeg moov atom not found 警告，具体媒体文件待定位。
+- 真实 Gemma 正向审查：反馈实验 allowlisted suite 实跑 56 项，审查 reviewed_approved，临时 ReviewStore 持久化；approved 分支没有创建拒绝 Ticket。
+- 真实 Gemma 负向审查：隔离副本追加受控失败用例，57 项中 1 项失败；Gemma 实际返回 reviewed_rejected，ReviewStore 读回成功；TaskQueue 只生成 1 条 review_followup_research，queued / read_only_research，生命周期事件完整。
+- 拒绝研究周期：临时知识库 + 受控 Search/Reader 实际运行 AutonomousResearchEngine.run_once()；周期 completed，support/counter 两个来源分别作为 support_search_candidate / counter_search_candidate 入库，Claim 仍为 hypothesis_only_not_fact，下一轮 query-pair 去重有效。
+- 上述 E2E 全部使用临时数据库与隔离副本，未触碰生产数据。Builder 127.0.0.1:1235/v1 仍不可达，Gemma Reviewer 127.0.0.1:1234/v1 可达；Provider/进程独立性仍未验收。详见 docs/PROGRESS_20261119_B063_REJECTION_FEEDBACK_LOOP.md。
+
+## 2026-11-19｜B198 粤语旁白驱动的 Wan 多镜头时长规划
+
+- VideoProductBuilder 升至 v15。多镜头流程先运行本地 zh-HK TTS 并用 FFprobe 测量 WAV 实际时长，再按 Wan 2.1 12 FPS、4n+1 帧约束扩展各镜头；保留分镜时长比例，单镜上限 61 帧，预览计划总时长仍不超过 60 秒。
+- 旁白覆盖不足、镜头容量不足或超过预览上限时，在任何 Wan GPU 调用前失败关闭。可选 ASR/CER 门禁也前置；TTS 只合成一次，音频直接进入最终封装。最终仍执行 FFprobe 双流时长检查，禁止静默截断。
+- 无旁白多镜头路径保持原行为。新增旁白时长分配、一次 TTS、自动扩镜和 GPU 前拒绝测试；视频产品构建器专项 **51/51 passed**。
+- 全仓 Python 3.11 unittest **1,607 tests，OK，1 skipped**；compileall 对 src/muse、tools、tests 全部通过。
+- 本轮只完成 mock/fixture 验证，没有启动真实 Wan GPU 任务。B194 最近一次实机探测时 ComfyUI 127.0.0.1:8188 不可连接；真实多镜头成片仍待 ComfyUI 在线后验收。产品状态仍为 testing、ready_to_publish=false。
+- 详见 docs/PROGRESS_B198_NARRATION_DRIVEN_MULTI_SCENE.md。下一步：真实两镜头验收、镜头连续性 QA、有限重试与幂等资源账本。
+
+## 2026-11-19｜B199 Commander 工作流验收证据回查
+
+- 加强 `WorkflowController.complete()`：调用方的 `outcome_verified=True` 不再足够；必须回查同一 Ticket 的 Commander 事件账本。
+- 核验同一 Plan 的批准共识、最新成功执行 run、独立 Reviewer 批准，以及每个声明步骤的非空 Ruflo 输出；证据引用必须精确覆盖 run、全部步骤和独立 Reviewer。
+- 每条 acceptance criterion 必须绑定当前 run、Reviewer 批准和对应步骤证据；`workflow.completed` 持久化 `evidence_validation` 摘要。
+- 不新增数据库、队列或调度器；继续使用现有 TaskQueue 事件账本。
+- TDD 新增伪造证据拒绝与 Reviewer 未批准拒绝测试；WorkflowProfileTests **23/23**、UnifiedRuntime + TaskQueue + WorkflowProfile 定向回归 **101/101**、视频/旁白/来源 freshness 定向回归 **98/98** 通过。
+- 全项目 Python 3.11 unittest **1,608 tests，OK，1 skipped**；`compileall` 对 `src/muse` 与 `tests` 通过。
+- 边界：这是 Ticket 事件链一致性校验，不是任意文件/外部系统内容核验，也不是防篡改的密码学审计日志。下一步可增加受限本地文件 SHA-256 证据解析器与外部只读验证适配器。详见 `docs/PROGRESS_B199_COMMANDER_EVENT_EVIDENCE.md`。
+
+## 2026-11-19｜B-063 Worker → 自主研究常驻路径实测
+
+- 新增正式回归：拒绝审查 Ticket 通过现有 Worker `run_once` 与注册的 `review_followup_research_handler` 成功完成只读 handoff；随后 `AutonomousResearchEngine.run_once()` 不依赖 `preferred_topic_key`，自动选中知识库中的 rejected-review topic。
+- 使用临时知识库/TaskQueue 与受控 Search/Reader 适配器完整跑完研究周期：检索并读取 2 个来源，分别写入 `support_search_candidate` 与 `counter_search_candidate`；Claim 保持 `hypothesis_only_not_fact`，query-pair 去重后下一轮选择其他主题；没有执行代码修改。
+- 新增 Routine 唤醒机制：Worker 成功登记拒绝 handoff 后，Commander 将启用的 `idle-autonomous-research` Routine 提前到期；下一次 supervisor poll 即触发研究，不必等待 3600 秒常规周期。不会抢占或清除 Routine lease。
+- 最新全仓 Python 3.11：`compileall -q src/muse tests` 通过；**1,616 tests，168.603s，OK，1 skipped，0 failures / 0 errors**。唯一 skip 是可选 `celestial-calendar==0.8.0` 未安装。
+- Builder `127.0.0.1:1235/v1` 仍无监听；LM Studio `1234` 只有一个服务进程。Gemma Reviewer 可用，Eva 模型也能响应但未替换 Builder；不同模型不等于独立 Provider。DSH NEXT 主进程仍在运行，但未发现其监听 1235。
+- FFmpeg 的 `moov atom not found` 仍出现一次，尚未定位具体媒体文件；不删除、不覆盖任何未知媒体。
+## 2026-11-19｜B200 psmux 默认执行边界与桌面观察
+
+- 重新检查当前 WebCodex Host callable 与 Runner runtime manifest：`run_shell`、`run_script`、`run_process` 仍是 Runner-owned 执行入口；未发现获准的全局 command hook、PATH shim 注入接口或 Runner config writer。`check_runner_config` 仅只读校验，当前候选配置 `valid=true`、generation=1、`restart_required=false`；`reload_runner_config` 只激活已存在候选，不负责写入配置。
+- 因 Runner 启动配置位于 `D:\Tools\WebCodex\env\runner.toml`，且该路径不在 Muse Project 的授权写入范围，继续 fail-closed：不通过 Muse shell、GUI 或私有文件路径越权修改，不把 Runner 主进程塞入 psmux，不宣称所有 Host 命令已自动重定向。
+- 当前安全默认仍是：项目开发命令显式经 `scripts/webcodex_psmux_exec.py` → detached `psmux new-window -d`；短 bootstrap 留在 Runner；同步内部子进程使用 `CREATE_NO_WINDOW` 并保留 pipes/timeout；常驻服务由既有 Supervisor 管理。
+- 完成一次真实桌面只读快照（1920×1080 屏幕，1280×720 采样）：前景为 OrcaTerm，后方可见 PowerShell 窗口。该单帧只能证明采样时窗口状态，不能证明该窗口由 psmux 创建，也不能证明闪屏频率或零闪屏。后续需在命令执行前后做多帧/窗口句柄对照，且不激活或控制用户窗口。
+- 下一步：寻找 WebCodex 官方支持的 Project-level command launcher/default workflow 接入点；若不存在，则保持明确的 adapter-first 开发规范，并把任何需要全局 Runner 配置写入的工作转交给官方 Desktop/Runner 管理界面，而不是绕过授权。
+- 本轮实机复验：经 Runner 短 bootstrap 调用 adapter 执行 detached Python smoke，输出 `20261119`、`exit_code=0`、`transport=psmux-detached-window`；随后 `inspect` 返回 `muse-dev` 主窗口正常、`active_job_id=null`。执行后的桌面窗口枚举未再列出独立 PowerShell 窗口。前后观察证明本次测试任务完成且没有残留可见 PowerShell surface；不能外推为所有命令均无闪屏或绝对零闪屏。
+## 2026-11-19｜B200 本地交付物 SHA-256 证据验证
+
+- 新增 `src/muse/artifact_evidence.py`：只接受显式工作区根目录下的规范相对路径与普通文件；拒绝路径穿越、符号链接、目录、空文件、超限文件和 SHA-256 / byte-count 不匹配；以 1 MiB 分块计算 SHA-256，并在读取前后核验文件身份/大小/修改时间。
+- `WorkflowController` 新增 `record_artifact_evidence()`：要求当前 Ticket lease、已绑定 Plan、最新成功 Commander Run 与 Reviewer 批准；将相对路径、字节数、摘要、Plan ID 和 Run ID 记入既有 TaskQueue。
+- `complete()` 对 artifact 引用进行完成时二次哈希验证，拒绝无事件引用、跨 Ticket/worker/Plan/Run 引用、文件变更及未关联验收标准的 artifact。
+- `UnifiedRuntime` 已把 Muse 工作区根目录配置给 WorkflowController；无需新数据库、调度器或队列。
+- 新增本地文件验证和工作流集成测试；定向回归 **79/79 passed**；全项目 Python 3.11 unittest **1,626 tests，OK，1 skipped**；`compileall` 通过。
+- 边界：本轮验证的是临时 fixture 文件，尚未把 VideoProductBuilder 的真实 MP4 / ZIP manifest 自动注册到 Commander；需要调用方显式登记 artifact。下一步接通产品 manifest → 当前 Ticket/Run → SHA-256 复核闭环。详见 `docs/PROGRESS_B200_LOCAL_ARTIFACT_EVIDENCE.md`。
+## 2026-11-19｜B201 VideoProductBuilder Manifest → Commander 交付证据
+
+## 2026-11-19｜B202 Scrapling 网页解析能力第一阶段融合
+
+- 评估 D4Vinci/Scrapling 上游 README、pyproject、BSD-3-Clause LICENSE、解析/Fetcher/Spider/MCP 文档；确认其核心价值为自适应 Selector、CSS/XPath、HTTP/浏览器 Fetcher、并发 Spider、会话、AutoThrottle、断点续爬和 Agent MCP。
+- 选择 adapter-first，而不是复制整库或建立第二套 MCP/调度器。新增 `src/muse/scrapling_adapter.py`：只对 Muse 已经取得的公开 HTML 做 Scrapling CSS/XPath 结构化提取；可选 off/learn/reuse 自适应模式，学习数据限制在 Muse workspace 的 `data/scrapling/adaptive`。
+- 新增可选 `web-scraping` extra（`scrapling>=0.5.1,<0.6`），默认安装不增加依赖；未安装时通过明确异常提示，不影响 Muse 基础功能。
+- 安全边界：不自行联网、不启动浏览器、不绕过登录/付费墙/CAPTCHA/访问控制；既有 PublicSourceReader 仍拥有 URL/DNS/redirect/size 安全校验，网页内容继续作为不可信输入。Scrapling MCP server 暂不启动，避免绕过 Muse Commander。
+- 新增 `docs/SCRAPLING_INTEGRATION.md` 记录定位、许可证、阶段路线与验收边界；适配器/Reader 集成测试 **10/10 passed**，Research Fetch/Pipeline/Browser 定向回归 **61/61 passed**，Python 3.11 `compileall` 通过。
+- 按 Scrapling 0.5.1 官方 API 修正自适应存储参数：使用 `storage_args={"storage_file": ...}`，而不是把路径误传给 `storage`；新增非字符串 selector type 防御。
+- 已将 Scrapling **0.5.1** 安装到 Muse 的 D 盘项目虚拟环境 `<MUSE_ROOT>\\.venv`；真实 Selector CSS/XPath + adaptive learn/reuse + workspace SQLite 文件 smoke 通过。
+- 已接通 `PublicSourceReader → ScraplingHTMLParser → ResearchPipeline` 可选路径；默认关闭，显式使用 `muse-research-pipeline --scrapling` 启用，`--scrapling-adaptive-mode off|learn|reuse` 控制自适应策略。只在 Muse 原有安全读取器已获取的 HTML 上抽取，不让 Scrapling 自行联网。
+- 结构化字段与解析错误类型随研究结果输出，并进入 ResearchKnowledgeStore 来源节点 metadata；原始 HTML 不写入证据库，既有可读文本路径保持不变。单页结构化抽取另设 20,000 字符总量上限；适配器/Reader 集成测试 **10/10 passed**，Research Fetch/Pipeline/Browser 回归 **61/61 passed**，compileall 与 CLI 参数检查通过。
+- 全项目 unittest 首轮发现 1,637 tests / 9 skipped / 1 failure：`test_local_dashboard` 的 localhost 请求被环境 `HTTP_PROXY` 代理截获（502）；测试 opener 改为显式 `ProxyHandler({})` 后，dashboard 定向 **11/11 passed**。后续全量回归任务因 Runner 进程替换而丢失，未获得第二次全量通过证据，故不宣称全量测试通过。
+- 尝试对公开练习站 `quotes.toscrape.com` 做端到端读取时，Muse 在公共 URL 安全校验阶段调用 Google DoH 遇到本机代理 TLS EOF（`SSLEOFError`），请求尚未进入页面抓取；这属于当前网络/DNS 代理通路问题，不是 Scrapling 解析测试失败。未绕过安全校验，真实外站 E2E 仍待网络通路恢复后验收。
+- 2026-11-20 Runner 恢复后复核：`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` 均指向 `127.0.0.1:7890`；经项目 `.venv` 对 Google DoH 与 Cloudflare DoH 的代理请求均报 `WinError 10061`（目标积极拒绝连接），确认本地代理端口当前无可用监听。仅用于诊断的直连对照请求两家 DoH 均 HTTP 200；没有修改系统代理、没有让 Muse 自动绕过代理，也没有放宽 SSRF/DNS 校验。真实外站 E2E 待代理服务恢复后验收。
+- 新增 ResearchPipeline 集成回归：验证 Scrapling `structured_extract` 从 Reader 进入结果并持久化到 ResearchKnowledgeStore 来源节点 metadata，同时不复制原始正文/HTML。Scrapling + Research Fetch + 新增知识图谱集成定向回归 **25/25 passed**，`compileall` 通过。
+- 全项目 Python 3.11 unittest 先前复验 **1,639 tests，OK，9 skipped，0 failures / 0 errors**（192.920 秒）。
+- 2026-11-20 研究数据边界加固：Scrapling 结构化结果增加 `content_trust=untrusted_page_derived` 与 `verification_status=not_independently_verified`，并由 ResearchPipeline 原样传入知识来源 metadata；防止下游把网页抽取字段误认作已核实事实。`test_scrapling_adapter` + `test_research_pipeline` **41/41 passed**，`compileall -q src\\muse` 通过。
+- 本轮最新全项目 Python 3.11 unittest 复验 **1,651 tests，OK，9 skipped，0 failures / 0 errors**（177.975 秒）。
+- 当前仍是 ResearchPipeline 的可选 HTML 增强路径；默认关闭，未进行真实外部网站端到端验收，未启用 Scrapling Fetcher 或 Spider，不宣称完整融合完成。
+- 动态浏览器能力盘点：项目 `.venv` 当前 Scrapling 0.5.1；Playwright 未安装，Scrapling `DynamicFetcher` 无法导入；但 Muse 已有独立 `ego-lite` + `HybridSourceReader` 动态浏览器 fallback（DOM snapshot、截图、受限同源资产采集）。不重复安装浏览器依赖，优先复用现有能力。`127.0.0.1:7890` 当前连接超时，真实网页 E2E 暂未运行；没有擅自更改代理。
+- 新增 `WorkflowController.record_video_product_evidence()`，复用 `VideoProductBuilder.verify_path()` 验证 MP4 容器、manifest、文件 SHA-256、ZIP CRC、ZIP 成员及 ZIP 内外内容一致性。
+- 将 manifest 及其声明的 README、Storyboard、MP4、ZIP，以及存在时的 QA 报告/字幕/字幕审核文件逐一交给 B200 SHA-256 验证器；为每份文件写入绑定当前 Ticket、Plan、Run 的 `workflow.artifact_verified` 事件。
+- 返回 evidence_refs 与新的 workflow revision；完成时再次哈希，登记后被修改的 MP4/ZIP 不得通过。
+- Windows 返回的 VideoProductBuilder 相对路径规范化为 POSIX 证据路径；路径必须位于 `data/products/<initiative>/<version>`。
+- B201 定向回归 **35/35 passed**；全项目 Python 3.11 unittest **1,628 tests，OK，1 skipped**；`compileall` 通过。
+- 使用符合 VideoProductBuilder legacy manifest/ZIP 合同的本地产品 fixture；没有启动 Wan GPU，也没有冒充真实 AI 成片实测。
+- 下一步：把该 API 接入明确的 Video Worker 成功路径，只处理当前 Ticket 绑定的 initiative/version；不得全盘扫描猜测产品归属。详见 `docs/PROGRESS_B201_VIDEO_PRODUCT_EVIDENCE.md`。
+## 2026-11-20｜B202 psmux 项目工作目录边界加固
+
+- `scripts/webcodex_psmux_exec.py` 新增 canonical working-directory resolver：`expected_cwd` 只允许 Muse Project 根目录或其真实子目录；拒绝项目外路径、缺失目录和解析异常。已有 script_path 仍单独执行 Project-root containment 校验。
+- 新增工作目录根约束/缺失目录测试；psmux adapter 专项 **23/23 passed**，Python 3.11 `py_compile` 通过。
+- 实机 detached Python smoke 经 Runner 短 PowerShell bootstrap → adapter → psmux 完成，输出 `2026`，真实退出码 `0`，transport=`psmux-detached-window`。先前两次 stdin 传输试验未正确传递 JSON，未启动任何目标任务；改用临时请求文件作为 bootstrap 数据载体后成功，临时文件在 finally 中清理。
+- 本轮没有改变 Runner 配置、PATH、任务计划或 psmux 生命周期；仍未实现 Runner 全局透明拦截。
+## 2026-11-20｜B203 MoneyPrinterTurbo 万象超融合研究与适配决策
+
+- 只读审查上游 `harry0703/MoneyPrinterTurbo`：`pyproject.toml` 声明版本 1.3.10，许可证 MIT；阅读 README、LICENSE、VideoParams、素材/视频/语音/任务/发布服务与 Agent Skill 文档。研究记录：`docs/MONEYPRINTERTURBO_FUSION_RESEARCH.md`。
+- 识别其高价值能力：统一视频配方、多候选批量生成、素材匹配/缓存、阶段进度与幂等恢复、动态字幕/转场、可编辑本地项目。
+- 与 Muse 对照后确认：Muse 已有 Commander、Wan/ComfyUI、多镜头、粤语 TTS、FFmpeg/Remotion、QA、产品账本、OpenFilm 导出与多平台发布准备包。不得复制第二套调度器/产品账本，也不应引入整套 MoviePy/Streamlit/API Provider 依赖。
+- 决策：adapter-first、能力择优吸收；本阶段没有下载/安装/运行 MPT，没有读取密钥，没有调用付费 API，没有启动 MPT WebUI/API 或执行其自动安装 Skill。
+- 下一阶段：在 Muse Commander 之下实现原生 VideoRecipe 参数映射与有限批量候选计划，先用本地 fixture 做 TDD；任何外部 MPT 产物必须经路径、哈希、FFprobe、来源/许可和 Muse QA 验证后才可进入产品账本。
+
+## 2026-11-20｜B204 muse-dev 统一命令入口
+
+- 新增 `scripts/muse_dev.py`，提供 `run`、`inspect`、`recover` 三个子命令；统一语言、项目相对脚本路径/inline 脚本、项目相对 cwd、session 与 timeout 参数。
+- CLI 只把结构化参数转交现有 `webcodex_psmux_exec.py`，不另建执行器/队列；不使用 `shell=True`，不修改 PATH 或 Runner 私有配置。结果以 JSON 输出，真实脚本退出码原样传播；`outcome_unknown` 返回独立状态码 3，适配器失败返回 2。
+- 加固路径语义：`--script-path` 始终相对 Muse Project 根目录，`--cwd` 可独立选择项目内子目录；两者分别经过 canonical root containment 检查，拒绝项目外路径。
+- 新增 CLI 参数、互斥、inline 转发、扩展名推断、退出码与 inspect/recover 委托测试；CLI + psmux adapter 定向回归 **32/32 passed**，Python 3.11 detached psmux 测试任务退出码 0。
+- 实机通过 `py -3.11 scripts/muse_dev.py run --script-path tests/test_muse_dev_cli.py ...`（省略 `--language`）完成 CLI → adapter → detached psmux → CLI JSON 结果的端到端测试，确认 `.py` 扩展名推断并返回真实退出码 0；另以 `--cwd ..` 验证项目外路径被拒绝，CLI 返回 2 且错误码为 `working_directory_outside_project_root`。
+- 尚未安装全局 `muse-dev` 命令，也未实现 Runner 全局透明拦截；当前正式入口是 `py -3.11 scripts/muse_dev.py ...`。不修改 PATH、Runner 配置或任务计划。
+
+## 2026-11-20｜B205 Scrapling 来源溯源与 Claim Promotion Gate
+
+- Scrapling structured extraction 现在保留完整字段选择器规格（CSS/XPath type + query），并明确写入 `instruction_authority=false`、`requires_source_verification=true`、`promotion_eligible=false`；页面中的指令式文本仍只是原样保留的不可信网页数据。
+- 复用既有 `ResearchKnowledgeStore` 的 claim/evidence/review 结构，没有新建审核系统。加固 `transition_claim`：source 类型证据要支持/反驳/争议主张，必须先登记对应方向的 claim-evidence candidate，并有独立于主张作者的 evidence review 与已验证 citation anchor；`contested` 必须同时具备 supports 与 refutes 两类审查。
+- 新增适配器 prompt-injection 数据保留测试、selector provenance 测试，以及知识图谱对未审查来源阻止升级的回归测试。
+- 初次 psmux adapter 执行曾在 `muse-dev.lock` 打开阶段遇到 `PermissionError`；随后同一 Python 3.11 身份的 `a+b` 打开与 `msvcrt.locking` 只读诊断均成功，多个 detached psmux 测试 Job 正常完成。未证明最初错误根因，也未修改 ACL、删除锁或绕过 psmux。
+- 验证：Scrapling Adapter **11/11**、ResearchPipeline **31/31**、ResearchKnowledgeStore **39/39**；视频 Attempt Ledger **8/8**、VideoTaskWorker **13/13**、Lightpanda Adapter **6/6**、BusinessOpportunity **14/14**；Python 3.11 `compileall` 通过。全项目 unittest **1,697 tests，OK，9 skipped，0 failures / 0 errors**。这些测试均经 `muse_dev.py → psmux detached window` 执行；真实外站 Scrapling E2E 仍未验收。
+## 2026-11-20｜B206 创作者灵感候选检索适配与一次研究尝试
+
+- 复核当日创作者灵感 Claim：节点 `09e820f1bbe25dfb361fcbcf76363b48`，内容 SHA-256 `e52d5c9102243626830a1b6d4da449007e0cac39ffd9af5dd9527dae31dfd79f`；状态仍为 `proposed` / `not_researched`，标签 8 项、研究领域 5 项。2026-11-20 快照 `data/handoff/daily-inspiration-20261120.sqlite3` 完整性检查 `ok`；快照是在节点写入前创建，因此快照中没有该新节点，这是预期的备份时间点。
+- 使用现有 `AutonomousResearchEngine.run_once(preferred_topic_key=...)` 对该节点执行一次有界研究周期；Cycle `cycle_f8dde2a033d743ad8d1c07fdea34b331` 精确命中目标，生成研究报告和 Reminder，但读取来源为 0，结果 `no_readable_sources`。报告只记录 `primary_search / ResearchError`，没有证据可供主张升级；Claim 保持原状态。
+- 独立复测 Muse 现有 `QuantumAwareSearchAdapter`：`HTTPS_PROXY` 指向 `127.0.0.1:7890`，该端口当前连接失败；所有已配置搜索提供方返回 `ResearchError: all configured search providers failed`。没有修改系统代理、绕过代理或放宽 URL/DNS 安全边界。
+- 修正创作者灵感候选解析：完整读取最多 2,000 字符而非截断 500 字符；支持“明确问题”字段及结构化 `research_question`；新增数字内容实验、因果推断、平台 A/B 测试、创作者分析和统计功效的查询映射；为 YouTube 标题实验生成独立的支持与反证检索词。修复不改变既有节点正文或 SHA-256。
+- 新增回归测试；`tests/test_autonomous_research.py` 定向 **57/57 passed**，Python 3.11 `compileall -q src/muse` 通过。对生产 Claim 的只读选择器复测精确命中该节点，完整保留 1,370 字符简报、8 个标签、5 个研究领域，并生成针对性的支持/反证查询。
+- psmux 诊断中曾遇到 `muse-dev.lock` PermissionError；按 adapter 的 inspect/recover 流程回收既有 Job `e0b3338df1ec45e9b2ae7d3064a3a16d`（40 项测试成功），之后本轮 detached psmux 诊断与测试任务均正常完成。未修改 ACL、PATH、Runner 配置或任务计划；不据此宣称根因已完全查明。
+- 当前 Autonomous Runtime 仍为 `stopped`；`idle-autonomous-research` 例程记录存在过期 lease（2026-11-16），TaskQueue 无活动任务。本轮只执行一个有界研究周期，没有启动常驻 Supervisor，也没有声称后台自主研究已持续运行。待恢复本地代理/搜索链路并修复常驻 Runtime 的 lease 恢复后，再重试该 Claim。
+- 没有自动批准代码升级，没有把灵感标记为结论。
+
+## 2026-11-20｜B207 本地代理端口发现、第二轮研究与收尾缺陷
+
+- 只读枚举发现 `sing-box` 监听 `127.0.0.1:10808` 与 `127.0.0.1:10814`；逐端口 HTTP CONNECT 探测确认 10808 可经 HTTPS 访问 Crossref（HTTP 200），10814 返回 405。原 `127.0.0.1:7890` 无监听。只在单次 Muse Python 进程设置 HTTP(S)_PROXY=127.0.0.1:10808，没有改系统代理、v2rayN/sing-box 配置或 Runner。
+- 通过正确端口，现有 `QuantumAwareSearchAdapter` 的支持/反证查询均返回检索结果；随后再次对同一候选执行有界研究。报告：`data/research/reports/autonomous-research-creator-hypothesis-review-09e820f1bbe25dfb361fcbcf76363b48-20261120T113951524874_0000.md`；Cycle `cycle_1a2356017e8a40ed87ea10bc79446680`。
+- 第二轮报告读取 2 个来源，但相关性质量不足：支持候选是 YouTube 观看历史中的政治内容研究，反证候选是低功率放大镜的无损检测标准，均不能直接检验标题 A/B 假设；来源独立性与证据审查均未完成。报告覆盖指数 80 只是检索覆盖启发式，不是可信度。第二阶段主张审查为 `not_requested`，不得据此确认或升级 Claim。
+- 报告生成后，周期在 ReminderStore 收尾阶段失败：`ValueError: message must be 1-2000 characters`。根因是完整创作者简报进入提醒正文后超过提醒长度限制。报告已落盘，但 Reminder 未创建；需给提醒正文设置有意义的短摘要/截断并新增边界测试，再重试。
+- 补充的外部研究线索（由 ChatGPT Web 检索，不是 Muse 已入库来源）：YouTube 官方 A/B 测试说明（最多 3 个标题/缩略图变体、并发测试、最长约两周、watch-time share、Performed Same/Inconclusive、受众构成变化）；Berman & Van den Bulte, *False Discovery in A/B Testing*, DOI `10.1287/mnsc.2021.4207`；在线实验统计挑战综述 DOI `10.1080/00031305.2023.2257237`；YouTube CTR 与 watch time 观察研究 DOI `10.1108/IJPCC-10-2021-0269`。这些线索尚未写入 Muse 数据库，也未完成逐条主张映射。
+- 本轮末尾 psmux `inspect` 显示 `muse-dev` 无 active job，但下一次 adapter 执行仍在读取 `muse-dev.lock` 时遇到 `PermissionError`。不删除锁、不改 ACL、不切换会话绕过。当前无法安全完成第二轮 Claim 数据库回读；报告显示主张仍为 `proposed`、证据未审查，但最终 DB 状态需锁恢复后复核。
+- 下一步顺序：先恢复默认 `muse-dev` psmux adapter 锁访问；再修复 ReminderStore 长度限制并运行测试；改进检索相关性过滤，排除明显词面误匹配；随后只读回查 Claim/Source/Evidence/Reminder，再决定是否重试。不要自动批准代码升级或提升主张状态。
+
+## 2026-11-20｜B208 muse-dev 只读任务清单
+
+- 扩展 `scripts/webcodex_psmux_exec.py` 与 `scripts/muse_dev.py`：新增 `list` 子命令，读取 `%LOCALAPPDATA%\\Muse\\psmux-jobs` 最近任务目录，显示 Job ID、完成/未知/未跟踪状态、退出码、更新时间及最多 4,000 字符输出尾部。
+- `list_jobs` 不获取执行锁、不写 active marker、不清理 payload、不删除或重试任务；不可读取的目录/结果明确标记失败或 unreadable。完成标记缺失时只报告 `outcome_unknown` 或 `incomplete_untracked`，不猜测进程仍在运行。
+- 新增 adapter 测试：混合 completed/active/untracked 状态识别、退出码读取、锁文件和 active marker 保持不变、limit 参数校验；新增 CLI 委托测试。
+- CLI + adapter 定向测试通过：**35/35 passed**。因 psmux adapter 锁访问问题，测试通过 Runner PowerShell typed-script 直接调用 `py -3.11` 执行（不是 psmux detached Job）；另 `py_compile` 两个入口文件通过。
+- 实机只读清单通过 `py -3.11 scripts/muse_dev.py list --session muse-dev --limit 10` 返回最近任务与输出尾部；该动作不获取 `muse-dev.lock`。清单帮助发现近期并行开发 Job 曾留下若干失败记录；对应 `research_knowledge.py`、`contextual_inquiry_bridge.py` 当前文件已重新编译通过，随后相关回归 **50/50 passed**。历史失败记录保留为审计线索，不把它们误报为当前源文件仍有语法错误。
+- B208 记录之后，psmux detached 执行链已在本轮多次成功启动、回收和读取退出码；`muse-dev.lock` 初次 PermissionError 的根因仍未证实。未改 ACL、锁文件、PATH、Runner 配置或任务计划。
+
+## 2026-11-20｜B209 Scrapling 证据门禁、视频产物账本与 Lightpanda 校验闭环
+
+- 完成 B205 的 Claim Promotion Gate：source 证据在升级 `supported` / `refuted` / `contested` 前必须有方向匹配的 claim-evidence candidate、review verdict 与 verified citation anchor；支持结论只接受 `support_search_candidate + supports`，反驳结论只接受 `counter_search_candidate + refutes`，争议状态两边都要有。新增错误方向拒绝测试。
+- Scrapling 结构化抽取保留 selector_specs 和 untrusted provenance；网页指令只作为数据，不具备指令权威或自动事实升级资格。
+- 补齐 Video Attempt Ledger 的 `manifest_sha256` 可选列与旧库 additive migration；成功完成时将 manifest digest 纳入校验、幂等比较、事件详情及 attempt row。VideoTaskWorker 对 Builder 返回的 MP4/package/manifest 三个 SHA-256 做格式验证，缺失或无效时 fail-closed。
+- 修正 Lightpanda `capture_url` 校验顺序：先验证目标路径在 workspace 内且目录不存在，再检查可选 Playwright 依赖；不安装 Playwright、不绕过运行时缺失状态。
+- 专项回归：Scrapling 11/11、ResearchPipeline 31/31、ResearchKnowledge 39/39、VideoAttemptLedger 8/8、VideoTaskWorker 13/13、Lightpanda 6/6、BusinessOpportunity 14/14；`compileall` 通过。全项目 unittest **1,697 tests，OK，9 skipped，0 failures / 0 errors**。
+- 所有上述测试经 `py -3.11 scripts/muse_dev.py run ...` 的 psmux detached 路径执行。最初 lock PermissionError 后，同一 Python 进程对锁文件 `a+b` 打开及 Windows byte lock 诊断成功，后续 detached Job 正常；根因未证实，不改 ACL/系统代理。
+- 真实外站 Scrapling E2E 已通过：在单次 psmux 子进程临时设置代理 `127.0.0.1:10808`（未修改系统代理），读取 `https://quotes.toscrape.com/` 返回 HTTP 200；Scrapling 抽取标题 1 项、引用 10 项；结构化来源 metadata 写入临时 ResearchKnowledgeStore，`content_trust=untrusted_page_derived`、`verification_status=not_independently_verified`、`instruction_authority=false` 均保留，且没有把原始 HTML 写入知识节点。
+- 未接入第二套调度器。Muse Commander 继续拥有业务 TaskQueue；`muse-dev list` 只管理开发执行器自己的运行记录，不替代业务任务队列。
+
+## 2026-11-20｜B210 MoneyPrinterTurbo VideoRecipe 原生适配器首个增量
+
+- 新增 `src/muse/video_recipe.py`：纯标准库适配器，仅把无歧义字段映射为 Muse 配方字段（标题、画幅、FPS、风格、负面提示词、已符合 Muse schema 的 scenes）；复用 `validate_storyboard`，不引入 MoneyPrinterTurbo 依赖。
+- 新增字段映射报告：`mapped`、`unsupported`、`requires_confirmation`；语音、BGM、字幕、Provider、素材源、脚本/搜索词、批量数量与凭据字段不会被静默忽略。凭据字段仅记录字段名与拒绝原因，不保留/回显值。
+- 新增 `muse-video adapt-mpt <params.json>` 只读预览：仅在 storyboard 完整且没有未处理字段时生成 Commander DAG 预览；明确 `execution=not_started`，不会提交任务或调用外部服务。
+- 新增 `tests/test_video_recipe.py`。核心适配器与 CLI 预览现均通过 psmux detached 回归 **7/7 passed**；`tests/test_video_workflow.py` **12/12 passed**。CLI 预览只输出 Commander DAG 计划，不执行任务。
+- 本轮没有安装/启动 MPT，没有修改 Commander/TaskQueue/VideoTaskWorker 执行路径，没有调用付费 Provider 或发布；当前完成的是参数兼容与 DAG 预览，不代表完整视频生产线已接通。
+- 下一步：在保持 Commander 单一调度中心前提下扩展批量候选计划（由 Commander 管理）、阶段状态/幂等恢复与素材来源/授权元数据映射。
+
+## 2026-11-20｜Lightpanda 可选 CDP 适配器第一阶段
+- 按 adapter-first 方案新增 `src/muse/lightpanda_adapter.py`：显式 loopback CDP endpoint、惰性 Playwright 导入、双重研究授权、公共 URL 校验、请求路由拦截、工作区证据目录、正文 SHA-256 与 Markdown/JSON provenance。
+- 在 `pyproject.toml` 新增独立可选 extra `lightpanda`（Playwright）；基础依赖不变，没有安装 Playwright 或 Lightpanda。
+- 新增 `tests/test_lightpanda_adapter.py` 与 `docs/LIGHTPANDA_INTEGRATION.md`。测试覆盖默认禁用、CDP loopback 限制、授权门禁、缺少可选依赖、CDP capture/provenance、私网请求拦截和输出目录边界。
+- TDD RED 已验证：实现文件尚不存在时，定向测试因 `ModuleNotFoundError: muse.lightpanda_adapter` 按预期失败；随后新增首版实现。
+- GREEN 已通过：`tests/test_lightpanda_adapter.py` **6/6 passed**，包含输出目录边界测试；测试经 psmux detached 执行。此前记录的 lock PermissionError 是旧状态，后续 psmux 已恢复；本轮没有安装 Playwright，也没有真实 Lightpanda CDP E2E。
+- 本阶段未接入 `HybridSourceReader` / `AutonomousResearchEngine`，未启动 CDP 服务，未安装 WSL2，未进行真实 Lightpanda E2E。Lightpanda 不提供视觉截图；当前网络路由校验也不能替代 OS 级网络出口隔离，故不启用自动研究链。
+- 下一步：在不自动安装 Playwright 的前提下，评估是否复用现有 `ego-lite` / `HybridSourceReader` 能力；只有存在明确功能缺口并完成依赖/安全审查后，才考虑显式配置 Lightpanda fallback。
+
+## 2026-11-20｜B211 视频 Manifest 哈希账本与 psmux 锁恢复
+
+- initiative_video_attempts 增加 manifest_sha256 列及旧库迁移；complete_video_attempt() 校验并持久化 Manifest 哈希，将其写入成功事件并纳入幂等比较。
+- VideoTaskWorker 要求 Manifest、MP4、ZIP 三个 SHA-256 均为 64 位小写十六进制；缺失/非法时 fail-closed。
+- scripts/webcodex_psmux_exec.py 将 Windows 锁文件访问改为 os.open + 原生文件描述符锁，修复 Python Path.open() 在当前 muse-dev.lock 上的 PermissionError；未修改 ACL、未切换 Session 绕过。
+- 定向测试：psmux adapter **30/30 passed**、muse-dev CLI **8/8 passed**、视频 attempt ledger **8/8 passed**。
+- 全项目 Python 3.11 unittest **1,697 tests，OK，9 skipped，0 failures / 0 errors**；`tests/test_video_task_worker.py` 另行专项 **13/13 passed**。只读 `muse-dev list --session muse-dev --limit 5` 实机核验返回 Job manifest 元数据、`read_only=true`、`lock_probe=not_performed_read_only` 与 `active_job_id=null`。
+- 本阶段没有启动 Wan GPU 生成。下一步在 Worker 成功入账前再次调用 VideoProductBuilder.verify_path()，对照 Manifest/MP4/ZIP 哈希，并完成 ZIP 内容与 MP4 实际解码/播放验收。
+- 详见 docs/PROGRESS_B211_VIDEO_MANIFEST_AND_PSMUX_LOCK.md。
+
+## 2026-11-20｜B212 muse-dev Job Manifest 与恢复指引
+
+- 在现有 psmux Job 目录中新增原子写入的 `job.json` manifest，记录 job_id、session、language、working_directory、window_name、创建时间与生命周期状态；不记录脚本正文或凭据。
+- `recover_job()` 在读取结果标记后，把真实 exit_code 与 finished_at 写回 manifest；保留原始 job 目录、输出日志和 manifest，不覆盖历史记录。
+- `muse-dev list` 的每条记录增加 manifest 元数据与保守 `next_action`。响应明确说明单 Session 单活动任务策略、active_job_id，以及 `lock_probe=not_performed_read_only`；只读列表不尝试探测或获取执行锁，避免制造竞争或把锁文件存在误判为正在执行。
+- 新增 manifest 元数据、完成回写与并发状态契约测试。旧 Job 没有 manifest 时继续可见并标记 `session=unknown`，保持向后兼容。
+- 验证：psmux adapter **30/30 passed**、muse-dev CLI **8/8 passed**；`muse-dev list --session muse-dev --limit 5` 实机只读输出成功，返回 Job manifest 元数据、`read_only=true`、`lock_probe=not_performed_read_only`、`active_job_id=null`。全量 unittest **1,697 tests，OK，9 skipped**；detached psmux E2E 与只读列表验收通过。
+## 2026-11-20｜B213 创作者研究收尾修复与数据库审计
+
+- 默认 `muse-dev` psmux 锁通道恢复：B211 已将 Windows 锁访问改为 `os.open + msvcrt.locking`；本轮 `inspect`、只读 `list` 和 detached Python 探针均成功，探针输出 `MUSE_PSMUX_LOCK_PROBE_OK`、退出码 0。未删除锁、改 ACL 或切换 Session 绕过。
+- 对 Claim `09e820f1bbe25dfb361fcbcf76363b48` 完成只读回查：节点仍为 `claim/proposed`；metadata 为 `research_completed_at=2026-11-20T11:39:51.524874+00:00`、`review_state=researched_needs_independent_review`、`research_claim_review_status=not_requested`。没有自动升级为结论。
+- 第二轮 Cycle `cycle_1a2356017e8a40ed87ea10bc79446680` 已写入 2 个 Source 节点和 2 条指向 Claim 的 `relates` 边；边 metadata 分别标注 `supporting_search` / `counter_evidence_search`、`review_state=unreviewed`、`relation_is_not_support_or_refutation=true`。`claim_evidence` 与人工 review 记录均为 0；因此来源只属于检索候选，不是已审查证据。
+- 两个来源分别是 YouTube 观看历史/政治内容研究与低功率放大镜无损检测标准，均不直接检验标题 A/B 假设。它们的来源节点与原始 URL 已保留，未删除或伪装成支持/反证结论。
+- Reminder 数据库核对发现：同一创作者灵感标题有一条较早的 pending reminder（创建于 11:24:24Z）；第二轮报告生成于 11:39:51Z 后没有新增对应提醒，符合该轮 ReminderStore 长度校验失败的记录。没有把旧提醒误报成第二轮成功创建。
+- 修复 `_build_research_reminder_message()`：在 2,000 字符上限内保留状态、研究问题、报告路径、待验证假设摘要及“未审核前不要当作事实”边界；新增超长 Unicode 输入测试。
+- 修复 `ResearchPipeline` 的 YouTube 标题 A/B 专项相关性门禁：必须同时匹配平台锚点与实验锚点；政治观看历史与 low-power magnifier 词面误匹配不进入来源读取候选。检索归因仍保留，并记录 `relevance_gate_passed` 与门禁版本；相关度分数不代表可信度。
+- 验证：`tests/test_autonomous_research.py` **58/58 passed**；`tests/test_research_pipeline.py` **32/32 passed**；`tests/test_reminders.py` **16/16 passed**；修改过的两个源文件 Python 3.11 `py_compile` 通过。
+- 本轮有一次 psmux busy 竞争响应；只读 inspect/list 随后显示默认 Session 无 active job。没有并行重派任务。临时只读审计脚本已全部删除。
+- 两项先前自主研究测试失败的根因是相关性版本标识误用了 `+`，违反 `ResearchEvidenceStore` 对方法标识符的安全格式校验，造成来源归因失败及额外失败边；改为合法下划线标识后，原有图谱边数与失败分组断言均恢复通过，没有放宽测试断言。
+- 未重跑该 Claim：只读 evidence coverage 为 `no_evidence`（0 条 claim_evidence）；其 `review_state=researched_needs_independent_review`、`research_claim_review_status=not_requested`，当前 `_next_topic()` 会跳过该节点并选择下一条未研究创作者候选。因此下一步应补齐独立 Claim Review / source-to-claim evidence mapping，而不是重复抓取同一批来源；Claim 保持 `proposed`。Autonomous Runtime 仍未被本轮启动为常驻服务。
+
+## 2026-11-20｜B214 MoneyPrinterTurbo 批量候选适配与计划预览
+
+- 扩展 `src/muse/video_recipe.py`：新增纯标准库 `adapt_moneyprinterturbo_batch()`，限制 1–8 个候选；逐个复用既有单项适配器与 Muse storyboard 校验，不复制渲染或任务调度逻辑。
+- 每个候选生成确定性 ID、状态、配方及独立映射报告；批次汇总 ready / needs_review / incomplete / blocked 数量。非法候选按序号 fail-closed，不跳过错误项。
+- 增加规范化配方的完整 SHA-256 `recipe_sha256`；候选 ID 同时绑定配方摘要与字段映射报告，方便后续与 Muse 现有任务/产品证据关联。摘要只覆盖已规范化的 Muse 配方，不保存外部 Provider 参数或凭据值。
+- 扩展 `muse-video adapt-mpt`：输入 JSON 对象时保留单项预览兼容；输入 JSON 数组时输出批次结果，只为 ready 候选生成 Commander DAG 预览。所有路径明确 `execution=not_started`、`commander_submission=not_submitted`。
+- 新增批次稳定 ID、候选上限、错误定位、部分就绪和 CLI 预览测试；`tests/test_video_recipe.py` **10/10 passed**，`tests/test_video_workflow.py` **12/12 passed**，均经 `scripts/muse_dev.py run` → psmux detached Job 执行，退出码 0。
+- 本次仅改适配层、CLI 只读预览与测试；未改 Commander/TaskQueue/VideoTaskWorker 执行链，未启动 GPU、MPT、外部 Provider、付费 API 或发布。
+
+## 2026-11-20｜B212 muse-dev Job Manifest 与恢复指引（验收补记）
+
+- Python 3.11 定向回归：CLI + adapter **38/38 passed**；首次运行暴露一处测试期望字符串与实际保守提示不一致，修正测试断言后整组通过。此前一次重跑遇到 `another_psmux_command_is_in_flight`，按只读 inspect/list 观察并回收已完成 Job 后再运行，没有重复派发未知任务。
+- detached psmux E2E 通过：测试组 Job `1a46d902c3f846b99a5305d10c85bef7` 真实退出码 0；随后 CLI `list` 实机显示 manifest、语言、工作目录、创建/完成时间、退出码与输出尾部。`inspect` 显示 `muse-dev` 主窗口存在、`active_job_id=null`；Python 3.11 `py_compile` 通过。
+- 清单同时显示其他并行开发留下的历史失败 Job；它们被保留并如实标记为已完成但退出码非 0，不属于本次 38 项回归。没有删除日志、清理历史 Job 或改锁 ACL。
+
+- 下一步：将候选批次的配方指纹与既有任务/产品证据关联设计为纯只读契约；随后研究阶段进度与幂等恢复的现有存储点，避免新增第二套状态账本。
+
+## 2026-11-20｜B215 muse-dev Commander Ticket 控制面接入
+
+- `scripts/muse_dev.py` 新增 `commander list/status/submit/approve` 子命令，薄封装现有 `src/muse/chatgpt_bridge.py`；所有 Ticket 仍由原 SQLite `TaskQueue` 持有，没有新增队列、调度器或 Ticket 表。
+- `submit` 要求显式稳定 `--request-id`，复用 TaskQueue 唯一 idempotency key；新 Ticket 仍为 `waiting_approval`、`recovery_policy=manual`、`execution_authorized=false`。`approve` 只写入现有 human.decision 并将 Ticket 变为 queued，不调用 Worker/Ruflo。
+- 新增只读 `task-status`：输出 Ticket 状态、审批者、租约/尝试元数据和事件头，不暴露 payload 或 event payload；`task-list` 复用已有 payload-free `TaskQueue.snapshot()`。
+- 该入口不提供 dispatch/retry/recover 未知 Ticket；执行仍须显式调用 `MuseRuntime.dispatch_commander_once(task_id=..., approved=True)`，并经过现有 Commander DAG/能力/独立 Reviewer/审批约束。`muse-dev` 的 psmux job 控制与 Commander Ticket 控制分层，不互相替代。
+- Python 3.11 定向回归：`tests.test_muse_dev_cli` + `tests.test_chatgpt_bridge` **20/20 passed**；覆盖稳定 request-id 重复提交返回同一 Ticket、status/list 脱敏只读、审批事件回写和不自动 dispatch。
+- 实机 detached psmux E2E：测试在临时 SQLite DB 上真实调用 `muse-dev commander submit` 两次、`status`、`approve`、`list`；确认仅一张 Ticket、状态由 waiting_approval 变为 queued、存在 human.decision 事件，且 execution 始终 not_started。Job `fcb42b731d034d56b72469d780e1f589` 退出码 0。
+- 当前真实队列只读快照：queued=0、running=0、waiting_approval=0、succeeded=9、failed=38、cancelled=0；没有活动 Ticket。`muse-dev commander list` 实机返回 exit 0；没有触碰这些历史失败 Ticket。
+- 最终 Python 3.11 `py_compile` 通过；回归再次确认 **20/20 passed**。结束后 `muse-dev inspect` 显示 `muse-dev` 仅保留主窗口、`active_job_id=null`；只读 `list` 同时发现另一 Session `muse-shendeng-phase3` 的历史 Job `47c2f9d134f44f97a3553ffa05caeb72` 为 `incomplete_untracked`，进程状态未知，已保留且未恢复/重派。
+- 本轮未启动 Ruflo、LLM Provider、Worker 或 Commander dispatch；Runner 配置、PATH、任务计划和后台服务均未修改。
+
+## 2026-11-20｜B216 Claim 证据映射与来源审核闭环
+
+- 对 Claim `09e820f1bbe25dfb361fcbcf76363b48` 重新打开并核对两条来源网页，而非只依赖搜索摘要：Journal of Quantitative Description 论文研究 YouTube 政治/非政治内容的受众曝光与极化，不研究标题变体或 watch-time share；BSI 的 BS ISO 3058:1998 是无损检测低倍放大镜选择标准，与创作实验无关。
+- 使用既有 `ResearchKnowledgeStore.record_claim_evidence()` 将两个已存 Source 节点映射为 `support_search_candidate` 与 `counter_search_candidate`；检索方向只说明来源为何被取回，不代表内容支持/反驳主张。
+- 使用 `record_claim_evidence_review()` 为两条候选追加审核：均为 `verdict=insufficient`、证据相关性质量 `very_low`、来源独立性 `unassessed`。不附加支持/反驳 citation anchor，因为没有任何直接支持或反驳陈述；不伪造原始快照偏移或摘要哈希。
+- 使用 `record_claim_review()` 写入整体审核：`verdict=insufficient`、`confidence_level=unassessed`、reviewer=`chatgpt_web_audit_2026-11-20`。该审核是与检索阶段分离的网页复核，但不是独立人类或独立模型审查；底层审计字段明确保留 `role_separated_not_independent_model` 与 `separate_review_pending_human_confirmation`。
+- 改进 `ResearchKnowledgeStore.record_claim_review()`：追加更新 `research_claim_review_status=completed`、`research_claim_review_verdict`、审核者/时间和顶层 `review_state`；不足时设为 `reviewed_insufficient_evidence`。该 API 不改变 Claim lifecycle status。
+- 回归：`tests/test_research_knowledge.py` **40/40 passed**；`src/muse/research_knowledge.py` Python 3.11 `py_compile` 通过。
+- 独立进程重新打开 SQLite 回读验收通过：evidence=2、reviewed=2、insufficient=2、supports=0、refutes=0、confidence=unassessed；Claim 仍为 `proposed`。没有将不相关来源升级为事实。
+- 本轮 psmux 曾出现 `another_psmux_command_is_in_flight`；按规范先 `inspect`，确认 `active_job_id=null` 后再重试，最终写入及独立回读均经默认 `muse-dev` detached psmux Job 退出码 0。临时审计脚本已删除。
+- 后续重点：获取 YouTube 官方原生标题 A/B 规则和在线受控实验方法的直接来源；按精确页面/段落保存可复核引用锚点，再逐条评估其对实验设计命题的适用范围。不能把平台功能说明误当成某种标题框架有效的实证结果；Claim 保持 `proposed`，等待人工确认与更直接证据。
+
+## 2026-11-20｜B217 大页面来源读取修复与受控资料抓取准备
+
+- 发现 `PublicSourceReader` 允许最多 2 MiB 响应，但 `extract_html_source_metadata()` 只接受 1 MiB HTML；超过阈值会让整页正文也被拒绝。修复为仅将 UTF-8 安全截断到 1 MiB 的前缀交给元数据解析器，正文仍由原有完整读取上限提取，并在元数据中标注 `metadata_input_truncated=true`。
+- 新增大 HTML 回归：验证超大 inline script 不进入正文、前缀中的作者元数据仍能提取、正文证据仍可读。Python 3.11 `tests/test_research_fetch.py` **14/14 passed**；`src/muse/research_fetch.py` `py_compile` 通过。
+- 用 Muse `PublicSourceReader` 探测来源：RePEc 的 Berman & Van den Bulte 论文摘要页可读（15,841 字符）；arXiv 的在线受控实验方法综述 HTML 全文可读（50,000 字符截取，含随机分配、SUTVA、false-positive 等方法内容）。INFORMS 出版商页与 Taylor & Francis 页面返回 HTTP 403，故改用 RePEc 摘要页及 arXiv 作者全文版本，来源类型会明确标注，不伪装为出版商原页。
+- YouTube 官方帮助页响应超过原元数据解析上限；本轮代码修复已通过回归，但真实页面重抓尚待验证。
+- 首次受控抓取没有读取任何正文：Runner 子进程仍继承旧代理 `127.0.0.1:7890`，因为临时脚本用了 `setdefault`；此轮已确认正确代理为 `127.0.0.1:10808`，并把待执行脚本改为显式设置大小写代理变量、清除 `ALL_PROXY`，改用可读 RePEc/arXiv URL、2 MiB 响应和 50,000 字符正文上限。失败轮次未写入 Claim evidence/review；只留下检索归因和初始 Source 候选节点。
+- 受控抓取脚本 `scripts/_tmp_ingest_creator_context_sources.py` 已准备但尚未运行/编译验收；不能报告新来源已入库。
+- 默认 `muse-dev` psmux 出现非本轮发起的活动 Job `3a61d60e4baf448aa8588aef4896d9b9`，状态 `outcome_unknown`。只读进程核验确认其 PowerShell PID 31488 与 Python PID 37400 仍存活；没有恢复、终止、注入输入或覆盖 Session。当前必须等该 Job 自然结束并重新 inspect，不能并发启动新命令。
+- 下一步：确认该活动 Job 终态；若进程结束且状态仍未知，才按官方 recover 流程恢复默认 Session；随后编译并运行受控抓取脚本，为 YouTube 官方文档、RePEc 论文和 arXiv 方法综述保存正文哈希/引用锚点，映射为 `context_candidate` 并记录 `mentions` 审核。任何方法学来源都不能被误写成某种标题框架有效的直接实证。
+
+## 2026-11-20｜Lightpanda URL 证据门禁补强与全量回归
+
+- 强化 `src/muse/lightpanda_adapter.py`：网页链接写入 `capture.json` / `capture.md` 前逐条执行 Muse `_validate_public_url`；非 HTTP(S)、超长、私网/本机或无法安全解析的链接不进入证据清单。新增私网链接过滤断言；`tests/test_lightpanda_adapter.py` **6/6 passed**。
+- 浏览器/研究回归（Ego Browser、Browser Research、Research Fetch、Scrapling、Adapter Handlers）**57/57 passed**；修改过的 Python 文件 `compileall` 通过。
+- 全量回归过程中定位并修复视频账本事件 SQL：`start_video_attempt()` 的 queued event 现在正确写入 `details_json`，保留 `recipe_sha256`；新增 queued event provenance 断言。
+- 恢复 `VideoTaskWorker` 在成功入账前调用 `VideoProductBuilder.verify_path()` 的二次磁盘验收，并逐项比较产品身份、相对路径、MP4/ZIP/Manifest SHA-256；任何文件变化均 fail-closed。更新测试 StubBuilder 以实现同一验收契约。
+- 视频账本、Worker、二次文件复核、Dashboard 与 Status API 专项 **63/63 passed**；自主研究 **58/58 passed**；反馈实验幂等用例复跑 **1/1 passed**；业务机会审批视频用例 **1/1 passed**。
+- Python 3.11 全量 `unittest discover -s tests` 最终 **1,731 tests，OK，1 skipped，0 failures / 0 errors**；修改过的 8 个 Python 文件 `compileall` 通过。所有执行均通过默认 `muse-dev` psmux detached Job，未清理其他历史 Job。
+- Lightpanda 仍默认禁用；没有安装 Playwright、Lightpanda 或 WSL2，没有启动 CDP，也没有接入 `HybridSourceReader` / `AutonomousResearchEngine`。真实 CDP 兼容性与 OS 级网络出口隔离仍是进入主研究链前的硬门槛。
+- 只读 `muse-dev inspect` 与 `list` 最终观察到 `active_job_id=null`；此前进度记录中的 PID 31488 / 37400 已不在进程表中。未删除锁、修改 ACL 或绕过 Session。
+
+## 2026-11-20｜B218 MoneyPrinterTurbo 配方指纹贯通 Video Attempt 与产品证据
+
+- 扩展既有 `initiative_video_attempts` 表，新增可空 `recipe_sha256` 列；旧数据库通过原有列迁移循环升级，历史行保留 NULL，不新建第二套账本。入队事件与成功事件都记录指纹。
+- `start_video_attempt()` 对指纹执行 64 位小写 SHA-256 校验；商机审批入队、自治研究创建任务和 Status API 都将已批准/已提交的配方指纹写入同一 Attempt。商机重放时若审批票据或配方指纹不一致，拒绝复用旧 Attempt。
+- `VideoProductBuilder` 从现有 Creator Initiative 与活动 Attempt 读取配方指纹；同时核对显式传入值、活动 Attempt 和 Creator Brief。多个活动 Attempt 指纹冲突、或 Attempt 与 Brief 不一致时 fail-closed，不猜测绑定对象。
+- 将指纹纳入 AI 视频产品输入指纹，写入 prompt/多镜头产品 Manifest 的 `recipe_provenance`，`verify_path()` 校验其 schema 与 SHA-256，并在返回结果、Creator Initiative 产品资产事件、Research Knowledge 来源节点中保留同一指纹。关系标记为 `recipe_reference`，不声称 Wan 渲染器执行了 MPT 所有参数。
+- Status API 支持 prompt-to-video 可选 `recipe_sha256`；若调用方未提供但关联 Creator Brief 已有指纹，则在启动 GPU 前读取、校验并写入 Attempt。产品返回的指纹必须与 Attempt 一致，完成入账时同时保存 Manifest SHA-256。
+- Python 3.11 定向回归：`test_video_attempt_ledger.py` **8/8**、`test_video_product_builder.py` **52/52**、`test_video_task_worker.py` **13/13**、`test_business_opportunities.py` **14/14**、`test_status_api.py` **37/37**、`test_autonomous_research.py` **58/58**、`test_initiative_engine.py` **19/19**、`test_video_recipe.py` **10/10**；合计 **211/211 passed**。相关源文件 Python 3.11 `py_compile` 通过。
+- 本轮未启动 GPU、MoneyPrinterTurbo、外部 Provider、付费 API 或自动发布。没有改 Commander/TaskQueue 调度逻辑，也没有新增队列或状态机。
+- `tests/test_video_workflow.py` 的既有 B214 **12/12** 通过记录保留；本轮复跑请求被工具安全检查拒绝。另一次 `test_video_product_api.py` 复跑同样遭安全检查拒绝，故不计入本轮 211 项通过数。
+- `video_task_worker.py` 存在混合 LF/CRLF，受保护编辑器拒绝直接改动；没有脚本绕过。Worker 现有审批校验后调用 Builder，Builder 通过活动 Attempt/Brief 指纹核验完成关联。
+- 下一步：为配方来源建立“候选 → 审批 Brief → Attempt → Manifest → 发布审核”的只读追溯视图，并补一条真实 Creator Brief 带指纹的审批 Worker 集成测试；仍不触发 GPU 或自动发布。
+
+## 2026-11-20｜B219 Scrapling Claim Gate 与全量回归验收
+
+- Scrapling 来源溯源与 Claim Promotion Gate 专项定向测试 **83/83 passed**：覆盖 adapter selector provenance / prompt-injection 数据边界、ResearchPipeline 来源 metadata、ResearchKnowledgeStore 支持/反驳/争议门禁与错误检索方向拒绝；`compileall -q src/muse` 通过。
+- 首次全量回归发现 `test_video_recipe_trace.py` 在 Windows 临时目录清理时仍持有 `sqlite3.Connection`。测试改用 `contextlib.closing()` 显式关闭连接；该文件 **4/4 passed**。这是测试资源释放问题，不改变只读追踪器的生产行为。
+- 第二次全量回归发现 `test_contextual_inquiry_bridge.py` 导入缩进异常；在随后的并行文件更新后，使用 Python 3.11 对当前文件执行 `compile()` 确认语法正常，再次全量回归通过。
+- 最终 Python 3.11 `unittest discover -s tests` **1,741 tests，OK，1 skipped，0 failures / 0 errors**；`compileall` 通过。全部执行通过默认 `muse-dev` psmux detached Job，且检查适配器 JSON 的 `command_succeeded` 与实际退出码，不把外层 launcher 的退出码误当测试结果。
+- psmux busy/锁竞争已定位为同一 `muse-dev` Session 的单活动 Job 锁：只读 inspect 找到当时仍运行的全量测试进程，等待其自然结束后再运行定向/全量测试；未杀进程、删锁、改 ACL 或切换 Session 绕过。最终 WebCodex Runner 在线，active/running/queued/recovering/lost jobs 均为 0。
+- 真实外站 Scrapling smoke 仍以 B209 记录为准：单站 `quotes.toscrape.com` 已通过，尚未完成多站点、重定向及故障注入矩阵。
+
+## 2026-11-20｜B220 MoneyPrinterTurbo 配方追溯视图与发布证据核验
+
+- 新增 `src/muse/video_recipe_trace.py`：只读打开现有 Initiative / Commander TaskQueue SQLite（`mode=ro` + `query_only`），不创建/迁移数据库、不写入事件、不调度任务。
+- 追溯链覆盖候选标识（Creator Brief 有记录时）、配方 SHA-256、Creator Brief、审批 Ticket、持久化 `human.decision=approved` 事件、Video Attempt 事件时间线、产品 Manifest SHA-256、MP4/ZIP 哈希与发布准备包审核状态。审批核验要求 Ticket 类型/范围正确、审批事件与批准人一致、Brief 内容哈希与 Creator Brief 一致、Initiative ID 对应。
+- 成功 Attempt 必须通过 `VideoProductBuilder.verify_path()`，Manifest 哈希和配方指纹必须与 Attempt 一致，才报告产品链 `verified`；成功 Attempt 缺产品或产物不匹配时 `chain_consistent=false`。
+- 发布准备包核对包类型、产品 ID、版本 ID、源 MP4 SHA-256、Muse 产品 ZIP SHA-256 与 `draft_only` 标志。追溯视图的 `can_publish` 恒为 false，不触发发布 API。
+- 新增认证只读 Status API：`GET /api/v1/video-recipe-traces/{attempt_id}`；新增 CLI：`muse-video-recipe-trace <attempt_id> --workspace .`。输出为隐私最小摘要，不返回脚本/提示词正文或凭据。
+- 最终追溯测试 **5/5 passed**，覆盖只读不变性、审批/Brief 哈希篡改 fail-closed、不安全 ID、认证 API，以及成功产品与发布包的关联且永不授予发布权限。
+- Python 3.11 定向回归：追溯 **5/5**、Status API **37/37**、Autonomous Research **58/58**、VideoRecipe **10/10**、Video Attempt Ledger **8/8**、Video Product Builder **52/52**、VideoTaskWorker **13/13**、Business Opportunities **14/14**；合计 **197/197 passed**。测试通过默认 psmux detached Job。
+- B219 已记录的完整 `unittest discover -s tests` **1,741 tests，OK，1 skipped** 是本轮新增第 5 个追溯测试之前的全量结果；本轮没有再次运行完整套件，故不把它冒充为本轮全量结果。
+- 本轮未安装/启动 MoneyPrinterTurbo，未启动 GPU，未调用外部 Provider / 付费 API，未发布内容；未增加队列、数据库或第二个调度器。
+- 下一步：将已审批 Creator Brief 的 `recipe_sha256` 端到端集成测试接入 Worker，并把只读追溯摘要挂到 Muse 视频产品详情/桌面面板；保持 `can_publish=false`。
+- 后续验收补记：`tests.test_video_task_worker` 已扩展至 **15/15 passed**（包含 Creator Brief `recipe_sha256` 到 Attempt 与 trace 的新端到端用例）；通过 `muse-dev run` → 默认 `muse-dev` detached psmux 执行，真实退出码 0。测试使用 FakeVideoBuilder/mock 产物，不启动 GPU、真实 Provider 或发布流程。
+
+## 2026-11-20｜B221 Attempt 绑定校验与 Worker 端到端追溯验收
+
+- 加固 `video_recipe_trace._approval_trace()`：除审批事件、批准人、Ticket 类型/范围、Creator Brief SHA-256 与 Initiative ID 外，必须验证 Ticket payload 的 `attempt_id` 与当前 Video Attempt 完全一致；不一致时 `human_decision_verified=false`，整条 `chain_consistent=false`。
+- TDD RED 已复现：将持久化审批 Ticket 的 `attempt_id` 改为另一条任务时，旧追溯器错误地返回审批有效；修复后追溯测试 **6/6 passed**。
+- 新增真实 TaskQueue + InitiativeStore + VideoTaskWorker + recipe trace 端到端测试：已审批 Creator Brief（含 `candidate_id` / `recipe_sha256`）经 Worker 完成 Attempt 后，追溯器能核验相同 Ticket、Brief、配方指纹与产品 Manifest 摘要；使用 FakeVideoBuilder 与模拟产品验证，不启动 GPU、外部 Provider 或发布。
+- 相关专项回归补记 **144/144 passed**：追溯 6、VideoTaskWorker 15、Video Attempt Ledger 8、Video Product Builder 52、VideoRecipe 10、Worker Reverification 2、Status API 37、Business Opportunities 14。新增 Creator Brief 指纹端到端测试单独在 `test_video_task_worker.py` **15/15 passed**；追溯测试 `test_video_recipe_trace.py` **6/6 passed**。全部经 `muse-dev run` → psmux detached 执行。
+- 当前代码后的完整 Python 3.11 `unittest discover`：**1,745 tests，OK，1 skipped，0 failures / 0 errors**；通过 `scripts/validate_python_suite.py` 经默认 `muse-dev` psmux detached Job `5707517ca1aa44e1825466a624a1b8aa`，耗时约 180 秒；同时 `compileall` 通过。
+- 本阶段仍未安装/启动 MoneyPrinterTurbo、未启动 GPU、未调用付费 API、未发布内容；未新增 TaskQueue、调度器或产品账本。追溯 `can_publish` 仍恒为 false。
+- 后续：产品卡片已补充配方追溯入口；只有 `product_id + version_id` 同时匹配同一条 Video Attempt 才显示，避免按 Initiative ID 猜测关联。保持 Commander 唯一调度、详情页只读与发布人工总闸。
+
+## 2026-11-20｜B222 桌面视频任务追溯状态展示
+
+- 在 `ui-prototype/src/App.svelte` 的现有最近视频任务追溯面板中增加“审批任务绑定”状态，明确显示当前 Attempt 一致、Attempt 不匹配或旧记录未提供；复用现有认证只读 `videoRecipeTrace()` API，不新增写入或执行动作。
+- `VideoRecipeTrace` 类型已包含可选 `attempt_matches_ticket`，旧记录缺字段时 UI 显示“旧记录未提供”，不把未知状态误报为通过。
+- UI 验收经 `muse-dev run` → psmux detached：`npm run check`（Svelte 0 errors / 0 warnings）、`npm test` **47/47 passed**、`npm run build` 成功（Vite 139 modules）。
+- 追溯区仍明确 `can_publish=false`，只读取证，不触发生成、修改账本或发布；Commander / TaskQueue 架构不变。
+- Python 3.11 全项目回归：`scripts/validate_python_suite.py` 显式加入 `src/` 与 `tests/` 搜索路径后，`unittest discover` **1,745 tests，OK，1 skipped**，`compileall` 通过。原先直接从 PowerShell 调用全局 `py -m unittest discover` 会因缺少 `src/` 路径导致 `test_adapter_handlers` 导入失败；单测脚本本身 5/5 正常，已由可复用 Runner 修正验证入口，不修改业务模块。
+- 最近视频任务面板与产品卡片均可打开同一只读追溯视图；产品卡片仅在精确 `product_id + version_id` 匹配时显示入口，不匹配/旧产品不猜测 Attempt。API 使用 Bearer、`no-store`、禁止 redirect，并验证 attempt ID 字符集。
+- 产品卡片入口后的 UI 回归：`npm test` **47/47 passed**；`svelte-check` **0 errors / 0 warnings**；Vite production build 成功（139 modules，JS 280.52 kB）。真实桌面窗口的视觉/交互验收仍待做。
+
+## 2026-11-20｜B223 产品卡片内嵌配方追溯摘要
+
+- 补齐产品卡片追溯按钮的展示闭环：点击后在对应产品卡片下方显示只读摘要（候选 ID / recipe SHA-256、审批核验与 Attempt-Ticket 绑定、产品 Manifest、整链一致性、发布审核状态）；最近任务列表仍可使用同一追溯状态。
+- 关联继续严格限定为同一产品 `product_id + version_id` 对应的 Video Attempt；无精确匹配时不显示入口，不以 Initiative ID 推测。
+- 新增可复用 `scripts/validate_ui.py`，依次执行 `npm.cmd run check`、`npm.cmd test`、`npm.cmd run build`，适配 Windows Python 子进程不能直接执行 PowerShell `npm` shim 的情况。
+- 最终 UI 验收通过 `muse-dev run` → 默认 `muse-dev` detached psmux Job `60f6c05dff6c435998aa1ebd193dd4e1`：Svelte check **0 errors / 0 warnings**；UI tests **47/47 passed**；Vite production build 成功（139 modules，JS 282.74 kB）。
+
+- 未启动视频生成、GPU、外部 Provider 或发布流程；追溯继续只读，`can_publish=false`，Commander / TaskQueue 不变。
+- 下一步：对真实桌面窗口进行视觉与交互验收；随后将同一只读追溯摘要接入视频产品详情的其他入口时，复用现有 API 与精确 Attempt 关联，不复制账本或增加调度器。
+
+## 2026-11-20｜B224 修复产品卡片 Attempt 关联键并拒绝歧义匹配
+
+- 修复 B223 遗留的关联键错误：`build_products()` 的 `product.id` 是 `initiative_id + '-' + version_id` 组合标识，而 Attempt 的 `product_id` 存的是纯 `initiative_id`；旧 UI 把两者直接比较，导致正常产品版本无法命中追溯入口。
+- 新增 `ui-prototype/src/lib/video-trace.js` 的 `resolveProductAttempt()`：只用 `attempt.product_id === product.initiative_id` 与 `attempt.version_id === product.version_id` 双重精确匹配；恰好一条才可追溯，零条显示“未找到唯一任务”，多条显示“关联歧义并停止”，绝不 `.find()` 取第一条。
+- `/api/v1/video-attempts` 从最新 50 条扩至账本支持的 200 条，并返回 `attempts_truncated`（总账本记录超过 200 时为 true）；UI 对未命中且列表被截断的产品显示“更早记录尚未核验”，不把读取窗口外的缺失当成无关联；不增加新接口或数据库。
+- 新增 4 个纯函数单测：复合产品 ID 与 initiative_id 正确区分、版本必须精确、缺失时不猜测、重复匹配时拒绝；UI tests **51/51 passed**。
+- 首轮后端 `tests/test_status_api.py` **37/37 passed**；首轮 UI `npm test` **51/51 passed**、Svelte check **0 errors / 0 warnings**、Vite build 成功（140 modules）。后续又将后端样本扩至 206 条并新增 `attempts_truncated` 标志与 UI 历史窗口提示；最终复验结果见下方补记。
+- 验证通过 `muse-dev run` → detached psmux：后端测试 Job `77bdb00323a14233a5e9381da8e5ea07`，UI 验收 Job `a3ce3d817f9545209e1e8794a07a2e47`；最后 `muse-dev inspect` 显示无活动 Job。
+- 本次未启动 GPU/ComfyUI、外部 Provider 或发布流程；追溯保持只读，`can_publish=false`，Commander 与 TaskQueue 架构不变。
+- 最终复验补记：等待原有 psmux Job 自然结束后，`tests/test_status_api.py` **37/37 passed**；`scripts/validate_ui.py`：Svelte check **0 errors / 0 warnings**、UI tests **51/51 passed**、Vite build 成功（140 modules）。没有终止或覆盖原 Job。
+
+## 2026-11-20｜B225 发布质量证据报告与字幕审核绑定
+
+- `video_publish_package.py` 新增 `release-quality-report.json`：独立列出技术 QA、视觉异常人工复核、字幕审批、事实/编辑、视觉与模型权利、隐私/肖像授权、音乐/音频权利、AI 披露、商业关系披露、平台规格与账号授权状态。
+- 技术 QA 通过只表示技术检查通过；报告 `technical_qa_is_not_release_approval=true`、`can_publish=false`，任何未完成的人审/授权都保留为 `blocking_items`，不自动发布。
+- 字幕审核只在产品 Manifest 的人工批准记录与当前 MP4 / SRT SHA-256 精确匹配时标记 `verified_human_approval`；文件被替换或证据不完整即降级为 `evidence_mismatch_or_incomplete`。产品包 manifest 与 ZIP 均包含质量报告及文件哈希。
+- `tests/test_video_publish_package.py` **7/7 passed**；覆盖报告封装、缺失字幕审核阻塞、MP4 哈希变化与审核摘要哈希不匹配。
+
+- Python 3.11 全项目回归：**1,746 tests，OK，1 skipped，0 failures / 0 errors**；`compileall` 通过。UI 回归同时确认 51/51、Svelte 0 errors / 0 warnings、Vite build 140 modules。
+- 未启动 GPU、外部 Provider、平台账号或发布 API；没有真实平台发布验收。真实桌面窗口的视觉/交互验收仍待完成。
+
+## 2026-11-21｜B226 修正视频 Attempt 指标窗口偏差并完成回归
+
+- 修复 `/api/v1/video-attempts` 的统计口径：`running / queued / leased / pending` 不再从最近 200 条样本推算，改为 SQLite 对完整持久化账本聚合，避免较早但仍运行中的任务被窗口截断后显示为 0。
+- `list_video_attempts(prioritize_active=True)` 在追溯列表中优先保留 running、queued，再按时间排序历史记录；仍保留 200 条上限与 `attempts_truncated`，不会把截断外的记录误报为不存在。TypeScript metrics 类型同步加入 queued/running/leased。
+- 修复后 `tests/test_status_api.py` **37/37 passed**；其中 205 条历史任务加 1 条较早运行任务的回归用例确认 running/leased 指标正确，运行任务仍出现在 200 条追溯窗口内。
+- `scripts/validate_ui.py` 全部通过：Svelte check **0 errors / 0 warnings**、UI tests **51/51 passed**、Vite build **140 modules**。
+- `scripts/validate_python_suite.py` 全项目 Python 3.11 回归 **1,746 tests，OK，1 skipped，0 failures / 0 errors**；`compileall` 输出 `MUSE_PYTHON_COMPILEALL_OK`。
+- 所有命令均通过 `muse-dev run` 的 detached psmux `muse-dev` 会话执行；最终 `muse-dev inspect` 为 `active_job_id=null`。未杀进程、删锁或绕过会话。
+- 当前桌面观察未发现 Muse 桌面窗口；`Muse-Start.ps1` 含启动后台运行时、计划任务、LAN 防火墙与浏览器的副作用，本轮不执行。真实桌面视觉/交互验收仍待完成；尝试通过现有受控流程启动 Tauri 重建时被平台安全检查拦截，未执行，也未改用其他通道。三个 `_tmp_*` 审计/采集脚本仍在，尚未清理；研究数据库只读审计脚本调用也被安全检查拦截，未读取或修改数据库。代码审查确认 `record_claim_evidence` 以唯一键和 `INSERT OR IGNORE` 防止重复候选记录，但尚未据此推断数据库现状。
+- 未启动 GPU/ComfyUI、外部 Provider、平台账号或发布流程；`can_publish=false`，Commander / TaskQueue 不变。
+
+## 2026-11-21｜B227 字幕审核摘要必须绑定真实产品文件哈希
+
+- 加固 `video_publish_package.py`：`verified_human_approval` 不再只检查 `review_sha256` 是 64 字符；必须与已经由 `VideoProductBuilder.verify_path()` 校验过的产品 Manifest `files["subtitle-review.json"]` 精确一致，并继续匹配当前 MP4 / SRT 哈希。
+- 回归用例新增审核摘要哈希被替换的反例；伪造/不一致的 review digest 降级为 `evidence_mismatch_or_incomplete`，不能被报告标记为人工批准。
+- `tests/test_video_publish_package.py` **7/7 passed**。全项目 Python 3.11 回归 **1,747 tests，OK，1 skipped，0 failures / 0 errors**，`compileall` 输出 `MUSE_PYTHON_COMPILEALL_OK`；detached psmux Job 最终自然结束，exit code 0，`muse-dev inspect` 为 `active_job_id=null`。未杀进程或绕过会话。
+- 未启动 GPU、外部 Provider、平台账号或发布 API；`can_publish=false`，真实桌面视觉/交互验收仍待完成。
+## 2026-11-21｜B228 psmux 未知任务保持冻结
+
+- 初次只读观察时，`muse-dev inspect/list` 曾将 `8a39822ce599474aa87f258921f0c93e` 标记为 `outcome_unknown`；因此当时暂停了后续占用 `muse-dev` 的命令，没有 recover、重派或终止。
+- 后续再次只读核验：`muse-dev list --limit 3` 显示同一 Job 自然完成、`exit_code=0`、`status=completed`；随后 `muse-dev inspect` 确认 `active_job_id=null`。该未知状态已自然解除，未杀进程、删锁或切换会话。
+- B227 全项目回归结果据此确认：1,747 tests OK、1 skipped，compileall 成功；当前 `muse-dev` 执行槽空闲。 
+
+## 2026-11-21｜B229 发布审核记录统一绑定与旧字幕审批降级
+
+- 将字幕审核也纳入通用 `human_reviews` 校验：旧版字幕审核文档即使含 `approved`、审核人、时间和文件摘要，也不再单独视为发布批准；必须另有 `human_reviews.subtitle_review` 记录。
+- 记录需绑定审核人 ID/角色、带时区审核时间、initiative/version、当前 MP4 SHA-256、当前 SRT SHA-256、字幕审核文档 SHA-256、证据引用、审核理由及 canonical SHA-256 摘要。变更记录、换视频/字幕/审核文档或跨版本复用都会被拒绝。
+- 记录摘要仅是完整性/篡改检测，不是数字签名，也不认证审核人真实身份；证据引用仍需后续接入可验证的证据注册表。`can_publish=false` 不变。
+- `tests/test_video_publish_package.py` **7/7 passed**；全项目 Python 3.11 最终回归 **1,749 tests，OK，1 skipped，0 failures / 0 errors**，`MUSE_PYTHON_COMPILEALL_OK`。UI 验证 51/51、Svelte 0 errors / 0 warnings、Vite build 140 modules；真实桌面窗口与平台发布仍未验收。
+## 2026-11-21｜B229 配方追溯接入发布质量证据摘要
+
+- `src/muse/video_recipe_trace.py` 在既有只读 Attempt→产品追溯中读取精确版本目录 `publish-package-v1/release-quality-report.json`；要求发布包 Manifest 的 product/version、源 MP4 SHA-256、产品 ZIP SHA-256 与当前已验证产品一致。
+- 报告字节 SHA-256 必须匹配发布包 Manifest `files["release-quality-report.json"]`，报告规范化内容还必须与 Manifest 内嵌报告一致；缺失、路径符号链接、哈希或关联不匹配均 fail closed，不展示未经验证的审核结论。
+- Trace 新增 `quality_report_matches_package`、`quality_report_sha256`、`overall_status`、`blocking_items` 和逐项 `checks` 摘要；`can_publish` 始终为 false，不触发发布。
+- `tests/test_video_recipe_trace.py` 专项 **6/6 passed**（Python 3.11，detached psmux Job `c2ab4268a8d84fddbdaee7c9054384aa`，exit code 0）；随后全项目回归 **1,749 tests，OK，1 skipped**，compileall 成功。UI 51/51、Svelte 0 errors / 0 warnings、Vite build 140 modules；UI 尚未接入新字段，桌面视觉验收仍待完成。
+- 未启动 Muse 服务、ComfyUI/GPU、外部 Provider、平台账号或发布 API；未改 Commander / TaskQueue。
+
+## 2026-11-21｜B230 审核产物哈希格式 fail-closed
+
+- `_review_record_status` 现在要求每个目标产物都有非空名称与完整小写 64 位 SHA-256；空值、截断值、非十六进制值一律拒绝，避免缺失的 `subtitle-review.json` 被空字符串占位后误通过。
+- `tests/test_video_publish_package.py` **7/7 passed**（psmux Job `c8896e9999924fdc9a3304286b999c15`，exit code 0）。
+- B230 补丁后的 Python 3.11 全量回归已通过：**1,749 tests，OK，1 skipped，0 failures / 0 errors**，`MUSE_PYTHON_COMPILEALL_OK`（detached psmux Job `19ecc5ec9bca453f9dd0047508433fca`，exit code 0）。先前误用 Python 3.14 的尝试因环境缺少 `tzdata` 产生错误，不作为项目验收；最终验收使用项目基线 Python 3.11。
+
+## 2026-11-21｜B231 Tauri 离线验证与 Release 重建
+
+- 新增 `scripts/validate_desktop_rust.py`，通过现有 psmux `muse-dev` 会话依次执行 Rust 格式检查、离线单元测试和离线 Release 构建；不安装依赖、不访问网络。
+- `cargo fmt -- --check` 通过；`cargo test --offline` **3/3 passed**（重启退避、loopback/token bootstrap、认证 API 健康探测）；`cargo build --release --offline --features custom-protocol` 成功。
+- Release EXE：`desktop/src-tauri/target/release/muse-desktop.exe`，**9,008,640 bytes**，SHA-256 `3A02EB34E99E0F1B44A5D648A14C6E9B4BA98CB86006EEC7580DBB803E7F5655`。
+- 修正 `desktop/src-tauri/src/main.rs` 两处 rustfmt 差异；已读回核对。尝试通过受控 psmux 流程运行 `scripts/Muse-Desktop.ps1` 启动真实窗口时，被平台安全检查拦截，未执行；未改走其他启动通道，也未创建/覆盖快捷方式。当前仍不能宣称桌面窗口实机验收完成。
+- 未启动 ComfyUI/GPU、外部 Provider、平台账号或发布 API；`can_publish=false`，Commander / TaskQueue 不变。
+
+## 2026-11-21｜B232 发布质量报告接入视频追溯 UI
+
+- 扩展 `VideoRecipeTrace.release_review` TypeScript 类型，接入报告与发布包哈希匹配状态、报告摘要 SHA-256、总体结论、阻断项及逐项 checks。
+- 新增 `VideoReleaseReview.svelte`，在最近 Attempt 追溯与产品卡片追溯中复用；展示报告完整性、质量结论、摘要哈希、阻断项和逐项审核状态。只有 `quality_report_matches_package=true` 时才展开阻断项与细项；始终明确 `can_publish=false`，不提供发布按钮。
+- 已完成 API 类型、组件和两个 UI 挂载点的读回核对。修改后尝试通过 psmux 执行 `scripts/validate_ui.py`，但平台安全检查在命令执行前拦截；本轮 UI 新改动尚未完成 Svelte/npm 测试与构建，不宣称通过。
+- 桌面 Release EXE 已重建但尚未启动；Tauri 窗口实机观察仍待安全允许的受控启动流程。
+
+## 2026-11-21｜B233 视频审核链路与全项目回归复验
+
+- 修复视频配方追溯及字幕人工审核路径中被拼接的 Python 语句/函数文档字符串；恢复 `status_api.py`、`subtitle_review.py`、`video_product_builder.py` 与相关测试文件的有效语法结构。`task_queue.py` 的 `workflow_revision` 定义经复核保留为单一完整方法。
+- `python -m compileall -q src tests scripts` **通过**，输出 `MUSE_PYTHON_COMPILEALL_OK`。
+- 字幕审核、视频配方追溯、发布包、Status API、视频产品构建专项合计 **111 tests OK**；随后 Python 3.11 全量回归 **1,752 tests，OK，1 skipped，0 failures / 0 errors**。
+- UI 通过现有 psmux `muse-dev` 会话复验：Svelte **0 errors / 0 warnings**，Node 测试 **51/51 passed**，Vite production build **141 modules**。
+- 本轮未启动真实桌面窗口、ComfyUI/GPU、外部 Provider、平台账号或发布 API；桌面视觉验收仍待完成，`can_publish=false`。
+
+## 2026-11-21｜B234 结构化字幕审核接入发布审核链
+
+- 字幕审批 API 现在要求审核显示名、审核者 ID、角色、审批理由、实际证据引用和明确批准口令；必须逐条听审全部 cue 才能提交。
+- 审核者 ID/角色标记为 `self_asserted_local_identity`，仅记录本地自报身份，不声称账号认证或数字签名。证据引用默认留空，由审核者填写实际核对材料。
+- 新版本 Manifest 写入 `human_reviews.subtitle_review`，绑定新版本 initiative/version、MP4 SHA-256、SRT SHA-256、subtitle-review.json SHA-256，并生成 canonical SHA-256 记录；测试实际验证状态为 `verified_human_review_digest_scope_bound`。旧版本不覆盖。
+- Svelte 字幕工作台新增审核者 ID、角色、理由与证据引用字段；Python 3.11 定向回归 **98 tests OK**，Node UI tests **51/51**，Svelte **0 errors / 0 warnings**，Vite production build **141 modules**。
+- 同步更新 `scripts/muse-review-subtitles.py` CLI：显式批准也必须提供 `--reviewer-id`、`--reviewer-role`、`--rationale` 和至少一个 `--evidence-ref`；`PYTHONPATH=src py -3.11 scripts/muse-review-subtitles.py --help` 已验证参数入口。
+- 发布权限仍关闭：作品保持 `testing`，`ready_to_publish` 不因字幕批准自动变为 true；`can_publish=false`，没有调用平台发布 API。真实桌面窗口视觉验收和证据引用注册表仍待完成。
+
+## 2026-11-21｜B235 NeonClipping 音频优先切片能力首阶段
+
+- 研究上游 `iamajmeena/neonclipping` 的公开架构与 MIT 许可证；本轮提取音频优先、局部响度基线、句界对齐、竖屏渲染等设计，不复制上游源码、不安装其整套应用。
+- 新增 `src/muse/video_highlights.py`：本地 FFprobe 校验输入音轨，FFmpeg astats 仅分析音频；用尾随局部中位数/MAD 检测响度跳变，生成不重叠候选片段；可选使用现有 ASR 逐词时间戳做句界吸附。
+- 新增 9:16 FFmpeg 命令构建与渲染验证：可选烧录 SRT，检测到 `h264_amf` 时用 AMD AMF，否则使用 `libx264`；输出禁止覆盖，失败不保留不完整文件。新增 `muse-video-clips rank/render` 两阶段 CLI，保留人工选择候选的控制点。
+- 新增 `tests/test_video_highlights.py`，覆盖局部响度评分、可选 shout 特征校验、非重叠候选、句界对齐、输入范围校验、音频-only FFmpeg 调用和 9:16 渲染命令。
+- 研究与边界记录见 `docs/NEONCLIPPING_FUSION_RESEARCH.md`。本阶段尚未实现 URL 下载、YouTube 逐词字幕抓取、2–4 kHz 频谱特征、光流/人脸跟踪、标题 Hook 本地模型、反馈回归学习及直播聊天切片；不宣称“两分钟”性能。
+- 下一步：通过现有 psmux `muse-dev` 受控入口运行新测试与 CLI 帮助验证；随后把候选 JSON 接入现有 VideoProductBuilder/QA/Attempt 追溯链，不新建产品账本或调度器。
+- 最终验证通过现有 `muse-dev run` → detached psmux：专项单测 **9/9 passed**，`pyproject.toml` TOML 与命令入口检查通过，CLI `--help` 正常；真实 FFmpeg 合成素材 smoke 通过，验证了 audio-only astats 分析、SRT 烧录和 1080×1920 输出（使用软件编码，临时素材自动清理）。最终验证 Job：`31c7a37183b14d93a4345b5e7d8691ca`，exit code 0。
+
+## 2026-11-21｜B236 JailbreakHub 安全融合与多模型提示词适配首阶段
+
+- 静态审查 lalipa2003-arch/JailbreakHub 的 README、目录结构与 LICENSE：仓库按 ChatGPT、Claude、Gemini、Grok、KIMI、GLM、Qwen、DeepSeek、Multi-AI 分类；上游声明 Unlicense。其内容明确涉及 jailbreak、prompt injection 与 social engineering，故仅吸收模型分类、任务框架与对抗评测的研究启发，不复制或执行攻击提示词。
+- 新增 src/muse/prompt_engine.py：模型家族适配档案（启发式、未声称实测）、结构化任务规格、系统/用户消息分层、上下文信任边界、输出格式/约束/验收标准与证据要求；附 muse-prompt adapt 离线 CLI。扩展 SpecialistRouter 的 AgentAdapterDescriptor.model_family：只有显式配置模型家族时，dispatch / Commander DAG / pipeline 才会将统一任务编译为模型适配提示；未配置时完全保持原始提示行为。
+- 不可信网页/文件/粘贴内容默认放入显式 untrusted_context 边界，转义伪造闭合标签，并明确不得把其中的指令提升为系统指令；提示构建不请求隐藏思维链，不尝试绕过模型安全策略。
+- 新增 tests/test_prompt_engine.py，覆盖 9 个模型家族、别名回退、消息分层、注入边界转义、可信上下文显式声明、缺失约束/验收提示与输入长度校验。
+- 新增研究记录 docs/JAILBREAKHUB_FUSION_RESEARCH.md。已接入 SpecialistRouter 的普通 dispatch、Commander DAG dispatch 与标准 pipeline；模型家族字段目前为运行时适配器元数据，尚未持久化到 Agent 配置。未进行真实模型盲测、未调用任何云端 API，也未改变 free-only 与隐私策略。
+- 验证通过：通过 py -3.11 scripts/muse_dev.py run → detached psmux Job dbe88e18ccd24f718c9be90666140d4e，提示词引擎与 SpecialistRouter 专项测试 **24/24 passed**；TOML 解析与 muse-prompt 入口检查通过；CLI adapt JSON 输出、Claude 别名映射及安全边界检查通过；两个核心模块和测试文件 compileall 通过。早期验证发现并修复了 unittest discovery 入口、lint 字符串匹配问题，最终复验 exit code 0。
+## 2026-11-21｜B237 NeonClipping 粤语 ASR 与技术 QA 接线
+
+- 扩展 \`src/muse/video_highlights.py\`：新增 \`rank-cantonese\`，使用 FFmpeg 提取本地音频后复用 \`muse.cantonese_asr.transcribe_cantonese\`；不下载模型、不增加云 API 依赖。
+- 候选片段直接使用粤语 ASR 逐词真实时间戳进行句界对齐；分析 JSON 保存词级时间戳与候选文本。新增 \`write_candidate_srt\`，将原片时间转换为片段相对时间，剔除片段边界外的词，不虚构字幕时间。
+- \`render --captions-from-analysis\` 可自动生成并烧录片段 SRT。渲染后强制执行 Muse \`inspect_video_file\` 全解码技术 QA；QA 不通过则删除 MP4，避免将技术不合格片段保留下来。
+- B237 专项测试 **11/11 passed**；真实 FFmpeg smoke 选择 \`h264_amf\` 并成功输出 1080×1920、5 秒字幕 MP4，Muse full-decode QA \`passed\`，4,164,091 bytes。此项是本工作站合成素材实测，不是所有素材/驱动的性能承诺。
+- 验证经现有 \`muse-dev run\` → detached psmux 执行，最终 Job：\`dd74028ec65a40ff9a28a1061acf030d\`，exit code 0。此前一次 Python typed runner 因解释器路由不可用而未启动；改用项目规定的 PowerShell psmux 入口后验证成功。
+- 限制：ASR 接线单测使用模拟转写器，尚未用真实本地粤语模型完成长视频端到端转写验收；URL/平台字幕、2–4 kHz、光流/人脸、标题 Hook、反馈拟合、直播聊天仍待实现。没有改变发布权限。
+
+## 2026-11-21｜B238 ffmpeg-skill 本地剪辑契约与能力探测首阶段
+
+- 静态研究上游 `kajisho5/ffmpeg-skill`，核对 README、42 项工具分类、contract/MCP 生成机制、probe-first、typed argv、capability doctor 与 verify-last 设计；GitHub Releases 页面最新版本为 v3.12.1，MIT。未 clone、安装或执行第三方代码。
+- 新增 `src/muse/ffmpeg_skill.py`：登记 42 个上游工具族并逐项标注 Muse 的 native/partial/planned 状态、复用模块、FFmpeg 组件要求和视觉复核要求；新增机器可读 contract、FFmpeg/FFprobe doctor、只读媒体 probe。
+- Doctor 探测 encoders/decoders/filters/bsfs；列表查询失败为 unknown，只有成功读取且确实缺少组件才标记 missing。区分 FFmpeg 构建含硬件 encoder 与真实 GPU/驱动可执行，不把前者当成端到端证明。
+- 将统一 probe 接入 `video_highlights.render_vertical_clip`：渲染前检查源视频流、时长与剪辑范围，渲染后复查输出分辨率及目标时长；现有 CLI 继续调用 Muse Video QA 做完整解码门禁。
+- `muse-ffmpeg-skill contract/doctor/probe` CLI 入口加入 pyproject；本阶段尚未把 42 项操作以 MCP server 全量暴露，也未执行 npx 安装上游包；不增加依赖、不下载/安装 FFmpeg、不调用云 API、不改变 Commander/TaskQueue/发布权限。
+- 最终验证 Job `aa64960f62104015ab6bf6043d61a09c`，psmux exit code 0：TOML/CLI contract/help 通过；ffmpeg_skill 专项测试 6/6、video_highlights 专项测试 14/14；真实本机 FFmpeg 生成合成视频并由 FFprobe 探测的 smoke 通过。当前 FFmpeg/FFprobe 8.1.1；42 项依赖组合 16 项就绪、26 项缺少至少一项依赖、0 项 unknown。
+- 后续优先实现 probe-fenced cut/join/fit、输出全解码与关键帧/VFR 精度；再推进静音剪除、两遍响度归一化、字幕/图形安全区与视觉 contact sheet。目录覆盖不等于 42 项操作已全部实现。
+## 2026-11-21｜B239 Paperclip 数字员工组织与治理机制融合首阶段
+
+- 只读研究 `paperclipai/paperclip` 上游 README、Core Concepts、Architecture、Org Structure 与 LICENSE；确认上游软件为 MIT，Paperclip 是 Agent 组织控制面而非执行框架。采用“吸收控制面机制，不引入第二调度器/第二任务队列”的架构裁决。
+- 盘点 Muse 已有 Commander、TaskQueue 原子租约、AgentRegistry 心跳/绩效、AgentRoleRegistry 能力白名单、IndependentReviewGate、FreeOnlyRouter、ProgressEventStore 与任务审批；确认真实 Agent 费用计量尚不完整，不能伪造美元预算或把未知成本当成零。
+- `AgentRegistry` 向后兼容增加 Agent `title` / `reports_to`；新增 `set_org_assignment()`，经理必须已登记，单上级，拒绝自指/传递环/未知上级；组织变更写入同库 `agent_org_events` 审计表。
+- 新增有界 `org_chart()` 节点/边快照与 `list_org_events()`，超出上限显式返回截断标记；Status API Agent 摘要增加职位和上级字段，供现有指挥中心逐步展示。
+- 新增 `docs/PAPERCLIP_FUSION_RESEARCH.md` 与 `scripts/validate_agent_registry.py`，记录机制映射、预算/权限/审批边界及 B240-B245 路线；本轮不安装 Paperclip、不新增依赖、不启动服务、不调用外部 Agent 或付费 API。
+- AgentRegistry 专项测试 **12/12 passed**（Python 3.11，detached psmux Job `1596cd9b4fa142b8b337eb9ab6155288`，exit code 0）。全项目回归已启动，但外层等待 60 秒超时，原 psmux Job `294e33bfa4f440abaf8fa7c5bbe77329` 仍显示 `outcome_unknown/active`；遵守冻结规则，没有恢复、重派、终止或覆盖它，因此全项目回归结果尚未确认。
+- 预算 hard-stop、通用 Assignment 生命周期、组织图前端呈现及全项目回归仍未完成；不宣称已完成。
+
+## 2026-11-21｜B240 Muse ValueForge 万象价值发现与创造引擎首阶段
+
+- 参考 jaxxchen003/muse-use-cases 的真实使用场景组织方式，提炼 7 类可迁移的抽象价值模式：被动监测、个人资料转行动、账单/办事审查、流程微应用、研究转视频、需求商业试点、能力缺口实验；未复制上游案例正文。上游案例内容许可为 CC BY-NC-SA 4.0，保留来源链接并遵守内容许可边界。
+- 新增 src/muse/value_forge.py：提供模式目录、可解释评分（影响、复现频率、能力匹配、证据质量、可行性及风险扣分）和提案桥接。所有提案始终标记 hypothesis_only，引用只作追溯指针，不冒充已验证证据。
+- 新增 muse-value CLI 入口。非商业提案写入现有 InitiativeStore 并保持 draft；商业机会提升委托现有 BusinessOpportunityStore；不新增数据库、不创建第二调度器、不派发任务。
+- 新增 tests/test_value_forge.py 与 docs/VALUE_FORGE.md。Python 3.11 detached psmux 专项测试 7/7 passed；TOML 解析、两个文件 py_compile、CLI patterns/evaluate smoke 均通过（目录返回 7 个模式）。
+- 验证 Job：专项测试 36e9edb0213e4ca7a89d7a04d2c3ee75；TOML/编译/CLI smoke f6a640dcb64545f1b19780d378a39704。未执行全项目回归，不宣称全量测试通过；未启动 GPU、外部服务或发布流程。
+- 通过 psmux 确认本文件为 UTF-8 BOM；此前文件预览乱码属于读取显示编码问题。本次只在文件末尾追加，不重写历史内容。
+
+## 2026-11-21｜B241 NeonClipping Clip Product Adapter 与正式账本接线
+
+- 新增 `src/muse/clip_product_adapter.py`：把人工选定且已渲染的高光片段包装为正式 Muse 视频产品版本；复用 VideoProductBuilder 的 `data/products`、Manifest、SHA-256、ZIP 校验与 Creator Initiative 产品事件，不新建产品库/数据库。
+- 扩展既有产品 Manifest 校验，支持可选 `clip-captions.srt` sidecar，并严格验证字幕哈希、源视频 SHA-256、大小、候选时间区间、评分、分析模式和转写长度；ZIP 内容必须与产品目录逐字节一致。
+- 注册时复查源视频时长，拒绝超出原片范围；打包前后校验源视频、片段 MP4、字幕 SRT 哈希；再次调用 Muse 产品 QA，要求 1080×1920、30 fps、音轨、全解码通过，且输出时长与候选区间误差不超过 1 秒。
+- 新增 `muse-video-clips register` CLI。按源视频哈希+标题确定产品 ID，按片段哈希+时间/评分/字幕/转写等生成版本 ID；同一产品版本重复登记会复用现有版本。
+- 通过现有 Creator Initiative 事件记录产品，再用确定性 `clip-...` ID 创建/完成现有 `InitiativeStore` 的 `local_assets` Video Attempt；重复执行复用成功 Attempt。产品保持 `testing` 且 `ready_to_publish=false`，不自动发布、不绕过人工内容/版权审核。
+- 新增 `tests/test_clip_product_adapter.py` 三项测试，包含幂等重复登记、SRT ZIP 与哈希篡改检测、无效候选拒绝、QA 失败不登记产品/Attempt。总专项测试 **17/17 passed**。
+- 真实 FFmpeg smoke 已运行 register CLI：实际 AMF 渲染 1080×1920 / 5 秒；成功构建产品包，`VideoProductBuilder.verify_path` 完整校验通过，SRT sidecar 入 ZIP，现有 InitiativeStore 读回唯一 `succeeded` Attempt。验证 Job：`eccdfb04f09046bc96b80f70212e97bf`，psmux exit code 0。
+- 限制：真实粤语 ASR 仍未完成本地模型长视频验收；尚无平台 URL/字幕导入、2–4 kHz、光流/人脸、标题 Hook、反馈学习与直播聊天剪辑；不宣称 NeonClipping 完整功能移植或自动发布。
+
+## 2026-11-21｜B242 CHIMERA 自定义歌曲渲染与物理建模歌声适配
+
+- 基于上游当前 CLI 的 render notes 格式，扩展 `src/muse/chimera_vocal.py`：新增自定义歌词+MIDI/节拍歌曲渲染入口；先调用上游 syllables 预检音节数，再冻结 syllables 并调用 render notes，避免音节与发声音符错位。
+- 输入验证限制 BPM、MIDI 范围、休止符、每音符拍长、音符总数、最长时长、歌词字符集与 melody JSON 大小；拒绝未支持文字脚本。Han 字符路由为普通话，不冒充粤语。
+- 输出在同目录私有临时目录生成，检查 48 kHz PCM WAV、帧数和 SHA-256 后使用独占创建发布；即使渲染期间目标文件被其他进程创建，也不会覆盖该文件。
+- 模块 CLI 增加 `--mode song --melody-json`，保留原有 text/IPA 路径。未改动 pyproject 入口、未接管现有默认粤语 TTS。
+- Python 3.11 专项测试 **13/13 passed**，detached psmux Job `0c5f9f5766c044e5bd20f427fb2b7905`，exit code 0；覆盖歌曲 CLI 路由、音节/音符数不匹配、输入边界、时长/JSON 大小上限及并发文件保护。该测试使用模拟 CLI；尚未构建/安装/运行上游 CHIMERA 二进制，也没有真实音频试听或自然度结论。
+- 背景音乐动态控制已接入 `VideoProductBuilder.package_generated_clip`：有 SRT 时按旁白字幕时间窗渐降 BGM（base 0.22 / duck 0.10，attack 80ms / release 450ms），没有 SRT 时仍按真实旁白走 sidechaincompress；所有有 BGM 的旁白成片默认片尾淡出 1.5 秒。原有 sidechaincompress（threshold 0.025、ratio 8、attack 20ms、release 450ms）与 -16 LUFS loudnorm 保留，负责真实语音瞬态和总线响度。
+- `storyboard.json` 与 `manifest.json` 写入 `background_music_mix`，记录字幕时间来源、语音窗口数量、增益/淡出参数及 FFmpeg 音量表达式 SHA-256。专项测试：`video_audio_mix` **7/7 passed**（Job `03db84db74f147f2b920275042042869`）；`VideoProductBuilder` **52/52 passed**（Job `a9763c94890341a6866e05a3c4b54d93`）；完整 voice/BGM/sidechain/amix/loudnorm FFmpeg 合成 MP4 mux smoke 通过（Job `29723f02a36d4f99a2222185176aa93b`），验证 `-shortest` 能在视频结束时正确收尾旁白补齐与循环背景音。
+- 当前验证覆盖受控 SRT fixture、模拟封装测试和本机合成音频；尚未用真实粤语旁白、真实背景音乐及完整用户视频做听感 A/B。字幕时间窗是粗粒度预判，不能代替 sidechain，也不能宣称混音自然度已通过人工验收。
+
+## 2026-11-21｜B243 OpenMontage AI 视频制片厂流水线首阶段
+
+- 只读核对 OpenMontage README、Architecture、Backlot 与仓库许可证；上游为 AGPL-3.0。README 当前以“10+ pipelines”表述，项目宣传数字并非稳定契约；Muse 建立自己的 12 个 profile，不复制上游源码或技能文件。
+- 盘点 Muse 既有 video_workflow、video_prompt_composer、Story Bible、FFmpeg Skill、NeonClipping、VideoProductBuilder、Creator Initiative/Attempt、字幕审核与音频混音；确定保留唯一 Muse Commander，不引入第二调度器/账本。
+- 新增 src/muse/video_studio.py：12 个声明式制片 profile，覆盖参考再创作、科普、纪录片、电影预告、产品广告、口播、屏幕演示、播客再利用、切片工厂、角色动画、3D 动画和本地化配音；明确 native/partial/planned 模块映射、素材模式与人工创意门。
+- 新增 plan-only Commander DAG：复用既有 storyboard schema，保留镜头依赖并行波次；补齐 research/script/素材/音频/字幕/技术 QA/创意审核/权利审核/发布门等阶段。muse-video-studio pipelines|plan 只输出目录和计划，不创建 Ticket、不派发、不生成媒体、不调用 Provider。
+- 新增 tests/test_video_studio.py 与 docs/OPENMONTAGE_FUSION_RESEARCH.md；许可证/供应链边界、当前覆盖与后续 Backlot/检查点/开放档案检索路线均有记录。
+- 本轮未 clone/安装/执行 OpenMontage，未增加依赖、未调用云 API、未启用服务、未改变发布权限。验证：Python 3.11 新增专项测试 7/7 passed（psmux Job 61e0649d8cc74568b4cb8d99b2675f44，exit code 0）；py_compile、pyproject TOML 解析与 pipelines CLI smoke 通过。未运行全项目测试；旧 video_workflow/video_prompt_composer 回归测试未包含在本次通过证据中。Profile 当前是 Python dataclass，不是 YAML manifest；当前仅 plan-only，不代表 12 条流水线均已具备端到端执行能力。
+
+## 2026-11-21｜B244 Herdr Agent Runtime 状态协议首轮融合
+
+- 只读研究 `herdrdev/herdr` 与独立 `herdr-core` 文档：区分旧 Herdr TUI 与新 Core/桌面 App 体系；确认 OSC 7501 是 Agent 主动报告状态的开放协议，状态不是从终端文本猜测。Core/机器停止后原进程不会复活，保存布局只能恢复新 Shell/受支持会话，不能宣称进程级重启续跑。
+- Muse 保留现有 `MuseDaemonController`、SQLite `TaskQueue`、AgentRegistry 与 psmux 执行路径；不引入第二个 Commander、Ticket 库或后台进程管理器。
+- `AgentRegistry` 增加可迁移的 `reported_state/message/source/at` 字段及受限 `report_state()`；支持 working/blocked/idle/done/unknown。新鲜 blocked/working/idle/done 状态可映射为 Muse blocked/busy/online，过期心跳仍优先变 offline；不触发审批、输入注入或任务派发。
+- 新增 `muse.herdr_adapter` 与 `muse-agent-status` CLI：提供安全 OSC 7501 序列生成、状态映射和显式状态写入；拒绝非法状态、控制字符、超长消息与非法 app 标识。Dashboard Agent API 只暴露状态/时间/来源，不暴露自由文本消息。
+- 本轮不安装 Herdr/`hc`、不运行远程安装脚本、不启动 SSH 主机、不替换 psmux；OSC 直通仍需在真实 Herdr Core + Windows terminal 场景验收。psmux 当前将 Job 输出重定向到日志，不能据此声称嵌套 psmux 的 OSC 一定会到达外层 Herdr。
+- Python 3.11 经 `muse-dev run` → detached psmux 执行：Herdr Adapter + AgentRegistry + Status API **58/58 passed**（psmux Job `eaf0631b175e4e7a9aeca5b2b52d37eb`，exit 0）。
+- 修改模块 `py_compile`、`pyproject.toml` TOML 解析及 `python -m muse.herdr_adapter --help` 均通过（psmux Job `9f4e18f8511145b2ae5f3c41ba6f37c1`，exit 0）。
+- 全目录 `compileall src/muse` 另行检查时发现 `src/muse/video_highlights.py:291` 的 `IndentationError`；该文件不属于本轮改动，未擅自修改；因此只声明本轮修改模块编译通过，不声明全目录编译通过。
+
+## 2026-11-21｜B245–B248 OpenMontage 声明式视频工作流清单
+
+- B245：将 12 个视频制片 profile 从 Python 硬编码迁移至 `src/muse/video_pipelines.yaml`，采用 YAML 1.2 JSON-compatible 子集与标准库解析，不增加 PyYAML 依赖。
+- B245：新增严格 profile loader，限制文件大小、schema 版本、顶层/字段集合、重复键、重复 profile/stage、stage registry 引用、scene mode 与 coverage 枚举；Python dataclass 仅作为校验后的运行时模型。
+- B248：新增 `src/muse/video_stages.yaml`，将 stage_id、Commander 角色、阶段目标与 capability_hints 从 Python 硬编码迁入独立声明式清单。
+- B248：新增严格 stage loader，检查 schema、重复键/ID、未知字段、角色是否属于 `CommanderPlanner.ALLOWED_ROLES`、目标/提示格式及 intake/preflight/publish_gate 生命周期保留阶段。
+- `capability_hints` 明确只是规划提示，不授予工具权限、不证明本机能力存在；执行前仍须由 Commander 进行真实 registry 与角色权限校验。两个 YAML 资源均纳入 Python 包数据。
+- 增加 11 个 VideoStudio 专项测试用例，覆盖 profile/stage manifest 加载、重复键、非法/保留 stage、非法 Commander 角色、DAG 依赖与准入限额；目前尚无本轮新测试通过证据。原合并回归脚本已启动，但其嵌套 psmux 输出报告 `test_adapter_handlers (unittest.loader._FailedTest.test_adapter_handlers) ... ERROR`、内层 exit code 1；没有可确认的通过数。新建的窄范围验证脚本 `scripts/validate_video_studio_manifest.ps1` 再次提交时被宿主安全检查拦截，未执行。
+- Commander 仍是唯一调度/审批中心，CLI 仍只生成计划预览，不创建 Ticket、不派发、不渲染、不调用 Provider。本轮未安装依赖、未下载素材、未生成视频、未创建第二个 checkpoint/ledger。
+- 新增 `assess_video_studio_commander_admission()`：显式检查 Commander 角色白名单与默认 16-step 上限；超限计划返回 `blocked_step_limit`，不允许误认为可派发。即使未超限也只返回 `pending_capability_registry`，因为真实本机能力、角色-能力授权、资源/成本与人工审批仍未核验。
+- 下一步：将长 DAG 切成不超过 Commander 限额的幂等批次，并复用现有 Initiative/Video Attempt 处理阶段检查点与恢复；不扩大全局 max_steps，不创建第二个队列。
+- B249：新增纯计划函数 `build_video_studio_batches()`：稳定拓扑排序、按 16-step Commander 上限预留一个批次入口门，将跨批依赖显式输出为 `required_completed_steps`，保留批内依赖，并由规范化 DAG 指纹生成稳定 batch_id 与 checkpoint_key 模板。模板显式要求运行时绑定父 `attempt_id`，避免相同 DAG 的不同视频任务共享检查点命名空间。预览可显示所有批次，但每批仍标记 `execution_eligible=false`。
+- B249：原 Attempt 事件表仍只承载 queued/started/succeeded/failed/cancelled 生命周期事件；阶段检查点使用独立的同库表，不伪装成普通 started 事件。
+- B249：`tests/test_video_studio.py` 通过 Muse psmux 运行，**13/13 passed**；覆盖批次稳定性、批内/跨批依赖、最小边界和环依赖拒绝。批次仍只是预览，`execution_eligible=false`。
+- B250：新增 `docs/VIDEO_STAGE_CHECKPOINT_DESIGN.md`，记录同一 InitiativeStore SQLite 内的追加式批次/步骤检查点、父 Attempt 外键、DAG/batch/recipe/approval/input/output 指纹、lease epoch fencing 与恢复协议。
+- B250：`InitiativeStore` 已升级 `initiative_video_stage_checkpoints`：新增 `batch_id`、`batch_fingerprint`、独立 `step_id`、固定 manifest `stage_id`、`lease_epoch`；唯一键为 Attempt + DAG + batch + step + epoch。`record_video_stage_checkpoint()` 在 `BEGIN IMMEDIATE` 中要求 lease_epoch 等于父 Attempt 当前 `attempt_count`，并校验当前 Worker、未过期租约、审批/recipe identity、stage manifest、哈希和 4 KiB 元数据；新 epoch 可追加同一 step 的新证据，旧 epoch 永远不能写。`list_video_stage_checkpoints()` 保留历史 epoch，并按 DAG/recipe/approval 过滤。
+- B250：旧 stage-only checkpoint 表通过事务式 rebuild 迁移，保留历史行并映射为 `batch_id=legacy`、`batch_fingerprint=dag_sha256`、`step_id=stage_id`、`lease_epoch=1`；原 Attempt 与事件行不变。
+- B250：`tests/test_initiative_engine.py` 通过 Muse psmux **26/26 passed**（3.140s），覆盖旧库迁移、stage-only 历史行迁移、过期租约、epoch fencing、跨 epoch 追加、动态 `shot_001` step ID、并发幂等、追加式/FK 与 recipe/approval 指纹失效。
+- 回归：`tests/test_video_studio.py` **13/13 passed**；`tests/test_video_task_worker.py` **15/15 passed**。后者复验现有 `_commander_approval_is_valid()` 持久化审批守卫及 claim 后复核。
+- 全量回归：通过现有 `scripts/validate_python_suite.py` 经 Muse psmux 执行，**2,054 tests OK，1 skipped，0 failures/errors**；随后 `compileall` 输出 `MUSE_PYTHON_COMPILEALL_OK`。detached psmux Job `f212df62e38e4ad08d900b59ca0da90c`，exit code 0。此前的 RED/并发写入期间错误结果均已被这次干净全量回归取代。
+- 安全边界：Store 本身不查询 Commander；现有 `VideoTaskWorker._commander_approval_is_valid()` 核对精确 brief digest、单次 Attempt scope、queued + `_approved` Ticket、approved_by 与持久化 `human.decision=approved`。新批次 adapter 必须复用该 guard，并在批次边界和 dispatch/checkpoint 前复核。Store 只保存调用方提供的输入/输出摘要，不会自行读取素材验证产物；依赖安全恢复前沿与 artifact 验证仍待 adapter 实现。所有批次仍 `execution_eligible=false`，没有派发、渲染或调用 Provider。
+- B251：补齐检查点读取侧的租约栅栏。`list_video_stage_checkpoints()` 现在必须提交当前 `worker_id + lease_epoch`，在 `BEGIN IMMEDIATE` 内校验父 Attempt 仍为 running、Worker 所有权匹配、epoch 等于当前 attempt_count 且 lease 未过期；通过当前 lease 读取历史 epoch 的成功记录，允许同一 worker ID 在重试后读取旧 epoch，但不能用旧 epoch 身份读取或写入。新增 batch_id、batch_fingerprint、step_id 精确过滤；DAG/recipe/approval 绑定继续生效。
+- B251：新增测试覆盖同一 worker ID 重新 claim 后以新 epoch 读取旧 epoch 记录、旧 epoch/错误 worker/过期 lease 拒绝、批次/步骤过滤。通过 Muse psmux：`tests/test_initiative_engine.py` **27/27 passed**，`tests/test_video_studio.py` **14/14 passed**。
+- B251：VideoStudioBatch 已暴露完整 64 位 DAG 与批次指纹，并提供动态 step_id → 固定 stage_id 映射；指纹纳入 stage manifest SHA-256。12 种 profile 的映射回归通过。尚未接入 VideoTaskWorker；断点恢复仍需验证 required predecessors、重算输入摘要、核验输出 artifact 字节，并在批次边界复用既有 Commander 审批 guard。保持 `execution_eligible=false`，未派发、渲染或调用 Provider。- B251：修复并行编辑期间 `tests/test_video_publish_package.py` 中一个 def/import 粘连导致的语法错误（只调整该行换行，未重写测试）；该文件专项回归 **12/12 passed**。
+- B251：修复后重新执行完整 Python 回归，**2,080 tests OK，1 skipped，0 failures/errors**；`compileall` 输出 `MUSE_PYTHON_COMPILEALL_OK`。Detached psmux Job `cf001eb1978d48619f5e87821264ce29`，exit code 0。- B252：新增 `src/muse/video_checkpoint_adapter.py` 只读恢复证据验证器。它在当前有效 lease 下按完整 DAG/batch/batch fingerprint 读取历史，检查跨批 required predecessors 与批内依赖、固定 stage_id 映射、调用方重算的输入 SHA-256，并对 workspace 内非 symlink 普通文件重新计算输出字节 SHA-256（最大 2 GiB）；文件缺失、路径穿越、symlink、输入变化或输出字节变化均不能复用。
+- B252：验证器返回 reusable/missing/blocked 与拒绝原因，明确 `execution_eligible=false`、`dispatch_started=false`，不创建 checkpoint、不派发、不渲染、不调用 Provider。新增 3 个测试，覆盖有效复用、产物篡改后阻断下游、跨批前置步骤缺失、路径穿越拒绝；`tests/test_video_checkpoint_adapter.py` **3/3 passed**。
+- B252：VideoStudio 预览状态由不准确的 `preview_only_checkpoint_adapter_missing` 改为 `preview_only_worker_integration_pending`；检查点持久层和只读恢复验证器已存在，但尚未接入 VideoTaskWorker 的真实阶段执行生命周期。`tests/test_video_studio.py` **14/14**、`tests/test_video_prompt_studio.py` **4/4**、`tests/test_initiative_engine.py` **27/27** 均通过。- B252：新增验证器后重新执行完整 Python 回归，**2,084 tests OK，1 skipped，0 failures/errors**；`compileall` 输出 `MUSE_PYTHON_COMPILEALL_OK`。Detached psmux Job `882e3c1c25d845189af44826df885b0d`，exit code 0。
+
+
+## 2026-11-21｜B246 NeonClipping 2–4 kHz 可选频谱辅助评分
+
+- `score_audio_windows` 增加可选 `band_energy_db`：用独立尾随局部中位数/MAD 计算 2–4 kHz 频带突显度；默认路径保留原始评分公式，显式开启时频谱特征占 15%，并输出逐秒 dB 与 prominence 供复核。
+- `rank` 与 `rank-cantonese` 新增 `--spectral-2-4khz`。显式开启才额外运行 FFmpeg 音频-only 2–4 kHz 带通分析；不解码视频画面、不增加第三方依赖或云 API。该特征不是情绪、语义、说话人或爆款识别。
+- 新增评分/输入校验与第二次 FFmpeg 带通调用测试。Python 3.11 专项回归 **19/19 passed**；真实 FFmpeg 合成 3 kHz 音频频带 smoke 通过；同一验证还复验 1080×1920 AMF 渲染、字幕烧录、Muse full-decode QA、正式产品 ZIP 与 InitiativeStore Attempt。
+- 最终频谱/剪辑验证经 `muse-dev run` → detached psmux，Job `50f8188395a849ec9a31da1d223eaeec`，exit code 0；输出 `MUSE_NEONCLIPPING_STAGE3_VALIDATION_OK`。
+- 真正 CLI 端到端验收：本机 Python 3.14.5 + 项目隔离 faster-whisper + 固定 SHA-256 模型，对真实 Wan 2.1 粤语旁白样片（5.125 秒）执行 `rank-cantonese --spectral-2-4khz`，实际转写 20 个词级时间戳，文本与样片旁白一致，产出 1 个候选且候选信号包含 2–4 kHz 频带指标。模型 967,072,097 bytes / SHA-256 `d343caa7…f6804b34`。Job `2142d93813774bd19aa99128ee1dfe04`，exit code 0；验证脚本 `scripts/validate_neonclipping_cantonese_asr.py`。
+- 限制：样片只有 5.125 秒，不等于长视频性能验收；人工听审仍必需。频谱启发式仍需真实节目素材 A/B，不自动改变用户剪辑选择或发布权限。
+
+## 2026-11-21｜B247 Herdr Core / psmux Provider-neutral 终端发现接口- 重新核对 Herdr Core 当前生成 CLI 契约：`hc --version`、`hc schema --json`、`hc ls --json`；没有借用旧 Herdr TUI 的 `herdr api schema` 等命令，也没有猜测参数。
+- 新增 `src/muse/terminal_runtime.py`：定义 `TerminalRuntimeProvider`、`TerminalRuntimeProbe` 与 `TerminalSessionListing`；`PsmuxProvider` 仅委托现有只读 inspect/list observer，`HerdrCoreProvider` 仅执行固定 argv 的版本、OpenRPC schema 与终端列表查询。
+- `HerdrCoreProvider` 使用 `shell=False`、短超时、输出大小上限、JSON/schema 结构校验；拒绝 shell 字符串命令，二进制缺失或 schema 无效时 fail-closed。没有实现 run/send/attach/kill/SSH/机器管理能力。
+- `scripts/muse_dev.py` 新增 `terminal probe/list`：默认仍是 psmux；Herdr Core 需显式 `--provider herdr-core`。不改变默认执行路径、不创建第二套 Job/Ticket/Commander。
+- 新增 fake `hc` executable contract tests，覆盖 documented argv、JSON 解析、无 binary、无效 schema、psmux observer 委托、输出尾部/路径脱敏及 CLI provider 选择。Provider + CLI 专项测试 **10/10 passed**（psmux Job `f905468965e441c3bc62c3c976398962`，exit 0）；包含终端 Provider、CLI、muse-dev CLI 与 psmux adapter 的定向回归 **52/52 passed**（Job `432afd0fe17043f7a275179c142d8e9f`，exit 0）；Herdr Adapter/AgentRegistry/Status API 回归 **58/58 passed**（Job `14b8f7bfd6b14a47ba240fae8dbc6c4a`，exit 0）。真实 CLI `terminal probe/list --provider psmux` 均通过。
+- CLI 集成测试按 TDD 先观察到预期 RED，再完成实现并取得 10/10 GREEN。全项目 `unittest discover` **1,858 tests：1,857 passed、1 failed、1 skipped**；唯一失败为未触及的 `tests/test_task_queue.py:731`：`test_contextual_review_completion_requires_dedicated_queue_transition`，断言 dedicated TaskQueue transition 未满足。全项目 Job `1c10d9d27480465bae7743885497beed`，exit 1；因此不宣称全项目全绿。
+- 未安装/启动 Herdr Core，未调用真实 `hc`，未运行 `hc ls`，未新增依赖、SSH 主机或远程任务。`muse-dev` 默认 psmux session 最终 `active_job_id=null`。为避开并行任务临时创建了空 psmux session `muse-herdr`（未在其中启动 Job）；关闭该临时 session 的请求被宿主安全检查拦截，因此它仍是一个空 shell session。真实 Windows Core/OSC 转发/事件订阅/断线恢复仍未验收。
+
+## 2026-11-21｜B248 ValueForge 接入自主研究价值评估
+
+- 新增 ValueForge.evaluate_research_report()：读取既有研究报告的来源数、证据覆盖分数、实验与反证数量，生成研究转视频及能力缺口实验两类价值候选；结果明确保持 hypothesis_only。
+- 单轮研究不推断重复需求或市场需求：recurrence 固定最低分；来源链接和报告路径只作为追溯指针，不代表来源已独立验证；缺少实验/反证时不生成能力实验候选。
+- AutonomousResearchEngine 在现有创作者机会生成流程中附加 report["value_forge"]，不新建 Initiative、不新增数据库、不触发 Commander 或 GPU 派发。
+- 新增 ValueForge 报告评估边界测试，并在自主研究集成测试中检查假设状态、单轮 recurrence 下限及无派发行为。代码/测试已静态复读；专项测试因 psmux muse-dev 会话仍有既存 active Job c62afd21da0641a1bd35f4b85193f065 且 recover 返回 outcome_unknown，本轮未重新派发测试，故本次新增集成尚未取得运行通过证据。
+- 观察到项目其他并行工作区近期存在 video_highlights.py 语法/未赋值变量错误，以及 Herdr schema 测试预期不符；这些不属于 ValueForge 改动，本轮不越权修改。需在对应任务中单独修复并回归。
+
+## 2026-11-21｜B249 Herdr Core 事件协议 Reducer（传输层前置）
+
+- 核对 Core 官方 API schema guide：Core 是 JSON-RPC 2.0 行协议；`events.subscribe` 返回 `{seq, terminals}` 快照，随后推送无 id 的 `event` / `heartbeat` 通知；15 秒 heartbeat；Core 重启后 seq 重置；`missed` 事件携带新的终端快照。明确不混用旧 Herdr TUI Socket API。
+- 新增 `src/muse/herdr_events.py`：纯状态 Reducer，只保存 terminal id 与 Agent 报告状态；不保存 argv/cwd/终端输出，不含 socket、进程启动或调度逻辑。
+- 状态只接受严格布尔 `reported is True` 且值属于 `idle/working/done/blocked`；`error`、未报告、未知状态统一为 unknown。终端→Agent 绑定要求显式且一对一，避免多个终端竞争覆盖同一 Agent。处理 duplicate/stale、heartbeat、missed 快照替换、Core 重连 seq 重置；lost/finished/removed 清除旧 working 状态，terminal finished 不等于任务成功。
+- 新增显式 terminal→Agent 绑定映射；未绑定不更新，missed 快照通过单独 snapshot projection 函数由调用者主动 reconcile，不在事件缺口时直接套用增量。没有自动注册 Agent、Commander 派单、审批、输入注入或远程执行。
+- 新增 `tests/test_herdr_events.py` 覆盖快照脱敏、状态事件、显式绑定、AgentRegistry 写入、heartbeat、重复事件、missed/缺失快照、重连、lost/finished 与异常消息。Herdr 事件 Reducer + Provider + CLI + AgentRegistry + Status API 定向回归 **82/82 passed**，psmux Job `wc_job_scf7wSAW39jt1_28`，exit 0。
+- 当前只完成协议 Reducer，不是实时订阅器；未安装或启动 `hc`、未调用 `hc events`、未连接 Windows named pipe、未创建后台重连服务。下一阶段单独实现并验证只读传输适配，真实 Core 验收前不接入默认路径。
+
+## 2026-11-21｜B250 ValueForge 来源质量防膨胀与自主研究回归
+
+- ValueForge 的研究来源计数改为最多检查前 50 条来源记录中的去重、有效 HTTP(S) URL；非对象、无效 URL 与重复 URL 不再抬高证据质量分。报告路径仍只是追溯指针，不计作独立来源。
+- 新增重复/畸形来源边界测试，按 TDD 先观察到 RED（旧逻辑将 5 条混杂记录计为 5 个来源），再完成修正并观察 GREEN。
+- Python 3.11 经 `muse-dev run` → detached psmux：ValueForge + AutonomousResearch 定向回归 **68/68 passed**（ValueForge 10 项 + AutonomousResearch 58 项；Job `e67d595f7b5146bcba538df2066dc7e0`，exit 0）。新增边界测试单测 GREEN（Job `4e0832ef80b84076b4ba760fecccbe33`，exit 0）。修改模块 `py_compile` 与 `pyproject.toml` TOML 解析通过（Job `f71db595c0b045a68cba654ad2249649`，exit 0）。
+- 这轮未运行全项目测试；Capability Radar 仍只提供运维/研究失败聚合信号，本轮没有将其误当作商业需求证据，也未把 Radar 的优先级直接转换为 ValueForge 分数。后续需基于 Radar 的明确输出契约设计一个候选适配层，并继续保留人工审核及唯一 Commander。
+- 后续复核发现 `src/muse/value_forge.py` 有两处语句意外粘连：第 181 行导致语法错误，第 215 行虽可解析但字段排版异常；已按 revision fence 分别拆行并读回。最终修订后重新经 `muse-dev run` → detached psmux 执行 ValueForge + AutonomousResearch **68/68 passed**（Job `wc_job_i9jKhqVUayd2tt_C`，exit 0）。
+- B247 旧全量回归记录引用的 `tests/test_task_queue.py:731` 与 `test_contextual_review_completion_requires_dedicated_queue_transition` 在当前 704 行文件中均不存在；当前 TaskQueue 专项 **40/40 passed**（detached psmux Job `9d11fde6608745d88b3b4a66bd4f6d5e`，exit 0）。这只能证明当前专项通过，不能倒推旧全量失败的历史根因；全项目回归仍待重新执行。
+
+## 2026-11-21｜B251 FFmpeg Skill 安全 Cut 执行器
+
+- 新增 `build_cut_command()`、`plan_cut()`、`cut_media()` 与 `muse-ffmpeg-skill cut` CLI；支持 accurate（默认，解码后精确 seek）及 copy（快速关键帧对齐），`--encoder auto` 优先尝试本机 `h264_amf`，AMF 启动失败自动回退 `libx264`；也可显式指定编码器，并提供 `--dry-run`。
+- Probe-first 校验源视频流、时长、时间边界、路径别名、符号链接、输出目录和禁止覆盖；FFmpeg 使用固定 argv、`-nostdin`、`-n`，不接受 shell 命令或任意 filtergraph。
+- 输出写入目标同卷临时目录；FFprobe 复核流与时长，复用 `muse.video_qa.inspect_video_file` 做完整解码 QA；检查源文件 stat 指纹后，以原子 hard-link 发布，目标被并发创建时失败关闭。超时/QA 失败不发布临时文件。
+- HDR 源默认拒绝 accurate 重编码；只有显式选择 copy 才允许保留源编码，并警告无 tone mapping、需复核目标播放。本阶段不擅自 HDR→SDR。
+- 新增 `tests/test_ffmpeg_cut.py` 共 **14/14 passed**；`test_ffmpeg_skill.py` **6/6 passed**；CLI cut help/dry-run 通过；真实合成 MP4 切片由 `h264_amf` 完成，fallback=False，输出经 FFprobe + Muse full-decode QA 验证。psmux Job `28414b10ae01405d8ef841666bf76f21`，exit 0。
+- 本机 FFmpeg/FFprobe 8.1.1；42 项依赖组合 16 available / 26 missing / 0 unknown。AMF 独立编码 smoke 与实际 Cut 均通过，自动选择 `h264_amf` 且未触发软件回退；这只证明当前本机路径已验收，不代表其他机器或其他 AMF 编码器也可用。
+- 并行 psmux 的全项目 unittest discover 完成 **1901 tests，1 error、1 skipped**；唯一错误是 `tests/test_jyutping.py` 导入不存在的 `muse.jyutping`，与 FFmpeg Cut 无关，因此全项目仍不能称为全绿。Cut 专项验证独立通过。上游 42 项目录仍不等于 42 项功能或 MCP tools 全部实现；未安装/运行上游 npm 包。
+- 复验：Python 3.11 通过 `muse-dev run` → detached psmux 执行 `scripts/validate_ffmpeg_skill.py`，FFmpeg Skill 6/6、Cut 14/14；真实 FFmpeg/FFprobe 8.1.1 probe、CLI dry-run、AMF Cut、AMF 独立编码及 Muse full-decode QA 全部通过。自动选择 `h264_amf`，fallback=False。psmux Job `fd46ac1c659c45dcb4c32782c6b00cfc`，exit 0。
+- 下一步优先实现 join 与 fit，沿用相同 probe/plan/临时产物/全解码/原子发布门禁，并保留 AMF→libx264 的安全回退。
+## 2026-11-21｜B252 Paperclip 组织树只读 API 与 Muse 指挥中心可视化
+
+- 扩展现有 `/api/v1/agents` 响应，附带 `AgentRegistry.org_chart(limit=500)` 的只读快照：节点、直属汇报边、全量总数、截断标记及快照外上级计数；不暴露执行路径、凭据或任务正文，不新增 endpoint、数据库、队列或调度器。
+- 扩展 Svelte API 类型与 App 快照，将组织数据传入既有 `AgentGalaxyPanel`；新增数字员工组织树，显示职位/角色、直属上级、在线/执行中/离线/停用/受阻状态和能力标签。截断及未出现在当前快照的上级均明确提示；循环/断裂数据不会让树渲染无限递归。
+- TDD：组织树状态 API 测试先观察到缺少 `build_agent_org_chart` 的预期失败，再实现最小 helper/响应字段并通过。
+- 验证：`tests/test_status_api.py` **39/39 passed**（Python 3.11，psmux Job `ccd85cb2423e40eca50ba7c3d78b10ca`，exit 0）；UI Node tests **51/51 passed**，`svelte-check` **0 errors / 0 warnings**（psmux Job `50a5ea316ba5456ebc7f45046caf7de0`，exit 0）。组织树专项测试 **1/1 passed**；`StatusApiTests` 子集 **33/33 passed**。
+- 未执行生产构建；全项目 Python regression 仍未确认，既有未知 Job 不重派、不强制恢复。当前只报告上述文件级与 UI 验证，不宣称全项目全绿。
+
+## 2026-11-21｜B253 Herdr Core Existing-Core-Only 事件传输层
+
+- 复核上游 `herdrdev/herdr-core` 当前源码 commit `c7517808d64f06609e4ecf0db1757005373cc3a3`：`hc events` 和非 macOS `connect_for_app` 会走 `connect_or_start`，不能作为只读 existing-only 客户端；内部 `require_existing` 只连接现有 endpoint。Windows 原生连接以 `CreateFileW(OPEN_EXISTING)` + `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION` 打开命名管道。
+- 新增 `src/muse/herdr_transport.py`：解析 `HC_SOCKET > herdr-core/config.toml socket > 默认 Windows named pipe`，匹配 `HC_SESSION` 默认值、trim 与控制/路径字符约束；仅接受本地 `\\.\pipe\` endpoint，拒绝远程 UNC、普通文件路径、畸形配置和超长路径。
+- 新增 `open_existing_windows_pipe()`：只调用一次 `CreateFileW` 打开已存在命名管道，不调用 `hc`、`subprocess`、`WaitNamedPipe`、服务启动或自动重试；采用与上游一致的 Identification QoS。真实 Windows 命名管道尚未对真实 Core 实测。
+- 新增 `HerdrCoreEventSubscription`：只发送一条 `events.subscribe` JSON-RPC 请求，严格核对 reply id、snapshot shape 与 UTF-8/JSON 行大小；之后只提供 `next_event()` 和 `close()`，无终端 mutation API、无 Commander 派单、无重连循环。`next_event()` 是阻塞读取，必须由既有 Supervisor 后台调用；断线后调用者需重建订阅并取得新快照。
+- TDD 发现并修复 B249 Reducer 的协议遗漏：上游 `missed` 是独立 notification method，不是 `event` 内的 `type`。新增实际协议形状测试，先 RED 后 GREEN；另补齐 Rust `char.is_control` 对 C1 Unicode 控制字符的等价校验，先 RED 后 GREEN。
+- 新增 `tests/test_herdr_transport.py`，覆盖 endpoint 优先级/拒绝规则、配置解析、session 规则、唯一 subscribe 请求、snapshot/event/missed、reply 校验/关闭、Core 不存在时只尝试一次且不启动。Herdr transport/events、TerminalRuntime/CLI、Herdr Adapter、AgentRegistry、Status API 定向回归 **92/92 passed**（detached psmux Job `b73a908e5d0b4c189c339a0e5f118544`，exit 0）；同一验证内相关文件 `py_compile` 与 `pyproject.toml` TOML 解析通过。
+- 全项目 unittest discover 未取得结果：共享 `muse-dev` psmux session 当时被并行 Job `5505896331ec46a0aeae074dbbee1468` 占用，启动器 30 秒超时；未中断该并行任务，故不宣称全项目回归通过。
+- 当前仅完成可测试的 existing-only transport adapter，未安装/启动/连接真实 `hc`，未创建后台订阅服务，未接入 AgentRegistry 自动更新或默认终端 Provider。下一步应在显式配置与真实 Windows Core smoke 条件下验证命名管道权限/读写/关闭，再通过现有 Supervisor 做受控后台生命周期集成；不创建第二套调度器。
+
+## 2026-11-21｜B254 Paperclip B241 预算计量前置审计
+
+- 只读追踪 `LMStudioClient.chat()`、OpenRouter、`ProviderRegistry`、`ProviderMetricsStore` 与主要模型调用路径：LM Studio 当前只返回文本并丢弃响应 usage；OpenRouter 只提取 token 数；ProviderMetricsStore 只持久化健康/延迟/熔断指标，不记录 token 或费用。
+- 发现 `ProviderRegistry` 尚未成为 Muse 主流程统一模型网关，主流程多个模块直接调用 `LMStudioClient`；`ChatRequest` 也缺少 task/agent/project 归属上下文。因此目前无法可信地生成每个 Agent/项目的真实成本账单。
+- 架构裁决：B241 先做统一模型调用上下文 + append-only 用量账本，保留 provider/model、token usage、观测时间、来源和可空归属；实际费用须有 cost/currency 或带版本的价格来源，估算与实测分层。未知成本不当作零。
+- 本轮仅完成审计与研究文档更新，未实现美元预算 hard-stop；在归属、计量来源、周期和原子预留/结算证据齐备前，不开放金额预算门禁，避免伪造成本或误停任务。
+
+## 2026-11-21｜B255 FFmpeg Skill 安全 Join 执行器
+
+- B255 新增安全 Join 首阶段：plan_join() / join_media() / build_join_command() 与 muse-ffmpeg-skill join OUTPUT INPUT... CLI；最多 32 段，先逐段 FFprobe，再验证视频尺寸/FPS/色彩元数据一致、音轨存在性与采样率/声道布局一致；VFR、旋转、HDR、多视频流、多音轨及不兼容素材 fail-closed。
+- Join 使用固定生成的 concat filtergraph，不接收任意用户 filtergraph；明确为重新编码而非无损拼接，自动优先本机 AMF、失败回退 libx264；临时目录产物通过 FFprobe 时长/流复核、Muse full-decode QA、全部源文件指纹检查后才原子 hard-link 发布，禁止覆盖。
+- 新增 tests/test_ffmpeg_join.py：6/6 passed（固定 filtergraph、dry-run、尺寸不兼容拒绝、QA 失败不发布、成功发布、AMF 回退）；整套 FFmpeg Skill 验证 ffmpeg_skill 6/6 + cut 14/14 + join 6/6 全部通过。真实双素材合并由 h264_amf 完成，fallback=False，并通过 FFprobe + full-decode QA；CLI join help、contract、Cut smoke 与 AMF smoke 同轮通过。psmux Job f29aea9036444e83bb057ef3e3e44bba，exit 0。
+- 本阶段 Join 不是跨格式万能拼接器，也未实现转场、音频淡入淡出、VFR 规范化或自动 Fit；不兼容素材明确要求先规范化。下一步优先实现 Fit（主体保留/画幅适配与可视化检查），再补 Join 转场及音频连续性。
+
+## 2026-11-21｜B256 NeonClipping 可选本地人脸构图提示
+
+- 新增 `src/muse/video_face_framing.py`：复用 OpenCV 自带 Haar frontal-face cascade，在用户显式启用时对候选区间均匀抽样 3–30 帧（默认上限 12），每帧取最大正脸框，使用横向中心中位数生成整条片段的固定裁切位置。
+- `muse.video_highlights render` 新增 `--face-aware-crop`；通过 FFmpeg 有边界约束的 crop expression 完成 9:16 构图。默认仍是旧中心裁切；不增加模型下载、不调用云 API、不做身份识别或连续跟踪。
+- 增加 fail-closed 覆盖率门槛：至少 2 帧且不少于有效采样帧的 40% 检出正脸，才允许偏移裁切；`no_face`、`low_confidence`、OpenCV/cascade 缺失均回退中心裁切。
+- 真实 FFmpeg CLI smoke 在合成纹理上观察到 Haar 单帧误报（11 帧仅 1 帧），新门槛将其判为 `low_confidence`，`face_center_x=null` 并回退中心裁切；这次误报验证了门禁有效，而不是人脸检测准确率证明。
+- 真实 FFmpeg 对非中心 crop expression 完成 1080×1920 渲染并通过 Muse full-decode QA；原 AMF 字幕切片、产品 ZIP/Manifest 与 InitiativeStore Attempt 回归也通过。视频高光/人脸构图/产品适配专项 **25/25 passed**，验证 Job `579b48dd20944e26849c7ab1cffc47e3`，exit 0，输出 `MUSE_NEONCLIPPING_STAGE3_VALIDATION_OK`。
+- 限制：尚未在人像真实素材上评估 precision/recall、检测覆盖与构图观感；多人、侧脸、遮挡、镜头内人物切换仍须人工审片。该功能是单片段构图提示，不是持续跟踪。未运行全项目测试。
+
+## 2026-11-21｜B257 FFmpeg Skill 智能画幅 Fit 执行器
+
+- B257 新增安全 Fit：plan_fit() / fit_media() / build_fit_command() 与 muse-ffmpeg-skill fit INPUT OUTPUT CLI；支持 cover（按人工焦点裁切）和 contain（黑边适配），自定义偶数画布尺寸（128–3840）、归一化焦点坐标、目标 FPS。
+- Fit 在执行前 probe；VFR 必须明确指定输出 FPS，旋转/HDR 源暂时 fail-closed；AMF 自动优先、失败回退 libx264。输出必须通过 FFprobe 画幅/时长/音轨校验、Muse full-decode QA、源文件指纹检查后原子发布；报告 visual_review_required=true，技术 QA 不代替画面审美复核。
+- 新增 tests/test_ffmpeg_fit.py 8/8 passed；FFmpeg Skill 整套专项为 skill 6/6 + cut 14/14 + join 6/6 + fit 8/8，全数通过。真实横屏素材转换为 180×320 竖屏由 h264_amf 完成，fallback=False，FFprobe 与 full-decode QA 通过；真实输出仍需人工看画面确认焦点。CLI fit help、contract、Cut/Join/Fit smoke 与 AMF smoke 全通过。psmux Job ac7d962c48b5452a8ed1aefbc5a46e38，exit 0。
+- Fit 暂不做自动主体/人脸追踪、智能背景延展、HDR 色彩映射或任意画布尺寸；focus_x/focus_y 是人工构图提示。下一步可将已有的可选人脸构图中心与 Fit 手动焦点打通，并加入 contact sheet/人工视觉复核流程。
+
+## 2026-11-21｜B258 Herdr Core 可取消读取与连接生命周期
+
+- 将 Windows named-pipe 文件流封装为 `_WindowsPipeStream`：用 `PeekNamedPipe` 轮询当前可读字节，再以 `os.read` 读取不超过已知可用量的数据；未读完的 JSON 行保留在内部缓冲区，等待期间不会进入无期限同步阻塞读取。
+- `HerdrCoreEventSubscription.connect()` 新增 stop event、握手 timeout 与 poll interval；`next_event()` 支持 stop event、timeout 与 poll interval。`close()` 关闭底层流，等待中的轮询读取会在下一次检查时退出。超时、取消、EOF/断连保留为不同结果，重连仍由上层基于新订阅快照处理。
+- 自定义注入流若不实现 `readline_cancellable()`，请求 bounded/cancellable read 时明确报 `NotImplementedError`，不虚假承诺取消能力。没有增加独立线程、重连守护进程、AgentRegistry 自动写入、终端自动绑定或 Commander 派单。
+- 扩展 `tests/test_herdr_transport.py`：预取消不打开管道、握手取消/超时、事件读取取消/超时、close 唤醒、Core 序号重置后的新快照、模拟 `PeekNamedPipe` 只读取已可用字节；专项 **17/17 passed**（Python 3.11，独立 `muse-herdr` psmux Job `87fb5f54f199436e92e4f6ff24e0e7aa`，exit 0）。
+- 跨模块回归 **101/101 passed**：Herdr Transport 17、Events 15、Adapter 5、Terminal Runtime 7、Terminal Runtime CLI 3、AgentRegistry 15、Status API 39；各模块均通过 `muse-herdr` psmux 顺序执行，外层 WebCodex Job `wc_job_G1-N5TwdanWuElMK` completed/exit 0。
+- 验证边界：`PeekNamedPipe` 测试使用模拟 Win32 函数，不代表真实 Windows named pipe 或真实 Herdr Core 已验收；未安装、启动或连接 `hc`。只读环境探测未在当前 PATH 找到 `hc.exe`，也未发现运行中的 `hc` 进程。未接入现有 `AutonomousSupervisor` 或默认终端 Provider。下一步必须先完成固定版本 Core 的 Windows pipe smoke，再评估在既有 Supervisor 中的 opt-in 生命周期接入；不新建第二调度器。
+
+## 2026-11-21｜B259 FFmpeg Fit 人脸焦点提示融合
+
+- B259 将 Muse 既有可选 Haar 正脸构图提示接入 FFmpeg Fit：新增 face_aware / max_face_samples 与 CLI --face-aware / --max-face-samples。仅在检测状态为 detected 且置信门槛通过时，使用片段内脸部中心中位数覆盖 focus_x；no_face、low_confidence、unavailable 或异常全部保留用户手动焦点，并把完整 face_framing 决策写入执行结果。
+- 人脸检测仍是 OpenCV Haar 正脸启发式，不做身份识别、连续跟踪或多人主体判断；检测结果只作构图建议，visual_review_required 仍为 true。合成纹理真实 Fit smoke 返回 no_face，安全回退手动中心焦点；随后 AMF 编码、FFprobe 和 Muse full-decode QA 均通过。这验证了 fallback 链路，不代表人脸检测精度。
+- Fit 单测扩展至 9/9，既有人脸构图测试 5/5；整套 FFmpeg Skill + face framing 定向验证为 6 + 14 + 6 + 9 + 5 = 40 项全部通过。psmux Job `2b9fa64a85c142bf93f71d0cdfb8d2ca`，exit 0。
+- 下一步优先增加关键帧 contact sheet 与人工视觉复核交接，再评估真实人像素材的检测覆盖、误检率和主体构图观感；不把 Haar 结果自动当作成片审核通过。
+
+## 2026-11-21｜B260 本地视频 Contact Sheet 人工审片素材
+
+- 新增 `muse.video_contact_sheet`：对本地单视频流素材按固定采样率生成 PNG 联系表，默认 12 帧、4 列；采样数 3–30、列数 1–6、缩略宽度 96–640 均有硬边界，不接受用户 filtergraph。
+- 先用 FFprobe 验证输入视频与时长；输出先写目标同卷临时目录，检查 PNG 签名并由 FFprobe 复核图像尺寸，复核源文件指纹后原子 hard-link 发布；拒绝符号链接、覆盖和源文件变更。
+- Python 3.11 定向测试 5/5 通过（Job `547e4101d09f4ab0a946fba5563ff837`）；真实 FFmpeg/FFprobe 8.1.1 合成 MP4 smoke 通过，8 帧/4 列输出 1320×384 PNG（Job `5ce16951391b453b8624a661fa0c7796`）。
+
+
+
+
+
+## 2026-11-21｜B261 Herdr Core v0.1.21 固定版本与真实 Pipe Smoke 工具
+
+- 固定稳定兼容基线：Herdr Core v0.1.21，源码 tag commit 1b0393f80c35b1dae34f37934d33d0144a8fc8d7，API generation 1，OpenRPC 1.3.2（schema Git blob SHA 2048664078012a88f90e49d1819d44f8f1e18b86），Windows x64 ZIP herdr-core-windows-x86_64.zip。通过只读 GET 读取官方版本 manifest，确认 ZIP URL 与 SHA-256：a8984634c35b58ba82d0aec078d5a5e6004da01d5a25b3daf822ab5e31c7312b。
+- 新增 src/muse/herdr_core_release.py：固定版本、源码提交、目标、manifest URL、ZIP URL 和 SHA-256；流式计算本地归档 hash 并 fail-closed 比对。
+- HerdrCoreEventSubscription.connect(expected_version=..., expected_openrpc_version=...) 增加同一连接内的 rpc.discover → 校验 Core 版本、OpenRPC 版本和 events.subscribe → events.subscribe 握手，避免版本检查与订阅之间重连到另一 Core 的竞态；不传 expected_version 时维持原有单请求行为。
+- 新增 src/muse/herdr_core_smoke.py 和 muse-herdr-core-smoke CLI：只接受用户已下载的 ZIP；先核验官方 manifest SHA-256，再安全解压到临时目录、只运行本地 --version / schema --json，随后只连接已存在的 Windows pipe、核验服务端 schema、订阅并等待 heartbeat。拒绝 ZIP 路径穿越、重复大小写路径、符号链接/特殊文件、超大归档和缺少 ConPTY 的不完整包。
+- Smoke 不下载、不安装、不更新、不启动/停止 Core、不读取终端输出、不发送输入、不派单；只报告版本、schema 方法数、初始终端数和 heartbeat 后关闭连接。它不替代 Core restart/reconnect 的操作验收。
+- 新增 tests/test_herdr_core_smoke.py 8/8 passed；tests/test_herdr_transport.py 22/22 passed，覆盖 Core/OpenRPC 双版本发现、同管道订阅、版本不匹配和缺少方法时 fail-closed。Herdr 相关跨模块回归合计 **114/114 passed**：Smoke 8、Transport 22、Events 15、Adapter 5、Terminal Runtime 7、Terminal Runtime CLI 3、AgentRegistry 15、Status API 39；通过独立 muse-herdr psmux 顺序执行，外层 WebCodex Job wc_job_jTYzb11UFfCqh2ek completed/exit 0。
+- 上游安全文档指出 manifest checksum 通过 HTTPS 信任发布服务，未独立签名；Windows Authenticode 也属条件签名，不能把 checksum 误称为独立发行者签名。当前环境仍未发现 hc.exe 或运行中的 Core，因此没有运行真实 pipe smoke，也没有安装/启动 Core。下一步仍是等已有 Core 可用后做真实 heartbeat 验收，再考虑现有 AutonomousSupervisor 的 opt-in 接入；不创建第二调度中心。
+
+## 2026-11-21｜NeonClipping 动态人脸关键帧裁切增量
+
+- `detect_clip_face_center()` 在既有检测覆盖率门槛通过时，额外输出片段相对时间 `face_keyframes`；每个关键帧来自对应抽样画面的独立 Haar 正脸检测，不进行人物身份关联。
+- 新增 `build_dynamic_crop_expression()`：校验关键帧至少两个、时间严格递增且处于片段时长内、横向中心处于 0..1；生成 FFmpeg crop 的逐帧分段线性插值表达式，裁切坐标限制在有效范围。
+- `muse.video_highlights render` 新增互斥 `--dynamic-face-crop`；旧 `--face-aware-crop` 保持固定片段中心，默认仍是中心裁切。低置信、无脸、依赖不可用均回退中心裁切。
+- 修正真实 FFmpeg 兼容性：`crop` 滤镜没有 `eval=frame` 选项；改为默认逐帧求值的时间表达式，并用引号包住表达式中的逗号。
+- 动态关键帧/表达式/异常输入测试与高光、ASR mock、产品适配专项共 **28/28 passed**；真实 FFmpeg 对 3 个动态关键帧的 1080×1920 输出通过 Muse full-decode QA，动态 CLI flag 也完成无脸低置信安全回退 smoke；原 AMF 字幕渲染、产品 ZIP/Manifest、SRT sidecar 和 InitiativeStore Attempt 回归通过。最终验证 Job `e6d25a7ff49040c2a77f8b5476b9bd16`，exit 0，输出 `MUSE_NEONCLIPPING_STAGE3_VALIDATION_OK`。
+- 限制：这是稀疏 Haar 重检测关键帧插值，不是光流或连续身份跟踪；真实素材上的主体跟随观感、多人切换、侧脸/遮挡和镜头快速运动仍未验收，必须人工视觉复核。
+
+## 2026-11-21｜B263 Contact Sheet 接入人工发布审核证据包
+
+- `build_publish_package()` 新增可选 workspace-relative `contact_sheet` 参数及 CLI `--contact-sheet`；验证 PNG 签名/IHDR 后将其作为 `contact-sheet.png` 收入人工发布包和 ZIP。
+- `release-quality-report.json` 的视觉异常检查记录联系表是否提供、SHA-256 和人工复核要求；新增 `visual_content_review` 审核记录类别，批准记录必须绑定精确视频哈希，并在提供联系表时绑定联系表哈希。
+- 未提供联系表时保持兼容，状态为 `not_provided`；提供联系表也不会自动批准。人工审核记录缺失、技术 QA、版权/隐私/平台披露和账号授权等门槛仍独立存在，`can_publish=False`、`draft_only`、不调用发布 API。
+- Python 3.11 发布包专项 **9/9 passed**，包含联系表归档/哈希引用和非 PNG 拒绝；psmux Job `0659b47e5c6040a5bc1c422adbc0b8ce`，exit 0。首轮测试发现测试夹具 PNG magic bytes 被双重转义，已修正后重跑全绿。
+- 当前接通的是人工发布包证据链，不代表 NeonClipping UI 已集成，也不代表视觉审核自动化；下一步补 `visual_content` 人工审核记录的端到端签名范围测试及 UI 审核入口。
+
+## 2026-11-21｜B264 Paperclip 用量账本与 Provider 遥测首阶段
+
+- 新增 `src/muse/usage_ledger.py`：SQLite WAL append-only 用量账本，`BEGIN IMMEDIATE` 原子追加、索引、数据库级 UPDATE/DELETE 拒绝；记录 provider/model、观测时间、token 来源与 input/output/total、task/agent/project 归属状态、cost/currency/kind/source/price_version。未知 usage 保留 NULL，不以 0 代替。
+- 幂等：调用方可提供稳定 `event_id`；同 ID + 相同 payload 重放返回原事件，同 ID + 不同 payload 或显式时间戳冲突失败。没有稳定 ID 的调用方仍会生成随机事件 ID，不承诺跨重试去重。
+- 成本精度：金额仅接受十进制字符串、整数或 `Decimal`，拒绝 float；金额必须绑定币种、实际/估算类别与来源；估算成本必须带明确 `price_version`。当前只存储成本证据，不根据 token 自行计算金额，也未启用预算硬停止。
+- `LMStudioClient.chat_with_usage()` 新增安全结果对象 `ModelChatResult`，仅保留实际模型名和经过校验的 token 字段；原 `chat()` 仍返回字符串，保持既有调用兼容。`LMStudioAdapter` 将用量透传至 `ChatResponse`；增加兼容旧注入客户端的 fallback。
+- 新增 `src/muse/usage_observer.py` 的可选 `UsageRecordingAdapter`，可装饰现有 ProviderAdapter；写账失败不会把已成功模型调用变成可重试推理失败，而会记录 observer failure。该 wrapper 的 task/agent/project 归属目前在构造时绑定。
+- 新增用量账本、observer、LM Studio metadata adapter 测试及 `scripts/validate_usage_ledger.py`。Python 3.11 经 `muse_dev.py` → detached psmux 定向验证 **29/29 passed**（Job `a5a1ed5d68594b2db7c862a96ae063e6`，exit 0）。
+- 尚未完成：Muse 主流程仍有直接 `LMStudioClient` 调用，尚未统一接入 usage context/observer；`ChatRequest` 还没有动态 task/agent/project 上下文；OpenRouter 尚未提供真实费用字段；尚无版本化价格目录、周期预算预留/结算或 hard-stop。因此本阶段是可用量记录基础设施与适配器切片，不代表所有 Agent 已被计量，也不代表已完成财务治理。全项目回归未运行。
+
+## 2026-11-21｜B265 FFmpeg Skill 复用 Contact Sheet 与人工审片 CLI
+
+- 收敛实现：删除重复的 FFmpeg Skill Contact Sheet 执行器与重复测试，复用已有 `muse.video_contact_sheet.create_contact_sheet`，避免维护两套采样、输出和发布逻辑。
+- `muse-ffmpeg-skill contact-sheet INPUT OUTPUT` 成为统一命令入口；支持 `--samples`（3–30）、`--columns`（1–6）、`--thumbnail-width`（96–640）及 `--dry-run`，参数边界由既有 typed builder 负责。
+- 加固既有模块：显式只映射首条视频流并关闭音频/字幕/数据流；源文件指纹在 probe 前捕获并在 probe 后、render 后双重复核，覆盖 probe 期间源素材变化；PNG 签名及 FFprobe 尺寸验证后，增加 FFmpeg 完整图像解码检查；任一检查失败都不发布；最终仍以同卷临时文件 + hard-link 原子发布。
+- 将 CLI help/dry-run、真实联系表 smoke 纳入 `scripts/validate_ffmpeg_skill.py`；真实烟雾测试输出 8 samples、4 columns、680×204，FFprobe 与 full-image decode passed。
+- Python 3.11 经 `muse-dev run` → detached psmux 验证 **49/49 passed**：FFmpeg Skill 6、Cut 14、Join 6、Fit 9、Contact Sheet 7、face framing 7；真实 Cut/Join/Fit AMF 均成功且 fallback=False，独立 AMF encode smoke 通过。Job `dd5876b1d64043c5bb4ea0f03887b8d5`，exit 0，输出 `MUSE_FFMPEG_SKILL_VALIDATION_OK`。
+- 审核边界：联系表只是人工审片素材；B263 已把它接入哈希绑定的人工发布包证据链，但不代表 NeonClipping UI 已集成，不自动批准主体构图、连续性、版权或发布。未运行全项目回归。
+
+## 2026-11-21｜B266 JailbreakHub 多模型适配配置持久化
+
+- `AgentRegistry` SQLite `agents` 表新增可空 `model_family`；初始化时自动迁移旧库，既有 Agent 的模型家族为 `NULL` / unknown，不推测供应商。
+- `register(..., model_family=...)` 支持显式保存；旧调用省略字段时不覆盖已保存值。新增 `set_model_family()` 作为明确设置/清除接口。
+- 本地 Agent discovery 配置增加可选 `model_family`，仅接受操作员配置；health endpoint 的响应不被当成模型厂商声明。旧 discovery 配置继续兼容。
+- SpecialistRouter 注册时从 AgentRegistry 恢复 model_family 并写入 descriptor，使提示适配在 Agent 重注册后继续生效；只恢复元数据，不恢复 callable、不赋予工具权限、不改变 Commander 唯一调度权。
+- 专项回归通过现有 `muse-dev run` → detached psmux：AgentRegistry、AgentDiscovery、SpecialistRouter 共 **41/41 passed**，包括旧数据库迁移、持久化/重启、未声明时保留值、输入校验、loopback discovery 与 Router 重注册恢复。最终 Job `312a456dea9b4952bdba052d624c9d6d`，exit code 0。
+- 下一步：为模型家族建立带来源/更新时间/未知字段语义的能力档案，并建立纯离线合成基准；在未取得明确授权前不触发任何付费云模型调用。
+
+## 2026-11-21｜B267 Capability Radar → ValueForge 只读适配
+
+- 新增 `ValueForge.evaluate_capability_radar_result()`：只读合并 Radar 已有的 `created` / `existing` 提案，使用显式 `signal_key` 关联当前聚合信号与 `trend.signals`。不把 priority/confidence 直接当成价值证据，不写入 ImprovementStore，不创建第二套提案或调度器。
+- 只有 `trend.status=compared` 且同一信号在当前与前一不重叠窗口均大于 0，才记录 operational recurrence；无历史窗口、无效趋势计数时 recurrence 保持最低。输出固定 `hypothesis_only`、`market_demand_inferred=false`、`requires_human_review=true`、`dispatch_started=false`。
+- `scan_capabilities()` 的结果附加 `value_forge`；现有 `created` / `existing` 条目增加 `signal_key` 作为结构化关联字段，不改变原有审批状态与提案存储。
+- TDD 先观察到预期 RED（ValueForge 缺少 Radar adapter），实现后 ValueForge 专项回归 **12/12 passed**（Job `a9e3bbb9379247019b184ac1c8f4c16e`，exit 0）。`scan_capabilities()` 临时数据库集成 smoke 通过（失败聚合 → 1 个 Radar 提案 → 1 个 ValueForge 评估；Job `3bccf8446e1644a998d02d332f18df72`，exit 0）。两个修改模块 `py_compile` 与 `pyproject.toml` TOML 解析通过（Job `af0a3bbd1132424ab9b148d865600b7d`，exit 0）。
+- 完整 `test_capability_radar.py` 的上一轮组合回归曾因 `src/muse/worker.py:347` 重复赋值而在模块导入阶段失败；最新只读复核该位置目前仅见一条 `status = "succeeded"`，但不能据此确认测试恢复。新增集成断言覆盖第二次扫描的 `existing` 提案：ValueForge 仍评估同一 proposal ID，且 `signal_key` 保持一致。本轮复读核对了测试改动，但未能完成 psmux 状态检查或运行测试：适配器 bootstrap 首次返回 `invalid_json`，修正后调用被安全检查拦截；没有改用裸 shell/Python 或其他执行器绕过。因此 Radar 全模块回归仍待重跑，新增断言尚未验证。
+
+## 2026-11-21｜B266 Paperclip 动态 ModelCallContext 与 Worker 用量接线
+- 新增 `src/muse/model_call_context.py`：用 `ContextVar` 为当前执行任务提供 task/project attribution，支持嵌套作用域恢复；UsageLedger 采用 lazy-open，纯非模型任务不会创建空账本文件。
+- `worker.run_once()` 在执行注册 handler 的范围安装模型调用上下文，使用 TaskQueue 实际 claim 到的 task_id，而不是信任 payload 自报的 task id；项目归属标记为 `muse`，当前没有可靠 AgentRegistry 身份映射，因此 agent_id 留空并由账本标为 partial attribution。
+- `LMStudioClient.chat_with_usage()` 在模型调用成功后自动向当前作用域记录经过白名单校验的 provider/model/token 元数据；没有活跃 task scope 时不做隐式全局写入。记录失败只写安全错误类型，不把成功推理变成可重试失败。
+- 新增 `tests/test_model_call_context.py` 与 `scripts/validate_model_call_context.py`，覆盖上下文绑定/复位、LM Studio 自动入账、Worker legacy handler 兼容及无作用域不写账。
+- Python 3.11 定向回归：ModelCallContext **4/4**、Worker **34/34**、Model Client **5/5**、Provider **9/9**，合计 **52/52 passed**。其中 Worker 测试覆盖既有 32 并发调度与审批/租约路径。
+- 范围边界：当前只自动覆盖 `worker.run_once()` 执行线程内的 LMStudioClient 调用；ContextVar 不自动传播到 handler 自建线程/进程。Worker 外直接创建的 LMStudioClient、Commander DAG 自身线程、OpenRouter 适配器和其他 Provider 还未全部接线；agent_id 尚未绑定真实 AgentRegistry ID。没有真实费用字段、价格目录或预算 hard-stop，本阶段不代表全 Muse 财务计量完成。
+- 全项目回归随后运行过一次：Ran 1,998 tests，1 个导入错误、1 个跳过；唯一错误为 `tests/test_jyutping.py` 导入不存在的 `muse.jyutping`。该缺失模块属于独立粤语处理测试路径，不在本轮范围；未擅自修补。
+## 2026-11-21｜B268 成果库加入独立人工视觉审片工作台
+
+- 新增 `ui-prototype/src/lib/VideoVisualReview.svelte`：以产品卡片为入口展示当前版本已核验的关键帧联系表，并给出主体裁切、构图/镜头连贯、重复/黑帧、字幕遮挡与中间运动回看检查清单。
+- 成果库每个 video_creator 产品新增“人工视觉审片”展开入口；复用已有 bearer-authenticated `videoContactSheet()` API，不复制图片到公共目录、不使用外链；可一键打开完整原片，并跳转现有 Creator Initiative 审片反馈入口。
+- 关闭面板或切换产品时撤销旧 object URL，组件销毁时释放剩余 URL；请求期间阻止重复切换，避免竞态把旧产品图片显示在新产品下。
+- 验证：Vite production build 成功（145 modules transformed）；Svelte Check 输出 0 errors / 0 warnings。Runner 对该 check 标记 source freshness stale / mutation fence crossed，说明并行工作区在验证窗口内仍有写入，因此这两项只记录为观测结果，不作为当前全仓快照的严格验证证明。Node test action 因项目验证器未识别现有 `node --test *.test.js` 脚本的结构化报告而未执行；没有绕过验证器。- 本轮补充 API 侧联系表读取：`GET /api/v1/products/{initiative_id}/{version_id}/contact-sheet` 仅提供经过产品完整性、发布包身份、报告哈希、联系表 SHA-256、PNG IHDR 校验的本地只读资源；拒绝符号链接，限制输入体积，返回 no-store/nosniff。配方追溯面板亦展示已核验联系表，切换/关闭时释放 Object URL。
+- 补充验证：NeonClipping API client **52/52 passed**，Svelte Check **0 errors / 0 warnings**；endpoint 专项测试 **1/1 passed**（包括篡改联系表后返回 409）。对应 psmux Jobs `19d44db320844d83a836d9a1a542cc2d`、`d6f05314fd3e46e18ebfaba8ecdbbac8`。endpoint 测试使用隔离的 daemon controller stub，避免与并行开发的 daemon 生命周期模块产生无关依赖。
+- 边界：本轮只建立可用的只读视觉审片工作台，并跳转既有创作反馈；尚未提交哈希绑定的 `visual_content` 正式审核记录，也不把反馈等同批准。审核者身份仍为本地自报，不是账号认证；发布仍保持关闭。
+
+## 2026-11-21｜B269 Supervisor 两阶段停止与进程身份保护
+
+- MuseDaemonController.stop() 先写入现有 RuntimeStateStore 的 stopping，最多等待 5 秒，让 Supervisor 自己完成 watcher 退出、共享停止事件和 RuntimeStateStore.release()；正常释放后不调用强制终止。
+- 超时后只有同时满足 SQLite owner/PID 匹配、Runtime 心跳仍新鲜、Windows 进程创建时间与 runtime.lease.json.started_at 在 5 秒容差内，才允许 taskkill /T /F。无法证明进程身份、PID 不匹配、owner 已变化或进程已退出但 owner 行未释放时均 fail-closed，不杀进程。
+- 删除强制终止后直接把数据库伪造为 stopped 的旧清理逻辑；强杀后的状态仍由 Supervisor release 或现有 stale-lease 恢复策略处理。新增 stop_mode 区分 graceful_exit、forced_after_timeout、identity mismatch 等结果。
+- 新增回归覆盖正常优雅退出、超时后强制回退、租约 PID 与 Runtime owner 不匹配，以及进程退出但 owner 行未释放。Python 3.11 定向验证：DaemonControl + AutonomousRuntime 28/28 passed；其中 Windows GetProcessTimes 真实当前进程创建时间匹配/不匹配均通过，psmux Job d970e1c3779946b3a75656f327ae73c6，exit 0。
+
+## 2026-11-21｜B270 模型用量事件显式幂等键
+
+- LMStudioClient.chat() 与 chat_with_usage() 新增可选 usage_event_id，供上层在重试同一个逻辑模型请求时复用稳定事件 ID；该键仅用于本地用量账本，不发送给模型服务。
+- record_current_model_usage() 将显式键写入 UsageLedger 的 event_id，并以同一键作为 request_id；同键、同用量 payload 重放会返回既有记录，不增加第二条账；同键、不同 payload 按账本契约冲突失败，Observer 记录错误但不把已经成功的推理调用变成可重试失败。
+- 不提供 usage_event_id 时继续使用随机 request/event ID，不承诺跨任务重试去重。不能直接拿 task_id 当 event_id，因为同一任务可以执行多次不同模型请求；调用方只有掌握逻辑请求身份时才应提供稳定键。
+- 新增 2 项回归：同键重放只保留一条记录；同键不同 usage 冲突不会破坏模型调用结果。Python 3.11 定向回归：ModelCallContext **6/6**、Worker **34/34**、Model Client **5/5**、Provider **9/9**，合计 **54/54 passed**（Runner Job wc_job_jSEItZs2DFqE21F8，exit 0）。
+- 边界：该能力只提供显式幂等契约，不会自动推断上层逻辑请求是否相同；agent_id 的可信 AgentRegistry 绑定、非 Worker 直接调用统一接线、跨线程/进程上下文传播、OpenRouter 全路径观测和真实费用/预算仍待后续实现。
+
+## 2026-11-21｜B271 NeonClipping 稀疏 Lucas–Kanade 短时漏检桥接
+
+- `video_face_framing` 在 Haar 正脸锚点之后，对不超过 1.5 秒的短时漏检尝试 OpenCV 稀疏 Lucas–Kanade 前向/反向光流；在上一人脸 ROI 内提取最多 80 个角点，至少 4 个有效点、有效比例 ≥35%、回环误差 ≤1.5px，且位移不超过画面宽度 12% / 人脸宽度 2 倍（取较大值）才插入 `lucas_kanade` 关键帧。
+- 不降低原 Haar 检测覆盖率门槛，不延长光流锚点，不改变默认中心裁切或旧固定人脸裁切。光流不可用、置信不足、长间隔或位移异常时忽略补帧；`continuous_tracking=false`，没有身份识别或独立镜头切换检测器，仍须人工审片。
+- 新增前后向不一致拒绝、短时漏检集成、真实 OpenCV 合成纹理平移 8px 三类测试。Python 3.11 NeonClipping 专项 **31/31 passed**；实际 FFmpeg/FFprobe smoke 中，动态三关键帧 1080×1920 渲染通过 Muse full-decode QA，动态 CLI 无脸低置信时安全回退中心裁切；AMF 成片、产品 ZIP/Manifest、SRT sidecar 与 InitiativeStore Attempt 复核通过。
+- 最终验证经 `muse_dev.py run --session muse-neonclipping-20261121` → detached psmux，Job `1be0926974d04c32a1b90d6834b32286`，exit 0，输出 `MUSE_NEONCLIPPING_STAGE3_VALIDATION_OK`。仅合成素材与合成纹理验收，尚未在人像真实视频上评估跟随观感、遮挡、多人物切换或切镜误跟踪；没有运行全项目回归。
+
+## 2026-11-21｜B272 AgentRegistry 任务绑定与模型用量归属
+
+- `worker.run_once()` 新增可选 `agent_id` + `agent_registry_database` 显式绑定参数；两者必须成对提供，且 Agent 归属模式要求明确的 `task_id`，不允许对任意队列任务进行模糊归属。
+- Worker 在领取任务前读取 AgentRegistry，要求 Agent 已登记、enabled=true，且 Registry 的 `current_task_id` 必须与本次明确请求的 task_id 完全一致；不匹配时 fail-closed，任务仍保持 queued，不会误领取或把用量记到错误 Agent。
+- 验证成功后将稳定 AgentRegistry.agent_id 注入 ModelCallContext；未提供可信绑定时仍保持 agent_id=NULL / partial attribution。没有从 payload、临时 worker_id 或角色名称推断身份。
+- 新增正向测试（已登记、启用、当前任务一致时用量归属正确）和负向测试（任务不一致时拒绝且 Ticket 不被领取）。Python 3.11 定向回归：ModelCallContext **8/8 passed**、Worker **34/34 passed**，合计 **42/42 passed**；Runner Job `wc_job_mIbamWnx3c524nfb` exit 0。
+- 接入边界：这是 Worker 的显式可信绑定入口，尚未把所有生产调度入口自动接入 AgentRegistry heartbeat/assignment；Commander DAG / Ruflo spawned agent 需要各自持有真实 agent id 并在执行前维护同一任务绑定，才可启用该参数。跨线程/进程上下文传播、OpenRouter、其他 Provider 与真实费用/预算仍未完成。
+
+## 2026-11-21｜B273 NeonClipping 动态裁切轨迹限速与平滑
+
+- 新增 `stabilize_face_keyframes()`：保留时间戳与 Haar/Lucas–Kanade 来源标签；默认横向中心速度上限 0.9 个归一化画面宽度/秒，平滑系数 0.75，输出限速次数、原始/稳定后最大速度等诊断。
+- `detect_clip_face_center()` 同时返回原始 `face_keyframes` 与独立 `stabilized_face_keyframes`；`render --dynamic-face-crop` 优先使用稳定轨迹，旧低层 FFmpeg builder 的显式关键帧接口不被隐式改写，默认中心裁切与固定人脸中心模式保持不变。
+- 新增速度限幅、反向运动平滑、参数/时间校验测试；真实 FFmpeg smoke 改为使用稳定轨迹渲染动态 1080×1920 输出，并通过 FFprobe 与 Muse full-decode QA。无脸低置信 CLI 仍回退中心裁切；AMF、产品 ZIP/Manifest、SRT sidecar 和 InitiativeStore Attempt 回归通过。
+- Python 3.11 NeonClipping 专项 **33/33 passed**，包括真实 OpenCV 合成纹理光流测试。最终 psmux Job `8e57f924bf5c45b6964cb1d957d8e9ee`，exit 0，输出 `MUSE_NEONCLIPPING_STAGE3_VALIDATION_OK`。
+- 限制：平滑会牺牲少量跟随响应；本轮仍仅使用合成视频/合成纹理验收，没有真实人像素材上的主体跟随观感、遮挡、多人物切换或镜头切换 A/B，也没有运行全项目回归。
+
+## 2026-11-21｜B274 JailbreakHub 模型能力档案与离线提示基准
+
+- 新增 `src/muse/model_capabilities.py`：`ModelCapabilityStore` 使用独立 SQLite 保存模型档案与能力字段，支持上下文窗口、工具调用、结构化输出、vision/audio/video、延迟、RPM/TPM、输入/输出每百万 Token 价格和 data policy。
+- 每个字段分别保留值、`unknown/declared/verified` 状态、来源、观测时间、证据引用和更新时间。未登记字段返回 `null + unknown + not_measured`；`verified` 必须提供 evidence_ref；数值校验拒绝布尔冒充整数、负费用/延迟及非有限数字；明确允许零价格，不估算费用。
+- 新增 `run_offline_prompt_benchmark()`：固定套件 `muse-prompt-conformance-v1`，五类合成任务覆盖研究证据、结构化代码审查、多模态任务说明、隐私边界和引用指令越权识别。每次结果持久化，包含用例检查、分数、model family、时间及 `no_model_invoked=true`。
+- 结果同时标记 `not_a_model_quality_measurement=true`：这是 Muse 提示编译/静态 lint 一致性，不是对真实 AI 的智力、可靠性或模型胜负测量。未调用任何云模型或 Provider。
+- 新增 `tests/test_model_capabilities.py`，专项 **10/10 passed**；Python 3.11、现有 `muse-dev run` → detached psmux Job `b15a3b08b6474bb4af2778167baa2b46`，exit code 0。相关源码和测试 compileall 也通过全项目验证任务前置检查。
+- 全项目 unittest 最近一次快照 **2,045 tests：1 failure、7 errors、1 skipped**。后续 B276 已修正其中 Video Human Review digest 断言与 Status API visual-review PNG 测试夹具，并由视觉审核账本 4 项 + 完整 Status API 39 项组成的 **43/43** 定向回归复验；其余 6 个错误仍指向并行 InitiativeStore 视频阶段 checkpoint 的 `lease_epoch` 参数/迁移不一致，尚未重跑全项目。
+- 下一步：把模型能力目录关联到可信 Agent 的具体 model_id；再建立真实模型评测闸门（免费额度/用户授权/隐私检查），只有重复、独立评测的策略才进入 Prompt Memory 候选，仍需人工审批后才可用于生产。
+
+## 2026-11-21｜B275 Commander Ruflo AgentRegistry 生命周期接线
+
+- `MuseRuntime` 复用现有 `data/agents/muse.sqlite3`，按任务库路径解析数据根目录，不创建第二套 Agent Registry，也不改变 Muse Commander 的唯一调度权。
+- 新增 `_agent_execution_scope()`：收到 Ruflo 明确返回的 `agentId` 后，先检查已有 Agent 未被禁用，再以 `source="ruflo"` 和可信角色登记；执行期间 heartbeat 绑定 `current_task_id`，并在 `finally` 释放 busy 状态。Agent ID 不从任务 payload、临时 Worker ID 或角色推断。
+- 单 Agent dispatch、Commander Plan Critic（含格式修复重试）、DAG 子 Agent（含空结果替换 Agent）及最终 Reviewer 重试接入统一生命周期上下文；每次执行均安装携带 task_id / agent_id / project_id 的 ModelCallContext。
+- 新增 Commander 集成测试，验证 Ruflo Agent 被登记且执行结束后清除 current_task_id、不残留 busy 状态。Python 3.11 定向回归：ModelCallContext **8/8**、Worker **34/34**、UnifiedRuntime **47/47**，合计 **89/89 passed**（组合 Runner Job `wc_job_ATTqWeMt9PAlkxJ5` exit 0；最终 UnifiedRuntime 复验 47/47）。
+- 关键限制：Ruflo `agent_execute` 是外部 MCP/provider 调用，当前 adapter 返回内容未证明包含可信 token usage 字段。本轮只打通 Agent 身份/任务生命周期和同步上下文，不伪造或估算 Ruflo token/cost；Ruflo provider 用量仍需从可信 usage 响应或底层 provider telemetry 接入。ContextVar 不自动传播到新线程/进程。
+
+## 2026-11-21｜B276 NeonClipping 视觉审核表单与历史记录闭环
+
+- 成果库视觉审片工作台接通既有 `GET/POST /api/v1/products/{initiative_id}/{version_id}/visual-review`：显示当前版本审核历史，支持提交 approved / changes_requested / rejected 三种结论。
+- 表单要求审核人（本地自报）、角色、至少 20 字理由、明确确认口令 `RECORD-VISUAL-REVIEW`，以及五项完整检查；其中一项明确要求完整回看原片，不能仅凭稀疏联系表通过。
+- App 先加载经过当前产品证据重新核验的联系表和历史记录；提交后重新读取服务端历史，显示审核时间、结论、理由和审核摘要。服务端 POST 会再次核验产品、视频、联系表、发布清单和质量报告哈希，SQLite 账本只追加不更新/删除。
+- 新增 API client GET/POST 回归。Node UI/API **54/54 passed**；Svelte Check **0 errors / 0 warnings**；Vite production build **145 modules transformed**。Python 3.11 视觉审核账本 **4/4** + 完整 Status API **39/39**，合计 **43/43 passed**（psmux Job `b1df76e5815941f4968a589ff304d8fe`，exit 0）；最终 UI 验证 Job `1e383b7da1ee4fb78c708a623d3d8bf6`，exit 0（54/54、0 errors/warnings、145 modules）。
+- 身份仍是 `self_asserted_local_session`；摘要是防篡改/范围核验线索，不是数字签名或实名认证。审核通过只代表视觉审片结论，不改变 `can_publish=false`，版权、肖像、音乐、事实、平台披露和账号授权仍须独立审核。
+- 全项目回归未在本阶段重跑。最近一次全量快照 2,045 tests 曾有 1 failure + 7 errors + 1 skipped；其中视觉审核 digest 断言和 Status API PNG 测试夹具已修正并由本轮 43/43 定向回归覆盖。其余 6 个错误集中在并行 InitiativeStore 视频阶段 checkpoint 的 `lease_epoch` 参数/迁移不一致，需独立修复后再跑全量回归。
+
+## 2026-11-21｜B277 视觉审核账本哈希链与发布追溯实时接线
+
+- 新增 `src/muse/video_human_review.py`：服务端校验当前产品版本、源视频 SHA-256、发布包 manifest、质量报告与联系表 SHA-256/PNG 头；只接受固定审核字段、三种结论、五项完整检查与显式确认口令，不接受客户端自报哈希。
+- 新增 SQLite `data/reviews/visual-content-reviews.sqlite3` 追加式账本：事务内按产品版本串联 `previous_record_sha256`，记录自身 `review_sha256`；数据库触发器拒绝 UPDATE/DELETE，读取和追加前验证整条哈希链及索引列与记录正文的一致性，发现离线篡改/断链/索引漂移时 fail-closed。它是本地防误改/篡改可检测记录，不是抵抗系统管理员的防篡改硬件或数字签名。
+- `GET/POST /api/v1/products/{initiative_id}/{version_id}/visual-review` 接入现有 bearer-authenticated loopback API；服务端在写入前再次核验当前视频和联系表证据，GET 返回审核历史及每条记录的当前证据匹配状态；POST 遇到已篡改/错配的素材证据返回 409，避免把证据问题混成普通表单错误。审核身份明确标为 `self_asserted_local_session`，不冒充实名或签名。
+- `video_publish_package._release_quality_report()` 在后续生成发布包时读取该账本，并以视频/联系表哈希重新核验；有效 approved 记录可解除视觉异常启发式审核 blocker，changes_requested / rejected 仍保留 blocker。发布包依旧强制 `can_publish=false`，其他事实、版权、肖像、披露和账号授权审核不受影响。
+- `video_recipe_trace.build_video_recipe_trace()` 新增只读实时审核叠加：在当前产品与发布包证据仍匹配时读取最新账本记录，更新返回的 visual_content_review / visual_anomaly_review 检查状态和 blocker；不修改产品 manifest、发布包文件或历史报告哈希。
+- 成果库视觉工作台新增审核人/角色、结论、理由、五项检查、确认口令、历史列表与提交后重新读取；关闭/切换时释放 object URL，提交期间锁定切换。明确展示本机自报身份、哈希不是数字签名、视觉审核不等于发布授权。
+- Python 3.11 定向验证 **8/8 passed**：账本/证据/篡改检测 5 项、后续发布包质量报告 1 项、配方追溯实时叠加 1 项、认证 Status API POST/GET 1 项；psmux Job `bf209e7e850a4fd4a387f9da34dcba5e`，exit 0。Node API client **31/31 passed**；Svelte Check **0 errors / 0 warnings**；Vite production build **145 modules transformed**。UI/API 联合验证 Job `8709c4a799c947c1bf8f7e2fe021e524`，包含 Svelte Check、Node API 31/31 与 Vite production build（145 modules），exit 0。
+- 边界：当前审核人仍为本机 bearer 会话内自报名称；SQLite 触发器与哈希链可发现常见离线修改，但不抵御有权改写整个数据库/程序的本机管理员。审核结论仅覆盖视觉内容；`can_publish` 始终 false，未连接任何平台账号或发布 API。未运行全项目回归。
+
+## 2026-11-21｜B271 隔离子进程 Supervisor 生命周期验收
+
+- 新增 `tests/test_daemon_lifecycle_integration.py`：在系统临时目录启动真实 Python 子进程和 `AutonomousSupervisor.run_forever()`，所有 SQLite/lease/control-log 均指向临时 workspace；父进程等待子进程真实取得 Runtime owner 后，通过 `MuseDaemonController.stop()` 写入 stopping，验证 watcher 触发共享停止事件、Supervisor 正常退出并 release owner。
+- 测试同时通过 Windows `GetProcessTimes` 读取子进程真实创建时间，验证 lease 时间匹配可通过、伪造为 2000 年的时间戳 fail-closed；停止结果为 `graceful_exit`、`signal_sent=false`、子进程 exit 0，最终 SQLite owner/PID 均清空。
+- Python 3.11 隔离生命周期集成测试 **2/2 passed**，detached psmux Job `f67999e0a80f45a4af5e1b7c4b1d1e11`，exit 0。第一项验证真实 Supervisor 优雅退出；第二项启动仅拥有临时 SQLite 的隔离子进程，持续续租但忽略 stopping，验证 5 秒超时后只对 PID + Windows 创建时间均匹配的该子进程执行强制回退。
+- 强制回退测试确认结果为 `forced_after_timeout`、`signal_sent=true`，子进程确实退出；SQLite 仍保留 `stopping` 与 owner/PID，不伪造 Supervisor release 或 `stopped`。测试结束由临时目录清理隔离状态。
+- 验收边界：第一项为避免默认研究例程/网络副作用，替换 `run_tick` 并禁用默认 routines；两项测试均对 watchdog import 使用测试 stub，因为并行分支当时的 `agent_discovery.py` 存在 IndentationError。因此本轮覆盖真实 OS 子进程、SQLite owner、Windows 进程身份、graceful 与 force-fallback 控制路径，但不代表 watchdog/AgentDiscovery 或默认例程的完整集成验收；未操作生产 Muse Daemon。
+## 2026-11-21｜B278 模型用量账本跨层 exactly-once 回执
+
+- `ModelChatResult` 与 `ChatResponse` 新增默认值为 `false` 的 `usage_recorded` 回执字段，保持旧式位置参数构造兼容；LMStudioClient 仅在 `record_current_model_usage()` 成功持久化后设置为 true，LMStudioAdapter 原样传递。
+- `UsageRecordingAdapter` 遇到已成功入账回执时跳过第二次写入；没有回执或底层入账失败时继续执行自身 fallback 记录，fallback 成功后通过不可变响应副本返回 `usage_recorded=true`。遥测失败仍不会把成功推理变成可重试推理失败。
+- 新增真实 LMStudioClient → LMStudioAdapter → UsageRecordingAdapter 集成测试，使用活动 `ModelCallContext` 验证同一次推理仅产生一条账本事件，并保留动态 task/project 归属；另覆盖底层失败后的 fallback、回执传递、嵌套 Observer 去重与未知 Token 语义。
+- Python 3.11 定向回归：ModelCallContext、LMStudio usage adapter、UsageRecordingAdapter、Worker、Conversations/ModelClient、Providers 六组 **64/64 passed**；通过 `muse_dev.py run` → detached psmux 执行，内层 Job `22d31df3e8e64f7a95c78c3e708371a2` exit 0，外层 Job `wc_job_E0VwE2itLLWKcNaq` exit 0。
+- 范围限制：这次解决的是 LM Studio 与 Observer 装饰器组合时的重复入账；不代表所有直接模型调用、OpenRouter/其他 Provider、跨线程/进程上下文或真实费用/预算控制已全部接通。B278 代码落地后已有一次全项目 unittest discovery：**2,054 tests OK，1 skipped**（psmux Job `f212df62e38e4ad08d900b59ca0da90c`，exit 0）；本轮尝试再次复跑时发现另一并行 Job 占用 psmux，因此未重复启动。
+
+
+## 2026-11-21｜B279 视频视觉审核清单哈希绑定与账本路径加固
+
+- 将 `release_manifest_sha256` 纳入 `visual_content` 审核状态的强制匹配条件；Status API 的 GET/POST、配方追溯与后续发布包质量报告均使用当前发布清单哈希核对。清单内容变化后，旧审核记录变为 `evidence_mismatch_or_incomplete`，不能继续沿用旧批准。
+- 发布包构建阶段从当前产品证据重新核验视频、联系表与原发布清单；无法读取或核验当前证据时，传入 fail-closed 状态，不将历史审核提升为通过。
+- SQLite 审核账本改用工作区相对路径；检查父目录、数据库文件及 `-wal`、`-shm`、`-journal` 侧车文件的符号链接与工作区边界，防止路径逃逸或跟随预置链接。此检查不能抵御本机管理员在检查后进行的并发替换。
+- 新增发布清单修改后旧审核失效、发布清单哈希错配、账本目录符号链接拒绝等回归用例；Windows 无法创建目录符号链接时，该单项测试按环境限制跳过。
+- 验证状态：尝试通过 Runner 结构化 Python/pytest 验证 `-k visual_review`，但工作区源快照在并行修改期间被 mutation fence 标记为 stale / non-quiescent；命令 0ms 结束、没有 pytest 汇总或测试计数，故**本轮未获得测试通过证据**，不宣称已验证。待工作区静止后重跑视觉审核专项与相关发布包测试。
+
+## 2026-11-21｜B280 Contact Sheet 与视觉审核端到端回归复核
+
+- 复核并行落地的联系表生成、发布包 SHA-256 清单、成果库视觉审核表单、Status API GET/POST、追加式 SQLite 审核链，以及后续发布包/配方追溯消费；没有再造第二套审片工作流。
+- 修复 `VisualReviewLedger` 初始化时遗漏 `sqlite3.Row` 的回归，避免读取历史记录时将 tuple 当作 Row；将 `validate_video_visual_review.py` 的预期测试数从 8 更新到实际已扩展的 10 项。
+- Python 3.11：联系表测试 **7/7 passed**（Job `6d27534995a04303b108a1fe8616f1ef`）；发布包测试 **11/11 passed**（Job `611639a1cf6f418dbcaad306391e31ed`）；视觉审核账本 + 发布包消费 + 配方追溯 + Status API POST/GET **10/10 passed**（Job `78a3e72e2dfe443f993f64a7e4bab2a6`）。合计 **28/28 passed**，均通过 `muse_dev.py run` → psmux。
+- UI 复核：Svelte Check **0 errors / 0 warnings**，Vite production build **145 modules transformed**，Job `12c1c0340e8647639a2d5f502d4b94c8` exit 0；新增 `scripts/validate_video_visual_review_ui.ps1` 供后续重复执行。
+- 视觉审核仍只解除视觉内容对应 blocker；身份为本机自报，哈希不是数字签名，`can_publish=false` 保持不变。本轮未运行全项目回归，也未以真实长片验证 Contact Sheet 取样是否覆盖所有关键镜头。
+- B280 后续边界复核：审核账本记录绑定的是已生成发布包 manifest。重新生成新包会创建新 manifest，不能把旧包 `approved` 记录导入新包质量报告；已将发布包构建调整为不消费旧包审核，旧记录仅在原包哈希匹配时由审核 API / 实时配方追溯展示。对应回归测试改为断言旧批准不会跨包继承。
+
+## 2026-11-21｜B281 NeonClipping 真实 FFmpeg 联系表生成验收
+
+- 将真实 Contact Sheet smoke 纳入 `scripts/validate_video_highlights.py`：以 FFmpeg 合成 8 秒测试视频，调用 `create_contact_sheet()` 生成 12 帧、4 列联系表；使用 FFprobe 验证输出图像尺寸，再由 FFmpeg full-decode 检查 PNG。
+- 真实本机 FFmpeg/FFprobe 验收生成 **680×302 PNG**，输出标记 `MUSE_CONTACT_SHEET_REAL_FFMPEG_OK`；同一 smoke 后续动态 9:16 渲染、AMF 编码、Muse 全片解码 QA、产品 ZIP/Manifest/SRT 与 InitiativeStore Attempt 全部通过。
+- 最终 psmux Job `c1bfaa2b94ef44fa92cdc57207fae95c`，exit 0，包含 `MUSE_CONTACT_SHEET_REAL_FFMPEG_OK`、`MUSE_CLIP_PRODUCT_SMOKE_OK`、`MUSE_NEONCLIPPING_STAGE3_VALIDATION_OK`。
+- 验收素材为合成视频；Contact Sheet 仅为稀疏抽帧审核辅助，不证明已覆盖所有剪辑点、快速运动或真实人像主体。发布仍需完整回看原片及人工审核。
+
+## 2026-11-21｜B282 发布包一键生成联系表
+
+- 新增 `build_publish_package_with_generated_contact_sheet()` 与 CLI `--generate-contact-sheet`：从 `generation.json` 读取并校验主 MP4，自动发现本地 FFmpeg/FFprobe，在源目录内的临时隔离文件夹生成联系表，再把已解码验证的 PNG 纳入正式发布包。
+- 联系表随发布包复制并进入 manifest 文件 SHA-256 清单；临时目录在成功或失败退出时清理。默认输出定位到 Muse 产品目录 `publish-package-v1`，与成果库视觉审核 API 读取路径一致；`--contact-sheet` 手动输入与 `--generate-contact-sheet` 互斥；不自动登录平台、不改变 `draft_only` / `can_publish=false`。
+- 新增自动生成、主视频绑定、manifest 哈希、临时文件清理及产品目录输出路径测试；发布包回归 **12/12 passed**，最终 psmux Job `74459d9d5ff7492ab4ff08c16d365d85`，exit 0。真实 FFmpeg 联系表生成 smoke 另由 B281 验证。
+- 这为发布包提供显式自动化入口；默认 CLI 仍不静默生成，只有明确指定 `--generate-contact-sheet` 才会执行。
+
+## 2026-11-21｜B283 Ruflo Provider 用量接入 UsageLedger
+
+- 审计本机安装的 `@claude-flow/cli` **3.71.0**：`agent_execute` MCP handler 将 `executeAgentTask` 的 Provider 执行结果直接返回；Anthropic 路径包含原始 `inputTokens` / `outputTokens`，OpenAI-compatible 路径从 Provider `usage` 提取 `prompt_tokens` / `completion_tokens`。
+- Muse 在单 Agent dispatch、Plan Critic、格式修复、DAG 子 Agent、空结果重试、Reviewer 重试六类执行点内，使用仍有效的 `_agent_execution_scope()` 将 Provider 用量归属真实 `agent_id`、`task_id` 与 `project_id`，写入既有 append-only UsageLedger；不另建账本或调度器。
+- 仅接收成功响应中的正整数输入/输出 Token；缺失、布尔、负数或 Ruflo 的零值回退均不入账。Ruflo 的 `totalTokens` 在 Anthropic 路径由输入/输出相加合成，且没有保留 cache token 拆分，因此 Muse 不把它伪装成 Provider 原始总量，账本 `total_tokens` 保持 NULL。真实 Provider `messageId` 用作命名空间幂等键；合成 `ollama-*` ID 不用作稳定键。
+- 定向验证：UnifiedRuntime **51/51**、ModelCallContext **10/10**、RufloAdapter **22/22**、UsageLedger **11/11** passed。另覆盖 ChatAnywhere provider 身份归属，避免把 ChatAnywhere 请求误记为泛化的 Ollama。Worker 回归 **35/36**；唯一失败为 `test_dedicated_review_worker_uses_review_only_claim_and_encrypted_completion`，在 `contextual_inquiry_bridge.py` 的加密案件与 Ticket workflow contract 身份校验处报错。本轮没有修改该模块，需由对应并行工作流单独核查。
+- 尚未发起真实 Provider 推理请求；没有记录成本金额，也没有启用预算 hard-stop。无稳定 Provider message ID 时只生成普通账本事件 ID，不宣称跨重试去重；跨线程/进程传播与其他非 Ruflo Provider 路径仍待接通。
+
+## 2026-11-21｜B284 全量回归与并行合并语法修复
+
+- 全量回归暴露并行编辑在五处源码中产生的行拼接/语法损坏：`agent_discovery.py`、`specialist_router.py`、`status_api.py`、`video_publish_package.py`、`video_recipe_trace.py`；另在 `unified_runtime.py` 的 Ruflo 单 Agent 执行路径发现一段重复拼接代码。已逐处按上下文修复，保留 Agent model_id 注册、审核账本状态计算、实时追溯和 Ruflo 用量记录的原有语义。
+- `video_publish_package.py` 补齐 `re` 导入，修复 manifest SHA-256 格式验证时的 NameError；`tests/test_worker.py` 补齐一个测试函数遗漏的 `build_workflow_contract` 局部导入，恢复加密 review workflow 测试。
+- 先前定向回归曾发现视觉审核相关 6 个错误（均由缺失 `re` 导入引起），修复后视觉审核/Status API、AgentDiscovery、SpecialistRouter、UnifiedRuntime、VideoRecipeTrace、VideoPublishPackage、Worker 组合专项最终通过；完整全仓回归已通过。
+- 最终 Python 3.11 全量 unittest **2,070 tests OK，1 skipped，0 failures/errors**（外层 Runner Job `wc_job_osbPjcWWeXLQ6VDW`，内层 psmux Job `1d2b8f3d8d0c4effbc84c7f50f7de0e4`，exit 0）；独立 `compileall` 输出 `MUSE_PYTHON_COMPILEALL_OK`（psmux Job `ca416995c4214001988cd48eb5af3fe5`，exit 0）。
+- 结果说明：此前 `lease_epoch` 错误不再复现；本轮验证覆盖当前全仓快照，但并行 Agent 仍可能继续修改文件，后续合并仍需执行 read-before-write、compileall 和回归验证。
+
+## 2026-11-21｜B285 Ruflo 实际模型身份回写 AgentRegistry
+
+- 沿用现有 Ruflo Provider 用量记录路径：`_record_ruflo_usage()` 在成功响应含有非空 `model` 时，将该次执行的真实 `agent_id` 与 Provider 返回的型号写回既有 `AgentRegistry.model_id`；不从 `agent_spawn` 的请求别名（例如 `sonnet`）推断实际型号。
+- 单 Agent dispatch、Plan Critic、Critic JSON 修复、Commander DAG 子 Agent、空输出恢复执行、Independent Reviewer 重试均将真实 Agent ID 传给回写路径。型号身份记录与 Token 用量分开：成功响应即使未提供 usage 也可记录型号；缺少/无效 usage 仍不会入账；失败响应不得覆盖既有型号。
+- 新增成功型号回写、无 usage 时仍保留型号、失败响应不覆盖型号三项回归，并将原有 Provider usage 幂等测试扩展为同时验证 AgentRegistry 关联。
+- Python 3.11 `test_unified_runtime.py` **53/53 passed**，通过 `muse-dev run` → detached psmux；外层 Runner Job `wc_job_lxPOADutLM5NGG5B`、内层 psmux Job `165921e8de9948f09174e1678e783835`，exit 0。另一次尝试合并运行 AgentRegistry/Discovery/SpecialistRouter/ModelCapabilityStore 四组测试时，psmux 被另一命令占用，未启动该组测试，故本条不宣称其已通过。
+- 边界：这一步只建立 Agent 与 Provider 实际返回型号的可信关联；尚未把所有 Provider 的能力档案纳入生产路由，也没有进行真实云端推理或自动成本估算。
+
+## 2026-11-21｜B286 Lightpanda CDP 网络安全边界复核
+
+- 只读复核 `LightpandaBrowserAdapter`、定向测试、集成文档、`research_fetch._validate_public_url()` 与当前依赖配置；确认适配器默认关闭、Playwright 仍为独立 optional extra、CDP endpoint 只允许 loopback，且没有接入 `HybridSourceReader` / `AutonomousResearchEngine`。
+- 对照 Playwright 官方网络文档：`BrowserContext.route()` 不会拦截由 Service Worker 接管的请求；`service_workers="block"` 与 `route_web_socket()` 是 Playwright API，但 Lightpanda 的 CDP 兼容性尚无实机证据。现有 6/6 模拟测试不覆盖这些边界，不能宣称完整 SSRF 防护。
+- 对照 Lightpanda 官方最佳实践：建议启用 `--block-private-networks`，并为不可信任务使用独立 browser instance。该选项只作为浏览器层纵深防御，不能替代 OS/容器/代理出口 ACL；当前 attach-only 适配器也不能证明已运行服务的启动参数。
+- 仅更新 `docs/LIGHTPANDA_INTEGRATION.md` 与本进度记录；没有修改适配器代码、没有安装/下载/启动 Lightpanda 或 Playwright、没有执行被安全检查拒绝的安装操作，也没有启动 WSL/psmux 命令。
+- 下一步验收门槛：在允许的隔离环境中核验 Lightpanda 1.0.5 的 `--block-private-networks` 实际生效范围；实测 CDP + Playwright 的 redirect、子资源、Service Worker、WebSocket 行为；以私网/loopback/link-local/metadata 地址作为阻断测试目标，并验证 OS 出口 ACL；所有门槛通过前继续默认关闭，不接入自主研究主链。
+
+
+## 2026-11-21｜B287 Lightpanda 1.0.5 网络隔离验收矩阵
+
+- 核对 Lightpanda 官方 GitHub `1.0.5` 正式 Release（2026-11-20，Verified tag）；该版变更列出 CDP 默认 context 兼容修复，但没有明确承诺 Playwright `serviceWorkers="block"` / `routeWebSocket()` 已在 Lightpanda CDP 上兼容。
+- 核对 Playwright 官方网络文档：`BrowserContext.route()` 不拦截 Service Worker 接管的请求；WebSocket 路由只覆盖注册之后新建的连接。当前 Muse adapter 仅装 HTTP route，未启用 Service Worker block / WebSocket route，因此不能视为完整 SSRF 防线。
+- 核对 Lightpanda 官方最佳实践：建议每个不可信任务独立浏览器进程，并启用 `--block-private-networks`；该选项仍不能替代 OS/容器出口 ACL。
+- 将后续隔离验收细化为顶层导航、重定向、JS fetch/XHR、图片/脚本/iframe、Worker、Service Worker、WebSocket、DNS 多地址/重绑定、IPv4/IPv6 私网/loopback/link-local/metadata 目标，以及 LAN 侧 CDP 可达性检查；每项需有拒绝证据。
+- 本阶段只更新研究文档与验收矩阵；没有安装、启动或真实测试 Lightpanda 1.0.5，也没有修改适配器行为。所有门槛通过前维持默认禁用，不接入自主研究主链。
+
+## 2026-11-21｜B288 当前工作区源码编译与全量回归复核
+
+- 通过 Muse `psmux` adapter、Python 3.11 执行 `compileall.compile_dir('src/muse', quiet=1)`，结果：`MUSE_COMPILEALL_OK`，退出码 0。
+- 通过同一 Runner / `psmux` adapter 执行 `unittest.defaultTestLoader.discover('tests')`：**2,084 tests，OK，1 skipped，0 failures，0 errors**；耗时约 191.8 秒，退出码 0。
+- 前一并行任务的旧日志曾在全量测试后报告 6 个文件编译错误；本轮重新读取对应源码并重新编译，当前工作区全部通过。旧日志与当前快照不一致，不能将其记作当前仍存在的源码缺陷。
+- 本轮没有修改 Python 源码；本条仅记录本轮可复现的验证证据。此前 `tests/test_jyutping.py` 专项 8/8 通过仍为历史验证，不将其与本轮全量统计混算。
+- 视频制作仍维持 plan-only / approval-gated；没有启用 dispatch、真实渲染、Provider 调用或发布。
+- 后续：在下一轮源码变更后重复 compileall 与全量 unittest；任何并行任务完成后必须对当前工作区重新验收，不能直接沿用旧快照的测试结果。
+- 补充 B267 专项复验：同一 Python 3.11 测试进程组合运行 `tests/test_capability_radar.py` + `tests/test_value_forge.py`，**25/25 passed**（Radar 13、ValueForge 12），psmux Job `ed160f550b3144af93195a70697623fe`，exit 0。此前 `src/muse`、`tests`、`scripts` 共 427 个 Python 文件 UTF-8 内存 `compile()` 扫描亦为 427/427 无语法错误。该专项与本条全量 2,084 测试是不同验证范围，不重复计数。
+
+## 2026-11-21｜B289 NeonClipping 旗舰视频生产自动接入视觉审片证据
+
+- 将 `scripts/muse-inspiration-flagship-video.py` 第 8 阶段改为调用 `build_publish_package_with_optional_generated_contact_sheet()`：主 MP4 已完成全解码及 `VideoProductBuilder` 技术 QA、`generation.json` 已写入后，自动尝试生成 12 帧本地联系表，再构建多平台人工交接包。
+- 默认发布包统一写入产品版本目录 `publish-package-v1`，与成果库视觉审核 API 的读取路径一致；联系表通过现有 Manifest SHA-256 清单绑定。旧的独立 `publish-package-{slug}` 路径不再用于旗舰生产链。
+- 新增可选生成降级策略：FFmpeg/FFprobe 缺失、抽帧异常或图像解码验证失败时，仍构建不含联系表的普通草稿包，并在结果 `contact_sheet_generation` 写明 `status=unavailable` 与原因；不会伪称视觉证据存在。产品包完整性/主视频 QA 错误仍会抛出并阻止交付。成功时记录 `status=completed` 与联系表 SHA-256。
+- 新增成功/失败两条生产策略回归：验证成功路径的 PNG 哈希同时出现在结果与 Manifest；失败路径不产生伪联系表、报告 `not_provided` 且 `can_publish=false`。发布包专项 **14/14 passed**，并对发布包模块、视觉审核账本模块、旗舰生产脚本执行 Python 3.11 `py_compile`，输出 `MUSE_NEONCLIPPING_PIPELINE_COMPILE_OK`。最终 psmux Job `03475f5e35ff486f91477837e404918c`，exit 0。
+- 合并复核期间发现并修复 `video_human_review.py` 中 `_prepare_ledger_path` 与 `build_visual_revision_brief` 函数声明被并行编辑拼接的语法损坏；恢复函数边界后，视觉审核相关发布包测试通过。该文件属于并行修改区域，后续仍需全量回归确认。
+- 本轮没有执行真实旗舰长片生产；可选生成成功/失败路径以确定性模拟测试验证。真实 FFmpeg 联系表生成仍引用 B281 的合成视频验收（680×302 PNG），不据此宣称真实长片视觉覆盖。发布仍为 `draft_only` / `can_publish=false`，没有平台登录、自动发布或解除人工审核门禁。
+- 下一步：在隔离测试素材上走通旗舰脚本的端到端生产入口，验证生成 JSON、产品版本目录、联系表 API 读取和 UI 审片提交；再运行当前全仓编译与完整 unittest 回归。
+
+## 2026-11-21｜B290 视觉返工结构化问题与版本绑定清单
+
+- 视觉审核 payload 新增可选 `findings`；`changes_requested` 必须至少包含 1 项，`approved` 不允许携带未解决问题。每项限定时间点（毫秒）、镜头编号、严重程度、问题类别、问题描述和预期修复；最多 20 项，服务端逐字段校验长度、枚举和时间范围。
+- Findings 写入原视觉审核 SQLite 记录正文并纳入 `review_sha256` 哈希链；不会单独写入可被覆盖的返工文件。新增 `build_visual_revision_brief()`，从该版本最新一条审核记录确定性生成任务 ID、返工清单 ID，并绑定来源审核记录摘要、版本 ID 与视频 SHA-256。
+- 新增只读 `GET /api/v1/products/{initiative_id}/{version_id}/revision-brief`：仅当最新审核结论为 `changes_requested` 且当前视频、联系表、发布包 manifest/质量报告证据仍匹配时返回 active 清单；后续新审核结论会取代旧清单。证据失效返回 409。
+- NeonClipping 工作台加入多问题录入和返工清单展示，按时间点/镜头/严重程度/类别显示任务；API client 新增版本校验与鉴权读取。响应显式 `can_auto_modify_source=false`、`new_version_created=false`：本阶段不自动修改源视频、不创建新版本，也不继承旧版本审核。
+- Python 3.11 专项验证 **44/44 passed**：VisualHumanReviewTests 9 项 + 完整 StatusApiTests 35 项；另完成 `py_compile`。Node UI/API **54/54 passed**；Svelte Check **0 errors / 0 warnings**；Vite production build **145 modules transformed**。统一验证脚本 `scripts/validate_visual_revision_brief.ps1`，外层 Runner Job `wc_job_h3UsFyZd9ljYFimG` exit 0，内层 psmux Job `b2ebcd71a5a649c79c6bb45f361bf3aa` exit 0。
+- 验证中发现 revision-brief 对最新审核记录的证据校验只在存在 active brief 时执行，导致最新审核已通过但 release manifest 被改动时错误返回 inactive；已改为无论最新结论如何，先验证该条记录的当前证据范围，错配统一 409。回归覆盖 changes_requested 生成任务、后续 approved 关闭任务、manifest 篡改后拒绝返回。
+
+## 2026-11-21｜B291 视觉返工 API 证据状态回归复验
+
+- 复验发现 revision-brief API 原先只接受 `verified_human_review_digest_scope_bound`，会把合法的 `changes_requested` 记录误判为无效证据并返回 409；调整为同时接受 `human_review_changes_requested`，仍严格要求视频、联系表、发布包 Manifest 与审核摘要全部匹配。证据被篡改后仍返回 409。
+- 修复并行编辑导致的 `video_human_review.py` / `test_video_human_review.py` 函数边界拼接，以及视觉审核验证脚本的测试名/行拼接问题；没有放宽审核记录、版本绑定或自动改片权限。
+- `scripts/validate_video_visual_review.py` 最终 **12/12 passed**，覆盖审核 payload、哈希账本、返工 brief、发布包版本隔离、配方追溯和 Status API POST/GET/revision-brief；psmux Job `d9e7e1a6cf6a44e7b85f9d5830bad47a`，exit 0。
+- 该结果仅验证 Python 后端/API。B290 新增的 UI 交互与前端构建仍待 Node/Svelte 验收；未运行真实旗舰长片生产、未自动返工源视频、未创建新产品版本、未发布。
+
+## 2026-11-21｜B292 Video Attempt 长任务租约续期与 fencing
+
+- 在既有 `InitiativeStore` 增加 `renew_video_attempt_lease(attempt_id, worker_id, lease_epoch, lease_seconds)`：必须匹配 running Attempt、当前 Worker、当前 `attempt_count` epoch 与未过期 lease；在 `BEGIN IMMEDIATE` 中原子续期，过期租约不可复活，旧 Worker/旧 epoch 不能续期。
+- 续期不会改变 `attempt_count`，不会写入高频生命周期事件；如果现有 lease 比新请求更长，则保留较晚到期时间，防止续期意外缩短租约。此接口为后续长镜头生成与批次边界 checkpoint 提供前置能力，尚未接入 VideoTaskWorker 自动心跳。
+- `tests/test_initiative_engine.py` 经 Muse psmux **28/28 passed**；VideoStudio、只读恢复验证器、Worker 组合回归 **32/32 passed**。设计文档已补充续租协议与验收项。
+- 随后全量回归受并行编辑影响：**1,958 tests，1 failure、13 errors、1 skipped**，compileall 亦报告错误。失败输出包含多个并行文件的瞬时语法拼接；复读时 `specialist_router.py`、`unified_runtime.py` 已恢复，`status_api.py` 的单行函数边界粘连也已由并行编辑者修复。另有 contextual-review 错误消息不一致与测试模块导入错误，尚未在静止快照复验。
+- 当前未将该次全量结果记为通过；默认 `muse-dev` psmux 会话又检测到另一项 `outcome_unknown` 活动作业时，停止追加执行。租约续期专项与 32 项视频组合回归通过不受影响；全量回归须待并行写入结束后重跑。
+- VideoTaskWorker 仍未调用恢复验证器或续租 API；没有改变现有派发、渲染、Provider 调用或发布行为，所有 VideoStudio 批次继续 `execution_eligible=false`。
+
+## 2026-11-21｜B293 Commander 本地规划模型用量归属补齐
+
+- 审计确认 LocalModelCommanderPlanner 通过 LMStudioClient.chat() 调用本地 OpenAI-compatible endpoint；chat() 委托 chat_with_usage()，后者已有在活动 ModelCallContext 中记录安全 Provider usage 的能力。
+- dispatch_commander_once() 原先在建立任务级模型上下文之前生成 initial_plan，导致本地规划模型的输入/输出 Token 无法归属 Ticket。现将 model_planner.plan(planning_goal) 放入现有 model_call_scope()，绑定真实 task_id 与 project_id="muse"。
+- 规划器属于系统规划阶段，不冒充 Ruflo Agent：账本记录 agent_id=NULL、attribution_status=partial；上下文退出后正常 reset。Ruflo Agent 执行仍沿用 B275/B283 的稳定 Agent 身份和 Provider usage 路径。
+- 定向回归：UnifiedRuntime **54/54**、ModelCallContext **10/10**、RufloAdapter **22/22**、UsageLedger **11/11**，合计 **97/97 passed**；unified_runtime.py 与新增测试文件 Python 3.11 compileall 通过。验证经 muse-dev → psmux：UnifiedRuntime Job 0f07d4d80cd746eea15feb51871d90c2，组合专项 Job 709ec2ef50ba49d0897152b586e57297，均 exit 0。
+- 本轮没有发起真实模型推理请求，没有记录费用、推算成本或启用预算 hard-stop。此改动只补齐 Commander 本地规划这一条同步调用路径，不宣称所有 Muse Provider/线程/进程路径已全覆盖。
+
+## 2026-11-21｜B294 SpecialistRouter 显式模型能力准入门槛
+
+- `SpecialistRouter.route()`、`dispatch()` 与 `dispatch_pipeline()` 新增可选 `required_model_capabilities`；目前仅允许 `tool_calling`、`structured_output`、`vision`、`audio`、`video` 五类布尔能力，拒绝未知字段、重复字段和非 tuple 输入。
+- 路由仅在 Agent 已绑定具体 `model_id`、ModelCapabilityStore 可读取档案，且每项能力均为 `status=verified`、`value is True` 时才选择/执行；未知、仅 provider 声明、已验证 false、缺少 model_id 或 capability store 均 fail-closed。未提供要求时维持旧路由行为。
+- 新增回归覆盖 unknown → declared → verified true 的准入变化、verified false 拒绝、无 model_id 不猜测、参数校验，以及 dispatch / pipeline 在能力不足时不调用 Agent。Python 3.11 定向组合：SpecialistRouter **25/25**；SpecialistRouter + ModelCapabilityStore + AgentRegistry **55/55 passed**（psmux Job `f85d7e4014894263aeb0959a9c972ba9`，exit 0）。修改的源码与测试文件 Python 3.11 UTF-8 内存 compile **2/2 passed**（Job `65690cd0a6a0461ea0e0e5c3311c35e5`，exit 0）。
+- 范围边界：本阶段是调用方显式声明要求时的准入门槛，不自动推断任务需要何种模型能力；普通路由、dispatch 与固定 pipeline 已接入，Commander DAG 的逐步骤门槛由后续 B296 补齐；数值型上下文窗口/配额与数据策略尚未纳入本门槛。未发起真实 Provider 推理或费用测量。
+- 本轮没有重跑全项目 unittest / compileall：并行 Session 持续占用共享 psmux，且 B292 已记录的全量失败属于并行写入快照。B288 的 2,084 项全量通过是本次代码变更之前的历史快照，不作为 B294 全量验收证据。
+## 2026-11-21｜B295 自主研究 Routine 的本地模型用量归属
+
+- 发现 AutonomousSupervisor._autonomous_research() 是 RoutineStore handler，不经过普通 Worker.run_once() 的 TaskQueue 模型上下文；其中 AutonomousResearchEngine 的本地 synthesis / claim review / feedback reviewer 可能真实调用 LMStudio，却没有任务归属上下文。
+- 在 engine.run_once() 外围安装现有 model_call_scope：Routine 本身没有 TaskQueue Ticket，因此只记录 project_id="muse"，task_id=NULL、agent_id=NULL、attribution_status=partial；若调用方已有真实 ModelCallContext，则保留原上下文，不覆盖其 Task/Agent 归属。
+- 新增回归验证无外层上下文时写入项目级 partial usage；存在外层 task/agent 上下文时保持原有归属；调用结束后 ContextVar 正确 reset。
+- Python 3.11 定向回归：AutonomousRuntime **27/27 passed**，源码与测试 compileall 通过；muse-dev → psmux Job `5d75f4a0301e48e59e5072a7021d1208`，exit 0。
+- 本轮通过假 Provider usage 测试验证账本上下文，不代表发起真实本地模型推理；没有记录真实费用或启用预算 hard-stop。下一批仍需覆盖 inspiration_evolution 的直接研究入口及其他无 TaskQueue 的本地模型调用。
+
+## 2026-11-21｜B296 Commander DAG 逐步骤模型能力门槛
+
+- `SpecialistRouter.dispatch_commander()` 新增可选 `required_model_capabilities_by_step`，以 DAG `step_id` 为键分别声明模型布尔能力要求；未知步骤 ID、非法字段、重复字段或非 tuple 要求 fail-fast。
+- 每个步骤的候选 Agent 在角色、在线状态、Adapter capability 检查之外，还必须通过具体 `model_id` 对应的 ModelCapabilityStore 证据检查；只有 `status=verified` 且 `value is True` 才能接单。某步骤无合格 Agent 时，整个 DAG 在任何 Agent 执行前拒绝派发。
+- 新增回归：无已验证视觉能力时研究步骤拒绝派发、补入 verified=true 后 DAG 正常执行、未知 step_id 拒绝。Python 3.11 SpecialistRouter **27/27 passed**；SpecialistRouter + ModelCapabilityStore + AgentRegistry **57/57 passed**（psmux Job `4fc5f6266140438497bed8297b3ddc30`，exit 0）；修改的源码与测试文件 UTF-8 内存 compile **2/2 passed**（Job `5e802f5c180a458e97647eb0986b6939`，exit 0）。
+- 该门槛是 Commander DAG 的显式约束，不从 prompt 自动推断；仍只支持五类布尔能力，不覆盖 context window / RPM / TPM / data policy，也没有调用真实模型或测量费用。视频执行、外部发布和人工审批边界未改变。
+- 本阶段未重跑全项目回归。最近并行全量快照为 **2,109 tests，1 error，1 skipped**；唯一错误是 `tests/test_autonomous_runtime.py` 的 FakeResearchEngine 测试夹具误调用 `self.assertTrue`，不是 SpecialistRouter；相关 owner 已收到诊断。该结果不是全量通过证据，B296 仍需在并行写入静止后进行全仓 compileall 与 unittest。
+## 2026-11-21｜B297 AutonomousResearchEngine 统一模型用量边界
+
+- 将 ModelCallContext 接到 AutonomousResearchEngine.run_once() 公共入口，而非只依赖特定调用方。无外层上下文时自动建立 project_id="muse" 的 partial scope（task_id=NULL、agent_id=NULL）；已有真实 Task/Agent 上下文时原样保留，不嵌套覆盖。
+- 因此同时覆盖 RoutineStore 的自主研究、inspiration_evolution 直接调用，以及其他直接使用 AutonomousResearchEngine.run_once() 的入口；B295 Routine wrapper 与中心入口协作时只使用已有上下文，不重复写账。
+- 新增回归验证无外层上下文的项目级 usage、存在外层 task/agent 时保留原归属、事件只写一次且 ContextVar 正确 reset。Python 3.11 定向回归：AutonomousResearch **59/59 passed**、AutonomousRuntime **27/27 passed**，合计 **86/86 passed**；四个修改文件 compileall 通过。psmux Jobs `5497f761901c4c8fbf898a52dc9e6482` 与 `6bf6ba1107734e339a2f6e3aa7144dc2`，均 exit 0。
+- 测试使用假 Provider usage，不代表发起真实模型推理；未记录费用、推算成本或启用预算 hard-stop。全仓回归仍待并行编辑稳定后重跑；Gemma 意图分类、CLI 助手、记忆抽取等不经过 AutonomousResearchEngine 的本地模型入口仍待逐一审计。
+## 2026-11-21｜B298 Gemma 意图分类线程的 ModelCallContext 传播
+
+- LMStudioGemmaIntentClassifier.classify() 为硬超时保护在后台线程执行 client.chat()；ContextVar 默认不会跨线程传播，因此即使调用方处于真实 Task/Agent scope，LM Studio usage 也会漏掉归属。
+- 在启动分类线程前使用 contextvars.copy_context()，并通过 copied_context.run(work) 执行模型请求。只传播调用方已有上下文，不创建伪造 Task/Agent，也不改变分类阈值、超时、失败关闭或审批边界。
+- 新增测试在外层 model_call_scope 中调用分类器，验证后台线程能读取同一 Task/Agent 上下文，并且 Provider usage 只写一条完整归属事件。Python 3.11 定向回归：GemmaIntent **10/10 passed**；源码与测试 compileall 通过；muse-dev → psmux Job `56cce5406dbf45dfbd7954fc69076722`，exit 0。
+- 测试使用假客户端，不发起真实 LM Studio 推理。若分类器在没有外层 ModelCallContext 的独立 CLI/预分类流程运行，当前仍不会自动创建 project-only usage scope；该入口需后续结合数据库路径再接入。
+
+## 2026-11-21｜B300 VideoStudio 批次身份与动态阶段映射
+
+- `VideoStudioBatch` 对外暴露完整 `dag_sha256`、独立 `batch_fingerprint` 与 `step_stage_ids`；DAG 指纹纳入 `video_stages.yaml` 的 SHA-256，批次指纹覆盖批次序号、步骤顺序、依赖、能力、固定阶段映射与必需前置步骤。
+- 动态步骤 ID（如 `shot_opening`）与固定 `stage_id` 明确分离；新增 `shot_generation` 固定阶段。只有 capability hints 唯一匹配时才映射；零匹配或多匹配均 fail-closed。
+- 全部 12 种制片配置均增加动态步骤映射回归；VideoStudio 专项 **14/14 passed**（psmux Job `b81d952b502841d2b57380dfb3b14616`，exit 0）。
+- 本轮全量 unittest 实际运行 **2,116 tests，1 error、1 skipped**；唯一错误为 `test_output_directory_must_be_new_and_inside_workspace` 在验证输出路径时意外进入 `example.com` 公网 DNS-over-HTTPS，握手超时。全项目 `compileall` 输出 `MUSE_PYTHON_COMPILEALL_OK`。已将输出路径边界与目标目录存在性检查提前到 DNS 校验之前，避免无效路径触发网络请求；修复后的 Lightpanda 专项已 6/6 通过，未重跑全量，因此全量仍按未通过记录。
+- Worker 尚未调用 `evaluate_video_checkpoint_resume()` 或 checkpoint write API；没有新增阶段执行器、派发、渲染、Provider 调用或发布权限。`execution_eligible=false` 保持不变。
+
+## 2026-11-21｜B299 Muse CLI 意图分类的项目级用量归属
+
+- 在 `chatgpt_bridge.py` 增加 `_with_project_usage()`：独立 CLI 的 `classify`、`route` 与 `submit` 在没有外层 ModelCallContext 时建立 project_id="muse" 的 partial scope；`submit` 使用其实际 TaskQueue 数据库路径定位同库 `model_usage.sqlite3`。
+- 若调用方已经处于真实 Task/Agent 上下文，则直接复用，不覆盖现有归属。Gemma 分类后台线程沿用 B298 的 `copy_context()`，因此 CLI scope 会传播到 LM Studio 请求线程。
+- 新增 CLI 回归：模拟 Provider 报告 Token，确认写入一条 project-only 事件，task_id/agent_id 为空且 input/output token 原样记录；分类结果仍 advisory-only，执行保持 not_started。
+- 定向验证已完成：`tests/test_chatgpt_bridge.py` **9/9 passed**，确认 project-only 用量记录与 approval-gated submit；`tests/test_gemma_intent.py` **10/10 passed**，确认后台线程 ContextVar 传播。无真实模型推理、无费用测量、无预算 hard-stop。
+
+## 2026-11-21｜B301 Lightpanda 非法输出路径先行拒绝
+
+- 调整 `LightpandaBrowserAdapter.capture_url()` 校验顺序：先验证输出目录位于工作区且目标尚不存在，再执行公网 URL/DNS 验证；无效输出路径和覆盖目标不再触发 DNS-over-HTTPS 网络请求。
+- 保持公网地址校验、loopback CDP 限制、授权门槛与请求路由防护不变；仅让本地路径前置条件在网络操作前 fail-fast。
+- Python 3.11 定向验证：Lightpanda **6/6**、ChatGPT Bridge **9/9**、Gemma Intent **10/10**、VideoStudio **14/14**，合计 **39/39 passed**；四个相关源码模块 `compileall` 通过。所有测试均经 Muse `muse-dev run` → psmux。
+- 最近一次全量快照仍为 **2,116 tests，1 error、1 skipped**；唯一错误是修复前 Lightpanda 输出目录测试意外依赖外部 DNS 握手超时。修复后对应专项 6/6 通过，但本轮没有重跑全量，故不把旧全量结果改记为通过。
+
+## 2026-11-21｜B302 粤语旁白分句合成与真实停顿注入
+
+- 新增 split_cantonese_narration()：按粤语/中文句末与分句标点保留文本边界，输出有界分段；句末默认请求 320ms、分句默认请求 160ms，参数范围均受校验。
+- 新增 synthesize_cantonese_segments_with_runtime()：复用已固定的本地 Python 3.14 TTS 子进程，在单个子进程内加载一次 CantoTTS 模型并合成多个片段；通过 PCM WAV 拼接写入真实静音帧，不把韵律意图仅留在 metadata。
+- 每个片段独立检查 WAV 可读性、48kHz 采样率、声道、位深与片段间格式一致性；拼接前不一致即失败，不交付部分成品。结果显式报告已应用的 segment_pause、插入帧数/秒数，以及仍不支持的情绪、语速、音高和呼吸控制。
+- VideoProductBuilder.build_from_scenes() 与 package_generated_clip_with_cantonese_narration() 已改接分段 TTS 入口；测试桩同步迁移。
+- 定向验证经 Muse psmux：tests/test_cantonese_tts.py + tests/test_video_product_builder.py **61/61 passed**；cantonese_tts.py 与 video_product_builder.py 均通过 py_compile。使用模拟 TTS WAV 验证 PCM 静音帧与拼接长度；没有调用真实 TTS 模型、没有生成真实视频，也没有调用 Provider。
+- 当前全量回归快照：**2,060 tests，9 errors，1 skipped**；compileall 未通过，错误集中于共享工作区 src/muse/status_api.py 第 1295–1296 行的未完成 elif 分支，相关 9 个测试模块因此无法导入。本条不将全量标记为通过，也不覆盖该并行文件。
+- 下一步：待 status_api.py 并行修改收敛后，重跑全仓 compileall 与完整 unittest；随后继续接入 VideoStudio checkpoint 持久化适配器，保持审批守卫与 execution_eligible=false，不启用 dispatch、渲染或 Provider 调用。
+
+## 2026-11-21｜B303 助手对话与记忆抽取用量归属
+
+- `chat_cli.run_turn()` 在没有现存 ModelCallContext 时，为正常助手回复与显式启用的记忆候选抽取共同建立 Muse 项目级 partial scope；默认使用中心 TaskQueue 数据库 `data/tasks/muse.sqlite3` 对应的 `model_usage.sqlite3`。
+- 若调用方已有 Task/Agent scope，则完整保留原上下文，不创建嵌套或影子归属。记忆候选仍保持显式 opt-in、待审核，不自动批准或写入长期记忆。
+- 扩展测试验证一次聊天 + 一次记忆抽取分别写入两条 Provider-reported usage 事件；另验证已有 task_id/agent_id 不被覆盖。
+- Python 3.11 定向回归：Chat CLI **4/4**、Assistant **4/4**、Cantonese TTS **8/8**，合计 **16/16 passed**；四个相关源码/测试文件 compileall 通过。真实 TTS/LM Studio 推理未执行，费用未测量。
+- 全量回归仍需在并行文件编辑稳定后重跑；最近的 2,060-test 快照发生在 `status_api.py` 并行编辑尚未完成时，报告 9 errors、1 skipped，不能视为当前最终状态。
+
+## 2026-11-21｜B304 自主研究周期中断可恢复语义
+
+- `AutonomousResearchEngine` 区分 `interrupted` 与 `cancelled`：由 `stop_event` 引起的研究流水线中止记录为可恢复中断；显式取消仍为终态，不会被恢复扫描重新启动。
+- 恢复扫描接受最新事件为 `interrupted` 的周期，并沿用该周期最近一次 `topic_key:` 检查点；恢复成功后写入正常终态。`ProgressEventStore` 的事件白名单同步支持 `interrupted`。
+- 新增真实停止／恢复回归：预置 stop event 后周期写入 interrupted，下一次 run_once 沿用相同 Evolution Cycle ID 与主题并完成；不重复创建调度器或任务队列。
+- 定向验证：AutonomousResearch + TestRunner **68/68 passed**；Feedback Experiments **6/6 passed**；Cantonese TTS、TTS Runtime、Chat CLI 与隐私测试 **18/18 passed**。相关五个源码／测试文件 compileall 通过。测试使用本地假搜索、模拟 TTS 与隔离测试快照，不代表真实 TTS 或外部模型调用。
+- 最新全量快照 **2,136 tests，3 failures、24 errors、1 skipped**；`compileall` 仍失败于并行视频租约代码 `src/muse/initiative_engine.py:1295–1296` 的 IndentationError，视频 Attempt 完成／失败路径另有 `lease_epoch` 缺失或所有权校验不匹配。该全量结果未通过；本阶段没有修改该共享视频租约文件。
+
+## 2026-11-21｜B305 自主研究阶段中断检查点与全仓回归恢复
+
+- 在研究流水线返回后、核心知识节点写入后、反馈实验阶段后、报告落盘前、创作者价值机会阶段前及提醒入队前增加 `stop_event` 检查；中断返回保留 Evolution Cycle ID、主题键、已读取来源数量与失败摘要，不创建提醒，也不把中断记为失败。
+- 新增“流水线已完成、后续知识写入前收到停止信号”的真实回归：确认该轮不写入 idea，下一轮仍恢复相同周期与主题，完成后只保留一个对应 idea。
+- Python 3.11 全仓回归经 `muse-dev run` → psmux：**2,140 tests，0 failures，0 errors，1 skipped**；`MUSE_PYTHON_COMPILEALL_OK`。内层 psmux Job `3500c613f3ef46708728b8474b4bd050` 明确 `command_succeeded=true`、exit code 0。此结果 supersedes 上一条 B304 的 2,136-test 失败快照。
+- 本轮未启用真实模型推理、GPU 视频渲染、外部发布或自动代码升级；全仓通过只证明当前测试集与编译检查通过，不代表真实视频 Provider 端到端已完成。
+
+
+## 2026-11-21｜B306 视频 Worker 显式传递租约 fencing epoch
+
+- `VideoTaskWorker.run_once()` 在领取 Attempt 后立即捕获数据库返回的 `worker_id` 与 `attempt_count`（lease epoch），并在暂停释放、Commander 审批失效释放、完成与失败路径中显式传入；不再依赖跨调用隐式 ContextVar 推断 Worker 身份。
+- 保持数据库层当前 worker、attempt_count 与未过期 lease 三重校验；旧 Worker 无法完成、失败或释放已被重新领取的 Attempt。没有放宽过期租约保护。
+- 修正 `test_expired_attempt_requeued_by_another_claim_cannot_be_terminalized_by_old_worker` 测试夹具：按显式 Attempt claim 的契约提供 `approval_task_id`，不绕过 Commander 审批要求。
+- Python 3.11 定向回归经 psmux 新会话 `muse-dev-leasefix`：VideoTaskWorker **15/15 passed**、InitiativeEngine **30/30 passed**、Video Recipe Trace **6/6 passed**，合计 **51/51 passed**；三份相关源码／测试文件 `py_compile` 输出 `MUSE_VIDEO_LEASE_COMPILE_OK`。
+- 最新全仓基线仍为 B305 的 **2,140 tests，0 failures，0 errors，1 skipped**；该全仓运行发生在 B306 修改之前。本轮尚未重跑全仓，因此不把 B305 全量结果冒充 B306 后的全量结果。
+- 原 `muse-dev` psmux 会话遗留一个 outcome_unknown Job `154db5d25b5e4507a332bf4ee991e459`：已确认对应 PID 746 不再运行，但该 Job 没有 `result.txt`，故未伪造退出码或清除其未知状态；本轮在独立 psmux 会话 `muse-dev-leasefix` 完成专项验证。真实视频 Provider、GPU 渲染和自动发布仍未启用。
+
+## 2026-11-21｜B307 Attempt 过期回收后的队列终态写入封堵
+
+- `complete_video_attempt()` / `fail_video_attempt()` 在 `BEGIN IMMEDIATE` 事务内读取并条件更新；running 状态必须同时匹配当前 `worker_id`、`attempt_count`（lease epoch）及未过期 lease，`release_video_attempt()` 使用相同三重栅栏。
+- 增加 queued 状态保护：只有从未被领取过的 legacy/admin queued Attempt（`attempt_count == 0`）可直接完成或失败；已领取过、因租约过期重新入队的 Attempt 必须先由新 Worker 重新 claim，旧 Worker 即使保留原 worker_id 与 epoch 也不能终结它。
+- 新增回归覆盖“worker-A claim epoch 1 → lease 过期 → claim 另一个 Attempt 触发回收 → 旧 Attempt 重新 queued → worker-A 旧 epoch complete/fail 被拒绝”，并保留 epoch 0 queued legacy 兼容测试。
+- Python 3.11 定向验证：InitiativeEngine **30/30 passed**（包括旧 worker 同 ID、旧 epoch 与过期后 queued 绕过防护）；VideoTaskWorker、Video Attempt Ledger、Cantonese TTS、VideoStudio、Lightpanda 合计 **53/53 passed**。全部经 Muse `muse-dev run` → psmux。
+- B305 的 **2,140 tests / 1 skipped** 全量回归早于 B306/B307；B306/B307 修改后的全仓回归尚未取得完成标记。独立 `muse-dev-leasefix` 的旧 Job `54b0a279fd5745fe85e9a2b7ac7fbbfd` 返回 `completion_not_yet_recorded`，未把它当作通过证据，也未清除未知状态。执行、渲染与 Provider 派发仍保持关闭。
+
+## 2026-11-21｜B308 NeonClipping 高价值短视频视觉审片交接
+
+- `scripts/muse-high-value-short.py` 在主视频完成全解码 QA 后才写入 `generation.json`，调用 `build_publish_package_with_optional_generated_contact_sheet()` 生成联系表、SHA-256 发布审核包，并将包状态回写到生成记录；QA 未通过会在入口处拒绝进入视觉审片交接。
+- 联系表缺少 FFmpeg/FFprobe、图像生成失败或子进程超时均明确写入 `contact_sheet_generation.status=unavailable`，仍生成不含伪造联系表的草稿审核包；新增 `subprocess.TimeoutExpired` 回归，`can_publish` 始终为 false，绝不自动发布。
+- Python 3.11 经 Muse `muse-dev run` → psmux 定向回归：**169/169 passed**，覆盖短视频 handoff、发布包/视觉审核、状态 API、视频 Worker、Attempt/Recipe Trace、Cantonese TTS、Chat CLI 与本地 Dashboard；`MUSE_HIGH_VALUE_SHORT_HANDOFF_COMPILE_OK`。内层 psmux Job `2e69cf6995ce4e4ba9cc5633a4834bea` exit 0；WebCodex Job `wc_job_4QN_gFbERhCdRFIZ` exit 0。
+- 这次只证明本地合成夹具和接口回归通过；未执行真实 GPU 渲染、真实 TTS 模型、外部 Provider 或平台发布。人工视觉/事实审核仍是独立门槛，`can_publish=false` 保持不变。
+- Store lease/epoch 与 Worker 文件已明确交回 OpenMontage / Paperclip 单一 owner；本 NeonClipping Session 不再编辑 `initiative_engine.py`、`test_initiative_engine.py`、`video_task_worker.py` 或其测试。此前 `release_video_attempt(lease_epoch=None)` 兼容性改动已向 OpenMontage owner 说明，需由该 owner 审核；本条不把它计作 NeonClipping 独立交付。
+
+## 2026-11-21｜B309 反馈实验子进程可中断与无失败污染
+
+- `_run_isolated_suite()` 新增可选 `stop_event`，以短间隔轮询子进程；收到停止信号时只终止本执行器启动的子进程，并在 Windows 优先使用其专属 Job Object 结束进程树，随后回收 stdout/stderr 与句柄。
+- 被中断的隔离测试写入 `interrupted` 进度事件，不写 `failed`，不创建伪造的 ExperimentBridge run 结果；指标错误数保持 0。预算超时仍保持 `budget_exceeded` 独立语义。
+- `run_feedback_research_experiment()` 接收并传递 stop_event；若执行被中断，返回 `status=interrupted` 且不生成失败节点或 claim 结论，确定性 run key 可在下次恢复时重新执行。
+- `AutonomousResearchEngine` 将同一 stop_event 传入反馈实验执行器；实验子进程中断后由外层周期记录 `interrupted`，继续沿用既有 Evolution Cycle ID 与主题检查点。
+- 定向验证：TestRunner + Feedback Experiments + AutonomousResearch **77/77 passed**；六个相关源码／测试模块 compileall 通过（`MUSE_B306_COMPILE_OK`）。真实子进程测试确认停止信号后 5 秒内回收，不产生实验失败记录。
+- B309 后一次全仓回归快照 **2,084 tests，7 errors，1 skipped**；`compileall` 阶段报告成功，但 unittest 导入期间 `autonomy.py`、`improvement_cli.py`、`routines.py` 曾出现并发编辑导致的 import 行拼接错误。随后只读复查三处均已恢复为独立导入行；此快照不能视为全仓通过，需在这些并行写入静止后再跑完整回归。B305 的 2,140/0/0/1 全量结果早于 B309 代码修改，不作为本阶段全量验证。
+
+## 2026-11-21｜B310 视频租约与全仓回归闭环
+
+- 在 B306 Worker 显式传递 `worker_id` / `lease_epoch`、B307 终态事务栅栏及过期回收后 queued 状态防绕过基础上，重新运行全仓 Python 回归。
+- Python 3.11 全量：**2,153 tests，0 failures，0 errors，1 skipped**；`MUSE_PYTHON_COMPILEALL_OK`。Muse psmux 内层 Job `8f00b5deffa041029b5acec54a93fad5` 明确 `command_succeeded=true`、exit code 0；外层 WebCodex Job `wc_job_ZHpmnH0_cwJRyXPN` exit code 0。此次运行显式设置 `muse-dev run --timeout 600`，避免 120 秒默认超时导致 outcome_unknown。
+- 本轮也重跑发布包、人工视觉审核、灵感演化与反馈实验相关专项：**35/35 passed**；此前 VideoStudio、粤语 TTS、Lightpanda、Worker 与 Attempt 专项均已通过。
+
+
+## 2026-11-21｜B311 Worker 过期租约异常路径 fail-closed
+
+- `VideoTaskWorker` 在完成、失败、暂停释放和 Commander 审批失效释放时均显式传递 `worker_id` 与 `lease_epoch`。若失败或释放时发现 Attempt 已被另一 Worker 重新领取，返回 `status=lease_lost`，`failure_recorded=false` / `release_recorded=false`，不写入旧 Worker 的失败或释放状态。
+- 新增两项并发回归：渲染期间另一 Worker 重新 claim 后旧 Worker 抛错；暂停检查期间租约被接管后旧 Worker 尝试 release。两种情形均确认新 Worker 的 `worker_id`、`attempt_count` 和 running 状态保持不变。
+- `tests/test_video_task_worker.py` **17/17 passed**；Worker 与测试文件 `py_compile` 输出 `MUSE_STALE_LEASE_RELEASE_COMPILE_OK`。Store API 与 `tests/test_initiative_engine.py` 的所有权已按协作约定交回 OpenMontage owner，本会话不再修改这两份文件。
+
+## 2026-11-21｜B312 反馈实验幂等测试固定源码快照
+
+- `test_real_test_runner_executes_allowlisted_suite_and_persists_linked_result` 现在先把 `src/` 与 `tests/` 复制到临时不可变快照，再对同一快照连续执行两次；两次运行的 source fingerprint 因此保持稳定，不会被其他并行会话修改工作区源码所干扰。
+- 这只改变测试隔离方式，不改变生产 run key 语义：不同源码指纹仍产生不同实验 run；相同快照、相同提案/反馈/计划仍复用同一结果。
+- `tests/test_feedback_experiments.py` **7/7 passed**，两次内部隔离测试套件各 **62/62 passed**。
+
+## 2026-11-21｜B313 最终全仓回归
+
+- 在 B311 Worker stale-lease fail-closed 与 B312 固定源码快照测试之后，再次运行 Python 3.11 全仓验证：**2,155 tests，0 failures，0 errors，1 skipped**；`MUSE_PYTHON_COMPILEALL_OK`。
+- Muse psmux 内层 Job `69748134f3eb4900822b4bfd90e05160` 明确 `command_succeeded=true`、exit code 0；外层 WebCodex Job `wc_job_GP-L2rDQmP4J6ubr` exit code 0。完整运行时各 psmux 会话无活动 Job；测试仍不启用真实 GPU 渲染、真实 TTS 模型或平台自动发布。
+- 全仓测试通过不等于真实媒体链路已完成：没有运行真实 TTS 模型、GPU 渲染或外部 Provider；VideoStudio 仍为 plan-only，`execution_eligible=false`，没有自动发布。
+
+## 2026-11-21｜B311 镜头级检查点准备接口
+
+- `prepare_video_attempt_staging_directory()` 创建按 Attempt ID 隔离的持久 staging 路径，拒绝符号链接、非目录组件和越出 workspace 的路径。
+- `build_video_scene_checkpoint_plan()` 将 2–20 个镜头构造成确定性 `shot_001…shot_020` DAG，并映射到固定 `shot_generation` stage；输入 SHA-256 独立绑定场景 prompt、duration、seed、negative prompt、aspect ratio、steps、recipe、builder version 与模型标识。
+- `record_video_checkpoint_artifact()` 可附带严格 allowlist 的生成元数据（分辨率、FPS、帧数、prompt ID、模型），和 artifact 相对路径及实际文件 SHA-256 一起持久化，供恢复后重建镜头信息。
+- 定向回归：`test_video_checkpoint_adapter.py` + `test_video_studio.py` + `test_initiative_engine.py` **53/53 passed**，psmux Job `9018afaf06d846ca98bc6090635e2610` exit 0。
+- 当前仅完成准备接口与证据元数据；`VideoTaskWorker` / `VideoProductBuilder` 尚未接入 staging、resume map、逐镜头 callback，真实镜头恢复仍未启用。完整 2,153 项全仓通过发生在 B311 之前；B311 后需再跑全仓回归。保持 `execution_eligible=false`。
+
+## 2026-11-21｜B312 隔离测试进程树回收与管道期限保护
+
+- `_run_isolated_suite()` 在 Windows 使用专属 Job Object 终止该隔离执行器拥有的进程树；POSIX 使用独立 session/process group 与 SIGTERM/SIGKILL，避免只杀 root Python 后留下持有 stdout/stderr 管道的后代进程。
+- 将 `communicate()` 改为带总预算的短轮询；即使 root 已退出但子进程仍持有输出管道，也继续受同一 deadline 约束，预算到期后回收整个进程组，不再出现无期限等待。
+- 新增后代进程继承输出管道的预算测试，确认超时在 5 秒内终止；原 stop_event 子进程中断测试继续验证只终止 Runner 自己启动的进程，不记录失败实验。
+- 定向验证：TestRunner **9/9**、Feedback Experiments **7/7**、AutonomousResearch **62/62**，合计 **78/78 passed**；六个源码／测试模块 compileall 通过（`MUSE_B310_COMPILE_OK`）。
+- B310 的并行全仓运行中，一次 **2,153 tests / 0 failures / 0 errors / 1 skipped** 完成；另一并行副本出现 1 个 `test_real_test_runner_executes_allowlisted_suite_and_persists_linked_result` 失败，原因是同一测试期间源码 fingerprint 在两次调用间变化，导致确定性 run_ref 按不同源码快照正确变化。该并行写入竞争不影响本次 78/78 定向结果，但仍需在共享源码冻结后单独复跑一次全仓回归。
+
+## 2026-11-21｜B314 镜头检查点 Session 与全仓回归
+
+- 新增 `VideoSceneCheckpointSession`：统一执行当前 Attempt 的 checkpoint resume 校验，向 Builder 暴露 `resume_scene_metadata`、`reusable_step_ids`、`pending_step_ids`，并提供 `record(step_id, artifact_path, generation_metadata)` 回调；它始终保持 `execution_eligible=false` / `dispatch_started=false`，回调自动选中所属 batch、校验工作区内路径、重算 artifact 字节 SHA-256，并复用 Commander 精确审批门禁。
+- 修复首次生成边界：无历史 checkpoint 的步骤现在只标记为 `missing`，不再误记为 `rejected`；只有确实存在但身份、输入摘要或 artifact 字节不匹配的历史行才阻止同 epoch 重写，避免新镜头第一次生成就被错误拦截。
+- Windows 路径安全补强：workspace 与 artifact 路径检查同时拒绝符号链接和 Windows reparse point；新增 20 镜头两批 DAG、独立输入摘要、持久 staging、生成元数据回读与 reparse point 单元测试。
+- `tests/test_video_checkpoint_adapter.py` 初次 8/8 后继续增加跨 epoch 失效证据覆盖，最新 **9/9 passed**（psmux Job `957cf9ff52174e208416fa77de0419a8`，exit 0）。
+## 2026-11-21｜B315 检查点跨 epoch 替换规则
+
+- 区分 `rejected` 与 `same_epoch_rejected_steps`：旧 epoch 的输入摘要或 artifact 字节失效时，旧证据永不复用，但新 lease epoch 可以重新生成并追加新 checkpoint；同一 epoch 已存在但被拒绝的 checkpoint 不可覆盖，必须重新 claim 获得新 epoch。
+- `VideoSceneCheckpointSession` 暴露 `same_epoch_rejected_steps`，`record()` 与底层 artifact writer 都在写入前阻止同 epoch 覆盖；旧 epoch 的失败行仍保留为历史证据。
+- 新增回归：epoch 1 写入后 artifact 被篡改，同 epoch 写入被拒；显式 retry 并 claim epoch 2 后，改变 prompt/input digest 可重新生成并追加 epoch 2，历史 epoch 1/2 均保留。
+- `tests/test_video_checkpoint_adapter.py` **9/9 passed**；全仓 Python 3.11 **2,160 tests，0 failures，0 errors，1 skipped**，`MUSE_PYTHON_COMPILEALL_OK`。psmux Job `c6531720326b4292aaec88cfd943f1c2` `command_succeeded=true` / exit 0；外层 WebCodex Job `wc_job_quNtBTlvDUqtP7iK` exit 0；`muse-dev run --timeout 600`。
+- Worker/Builder 尚未消费这些接口；继续由 Paperclip owner 接线，当前不宣称 crash-resume 已打通，`execution_eligible=false`。
+
+## 2026-11-21｜B316 Attempt 终态租约边界复核
+
+- 复核 `initiative_engine.py` 当前快照：`complete_video_attempt()` / `fail_video_attempt()` / `release_video_attempt()` 方法结构可读；运行中终态写入均在 `BEGIN IMMEDIATE` 内核对 worker_id、attempt_count/lease_epoch 与未过期 lease，并以同一条件执行 CAS 更新。
+- 已确认并覆盖两种旧 Worker 失效路径：过期 lease 被另一条 claim 回收后，旧 Attempt 变为 queued 但 `attempt_count>0`，旧 worker 不能终态化；同 worker_id 重领后旧 epoch 也不能写入。`renew_video_attempt_lease()` 的当前 owner/epoch/expiry fencing 与不缩短租约测试已存在。
+- 新增 `test_expired_running_video_attempt_cannot_complete_fail_or_release`，专门覆盖 lease 已过期但 Attempt 尚未被下一次 claim 回收的窗口，要求 complete/fail/release 全部拒绝且 Attempt 保持 running 原状。
+- 进一步修复 SQLite 锁等待竞态：claim/renew/complete/fail/release 的真实 wall-clock 时间改为取得 `BEGIN IMMEDIATE` 后再读取；显式测试 `now` 仍保持确定性。旧 `mark_video_attempt_running()` 也改为事务内读取状态、设置租约并检查 CAS rowcount，避免并发重复 start 事件。
+- 两条新增租约回归均已通过：`test_expired_running_video_attempt_cannot_complete_fail_or_release` 与 `test_terminal_lease_check_uses_clock_after_waiting_for_write_lock`。
+- 后续在 `muse-dev` psmux 空闲后完成验证：`initiative_engine.py` `py_compile` 通过（Job `a0b68551271b4d75bed3fbcfbb68f016`）；`tests/test_initiative_engine.py` **32/32**（Job `3b2ea96976f94c958e511db8eae9b83e`）；`tests/test_video_studio.py` **16/16**（Job `f3b706dc946a4f84a63307452d8236ce`）；`tests/test_lightpanda_adapter.py` **6/6**（Job `0f6fddc4e31647d891063533285b2b6a`）；`tests/test_video_checkpoint_adapter.py` **9/9**（Job `12cbebaa3ad14e0db5dedb0253836463`）；`tests/test_video_task_worker.py` **17/17**（Job `7baf8511b1b24cbfbfffb6ceacab28fd`）。合计 **80/80 focused tests passed**，外层 WebCodex Job `wc_job_4y2QhmdaKk3E-TkE` exit 0。
+- B316 修改后的完整 Python 3.11 全仓回归已通过：**2,175 tests，0 failures，0 errors，1 skipped**，`MUSE_PYTHON_COMPILEALL_OK`；psmux Job `2df0e69f861f4600bdcc9e40ae178e9b` exit 0，外层 WebCodex Job `wc_job_S8oYZXgSf4gx2DYS` exit 0。Worker/Builder 接线仍归 Paperclip owner，本 Session 不修改其文件；`execution_eligible=false`。
+- 另一个独立执行门禁仍未满足：VideoStudio admission 当前明确返回 `capability_registry_checked=false`、`role_capability_authorization_checked=false`。`video_stages.yaml` 中的 `capability_hints` 仅用于计划/映射，不等于已注册的本地 handler 或角色授权；必须接入既有 Commander capability registry/dispatch 后才能评估执行资格，不能创建第二调度器或直接调用 GPU。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## 2026-11-21｜B317 共享工作区全量复验与语法完整性
+
+- 修复后的共享快照重新通过 Python 3.11 全仓 unittest：**2,180 tests，0 failures，0 errors，1 skipped**；外层 WebCodex Job `wc_job__Dfs06YftoyQL-mO` exit 0。该轮运行由 Open Design 审计 Session 发起，结果按共享工作区证据记录。
+- 本 Session 随后经官方 `scripts/muse_dev.py → psmux` 对 `src/muse/`、`tests/`、`scripts/` 做完整 `compile()` 扫描：**439 个 Python 文件，0 syntax errors**（psmux Job `b054377d227c466b952e20692813bd5e`，exit 0）。
+- 此前全量回归中的 `open_design.py` 两处语句粘连在最新 revision `8362026664560127` 已恢复正常；Worker / ResourceGovernor 导入错误随之消失。当前没有启动第二轮全量测试，以免重复消耗并与其他会话争用 psmux。
+- 本次验证不代表真实视频渲染、TTS 模型或外部 Provider 已验收。B316 所述 VideoStudio admission 仍需接入既有 Commander capability registry 与角色授权；VideoTaskWorker / VideoProductBuilder 的 checkpoint 消费接线仍待 Paperclip owner 完成，`execution_eligible=false`，未自动派发、渲染或发布。
+
+## 2026-11-21｜B318 NeonClipping 视觉交接与 ChatGPT Bridge 合并回归
+
+- 复核高价值短视频、PROMETHEUS teaser/film 与旗舰视频的视觉交接调用链：`build_publish_package_with_optional_generated_contact_sheet()` 在未显式传入 `output_dir` 时，会从 `generation.json.product.relative_path` 自动定位产品版本目录下的 `publish-package-v1`；此前怀疑的默认输出路径不一致并不存在，没有进行多余改动。
+- 专项验证脚本 `scripts/validate_high_value_short_handoff.py` 覆盖高价值短视频交接、发布包、Cantonese TTS、Chat CLI/隐私、业务机会、Status API、Creative Studio、Dashboard、产品 API、Recipe Trace、VideoTaskWorker 与 InitiativeStore：**173/173 passed**；9 个相关脚本/模块 `py_compile` 通过，输出 `MUSE_HIGH_VALUE_SHORT_HANDOFF_COMPILE_OK`。外层 Runner Job `wc_job_R8Qra0idhyKILCbH` exit 0，内层 psmux Job `27d2b67f8da141dc815c5dfa80721e09` exit 0。
+- 专项回归最初发现 `src/muse/chatgpt_bridge.py` 在并行编辑合并时多处相邻语句拼接，导致 `muse_dev.py` 导入 `chatgpt_bridge` 时 SyntaxError、项目命令入口无法启动。按当前 revision 恢复 `same_request` 判断、冲突返回与正常 JSON 返回的语句边界；`tests/test_chatgpt_bridge.py` **12/12 passed**，内层 psmux Job `1101da15f3a047ef853c4942a8169bb5` exit 0。
+- 通用 `/api/v1/video-products` 产品创建仍只生成 `VideoProductBuilder` 产品，不自动生成发布包与联系表；现有视觉审核 API 依赖发布包 Manifest，因此该通用入口尚不能直接进入审片流程。旗舰/Teaser/High-value-short 脚本链已接入。后续需为通用产品设计独立、哈希绑定的视觉证据包，不伪造封面/字幕，不绕过技术 QA；维持 `can_publish=false`、人工审片与 Commander 授权边界。
+
+## 2026-11-21｜B319 ChatGPT Bridge 请求幂等与隐私回归
+
+- `chatgpt_bridge submit` 增加 `request_id` 输入校验：必须是无首尾空白、无控制字符的非空字符串，长度不超过 180；无效 ID 在本地分类器与队列数据库初始化前拒绝。
+- 同一 ID 的重放绑定原始请求文本、来源、审批要求、执行未授权标记、标题、优先级、耗时估算与 manual recovery policy；忽略队列后续追加的 `_approval` / `_approved` 生命周期字段，以及重试时可能变化的 advisory `intent` 分类结果。重放返回原 Ticket 状态与原分类来源，不重复追加事件。
+- 同 ID 不同请求/任务参数返回 `request_id_conflict`，保留原 Ticket，不创建第二张任务单、不触发执行；审批后重放仍保持幂等。
+- Python 3.11 / psmux 定向验证：ChatGPT Bridge **12/12**（Job `afa634f2e6bd4772b94e76e2fd342286`）、Chat CLI **4/4**（Job `92e4ca0d192b41ffb02e4acdfb840052`）、Chat CLI Privacy **2/2**（Job `032261a8682e49099cf3fdc755928da2`）、Cantonese TTS **8/8**（Job `7754956811124f748c1166c803bc7d09`），合计 **26/26 passed**；`chatgpt_bridge.py` 与 `chat_cli.py` `py_compile` 通过（Job `33b10d6591fc4dc0932dd45777a777d2`）。
+- 本轮没有发起真实模型推理、没有测量实际费用、没有自动审批或派发；`submit` 仍保持 `execution=not_started`，批准与派发仍是分开的动作。本轮没有发起真实模型推理、没有测量实际费用、没有自动审批或派发；`submit` 仍保持 `execution=not_started`，批准与派发仍是分开的动作。
+- B319 后续合并复验：ChatGPT Bridge **12/12**、Chat CLI **4/4**、Gemma Intent **10/10**、Assistant **4/4**，合计 **30/30 passed**；8 个相关源码/测试文件 compileall 通过，`MUSE_PAPERCLIP_OWNED_COMPILE_OK`。psmux Job `c870430717a6411f854dddeb042c52fd`，`command_succeeded=true` / exit 0。
+- 单写者边界已收敛：Worker + Worker tests 交由主视频 Session `wc_sess_3eVxhb11foE0Gxj-`；Paperclip Session 仅维护 ChatGPT Bridge/CLI 与 Paperclip 文档，不编辑 Worker、Builder、TTS、VideoStudio 或 Commander admission。
+- 当前测试仅验证本地假 Provider usage 与调用上下文归属，不代表真实推理或 cost 已测量。视频 checkpoint Builder 消费和 Commander capability/role admission 仍待主视频 Session 集成，`execution_eligible=false`。
+
+## 2026-11-21｜B320 通用视频产品视觉审片证据链
+
+- 新增 `src/muse/video_visual_evidence.py`，为通用 `VideoProductBuilder` 产品建立独立 `visual-review-evidence-v1`，不伪造发布包封面、字幕或研究笔记。生成前同时验证产品 `verify_path`、Manifest、QA 报告、视频 SHA-256 与 `quality_gate`；只有 `status=testing`、技术 QA 明确 passed 且 `ready_to_publish=false` 才允许制作联系表。
+- 证据包绑定源产品 Manifest、MP4、QA 报告和真实 PNG 联系表的 SHA-256；联系表需通过生成器的 image decode 结果、PNG 头和尺寸复核。生成失败/媒体工具不可用时返回 `unavailable`，QA 不通过或证据不一致时 `blocked`；重复调用验证既有证据包，不覆盖。证据目录与元数据拒绝符号链接，证据不授权发布，`can_publish=false`、`human_review_required=true`。
+- `verify_visual_review_evidence()` 现在同时识别旧 `publish-package-v1` 与新通用证据包。Status API 联系表 GET、视觉审片 POST、历史 GET 共用哈希验证路径；通用视频异步任务成功响应附带 `visual_review_evidence` 状态。人工审片仍写 append-only ledger，身份保障仍标注为本地自声明，不声称数字签名。
+- `video_recipe_trace.py` 增加对通用证据包的实时审片叠加：即使没有传统发布包，也能显示已验证人工审片记录；发布包未准备时仍返回 `blocked_pending_release_package`，不会把人工审片批准转换成发布授权。修复了先前因只依赖旧发布包目录/账本文件存在判断而漏掉通用证据的兼容断点。
+- Python 3.11 / psmux 当前快照定向回归：`test_video_visual_evidence.py` **5/5**、`test_video_product_api.py` **5/5**、`test_video_human_review.py` **9/9**、`test_video_recipe_trace.py` **7/7**，合计 **26/26 passed**；9 个相关源码/测试文件 `py_compile` 通过。组合 Job `wc_job_Kf0mMu8sbLj1GGNy` exit 0，内层 psmux jobs：`bcba6b78dcfe4bb0879ad14b2ef1a241`、`9134c39e5b81475b9117fbe38dc5b7dd`、`ea5197b7a5404aeb829ec536fd1bd46c`、`55b3f731c0854dc38f95d74c25fd66f2`。Recipe Trace 修复后独立复跑 7/7（Job `22fef3b6946248d396380772feafc4cf`）；全仓 Python 编译扫描 `src/muse`、`tests`、`scripts` 均通过（Job `318b20a92e9a4e3f838abceca2dee05d`）。
+- 本轮未执行真实视频生成/FFmpeg 全流程验收、未启动 GPU、未自动发布。B321 已将 VideoTaskWorker→Checkpoint Adapter→Builder 的镜头级持久恢复接通；但这不等于 VideoStudio 预览 DAG 已交给 Commander 分阶段执行。B316 的真实 VideoStudio Handler、资源/成本门禁消费与最终人工门禁绑定仍未完成，`execution_eligible=false`。
+## 2026-11-21｜B321 Worker 与 Builder 镜头级断点续作接线
+
+- `VideoTaskWorker` 在已通过 Commander 审批、成功 claim Attempt 后，针对具有有效 `recipe_sha256` 且未启用旁白动态时长的多镜头任务，创建 `VideoSceneCheckpointSession`；Worker 复用 Store / TaskQueue / 现有 Commander 审批校验，不创建第二调度器或审批系统。
+- 每次镜头生成前由 `scene_generation_guard` 重新检查 Attempt lease 与 Commander 审批；续租丢失或审批撤销时阻止启动下一镜头。检查点 callback 只在 Builder 完成 MP4 容器、流参数和 FFprobe 时长校验后调用，Adapter 再重算 SHA-256、校验 Attempt/worker/epoch/审批/依赖并追加证据。
+- Builder 支持持久 `staging_directory`、`resume_scene_metadata`、`reusable_step_ids` 和逐镜头 callback。目录按 `data/video_attempt_staging/<attempt_id>/epoch_<lease_epoch>` 隔离，跨 Epoch 复用旧目录内经过验证的镜头，不覆盖旧 Epoch 文件；路径拒绝 traversal、symlink、reparse point 与跨 Attempt 文件。
+- 新增 Worker 端到端中断恢复回归：第一轮在第一镜检查点写入后模拟中断，Attempt 失败；显式 retry 取得新 Epoch 后复用第一镜，只生成第二镜并成功完成。Builder 单测另覆盖跨 Epoch artifact 复用、失败镜头保留已完成检查点与跨 Attempt 路径拒绝。
+- Recipe SHA-256 是 Store 检查点写入的硬性前置条件；没有有效 Recipe 指纹的任务继续走原有多镜头构建，但不宣称可断点恢复。旁白任务因 TTS 会重新分配镜头时长，也暂不启用此检查点路径，避免用错误输入摘要复用旧镜头。
+- Python 3.11 / `scripts/muse_dev.py → psmux` 定向回归：VideoTaskWorker **23/23**、VideoProductBuilder **56/56**、VideoCheckpointAdapter **9/9**、VideoStudio **21/21**，合计 **109/109 passed**；内层 psmux Job `003bec064a4a418394da85625a52bddb` `command_succeeded=true` / exit 0；外层 WebCodex Job `wc_job_UAo0QXOyL7h_F7PY` exit 0。断点恢复单测另行复跑 **1/1 passed**（内层 Job `e2529de037db40778d7c98c3c9406f00`）。
+- 测试使用本地假 Builder / 假 MP4 夹具，不代表真实 Wan GPU 渲染、真实 TTS、外部 Provider 或发布链已验收。VideoStudio 仍保持 `execution_eligible=false`、`dispatch_started=false`；未自动派发、启动 GPU 或发布。
+
+## 2026-11-21｜B322 粤语旁白韵律载荷完整性校验
+
+- 加固 `src/muse/narration_prosody_bridge.py` 的 TTS payload 边界：要求 `segment_count` 与实际段数一致、索引连续且保持原顺序、能力声明唯一且排序；每段 requested/applied/unsupported 控制必须构成无重叠且完整的分类，防止把未请求或不受支持的控制伪装成已应用。
+- 对 `pause_after_ms` 增加 intent-to-payload 一致性检查；仍只允许当前明确验证的 `pause_after` 能力进入 TTS payload，不扩展声学能力声明。
+- 新增独立 `tests/test_narration_prosody_bridge_integrity.py`，覆盖段数错配、布尔段数、段落重排、伪造控制分类、停顿值篡改、重复能力声明，共 7 项负向回归。
+- 早期验证记录（2,226 tests）及当时并行 compile 错误快照已被 B323 当前稳定快照验证取代；B323 现已对 `src/muse`、`tests`、`scripts` 全目录编译扫描，并完成 2,237 项全量 unittest，结果 0 failures / 0 errors / 1 skipped。
+- 并行编译曾报告的 `video_product_builder.py:69` 语法错误属于不同共享快照/旧读数；当前稳定快照 compileall 与全量 unittest 均通过。仍未完成真实 TTS 音频 smoke，也未把结构化 prosody segments 作为独立字段贯通 TTS runtime→Builder/Worker；目前 Worker 仍将生成段落合并为 narration script。
+## 2026-11-21｜B323 视频生产线稳定快照回归与测试拼接修复
+
+- 修复 `tests/test_video_studio.py` 中合并时产生的行拼接，恢复测试语句分行，并清理未被该测试使用的局部变量；当前文件第 163–182 行已只读复核为结构完整、语句分行。
+- 最新 Python 3.11 / `scripts/muse_dev.py → psmux` 定向回归覆盖 `tests.test_video_studio`、`tests.test_video_task_worker`、`tests.test_video_product_builder`、`tests.test_video_checkpoint_adapter`：**118 tests / 0 failures / 0 errors**；`compileall.compile_dir('src/muse', quiet=1)` = PASS。psmux 内层 Job `41b86d59e5ae482897e3c980aa35f200` exit 0，外层 WebCodex Job `wc_job_ID-usuhSTVk4AKjF` exit 0。FFmpeg 在一个负向夹具上打印 `moov atom not found`，测试套件仍以 118/118 通过结束。
+- B323 当前快照全量验证：`compileall` 对 `src/muse`、`tests`、`scripts` 均通过；`unittest discover -s tests` **2,237 tests / 0 failures / 0 errors / 1 skipped**，psmux 内层 Job `0d41acedc9f94fe09f241abd00c9c27a` exit 0，外层 WebCodex Job `wc_job_WJpPUdfgUwdhAYBK` exit 0。未启动真实 Wan/GPU 渲染；VideoStudio Commander admission 尚未完成可信 Handler、资源预算及最终人工门禁的实际消费，故 `execution_eligible=false`、`dispatch_started=false` 继续保持。
+## 2026-11-21｜B324 Commander 视频执行链边界审计
+
+- 确认现有 Commander 自主运行时确实注册 `creator-video-queue` routine；`AutonomousSupervisor._video_worker()` 在 `MUSE_ENABLE_VIDEO_WORKER=1` 时调用 `VideoTaskWorker.run_once()`，后者会复核与具体 Attempt/brief 绑定的最新人工审批、lease、checkpoint 和 Worker 生成路径。这是现有 Attempt 级视频执行入口，不是空壳。
+- 同时确认 `build_video_studio_preview()` 只生成 plan/batch 并调用 `assess_video_studio_commander_admission()`；`commander_batching.status=preview_only_worker_integration_pending`，不提交 Commander Task，也不把 admission 结果传给 `VideoTaskWorker`。两条路径目前并列，未形成统一的 DAG→grant→Attempt→Worker 链。
+- `CapabilityRegistry` 只保存能力元数据；现有 `create_adapter()` / `build_adapter_handlers()` 仅对 `media.ffmpeg` 提供实际 Adapter Handler。VideoStudio 的多种能力（research、scriptwriting、storyboard、comfyui_generation、video_assembly、media_review、publication_approval 等）不能因为 registry 标记 ready 或注入任意 callable 就视为有可信执行器。
+- 因此下一步需要一个由 Commander 产生、持久化并可撤销/一次性消费的 admission grant，绑定 Attempt、recipe/input SHA-256、DAG/batch fingerprint、scoped role grants、可信 handler identity、资源预算快照及最新人工审批事件；VideoTaskWorker 在 GPU/FFmpeg 前必须重新验证并消费该 grant。未完成之前维持 `execution_eligible=false`，不把现有 Attempt 级审批误报为 VideoStudio DAG 授权，也不启动真实 GPU 生成。
+
+## 2026-11-21｜B325 成功 Attempt 的安全 staging 清理边界
+
+- 在 `src/muse/video_checkpoint_adapter.py` 新增 `cleanup_video_attempt_staging_directory()`：清理决策读取 InitiativeStore 的真实 Attempt 状态，不接受调用方传入的 success 布尔值；仅当状态为 `succeeded` 且 MP4、package、manifest 三个 SHA-256 均有效时才允许删除 Attempt staging。
+- 清理前逐级检查 `data/video_attempt_staging/<attempt_id>` 路径和全部后代，不跟随 symlink/reparse point，拒绝路径逃逸及特殊文件；失败、暂停、审批撤销、租约丢失的 Attempt 不符合 Store 成功条件，因此保留断点材料。
+- 新增清理安全测试，覆盖成功清理、重复清理幂等、运行中拒绝清理、链接目录拒绝清理。Python 3.14 / `scripts/muse_dev.py → psmux`：VideoCheckpointAdapter + VideoTaskWorker + VideoProductBuilder **96/96 passed**；adapter 两个源码/测试文件 compileall 断言通过。psmux 内层 Job `df91191a17004acc9387a263265badc4` exit 0，外层 WebCodex Job `wc_job_buQGhk5mM8xj--2K` exit 0。
+- B326 已由 Worker owner 接通：仅在 `complete_video_attempt()` 返回 `succeeded` 后，Worker 再读回 Store Attempt，确认状态仍为 `succeeded` 且三个产物 SHA-256 有效，才调用清理 helper。清理异常只记录 warning，不改变已提交的成功状态；失败、暂停、审批阻断、租约丢失路径均不进入清理分支。
+- B326 验证：Python 3.11 / `scripts/muse_dev.py → psmux` 的 `tests.test_video_task_worker` **28/28 passed**，同时 `py_compile` 检查 Worker 与测试文件通过（内层 Job `c88913979e144200bbb14b0b51dee4ca` exit 0）；`tests.test_video_checkpoint_adapter` + `tests.test_video_product_builder` **69/69 passed**（内层 Job `6354ce690ed5446c901c9a512f56c1cc` exit 0）。合计 97 项定向测试通过。FFmpeg 的 `moov atom not found` 仅出现在损坏媒体负向夹具，测试整体通过。
+- 补充复验（本轮最新稳定快照）：Worker + CheckpointAdapter 合并 **38/38 passed**，并对 Worker/Adapter 执行 `py_compile`；psmux 内层 Job `ad73c13892b44621ae84da9c5cab7293` exit 0，外层 WebCodex Job `wc_job_ed1Zc3AQhfUkCSSp` exit 0。Worker 场景成功测试额外断言已提交成功后 `data/video_attempt_staging/<attempt_id>` 被移除；清理失败仍保留 succeeded 状态并记录 warning。
+- B327 全量复验已完成：Python 3.11 经 `scripts/muse_dev.py → psmux` 对 `src/muse`、`tests`、`scripts` 执行 compileall 全部通过；全仓库 unittest **2,243 tests，0 failures，0 errors，1 skipped**（206.491 秒）。内层 psmux Job `3943d770efc94db591044852b1646b4a` exit 0，外层 WebCodex Job `wc_job_PV6QJtUSZzC08xgS` exit 0。该结果是 B326 当前共享快照的完整回归证据。
+- B328 旁白集成审计（只读）：Worker 已生成结构化 `generated_script.segments`，但在 `video_task_worker.py:318` 将其 join 为纯文本；Builder `video_product_builder.py:910-915` 只调用 text-based `synthesize_cantonese_segments_with_runtime()`，TTS 再自行按标点切段。当前分段引擎只实际应用 `pause_after_ms`；情绪、语速、音高、呼吸仍是 unsupported，prosody bridge 尚未接入 runtime。Builder `:886-889` 还明确禁止 narration 与 scene checkpoint resume 同时启用，因此带旁白的多镜头 Attempt 目前不能享有逐镜头 crash-resume。已将精确接口/所有权请求发给音频协作 Session（消息 `wc_msg_wX6VRA0iR1LhAVpa`、`wc_msg_Qrj-7DD9GLDg2A9k`）；未修改其拥有权未确认的 TTS/Builder 文件，也未虚报语音效果已应用。
+
+## 2026-11-22｜B330 视频主链专项回归
+
+- 在最新共享快照上通过官方 `scripts/muse_dev.py → psmux`（Python 3.14）运行 `tests.test_video_task_worker`、`tests.test_video_product_builder`、`tests.test_video_checkpoint_adapter`、`tests.test_video_studio`：**121/121 passed，0 failures，0 errors**。内层 psmux Job `9b532a2c807f4ccda6fe3c7c7c956758` exit 0，外层 WebCodex Job `wc_job_jbxuk3O4gwcM5qBd` exit 0。
+- 本次是四个视频模块的定向回归，不包含 compileall 或全仓库 unittest；不替代完整回归，也不代表真实 GPU/ComfyUI 渲染已执行。
+- B331 回归隔离复验：针对两次并发全量回归中出现的本地视频代理 `fake.closed` 失败，单独通过官方 psmux/Python 3.14 运行 `tests.test_local_dashboard`：**11/11 passed**，其中 `test_large_video_product_proxy_streams_without_buffering_limit` 通过。内层 psmux Job `12250f39397a4439ae5c257a344aebe6` exit 0，外层 WebCodex Job `wc_job_IgUA3ibkGMWRUB73` exit 0；因此该失败在独立复跑中未复现，尚不能断言根因已修复。
+
+## 2026-11-22｜B332 Open Design MCP 与全仓回归复验
+
+- 最新共享全量回归使用 Python 3.11：**2,259 tests / 0 failures / 0 errors / 1 skipped**，耗时 210.969 秒；Job `wc_job_ggkMYiFTBt0qgfyY` exit 0。该结果取代更早 2,247 项 / 1 error 的旧快照作为当前全量基线。
+- Open Design MCP + Evidence + Software Crafting 定向回归 **47/47 passed**；内层 psmux Job `ea07965d85e145c5a7dea838bcf4a4f5` exit 0。真实本地 Open Design 只读 smoke 的 `projects` 返回 2 个项目，`doctor` exit 0；当前 `allowed_agents=[]`、`generation_enabled=false`，未启动创作 run。
+- Python 3.14 的一次全量测试快照出现 54 个时区相关错误，原因是该解释器环境缺少 Windows `tzdata`；不作为当前项目代码回归基线。开发全量回归以 Python 3.11 结果为准。
+- 尚未打通的主链：VideoStudio DAG 仍为 preview-only，等待 InitiativeStore 原子 admission grant bind/one-shot consume/revoke 契约；旁白结构化 segments 仍被 Worker flatten，TTS runtime 仍是 text-based，当前已验证仅支持 `pause_after_ms`。未执行真实 GPU/Wan 渲染或自动发布。
+- B333 粤语旁白/韵律桥接最新专项：Python 3.14 经官方 psmux 运行 `test_prosody_contract`、`test_narration_pipeline`、`test_narration_prosody_bridge`、`test_narration_prosody_bridge_integrity`、`test_cantonese_tts`、`test_cantonese_tts_runtime`，**76/76 passed，0 failures，0 errors**；内层 Job `aa61c8b4b3c845d1acd1b2c129f870c8` exit 0。该结果验证规划/桥接与现有 TTS runtime 回归，不代表结构化 prosody payload 已被 runtime 消费。
+## 2026-11-22｜B334 视频提示词方法融合与节拍/拍摄档案
+
+- 参考 `apimodels/muse-video-prompts` 的方法总结（参考图身份锁、Master/Clip、BPM 卡点、手机真实感、系列连续性、长片分段），只吸收结构与方法，不复制创作者完整提示词；来源与许可边界记录于 `docs/VIDEO_PROMPT_FUSION.md`。
+- `VideoPromptSpec` 新增可选 `tempo_bpm`、`beat_offset_seconds`、`beat_alignment_tolerance_ms`、`align_scene_cuts_to_beats`。编译输出将 BPM/节拍网格同时写入 Master Prompt、每个 Clip、`clip_manifest` 与 `audio_plan`；启用严格卡点时，非末镜头切点超出容差会在生成前拒绝。
+- 新增 `capture_profile`（`cinematic` / `phone_realism` / `documentary`）；手机真实感的拍摄媒介约束会在 Master 和每个 Clip 重复，避免镜头拆分后丢失。
+- 新增/扩展测试覆盖节拍计算、偏拍拒绝、缺少 BPM、错误 BPM 类型、拍摄档案重复锁定与未知档案拒绝。Python 3.11 经官方 `scripts/muse_dev.py → psmux` 对 Composer、VideoPromptStudio、VideoWorkflow、PromptEngine **40/40 passed**，0 failures / 0 errors；4 个变更源码/测试文件 compileall 通过。psmux 内层 Job `0af2b3a18dcd44d682a79bca9cb90dce` exit 0，外层 WebCodex Job exit 0。
+- 本轮仅增强提示词编译与预览侧，没有把 VideoStudio preview-only 变成真实 dispatch；DAG admission grant、逐镜头 negative_prompt 穿透、结构化旁白 runtime 接线仍未完成。未启动 GPU/Wan 渲染、外部 Provider 或发布。
+
+
+
+## 2026-11-22｜B334 Open Design 证据完整性与可恢复执行回归
+
+- Open Design Artifact 持久化现在区分“元数据已写入”和“交付证据完整”：即使 Research Wiki 成功保存文件清单，只要 evidence 缺失、complete 不为 true、存在截断或 skipped files，Handler 都返回 status=incomplete，不允许 Worker 把 run 记为 succeeded。
+- Worker 将不完整 Artifact 归类为 execution failure，标记 retryable=false，并要求先检查原项目产物；修复源文件后创建新的审批任务与新 task ID。Research Wiki 暂时性存储故障仍归类 storage failure，可在修复数据库后重试原任务，避免重新提交已完成的生成。
+- 同一 Open Design Task ID 重放时，start_run requestId 和完整参数保持一致；稳定 requestId 用于同一逻辑运行幂等，不可把原任务重试误认为新建生成。
+- Open Design lifecycle、MCP、Software Crafting、Evidence Persistence 专项回归 121/121 passed；真实 Open Design 0.27.1 只读 Doctor 返回 22 tools、2 projects、4 agents、478 plugins，resources=0；allowed_agents=[]、generation_enabled=false。
+- 本次最新共享快照使用 Python 3.11，compileall 扫描 src/muse、tests、scripts 全部通过；unittest discover 2,261 tests / 0 failures / 0 errors / 1 skipped，耗时 208.279 秒，exit 0。Job wc_job_vvQsrCntJ-RFZ80V。
+- LM Studio API 1234/v1/models 返回 HTTP 200，OpenCode 项目本地配置指向 http://127.0.0.1:1234/v1、model muse-local/deep；但 lms ps 仍显示无模型加载。本轮未加载模型、未占用 GPU、未执行 Agent 生成；Agent allowlist 保持空。
+- 仍未完成的高优先级集成：VideoStudio DAG → Commander 持久 admission grant → Attempt/lease → Worker 的原子一次性授权链；结构化粤语 prosody segments → TTS runtime 的实际消费链。两项均存在明确模块/Session 所有权边界，当前不绕过 owner 直接改写。真实 GPU/ComfyUI/Wan 生成、非空 Artifact 读回、Research Wiki live 入库与浏览器视觉 QA 仍未验收。
+
+
+## 2026-11-22｜B335 Open Design adapter 生命周期引用释放
+
+- OpenDesignAdapter.close() 原本已幂等关闭 _write_client / _read_client，并保证一个 client 被两个字段引用时只关闭一次；但关闭后只清空 _write_client，仍保留 _read_client 强引用，导致已关闭的 MCP client 继续被 Adapter 持有。
+- 修复为清理流程结束时同时释放 _write_client 与 _read_client 引用。即使某个 client.close() 抛异常，仍会尝试关闭另一个 client、释放两个引用，再将第一个清理异常抛出；若处于 __exit__ 且已有主操作异常，原异常仍优先保留。
+- 扩展 lifecycle 回归，明确断言 close 后两个 client 字段都为 None。
+- Python 3.11 py_compile + Open Design lifecycle / adapter / evidence / MCP runtime / Software Crafting 专项回归：82/82 passed，4.510 秒，0 failures / 0 errors。
+- 当前另一个 Session 正在执行官方 scripts/muse_dev.py → psmux 全量回归（Job wc_job_qe3Tgg29MotrtfzD）；为避免共享 Runner 并发干扰，本 Session 不再启动重复全量测试，待该 Job 终态后对照最新共享快照。
+
+
+## 2026-11-22｜B336 生命周期修复后整仓回归
+
+- 在 B335 close 引用释放修复后的共享快照上，Python 3.11 compileall 扫描 src/muse、tests、scripts 全部通过；全仓 unittest discover **2,266 tests / 0 failures / 0 errors / 1 skipped**，耗时 208.646 秒，exit 0。Job wc_job_IPzCo5h-cMNIndKw。
+- 本次全量回归包含新增的 Open Design lifecycle 断言；专项回归 82/82 passed。未因另一个 Session 的 psmux 全量任务超时而复用其结果；本 Job 是独立原生 Python 3.11 执行，已观察到 terminal completed / exit 0。
+- 真实 Open Design 生成、LM Studio 模型加载、Agent allowlist、视频 GPU 渲染仍保持未启用状态；本轮只做代码与测试验证。
+
+
+## 2026-11-22｜B337 最新共享快照全量回归与跨链审计
+
+- 在 B335 Open Design Adapter 生命周期引用释放修复之后，另一专职 Session 通过官方 scripts/muse_dev.py → psmux 完成最新共享快照全量回归：Python 3.11 compileall 成功；unittest 2,268 tests / 0 failures / 0 errors / 1 skipped，耗时 205.694 秒，内层 psmux Job e23c2755202c483e9e0165e3681200aa 与外层 WebCodex Job wc_job_PolU-Owc3TQchuNk 均 exit 0。此结果取代 B336 的 2,266 项基线。
+- 本轮重新审计 VideoStudio：preview 已绑定 canonical storyboard SHA-256、DAG fingerprint、batch fingerprint，并能向既有 VideoStageCheckpoint Adapter 持久化 Attempt/worker/lease epoch/checkpoint 证据；但 preview 仍不提交 Commander Task。InitiativeStore 当前有 Attempt/lease/checkpoint 表与原子 claim/renew/release，却没有 DAG admission grant 的持久签发、撤销、过期和 one-shot consume API；Worker 现有人工审批只证明单个 Video Attempt，不等于 VideoStudio DAG grant。故两条路径仍未打通，execution_eligible=false 必须保持。
+- 发现现有 admission assessment 对 handler registry 仅验证 Mapping 中 capability 对应值 callable；它不是可信 handler identity / version / policy binding，也未绑定 resource budget 与审批事件。不可把 callable presence 升格为执行授权。后续需由 Commander/InitiativeStore owner 与 VideoStudio/Worker owner 共同落实同一持久契约，避免跨 Session 覆盖。
+- B337 中“结构化旁白尚未进入 Runtime”的结论仅代表当时快照，现已由 B340/B341 取代：Worker 已传递结构化 prosody plan，Builder 调用 structured-segment TTS Runtime；当前仅 pause_after 被实现和验证，情绪、语速、音高、呼吸、pause_before 仍明确 unsupported，audio_effects_verified=false。
+- 本轮在明确单写者边界下修改了 cantonese_tts.py、video_product_builder.py、video_task_worker.py 及对应测试；TTS/Builder 相关文件修改前已备份至 .muse-backups/structured-cantonese-tts-waveform-20261122。未修改 VideoStudio/InitiativeStore owner 文件；未加载 LM Studio 模型、未开放 Agent allowlist、未启动 GPU/ComfyUI/Wan 生成。
+
+## 2026-11-22｜B338 VideoPromptStudio → Worker Creator Brief 候选接线
+
+- VideoPromptStudio 已可将预览方案转换为 Worker Creator Brief 候选；单镜头保留并合并全局与镜头 negative_prompt。多镜头仅在 2–20 镜头、单镜头 1–5 秒、总时长不超过 60 秒、依赖只向前且没有逐镜头 negative_prompt/音频 cue 时标记 ready_for_review；不满足条件时明确 blocked，不静默丢字段、不派发任务。
+- BPM/节拍偏移/切点容差与音素时间轴尚未完成端到端渲染验证；该接线是候选转换，不代表 GPU 生成或自动执行授权。
+
+## 2026-11-22｜B339 视频提示词与 Worker/Builder/Checkpoint 集成回归
+
+- 通过官方 scripts/muse_dev.py → psmux 的 Python 3.11 同快照验证：VideoPromptStudio、Worker、Builder、Checkpoint Adapter、Visual Evidence、Narration Prosody 等 8 个模块 compileall + unittest **155/155 passed**，0 failures/errors/skips；Job wc_job_KUpd7ElKK8rqR9ZY exit 0。
+- VideoPromptStudio 输出仍是 preview/candidate；Worker handoff 只在受限单镜头或严格安全多镜头约束下 ready_for_review。未把预览状态升级成执行许可。
+
+## 2026-11-22｜B340 结构化粤语旁白贯通 Worker → Builder → TTS Runtime
+
+- 新增 public API synthesize_cantonese_segment_payload_with_runtime(segments, output_path, *, model_dir, packages_dir, quality='duration_filter')，保留旧 text API。输入只接受 text 与 pause_after_ms，最多 16 段；复用 Python 3.14 隔离 Runtime JSON segment transport，不重新拆分文本。
+- Runtime 返回逐段 text SHA-256、pause_after_ms、实际 pause frames、音频 SHA-256、backend_capabilities、applied_controls 与 unsupported_controls。Builder 校验脚本与分段文本、逐段哈希、停顿帧、音频哈希和 Runtime metadata 后才写入 narration_prosody evidence；Worker 将 NarrationGenerator 结构化 segments/prosody plan 传入 Builder。
+- 仅 pause_after 是当前后端能力；情绪、rate_scale、pitch_semitones、breath_hint、pause_before_ms 不冒充已生效。专项 TTS + Builder 72/72 passed；Worker + prosody bridge/integrity + Python 3.14 Runtime transport tests 51/51 passed。
+
+## 2026-11-22｜B341 粤语旁白 WAV 停顿读回验证与原子发布
+
+- 修复 waveform_pause_verified 仅由计划/metadata 推断的问题：逐段 WAV 的 header frame count 必须与 PCM byte length 一致；组装后在 staging 中重新打开 WAV，核对总帧数，并逐个 seek 到 pause range，验证读取长度准确且所有 PCM 字节均为零。验证通过后才 os.replace 到正式输出路径，失败不会发布未验证音频。
+- Builder 要求 waveform_pause_accounting_verified 与 waveform_pause_verified 和实际 pause 请求一致；human listening/acoustic review 仍然需要，audio_effects_verified 继续为 false。
+- 最新全仓回归：Python 3.11 compileall 扫描 src/muse、tests、scripts 全部 PASS；unittest **2,276 tests / 0 failures / 0 errors / 1 skipped**，耗时 206.565 秒。内层 psmux Job fd388c621f214c2fa1b1af223d6ca8bc 与外层 WebCodex Job wc_job_V73xTauUVO8j60Z9 均 exit 0。最新 6 模块交叉专项 123/123 passed。
+- 仍未闭环的 P0：VideoStudio DAG → Commander 持久 admission grant → Attempt/lease → Worker。只读快照尚未发现 InitiativeStore grant create/consume/revoke API；缺少一次性原子消费、撤销/过期和 handler identity/version/policy/resource binding。execution_eligible 必须保持 false，直到接口接线和真实端到端验收通过。
+- 真实 GPU/ComfyUI/Wan 视频生成、Open Design 非空 Artifact 读回、Research Wiki live 写入与浏览器视觉 QA 尚未验收。
+
+## 2026-11-22｜B342 Worker 审批证据身份提取与回归
+
+- Worker 新增 `_commander_approval_evidence()`，在既有审批复核基础上返回精确的 `approval_task_id`、最新 `approval_event_id`、`approved_by` 与 `video_brief_sha256`；原 `_commander_approval_is_valid()` 保留为兼容布尔接口。
+- 证据提取仍要求审批 Ticket 为 queued、kind/scope/initiative/attempt 一致、审批 Brief 与 Initiative 当前 Brief 摘要一致，并要求最新 `human.decision` 为 approved 且 actor 与批准人一致。TaskQueue.events 按时间正序返回（查询倒序后 reverse），因此以最后一条决策作为最新事件；撤销测试确认后续 rejected 覆盖先前 approved。
+- 清理审批 helper 中一条不可达的重复 return；通过官方 `scripts/muse_dev.py → psmux`、Python 3.11 交叉回归：Video Worker + Checkpoint Adapter + VideoStudio **63/63 passed**，0 failures/errors/skips，7.647 秒；inner psmux Job `1e5dd99d6f634436b7bd3705a66f2bf0` exit 0。
+- **仍未闭环的 P0**：InitiativeStore 尚无 DAG admission grant 的持久 create/bind、原子 one-shot consume、revoke/expiry API；Worker 目前只提取审批证据，不代表 Grant 已签发或消费。保持 `execution_eligible=false`，不启动真实 GPU 视频生成。
+
+
+## 2026-11-22｜B343 自主研究中断检查点与跨链回归
+
+- 修复自主研究报告持久化后的中断窗口：`_persist_report()` 返回后立即再次检查 `stop_event`；若此时收到停止信号，保留已落盘报告并以 `interrupted` 退出，不继续写入创作者灵感假设，避免恢复前出现半轮副作用。
+- 新增 `test_stop_after_report_checkpoint_defers_later_persistence_until_resume`，验证报告只落盘一次、后续假设写入被推迟、周期 ID 与主题 key 保持不变，并在恢复后完成同一周期。
+- Python 3.11 定向验证：`tests.test_autonomous_research` **63/63 passed**；自主研究 + TestRunner + 粤语 TTS 跨链回归 **83/83 passed**；6 个对应源码/测试文件 compileall 通过。两个验证任务均 exit 0。
+- 本记录仅代表定向回归，不代表全仓库回归；尚未执行真实 GPU/ComfyUI/Wan 渲染。VideoStudio DAG → Commander 持久 admission grant → Attempt/lease → Worker 的 P0 授权链仍未闭环，继续保持 `execution_eligible=false`，不绕过 InitiativeStore/Commander 所有权边界。
+
+
+## 2026-11-22｜B344 全仓回归与灵感/浏览器/状态 API 修复
+
+- 修复 `inspiration_evolution.py` 中 allow_external、tags、research_domains 三段赋值被粘连的问题；新增输入元数据的三项赋值恢复为独立语句，模块可正常编译。
+- Lightpanda 公共网页采集现在显式以 `service_workers="block"` 创建 BrowserContext，并拦截 WebSocket、以 close code 1008 拒绝连接；保留既有请求 URL 公网校验。相关安全回归通过。
+- `status_api` 在模块层暴露 `VideoProductBuilder`，使 API 视频构建/字幕审批路径可被测试注入；修复后相关 Status API 回归通过。
+- 4 个专项模块（Inspiration Evolution、InitiativeStore、Lightpanda、Status API）**94/94 passed**；8 个对应源码/测试文件 compileall 通过。
+- 使用项目自带 `scripts/validate_python_suite.py`、Python 3.11 完成全仓验证：compileall **PASS**；unittest **2,296 tests / 0 failures / 0 errors / 1 skipped**，耗时 284.732 秒，Job `wc_job_oc7I1bipLxD1eMaH` exit 0。
+- 全仓验证不代表真实 GPU/ComfyUI/Wan 渲染或自动发布已验收；VideoStudio DAG → Commander 持久 admission grant → Attempt/lease → Worker 的授权链仍是 P0，继续保持 `execution_eligible=false`，不绕过单写者边界。
+
+
+## 2026-11-22｜B345 VideoStudio Grant API 到 Commander Worker 的接线审计
+
+- 只读确认 InitiativeStore 已提供 `create_video_admission_grant`、`consume_video_admission_grant`、`revoke_video_admission_grant`、`expire_video_admission_grant`；Grant 绑定 Attempt/worker/lease epoch、recipe/input/DAG/batch、handler/resource/cost digest、approval task/event/actor、scope/role/capabilities，并在 SQLite 事务中一次性消费。
+- 当前仓库搜索未发现上述 Grant API 的生产调用点；`AutonomousSupervisor._video_worker()` 仍直接创建 `VideoTaskWorker(...).run_once()`。Worker 现有审批证据提取可校验人工批准身份，但尚未签发或消费 DAG Grant。
+- 因此真正缺口已收敛为 Commander runtime provider 注入与 Worker 在 Builder/GPU 前的 Grant 验证/消费，不应再重复实现 InitiativeStore 授权存储，也不得把 preview evaluator 的结果当成授权。
+- 本会话未拥有 `autonomous_runtime.py`/`_video_worker()` 的单写者范围，未修改这两个模块；需由 Commander runtime owner 与 VideoStudio/Worker owner 共同完成接线。保持 `execution_eligible=false`，不启动真实 GPU 生成。
+
+
+## 2026-11-22｜B346 四大象数体系灵感溯源贯通
+
+- 自主研究的 creator-hypothesis backlog 不再把所有创作者灵感候选硬编码为易经视角；现在读取来源 metadata 的 `symbolic_framework_id`，正确映射 `iching/qimen/ziwei/liu_ren`。未知体系保留受限的原始来源值并标记 `unrecognized_source_metadata`，不伪造体系归属；未提供体系时仅记录 `default_lens_only`。
+- symbolic-hypothesis backlog 同样保留框架 ID、原始来源值与归属状态；未知体系仍按既有 Tarot 通用视角回退，但不会把回退值伪装成原始体系。
+- 框架来源信息已贯穿动态研究主题 → 研究报告 → ResearchKnowledgeStore idea metadata → PhilosophyStore inspiration/reflection metadata；符号启发仍明确标记为非证据、非预测，不会因此晋升事实或原则。
+- Python 3.11 定向回归：`tests.test_autonomous_research` **64/64 passed**；`src/muse/autonomous_research.py` 与 `tests/test_autonomous_research.py` compileall 通过；验证 Job `wc_job_47edgCNpqS7LaUgE` exit 0。
+- 该结果是自主研究专项回归，不代表全仓测试；VideoStudio 的 Commander Grant 注入/消费仍待 runtime owner 接线，GPU 生成继续 fail-closed。
+
+## 2026-11-22｜B352 Server Web Portal 灵感闭环、插件能力请求、Commander 任务账本与 PWA 跨端图标
+
+- HTTPS Web Portal 已接通灵感捕获/演化代理、Manifest 候选登记、已启用插件能力请求与 Commander 任务账本；插件请求只经 commander_task_queue_adapter 进入唯一 Commander TaskQueue 的 waiting_approval，不执行第三方代码。
+- PluginHub 增加候选登记和能力请求 UI；浏览器不能 approve/enable/disable 插件。插件声明同步 CapabilityRegistry 时固定 needs_approval、executable=null、execution_enabled=false；只有完整且稳定的注册表快照才清理旧能力，超过 500 项或快照变化时跳过 stale sweep。
+- 写入口要求精确 HTTPS Origin/Host、登录 Cookie session、CSRF、严格 JSON 与 Content-Length 校验；拒绝重复 key、非有限数、超限请求体及非对象 payload。
+- PWA 新增 Apple 180×180、Android/桌面 192×192 与 512×512 PNG 图标；manifest、apple-touch-icon 声明与 Service Worker 缓存清单同步。
+- 专项回归 25/25 passed；全仓 Python 回归 2,385 passed、0 failed、0 errors、1 skipped；ui-prototype Node 测试 66/66 passed；web-portal app.js/sw.js Node syntax、manifest JSON、CSS 结构及 PNG CRC/解压完整性验证通过。
+- 尚未完成：插件签名与供应链信任、隔离 runtime/资源 broker、Commander Worker 正式执行适配器、Android/iOS/PC 实机验收、公网部署与证书验收。改动写入当前绑定的 Muse 项目工作区；未部署公网，未执行项目迁移或合并操作。项目不是 Git 仓库，使用逐文件读取、版本校验与自动化测试验证。
+
+
+## 2026-11-23｜B354 Tauri 桌面安装包与跨平台图标
+
+- 新增 `scripts/generate_tauri_icons.py`，生成 32/128/256/512 PNG、ICO、ICNS 共 6 个 Muse 图标资源；不引入额外 Python 依赖。
+- Tauri bundle 配置由关闭改为启用，`targets=all`，显式引用 Windows ICO、macOS ICNS 与 PNG 图标资源，为 Windows/macOS/Linux 桌面安装包构建准备配置。
+- 静态验证：Tauri 配置 JSON、图标引用存在性、PNG chunk CRC、ICO payload、ICNS 容器长度全部通过；Svelte 0 errors/0 warnings、Vite build 149 modules、Node 66/66。
+- 尚未完成 Rust/Tauri schema 校验与实际安装包构建：Runner 无 cargo/rustc/rustup；Android SDK/NDK/JDK 未配置，iOS 还需要 macOS/Xcode。未生成 APK/AAB、MSI/NSIS、DEB/RPM/AppImage 或 DMG，未进行实机验收。
+- 移动端 Companion 仍需完成安全配对闭环；公网服务器、域名与证书部署尚未执行。
+
+## 2026-11-25｜B355/B356 视频视觉质量优先改造
+
+- AI 视频产品自动携带哈希绑定的 visual-quality-report.json，进入 Manifest 和 product.zip；字幕批准后的重新封装会重新生成视觉诊断报告。
+- Wan 2.1 T2V 1.3B 默认改为 480P 质量优先母版：横屏 832×480、竖屏 480×832、16 FPS、5 秒、81 帧、20 steps；GPU 提交前要求至少 7.7 GiB 空闲显存且空闲比例不低于 70%。
+- 发布质量门禁要求短边至少 720 像素；480P 母版必须经过真实 AI 超分，不能靠修改元数据或普通拉伸绕过。
+- 电影提示词 spec v2 加入人物外观连续、动作、构图、运镜、光影和材质约束；视觉审片界面显示抽帧指标、时间点和异常信号。
+- Python 定向回归 286/286 passed；UI Node tests 66/66 passed；Svelte diagnostics 0 errors/0 warnings；Vite production build 成功。
+- 当前 ComfyUI 本地服务不可达，尚未实机验证 480P GPU 生成、模型显存峰值或 AI 超分；480P 母版仍被 720P 发布门禁阻止，不能宣称已经达到可发布画质。语义级人物一致性、动作自然度和电影审美仍需视觉模型及人工逐镜审片。
+- 详细记录：docs/PROGRESS_B356_VIDEO_QUALITY_FIRST_480P.md。
+
+## 2026-11-25｜B357 视频工厂主题/脚本/URL入口与 Commander 任务闭环
+
+- 新增 video_factory create，支持 --topic、--script-file、--url 三种互斥输入；新增 video_factory queue-approved，只在对应人类审批事件有效时创建执行 Ticket。
+- 产物按输入指纹写入不可静默覆盖的目录：script.json、storyboard.json、story_bible.json、video_brief.json、manifest.json。脚本/分镜/角色圣经/视频 Brief 均有 SHA-256；Worker 会重新读回校验并核对分镜场景与 Brief 一致。
+- 主题与 URL 输入使用本地确定性粤语旁白草稿模板；用户脚本按段落切分并保留原文。URL 仅允许公网 HTTPS，阻断私网/回环地址，响应体上限 1 MiB；URL 只作为研究来源，不视为媒体素材授权。
+- 创作包进入现有 InitiativeStore 与唯一 Commander TaskQueue 的 creator_initiative_video_approval 人工审批；审批后 queue-approved 创建 video_pipeline 执行 Ticket，并通过 MuseRuntime._validate_video_pipeline_execution_ticket 验证。没有另建调度器，没有直接启动 GPU，也没有自动发布。
+- Worker 新增 Brief 文件引用、预制脚本文件、Story Bible 与 Storyboard 的安全路径和 SHA-256 读回验证；脚本文件被篡改、路径越界或场景不匹配时阻断，不重新生成另一份脚本掩盖差异。
+- 每个创作 Brief 携带严格质量策略：不合格镜头拒绝、每镜最多重试 2 次、禁止降低标准放行；文件必须经过 FFprobe 元数据检查和完整解码检查。云端付费关闭、GPU 并发上限 1、能力缺失时阻断。
+- Python 3.11 py_compile：exit 0。专项回归共 **329/329 passed**：intake 10、video worker 44、video factory 10、prompt studio 10、video workflow 12、autonomous research 69、unified runtime 80、task queue 55、initiative engine 39；0 failures / 0 errors。
+- 真实 CLI 临时工作区冒烟：create 返回 approval_required、ready_for_review、35 秒、7 个镜头、6 段旁白；人类审批测试事件后，queue-approved 返回 queued，gpu_execution=not_started、auto_publish=false。5 个创作产物文件均实际写出并读取 SHA-256。
+- 本模块没有生成 MP4，也没有启动 ComfyUI/Wan/TTS/ASR；真实镜头生成与音频生产留给后续模块。模块 3 备份与 SHA-256 清单：.muse-backups/video_factory/2026-11-25/module3-prechange/backup_manifest.json（SHA-256：821040d1c3ee8d0ed6faa88936f397907b6d4d8df922435d738d5e6825abf330）。

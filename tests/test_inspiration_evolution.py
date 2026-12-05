@@ -668,7 +668,7 @@ class InspirationEvolutionTests(unittest.TestCase):
         from muse.task_queue import TaskQueue
 
         business_db = self.root / "data" / "business" / "opportunities.sqlite3"
-        from test_video_task_worker import strict_test_planner
+        from tests.test_video_task_worker import strict_test_planner
         brief, ratings = self._business_bridge_inputs()
         result = evolve_inspiration_closed_loop(
             self.root,
@@ -867,6 +867,49 @@ class InspirationEvolutionTests(unittest.TestCase):
                 self.assertFalse(draft["publish_api_called"])
             with zipfile.ZipFile(out / "publish-package.zip") as arc:
                 self.assertIsNone(arc.testzip())
+
+    def test_dossier_and_readme_and_ignite_never_rely_on_broken_repo_venv(self) -> None:
+        import importlib.util
+        import subprocess
+
+        result = evolve_inspiration_closed_loop(
+            self.root,
+            create_if_missing={
+                "title": "验证升级档案测试命令无硬编码解释器",
+                "content": "本地离线验证升级档案 test_command 可移植性。",
+                "allow_external_research": False,
+            },
+        )
+        dossier_path = self.root / result["improvement_proposals"][0]["dossier_path"]
+        dossier = json.loads(dossier_path.read_text(encoding="utf-8"))
+        test_command = dossier["upgrade_plan"]["test_command"]
+        self.assertNotIn(".venv", test_command)
+        self.assertTrue(test_command.startswith("python -m unittest "))
+
+        repo_root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            "muse_ignite_live_gates", repo_root / "scripts" / "ignite_live_gates.py"
+        )
+        assert spec is not None and spec.loader is not None
+        ignite_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ignite_mod)
+        chosen_python = ignite_mod._python()
+        probe = subprocess.run(
+            [chosen_python, "-c", "import sys; print(sys.version_info[0])"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+            check=False,
+        )
+        self.assertEqual(probe.returncode, 0, msg=f"chosen={chosen_python} stderr={probe.stderr}")
+
+        readme_head = "\n".join(
+            (repo_root / "README.md").read_text(encoding="utf-8").splitlines()[:70]
+        )
+        self.assertIn("2026-12-05", readme_head)
+        self.assertNotIn("状态快照：**2026-11-24（B390）**", readme_head)
 
 
 if __name__ == "__main__":

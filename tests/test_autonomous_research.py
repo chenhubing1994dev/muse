@@ -995,9 +995,27 @@ class AutonomousResearchTests(unittest.TestCase):
                 self.assertEqual(len(pending), 1)
                 self.assertIn("待验证假设", pending[0]["message"])
             with PhilosophyStore(root / "data/philosophy/muse.sqlite3") as philosophy:
-                experiences = philosophy.connection.execute("SELECT kind,epistemic_status FROM philosophy_experiences").fetchall()
+                experiences = philosophy.connection.execute(
+                    "SELECT kind,epistemic_status,metadata_json,source_ref FROM philosophy_experiences"
+                ).fetchall()
                 kinds = {row["kind"] for row in experiences}
                 self.assertTrue({"research", "inspiration", "reflection"}.issubset(kinds))
+                by_kind = {row["kind"]: dict(row) for row in experiences}
+                research_provenance = json.loads(by_kind["research"]["metadata_json"])["execution_provenance"]
+                reflection_provenance = json.loads(by_kind["reflection"]["metadata_json"])["execution_provenance"]
+                expected_source_refs = [source["url"] for source in result["report"]["sources"][:12]]
+                for provenance in (research_provenance, reflection_provenance):
+                    self.assertEqual(provenance["schema_version"], 1)
+                    self.assertEqual(provenance["execution_kind"], "autonomous_research_cycle")
+                    self.assertEqual(provenance["run_id"], result["evolution_cycle_id"])
+                    self.assertEqual(provenance["run_stage"], "research_output_persisted")
+                    self.assertEqual(provenance["research_run_experiment_id"], research_run_id)
+                    self.assertEqual(provenance["report_ref"], str(report_path))
+                    self.assertEqual(provenance["source_refs"], expected_source_refs)
+                symbolic_metadata = json.loads(by_kind["inspiration"]["metadata_json"])
+                self.assertEqual(by_kind["inspiration"]["epistemic_status"], "symbolic_only")
+                self.assertIs(symbolic_metadata["is_evidence"], False)
+                self.assertNotIn("execution_provenance", symbolic_metadata)
                 symbolic = philosophy.connection.execute("""SELECT COUNT(*) FROM philosophy_experiences WHERE kind=? AND epistemic_status=?""", ("inspiration", "symbolic_only")).fetchone()[0]
                 self.assertGreaterEqual(symbolic, 1)
                 self.assertEqual(result["report"]["philosophy_reflection"]["status"], "captured")

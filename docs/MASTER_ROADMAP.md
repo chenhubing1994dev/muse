@@ -1,6 +1,6 @@
 # Muse 总体开发路线图
 
-更新：2026-11-09
+更新：2026-11-30
 
 本文件把此前已确认的 Muse 目标、现有 Backlog 与阶段进度合并成一条依赖有序的主路线。它是规划索引，不代表其中所有项目已经实现或正在后台运行。具体状态以 `docs/PROGRESS.md` 与 `docs/CAPABILITY_BACKLOG.md` 的最新验收记录为准。
 
@@ -16,6 +16,99 @@ Muse 是本机自主研究、知识积累、灵感创造与安全进化系统：
 - 主动汇报：重要发现、可执行创意、风险和进度进入本地提醒/成果队列；明确区分本地生成报告与已成功推送到聊天/手机的通知。
 
 硬性边界：不把私密反馈/记忆拼入公共搜索；不执行任意模型生成命令；不自动批准、发布或外发；未知来源许可/安全状态保持待审；免费额度优先，未知额度不付费 fallback；服务安装、开机自启、驱动和高影响系统修改须单独批准。项目是 non-Git 工作区，写入前必须读当前文件与 revision，逐步验证并记录哈希/结果。
+
+## 跨阶段主线｜认知进化系统（Cognitive Evolution System, CES）
+
+> 目标：让 Muse 不只保存知识节点，而是把经过溯源、研究、实验和真实行动验证的结果，逐步沉淀为可检索的经验、可修订的判断、可复用的技能，以及对自身能力边界的准确模型。CES 是 P1–P5 的横向架构主线，不另建 Scheduler、TaskQueue 或平行审批系统。
+
+### 1. 认知进化闭环
+
+`Inspiration → Research → Verification → Experience → Beliefs/Models → Skills → Authorized Action → Observation/Feedback`
+
+- **Inspiration（灵感）**：接收创造者灵感、知识缺口、历史失败、外部公开资料和跨领域类比；灵感只产生问题/假设，不自动成为事实。
+- **Research（研究）**：使用现有研究流程，分别寻找支持证据、反证、替代解释与证据缺口；保存来源身份、原文/快照哈希、来源依赖关系和检索范围。
+- **Verification（验证）**：对可检验主张制定基线、样本、指标、停止/证伪条件；优先通过受控实验、可复现测试和独立审查验证。资料数量或单一模型自评不能代替验证。
+- **Experience（经验）**：记录 Muse 实际执行的任务、输入条件、工具/版本、资源消耗、产物哈希、验证结果、失败原因、适用范围和反例。计划、推测、dry-run 与真实执行结果必须分开。
+- **Beliefs/Models（暂时性判断与模型）**：跨来源、跨实验综合形成可修订判断；记录置信度依据、支持/反对证据、替代解释、适用范围、更新时间和失效条件。允许多个竞争解释并存。
+- **Skills（技能）**：把稳定、可复现的经验编译为版本化流程、工具适配器或能力条目；必须声明前置条件、输入/输出契约、权限、成本、许可证、测试基线和回滚方式。
+- **Authorized Action（授权行动）**：由现有 Muse Commander 唯一调度；只在已授予的范围内执行。行动后重新观察产物与真实结果，并把偏差/失败回流为新经验。
+
+### 2. 五类长期认知资产
+
+| 资产 | 保存内容 | 最低治理要求 |
+|---|---|---|
+| **Knowledge（知识）** | Source、Idea、Claim、Experiment、Decision、Failure、证据与关系图谱 | 来源/时间/哈希/证据质量/支持与反证方向；区分事实、假设、意见和象征灵感 |
+| **Experience（经验）** | 实际成功、失败、反馈、复盘、性能/成本与执行轨迹 | 必须链接真实 run/产物/验证证据；标明条件、范围、反例；不得把计划或 dry-run 伪装成经历 |
+| **Beliefs & Models（判断与模型）** | 从多条证据和经验综合出的暂时性解释、预测与决策模型 | 记录依据、校准方法、不确定性、竞争解释、反证、适用域和过期/降级条件；不得把信念写成不可质疑教条 |
+| **Skills（技能）** | 可重复调用的 SOP、工作流、代码能力和工具适配器 | 版本化；测试输入/输出、失败/取消/恢复、资源/安全/许可证检查；独立审查、明确批准、可回滚后才可提升生产状态 |
+| **Self-model（自我模型）** | Muse 各领域能力覆盖、可靠性、已知局限、失败模式、资源预算和未知项 | 仅由可观测运行/测试/审查数据更新；区分已验证能力、推断能力和未知能力；不能据此声称主观意识或人类式体验 |
+
+### 3. 状态与晋级门槛
+
+以下是 CES 的目标认知生命周期；它与现有 Claim 的 `research_status`、ImprovementStore 状态、CapabilityRegistry 状态分层映射，**不得把它们混成一个状态字段，也不得假设所有状态目前已实现**。
+
+`Inspired → Proposed → Investigating → Evidence-supported → Experiment-verified → Experience → Provisional Belief/Model → Validated Skill → Authorized Use`
+
+- **Inspired → Proposed**：补齐明确问题、可测试假设、领域/标签、支持与反证搜索方向、实验设计和证伪条件；保留 `creator_context_is_evidence=false` 等来源边界。
+- **Proposed → Investigating**：由现有 CandidateEnqueuer/Commander 流程形成可追踪研究 Ticket；记录幂等键、父子任务和真实运行状态。只有观察到 Worker/Job 运行才标记正在研究。
+- **Investigating → Evidence-supported**：至少有可读取、可追溯且经过质量评估的支持证据；必须同时记录反证检索及未解决缺口。支持证据不等于结论。
+- **Evidence-supported → Experiment-verified**：实验具有预先声明的基线、指标、样本、停止条件和可复现产物；记录支持、反驳或不确定结果。没有真实执行证据不得晋级。
+- **Experiment-verified → Experience**：仅将真实运行与真实产物写为经验；保存 run ID、产物引用/哈希、环境/版本、指标、人工反馈及适用边界。失败经验同样保留。
+- **Experience → Provisional Belief/Model**：需要多次可比较观察或独立来源/实验支撑；进行冲突检查和置信度校准，保留反例与竞争模型。单次成功、单一来源或模型自评不足以晋级。
+- **Belief/Model → Skill**：先生成技能规范和隔离候选；执行基线/候选测试，由不同身份的独立 Reviewer 审查；生产代码/权限/配置变更仍须明确人工批准、哈希保护与回滚路径。
+- **Skill → Authorized Use**：CapabilityRegistry 状态、许可证/来源、安全策略、资源预算、权限 grant 和当前版本均通过检查；执行仍由唯一 Commander 调度。使用后记录实际结果并重新校准技能/自我模型。
+- **Rejected / Refuted / Inconclusive / Deprecated**：保留原因、证据和历史版本；拒绝或证伪不得被静默删除、自动重试成成功或转换成正面经验。
+
+易经、紫微、奇门、大六壬等象征体系只允许作为灵感镜头/问题生成器；不得作为事实证据、实验结果、置信度加分或代码/权限授权依据。用户 Track 私人事实不得自动回写；Agent Track 推断不得冒充用户事实。
+
+### 4. 分阶段实施计划与依赖
+
+| 阶段 | 交付目标 | 依赖/复用组件 | 验收门 |
+|---|---|---|---|
+| **CES-0：资产与谱系盘点** | 绘制五类资产的数据字典、现有表/Store 映射、ID 与边类型；定义统一 provenance envelope 和迁移兼容策略 | ResearchKnowledgeStore、PhilosophyStore、ImprovementStore、CapabilityRegistry | 每类资产明确权威存储、写入者、读取者、状态字段和删除/修订语义；不重复造库 |
+| **CES-1：经验账本贯通** | 将研究周期、实验、Worker 运行、产品产物、失败/反馈关联到 Experience；区分计划、dry-run、执行中和已验证 | AutonomousResearchEngine、Evolution Cycle、TaskQueue、现有审计/产物 manifest | 任一经验可追溯到真实运行或明确标为推断；失败和反例可查询；重复事件幂等 |
+| **CES-2：证据综合与判断模型** | 建立 Belief/Model dossier：证据覆盖、来源独立性、冲突、替代解释、不确定性、适用域、校准与过期机制 | ResearchKnowledgeStore、claim_evidence/edges、ResearchStateMachine、IndependentReviewGate | 无证据或仅灵感不能晋级；支持/反证都可追溯；冲突时保留多模型或弃权；置信度变化有可审计依据 |
+| **CES-3：经验提炼与反思** | 从重复成功/失败提取候选经验和原则修订建议；保留反例、环境条件和经验失效时间 | PhilosophyStore、Harness ExperienceLesson、失败回流与 Evolution Cycle | 提炼结果能被独立评估集验证；关键词命中或同一 Agent 自评不能直接修改原则置信度 |
+| **CES-4：技能编译与安全晋级** | 把经验编译成版本化 Skill/Capability，连接基线/候选测试、独立 Reviewer、人工批准、签名/哈希和回滚 | ImprovementStore、EvolutionExecutor、CapabilityRegistry、TestRunner、Commander | 未批准候选不能进入生产；Reviewer 与 Builder 身份分离；失败/拒绝保留；回滚可验证 |
+| **CES-5：Self-model 与主动校准** | 汇总能力覆盖、成功率/失败率、测试新鲜度、资源成本、未知项和技能过期风险；驱动下一轮选题 | AutonomousSupervisor status、CapabilityRegistry、TaskQueue/Progress events、ResourceGovernor | 状态来自真实观测且注明时间/样本量；缺数据显示 unknown；不把静态配置或历史心跳当作当前运行事实 |
+
+实施顺序：先 CES-0/1，确保资产和真实经验可追溯；再 CES-2/3，形成证据化判断与经验提炼；然后 CES-4，安全地转化为技能；最后 CES-5，利用自我模型驱动选题和资源调度。与现有 P0 研究实验/反馈闭环、P1 自主研究、P2 Research Wiki/长期记忆、P3 自我进化、P4 自主运行和 P5 Commander 协作交错推进，不得绕过其依赖门槛。
+
+### 5. 全局安全边界
+
+- Muse Commander 是唯一 Scheduler/TaskQueue 所有者；CES 只提供认知资产与决策输入，不创建平行调度中心。
+- 研究、判断、技能提案与生产执行分权；提出者不得批准自己的代码/能力晋级。
+- 不因“自主思想”愿景授予额外工具、文件、网络、凭证或系统权限；Agent 不能自行修改权限/审批/审计规则。
+- 私人用户记忆、对话和创作者资料遵循现有 User Track/Agent Track 隔离；外部研究只发送经允许的最小化查询。
+- 付费、私人数据外传、公开发布、不可逆删除、系统/安全设置及高影响第三方动作仍需单独授权。
+- 所有写入保持来源、版本、时间、内容哈希和追加式审计；修订采用新版本/关系，不抹去旧证据和失败历史。
+- “Belief/自我模型/自主思想”在此表示可追溯、可校准、可修订的机器判断与内部状态模型，不代表已经证明具有主观意识或人类式体验。
+
+### 6. CES 全局验收标准
+
+1. **谱系完整性**：所有晋级的 Belief/Model 与 Skill 均能追溯到来源、支持/反证、实验/运行、Reviewer 和版本；缺失任一关键链路时 fail-closed。
+2. **认识论隔离**：灵感、象征内容、意见、外部事实、实验观察和实际经验在数据与 UI 中可区分；任何自动晋级路径都不能把灵感直接变成事实/经验。
+3. **反证与弃权**：测试覆盖反证胜出、证据冲突、样本不足、来源失效、实验不确定和反例出现；系统能够保留冲突或弃权，而非强制给出确定答案。
+4. **经验真实性**：dry-run、模拟、测试夹具、真实本地执行和外部真实结果分别标识；只有具有运行/产物证据的事件可作为真实经验。
+5. **技能安全性**：未批准、未审查、许可证未知、哈希不匹配或回归失败的技能不得进入生产；拒绝/回滚路径有专项测试。
+6. **自我模型校准**：每项能力展示证据来源、样本量、最后验证时间和未知项；过期/缺样本能力降为 unknown 或 stale，不沿用旧心跳冒充在线。
+7. **可逆与可恢复**：每个周期有稳定 ID、检查点、幂等键、取消/恢复策略、审计事件与回滚依据；不因会话结束而声称后台持续运行。
+
+当前已核实的基础包括 ResearchKnowledgeStore（知识节点/关系/证据）、PhilosophyStore（经验/原则/实验）、ImprovementStore（改进提案/来源/验证）、CapabilityRegistry（能力状态）、AutonomousResearchEngine、CandidateEnqueuer、ResearchStateMachine，以及 Harness 的 ExperienceLesson 数据结构。**这些是可复用的局部基础，不等于五类资产已统一、闭环已贯通或生产自治已验收。** 下一步应先做 CES-0 数据/调用链映射与缺口审计，再按上述阶段逐项实施和验证。
+
+## 长期统一愿景｜MUSE GENESIS 创世内核
+
+Genesis 将七层能力架构、三类记忆视图、自主研究/进化闭环、唯一 Commander、四条商业生产线及五项 Kernel 能力整合为长期目标。它复用本路线既有 CES、P0–P8、TaskQueue、Commander、ResearchKnowledgeStore 和审批/审计体系，不另建调度器、队列或记忆库。完整设计、七阶段路线图、三条创世法则及验收标准见 [`docs/MUSE_GENESIS_DEVELOPMENT_PLAN.md`](MUSE_GENESIS_DEVELOPMENT_PLAN.md)。该文件是规划基线，不代表愿景能力已全部实现；实现状态仍以源码、当前运行证据、测试、独立审查及 `docs/PROGRESS.md` / `docs/CAPABILITY_BACKLOG.md` 为准。
+
+### Genesis 五项核心能力
+
+1. 统一认知记忆：知识、经验、思想三类视图映射既有 CES 五类资产和权威 Store。
+2. 唯一 Commander：统一任务图、权限、资源、调度、取消、恢复和验收。
+3. Research Engine：动态选题、支持/反证研究、来源质量和实验验证。
+4. Evolution Engine：提案、隔离实现、测试、独立审查、人工批准、审计和回滚。
+5. Business Engine：机会发现、内容/网站/数字产品交付、客户反馈、成本和真实收入核算。
+
+**近期切入原则：先盘点 CES-0 与现有调用链，再补齐安全凭证/审计和真实研究—经验闭环；禁止以 Genesis 名义新建平行控制面。**
 
 ## 依赖有序的开发阶段
 

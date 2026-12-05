@@ -158,7 +158,7 @@ class VideoProductApiTests(unittest.TestCase):
 
 
     def test_commander_video_approval_roundtrip_queues_one_exact_execution_ticket(self):
-        from test_video_task_worker import strict_test_planner
+        from tests.test_video_task_worker import strict_test_planner
         from muse.task_queue import TaskQueue
 
         payload = {

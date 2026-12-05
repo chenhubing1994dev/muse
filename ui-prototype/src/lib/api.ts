@@ -267,6 +267,11 @@ export interface ArtifactRecord {
 }
 export interface ProductQualityGate {
   status: "passed" | "failed" | "blocked" | "unknown";
+  status_semantics?: string;
+  technical_qa_status?: "passed" | "failed" | "blocked" | "unknown";
+  publication_status?: string;
+  publication_blocking_reason?: string | null;
+  ready_to_publish?: boolean;
   review_warning_count: number;
   review_warning_codes: string[];
   warning_review_required: boolean;
@@ -325,16 +330,31 @@ export interface VideoVisualQualityReport {
   frames?: VideoVisualQualityFrame[]; signals?: VideoVisualQualitySignal[]; review_required?: boolean;
   temporal?: { pair_count: number; max_mean_luma_delta: number; median_flow_pixels: number; p90_residual_flow_pixels: number; interpretation: string } | null;
 }
+export interface ProductNarrationMetadata {
+  engine: string;
+  model_repo?: string;
+  model_revision?: string;
+  license: string;
+  non_commercial: boolean;
+  audio_sha256: string;
+  reference_source_count?: number;
+}
+export interface ProductNoiseFloor {
+  status: "measured" | "unmeasurable" | "unavailable" | "not_applicable";
+  value_dbfs?: number | null; detail?: string; measurement_scope?: string;
+  window_count?: number; measured_duration_seconds?: number | null;
+}
 export interface ProductRecord {
   id: string; initiative_id: string; creator_initiative_id?: string | null; creator_feedback_enabled?: boolean; version_id: string; name: string;
   kind: string; status: string; version: string; size_bytes: number;
   modified_at: string; download_path: string; preview_path: string; video_path?: string;
   video_bytes?: number; video_metrics?: Record<string, string | number>; video_mp4_sha256?: string; video_package_sha256?: string;
-  quality_gate?: ProductQualityGate; quality_warnings?: ProductQualityWarning[]; motion?: ProductMotionMetadata;
+  quality_gate?: ProductQualityGate; quality_warnings?: ProductQualityWarning[]; noise_floor?: ProductNoiseFloor; motion?: ProductMotionMetadata;
   scene_timeline?: ProductSceneTimeline[];
-  subtitle_review?: { status: "approved" | "pending_human_review" | "unavailable" | "ambiguous"; human_approved: boolean; review_available?: boolean; approved_by?: string; revision_version_id?: string };}
-export interface InitiativeTimelineEvent {
-  id: string;
+  narration?: ProductNarrationMetadata;
+  subtitle_review?: { status: "approved" | "pending_human_review" | "unavailable" | "ambiguous"; human_approved: boolean; review_available?: boolean; approved_by?: string; revision_version_id?: string };
+}
+export interface InitiativeTimelineEvent {  id: string;
   event_type: "created" | "status_changed" | "feedback_recorded" | "product_built" | "product_failed" | "knowledge_linked";
   from_status: string | null;
   to_status: string | null;
@@ -753,6 +773,7 @@ export interface StudioRenderRequest {
   query?: string;
   aspect_ratio?: "9:16" | "16:9" | "1:1";
   fps?: number;
+  duration_seconds?: 15 | 30 | 45 | 60;
 }
 
 export interface PipelineRecipe {

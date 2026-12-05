@@ -178,6 +178,6 @@ def build_bgm_envelope_expression(
         )
     if fade_out > 0:
         fade_start = max(0.0, duration - fade_out)
-        fade = f"if(lt(t,{_fmt(fade_start)}),1,max(0,({_fmt(duration)}-t)/{_fmt(fade_out)}))"
+        fade = f"if(isnan(t),1,if(lt(t,{_fmt(fade_start)}),1,max(0,({_fmt(duration)}-t)/{_fmt(fade_out)})))"
         expression = f"({expression})*{fade}"
     return expression

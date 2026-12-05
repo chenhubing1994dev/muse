@@ -118,6 +118,13 @@ def _probe_ffmpeg() -> tuple[str, str]:
     return ("LIVE_CONNECTED", exe) if exe else ("SKIPPED_ENV", "ffmpeg not on PATH")
 
 
+def _probe_gemini_api_cli() -> tuple[str, str]:
+    executable = shutil.which("gemini-api") or shutil.which("gemini-api.exe")
+    if executable:
+        return "CONTRACT_ONLY", f"Gemini API CLI discovered but binary identity remains unverified: {executable}"
+    return "SKIPPED_ENV", "gemini-api executable not on PATH; no process or network probe was attempted"
+
+
 def _probe_obsidian() -> tuple[str, str]:
     vault = os.environ.get("MUSE_OBSIDIAN_VAULT", "").strip()
     candidate = Path(vault) if vault else PROJECT_ROOT / "vault"
@@ -134,6 +141,12 @@ def _probe_mempalace() -> tuple[str, str]:
     return "CONTRACT_ONLY", "MemPalace stdio adapter present; server not started by probe"
 
 
+def _probe_video_isolated_process() -> tuple[str, str]:
+    if not _module_exists("muse.video_isolated_executor"):
+        return "UNCONNECTED", "muse.video_isolated_executor missing"
+    return "CONTRACT_ONLY", "Commander-gated subprocess executor is present; upstream executables are probed per approved task, not launched by health checks"
+
+
 ADAPTERS: tuple[AdapterDescriptor, ...] = (
     AdapterDescriptor("ruflo", "Ruflo / claude-flow swarm", "muse.ruflo_adapter", _probe_ruflo),
     AdapterDescriptor("dsh", "dsh-our-free-model", "muse.external_agents", _probe_dsh),
@@ -142,6 +155,8 @@ ADAPTERS: tuple[AdapterDescriptor, ...] = (
     AdapterDescriptor("herdr", "herdr terminal runtime", "muse.herdr_adapter", _probe_herdr),
     AdapterDescriptor("lmstudio", "LM Studio local models", "muse.model_client", _probe_lmstudio, "low"),
     AdapterDescriptor("ffmpeg", "FFmpeg media toolchain", "muse.ffmpeg_skill", _probe_ffmpeg, "low"),
+    AdapterDescriptor("gemini_api_cli", "Google Gemini API CLI", "muse.gemini_api_cli_commander", _probe_gemini_api_cli, "high"),
+    AdapterDescriptor("muse_video_isolated_process", "Muse isolated video subprocess", "muse.video_isolated_executor_commander", _probe_video_isolated_process, "high"),
     AdapterDescriptor("obsidian", "Obsidian vault", "muse.obsidian_vault", _probe_obsidian, "low"),
     AdapterDescriptor("mempalace", "MemPalace semantic memory", "muse.mempalace_adapter", _probe_mempalace, "low"),
 )

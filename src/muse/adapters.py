@@ -9,9 +9,11 @@ from typing import Any, Callable, Protocol
 
 from muse.media import build_transcode_command
 from muse.process_utils import no_console_window_kwargs
+from muse.gemini_api_cli import CAPABILITY_ID as GEMINI_API_CLI_CAPABILITY_ID, GeminiApiCliAdapter
+
+
 class ToolAdapter(Protocol):
     """Common lifecycle expected from executable tool adapters."""
-
     def validate(self, request: dict[str, Any]) -> Any: ...
     def preview(self, request: dict[str, Any]) -> dict[str, Any]: ...
     def execute(self, request: dict[str, Any], *, approved: bool = False) -> dict[str, Any]: ...
@@ -112,15 +114,21 @@ class FFmpegTranscodeAdapter:
 
 
 def create_adapter(registry: Any, capability_id: str) -> ToolAdapter:
-    """Create a supported adapter only from a ready, explicitly registered capability."""
+    """Create an adapter only from a registered capability with a supported lifecycle."""
     item = registry.get(capability_id)
     if item is None:
         raise ValueError(f"unknown capability: {capability_id}")
-    if item["status"] != "ready":
+    status = item["status"]
+    approval_gated_gemini = capability_id == GEMINI_API_CLI_CAPABILITY_ID and status == "needs_approval"
+    if status != "ready" and not approval_gated_gemini:
         raise PermissionError(f"capability is not ready: {capability_id}")
     if capability_id == "media.ffmpeg":
         if not item.get("executable") or "video_transcode" not in item.get("capabilities", []):
             raise PermissionError("registered FFmpeg entry lacks a verified video_transcode capability")
         encoders = item.get("metadata", {}).get("hardware_encoders", [])
         return FFmpegTranscodeAdapter(ffmpeg_path=item["executable"], available_encoders=encoders)
+    if capability_id == GEMINI_API_CLI_CAPABILITY_ID:
+        if not item.get("executable") or "text_generation" not in item.get("capabilities", []):
+            raise PermissionError("Gemini API CLI entry lacks a discovered executable or declared capability")
+        return GeminiApiCliAdapter(executable=item["executable"])
     raise ValueError(f"no adapter implementation is registered for: {capability_id}")

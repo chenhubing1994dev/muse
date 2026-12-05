@@ -44,9 +44,49 @@ def _result(step: str, name: str, status: str, detail: str, command: str = "") -
     return {"step": step, "name": name, "status": status, "detail": detail, "ignite_command": command}
 
 
+_CACHED_PYTHON: str | None = None
+
+
 def _python() -> str:
-    candidate = ROOT / ".venv" / "Scripts" / "python.exe"
-    return str(candidate) if candidate.exists() else sys.executable
+    global _CACHED_PYTHON
+    if _CACHED_PYTHON:
+        return _CACHED_PYTHON
+    import subprocess
+
+    candidates: list[str] = []
+    env_python = os.environ.get("MUSE_PYTHON", "").strip()
+    if env_python:
+        candidates.append(env_python)
+    repo_venv = ROOT / ".venv" / "Scripts" / "python.exe"
+    if repo_venv.is_file():
+        candidates.append(str(repo_venv))
+    ext_venv = Path(r"D:\venvs\muse_dev\Scripts\python.exe")
+    if ext_venv.is_file():
+        candidates.append(str(ext_venv))
+    base_exec = getattr(sys, "_base_executable", None)
+    if isinstance(base_exec, str) and base_exec:
+        candidates.append(base_exec)
+    candidates.append(sys.executable)
+
+    for candidate in candidates:
+        try:
+            probe = subprocess.run(
+                [candidate, "-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=5,
+                check=False,
+            )
+            if probe.returncode == 0:
+                _CACHED_PYTHON = candidate
+                return candidate
+        except OSError:
+            continue
+    _CACHED_PYTHON = sys.executable
+    return _CACHED_PYTHON
 
 
 def check_files() -> dict:

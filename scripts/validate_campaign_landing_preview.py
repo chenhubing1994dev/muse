@@ -46,12 +46,12 @@ assert not re.search(r"\bfetch\s*\(|XMLHttpRequest|sendBeacon", html)
 assert not re.search(r"https?://", html.replace("NIST AI 600-1", ""))
 scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
 assert len(scripts) == 1, f"expected one inline script, got {len(scripts)}"
-node = subprocess.run(["node", "--version"], capture_output=True, text=True)
+node = subprocess.run(["node", "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace")
 assert node.returncode == 0, "Node.js unavailable for JS syntax check"
 with tempfile.TemporaryDirectory() as tmp:
     js_path = Path(tmp) / "campaign-landing-preview.mjs"
     js_path.write_text(scripts[0], encoding="utf-8")
-    check = subprocess.run(["node", "--check", str(js_path)], capture_output=True, text=True)
+    check = subprocess.run(["node", "--check", str(js_path)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert check.returncode == 0, check.stdout + check.stderr
 print("campaign landing preview: HTML structure PASS")
 print("local checklist download behavior PASS")

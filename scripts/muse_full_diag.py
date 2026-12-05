@@ -451,14 +451,14 @@ def stage_brain_loop(r: FullReport, work: Path) -> None:
         with MemoryStore(loop.memory_db) as memory:
             candidates = memory.list_pending(limit=10)
             st.check(len(candidates) == 1, "exactly one pending candidate (dedupe)")
-            memory.approve_candidate(int(candidates[0]["id"]), approved_by="human-diag")
+            memory.approve_candidate(int(candidates[0]["id"]), approved_by="human:diag")
         fourth = loop.perceive("复盘应该用什么语言写？")
         st.check(any(m["track"] == "user" for m in fourth["memories"]), "approved preference retrieved in a later cycle")
         counters_before = dict(loop.state.state["counters"])
         pending = loop.status()["pending_approvals"]
         st.check(len(pending) == 1, "one human approval pending")
         with TaskQueue(loop.task_db) as queue:
-            queue.approve(pending[0]["task_id"], approved_by="human-diag")
+            queue.approve(pending[0]["task_id"], approved_by="human:diag")
         restarted = MindLoop(workspace, model=DeterministicMockLLM("clean"))
         st.check(restarted.state.state["counters"]["cycles"] == counters_before["cycles"], "cycle counter survives restart")
         st.check(restarted.state.state["counters"]["restarts"] >= 1, "restart recorded")
@@ -476,7 +476,6 @@ def stage_brain_loop(r: FullReport, work: Path) -> None:
         status = read_mind_status(workspace)
         st.check(status["inner_state"]["status"] == "ok" and status["pending_approvals"] == 0, "API view consistent")
         st.details = {"model_calls": model.calls, "statuses": statuses, "cycles": len(status["recent_cycles"])}
-
 
 def stage_degraded_model(r: FullReport, work: Path) -> None:
     with r.stage("D5.2", "degraded model: offline LLM, circuit breaker, deterministic fallback, budget exhaustion", "L5") as st:

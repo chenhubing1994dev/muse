@@ -1,5 +1,6 @@
 from __future__ import annotations
 import os
+import site
 import sys
 from pathlib import Path
 
@@ -10,6 +11,9 @@ LOGS.mkdir(parents=True, exist_ok=True)
 _LOG = (LOGS / "dashboard-task.log").open("a", encoding="utf-8", buffering=1)
 sys.stdout = _LOG
 sys.stderr = _LOG
+SITE_PACKAGES = ROOT / ".venv" / "Lib" / "site-packages"
+if SITE_PACKAGES.is_dir():
+    site.addsitedir(str(SITE_PACKAGES))
 sys.path.insert(0, str(ROOT / "src"))
 
 from muse.local_dashboard import main

@@ -19,7 +19,7 @@ env["PYTHONPATH"] = str(ROOT / "src")
 for args in (["-m", "muse.ffmpeg_skill", "contract"], ["-m", "muse.ffmpeg_skill", "--help"], ["-m", "muse.ffmpeg_skill", "cut", "--help"], ["-m", "muse.ffmpeg_skill", "join", "--help"], ["-m", "muse.ffmpeg_skill", "fit", "--help"], ["-m", "muse.ffmpeg_skill", "contact-sheet", "--help"]):
     result = subprocess.run(
         [sys.executable, *args], cwd=ROOT, env=env,
-        capture_output=True, text=True, timeout=30,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
     )
     if result.returncode != 0:
         raise SystemExit(f"CLI validation failed: {args}\n{result.stderr[-2000:]}")
@@ -32,7 +32,7 @@ for args in (["-m", "muse.ffmpeg_skill", "contract"], ["-m", "muse.ffmpeg_skill"
 for pattern in ("test_ffmpeg_skill.py", "test_ffmpeg_cut.py", "test_ffmpeg_join.py", "test_ffmpeg_fit.py", "test_video_contact_sheet.py", "test_video_face_framing.py"): 
     tests = subprocess.run(
         [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", pattern],
-        cwd=ROOT, env=env, capture_output=True, text=True, timeout=240,
+        cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240,
     )
     print(tests.stdout)
     print(tests.stderr)
@@ -41,7 +41,7 @@ for pattern in ("test_ffmpeg_skill.py", "test_ffmpeg_cut.py", "test_ffmpeg_join.
 
 doctor = subprocess.run(
     [sys.executable, "-m", "muse.ffmpeg_skill", "doctor"],
-    cwd=ROOT, env=env, capture_output=True, text=True, timeout=60,
+    cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
 )
 if doctor.returncode not in (0, 1, 2):
     raise SystemExit(f"FFmpeg doctor invocation failed: {doctor.stderr[-2000:]}")
@@ -70,7 +70,7 @@ if ffmpeg and ffprobe and codec:
             [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error",
              "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=25",
              "-t", "2", "-an", "-c:v", codec, "-pix_fmt", "yuv420p", "-y", str(sample)],
-            cwd=ROOT, capture_output=True, text=True, timeout=60,
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
         )
         if rendered.returncode != 0:
             raise SystemExit(f"synthetic FFmpeg smoke failed: {rendered.stderr[-2000:]}")
@@ -82,7 +82,7 @@ if ffmpeg and ffprobe and codec:
         cli_plan = subprocess.run(
             [sys.executable, "-m", "muse.ffmpeg_skill", "cut", str(sample), str(dry_output),
              "--start", "0.2", "--end", "1.2", "--dry-run", "--ffmpeg", ffmpeg, "--ffprobe", ffprobe],
-            cwd=ROOT, env=env, capture_output=True, text=True, timeout=60,
+            cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
         )
         if cli_plan.returncode != 0 or json.loads(cli_plan.stdout).get("status") != "planned" or dry_output.exists():
             raise SystemExit(f"cut CLI dry-run failed: {cli_plan.stderr[-2000:]} {cli_plan.stdout[-1000:]}")
@@ -92,7 +92,7 @@ if ffmpeg and ffprobe and codec:
             [sys.executable, "-m", "muse.ffmpeg_skill", "contact-sheet", str(sample),
              str(contact_cli_output), "--samples", "8", "--columns", "4",
              "--thumbnail-width", "160", "--dry-run", "--ffmpeg", ffmpeg, "--ffprobe", ffprobe],
-            cwd=ROOT, env=env, capture_output=True, text=True, timeout=60,
+            cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
         )
         if (contact_cli_plan.returncode != 0
                 or json.loads(contact_cli_plan.stdout).get("status") != "planned"
@@ -109,7 +109,7 @@ if ffmpeg and ffprobe and codec:
                  "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
                  "-t", "4", "-c:v", "libx264", "-preset", "ultrafast",
                  "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(cut_source)],
-                cwd=ROOT, capture_output=True, text=True, timeout=90,
+                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
             )
             if source_render.returncode != 0:
                 raise SystemExit(f"cut fixture generation failed: {source_render.stderr[-2000:]}")
@@ -130,7 +130,7 @@ if ffmpeg and ffprobe and codec:
                  "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=48000",
                  "-t", "4", "-c:v", "libx264", "-preset", "ultrafast",
                  "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(join_source_2)],
-                cwd=ROOT, capture_output=True, text=True, timeout=90,
+                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
             )
             if second_render.returncode != 0:
                 raise SystemExit(f"join fixture generation failed: {second_render.stderr[-2000:]}")
@@ -171,7 +171,7 @@ if ffmpeg and ffprobe and codec:
                      "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25",
                      "-t", "2", "-an", "-c:v", "h264_amf", "-pix_fmt", "nv12",
                      "-movflags", "+faststart", str(amf_output)],
-                    cwd=ROOT, capture_output=True, text=True, timeout=90,
+                    cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
                 )
                 if amf_render.returncode == 0 and amf_output.is_file():
                     from muse.video_qa import inspect_video_file

@@ -7,6 +7,7 @@
   import { scoreIdea, toInspirationBrief } from "../value-studio.js";
   import "./design/muse.css";
   import "./design/bridge.css";
+  import "./design/demolab.css";
   import CreativeStudio from "./lib/CreativeStudio.svelte";
   import Icon from "./lib/Icon.svelte";
   import WindowChrome from "./lib/WindowChrome.svelte";
@@ -2616,8 +2617,16 @@
                         <span class="video-hashes">· MP4 SHA {product.video_mp4_sha256.slice(0, 12)} · ZIP SHA {product.video_package_sha256.slice(0, 12)}</span>
                       {/if}
                     </small>
-                  {/if}
-                    {#if product.motion?.renderer === "remotion"}
+                    {#if product.narration}
+                      <small class="video-delivery-metrics">
+                        旁白引擎 {product.narration.engine} · License {product.narration.license}
+                        {#if product.narration.model_revision} · 模型 {product.narration.model_revision.slice(0, 12)}{/if}
+                        {#if product.narration.non_commercial} · 非商业权重（发布需书面授权）{/if}
+                        {#if typeof product.narration.reference_source_count === "number"} · 参考音频来源 {product.narration.reference_source_count} 项{/if}
+                        <span class="video-hashes">· WAV SHA {product.narration.audio_sha256.slice(0, 12)}</span>
+                      </small>
+                    {/if}
+                  {/if}                    {#if product.motion?.renderer === "remotion"}
                       <small class="video-delivery-metrics">
                         Remotion {product.motion.remotion_version ?? ""} · {product.motion.transition ?? "motion"} ·
                         {#if product.motion.scene_count}
@@ -2645,10 +2654,21 @@
                     {#if product.quality_gate}
                       <small class="quality-gate-line">
                         技术 QA：{product.quality_gate.status === "passed" ? "通过" : product.quality_gate.status === "failed" ? "未通过" : product.quality_gate.status === "blocked" ? "受阻" : "未知"}
+                        · 发布准备：{product.quality_gate.ready_to_publish === true ? "可发布" : "未就绪（技术 QA 通过不代表发布批准）"}
                         {#if product.quality_gate.warning_review_required}
                           · <strong>{product.quality_gate.review_warning_count} 项待人工复核</strong>
                         {:else}
                           · 未发现启发式复核告警
+                        {/if}
+                      </small>
+                    {/if}
+                    {#if product.noise_floor}
+                      <small class="quality-gate-line">
+                        噪声底：
+                        {#if product.noise_floor.status === "measured" && typeof product.noise_floor.value_dbfs === "number"}
+                          {product.noise_floor.value_dbfs.toFixed(1)} dBFS
+                        {:else}
+                          {product.noise_floor.detail ?? "未取得测量值"}
                         {/if}
                       </small>
                     {/if}

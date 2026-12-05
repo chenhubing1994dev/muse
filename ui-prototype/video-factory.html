@@ -24,10 +24,13 @@
 <main>
 <section class="card">
   <h2>① 一键出片规划（DAG）</h2>
-  <p class="muted">钩子矩阵 → 节奏密度 → Story Bible 锁 → 镜头导演 → GPU 7.7 GiB 预检 → Wan 2.1 工作流 → 480P→1080P 真 AI 超分 → 粤语优先配音字幕 → LUFS 质检 → VLM/人工审片 → 留存回流。</p>
+  <p class="muted">钩子矩阵 → 节奏密度 → Story Bible → 镜头导演 → Commander 一次性人工审批 → GPU Admission → Wan 2.1 → FFmpeg 合成 → 完整解码质检 → 成品下载。批准前不会启动 GPU；本地执行优先，不自动发布。</p>
   <label>主题<input id="vf-topic" maxlength="60" value="港式夜景"></label>
-  <button id="vf-run" type="button">一键生成出片计划</button>
+  <label>成片时长<select id="vf-duration"><option value="30">30 秒</option><option value="45">45 秒</option><option value="60">60 秒</option></select></label>
+  <label>画幅<select id="vf-aspect"><option value="9:16">竖屏 9:16</option><option value="16:9">横屏 16:9</option><option value="1:1">方形 1:1</option></select></label>
+  <button id="vf-run" type="button">生成计划并提交 Commander 审批</button>
   <div id="vf-dag" class="dag"></div>
+  <h3>制作与审批状态</h3><pre id="vf-submission"></pre>
 </section>
 <section class="grid2">
   <div class="card"><h2>黄金前 3 秒钩子</h2><table id="vf-hooks"></table></div>

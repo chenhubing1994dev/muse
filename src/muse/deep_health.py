@@ -11,7 +11,12 @@ read-only checks. Every check reports ``ok`` / ``warn`` / ``fail`` / ``error``:
 * ``disk_free``         — free bytes on the workspace volume;
 * ``kill_switch``       — presence of the Commander ``KILL_SWITCH`` file (``warn``: Muse is stopped);
 * ``last_diagnostic``   — ``reports/diag_latest.json``: missing/stale is ``warn``, unreadable or not
-  ``PASS`` is ``fail``;
+  ``PASS`` is ``fail``. ``overall == "PASS"`` does NOT by itself mean the Rust crate was compiled
+  and tested: ``diag_auto.py`` treats a missing cargo toolchain (``rust_stage.overall ==
+  "SKIPPED_ENV"``) the same as PASS for the probe-matrix "ok" computation. This check reads the
+  report's ``rust_verified`` field and downgrades to ``warn`` (never silently stays ``ok``)
+  whenever it is explicitly ``False``; a report that predates this field (``rust_verified``
+  absent / ``None``) is left exactly as before;
 * ``pending_human``     — number of bullet lines in ``docs/PENDING_HUMAN.md`` (informational).
 
 Fail closed: a check that raises is reported as ``error`` and makes the overall status
@@ -87,15 +92,25 @@ def _last_diagnostic(reports: Path, limits: dict[str, float], now: float) -> dic
         raise ValueError("diag_latest.json is not a JSON object")
     age = max(0.0, now - path.stat().st_mtime)
     overall = data.get("overall")
+    rust_verified = data.get("rust_verified")  # None on reports predating this field
     if overall != "PASS" or data.get("exit_code") != 0:
         status = "fail"
     elif age > limits["diag_max_age_seconds"]:
         status = "warn"
+    elif rust_verified is False:
+        # The probe matrix can be a clean PASS with exit_code 0 while cargo was simply
+        # missing (SKIPPED_ENV) and the Rust crate was never actually compiled/tested.
+        # That must read as "warn" here, never "ok".
+        status = "warn"
     else:
         status = "ok"
-    return {"status": status, "present": True, "overall": overall, "exit_code": data.get("exit_code"),
-            "age_seconds": round(age, 1), "probe_summary": data.get("probe_summary"),
-            "finished_at": data.get("finished_at")}
+    result = {"status": status, "present": True, "overall": overall, "exit_code": data.get("exit_code"),
+              "age_seconds": round(age, 1), "probe_summary": data.get("probe_summary"),
+              "finished_at": data.get("finished_at"), "rust_verified": rust_verified}
+    if rust_verified is False:
+        result["rust_verification_note"] = ("未验证：Rust crate 未经真实 cargo fmt/clippy/test "
+                                            "验证（diag_latest.json 的 rust_stage 字段，cargo 可能缺失）")
+    return result
 
 
 def _pending_human(docs: Path) -> dict[str, Any]:

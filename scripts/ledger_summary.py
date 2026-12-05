@@ -44,6 +44,10 @@ def build() -> dict:
         "probes": diag.get("probe_summary"), "probe_count": diag.get("probe_count"),
         "unit": {k: unit.get(k) for k in ("overall", "runner", "tests_ran", "passed", "unittest_summary")},
         "unit_skips": unit.get("skipped", []), "probe_skips": skips,
+        # Rust crate verification is not an AC (it is outside the L1-L7 probe matrix), so it is
+        # surfaced as its own top-level block instead of folded into the AC counts above -- a
+        # reader must not be able to see "76/76 AC" and assume that also covers Rust.
+        "rust_stage": diag.get("rust_stage"), "rust_verified": diag.get("rust_verified", False),
     }
     (ROOT / "reports" / "ledger_latest.json").write_text(json.dumps(ledger, ensure_ascii=False, indent=2), encoding="utf-8")
     md = ["# 05 · 四态账本（脚本自动生成，勿手改）", "",
@@ -51,6 +55,13 @@ def build() -> dict:
           f"单测 {ledger['source_reports']['unit_latest']}；栅栏 {ledger['sync_fence_token']}）",
           f"- 总体：{ledger['overall']} · 探针 {ledger['probe_count']} 个 {ledger['probes']}",
           f"- 单元测试（{ledger['unit'].get('runner')}）：{ledger['unit'].get('overall')} · ran={ledger['unit'].get('tests_ran')} · {ledger['unit'].get('unittest_summary')}",
+          f"- Rust 技能 crate（不计入下方 AC 表，不是 L1-L7 探针矩阵的一部分）："
+          + (
+              f"已验证通过（{len(ledger['rust_stage'].get('crates', []))} 个 crate）"
+              if ledger["rust_verified"]
+              else f"**未验证**（{ledger['rust_stage'].get('overall') if ledger['rust_stage'] else 'no data'}"
+                   f" · {ledger['rust_stage'].get('reason') if ledger['rust_stage'] else '本次 diag_latest.json 里没有 rust_stage 字段，可能是旧版 diag_auto.py 产物'}）"
+          ),
           "", f"| 状态 | 数量（共 {len(rows)} 条 AC） | 编号 |", "|---|---:|---|"]
     names = {"🟢": "已运行实测通过", "🔴": "失败/报错", "⚪": "环境缺失 SKIP（不计通过）", "🟡": "未运行"}
     for key in ("🟢", "🔴", "⚪", "🟡"):

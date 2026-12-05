@@ -39,11 +39,34 @@ from muse.video_workflow import build_video_commander_plan, validate_storyboard
 
 
 MIN_DURATION_SECONDS = 30
+MIN_REQUESTED_DURATION_SECONDS = 15
 MAX_DURATION_SECONDS = 60
 MAX_SOURCE_BYTES = 1_048_576
 MAX_SOURCE_TEXT_CHARS = 5_000
 MAX_SCRIPT_FILE_CHARS = 12_000
 SCRIPT_STYLE = "yujie_canto"
+_VISUAL_STYLE_PRESETS: dict[str, dict[str, Any]] = {
+    "cinematic": {
+        "description": "cinematic photorealism, natural skin and fabric texture, physically plausible motion, controlled depth of field",
+        "palette": ["deep navy", "warm gray", "natural wood", "soft gold"],
+    },
+    "hk-retro": {
+        "description": "Hong Kong retro neon noir, cinematic wet-street reflections, restrained 1980s color contrast, realistic materials",
+        "palette": ["midnight blue", "neon magenta", "amber gold", "wet asphalt gray"],
+    },
+    "pixel": {
+        "description": "coherent high-resolution pixel-art animation, crisp pixel clusters, deliberate 8-bit silhouettes and controlled parallax",
+        "palette": ["pixel cyan", "deep indigo", "warm orange", "soft cream"],
+    },
+    "cosmic": {
+        "description": "cosmic cyberpunk, deep-space atmosphere, restrained nebula light, luminous cyan-violet accents and cinematic scale",
+        "palette": ["deep space navy", "nebula violet", "electric cyan", "starlight gold"],
+    },
+    "mix": {
+        "description": "coherent mixed visual language combining Hong Kong retro neon, pixel-art accents and cosmic atmosphere without inconsistent subject identity",
+        "palette": ["midnight blue", "neon magenta", "electric cyan", "starlight gold"],
+    },
+}
 DEFAULT_PIPELINE = "animated_explainer"
 
 
@@ -59,6 +82,14 @@ def _json_sha256(value: Any) -> str:
 
 def _sha256_bytes(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _write_json_once(workspace: Path, relative_path: str, value: Any) -> Path:
@@ -250,7 +281,7 @@ def _split_user_script(value: str, maximum_segments: int = 16) -> list[str]:
 
 def _build_script(
     title: str, research_text: str, inspiration: str, segment_count: int, *,
-    source_kind: str, source_text: str = "",
+    source_kind: str, source_text: str = "", narration_style: str = SCRIPT_STYLE,
 ) -> dict[str, Any]:
     if source_kind == "script":
         texts = _split_user_script(source_text, maximum_segments=16)
@@ -259,7 +290,7 @@ def _build_script(
         def planner(_prompt: str) -> dict[str, Any]:
             return {"segments": [{"text": text, "emotion": "neutral"} for text in texts]}
     else:
-        excerpt = " ".join(source_text.split())[:70]
+        excerpt = " ".join(research_text.split())[:70]
         if source_kind == "url":
             lines = [
                 f"講到「{title}」，先唔急住落結論。",
@@ -268,6 +299,15 @@ def _build_script(
                 "再由近鏡睇清楚，變化背後有咩條件同限制。",
                 "機會之外，成本、風險同未知因素都要一齊考慮。",
                 f"關於「{title}」，你會點樣判斷？",
+            ]
+        elif source_kind == "topic" and research_text.strip() and research_text.strip() != title:
+            lines = [
+                f"講到「{title}」，先唔急住落結論。",
+                f"你提供嘅資料線索係「{excerpt}」，但仍然要核對原始來源。",
+                "今次先分清楚已知、推測同仍然未知嘅部分。",
+                "再將資料放返入具體生活場景，睇下可能影響邊啲人。",
+                "機會之外，成本、限制同未知因素都要一齊睇。",
+                f"所以，關於「{title}」，你會點樣判斷？",
             ]
         else:
             lines = [
@@ -291,7 +331,7 @@ def _build_script(
         title,
         research_text or title,
         inspiration,
-        SCRIPT_STYLE,
+        narration_style,
         segments=segment_count,
         claim_ids_by_segment=[[] for _ in range(segment_count)],
         factual_by_segment=[False for _ in range(segment_count)],
@@ -302,7 +342,10 @@ def _build_script(
     return script
 
 
-def _build_story_bible(title: str, audience: str, scene_ids: list[str]) -> dict[str, Any]:
+def _build_story_bible(
+    title: str, audience: str, scene_ids: list[str], *, visual_style: str = "cinematic",
+) -> dict[str, Any]:
+    style_preset = _VISUAL_STYLE_PRESETS[visual_style]
     bible = {
         "schema_version": 1,
         "title": title,
@@ -328,8 +371,8 @@ def _build_story_bible(title: str, audience: str, scene_ids: list[str]) -> dict[
             {"id": "notebook", "name": "筆記本", "description": "素色紙本筆記本，頁面不出現可讀文字、圖表或品牌。"},
         ],
         "style_guide": {
-            "visual_style": "電影級寫實，可信的人體比例、自然皮膚與布料材質、真實景深與光線反射。",
-            "palette": ["深藍", "暖灰", "自然木色", "柔和金色"],
+            "visual_style": style_preset["description"],
+            "palette": list(style_preset["palette"]),
             "lighting": "自然主光方向一致，保留接觸陰影、可信高光與自然反射。",
             "camera_language": "35mm與50mm電影攝影語言，單鏡頭單一主要動作，運鏡克制而有敘事目的。",
             "audio_mood": "克制的環境氛圍僅作視覺情緒參考，實際配樂由後續音頻階段獨立設計。",
@@ -368,7 +411,7 @@ def _build_story_bible(title: str, audience: str, scene_ids: list[str]) -> dict[
 
 def _build_prompt_spec(
     title: str, audience: str, aspect_ratio: str, duration_seconds: int,
-    source_url: str | None, scene_ids: list[str],
+    source_url: str | None, scene_ids: list[str], *, visual_style: str = "cinematic",
 ) -> dict[str, Any]:
     actions = [
         f"建立「{title}」的現實情境：同一位主角置身現代城市空間，鏡頭緩慢推近，畫面清楚而有懸念。",
@@ -406,6 +449,7 @@ def _build_prompt_spec(
             "lighting": lights[template_index],
             "depends_on": [],
         })
+    style_preset = _VISUAL_STYLE_PRESETS[visual_style]
     source_refs = []
     if source_url:
         source_refs.append({
@@ -429,7 +473,7 @@ def _build_prompt_spec(
         "fps": 30,
         "platform": "YouTube Shorts" if aspect_ratio == "9:16" else "YouTube",
         "target_audience": audience[:160],
-        "visual_style": "cinematic photorealism, natural skin and fabric texture, physically plausible motion, controlled depth of field",
+        "visual_style": style_preset["description"] + "; palette: " + ", ".join(style_preset["palette"]),
         "camera_language": "35mm and 50mm cinematic coverage, motivated camera movement, stable horizon, one clear action per shot",
         "lighting": "consistent natural key light, realistic contact shadows, restrained highlights and reflections",
         "audio_mood": "",
@@ -466,24 +510,73 @@ def create_video_task(
     workspace: str | Path, *, commander_planner: Any, topic: str | None = None, script_file: str | Path | None = None,
     source_url: str | None = None, title: str | None = None, audience: str = "一般观众",
     aspect_ratio: str = "9:16", duration_seconds: int = MIN_DURATION_SECONDS,
-    pipeline_id: str = DEFAULT_PIPELINE,
+    research_text: str = "", inspiration: str = "", visual_style: str = "cinematic",
+    narration_style: str = SCRIPT_STYLE, pipeline_id: str = DEFAULT_PIPELINE,
+    background_music_path: str | Path | None = None,
+    background_music_metadata: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Create immutable artifacts and one approval Ticket from a strict model DAG."""
     from muse.commander_planner import CommanderPlanner
     if not isinstance(commander_planner, CommanderPlanner) or commander_planner.strict_model is not True:
         raise TypeError("video factory intake requires an explicitly injected strict CommanderPlanner")
     root, initiative_db, task_db = _workspace_paths(workspace)
+    background_music_brief: dict[str, Any] | None = None
+    if background_music_path is None:
+        if background_music_metadata is not None:
+            raise ValueError("background_music_metadata requires background_music_path")
+    else:
+        if not isinstance(background_music_metadata, Mapping):
+            raise ValueError("background_music_metadata is required with background_music_path")
+        music_path = Path(background_music_path).expanduser()
+        if (not music_path.is_absolute()
+                or any(parent.is_symlink() for parent in (music_path, *music_path.parents))):
+            raise ValueError("background_music_path must be an absolute regular file path without symlink parents")
+        music_path = music_path.resolve(strict=True)
+        if (not music_path.is_file()
+                or music_path.suffix.casefold() not in {".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma", ".aiff", ".aif"}):
+            raise ValueError("background_music_path must be a supported audio file")
+        music_size = music_path.stat().st_size
+        if music_size <= 0 or music_size > 8 * 1024 * 1024 * 1024:
+            raise ValueError("background music is empty or exceeds the 8 GiB input limit")
+        music_metadata = dict(background_music_metadata)
+        if set(music_metadata) != {"license", "source_url", "attribution", "modifications"}:
+            raise ValueError("background_music_metadata contains unsupported or missing fields")
+        source_url_value = music_metadata.get("source_url")
+        attribution = music_metadata.get("attribution")
+        modifications = music_metadata.get("modifications")
+        if music_metadata.get("license") != "CC BY 4.0":
+            raise ValueError("background music license must be explicitly recorded as CC BY 4.0")
+        if (not isinstance(source_url_value, str) or urlsplit(source_url_value).scheme != "https"
+                or not urlsplit(source_url_value).netloc):
+            raise ValueError("background music source_url must be an HTTPS URL")
+        if not isinstance(attribution, str) or not attribution.strip() or len(attribution) > 1000:
+            raise ValueError("background music attribution must contain 1-1000 characters")
+        required_modifications = ["trimmed_to_video_duration", "faded_out", "sidechain_ducked_under_narration"]
+        if modifications != required_modifications:
+            raise ValueError("background music modifications must record trim, fade and narration ducking")
+        background_music_brief = {
+            "path": str(music_path), "name": music_path.name, "bytes": music_size,
+            "sha256": _sha256_file(music_path), **music_metadata,
+        }
     supplied = sum(value is not None for value in (topic, script_file, source_url))
     if supplied != 1:
         raise ValueError("provide exactly one input: topic, script_file or source_url")
     if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int):
         raise ValueError("duration_seconds must be an integer")
-    if not MIN_DURATION_SECONDS <= duration_seconds <= MAX_DURATION_SECONDS or duration_seconds % 5:
-        raise ValueError("duration_seconds must be a 5-second multiple from 30 to 60")
+    if not MIN_REQUESTED_DURATION_SECONDS <= duration_seconds <= MAX_DURATION_SECONDS or duration_seconds % 5:
+        raise ValueError("duration_seconds must be a 5-second multiple from 15 to 60")
     if aspect_ratio not in {"9:16", "16:9", "1:1"}:
         raise ValueError("aspect_ratio must be 9:16, 16:9 or 1:1")
     if not isinstance(audience, str) or not audience.strip() or len(audience) > 160:
         raise ValueError("audience must contain 1-160 characters")
+    if not isinstance(research_text, str) or len(research_text) > 5_000:
+        raise ValueError("research_text must be a string of at most 5000 characters")
+    if not isinstance(inspiration, str) or len(inspiration) > 2_000:
+        raise ValueError("inspiration must be a string of at most 2000 characters")
+    if visual_style not in _VISUAL_STYLE_PRESETS:
+        raise ValueError("visual_style must be cinematic, hk-retro, pixel, cosmic or mix")
+    if narration_style not in {"yujie_canto", "cute_canto", "news_canto"}:
+        raise ValueError("narration_style must be yujie_canto, cute_canto or news_canto")
 
     source_kind = "topic"
     resolved_source_url = None
@@ -493,10 +586,12 @@ def create_video_task(
         if not isinstance(topic, str) or not topic.strip() or len(topic.strip()) > 160:
             raise ValueError("topic must contain 1-160 characters")
         resolved_title = topic.strip()
-        source_text = (
-            f"主题：{resolved_title}。未提供已核实资料；本稿只提出问题和创作情境，"
-            "不作未经证实的事实断言。"
-        )
+        provided_research = research_text.strip()
+        source_text = f"主题：{resolved_title}。"
+        if provided_research:
+            source_text += f"用户提供的资料线索（未独立核验）：{provided_research}"
+        else:
+            source_text += "未提供已核实资料；本稿只提出问题和创作情境，不作未经证实的事实断言。"
     elif script_file is not None:
         source_kind = "script"
         source_path = Path(script_file).expanduser()
@@ -523,18 +618,19 @@ def create_video_task(
     else:
         script_segment_count = min(12, max(6, duration_seconds // 5))
         planner = None
-    inspiration = (
+    resolved_research_text = research_text.strip() or (resolved_title if source_kind == "topic" else source_text)
+    resolved_inspiration = inspiration.strip() or (
         "以沉稳、清晰的香港粤语旁白提出问题和具体情境；不把估算或未经核实的推测说成事实。"
     )
     if planner is None:
         script = _build_script(
-            resolved_title, source_text, inspiration, script_segment_count,
-            source_kind=source_kind, source_text=source_text,
+            resolved_title, resolved_research_text, resolved_inspiration, script_segment_count,
+            source_kind=source_kind, source_text=source_text, narration_style=narration_style,
         )
     else:
         generator = NarrationGenerator(planner=planner)
         script = generator.generate(
-            resolved_title, source_text, inspiration, SCRIPT_STYLE,
+            resolved_title, resolved_research_text, resolved_inspiration, narration_style,
             segments=script_segment_count,
             claim_ids_by_segment=[[] for _ in range(script_segment_count)],
             factual_by_segment=[False for _ in range(script_segment_count)],
@@ -548,9 +644,10 @@ def create_video_task(
     planned_duration = max(duration_seconds, int(math.ceil(script_duration / 5.0) * 5))
     planned_duration = min(MAX_DURATION_SECONDS, planned_duration)
     scene_ids = [f"scene_{index:02d}" for index in range(1, planned_duration // 5 + 1)]
-    story_bible = _build_story_bible(resolved_title, audience, scene_ids)
+    story_bible = _build_story_bible(resolved_title, audience, scene_ids, visual_style=visual_style)
     prompt_spec = _build_prompt_spec(
         resolved_title, audience, aspect_ratio, planned_duration, resolved_source_url, scene_ids,
+        visual_style=visual_style,
     )
     # Keep the storyboard handoff audio-neutral; the persisted Story Bible is continuity-validated below, while audio is a separate later pipeline stage.
     package = compose_video_studio_package(prompt_spec, pipeline_id, None)
@@ -578,6 +675,7 @@ def create_video_task(
         "storyboard_sha256": storyboard_sha256,
         "story_bible_sha256": story_bible_sha256,
         "prompt_spec_sha256": prompt_spec_sha256,
+        "background_music_sha256": background_music_brief["sha256"] if background_music_brief else None,
     })
     fingerprint = recipe_sha256
     artifact_dir = Path("artifacts") / "video_factory" / fingerprint
@@ -608,6 +706,8 @@ def create_video_task(
         },
         "source_kind": source_kind,
         "source_url": resolved_source_url or "",
+        "visual_style": visual_style,
+        "background_music": background_music_brief,
         "script_path": script_rel,
         "script_sha256": script_sha256,
         "storyboard_path": storyboard_rel,
@@ -617,10 +717,10 @@ def create_video_task(
         "narration": {
             "enabled": True,
             "language": "zh-HK",
-            "style": SCRIPT_STYLE,
+            "style": narration_style,
             "segments": len(script["segments"]),
-            "research_text": resolved_title,
-            "inspiration": inspiration,
+            "research_text": resolved_research_text,
+            "inspiration": resolved_inspiration,
             "claim_grounded": False,
             "asr_enabled": False,
             "script_path": script_rel,
@@ -752,6 +852,7 @@ def create_video_task(
         "source_kind": source_kind,
         "source_url": resolved_source_url or "",
         "topic": resolved_title,
+        "background_music": background_music_brief,
         "audience": audience,
         "aspect_ratio": aspect_ratio,
         "requested_duration_seconds": duration_seconds,

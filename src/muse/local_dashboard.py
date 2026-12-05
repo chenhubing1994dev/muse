@@ -210,7 +210,11 @@ def create_local_dashboard_server(
                 self._send_bytes(404, b'{"error":"not found"}', "application/json; charset=utf-8")
                 return
             body = None
-            headers = {"Authorization": "Bearer " + self.server.bearer, "Accept": self.headers.get("Accept", "application/json")}
+            headers = {"Authorization": "Bearer " + self.server.bearer, "Accept": self.headers.get("Accept", "application/json"),
+                       "Origin": "http://127.0.0.1:" + str(self.server.api_server.server_address[1])}
+            csrf_header = self.headers.get("X-Muse-CSRF")
+            if csrf_header:
+                headers["X-Muse-CSRF"] = csrf_header
             if self.command == "POST":
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
@@ -230,10 +234,16 @@ def create_local_dashboard_server(
             response = None
             binary_product_route = (
                 self.command == "GET"
-                and re.fullmatch(
-                    r"/api/v1/products/[0-9a-f]{32}/[0-9a-f]{20}/(?:download|preview|video)",
-                    urlsplit(path).path,
-                ) is not None
+                and (
+                    re.fullmatch(
+                        r"/api/v1/products/[0-9a-f]{32}/[0-9a-f]{20}/(?:download|preview|video)",
+                        urlsplit(path).path,
+                    ) is not None
+                    or re.fullmatch(
+                        r"/api/v1/gemini/tasks/[0-9a-f]{32}/artifacts/[0-9]{1,2}",
+                        urlsplit(path).path,
+                    ) is not None
+                )
             )
             streaming_started = False
             try:

@@ -18,7 +18,8 @@ with tempfile.TemporaryDirectory(prefix="muse-contact-smoke-") as folder:
     made = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin",
                            "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=12",
                            "-t", "2", "-pix_fmt", "yuv420p", "-y", str(source)],
-                          capture_output=True, text=True, timeout=60, check=False)
+                          capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=60, check=False)
     if made.returncode or not source.is_file():
         raise SystemExit("synthetic source creation failed: " + made.stderr[-1000:])
     result = create_contact_sheet(source, output, samples=8, columns=4,

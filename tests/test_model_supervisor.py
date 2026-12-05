@@ -228,6 +228,97 @@ class ModelSupervisorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match"):
                 model_supervisor._load_runtime(root)
 
+    def test_startup_task_commands_decode_gbk_bytes_without_text_mode(self) -> None:
+        from subprocess import CompletedProcess
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = self._workspace(Path(directory))
+            ok_gbk = '成功: 已成功创建计划任务 "MuseLocalModelSupervisor"。\r\n'.encode("cp936")
+            err_gbk = "错误: 拒绝访问。\r\n".encode("cp936")
+            calls = []
+
+            def fake_run(argv, **kwargs):
+                calls.append((argv, kwargs))
+                if "/Create" in argv:
+                    return CompletedProcess(argv, 0, ok_gbk, b"")
+                return CompletedProcess(argv, 1, b"", err_gbk)
+
+            with (
+                patch.object(model_supervisor.os, "name", "nt"),
+                patch("muse.process_utils.get_windows_oem_encoding", return_value="cp936"),
+                patch.object(model_supervisor.subprocess, "run", side_effect=fake_run),
+            ):
+                created = model_supervisor.install_startup_task(root)
+                removed = model_supervisor.remove_startup_task()
+
+            self.assertTrue(all(kw.get("text") is False for _, kw in calls))
+            self.assertTrue(created["success"])
+            self.assertIn("已成功创建计划任务", str(created["output"]))
+            self.assertFalse(removed["success"])
+            self.assertIn("拒绝访问", str(removed["output"]))
+
+    def test_all_muse_src_subprocess_text_calls_specify_explicit_encoding_and_errors(self) -> None:
+        import ast
+
+        src_dir = Path(model_supervisor.__file__).resolve().parent
+        violations = []
+        for path in sorted(src_dir.rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            tree = ast.parse(path.read_bytes(), filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                fn = ast.unparse(node.func)
+                if fn not in {
+                    "subprocess.run", "subprocess.Popen", "subprocess.check_output",
+                    "run", "Popen", "check_output",
+                }:
+                    continue
+                kw = {item.arg: ast.unparse(item.value) for item in node.keywords if item.arg}
+                if not ("subprocess" in fn or any(k in kw for k in ("capture_output", "stdout", "stderr", "stdin", "text", "universal_newlines"))):
+                    continue
+                txt = kw.get("text") or kw.get("universal_newlines")
+                enc = kw.get("encoding")
+                errs = kw.get("errors")
+                if (txt == "True" or enc is not None) and (enc is None or errs is None):
+                    violations.append(f"{path.relative_to(src_dir)}:{node.lineno} ({fn}: text={txt}, encoding={enc}, errors={errs})")
+        self.assertEqual(violations, [])
+
+    def test_media_and_capture_scripts_specify_explicit_subprocess_encoding_and_errors(self) -> None:
+        import ast
+
+        repo_root = Path(model_supervisor.__file__).resolve().parents[2]
+        checked_paths = [
+            *sorted((repo_root / "tools").rglob("*.py")),
+            *sorted((repo_root / "ember-fire").rglob("*.py")),
+            *sorted((repo_root / "scripts").rglob("*.py")),
+            repo_root / "tests" / "media_fixtures.py",
+        ]
+        violations = []
+        for path in checked_paths:
+            if not path.is_file() or "__pycache__" in path.parts:
+                continue
+            tree = ast.parse(path.read_bytes(), filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                fn = ast.unparse(node.func)
+                if fn not in {
+                    "subprocess.run", "subprocess.Popen", "subprocess.check_output",
+                    "run", "Popen", "check_output",
+                }:
+                    continue
+                kw = {item.arg: ast.unparse(item.value) for item in node.keywords if item.arg}
+                if not ("subprocess" in fn or any(k in kw for k in ("capture_output", "stdout", "stderr", "stdin", "text", "universal_newlines"))):
+                    continue
+                txt = kw.get("text") or kw.get("universal_newlines")
+                enc = kw.get("encoding")
+                errs = kw.get("errors")
+                if (txt == "True" or enc is not None) and (enc is None or errs is None):
+                    violations.append(f"{path.relative_to(repo_root)}:{node.lineno} ({fn}: text={txt}, encoding={enc}, errors={errs})")
+        self.assertEqual(violations, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -98,6 +98,7 @@ class VideoQATests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["quality_signals"]["silent_intervals"], [])
+        self.assertEqual(result["audio_quality"]["noise_floor"]["status"], "not_applicable")
         decode_call = next(call for call in calls if "-vf" in call)
         self.assertNotIn("-af", decode_call)
 
@@ -134,6 +135,7 @@ class VideoQATests(unittest.TestCase):
 [Parsed_astats_1] Overall
 [Parsed_astats_1] Peak level dB: 0.000000
 [Parsed_astats_1] RMS level dB: -15.4
+[Parsed_astats_1] Noise floor dB: -inf
 """
         result = inspect_video_file(
             self.video, ffprobe_path="ffprobe", ffmpeg_path="ffmpeg",
@@ -146,8 +148,52 @@ class VideoQATests(unittest.TestCase):
         self.assertTrue(audio["clipping_suspected"])
         self.assertAlmostEqual(audio["peak_level_dbfs"], 0.0)
         self.assertEqual(audio["rms_dbfs"], -15.4)
+        self.assertEqual(audio["noise_floor"]["status"], "unmeasurable")
+        self.assertIsNone(audio["noise_floor"]["value_dbfs"])
+        self.assertEqual(audio["noise_floor"]["detail"], "无法测得（数字静音）")
         self.assertEqual({item["code"] for item in result["warnings"]},
                          {"audio_loudness_high", "audio_true_peak_high", "audio_clipping_suspected"})
+
+    def test_noise_floor_prefers_non_speech_windows_and_records_finite_measurement(self):
+        calls = []
+        probe = self._probe(duration="12.5")
+        decode_stderr = """[Parsed_ebur128_0] Summary:
+Integrated loudness:
+I: -16.0 LUFS
+True peak:
+Peak: -1.5 dBFS
+[Parsed_astats_1] Overall
+Peak level dB: -1.5
+RMS level dB: -18.0
+Noise floor dB: -inf
+"""
+        non_speech_stderr = """[Parsed_astats_0] Overall
+Peak level dB: -48.0
+RMS level dB: -58.0
+Noise floor dB: -61.7
+"""
+        results = [
+            SimpleNamespace(returncode=0, stdout=json.dumps(probe), stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=decode_stderr),
+            SimpleNamespace(returncode=0, stdout="", stderr=non_speech_stderr),
+        ]
+        def runner(args, **kwargs):
+            calls.append(list(args))
+            return results.pop(0)
+
+        result = inspect_video_file(
+            self.video, ffprobe_path="ffprobe", ffmpeg_path="ffmpeg",
+            speech_windows=[(1.0, 3.0), (5.0, 6.0)], runner=runner,
+        )
+        noise_floor = result["audio_quality"]["noise_floor"]
+        self.assertEqual(noise_floor["status"], "measured")
+        self.assertAlmostEqual(noise_floor["value_dbfs"], -61.7)
+        self.assertEqual(noise_floor["measurement_scope"], "non_speech_windows")
+        self.assertEqual(noise_floor["window_count"], 3)
+        self.assertAlmostEqual(noise_floor["measured_duration_seconds"], 9.5)
+        noise_call = calls[2]
+        self.assertIn("-af", noise_call)
+        self.assertIn("aselect", noise_call[noise_call.index("-af") + 1])
 
     def test_audio_quality_is_unavailable_when_ffmpeg_does_not_emit_measurements(self):
         result = inspect_video_file(

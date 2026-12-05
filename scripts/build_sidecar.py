@@ -221,7 +221,10 @@ def sha256(path: Path) -> str:
 def host_triple() -> str:
     rustc = shutil.which("rustc")
     if rustc:
-        out = subprocess.run([rustc, "-vV"], capture_output=True, text=True, timeout=60)
+        out = subprocess.run(
+            [rustc, "-vV"], capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=60,
+        )
         for line in out.stdout.splitlines():
             if line.startswith("host:"):
                 return line.split(":", 1)[1].strip()

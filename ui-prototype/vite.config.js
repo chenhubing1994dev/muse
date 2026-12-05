@@ -4,6 +4,13 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
+  cacheDir: ".cache/vite",
+  optimizeDeps: {    // Svelte's source files are served as native ESM; do not ask esbuild to
+    // crawl the protected node_modules tree on this Windows workspace.
+    noDiscovery: true,
+    include: [],
+    exclude: ["svelte", "clsx"],
+  },
   server: {
     host: "127.0.0.1",
     port: 1420,

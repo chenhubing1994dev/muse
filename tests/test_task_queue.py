@@ -1042,9 +1042,8 @@ class TaskQueueTests(unittest.TestCase):
                         ("assignment.claimed", claimed, {"attempt": 1}),
                         ("ticket.status_changed", finished, {"status": "succeeded" if index < 3 else "failed"}),
                     ):
-                        queue._connection.execute(
-                            "INSERT INTO task_events VALUES (?, ?, ?, ?, ?, ?)",
-                            (f"{task_id}-{event_type}", task_id, event_type, "worker", json.dumps(payload), timestamp.isoformat()),
+                        queue._record_event(
+                            task_id, event_type, "worker", payload, created_at=timestamp.isoformat(),
                         )
                 queue._connection.commit()
                 estimate = queue.runtime_estimate_seconds(default_estimate_seconds=900, min_samples=3)
@@ -1079,9 +1078,8 @@ class TaskQueueTests(unittest.TestCase):
                         ("assignment.claimed", started, {}),
                         ("ticket.status_changed", finished, {"status": "succeeded"}),
                     ):
-                        queue._connection.execute(
-                            "INSERT INTO task_events VALUES (?, ?, ?, ?, ?, ?)",
-                            (f"{task_id}-{event_type}", task_id, event_type, "worker", json.dumps(payload), stamp.isoformat()),
+                        queue._record_event(
+                            task_id, event_type, "worker", payload, created_at=stamp.isoformat(),
                         )
                 queue._connection.commit()
                 coding = queue.runtime_estimate_seconds(workload_class="coding")

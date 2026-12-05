@@ -183,7 +183,7 @@ def validate_render_request(payload: Any) -> dict[str, Any]:
     """Validate and normalize a render request. Rejects unknown keys and unsafe values."""
     if not isinstance(payload, dict):
         raise ValueError("render request must be an object")
-    allowed = {"title", "topic", "research_text", "inspiration", "style", "narration_style", "query", "aspect_ratio", "fps"}
+    allowed = {"title", "topic", "research_text", "inspiration", "style", "narration_style", "query", "aspect_ratio", "fps", "duration_seconds", "background_music_path", "background_music_metadata"}
     unknown = set(payload) - allowed
     if unknown:
         raise ValueError("unexpected render fields: " + ", ".join(sorted(unknown)))
@@ -205,10 +205,29 @@ def validate_render_request(payload: Any) -> dict[str, Any]:
     fps = payload.get("fps", 30)
     if isinstance(fps, bool) or not isinstance(fps, int) or fps not in {24, 25, 30, 60}:
         raise ValueError("fps must be one of 24, 25, 30, 60")
+    duration_seconds = payload.get("duration_seconds", 30)
+    if (isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int)
+            or not 15 <= duration_seconds <= 60 or duration_seconds % 5):
+        raise ValueError("duration_seconds must be a 5-second multiple from 15 to 60")
+    background_music_path = payload.get("background_music_path")
+    background_music_metadata = payload.get("background_music_metadata")
+    if background_music_path is not None and (
+        not isinstance(background_music_path, str) or not background_music_path.strip()
+        or len(background_music_path) > 1024
+    ):
+        raise ValueError("background_music_path must be a non-empty local path no longer than 1024 characters")
+    if background_music_metadata is not None and not isinstance(background_music_metadata, dict):
+        raise ValueError("background_music_metadata must be an object")
+    if (background_music_path is None) != (background_music_metadata is None):
+        raise ValueError("background_music_path and background_music_metadata must be supplied together")
     return {
         "title": topic[:200], "topic": topic, "research_text": research_text,
         "inspiration": inspiration, "style": style, "narration_style": narration_style,
         "query": query, "aspect_ratio": aspect_ratio, "fps": fps,
+        "duration_seconds": duration_seconds,
+        **({"background_music_path": background_music_path,
+            "background_music_metadata": background_music_metadata}
+           if background_music_path is not None else {}),
     }
 
 
@@ -217,10 +236,12 @@ def plan_render(request: dict[str, Any], *, style_catalog: tuple[dict[str, Any],
     preset = next(item for item in style_catalog if item["id"] == request["style"])
     stages = [
         {"order": 1, "stage": "inspiration", "label": "Muse 哲学灵感注入", "weight": 10},
-        {"order": 2, "stage": "script", "label": "粤语解说脚本生成", "weight": 20},
-        {"order": 3, "stage": "media", "label": "素材搜索与智能裁剪", "weight": 25},
-        {"order": 4, "stage": "narration", "label": "御姐音色 TTS 与字幕同步", "weight": 20},
-        {"order": 5, "stage": "render", "label": "Remotion 风格动画合成", "weight": 25},
+        {"order": 2, "stage": "script", "label": "粤语解说脚本生成", "weight": 15},
+        {"order": 3, "stage": "media", "label": "素材搜索与授权检查", "weight": 15},
+        {"order": 4, "stage": "narration", "label": "粤语旁白与字幕同步", "weight": 15},
+        {"order": 5, "stage": "commander_approval", "label": "Commander 一次性人工审批", "weight": 5},
+        {"order": 6, "stage": "render", "label": "Wan 2.1 镜头生成与 FFmpeg 合成", "weight": 30},
+        {"order": 7, "stage": "quality_delivery", "label": "完整解码质检与成品交付", "weight": 10},
     ]
     return {
         "api_version": 1, "status": "planned", "request": request,

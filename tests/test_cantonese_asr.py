@@ -132,6 +132,24 @@ class CantoneseASRTests(unittest.TestCase):
         self.assertIn("00:00:00,250 --> 00:00:02,500", content)
         self.assertIn("完整保留片段文字。", content)
 
+    def test_word_level_srt_falls_back_when_word_text_disagrees_with_segment_text(self):
+        srt = self.root / "mismatched-word-captions.srt"
+        result = _write_srt(srt, [{
+            "start": 0.75, "end": 2.75, "text": "今日我哋分享。",
+            "words": [
+                {"start": 0.75, "end": 1.25, "text": "但係"},
+                {"start": 1.25, "end": 1.75, "text": "加上堂"},
+                {"start": 1.75, "end": 2.75, "text": "分享。"},
+            ],
+        }])
+        content = srt.read_text(encoding="utf-8-sig")
+        self.assertEqual(result["timing_mode"], "segment")
+        self.assertEqual(result["segment_fallback_count"], 1)
+        self.assertEqual(result["word_text_mismatch_count"], 1)
+        self.assertIn("今日我哋分享。", content)
+        self.assertNotIn("但係", content)
+        self.assertNotIn("加上堂", content)
+
     def test_segment_srt_rejects_invalid_segment_timestamps(self):
         srt = self.root / "bad-segment-captions.srt"
         with self.assertRaisesRegex(CantoneseASRError, "segment has invalid"):

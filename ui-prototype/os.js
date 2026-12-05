@@ -748,8 +748,116 @@ async function xuanshu(write) {
 }
 
 // ───────── 工作流 ─────────
+async function loadGeminiApprovals() {
+  const target = $("gemini-approval-queue");
+  const csrf = await soft("/approvals/csrf");
+  const data = await soft("/approvals/pending");
+  target.replaceChildren();
+  const items = Array.isArray(data.approvals) ? data.approvals : [];
+  if (!items.length) target.append(el("p", data.__error || "目前没有 Gemini 待审批任务。", "muted"));
+  for (const item of items) {
+    const card = el("article", "", "glass pad");
+    const hash = String(item.payload_hash || "");
+    card.append(el("h3", item.title || item.ticket_id));
+    const statusLabel = { expired: "已过期", payload_changed: "审批内容已变化", payload_unverifiable: "外发内容无法核验", pending_approval: "待审批", execution_blocked: "已批准，等待安全门禁恢复", execution_interrupted: "执行中断，需人工核对" }[item.status] || item.status;
+    card.append(badge(statusLabel, ["pending_approval", "execution_blocked"].includes(item.status) ? "warn" : "bad"));
+    card.append(el("p", "模型：" + (item.request_preview?.model || "CLI 默认模型") + " · 命令：" + (item.request_preview?.command || "—")));
+    card.append(el("p", "费用上限：$" + Number(item.max_cost_usd || 0).toFixed(2) + " · 超时：" + (item.timeout_seconds || "—") + " 秒"));
+    card.append(el("p", "输出路径：" + (item.request_preview?.output || "无文件输出"), "mono wrap"));
+    card.append(el("p", "提示词：" + String(item.request_preview?.prompt || "—").slice(0, 500), "wrap"));
+    card.append(badge("dry-run 本地预览 · 未执行", "info"));
+    const preview = item.preview || {};
+    const contexts = {
+      system_context: preview.system_context, voice: preview.voice,
+      voice_context: preview.voice_context, style_context: preview.style_context,
+      format: preview.format,
+    };
+    const contextText = Object.entries(contexts).filter(([, value]) => value !== null && value !== undefined && value !== "")
+      .map(([key, value]) => key + ": " + String(value)).join("；");
+    card.append(el("p", "其他外发上下文：" + (contextText || "无额外上下文"), "wrap"));
+    card.append(el("p", "费用安全说明：当前 CLI 不提供可验证的单请求计费硬上限；此金额是审批阈值，不是 Google 账单硬限制。付费前须另设 Google Cloud / AI Studio 预算。", "muted"));
+    const files = item.request_preview?.inputs || [];
+    card.append(el("p", "外发文件：" + (files.length ? files.map((f) => f.path + " · SHA-256 " + f.sha256).join("；") : "无输入文件"), "mono wrap"));
+    card.append(el("p", "批准指纹：" + hash.slice(0, 8) + "… · 到期：" + (item.expires_at || "—"), "mono"));
+    const actions = el("div", "", "row");
+    if (["pending_approval", "execution_blocked"].includes(item.status) && !item.preview_error && csrf.csrf_token && hash.length === 64) {
+      const recovering = item.status === "execution_blocked";
+      actions.append(button(recovering ? "重新确认并恢复执行" : "批准并执行", "primary", async () => {
+        const confirmed = await openGate({ title: recovering ? "恢复已批准的 Gemini 任务" : "批准 Gemini 云端任务", phrase: "APPROVE-GEMINI",
+          detail: (recovering ? "此前审批已记录，但 Commander 安全门禁阻止启动；现在重新确认后恢复同一任务。" : "确认本次外发内容、模型、输出路径和费用上限。") + "批准指纹：" + hash.slice(0, 8) + "…；此决定仅对当前任务有效。",
+          action: ({ confirmation }) => submitGeminiDecision(item.ticket_id, "approve", hash, confirmation, csrf.csrf_token) });
+        if (confirmed) { toast(confirmed.status === "succeeded" ? "Gemini 真实执行已完成，正在核验产物。" : "审批已提交；执行状态：" + (confirmed.status || "unknown"), confirmed.status === "succeeded" ? "ok" : "warn"); await loadGeminiApprovals(); await loadGeminiTask(item.ticket_id); }
+      }));
+      if (!recovering) {
+        actions.append(button("拒绝", "danger", async () => {
+          const confirmed = await openGate({ title: "拒绝 Gemini 任务", phrase: "REJECT-GEMINI",
+            detail: "拒绝此任务后，相同 request_id 不得重新激活。批准指纹：" + hash.slice(0, 8) + "…",
+            action: ({ confirmation }) => submitGeminiDecision(item.ticket_id, "reject", hash, confirmation, csrf.csrf_token) });
+          if (confirmed) { toast("任务已拒绝。", "ok"); await loadGeminiApprovals(); await loadGeminiTask(item.ticket_id); }
+        }));
+      }
+    }
+    actions.append(button("查看任务", "", () => loadGeminiTask(item.ticket_id)));
+    card.append(actions);
+    target.append(card);
+  }
+}
+async function submitGeminiDecision(ticketId, decision, payloadHash, confirmation, csrfToken) {
+  const response = await fetch("/api/v1/approvals/" + encodeURIComponent(ticketId) + "/decision", {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-Muse-CSRF": csrfToken },
+    body: JSON.stringify({ decision, payload_hash: payloadHash, confirmation }),
+  });
+  let body = {};
+  try { body = await response.json(); } catch {}
+  if (!response.ok) throw new Error(body.error || ("HTTP " + response.status));
+  return body;
+}
+async function loadGeminiTask(ticketId) {
+  const target = $("gemini-task-detail");
+  const taskUrl = new URL(window.location.href);
+  if (taskUrl.searchParams.get("gemini_ticket") !== ticketId) {
+    taskUrl.searchParams.set("gemini_ticket", ticketId);
+    history.replaceState(null, "", taskUrl);
+  }
+  const data = await soft("/gemini/tasks/" + encodeURIComponent(ticketId));
+  target.replaceChildren();
+  if (data.__error) { target.append(el("p", data.__error, "muted")); return; }
+  const labels = {
+    verified_artifact: "已验证真实产物", planned: "dry-run 预览（未执行）",
+    waiting_approval: "待审批", pending_approval: "待审批", payload_changed: "审批内容已变化", payload_unverifiable: "外发内容无法核验",
+    artifact_integrity_failed: "产物完整性异常", experience_pending: "经验入库待完成",
+    rejected: "已拒绝", expired: "已过期", failed: "失败", queued: "排队中", execution_blocked: "已批准，等待安全门禁恢复", execution_interrupted: "执行中断，需人工核对", running: "执行中", cancelled: "已取消",
+    succeeded: "真实执行完成（无文件产物）",
+  };
+  target.append(badge(labels[data.status] || data.status || "状态未知", data.status === "verified_artifact" ? "ok" : data.status === "failed" ? "bad" : "warn"));
+  target.append(el("p", "Ticket：" + ticketId, "mono"));
+  const artifacts = Array.isArray(data.artifacts) ? data.artifacts : [];
+  target.append(el("p", "产物：" + (artifacts.join("；") || "暂无已验证产物")));
+  if (data.status === "verified_artifact" && artifacts.length) {
+    const artifactActions = el("div", "", "row");
+    artifacts.forEach((artifact, index) => {
+      const artifactUrl = "/api/v1/gemini/tasks/" + encodeURIComponent(ticketId) + "/artifacts/" + String(index);
+      const view = el("a", "查看产物", "btn small");
+      view.href = artifactUrl; view.target = "_blank"; view.rel = "noopener noreferrer";
+      const download = el("a", "下载产物", "btn small");
+      download.href = artifactUrl + "?download=1"; download.download = "";
+      artifactActions.append(view, download);
+    });
+    target.append(artifactActions);
+  }
+  if (data.verification) target.append(el("p", "验收：" + data.verification));
+  if (data.experience) target.append(el("p", "经验入库：" + data.experience.status + " · " + data.experience.experience_id, "muted"));
+  const events = Array.isArray(data.events) ? data.events : [];
+  const timeline = el("ol", "", "feed");
+  for (const event of events) timeline.append(el("li", (event.created_at || "") + " · " + event.event_type + " · " + JSON.stringify(event.payload || {})));
+  target.append(el("h4", "事件时间线"), timeline);
+  if (data.status === "verified_artifact") target.append(badge("真实执行 + 退出码 0 + 产物验证通过", "ok"));
+  else if (data.status === "planned") target.append(el("p", "此状态只代表本地预览，绝不计为完成。", "muted"));
+}
 async function loadWorkflow() {
   const [video, attempts, recipes, jobs] = await Promise.all([soft("/video-approval-requests?limit=50"), soft("/video-attempts"), soft("/pipelines/recipes"), soft("/pipelines/jobs?limit=30")]);
+  await loadGeminiApprovals();
   rows($("wf-approvals"), video.approval_requests, [
     ["title", "标题"], [(v) => badge(ticketStatus(v.status).label, ticketStatus(v.status).tone), "审批"],
     [(v) => short(v.attempt_id), "Attempt"], [(v) => short(v.execution_ticket_id), "执行 Ticket"], ["execution_status", "执行状态"], ["approved_by", "批准者"],
@@ -837,7 +945,10 @@ buildNav(); buildLegend(); bind(); windowControls();
 tick();
 const clock = window.setInterval(tick, 1000);
 loadSide(); schedulePoll();
-go(location.hash.slice(1) || "overview", false);
+const initialGeminiTicket = new URLSearchParams(location.search).get("gemini_ticket");
+const safeGeminiTicket = /^[0-9a-f]{32}$/.test(initialGeminiTicket || "") ? initialGeminiTicket : null;
+go(safeGeminiTicket ? "workflow" : (location.hash.slice(1) || "overview"), false);
+if (safeGeminiTicket) loadGeminiTask(safeGeminiTicket);
 window.addEventListener("pagehide", () => {
   window.clearInterval(clock); window.clearTimeout(state.pollHandle);
   for (const handle of state.timers) window.clearTimeout(handle);

@@ -18,6 +18,8 @@ import wave
 from pathlib import Path
 from typing import Any, Iterable
 
+from muse.tts_hyperfusion import check_tts_publication_eligibility
+
 HUMAN_PREFIXES = ("user:", "human:")
 _SRT_CUE = re.compile(r"^\d+\s*\r?\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}", re.M)
 
@@ -93,15 +95,21 @@ def validate_artifact(path: str | Path) -> dict[str, Any]:
 
 def build_publish_bundle(out_dir: str | Path, artifacts: Iterable[str | Path], *, title: str,
                          channel: str, estimated_cost_usd: str = "0.00",
-                         exposure_estimates: dict[str, Any] | None = None) -> dict[str, Any]:
+                         exposure_estimates: dict[str, Any] | None = None,
+                         narration_synthesis: dict[str, Any] | None = None) -> dict[str, Any]:
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
     validations = [validate_artifact(a) for a in artifacts]
+    tts_publication = None
+    if narration_synthesis is not None:
+        tts_publication = check_tts_publication_eligibility(narration_synthesis)
     manifest = {
         "schema": "muse.publish_ready_bundle.v1", "title": title, "channel": channel,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "status": "awaiting_human_publish_approval", "publish_allowed": False,
         "artifacts": validations, "all_artifacts_valid": bool(validations) and all(v["ok"] for v in validations),
+        **({"narration_synthesis": narration_synthesis, "tts_publication": tts_publication}
+           if narration_synthesis is not None else {}),
         "economics": {"estimated_cost_usd": str(estimated_cost_usd),
                       "exposure_estimates_not_revenue": exposure_estimates or {},
                       "confirmed_net_revenue_usd": "0.00",
@@ -110,12 +118,14 @@ def build_publish_bundle(out_dir: str | Path, artifacts: Iterable[str | Path], *
     }
     path = out / "publish_manifest.json"
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    checklist = manifest["human_checklist"]
+    if tts_publication is not None and not tts_publication["publish_eligible"]:
+        checklist = ["阻止发布：旁白模型许可证或商业授权门禁未通过"] + checklist
     (out / "PUBLISH_CHECKLIST.md").write_text(
-        "# 发布准备包（停在人工发布门前）\n\n" + "\n".join(f"- [ ] {item}" for item in manifest["human_checklist"]) +
+        "# 发布准备包（停在人工发布门前）\n\n" + "\n".join(f"- [ ] {item}" for item in checklist) +
         "\n\n> Muse 不会自动上传、发帖或扣费。\n", encoding="utf-8")
     manifest["manifest_path"] = str(path)
     return manifest
-
 
 def approve_bundle_for_manual_publish(bundle_dir: str | Path, *, approver: str) -> dict[str, Any]:
     if not isinstance(approver, str) or not approver.startswith(HUMAN_PREFIXES):
@@ -124,6 +134,9 @@ def approve_bundle_for_manual_publish(bundle_dir: str | Path, *, approver: str) 
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if not manifest.get("all_artifacts_valid"):
         raise ValueError("cannot approve a bundle with invalid artifacts")
+    tts_publication = manifest.get("tts_publication")
+    if isinstance(tts_publication, dict) and tts_publication.get("publish_eligible") is not True:
+        raise PermissionError("cannot approve: TTS model license/commercial authorization gate is blocked")
     manifest.update({"status": "approved_for_manual_publish", "approved_by": approver,
                      "approved_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                      "publish_allowed": False, "publish_mode": "manual_by_human_only"})
@@ -135,20 +148,42 @@ VIDEO_PACKAGE_FILES = ("video.mp4", "subtitles.srt", "cover.jpg")
 
 
 def bundle_from_video_package(package_dir: str | Path, out_dir: str | Path, *, title: str,
-                              channel: str = "manual_upload", estimated_cost_usd: str = "0.00") -> dict[str, Any]:
-    """Bridge a video_publish_package directory into a human-gated Publish-Ready Bundle.
-
-    Required: ``video.mp4`` (ftyp box) and ``subtitles.srt`` (≥1 cue); optional ``cover.jpg``.
-    The existing package and its own review checklist are left untouched; missing required
-    files make the bundle invalid instead of silently skipping them.
-    """
+                              channel: str = "manual_upload", estimated_cost_usd: str = "0.00",
+                              narration_synthesis: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Bridge a Muse video package into a human gate, carrying its TTS license record."""
     package = Path(package_dir).resolve()
     if not package.is_dir():
         raise FileNotFoundError(f"video package directory not found: {package}")
+    if narration_synthesis is None:
+        source_manifest = package / "manifest.json"
+        if source_manifest.is_file() and not source_manifest.is_symlink():
+            try:
+                product_manifest = json.loads(source_manifest.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ValueError("video package manifest cannot be parsed for TTS license checks") from exc
+            narration_synthesis = product_manifest.get("narration_synthesis")
+            narration_record = product_manifest.get("narration")
+            if narration_synthesis is None and isinstance(narration_record, dict):
+                narration_synthesis = narration_record.get("synthesis")
+            voice_dir = package / "narration"
+            voice_asset_present = (
+                voice_dir.is_dir() and not voice_dir.is_symlink()
+                and any(item.is_file() and not item.is_symlink() for item in voice_dir.glob("voiceover.*"))
+            )
+            if narration_synthesis is None and (
+                isinstance(narration_record, dict) or product_manifest.get("audio_asset") is not None
+                or voice_asset_present
+            ):
+                narration_synthesis = {
+                    "status": "unknown", "engine": "unknown", "license": None,
+                    "non_commercial": None, "reason": "narration is present but synthesis license metadata is missing",
+                }
     present = [package / name for name in VIDEO_PACKAGE_FILES if (package / name).exists()]
     missing = [name for name in ("video.mp4", "subtitles.srt") if not (package / name).exists()]
-    bundle = build_publish_bundle(out_dir, present or [package / "video.mp4"], title=title, channel=channel,
-                                  estimated_cost_usd=estimated_cost_usd)
+    bundle = build_publish_bundle(
+        out_dir, present or [package / "video.mp4"], title=title, channel=channel,
+        estimated_cost_usd=estimated_cost_usd, narration_synthesis=narration_synthesis,
+    )
     if missing:
         bundle["all_artifacts_valid"] = False
         bundle["missing_required"] = missing

@@ -33,7 +33,8 @@ def capture(ffmpeg: Path, ffprobe: Path, output: Path, duration: int = 12, fps: 
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         with log_path.open("w", encoding="utf-8") as log:
-            result = subprocess.run(command, capture_output=True, text=True, timeout=duration + 90,
+            result = subprocess.run(command, capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace", timeout=duration + 90,
                                     creationflags=flags, check=False)
             log.write(result.stdout or "")
             log.write(result.stderr or "")
@@ -42,7 +43,8 @@ def capture(ffmpeg: Path, ffprobe: Path, output: Path, duration: int = 12, fps: 
         probe = subprocess.run(
             [str(ffprobe), "-v", "error", "-show_entries",
              "format=duration,size:stream=codec_type,width,height,avg_frame_rate,codec_name",
-             "-of", "json", str(output)], capture_output=True, text=True, timeout=30, check=False,
+             "-of", "json", str(output)], capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=30, check=False,
             creationflags=flags,
         )
         if probe.returncode:

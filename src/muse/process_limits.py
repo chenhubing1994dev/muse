@@ -55,7 +55,8 @@ class WindowsJobLimits:
             raise ProcessLimitError("Windows Job Object setup failed") from exc
 
     def _configure(self, memory_limit_mb: int, max_processes: int) -> None:
-        class IO_COUNTERS(ctypes.Structure):            _fields_ = [(name, ctypes.c_ulonglong) for name in (
+        class IO_COUNTERS(ctypes.Structure):
+            _fields_ = [(name, ctypes.c_ulonglong) for name in (
                 "ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
                 "ReadTransferCount", "WriteTransferCount", "OtherTransferCount")]
 

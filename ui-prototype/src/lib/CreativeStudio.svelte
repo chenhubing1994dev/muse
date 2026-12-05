@@ -16,6 +16,7 @@
   let researchText = "";
   let inspiration = "";
   let aspectRatio: "9:16" | "16:9" | "1:1" = "9:16";
+  let durationSeconds: 30 | 45 | 60 = 30;
 
   let mediaBusy = false;
   let scriptBusy = false;
@@ -89,6 +90,7 @@
       narration_style: selectedNarration,
       query: topic.trim().slice(0, 300),
       aspect_ratio: aspectRatio,
+      duration_seconds: durationSeconds,
     };
   }
 
@@ -132,11 +134,20 @@
 
   async function submitRender(): Promise<void> {
     if (!requireInput() || renderBusy) return;
+    if (selectedNarration === "none") {
+      renderMessage = "一键出片需要粤语旁白；请选择御姐、可爱或新闻粤语风格。";
+      return;
+    }
     renderBusy = true;
-    renderMessage = "正在提交本地渲染任务…";
+    renderMessage = "正在生成不可变视频制作包，并提交 Commander 一次性审批…";
     try {
       const result = await client!.studioRender(payload());
-      renderMessage = `任务 ${result.job.id.slice(0, 8)} 已${result.job.status === "queued" ? "排队" : result.job.status}。`;
+      const approvalId = typeof result.job.result.approval_task_id === "string" ? result.job.result.approval_task_id : "";
+      renderMessage = result.job.status === "waiting_approval"
+        ? `制作包已创建，Commander 审批票 ${approvalId.slice(0, 8)} 已进入待审批队列。批准前不会启动 Wan 或占用 GPU；请到「任务中心 → Video Admission」批准这一次生成。`
+        : result.job.status === "failed"
+          ? `提交失败：${result.job.error || "本地 Commander 规划器不可用"}`
+          : `任务 ${result.job.id.slice(0, 8)} 状态：${result.job.status}。`;
       jobs = [result.job, ...jobs.filter((item) => item.id !== result.job.id)];
       startPolling();
     } catch (error) {
@@ -186,7 +197,7 @@
     <div>
       <div class="studio-kicker">STYLE · VOICE · FILM / 视频创作工作室</div>
       <h2>把灵感编译成一部有风格的短片</h2>
-      <p>选一种视觉语言，交给 Muse 写粤语解说、找素材、配风格动画。渲染在本机完成，不调用付费服务。</p>
+      <p>选一种视觉语言，交给 Muse 编写粤语解说、生成分镜制作包并提交 Commander 审批。人工批准后才会申请 GPU；默认不调用付费云服务，也不会自动发布。</p>
     </div>
     <button class="studio-reload" type="button" onclick={loadStyles} disabled={!connected}>刷新风格目录</button>
   </div>
@@ -225,7 +236,7 @@
   <div class="studio-body">
     <div class="studio-form">
       <label for="studio-topic">创作主题</label>
-      <input id="studio-topic" type="text" bind:value={topic} maxlength="200" placeholder="例如：三条法则看懂港风霓虹的美学" />
+      <input id="studio-topic" type="text" bind:value={topic} maxlength="160" placeholder="例如：三条法则看懂港风霓虹的美学" />
 
       <label for="studio-research">研究资料（可选）</label>
       <textarea id="studio-research" rows="3" maxlength="8000" bind:value={researchText}
@@ -250,6 +261,14 @@
           <option value="9:16">竖屏 9:16</option>
           <option value="16:9">横屏 16:9</option>
           <option value="1:1">方形 1:1</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="studio-duration">成片时长</label>
+        <select id="studio-duration" bind:value={durationSeconds}>
+          <option value={30}>30 秒</option>
+          <option value={45}>45 秒</option>
+          <option value={60}>60 秒</option>
         </select>
       </div>
 
@@ -312,6 +331,9 @@
             <span class="job-title">{job.title}</span>
             <span class="job-state">{job.status} · {job.progress}%</span>
             {#if job.error}<span class="job-error">{job.error}</span>{/if}
+            {#if job.status === "waiting_approval" && typeof job.result.approval_task_id === "string"}
+              <small>Commander 审批票 {job.result.approval_task_id.slice(0, 8)} · 批准前 GPU 未启动</small>
+            {/if}
           </li>
         {/each}
       </ul>

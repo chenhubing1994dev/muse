@@ -1,0 +1,311 @@
+/* ==========================================================================
+   MUSE · DemoLab design calibration
+   Preserve the established obsidian / brass / jade identity while tightening
+   hierarchy, contrast, keyboard focus, motion and the two specialist studios.
+   Loaded after the legacy bridge so it does not replace application behavior.
+   ========================================================================== */
+
+:root {
+  --ivory-dim: #c0baad;
+  --muted: #a5acb7;
+  --font-data: var(--font-ui);
+  --text-body: 14px;
+  --text-support: 13px;
+  --text-compact: 12px;
+}
+
+body {
+  font-size: var(--text-body);
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-word span,
+.tb-mid .chip,
+.tb-clock,
+.rail-item {
+  font-size: var(--text-compact);
+}
+
+.tb-word span {
+  letter-spacing: 0.08em;
+}
+
+.rail-item {
+  color: var(--ivory-dim);
+  line-height: 1.35;
+}
+
+.view-head h1 {
+  letter-spacing: -0.025em;
+}
+
+.view-head p,
+.card-h p,
+.astrolabe-headline p,
+.inspector-body,
+.side-copy {
+  max-width: 65ch;
+  font-size: var(--text-support);
+  line-height: 1.65;
+}
+
+.view-head p {
+  margin-top: 8px;
+}
+
+.view-head-meta {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.sect {
+  font-size: var(--text-compact);
+  letter-spacing: 0.035em;
+}
+
+.sect span {
+  font-size: var(--text-compact);
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry-box small,
+.telemetry-box span,
+.rail-foot small {
+  color: var(--ivory-dim);
+  font-size: var(--text-compact);
+}
+
+.telemetry-box strong {
+  font-size: var(--text-support);
+  font-variant-numeric: tabular-nums;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: 3px;
+}
+
+.value-studio {
+  border-color: var(--hair);
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(ellipse at 88% -10%, rgba(200, 162, 74, 0.1), transparent 46%),
+    radial-gradient(ellipse at 8% 110%, rgba(79, 183, 154, 0.1), transparent 50%),
+    linear-gradient(135deg, var(--panel), var(--ink-2) 72%);
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.vs-kicker {
+  display: none;
+}
+
+.vs-glyph {
+  color: var(--gold-hi);
+  border-color: rgba(200, 162, 74, 0.56);
+  background: radial-gradient(circle at 40% 35%, rgba(200, 162, 74, 0.16), var(--panel) 72%);
+  box-shadow: inset 0 0 18px rgba(200, 162, 74, 0.08);
+}
+
+.vs-title h2 {
+  color: var(--ivory);
+  letter-spacing: -0.02em;
+}
+
+.vs-title p {
+  color: var(--ivory-dim);
+  font-size: var(--text-support);
+}
+
+.vs-engine {
+  border-color: rgba(79, 183, 154, 0.36);
+  background: rgba(79, 183, 154, 0.08);
+  color: var(--jade);
+  font: 600 var(--text-compact)/1.4 var(--font-ui);
+  letter-spacing: 0.035em;
+}
+
+.vs-flow::before {
+  background: linear-gradient(90deg, rgba(200, 162, 74, 0.28), rgba(79, 183, 154, 0.38), rgba(200, 162, 74, 0.28));
+}
+
+.vs-flow li {
+  color: var(--ivory-dim);
+  font-size: var(--text-compact);
+}
+
+.vs-flow li b {
+  border-color: var(--gold-dim);
+  background: var(--panel-2);
+  color: var(--ivory-2);
+  font: 600 var(--text-compact)/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vs-flow li.done b {
+  border-color: var(--jade);
+  background: rgba(79, 183, 154, 0.18);
+  color: var(--ivory);
+  box-shadow: inset 0 0 14px rgba(79, 183, 154, 0.08);
+}
+
+.vs-input-card,
+.vs-result-card {
+  border-color: var(--hair);
+  border-radius: var(--r-md);
+  background: linear-gradient(150deg, var(--panel-2), var(--ink-2));
+}
+
+.vs-input-card > label,
+.vs-two-col label {
+  color: var(--ivory-dim);
+  font-size: var(--text-compact);
+}
+
+.vs-input-card textarea,
+.vs-two-col input {
+  border-color: var(--hair);
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--ivory);
+  font: inherit;
+  font-size: var(--text-support);
+}
+
+.vs-input-card textarea:focus,
+.vs-input-card input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(200, 162, 74, 0.16);
+}
+
+.vs-btn {
+  border-color: var(--gold-dim);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+  color: var(--ivory-2);
+  font-size: var(--text-support);
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vs-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: var(--panel-3);
+  color: var(--gold-hi);
+}
+
+.vs-btn.primary {
+  border-color: var(--gold);
+  background: linear-gradient(120deg, var(--gold-dim), var(--gold));
+  color: #17130a;
+  box-shadow: 0 6px 18px rgba(200, 162, 74, 0.14);
+}
+
+.vs-message {
+  color: var(--jade);
+  font-size: var(--text-support);
+}
+
+.vs-disclaimer {
+  border-color: var(--hair);
+  color: var(--ivory-dim);
+  font-size: var(--text-compact);
+}
+
+/* Bring the separate creative workspace back into Muse's shared palette. */
+#creative-studio {
+  --studio-void: var(--void);
+  --studio-panel: var(--panel);
+  --studio-line: var(--hair);
+  --studio-muted: var(--ivory-dim);
+  --studio-text: var(--ivory);
+  --studio-hk: var(--crimson);
+  --studio-neon: var(--jade);
+  --studio-gold: var(--gold);
+  --studio-violet: var(--gold-dim);
+  border-color: var(--hair);
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(ellipse at 88% 4%, rgba(200, 162, 74, 0.1), transparent 44%),
+    radial-gradient(ellipse at 8% 92%, rgba(79, 183, 154, 0.08), transparent 42%),
+    linear-gradient(150deg, var(--panel), var(--void));
+  box-shadow: var(--shadow-1);
+}
+
+#creative-studio .studio-kicker {
+  display: none;
+}
+
+#creative-studio .studio-head h2 {
+  color: var(--ivory);
+  letter-spacing: -0.02em;
+}
+
+#creative-studio .studio-head p {
+  color: var(--ivory-dim);
+  font-size: var(--text-support);
+}
+
+#creative-studio .studio-reload {
+  border-color: var(--hair);
+  border-radius: var(--r-sm);
+  color: var(--ivory-2);
+  font-size: var(--text-support);
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#creative-studio .studio-reload:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: var(--panel-2);
+  color: var(--gold-hi);
+}
+
+@media (max-width: 720px) {  .stage-inner {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .stage-inner > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .view-head {
+    align-items: flex-start;
+  }
+
+  .view-head-meta {
+    justify-content: flex-start;
+  }
+
+  .value-studio {
+    padding: 18px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

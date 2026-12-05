@@ -75,6 +75,83 @@ class HalfHourReportTests(unittest.TestCase):
             self.assertIn("B-002 Capability radar", content)
             self.assertIn("建立結構化提案", content)
 
+    def test_report_prefers_changelog_and_quick_state_over_archived_progress_stub(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root / "data" / "tasks" / "tasks.sqlite3"
+            database.parent.mkdir(parents=True)
+            with TaskQueue(database):
+                pass
+            docs = root / "docs"
+            docs.mkdir()
+            (docs / "PROGRESS.md").write_text(
+                "# docs/PROGRESS.md — 已归档（2026-11-30）\n\n## 为什么归档\n- 历史原因\n\n## 证据类型说明\n- 归档说明\n",
+                encoding="utf-8",
+            )
+            (root / "QUICK_STATE.md").write_text(
+                "# QUICK_STATE.md\n\n## B400 — 本地 TTS 状态（2026-11-29）\n- 旧进展条目\n\n## 铁律\n- 不删文件\n",
+                encoding="utf-8",
+            )
+            (root / "CHANGELOG.md").write_text(
+                "## 2026-12-05（自主持续优化 #001–#012）\n- 全仓子进程编码与并发/PID 竞态根治\n- pytest 3,349 passed\n\n"
+                "## 2026-12-01（旧条目）\n- 历史修复\n",
+                encoding="utf-8",
+            )
+            report = create_half_hour_report(database, root / "reports")
+            content = Path(report["path"]).read_text(encoding="utf-8")
+            self.assertEqual(report["latest_progress_heading"], "2026-12-05（自主持续优化 #001–#012）")
+            self.assertEqual(report["latest_progress_source"], "CHANGELOG.md")
+            self.assertIn("2026-12-05（自主持续优化 #001–#012）", content)
+            self.assertIn("全仓子进程编码与并发/PID 竞态根治", content)
+            self.assertNotIn("历史修复", content)
+            self.assertNotIn("证据类型说明", content)
+
+    def test_report_reads_quick_state_newest_dated_section_when_changelog_absent(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root / "data" / "tasks" / "tasks.sqlite3"
+            database.parent.mkdir(parents=True)
+            with TaskQueue(database):
+                pass
+            docs = root / "docs"
+            docs.mkdir()
+            (docs / "PROGRESS.md").write_text(
+                "# docs/PROGRESS.md — 已归档\n\n## 证据类型说明\n",
+                encoding="utf-8",
+            )
+            (root / "QUICK_STATE.md").write_text(
+                "# QUICK_STATE.md\n\n## B400 — 状态（2026-11-29）\n- 早期进展\n\n"
+                "## 铁律\n- 静态规则\n\n"
+                "## 补充指令第七轮（2026-11-30）\n- 交付 muse_e2e.py\n",
+                encoding="utf-8",
+            )
+            report = create_half_hour_report(database, root / "reports")
+            content = Path(report["path"]).read_text(encoding="utf-8")
+            self.assertEqual(report["latest_progress_heading"], "补充指令第七轮（2026-11-30）")
+            self.assertEqual(report["latest_progress_source"], "QUICK_STATE.md")
+            self.assertIn("交付 muse_e2e.py", content)
+            self.assertNotIn("证据类型说明", content)
+
+    def test_report_explicitly_marks_source_missing_when_only_archived_progress_exists(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root / "data" / "tasks" / "tasks.sqlite3"
+            database.parent.mkdir(parents=True)
+            with TaskQueue(database):
+                pass
+            docs = root / "docs"
+            docs.mkdir()
+            (docs / "PROGRESS.md").write_text(
+                "# docs/PROGRESS.md — 已归档（2026-11-30）\n\n## 证据类型说明\n",
+                encoding="utf-8",
+            )
+            report = create_half_hour_report(database, root / "reports")
+            content = Path(report["path"]).read_text(encoding="utf-8")
+            self.assertIsNone(report["latest_progress_heading"])
+            self.assertEqual(report["latest_progress_source"], "missing")
+            self.assertIn("Source missing: QUICK_STATE.md / CHANGELOG.md", content)
+            self.assertNotIn("证据类型说明", content)
+
     def test_report_for_missing_database_does_not_create_database(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

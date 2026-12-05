@@ -7,6 +7,7 @@ Media processing is delegated to already-installed tools such as FFmpeg.
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import re
 import shutil
@@ -37,6 +38,18 @@ class MediaInventory:
             "ffmpeg_version": self.ffmpeg_version,
             "hardware_encoders": list(self.hardware_encoders),
         }
+
+
+def _candidate_path(env_var: str, default: str) -> str:
+    """Resolve one hardcoded install-path default, overridable via an env var.
+
+    Default value is byte-identical to the previous hardcoded literal when the env
+    var is unset (the common case); this exists only so a non-standard install
+    location can be pointed at without editing source (backlog G2). Every call site
+    keeps the exact same default string that was hardcoded before this helper existed.
+    """
+    override = os.environ.get(env_var)
+    return override if override else default
 
 
 _TOOL_CANDIDATES = (
@@ -77,7 +90,8 @@ def discover_media_tools(
 
     ffmpeg_path = which("ffmpeg")
     if not ffmpeg_path:
-        fallback = "D:/software/ffmpeg-release-full/ffmpeg-8.1.1-full_build/bin/ffmpeg.exe"
+        fallback = _candidate_path("MUSE_MEDIA_FFMPEG_FALLBACK_PATH",
+                                   "D:/software/ffmpeg-release-full/ffmpeg-8.1.1-full_build/bin/ffmpeg.exe")
         if exists(fallback):
             ffmpeg_path = fallback
     ffprobe_path = which("ffprobe")
@@ -89,6 +103,7 @@ def discover_media_tools(
                                ("media_probe", "metadata_extract")))
 
     for tool_id, name, path, capabilities in _TOOL_CANDIDATES:
+        path = _candidate_path(f"MUSE_MEDIA_TOOL_PATH_{tool_id.upper()}", path)
         if exists(path):
             tools.append(MediaTool(tool_id, name, path, capabilities))
 
@@ -150,7 +165,8 @@ def plan_media_task(task: str, inventory: MediaInventory) -> dict[str, object]:
     tool_id, guidance = _TASK_ROUTES[task]
     available = {tool.tool_id for tool in inventory.tools}
     if task == "speech_synthesis" and tool_id == "piper_tts" and tool_id in available:
-        model = Path("D:/Tools/MuseTTS/Piper/models/zh/zh_CN-chaowen-medium.onnx")
+        model = Path(_candidate_path("MUSE_MEDIA_PIPER_MODEL_PATH",
+                                     "D:/Tools/MuseTTS/Piper/models/zh/zh_CN-chaowen-medium.onnx"))
         if not model.is_file() or not Path(f"{model}.json").is_file():
             return {
                 "task": task, "status": "partial", "primary_tool": tool_id,

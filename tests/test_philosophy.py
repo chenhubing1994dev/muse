@@ -17,7 +17,8 @@ class PhilosophyStoreTests(unittest.TestCase):
     self.assertEqual(store.summary()["experiences"],1)
     self.assertEqual(store.summary()["principles"],12)
 
- def test_experiment_updates_confidence_only_after_outcome(self):
+
+ def test_single_experiment_result_is_pending_evidence_not_a_confidence_update(self):
   with tempfile.TemporaryDirectory() as d:
    with PhilosophyStore(Path(d)/"p.sqlite3") as store:
     before=next(p for p in store.list_principles() if p["principle_key"]=="reversible_progress")
@@ -25,7 +26,8 @@ class PhilosophyStoreTests(unittest.TestCase):
     self.assertEqual(store.get_experiment(exp["id"])["outcome"],"planned")
     store.complete_experiment(exp["id"],outcome="supported",result="fixture test passed")
     after=next(p for p in store.list_principles() if p["principle_key"]=="reversible_progress")
-    self.assertGreater(after["confidence"],before["confidence"])
+
+    self.assertEqual(after["confidence"],before["confidence"])
     with self.assertRaises(ValueError): store.complete_experiment(exp["id"],outcome="supported",result="duplicate")
 
  def test_symbolic_inspiration_keeps_symbolic_status(self):

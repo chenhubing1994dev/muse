@@ -20,6 +20,12 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 
+def execute_sandboxed_media_job(**kwargs):
+    """Execute a local FFmpeg job through Muse's path/protocol/resource guard."""
+    from muse.ffmpeg_skill_sandbox import execute_ffmpeg_sandboxed
+    return execute_ffmpeg_sandboxed(**kwargs)
+
+
 def _run_video_encode(
     command: list[str], runner: Callable, timeout_seconds: int, *, encoder: str,
 ):

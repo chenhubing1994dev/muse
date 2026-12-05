@@ -3,10 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --configLoader native --host 127.0.0.1",
+    "dev": "vite --configLoader runner --host 127.0.0.1",
     "build": "vite build --configLoader native",
-    "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test"
+    "check": "svelte-check --tsconfig ./tsconfig.json --config ./svelte.config.js",    "test": "node --test"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.8.0",

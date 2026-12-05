@@ -470,10 +470,23 @@ class MuseRuntime:
         self._set_state("ruflo_swarm_id", result["swarmId"])
         return {"success": True, "swarm_id": result["swarmId"], "reused": False,
                 "rotated": bool(existing), "max_agents": max_agents}
+    @staticmethod
+    def _consume_dispatch_approval(queue: TaskQueue, task_id: str, *, approved: bool, approval_credential: str | None) -> dict[str, Any]:
+        """Shared fail-closed approval gate for both generic dispatch entry points."""
+        if not approved:
+            raise RuntimeBlocked("dispatch requires explicit human approval")
+        if not isinstance(approval_credential, str) or not approval_credential:
+            queue.record_event(task_id, "approval.credential_rejected", actor="task-queue", payload={"reason": "missing credential"})
+            raise RuntimeBlocked("a signed, Ticket-bound, one-time human approval credential is required")
+        try:
+            return queue.consume_approval_credential(task_id, approval_credential)
+        except PermissionError as exc:
+            raise RuntimeBlocked(f"dispatch approval credential rejected: {exc}") from exc
+
     @_ruflo_ticket_bound
     def dispatch_once(
         self, *, task_id: str | None = None, approved: bool = False,
-        worker_id: str = "muse-ruflo",
+        approval_credential: str | None = None, worker_id: str = "muse-ruflo",
     ) -> dict[str, Any]:
         if not approved:
             raise RuntimeBlocked("LLM execution can incur provider charges; explicit per-dispatch approval required")
@@ -500,15 +513,12 @@ class MuseRuntime:
                 raise RuntimeBlocked(
                     "plugin capability tickets require a registered sandbox Worker; generic dispatch is forbidden"
                 )
+            self._consume_dispatch_approval(queue, task_id, approved=approved, approval_credential=approval_credential)
             task = queue.claim_next(worker_id=worker_id, lease_seconds=300, task_id=task_id)
             if task is None:
                 return {"status": "idle", "message": "No queued task"}
             task_id = task["id"]
             try:
-                queue.record_event(
-                    task_id, "human.decision", actor="user",
-                    payload={"decision": "approved", "scope": "single_task_dispatch"},
-                )
                 swarm = self.initialize_swarm(approved=True)
                 payload = task.get("payload") or {}
                 goal = payload.get("goal") or task["title"]
@@ -913,10 +923,10 @@ class MuseRuntime:
     @_ruflo_ticket_bound
     def dispatch_commander_once(
         self, *, task_id: str | None = None, approved: bool = False,
-        worker_id: str = "muse-commander", max_workers: int = 4,
+        approval_credential: str | None = None, worker_id: str = "muse-commander", max_workers: int = 4,
         planner: CommanderPlanner | None = None,
     ) -> dict[str, Any]:
-        """Execute one explicitly approved ticket through Muse's validated Commander DAG."""
+        """Execute one credential-approved ticket through Muse's validated Commander DAG."""
         if not approved:
             raise RuntimeBlocked("Commander execution requires explicit per-ticket approval")
         from muse.commander_gate import check_global_gate
@@ -948,6 +958,7 @@ class MuseRuntime:
                 raise RuntimeBlocked(
                     "plugin capability tickets require a registered sandbox Worker; generic dispatch is forbidden"
                 )
+            self._consume_dispatch_approval(queue, task_id, approved=approved, approval_credential=approval_credential)
             task = queue.claim_next(worker_id=worker_id, lease_seconds=600, task_id=task_id)
             if task is None:
                 raise RuntimeBlocked("the selected ticket is blocked by dependencies or is no longer claimable")
@@ -984,10 +995,6 @@ class MuseRuntime:
                     payload={"count": len(prior_knowledge),
                              "node_ids": [item["id"] for item in prior_knowledge],
                              "node_types": [item["node_type"] for item in prior_knowledge]},
-                )
-                queue.record_event(
-                    task_id, "human.decision", actor="user",
-                    payload={"decision": "approved", "scope": "single_ticket_commander_dag"},
                 )
                 if planner is None:
                     model_settings = load_muse_model_config(self.workspace)
@@ -2026,10 +2033,27 @@ def main(argv: list[str] | None = None) -> int:
         elif args.action == "swarm-init":
             result = runtime.initialize_swarm(approved=args.approve, max_agents=args.max_agents)
         elif args.action == "dispatch-once":
-            result = runtime.dispatch_once(task_id=args.task_id, approved=args.approve, worker_id=args.worker_id)
+            credential = None
+            if args.approve:
+                with TaskQueue(runtime.database) as queue:
+                    credential = queue.issue_approval_credential(
+                        args.task_id, issuer="user:local-cli", source="muse-runtime-cli",
+                        confirmation="APPROVE",
+                    )
+            result = runtime.dispatch_once(
+                task_id=args.task_id, approved=args.approve, approval_credential=credential, worker_id=args.worker_id,
+            )
         elif args.action == "commander-once":
+            credential = None
+            if args.approve:
+                with TaskQueue(runtime.database) as queue:
+                    credential = queue.issue_approval_credential(
+                        args.task_id, issuer="user:local-cli", source="muse-runtime-cli",
+                        confirmation="APPROVE",
+                    )
             result = runtime.dispatch_commander_once(
-                task_id=args.task_id, approved=args.approve, max_workers=args.max_workers,
+                task_id=args.task_id, approved=args.approve, approval_credential=credential,
+                max_workers=args.max_workers,
             )
         else:
             result = runtime.desktop_snapshot(app=args.app, task_id=args.task_id)

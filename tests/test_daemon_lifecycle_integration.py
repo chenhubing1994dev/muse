@@ -18,6 +18,11 @@ from pathlib import Path
 
 import types
 
+# Launch the isolated child with a direct interpreter: on Windows a venv ``python.exe`` is
+# often a redirector/launcher, so ``Popen.pid`` would name the launcher rather than the
+# process that owns the runtime, defeating the PID identity checks below.
+_PYTHON = getattr(sys, "_base_executable", sys.executable)
+
 # Isolate lifecycle imports from the unrelated watchdog/agent-discovery branch.
 _watchdog_stub = types.ModuleType("muse.watchdog")
 _watchdog_stub.run_check = lambda *args, **kwargs: {"status": "stubbed-in-lifecycle-test"}
@@ -97,9 +102,10 @@ print(json.dumps(s.run_forever(poll_seconds=1)), flush=True)
             env["PYTHONPATH"] = str(project_root / "src")
             env["PYTHONUNBUFFERED"] = "1"
             child = subprocess.Popen(
-                [sys.executable, "-u", "-c", child_code, json.dumps(paths)],
+                [_PYTHON, "-u", "-c", child_code, json.dumps(paths)],
                 cwd=project_root, env=env, stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                encoding="utf-8", errors="replace",
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             controller = MuseDaemonController(
@@ -171,9 +177,10 @@ while True:
             env["PYTHONPATH"] = str(project_root / "src")
             env["PYTHONUNBUFFERED"] = "1"
             child = subprocess.Popen(
-                [sys.executable, "-u", "-c", child_code, str(state_db)],
+                [_PYTHON, "-u", "-c", child_code, str(state_db)],
                 cwd=project_root, env=env, stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                encoding="utf-8", errors="replace",
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             controller = MuseDaemonController(
@@ -216,6 +223,45 @@ while True:
                     except subprocess.TimeoutExpired:
                         child.kill()
                         child.wait(timeout=3)
+
+    def test_all_test_files_specify_explicit_subprocess_encoding_and_errors(self) -> None:
+        import ast
+        import warnings
+
+        tests_dir = Path(__file__).resolve().parent
+        repo_root = tests_dir.parent
+        violations = []
+        for path in sorted(tests_dir.rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", DeprecationWarning)
+                warnings.simplefilter("ignore", SyntaxWarning)
+                tree = ast.parse(path.read_bytes(), filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                fn = ast.unparse(node.func)
+                if fn not in {
+                    "subprocess.run", "subprocess.Popen", "subprocess.check_output",
+                    "run", "Popen", "check_output",
+                }:
+                    continue
+                kw = {item.arg: ast.unparse(item.value) for item in node.keywords if item.arg}
+                if not (
+                    "subprocess" in fn
+                    or any(k in kw for k in ("capture_output", "stdout", "stderr", "stdin", "text", "universal_newlines"))
+                ):
+                    continue
+                txt = kw.get("text") or kw.get("universal_newlines")
+                enc = kw.get("encoding")
+                errs = kw.get("errors")
+                if (txt == "True" or enc is not None) and (enc is None or errs is None):
+                    violations.append(
+                        f"{path.relative_to(repo_root)}:{node.lineno} ({fn}: text={txt}, encoding={enc}, errors={errs})"
+                    )
+        self.assertEqual(violations, [])
+
 
 if __name__ == "__main__":
     unittest.main()

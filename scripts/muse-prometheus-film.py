@@ -133,7 +133,10 @@ def sha256(path: Path) -> str:
 
 
 def run(command: list[str], cwd: Path, timeout: int = 1800) -> subprocess.CompletedProcess:
-    result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
+    result = subprocess.run(
+        command, cwd=cwd, capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=timeout, check=False,
+    )
     if result.returncode:
         detail = (result.stderr or result.stdout or "unknown process error")[-4000:]
         raise RuntimeError(f"command failed ({result.returncode}): {detail}")

@@ -49,6 +49,7 @@ APPROVER_SCOPE = "local_single_user_session"
 MAX_BODY_BYTES = 16 * 1024
 _TASK_ID = r"[0-9a-f]{32}"
 _REQUEST_ID = re.compile(r"[0-9a-f]{32}")
+_CLAIM_ROUTE_ID = r"[A-Za-z0-9_-]{1,128}"
 _TASK_STATUSES = frozenset({"queued", "running", "waiting_approval", "succeeded", "failed", "cancelled"})
 # Ticket kinds that must be decided through their own dedicated, stricter endpoint.
 _DEDICATED_GATES = {
@@ -121,6 +122,20 @@ def _only(payload: dict[str, Any], allowed: set[str]) -> None:
 def _confirm(payload: dict[str, Any], phrase: str) -> None:
     if payload.get("confirmation") != phrase:
         raise PermissionError(f"explicit {phrase} confirmation is required")
+
+
+def _claim_id(payload: dict[str, Any]) -> str:
+    """Validate a claim_id against the SAME shape the router accepts at
+    ``/api/v1/control/knowledge/claims/<id>/tested-by`` (``_CLAIM_ROUTE_ID``).
+    Previously ``xuanshu_dispatch`` and ``_creation_feedback`` instead validated with the
+    generic ``_text(payload, "claim_id", 128)`` (any 1-128 character non-empty string),
+    a strictly wider acceptance than the router's own pattern -- harmless today only because
+    every lookup is parameterized SQL, but an audit-surface inconsistency worth closing now
+    that it is being fixed, per the same shape used everywhere else a claim id is accepted."""
+    value = _text(payload, "claim_id", 128)
+    if not re.fullmatch(_CLAIM_ROUTE_ID, value):
+        raise ValueError("claim_id must match " + _CLAIM_ROUTE_ID)
+    return value
 
 
 def _public_task(task: dict[str, Any]) -> dict[str, Any]:
@@ -377,8 +392,10 @@ def decide_ticket(ctx: ControlContext, task_id: str, payload: dict[str, Any]) ->
             updated = queue.approve(task_id, approved_by=APPROVER)
         else:
             updated = queue.cancel(task_id, cancelled_by=APPROVER, reason=reason or "rejected in Muse OS approval center")
-            queue.record_event(task_id, "human.decision", actor=APPROVER,
-                               payload={"decision": "rejected", "reason": reason[:300]})
+            queue.record_human_decision(
+                task_id, decision="rejected", actor=MEMORY_APPROVER,
+                confirmation="REJECT", source="control-center-api",
+            )
     return {"task": _public_task(updated), "decision": decision, "approver_scope": APPROVER_SCOPE,
             "execution": "not_started"}
 
@@ -655,7 +672,7 @@ def xuanshu_hypotheses(ctx: ControlContext, payload: dict[str, Any]) -> tuple[in
 def xuanshu_dispatch(ctx: ControlContext, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     from muse.metaphysics_label import METAPHYSICS_DISPLAY_LABEL
     _only(payload, {"claim_id", "target", "request_id", "confirmation"})
-    claim_id = _text(payload, "claim_id", 128)
+    claim_id = _claim_id(payload)
     target = payload.get("target")
     if target not in {"research", "video"}:
         raise ValueError("target must be research or video")
@@ -686,7 +703,6 @@ def xuanshu_dispatch(ctx: ControlContext, payload: dict[str, Any]) -> tuple[int,
 # ───────────────────────────── creator feedback → Research Wiki tested_by (B391-P2-10) ─────────────────────────────
 
 _VERDICTS = {"supports": "支持假设", "refutes": "反驳假设", "inconclusive": "无法判断"}
-_CLAIM_ROUTE_ID = r"[A-Za-z0-9_-]{1,128}"
 TESTED_BY_POLICY = ("实测反馈只追加 tested_by 回链与反馈记录；不会自动改写 claim 状态，也不会改写玄学推演本体结论。"
                     "单条创作者反馈不是独立证据，状态变更仍需带证据的人工审查。")
 
@@ -802,7 +818,7 @@ def _creation_feedback(ctx: ControlContext, payload: dict[str, Any]) -> tuple[in
         raise ValueError("version must be a 20-character lowercase hex product version ID")
     if not isinstance(request_id, str) or not _REQUEST_ID.fullmatch(request_id):
         raise ValueError("request_id must be a 32-character lowercase hex string")
-    claim_id = _text(payload, "claim_id", 128)
+    claim_id = _claim_id(payload)
     verdict = payload.get("verdict")
     if verdict not in _VERDICTS:
         raise ValueError("verdict must be supports, refutes or inconclusive")

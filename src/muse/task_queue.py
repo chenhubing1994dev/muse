@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
+import os
 import re
+import secrets
 import sqlite3
 import statistics
 import time
@@ -21,81 +26,102 @@ class TaskQueue:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self._connection = sqlite3.connect(self.database, timeout=10)
-        self._connection.row_factory = sqlite3.Row
-        self._connection.execute("PRAGMA busy_timeout=10000")
         try:
+            self._connection.row_factory = sqlite3.Row
+            self._human_decision_capability = object()
+            self._connection.execute("PRAGMA busy_timeout=10000")
             self._enable_wal_mode()
-        except Exception:
+            self._connection.execute("BEGIN IMMEDIATE")
+            self._connection.execute(
+                """CREATE TABLE IF NOT EXISTS tasks (
+                    id TEXT PRIMARY KEY,
+                    idempotency_key TEXT UNIQUE,
+                    title TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN
+                        ('queued', 'running', 'waiting_approval', 'succeeded', 'failed', 'cancelled')),
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    lease_owner TEXT,
+                    lease_expires_at TEXT,
+                    heartbeat_at TEXT,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    priority INTEGER NOT NULL DEFAULT 50,
+                    estimated_seconds INTEGER NOT NULL DEFAULT 900,
+                    workload_class TEXT NOT NULL DEFAULT 'general',
+                    recovery_policy TEXT NOT NULL DEFAULT 'retry',
+                    depends_on_json TEXT NOT NULL DEFAULT '[]'
+                )"""
+            )
+            # Backward-compatible migration for databases created by earlier Muse versions.
+            columns = {
+                row["name"] for row in self._connection.execute("PRAGMA table_info(tasks)")
+            }
+            for name, declaration in (
+                ("idempotency_key", "TEXT"),
+                ("lease_owner", "TEXT"),
+                ("lease_expires_at", "TEXT"),
+                ("heartbeat_at", "TEXT"),
+                ("attempts", "INTEGER NOT NULL DEFAULT 0"),
+                ("priority", "INTEGER NOT NULL DEFAULT 50"),
+                ("estimated_seconds", "INTEGER NOT NULL DEFAULT 900"),
+                ("workload_class", "TEXT NOT NULL DEFAULT 'general'"),
+                ("recovery_policy", "TEXT NOT NULL DEFAULT 'retry'"),
+                ("depends_on_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ):
+                if name not in columns:
+                    self._add_column_idempotent("tasks", name, declaration)
+            self._connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_idempotency_key "
+                "ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL"
+            )
+            if "recovery_policy" not in columns:
+                legacy_media = self._connection.execute(
+                    "SELECT id, payload_json FROM tasks"
+                ).fetchall()
+                for row in legacy_media:
+                    try:
+                        payload = json.loads(row["payload_json"])
+                    except (TypeError, ValueError):
+                        continue
+                    if isinstance(payload, dict) and payload.get("kind") == "ffmpeg_transcode":
+                        self._connection.execute(
+                            "UPDATE tasks SET recovery_policy = 'manual' WHERE id = ?",
+                            (row["id"],),
+                        )
+            self._connection.execute("""CREATE TABLE IF NOT EXISTS task_events (
+                event_id TEXT PRIMARY KEY, task_id TEXT NOT NULL, event_type TEXT NOT NULL,
+                actor TEXT NOT NULL, payload_json TEXT NOT NULL, created_at TEXT NOT NULL,
+                previous_hash TEXT NOT NULL DEFAULT '', event_hash TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+            )""")
+            self._connection.execute("CREATE INDEX IF NOT EXISTS idx_task_events_task_time ON task_events(task_id, created_at, event_id)")
+            # Additive index for runtime_estimate_seconds(), which runs on every enqueue without an explicit
+            # estimate: filter by event_type and read newest-first without a full scan + sort.
+            self._connection.execute("CREATE INDEX IF NOT EXISTS idx_task_events_type_time ON task_events(event_type, created_at)")
+            event_columns = {row["name"] for row in self._connection.execute("PRAGMA table_info(task_events)")}
+            if "previous_hash" not in event_columns:
+                self._add_column_idempotent("task_events", "previous_hash", "TEXT NOT NULL DEFAULT ''")
+            if "event_hash" not in event_columns:
+                self._add_column_idempotent("task_events", "event_hash", "TEXT NOT NULL DEFAULT ''")
+            self._connection.execute("""CREATE TABLE IF NOT EXISTS approval_credentials (
+                nonce_hash TEXT PRIMARY KEY, ticket_id TEXT NOT NULL, issuer TEXT NOT NULL,
+                source TEXT NOT NULL, issued_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+                signature TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('issued','consumed','expired')),
+                consumed_at TEXT, FOREIGN KEY(ticket_id) REFERENCES tasks(id) ON DELETE CASCADE
+            )""")
+            self._migrate_event_hash_chain()
+            self._connection.commit()
+        except BaseException:
             self._connection.close()
             raise
-        self._connection.execute(
-            """CREATE TABLE IF NOT EXISTS tasks (
-                id TEXT PRIMARY KEY,
-                idempotency_key TEXT UNIQUE,
-                title TEXT NOT NULL,
-                payload_json TEXT NOT NULL,
-                status TEXT NOT NULL CHECK(status IN
-                    ('queued', 'running', 'waiting_approval', 'succeeded', 'failed', 'cancelled')),
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                lease_owner TEXT,
-                lease_expires_at TEXT,
-                heartbeat_at TEXT,
-                attempts INTEGER NOT NULL DEFAULT 0,
-                priority INTEGER NOT NULL DEFAULT 50,
-                estimated_seconds INTEGER NOT NULL DEFAULT 900,
-                workload_class TEXT NOT NULL DEFAULT 'general',
-                recovery_policy TEXT NOT NULL DEFAULT 'retry',
-                depends_on_json TEXT NOT NULL DEFAULT '[]'
-            )"""
-        )
-        # Backward-compatible migration for databases created by earlier Muse versions.
-        columns = {
-            row["name"] for row in self._connection.execute("PRAGMA table_info(tasks)")
-        }
-        for name, declaration in (
-            ("idempotency_key", "TEXT"),
-            ("lease_owner", "TEXT"),
-            ("lease_expires_at", "TEXT"),
-            ("heartbeat_at", "TEXT"),
-            ("attempts", "INTEGER NOT NULL DEFAULT 0"),
-            ("priority", "INTEGER NOT NULL DEFAULT 50"),
-            ("estimated_seconds", "INTEGER NOT NULL DEFAULT 900"),
-            ("workload_class", "TEXT NOT NULL DEFAULT 'general'"),
-            ("recovery_policy", "TEXT NOT NULL DEFAULT 'retry'"),
-            ("depends_on_json", "TEXT NOT NULL DEFAULT '[]'"),
-        ):
-            if name not in columns:
-                self._connection.execute(f"ALTER TABLE tasks ADD COLUMN {name} {declaration}")
-        self._connection.execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_idempotency_key "
-            "ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL"
-        )
-        if "recovery_policy" not in columns:
-            legacy_media = self._connection.execute(
-                "SELECT id, payload_json FROM tasks"
-            ).fetchall()
-            for row in legacy_media:
-                try:
-                    payload = json.loads(row["payload_json"])
-                except (TypeError, ValueError):
-                    continue
-                if isinstance(payload, dict) and payload.get("kind") == "ffmpeg_transcode":
-                    self._connection.execute(
-                        "UPDATE tasks SET recovery_policy = 'manual' WHERE id = ?",
-                        (row["id"],),
-                    )
-        self._connection.commit()
-        self._connection.execute("""CREATE TABLE IF NOT EXISTS task_events (
-            event_id TEXT PRIMARY KEY, task_id TEXT NOT NULL, event_type TEXT NOT NULL,
-            actor TEXT NOT NULL, payload_json TEXT NOT NULL, created_at TEXT NOT NULL,
-            FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
-        )""")
-        self._connection.execute("CREATE INDEX IF NOT EXISTS idx_task_events_task_time ON task_events(task_id, created_at, event_id)")
-        # Additive index for runtime_estimate_seconds(), which runs on every enqueue without an explicit
-        # estimate: filter by event_type and read newest-first without a full scan + sort.
-        self._connection.execute("CREATE INDEX IF NOT EXISTS idx_task_events_type_time ON task_events(event_type, created_at)")
-        self._connection.commit()
+
+    def _add_column_idempotent(self, table: str, column: str, declaration: str) -> None:
+        try:
+            self._connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
+        except sqlite3.OperationalError as exc:
+            if "duplicate column name" not in str(exc).casefold():
+                raise
 
     def _enable_wal_mode(self) -> None:
         """Enable WAL once, tolerating another concurrent opener doing the same."""
@@ -263,10 +289,46 @@ class TaskQueue:
         assert task is not None
         return task
 
+    @staticmethod
+    def _canonical_event_hash(event: dict[str, Any]) -> str:
+        encoded = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+    def _migrate_event_hash_chain(self) -> None:
+        """Backfill legacy events in insertion order; future appends are chained transactionally."""
+        pending = self._connection.execute(
+            "SELECT 1 FROM task_events WHERE event_hash='' OR previous_hash='' LIMIT 1"
+        ).fetchone()
+        if pending is None:
+            return
+        heads: dict[str, str] = {}
+        rows = self._connection.execute("SELECT rowid, * FROM task_events ORDER BY rowid").fetchall()
+        for row in rows:
+            previous = heads.get(row["task_id"], "0" * 64)
+            stored_hash = row["event_hash"] if "event_hash" in row.keys() else ""
+            if stored_hash:
+                heads[row["task_id"]] = stored_hash
+                continue
+            event = {
+                "event_id": row["event_id"], "task_id": row["task_id"],
+                "event_type": row["event_type"], "actor": row["actor"],
+                "payload_json": row["payload_json"], "created_at": row["created_at"],
+                "previous_hash": previous,
+            }
+            digest = self._canonical_event_hash(event)
+            self._connection.execute(
+                "UPDATE task_events SET previous_hash=?, event_hash=? WHERE event_id=?",
+                (previous, digest, row["event_id"]),
+            )
+            heads[row["task_id"]] = digest
+
     def _record_event(
-        self, task_id: str, event_type: str, actor: str, payload: Any = None, *, created_at: str | None = None,
+        self, task_id: str, event_type: str, actor: str, payload: Any = None, *,
+        created_at: str | None = None, _human_decision_capability: object | None = None,
     ) -> None:
-        """Append a bounded lifecycle event inside the caller's transaction."""
+        """Append a bounded lifecycle event and its per-Ticket SHA-256 chain link."""
+        if isinstance(event_type, str) and event_type.strip() == "human.decision" and _human_decision_capability is not self._human_decision_capability:
+            raise PermissionError("human.decision events must use the independent human approval entry")
         if not isinstance(event_type, str) or not event_type.strip() or len(event_type) > 80:
             raise ValueError("event_type must be non-empty text of at most 80 characters")
         if not isinstance(actor, str) or not actor.strip() or len(actor) > 120:
@@ -274,18 +336,279 @@ class TaskQueue:
         encoded = json.dumps(payload if payload is not None else {}, ensure_ascii=False, allow_nan=False)
         if len(encoded.encode("utf-8")) > 16384:
             raise ValueError("task event payload exceeds 16 KiB")
+        prior = self._connection.execute(
+            "SELECT event_hash FROM task_events WHERE task_id=? ORDER BY rowid DESC LIMIT 1", (task_id,)
+        ).fetchone()
+        previous_hash = prior["event_hash"] if prior and prior["event_hash"] else "0" * 64
+        event = {
+            "event_id": uuid.uuid4().hex, "task_id": task_id, "event_type": event_type.strip(),
+            "actor": actor.strip(), "payload_json": encoded, "created_at": created_at or self._now(),
+            "previous_hash": previous_hash,
+        }
+        event_hash = self._canonical_event_hash(event)
         self._connection.execute(
-            "INSERT INTO task_events VALUES (?, ?, ?, ?, ?, ?)",
-            (uuid.uuid4().hex, task_id, event_type.strip(), actor.strip(), encoded, created_at or self._now()),
+            "INSERT INTO task_events (event_id,task_id,event_type,actor,payload_json,created_at,previous_hash,event_hash) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (event["event_id"], task_id, event["event_type"], event["actor"], encoded,
+             event["created_at"], previous_hash, event_hash),
         )
 
-    def record_event(self, task_id: str, event_type: str, *, actor: str, payload: Any = None) -> dict[str, Any]:
-        """Persist an Assignment, Mandate, Report, or human-decision event.
+    def _record_human_decision_event(
+        self, task_id: str, actor: str, payload: dict[str, Any], *, created_at: str | None = None,
+    ) -> None:
+        self._record_event(
+            task_id, "human.decision", actor, payload, created_at=created_at,
+            _human_decision_capability=self._human_decision_capability,
+        )
 
-        Contextual-inquiry attachment is a reserved security transition. It must
-        be written only by its future lease-fenced TaskQueue operation, never
-        through this generic event API.
+    def _approval_signing_key(self) -> bytes:
+        """Load or atomically create a local HMAC key scoped to this TaskQueue database."""
+        key_path = self.database.with_name(self.database.name + ".approval.key")
+        if str(self.database) == ":memory:":
+            if not hasattr(self, "_memory_approval_key"):
+                self._memory_approval_key = secrets.token_bytes(32)
+            return self._memory_approval_key
+        key_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            descriptor = os.open(str(key_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            key = b""
+            for _ in range(20):
+                try:
+                    key = key_path.read_bytes()
+                except FileNotFoundError:
+                    key = b""
+                if len(key) == 32:
+                    break
+                time.sleep(0.01)
+        else:
+            key = secrets.token_bytes(32)
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(key)
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.chmod(key_path, 0o600)
+            except OSError:
+                pass
+        if len(key) != 32:
+            raise RuntimeError("local approval signing key is malformed; dispatch is blocked")
+        return key
+
+    @staticmethod
+    def _approval_claims_bytes(claims: dict[str, Any]) -> bytes:
+        return json.dumps(claims, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+    def issue_approval_credential(
+        self, task_id: str, *, issuer: str, source: str, confirmation: str, ttl_seconds: int = 300,
+        payload_hash: str | None = None,
+    ) -> str:
+        """Independent human approval entry: persist the decision and mint a short-lived Ticket token."""
+        if confirmation != "APPROVE":
+            raise PermissionError("explicit APPROVE confirmation is required to issue a dispatch credential")
+        if not isinstance(issuer, str):
+            raise PermissionError("approval issuer must be an explicit human identity")
+        issuer = issuer.strip()
+        issuer_kind, separator, issuer_identity = issuer.partition(":")
+        if issuer_kind not in {"user", "human"} or not separator or not issuer_identity.strip() or len(issuer) > 120:
+            raise PermissionError("approval issuer must be an explicit human identity")
+        if not isinstance(source, str) or not source.strip() or len(source) > 120:
+            raise ValueError("approval source must be non-empty text of at most 120 characters")
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= 900:
+            raise ValueError("approval credential TTL must be between 1 and 900 seconds")
+        if payload_hash is not None and (not isinstance(payload_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", payload_hash)):
+            raise ValueError("payload_hash must be a SHA-256 hex digest")
+        key = self._approval_signing_key()
+        now_dt = self._now_datetime()
+        issued_at = now_dt.isoformat()
+        expires_at = (now_dt + timedelta(seconds=ttl_seconds)).isoformat()
+        claims = {
+            "schema_version": 1, "ticket_id": task_id, "issuer": issuer.strip(),
+            "source": source.strip(), "issued_at": issued_at, "expires_at": expires_at,
+            "nonce": secrets.token_urlsafe(24),
+        }
+        signature = hmac.new(key, self._approval_claims_bytes(claims), hashlib.sha256).hexdigest()
+        token = base64.urlsafe_b64encode(self._approval_claims_bytes(claims)).decode("ascii").rstrip("=") + "." + signature
+        nonce_hash = hashlib.sha256(claims["nonce"].encode("utf-8")).hexdigest()
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            ticket = self.get(task_id)
+            if ticket is None or ticket["status"] not in {"queued", "waiting_approval"}:
+                raise PermissionError("approval credential requires an existing queued or waiting-approval Ticket")
+            payload = ticket.get("payload") or {}
+            if not isinstance(payload, dict):
+                raise PermissionError("approval credential Ticket payload is invalid")
+            if ticket["status"] == "waiting_approval":
+                payload["_approval"] = {"approved_by": issuer.strip(), "approved_at": issued_at}
+                self._connection.execute(
+                    "UPDATE tasks SET payload_json=?,status='queued',updated_at=? WHERE id=? AND status='waiting_approval'",
+                    (json.dumps(payload, ensure_ascii=False), issued_at, task_id),
+                )
+            # A retry after a pre-dispatch block invalidates any older unconsumed token.
+            self._connection.execute(
+                "UPDATE approval_credentials SET status='expired' WHERE ticket_id=? AND status='issued'",
+                (task_id,),
+            )
+            self._connection.execute(
+                "INSERT INTO approval_credentials (nonce_hash,ticket_id,issuer,source,issued_at,expires_at,signature,status) "
+                "VALUES (?,?,?,?,?,?,?,'issued')",
+                (nonce_hash, task_id, issuer.strip(), source.strip(), issued_at, expires_at, signature),
+            )
+            decision_payload = {
+                "decision": "approved", "scope": "single_task_dispatch", "source": source.strip(),
+                "credential_nonce_sha256": nonce_hash,
+            }
+            if payload_hash is not None:
+                decision_payload["payload_hash"] = payload_hash
+            self._record_human_decision_event(task_id, issuer.strip(), decision_payload, created_at=issued_at)
+            self._record_event(task_id, "approval.credential_issued", "task-queue", {
+                "issuer": issuer.strip(), "source": source.strip(), "expires_at": expires_at,
+                "credential_nonce_sha256": nonce_hash,
+            }, created_at=issued_at)
+            self._connection.commit()
+        except Exception:
+            self._connection.rollback()
+            raise
+        return token
+
+    def consume_approval_credential(
+        self, task_id: str, credential: str, *, expected_payload_hash: str | None = None,
+    ) -> dict[str, Any]:
+        """Verify and atomically consume one signed credential for exactly one Ticket.
+
+        When expected_payload_hash is supplied, the latest persisted human approval
+        must still be approved and must bind that exact payload digest. A later
+        rejection revokes an otherwise unconsumed credential.
         """
+        if expected_payload_hash is not None and (
+            not isinstance(expected_payload_hash, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", expected_payload_hash)
+        ):
+            raise ValueError("expected_payload_hash must be a SHA-256 hex digest")
+        reason = "invalid credential"
+        claims: dict[str, Any] | None = None
+        signature = ""
+        try:
+            if not isinstance(credential, str) or len(credential) > 4096 or credential.count(".") != 1:
+                raise ValueError("malformed token")
+            encoded, signature = credential.split(".", 1)
+            raw = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+            claims = json.loads(raw.decode("utf-8"))
+            if not isinstance(claims, dict) or set(claims) != {
+                "schema_version", "ticket_id", "issuer", "source", "issued_at", "expires_at", "nonce"
+            }:
+                raise ValueError("invalid claims")
+            expected = hmac.new(self._approval_signing_key(), self._approval_claims_bytes(claims), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(signature, expected):
+                reason = "invalid signature"
+            elif claims.get("ticket_id") != task_id:
+                reason = "ticket mismatch"
+            else:
+                expiry = datetime.fromisoformat(str(claims["expires_at"]).replace("Z", "+00:00"))
+                if expiry.tzinfo is None or expiry <= self._now_datetime():
+                    reason = "expired credential"
+                elif type(claims.get("schema_version")) is not int or claims["schema_version"] != 1 or not all(
+                    isinstance(claims.get(field), str) and claims[field]
+                    for field in ("issuer", "source", "issued_at", "expires_at", "nonce")
+                ):
+                    reason = "invalid claims"
+                else:
+                    reason = ""
+        except (ValueError, TypeError, UnicodeError, json.JSONDecodeError, base64.binascii.Error):
+            reason = "invalid credential"
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            if self.get(task_id) is None:
+                raise KeyError(task_id)
+            if reason:
+                if reason == "expired credential" and claims is not None:
+                    expired_nonce_hash = hashlib.sha256(str(claims.get("nonce", "")).encode("utf-8")).hexdigest()
+                    self._connection.execute(
+                        "UPDATE approval_credentials SET status='expired' "
+                        "WHERE nonce_hash=? AND status='issued'", (expired_nonce_hash,),
+                    )
+                self._record_event(task_id, "approval.credential_rejected", "task-queue", {"reason": reason})
+                self._connection.commit()
+                raise PermissionError(reason)
+            nonce_hash = hashlib.sha256(claims["nonce"].encode("utf-8")).hexdigest()
+            stored = self._connection.execute(
+                "SELECT * FROM approval_credentials WHERE nonce_hash=?", (nonce_hash,)
+            ).fetchone()
+            if (stored is None or stored["ticket_id"] != task_id or stored["signature"] != signature
+                    or stored["issuer"] != claims["issuer"] or stored["source"] != claims["source"]):
+                reason = "unknown or mismatched credential"
+            elif stored["status"] != "issued":
+                reason = "credential already consumed (replay or revoked)"
+            else:
+                decision_row = self._connection.execute(
+                    "SELECT payload_json FROM task_events WHERE task_id=? AND event_type='human.decision' "
+                    "ORDER BY rowid DESC LIMIT 1", (task_id,),
+                ).fetchone()
+                decision_payload: Any = None
+                if decision_row is not None:
+                    try:
+                        decision_payload = json.loads(decision_row["payload_json"])
+                    except (TypeError, ValueError, json.JSONDecodeError):
+                        decision_payload = None
+                if not isinstance(decision_payload, dict) or decision_payload.get("decision") != "approved":
+                    reason = "approval revoked or latest human decision is not approved"
+                elif (
+                    expected_payload_hash is not None
+                    and decision_payload.get("payload_hash") != expected_payload_hash
+                ):
+                    reason = "approval payload hash mismatch"
+                if reason:
+                    self._connection.execute(
+                        "UPDATE approval_credentials SET status='expired' "
+                        "WHERE nonce_hash=? AND status='issued'", (nonce_hash,),
+                    )
+                else:
+                    consumed_at = self._now()
+                    cursor = self._connection.execute(
+                        "UPDATE approval_credentials SET status='consumed',consumed_at=? "
+                        "WHERE nonce_hash=? AND status='issued'", (consumed_at, nonce_hash),
+                    )
+                    if cursor.rowcount != 1:
+                        reason = "credential already consumed (replay)"
+                    else:
+                        self._record_event(task_id, "approval.credential_consumed", "task-queue", {
+                            "issuer": claims["issuer"], "source": claims["source"],
+                            "credential_nonce_sha256": nonce_hash,
+                        }, created_at=consumed_at)
+            if reason:
+                self._record_event(task_id, "approval.credential_rejected", "task-queue", {"reason": reason})
+            self._connection.commit()
+        except PermissionError:
+            if self._connection.in_transaction:
+                self._connection.rollback()
+            raise
+        except Exception:
+            self._connection.rollback()
+            raise
+        if reason:
+            raise PermissionError(reason)
+        return claims
+    def verify_event_chain(self, task_id: str) -> dict[str, Any]:
+        """Verify the per-Ticket append-only event hash chain in insertion order."""
+        rows = self._connection.execute(
+            "SELECT event_id,task_id,event_type,actor,payload_json,created_at,previous_hash,event_hash "
+            "FROM task_events WHERE task_id=? ORDER BY rowid", (task_id,)
+        ).fetchall()
+        previous = "0" * 64
+        for index, row in enumerate(rows):
+            if row["previous_hash"] != previous:
+                return {"valid": False, "reason": "previous_hash_mismatch", "event_id": row["event_id"], "checked": index}
+            event = {key: row[key] for key in (
+                "event_id", "task_id", "event_type", "actor", "payload_json", "created_at", "previous_hash"
+            )}
+            actual = self._canonical_event_hash(event)
+            if not hmac.compare_digest(str(row["event_hash"]), actual):
+                return {"valid": False, "reason": "event_hash_mismatch", "event_id": row["event_id"], "checked": index}
+            previous = actual
+        return {"valid": True, "reason": None, "checked": len(rows), "head_hash": previous}
+
+    def record_event(self, task_id: str, event_type: str, *, actor: str, payload: Any = None) -> dict[str, Any]:
+        """Persist a non-human lifecycle event; human decisions have a dedicated entry point."""
         if isinstance(event_type, str) and event_type in {
             "contextual_inquiry.context_attached",
             "contextual_inquiry.review_only_authorized",
@@ -293,10 +616,47 @@ class TaskQueue:
             raise PermissionError(
                 "contextual-inquiry security audit events require a trusted queue transition via the dedicated queue transition API"
             )
+        if isinstance(event_type, str) and event_type.strip() == "human.decision":
+            raise PermissionError("human.decision events must be created through the independent human approval entry")
         if self.get(task_id) is None:
             raise KeyError(task_id)
         self._record_event(task_id, event_type, actor, payload)
         self._connection.commit()
+        return self.events(task_id)[-1]
+
+    def record_human_decision(
+        self, task_id: str, *, decision: str, actor: str, confirmation: str, source: str,
+        payload_hash: str | None = None,
+    ) -> dict[str, Any]:
+        """Independent human decision entry; generic record_event cannot mint human decisions."""
+        if confirmation not in {"APPROVE", "REJECT"}:
+            raise PermissionError("explicit APPROVE or REJECT confirmation is required")
+        if not isinstance(actor, str):
+            raise PermissionError("human decision requires an explicit human identity")
+        actor = actor.strip()
+        actor_kind, separator, actor_identity = actor.partition(":")
+        if actor_kind not in {"user", "human"} or not separator or not actor_identity.strip():
+            raise PermissionError("human decision requires an explicit human identity")
+        if decision not in {"approved", "rejected"}:
+            raise ValueError("decision must be approved or rejected")
+        if (decision == "approved") != (confirmation == "APPROVE"):
+            raise PermissionError("decision does not match explicit confirmation")
+        if not isinstance(source, str) or not source.strip() or len(source) > 120:
+            raise ValueError("decision source must be non-empty text")
+        if payload_hash is not None and (not isinstance(payload_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", payload_hash)):
+            raise ValueError("payload_hash must be a SHA-256 hex digest")
+        if self.get(task_id) is None:
+            raise KeyError(task_id)
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            decision_payload = {"decision": decision, "source": source.strip()}
+            if payload_hash is not None:
+                decision_payload["payload_hash"] = payload_hash
+            self._record_human_decision_event(task_id, actor, decision_payload)
+            self._connection.commit()
+        except Exception:
+            self._connection.rollback()
+            raise
         return self.events(task_id)[-1]
 
     def workflow_revision(self, task_id: str) -> int:
@@ -907,12 +1267,14 @@ class TaskQueue:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
             raise ValueError("limit must be between 1 and 500")
         rows = self._connection.execute(
-            "SELECT event_id, task_id, event_type, actor, payload_json, created_at FROM task_events WHERE task_id=? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            "SELECT event_id, task_id, event_type, actor, payload_json, created_at, previous_hash, event_hash "
+            "FROM task_events WHERE task_id=? ORDER BY created_at DESC, rowid DESC LIMIT ?",
             (task_id, limit),
         ).fetchall()
         return [{"event_id": row["event_id"], "task_id": row["task_id"],
                  "event_type": row["event_type"], "actor": row["actor"],
-                 "payload": json.loads(row["payload_json"]), "created_at": row["created_at"]}
+                 "payload": json.loads(row["payload_json"]), "created_at": row["created_at"],
+                 "previous_hash": row["previous_hash"], "event_hash": row["event_hash"]}
                 for row in reversed(rows)]
 
     def queued_work_items(self) -> list[dict[str, Any]]:
@@ -1435,10 +1797,16 @@ class TaskQueue:
         assert task is not None
         return task
 
-    def approve(self, task_id: str, *, approved_by: str) -> dict[str, Any]:
-        """Approve a paused task and return it to the queue for a fresh claim."""
-        if not approved_by.strip():
+    def approve(
+        self, task_id: str, *, approved_by: str, payload_hash: str | None = None,
+    ) -> dict[str, Any]:
+        """Approve a paused task and optionally bind the human decision to an artifact SHA-256."""
+        if not isinstance(approved_by, str) or not approved_by.strip():
             raise ValueError("approved_by must not be empty")
+        if payload_hash is not None and (
+            not isinstance(payload_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", payload_hash)
+        ):
+            raise ValueError("payload_hash must be a SHA-256 hex digest")
         self._connection.execute("BEGIN IMMEDIATE")
         try:
             row = self._connection.execute(
@@ -1494,9 +1862,11 @@ class TaskQueue:
             )
             if cursor.rowcount != 1:
                 raise ValueError("task is not waiting for approval")
-            self._record_event(
-                task_id, "human.decision", approved_by.strip(), {"decision": "approved"},
-                created_at=approved_at,
+            decision_payload = {"decision": "approved"}
+            if payload_hash is not None:
+                decision_payload["payload_hash"] = payload_hash
+            self._record_human_decision_event(
+                task_id, approved_by.strip(), decision_payload, created_at=approved_at,
             )
             self._connection.commit()
         except Exception:

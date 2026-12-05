@@ -126,6 +126,56 @@ def _load_video_brief_reference(workspace: str | Path, reference: Mapping[str, A
     return brief
 
 
+def _verify_background_music_reference(
+    reference: Any,
+) -> tuple[Path, dict[str, Any]] | None:
+    """Verify the exact local BGM file and attribution bound into the approved video brief."""
+    if reference is None:
+        return None
+    if not isinstance(reference, Mapping):
+        raise ValueError("background_music reference must be an object")
+    raw_path = reference.get("path")
+    if not isinstance(raw_path, str) or not raw_path.strip() or len(raw_path) > 1024:
+        raise ValueError("background_music path is missing or invalid")
+    candidate = Path(raw_path).expanduser()
+    if (not candidate.is_absolute()
+            or any(parent.is_symlink() for parent in (candidate, *candidate.parents))):
+        raise ValueError("background_music path must be absolute and must not traverse symlinks")
+    resolved = candidate.resolve(strict=True)
+    if (not resolved.is_file()
+            or resolved.suffix.casefold() not in {".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma", ".aiff", ".aif"}):
+        raise ValueError("background_music must reference a supported regular audio file")
+    size = resolved.stat().st_size
+    if size <= 0 or size > 8 * 1024 * 1024 * 1024:
+        raise ValueError("background_music file is empty or exceeds the 8 GiB input limit")
+    expected_sha256 = reference.get("sha256")
+    if (reference.get("name") != resolved.name or reference.get("bytes") != size
+            or not isinstance(expected_sha256, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256)):
+        raise ValueError("background_music file identity does not match the approved brief")
+    digest = hashlib.sha256()
+    with resolved.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != expected_sha256:
+        raise ValueError("background_music SHA-256 differs from the approved brief")
+    license_name = reference.get("license")
+    source_url = reference.get("source_url")
+    attribution = reference.get("attribution")
+    modifications = reference.get("modifications")
+    required_modifications = ["trimmed_to_video_duration", "faded_out", "sidechain_ducked_under_narration"]
+    if (license_name != "CC BY 4.0" or not isinstance(source_url, str)
+            or not source_url.startswith("https://") or not isinstance(attribution, str)
+            or not attribution.strip() or len(attribution) > 1000
+            or modifications != required_modifications):
+        raise ValueError("background_music license, source, attribution or modification record is incomplete")
+    metadata = {
+        "license": license_name, "source_url": source_url,
+        "attribution": attribution, "modifications": list(modifications),
+    }
+    return resolved, metadata
+
+
 def load_prebuilt_narration_script(
     workspace: str | Path, narration: Mapping[str, Any],
 ) -> dict[str, Any] | None:
@@ -1063,6 +1113,9 @@ class VideoTaskWorker:
                     raise ValueError("initiative has no valid creator_brief.video")
                 if "brief_path" in video or "brief_sha256" in video:
                     video = _load_video_brief_reference(self.workspace, video)
+                background_music_reference = _verify_background_music_reference(video.get("background_music"))
+                background_music_path = background_music_reference[0] if background_music_reference else None
+                background_music_metadata = background_music_reference[1] if background_music_reference else None
                 title = video.get("title")
                 prompt = video.get("prompt")
                 if not isinstance(title, str) or not title.strip() or not isinstance(prompt, str) or not prompt.strip():
@@ -1127,77 +1180,129 @@ class VideoTaskWorker:
                 narration_asr_model_dir = None
                 pending_evidence_contract = None
                 narration_prosody_plan = None
+                narration_engine_config = None
 
                 narration = video.get("narration")
+                if background_music_path is not None and not (
+                    isinstance(narration, dict) and narration.get("enabled") is True
+                ):
+                    raise ValueError("background music requires enabled Cantonese narration for voice-aware ducking")
                 if isinstance(narration, dict) and narration.get("enabled") is True:
                     if narration.get("language", "zh-HK") != "zh-HK":
                         raise ValueError("video narration currently supports zh-HK only")
+                    engine_id = narration.get("engine", "canto_tts")
+                    if engine_id not in {"canto_tts", "index_mlx", "soulx_podcast"}:
+                        raise ValueError("unknown narration engine; refusing fallback")
                     style = narration.get("style", "yujie_canto")
                     segments = narration.get("segments", 3)
-                    if isinstance(segments, bool) or not isinstance(segments, int) or not 3 <= segments <= 16:
-                        raise ValueError("Cantonese narration segments must be between 3 and 16")
+                    if engine_id != "soulx_podcast" and (
+                        isinstance(segments, bool) or not isinstance(segments, int) or not 3 <= segments <= 16
+                    ):
+                        raise ValueError("narration segments must be between 3 and 16")
+
                     tts_packages = self.workspace / ".muse-canto-tts-py314"
                     tts_model = self.workspace / "data" / "models" / "canto-tts-nano"
-                    if (tts_packages.is_symlink() or not (tts_packages / "canto_tts").is_dir()
-                            or (tts_packages / "canto_tts").is_symlink()
-                            or tts_model.is_symlink() or not (tts_model / "browser_poc_manifest.json").is_file()):
-                        raise RuntimeError("Cantonese narration was requested but its pinned local TTS runtime/model is unavailable; video generation was not started")
-                    from muse.cantonese_tts import preflight_cantonese_tts_runtime
-                    preflight_cantonese_tts_runtime(tts_packages, tts_model)
+                    if engine_id == "canto_tts":
+                        if (tts_packages.is_symlink() or not (tts_packages / "canto_tts").is_dir()
+                                or (tts_packages / "canto_tts").is_symlink()
+                                or tts_model.is_symlink() or not (tts_model / "browser_poc_manifest.json").is_file()):
+                            raise RuntimeError("Cantonese narration was requested but its pinned local TTS runtime/model is unavailable; video generation was not started")
+                        from muse.cantonese_tts import preflight_cantonese_tts_runtime
+                        preflight_cantonese_tts_runtime(tts_packages, tts_model)
+                    else:
+                        raw_engine_config = narration.get("engine_config")
+                        if not isinstance(raw_engine_config, dict) or raw_engine_config.get("engine") != engine_id:
+                            raise ValueError("external narration engine_config must be an object bound to the selected engine")
+                        allowed_engine_fields = (
+                            {"engine", "runtime", "reference_audio", "parameters", "segments", "timeout_seconds"}
+                            if engine_id == "index_mlx" else
+                            {"engine", "runtime", "model_variant", "dialogue_script", "reference_audio_sources", "timeout_seconds"}
+                        )
+                        unknown_engine_fields = sorted(set(raw_engine_config) - allowed_engine_fields)
+                        if unknown_engine_fields:
+                            raise ValueError("external narration engine_config contains unsupported fields: " + ", ".join(unknown_engine_fields))
+                        if not isinstance(raw_engine_config.get("runtime"), dict):
+                            raise ValueError("external narration engine_config requires an isolated runtime object")
+                        try:
+                            config_bytes = json.dumps(
+                                raw_engine_config, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
+                            ).encode("utf-8")
+                        except (TypeError, ValueError) as exc:
+                            raise ValueError("external narration engine_config must contain bounded JSON values") from exc
+                        if len(config_bytes) > 64 * 1024:
+                            raise ValueError("external narration engine_config exceeds 64 KiB")
+                        narration_engine_config = dict(raw_engine_config)
+                        if engine_id == "soulx_podcast":
+                            runtime_identity = dict(narration_engine_config["runtime"])
+                            runtime_identity["model_variant"] = narration_engine_config.get("model_variant", runtime_identity.get("model_variant", "base"))
+                            narration_engine_config["runtime"] = runtime_identity
+
                     from muse.narration_generator import NarrationGenerator
                     research_text = narration.get("research_text") or prompt.strip()
                     inspiration = narration.get("inspiration") or "以清晰、克制、可信的香港粤语介绍，不把估算说成已验证成果"
                     claim_grounded = narration.get("claim_grounded") is True
-                    generator_options = {}
-                    if claim_grounded:
-                        claim_mapping = narration.get("claim_ids_by_segment")
-                        if not isinstance(claim_mapping, list):
-                            raise ValueError("claim-grounded narration requires claim_ids_by_segment")
-                        factual_mapping = narration.get("factual_by_segment", [True] * segments)
-                        generator_options = {
-                            "claim_ids_by_segment": claim_mapping,
-                            "factual_by_segment": factual_mapping,
-                        }
-                    generated_script = prebuilt_narration_script
-                    if generated_script is None:
-                        generated_script = NarrationGenerator().generate(
-                            title.strip(), research_text, inspiration, style, segments=segments,
-                            **generator_options,
-                        )
-                    elif len(generated_script.get("segments", [])) != segments:
-                        raise ValueError("approved prebuilt narration script segment count differs from the video brief")
-                    from muse.narration_prosody_bridge import build_cantonese_narration_prosody_plan
-                    narration_prosody_plan = build_cantonese_narration_prosody_plan(generated_script)
-                    narration_script = "\n".join(segment["text"].strip() for segment in generated_script["segments"])
-                    if claim_grounded:
-                        knowledge_db = self.workspace / "data" / "research" / "knowledge.sqlite3"
-                        if not knowledge_db.is_file():
-                            raise RuntimeError("claim-grounded narration requires the existing ResearchKnowledgeStore database")
-                        from muse.narration_evidence_pipeline import persist_claim_grounded_narration_run
-                        from muse.narration_sync import NarrationSyncStore
-                        from muse.research_knowledge import ResearchKnowledgeStore
-                        with ResearchKnowledgeStore(knowledge_db) as research_store:
-                            with NarrationSyncStore(
-                                self.workspace / "data" / "narration" / "narration.sqlite3"
-                            ) as narration_store:
-                                persisted = persist_claim_grounded_narration_run(
-                                    generated_script, research_store, narration_store,
-                                )
-                        evidence_contract = persisted["evidence_contract"]
-                        if evidence_contract.get("publishable") is not True:
-                            raise RuntimeError(
-                                "claim-grounded narration blocked before GPU generation: "
-                                + ",".join(sorted({
-                                    reason
-                                    for segment in evidence_contract["segments"]
-                                    for reason in segment["blocking_reasons"]
-                                }))
+                    if engine_id == "soulx_podcast":
+                        if claim_grounded:
+                            raise ValueError("claim-grounded SoulX dialogue is not supported; use an explicitly reviewed script")
+                        from muse.tts_hyperfusion import validate_soulx_dialogue
+                        dialogue = validate_soulx_dialogue(narration_engine_config.get("dialogue_script"))
+                        narration_engine_config["dialogue_script"] = dialogue
+                        narration_script = "\n".join(turn[1] for turn in dialogue["text"])
+                    else:
+                        generator_options = {}
+                        if claim_grounded:
+                            claim_mapping = narration.get("claim_ids_by_segment")
+                            if not isinstance(claim_mapping, list):
+                                raise ValueError("claim-grounded narration requires claim_ids_by_segment")
+                            factual_mapping = narration.get("factual_by_segment", [True] * segments)
+                            generator_options = {                                "claim_ids_by_segment": claim_mapping,
+                                "factual_by_segment": factual_mapping,
+                            }
+                        generated_script = prebuilt_narration_script
+                        if generated_script is None:
+                            generated_script = NarrationGenerator().generate(
+                                title.strip(), research_text, inspiration, style, segments=segments,
+                                **generator_options,
                             )
-                        pending_evidence_contract = evidence_contract
-                    narration_model_dir = tts_model
+                        elif len(generated_script.get("segments", [])) != segments:
+                            raise ValueError("approved prebuilt narration script segment count differs from the video brief")
+                        narration_script = "\n".join(segment["text"].strip() for segment in generated_script["segments"])
+                        if engine_id == "canto_tts":
+                            from muse.narration_prosody_bridge import build_cantonese_narration_prosody_plan
+                            narration_prosody_plan = build_cantonese_narration_prosody_plan(generated_script)
+                        if claim_grounded:
+                            knowledge_db = self.workspace / "data" / "research" / "knowledge.sqlite3"
+                            if not knowledge_db.is_file():
+                                raise RuntimeError("claim-grounded narration requires the existing ResearchKnowledgeStore database")
+                            from muse.narration_evidence_pipeline import persist_claim_grounded_narration_run
+                            from muse.narration_sync import NarrationSyncStore
+                            from muse.research_knowledge import ResearchKnowledgeStore
+                            with ResearchKnowledgeStore(knowledge_db) as research_store:
+                                with NarrationSyncStore(
+                                    self.workspace / "data" / "narration" / "narration.sqlite3"
+                                ) as narration_store:
+                                    persisted = persist_claim_grounded_narration_run(
+                                        generated_script, research_store, narration_store,
+                                    )
+                            evidence_contract = persisted["evidence_contract"]
+                            if evidence_contract.get("publishable") is not True:
+                                raise RuntimeError(
+                                    "claim-grounded narration blocked before GPU generation: "
+                                    + ",".join(sorted({
+                                        reason
+                                        for segment in evidence_contract["segments"]
+                                        for reason in segment["blocking_reasons"]
+                                    }))
+                                )
+                            pending_evidence_contract = evidence_contract
+
+                    if engine_id == "canto_tts":
+                        narration_model_dir = tts_model
                     if narration.get("asr_enabled") is True:
                         if sys.version_info[:2] != (3, 14):
                             raise RuntimeError("Cantonese ASR currently requires the Python 3.14 main runtime; video generation was not started")
+                        if tts_packages.is_symlink() or not tts_packages.is_dir():
+                            raise RuntimeError("Cantonese ASR package environment is unavailable")
                         package_path = str(tts_packages.resolve())
                         if package_path not in sys.path:
                             sys.path.insert(0, package_path)
@@ -1207,13 +1312,18 @@ class VideoTaskWorker:
                         narration_asr_model_dir = asr_model
                 elif narration is not None and not isinstance(narration, dict):
                     raise ValueError("creator_brief.video.narration must be an object")
+
                 build_options = {
                     "negative_prompt": negative_prompt,
                     "aspect_ratio": aspect_ratio, "steps": steps,
                     "timeout_seconds": 1800, "motion_profile": "none",
                     "creator_initiative_id": attempt["initiative_id"],
                     "evolution_cycle_id": attempt["evolution_cycle_id"] or None,
+                    "require_qa_pass": True,
                 }
+                if background_music_path is not None:
+                    build_options["background_music_path"] = background_music_path
+                    build_options["background_music_metadata"] = background_music_metadata
                 if narration_script is not None:
                     build_options.update({
                         "narration_script": narration_script,
@@ -1221,6 +1331,8 @@ class VideoTaskWorker:
                         "narration_model_dir": narration_model_dir,
                         "narration_asr_model_dir": narration_asr_model_dir,
                     })
+                    if narration_engine_config is not None:
+                        build_options["narration_engine_config"] = narration_engine_config
                     if narration.get("claim_grounded") is True:
                         build_options["narration_evidence_contract"] = pending_evidence_contract
                 # A lease lost during long TTS/evidence preflight must not begin GPU work.
@@ -1233,9 +1345,7 @@ class VideoTaskWorker:
                 consumed_admission_steps: set[str] = set()
                 consumed_admission_grants: list[dict[str, str]] = []
                 admission_input_sha_by_step: dict[str, str] = {}
-                admission_plan_context: dict[str, Any] = {"plan": None, "batches": None, "workflow_ticket_id": None}
-
-                # Restore the exact persisted Commander DAG from the execution Ticket.
+                admission_plan_context: dict[str, Any] = {"plan": None, "batches": None, "workflow_ticket_id": None}                # Restore the exact persisted Commander DAG from the execution Ticket.
                 # A locally synthesized one-step plan is never an authorization source.
                 _workflow_commander_plan_id: str = ""
                 _workflow_commander_plan_source: str = ""
@@ -1351,6 +1461,7 @@ class VideoTaskWorker:
                             builder_version=str(VideoProductBuilder.BUILDER_VERSION),
                             narration_script=narration_script,
                             narration_prosody_plan=narration_prosody_plan,
+                            narration_engine_config=narration_engine_config,
                         )
                     else:
                         raise VideoAdmissionBlocked(f"exact generation input fingerprint is unavailable for {step_id}")
@@ -1389,8 +1500,7 @@ class VideoTaskWorker:
                         aspect_ratio=aspect_ratio, steps=steps,
                         recipe_sha256=checkpoint_recipe_sha,
                         builder_version=str(VideoProductBuilder.BUILDER_VERSION),
-                    )
-                    # The same complete Commander DAG is required for every scene grant,
+                    )                    # The same complete Commander DAG is required for every scene grant,
                     # including narration paths where durable scene checkpoints are disabled.
                     admission_plan_context["plan"] = checkpoint_plan["plan"]
                     if narration_script is None and checkpoint_recipe_sha is not None:
@@ -1458,6 +1568,7 @@ class VideoTaskWorker:
                         seed=single_seed, builder_version=str(VideoProductBuilder.BUILDER_VERSION),
                         narration_script=narration_script,
                         narration_prosody_plan=narration_prosody_plan,
+                        narration_engine_config=narration_engine_config,
                     )
                     pre_builder_approval_guard("shot_001")
                     build_options.update({
@@ -1469,7 +1580,6 @@ class VideoTaskWorker:
                         ),
                     })
                     result = self._builder().build_from_prompt(title.strip(), prompt.strip(), **build_options)
-
                 required = ("initiative_id", "version_id", "mp4_sha256", "package_sha256", "manifest_sha256")
                 if any(not isinstance(result.get(key), str) or not result[key] for key in required):
                     raise RuntimeError("video product builder returned incomplete artifact identity")

@@ -418,6 +418,32 @@
 输出  : 版本化视频产品 → status_api / Portal；自动发布与收益回流 = 规划中（未实现，不属于本次修复范围）
 ```
 
+### 6.0.1 OpenMotion Studio 编辑工程回流（B399 · 2026-11-29）
+
+```text
+Muse VideoProductBuilder（逐镜头源文件 + storyboard + SHA-256）
+  ↓  video_editable_export(engine=openmotion)
+OpenMotion native index.html + hyperframes.json + Motion.md + assets/
+  ↓  user-controlled pinned OpenMotion Studio import / edit / render
+Studio-exported MP4（新文件，不覆盖原 Muse product）
+  ↓  muse.openmotion_render_qa
+inspect_video_file()：FFprobe + FFmpeg full decode
+  ↓  warning interval → restored shot mapping
+QA report：source product/version hash + project-tree hash + render MP4 hash
+  ↓
+Human visual/audio/rights review → existing Commander / publication approval gate
+```
+
+| 模块 | 文件 | 状态 | 边界 |
+|---|---|---|---|
+| OpenMotion exporter | `src/muse/openmotion_adapter.py`、`src/muse/video_editable_export.py` | 已验证（单元测试） | 原生可编辑工程；不代替 OpenFilm/Remotion/Wan/FFmpeg 主职责 |
+| Render QA handoff | `src/muse/openmotion_render_qa.py` | 已验证（真实 FFmpeg 小 MP4 集成测试） | QA reports do not approve publication |
+| Manual installer | `scripts/openmotion/Install-OpenMotionStudio.ps1` | 已实现待验收 | 固定 commit + lock hash + `npm ci`；Vite loopback only；脚本未执行 |
+| Studio import/render | `docs/OPENMOTION_STUDIO_IMPORT_CHECKLIST.md` | 已实现待验收 | 实际 Studio GUI 未在本轮操作 |
+| Reference semantic decomposition | `src/muse/scene_analysis.py` | 规划中 | 当前只有 saliency/composition/motion heuristics，不是 semantic scene recognition |
+
+Source contract evidence: `reports/OPENMOTION_SOURCE_RECON_B399.md`; batch record: `docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md`.
+
 ### 6.1 断点清单（流程视角）
 
 | # | 位置 | 类型 | 影响 |
@@ -435,4 +461,10 @@
 
 ### 6.2 验证环境限制（重要）
 
-本助手可用的代码执行环境**禁止创建子进程、禁止修改 `sys.path`、禁止导入 `importlib`**，因此无法在本机直接运行 `py -m unittest` 或启动 Muse 服务。阶段 4 的实际运行需要由用户在本机执行一条命令（脚本会把结果写入日志文件），再由本助手读取日志、定位并修复。详见 PROGRESS.md。
+本助手可用的代码执行环境曾被记录为禁止创建子进程、禁止修改 sys.path、禁止导入 importlib；B400 已通过隔离 PSMUX Runner 在本机执行 Python 3.11 unittest 与 full-depth diagnostics。Rust/Tauri 通过 D 盘临时源码副本和缓存完成离线验证，以规避项目路径 ACL 限制。旧环境描述保留为历史记录，不代表当前所有验证路径不可用。详见 PROGRESS.md 与 docs/PROGRESS_B400_TTS_HYPERFUSION.md。
+
+## B400 TTS 超融合补充（2026-11-29）
+
+- 新增 src/muse/tts_hyperfusion.py、tts_index_mlx.py、tts_soulx_podcast.py；重依赖均通过隔离子进程，不导入 MLX/Torch 到 Python 3.11 核心。
+- 入口链：src/muse/video_task_worker.py → src/muse/video_product_builder.py → 现有 src/muse/video_qa.py / src/muse/publish_gate.py；status_api.py 安全投影旁白引擎/模型 revision/License/non-commercial/audio SHA，ui-prototype/src/App.svelte 展示，不返回参考音频本地路径；不新增队列或 Commander。
+- 固定上游 commit/model revision、Hub 文件 tree size/LFS SHA256、License、未知项与运行限制见 reports/patches/B400_TTS_HYPERFUSION_RECON.md 和 reports/patches/B400_*_FILES.json。- 真实合成未执行：Index MLX 需 Apple Silicon/macOS；SoulX 需 Linux + NVIDIA CUDA。Windows/AMD 只验证 fail-closed。

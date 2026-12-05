@@ -123,13 +123,41 @@
 </section>
 
 <style>
-  .commander-operator { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; }
+  .commander-panel { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .commander-operator { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; margin: .5rem 0; color: var(--ivory-dim, #c0baad); }
+  .commander-panel .card-h { flex-wrap: wrap; }
+  .commander-panel .card-h > div { min-width: 0; flex: 1 1 220px; }
+  .commander-panel .card-h p { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .commander-operator input { flex: 1 1 220px; min-width: 0; }
+  .commander-panel .memory-grid {    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: .55rem;
+    margin: .65rem 0 1rem;
+  }
+  .commander-panel .memory-grid > div {
+    min-width: 0;
+    padding: .65rem .75rem;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 8px;
+    background: rgba(5,15,27,.55);
+  }
+  .commander-panel .memory-grid small,
+  .commander-panel .memory-grid b { display: block; }
+  .commander-panel .memory-grid small { color: var(--muted, #a5acb7); font-size: .72rem; line-height: 1.4; }
+  .commander-panel .memory-grid b { margin-top: .35rem; color: var(--ivory, #eee7d7); font-size: .88rem; line-height: 1.45; overflow-wrap: anywhere; }
   .commander-approvals { list-style: none; padding: 0; display: grid; gap: .5rem; }
   .commander-approvals li { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: .6rem; }
-  .commander-actions { display: flex; gap: .5rem; margin-top: .4rem; }
-  .commander-kill { display: flex; gap: .5rem; margin-top: 1rem; }
-  .commander-kill input { flex: 1; }
+  .commander-approvals li > small { display: block; margin-top: .35rem; color: var(--muted, #a5acb7); line-height: 1.5; }
+  .commander-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
+  .commander-kill { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+  .commander-kill input { flex: 1 1 240px; min-width: 0; }
   .danger { background: #b3261e; color: #fff; font-weight: 700; }
   .commander-err { color: #ff8a80; }
   .commander-msg { color: #b9f6ca; }
-</style>
+  @media (max-width: 620px) {
+    .commander-operator { align-items: stretch; flex-direction: column; }    .commander-panel { width: calc(100% - 16px); }
+    .commander-panel .card-h > div { flex-basis: 100%; width: 100%; }
+    .commander-panel .card-h p { overflow-wrap: anywhere; }
+    .commander-operator input,
+    .commander-kill input { width: 100%; }
+  }</style>

@@ -9,8 +9,8 @@ from pathlib import Path
 from muse.initiative_engine import InitiativeStore
 from muse.task_queue import TaskQueue
 from muse.video_task_worker import VideoTaskWorker
-from test_video_task_worker import FakeAdmissionProvider, fake_admission_request_factory
-from test_video_task_worker import strict_test_planner
+from tests.test_video_task_worker import FakeAdmissionProvider, fake_admission_request_factory
+from tests.test_video_task_worker import strict_test_planner
 
 
 class ReverifyBuilder:

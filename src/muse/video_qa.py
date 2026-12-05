@@ -72,10 +72,17 @@ def _quality_signal_report(stderr: str, *, has_audio: bool,
             warnings)
 
 
-def _audio_quality_report(stderr: str, *, has_audio: bool) -> tuple[dict[str, object], list[dict[str, object]]]:
+def _audio_quality_report(
+    stderr: str, *, has_audio: bool, noise_floor_stderr: str | None = None,
+    noise_floor_scope: str = "full_audio_fallback", noise_floor_window_count: int = 0,
+    noise_floor_duration_seconds: float | None = None,
+) -> tuple[dict[str, object], list[dict[str, object]]]: 
     """Parse FFmpeg EBU R128/astats measurements; absent metrics never count as a pass."""
     if not has_audio:
         return ({"status": "not_applicable", "method": "ffmpeg_ebur128_astats",
+                 "noise_floor": {"status": "not_applicable", "value_dbfs": None,
+                                 "detail": "无音频轨道", "method": "ffmpeg_astats",
+                                 "measurement_scope": "not_applicable"},
                  "missing_metrics": []}, [])
 
     def number(pattern: str) -> float | None:
@@ -93,6 +100,30 @@ def _audio_quality_report(stderr: str, *, has_audio: bool) -> tuple[dict[str, ob
     true_peak = number(r"True peak:\s*Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS")
     peak_level = number(r"Overall\s+.*?Peak level dB:\s*(-?\d+(?:\.\d+)?)")
     rms = number(r"Overall\s+.*?RMS level dB:\s*(-?\d+(?:\.\d+)?)")
+    noise_source = noise_floor_stderr if noise_floor_stderr is not None else stderr
+    noise_match = re.search(
+        r"Overall\s+.*?Noise floor dB:\s*([+-]?(?:inf|\d+(?:\.\d+)?))",
+        noise_source, re.IGNORECASE | re.DOTALL,
+    )
+    if noise_match is None:
+        noise_floor = {"status": "unavailable", "value_dbfs": None,
+                       "detail": "未取得噪声底测量值", "method": "ffmpeg_astats",
+                       "measurement_scope": noise_floor_scope}
+    elif "inf" in noise_match.group(1).casefold():
+        noise_floor = {"status": "unmeasurable", "value_dbfs": None,
+                       "detail": "无法测得（数字静音）", "method": "ffmpeg_astats",
+                       "measurement_scope": noise_floor_scope}
+    else:
+        noise_value = float(noise_match.group(1))
+        noise_floor = {"status": "measured", "value_dbfs": noise_value,
+                       "detail": f"噪声底 {noise_value:.1f} dBFS", "method": "ffmpeg_astats",
+                       "measurement_scope": noise_floor_scope}
+    noise_floor["window_count"] = noise_floor_window_count
+    noise_floor["measured_duration_seconds"] = (
+        round(noise_floor_duration_seconds, 6)
+        if isinstance(noise_floor_duration_seconds, (int, float)) and math.isfinite(noise_floor_duration_seconds)
+        else None
+    )
     missing = [name for name, value in (
         ("integrated_lufs", integrated), ("true_peak_dbfs", true_peak),
         ("peak_level_dbfs", peak_level),
@@ -103,6 +134,7 @@ def _audio_quality_report(stderr: str, *, has_audio: bool) -> tuple[dict[str, ob
         "method": "ffmpeg_ebur128_astats",
         "integrated_lufs": integrated, "true_peak_dbfs": true_peak,
         "peak_level_dbfs": peak_level, "rms_dbfs": rms,
+        "noise_floor": noise_floor,
         "clipping_suspected": clipping_suspected,
         "clipping_detection": "peak_level_heuristic_not_exact_sample_count",
         "missing_metrics": missing,
@@ -239,6 +271,7 @@ def inspect_video_file(
     min_duration_seconds: float = 0.1,
     max_duration_seconds: float | None = None,
     require_audio: bool = False,
+    speech_windows: list[tuple[float, float]] | None = None,
     black_warning_seconds: float = 0.5,
     freeze_warning_seconds: float = 1.0,
     silence_warning_seconds: float = 1.0,
@@ -273,7 +306,11 @@ def inspect_video_file(
         return {"status": "blocked", "path": str(source), "missing_tools": missing,
                 "checks": {}, "metadata": {},
                 "quality_signals": {"status": "unavailable", "method": "ffmpeg_blackdetect_freezedetect_silencedetect"},
-                "audio_quality": {"status": "unavailable", "method": "ffmpeg_ebur128_astats", "missing_metrics": []},
+                "audio_quality": {"status": "unavailable", "method": "ffmpeg_ebur128_astats",
+                                  "noise_floor": {"status": "unavailable", "value_dbfs": None,
+                                                  "detail": "未取得噪声底测量值", "method": "ffmpeg_astats",
+                                                  "measurement_scope": "not_measured"},
+                                  "missing_metrics": []},
                 "warnings": []}
 
     checks: dict[str, dict[str, object]] = {}
@@ -288,7 +325,11 @@ def inspect_video_file(
             return {"status": "failed", "path": str(source), "missing_tools": [],
                     "checks": {"probe": _check(False, detail)}, "metadata": {},
                     "quality_signals": {"status": "unavailable", "method": "ffmpeg_blackdetect_freezedetect_silencedetect"},
-                    "audio_quality": {"status": "unavailable", "method": "ffmpeg_ebur128_astats", "missing_metrics": []},
+                    "audio_quality": {"status": "unavailable", "method": "ffmpeg_ebur128_astats",
+                                      "noise_floor": {"status": "unavailable", "value_dbfs": None,
+                                                      "detail": "未取得噪声底测量值", "method": "ffmpeg_astats",
+                                                      "measurement_scope": "not_measured"},
+                                      "missing_metrics": []},
                     "warnings": []}
         document = json.loads(probe.stdout)
         if not isinstance(document, dict) or not isinstance(document.get("streams"), list):
@@ -303,6 +344,23 @@ def inspect_video_file(
             duration = float(duration_raw)
         except (TypeError, ValueError):
             duration = None
+        normalized_speech_windows: list[tuple[float, float]] = []
+        non_speech_windows: list[tuple[float, float]] = []
+        if speech_windows is not None:
+            if not isinstance(speech_windows, list):
+                raise ValueError("speech_windows must be a list of [start, end] pairs")
+            if duration is not None and math.isfinite(duration) and duration > 0 and speech_windows:
+                from muse.video_audio_mix import normalize_speech_windows
+                normalized_speech_windows = normalize_speech_windows(
+                    speech_windows, duration, merge_gap_seconds=0.0,
+                )
+                cursor = 0.0
+                for start, end in normalized_speech_windows:
+                    if start - cursor >= 0.1:
+                        non_speech_windows.append((cursor, start))
+                    cursor = max(cursor, end)
+                if duration - cursor >= 0.1:
+                    non_speech_windows.append((cursor, duration))
         fps = _rate(video.get("avg_frame_rate") or video.get("r_frame_rate"))
         width, height = video.get("width"), video.get("height")
         metadata = {
@@ -345,7 +403,41 @@ def inspect_video_file(
             silence_warning_seconds=float(silence_warning_seconds),
         )
         quality_signals["status"] = "observed" if decoded.returncode == 0 else "partial"
-        audio_quality, audio_warnings = _audio_quality_report(decoded.stderr or "", has_audio=bool(audio_streams))
+        noise_floor_stderr = decoded.stderr or ""
+        noise_floor_scope = "full_audio_fallback"
+        noise_floor_window_count = 0
+        noise_floor_duration = duration
+        if audio_streams and normalized_speech_windows and non_speech_windows:
+            selection = "not(" + "+".join(
+                f"between(t,{start:.6f},{end:.6f})" for start, end in normalized_speech_windows
+            ) + ")"
+            noise_command = [
+                str(ffmpeg_path), "-hide_banner", "-v", "info", "-nostdin", "-i", str(source),
+                "-vn", "-af", f"aselect='{selection}',asetpts=N/SR/TB,astats=metadata=0:reset=0",
+                "-f", "null", "-",
+            ]
+            try:
+                noise_result = runner(
+                    noise_command, capture_output=True, text=True, timeout=timeout_seconds, check=False,
+                )
+            except (OSError, subprocess.SubprocessError):
+                noise_result = None
+            if noise_result is not None and noise_result.returncode == 0 and "Noise floor dB:" in (noise_result.stderr or ""):
+                noise_floor_stderr = noise_result.stderr or ""
+                noise_floor_scope = "non_speech_windows"
+                noise_floor_window_count = len(non_speech_windows)
+                noise_floor_duration = sum(end - start for start, end in non_speech_windows)
+            else:
+                noise_floor_scope = "full_audio_fallback_after_non_speech_measurement_failed"
+        elif normalized_speech_windows:
+            noise_floor_scope = "full_audio_fallback_no_non_speech_windows"
+        audio_quality, audio_warnings = _audio_quality_report(
+            decoded.stderr or "", has_audio=bool(audio_streams),
+            noise_floor_stderr=noise_floor_stderr,
+            noise_floor_scope=noise_floor_scope,
+            noise_floor_window_count=noise_floor_window_count,
+            noise_floor_duration_seconds=noise_floor_duration,
+        )
         warnings.extend(audio_warnings)
         digest = hashlib.sha256()
         with source.open("rb") as stream:
@@ -360,7 +452,11 @@ def inspect_video_file(
                 "checks": {**checks, "inspection": _check(False, f"{type(exc).__name__}: {exc}")},
                 "metadata": metadata,
                 "quality_signals": {"status": "unavailable", "method": "ffmpeg_blackdetect_freezedetect_silencedetect"},
-                "audio_quality": {"status": "unavailable", "method": "ffmpeg_ebur128_astats", "missing_metrics": []},
+                "audio_quality": {"status": "unavailable", "method": "ffmpeg_ebur128_astats",
+                                  "noise_floor": {"status": "unavailable", "value_dbfs": None,
+                                                  "detail": "未取得噪声底测量值", "method": "ffmpeg_astats",
+                                                  "measurement_scope": "not_measured"},
+                                  "missing_metrics": []},
                 "warnings": []}
 
 def main(argv: list[str] | None = None) -> int:

@@ -131,6 +131,7 @@ def _write_srt(path: Path, segments: Iterable[dict[str, Any]]) -> dict[str, Any]
     cues: list[str] = []
     word_timed_segments = 0
     segment_fallback_count = 0
+    word_text_mismatch_count = 0
 
     def append_cue(start: float, end: float, text: str) -> None:
         text = text.strip()
@@ -194,6 +195,11 @@ def _write_srt(path: Path, segments: Iterable[dict[str, Any]]) -> dict[str, Any]
             if pending_prefix:
                 word_timing_valid = False
         if word_timing_valid and normalized_words:
+            word_text = "".join(word_text for _, _, word_text in normalized_words)
+            if _normalized_characters(word_text) != _normalized_characters(text):
+                word_timing_valid = False
+                word_text_mismatch_count += 1
+        if word_timing_valid and normalized_words:
             word_timed_segments += 1
             chunk_text = ""
             chunk_start = chunk_end = None
@@ -236,6 +242,7 @@ def _write_srt(path: Path, segments: Iterable[dict[str, Any]]) -> dict[str, Any]
         "cue_count": len(cues), "timing_mode": timing_mode,
         "word_timed_segment_count": word_timed_segments,
         "segment_fallback_count": segment_fallback_count,
+        "word_text_mismatch_count": word_text_mismatch_count,
     }
 
 
@@ -330,6 +337,6 @@ def transcribe_cantonese(
         "segments": segments,
         "comparison": comparison,
         "subtitles": subtitle,
-        "subtitle_timing": ({key: subtitle[key] for key in ("timing_mode", "word_timed_segment_count", "segment_fallback_count")} if subtitle else None),
+        "subtitle_timing": ({key: subtitle[key] for key in ("timing_mode", "word_timed_segment_count", "segment_fallback_count", "word_text_mismatch_count")} if subtitle else None),
         "human_listening_review_required": True,
     }

@@ -32,7 +32,7 @@ def main() -> int:
         [sys.executable, "-m", "muse.prompt_engine", "adapt", "--model", "Claude",
          "--task", "总结公开研究资料", "--constraint", "不上传私人资料",
          "--success", "列出来源", "--evidence"],
-        cwd=ROOT, capture_output=True, text=True, timeout=30,
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
     )
     if completed.returncode != 0:
         print(completed.stderr)

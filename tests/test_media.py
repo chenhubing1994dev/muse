@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -70,6 +71,86 @@ class MediaRegistryTests(unittest.TestCase):
         nle = plan_media_task("video_timeline_edit", inventory)
         self.assertEqual(nle["status"], "missing")
         self.assertIn("timeline editor", nle["limitation"].lower())
+
+
+class MediaToolPathOverrideTests(unittest.TestCase):
+    """Backlog G2: hardcoded install-path defaults must stay overridable via env vars
+    without changing default behaviour when the env var is unset (covered above by
+    MediaRegistryTests, which runs with no such env vars set)."""
+
+    def setUp(self):
+        self._cleanup_keys: list[str] = []
+
+    def tearDown(self):
+        for key in self._cleanup_keys:
+            os.environ.pop(key, None)
+
+    def _set_env(self, key: str, value: str) -> None:
+        os.environ[key] = value
+        self._cleanup_keys.append(key)
+
+    def test_tool_path_override_takes_precedence_over_default(self):
+        self._set_env("MUSE_MEDIA_TOOL_PATH_OBS", "D:/custom/obs/obs64.exe")
+        seen_paths = []
+
+        def exists(path):
+            seen_paths.append(str(path).replace("\\", "/"))
+            return str(path).replace("\\", "/") == "D:/custom/obs/obs64.exe"
+
+        inventory = discover_media_tools(
+            which=lambda name: None, exists=exists,
+            runner=lambda *a, **k: SimpleNamespace(stdout="", stderr="", returncode=1),
+        )
+        obs = next((tool for tool in inventory.tools if tool.tool_id == "obs"), None)
+        self.assertIsNotNone(obs)
+        self.assertEqual(obs.executable, "D:/custom/obs/obs64.exe")
+        self.assertIn("D:/custom/obs/obs64.exe", seen_paths)
+        self.assertNotIn("D:/Program Files/obs-studio/bin/64bit/obs64.exe", seen_paths)
+
+    def test_tool_path_default_unchanged_without_env_override(self):
+        """No env var set: the exact historical hardcoded default is still probed."""
+        seen_paths = []
+
+        def exists(path):
+            seen_paths.append(str(path).replace("\\", "/"))
+            return False
+
+        discover_media_tools(
+            which=lambda name: None, exists=exists,
+            runner=lambda *a, **k: SimpleNamespace(stdout="", stderr="", returncode=1),
+        )
+        self.assertIn("D:/Program Files/obs-studio/bin/64bit/obs64.exe", seen_paths)
+
+    def test_ffmpeg_fallback_override_takes_precedence(self):
+        self._set_env("MUSE_MEDIA_FFMPEG_FALLBACK_PATH", "D:/custom/ffmpeg/ffmpeg.exe")
+        seen_paths = []
+
+        def exists(path):
+            seen_paths.append(str(path).replace("\\", "/"))
+            return str(path).replace("\\", "/") == "D:/custom/ffmpeg/ffmpeg.exe"
+
+        inventory = discover_media_tools(
+            which=lambda name: None, exists=exists,
+            runner=lambda *a, **k: SimpleNamespace(stdout="ffmpeg version 8.1.1", stderr="", returncode=0),
+        )
+        ffmpeg = next((tool for tool in inventory.tools if tool.tool_id == "ffmpeg"), None)
+        self.assertIsNotNone(ffmpeg)
+        self.assertEqual(ffmpeg.executable, "D:/custom/ffmpeg/ffmpeg.exe")
+
+    def test_piper_model_path_override_clears_partial_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory) / "custom-voice.onnx"
+            model.write_bytes(b"fixture")
+            Path(f"{model}.json").write_bytes(b"{}")
+            self._set_env("MUSE_MEDIA_PIPER_MODEL_PATH", str(model))
+
+            inventory = discover_media_tools(
+                which=lambda name: None,
+                exists=lambda path: str(path).replace("\\", "/") == "D:/Tools/MuseTTS/Piper/venv-zh/Scripts/piper.exe",
+                runner=lambda *a, **k: SimpleNamespace(stdout="", stderr="", returncode=1),
+            )
+            speech = plan_media_task("speech_synthesis", inventory)
+            self.assertEqual(speech["status"], "ready")
 
 
 class MediaTranscodeTests(unittest.TestCase):

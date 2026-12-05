@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import hmac
 import math
+import mimetypes
 import json
 import uuid
 import csv
@@ -400,34 +401,46 @@ def _dashboard_scheduled_tasks(*, platform_name: str | None = None, command_runn
 
 def _query_dashboard_scheduled_tasks(*, platform_name: str | None = None, command_runner=None) -> dict[str, Any]:
     """Read only the two documented Muse Task Scheduler entries using fixed argv."""
+    from muse.process_utils import decode_subprocess_bytes
+
     platform_value = platform_name if platform_name is not None else sys.platform
     if platform_value != "win32":
         return {"status": "unsupported", "items": [], "note": "Windows Task Scheduler is unavailable on this platform."}
     runner = command_runner or subprocess.run
     names = ("MuseAutonomousRuntime", "MuseDesktopDashboard")
     items = []
+    any_ok = False
     for name in names:
         try:
             completed = runner(
                 ["schtasks.exe", "/Query", "/TN", name, "/FO", "CSV"],
-                capture_output=True, text=True, timeout=4, check=False,
+                capture_output=True, text=False, timeout=4, check=False,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except (OSError, subprocess.SubprocessError):
-            return {"status": "unavailable", "items": items, "note": "Task Scheduler query failed."}
-        if completed.returncode != 0:
-            items.append({"name": name, "state": "not_registered", "next_run_time": None})
+            items.append({"name": name, "state": "unknown", "next_run_time": None})
+            continue
+        stdout_text = decode_subprocess_bytes(completed.stdout)
+        if completed.returncode != 0 or not stdout_text.strip():
+            items.append({"name": name, "state": "unknown", "next_run_time": None})
             continue
         try:
-            records = list(csv.reader(io.StringIO(completed.stdout or "")))
+            records = [
+                row for row in csv.reader(io.StringIO(stdout_text))
+                if any(str(cell).strip() for cell in row)
+            ]
         except (csv.Error, TypeError):
-            return {"status": "unavailable", "items": items, "note": "Task Scheduler returned an unreadable response."}
+            items.append({"name": name, "state": "unknown", "next_run_time": None})
+            continue
+        if len(records) < 2:
+            items.append({"name": name, "state": "unknown", "next_run_time": None})
+            continue
         record = next((
             row for row in records[1:]
             if row and str(row[0]).strip().lstrip("\\").rstrip("\\") == name
         ), None)
         if record is None:
-            items.append({"name": name, "state": "not_registered", "next_run_time": None})
+            items.append({"name": name, "state": "unknown", "next_run_time": None})
             continue
         raw_state = str(record[2] if len(record) > 2 else "").strip().casefold()
         state = {
@@ -439,7 +452,12 @@ def _query_dashboard_scheduled_tasks(*, platform_name: str | None = None, comman
             "state": state,
             "next_run_time": str(record[1] if len(record) > 1 else "").strip() or None,
         })
-    return {"status": "available", "items": items, "note": "Ready/就绪 means registered and idle; Running/正在运行 means currently executing."}
+        any_ok = True
+    return {
+        "status": "available" if any_ok else "degraded",
+        "items": items,
+        "note": "Ready/就绪 means registered and idle; Running/正在运行 means currently executing.",
+    }
 
 
 def _read_runner_snapshot(workspace_root: Path) -> dict[str, Any]:
@@ -867,6 +885,37 @@ def _verified_product_files(products_dir: str | Path, initiative_id: str, versio
         raise FileNotFoundError("product manifest not found")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     files = manifest.get("files")
+    if manifest.get("product_kind") == "video_talking_head":
+        expected = {"README.md", "video.mp4", "subtitles.srt", "review.json", "qa-report.json", "product.zip"}
+        if (manifest.get("initiative_id") != initiative_id or manifest.get("version_id") != version
+                or not isinstance(files, dict) or set(files) != expected):
+            raise ValueError("talking-head product manifest is invalid")
+        resolved = {}
+        for name, digest in files.items():
+            path = product_dir / name
+            if (path.is_symlink() or not path.is_file() or path.resolve().parent != product_dir.resolve()
+                    or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+                raise ValueError("talking-head product file is missing or unsafe")
+            if path.stat().st_size > 2 * 1024 * 1024 * 1024:
+                raise ValueError("talking-head product file exceeds the 2 GiB limit")
+            checksum = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    checksum.update(chunk)
+            if checksum.hexdigest() != digest:
+                raise ValueError("talking-head product file integrity check failed")
+            resolved[name] = (path, None if name in {"video.mp4", "product.zip"} else path.read_bytes())
+        with zipfile.ZipFile(resolved["product.zip"][0]) as archive:
+            if set(archive.namelist()) != expected - {"product.zip"} or archive.testzip() is not None:
+                raise ValueError("talking-head product ZIP structure or CRC is invalid")
+            for name in expected - {"product.zip"}:
+                member_hash = hashlib.sha256()
+                with archive.open(name) as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        member_hash.update(chunk)
+                if member_hash.hexdigest() != files[name]:
+                    raise ValueError("talking-head product ZIP member does not match its manifest")
+        return product_dir, manifest, resolved
     if manifest.get("product_kind") == "video_creator":
         VideoProductBuilder.verify_path(root, initiative_id, version)
         resolved = {}
@@ -1022,15 +1071,42 @@ def build_products(products_dir: str | Path, *, limit: int = 50) -> list[dict[st
                 "download_path": f"/api/v1/products/{initiative_root.name}/{product_dir.name}/download",
                 "preview_path": f"/api/v1/products/{initiative_root.name}/{product_dir.name}/preview",
             }
-            if product_kind == "video_creator":
+            if product_kind in {"video_creator", "video_talking_head"}:
                 row["video_path"] = f"/api/v1/products/{initiative_root.name}/{product_dir.name}/video"
                 row["video_bytes"] = files["video.mp4"][0].stat().st_size
+            if product_kind == "video_creator":
                 storyboard_entry = files.get("storyboard.json")
                 if storyboard_entry and isinstance(storyboard_entry[1], bytes):
                     try:
                         storyboard_data = json.loads(storyboard_entry[1].decode("utf-8"))
                     except (UnicodeDecodeError, json.JSONDecodeError):
                         storyboard_data = {}
+                    if isinstance(storyboard_data, dict):
+                        narration_data = storyboard_data.get("narration")
+                        synthesis = narration_data.get("synthesis") if isinstance(narration_data, dict) else None
+                        if isinstance(synthesis, dict):
+                            engine = synthesis.get("engine")
+                            model_repo = synthesis.get("model_repo")
+                            model_revision = synthesis.get("model_revision")
+                            license_name = synthesis.get("license")
+                            audio_sha256 = synthesis.get("audio_sha256")
+                            non_commercial = synthesis.get("non_commercial")
+                            reference_sources = synthesis.get("reference_audio_sources")
+                            if (isinstance(engine, str) and re.fullmatch(r"[a-z0-9_-]{1,80}", engine)
+                                    and isinstance(license_name, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", license_name)
+                                    and isinstance(audio_sha256, str) and re.fullmatch(r"[0-9a-f]{64}", audio_sha256)
+                                    and isinstance(non_commercial, bool)):
+                                narration_summary = {
+                                    "engine": engine, "license": license_name,
+                                    "non_commercial": non_commercial, "audio_sha256": audio_sha256,
+                                }
+                                if isinstance(model_repo, str) and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", model_repo):
+                                    narration_summary["model_repo"] = model_repo
+                                if isinstance(model_revision, str) and re.fullmatch(r"[0-9a-f]{40,64}", model_revision):
+                                    narration_summary["model_revision"] = model_revision
+                                if isinstance(reference_sources, list):
+                                    narration_summary["reference_source_count"] = min(len(reference_sources), 32)
+                                row["narration"] = narration_summary
                     raw_scenes = storyboard_data.get("scenes", []) if isinstance(storyboard_data, dict) else []
                     safe_scenes = []
                     if isinstance(raw_scenes, list):
@@ -1068,8 +1144,7 @@ def build_products(products_dir: str | Path, *, limit: int = 50) -> list[dict[st
                         }
                         for key in ("transition_seconds", "scene_transition_seconds", "scene_count", "intro_seconds", "outro_seconds"):
                             value = motion.get(key)
-                            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
-                                motion_summary[key] = value
+                            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):                                motion_summary[key] = value
                         if motion_summary:
                             row["motion"] = motion_summary
                     metric_keys = (
@@ -1092,12 +1167,38 @@ def build_products(products_dir: str | Path, *, limit: int = 50) -> list[dict[st
                 manifest_files = manifest.get("files", {})
                 quality_gate = manifest.get("quality_gate")
                 if isinstance(quality_gate, dict):
+                    technical_status = quality_gate.get("status") if quality_gate.get("status") in {"passed", "failed", "blocked"} else "unknown"
+                    ready_to_publish = (
+                        technical_status == "passed"
+                        and quality_gate.get("ready_to_publish") is True
+                        and quality_gate.get("warning_review_required") is not True
+                    )
                     row["quality_gate"] = {
-                        "status": quality_gate.get("status") if quality_gate.get("status") in {"passed", "failed", "blocked"} else "unknown",
+                        "status": technical_status,
+                        "status_semantics": quality_gate.get("status_semantics", "technical_mp4_qa_only"),
+                        "technical_qa_status": quality_gate.get("technical_qa_status", technical_status),
+                        "publication_status": quality_gate.get(
+                            "publication_status", "ready" if ready_to_publish else "not_ready"
+                        ),
+                        "publication_blocking_reason": quality_gate.get(
+                            "publication_blocking_reason", quality_gate.get("blocking_reason")
+                        ),
                         "review_warning_count": quality_gate.get("review_warning_count", 0) if isinstance(quality_gate.get("review_warning_count"), int) else 0,
                         "review_warning_codes": [code for code in quality_gate.get("review_warning_codes", []) if isinstance(code, str)][:20] if isinstance(quality_gate.get("review_warning_codes"), list) else [],
                         "warning_review_required": quality_gate.get("warning_review_required") is True,
-                        "ready_to_publish": quality_gate.get("ready_to_publish") is True,
+                        "ready_to_publish": ready_to_publish,
+                    }
+                noise_floor = manifest.get("noise_floor")
+                if isinstance(noise_floor, dict):
+                    noise_status = noise_floor.get("status")
+                    noise_value = noise_floor.get("value_dbfs")
+                    row["noise_floor"] = {
+                        "status": noise_status if noise_status in {"measured", "unmeasurable", "unavailable", "not_applicable"} else "unavailable",
+                        "value_dbfs": noise_value if isinstance(noise_value, (int, float)) and not isinstance(noise_value, bool) and math.isfinite(noise_value) else None,
+                        "detail": noise_floor.get("detail")[:160] if isinstance(noise_floor.get("detail"), str) else "未取得噪声底测量值",
+                        "measurement_scope": noise_floor.get("measurement_scope") if isinstance(noise_floor.get("measurement_scope"), str) else "unknown",
+                        "window_count": noise_floor.get("window_count") if isinstance(noise_floor.get("window_count"), int) and not isinstance(noise_floor.get("window_count"), bool) and noise_floor.get("window_count") >= 0 else 0,
+                        "measured_duration_seconds": noise_floor.get("measured_duration_seconds") if isinstance(noise_floor.get("measured_duration_seconds"), (int, float)) and not isinstance(noise_floor.get("measured_duration_seconds"), bool) and math.isfinite(noise_floor.get("measured_duration_seconds")) and noise_floor.get("measured_duration_seconds") >= 0 else None,
                     }
                 subtitle_review = manifest.get("subtitle_review")
                 if isinstance(manifest.get("subtitles"), dict):
@@ -1496,8 +1597,14 @@ def create_status_server(
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("port must be between 0 and 65535")
     bearer = token or secrets.token_urlsafe(32)
+    gemini_task_token = os.environ.get("MUSE_GEMINI_TASK_TOKEN", "").strip()
+    gemini_csrf_token = secrets.token_urlsafe(32)
     if not isinstance(bearer, str) or len(bearer) < 32:
         raise ValueError("token must contain at least 32 characters")
+    if gemini_task_token and hmac.compare_digest(gemini_task_token, bearer):
+        raise ValueError("Gemini task token must be independent from the Dashboard session token")
+    if gemini_task_token and len(gemini_task_token) < 32:
+        raise ValueError("Gemini task token must contain at least 32 characters")
     task_path, progress_path, capability_path = Path(task_db), Path(progress_db), Path(capability_db)
     resolved_task_path = task_path.resolve()
     default_gpu_db = (resolved_task_path.parent.parent / "gpu-resources.sqlite3"
@@ -1720,6 +1827,179 @@ def create_status_server(
                 self.send_header("Vary", "Origin")
             self.end_headers()
             self.wfile.write(body)
+        def _gemini_host_ok(self) -> bool:
+            expected = f"127.0.0.1:{self.server.server_address[1]}"
+            return hmac.compare_digest((self.headers.get("Host") or "").strip().lower(), expected)
+
+        def _gemini_origin_ok(self) -> bool:
+            expected = f"http://127.0.0.1:{self.server.server_address[1]}"
+            supplied = (self.headers.get("Origin") or "").strip().rstrip("/")
+            return bool(supplied) and hmac.compare_digest(supplied.lower(), expected.lower())
+
+        def _gemini_task_authorized(self) -> bool:
+            return bool(gemini_task_token) and hmac.compare_digest(
+                self.headers.get("Authorization", ""), "Bearer " + gemini_task_token,
+            )
+
+        def _gemini_json_body(self, limit: int = 64 * 1024) -> dict[str, Any] | None:
+            if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                self._send(415, {"error": "application/json required"})
+                return None
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = -1
+            if not 1 <= length <= limit:
+                self._send(413 if length > 0 else 400, {"error": "request body size not allowed"})
+                return None
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                self._send(400, {"error": "incomplete request body"})
+                return None
+            try:
+                body = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._send(400, {"error": "invalid JSON"})
+                return None
+            if not isinstance(body, dict):
+                self._send(400, {"error": "JSON object required"})
+                return None
+            return body
+
+        def _gemini_service(self):
+            from muse.gemini_sidecar_api import GeminiSidecarService
+            return GeminiSidecarService(workspace_root, capability_path)
+
+        def _send_gemini_artifact(self, ticket_id: str, artifact_index: int) -> None:
+            if not self._gemini_host_ok() or not self._gemini_origin_ok():
+                self._send(403, {"error": "verified artifact access requires the local Dashboard origin"})
+                return
+            try:
+                service = self._gemini_service()
+                detail = service.task_detail(ticket_id)
+                artifacts = detail.get("artifacts") if detail.get("status") == "verified_artifact" else None
+                if not isinstance(artifacts, list) or not 0 <= artifact_index < len(artifacts):
+                    self._send(409, {"error": "Gemini artifact is not verified or is unavailable"})
+                    return
+                from muse.gemini_api_cli import GeminiApiCliAdapter
+                from muse.philosophy import PhilosophyStore
+                candidate = Path(artifacts[artifact_index])
+                GeminiApiCliAdapter._reject_reparse_components(candidate)
+                path = candidate.resolve(strict=True)
+                workspace = Path(workspace_root).resolve(strict=True)
+                workspace_key = os.path.normcase(str(workspace))
+                artifact_key = os.path.normcase(str(path))
+                if os.path.commonpath([workspace_key, artifact_key]) != workspace_key:
+                    self._send(403, {"error": "Gemini artifact is outside the Muse workspace"})
+                    return
+                if not path.is_file() or path.is_symlink():
+                    self._send(404, {"error": "Gemini artifact is unavailable"})
+                    return
+                with PhilosophyStore(workspace / "data" / "philosophy" / "muse.sqlite3") as philosophy:
+                    row = philosophy.connection.execute(
+                        "SELECT metadata_json FROM philosophy_experiences "
+                        "WHERE source_ref=? AND kind='success' ORDER BY created_at DESC LIMIT 1",
+                        (f"gemini:ticket:{ticket_id}",),
+                    ).fetchone()
+                metadata = json.loads(row["metadata_json"]) if row else {}
+                manifest = metadata.get("artifact_manifest") if isinstance(metadata, dict) else None
+                expected = next((
+                    item for item in manifest if isinstance(item, dict)
+                    and item.get("path") == str(path)
+                ), None) if isinstance(manifest, list) else None
+                if (
+                    not isinstance(expected, dict)
+                    or not isinstance(expected.get("sha256"), str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", expected["sha256"])
+                    or isinstance(expected.get("size_bytes"), bool)
+                    or not isinstance(expected.get("size_bytes"), int)
+                ):
+                    self._send(409, {"error": "Gemini artifact integrity manifest is unavailable"})
+                    return
+                with path.open("rb") as stream:
+                    digest = hashlib.sha256()
+                    size = 0
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        size += len(chunk)
+                        digest.update(chunk)
+                    if size != expected["size_bytes"] or not hmac.compare_digest(digest.hexdigest(), expected["sha256"]):
+                        self._send(409, {"error": "Gemini artifact integrity check failed"})
+                        return
+                    stream.seek(0)
+                    filename = re.sub(r"[^A-Za-z0-9._-]", "_", path.name) or "artifact"
+                    download = parse_qs(urlsplit(self.path).query).get("download") == ["1"]
+                    disposition = "attachment" if download else "inline"
+                    self.send_response(200)
+                    self.send_header("Content-Type", mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+                    self.send_header("Content-Length", str(size))
+                    self.send_header("Content-Disposition", f'{disposition}; filename="{filename}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    while True:
+                        chunk = stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+            except FileNotFoundError:
+                self._send(404, {"error": "Gemini artifact is unavailable"})
+            except PermissionError:
+                self._send(403, {"error": "Gemini artifact access denied"})
+            except (OSError, ValueError, KeyError, TypeError):
+                self._send(409, {"error": "Gemini artifact could not be verified"})
+
+        def _dispatch_gemini_get(self, parsed_path: str) -> bool:
+            if parsed_path.startswith("/api/v1/approvals/") and not self._gemini_origin_ok():
+                self._send(403, {"error": "approval Origin is required and must exactly match the local Sidecar host"})
+                return True
+            if parsed_path == "/api/v1/approvals/pending":
+                if not self._gemini_host_ok():
+                    self._send(421, {"error": "host not allowed"})
+                else:
+                    self._send(200, {"api_version": 1, "approvals": self._gemini_service().pending_approvals()})
+                return True
+            if parsed_path == "/api/v1/approvals/csrf":
+                if not self._gemini_host_ok():
+                    self._send(421, {"error": "host not allowed"})
+                else:
+                    self._send(200, {"api_version": 1, "csrf_token": gemini_csrf_token})
+                return True
+            if parsed_path.startswith("/v1/gemini/tasks/"):
+                if not self._gemini_host_ok() or not self._gemini_task_authorized():
+                    self._send(403, {"error": "task scope required"})
+                    return True
+                if self.headers.get("Origin") and not self._gemini_origin_ok():
+                    self._send(403, {"error": "origin not allowed"})
+                    return True
+                match = re.fullmatch(r"/v1/gemini/tasks/([0-9a-f]{32})", parsed_path)
+                if not match:
+                    self._send(404, {"error": "Gemini task not found"})
+                    return True
+                try:
+                    self._send(200, self._gemini_service().task_detail(match.group(1)))
+                except KeyError:
+                    self._send(404, {"error": "Gemini task not found"})
+                except (PermissionError, ValueError):
+                    self._send(403, {"error": "Gemini task access denied"})
+                return True
+            artifact_match = re.fullmatch(
+                r"/api/v1/gemini/tasks/([0-9a-f]{32})/artifacts/([0-9]{1,2})", parsed_path,
+            )
+            if artifact_match:
+                self._send_gemini_artifact(artifact_match.group(1), int(artifact_match.group(2)))
+                return True
+            match = re.fullmatch(r"/api/v1/gemini/tasks/([0-9a-f]{32})", parsed_path)
+            if match:
+                if not self._gemini_host_ok():
+                    self._send(421, {"error": "host not allowed"})
+                    return True
+                try:
+                    self._send(200, self._gemini_service().task_detail(match.group(1)))
+                except KeyError:
+                    self._send(404, {"error": "Gemini task not found"})
+                return True
+            return False
+
         def do_GET(self) -> None:
             if not self.client_address or self.client_address[0] not in {"127.0.0.1", "::1"}:
                 self._send(403, {"error": "loopback clients only"})
@@ -1727,10 +2007,33 @@ def create_status_server(
             if not _allowed_origin(self.headers.get("Origin")):
                 self._send(403, {"error": "origin not allowed"})
                 return
+            if self.path.startswith("/v1/gemini/tasks/"):
+                if not self._gemini_host_ok() or not self._gemini_task_authorized():
+                    self._send(403, {"error": "task scope required"})
+                    return
+                if self.headers.get("Origin") and not self._gemini_origin_ok():
+                    self._send(403, {"error": "origin not allowed"})
+                    return
+                match = re.fullmatch(r"/v1/gemini/tasks/([0-9a-f]{32})", urlsplit(self.path).path)
+                if not match:
+                    self._send(404, {"error": "Gemini task not found"})
+                    return
+                try:
+                    self._send(200, self._gemini_service().task_detail(match.group(1)))
+                except KeyError:
+                    self._send(404, {"error": "Gemini task not found"})
+                except (PermissionError, ValueError):
+                    self._send(403, {"error": "Gemini task access denied"})
+                return
+            if self.path.startswith("/api/v1/approvals/") and self._gemini_task_authorized():
+                self._send(403, {"error": "task scope cannot access the approval domain"})
+                return
             if not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + bearer):
                 self._send(401, {"error": "unauthorized"})
                 return
             parsed = urlsplit(self.path)
+            if self._dispatch_gemini_get(parsed.path):
+                return
             try:
                 if parsed.path.startswith("/api/v1/commander/"):
                     from muse.commander_api import handle_commander  # Muse Commander control plane
@@ -2145,9 +2448,19 @@ def create_status_server(
                             raise ValueError("limit must be between 1 and 100")
                         from muse.task_queue import TaskQueue
                         with TaskQueue(task_path) as queue:
-                            tickets = queue.list_tasks(kind="business_opportunity_video_approval", limit=limit)
-                            ticket_by_id = {item["id"]: item for item in tickets if isinstance(item, dict) and isinstance(item.get("id"), str)}
+                            tickets = []
+                            for kind in ("business_opportunity_video_approval", "creator_initiative_video_approval"):
+                                tickets.extend(queue.list_tasks(kind=kind, limit=limit))
+                            ticket_by_id = {
+                                item["id"]: item for item in tickets
+                                if isinstance(item, dict) and isinstance(item.get("id"), str)
+                            }
                             execution_by_approval = {}
+                            for execution_ticket in queue.list_tasks(kind="video_pipeline", limit=200):
+                                execution_payload = execution_ticket.get("payload") if isinstance(execution_ticket.get("payload"), dict) else {}
+                                approval_id = execution_payload.get("approval_task_id")
+                                if isinstance(approval_id, str) and approval_id not in execution_by_approval:
+                                    execution_by_approval[approval_id] = {"execution_ticket_id": execution_ticket.get("id")}
                             business_path = workspace_root / "data" / "business" / "opportunities.sqlite3"
                             if business_path.is_file():
                                 from muse.business_opportunities import BusinessOpportunityStore
@@ -2167,7 +2480,8 @@ def create_status_server(
                             approval_requests = []
                             for ticket in ticket_by_id.values():
                                 payload = ticket.get("payload") if isinstance(ticket.get("payload"), dict) else {}
-                                if payload.get("kind") != "business_opportunity_video_approval":
+                                approval_kind = payload.get("kind")
+                                if approval_kind not in {"business_opportunity_video_approval", "creator_initiative_video_approval"}:
                                     continue
                                 approval = payload.get("_approval") if isinstance(payload.get("_approval"), dict) else {}
                                 queued = execution_by_approval.get(ticket["id"], {})
@@ -2176,6 +2490,7 @@ def create_status_server(
                                 approval_requests.append({
                                     "id": ticket["id"],
                                     "title": str(ticket.get("title") or "")[:160],
+                                    "kind": approval_kind,
                                     "status": ticket.get("status"),
                                     "created_at": ticket.get("created_at"),
                                     "updated_at": ticket.get("updated_at"),
@@ -2188,6 +2503,8 @@ def create_status_server(
                                     "execution_status": execution_ticket.get("status") if isinstance(execution_ticket, dict) else None,
                                     "can_approve": ticket.get("status") == "waiting_approval",
                                 })
+                            approval_requests.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
+                            approval_requests = approval_requests[:limit]
                         self._send(200, {
                             "api_version": 1, "count": len(approval_requests),
                             "approval_requests": approval_requests,
@@ -2298,6 +2615,7 @@ def create_status_server(
                         self._send(409, {"error": "product integrity check failed"})
                         return
                     is_video = manifest.get("product_kind") == "video_creator"
+                    is_video_asset = manifest.get("product_kind") in {"video_creator", "video_talking_head"}
                     if action == "revision-brief":
                         if not is_video:
                             self._send(404, {"error": "video product not found"})
@@ -2411,7 +2729,7 @@ def create_status_server(
                             return
                         self._send(200, {"api_version": 1, "review": review})
                         return
-                    if is_video:
+                    if is_video_asset:
                         if action == "preview":
                             name, content_type, disposition = "video.mp4", "video/mp4", "inline"
                         elif action == "video":
@@ -2457,7 +2775,7 @@ def create_status_server(
                         self.send_header("Accept-Ranges", "bytes")
                     if isinstance(byte_range, tuple):
                         self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-                    filename = (f"muse-video-{initiative_id[:8]}.mp4" if is_video and name == "video.mp4"
+                    filename = (f"muse-video-{initiative_id[:8]}.mp4" if is_video_asset and name == "video.mp4"
                                 else f"muse-product-{initiative_id[:8]}.zip" if name == "product.zip" else "index.html")
                     self.send_header("Content-Disposition", disposition + '; filename="' + filename + '"')
                     self.send_header("Cache-Control", "no-store")
@@ -2547,10 +2865,59 @@ def create_status_server(
             if not _allowed_origin(self.headers.get("Origin")):
                 self._send(403, {"error": "origin not allowed"})
                 return
+            parsed = urlsplit(self.path)
+            if parsed.path == "/v1/gemini/tasks":
+                if not self._gemini_host_ok() or not self._gemini_task_authorized():
+                    self._send(403, {"error": "task scope required"})
+                    return
+                if self.headers.get("Origin") and not self._gemini_origin_ok():
+                    self._send(403, {"error": "origin not allowed"})
+                    return
+                body = self._gemini_json_body()
+                if body is None:
+                    return
+                try:
+                    self._send(202, self._gemini_service().enqueue(body))
+                except PermissionError:
+                    self._send(403, {"error": "Gemini task rejected by security policy"})
+                except (ValueError, KeyError) as exc:
+                    self._send(400, {"error": str(exc)[:200]})
+                except Exception:
+                    self._send(503, {"error": "Gemini task submission unavailable"})
+                return
+            if parsed.path.startswith("/api/v1/approvals/") and self._gemini_task_authorized():
+                self._send(403, {"error": "task scope cannot access the approval domain"})
+                return
             if not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + bearer):
                 self._send(401, {"error": "unauthorized"})
                 return
             parsed = urlsplit(self.path)
+            if re.fullmatch(r"/api/v1/approvals/[0-9a-f]{32}/decision", parsed.path):
+                if not self._gemini_host_ok():
+                    self._send(421, {"error": "host not allowed"})
+                    return
+                if not self._gemini_origin_ok():
+                    self._send(403, {"error": "approval Origin is required and must exactly match the local Sidecar host"})
+                    return
+                supplied_csrf = self.headers.get("X-Muse-CSRF", "")
+                if not supplied_csrf or not hmac.compare_digest(supplied_csrf, gemini_csrf_token):
+                    self._send(403, {"error": "CSRF validation failed"})
+                    return
+                body = self._gemini_json_body()
+                if body is None:
+                    return
+                try:
+                    result = self._gemini_service().decide(
+                        parsed.path.split("/")[-2], body, approver="human:local-dashboard",
+                    )
+                    self._send(200, {"api_version": 1, **result})
+                except PermissionError:
+                    self._send(403, {"error": "approval rejected by security policy"})
+                except (ValueError, KeyError) as exc:
+                    self._send(409, {"error": str(exc)[:200]})
+                except Exception:
+                    self._send(503, {"error": "Gemini approval operation unavailable"})
+                return
             if parsed.path.startswith("/api/v1/omega/"):
                 from muse.omega_api import handle_omega, max_body_bytes
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
@@ -2828,8 +3195,43 @@ def create_status_server(
                             request, philosophy_db=studio_db.parent.parent / "philosophy" / "muse.sqlite3",
                         ))
                     else:
+                        if len(request["topic"]) > 160:
+                            raise ValueError("topic must contain 1-160 characters for the video factory")
+                        if request["narration_style"] == "none":
+                            raise ValueError("一键成片需要粤语旁白；请选择御姐、可爱或新闻粤语风格")
+                        def execute_studio_video_factory(_job_id: str, render_request: dict[str, Any]) -> dict[str, Any]:
+                            from muse.video_factory_intake import create_video_task
+                            created = create_video_task(
+                                workspace_root,
+                                commander_planner=_build_video_commander_planner(memory_path),
+                                topic=render_request["topic"],
+                                research_text=render_request["research_text"],
+                                inspiration=render_request["inspiration"],
+                                visual_style=render_request["style"],
+                                narration_style=render_request["narration_style"],
+                                aspect_ratio=render_request["aspect_ratio"],
+                                duration_seconds=render_request["duration_seconds"],
+                                background_music_path=render_request.get("background_music_path"),
+                                background_music_metadata=render_request.get("background_music_metadata"),
+                            )
+                            return {
+                                "status": "waiting_approval",
+                                "progress": 5,
+                                "stage": "commander_approval",
+                                "approval_task_id": created["approval_task_id"],
+                                "attempt_id": created["attempt_id"],
+                                "initiative_id": created["initiative_id"],
+                                "dispatch_authority": created["dispatch_authority"],
+                                "gpu_execution": "not_started",
+                                "auto_publish": False,
+                                "duration_seconds": created["duration_seconds"],
+                                "scene_count": created["scene_count"],
+                                "narration_segment_count": created["narration_segment_count"],
+                                "artifact_paths": created["artifact_paths"],
+                                "video_brief_sha256": created["video_brief_sha256"],
+                            }
                         with CreativeStudioStore(studio_db) as studio:
-                            self._send(201, submit_render(request, store=studio))
+                            self._send(201, submit_render(request, store=studio, execute=execute_studio_video_factory))
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                     self._send(400, {"error": str(exc)})
                 except Exception:
@@ -3478,7 +3880,8 @@ def create_status_server(
                             self._send(404, {"error": "video approval ticket not found"})
                             return
                         ticket_payload = ticket.get("payload") if isinstance(ticket.get("payload"), dict) else {}
-                        if (ticket_payload.get("kind") != "business_opportunity_video_approval"
+                        approval_kind = ticket_payload.get("kind")
+                        if (approval_kind not in {"business_opportunity_video_approval", "creator_initiative_video_approval"}
                                 or ticket_payload.get("approval_scope") != "one_video_attempt_only"):
                             self._send(404, {"error": "one-time video approval ticket not found"})
                             return
@@ -3495,21 +3898,29 @@ def create_status_server(
                             self._send(409, {"error": "video approval ticket is no longer approvable"})
                             return
                         opportunity_id = ticket_payload.get("opportunity_id")
-                    business_path = workspace_root / "data" / "business" / "opportunities.sqlite3"
-                    from muse.business_opportunities import BusinessOpportunityStore
-                    with BusinessOpportunityStore(business_path) as business:
-                        queued = business.queue_video_after_approval(
-                            opportunity_id,
-                            task_id,
-                            initiative_database=initiatives_path,
-                            task_database=task_path,
-                        )
+                    if approval_kind == "creator_initiative_video_approval":
+                        from muse.video_factory_intake import queue_approved_video_pipeline
+                        queued = queue_approved_video_pipeline(workspace_root, task_id)
+                        attempt_id = queued["attempt_id"]
+                        execution_ticket_id = queued["execution_task_id"]
+                    else:
+                        business_path = workspace_root / "data" / "business" / "opportunities.sqlite3"
+                        from muse.business_opportunities import BusinessOpportunityStore
+                        with BusinessOpportunityStore(business_path) as business:
+                            queued = business.queue_video_after_approval(
+                                opportunity_id,
+                                task_id,
+                                initiative_database=initiatives_path,
+                                task_database=task_path,
+                            )
+                        attempt_id = queued["attempt"]["attempt_id"]
+                        execution_ticket_id = queued["execution_ticket_id"]
                     self._send(202, {
                         "api_version": 1,
                         "approval_persisted": True,
                         "execution_queued": True,
-                        "attempt_id": queued["attempt"]["attempt_id"],
-                        "execution_ticket_id": queued["execution_ticket_id"],
+                        "attempt_id": attempt_id,
+                        "execution_ticket_id": execution_ticket_id,
                         "gpu_execution": "not_started",
                         # B391-R4a: the loopback dashboard has no per-person accounts; the
                         # approver is the authenticated local session, recorded honestly.

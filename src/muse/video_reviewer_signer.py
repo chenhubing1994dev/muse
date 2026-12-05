@@ -103,11 +103,18 @@ class VideoReviewerSigner:
                     or expected_sid in {"S-1-5-18", "S-1-5-32-544"}
                     or worker_sid in {"S-1-5-18", "S-1-5-32-544"}):
                 raise ReviewerSignerError("distinct Reviewer and Worker Windows service SIDs must be configured")
-            identity = subprocess.run(
-                ["whoami.exe", "/user", "/fo", "csv", "/nh"],
-                capture_output=True, text=True, timeout=10, check=False,
-            )
-            match = re.search(r"S-1-(?:[0-9]+-)+[0-9]+", identity.stdout or "")
+            from muse.process_utils import decode_subprocess_bytes, no_console_window_kwargs
+
+            try:
+                identity = subprocess.run(
+                    ["whoami.exe", "/user", "/fo", "csv", "/nh"],
+                    capture_output=True, text=False, timeout=10, check=False,
+                    **no_console_window_kwargs(),
+                )
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise ReviewerSignerError("could not verify signer Windows service SID") from exc
+            identity_stdout = decode_subprocess_bytes(identity.stdout)
+            match = re.search(r"S-1-(?:[0-9]+-)+[0-9]+", identity_stdout)
             if identity.returncode != 0 or match is None or match.group(0) != expected_sid:
                 raise ReviewerSignerError("signer process is not running under the configured Reviewer service SID")
             script = (
@@ -118,14 +125,18 @@ class VideoReviewerSigner:
             )
             env = dict(os.environ)
             env["MUSE_REVIEWER_KEY_PATH"] = str(key_path)
-            acl = subprocess.run(
-                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-                capture_output=True, text=True, timeout=15, check=False, env=env,
-            )
+            try:
+                acl = subprocess.run(
+                    ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                    capture_output=True, text=False, timeout=15, check=False, env=env,
+                    **no_console_window_kwargs(),
+                )
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise ReviewerSignerError("could not verify Reviewer private-key Windows ACL") from exc
             if acl.returncode != 0:
                 raise ReviewerSignerError("could not verify Reviewer private-key Windows ACL")
             try:
-                entries = json.loads(acl.stdout)
+                entries = json.loads(decode_subprocess_bytes(acl.stdout))
             except json.JSONDecodeError as exc:
                 raise ReviewerSignerError("Reviewer private-key Windows ACL response is invalid") from exc
             if isinstance(entries, dict):

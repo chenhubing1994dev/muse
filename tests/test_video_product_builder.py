@@ -6,6 +6,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from tests.media_fixtures import minimal_mp4_bytes
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -23,7 +24,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         source = self.root / "data" / "video_sources" / "demo"
         source.mkdir(parents=True)
         (source / "01.png").write_bytes(b"image fixture")
-        (source / "02.mp4").write_bytes(b"video fixture")
+        (source / "02.mp4").write_bytes(minimal_mp4_bytes())
         (source / "voice.wav").write_bytes(b"audio fixture")
         self.builder = VideoProductBuilder(self.root)
 
@@ -36,7 +37,7 @@ class VideoProductBuilderTests(unittest.TestCase):
                                hardware_encoders=("h264_amf",))
 
     def _render(self, source, output, **kwargs):
-        output.write_bytes(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00fixture")
+        output.write_bytes(minimal_mp4_bytes(width=1920, height=1080, fps=30, duration=8.0, audio=kwargs.get("audio_path") is not None))
         return {"status": "completed", "output": str(output), "scene_count": 2,
                 "duration_seconds": 8.0, "width": 1920, "height": 1080, "fps": 30.0,
                 "has_audio": kwargs.get("audio_path") is not None, "encoder": "h264_amf", "bytes": output.stat().st_size,
@@ -66,7 +67,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         callbacks = []
 
         def fake_generate(_prompt, output_path, **_kwargs):
-            output_path.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            output_path.write_bytes(minimal_mp4_bytes())
             return {
                 "status": "completed", "prompt_id": "wan-mismatch", "model": "Wan 2.1 T2V 1.3B",
                 "width": 512, "height": 288, "fps": 12.0, "frames": 13,
@@ -96,7 +97,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         from muse.video_product_builder import _finalize_video_metadata
 
         output = self.root / "final.mp4"
-        output.write_bytes(b"final mp4 fixture")
+        output.write_bytes(minimal_mp4_bytes())
         metadata = _finalize_video_metadata(
             {"duration_seconds": 1.0, "frames": 13, "fps": 12, "width": 512, "height": 288,
              "model": "Wan 2.1 T2V 1.3B", "bytes": 100},
@@ -135,7 +136,7 @@ class VideoProductBuilderTests(unittest.TestCase):
             "fps": 30.0, "frames": 294, "bytes": 4096,
         }
         def apply_motion(_base, output, **_kwargs):
-            output.write_bytes(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00motion")
+            output.write_bytes(minimal_mp4_bytes(width=1920, height=1080, fps=30, duration=9.8, audio=False))
             return motion
         with (
             patch("muse.video_product_builder.discover_media_tools", return_value=self._inventory()),
@@ -187,7 +188,7 @@ class VideoProductBuilderTests(unittest.TestCase):
             },
         }
         def apply_motion(base_video, output_video, **kwargs):
-            output_video.write_bytes(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00fixture")
+            output_video.write_bytes(minimal_mp4_bytes(width=1920, height=1080, fps=30, duration=7.0, audio=True))
             return motion
 
         def inspect_product(path, **kwargs):
@@ -234,7 +235,7 @@ class VideoProductBuilderTests(unittest.TestCase):
     def test_brand_scene_transitions_routes_all_source_scenes_through_remotion(self):
         source = self.root / "data" / "video_sources" / "demo"
         base = self.root / "base.mp4"
-        base.write_bytes(b"base fixture")
+        base.write_bytes(minimal_mp4_bytes())
         output = self.root / "final.mp4"
         observed = {}
 
@@ -246,13 +247,13 @@ class VideoProductBuilderTests(unittest.TestCase):
                 observed["scenes"] = list(scenes)
                 observed["audio_source"] = audio_source
                 observed["timeline_kwargs"] = kwargs
-                timeline.write_bytes(b"timeline fixture")
+                timeline.write_bytes(minimal_mp4_bytes())
                 return {"status": "completed", "transition": "alternating_crossfade_wipe",
                         "transition_seconds": 0.4, "scene_count": len(scenes)}
 
             def render(self, motion_source, target, **kwargs):
                 observed["motion_source"] = motion_source
-                target.write_bytes(b"final fixture")
+                target.write_bytes(minimal_mp4_bytes())
                 return {"status": "completed", "profile": "brand_intro_outro",
                         "transition": "crossfade", "transition_seconds": 0.45,
                         "renderer": "remotion"}
@@ -342,7 +343,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_builds_ai_generated_video_product_from_local_wan_engine(self):
         def fake_generate(prompt, output, **kwargs):
-            output.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            output.write_bytes(minimal_mp4_bytes(width=832, height=480, fps=16, duration=5.0, audio=False))
             self.assertEqual(kwargs["duration_seconds"], 5.0)
             self.assertEqual(kwargs["steps"], 20)
             return {"status": "completed", "prompt_id": "prompt-123", "model": "Wan 2.1 T2V 1.3B",
@@ -397,7 +398,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_packages_recovered_wan_clip_with_ai_provenance_and_verified_zip(self):
         source = self.root / "recovered-wan.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes(width=288, height=512, fps=12, duration=2.083, audio=False))
         metadata = {
             "status": "completed", "prompt_id": "wan-real-123", "model": "Wan 2.1 T2V 1.3B",
             "seed": 20261111, "aspect_ratio": "9:16", "fps": 12,
@@ -454,7 +455,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
         def fake_generate(prompt, output_path, **kwargs):
             calls["wan"].append((prompt, kwargs["duration_seconds"]))
-            output_path.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            output_path.write_bytes(minimal_mp4_bytes())
             frames = round(kwargs["duration_seconds"] * 16) + 1
             return {
                 "status": "completed", "prompt_id": f"wan-{len(calls['wan'])}", "seed": kwargs["seed"],
@@ -462,7 +463,7 @@ class VideoProductBuilderTests(unittest.TestCase):
             }
 
         def fake_concat(args, **kwargs):
-            Path(args[-1]).write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            Path(args[-1]).write_bytes(minimal_mp4_bytes())
             return SimpleNamespace(returncode=0, stderr="")
 
         def fake_package(title, prompt, clip, **kwargs):
@@ -522,7 +523,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         generated_calls = []
 
         def fake_generate(prompt, output_path, **kwargs):
-            output_path.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            output_path.write_bytes(minimal_mp4_bytes())
             generated_calls.append((prompt, kwargs["seed"], kwargs["duration_seconds"], kwargs["negative_prompt"]))
             return {
                 "status": "completed", "prompt_id": f"wan-{len(generated_calls)}",
@@ -532,7 +533,7 @@ class VideoProductBuilderTests(unittest.TestCase):
             }
 
         def fake_concat(args, **kwargs):
-            Path(args[-1]).write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            Path(args[-1]).write_bytes(minimal_mp4_bytes())
             return SimpleNamespace(returncode=0, stderr="")
 
         with (
@@ -586,7 +587,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         old_epoch_staging.mkdir(parents=True)
         staging.mkdir()
         first_shot = old_epoch_staging / "shot_01.mp4"
-        first_shot.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        first_shot.write_bytes(minimal_mp4_bytes())
         generation = {
             "status": "completed", "prompt_id": "wan-reused", "model": "Wan 2.1 T2V 1.3B",
             "width": 512, "height": 288, "fps": 12.0, "frames": 13,
@@ -596,14 +597,14 @@ class VideoProductBuilderTests(unittest.TestCase):
 
         def fake_generate(prompt, output_path, **kwargs):
             generated_calls.append(prompt)
-            output_path.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            output_path.write_bytes(minimal_mp4_bytes())
             return {
                 "status": "completed", "prompt_id": "wan-new", "model": "Wan 2.1 T2V 1.3B",
                 "width": 512, "height": 288, "fps": 12, "frames": 13,
             }
 
         def fake_concat(args, **kwargs):
-            Path(args[-1]).write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            Path(args[-1]).write_bytes(minimal_mp4_bytes())
             return SimpleNamespace(returncode=0, stderr="")
 
         with (
@@ -659,7 +660,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         def fake_generate(prompt, output_path, **kwargs):
             kwargs["admission_guard"](lease)
             generated.append(prompt)
-            output_path.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            output_path.write_bytes(minimal_mp4_bytes())
             return {
                 "status": "completed", "prompt_id": "guarded-shot", "model": "Wan 2.1 T2V 1.3B",
                 "width": 512, "height": 288, "fps": 12, "frames": 13,
@@ -706,7 +707,7 @@ class VideoProductBuilderTests(unittest.TestCase):
             generated += 1
             if generated == 2:
                 return {"status": "failed"}
-            output_path.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            output_path.write_bytes(minimal_mp4_bytes())
             return {
                 "status": "completed", "prompt_id": "wan-first", "model": "Wan 2.1 T2V 1.3B",
                 "width": 512, "height": 288, "fps": 12, "frames": 13,
@@ -744,7 +745,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         staging.mkdir(parents=True)
         other_staging.mkdir(parents=True)
         foreign_shot = other_staging / "shot_01.mp4"
-        foreign_shot.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        foreign_shot.write_bytes(minimal_mp4_bytes())
 
         with (
             patch("muse.video_product_builder.discover_media_tools", return_value=self._inventory()),
@@ -778,7 +779,7 @@ class VideoProductBuilderTests(unittest.TestCase):
             calls += 1
             if calls == 2:
                 return {"status": "failed"}
-            output_path.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            output_path.write_bytes(minimal_mp4_bytes())
             return {"status": "completed", "width": 512, "height": 288, "fps": 12,
                     "frames": 13, "prompt_id": "wan-1", "seed": kwargs["seed"]}
 
@@ -803,12 +804,12 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_package_generated_clip_archives_and_hashes_individual_scene_sources(self):
         source = self.root / "combined.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         shots = []
         scene_records = []
         for index, prompt in enumerate(("第一镜", "第二镜"), start=1):
             shot = self.root / f"shot_{index:02d}.mp4"
-            shot.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265") + bytes([index]))
+            shot.write_bytes(minimal_mp4_bytes(hue=index * 120))
             shots.append(shot)
             scene_records.append({
                 "order": index, "prompt": prompt, "generation_status": "generated",
@@ -836,6 +837,9 @@ class VideoProductBuilderTests(unittest.TestCase):
             )
         product_dir = self.root / result["relative_path"]
         manifest = json.loads((product_dir / "manifest.json").read_text(encoding="utf-8"))
+        qa_report = json.loads((product_dir / "qa-report.json").read_text(encoding="utf-8"))
+        self.assertIsNone(manifest["background_music"])
+        self.assertEqual(qa_report["background_music"]["detail"], "无背景音乐")
         with zipfile.ZipFile(product_dir / "product.zip") as archive:
             self.assertIn("scenes/shot_01.mp4", archive.namelist())
             self.assertIn("scenes/shot_02.mp4", archive.namelist())
@@ -846,7 +850,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         self.assertEqual(manifest["scene_assets"][0]["sha256"], hashlib.sha256(shots[0].read_bytes()).hexdigest())
     def test_narration_timeline_rejects_audio_that_would_be_truncated(self):
         source = self.root / "recovered-wan.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
 
         narration = self.root / "voice.wav"
         narration.write_bytes(b"RIFF" + b"x" * 64)
@@ -918,7 +922,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         from muse.narration_prosody_bridge import build_cantonese_narration_prosody_plan
 
         source = self.root / "structured-narration-source.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         generated = {
             "style": "yujie_canto",
             "segments": [
@@ -990,7 +994,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         audio.write_bytes(b"RIFF" + b"audio-fixture")
         source = self.root / "data" / "video_sources" / "demo" / "02.mp4"
         source.parent.mkdir(parents=True, exist_ok=True)
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         record = {
             "schema": "muse.narration.prosody.runtime.v1",
             "backend": "canto-tts-nano",
@@ -1037,7 +1041,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
         def fake_generate(prompt, output, **kwargs):
             self.assertTrue(captured.get("preflight"))
-            output.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            output.write_bytes(minimal_mp4_bytes())
             captured["prompt"] = prompt
             return {
                 "status": "completed", "output": str(output), "prompt_id": "prompt-1",
@@ -1080,7 +1084,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         import hashlib
         from muse.cantonese_asr import MODEL_REPO, MODEL_REVISION
         source = self.root / "asr-wrapper-source.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         observed = {}
         def fake_synthesize(text, output, *, model_dir, packages_dir, quality):
             output.write_bytes(b"RIFF" + b"voice-fixture")
@@ -1123,7 +1127,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_cantonese_asr_failure_blocks_product_packaging(self):
         source = self.root / "asr-failure-source.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
 
         def fake_synthesize(text, output, *, model_dir, packages_dir, quality):
             output.write_bytes(b"RIFFvoice-fixture")
@@ -1151,7 +1155,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_recovered_clip_packaging_rejects_invalid_scene_records(self):
         source = self.root / "recovered-wan.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         with self.assertRaisesRegex(ValueError, "scene_records"):
             self.builder.package_generated_clip(
                 "坏分镜", "星河", source, generation_metadata={"status": "completed"},
@@ -1160,7 +1164,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_recovered_clip_packaging_is_idempotent_and_rejects_invalid_mp4(self):
         source = self.root / "recovered-wan.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         metadata = {"status": "completed", "model": "Wan 2.1 T2V 1.3B", "seed": 7}
         first = self.builder.package_generated_clip("恢复短片", "星河", source, generation_metadata=metadata)
         second = self.builder.package_generated_clip("恢复短片", "星河", source, generation_metadata=metadata)
@@ -1175,7 +1179,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_recovered_clip_packaging_rejects_symlink_source(self):
         source = self.root / "real.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         linked = self.root / "linked.mp4"
         linked.symlink_to(source)
         with self.assertRaisesRegex(VideoProductError, "symlink"):
@@ -1185,7 +1189,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         from muse.initiative_engine import InitiativeStore
 
         source = self.root / "ledger-video.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         cycle_id = "cycle_" + "d" * 32
         result = self.builder.package_generated_clip(
             "账本联动短片", "星河与古城", source,
@@ -1228,7 +1232,7 @@ class VideoProductBuilderTests(unittest.TestCase):
             )
 
         source = self.root / "cycle-video.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         first = self.builder.package_generated_clip(
             "研究融合短片", "把研究灵感变成影像", source,
             generation_metadata={"status": "completed", "model": "Wan 2.1", "seed": 84},
@@ -1281,7 +1285,7 @@ class VideoProductBuilderTests(unittest.TestCase):
                 metadata={"evolution_cycle_id": "cycle_" + "a" * 32},
             )
         source = self.root / "unscoped-video.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         result = self.builder.package_generated_clip(
             "无 Cycle 短片", "只记录作品，不猜测研究关联", source,
             generation_metadata={"status": "completed", "model": "Wan 2.1", "seed": 85},
@@ -1300,7 +1304,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_concurrent_publish_reuses_existing_verified_video_version(self):
         source = self.root / "race.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         first = self.builder.package_generated_clip(
             "并发发布短片", "晨雾中的纸鹤", source,
             generation_metadata={"status": "completed"},
@@ -1321,7 +1325,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_visual_quality_report_is_hash_verified_in_ai_product_package(self):
         source = self.root / "visual-report.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         qa = {
             "status": "passed", "path": "video.mp4", "missing_tools": [],
             "checks": {"full_decode": {"passed": True, "detail": "full decode completed"}},
@@ -1336,10 +1340,12 @@ class VideoProductBuilderTests(unittest.TestCase):
         manifest = json.loads((product_dir / "manifest.json").read_text(encoding="utf-8"))
         report_path = product_dir / "visual-quality-report.json"
         report = json.loads(report_path.read_text(encoding="utf-8"))
-        self.assertEqual(manifest["visual_quality"]["status"], "unavailable")
+        self.assertEqual(manifest["visual_quality"]["status"], "observed")
         self.assertEqual(manifest["visual_quality"]["sha256"], hashlib.sha256(report_path.read_bytes()).hexdigest())
-        self.assertEqual(report["status"], "unavailable")
+        self.assertEqual(report["status"], "observed")
         self.assertFalse(report["semantic_recognition"])
+        self.assertGreater(report["sampled_frame_count"], 0)
+        self.assertTrue(report["review_required"])
         self.assertEqual(result["visual_quality"]["report"], "visual-quality-report.json")
         with zipfile.ZipFile(product_dir / "product.zip") as archive:
             self.assertEqual(archive.read("visual-quality-report.json"), report_path.read_bytes())
@@ -1351,7 +1357,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         import hashlib
 
         source = self.root / "qa-passed.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         qa = {
             "status": "passed", "path": str(source), "missing_tools": [],
             "checks": {"full_decode": {"passed": True, "detail": "full decode completed"}},
@@ -1369,9 +1375,13 @@ class VideoProductBuilderTests(unittest.TestCase):
         report = json.loads((product_dir / "qa-report.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["status"], "testing")
         self.assertEqual(manifest["quality_gate"]["status"], "passed")
+        self.assertEqual(manifest["quality_gate"]["status_semantics"], "technical_mp4_qa_only")
+        self.assertEqual(manifest["quality_gate"]["technical_qa_status"], "passed")
+        self.assertEqual(manifest["quality_gate"]["publication_status"], "pending_human_editorial_rights_and_platform_review")
         self.assertFalse(manifest["quality_gate"]["ready_to_publish"])
+        self.assertEqual(report["quality_gate"], manifest["quality_gate"])
         self.assertEqual(report["status"], "passed")
-        self.assertEqual(manifest["visual_quality"]["status"], "unavailable")
+        self.assertEqual(manifest["visual_quality"]["status"], "observed")
         self.assertEqual(manifest["visual_quality"]["review_required"], True)
         with zipfile.ZipFile(product_dir / "product.zip") as archive:
             self.assertIn("qa-report.json", archive.namelist())
@@ -1388,7 +1398,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         from muse.narration_evidence_contract import build_narration_evidence_contract
 
         source = self.root / "blocked-evidence.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         voice = self.root / "blocked-voice.wav"
         voice.write_bytes(b"RIFF voice fixture")
         script = "未审核来源不能作为事实旁白。"
@@ -1409,7 +1419,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         from muse.research_knowledge import ResearchKnowledgeStore
 
         source = self.root / "grounded-evidence.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         voice = self.root / "grounded-voice.wav"
         voice.write_bytes(b"RIFF voice fixture")
         script = "每句事实旁白都要有可核验的来源。"
@@ -1438,7 +1448,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         from muse.narration_evidence_contract import build_narration_evidence_contract
 
         source = self.root / "mismatched-evidence.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         voice = self.root / "mismatched-voice.wav"
         voice.write_bytes(b"RIFF voice fixture")
         claim_id = "a" * 32
@@ -1461,7 +1471,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_recovered_clip_can_embed_and_package_a_narration_track(self):
         source = self.root / "narrated-source.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         voice = self.root / "voiceover.wav"
         voice.write_bytes(b"RIFF" + b"narration-fixture")
         script = "大家好，今集用三步方法查證 AI 資訊。"
@@ -1472,7 +1482,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         }
 
         def fake_mux(command, **kwargs):
-            Path(command[-1]).write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            Path(command[-1]).write_bytes(minimal_mp4_bytes())
             return SimpleNamespace(returncode=0, stderr="", stdout="")
 
 
@@ -1511,7 +1521,7 @@ class VideoProductBuilderTests(unittest.TestCase):
     def test_packaged_cantonese_asr_subtitles_are_hash_verified_and_preserved(self):
         import hashlib
         source = self.root / "asr-source.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         voice = self.root / "asr-voice.wav"
         voice.write_bytes(b"RIFF" + b"voice-fixture")
         subtitles = self.root / "captions.srt"
@@ -1535,7 +1545,7 @@ class VideoProductBuilderTests(unittest.TestCase):
             "metadata": {"width": 512, "height": 288, "fps": 12, "audio_codecs": ["aac"]},
         }
         def fake_mux(command, **kwargs):
-            Path(command[-1]).write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            Path(command[-1]).write_bytes(minimal_mp4_bytes())
             return SimpleNamespace(returncode=0, stderr="", stdout="")
         with (
             patch("muse.video_product_builder.discover_media_tools", return_value=self._inventory()),
@@ -1566,7 +1576,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         from muse.subtitle_review import apply_human_subtitle_review, build_subtitle_review, parse_srt_cues
 
         source = self.root / "approved-review-source.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         voice = self.root / "approved-review-voice.wav"
         voice.write_bytes(b"RIFF approved review voice fixture")
         subtitles = self.root / "approved-review-source.srt"
@@ -1595,7 +1605,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
         def fake_run(command, **kwargs):
             if command[0] == "ffmpeg":
-                Path(command[-1]).write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+                Path(command[-1]).write_bytes(minimal_mp4_bytes())
                 return SimpleNamespace(returncode=0, stderr="", stdout="")
             if command[0] == "ffprobe":
                 if str(command[-1]).endswith("source-video.mp4"):
@@ -1716,7 +1726,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         from muse.video_product_builder import VideoProductError
 
         source = self.root / "pending-review-source.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         voice = self.root / "pending-review-voice.wav"
         voice.write_bytes(b"RIFF pending review voice")
         subtitles = self.root / "pending-review.srt"
@@ -1737,7 +1747,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         qa = {"status": "passed", "path": "video.mp4", "schema_version": 1, "missing_tools": [],
               "checks": {"full_decode": {"passed": True}}, "metadata": {}}
         def fake_run(command, **kwargs):
-            Path(command[-1]).write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+            Path(command[-1]).write_bytes(minimal_mp4_bytes())
             return SimpleNamespace(returncode=0, stderr="", stdout="")
         def fake_qa(path, **kwargs):
             return {**qa, "artifact_sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest()}
@@ -1761,7 +1771,7 @@ class VideoProductBuilderTests(unittest.TestCase):
 
     def test_failed_technical_qa_is_recorded_but_never_publish_ready(self):
         source = self.root / "qa-failed.mp4"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         qa = {
             "status": "failed", "path": str(source), "missing_tools": [],
             "checks": {"full_decode": {"passed": False, "detail": "decode error"}},
@@ -1790,7 +1800,7 @@ class VideoProductBuilderTests(unittest.TestCase):
         payloads = {
             "README.md": b"# legacy video product\\n",
             "storyboard.json": b"{}\\n",
-            "video.mp4": bytes.fromhex("000000186674797069736f6d66697874757265"),
+            "video.mp4": minimal_mp4_bytes(),
         }
         for name, payload in payloads.items():
             (product_dir / name).write_bytes(payload)
@@ -1830,11 +1840,24 @@ class VideoProductBuilderTests(unittest.TestCase):
         import hashlib
         source = self.root / "voice-aware-source.mp4"
         narration = self.root / "voiceover.wav"
-        music = self.root / "background.mp3"
+        music = self.root / "download.mp3"
         subtitles = self.root / "subtitles.srt"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         narration.write_bytes(b"RIFF voice fixture")
         music.write_bytes(b"ID3 music fixture")
+        attribution = (
+            'Music: "Chinese Restaurant Background 8" by Sascha Ende, licensed under CC BY 4.0 '
+            '(https://creativecommons.org/licenses/by/4.0/). Changes made: trimmed, faded and '
+            'volume-ducked under narration.'
+        )
+        music_metadata = {
+            "license": "CC BY 4.0",
+            "source_url": "https://ende.app/en/song/12397-chinese-restaurant-background-8",
+            "attribution": attribution,
+            "modifications": [
+                "trimmed_to_video_duration", "faded_out", "sidechain_ducked_under_narration",
+            ],
+        }
         subtitles.write_text(
             "1\n00:00:01,000 --> 00:00:02,000\n大家好\n\n"
             "2\n00:00:03,000 --> 00:00:04,000\n欢迎收看\n",
@@ -1843,8 +1866,17 @@ class VideoProductBuilderTests(unittest.TestCase):
         observed = {}
 
         def fake_mux(args, **kwargs):
-            observed["command"] = list(args)
-            Path(args[-1]).write_bytes(source.read_bytes())
+            command = list(args)
+            if "-f" in command and command[command.index("-f") + 1] == "null":
+                observed["analysis_command"] = command
+                return SimpleNamespace(returncode=0, stderr=(
+                    "{\n"
+                    "  \"input_i\": \"-29.68\", \"input_tp\": \"-12.47\", "
+                    "\"input_lra\": \"6.70\", \"input_thresh\": \"-42.00\", "
+                    "\"target_offset\": \"0.56\"\n}"
+                ))
+            observed["command"] = command
+            Path(command[-1]).write_bytes(source.read_bytes())
             return SimpleNamespace(returncode=0, stderr="")
 
         qa = {"status": "passed", "missing_tools": [],
@@ -1862,25 +1894,44 @@ class VideoProductBuilderTests(unittest.TestCase):
                 generation_metadata={"status": "completed", "width": 512, "height": 288, "fps": 12},
                 narration_path=narration, narration_script="大家好，欢迎来到城市夜景。",
                 subtitle_path=subtitles, background_music_path=music,
+                background_music_metadata=music_metadata,
             )
 
         command = observed["command"]
         self.assertIn("-filter_complex", command)
         filter_graph = command[command.index("-filter_complex") + 1]
         self.assertIn("sidechaincompress", filter_graph)
+        self.assertIn("atrim=duration=10.000000", filter_graph)
         self.assertIn("eval=frame", filter_graph)
         self.assertIn("if(between(t,0.92,2.45)", filter_graph)
         self.assertIn("loudnorm=I=-16:TP=-1.5:LRA=11", filter_graph)
+        self.assertIn("measured_I=-29.68", filter_graph)
+        analysis_graph = observed["analysis_command"][observed["analysis_command"].index("-filter_complex") + 1]
+        self.assertIn("print_format=json", analysis_graph)
         product_dir = self.root / result["relative_path"]
         manifest = json.loads((product_dir / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["background_music"]["sha256"], hashlib.sha256(music.read_bytes()).hexdigest())
+        self.assertEqual(manifest["background_music"]["license"], "CC BY 4.0")
+        self.assertEqual(manifest["background_music"]["source_url"], music_metadata["source_url"])
+        self.assertEqual(manifest["background_music"]["attribution"], attribution)
+        self.assertEqual(manifest["background_music"]["modifications"], music_metadata["modifications"])
+        self.assertEqual(manifest["background_music"]["mix"]["loudness_normalization"]["method"], "ffmpeg_loudnorm_two_pass")
+        self.assertEqual(manifest["noise_floor"]["status"], "unavailable")
+        self.assertIsNone(manifest["noise_floor"]["value_dbfs"])
+        self.assertEqual(manifest["background_music_mix"]["trimmed_duration_seconds"], 10.0)
         self.assertEqual(manifest["background_music_mix"]["speech_timing_source"], "subtitle_srt")
         self.assertEqual(manifest["background_music_mix"]["speech_window_count"], 2)
         self.assertEqual(manifest["background_music_mix"]["fade_out_seconds"], 1.5)
-        self.assertEqual(manifest["narration"]["background_music_file"], "music/background.mp3")
+        self.assertEqual(manifest["background_music_mix"]["loudness_normalization"]["method"], "ffmpeg_loudnorm_two_pass")
+        self.assertEqual(manifest["background_music_mix"]["loudness_normalization"]["analysis_input_lufs"], -29.68)
+        self.assertEqual(manifest["narration"]["background_music_file"], "music/download.mp3")
+        qa_report = json.loads((product_dir / "qa-report.json").read_text(encoding="utf-8"))
+        self.assertEqual(qa_report["background_music"]["status"], "mixed")
         with zipfile.ZipFile(product_dir / "product.zip") as archive:
-            self.assertIn("music/background.mp3", archive.namelist())
-            self.assertEqual(archive.read("music/background.mp3"), music.read_bytes())
+            self.assertIn("music/download.mp3", archive.namelist())
+            self.assertEqual(archive.read("music/download.mp3"), music.read_bytes())
+            self.assertIn("publish-copy.md", archive.namelist())
+            self.assertIn(attribution, archive.read("publish-copy.md").decode("utf-8"))
         verified = self.builder.verify_path(self.root / "data" / "products", result["initiative_id"], result["version_id"])
         self.assertTrue(verified["validated"])
 
@@ -1888,14 +1939,23 @@ class VideoProductBuilderTests(unittest.TestCase):
         source = self.root / "voice-aware-no-srt-source.mp4"
         narration = self.root / "voiceover-no-srt.wav"
         music = self.root / "background-no-srt.mp3"
-        source.write_bytes(bytes.fromhex("000000186674797069736f6d66697874757265"))
+        source.write_bytes(minimal_mp4_bytes())
         narration.write_bytes(b"RIFF voice fixture")
         music.write_bytes(b"ID3 music fixture")
         observed = {}
 
         def fake_mux(args, **kwargs):
-            observed["command"] = list(args)
-            Path(args[-1]).write_bytes(source.read_bytes())
+            command = list(args)
+            if "-f" in command and command[command.index("-f") + 1] == "null":
+                observed["analysis_command"] = command
+                return SimpleNamespace(returncode=0, stderr=(
+                    "{\n"
+                    "  \"input_i\": \"-29.68\", \"input_tp\": \"-12.47\", "
+                    "\"input_lra\": \"6.70\", \"input_thresh\": \"-42.00\", "
+                    "\"target_offset\": \"0.56\"\n}"
+                ))
+            observed["command"] = command
+            Path(command[-1]).write_bytes(source.read_bytes())
             return SimpleNamespace(returncode=0, stderr="")
 
         qa = {"status": "passed", "missing_tools": [],
@@ -1919,8 +1979,10 @@ class VideoProductBuilderTests(unittest.TestCase):
         filter_graph = command[command.index("-filter_complex") + 1]
         self.assertIn("sidechaincompress", filter_graph)
         self.assertIn("eval=frame", filter_graph)
-        self.assertIn("if(lt(t,8.5),1,max(0,(10-t)/1.5))", filter_graph)
+        self.assertIn("if(isnan(t),1,if(lt(t,8.5),1,max(0,(10-t)/1.5)))", filter_graph)
         self.assertNotIn("if(between(t,", filter_graph)
+        analysis_graph = observed["analysis_command"][observed["analysis_command"].index("-filter_complex") + 1]
+        self.assertIn("print_format=json", analysis_graph)
         product_dir = self.root / result["relative_path"]
         manifest = json.loads((product_dir / "manifest.json").read_text(encoding="utf-8"))
         mix = manifest["background_music_mix"]
@@ -1996,7 +2058,7 @@ class VideoProductBuilderTests(unittest.TestCase):
                   ]}}
 
         def apply_motion(base_video, output_video, **kwargs):
-            output_video.write_bytes(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00fixture")
+            output_video.write_bytes(minimal_mp4_bytes(width=1920, height=1080, fps=30, duration=7.0, audio=True))
             return motion
 
         def inspect_product(path, **kwargs):
@@ -2040,7 +2102,7 @@ class VideoProductBuilderTests(unittest.TestCase):
                   ]}}
 
         def apply_motion(base_video, output_video, **kwargs):
-            output_video.write_bytes(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00fixture")
+            output_video.write_bytes(minimal_mp4_bytes(width=1920, height=1080, fps=30, duration=7.0, audio=True))
             return motion
 
         def inspect_product(path, **kwargs):
@@ -2053,7 +2115,8 @@ class VideoProductBuilderTests(unittest.TestCase):
              patch("muse.video_product_builder.assemble_video_from_folder", side_effect=self._render), \
              patch("muse.video_product_builder._inspect_product_video", side_effect=inspect_product), \
              patch("muse.scene_analysis.analyze_scene_assets",
-                   return_value={"status": "completed", "source": "opencv_visual_heuristic_v1", "scenes": metadata}),             patch.object(self.builder, "_apply_motion_profile", side_effect=apply_motion):
+                   return_value={"status": "completed", "source": "opencv_visual_heuristic_v1", "scenes": metadata}), \
+             patch.object(self.builder, "_apply_motion_profile", side_effect=apply_motion):
             result = self.builder.build_from_source(
                 "demo", "本地视觉分析运镜产品", motion_profile="brand_scene_transitions",
             )
@@ -2078,7 +2141,7 @@ class VideoProductBuilderTests(unittest.TestCase):
                   ]}}
 
         def apply_motion(base_video, output_video, **kwargs):
-            output_video.write_bytes(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00fixture")
+            output_video.write_bytes(minimal_mp4_bytes(width=1920, height=1080, fps=30, duration=7.0, audio=True))
             return motion
 
         def inspect_product(path, **kwargs):

@@ -1,0 +1,7 @@
+﻿GSAP 3.15.0 runtime
+NPM package: gsap@3.15.0
+License metadata: Standard 'no charge' license.
+License terms: https://gsap.com/standard-license
+Upstream source: OpenMotion Studio pinned commit 05a28737dc8e12da3909219b81eda812c99a112e
+Package-lock blob: c9a562752f994e6299577642880ca573076010e2
+The original GSAP copyright and license notice is retained in gsap.min.js.

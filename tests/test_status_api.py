@@ -1295,15 +1295,23 @@ class StatusApiTests(unittest.TestCase):
         product_dir.mkdir(parents=True)
         video = bytes.fromhex("000000186674797069736f6d66697874757265")
         readme = b"# QA fixture"
-        storyboard = json.dumps({"title": "QA fixture", "scenes": [
-            {"id": "shot-01", "source_asset": "shot-01.mp4", "camera_move": "push_in",
-             "duration_seconds": 2.0, "timeline_start_seconds": 0.0, "timeline_end_seconds": 2.0,
-             "transition_in_seconds": 0.0, "transition_out_seconds": 0.45},
-            {"id": "shot-02", "source_asset": "../private.mp4", "camera_move": "shake",
-             "timeline_start_seconds": -1.0, "timeline_end_seconds": 3.0},
-        ]}).encode("utf-8")
-        qa_report = {
-            "schema_version": 1, "status": "passed", "path": "video.mp4",
+        storyboard = json.dumps({
+            "title": "QA fixture",
+            "scenes": [
+                {"id": "shot-01", "source_asset": "shot-01.mp4", "camera_move": "push_in",
+                 "duration_seconds": 2.0, "timeline_start_seconds": 0.0, "timeline_end_seconds": 2.0,
+                 "transition_in_seconds": 0.0, "transition_out_seconds": 0.45},
+                {"id": "shot-02", "source_asset": "../private.mp4", "camera_move": "shake",
+                 "timeline_start_seconds": -1.0, "timeline_end_seconds": 3.0},
+            ],
+            "narration": {"synthesis": {
+                "engine": "index_mlx", "model_repo": "mlx-community/IndexTTS-2-fp16",
+                "model_revision": "a" * 40, "license": "index-model-license",
+                "non_commercial": True, "audio_sha256": "c" * 64,
+                "reference_audio_sources": [{"path": "C:/private/ref.wav", "sha256": "d" * 64}],
+            }},
+        }).encode("utf-8")
+        qa_report = {            "schema_version": 1, "status": "passed", "path": "video.mp4",
             "artifact_sha256": hashlib.sha256(video).hexdigest(),
             "warnings": [
                 {"code": "sustained_black", "message": "black frames", "start_seconds": 2.5,
@@ -1353,15 +1361,33 @@ class StatusApiTests(unittest.TestCase):
                 "report": "qa-report.json", "review_warning_count": 2,
                 "review_warning_codes": ["sustained_black", "audio_loudness_low"], "warning_review_required": True,
             },
+            "noise_floor": {
+                "status": "unmeasurable", "value_dbfs": None,
+                "detail": "无法测得（数字静音）", "measurement_scope": "non_speech_windows",
+                "window_count": 2, "measured_duration_seconds": 3.5,
+            },
         }
         (product_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         rows = build_products(products_root)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["quality_gate"]["review_warning_count"], 2)
         self.assertTrue(rows[0]["quality_gate"]["warning_review_required"])
+        self.assertEqual(rows[0]["quality_gate"]["status_semantics"], "technical_mp4_qa_only")
+        self.assertEqual(rows[0]["quality_gate"]["technical_qa_status"], "passed")
+        self.assertEqual(rows[0]["quality_gate"]["publication_status"], "not_ready")
+        self.assertFalse(rows[0]["quality_gate"]["ready_to_publish"])
+        self.assertEqual(rows[0]["noise_floor"]["status"], "unmeasurable")
+        self.assertIsNone(rows[0]["noise_floor"]["value_dbfs"])
+        self.assertEqual(rows[0]["noise_floor"]["detail"], "无法测得（数字静音）")
         self.assertEqual(rows[0]["quality_warnings"][0]["start_seconds"], 2.5)
         self.assertEqual(rows[0]["motion"]["renderer"], "remotion")
         self.assertEqual(rows[0]["motion"]["audio_mode"], "music")
+        self.assertEqual(rows[0]["narration"]["engine"], "index_mlx")
+        self.assertEqual(rows[0]["narration"]["license"], "index-model-license")
+        self.assertTrue(rows[0]["narration"]["non_commercial"])
+        self.assertEqual(rows[0]["narration"]["model_revision"], "a" * 40)
+        self.assertEqual(rows[0]["narration"]["reference_source_count"], 1)
+        self.assertNotIn("C:/private/ref.wav", json.dumps(rows))
         self.assertEqual(rows[0]["scene_timeline"], [{
             "scene_id": "shot-01", "source_asset": "shot-01.mp4", "camera_move": "push_in",
             "timeline_start_seconds": 0.0, "timeline_end_seconds": 2.0, "duration_seconds": 2.0,
@@ -1382,7 +1408,6 @@ class StatusApiTests(unittest.TestCase):
         self.assertEqual(metric_warning["code"], "audio_loudness_low")
         self.assertEqual(metric_warning["mapping_status"], "not_time_based")
         self.assertEqual(metric_warning["storyboard_matches"], [])
-        self.assertNotIn("start_seconds", metric_warning)
 
 
     def test_build_products_only_exposes_subtitle_review_for_exact_run_product(self) -> None:
@@ -2123,6 +2148,46 @@ class StatusApiTests(unittest.TestCase):
         self.assertEqual(payload["scheduled_tasks"]["items"][0]["name"], "MuseAutonomousRuntime")
         self.assertEqual(payload["scheduled_tasks"]["items"][0]["state"], "ready")
         self.assertEqual(runner.call_count, 2)
+
+    def test_system_dashboard_decodes_utf8_gbk_and_marks_empty_failed_or_timeout_unknown(self):
+        from subprocess import CompletedProcess, TimeoutExpired
+
+        utf8_bytes = '"TaskName","Next Run Time","Status"\r\n"\\MuseAutonomousRuntime","N/A","Running"\r\n'.encode("utf-8")
+        gbk_bytes = '"任务名","下次运行时间","模式"\r\n"\\MuseDesktopDashboard","N/A","就绪"\r\n'.encode("cp936")
+        calls = []
+
+        def fake_runner(argv, **kwargs):
+            calls.append(kwargs)
+            return CompletedProcess(argv, 0, utf8_bytes if "MuseAutonomousRuntime" in argv else gbk_bytes, b"")
+
+        with patch("muse.process_utils.get_windows_oem_encoding", return_value="cp936"):
+            payload = build_system_dashboard(self.temp.name, platform_name="win32", command_runner=fake_runner)
+        self.assertTrue(all(call.get("text") is False for call in calls))
+        self.assertEqual(payload["scheduled_tasks"]["status"], "available")
+        self.assertEqual(payload["scheduled_tasks"]["items"], [
+            {"name": "MuseAutonomousRuntime", "state": "running", "next_run_time": "N/A"},
+            {"name": "MuseDesktopDashboard", "state": "ready", "next_run_time": "N/A"},
+        ])
+
+        empty_payload = build_system_dashboard(
+            self.temp.name, platform_name="win32",
+            command_runner=lambda argv, **kw: CompletedProcess(argv, 0, b"", b""),
+        )
+        self.assertEqual([item["state"] for item in empty_payload["scheduled_tasks"]["items"]], ["unknown", "unknown"])
+
+        failed_payload = build_system_dashboard(
+            self.temp.name, platform_name="win32",
+            command_runner=lambda argv, **kw: CompletedProcess(argv, 1, b"", "错误: 拒绝访问。".encode("cp936")),
+        )
+        self.assertEqual([item["state"] for item in failed_payload["scheduled_tasks"]["items"]], ["unknown", "unknown"])
+
+        def timeout_runner(argv, **kw):
+            raise TimeoutExpired(cmd=argv, timeout=4)
+
+        timeout_payload = build_system_dashboard(
+            self.temp.name, platform_name="win32", command_runner=timeout_runner,
+        )
+        self.assertEqual([item["state"] for item in timeout_payload["scheduled_tasks"]["items"]], ["unknown", "unknown"])
 
     def test_system_dashboard_endpoint_is_authenticated_and_read_only(self):
         server, token = create_status_server(

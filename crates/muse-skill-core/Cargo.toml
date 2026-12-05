@@ -1,0 +1,24 @@
+[package]
+name = "muse-skill-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "Muse 技能核心库：Skill trait 契约、技能注册中心、项目上下文 SQLite 存储层（Rust 化改造 Slice 1，见 docs/ARCHITECTURE.md 与 docs/BLOCKERS.md RB-004）"
+authors = ["Muse"]
+license = "UNLICENSED"
+
+[lib]
+name = "muse_skill_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+semver = { version = "1", features = ["serde"] }
+thiserror = "1"
+rusqlite = { version = "0.31", features = ["bundled"] }
+uuid = { version = "1", features = ["v4"] }
+toml = "0.8"
+
+[dev-dependencies]
+tempfile = "3"

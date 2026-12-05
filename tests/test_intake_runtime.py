@@ -430,6 +430,97 @@ class IntakeRuntimeTests(unittest.TestCase):
                         f"trigger-outbox:{result_trigger_id(store)}"
                     )["id"])
 
+    def test_concurrent_task_queue_init_fresh_and_legacy_migration_no_handle_leak(self) -> None:
+        import sqlite3
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+
+        def run_wave(seed_legacy: bool) -> None:
+            with tempfile.TemporaryDirectory() as directory:
+                task_db = Path(directory) / "tasks.sqlite3"
+                if seed_legacy:
+                    conn = sqlite3.connect(task_db)
+                    try:
+                        conn.execute(
+                            """CREATE TABLE tasks (
+                                id TEXT PRIMARY KEY,
+                                title TEXT NOT NULL,
+                                payload_json TEXT NOT NULL,
+                                status TEXT NOT NULL,
+                                created_at TEXT NOT NULL,
+                                updated_at TEXT NOT NULL
+                            )"""
+                        )
+                        conn.execute(
+                            """CREATE TABLE task_events (
+                                event_id TEXT PRIMARY KEY,
+                                task_id TEXT NOT NULL,
+                                event_type TEXT NOT NULL,
+                                actor TEXT NOT NULL,
+                                payload_json TEXT NOT NULL,
+                                created_at TEXT NOT NULL
+                            )"""
+                        )
+                        conn.commit()
+                    finally:
+                        conn.close()
+
+                barrier = threading.Barrier(4)
+
+                def open_and_close() -> int:
+                    barrier.wait(timeout=10)
+                    with TaskQueue(task_db) as queue:
+                        return queue.snapshot()["counts"]["queued"]
+
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    results = list(pool.map(lambda _: open_and_close(), range(4)))
+                self.assertEqual(results, [0, 0, 0, 0])
+
+        for _ in range(10):
+            run_wave(seed_legacy=False)
+            run_wave(seed_legacy=True)
+
+    def test_task_queue_init_failure_closes_sqlite_connection(self) -> None:
+        captured_exc: BaseException | None = None
+        with tempfile.TemporaryDirectory() as directory:
+            task_db = Path(directory) / "tasks.sqlite3"
+            with patch.object(
+                TaskQueue,
+                "_migrate_event_hash_chain",
+                side_effect=RuntimeError("injected task_queue init failure"),
+            ):
+                try:
+                    TaskQueue(task_db)
+                except RuntimeError as exc:
+                    captured_exc = exc
+            self.assertIsNotNone(captured_exc)
+            self.assertIn("injected task_queue init failure", str(captured_exc))
+
+    def test_trigger_store_init_failure_closes_sqlite_connection(self) -> None:
+        import sqlite3
+        import muse.intake as intake_mod
+
+        class FailingExecutescriptConnection(sqlite3.Connection):
+            def executescript(self, sql_script: str):
+                raise RuntimeError("injected trigger_store init failure")
+
+        real_connect = sqlite3.connect
+
+        def connect_with_failure(*args, **kwargs):
+            kwargs["factory"] = FailingExecutescriptConnection
+            return real_connect(*args, **kwargs)
+
+        captured_exc: BaseException | None = None
+        with tempfile.TemporaryDirectory() as directory:
+            intake_db = Path(directory) / "intake.sqlite3"
+            with patch.object(intake_mod.sqlite3, "connect", side_effect=connect_with_failure):
+                try:
+                    TriggerStore(intake_db)
+                except RuntimeError as exc:
+                    captured_exc = exc
+            self.assertIsNotNone(captured_exc)
+            self.assertIn("injected trigger_store init failure", str(captured_exc))
+
 
 def result_trigger_id(store: TriggerStore) -> str:
     rows = store.connection.execute("SELECT trigger_id FROM triggers WHERE event_id='issue-4'").fetchone()

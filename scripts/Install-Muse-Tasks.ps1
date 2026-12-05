@@ -1,7 +1,16 @@
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$PythonW = Join-Path $Root '.venv\Scripts\pythonw.exe'
-if (-not (Test-Path $PythonW)) { throw "Muse pythonw.exe not found: $PythonW" }
+. (Join-Path $PSScriptRoot 'Resolve-MusePython.ps1')
+$ResolvedPython = Resolve-MusePython -Root $Root
+$ResolvedExe = [string]$ResolvedPython.Exe
+if ([string]::IsNullOrWhiteSpace($ResolvedExe) -or [IO.Path]::GetFileName($ResolvedExe) -ne 'python.exe') {
+    throw "Muse task requires a resolved python.exe; got: $ResolvedExe"
+}
+if (@($ResolvedPython.PreArgs).Count -gt 0) {
+    throw "Muse task cannot use Python launcher pre-arguments: $($ResolvedPython.PreArgs -join ' ')"
+}
+$PythonW = Join-Path (Split-Path -Parent $ResolvedExe) 'pythonw.exe'
+if (-not (Test-Path $PythonW)) { throw "Resolved Muse pythonw.exe not found: $PythonW" }
 $CurrentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $Principal = New-ScheduledTaskPrincipal -UserId $CurrentUser -LogonType Interactive -RunLevel Limited
 $Settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries

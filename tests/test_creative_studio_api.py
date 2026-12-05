@@ -30,9 +30,27 @@ class CreativeStudioApiTests(unittest.TestCase):
         self.assertEqual(narration_ids, {"yujie_canto", "cute_canto", "news_canto", "none"})
 
     def test_validate_render_request_normalizes_and_rejects(self):
-        good = validate_render_request({"topic": "港风短片", "style": "hk-retro", "fps": 30})
+        good = validate_render_request({"topic": "港风短片", "style": "hk-retro", "fps": 30, "duration_seconds": 45})
         self.assertEqual(good["title"], "港风短片")
         self.assertEqual(good["aspect_ratio"], "9:16")
+        self.assertEqual(good["duration_seconds"], 45)
+        short = validate_render_request({"topic": "清晨茶楼", "duration_seconds": 15})
+        self.assertEqual(short["duration_seconds"], 15)
+        with self.assertRaisesRegex(ValueError, "duration_seconds"):
+            validate_render_request({"topic": "清晨茶楼", "duration_seconds": 10})
+        music_metadata = {
+            "license": "CC BY 4.0",
+            "source_url": "https://ende.app/en/song/12397-chinese-restaurant-background-8",
+            "attribution": "Music: Chinese Restaurant Background 8 by Sascha Ende, CC BY 4.0.",
+            "modifications": ["trimmed_to_video_duration", "faded_out", "sidechain_ducked_under_narration"],
+        }
+        with_music = validate_render_request({
+            "topic": "清晨茶楼", "duration_seconds": 15,
+            "background_music_path": "D:/muse_assets/bgm/download.mp3",
+            "background_music_metadata": music_metadata,
+        })
+        self.assertEqual(with_music["background_music_path"], "D:/muse_assets/bgm/download.mp3")
+        self.assertEqual(with_music["background_music_metadata"], music_metadata)
         with self.assertRaises(ValueError):
             validate_render_request({"topic": ""})
         with self.assertRaises(ValueError):
@@ -41,6 +59,8 @@ class CreativeStudioApiTests(unittest.TestCase):
             validate_render_request({"topic": "x", "narration_style": "bad"})
         with self.assertRaises(ValueError):
             validate_render_request({"topic": "x", "fps": 1000})
+        with self.assertRaisesRegex(ValueError, "duration_seconds"):
+            validate_render_request({"topic": "x", "duration_seconds": 31})
         with self.assertRaises(ValueError):
             validate_render_request({"topic": "x", "unknown_key": 1})
 
@@ -50,8 +70,9 @@ class CreativeStudioApiTests(unittest.TestCase):
         self.assertEqual(plan["status"], "planned")
         self.assertEqual(plan["execution"], "not_started")
         self.assertEqual(plan["style"]["id"], "cosmic")
-        self.assertEqual(len(plan["stages"]), 5)
-        self.assertEqual([s["order"] for s in plan["stages"]], [1, 2, 3, 4, 5])
+        self.assertEqual(len(plan["stages"]), 7)
+        self.assertEqual([s["order"] for s in plan["stages"]], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(plan["stages"][4]["stage"], "commander_approval")
 
     def test_optional_engines_fail_closed_when_absent(self):
         request = validate_render_request({"topic": "测试"})

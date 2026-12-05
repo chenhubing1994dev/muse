@@ -1,7 +1,26 @@
 # QUICK_STATE.md — Muse 唯一状态文件（AWS Quick 维护）
 
 > 续作：先读本文件，从【下一步】继续。逐条改动明细见 CHANGELOG.md；PROGRESS.md / ISSUES.md / MUSE_PROJECT_MAP.md 仅为早期参考。
-> 最后更新：2026-11-27 17:37 CST（B391 真机验收第 2 次与 P2-34 修复）；此前：2026-11-27 17:03 CST（第 1 次验收与 P2-29…33）
+> 最后更新：2026-12-05（自主持续优化 #001–#013：run_all_checks 5/5 verified，pytest 3,349+ passed / 0 failed / 0 warnings；详单见 AUTONOMY_STATE.md 与 docs/AUTONOMY_LOG.md）
+## 2026-12-05 — 自主持续优化阶段进展（#001–#013）
+- **已验证（真机 5/5 全绿）**：清零启动基线 19 项回归失败（B0）与 `muse_e2e` Windows venv PID 校验（E2）；根治 `TaskQueue` 并发建表与句柄泄漏（F1）及 `video_isolated_executor` 父 PID 复用假阳性（F2）。
+- **已验证（编码与报告收口）**：完成 `status_api`/`video_reviewer_signer` OEM 代码页字节解码（A1a），全仓 `src/muse`、`scripts/`、`tests/`、`tools/`、`ember-fire/` 子进程编码收口与 AST 守卫清零（A1b），以及 `reporting.py` 半小时报告改读 `CHANGELOG.md`/`QUICK_STATE.md` 最新进展并在源缺失时明确标注（A2）。
+## B400 — 本地 TTS 超融合状态（2026-11-29）
+- **已实现待验收**：IndexTTS-2 MLX 与 SoulX-Podcast 接入现有 VideoTaskWorker / VideoProductBuilder 旁白链路；单镜头/多镜头、参数、参考音频 provenance、输出 manifest、afftdn、视频 QA 与发布门禁沿用 Muse 既有结构；产品库展示引擎/模型 revision/License/non-commercial/audio SHA。
+- **已验证**：全量 unittest 3132 passed / 0 failed / 0 errors / 1 skipped（该轮在最后一次 SoulX helper output_path 修复前）；修复后 TTS/Video 专项 150 tests passed、Status API 51 tests passed、full-depth diagnostics 28/28 stages / 168/168 checks 通过；Svelte-check 0 errors / 0 warnings，Vite build 178 modules。- **已验证**：上游代码 commit、模型 revision、Hub 文件 size/LFS SHA256 清单写入 reports/patches/B400_*_FILES.json；完整四栏侦察与能力映射已落盘。
+- **外部阻塞**：IndexTTS MLX 需 Apple Silicon/macOS；SoulX 需 Linux + NVIDIA CUDA。当前 Windows/AMD 真实合成未执行；不得把 mock/fixture 记为音频证据。
+- **许可证**：Index 权重 non-commercial，缺书面授权时发布门禁拒绝；SoulX Apache-2.0 LICENSE 保留。参考音频缺路径/hash/来源/授权声明时 fail-closed。
+- **未确认**：推文作者硬件/系统 unknown；SoulX 在推文中是第二合成方案还是参考声音 unknown；“双长段微情绪”含义 unknown；CLI 无 fp16 quantize 参数；afftdn defaults 未校准。
+- **Git**：当前分支 b391-full-fusion，不是 main；工作树含未提交改动。本轮未切分支、未 stash/reset、未提交混合文件。
+- 详细记录：reports/patches/B400_TTS_HYPERFUSION_RECON.md、reports/patches/B400_TTS_HYPERFUSION_CAPABILITY_MAP.md、docs/PROGRESS_B400_TTS_HYPERFUSION.md。
+## B399 — OpenMotion Studio 接入状态（2026-11-29）
+- **已验证**：Muse OpenMotion 多镜头源素材恢复、哈希校验、重叠镜头 timeline 映射；`data-transition-label` 的上游读取点已核实为 Studio 时间轴 label，不等于视觉转场；`hyperframes.json` 正式 schema 与 required fields 已查证。
+- **已验证**：`src/muse/openmotion_render_qa.py` 用现有 `inspect_video_file()` 跑 FFprobe + FFmpeg 完整解码，QA 绑定 source product/version、OpenMotion 项目树 hash 和 Studio MP4 hash；警告映射回 shot；`render_verified` 不会批准发布。
+- **已实现待验收**：PowerShell 锁定 OpenMotion commit 和 package-lock SHA，执行 `npm ci` / build，Studio 前端只绑定 `127.0.0.1`；安装脚本本助手未执行。
+- **已实现待验收**：Studio ZIP 导入、时间轴、播放、真实导出 MP4 的清单；本机 Studio GUI 尚未操作。
+- **规划中**：参考视频的真正语义拆镜/来源恢复，不把 saliency/composition heuristics 说成语义识别。
+- 上游源码 pin：OpenMotion `05a28737dc8e12da3909219b81eda812c99a112e`；HyperFrames `0.9.7` source `8c799ebd1b673dc2a61a06b0ba4e283c1b42b2f4`。Node 24.20.0 满足 OpenMotion `engines.node >=22.18.0`，但 README 采用 Node 26.11.1，故 Node24 完整 runtime 尚未验证。
+- 详细来源：`reports/OPENMOTION_SOURCE_RECON_B399.md`；阶段记录：`docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md`；导入步骤：`docs/OPENMOTION_STUDIO_IMPORT_CHECKLIST.md`。
 
 ## 铁律
 - 不调用/委派/探测任何 Coding Agent、子代理或相关 MCP/扩展；不启动外部 AI CLI。
@@ -166,3 +185,73 @@
 - 实测第 4 次（22:17）：AC 50/52（Kill 两步解除缺 resume、6 个未登记私有标签，均已修）。新增：对话抽取→双轨记忆候选（AC-014）。AC 总数 53。
 - 实测第 5 次（22:22）：探针 32/32、AC 53/53 首次全绿。新增 Workflow A 统帅主干 `python -m muse.workflow_a`（AC-048）。AC 总数 54。
 - 全自主 T1–T10（22:41–23:1x）：经诊断监听器自跑；新增 Workflow C、接口走统帅、视频交付包钩子、接口认知标签、Ruflo 票据守卫、旧记忆迁移、dsh/SAP 适配器、本地推理探针。AC 62 条，结果以 reports/diag_latest.json 为准。
+
+## 补充指令接收：统一技能体系／Rust 规划编排引擎（2026-11-30 · AWS Quick）
+
+- 收到新一轮补充指令：把研究/选题/文案/分镜/玄学灵感/镜头生成/配音/配乐/字幕/合成/质检/导出统一抽象为 Rust trait 技能，建立技能注册中心、项目上下文（SQLite）、目标规划器（DAG）、资源感知调度器，并在桌面端新增"计划与进度""技能中心""经验与质检"三页。
+- 本轮产出（均已落盘，未声称已验证的部分如实标注"未开始"/"受阻"）：
+  - `docs/ROADMAP.md`：全仓计划盘点，按版图聚合（未逐条抄录 215 个 `PROGRESS_B###` 快照，理由见文件开头「范围与方法说明」）。
+  - `docs/COVERAGE.md`：旧功能（Python）→ Rust 新实现覆盖矩阵。**核心发现：Rust 侧目前只有桌面壳（`src-tauri/` 与 `desktop/src-tauri/` 疑似重复）和 `server/rust/` 反向代理壳，没有任何技能/编排业务逻辑**；覆盖矩阵绝大多数行是「未开始」，不是遗漏。
+  - `docs/BLOCKERS.md`：RB-001（本 Agent 无 cargo/子进程执行权限，与 KI-001 同根因）、RB-002（无法亲自操作 ComfyUI/GPU 验证场景 D）、RB-003（两份 Tauri 壳取舍待你决定）、RB-004（全量 Rust 化是多阶段工程，建议先做一个边界清晰的技能做契约验证）、RB-005（Commander 两条派发路径仍未内部统一，P1-02，建议先解决再写 Rust 规划器）。
+  - `docs/ARCHITECTURE.md` 新增「Rust 技能注册中心与项目上下文设计提案」一节：`Skill` trait 签名草案、项目上下文 SQLite 设计、玄学↔研究双向链接、配音时间戳驱动字幕/镜头时长、质检失败定向返工路由。**明确标注为设计提案，未写任何 Rust 实现代码**。
+- 本轮没有做、且不打算在没有你决定的情况下做：删除 `desktop/src-tauri/` 或 `src-tauri/` 任一份；新建/修改 `scripts/diag_auto.py` 去接入 cargo 检查（涉及对共享脚本的结构性修改，按「同一文件只用一个写入通道」纪律，留到下一轮单独做并先征求确认它当前是否仍被其他 Agent 并发编辑）；触发 `reports/diag_request.flag` 去实测监听器是否在线（一次诊断约 73 秒，会显著拖长本次回复，留给下一次续作）。
+- 下一步（续作从这里开始）：
+  1. 确认 `start_diag_watcher.bat` 当前是否仍在运行（上次日志时间 2026-11-28 12:07，距今 2 天）；如已关闭，重新双击一次即可恢复 Python 诊断桥接，之后 AWS Quick 才能开始评估把 `cargo fmt/clippy/test` 接进同一桥接的具体改法。
+  2. 决定 `desktop/src-tauri/` 与 `src-tauri/` 的取舍（或说明两者各自用途，避免本 Agent 误判）。
+  3. 批准（或指出异议后再调整）`docs/ROADMAP.md` 第 6 节里建议的推进顺序：先做 `muse-skill-core` trait 定义 → 挑一个纯函数型技能（字幕时间轴或 FFmpeg 参数构造）做首个 Rust 包装验证契约 → 再谈规划器/调度器与现有 Python `CommanderPlanner`/`resource_governor` 的整合方式。
+  4. 其余既有「下一步」（B391 分支推送、Remotion 真机报错定位等）不受本轮指令影响，继续按原顺序处理。
+
+## 补充指令第二轮：Slice 1 代码落盘（2026-11-30 · AWS Quick）
+
+- 新建 `crates/muse-skill-core`（独立 Rust crate，不是 workspace member，与 `src-tauri/`、`desktop/src-tauri/`、`server/rust/` 平级）：`Skill`/`ErasedSkill` trait、`SkillRegistry`（内存 + TOML 策略文件）、`ProjectContext`（SQLite 版本化迁移 + Project/ResearchNote/Inspiration/QaReport/Provenance CRUD + 来源链回溯），共 21 个单测，代码完整无占位。
+- 新建 `scripts/diag_rust_stage.py`：对 `crates/muse-skill-core/Cargo.toml` 跑 `cargo fmt --check`/`clippy -D warnings`/`test`；`cargo` 缺失时报 `SKIPPED_ENV`（同 nvidia-smi 探针待遇，不计失败）。
+- 追加修改 `scripts/diag_auto.py`（已备份 `.qw-backups/20261130/scripts_diag_auto.py.orig`）：接入上面的新阶段，结果写入 `reports/diag_latest.json` 的 `rust_stage` 字段，并纳入总体 `ok` 判定；纯追加补丁，未改动任何既有探针/既有字段。
+- **没有触发诊断**：本 Agent 本轮依然没有运行 `reports/diag_request.flag` 去实测上述代码。`docs/COVERAGE.md` 据此把这部分如实标为"部分验证"（代码已落盘，未 cargo 验证），不是"已验证"。
+- 没有改动 `start_diag_watcher.bat`——它只固定调用 `scripts/diag_auto.py`，这条调用链本身没变，新增验证通过 `diag_auto.py` 内部的"可选阶段"模式接入（与已有的 `perf_budget`/`ledger_summary` 同一模式），不需要也不应该碰 `.bat` 的固定命令安全边界。
+- 下一步（续作从这里开始，不需要再等你决定架构方向——保守默认已经写进 `docs/BLOCKERS.md` RB-004）：
+  1. 触发一次诊断（确认 `start_diag_watcher.bat` 仍在运行后，写 `reports/diag_request.flag`），拿到 `crates/muse-skill-core` 的真实 `cargo fmt/clippy/test` 结果，把 `docs/COVERAGE.md` 对应行从"部分验证"按真实结果更新为"已验证"或列出具体失败。
+  2. 挑选的首个真实技能包装：字幕时间轴计算——输入为配音真实时间戳序列，输出为按真实时长切分的字幕条目；只验证"技能通过 trait 接入注册中心、用 `ProjectContext` 记录来源链"这条链路，不涉及 GPU/ComfyUI，不改动任何 Python 现有 TTS/ASR 实现。
+
+## 补充指令第三轮：验证桥接硬化，SubtitleTimelineSkill 暂缓（2026-11-30 · AWS Quick）
+
+- 用户要求先暂停 SubtitleTimelineSkill 实现，本轮只硬化 `scripts/diag_rust_stage.py`：
+  1. 每条 cargo 命令超时 600s → 可配置默认 900s（`MUSE_DIAG_RUST_TIMEOUT` 覆盖），理由是 `rusqlite(bundled)` 首次构建需编译 SQLite C 源码，比纯 Rust crate 耗时更多，600s 虽已超过用户要求的 300s 下限，但给首次构建这个最坏场景留更多余量更稳妥。
+  2. 新增显式 `verified: bool` 字段（顶层 + 每个 crate），`True` 仅代表"真实跑完并 PASS"，`SKIPPED_ENV`/`FAIL` 强制为 `False`；`diag_auto.py` 的 `rust_stage` 字段与 `diag_latest.md` 摘要行都已切换为读 `verified`，不再单看 `overall`，避免"cargo 不在 PATH"被误读成"验证通过"。
+- **依然没有触发真实诊断**；这次改动本身的正确性也要等第一次真实运行确认。
+- `docs/BLOCKERS.md` RB-004 已追加：① 本轮桥接硬化记录；② SubtitleTimelineSkill 修正版设计的完整文字记录（无副作用执行 / Unicode 字符数计数 / 补充 4 个单测场景），**未写任何实现代码**，等用户确认 21 个测试 + clippy + fmt 全绿后再动手。
+- 下一步：等待用户在本机确认 `start_diag_watcher.bat` 在线、触发诊断或直接跑 `cargo fmt/clippy/test`，把 `crates/muse-skill-core` 的真实结果带回来；AWS Quick 在那之前不会推进 SubtitleTimelineSkill 代码。
+
+## 补充指令第四轮：全项目 overall/SKIPPED_ENV 排查 + run_all_checks.bat（2026-11-30 · AWS Quick）
+
+- 先读了 `QUICK_RULES.md`、`PROGRESS.md`：确认当前有另一个具备真实命令执行能力的本地 Agent 正在并行工作（环境排障：`<MUSE_ROOT>` 目录带 Low Mandatory Level 完整性标签导致项目内 venv 启动失败，已用项目外 `D:\venvs\muse_dev` 绕过；该 Agent 已在今天 20:25-20:28 左右跑过 pytest）。本轮没有碰该 Agent 正在改的任何文件（`pyproject.toml`、`tests/*.py`）。
+- 全项目搜索了所有读取 `overall`/`rust_stage`/`SKIPPED_ENV` 的位置（范围覆盖 `scripts/`、根目录 `.bat`、`src/muse/`、`docs*`），逐处记录在 `CHANGELOG.md`：
+  - **已修复**：`scripts/diag_auto.py` 新增顶层 `rust_verified` 字段+标题行警示；`scripts/ledger_summary.py`（官方四态账本生成器）原来完全没读 `rust_stage`，已补上独立展示行；`run_diag_auto.bat` 的旧注释已改写，不再暗示"退出码0=全部已验证"。
+  - **发现但未改**：`src/muse/deep_health.py` 的 `_last_diagnostic()`（供 `GET /api/v1/health/deep` 用）同样会在 `rust_stage` 为 `SKIPPED_ENV` 时报 `status: ok`——这是生产代码，超出本轮"只改诊断脚本"的范围，且与并行 Agent 当前编辑的 `src/muse/` 有冲突风险，如实记录为待办，交给你决定。
+- `scripts/diag_rust_stage.py` 新增 `failure_category` 分类（missing_cargo / missing_cargo_component / missing_c_compiler / compile_failed / test_failed / fmt_check_failed / timeout / unclassified_failure）+ 只读 `probe_toolchain()`（`shutil.which` 探测 cargo/cl/gcc/cc，不安装任何东西）。
+- 新增 `run_all_checks.bat` + `scripts/run_all_checks.py`：双击一次聚合跑 ① scripts/ 全量 py_compile 语法检查 ② Rust crate 验证（cargo fmt+clippy+test） ③ `D:\venvs\muse_dev` 下的 pytest 基线 ④ `ui-prototype` 构建到 `tmp/` 临时目录（不碰现有 `dist/`）；四项互相独立，任何一项失败/跳过都不中断后续项；结果写 `reports/qw_smoke/run_all_checks_latest.json`/`.log`（刻意不用裸 `latest.*`，避免与 `muse_smoke.py`/`muse_full_diag.py` 已占用的同名产物冲突，详见 CHANGELOG）；窗口结束前 `pause`。
+- 已对 `run_all_checks.bat` 做静态自检：引号/路径空格（复用 `run_diag_auto.bat`/`run_diag.bat` 已验证过的解释器探测与退出码传递模式）、退出码处理（`set "RC=%ERRORLEVEL%"` 紧跟在调用之后立即捕获，`endlocal & exit /b %RC%` 保证退出码不被 `endlocal` 清空）均确认无误；项目路径含空格但无中文，脚本自身产物路径也全部是 ASCII，`chcp 65001` 已覆盖中文输出显示。
+- `scripts/run_all_checks.py` 里对 `npm run build` 改用 `["cmd", "/c", npm, ...]` 而不是直接 `[npm, ...]`——因为 Windows 上 `npm` 解析为 `npm.cmd`，Python `subprocess` 不经 `cmd.exe` 直接启动 `.cmd` 文件常会报 `WinError 193`，这是实操中真实会踩的坑，不是假设性加固。
+- 本轮全程未运行任何命令、未触发诊断、未执行 cargo/pytest/npm；所有"已验证/未验证"状态保持如实。
+- 准确的运行命令：双击项目根目录下的 `run_all_checks.bat`（或在其所在目录执行 `run_all_checks.bat`）。
+- 跑完后需要回传的内容：① `reports/qw_smoke/run_all_checks_latest.json` 里顶层 `counts` 与每个 `steps[].status`/`verified`（Rust 步骤看 `steps[].detail.verified` 或 `detail.crates[].verified`）；② 控制台打印的汇总表；③ 任何状态为"失败"的步骤，其 `tail` 字段或对应日志文件（pytest 见 `reports/qw_smoke/pytest_<时间>.log`）的最后 60 行。
+
+## 补充指令第六轮：结果核实 + deep_health.py 修复 + G2/I2/G6 + muse_e2e.py 排查（2026-11-30 · AWS Quick）
+
+- **关键发现**：用户声称已运行 `run_all_checks.bat`，但本 Agent 核实后发现 `reports/qw_smoke/run_all_checks_latest.json`/`.log` 均不存在；用户指向的 `reports/qw_smoke/latest.log` 是 2026-11-29 的旧文件（早于 `run_all_checks.py` 被创建），与本轮脚本无关。因此第 1 步"归类失败根因"没有真实数据可用，已跳过而不是编造分析。
+- 已完成 `src/muse/deep_health.py` 修复 + `tests/test_deep_health.py`（5 用例）+ `src/muse/media.py`、`scripts/validate_desktop_rust.py`、4 个 OpenMotion PowerShell 脚本的硬编码路径修复（G2）+ `tests/test_media.py` 新增 4 用例 + `docs/PROGRESS.md` 归档重写（I2）+ 根目录杂项清单（G6，只读未移动）。详见 `CHANGELOG.md` 本轮条目、`ISSUES.md` 新增小节。
+- **`scripts\muse_e2e.py` 不存在**：全仓搜索确认，`QUICK_RULES.md` 引用的这个完成标准脚本从未被创建过。这需要你决定范围（测什么、断言什么），不是本 Agent 能单方面定义的产品决策。
+- 本轮全部结论为**仅静态确认**，没有运行任何命令。
+- 下一步，需要你做的事（只有一件，其余都已经按顺序推进完）：
+  1. 确认 `run_all_checks.bat` 是否真的双击运行过；如果没有，现在运行一次，把真实的 `reports/qw_smoke/run_all_checks_latest.json`（含 `counts`、每个 `steps[].status`/`verified`）和控制台汇总表贴回来——这是让 `crates/muse-skill-core`、`deep_health.py`、`media.py` 等全部新增/修改代码从"仅静态确认"变成"已运行验证通过"的唯一方式。
+  2. 告诉我 `scripts\muse_e2e.py` 期望测什么（或者这件事交给另一位并行 Agent，本 Agent 不需要管）。
+
+## 补充指令第七轮：发现并行 Agent 真实进度 + 交付 scripts\muse_e2e.py（2026-11-30 · AWS Quick）
+
+- **重要发现**：续作前按记忆规则重读根目录 `PROGRESS.md`，发现具备真实执行权限的并行 Agent 在用户告知"已暂停"（20:28）之后仍继续工作到 21:35，真实跑过一次全量 pytest（**3152 passed，0 failed，0 errors，526s**），完成了 F1/F2/I1/I3/I4/I7/G1/G3/G4/G5/G7，并把 I2/G2/G6 标记为"剩余未处理，已向你确认优先级"——与本 Agent 第六轮独立处理的正是同一批积压项。已逐一核实 `ISSUES.md`/`docs/PROGRESS.md`/`media.py` 当前内容，**本轮没有发生真实覆盖冲突**（两边刚好没碰同一文件），但这是运气，不是设计使然，已如实记录在 `CHANGELOG.md`，提请你在下次让该并行 Agent 继续前先同步一下状态，避免以后在同一批积压项上重复劳动。
+- **交付 `scripts\muse_e2e.py`**（此前确认不存在的文件，QUICK_RULES.md 完成标准第 (2) 条引用它）：
+  - 范围：只覆盖 pytest/`muse_smoke.py` 没覆盖的东西——sidecar（`muse_sidecar_main.py`）的真实 OS 子进程边界。
+  - E1：以真实子进程跑 `python -m muse_sidecar_main --self-test`，要求退出码 0 + `{"self_test":"passed"}`。
+  - E2：以真实子进程跑 `--serve` 模式（走 Tauri 同款 `MUSE_SESSION_TOKEN`/`MUSE_LAUNCH_NONCE` 环境变量契约），对真实 socket 发真实 HTTP 请求，再验证 `terminate()` 能让它干净退出、端口真的释放——这是 E1 和既有 `run_self_test()` 都没覆盖过的（它们都没真正起退出过一个子进程）。
+  - 已接入 `run_all_checks.bat` 作为第 5 步。
+- 证据类型：**仅静态确认**，脚本本身从未被执行过。
+- 下一步，需要你做的事（仍是同一件）：运行 `run_all_checks.bat`，把真实结果（含新的 muse_e2e 步骤）贴回来。

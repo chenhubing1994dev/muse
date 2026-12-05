@@ -8,8 +8,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RUST = ROOT / "desktop" / "src-tauri"
 ENV = os.environ.copy()
-ENV["RUSTUP_HOME"] = r"D:\Tools\rustup"
-ENV["CARGO_HOME"] = r"D:\Tools\Cargo"
+# Backlog G2: respect an already-set RUSTUP_HOME/CARGO_HOME instead of always
+# overwriting it; default is byte-identical to before when neither is set.
+ENV["RUSTUP_HOME"] = ENV.get("RUSTUP_HOME") or r"D:\Tools\rustup"
+ENV["CARGO_HOME"] = ENV.get("CARGO_HOME") or r"D:\Tools\Cargo"
 CARGO = Path(ENV["CARGO_HOME"]) / "bin" / "cargo.exe"
 ENV["PATH"] = str(Path(ENV["CARGO_HOME"]) / "bin") + os.pathsep + ENV.get("PATH", "")
 COMMANDS = (

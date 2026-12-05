@@ -2632,7 +2632,8 @@ class AutonomousResearchEngine:
         ]
         queries = (topic["support_query"], topic["counter_query"])
         search_adapter = self.search
-        if topic.get("bookmark_sources") and not self._custom_search:            search_adapter = BookmarkFirstSearchAdapter(
+        if topic.get("bookmark_sources") and not self._custom_search:
+            search_adapter = BookmarkFirstSearchAdapter(
                 self.search,
                 topic.get("research_bookmarks", topic["bookmark_sources"]),
                 bookmark_query=topic["support_query"],
@@ -3081,7 +3082,8 @@ class AutonomousResearchEngine:
         if stop_event is not None and stop_event.is_set():
             return stopped_result()
         report_path = None
-        try:            report_path = self._persist_report(topic["key"], report, fetched_at)
+        try:
+            report_path = self._persist_report(topic["key"], report, fetched_at)
         except OSError as exc:
             report["report_persist_error"] = type(exc).__name__
         if stop_event is not None and stop_event.is_set():
@@ -3190,6 +3192,15 @@ class AutonomousResearchEngine:
         try:
             philosophy_db = self.workspace / "data/philosophy/muse.sqlite3"
             with PhilosophyStore(philosophy_db) as philosophy:
+                execution_provenance = {
+                    "schema_version": 1,
+                    "execution_kind": "autonomous_research_cycle",
+                    "run_id": cycle_id,
+                    "run_stage": "research_output_persisted",
+                    "research_run_experiment_id": research_run_experiment_id,
+                    "report_ref": str(report_path),
+                    "source_refs": list(source_refs[:12]),
+                }
                 research_item = philosophy.capture_experience(
                     "research",
                     (f"研究主题：{topic.get('title', topic.get('key', 'unknown'))}；"
@@ -3199,7 +3210,8 @@ class AutonomousResearchEngine:
                     source_ref=report_path or f"research:{topic['key']}:{fetched_at}",
                     epistemic_status="experience",
                     metadata={"topic_key": topic["key"], "source_count": readable,
-                              "claim_review_status": report.get("claim_review_status", "unknown")},
+                              "claim_review_status": report.get("claim_review_status", "unknown"),
+                              "execution_provenance": dict(execution_provenance)},
                 )
                 linked = philosophy.distill_principles(research_item["id"])
                 symbolic_seed = topic.get("hypothesis")
@@ -3236,7 +3248,8 @@ class AutonomousResearchEngine:
                               "symbolic_framework_attribution": topic.get("symbolic_framework_attribution", "not_specified"),
                               "derived_from_research": True,
                               "evidence_status": report.get("claim_review_status", "unknown"),
-                              "bookmark_driven": bool(topic.get("bookmark_sources"))},
+                              "bookmark_driven": bool(topic.get("bookmark_sources")),
+                              "execution_provenance": dict(execution_provenance)},
                 )
                 reflection_links = philosophy.distill_principles(reflection_item["id"])
                 principle_candidates = []

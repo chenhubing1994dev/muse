@@ -372,6 +372,7 @@ def _inspect_product_video(
     path: Path, *, ffprobe_path: str | None, ffmpeg_path: str | None,
     expected_width: int | None = None, expected_height: int | None = None,
     expected_fps: float | None = None, require_audio: bool = False,
+    speech_windows: list[tuple[float, float]] | None = None,
     timeout_seconds: int = 900,
 ) -> dict[str, Any]:
     """Persist a portable technical QA report for one rendered MP4."""
@@ -379,6 +380,7 @@ def _inspect_product_video(
         path, ffprobe_path=ffprobe_path, ffmpeg_path=ffmpeg_path,
         expected_width=expected_width, expected_height=expected_height,
         expected_fps=expected_fps, require_audio=require_audio,
+        speech_windows=speech_windows,
         timeout_seconds=timeout_seconds,
     )
     report = dict(raw) if isinstance(raw, dict) else {
@@ -396,6 +398,16 @@ def _inspect_product_video(
     report["schema_version"] = 1
     report["path"] = "video.mp4"
     report["artifact_sha256"] = _hash_file(path)
+    audio_quality = report.get("audio_quality")
+    noise_floor = audio_quality.get("noise_floor") if isinstance(audio_quality, dict) else None
+    if not isinstance(noise_floor, dict):
+        noise_floor = {
+            "status": "unavailable", "value_dbfs": None,
+            "detail": "未取得噪声底测量值", "method": "ffmpeg_astats",
+            "measurement_scope": "not_measured", "window_count": 0,
+            "measured_duration_seconds": None,
+        }
+    report["noise_floor"] = dict(noise_floor)
     return report
 
 
@@ -540,14 +552,23 @@ def _quality_gate_summary(report: dict[str, Any]) -> dict[str, Any]:
         "failed": "technical_qa_failed",
         "blocked": "technical_qa_blocked_missing_or_unavailable_tools",
     }[status]
+    publication_status = {
+        "passed": "pending_human_editorial_rights_and_platform_review",
+        "failed": "blocked_technical_qa",
+        "blocked": "blocked_environment_or_missing_tools",
+    }[status]
     raw_warnings = report.get("warnings")
     warnings = [item for item in raw_warnings if isinstance(item, dict)] if isinstance(raw_warnings, list) else []
     warning_codes = sorted({item["code"] for item in warnings if isinstance(item.get("code"), str)})
     return {
         "schema_version": 1,
         "status": status,
+        "status_semantics": "technical_mp4_qa_only",
+        "technical_qa_status": status,
         "passed": status == "passed",
         "ready_to_publish": False,
+        "publication_status": publication_status,
+        "publication_blocking_reason": reason,
         "blocking_reason": reason,
         "review_warning_count": len(warnings),
         "review_warning_codes": warning_codes,
@@ -556,11 +577,52 @@ def _quality_gate_summary(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _require_mp4_qa_pass(report: dict[str, Any], *, context: str) -> None:
+    """Fail closed unless FFprobe metadata and the complete FFmpeg decode passed."""
+    if not isinstance(report, dict):
+        raise VideoProductError(f"{context} MP4 QA report is missing; refusing to publish")
+    checks = report.get("checks")
+    required_checks = (
+        "container", "video_stream", "duration", "dimensions",
+        "frame_rate", "audio_stream", "file_size", "full_decode",
+    )
+    failed = [
+        name for name in required_checks
+        if not isinstance(checks, dict)
+        or not isinstance(checks.get(name), dict)
+        or checks[name].get("passed") is not True
+    ]
+    metadata = report.get("metadata")
+    digest = report.get("sha256")
+    metadata_valid = (
+        isinstance(metadata, dict)
+        and isinstance(metadata.get("format_name"), str)
+        and "mp4" in metadata["format_name"].lower().split(",")
+        and isinstance(metadata.get("duration_seconds"), (int, float))
+        and math.isfinite(metadata["duration_seconds"])
+        and metadata["duration_seconds"] > 0
+        and isinstance(metadata.get("width"), int) and metadata["width"] > 0
+        and isinstance(metadata.get("height"), int) and metadata["height"] > 0
+        and isinstance(metadata.get("fps"), (int, float))
+        and math.isfinite(metadata["fps"]) and metadata["fps"] > 0
+        and isinstance(metadata.get("file_bytes"), int) and metadata["file_bytes"] > 0
+    )
+    if (
+        report.get("status") != "passed" or failed or not metadata_valid
+        or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+    ):
+        status = report.get("status")
+        failed_text = ",".join(failed) if failed else "none"
+        raise VideoProductError(
+            f"{context} MP4 integrity gate failed (status={status}; failed_checks={failed_text}; "
+            f"metadata_valid={metadata_valid}); refusing to publish"
+        )
+
+
 class VideoProductBuilder:
     """Create a product-library entry from assets in data/video_sources/<key>."""
 
-    BUILDER_VERSION = 16
-
+    BUILDER_VERSION = 17
     def __init__(self, workspace: str | Path, *, motion_workspace: str | Path | None = None) -> None:
         self.workspace = Path(workspace).resolve()
         if not self.workspace.is_dir():
@@ -822,6 +884,7 @@ class VideoProductBuilder:
                 require_audio=audio is not None, timeout_seconds=timeout_seconds,
             )
             quality_gate = _quality_gate_summary(qa_report)
+            qa_report["quality_gate"] = quality_gate
             result = _finalize_video_metadata(result, qa_report, rendered, motion=motion)
             storyboard_scenes = [
                 {"id": f"shot-{index:02d}", "order": index, "source_asset": path.name,
@@ -983,6 +1046,9 @@ class VideoProductBuilder:
         narration_model_dir: str | Path | None = None,
         narration_asr_model_dir: str | Path | None = None,
         narration_evidence_contract: dict[str, Any] | None = None,
+        narration_engine_config: Mapping[str, Any] | None = None,
+        background_music_path: str | Path | None = None,
+        background_music_metadata: Mapping[str, Any] | None = None,
         creator_initiative_id: str | None = None, evolution_cycle_id: str | None = None,
         recipe_sha256: str | None = None,
         staging_directory: str | Path | None = None,
@@ -990,6 +1056,7 @@ class VideoProductBuilder:
         reusable_step_ids: Sequence[str] = (),
         scene_checkpoint_callback: Callable[[str, Path, Mapping[str, Any]], Any] | None = None,
         scene_generation_guard: Callable[..., Any] | None = None,
+        require_qa_pass: bool = False,
     ) -> dict[str, Any]:
         """Generate 2-20 independent local Wan shots, concatenate, then package once."""
         recipe_sha256 = _resolve_recipe_sha256(self.workspace, creator_initiative_id, recipe_sha256)
@@ -1039,11 +1106,34 @@ class VideoProductBuilder:
             })
         if planned_total > 60:
             raise ValueError("multi-scene preview duration must not exceed 60 seconds")
-        if narration_script is not None:
+        if narration_engine_config is not None:
+            if not isinstance(narration_engine_config, Mapping):
+                raise ValueError("narration_engine_config must be a mapping")
+            if narration_model_dir is not None or narration_asr_model_dir is not None or narration_prosody_plan is not None:
+                raise VideoProductError("external TTS engines do not accept Canto model/ASR/prosody controls; unsupported controls fail closed")
+            engine_id = narration_engine_config.get("engine")
+            if engine_id == "index_mlx":
+                if not isinstance(narration_script, str) or not narration_script.strip():
+                    raise ValueError("IndexTTS requires narration_script")
+                if __import__("platform").system() != "Darwin" or __import__("platform").machine().casefold() not in {"arm64", "aarch64"}:
+                    raise VideoProductError("unsupported: IndexTTS MLX requires macOS on Apple Silicon")
+            elif engine_id == "soulx_podcast":
+                dialogue = narration_engine_config.get("dialogue_script")
+                if not isinstance(dialogue, Mapping) or not isinstance(dialogue.get("text"), list):
+                    raise ValueError("SoulX narration_engine_config requires a dialogue_script")
+                if __import__("platform").system() != "Linux":
+                    raise VideoProductError("unsupported: SoulX-Podcast pinned runtime requires Linux + CUDA")
+                if narration_script is None:
+                    narration_script = "\n".join(f"{turn[0]}: {turn[1]}" for turn in dialogue["text"] if isinstance(turn, (list, tuple)) and len(turn) == 2)
+            else:
+                raise VideoProductError("unknown narration engine; refusing silent fallback")
+            if not isinstance(narration_script, str) or not narration_script.strip() or len(narration_script) > 12000:
+                raise ValueError("external TTS narration transcript must contain 1-12000 characters")
+        elif narration_script is not None:
             if not isinstance(narration_script, str) or not narration_script.strip() or len(narration_script) > 12000:
                 raise ValueError("narration_script must contain 1-12000 characters")
             if narration_model_dir is None:
-                raise ValueError("narration_model_dir is required when narration_script is provided")
+                raise ValueError("narration_model_dir is required when Cantonese narration_script is provided")
             from muse.cantonese_tts import preflight_cantonese_tts_runtime
             preflight_cantonese_tts_runtime(self.workspace / ".muse-canto-tts-py314", narration_model_dir)
             if narration_asr_model_dir is not None and sys.version_info[:2] != (3, 14):
@@ -1054,7 +1144,6 @@ class VideoProductBuilder:
             raise ValueError("narration model paths require narration_script")
         elif narration_prosody_plan is not None:
             raise ValueError("narration_prosody_plan requires narration_script")
-
         if narration_evidence_contract is not None:
             if narration_script is None:
                 raise ValueError("narration_evidence_contract requires narration_script")
@@ -1110,7 +1199,35 @@ class VideoProductBuilder:
             narration_audio: Path | None = None
             if narration_script is not None:
                 narration_audio = staging / "voiceover.wav"
-                if narration_prosody_plan is not None:
+                if narration_engine_config is not None:
+                    engine_id = narration_engine_config["engine"]
+                    runtime_config = narration_engine_config.get("runtime")
+                    if not isinstance(runtime_config, Mapping):
+                        raise VideoProductError("external TTS runtime config is missing; no fallback is permitted")
+                    runtime_config = dict(runtime_config)
+                    runtime_config["workspace"] = str(self.workspace)
+                    if engine_id == "soulx_podcast":
+                        runtime_config["model_variant"] = narration_engine_config.get("model_variant", runtime_config.get("model_variant", "base"))
+                    if engine_id == "index_mlx":
+                        from muse.tts_index_mlx import synthesize_index_mlx
+                        narration_synthesis = synthesize_index_mlx(
+                            narration_script, narration_audio, config=runtime_config,
+                            reference_audio=narration_engine_config.get("reference_audio", {}),
+                            parameters=narration_engine_config.get("parameters"),
+                            segments=narration_engine_config.get("segments"),
+                            timeout_seconds=min(timeout_seconds, int(narration_engine_config.get("timeout_seconds", timeout_seconds))),
+                        )
+                    elif engine_id == "soulx_podcast":
+                        from muse.tts_soulx_podcast import synthesize_soulx_podcast
+                        narration_synthesis = synthesize_soulx_podcast(
+                            narration_engine_config["dialogue_script"], narration_audio,
+                            config=runtime_config,
+                            reference_audio_sources=narration_engine_config.get("reference_audio_sources", {}),
+                            timeout_seconds=min(timeout_seconds, int(narration_engine_config.get("timeout_seconds", timeout_seconds))),
+                        )
+                    else:
+                        raise VideoProductError("unknown narration engine; refusing silent fallback")
+                elif narration_prosody_plan is not None:
                     from muse.cantonese_tts import synthesize_cantonese_segment_payload_with_runtime
                     payload = _compile_cantonese_narration_payload(narration_script, narration_prosody_plan)
                     narration_synthesis = synthesize_cantonese_segment_payload_with_runtime(
@@ -1127,7 +1244,9 @@ class VideoProductBuilder:
                         packages_dir=self.workspace / ".muse-canto-tts-py314", quality="duration_filter",
                     )
                 if narration_synthesis.get("status") != "completed" or not narration_audio.is_file():
-                    raise VideoProductError("Cantonese TTS did not produce a validated WAV; Wan generation was not started")
+                    raise VideoProductError("TTS did not produce a completed narration WAV; Wan generation was not started")
+                if narration_engine_config is not None and narration_synthesis.get("audio_sha256") != hashlib.sha256(narration_audio.read_bytes()).hexdigest():
+                    raise VideoProductError("external TTS did not produce a hash-bound validated WAV; Wan generation was not started")
                 narration_duration = _probe_media_duration_seconds(narration_audio, ffprobe, stream_type="audio")
                 effective_scenes = _allocate_wan_scene_durations(normalized, narration_duration)
                 if narration_asr_model_dir is not None:
@@ -1142,7 +1261,7 @@ class VideoProductBuilder:
                         raise VideoProductError(
                             f"Cantonese ASR CER gate failed (status={narration_asr.get('status')}, "
                             f"cer={comparison.get('cer')}); refusing to start Wan generation"
-                        )
+                    )
             planned_effective_total = sum(float(item["duration_seconds"]) for item in effective_scenes)
             clip_paths: list[Path] = []
             scene_records: list[dict[str, Any]] = []
@@ -1165,8 +1284,7 @@ class VideoProductBuilder:
                         raise VideoProductError(f"resume metadata for {step_id} lacks completed generation metadata")
                     source_clip = self._resolve_checkpoint_scene_artifact(artifact_relative_path)
                     attempt_staging_root = staging.parent if re.fullmatch(r"epoch_[1-9][0-9]{0,8}", staging.name) else staging
-                    try:
-                        source_clip.relative_to(attempt_staging_root)
+                    try:                        source_clip.relative_to(attempt_staging_root)
                     except ValueError as exc:
                         raise VideoProductError(f"resume artifact for {step_id} is outside this Attempt staging directory") from exc
                     result = dict(generation)
@@ -1265,7 +1383,6 @@ class VideoProductBuilder:
                     "source_file": clip_path.name, "duration_seconds": measured_duration,
                     "frames": frames, "width": signature[0], "height": signature[1], "fps": signature[2],
                 })
-
             concat_list = staging / "concat.txt"
             concat_lines = []
             for clip in clip_paths:
@@ -1304,11 +1421,15 @@ class VideoProductBuilder:
             combined_prompt = ("多镜头分镜：" + "；".join(item["prompt"] for item in effective_scenes))[:2000]
             package_args = {
                 "scene_asset_paths": clip_paths,
+                "require_qa_pass": require_qa_pass,
                 "negative_prompt": negative_prompt, "generation_metadata": aggregate,
                 "scene_records": scene_records, "motion_profile": motion_profile,
                 "creator_initiative_id": creator_initiative_id, "evolution_cycle_id": evolution_cycle_id,
                 "narration_evidence_contract": narration_evidence_contract,
                 "narration_prosody": narration_prosody_record,
+                "narration_synthesis": narration_synthesis,
+                "background_music_path": background_music_path,
+                "background_music_metadata": background_music_metadata,
             }
             if narration_audio is not None:
                 packaged = self.package_generated_clip(
@@ -1316,27 +1437,20 @@ class VideoProductBuilder:
                     narration_path=narration_audio, narration_script=narration_script,
                     subtitle_path=subtitle_path, narration_asr=narration_asr, **package_args,
                 )
-                packaged["narration_synthesis"] = {
-                    key: narration_synthesis[key] for key in (
-                        "status", "engine", "model_repo", "model_revision", "license",
-                        "language", "sample_rate", "channels", "frames", "duration_seconds", "bytes",
-                        "segment_count", "inserted_pause_frames", "inserted_pause_seconds",
-                        "audio_sha256", "applied_controls", "backend_capabilities", "unsupported_controls",
-                    ) if key in narration_synthesis
-                }
                 if narration_prosody_record is not None:
                     packaged["narration_prosody"] = narration_prosody_record
                 if narration_asr is not None:
                     packaged["narration_asr"] = narration_asr
             else:
                 packaged = self.package_generated_clip(title.strip(), combined_prompt, combined, **package_args)
+            if narration_synthesis is not None:
+                packaged["narration_synthesis"] = narration_synthesis
             packaged["scene_generation"] = {
                 "status": "completed", "scene_count": len(scene_records),
                 "requested_duration_seconds": planned_total,
                 "planned_duration_seconds": planned_effective_total,
                 "generated_duration_seconds": combined_duration,
-                "duration_planning": "cantonese_narration_frame_quantized" if narration_audio is not None else "caller_requested",
-                "scenes": scene_records,
+                "duration_planning": ((f"{narration_synthesis.get('engine', 'tts')}_narration_frame_quantized" if narration_engine_config is not None else "cantonese_narration_frame_quantized") if narration_audio is not None else "caller_requested"),                "scenes": scene_records,
                 "concatenation": "ffmpeg_concat_demuxer_stream_copy",
             }
             return packaged
@@ -1352,8 +1466,10 @@ class VideoProductBuilder:
         narration_model_dir: str | Path | None = None,
         narration_asr_model_dir: str | Path | None = None,
         narration_evidence_contract: dict[str, Any] | None = None,
+        narration_engine_config: Mapping[str, Any] | None = None,
         recipe_sha256: str | None = None,
         generation_guard: Callable[[Any], Any] | None = None,
+        require_qa_pass: bool = False,
     ) -> dict[str, Any]:
         """Generate one local Wan 2.1 clip and optionally package verified Cantonese narration."""
         recipe_sha256 = _resolve_recipe_sha256(self.workspace, creator_initiative_id, recipe_sha256)
@@ -1375,19 +1491,40 @@ class VideoProductBuilder:
             raise ValueError("seed must be an unsigned 32-bit integer")
         if motion_profile not in {"none", "brand_intro_outro"}:
             raise ValueError("motion_profile must be none or brand_intro_outro")
-        if narration_script is not None and (
-            not isinstance(narration_script, str) or not narration_script.strip() or len(narration_script) > 20_000
-        ):
-            raise ValueError("narration_script must contain 1-20000 characters")
-        if narration_script is not None and narration_model_dir is None:
-            raise ValueError("narration_model_dir is required when narration_script is provided")
-        if narration_prosody_plan is not None:
-            if narration_script is None:
-                raise ValueError("narration_prosody_plan requires narration_script")
-            _compile_cantonese_narration_payload(narration_script, narration_prosody_plan)
-
-        if narration_script is None and (narration_model_dir is not None or narration_asr_model_dir is not None):
+        if narration_engine_config is not None:
+            if not isinstance(narration_engine_config, Mapping):
+                raise ValueError("narration_engine_config must be a mapping")
+            if narration_model_dir is not None or narration_asr_model_dir is not None or narration_prosody_plan is not None:
+                raise VideoProductError("external TTS engines do not accept Canto model/ASR/prosody controls")
+            engine_id = narration_engine_config.get("engine")
+            if engine_id == "index_mlx":
+                if not isinstance(narration_script, str) or not narration_script.strip():
+                    raise ValueError("IndexTTS requires narration_script")
+                if __import__("platform").system() != "Darwin" or __import__("platform").machine().casefold() not in {"arm64", "aarch64"}:
+                    raise VideoProductError("unsupported: IndexTTS MLX requires macOS on Apple Silicon")
+            elif engine_id == "soulx_podcast":
+                dialogue = narration_engine_config.get("dialogue_script")
+                if not isinstance(dialogue, Mapping) or not isinstance(dialogue.get("text"), list):
+                    raise ValueError("SoulX narration_engine_config requires dialogue_script")
+                if __import__("platform").system() != "Linux":
+                    raise VideoProductError("unsupported: SoulX-Podcast pinned runtime requires Linux + CUDA")
+                if narration_script is None:
+                    narration_script = "\n".join(f"{turn[0]}: {turn[1]}" for turn in dialogue["text"] if isinstance(turn, (list, tuple)) and len(turn) == 2)
+            else:
+                raise VideoProductError("unknown narration engine; refusing silent fallback")
+            if not isinstance(narration_script, str) or not narration_script.strip() or len(narration_script) > 12000:
+                raise ValueError("external TTS narration transcript must contain 1-12000 characters")
+        elif narration_script is not None:
+            if not isinstance(narration_script, str) or not narration_script.strip() or len(narration_script) > 20000:
+                raise ValueError("narration_script must contain 1-20000 characters")
+            if narration_model_dir is None:
+                raise ValueError("narration_model_dir is required when Cantonese narration_script is provided")
+            if narration_prosody_plan is not None:
+                _compile_cantonese_narration_payload(narration_script, narration_prosody_plan)
+        elif narration_model_dir is not None or narration_asr_model_dir is not None:
             raise ValueError("narration model paths require narration_script")
+        elif narration_prosody_plan is not None:
+            raise ValueError("narration_prosody_plan requires narration_script")
         if narration_evidence_contract is not None and narration_script is None:
             raise ValueError("narration_evidence_contract requires narration_script")
         if narration_evidence_contract is not None:
@@ -1409,6 +1546,22 @@ class VideoProductBuilder:
             "narration_script": narration_script,
             "narration_prosody_plan": narration_prosody_plan,
         }
+        if narration_engine_config is not None:
+            runtime_identity = narration_engine_config.get("runtime") if isinstance(narration_engine_config.get("runtime"), Mapping) else {}
+            reference_sources = narration_engine_config.get("reference_audio_sources")
+            if not isinstance(reference_sources, Mapping):
+                reference_sources = {"speaker": narration_engine_config.get("reference_audio", {})}
+            fingerprint_data["narration_engine"] = {
+                "engine": narration_engine_config.get("engine"),
+                "model_revision": runtime_identity.get("model_revision"),
+                "model_variant": runtime_identity.get("model_variant"),
+                "parameters": narration_engine_config.get("parameters"),
+                "segments": narration_engine_config.get("segments"),
+                "dialogue_sha256": hashlib.sha256(_safe_json(narration_engine_config.get("dialogue_script", {}))).hexdigest(),
+                "reference_audio_sha256": sorted(
+                    str(value.get("sha256", "")) for value in reference_sources.values() if isinstance(value, Mapping)
+                ),
+            }
         if narration_evidence_contract is not None:
             fingerprint_data["narration_evidence_contract"] = narration_evidence_contract
         if recipe_sha256 is not None:
@@ -1424,7 +1577,7 @@ class VideoProductBuilder:
         if target.exists():
             result = self.verify_path(products_root, identity, version)
             return self._record_creator_artifact(result, title=title, prompt=prompt, creator_initiative_id=creator_initiative_id, evolution_cycle_id=evolution_cycle_id)
-        if narration_script is not None:
+        if narration_script is not None and narration_engine_config is None:
             from muse.cantonese_tts import preflight_cantonese_tts_runtime
             preflight_cantonese_tts_runtime(self.workspace / ".muse-canto-tts-py314", narration_model_dir)
             if narration_asr_model_dir is not None and sys.version_info[:2] != (3, 14):
@@ -1439,6 +1592,52 @@ class VideoProductBuilder:
             wan_options: dict[str, Any] = {}
             if generation_guard is not None:
                 wan_options["admission_guard"] = generation_guard
+            external_narration_audio: Path | None = None
+            external_narration_synthesis: dict[str, Any] | None = None
+            if narration_engine_config is not None:
+                runtime_config = narration_engine_config.get("runtime")
+                if not isinstance(runtime_config, Mapping):
+                    raise VideoProductError("external TTS runtime config is missing; no fallback is permitted")
+                runtime_config = dict(runtime_config)
+                runtime_config["workspace"] = str(self.workspace)
+                external_narration_audio = staging / "voiceover.wav"
+                engine_id = narration_engine_config["engine"]
+                if engine_id == "soulx_podcast":
+                    runtime_config["model_variant"] = narration_engine_config.get("model_variant", runtime_config.get("model_variant", "base"))
+                if engine_id == "index_mlx":
+                    from muse.tts_index_mlx import synthesize_index_mlx
+                    external_narration_synthesis = synthesize_index_mlx(
+                        narration_script, external_narration_audio, config=runtime_config,
+                        reference_audio=narration_engine_config.get("reference_audio", {}),
+                        parameters=narration_engine_config.get("parameters"),
+                        segments=narration_engine_config.get("segments"),
+                        timeout_seconds=min(timeout_seconds, int(narration_engine_config.get("timeout_seconds", timeout_seconds))),
+                    )
+                elif engine_id == "soulx_podcast":
+                    from muse.tts_soulx_podcast import synthesize_soulx_podcast
+                    external_narration_synthesis = synthesize_soulx_podcast(
+                        narration_engine_config["dialogue_script"], external_narration_audio,
+                        config=runtime_config,
+                        reference_audio_sources=narration_engine_config.get("reference_audio_sources", {}),
+                        timeout_seconds=min(timeout_seconds, int(narration_engine_config.get("timeout_seconds", timeout_seconds))),
+                    )
+                else:
+                    raise VideoProductError("unknown narration engine; refusing silent fallback")
+                if (not isinstance(external_narration_synthesis, dict)
+                        or external_narration_synthesis.get("status") != "completed"
+                        or not external_narration_audio.is_file()
+                        or external_narration_synthesis.get("audio_sha256") != hashlib.sha256(external_narration_audio.read_bytes()).hexdigest()):
+                    raise VideoProductError("external TTS did not produce a hash-bound validated WAV; Wan generation was not started")
+                media_tools = discover_media_tools()
+                ffprobe_for_tts = next((item.executable for item in media_tools.tools if item.tool_id == "ffprobe"), None)
+                if not ffprobe_for_tts:
+                    raise VideoProductError("FFprobe is required to align narration before single-shot video generation")
+                voice_duration = _probe_media_duration_seconds(external_narration_audio, ffprobe_for_tts, stream_type="audio")
+                if voice_duration > float(duration_seconds) + 0.05:
+                    raise VideoProductError(
+                        f"single-shot narration is {voice_duration:.3f}s but video is limited to {float(duration_seconds):.3f}s; "
+                        "use the multi-scene narration path rather than truncating voice audio"
+                    )
             generated = generate_wan21_t2v(
                 prompt.strip(), base_rendered, negative_prompt=negative_prompt,
                 aspect_ratio=aspect_ratio, duration_seconds=float(duration_seconds),
@@ -1446,11 +1645,10 @@ class VideoProductBuilder:
                 resource_db=self.workspace / "data" / "gpu-resources.sqlite3",
                 workspace=self.workspace, **wan_options,
             )
-            if generated.get("status") != "completed" or not base_rendered.is_file():
-                raise VideoProductError("local Wan generation did not return a completed MP4")
+            if generated.get("status") != "completed" or not base_rendered.is_file():                raise VideoProductError("local Wan generation did not return a completed MP4")
             if recipe_sha256 is not None:
                 generated["recipe_sha256"] = recipe_sha256
-            if narration_script is not None:
+            if narration_script is not None and narration_engine_config is None:
                 return self.package_generated_clip_with_cantonese_narration(
                     title.strip(), prompt.strip(), base_rendered,
                     narration_script=narration_script, model_dir=narration_model_dir,
@@ -1460,6 +1658,18 @@ class VideoProductBuilder:
                     motion_profile=motion_profile, creator_initiative_id=creator_initiative_id,
                     evolution_cycle_id=evolution_cycle_id,
                     narration_evidence_contract=narration_evidence_contract,
+                    require_qa_pass=require_qa_pass,
+                )
+            if external_narration_audio is not None:
+                return self.package_generated_clip(
+                    title.strip(), prompt.strip(), base_rendered,
+                    narration_path=external_narration_audio, narration_script=narration_script,
+                    narration_synthesis=external_narration_synthesis,
+                    negative_prompt=negative_prompt, generation_metadata=generated,
+                    motion_profile=motion_profile, creator_initiative_id=creator_initiative_id,
+                    evolution_cycle_id=evolution_cycle_id,
+                    narration_evidence_contract=narration_evidence_contract,
+                    require_qa_pass=require_qa_pass,
                 )
             inventory = discover_media_tools()
             tools = {item.tool_id: item.executable for item in inventory.tools}
@@ -1475,8 +1685,11 @@ class VideoProductBuilder:
                 expected_width=generated.get("width"), expected_height=generated.get("height"),
                 expected_fps=generated.get("fps"), timeout_seconds=timeout_seconds,
             )
+            if require_qa_pass:
+                _require_mp4_qa_pass(qa_report, context="one-click video")
             visual_quality, visual_quality_bytes, visual_quality_summary = _build_visual_quality_evidence(rendered)
             quality_gate = _quality_gate_summary(qa_report)
+            qa_report["quality_gate"] = quality_gate
             video_metadata = _finalize_video_metadata(generated, qa_report, rendered, motion=motion)
             if rendered.stat().st_size > _MAX_PRODUCT_BYTES:
                 raise VideoProductError("generated MP4 exceeds the 2 GiB product limit")
@@ -1551,11 +1764,14 @@ class VideoProductBuilder:
         narration_evidence_contract: dict[str, Any] | None = None,
         narration_prosody: dict[str, Any] | None = None,
         narration_synthesis: dict[str, Any] | None = None,
-        background_music_path: str | Path | None = None, motion_profile: str = "none",
+        background_music_path: str | Path | None = None,
+        background_music_metadata: Mapping[str, Any] | None = None,
+        motion_profile: str = "none",
         pre_rendered_motion: dict[str, Any] | None = None,
         source_assets: list[dict[str, Any]] | None = None,
         production_mode: str = "local_ai_text_to_video", ai_generation: str = "completed",
         creator_initiative_id: str | None = None, evolution_cycle_id: str | None = None,
+        require_qa_pass: bool = False,
     ) -> dict[str, Any]:
         """Package a verified local MP4, optionally enforcing narration and source provenance."""
         if not isinstance(title, str) or not title.strip() or len(title.strip()) > 160:
@@ -1571,6 +1787,8 @@ class VideoProductBuilder:
         expected_ai_generation = "completed" if production_mode == "local_ai_text_to_video" else "not_requested"
         if ai_generation != expected_ai_generation:
             raise ValueError("ai_generation does not match production_mode")
+        if not isinstance(require_qa_pass, bool):
+            raise ValueError("require_qa_pass must be a boolean")
         if motion_profile not in {"none", "brand_intro_outro"}:
             raise ValueError("motion_profile must be none or brand_intro_outro")
         if pre_rendered_motion is not None and motion_profile != "none":
@@ -1743,10 +1961,14 @@ class VideoProductBuilder:
                     or narration_synthesis.get("audio_sha256") != narration_fact["sha256"]):
                 raise VideoProductError("narration synthesis provenance must bind the completed TTS engine to the exact WAV")
             synthesis_keys = (
-                "status", "engine", "model_repo", "model_revision", "license",
-                "language", "sample_rate", "channels", "frames", "duration_seconds",
-                "bytes", "segment_count", "inserted_pause_frames", "inserted_pause_seconds",
-                "audio_sha256", "applied_controls", "backend_capabilities", "unsupported_controls",
+                "status", "engine", "model_repo", "model_revision", "license", "non_commercial",
+                "code_repository", "code_revision", "language", "sample_rate", "channels",
+                "frames", "duration_seconds", "bytes", "segment_count", "speaker_count",
+                "inserted_pause_frames", "inserted_pause_seconds", "audio_sha256", "raw_audio_sha256",
+                "parameters", "seed", "reference_audio_sources", "output", "afftdn",
+                "gpu_resource_lease",
+                "applied_controls", "backend_capabilities", "unsupported_controls",
+                "api_async_used", "single_scheduler", "written_authorization",
             )
             narration_synthesis_fact = {
                 key: narration_synthesis[key] for key in synthesis_keys if key in narration_synthesis
@@ -1756,7 +1978,7 @@ class VideoProductBuilder:
         if production_mode == "local_asset_assembly" and narration_fact is None:
             raise VideoProductError("local asset assembly requires a real synthesized narration track")
         if production_mode == "local_asset_assembly" and narration_synthesis_fact is None:
-            raise VideoProductError("local asset assembly requires auditable CantoTTS synthesis provenance")
+            raise VideoProductError("local asset assembly requires auditable TTS synthesis provenance")
         if narration_prosody is not None:
             runtime_prosody = narration_prosody.get("runtime") if isinstance(narration_prosody, dict) else None
             prosody_segments = narration_prosody.get("segments") if isinstance(narration_prosody, dict) else None
@@ -1800,8 +2022,23 @@ class VideoProductBuilder:
             {"name": background_music.name, "bytes": background_music.stat().st_size,
              "sha256": _hash_file(background_music)} if background_music else None
         )
+        if background_music_metadata is not None:
+            if background_music is None or not isinstance(background_music_metadata, Mapping):
+                raise ValueError("background_music_metadata requires a verified background_music_path")
+            background_music_metadata = dict(background_music_metadata)
+            if set(background_music_metadata) != {"license", "source_url", "attribution", "modifications"}:
+                raise ValueError("background_music_metadata contains unsupported or missing fields")
+            if (background_music_metadata.get("license") != "CC BY 4.0"
+                    or not isinstance(background_music_metadata.get("source_url"), str)
+                    or not str(background_music_metadata.get("source_url")).startswith("https://")
+                    or not isinstance(background_music_metadata.get("attribution"), str)
+                    or not background_music_metadata["attribution"].strip()
+                    or background_music_metadata.get("modifications") != [
+                        "trimmed_to_video_duration", "faded_out", "sidechain_ducked_under_narration",
+                    ]):
+                raise ValueError("background_music license, source, attribution or modification record is incomplete")
         background_music_member = (
-            "music/background" + background_music.suffix.casefold() if background_music else None
+            "music/" + background_music.name if background_music else None
         )
         subtitles = Path(subtitle_path).expanduser() if subtitle_path is not None else None
         if subtitles is not None:
@@ -1942,25 +2179,26 @@ class VideoProductBuilder:
                     raise VideoProductError("source scene MP4 changed while being packaged")
                 scene_asset_copies.append((copy_path, fact["archive_path"]))
             background_music_mix = None
+            qa_speech_windows: list[tuple[float, float]] | None = None
             if narration is not None:
                 if not ffprobe:
                     raise VideoProductError("FFprobe is required to verify narration/video duration alignment")
                 video_duration = _probe_media_duration_seconds(source, ffprobe, stream_type="video")
                 narration_duration = _probe_media_duration_seconds(narration, ffprobe, stream_type="audio")
                 narration_timeline = _validate_narration_timeline(video_duration, narration_duration)
+                if subtitles is not None:
+                    from muse.video_audio_mix import parse_srt_speech_windows
+                    try:
+                        srt_text = subtitles.read_text(encoding="utf-8-sig")
+                        qa_speech_windows = parse_srt_speech_windows(srt_text, video_duration)
+                    except (OSError, UnicodeError, ValueError) as exc:
+                        raise VideoProductError(
+                            f"subtitle timing could not be validated for audio QA and BGM ducking: {type(exc).__name__}"
+                        ) from None
                 if background_music is not None:
-                    from muse.video_audio_mix import build_bgm_envelope_expression, parse_srt_speech_windows
-                    speech_windows = []
-                    timing_source = "sidechain_only"
-                    if subtitles is not None:
-                        try:
-                            srt_text = subtitles.read_text(encoding="utf-8-sig")
-                            speech_windows = parse_srt_speech_windows(srt_text, video_duration)
-                        except (OSError, UnicodeError, ValueError) as exc:
-                            raise VideoProductError(
-                                f"subtitle-timed BGM ducking could not validate SRT timing: {type(exc).__name__}"
-                            ) from None
-                        timing_source = "subtitle_srt"
+                    from muse.video_audio_mix import build_bgm_envelope_expression
+                    speech_windows = qa_speech_windows or []
+                    timing_source = "subtitle_srt" if qa_speech_windows is not None else "sidechain_only"
                     fade_out_seconds = min(1.5, video_duration)
                     volume_expression = build_bgm_envelope_expression(
                         speech_windows, video_duration, base_gain=0.22, duck_gain=0.10,
@@ -1974,10 +2212,14 @@ class VideoProductBuilder:
                         "base_gain": 0.22, "duck_gain": 0.10,
                         "speech_attack_ms": 80, "speech_release_ms": 450,
                         "fade_out_seconds": fade_out_seconds,
+                        "trim_method": "ffmpeg_atrim_to_video_duration",
+                        "trimmed_duration_seconds": round(video_duration, 6),
+                        "fade_out_applied": True,
+                        "sidechain_ducking_applied": True,
                         "volume_expression_sha256": hashlib.sha256(volume_expression.encode("ascii")).hexdigest(),
                         "sidechain_threshold": 0.025, "sidechain_ratio": 8,
                         "sidechain_attack_ms": 20, "sidechain_release_ms": 450,
-                        "loudness_normalization": {"method": "ffmpeg_loudnorm", "target_lufs": -16,
+                        "loudness_normalization": {"method": "ffmpeg_loudnorm_two_pass", "target_lufs": -16,
                                                     "true_peak_db": -1.5, "lra": 11},
                     }
             base_rendered, rendered = staging / "base-video.mp4", staging / "video.mp4"
@@ -1988,27 +2230,72 @@ class VideoProductBuilder:
                 if not ffmpeg:
                     raise VideoProductError("FFmpeg is required to mux the narration track")
                 narrated = staging / "narrated-video.mp4"
-                mux_args = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
-                            "-i", str(base_rendered), "-i", str(narration)]
                 if background_music is not None:
-                    mux_args.extend([
+                    input_args = [
+                        "-i", str(base_rendered), "-i", str(narration),
                         "-stream_loop", "-1", "-i", str(background_music),
-                        "-filter_complex",
+                    ]
+                    mix_filter = (
                         "[1:a]aresample=48000,apad,volume=2.0,asplit=2[voice_sc][voice_mix];"
-                        f"[2:a]aresample=48000,volume='{volume_expression}':eval=frame[music];"
+                        f"[2:a]aresample=48000,atrim=duration={video_duration:.6f},asetpts=PTS-STARTPTS,volume='{volume_expression}':eval=frame[music];"
                         "[music][voice_sc]sidechaincompress=threshold=0.025:ratio=8:attack=20:release=450[ducked];"
-                        "[voice_mix][ducked]amix=inputs=2:duration=first:dropout_transition=2[mixed];"
-                        "[mixed]loudnorm=I=-16:TP=-1.5:LRA=11[aout]",
+                        "[voice_mix][ducked]amix=inputs=2:duration=first:dropout_transition=2[mixed]"
+                    )
+                    analysis_filter = mix_filter + ";[mixed]loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json[aout]"
+                    analysis_args = [
+                        ffmpeg, "-hide_banner", "-loglevel", "info", "-nostdin",
+                        *input_args, "-filter_complex", analysis_filter,
+                        "-map", "[aout]", "-t", f"{video_duration:.6f}", "-f", "null", "-",
+                    ]
+                    analysis = subprocess.run(
+                        analysis_args, capture_output=True, text=True, encoding="utf-8",
+                        errors="replace", timeout=900, check=False,
+                    )
+                    analysis_text = analysis.stderr or ""
+                    json_start, json_end = analysis_text.rfind("{"), analysis_text.rfind("}")
+                    if analysis.returncode != 0 or json_start < 0 or json_end <= json_start:
+                        raise VideoProductError(
+                            "background music loudness analysis failed: " + analysis_text[-1000:]
+                        )
+                    try:
+                        loudness_stats = json.loads(analysis_text[json_start:json_end + 1])
+                        measured = {
+                            key: float(loudness_stats[key])
+                            for key in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+                        }
+                    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+                        raise VideoProductError("background music loudness analysis returned incomplete measurements") from None
+                    if any(not math.isfinite(value) for value in measured.values()):
+                        raise VideoProductError("background music loudness analysis returned non-finite measurements")
+                    normalizer = (
+                        "loudnorm=I=-16:TP=-1.5:LRA=11:"
+                        f"measured_I={measured['input_i']:.2f}:"
+                        f"measured_TP={measured['input_tp']:.2f}:"
+                        f"measured_LRA={measured['input_lra']:.2f}:"
+                        f"measured_thresh={measured['input_thresh']:.2f}:"
+                        f"offset={measured['target_offset']:.2f}:linear=true:print_format=summary[aout]"
+                    )
+                    background_music_mix["loudness_normalization"].update({
+                        "analysis_input_lufs": measured["input_i"],
+                        "analysis_input_true_peak_dbfs": measured["input_tp"],
+                        "analysis_input_lra": measured["input_lra"],
+                        "analysis_target_offset_db": measured["target_offset"],
+                    })
+                    mux_args = [
+                        ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
+                        *input_args, "-filter_complex", mix_filter + ";[mixed]" + normalizer,
                         "-map", "0:v:0", "-map", "[aout]", "-c:v", "copy",
                         "-c:a", "aac", "-b:a", "192k", "-shortest",
                         "-movflags", "+faststart", str(narrated),
-                    ])
+                    ]
                 else:
-                    mux_args.extend([
+                    mux_args = [
+                        ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
+                        "-i", str(base_rendered), "-i", str(narration),
                         "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
                         "-c:a", "aac", "-b:a", "192k", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,apad", "-shortest",
                         "-movflags", "+faststart", str(narrated),
-                    ])
+                    ]
                 mux = subprocess.run(
                     mux_args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900, check=False,
                 )
@@ -2041,7 +2328,18 @@ class VideoProductBuilder:
                 expected_width=metadata.get("width"), expected_height=metadata.get("height"),
                 expected_fps=metadata.get("fps"),
                 require_audio=(narration is not None or metadata.get("has_audio") is True),
+                speech_windows=qa_speech_windows,
             )
+            qa_report["background_music"] = {
+                "status": "mixed" if background_music is not None else "not_provided",
+                "detail": ("背景音乐已按视频时长裁剪、淡出并在旁白期间侧链压低"
+                           if background_music is not None else "无背景音乐"),
+                "sha256": background_music_fact["sha256"] if background_music_fact else None,
+                "trimmed_to_video_duration": background_music is not None,
+                "sidechain_ducking_applied": background_music is not None,
+            }
+            if require_qa_pass:
+                _require_mp4_qa_pass(qa_report, context="one-click video")
             visual_quality, visual_quality_bytes, visual_quality_summary = _build_visual_quality_evidence(rendered)
             quality_gate = _quality_gate_summary(qa_report)
             if narration_timeline is not None:
@@ -2052,6 +2350,7 @@ class VideoProductBuilder:
                                f"video={narration_timeline['video_duration_seconds']:.3f}s; "
                                f"tolerance={narration_timeline['tolerance_seconds']:.3f}s"),
                 }
+            qa_report["quality_gate"] = quality_gate
             video_metadata = _finalize_video_metadata(metadata, qa_report, rendered, motion=motion)
             storyboard = {
                 "schema_version": 1, "title": title.strip(),
@@ -2066,7 +2365,8 @@ class VideoProductBuilder:
                 "prompt": prompt.strip(), "negative_prompt": negative_prompt,
                 "settings": settings, "source_video_sha256": source_sha256, "motion": motion,
                 "narration": ({
-                    "script": narration_script, "audio": narration_fact, "language": "zh-HK",
+                    "script": narration_script, "audio": narration_fact,
+                    "language": (narration_synthesis_fact.get("language") or "zh-HK") if narration_synthesis_fact else "zh-HK",
                     **({"synthesis": narration_synthesis_fact} if narration_synthesis_fact is not None else {}),
                     **({"prosody": narration_prosody} if narration_prosody is not None else {}),
                     **({"timeline": narration_timeline} if narration_timeline is not None else {}),
@@ -2080,7 +2380,7 @@ class VideoProductBuilder:
                     "mix": {"method": "ffmpeg_sidechaincompress", "voice_gain": 2.0,
                             "music_gain": 0.22, "threshold": 0.025, "ratio": 8,
                             "attack_ms": 20, "release_ms": 450,
-                            "loudness_normalization": {"method": "ffmpeg_loudnorm", "target_lufs": -16, "true_peak_db": -1.5, "lra": 11}},
+                            "loudness_normalization": {"method": "ffmpeg_loudnorm_two_pass", "target_lufs": -16, "true_peak_db": -1.5, "lra": 11}},
                 } if background_music_fact else None),
                 **({"background_music_mix": background_music_mix} if background_music_mix else {}),
                 "scenes": normalized_scenes,
@@ -2095,12 +2395,11 @@ class VideoProductBuilder:
                     f"- 分辨率：{metadata.get('width', '未知')}×{metadata.get('height', '未知')}\n"
                     f"- 帧率：{video_metadata.get('fps', '未知')} fps\n"
                     f"- 时长：{video_metadata.get('duration_seconds', '未知')} 秒\n"
-                    f"- 粤语 TTS：{narration_synthesis_fact.get('engine') if narration_synthesis_fact else '未提供'}；"
-                    f"ASR：{asr_fact.get('status') if asr_fact else '未执行'}；字幕：{'已加入' if subtitles else '未提供'}。\n"
+                    f"- 旁白引擎：{narration_synthesis_fact.get('engine') if narration_synthesis_fact else '未提供'}；"
+                    f"许可证：{narration_synthesis_fact.get('license') if narration_synthesis_fact else '未记录'}；语言：{narration_synthesis_fact.get('language') if narration_synthesis_fact else '未记录'}；ASR：{asr_fact.get('status') if asr_fact else '未执行'}；字幕：{'已加入' if subtitles else '未提供'}。\n"
                     f"- Remotion 动效：{motion.get('profile', 'none')}；视觉诊断：{visual_quality_summary['status']}；必须人工审片。\n"
                     "AI 镜头生成：未执行；本路径不调用 ComfyUI / Wan。\n"
-                    "技术质检通过不代表内容、事实、版权/肖像、披露或平台审核通过。\n"
-                ).encode("utf-8")
+                    "技术质检通过不代表内容、事实、版权/肖像、披露或平台审核通过。\n"                ).encode("utf-8")
             else:
                 readme = (
                     f"# {title.strip()}\n\nMuse 本地 AI 视频产品。此包由已完成的本机生成 MP4 恢复封装。\n\n"
@@ -2108,7 +2407,7 @@ class VideoProductBuilder:
                     f"- 分辨率：{metadata.get('width', '未知')}×{metadata.get('height', '未知')}\n"
                     f"- 帧率：{video_metadata.get('fps', '未知')} fps\n"
                     f"- 时长：{video_metadata.get('duration_seconds', '未知')} 秒\n"
-                    f"- 旁白：{'已加入音轨' if narration else '未提供音轨'}；字幕：{'已加入' if subtitles else '未提供'}。\n"
+                    f"- 旁白：{'已加入音轨' if narration else '未提供音轨'}；引擎：{narration_synthesis_fact.get('engine') if narration_synthesis_fact else '未记录'}；许可证：{narration_synthesis_fact.get('license') if narration_synthesis_fact else '未记录'}；字幕：{'已加入' if subtitles else '未提供'}。\n"
                     f"- 视觉诊断：{visual_quality_summary['status']}；信号 {visual_quality_summary['signal_count']}；必须人工审片。\n"
                     "本版本为 480P 生成母版；发布前必须使用真实 AI 超分达到至少 720P，并完成逐镜人工审片。\n"
                     "技术质检通过不代表内容、事实、版权/肖像、披露或平台审核通过。\n"
@@ -2117,12 +2416,22 @@ class VideoProductBuilder:
             (staging / "storyboard.json").write_bytes(_safe_json(storyboard))
             (staging / "qa-report.json").write_bytes(_safe_json(qa_report))
             (staging / "visual-quality-report.json").write_bytes(visual_quality_bytes)
+            if background_music_metadata is not None:
+                publish_copy = (
+                    "# 发布文案草稿\n\n"
+                    f"{title.strip()}\n\n"
+                    "发布时请在视频描述中保留以下音乐署名：\n\n"
+                    f"{background_music_metadata['attribution']}\n"
+                )
+                (staging / "publish-copy.md").write_text(publish_copy, encoding="utf-8")
             with zipfile.ZipFile(staging / "product.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 archive.write(staging / "README.md", "README.md")
                 archive.write(staging / "storyboard.json", "storyboard.json")
                 archive.write(staging / "qa-report.json", "qa-report.json")
                 archive.write(staging / "visual-quality-report.json", "visual-quality-report.json")
                 archive.write(rendered, "video.mp4")
+                if background_music_metadata is not None:
+                    archive.write(staging / "publish-copy.md", "publish-copy.md")
                 for copy_path, archive_path in scene_asset_copies:
                     archive.write(copy_path, archive_path)
                 if narration is not None:
@@ -2136,6 +2445,8 @@ class VideoProductBuilder:
                 if subtitles is not None:
                     archive.write(subtitles, "subtitles.srt")
             file_names = ["README.md", "storyboard.json", "qa-report.json", "visual-quality-report.json", "video.mp4", "product.zip"]
+            if background_music_metadata is not None:
+                file_names.append("publish-copy.md")
 
             if subtitles is not None:
                 shutil.copyfile(subtitles, staging / "subtitles.srt")
@@ -2146,11 +2457,21 @@ class VideoProductBuilder:
             video_metadata["output"] = "video.mp4"
             video_metadata["motion"] = motion
             if production_mode == "local_asset_assembly":
-                local_tools_invoked = ["ffmpeg", "ffprobe", "canto_tts", "cantonese_asr"]
+                local_tools_invoked = ["ffmpeg", "ffprobe"]
+                if narration is not None:
+                    local_tools_invoked.append(str(narration_synthesis_fact.get("engine") or "canto_tts") if narration_synthesis_fact else "canto_tts")
+                if asr_fact is not None:
+                    local_tools_invoked.append("cantonese_asr")
                 if effective_motion_profile != "none":
                     local_tools_invoked.extend(["node", "remotion"])
             else:
-                local_tools_invoked = ["comfyui", "wan21"] + (["ffmpeg"] if narration else [])
+                local_tools_invoked = ["comfyui", "wan21"]
+                if narration_synthesis_fact is not None:
+                    local_tools_invoked.append(str(narration_synthesis_fact.get("engine") or "tts"))
+                elif narration is not None:
+                    local_tools_invoked.append("canto_tts")
+                if narration is not None:
+                    local_tools_invoked.append("ffmpeg")
                 if effective_motion_profile != "none":
                     local_tools_invoked.extend(["node", "remotion", "ffmpeg"])
             manifest = {
@@ -2160,6 +2481,7 @@ class VideoProductBuilder:
                 "production_mode": production_mode, "ai_generation": ai_generation,
                 "input_sha256": fingerprint, "files": files, "video_metadata": video_metadata,
                 "quality_gate": quality_gate,
+                "noise_floor": qa_report.get("noise_floor"),
                 "visual_quality": visual_quality_summary,
                 "generated_clip": {"name": source.name, "bytes": source_size, "sha256": source_sha256},
                 **({"recipe_provenance": {
@@ -2171,16 +2493,22 @@ class VideoProductBuilder:
                 "subtitles": subtitle_fact, "narration_asr": asr_fact,
                 "narration_timeline": narration_timeline,
                 "background_music": ({
-                    **background_music_fact, "archive_path": background_music_member,
+                    **background_music_fact,
+                    **(dict(background_music_metadata) if background_music_metadata is not None else {}),
+                    "archive_path": background_music_member,
                     "mix": {"method": "ffmpeg_sidechaincompress", "voice_gain": 2.0,
                             "music_gain": 0.22, "threshold": 0.025, "ratio": 8,
                             "attack_ms": 20, "release_ms": 450,
-                            "loudness_normalization": {"method": "ffmpeg_loudnorm", "target_lufs": -16, "true_peak_db": -1.5, "lra": 11}},
+                            "trim_method": "ffmpeg_atrim_to_video_duration",
+                            "trimmed_duration_seconds": round(video_duration, 6),
+                            "fade_out_seconds": background_music_mix.get("fade_out_seconds", 0) if background_music_mix else 0,
+                            "loudness_normalization": {"method": "ffmpeg_loudnorm_two_pass", "target_lufs": -16, "true_peak_db": -1.5, "lra": 11}},
                 } if background_music_fact else None),
                 "source_assets": normalized_source_assets, "audio_asset": narration_fact,
                 "narration_synthesis": narration_synthesis_fact,
                 "narration": ({
-                    "script": narration_script, "language": "zh-HK",
+                    "script": narration_script,
+                    "language": (narration_synthesis_fact.get("language") or "zh-HK") if narration_synthesis_fact else "zh-HK",
                     "loudness_normalization": {"method": "ffmpeg_loudnorm", "target_lufs": -16, "true_peak_db": -1.5, "lra": 11},
                     "audio_file": "narration/voiceover" + narration.suffix.casefold(),
                     **({"synthesis": narration_synthesis_fact} if narration_synthesis_fact is not None else {}),
@@ -2460,6 +2788,7 @@ class VideoProductBuilder:
             )
             visual_quality, visual_quality_bytes, visual_quality_summary = _build_visual_quality_evidence(output_video)
             quality_gate = _quality_gate_summary(qa_report)
+            qa_report["quality_gate"] = quality_gate
             video_metadata = _finalize_video_metadata(
                 manifest.get("video_metadata", {}), qa_report, output_video,
             )
@@ -2779,12 +3108,26 @@ class VideoProductBuilder:
         visual_reviewed_subtitle_expected = reviewed_subtitle_expected | {"visual-quality-report.json"}
         visual_clip_expected = clip_expected | {"visual-quality-report.json"}
         files = manifest.get("files")
+        background_music_manifest = manifest.get("background_music")
+        background_music_provenance_keys = {"license", "source_url", "attribution", "modifications"}
+        has_background_music_provenance = (
+            isinstance(background_music_manifest, dict)
+            and background_music_provenance_keys.issubset(background_music_manifest)
+        )
+        expected_file_sets = (
+            legacy_expected, qa_expected, subtitle_expected, reviewed_subtitle_expected, clip_expected,
+            visual_qa_expected, visual_subtitle_expected, visual_reviewed_subtitle_expected, visual_clip_expected,
+        )
+        allowed_file_sets = list(expected_file_sets)
+        if has_background_music_provenance:
+            allowed_file_sets.extend(
+                expected_set | {"publish-copy.md"}
+                for expected_set in expected_file_sets if "qa-report.json" in expected_set
+            )
         if (manifest.get("product_kind") != "video_creator" or manifest.get("initiative_id") != initiative_id
                 or manifest.get("version_id") != version or not isinstance(files, dict)
-                or set(files) not in (
-                    legacy_expected, qa_expected, subtitle_expected, reviewed_subtitle_expected, clip_expected,
-                    visual_qa_expected, visual_subtitle_expected, visual_reviewed_subtitle_expected, visual_clip_expected,
-                )):
+                or not any(set(files) == expected_set for expected_set in allowed_file_sets)
+                or ("publish-copy.md" in files) != has_background_music_provenance):
             raise VideoProductError("video product manifest is invalid")
         scene_assets = manifest.get("scene_assets", [])
         if not isinstance(scene_assets, list) or len(scene_assets) > 20:
@@ -2858,6 +3201,42 @@ class VideoProductBuilder:
             raise VideoProductError("video background music manifest is invalid")
         if background_music_fact is not None and manifest.get("narration") is None:
             raise VideoProductError("video background music requires a narration manifest")
+        if background_music_fact is not None:
+            provenance_present = background_music_provenance_keys.intersection(background_music_fact)
+            if provenance_present and not background_music_provenance_keys.issubset(background_music_fact):
+                raise VideoProductError("video background music attribution provenance is incomplete")
+            if has_background_music_provenance:
+                name = background_music_fact.get("name")
+                size = background_music_fact.get("bytes")
+                digest = background_music_fact.get("sha256")
+                archive_path = background_music_fact.get("archive_path")
+                source_url = background_music_fact.get("source_url")
+                attribution = background_music_fact.get("attribution")
+                modifications = background_music_fact.get("modifications")
+                if (background_music_fact.get("license") != "CC BY 4.0"
+                        or not isinstance(name, str) or Path(name).name != name
+                        or not name.lower().endswith((".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma", ".aiff", ".aif"))
+                        or isinstance(size, bool) or not isinstance(size, int) or size <= 0
+                        or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                        or archive_path != f"music/{name}"
+                        or not isinstance(source_url, str) or not source_url.startswith("https://")
+                        or not isinstance(attribution, str) or not attribution.strip() or len(attribution) > 1000
+                        or modifications != ["trimmed_to_video_duration", "faded_out", "sidechain_ducked_under_narration"]):
+                    raise VideoProductError("video background music attribution provenance is invalid")
+                publish_copy = resolved["publish-copy.md"][0].read_text(encoding="utf-8")
+                if attribution not in publish_copy:
+                    raise VideoProductError("video publication copy does not contain the exact music attribution")
+                try:
+                    with zipfile.ZipFile(resolved["product.zip"][0]) as archive:
+                        info = archive.getinfo(archive_path)
+                        digest_check = hashlib.sha256()
+                        with archive.open(info, "r") as stream:
+                            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                                digest_check.update(chunk)
+                        if info.file_size != size or digest_check.hexdigest() != digest:
+                            raise VideoProductError("archived background music is missing or has changed")
+                except (KeyError, OSError, zipfile.BadZipFile) as exc:
+                    raise VideoProductError("archived background music is invalid") from exc
         if "subtitles.srt" in expected:
             subtitle_path = resolved["subtitles.srt"][0]
             if (not isinstance(subtitle_fact, dict) or subtitle_fact.get("name") != "subtitles.srt"
@@ -2981,7 +3360,8 @@ class VideoProductBuilder:
             if background_music_fact is not None:
                 background_music_member = background_music_fact.get("archive_path")
                 if (not isinstance(background_music_member, str)
-                        or not background_music_member.startswith("music/background.")
+                        or not background_music_member.startswith("music/")
+                        or background_music_member != f"music/{background_music_fact.get('name')}"
                         or Path(background_music_member).name != background_music_member.split("/")[-1]
                         or not isinstance(background_music_fact.get("bytes"), int)
                         or isinstance(background_music_fact.get("bytes"), bool)

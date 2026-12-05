@@ -41,7 +41,7 @@ def run_real_ffmpeg_smoke() -> bool:
             "-f", "lavfi", "-i", "sine=frequency=3000:sample_rate=48000",
             "-t", "8", "-c:v", "mpeg4", "-q:v", "5", "-c:a", "aac",
             "-shortest", "-n", str(source),
-        ], capture_output=True, text=True, timeout=60, check=False)
+        ], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False)
         if created.returncode != 0 or not source.is_file():
             raise RuntimeError("could not create synthetic FFmpeg fixture: " + (created.stderr or "")[-1000:])
         contact_sheet = root / "contact-sheet.png"

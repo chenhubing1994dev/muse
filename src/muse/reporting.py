@@ -14,18 +14,95 @@ from muse.task_queue import TaskQueue
 from muse.workload import plan_hourly_work
 
 
+_STATIC_QUICK_STATE_HEADINGS = frozenset({
+    "铁律",
+    "环境限制与验证方式",
+    "主流程",
+    "意识体七层闭环",
+    "问题清单",
+    "诊断覆盖",
+    "下一步",
+    "静态与沙箱实测结果",
+})
+
+
+def _extract_markdown_sections(
+    path: Path,
+    *,
+    skip_static: bool = False,
+) -> list[tuple[str, str, list[str]]]:
+    if not path.is_file():
+        return []
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    headings = [i for i, line in enumerate(lines) if line.startswith("## ")]
+    sections: list[tuple[str, str, list[str]]] = []
+    for idx, start in enumerate(headings):
+        end = headings[idx + 1] if idx + 1 < len(headings) else len(lines)
+        heading = lines[start][3:].strip()
+        if not heading:
+            continue
+        if skip_static and (
+            heading in _STATIC_QUICK_STATE_HEADINGS or heading.startswith("模块矩阵")
+        ):
+            continue
+        bullets = [
+            line.strip()
+            for line in lines[start + 1 : end]
+            if line.strip().startswith("-")
+        ][:8]
+        date_match = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", heading)
+        date_key = date_match.group(1) if date_match else ""
+        sections.append((date_key, heading, bullets))
+    return sections
+
+
+def _resolve_latest_progress_note(project_root: Path) -> tuple[str | None, list[str], str]:
+    """Resolve the newest authored progress note from CHANGELOG.md / QUICK_STATE.md."""
+    changelog_sections = _extract_markdown_sections(project_root / "CHANGELOG.md")
+    quick_sections = _extract_markdown_sections(
+        project_root / "QUICK_STATE.md", skip_static=True
+    )
+
+    best_changelog = changelog_sections[0] if changelog_sections else None
+    best_quick: tuple[str, str, list[str]] | None = None
+    if quick_sections:
+        dated_quick = [item for item in quick_sections if item[0]]
+        if dated_quick:
+            max_date = max(item[0] for item in dated_quick)
+            best_quick = next(item for item in dated_quick if item[0] == max_date)
+        else:
+            best_quick = quick_sections[0]
+
+    if best_changelog and best_quick:
+        if best_quick[0] and (not best_changelog[0] or best_quick[0] > best_changelog[0]):
+            return best_quick[1], best_quick[2], "QUICK_STATE.md"
+        return best_changelog[1], best_changelog[2], "CHANGELOG.md"
+    if best_changelog:
+        return best_changelog[1], best_changelog[2], "CHANGELOG.md"
+    if best_quick:
+        return best_quick[1], best_quick[2], "QUICK_STATE.md"
+
+    legacy_path = project_root / "docs" / "PROGRESS.md"
+    if legacy_path.is_file():
+        lines = legacy_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        header_sample = "\n".join(lines[:5])
+        if "已归档" not in header_sample:
+            headings = [i for i, line in enumerate(lines) if line.startswith("## ")]
+            if headings:
+                start = headings[-1]
+                bullets = [
+                    line.strip()
+                    for line in lines[start + 1 :]
+                    if line.strip().startswith("-")
+                ][:8]
+                return lines[start][3:].strip(), bullets, "docs/PROGRESS.md"
+    return None, [], "missing"
+
+
 def _latest_progress_note(project_root: Path) -> tuple[str | None, list[str]]:
     """Read only the newest authored project-progress section, never task payloads."""
-    path = project_root / "docs" / "PROGRESS.md"
-    if not path.is_file():
-        return None, []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    headings = [i for i, line in enumerate(lines) if line.startswith("## ")]
-    if not headings:
-        return None, []
-    start = headings[-1]
-    bullets = [line.strip() for line in lines[start + 1:] if line.strip().startswith("-")]
-    return lines[start][3:].strip(), bullets[:8]
+    heading, bullets, _ = _resolve_latest_progress_note(project_root)
+    return heading, bullets
 
 
 def _next_backlog_item(project_root: Path) -> tuple[str | None, list[str]]:
@@ -103,7 +180,7 @@ def create_half_hour_report(
     counts = snapshot["counts"]
 
     project_root = database_path.parent.parent.parent
-    progress_heading, progress_bullets = _latest_progress_note(project_root)
+    progress_heading, progress_bullets, progress_source = _resolve_latest_progress_note(project_root)
     next_heading, next_bullets = _next_backlog_item(project_root)
 
     output = Path(output_dir)
@@ -137,7 +214,7 @@ def create_half_hour_report(
         lines.append(f"- {progress_heading}")
         lines.extend(progress_bullets)
     else:
-        lines.append("- No project progress note found.")
+        lines.append("- Source missing: QUICK_STATE.md / CHANGELOG.md progress note not found.")
     lines.extend(["", "## Next planned capability"])
     if next_heading:
         lines.append(f"- {next_heading}")
@@ -148,7 +225,7 @@ def create_half_hour_report(
         "",
         "## Privacy and interpretation",
         "- This report omits task titles, payloads, progress-event summaries, private notes and credentials.",
-        "- Project progress is read from the latest section of docs/PROGRESS.md; next work is read from the first incomplete docs/CAPABILITY_BACKLOG.md item.",
+        "- Project progress is read from the latest section of CHANGELOG.md / QUICK_STATE.md (ignoring archived docs/PROGRESS.md stubs); next work is read from the first incomplete docs/CAPABILITY_BACKLOG.md item.",
         "- Estimated workload is a planning hint, not a hard execution deadline or proof that a worker is running.",
         "- An idle queue means no work was queued; it is not itself a fault.",
         "",
@@ -161,5 +238,7 @@ def create_half_hour_report(
         "activity_counts": activity_counts, "timeline": timeline, "workload": workload,
         "runtime_calibration": runtime_calibration,
         "queue_counts": counts, "last_progress_at": last_progress_at,
-        "latest_progress_heading": progress_heading, "next_backlog_heading": next_heading,
+        "latest_progress_heading": progress_heading,
+        "latest_progress_source": progress_source,
+        "next_backlog_heading": next_heading,
     }

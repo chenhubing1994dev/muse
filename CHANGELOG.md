@@ -1,7 +1,318 @@
-# CHANGELOG — AWS Quick 修复记录（2026-11-25 起）
+
+## 2026-12-05（自主持续优化 #001–#013：基线清零、并发/隔离竞态根治、全仓子进程编码 AST 守卫与报告源修复）
+
+- **B0 + E2 + F1 + F2 基线与偶发竞态清零**：修复 `windows_appcontainer` / `ffmpeg_skill_sandbox` / `muse_e2e` 在 Windows venv 启动器下的 `pyvenv.cfg` 底层解释器解析与严格 PID 校验；在 `TaskQueue` / `TriggerStore` 中加 `BEGIN IMMEDIATE` 建表迁移串行化与构造异常句柄关闭保护（根治 `WinError 32`）；在 `video_isolated_executor._windows_process_tree` 中加入 `IsProcessInJob` + `GetProcessTimes` 创建时间因果性校验与退出轮询（根治父 PID 复用假阳性导致的 `cleanup_incomplete`）。
+- **A1a + A1b 全仓子进程文本编码收口与 AST 守卫**：`status_api`（`schtasks`）与 `video_reviewer_signer`（`whoami`）改为字节解码（严格 UTF-8 → `GetOEMCP()` → `errors="replace"`）及空输出 `unknown` 降级；全仓 `src/muse`、`scripts/`（119 个脚本）、`tests/`、`tools/`、`ember-fire/` 所有 `subprocess` 文本调用全部显式指定 `encoding` 与 `errors` 并落地 AST 自动化守卫。
+- **A2 半小时运营报告最新进展源修复**：`src/muse/reporting.py` 改为优先读取 `CHANGELOG.md` / `QUICK_STATE.md` 最新条目并忽略已归档的 `docs/PROGRESS.md` 说明页，源缺失时显式输出 `Source missing` 标注。
+- **真机实测**：`scripts/run_all_checks.py` **5/5 verified**（`pytest` 3,349+ passed / 0 failed / 1 skipped / 0 warnings，`diag_rust_stage` PASS，`ui-prototype` build PASS，`muse_e2e` E1+E2 PASS）。逐任务留痕见 `docs/AUTONOMY_LOG.md`。
+
+## 2026-12-01（收尾修复 · 经用户"继续修复问题"授权并在追问后确认，修复 N10：run_all_checks 内 loopback 请求被系统代理拦截）
+
+- **N10（`tests/test_gemini_sidecar_api.py::GeminiSidecarHttpSecurityTests::test_wrong_origin_host_and_missing_csrf_are_rejected` 在聚合检查中 `json.decoder.JSONDecodeError`）—— 本 Agent 修复 `scripts/run_all_checks.py` 环境（备份 `.qw-backups/20261201-07/scripts_run_all_checks.py.orig`，SHA-256 `31C6D096…74CA1C`）。**
+  - **根因（真机定位，推翻先前"偶发/端口 TIME_WAIT"判断）**：本机存在系统代理 `http://127.0.0.1:7890`（`HTTP_PROXY`/`HTTPS_PROXY` 已设、`NO_PROXY` 未设）。测试用 `urllib.urlopen` 请求 `http://127.0.0.1:<port>`，被代理接管。`run_all_checks.py` 的 pytest 步骤 `env = {**os.environ, ...}` **直接继承该代理变量**，故 pytest 子进程内 loopback 请求走代理。
+  - **一次性复现证据（同一探针脚本，仅差环境变量）**：无 `NO_PROXY` 时，失败用例的 4 步请求为 `#1=403 ✓ #2=403 ✓ #3=502 空体 ✗ #4=403 ✓`；设 `NO_PROXY=127.0.0.1,localhost` 后 `#3=421 ✓`（60/60 通过）。即：第 3 步带 `Host: attacker.example`，代理按该 Host 转发失败 → 返回 **502 Bad Gateway（空响应体）** → 测试 `_request` 的 `json.loads(error.read())` 读空体抛 `JSONDecodeError`。这解释了为何历史三次全量通过、近期两次失败（取决于代理是否拦截 loopback）。
+  - **修复**：在 `scripts/run_all_checks.py` 新增常量 `LOOPBACK_NO_PROXY = {"NO_PROXY": "127.0.0.1,localhost,::1", "no_proxy": "127.0.0.1,localhost,::1"}`，并注入到 **pytest 步骤**与 **muse_e2e 步骤**的子进程 `env`（两者都访问 loopback-only HTTP 服务）。不改任何测试断言与 `src/` 生产代码。
+  - **证据（L2，真机）**：`py -3.11 -m py_compile scripts\run_all_checks.py` → rc=0；`py -3.11 scripts\run_all_checks.py` → **已运行验证通过 5 · 失败 0 · 跳过 0**（pytest rc=0，日志 `pytest_20261201_215559.log`：`3230 passed, 1 skipped, 0 failed`）。
+  - **范围说明**：属先前记入 ISSUES.md 的"范围外新发现"，经用户追问后明确选择「仅改 run_all_checks 环境」的方案；未新增 `tests/conftest.py`，故直接 `pytest`（不带 `NO_PROXY`）仍可能受同一代理影响。
+
+## 2026-12-01（收尾修复 · 经用户"继续修复问题"授权，修复 pytest baseline 剩余 4 项失败：N5 + N7 + N9）
+
+- **N5（`tests/test_gemini_api_cli.py::GeminiApiCliAdapterTests::test_cancel_kills_process_tree_and_leaves_no_child_process`）—— 本 Agent 修复**（备份 `.qw-backups/20261201-06/tests_test_gemini_api_cli.py.orig`，SHA-256 `45748B6E…03173C`）。
+  - **根因（真机定位，非"间歇性"）**：旧测试用 `os.kill(child_pid, 0)` 作存活探针。**Windows 上 `os.kill(pid, 0)` 不是被动探活**：CPython 实现走 `OpenProcess` + `TerminateProcess`，即**真去杀目标进程**，且对某些 PID 会抛 `SystemError: returned a result with an exception set`（`SystemError` 不是 `OSError` 子类，测试的 `except OSError` 捕获不到）。一次性复现脚本证据：对同一 grandchild pid 用 `_pid_alive` 连续观测 3s 恒为 True；一旦调用 `os.kill(pid,0)` 后该进程**立即消失**且同时抛 `SystemError`；只有对**已死/复用**的 pid 才抛 `OSError(87)` —— 这正是"偶发通过/失败"的来源。
+  - 另：Windows venv 的 `python.exe` 是重定向器，`Popen.pid` 是启动器而非真正执行进程。改用 `sys._base_executable`（直接解释器）启动 helper 子进程，并把同一解释器经 argv 传给 inner 脚本，使 `child.pid` 记录的是**直接**进程 pid（`Popen.pid` 即真实 owner，确保 `taskkill /T` 命中的是整棵树）。
+  - **修复**：删去破坏性的 `os.kill(pid,0)` 探针，改用项目既有的跨平台存活判断 `muse.autonomous_runtime._pid_alive`（Windows 走 `OpenProcess`+`GetExitCodeProcess`，非破坏性）；并新增"取消前该子进程必须存活"的断言，保留原测试语义（树被杀、无残留子进程）；同步移除因此变为未使用的 `import os`。
+  - **证据（L2，真机）**：单用例连跑 5 次 → **5/5 passed**（确定性，非间歇）；三文件联跑（`test_gemini_api_cli.py` + `test_gemini_sidecar_api.py` + `test_daemon_lifecycle_integration.py`）→ **32 passed**。
+- **N7（`tests/test_gemini_sidecar_api.py` epistemic 三键与旧断言不一致）—— 本 Agent 修复**（备份 `.qw-backups/20261201-06/tests_test_gemini_sidecar_api.py.orig`，SHA-256 `34157CC5…ADA56EC`）。
+  - **原因**：T5 特性（`status_api._send` → `api_epistemics.attach_epistemic`）对**所有** JSON 响应附加 `epistemic_tag`/`epistemic_label_zh`/`epistemic_scope`；sidecar 的 `/v1/gemini/tasks` 走同一出口，因此比旧断言多出这三键——属 T5 特性与旧断言不同步。经用户授权"继续修复问题"，把断言集合更新为含这三键（放行 T5 的既定行为），断言强度不降（仍要求恰为该 6 键集合）。
+  - **证据（真机）**：`test_gemini_sidecar_api.py`（含 HTTP e2e 用例）全通过（见上三文件联跑 32 passed）。
+- **N9（`tests/test_daemon_lifecycle_integration.py` 2 项）—— 本 Agent 修复**（备份 `.qw-backups/20261201-06/tests_test_daemon_lifecycle_integration.py.orig`，SHA-256 `FC0F402B…CFE5CD6A`）。
+  - **原因（与 N5 同源）**：该用例在隔离 `AutonomousSupervisor` 子进程里写 runtime owner，并断言 `status["pid"] == child.pid`；旧代码用 `sys.executable`（Windows 下为 venv 重定向器）启动子进程，`Popen.pid` 是启动器、与真实 owner pid 不等 → 断言恒失败。改用 `sys._base_executable`（直接解释器）后 `Popen.pid` 即真实 owner pid。
+  - **证据（真机）**：该文件 2 项用例通过（见上三文件联跑 32 passed）。
+- **备份与范围**：三文件原件已备份至 `.qw-backups/20261201-06/`，并在该目录 `MANIFEST.txt` 记录原路径与 SHA-256。本批次仅改这 3 个**测试文件**，未触碰任何 `src/` 生产代码（避免与并发 Agent 冲突）。
+
+## 2026-12-01（收尾修复 · N8 已由并发 Agent 解决 + 本 Agent 修 N6；随后复跑 run_all_checks）
+
+- **N8（`src/muse/status_api.py:869` 语法错误）—— 已由并发 Agent 修复，本 Agent 未改动该文件**：备份时
+  该文件 LastWriteTime=2026-12-01 19:32:55，第 869/870 行已正确拆为两行（`files = manifest.get("files")`
+  与 `if manifest.get("product_kind") == "video_talking_head":`）。**证据（L2，真机）**：
+  `py_compile src\muse\status_api.py` → rc=0；`py -3.11 scripts\muse_e2e.py` 由「引擎
+  `SyntaxError`、E1/E2 两段全 FAIL、exit=1」变为 **总体 PASS（exit 0）**（E1 self_test 13 项全 OK、
+  E2 serve lifecycle 全 OK）。因此本 Agent 未再编辑 status_api.py（避免与并发写入互相覆盖）。
+- **N6（`scripts/diag_rust_stage.py` clippy 传参顺序错误）—— 本 Agent 修复**（备份到
+  `.qw-backups/20261201-05/scripts_diag_rust_stage.py.orig`，SHA-256
+  `6D4501133B513D2CD8DEA33683D4B832B87FF0ACE3ACA1CAB008E69588BC5F90`）。`_run()` 原先把
+  `--manifest-path <X>` **无条件追加在 argv 末尾**；clippy 子命令的 args 是
+  `["clippy","--all-targets","--","-D","warnings"]`，拼接后 `--manifest-path` 落在 `--` 之后、被转发给
+  clippy-driver/rustc 而 cargo 收不到 → cargo 回退到 cwd（仓库根，无 Cargo.toml）→ rc=101
+  `could not find Cargo.toml`。改为：**当 args 含 `--` 时把 `--manifest-path` 插到 `--` 之前**，否则
+  照旧追加（`fmt`/`test` 无 `--`，argv 完全不变）。**证据（L2，真机）**：
+  `py -3.11 scripts\diag_rust_stage.py` → **overall=PASS · verified=true · fmt/clippy/test 三阶段全
+  rc=0 · exit 0**（修复前 clippy 恒 rc=101）。
+- **复跑 `run_all_checks`（2026-12-01T20:12:59 → 20:21:45）**：`counts` 由首跑的
+  `verified=2 / failed=3` 改善为 **`verified=4 / failed=1 / skipped=0`** —— `diag_rust_stage` 与
+  `muse_e2e` 两步由 FAIL 转 **已运行验证通过**；`py_compile`、`ui-prototype build` 保持通过。唯一剩余
+  FAIL 是 `pytest baseline`（rc=1，3226 passed / 4 failed / 1 skipped / 325 subtests），4 个失败与首跑
+  **同一组**（2×N9 + N5 + N7），全属范围外。
+- **点名范围内其余失败（pytest baseline 的 N5 / N7 / N9）本轮未处理**：用户仅授权修 N8+N6；它们属
+  范围外的既有/并发问题（详见 ISSUES.md N5/N7/N9），因此 `run_all_checks` 的 pytest 步骤仍 FAIL。
+
+## 2026-12-01（收尾 · run_all_checks 全量复验；发现并发 Agent 运行中再次写坏 status_api.py）
+
+- **执行收尾聚合检查**：`py -3.11 scripts\run_all_checks.py`（`cmd /c run_all_checks.bat` 被本机安全
+  策略阻止，改用同一底层脚本；同一批步骤、同一 JSON 输出）。用时约 9 分钟
+  （2026-12-01T19:19:33 → 19:28:30），结果写入 `reports\qw_smoke\run_all_checks_latest.json` / `.log`。
+- **`counts`：verified=2 · failed=3 · skipped=0**（未达"全绿"）：`py_compile` ✅、`ui-prototype build` ✅；
+  `diag_rust_stage` ❌、`pytest baseline` ❌、`muse_e2e` ❌。
+- **3 个 FAIL 全部由本批次点名的 P0–P3 范围之外的既有/并发问题导致，非本轮改动引入**（已记入 ISSUES.md
+  N5–N9）：
+  - **N8（致命，新，范围外未改）`src/muse/status_api.py:869` 语法错误**：`muse_e2e` 报
+    `SyntaxError: invalid syntax (status_api.py, line 869)`，引擎子进程无法启动。第 869 行
+    `    files = manifest.get("files")    if manifest.get("product_kind") == "video_talking_head":`
+    两条语句被拼到同一行（交接文档 F1 / ISSUES N1 同款"换行丢失"写工具缺陷）。**该文件
+    LastWriteTime=19:24:34，正好落在本次 pytest 运行中（19:19:33→约 19:28:26）**——pytest 收集时还正常
+    （test_status_api 用例已执行），随后被并发 Agent 写坏，19:28:30 的 e2e 才暴露。按硬规则 4/5 未改。
+  - **N6（既有，范围外未改）**：`diag_rust_stage` 的 clippy 因 `--manifest-path` 落在 `--` 之后恒 rc=101
+    （tail：`could not find Cargo.toml in <MUSE_ROOT>`）；P1 的人工正确顺序命令仍为 rc=0。
+  - **pytest baseline（rc=1）**：3215 passed / 4 failed / 1 skipped / 325 subtests passed。4 个失败 =
+    2×N9（`test_daemon_lifecycle_integration.py` 隔离子进程未取得 runtime owner）+ N5
+    （`test_cancel_...` 间歇性 `os.kill` WinError 87 → SystemError，本轮**再次复现**）+ N7（epistemic 三键
+    与旧断言不一致）。
+- **点名项复述**：P0（`gemini_sidecar_api.py` 语法）已修复并复验 `py_compile` rc=0；P1（rustfmt/clippy
+  组件 + 3 处 lint）已修复，crate `cargo fmt --check`、`cargo clippy ... -- -D warnings` 均 rc=0；P2
+  确认是**间歇性**失败（N5）；P3 两个新测试文件通过（6 passed, 9 subtests）。
+- **未改任何文件**（本轮收尾只跑验证 + 更新记录）；无新备份。
+
+## 2026-12-01（真机修复 · AGENT_HANDOFF_20261201_ALL_ISSUES.md：P0 语法错误）
+
+- **P0 修复：`src/muse/gemini_sidecar_api.py` 的 `pending_approvals()` 语法错误**（备份到
+  `.qw-backups/20261201-04/src_muse_gemini_sidecar_api.py.orig`，SHA-256
+  `a0aeb43fe3be1892455eda97fe57d685ea3982abcdc71ce340391218b9d4843d`）。该方法的 `try:` 块
+  （计算 detail/current_hash/payload_changed/preview_error）中间被误粘贴进 4 行 `task_detail()`
+  的状态判断代码（`if result and result.get("status") == "succeeded" and artifacts:` … `status =
+  "failed"`），把原本的 `except` 子句挤掉，使 `try:` 没有 except/finally →
+  `SyntaxError: expected 'except' or 'finally' block`，pytest 收集阶段整文件失败（3208 个测试
+  一个都没跑）。已删除这 4 行误插代码，在原位置补回 except 子句（沿用本文件其它处一致的异常
+  元组 `(OSError, ValueError, KeyError, TypeError, PermissionError)`，置 `detail = {}`、
+  `payload_changed = True`、`preview_error = str(exc)`），保留原有
+  `status = "expired" if expired else (...)` 与 `rows.append({...})` 尾部。**证据：L2（真机）**
+  ——`py_compile` 返回码 0；`pytest tests\test_gemini_sidecar_api.py` 由「collection 报错、0 测试」
+  变为「11 passed, 1 failed」。
+- **范围外发现（未改，按硬规则 4 记入 ISSUES.md）**：上面剩余那 1 个失败
+  （`test_http_end_to_end_task_scope_to_dashboard_approval_and_commander_execution`）与本次修复
+  无关：它断言 `set(submitted) == {"ticket_id","preview","status"}`，但 `status_api.py` 的 T5
+  特性（见本文件第 1400 行）已让**所有** JSON 响应附带
+  `epistemic_tag/epistemic_label_zh/epistemic_scope` 三个键，故实际多出这三键。属 T5 特性与旧
+  断言不一致（疑似其它 Agent 并发改 `status_api.py` 13:45 后未同步此测试断言）。
+- **附带说明（环境，非代码问题）**：本机 Trae 终端注入了 `HTTP_PROXY/HTTPS_PROXY/ALL_PROXY=
+  http://127.0.0.1:7890` 且无 `NO_PROXY`，会让该测试里走 `urllib` 的「错误 Host」用例被代理
+  拦截返回 502 空体；绕过代理后该用例正常通过（421）。跑 pytest 时已设 `NO_PROXY=127.0.0.1`。
+
+## 2026-12-01（真机修复 · AGENT_HANDOFF_20261201_ALL_ISSUES.md：P1 Rust 工具链 + clippy；P2/P3 复测）
+
+- **P1（Rust 工具链）**：先执行 `rustup component add clippy rustfmt`——确认组件此前缺失，安装后
+  `rustup component list --installed` 同时含 `clippy-x86_64-pc-windows-msvc`、`rustfmt-x86_64-pc-windows-msvc`。
+  `cargo fmt --check --manifest-path crates\muse-skill-core\Cargo.toml` → **返回码 0**。
+- **P1 附带：clippy `-D warnings` 暴露 3 个既有源码 lint（组件装好后才可见，已按用户确认修复）**：
+  - `src/project_context.rs:539` `clippy::type_complexity` → 抽出类型别名
+    `type ProvenanceRow = (String, String, String, String, String, String, String, i64);`，`raw` 声明改用它。
+  - `src/project_context.rs:418` `clippy::too_many_arguments`（`add_qa_report` 8/7）→ 加
+    `#[allow(clippy::too_many_arguments)]`（质检报告按行列一一对应写库，参数天然较多，clippy 自身建议的显式豁免）。
+  - `src/registry.rs:171` `clippy::explicit_auto_deref` → `self.policy.entry_for(*dep)` 改为
+    `entry_for(dep)`（`&&SkillId` 经 deref 强制转换，行为不变）。
+  - 另对 3 个 `.rs` 执行 `cargo fmt` 统一格式。**证据：L2（真机）**——
+    `cargo clippy --all-targets --manifest-path crates\muse-skill-core\Cargo.toml -- -D warnings` → **返回码 0**。
+  - 3 个 Rust 文件已备份到 `.qw-backups/20261201-04/`（`crates_muse-skill-core_src_{project_context,registry,skill}.rs.orig`，
+    见该目录 MANIFEST.txt）。
+- **P1 环境说明（N3 写入权限，非代码问题）**：本机 `<MUSE_ROOT>\crates\muse-skill-core\target\`
+  带 Low 完整性标签，cargo 直接写会 `os error 5 拒绝访问`；改用 `CARGO_TARGET_DIR` 指向
+  `%TEMP%\muse-cargo-target`（项目自带 `scripts/diag_rust_stage.py` 的既定缓解）后正常。注意：该缓存
+  若为**脏/半成品**状态，`libsqlite3-sys` 会报 `couldn't find ...\out/bindgen.rs`；**清空该缓存目录后重建即通过**。
+- **P2（复测 N5）**：`pytest tests\test_gemini_api_cli.py -v` → **18 passed**，含此前失败的
+  `test_cancel_kills_process_tree_and_leaves_no_child_process`。确认上一轮的失败是并发 Agent 编辑中间态，已自行消失（见 ISSUES.md N5）。
+- **P3（首次真机收集两个新测试文件）**：`pytest tests\test_control_center_claim_id.py tests\test_diag_watcher.py -v`
+  → **6 passed, 9 subtests passed**（`test_control_center_claim_id.py` 2 例、`test_diag_watcher.py` 4 例），与预期一致。
+- **范围外新发现（未改，按硬规则 4 记入 ISSUES.md）**：
+  - **N6**：`scripts/diag_rust_stage.py` 的 clippy 传参顺序有误（`--manifest-path` 落在 `--` 之后），
+    使 `run_all_checks` 的 Rust 步骤里 clippy 恒返回码 101（`could not find Cargo.toml`）——是本机
+    run_all_checks 的 Rust 步骤无法变绿的直接原因；P1 用**正确顺序**的人工命令验证为 0。
+  - **N7**：`test_gemini_sidecar_api.py` 另有 1 例失败，因 T5 对**所有** JSON 响应附加
+    `epistemic_tag/epistemic_label_zh/epistemic_scope`，与旧断言（恰 3 键）不一致；与 P0 修复无关，
+    按"不要改断言让它通过"未改测试、未改 status_api。
+
+## 2026-12-01（AWS Quick · 第十三轮：按用户"修复所有已发现问题"指令收尾）
+
+- **修复：`control_center_api.py` 的 `claim_id` 校验不一致**（已备份到
+  `.qw-backups/20261201-03/src_muse_control_center_api.py.orig`）。`xuanshu_dispatch()` 和
+  `_creation_feedback()` 此前用通用 `_text(payload, "claim_id", 128)` 校验（任意 1-128 字符
+  非空字符串），比路由匹配本身用的 `_CLAIM_ROUTE_ID`（`[A-Za-z0-9_-]{1,128}`）宽松——因为所有
+  查找都走参数化 SQL/字典键查找，之前判断无可利用性，仅记为审计面不一致（第十一轮
+  ISSUES.md 范围外发现）。按用户本轮明确指令"修复所有已发现问题"，已统一成一个共享校验
+  函数 `_claim_id()`，两处调用点改用它。**证据层级：L2（沙箱真实验证）**——复现了修复前能
+  接受带空格/冒号/斜杠等字符的 claim_id（路由层会拒绝但这两个接口会接受），确认修复后两处
+  都正确拒绝，同时验证合法 ID 仍被接受；新增 `tests/test_control_center_claim_id.py`
+  （2 用例，沙箱真实跑通）。
+- **尝试修复（L1，未在真机验证）：`scripts/diag_rust_stage.py` 的 N3 根因缓解**（同一份
+  备份）。给 `cargo fmt`/`clippy`/`test` 三个子命令都加上 `CARGO_TARGET_DIR` 环境变量，指向
+  系统临时目录（`tempfile.gettempdir()/muse-cargo-target`），让 cargo 的整个构建输出目录
+  完全避开 `<MUSE_ROOT>` 那个带低完整性标签的目录——不改动任何 ACL/标签本身，只是让
+  cargo 把文件写到别处。这与已有的 `D:\venvs\muse_dev`（Python venv 专用例外）是同一思路但
+  不是同一机制，不需要你预先建任何目录（cargo 自己会建）。**这是基于已记录根因的合理推断,
+  但本沙箱完全无法运行 Windows 子进程/cargo 来验证,如果真实根因是别的(比如某个 EDR 策略
+  专门盯着 cargo/rustc 可执行文件而非目标路径),这个改动不会起效**——下一次真机 full_check
+  是唯一能确认的办法。
+- **无法修复,需要你本机执行或转交其他 Agent**：N2(Rust fmt/clippy 缺 rustup 组件)。安装
+  rustup 组件需要真实跑命令,而本 Agent 在云端沙箱和设备端沙箱都被明确禁止 `import subprocess`
+  (本轮第八轮已实测确认,错误原文见该轮记录)。已把可执行的命令写成提示词,见聊天记录
+  （也可在 `reports/AGENT_HANDOFF_N2_RUSTUP.md` 查看副本）。
+- **触发第三次 full_check**（见下一条记录是否出结果），用于获得 N3 缓解方案与 N5 的真机证据。
+
 
 > 每条记录对应一次小步修改。原文件备份在 `.qw-backups/20261125/<路径>.orig`，SHA-256 清单见 `.qw-backups/20261125/MANIFEST.txt`。回滚：把 .orig 复制回原路径。
 > 用户决定不做整目录备份（空间有限，2026-11-25 16:03），改为逐文件备份。
+
+## 2026-12-01（AWS Quick · 第九轮：扩展诊断监听器以减少手动运行）
+
+- **背景**：用户明确表示不想每次都手动双击 `run_all_checks.bat` 等结果再贴回来。现有
+  `scripts/diag_watcher.py`（已存在的一次性启动、后台常驻监听器）此前只认一个标志文件
+  `reports/diag_request.flag`，触发固定命令 `scripts/diag_auto.py`。
+- **修改**：`scripts/diag_watcher.py`（首次改动前已备份到
+  `.qw-backups/20261201-01/scripts_diag_watcher.py.orig`，MANIFEST 已更新）新增第二个固定
+  标志文件 `reports/full_check_request.flag`，出现时删除标志并运行固定命令
+  `scripts/run_all_checks.py`（超时 3000s）。两个标志互相独立、各自对应唯一固定命令，标志
+  文件内容从不被读取——不引入任意代码执行通道。原有 `diag_request.flag` 行为未变。
+- **效果**：只要用户把 `start_diag_watcher.bat` 启动一次并保持窗口打开（后台常驻），
+  之后 AWS Quick 可以自己用设备写入权限创建 `reports/full_check_request.flag`
+  来触发完整检查，再自己读取 `reports/qw_smoke/run_all_checks_latest.json|log`——
+  用户不需要再手动点任何东西。
+- **新增测试**：`tests/test_diag_watcher.py`（4 个用例：两个标志分别映射到唯一且互斥的
+  固定命令、超时值正确、同一轮询周期内两个标志同时存在时各自仅触发一次）。
+- **证据层级**：代码改动与新测试文件均为 **L1（人工静态审查）** + 用 Python `compile()`
+  内置函数核验语法无误（机械检查，非真实执行）。本沙箱的 `subprocess`/`importlib` 导入
+  被禁止，连把源码 `exec()` 进本沙箱也会在 `import subprocess` 那一行被拒——已实测确认，
+  见上一轮（第八轮）记录的完整报错。**真实执行（L2/L3）需要你在本机重启一次监听器**，之后
+  这件事就不再需要你手动做了。
+
+## 2026-12-01（AWS Quick · 第十轮：首次真机 full_check 结果 + 3 处真实缺陷修复）
+
+- **首次真机证据（L3，你本机 13:18-13:27 跑出）**：通过标志文件触发 `run_all_checks.py`，
+  结果 1 verified / 4 failed：py_compile 失败、Rust crate 阶段失败、pytest 失败（5/3185）、
+  ui-prototype 构建失败；`muse_e2e` 通过。详见 `reports/qw_smoke/run_all_checks_latest.json`。
+- **修复 1：`scripts/run_all_checks.py` 的 `step_py_compile` 自我 bug**（已备份到
+  `.qw-backups/20261201-02/scripts_run_all_checks.py.orig`）。原因：`cfile=os.devnull`
+  （Windows 上是 `nul`）不是 py_compile 安全的写入目标——CPython `importlib._bootstrap_external`
+  明确拒绝向已存在的非常规特殊文件写字节码，抛 `FileExistsError`，导致这一步**每次运行都失败，
+  与脚本里有没有真实语法错误完全无关**，这一步的本意完全被架空了。改为写入真实临时文件。
+  **证据层级：L2（沙箱真实复现+验证修复）**——在本沙箱里用相同 stdlib 行为复现了原 bug
+  （`FileExistsError: /dev/null is a non-regular file...`），再验证新写法编译通过且仍能正确
+  识别真实语法错误。
+- **修复 2：`scripts/diag_rust_stage.py` 的 `classify_failure()` 把真实测试失败误判为"缺组件"**
+  （已备份到 `.qw-backups/20261201-02/scripts_diag_rust_stage.py.orig`）。原因：原代码把 fmt/
+  clippy/test 三个阶段的 stdout+stderr 合并成一个大字符串再搜索"缺 rustup 组件"标记词；本轮
+  真机结果里 fmt/clippy 在 0.3s 内就因缺组件失败（合理），但 `test` 阶段**真实跑了 16.6 秒、
+  返回码 101**（这是 cargo test 用例失败/panic 的标准退出码，不是"缺组件"）——因为合并字符串
+  里能匹配到 fmt/clippy 产生的缺组件文本，整个 crate 被误判为`missing_cargo_component`，真实的
+  测试失败被完全盖过，不改代码永远不会有人发现。修复：先独立检查 test 阶段自己的输出，若其中
+  没有"缺组件"标记而返回码非零，判定为 `test_failed`，并在 reason 里同时提及 fmt/clippy 缺组件
+  是另一个独立问题。同时给每个失败阶段新增 `tail` 字段（截取原始 stdout+stderr 最后 40 行），
+  不再让 `cargo test` 的真实报错文本被直接丢弃。
+  **证据层级：L2（沙箱真实执行验证）**——用真机报告里完全相同的阶段形状（fmt rc=1/0.3s、
+  clippy rc=1/0.3s、test rc=101/16.6s）直接调用修改后的 `classify_failure()`，确认现在返回
+  `test_failed` 而不是 `missing_cargo_component`；并新增 `tests/test_diag_rust_stage.py`
+  （4 个用例，在本沙箱对真实文件源码直接执行全部通过，仅用等价本地路径代替设备路径）。
+- **修复 3：`scripts/run_all_checks.py` 的 ui-prototype 构建 cmd.exe 引号 bug**（同一份备份）。
+  真机报错 `'C:\Program' is not recognized as an internal or external command`——根因是
+  `cmd = ["cmd", "/c", npm, "run", "build", ...]` 这种写法下，`npm` 路径（含空格，如
+  `C:\Program Files\nodejs\npm.cmd`）被 cmd.exe 的 `/c` 特殊解析规则剥掉引号后按空格重新拆分。
+  改为把整条命令拼成一个预先加引号的字符串、配合 `shell=True`（Python 在 Windows 上会自动再包
+  一层引号，这是官方文档记载的、专门应对这个场景的写法）。
+  **证据层级：L1（仅静态审查+官方文档的 Windows/Python 引号语义，本沙箱是 Linux，无法真机复现
+  cmd.exe 行为，未验证）**——这是本批次唯一一个没有真实执行证据的改动，需要你下次 full_check
+  真机确认。
+- **发现但未处理（范围/风险原因）**：
+  1. Rust `fmt`/`clippy` 缺 rustup 组件——这是环境问题，不是代码缺陷，需要你本机执行
+     `rustup component add clippy rustfmt`。已写入 `ISSUES.md`。
+  2. `tests/test_daemon_lifecycle_integration.py` 的 2 处失败——与此前记录的已知环境限制
+     （Windows 下子进程自报 PID 与父进程看到的 PID 不一致）一致，非本轮新增，未重复处理。
+  3. **`tests/test_gemini_api_cli_commander.py` 的 3 处新增失败——强证据表明是另一个并发 Agent
+     正在实时编辑所致，不是真实回归**：`src/muse/gemini_api_cli_commander.py` 的修改时间比本轮
+     pytest 运行结束晚 68 秒（13:28:36 vs 13:27:28），其测试文件晚 8 秒；且 `backups/
+     20261201-gemini-sidecar-dashboard/`（非 `.qw-backups`，是另一套备份命名习惯）今天刚被创建，
+     内含同名 `gemini_api_cli_commander.py`/`gemini_api_cli.py` 等文件。本轮**未触碰**这两个文件，
+     按既定约定（见本文件 2026-11-30 第七轮"并发 Agent 风险"记录）留给下一次 full_check 在该
+     Agent 完成后重新验证。
+- 全部改动前已备份；本轮新增/改动的三个文件均已用沙箱真实执行核验（除 ui-build 修复见上）。
+
+## 2026-12-01（AWS Quick · 第十一轮：第二次真机 full_check——两处修复确认生效，发现新的真实 Rust 缺陷）
+
+- **真机结果（13:42:34-13:51:31）**：3 verified / 2 failed（上一轮 1/4）。
+- **修复确认生效（L3，真机验证）**：
+  - `py_compile`：119 个文件，0 个语法错误，**verified**（上一轮因 `os.devnull` bug 每次必败，
+    现在修复生效）。
+  - `ui-prototype 构建`：`vite build` 真实跑通，178 个模块，1.49s，**verified**（上一轮因
+    cmd.exe 引号 bug 失败；此前标注"未验证"的修复现已确认在真机生效）。
+- **分类修复生效，并暴露了一个新的真实 Rust 缺陷（L3，真机数据）**：`diag_rust_stage` 现在正确
+  把结果分类为 `test_failed`（不再是 `missing_cargo_component`），`tail` 字段里看到了真实原因：
+  `cargo test` 的构建脚本（`thiserror`/`proc-macro2` 的 build script）在
+  `<MUSE_ROOT>\crates\muse-skill-core\target\debug\build\...\out\` 下创建文件时收到
+  `Os { code: 5, kind: PermissionDenied, message: "拒绝访问。" }`。这与 `QUICK_STATE.md` 里
+  2026-11-30 记录的"整个 `<MUSE_ROOT>` 目录带 `Mandatory Label\Low Mandatory Level` 完整性
+  标签导致子进程写文件被拦截"是**同一根因**，不是新问题，但这是第一次在 Rust 工具链上观察到
+  同一限制的具体证据。已写入 ISSUES.md 替换 N3。
+  fmt/clippy 仍缺 rustup 组件（N2，环境问题，未变）。
+- **pytest（同一份真机日志）**：3199 passed（上一轮 3179，+20，因为 gemini_api_cli_commander 的
+  3 个"失败"已消失——**证实了 N4 的并发 Agent 判断是对的**，那 3 个失败确实是另一个 Agent 编辑
+  中间状态造成的，本轮无需任何处理）。daemon_lifecycle 2 处已知环境限制依旧（非新增，不重复
+  处理）。新增 1 处失败：`tests/test_gemini_api_cli.py::test_cancel_kills_process_tree_and_leaves_no_child_process`
+  抛 `SystemError: <class 'OSError'> returned a result with an exception set`——**本轮未触碰
+  `gemini_api_cli.py` 或其测试**，且该测试文件同样属于今天新增的 `gemini_api_cli*` 系列，结合
+  N4 的发现，判断仍可能与并发 Agent 的编辑状态有关；已记入 ISSUES.md 作为 N5，待下次确认它是否
+  稳定复现。
+- **本轮未做任何代码改动**——纯粹核实上一轮修复 + 记录新发现。
+
+## 2026-11-30（AWS Quick · 第八轮：环境能力复测 + control_center_api/metaphysics_label 对抗式自审）
+
+- **环境能力复测（本轮新证据，覆盖此前仅泛述"无shell权限"的说法）**：在云端 `run_python` 与设备端
+  `run_python_on_device` 两处分别尝试真实执行，得到的确切错误如下（均为本轮实测，非猜测）：
+  - `import subprocess` → 云端与设备端均报 `ImportError: Sandbox: import of 'subprocess' is blocked`。
+  - `import importlib` / `import importlib.util` → 云端报 `ImportError: ... 'importlib' is blocked` /
+    `'importlib.util' is blocked`。
+  - `import ctypes`、`import types` → 均被沙箱拒绝（`... is blocked — module not allowed`）。
+  - 读或写 `sys.path`、`sys.modules` → `PermissionError: Sandbox: sys.path/sys.modules is blocked — not
+    in allowed attribute set`。
+  - 结论：**本 Agent 在当前云端沙箱里没有任何路径可以动态注册/导入本地模块**（既不能走 subprocess
+    跑 pytest/cargo，也不能走 importlib/sys.path/sys.modules 把 `muse` 包伪装成可 import 的本地包）。
+    这比此前几轮"没有 shell/子进程执行权限"的记录更精确：连"零依赖云端沙箱拼装执行"（Omega B391 等
+    早期轮次用过的手法）这条路在本次会话环境里也被新增的沙箱限制堵死了。**真实执行（L2 云端 / L3 真机）
+    在当前工具集下对 Python 测试套件不可达**，只能靠你在本机跑。工具探测脚本与产物已清理，未写入
+    `<MUSE_ROOT>`。
+- **对抗式自审（L1 人工静态审查，逐行读完，未发现新的高危漏洞）**：`src/muse/control_center_api.py`
+  （全文 1337 行）+ `src/muse/metaphysics_label.py`（全文）+ `src/muse/web_portal.py` 的
+  `safe_static_file()`/TLS/反向代理信任逻辑。检查项：鉴权/Origin/Bearer 绕过、路径穿越（含符号链接）、
+  JSON 重复键/深度炸弹/非有限数值、SQLite 事务原子性（`memory.approve_candidate`/`reject_candidate`
+  用 `BEGIN IMMEDIATE` 做 check-then-act，确认无竟态）、幂等 key 复用冲突语义、跨前后端字段命名一致性。
+  **未发现可复现的新缺陷**；这与此前 B391-P2（28 项修复）及本项目历次加固轮次的结论一致，说明这两个
+  文件已经被多轮审查覆盖过。唯一的制度性发现见下一条。
+- **修复：`.qw-backups/20261130/` 缺少 `MANIFEST.txt`**（违反 QUICK_RULES.md 规则 2："首次修改前备份
+  并更新 MANIFEST.txt"）。该文件夹已有 13 个 `.orig`/`.before_*` 备份文件但从未补过清单。已对现有 13
+  个备份文件逐一计算 SHA-256 并补写 `MANIFEST.txt`（未修改任何 `.orig` 文件本身，只是补记录）。
+- **证据层级汇总**：环境能力结论 = **L2（云端沙箱真实执行，产出确定性报错作为证据）**；对抗式自审结论 =
+  **L1（静态审查）**；MANIFEST 补全 = 文件系统操作，已核验（校验和当场计算，可复核）。
+- **本轮范围外发现（仅记录，未动手）**：`control_center_api.py` 的 `creation_feedback()` 里 `claim_id`
+  校验走的是通用 `_text()`（1-128 字符、非空），不是其它路由用的 `_CLAIM_ROUTE_ID` 正则；因为所有查询都
+  走参数化 SQL、`claim_id` 从不拼进文件路径，本轮判断无可利用性，但建议下一轮统一成同一个正则以减少
+  审计面。
+
+## [B400] IndexTTS-2 / SoulX-Podcast TTS 超融合（2026-11-29）
+- 增加共享 TTS provenance/license/platform/manifest/afftdn 层；新增 IndexTTS MLX 与 SoulX-Podcast 隔离适配器，参数由已批准 brief 提供，未知平台/引擎/许可/来源均 fail-closed。
+- 接入 VideoTaskWorker → VideoProductBuilder 单镜头/多镜头旁白路径；把 engine_config 纳入 Commander generation fingerprint；SoulX model_variant 绑定 runtime identity；产品库 API/UI 安全展示引擎、模型 revision、License、non-commercial 与音频 SHA，不泄漏参考音频路径。- 保留 Index 权重 non-commercial 发布门禁与 SoulX Apache-2.0 LICENSE；新增 macOS / Linux CUDA 手动验证脚本。
+- 固定上游代码 commit、模型 revision 与 Hugging Face 文件 size/LFS SHA256；侦察报告、能力映射、模型树 JSON 与验证结果见 reports/patches/B400_* 和 docs/PROGRESS_B400_TTS_HYPERFUSION.md。
+- 全量 unittest 3132 passed / 0 failed / 0 errors / 1 skipped（该轮全量回归在最后一次 SoulX helper output_path 修复前）；修复后 TTS/视频专项 150 tests、Status API 51 tests、full-depth diagnostics 28/28 stages / 168/168 checks 通过；Svelte-check 0 errors / 0 warnings，Vite build 178 modules。真实 Index MLX / SoulX 合成未执行；当前 Windows/AMD 不支持两者目标运行时。## [B399] OpenMotion Studio multi-shot / QA handoff / upstream contract audit（2026-11-29）
+- 新增 `src/muse/openmotion_render_qa.py`：调用 `inspect_video_file()` 执行 FFprobe 与 FFmpeg full decode；校验源产品、工程树与输出 MP4 哈希；按 shot timeline 映射技术警告；报告绝不授予发布批准。
+- 新增 `tests/test_openmotion_render_qa.py`：覆盖文件缺失、哈希不符、解码失败、超大文件、镜头图缺失，以及本机 FFmpeg 生成的真实 MP4 集成路径。
+- `src/muse/openmotion_adapter.py` 只输出已由 HyperFrames v0.9.7 Studio 读取的 `data-transition-label`；unknown 的 `data-muse-transition-in/out` 不输出；视觉转场维持待手动验收。
+- 新增 `reports/OPENMOTION_SOURCE_RECON_B399.md`、`docs/OPENMOTION_STUDIO_IMPORT_CHECKLIST.md`、`scripts/openmotion/Install-OpenMotionStudio.ps1`、`docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md`。
+- 上游 OpenMotion 固定 SHA `05a28737dc8e12da3909219b81eda812c99a112e`、HyperFrames v0.9.7 schema/HTML/Studio source 路径、行号与 blob SHA 均写入四栏报告。Node 24.20.0 满足 `engines >=22.18.0`，但 README Node 26.11.1 基线不等于 Node24 已经完成实机验证。
+- 本助手未执行 npm ci/安装脚本，也未启动 Studio 导入、播放或渲染；它们状态为“已实现待验收”，不是通过。
 
 ## [F1-a] src/muse/research_state_machine.py
 - 时间：2026-11-25 16:06
@@ -1274,3 +1585,81 @@
 
 ## 2026-11-28 持续开发 C22
 - docs/USER_GUIDE_LIVE.md：新增 10.12 深度健康检查、10.13 代码健康；10.7 补 approve 退出码（D-033）。
+
+## 2026-11-30 (AWS Quick 续作)
+- 修复:`pyproject.toml` 新增 `[tool.pytest.ini_options]` 的 `testpaths = ["tests"]`。
+  原因:pytest 默认递归收集整个仓库,误将 `data/handoff/prosodic-boundary-audit-20261119/qa_wan21_quality_test.py`
+  当作测试模块导入——该脚本顶层有"防止覆盖已存在输出文件"的 `raise SystemExit`,
+  导致整个 pytest 收集阶段崩溃,报 "no tests ran"(退出码 3,INTERNALERROR)。
+  验证状态:仅静态确认(已改配置,尚未重跑 pytest 确认生效,见下一条)。
+- 修复:5 个测试文件里的裸模块导入改为包内绝对导入(tests 目录已是包,原写法 `from test_video_task_worker import ...` / `from media_fixtures import ...` 在正常 pytest 收集路径下无法解析):
+  - tests/test_business_opportunities.py
+  - tests/test_video_factory_intake.py
+  - tests/test_video_worker_reverification.py
+  - tests/test_video_editable_export.py
+  - tests/test_video_product_builder.py
+  验证状态:仅静态确认(已改,尚未重跑 pytest 确认生效,见下一条)。
+- 安装(按规则3可选依赖,轻量 wheel 包):cryptography 50.0.2、Pillow 13.0.0,装入 D:\venvs\muse_dev(项目目录外的测试环境)。
+- 修复:补漏 2 处函数体内裸导入(同上一条规则):
+  - tests/test_inspiration_evolution.py
+  - tests/test_video_product_api.py
+- 安装(按规则3可选依赖):opencv-python-headless 5.1.0.95、numpy 2.4.6,装入 D:\venvs\muse_dev。原因:test_video_product_builder.py 的 visual_quality 断言失败是因为 muse.video_visual_quality 依赖 cv2/numpy 做光学流/清晰度分析,缺失时兜底返回 status=unavailable,装上后应恢复 status=observed。
+
+## 2026-11-30（AWS Quick · Rust 验证桥接静态收尾）
+
+- 全项目搜索了所有读取 overall / rust_stage / SKIPPED_ENV 的位置（范围：scripts/、根目录 .bat、src/muse/、docs*），逐处核对是否会把 SKIPPED_ENV 当作"通过"：
+  - scripts/diag_auto.py：ok 的计算里 rust.get("overall") in ("PASS", "SKIPPED_ENV") —— 这是延续既有设计（与 nvidia-smi 探针对 SKIPPED_ENV 的处理方式一致，scripts/muse_diag.py 第 2839 行 return 0 if summary[FAIL]==0 and summary[ERROR]==0 else 1 同样不把 SKIP 计入失败），不是新引入的漏洞；但原来只在嵌套的 rust_stage.verified 里能看出"是否真的验证过"，顶层 overall/exit_code 看不出来。已修复：新增顶层 rust_verified 字段，diag_latest.md 的"总体"标题行在 rust_verified=False 且 overall=PASS 时追加「注意：Rust 技能 crate 未验证，见下方」。
+  - scripts/ledger_summary.py（生成 docs_quick_state/05_LEDGER_AUTO.md，项目的"官方四态账本"）：发现空白——这个脚本完全没有读取 rust_stage，账本的"总体"行直接抄 diag.get("overall")，一个只看账本的人会看到"总体 PASS"却完全不知道 Rust crate 是否被验证过。已修复：账本 JSON 和 MD 都新增独立的"Rust 技能 crate"行，读 rust_verified，明确标注"不计入下方 AC 表，不是 L1-L7 探针矩阵的一部分"（避免有人把 76 条 AC 全绿误读成包含 Rust）。
+  - run_diag_auto.bat：旧注释「Exit code 0 = all probes pass」没提 Rust，容易被误读成"退出码 0 = 全部已验证"。已修复：改写注释，明确退出码 0 的真实含义（探针+单测+性能预算+Rust阶段 PASS或SKIP），并指出要看 rust_verified 才能知道 Rust 是否真的被验证。
+  - src/muse/deep_health.py（_last_diagnostic()，供 GET /api/v1/health/deep 使用，AC-103/L6.9）：读 diag_latest.json 的 overall/exit_code，overall=="PASS" and exit_code==0 时报 status: "ok"——在 rust_stage 为 SKIPPED_ENV 时同样会报 ok，不提 Rust 未验证。本轮发现但未修改：这是 src/muse/ 下的生产代码而非诊断脚本，超出本轮"只改诊断脚本"的范围，且另有 Agent 正在并行修改 src/muse/ 下的其它模块（见 PROGRESS.md 本轮记录），改核心代码会增加冲突风险。如实记录为待办，交给你决定是否要下一轮单独改 deep_health.py 并同步更新 tests/test_deep_health.py。
+  - scripts/run_full_diag.ps1、scripts/muse_full_diag.py、scripts/muse_smoke.py、scripts/perf_budget.py：搜索确认完全不读取 rust_stage/diag_auto.py 产物，是独立于本次 Rust 验证链路之外的既有诊断体系，无需改动。
+  - docs/COVERAGE.md、docs/BLOCKERS.md、QUICK_STATE.md（本 Agent 此前几轮写的文档）：复核确认全部使用"部分验证/未验证"措辞，没有提前声称"已验证"，无需修改。
+
+- scripts/diag_rust_stage.py：新增 failure_category 分类（missing_cargo / missing_cargo_component / missing_c_compiler / compile_failed / test_failed / fmt_check_failed / timeout / unclassified_failure），以及只读的 probe_toolchain()（shutil.which("cargo"/"cl"/"gcc"/"cc")，不安装任何东西）。分类基于错误文本的启发式匹配，不是绝对结论（尤其是"缺 C 编译器"——MSVC 的 cl.exe 常只在 Developer Command Prompt 里才在 PATH 上），文档字符串与 reason 文本都明确写了这一点，并始终附带完整原始输出供人工核实。
+- scripts/diag_auto.py：rust_stage 新增 failure_category、toolchain_probe 字段直通；FAIL 时的 markdown 详情现在带分类标签和编译器探测结果。
+- 以上改动前均已备份原件到 .qw-backups/20261130/。
+- 新增 scripts/run_all_checks.py + run_all_checks.bat：双击一次聚合跑 py_compile 全量语法检查 / Rust crate 验证 / D:\venvs\muse_dev 下的 pytest 基线 / ui-prototype 构建到临时目录；四项互相独立，任何一项失败或跳过都不会阻止后续项执行；汇总写入 reports/qw_smoke/run_all_checks_latest.json 和 .log（没有用裸 latest.json/latest.log 这两个名字，因为那是 scripts/muse_smoke.py / scripts/muse_full_diag.py / scripts/run_full_diag.ps1 / scripts/tts_hyperfusion/run_full_project_diag_b400.ps1 已经在用的既有产物名，用同名会互相覆盖、也会让 b400 脚本里对 latest.log 的 Select-String 解析规则读到完全不同格式的内容）。
+- 本轮全程未运行任何命令、未触发诊断、未执行 cargo/pytest/npm——纯静态代码编写与自检，所有"已验证/未验证"状态仍如实保持原样，等待你本机运行后的真实结果。
+
+## 2026-11-30（AWS Quick · 第五轮：deep_health.py 修复 + run_all_checks 结果核实）
+
+- **结果核实（先于任何修复动作）**：检查了 `reports/qw_smoke/run_all_checks_latest.json`/`.log`（`run_all_checks.bat` 应产出的文件）——**均不存在**。用户提供的 `reports/qw_smoke/latest.log` 实际是 2026-11-29 13:03:32 生成的旧文件（`muse_full_diag.py`/`muse_smoke.py` 的产物，内容为 `S9 full unittest suite` 3132 passed、`RESULT: ALL PASSED`），时间早于本轮 `run_all_checks.py` 被创建之前，与本轮工作无关；用户消息里的汇总表占位符文字也原样留白未填。结论：**`run_all_checks.bat` 尚未被确认成功运行过**，第 1 步"归类失败根因"因此跳过，不编造分析。已追加说明到 `QUICK_STATE.md`，待用户确认实际运行情况。
+- 另确认：`CHANGELOG.md` 本轮之前最后一条记录（3149 通过/1 跳过/2 失败，耗时 501.07s）来自并行 Agent（`QUICK_RULES.md`/`PROGRESS.md` 描述的、使用 `D:\venvs\muse_dev` 的那个 Agent）自己的 pytest 运行，不是本轮 `run_all_checks.bat` 的产物，不作为本轮证据使用。
+
+- **修复 `src/muse/deep_health.py`**（`_last_diagnostic()`，供 `GET /api/v1/health/deep` 与 `scripts/muse_diag.py` 的 L6.9/AC-103 探针使用）：
+  - 新增读取 `diag_latest.json` 的 `rust_verified` 字段；当其显式为 `False`（即 Rust crate 因 cargo 缺失等原因被判 `SKIPPED_ENV`，而不是真的 cargo fmt/clippy/test 通过）时，`last_diagnostic` 检查状态从 `ok` 降级为 `warn`（不是 `fail`，因为这不是失败，是"未验证"），并新增 `rust_verification_note` 字段给出可读原因。
+  - `rust_verified` 字段缺失（旧版 `diag_latest.json`，字段尚不存在）时保持原行为不变，不追溯降级旧报告。
+  - `overall != "PASS"`（真实失败）的优先级高于本次新增判断，不会被"未验证"掩盖——仍然是 `fail`。
+  - 未改动 `SEVERITY = {...}` 那一行及 `_audit_chain`/异常处理分支的原文字符串，`scripts/muse_diag.py` 里基于精确字符串匹配的 4 个变异测试（`deep_health_ignores_audit`/`deep_health_swallows_check_error`/`duplicate_def_injected`/`syntax_warning_injected`）锚点未受影响。
+  - `scripts/muse_diag.py` 的 `l6_deep_health` 探针里 `good_diag`（第 2435 行）没有设置 `rust_verified` 字段，走的是"字段缺失"分支，本次修改后该探针的既有断言（`base["status"] == "ok"` 等）行为不变——**仅静态确认**，未实际运行该探针。
+- **新增 `tests/test_deep_health.py`**（此前项目里没有任何针对 `deep_health.py` 的独立单测文件，仅有嵌入 `muse_diag.py` 的探针覆盖）：5 个用例，覆盖：① 无 `rust_verified` 字段的旧报告保持 `ok`；② `rust_verified=True` 保持 `ok`；③ `rust_verified=False` 降级为 `warn` 并带 `rust_verification_note`，整体状态变 `degraded`；④ `overall=FAIL` 时 `rust_verified=False` 不掩盖真实失败，仍为 `fail`/`unhealthy`；⑤ 完全没有 `diag_latest.json` 时行为不变（`warn`，`present=False`）。
+- **证据类型：仅静态确认**。本 Agent 本轮依然没有 shell/子进程执行权限，无法亲自运行 `python -m unittest tests/test_deep_health.py` 或 `scripts/muse_diag.py` 的 L6.9 探针来验证上述 5 个新用例和既有探针是否真的通过；代码已逐行人工核对逻辑、未发现语法错误或锚点冲突，但"已运行验证通过"这个状态要等你本机跑一次（可以用 `run_all_checks.bat` 的 py_compile 步骤先确认语法，再单独跑 `pytest tests/test_deep_health.py -v` 或全量 `muse_diag.py`）。
+
+- **待办 G2（硬编码路径分类）、I2（PROGRESS.md 归档重写）、G6（只读清单）、`scripts\muse_e2e.py` 端到端**：本轮未开始，按用户要求的顺序列为下一步（见 `QUICK_STATE.md` 对应小节）。
+- 排查(未修复,环境问题而非代码 bug):`tests/test_daemon_lifecycle_integration.py::test_force_fallback_kills_only_identity_matched_isolated_child` 失败("isolated heartbeat child never acquired Runtime owner")。
+  根因:在当前 Windows 机器上,`subprocess.Popen(...).pid` 返回的 PID 和被启动的子进程自己 `os.getpid()` 报告的 PID **不一致**(两次独立复现:8560 vs 27792;73788 vs 实际 acquire 记录的 59840)。已验证子进程本身逻辑完全正常——能正确 import、acquire、心跳、打印 OWNER_READY,RuntimeStateStore.acquire()/_pid_alive() 代码逻辑也确认无误。
+  测试断言 `status.get("pid") == child.pid` 依赖"父进程看到的子进程 PID = 子进程自己的 PID"这一操作系统级假设,在此机器上该假设不成立,怀疑是安全软件(EDR/Defender 等)对进程创建做了拦截重定向导致。这是环境限制,不是 Muse 代码问题,未做任何代码改动。
+- 全量回归最终结果(修复后):3149 通过、1 跳过(含 316 subtests)、2 失败,用时 501.07s。
+  2 个失败均为 tests/test_daemon_lifecycle_integration.py 中的"isolated child"用例(test_force_fallback_kills_only_identity_matched_isolated_child、test_real_isolated_supervisor_releases_owner_without_force_kill),根因已确认为本机 subprocess.Popen().pid 与子进程自身 os.getpid() 不一致的环境限制,非代码缺陷,未改动代码。
+
+## 2026-11-30（AWS Quick · 第六轮：G2/I2/G6 + muse_e2e.py 排查）
+
+- **G2（硬编码路径，按"只改运行时代码/测试/脚本，默认值等于现值"约束）**：修复 `src/muse/media.py`（新增 `_candidate_path()` 辅助函数，7 个工具候选路径 + ffmpeg 回退路径 + Piper 模型路径全部改为 `MUSE_*` 环境变量可覆盖，未设置时默认值与改动前逐字节相同）、`scripts/validate_desktop_rust.py`（`RUSTUP_HOME`/`CARGO_HOME` 原来会无条件覆盖已存在的环境变量，改为优先尊重已有值）、`scripts/openmotion/Start-ChromeCDP.ps1`/`Start-OpenMotionApi.ps1`/`Start-OpenMotionSandbox.ps1`（`MUSE_CHROME_EXE`）、`scripts/openmotion/Start-OpenMotionServices.ps1`（`MUSE_OPENMOTION_SANDBOX_ROOT`）。详细分类清单（已修/已有覆盖确认不用改/识别但本轮未处理）见 `ISSUES.md` 新增小节。`tests/test_media.py` 新增 4 个用例验证覆盖机制且不破坏默认行为；同时发现并修正了我自己第一次编辑引入的类结构错位（`test_task_planner_routes_to_existing_tools_and_marks_missing_nle` 被错误嵌进了新类，已改为完整重写该文件纠正）。
+- **I2（按本轮重新定义：`docs/PROGRESS.md` 归档+重写，不是旧 I2 的乱码回转）**：原文件（798KB/3700+ 行，且实测发现损坏范围比 2026-11-25 记录的更广，覆盖到 B-054~B-087 等多处标题）原样归档至 `docs/archive/PROGRESS.full-history-20261130.md`（未删除），原路径重写为约 40 行精简说明，指向 `QUICK_STATE.md`/`CHANGELOG.md`。已用只读搜索确认没有脚本依赖其内容格式（仅 `reporting.py` 的一句提示文本和 `test_status_api.py` 的路径字符串断言提到这个文件名，均不依赖内容）。
+- **G6（按本轮重新定义：只读清单，不移动）**：清点根目录杂项文件，写入 `ISSUES.md`；`679BDD59….jpg` 已不在根目录（已被移到 `assets/ui-target/`，非本轮操作）；`=`、`@{consecutive_link_misses=0}`、`agent-execute-schema.txt`、`agent-spawn-schema.txt`、`tmp3s0ocv0y/` 仍在根目录，未移动未删除。另记录了几个新出现的、属于其他 Agent/工具正在使用的工作目录（`.venv_dev/` 等），明确不归为"杂项"，不建议清理。
+- **`scripts\muse_e2e.py` 端到端**：**全仓搜索未找到此文件，它不存在**。`QUICK_RULES.md` 第 (2) 条完成标准引用了这个脚本（"scripts\muse_e2e.py 全部通过"），但仓库里没有任何同名或相近名称的文件。这不是本 Agent 能静默跳过或代为创建的事——"端到端测试"需要先确定测试范围和断言内容，属于需要你确认的产品决策，不是我能单方面定义的。
+- 全部改动前均已备份原件到 `.qw-backups/20261130/`。
+- **本轮证据类型汇总**：全部为**仅静态确认**（人工逐行核对代码/diff 结构，未发现语法错误），因为本 Agent 本轮依然没有 shell/子进程执行权限。等待你跑 `run_all_checks.bat`（确认是否真的执行过——目前没有找到其产物文件）或手动运行 `python -m unittest discover tests` 来拿到真实"已运行验证通过"状态。
+
+## 2026-11-30（AWS Quick · 第七轮：发现并行 Agent 真实进度、交付 scripts\muse_e2e.py）
+
+- **重要发现（先于本轮正式工作）**：读取根目录 `PROGRESS.md`（按记忆规则每次续作前必读）时发现，具备真实命令执行权限的那位并行 Agent **在用户告知本 Agent"并行 Agent 已暂停"（20:28 消息）之后仍继续工作**——其 `PROGRESS.md` 记录的"阶段 5"（21:03）与"阶段 6"（21:35）均晚于该消息时间点，完成了 F1/F2、I1、I3、I4、I7（6 处换行丢失修复）、G1、G3、G4、G5、G7，并实测跑过一次全量 pytest（**3152 tests passed，0 failures，0 errors，耗时 526s**，真实证据）。该 Agent 的 `PROGRESS.md` 明确记录"剩余未处理（已向用户确认优先级）：I2、G2（29 处，编号口径与本 Agent 不同）、G6"——与本 Agent 本轮（第六轮）独立处理的正是同一批积压项。
+- **冲突核实**：逐一检查了 `ISSUES.md`、`docs/PROGRESS.md`、`src/muse/media.py` 当前内容，确认**没有发生真实的文件覆盖冲突**——并行 Agent 的阶段 5/6 没有触碰 G2/I2/G6 对应的文件（他们自己也记录为"暂缓"），本 Agent 第六轮写入的内容全部完整保留。但这只是运气好、没真的撞车，不代表没有风险：两个 Agent 一直在对同一个积压清单独立规划推进顺序，且互不可见对方的实时状态。**如实提请你注意**：下次该并行 Agent 继续工作前，建议先让它读一下 `ISSUES.md` 本轮新增的小节和本文件，避免在 G2/I2/G6 上重复或冲突劳动。
+- **交付 `scripts\muse_e2e.py`**（QUICK_RULES.md 完成标准第 (2) 条引用的文件，此前确认不存在）：
+  - **范围定义**（写在脚本文档字符串里，不是本提交说明里才有的一次性解释）：这个脚本只覆盖 `pytest`/`scripts/muse_smoke.py` **没有**覆盖的东西——`muse-engine` sidecar（`src/muse_sidecar_main.py`）的真实 OS 进程边界。`muse_smoke.py` 的 S4-S8 都是同进程直接调用 Python 对象；`muse_sidecar_main.run_self_test()` 虽然做了真实 HTTP 往返，但也是同进程内直接构造 `MuseEngine`，从未真正起过子进程。
+  - **E1 阶段**：以 `python -m muse_sidecar_main --self-test` 启动真实子进程（不是同进程调用），要求退出码 0 且 stdout 里 `{"self_test": "passed"}`——验证这个入口能被外部主管进程（Tauri 的 `sidecar.rs`，或打包后的可执行文件）正确调用的方式本身没问题。
+  - **E2 阶段**：以 `python -m muse_sidecar_main --serve --port 0` 启动真实子进程，用文档化的 `MUSE_SESSION_TOKEN`/`MUSE_LAUNCH_NONCE` 环境变量契约（Tauri 外壳用的同一套，从不走 argv），等待 JSON "ready" 事件，然后用 `urllib.request` 对真实 socket 发起真实 HTTP 请求（已认证健康检查、未认证 401、跨域 403、quick-note 201），再执行 `terminate()`→超时则 `kill()`（超时即判这一步失败）、最后反复尝试绑定同一端口确认真的释放——这部分是全新覆盖：验证子进程生命周期和端口释放，`run_self_test()` 从未测过，因为它的引擎从未真正退出过一个子进程。
+  - 全程遵守 `QUICK_RULES.md` 规则 4："只结束自己启动的进程，记录 PID"——脚本记录了自己启动的真实 PID，且只对自己 `Popen()` 出来的那个进程调用 `terminate()`/`kill()`。
+  - 已接入 `scripts/run_all_checks.py` 作为第 5 步（`step_muse_e2e`），结果写入 `reports/muse_e2e_latest.json`/`.log`（刻意不用 `latest.*`，理由同 `run_all_checks_latest.*` 的既有说明）。
+- **证据类型：仅静态确认**。本 Agent 本轮依然没有 shell/子进程执行权限，脚本本身从未被运行过——按项目自己的三态规则，这就是"仅静态确认"，不是"已运行验证通过"。
+- 全部改动前已备份到 `.qw-backups/20261130/`。

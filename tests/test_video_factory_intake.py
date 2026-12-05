@@ -18,7 +18,7 @@ from muse.video_factory_intake import (
     create_video_task,
     queue_approved_video_pipeline,
 )
-from test_video_task_worker import strict_test_planner
+from tests.test_video_task_worker import strict_test_planner
 from muse.video_task_worker import (
     VideoTaskWorker,
     load_prebuilt_narration_script,
@@ -83,6 +83,34 @@ class VideoFactoryIntakeTests(unittest.TestCase):
             self.workspace, brief_wrapper["video_brief"],
         )
         self.assertEqual(len(verified_script["segments"]), result["narration_segment_count"])
+
+    def test_studio_style_research_and_narration_are_bound_to_review_package(self) -> None:
+        result = create_video_task(
+            self.workspace,
+            commander_planner=strict_test_planner(),
+            topic="AI 與未來城市",
+            research_text="用戶提供的研究線索：城市能源管理與公共交通的變化。",
+            inspiration="克制、深邃、帶少量宇宙感",
+            visual_style="cosmic",
+            narration_style="news_canto",
+            duration_seconds=45,
+            aspect_ratio="16:9",
+        )
+        brief_wrapper = json.loads(
+            (self.workspace / result["artifact_paths"]["video_brief"]).read_text(encoding="utf-8")
+        )
+        bible_wrapper = json.loads(
+            (self.workspace / result["artifact_paths"]["story_bible"]).read_text(encoding="utf-8")
+        )
+        script_wrapper = json.loads(
+            (self.workspace / result["artifact_paths"]["script"]).read_text(encoding="utf-8")
+        )
+        brief = brief_wrapper["video_brief"]
+        self.assertEqual(brief["visual_style"], "cosmic")
+        self.assertEqual(brief["narration"]["style"], "news_canto")
+        self.assertEqual(brief["narration"]["inspiration"], "克制、深邃、帶少量宇宙感")
+        self.assertIn("cosmic", bible_wrapper["story_bible"]["style_guide"]["visual_style"])
+        self.assertTrue(any("用戶提供" in segment["text"] for segment in script_wrapper["script"]["segments"]))
 
     def test_human_approval_creates_commander_execution_ticket_and_passes_runtime_gate(self) -> None:
         result = self._create_topic()
@@ -151,6 +179,60 @@ class VideoFactoryIntakeTests(unittest.TestCase):
         joined = "".join(segment["text"] for segment in wrapper["script"]["segments"])
         self.assertEqual(joined, source)
         self.assertEqual(wrapper["script"]["source"], "user_supplied_script")
+
+    def test_short_script_binds_background_music_to_immutable_brief(self) -> None:
+        import hashlib
+
+        script_path = self.workspace / "tea-house-script.txt"
+        source = (
+            "朝早嘅茶楼，蒸笼一打开，热气就冒上嚟。\n"
+            "斟杯热茶，一盅两件，慢慢食。\n"
+            "一日嘅精神，由呢一口开始。"
+        )
+        script_path.write_text(source, encoding="utf-8")
+        music_path = self.workspace / "Chinese Restaurant Background 8.mp3"
+        music_bytes = b"ID3 test fixture; no playback claim"
+        music_path.write_bytes(music_bytes)
+        attribution = (
+            'Music: "Chinese Restaurant Background 8" by Sascha Ende, licensed under CC BY 4.0 '
+            '(https://creativecommons.org/licenses/by/4.0/). Changes made: trimmed, faded and '
+            'volume-ducked under narration.'
+        )
+        metadata = {
+            "license": "CC BY 4.0",
+            "source_url": "https://ende.app/en/song/12397-chinese-restaurant-background-8",
+            "attribution": attribution,
+            "modifications": [
+                "trimmed_to_video_duration", "faded_out", "sidechain_ducked_under_narration",
+            ],
+        }
+        result = create_video_task(
+            self.workspace,
+            commander_planner=strict_test_planner(),
+            script_file=script_path,
+            title="清晨茶楼，一盅两件",
+            duration_seconds=15,
+            background_music_path=music_path,
+            background_music_metadata=metadata,
+        )
+        self.assertEqual(result["duration_seconds"], 15)
+        self.assertEqual(result["scene_count"], 3)
+        brief_wrapper = json.loads(
+            (self.workspace / result["artifact_paths"]["video_brief"]).read_text(encoding="utf-8")
+        )
+        brief = brief_wrapper["video_brief"]
+        self.assertEqual(brief["background_music"]["path"], str(music_path.resolve()))
+        self.assertEqual(brief["background_music"]["sha256"], hashlib.sha256(music_bytes).hexdigest())
+        self.assertEqual(brief["background_music"]["license"], "CC BY 4.0")
+        self.assertEqual(brief["background_music"]["attribution"], attribution)
+        manifest = json.loads(
+            (self.workspace / result["artifact_paths"]["manifest"]).read_text(encoding="utf-8")
+        )
+        self.assertEqual(manifest["background_music"], brief["background_music"])
+        with TaskQueue(self.workspace / "data" / "tasks" / "muse.sqlite3") as queue:
+            approval = queue.get(result["approval_task_id"])
+        self.assertEqual(approval["status"], "waiting_approval")
+        self.assertEqual(approval["payload"]["video_brief"], brief)
 
     def test_url_extraction_uses_readable_html_and_ignores_script_content(self) -> None:
         from email.message import Message

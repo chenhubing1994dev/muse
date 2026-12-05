@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json
+import os
 import tempfile
 import threading
 import unittest
@@ -17,6 +18,9 @@ class LocalDashboardTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.dist = self.root / "dist"
         self.dist.mkdir()
+        self.task_token = "task-domain-token-independent-0123456789"
+        self.task_env = patch.dict(os.environ, {"MUSE_GEMINI_TASK_TOKEN": self.task_token}, clear=False)
+        self.task_env.start()
         (self.dist / "index.html").write_text(
             '<!doctype html><html><head><title>Muse</title>'
             '<script type="module" src="/assets/app.js"></script></head><body></body></html>',
@@ -51,6 +55,7 @@ class LocalDashboardTests(unittest.TestCase):
         for thread in self.threads:
             thread.join(timeout=2)
         self.temp.cleanup()
+        self.task_env.stop()
 
     def test_expected_browser_disconnects_do_not_emit_server_tracebacks(self):
         import io
@@ -173,6 +178,35 @@ class LocalDashboardTests(unittest.TestCase):
         self.assertTrue(fake.closed)
 
 
+    def test_dashboard_proxy_forwards_approval_csrf_and_internal_origin(self):
+        with self.opener.open(self.base + "/", timeout=3):
+            pass
+        csrf_request = Request(
+            self.base + "/api/v1/approvals/csrf",
+            headers={"Origin": self.base, "Sec-Fetch-Site": "same-origin"},
+        )
+        with self.opener.open(csrf_request, timeout=3) as response:
+            csrf = json.loads(response.read())["csrf_token"]
+        ticket_id = "f" * 32
+        decision = Request(
+            self.base + f"/api/v1/approvals/{ticket_id}/decision",
+            data=json.dumps({
+                "decision": "approve", "payload_hash": "0" * 64,
+                "confirmation": "APPROVE-GEMINI",
+            }).encode("utf-8"),
+            headers={
+                "Origin": self.base, "Sec-Fetch-Site": "same-origin",
+                "Content-Type": "application/json", "X-Muse-CSRF": csrf,
+            },
+            method="POST",
+        )
+        with self.assertRaises(HTTPError) as missing_ticket:
+            self.opener.open(decision, timeout=3)
+        # 409 means the proxy forwarded Origin and CSRF successfully and the
+        # request reached the service, which rejected only the unknown Ticket.
+        self.assertEqual(missing_ticket.exception.code, 409)
+        missing_ticket.exception.close()
+
     def test_lan_requires_pairing_and_proxies_api_same_origin(self):
         code = "24681357"
         lan_dashboard = create_local_dashboard_server(
@@ -194,7 +228,8 @@ class LocalDashboardTests(unittest.TestCase):
             self.assertIn("Muse 局域网设备配对", login)
             self.assertIn("http://127.0.0.1:8766/", login)
             local_base = f"http://127.0.0.1:{lan_dashboard.server_address[1]}"
-            with remote.open(local_base + "/__muse__/config.js", timeout=3) as response:                local_config = json.loads(response.read().decode("utf-8").split("Object.freeze(", 1)[1].rsplit(");", 1)[0])
+            with remote.open(local_base + "/__muse__/config.js", timeout=3) as response:
+                local_config = json.loads(response.read().decode("utf-8").split("Object.freeze(", 1)[1].rsplit(");", 1)[0])
             self.assertEqual(local_config["pairingCode"], code)
             self.assertEqual(local_config["lanUrls"], lan_dashboard.lan_urls)
 

@@ -134,6 +134,12 @@
     <!-- 工作流 -->
     <section class="view" id="view-workflow" aria-label="工作流">
       <article class="glass pad"><h2>视频审批与执行 Ticket</h2><table class="data" id="wf-approvals"></table></article>
+      <article class="glass pad">
+        <div class="row spread"><h2>Gemini CLI 云端创作审批</h2><span class="badge tone-warn">每次外发均需人工批准</span></div>
+        <p class="muted">逐项显示模型、提示词、外发文件及 SHA-256、输出位置、超时和费用上限。批准只对当前 payload_hash 生效；预览不代表任务已执行。</p>
+        <div id="gemini-approval-queue" class="grid"></div>
+        <h3>Gemini 任务状态与验收</h3><div id="gemini-task-detail"></div>
+      </article>
       <article class="glass pad"><h2>视频创作产能账本</h2><pre class="mono" id="wf-attempts"></pre></article>
       <div class="split">
         <article class="glass pad"><h2>流水线配方</h2><table class="data" id="wf-recipes"></table></article>

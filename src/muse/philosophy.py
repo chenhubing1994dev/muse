@@ -119,9 +119,10 @@ class PhilosophyStore:
   experiment=self.get_experiment(experiment_id)
   if experiment is None: raise KeyError(experiment_id)
   if experiment["outcome"]!="planned": raise ValueError("experiment already completed")
-  now=self.now(); delta=0.05 if outcome=="supported" else -0.08 if outcome=="refuted" else 0.0
+  now=self.now()
+  # A caller-reported outcome is an experience record, not independently reviewed evidence.
+  # Preserve the result for later review; confidence changes require a separate evidence-calibration path.
   self.connection.execute("UPDATE philosophy_experiments SET outcome=?,result=?,completed_at=? WHERE id=? AND outcome='planned'",(outcome,result.strip(),now,experiment_id))
-  self.connection.execute("UPDATE philosophy_principles SET confidence=MAX(0.05,MIN(0.95,confidence+?)),updated_at=? WHERE id=?",(delta,now,experiment["principle_id"]))
   self.connection.commit(); return self.get_experiment(experiment_id)
  def propose_principle_candidate(self,experience_id,title,rationale,*,suggested_practice,source_refs=()):
   experience=self.get_experience(experience_id)

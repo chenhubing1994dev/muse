@@ -86,7 +86,8 @@ def validate_site():
                 raise AssertionError(f"missing product-page asset: {href}")
     if "开放购买" not in products_html or "暂未销售" not in products_html or "US$9 测试假设" not in products_html:
         raise AssertionError("product page must disclose draft-only status and unvalidated test pricing")
-    if "NIST 未审阅、认证或背书本产品" not in products_html:        raise AssertionError("product page must disclose no NIST endorsement")
+    if "NIST 未审阅、认证或背书本产品" not in products_html:
+        raise AssertionError("product page must disclose no NIST endorsement")
     products_css = (html_path.parent / "products.css").read_text(encoding="utf-8")
     if "@media(max-width:800px)" not in products_css:
         raise AssertionError("product page responsive layout rule is missing")
@@ -96,7 +97,13 @@ def validate_site():
         raise AssertionError("responsive or reduced-motion CSS requirement missing")
     node = shutil.which("node")
     if node:
-        result = subprocess.run([node, "--check", str(js_path)], capture_output=True, text=True)
+        result = subprocess.run(
+            [node, "--check", str(js_path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
         if result.returncode:
             raise AssertionError(result.stderr or result.stdout or "node --check failed")
         print("JavaScript syntax: PASS (node --check)")

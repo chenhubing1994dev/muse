@@ -81,6 +81,44 @@ class VideoReviewerSignerTests(unittest.TestCase):
             with self.assertRaisesRegex(ReviewerSignerError, "new non-symlink path"):
                 signer.register_public_key(first["trust_store_path"])
 
+    def test_windows_service_identity_decodes_gbk_whoami_bytes_and_fails_closed_on_timeout(self):
+        from subprocess import CompletedProcess, TimeoutExpired
+
+        key_path = Path("C:/keys/reviewer.pem")
+        env = {
+            "MUSE_VIDEO_REVIEWER_SIGNER_SERVICE_SID": "S-1-5-80-9999",
+            "MUSE_VIDEO_REVIEWER_WORKER_SID_UNUSED": "",
+            "MUSE_VIDEO_WORKER_SERVICE_SID": "S-1-5-80-8888",
+        }
+        whoami_gbk = '"WINHOST\\视频审查服务","S-1-5-80-9999"\r\n'.encode("cp936")
+        acl_utf8 = b'[{"sid":"S-1-5-80-9999","inherited":false,"access":"Allow"}]'
+        calls = []
+
+        def fake_run(argv, **kwargs):
+            calls.append((argv, kwargs))
+            if argv[0] == "whoami.exe":
+                return CompletedProcess(argv, 0, whoami_gbk, b"")
+            return CompletedProcess(argv, 0, acl_utf8, b"")
+
+        with (
+            patch("muse.video_reviewer_signer.os.name", "nt"),
+            patch("muse.process_utils.get_windows_oem_encoding", return_value="cp936"),
+            patch("muse.video_reviewer_signer.subprocess.run", side_effect=fake_run),
+        ):
+            VideoReviewerSigner._assert_dedicated_service_identity(key_path, env)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(call_kw.get("text") is False for _, call_kw in calls))
+
+        with (
+            patch("muse.video_reviewer_signer.os.name", "nt"),
+            patch(
+                "muse.video_reviewer_signer.subprocess.run",
+                side_effect=TimeoutExpired(cmd=["whoami.exe"], timeout=10),
+            ),
+        ):
+            with self.assertRaisesRegex(ReviewerSignerError, "Reviewer service SID|verify"):
+                VideoReviewerSigner._assert_dedicated_service_identity(key_path, env)
+
 
 if __name__ == "__main__":
     unittest.main()

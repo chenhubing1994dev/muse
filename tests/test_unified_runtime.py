@@ -104,6 +104,13 @@ class UnifiedRuntimeTests(unittest.TestCase):
         self._resource_probe_patch.stop()
         self.tmp.cleanup()
 
+    def _issue_dispatch_credential(self, task_id):
+        with TaskQueue(self.db) as queue:
+            return queue.issue_approval_credential(
+                task_id, issuer="human:test-operator", source="unified-runtime-tests",
+                confirmation="APPROVE",
+            )
+
     def test_agent_json_parser_accepts_plain_and_markdown_fenced_json(self):
         plain = self.runtime._parse_agent_json('{"approved": true}', label="test")
         fenced = "```json" + chr(10) + '{"approved": true}' + chr(10) + "```"
@@ -348,7 +355,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
     def test_dispatch_routes_chatanywhere_credentials_to_ruflo_ollama_provider(self):
         task = self.runtime.enqueue("ChatAnywhere route test", {"goal": "Return the exact text CHATANYWHERE_ROUTE_OK", "role": "researcher"})
         with patch.dict(os.environ, {"CHATANYWHERE_API_KEY": "test-key"}, clear=True):
-            result = self.runtime.dispatch_once(task_id=task["id"], approved=True)
+            result = self.runtime.dispatch_once(
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]),
+            )
         self.assertEqual(result["status"], "succeeded")
         spawn = next(call for call in self.runtime.ruflo.calls if call[0] == "agent_spawn")
         self.assertEqual(spawn[1]["config"]["provider"], "ollama")
@@ -368,7 +378,9 @@ class UnifiedRuntimeTests(unittest.TestCase):
         ]
         with patch.dict(os.environ, {"CHATANYWHERE_API_KEY": "test-key"}, clear=True):
             result = runtime.dispatch_commander_once(
-                task_id=task["id"], approved=True, planner=CommanderPlanner(lambda _goal: {"steps": steps}),
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]),
+                planner=CommanderPlanner(lambda _goal: {"steps": steps}),
             )
         self.assertEqual(result["status"], "succeeded", repr(result))
         critic_calls = [call for call in ruflo.calls if call[0] == "agent_execute" and "PLAN_CRITIQUE_JSON" in call[1].get("prompt", "")]
@@ -391,7 +403,9 @@ class UnifiedRuntimeTests(unittest.TestCase):
             return {"steps": planned_steps}
         with patch.dict(os.environ, {"CHATANYWHERE_API_KEY": "test-key"}, clear=True):
             result = self.runtime.dispatch_commander_once(
-                task_id=task["id"], approved=True, planner=CommanderPlanner(model_plan),
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]),
+                planner=CommanderPlanner(model_plan),
             )
         self.assertEqual(result["status"], "succeeded")
         self.assertEqual(calls, ["plan"])
@@ -411,7 +425,8 @@ class UnifiedRuntimeTests(unittest.TestCase):
         }, clear=True), patch("muse.unified_runtime.resolve_lmstudio_ruflo_config", create=True,
                                return_value=("http://127.0.0.1:1234", "gemma-local")):
             result = self.runtime.dispatch_commander_once(
-                task_id=task["id"], approved=True, planner=CommanderPlanner(),
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), planner=CommanderPlanner(),
             )
         self.assertEqual(result["status"], "succeeded")
         spawns = [call for call in self.runtime.ruflo.calls if call[0] == "agent_spawn"]
@@ -438,7 +453,8 @@ class UnifiedRuntimeTests(unittest.TestCase):
         }, clear=True), patch("muse.unified_runtime.resolve_lmstudio_ruflo_config", create=True,
                                return_value=("http://127.0.0.1:1235", "llama-model")):
             result = self.runtime.dispatch_commander_once(
-                task_id=task["id"], approved=True, planner=CommanderPlanner(),
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), planner=CommanderPlanner(),
             )
         self.assertEqual(result["status"], "succeeded")
         spawns = [call for call in self.runtime.ruflo.calls if call[0] == "agent_spawn"]
@@ -465,7 +481,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
         local_planner.return_value = lambda _goal: {"steps": steps}
         task = self.runtime.enqueue("Local planner timeout test", {"goal": "Read-only research"})
         with patch.dict(os.environ, {}, clear=True):
-            result = self.runtime.dispatch_commander_once(task_id=task["id"], approved=True)
+            result = self.runtime.dispatch_commander_once(
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]),
+            )
         self.assertEqual(result["status"], "succeeded", repr(result))
         self.assertEqual(local_planner.call_args.kwargs["timeout"], 150.0)
         resolve.assert_called()
@@ -473,7 +492,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
     def test_commander_routes_chatanywhere_credentials_to_ruflo_ollama_provider(self):
         task = self.runtime.enqueue("ChatAnywhere Commander test", {"goal": "Build a small feature"})
         with patch.dict(os.environ, {"CHATANYWHERE_API_KEY": "test-key"}, clear=True):
-            result = self.runtime.dispatch_commander_once(task_id=task["id"], approved=True, planner=CommanderPlanner())
+            result = self.runtime.dispatch_commander_once(
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), planner=CommanderPlanner(),
+            )
         self.assertEqual(result["status"], "succeeded")
         spawns = [call for call in self.runtime.ruflo.calls if call[0] == "agent_spawn"]
         self.assertEqual(len(spawns), 5)
@@ -512,7 +534,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
     def test_dispatch_runs_one_agent_and_writes_ticket_report(self):
         task = self.runtime.enqueue("hello", {"goal": "test", "role": "developer"})
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}):
-            result = self.runtime.dispatch_once(task_id=task["id"], approved=True)
+            result = self.runtime.dispatch_once(
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]),
+            )
         self.assertEqual(result["status"], "succeeded")
         names = [call[0] for call in self.runtime.ruflo.calls]
         self.assertEqual(names, ["swarm_init", "agent_spawn", "agent_execute"])
@@ -530,7 +555,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}):
             with self.assertRaisesRegex(RuntimeBlocked, "explicit task_id"):
                 self.runtime.dispatch_once(approved=True)
-            result = self.runtime.dispatch_once(task_id=second["id"], approved=True)
+            result = self.runtime.dispatch_once(
+                task_id=second["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(second["id"]),
+            )
         self.assertEqual(result["task_id"], second["id"])
         with TaskQueue(self.db) as queue:
             self.assertEqual(queue.get(first["id"])["status"], "queued")
@@ -551,7 +579,8 @@ class UnifiedRuntimeTests(unittest.TestCase):
         ]
         with patch.dict(os.environ, {"CHATANYWHERE_API_KEY": "test-key"}, clear=True):
             result = self.runtime.dispatch_commander_once(
-                task_id=task["id"], approved=True, max_workers=1,
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), max_workers=1,
                 planner=CommanderPlanner(lambda _prompt: {"steps": steps}),
             )
         self.assertEqual(result["status"], "succeeded", repr(result))
@@ -583,7 +612,8 @@ class UnifiedRuntimeTests(unittest.TestCase):
         ]
         with patch.dict(os.environ, {"CHATANYWHERE_API_KEY": "test-key"}, clear=True):
             result = self.runtime.dispatch_commander_once(
-                task_id=task["id"], approved=True, max_workers=1,
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), max_workers=1,
                 planner=CommanderPlanner(lambda _prompt: {"steps": steps}),
             )
         self.assertEqual(result["status"], "succeeded", repr(result))
@@ -598,7 +628,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
     def test_commander_executes_approved_ticket_as_parallel_research_and_architecture_dag(self):
         task = self.runtime.enqueue("Build a Muse feature", {"goal": "Build a Muse feature"})
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}):
-            result = self.runtime.dispatch_commander_once(task_id=task["id"], approved=True, planner=CommanderPlanner())
+            result = self.runtime.dispatch_commander_once(
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), planner=CommanderPlanner(),
+            )
         self.assertEqual(result["status"], "succeeded", repr(result))
         self.assertEqual(result["result"]["plan_source"], "safe_fallback")
         self.assertEqual(result["result"]["orchestration_status"], "succeeded")
@@ -653,7 +686,8 @@ class UnifiedRuntimeTests(unittest.TestCase):
         task = self.runtime.enqueue("Record Ruflo usage", {"goal": "Return a concise evidence-backed report."})
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}):
             result = self.runtime.dispatch_commander_once(
-                task_id=task["id"], approved=True, max_workers=1, planner=CommanderPlanner(),
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), max_workers=1, planner=CommanderPlanner(),
             )
         self.assertEqual(result["status"], "succeeded", repr(result))
         ledger = UsageLedger(self.db.parent / "model_usage.sqlite3")
@@ -693,7 +727,8 @@ class UnifiedRuntimeTests(unittest.TestCase):
         planner = CommanderPlanner(local_plan)
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}, clear=True):
             result = self.runtime.dispatch_commander_once(
-                task_id=task["id"], approved=True, max_workers=1, planner=planner,
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), max_workers=1, planner=planner,
             )
 
         self.assertEqual(result["status"], "succeeded", repr(result))
@@ -717,7 +752,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
 
         task = self.runtime.enqueue("Track Commander agent lifecycle", {"goal": "Build a small feature"})
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}):
-            result = self.runtime.dispatch_commander_once(task_id=task["id"], approved=True, planner=CommanderPlanner())
+            result = self.runtime.dispatch_commander_once(
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), planner=CommanderPlanner(),
+            )
         self.assertEqual(result["status"], "succeeded", repr(result))
         spawned = [call[1]["agentId"] for call in self.runtime.ruflo.calls if call[0] == "agent_execute"]
         self.assertTrue(spawned)
@@ -743,7 +781,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
             knowledge.add_edge(experiment["id"], failure["id"], "relates")
         task = self.runtime.enqueue("Build a Muse feature", {"goal": "Build a Muse feature"})
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}):
-            result = self.runtime.dispatch_commander_once(task_id=task["id"], approved=True, planner=CommanderPlanner())
+            result = self.runtime.dispatch_commander_once(
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), planner=CommanderPlanner(),
+            )
         self.assertEqual(result["status"], "succeeded")
         researcher_prompts = [call[1]["prompt"] for call in self.runtime.ruflo.calls
                               if call[0] == "agent_execute" and "PRIOR_RESEARCH_KNOWLEDGE_JSON" in call[1].get("prompt", "")]
@@ -767,7 +808,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
             "ANTHROPIC_API_KEY": "test-key",
             "MUSE_LMSTUDIO_URL": "https://remote.example/v1",
         }, clear=True):
-            result = self.runtime.dispatch_commander_once(task_id=task["id"], approved=True)
+            result = self.runtime.dispatch_commander_once(
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]),
+            )
         self.assertEqual(result["status"], "succeeded")
         self.assertEqual(result["result"]["plan_source"], "safe_fallback")
 
@@ -780,7 +824,8 @@ class UnifiedRuntimeTests(unittest.TestCase):
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}):
             with self.assertRaisesRegex(PermissionError, "not allowed to declare capabilities"):
                 self.runtime.dispatch_commander_once(
-                    task_id=task["id"], approved=True, planner=planner,
+                    task_id=task["id"], approved=True,
+                    approval_credential=self._issue_dispatch_credential(task["id"]), planner=planner,
                 )
         self.assertEqual(self.runtime.ruflo.calls, [])
         with TaskQueue(self.db) as queue:
@@ -799,7 +844,10 @@ class UnifiedRuntimeTests(unittest.TestCase):
                 ]})
                 with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}):
                     with self.assertRaisesRegex(PermissionError, "not allowed to declare capabilities"):
-                        self.runtime.dispatch_commander_once(task_id=task["id"], approved=True, planner=planner)
+                        self.runtime.dispatch_commander_once(
+                            task_id=task["id"], approved=True,
+                            approval_credential=self._issue_dispatch_credential(task["id"]), planner=planner,
+                        )
                 self.assertEqual(self.runtime.ruflo.calls, [])
                 with TaskQueue(self.db) as queue:
                     self.assertEqual(queue.get(task["id"])["status"], "failed")
@@ -813,7 +861,8 @@ class UnifiedRuntimeTests(unittest.TestCase):
         task = self.runtime.enqueue("Build a Muse feature", {"goal": "Build a Muse feature"})
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}):
             result = self.runtime.dispatch_commander_once(
-                task_id=task["id"], approved=True, planner=CommanderPlanner(),
+                task_id=task["id"], approved=True,
+                approval_credential=self._issue_dispatch_credential(task["id"]), planner=CommanderPlanner(),
             )
         self.assertEqual(result["status"], "failed")
         self.assertFalse(result["result"]["review"]["approved"])
@@ -831,6 +880,46 @@ class UnifiedRuntimeTests(unittest.TestCase):
                 self.runtime.dispatch_commander_once(task_id=task["id"], approved=True, planner=CommanderPlanner())
         with TaskQueue(self.db) as queue:
             self.assertEqual(queue.get(task["id"])["status"], "queued")
+
+    def test_generic_dispatch_paths_require_signed_human_approval_and_do_not_forge_decisions(self):
+        for dispatcher_name in ("dispatch_once", "dispatch_commander_once"):
+            task = self.runtime.enqueue("Credential gate", {"goal": "must not run without a credential"})
+            with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}, clear=True):
+                with self.assertRaisesRegex(RuntimeBlocked, "credential"):
+                    if dispatcher_name == "dispatch_once":
+                        self.runtime.dispatch_once(task_id=task["id"], approved=True)
+                    else:
+                        self.runtime.dispatch_commander_once(
+                            task_id=task["id"], approved=True, planner=CommanderPlanner(),
+                        )
+            with TaskQueue(self.db) as queue:
+                self.assertEqual(queue.get(task["id"])["status"], "queued")
+                events = queue.events(task["id"])
+            self.assertFalse(any(event["event_type"] == "human.decision" for event in events))
+            self.assertTrue(any(event["event_type"] == "approval.credential_rejected" for event in events))
+
+    def test_only_independent_human_entry_can_append_human_decision(self):
+        task = self.runtime.enqueue("Human decision entry", {"goal": "audit the decision writer"})
+        with TaskQueue(self.db) as queue:
+            with self.assertRaisesRegex(PermissionError, "independent human approval entry"):
+                queue.record_event(task["id"], "human.decision", actor="agent:auto", payload={"decision": "approved"})
+            with self.assertRaisesRegex(PermissionError, "independent human approval entry"):
+                queue._record_event(task["id"], "human.decision", actor="agent:auto", payload={"decision": "approved"})
+            with self.assertRaisesRegex(PermissionError, "independent human approval entry"):
+                queue.record_event(task["id"], "human.decision ", actor="agent:auto", payload={"decision": "approved"})
+            with self.assertRaisesRegex(PermissionError, "independent human approval entry"):
+                queue._record_event(task["id"], "human.decision ", actor="agent:auto", payload={"decision": "approved"})
+            with self.assertRaisesRegex(PermissionError, "explicit human identity"):
+                queue.issue_approval_credential(
+                    task["id"], issuer="human:", source="invalid-issuer-test", confirmation="APPROVE",
+                )
+            queue.record_human_decision(
+                task["id"], decision="approved", actor="human:test-reviewer",
+                confirmation="APPROVE", source="explicit-test-review",
+            )
+            decisions = [event for event in queue.events(task["id"]) if event["event_type"] == "human.decision"]
+        self.assertEqual(len(decisions), 1)
+        self.assertEqual(decisions[0]["actor"], "human:test-reviewer")
 
     def test_plugin_tickets_cannot_enter_generic_dispatchers(self):
         for dispatcher in (self.runtime.dispatch_once, self.runtime.dispatch_commander_once):
@@ -1256,9 +1345,9 @@ class UnifiedRuntimeTests(unittest.TestCase):
             def run_approved_ticket(inner_self, **kwargs):
                 result = self._video_pipeline_success_result(kwargs)
                 with TaskQueue(self.db) as queue:
-                    queue.record_event(
-                        kwargs["approval_task_id"], "human.decision", actor="second-human",
-                        payload={"decision": "rejected"},
+                    queue.record_human_decision(
+                        kwargs["approval_task_id"], decision="rejected", actor="human:second-reviewer",
+                        confirmation="REJECT", source="revoking-video-worker-test",
                     )
                 return result
         result = self.runtime.dispatch_video_pipeline_once(

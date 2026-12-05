@@ -1,0 +1,327 @@
+{
+  "schema_version": 1,
+  "manifest_id": "muse-video-upstream-fusion-2026-12-03",
+  "policy": {
+    "source_of_truth": "checked-in LICENSE text at the pinned commit; component licenses and asset rights are independent gates",
+    "commercial_asset_gate": "commercial plans must include third_party_assets_reviewed=true and an explicit third_party_assets array; each used asset needs commercial_use_allowed=true, license, reviewer and evidence URL",
+    "agpl_rule": "OpenMontage and OpenChatCut must use external_process_only; no vendoring or in-process linking",
+    "anything2explainer_rule": "commercial tasks blocked by default; require the existing signed Ed25519 author grant bound to this exact commit"
+  },
+  "sources": [
+    {
+      "upstream_id": "openmontage",
+      "repository": "OpenMontageInc/OpenMontage",
+      "commit_sha": "2e003e65fa99a0f329478a2c1cdcf26bc481933a",
+      "main_license": "AGPL-3.0",
+      "license_source": "LICENSE",
+      "component_licenses": [
+        "AGPL-3.0 for repository code",
+        "footage, model outputs, datasets and brand/person assets retain their own source rights"
+      ],
+      "commercial_use": {
+        "default": "allowed_with_copyleft_compliance",
+        "conditions": [
+          "AGPL obligations apply to covered modifications and network interaction",
+          "distribution and network-service obligations require legal review",
+          "no vendoring or source linking in Muse"
+        ]
+      },
+      "dependencies": [
+        "Python packages: PyYAML, Pydantic, jsonschema, python-dotenv, Pillow, NumPy, requests, FastAPI, Uvicorn, watchfiles, websockets, pythainlp",
+        "optional GPU packages: PyTorch, torchaudio and torchvision",
+        "upstream provider SDKs: google-auth, google-genai and openai are present for Vertex/Gemini/Sora/Google TTS features; Muse must not install, call or depend on these for local execution",
+        "local FFmpeg/ffprobe"
+      ],
+      "integration_mode": "external_process_only",
+      "muse_fusion": [
+        "production planning concepts",
+        "reference-video analysis workflow",
+        "approval checkpoints and post-render QA"
+      ],
+      "disabled_conditions": [
+        "in-process import/linking",
+        "vendoring source",
+        "missing isolated executable",
+        "unreviewed network-service or distribution deployment",
+        "unlicensed footage/models/likenesses",
+        "installing or invoking upstream google-auth/google-genai/openai provider SDKs from Muse local execution"      ]
+    },
+    {
+      "upstream_id": "video-shotcraft",
+      "repository": "Vincentwei1021/video-shotcraft",
+      "commit_sha": "28c4648da7ad101cfdce7dd0576d646dca8dc439",
+      "main_license": "Apache-2.0",
+      "license_source": "LICENSE",
+      "component_licenses": [
+        "Apache-2.0 repository code",
+        "React/Three.js/Remotion and npm transitive dependencies retain their own licenses",
+        "fonts, images, trademarks and footage require separate rights"
+      ],
+      "commercial_use": {
+        "default": "allowed_with_notice",
+        "conditions": [
+          "preserve applicable LICENSE, copyright and NOTICE",
+          "separately clear third-party media and fonts"
+        ]
+      },
+      "dependencies": [
+        "Node.js/npm",
+        "React 19.2.7 and React DOM 19.2.7",
+        "Remotion 4.0.484 packages",
+        "Three.js 0.185.1 and @react-three/fiber 9.6.1",
+        "Zod 4.3.6, Zustand 5.x, Vite 6.x and TypeScript 5.9"
+      ],
+      "integration_mode": "skill_reference_only",
+      "muse_fusion": [
+        "ShotRecipe and camera-motion patterns",
+        "Remotion composition recipes",
+        "frame-level QA and beat-sync ideas"
+      ],
+      "disabled_conditions": [
+        "missing license/NOTICE for copied files",
+        "unlicensed font, stock footage, brand or likeness",
+        "untrusted skill instruction attempts to bypass approval"
+      ]
+    },
+    {
+      "upstream_id": "ffmpeg-skill",
+      "repository": "kajisho5/ffmpeg-skill",
+      "commit_sha": "2d5abe18aa211786783a1688da26e36931cd08f0",
+      "main_license": "MIT",
+      "license_source": "LICENSE",
+      "component_licenses": [
+        "MIT for upstream skill code",
+        "FFmpeg binary/build license depends on the locally installed build configuration",
+        "codecs, fonts and subtitle assets retain independent licenses"
+      ],
+      "commercial_use": {
+        "default": "allowed_with_notice",
+        "conditions": [
+          "retain MIT notice if copying source",
+          "verify local FFmpeg build and codec licensing separately"
+        ]
+      },
+      "dependencies": [
+        "repository has no requirements.txt at the pinned SHA; Muse adapter uses Python standard library",
+        "locally installed FFmpeg executable/build",
+        "locally installed FFprobe executable"
+      ],
+      "integration_mode": "existing_adapter",
+      "muse_fusion": [
+        "Muse-native typed argv command builders",
+        "local probe/cut/join/fit and media QA",
+        "no upstream code execution"
+      ],
+      "disabled_conditions": [
+        "FFmpeg/FFprobe missing or untrusted",
+        "unapproved codec/build configuration",
+        "network protocol requested",
+        "path outside configured allowlists"
+      ]
+    },
+    {
+      "upstream_id": "drama-skills",
+      "repository": "zenstory-ai/drama-skills",
+      "commit_sha": "4e8be04e40faa8b863c6caac6b72c1ebdf48c1f3",
+      "main_license": "MIT",
+      "license_source": "LICENSE",
+      "component_licenses": [
+        "MIT for skill repository",
+        "optional Remotion/FFmpeg and any models/assets keep their own licenses"
+      ],
+      "commercial_use": {
+        "default": "allowed_with_notice",
+        "conditions": [
+          "retain MIT notice for copied files",
+          "review every model, font, music, image and footage license"
+        ]
+      },
+      "dependencies": [
+        "Python 3.9+ for seven optional helper scripts",
+        "FFmpeg/FFprobe for editing and media measurement helpers",
+        "Node.js/npm/npx and Remotion only for optional animated text-panel rendering",
+        "upstream generation skills can call provider APIs after preview confirmation; Muse local adaptation excludes those calls and provider SDK dependencies"
+      ],
+      "integration_mode": "skill_reference_only",
+      "muse_fusion": [
+        "series bible and character consistency",
+        "episode scripts and storyboard structure",
+        "prompt and drama edit-review methods"
+      ],
+      "disabled_conditions": [
+        "skill text requesting secret disclosure or approval bypass",
+        "unlicensed media/model assets",
+        "runtime dependency not locally available"
+      ]
+    },
+    {
+      "upstream_id": "chengfeng-videocut",
+      "repository": "Agentchengfeng/chengfeng-videocut",
+      "commit_sha": "e6089ef285af452f74303ec2037b46baaed77950",
+      "main_license": "Apache-2.0",
+      "license_source": "LICENSE",
+      "component_licenses": [
+        "HyperFrames Apache-2.0 with declared baseline 0.7.54; Studio package declares 0.7.60 and must be reconciled",
+        "GSAP 3.15.0 and MotionPathPlugin under separate GSAP Standard License",
+        "Mediabunny MPL-2.0",
+        "DOMPurify Apache-2.0 or MPL-2.0",
+        "fonts, brands, portraits and example media individually licensed"
+      ],
+      "commercial_use": {
+        "default": "allowed_with_component_clearance",
+        "conditions": [
+          "Apache notices retained",
+          "GSAP/MotionPathPlugin commercial rights verified separately",
+          "Mediabunny MPL obligations observed",
+          "resolve HyperFrames 0.7.54/0.7.60 discrepancy before distribution",
+          "clear all media/font/brand/likeness rights"
+        ]
+      },
+      "dependencies": [
+        "Bun workspace",
+        "React 19 and React DOM",
+        "HyperFrames packages 0.7.60 in Studio package (repository notices cite 0.7.54; version discrepancy blocks redistribution until reconciled)",
+        "GSAP ^3.13.0 (third-party notice identifies 3.15.0)",
+        "Mediabunny ^1.45.3",
+        "DOMPurify ^3.2.4",
+        "Vite 6.x, TypeScript 5.x, CodeMirror packages"
+      ],
+      "integration_mode": "external_process_only",
+      "muse_fusion": [
+        "transcript-aligned human review",
+        "revision-fenced cut submission",
+        "approved render workflow"
+      ],
+      "disabled_conditions": [
+        "HyperFrames version discrepancy unresolved for redistribution",
+        "missing GSAP commercial entitlement",
+        "unapproved third-party media/font/brand/portrait",
+        "no human review approval"
+      ]
+    },
+    {
+      "upstream_id": "anything2explainer",
+      "repository": "Vincentwei1021/anything2explainer",
+      "commit_sha": "e0b41732ec387a886de88acee491e67f1d0e3a10",
+      "main_license": "PolyForm Noncommercial 1.0.0",
+      "license_source": "LICENSE",
+      "component_licenses": [
+        "PolyForm Noncommercial 1.0.0 for toolkit",
+        "font assets include SIL OFL 1.1",
+        "React/Remotion dependencies retain their own licenses",
+        "illustrations, music, stock assets and likenesses need separate rights"
+      ],
+      "commercial_use": {
+        "default": "blocked",
+        "conditions": [
+          "commercial use requires prior author authorization",
+          "Muse requires trusted Ed25519 author grant bound to this exact SHA",
+          "third-party asset authorization is separately required"
+        ]
+      },
+      "dependencies": [
+        "Node.js/npm",
+        "React 19.2.8 and React DOM 19.2.8",
+        "Remotion CLI/media 4.0.507",
+        "TypeScript 5.9.3",
+        "local rendering tools"
+      ],
+      "integration_mode": "noncommercial_reference_only",
+      "muse_fusion": [
+        "knowledge explainer story structure",
+        "word-aligned subtitle and chapter patterns",
+        "visual QA concepts only until licensed"
+      ],
+      "disabled_conditions": [
+        "all commercial jobs without valid signed author grant",
+        "any third-party asset lacking independent commercial authorization",
+        "license scope or pinned SHA mismatch"
+      ]
+    },
+    {
+      "upstream_id": "openchatcut",
+      "repository": "0xsline/OpenChatCut",
+      "commit_sha": "5d07cbad37c9ae25ab48579e55f39e2b729aa04a",
+      "main_license": "AGPL-3.0",
+      "license_source": "LICENSE",
+      "component_licenses": [
+        "Root LICENSE AGPL-3.0; package metadata AGPL-3.0-or-later",
+        "src/agent/skills adapted materials separately declared GPL-3.0-only",
+        "npm dependencies (Electron, React, Remotion, Vite and others) retain individual licenses",
+        "fonts, codecs, brand and user media retain independent rights"
+      ],
+      "commercial_use": {
+        "default": "allowed_with_copyleft_compliance",
+        "conditions": [
+          "AGPL obligations apply",
+          "GPL-3.0-only skill subtree must not be copied into Muse",
+          "distribution and network-service obligations require legal review",
+          "no vendoring or in-process linking"
+        ]
+      },
+      "dependencies": [
+        "Node.js >=24.22.1 and <25",
+        "React 19",
+        "Electron 43.x and Vite 8.x",
+        "Remotion 4.0.537",
+        "Model Context Protocol SDK 1.32.1",
+        "FFmpeg/FFprobe and optional local media tools",
+        "predev/prebuild scripts synchronize MediaPipe and Whisper binaries; Muse must not run those upstream install/sync scripts"
+      ],
+      "integration_mode": "external_process_only",
+      "muse_fusion": [
+        "external editor process contract",
+        "multitrack timeline concepts",
+        "reviewed project export and MCP operation patterns"
+      ],
+      "disabled_conditions": [
+        "in-process import/linking",
+        "vendoring or copying GPL-3.0-only skill subtree",
+        "missing isolated executable",
+        "unreviewed AGPL deployment",
+        "unlicensed fonts/media/brand/likeness"
+      ]
+    },
+    {
+      "upstream_id": "herk-edit-kit",
+      "repository": "nateherkai/herk-edit-kit",
+      "commit_sha": "10511e5af86fc47756ea89803b397422e2d89284",
+      "main_license": "MIT",
+      "license_source": "LICENSE",
+      "component_licenses": [
+        "MIT repository code excludes AIS logo, brand guide images, brand tokens CSS and selected example-project materials",
+        "HyperFrames Apache-2.0",
+        "GSAP under GreenSock Standard License",
+        "fonts and per-skill third-party notices apply individually",
+        "PIPELINE-USE-PERMISSION permits commercial video production from original teaching kit but grants no third-party rights"
+      ],
+      "commercial_use": {
+        "default": "allowed_with_asset_exclusions",
+        "conditions": [
+          "never reuse excluded AIS brand assets or examples",
+          "verify GSAP commercial entitlement",
+          "verify fonts, media, software, trademarks and likenesses independently",
+          "retain applicable MIT/Apache/third-party notices"
+        ]
+      },
+      "dependencies": [
+        "Node.js >=22",
+        "HyperFrames 0.7.109",
+        "GSAP 3.14.2",
+        "Playwright ^1.59.1",
+        "local FFmpeg/FFprobe as required"
+      ],
+      "integration_mode": "skill_reference_only",
+      "muse_fusion": [
+        "silence and mistake detection rules",
+        "short-form story/caption timing",
+        "B-roll planning and beat-sync methods"
+      ],
+      "disabled_conditions": [
+        "AIS excluded brand/example assets",
+        "unapproved GSAP/third-party media/font/portrait",
+        "pipeline permission misread as a third-party asset grant"
+      ]
+    }
+  ]
+}

@@ -58,6 +58,16 @@ def main(argv: list[str]) -> int:
         unit = {"overall": "FAIL", "error": f"{type(exc).__name__}: {exc}"[:1000], "tests_ran": 0}
         (REPORTS / "pytest_latest.json").write_text(json.dumps(unit, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    # Rust crate verification (additive; new crates register in diag_rust_stage.CRATE_MANIFESTS).
+    # A missing cargo toolchain is an honest SKIPPED_ENV (same treatment as the existing
+    # nvidia-smi probe), never a silent PASS; any other non-zero exit is FAIL.
+    try:
+        import diag_rust_stage  # noqa: E402  (scripts/diag_rust_stage.py)
+        rust = diag_rust_stage.run_rust_stage()
+    except Exception as exc:  # a broken stage is a failure, never a silent pass
+        rust = {"overall": "FAIL", "verified": False, "failure_category": "stage_crashed",
+                "error": f"{type(exc).__name__}: {exc}"[:1000], "crates": []}
+
     report: dict = {}
     fresh = LATEST.exists() and LATEST.stat().st_mtime >= started - 1
     if fresh:
@@ -74,7 +84,9 @@ def main(argv: list[str]) -> int:
         perf = perf_budget.evaluate(elapsed, unit) if fresh else {"status": "skipped_no_fresh_report", "regressions": []}
     except Exception as exc:
         perf = {"status": "error", "error": f"{type(exc).__name__}: {exc}"[:500], "regressions": []}
-    ok = probes_ok and unit.get("overall") == "PASS" and perf.get("status") in ("collecting", "within_budget")
+    ok = (probes_ok and unit.get("overall") == "PASS"
+          and perf.get("status") in ("collecting", "within_budget")
+          and rust.get("overall") in ("PASS", "SKIPPED_ENV"))
     result = {
         "schema": "muse.diag_auto.v1", "started_at": started_wall.isoformat(),
         "finished_at": datetime.now().astimezone().isoformat(), "elapsed_seconds": elapsed,
@@ -88,6 +100,22 @@ def main(argv: list[str]) -> int:
                                                 "timeouts", "real_data_guard", "error")},
         "unit_tests_failing": (unit.get("failing") or [])[:100],
         "perf_budget": {k: perf.get(k) for k in ("status", "regressions", "runs", "needed", "error")},
+        "rust_stage": {
+            "overall": rust.get("overall"), "failure_category": rust.get("failure_category"),
+            "reason": rust.get("reason"),
+            # "verified" is True only on a real completed PASS; SKIPPED_ENV/FAIL are
+            # always False here, so this field can never be misread as "ran and passed".
+            "verified": rust.get("verified", False),
+            "toolchain_probe": rust.get("toolchain_probe"),
+            "crates": [{"manifest": c.get("manifest"), "overall": c.get("overall"),
+                        "verified": c.get("verified", False),
+                        "failure_category": c.get("failure_category"), "reason": c.get("reason")}
+                       for c in rust.get("crates", [])],
+        },
+        # Promoted to the top level on purpose: a consumer that only skims top-level keys
+        # (future "技能中心" page, a quick grep) must not have to know to look inside
+        # "rust_stage" to tell whether the Rust crate has actually been compiled and tested.
+        "rust_verified": rust.get("verified", False),
         "sync_fence_token": fence, "source_manifest_sha256": manifest["manifest_sha256"],
         "source_file_count": manifest["file_count"],
         "overall": "PASS" if ok else "FAIL",
@@ -103,14 +131,28 @@ def main(argv: list[str]) -> int:
         result["overall"], result["exit_code"] = "FAIL", result["exit_code"] or 1
         (REPORTS / "diag_latest.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     md = [f"# Muse 诊断结果（{result['finished_at']}）", "",
-          f"- 总体：**{result['overall']}**（退出码 {result['exit_code']}，子进程 {rc}，超时 {timed_out}，报告新鲜 {fresh}）",
+          f"- 总体：**{result['overall']}**（退出码 {result['exit_code']}，子进程 {rc}，超时 {timed_out}，报告新鲜 {fresh}）"
+          + ("" if result["rust_verified"] or result["overall"] != "PASS"
+             else " ⚠️ 注意：Rust 技能 crate 未验证，见下方"),
           f"- 耗时：{elapsed}s",
           f"- 探针：{len(probes)} 个 · {summary}",
           f"- 验收项：{result['ac_count']} 条 · {ac_summary}",
           f"- 单元测试（{unit.get('runner', 'unittest')}）：{unit.get('overall')} · ran={unit.get('tests_ran')} · {unit.get('unittest_summary')}",
+          f"- Rust 技能 crate：{rust.get('overall')}"
+          + (" · 已验证通过" if rust.get("verified") else " · 未验证（" + (
+              rust.get("reason") or f"分类：{rust.get('failure_category')}，见下方详情") + "）")
+          + f" · {len(rust.get('crates', []))} 个 crate",
           f"- 同步栅栏：{fence} · 源码清单 {manifest['file_count']} 个文件 sha256={manifest['manifest_sha256'][:16]}", ""]
     if unit.get("failing"):
         md += ["## 单元测试失败", ""] + [f"- {t}" for t in unit["failing"][:60]] + [""]
+    if rust.get("overall") == "FAIL":
+        md += ["## Rust crate 验证失败", ""]
+        for c in rust.get("crates", []):
+            if c.get("overall") == "FAIL":
+                md.append(f"- {c.get('manifest')}（{c.get('failure_category')}）："
+                           f"{c.get('reason') or '见 reports/diag_last_run.log'}")
+        md.append(f"- 编译器探测（只读 PATH 检查，不代表绝对结论）：{rust.get('toolchain_probe')}")
+        md.append("")
     if bad:
         md += ["## 非通过探针", "", "| 探针 | 状态 | 名称 | 详情 |", "|---|---|---|---|"]
         md += [f"| {b['id']} | {b['status']} | {b['name']} | {b['detail'][:300].replace('|', '/')} |" for b in bad]

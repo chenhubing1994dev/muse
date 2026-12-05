@@ -1,5 +1,9 @@
 @echo off
-rem Muse non-interactive diagnostic entry: no pause, no prompts. Exit code 0 = all probes pass.
+rem Muse non-interactive diagnostic entry: no pause, no prompts.
+rem Exit code 0 = all probes pass AND unit tests pass AND perf within budget AND the Rust
+rem crate stage is PASS or SKIPPED_ENV (cargo missing). "Exit code 0" does NOT by itself mean
+rem the Rust crate was verified -- check reports\diag_latest.json's "rust_verified" field
+rem (also "rust_stage"."verified") for that; SKIPPED_ENV never counts as verified.
 cd /d "%~dp0"
 chcp 65001 >nul
 setlocal EnableExtensions

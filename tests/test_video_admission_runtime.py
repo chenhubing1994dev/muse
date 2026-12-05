@@ -209,8 +209,9 @@ class VideoAdmissionRuntimeTests(unittest.TestCase):
         approved = runtime.provider.human_gate(request)
         self.assertEqual(approved["status"], "approved")
         with TaskQueue(self.task_db) as queue:
-            queue._record_event(
-                task["id"], "human.decision", "reviewer", {"decision": "rejected"},
+            queue.record_human_decision(
+                task["id"], decision="rejected", actor="human:reviewer",
+                confirmation="REJECT", source="video-admission-revocation-test",
             )
             queue._connection.commit()
         blocked = runtime.provider.human_gate(request)
