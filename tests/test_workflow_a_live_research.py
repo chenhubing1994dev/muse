@@ -11,6 +11,7 @@ from typing import Any
 from muse.workflow_a import (
     approve_and_finish,
     build_verified_script_brief_from_wiki,
+    enqueue_next_round_research_from_gaps,
     run_workflow_a,
 )
 
@@ -106,6 +107,109 @@ class WorkflowALiveResearchTests(unittest.TestCase):
         self.assertGreaterEqual(len(brief), 1)
         self.assertEqual(brief[0]["verdict"], "contested")
         self.assertIn("存在反证／争议", brief[0]["title"])
+
+    def test_detect_knowledge_gaps_and_enqueue_next_round_tickets(self) -> None:
+        from muse.commander_api import handle_commander
+        from muse.research_wiki import ResearchWiki
+
+        wiki_db = self.ws / "data" / "research" / "knowledge.sqlite3"
+        with ResearchWiki(wiki_db) as wiki:
+            c_insuff = wiki.add_claim("未充分核验的本地缓存假设")
+            c_supported_no_counter = wiki.add_claim("只有正证缺少反证搜索的主张")
+            s1 = wiki.mark_source_read(
+                wiki.add_source("https://indep-one.org/a", title="One"),
+                excerpt="Supports claim strongly.",
+                content_sha256=_sha("one"),
+            )
+            s2 = wiki.mark_source_read(
+                wiki.add_source("https://indep-two.net/b", title="Two"),
+                excerpt="Independent confirmation.",
+                content_sha256=_sha("two"),
+            )
+            wiki.add_evidence(c_supported_no_counter, s1, stance="supports", excerpt="Supports claim strongly.")
+            wiki.add_evidence(c_supported_no_counter, s2, stance="supports", excerpt="Independent confirmation.")
+            wiki.add_source("https://unread.example.com/pending", title="Pending URL")
+            wiki.add_failure(c_insuff, "超时重试风暴", lesson="缺少退避上限导致级联失败")
+
+        code, g_body = handle_commander("GET", "/api/v1/commander/research-gaps", b"", self.ws)
+        self.assertEqual(code, 200)
+        counts = g_body["gaps"]["counts"]
+        self.assertGreaterEqual(counts["insufficient_evidence_claims"], 1)
+        self.assertGreaterEqual(counts["missing_counter_search_claims"], 1)
+        self.assertGreaterEqual(counts["unread_sources"], 1)
+        self.assertGreaterEqual(counts["unaddressed_failures"], 1)
+        self.assertGreaterEqual(counts["prioritized_next_topics"], 3)
+
+        code, eq_body = handle_commander(
+            "POST",
+            "/api/v1/commander/research-gaps/enqueue",
+            json.dumps({"max_tasks": 3, "confirmation": "ENQUEUE-NEXT-RESEARCH"}).encode("utf-8"),
+            self.ws,
+        )
+        self.assertEqual(code, 201)
+        tickets = eq_body["next_round"]["enqueued_tickets"]
+        self.assertEqual(len(tickets), 3)
+        self.assertTrue(all(t["status"] == "waiting_approval" for t in tickets))
+        self.assertIsNotNone(eq_body["next_round"]["philosophy_experience_id"])
+
+        # Idempotent replay does not duplicate tickets
+        repeat = enqueue_next_round_research_from_gaps(self.ws, max_tasks=3)
+        self.assertEqual([t["task_id"] for t in repeat["enqueued_tickets"]], [t["task_id"] for t in tickets])
+
+    def test_refresh_claim_citations_detects_stale_source_in_knowledge_gaps(self) -> None:
+        from muse.research_wiki import ResearchWiki
+
+        wiki_db = self.ws / "data" / "research" / "knowledge.sqlite3"
+        url = "https://journal.example.org/paper-v1"
+        orig_text = "Empirical section: local deterministic verification eliminates silent drift."
+        excerpt = "eliminates silent drift"
+        start = orig_text.index(excerpt)
+        with ResearchWiki(wiki_db) as wiki:
+            claim = wiki.add_claim("确定性校验消除静默漂移")
+            src = wiki.add_source(url, title="Journal Paper")
+            ev = wiki.knowledge.record_claim_evidence(
+                claim["id"], src["id"], direction="support_search_candidate"
+            )
+            anchor = {
+                "verified": True,
+                "source_url": url,
+                "source_sha256": _sha(orig_text),
+                "excerpt": excerpt,
+                "start_char": start,
+                "end_char": start + len(excerpt),
+                "excerpt_sha256": _sha(excerpt),
+                "fetched_at": "2026-12-01T00:00:00+00:00",
+                "content_type": "text/plain",
+            }
+            wiki.knowledge.record_claim_evidence_review(
+                ev["id"],
+                reviewer_id="independent-reviewer",
+                verdict="supports",
+                rationale="Direct verbatim anchor",
+                citation_anchor=anchor,
+            )
+
+            class ChangedReader:
+                def read(self, target_url: str, *, max_bytes: int, max_chars: int) -> dict[str, Any]:
+                    drifted = "Updated paper: the earlier passage was retracted."
+                    return {
+                        "url": target_url,
+                        "text": drifted,
+                        "sha256": _sha(drifted),
+                        "truncated": False,
+                        "status_code": 200,
+                        "fetched_at": "2026-12-06T12:00:00+00:00",
+                    }
+
+            counts = wiki.refresh_claim_citations(claim["id"], reader=ChangedReader())
+            self.assertEqual(counts["checked"], 1)
+            self.assertEqual(counts["stale"], 1)
+
+            gaps = wiki.detect_knowledge_gaps()
+            self.assertEqual(gaps["counts"]["stale_citations"], 1)
+            self.assertEqual(gaps["stale_citations"][0]["outcome"], "content_changed")
+            self.assertEqual(gaps["prioritized_next_topics"][0]["gap_kind"], "stale_citation_reverification")
+            self.assertEqual(gaps["prioritized_next_topics"][0]["priority"], 85)
 
 
 if __name__ == "__main__":

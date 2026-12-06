@@ -33,6 +33,18 @@
   <div class="card"><h2>维度与证据</h2><table id="cm-table"></table></div>
   <div class="card"><h2>相位时间线</h2><table id="cm-timeline"></table><pre id="cm-sources"></pre></div>
 </section>
+<section class="grid2">
+  <div class="card">
+    <h2>Mind 内省闭环状态 <span class="badge">/api/v1/mind/state</span></h2>
+    <p class="muted">只读展示内省情绪、待人工审批步骤与 ResearchWiki 知识缺口计数，不会自动改写用户记忆轨。</p>
+    <p>情绪状态：<strong id="mind-mood">—</strong> · 待审批步骤：<strong id="mind-approvals">0</strong></p>
+    <pre id="mind-gaps"></pre>
+  </div>
+  <div class="card">
+    <h2>最近内省周期</h2>
+    <table id="mind-cycles"></table>
+  </div>
+</section>
 </main>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script type="module" src="./consciousness-map.js"></script>

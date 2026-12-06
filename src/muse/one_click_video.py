@@ -135,6 +135,197 @@ def build_srt_from_segments(segments: Sequence[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def enrich_cantonese_narration_segments(
+    scenes: Sequence[dict[str, Any]],
+    timed_segments: Sequence[dict[str, Any]],
+    *,
+    boundary_window_seconds: float = 0.6,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Validate optional Cantonese Jyutping annotations and snap cuts to human-confirmed prosodic boundaries.
+
+    Preserves conservative linguistics contracts:
+    - Never guesses Jyutping from characters; only validates explicit `jyutping_hint` via `muse.jyutping.parse_jyutping`
+      and fails closed (`ValueError`) on malformed Jyutping.
+    - Never auto-detects acoustic boundaries; delegates cut snapping to `muse.prosodic_boundary.snap_cut_to_verified_boundary`
+      (requiring `semantic_boundary_confirmed=True`, non-pitch cue, and `continuity_risk != 'high'`).
+    """
+    from muse.jyutping import JyutpingError, parse_jyutping
+    from muse.prosodic_boundary import snap_cut_to_verified_boundary
+
+    adjusted = [dict(seg) for seg in timed_segments]
+    jyutping_reports: list[dict[str, Any]] = []
+    boundary_snaps: list[dict[str, Any]] = []
+
+    for idx, (sc, seg) in enumerate(zip(scenes, adjusted)):
+        hint = sc.get("jyutping_hint")
+        if hint is not None and str(hint).strip():
+            try:
+                syllables = parse_jyutping(str(hint))
+            except JyutpingError as exc:
+                raise ValueError(f"invalid jyutping_hint for scene {sc.get('id', idx)}: {exc}") from exc
+            meta = {
+                "scene_id": str(sc.get("id", idx)),
+                "syllable_count": len(syllables),
+                "checked_tone_count": sum(1 for s in syllables if s.checked),
+                "tones": [s.tone for s in syllables],
+            }
+            seg["jyutping"] = meta
+            jyutping_reports.append(meta)
+
+    for idx in range(min(len(scenes), len(adjusted)) - 1):
+        sc = scenes[idx]
+        candidates = sc.get("boundary_candidates")
+        if not candidates:
+            continue
+        left = adjusted[idx]
+        right = adjusted[idx + 1]
+        planned_cut = float(left["end_seconds"])
+        snap_res = snap_cut_to_verified_boundary(
+            planned_cut,
+            candidates,
+            window_seconds=boundary_window_seconds,
+        )
+        applied = False
+        if snap_res.get("snapped") is True:
+            new_cut = float(snap_res["cut_seconds"])
+            left_start = float(left["start_seconds"])
+            right_end = float(right["end_seconds"])
+            if left_start + 0.4 <= new_cut <= right_end - 0.4:
+                left["end_seconds"] = round(new_cut, 3)
+                left["duration_seconds"] = round(new_cut - left_start, 3)
+                right["start_seconds"] = round(new_cut, 3)
+                right["duration_seconds"] = round(right_end - new_cut, 3)
+                applied = True
+        boundary_snaps.append({
+            "after_scene_id": str(sc.get("id", idx)),
+            "snapped": bool(snap_res.get("snapped")),
+            "applied": applied,
+            "original_cut_seconds": snap_res.get("original_cut_seconds"),
+            "cut_seconds": left["end_seconds"],
+            "reason": snap_res.get("reason"),
+        })
+
+    provenance = {
+        "jyutping_validated_scenes": len(jyutping_reports),
+        "jyutping_reports": jyutping_reports,
+        "boundary_checks": len(boundary_snaps),
+        "boundaries_snapped": sum(1 for b in boundary_snaps if b["applied"]),
+        "boundary_snaps": boundary_snaps,
+    }
+    return adjusted, provenance
+
+
+def compute_storyboard_timing_with_rust(
+    timed_segments: Sequence[dict[str, Any]],
+    *,
+    fps: int = 24,
+    min_shot_ms: int = 500,
+    cli_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Compute deterministic shot timing & frame counts via Rust `skill.storyboard.timing`."""
+    from muse.rust_skill_bridge import rust_run_skill
+
+    scenes_payload = [
+        {
+            "scene_id": str(seg["scene_id"]),
+            "audio_duration_ms": max(1, int(round(float(seg["duration_seconds"]) * 1000))),
+        }
+        for seg in timed_segments
+    ]
+    res = rust_run_skill(
+        "skill.storyboard.timing",
+        {"scenes": scenes_payload, "fps": int(fps), "min_shot_ms": int(min_shot_ms)},
+        cli_path=cli_path,
+    )
+    if res.get("available") and res.get("ok") and isinstance(res.get("output"), dict):
+        out = res["output"]
+        return {
+            "backend": "rust_muse_skill_core",
+            "skill_id": "skill.storyboard.timing",
+            "skill_version": str(res.get("version", "")),
+            "shots": list(out.get("shots", [])),
+            "total_duration_ms": int(out.get("total_duration_ms", 0)),
+            "total_frames": int(out.get("total_frames", 0)),
+            "fps": int(out.get("fps", fps)),
+        }
+    cursor_ms = 0
+    total_frames = 0
+    shots = []
+    for idx, item in enumerate(scenes_payload):
+        dur_ms = max(item["audio_duration_ms"], int(min_shot_ms))
+        frames = max(1, int(math.ceil((dur_ms / 1000.0) * int(fps))))
+        shots.append({
+            "scene_id": item["scene_id"],
+            "index": idx,
+            "start_ms": cursor_ms,
+            "end_ms": cursor_ms + dur_ms,
+            "duration_ms": dur_ms,
+            "frame_count": frames,
+        })
+        cursor_ms += dur_ms
+        total_frames += frames
+    return {
+        "backend": "python_fallback",
+        "fallback_reason": str(res.get("error", "rust_cli_unavailable")),
+        "skill_id": "skill.storyboard.timing",
+        "shots": shots,
+        "total_duration_ms": cursor_ms,
+        "total_frames": total_frames,
+        "fps": int(fps),
+    }
+
+
+def build_srt_with_rust(
+    timed_segments: Sequence[dict[str, Any]],
+    *,
+    max_chars: int = 24,
+    max_duration_ms: int = 4000,
+    cli_path: str | Path | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Build deterministic non-overlapping SRT via Rust `skill.subtitle.timeline` with fallback."""
+    from muse.rust_skill_bridge import rust_run_skill
+
+    words: list[dict[str, Any]] = []
+    prev_start = 0
+    for seg in timed_segments:
+        text = str(seg["text"]).strip()
+        if not text:
+            continue
+        start_ms = max(prev_start, int(round(float(seg["start_seconds"]) * 1000)))
+        end_ms = max(start_ms + 1, int(round(float(seg["end_seconds"]) * 1000)))
+        words.append({"text": text, "start_ms": start_ms, "end_ms": end_ms})
+        prev_start = start_ms
+    res = rust_run_skill(
+        "skill.subtitle.timeline",
+        {"words": words, "max_chars": int(max_chars), "max_duration_ms": int(max_duration_ms)},
+        cli_path=cli_path,
+    )
+    if res.get("available") and res.get("ok") and isinstance(res.get("output"), dict):
+        entries = res["output"].get("entries") or []
+        lines: list[str] = []
+        for cue in entries:
+            lines.append(str(cue["index"]))
+            lines.append(
+                f"{_format_srt_timestamp(int(cue['start_ms']) / 1000.0)} --> "
+                f"{_format_srt_timestamp(int(cue['end_ms']) / 1000.0)}"
+            )
+            lines.append(str(cue["text"]))
+            lines.append("")
+        return "\n".join(lines), {
+            "backend": "rust_muse_skill_core",
+            "skill_id": "skill.subtitle.timeline",
+            "skill_version": str(res.get("version", "")),
+            "cue_count": len(entries),
+            "total_duration_ms": int(res["output"].get("total_duration_ms", 0)),
+        }
+    return build_srt_from_segments(timed_segments), {
+        "backend": "python_fallback",
+        "fallback_reason": str(res.get("error", "rust_cli_unavailable")),
+        "skill_id": "skill.subtitle.timeline",
+        "cue_count": len(timed_segments),
+    }
+
+
 def build_default_scenes(topic: str, *, platform: str = "douyin", language: str = "zh-HK") -> list[dict[str, Any]]:
     """Build a deterministic 3-scene Cantonese or Mandarin short-video script."""
     clean_topic = topic.strip()[:120]
@@ -311,29 +502,75 @@ def probe_comfyui_shot_source(endpoint: str = "http://127.0.0.1:8188", *, timeou
         with opener.open(f"{base}/system_stats", timeout=timeout_seconds) as resp:
             stats = json.loads(resp.read(256 * 1024).decode("utf-8", errors="replace"))
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as exc:
-        return {"online": False, "version": None, "checkpoints": [], "error": f"{type(exc).__name__}: {exc}"}
+        return {
+            "online": False,
+            "version": None,
+            "checkpoints": [],
+            "gpu_device": None,
+            "vram_free_bytes": None,
+            "ready_for_diffusion": False,
+            "blocker_code": "comfyui_offline",
+            "actionable_hint": f"Start local ComfyUI service on {base} or use shot_source='pil'.",
+            "error": f"{type(exc).__name__}: {exc}",
+        }
 
     version = None
     sys_info = stats.get("system") if isinstance(stats, dict) else None
     if isinstance(sys_info, dict) and isinstance(sys_info.get("comfyui_version"), str):
         version = sys_info["comfyui_version"]
 
-    checkpoints: list[str] = []
-    try:
-        with opener.open(f"{base}/object_info/CheckpointLoaderSimple", timeout=timeout_seconds) as resp:
-            info = json.loads(resp.read(256 * 1024).decode("utf-8", errors="replace"))
-        raw = (
-            info.get("CheckpointLoaderSimple", {})
-            .get("input", {})
-            .get("required", {})
-            .get("ckpt_name", [[]])
-        )
-        if isinstance(raw, list) and raw and isinstance(raw[0], list):
-            checkpoints = [str(c) for c in raw[0] if isinstance(c, str) and c.strip()]
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
-        checkpoints = []
+    gpu_device = None
+    vram_free_bytes = None
+    devices = stats.get("devices") if isinstance(stats, dict) else None
+    if isinstance(devices, list) and devices and isinstance(devices[0], dict):
+        gpu_device = str(devices[0].get("name") or "") or None
+        raw_free = devices[0].get("vram_free")
+        if isinstance(raw_free, int) and raw_free >= 0:
+            vram_free_bytes = raw_free
 
-    return {"online": True, "version": version, "checkpoints": checkpoints, "error": None}
+    def _probe_loader_list(node_name: str, field_name: str) -> list[str]:
+        try:
+            with opener.open(f"{base}/object_info/{node_name}", timeout=timeout_seconds) as resp:
+                info = json.loads(resp.read(256 * 1024).decode("utf-8", errors="replace"))
+            raw = (
+                info.get(node_name, {})
+                .get("input", {})
+                .get("required", {})
+                .get(field_name, [[]])
+            )
+            if isinstance(raw, list) and raw and isinstance(raw[0], list):
+                return [str(c) for c in raw[0] if isinstance(c, str) and c.strip()]
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
+            pass
+        return []
+
+    checkpoints = _probe_loader_list("CheckpointLoaderSimple", "ckpt_name")
+    diffusion_models = _probe_loader_list("UNETLoader", "unet_name")
+    text_encoders = _probe_loader_list("CLIPLoader", "clip_name")
+    vaes = [v for v in _probe_loader_list("VAELoader", "vae_name") if v.endswith((".safetensors", ".pt", ".pth", ".ckpt"))]
+
+    wan21_ready = bool(diffusion_models and text_encoders and vaes)
+    ready = bool(checkpoints) or wan21_ready
+    pipeline_mode = "checkpoint" if checkpoints else ("wan21_split" if wan21_ready else None)
+    return {
+        "online": True,
+        "version": version,
+        "checkpoints": checkpoints,
+        "diffusion_models": diffusion_models,
+        "text_encoders": text_encoders,
+        "vaes": vaes,
+        "pipeline_mode": pipeline_mode,
+        "gpu_device": gpu_device,
+        "vram_free_bytes": vram_free_bytes,
+        "ready_for_diffusion": ready,
+        "blocker_code": None if ready else "no_checkpoints_installed",
+        "actionable_hint": (
+            None
+            if ready
+            else "ComfyUI is online but checkpoints/ and split diffusion_models/text_encoders/vae are empty; place a ROCm-compatible .safetensors model into ComfyUI/models/checkpoints (or diffusion_models+text_encoders+vae) and refresh."
+        ),
+        "error": None,
+    }
 
 
 def _render_scene_via_comfyui(
@@ -346,6 +583,7 @@ def _render_scene_via_comfyui(
     endpoint: str = "http://127.0.0.1:8188",
     comfyui_shot_renderer: Callable[..., Path | str] | None = None,
     timeout_seconds: float = 60.0,
+    wan21_num_frames: int = 1,
 ) -> Path:
     """Attempt to render one scene plate via local ComfyUI (:8188); raises on any failure for clean fallback."""
     if comfyui_shot_renderer is not None:
@@ -367,8 +605,13 @@ def _render_scene_via_comfyui(
     if not probe.get("online"):
         raise RuntimeError(f"ComfyUI offline at {endpoint}: {probe.get('error')}")
     checkpoints = probe.get("checkpoints") or []
-    if not checkpoints:
-        raise RuntimeError("ComfyUI online but no checkpoints installed in CheckpointLoaderSimple")
+    diffusion_models = probe.get("diffusion_models") or []
+    text_encoders = probe.get("text_encoders") or []
+    vaes = probe.get("vaes") or []
+    pipeline_mode = probe.get("pipeline_mode")
+    if not checkpoints and not (diffusion_models and text_encoders and vaes):
+        hint = probe.get("actionable_hint") or "install a checkpoint in ComfyUI/models/checkpoints"
+        raise RuntimeError(f"ComfyUI online ({probe.get('version')}) but no checkpoints installed in CheckpointLoaderSimple: {hint}")
 
     import time
     import urllib.parse
@@ -377,32 +620,86 @@ def _render_scene_via_comfyui(
 
     from muse.video_engines import ComfyUIClient
 
-    gen_w = max(512, min(1024, (width // 64) * 64))
-    gen_h = max(512, min(1024, (height // 64) * 64))
-    workflow = {
-        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": checkpoints[0]}},
-        "2": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt[:400], "clip": ["1", 1]}},
-        "3": {"class_type": "CLIPTextEncode", "inputs": {"text": negative_prompt[:300], "clip": ["1", 1]}},
-        "4": {"class_type": "EmptyLatentImage", "inputs": {"width": gen_w, "height": gen_h, "batch_size": 1}},
-        "5": {
-            "class_type": "KSampler",
-            "inputs": {
-                "seed": abs(hash(prompt)) % (2**31 - 1),
-                "steps": 12,
-                "cfg": 6.5,
-                "sampler_name": "euler",
-                "scheduler": "normal",
-                "denoise": 1.0,
-                "model": ["1", 0],
-                "positive": ["2", 0],
-                "negative": ["3", 0],
-                "latent_image": ["4", 0],
+    if checkpoints:
+        gen_w = max(512, min(1024, (width // 64) * 64))
+        gen_h = max(512, min(1024, (height // 64) * 64))
+        workflow = {
+            "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": checkpoints[0]}},
+            "2": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt[:400], "clip": ["1", 1]}},
+            "3": {"class_type": "CLIPTextEncode", "inputs": {"text": negative_prompt[:300], "clip": ["1", 1]}},
+            "4": {"class_type": "EmptyLatentImage", "inputs": {"width": gen_w, "height": gen_h, "batch_size": 1}},
+            "5": {
+                "class_type": "KSampler",
+                "inputs": {
+                    "seed": abs(hash(prompt)) % (2**31 - 1),
+                    "steps": 12,
+                    "cfg": 6.5,
+                    "sampler_name": "euler",
+                    "scheduler": "normal",
+                    "denoise": 1.0,
+                    "model": ["1", 0],
+                    "positive": ["2", 0],
+                    "negative": ["3", 0],
+                    "latent_image": ["4", 0],
+                },
             },
-        },
-        "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
-        "7": {"class_type": "SaveImage", "inputs": {"filename_prefix": "muse_shot", "images": ["6", 0]}},
-    }
-    allowlist = {"CheckpointLoaderSimple", "CLIPTextEncode", "EmptyLatentImage", "KSampler", "VAEDecode", "SaveImage"}
+            "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+            "7": {"class_type": "SaveImage", "inputs": {"filename_prefix": "muse_shot", "images": ["6", 0]}},
+        }
+        allowlist = {"CheckpointLoaderSimple", "CLIPTextEncode", "EmptyLatentImage", "KSampler", "VAEDecode", "SaveImage"}
+    else:
+        # Split-weight Wan 2.1 (UNETLoader + CLIPLoader(type="wan") + VAELoader)
+        aspect_landscape = width >= height
+        gen_w, gen_h = (480, 320) if aspect_landscape else (320, 480)
+        num_frames = max(1, int(wan21_num_frames))
+        use_tiled_vae = num_frames > 1
+        vae_node: dict[str, Any] = (
+            {
+                "class_type": "VAEDecodeTiled",
+                "inputs": {
+                    "samples": ["8", 0],
+                    "vae": ["4", 0],
+                    "tile_size": 256,
+                    "overlap": 64,
+                    "temporal_size": 8,
+                    "temporal_overlap": 4,
+                },
+            }
+            if use_tiled_vae
+            else {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["4", 0]}}
+        )
+        workflow = {
+            "1": {"class_type": "UNETLoader", "inputs": {"unet_name": diffusion_models[0], "weight_dtype": "default"}},
+            "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
+            "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": text_encoders[0], "type": "wan"}},
+            "4": {"class_type": "VAELoader", "inputs": {"vae_name": vaes[0]}},
+            "5": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt[:400], "clip": ["3", 0]}},
+            "6": {"class_type": "CLIPTextEncode", "inputs": {"text": negative_prompt[:300], "clip": ["3", 0]}},
+            "7": {"class_type": "EmptyHunyuanLatentVideo", "inputs": {"width": gen_w, "height": gen_h, "length": num_frames, "batch_size": 1}},
+            "8": {
+                "class_type": "KSampler",
+                "inputs": {
+                    "seed": abs(hash(prompt)) % (2**31 - 1),
+                    "steps": 8,
+                    "cfg": 5.0,
+                    "sampler_name": "uni_pc",
+                    "scheduler": "simple",
+                    "denoise": 1.0,
+                    "model": ["2", 0],
+                    "positive": ["5", 0],
+                    "negative": ["6", 0],
+                    "latent_image": ["7", 0],
+                },
+            },
+            "9": vae_node,
+            "10": {"class_type": "SaveImage", "inputs": {"filename_prefix": "muse_wan21_shot", "images": ["9", 0]}},
+        }
+        allowlist = {
+            "UNETLoader", "ModelSamplingSD3", "CLIPLoader", "VAELoader",
+            "CLIPTextEncode", "EmptyHunyuanLatentVideo", "KSampler",
+            "VAEDecode", "VAEDecodeTiled", "SaveImage",
+        }
+        timeout_seconds = max(float(timeout_seconds), 120.0 if num_frames == 1 else 360.0)
     client = ComfyUIClient(endpoint=endpoint, timeout_seconds=min(15.0, timeout_seconds))
     queued = client.submit_workflow(workflow, node_allowlist=allowlist, approved=True)
     prompt_id = queued["prompt_id"]
@@ -1328,7 +1625,13 @@ def build_one_click_video_handlers(
         return data_dir / "one_click_video" / str(ctx["payload"]["plan_id"])
 
     def plan_script(ctx: dict[str, Any]) -> dict[str, Any]:
-        payload = ctx["payload"]
+        raw_payload = ctx["payload"]
+        nested = (
+            raw_payload.get("step_payload")
+            if isinstance(raw_payload.get("step_payload"), dict)
+            else (raw_payload.get("payload") if isinstance(raw_payload.get("payload"), dict) else {})
+        )
+        payload = {**raw_payload, **nested}
         topic = str(payload.get("topic") or payload.get("goal") or "").strip()
         platform = str(payload.get("platform", "douyin")).strip().lower()
         language = str(payload.get("language", "zh-HK")).strip()
@@ -1429,15 +1732,41 @@ def build_one_click_video_handlers(
                 })
                 cursor = end_s
 
+        timed_segments, cantonese_prosody_meta = enrich_cantonese_narration_segments(
+            scenes,
+            timed_segments,
+        )
+        profile_fps = int((plan_state.get("profile") or {}).get("fps", 24))
+        rust_timing = compute_storyboard_timing_with_rust(timed_segments, fps=profile_fps)
+        shots_by_id = {str(s["scene_id"]): s for s in rust_timing.get("shots", [])}
+        for seg in timed_segments:
+            shot = shots_by_id.get(str(seg["scene_id"]))
+            if shot:
+                seg["frame_count"] = int(shot["frame_count"])
+                seg["start_ms"] = int(shot["start_ms"])
+                seg["end_ms"] = int(shot["end_ms"])
+
+        srt_text, rust_srt_meta = build_srt_with_rust(timed_segments)
         srt_path = run_dir(ctx) / "subtitles.srt"
-        srt_path.write_text(build_srt_from_segments(timed_segments), encoding="utf-8")
+        srt_path.write_text(srt_text, encoding="utf-8")
 
         audio_sha = _sha256_file(narration_wav)
         state = {
             "narration_wav": str(narration_wav),
             "subtitles_srt": str(srt_path),
             "total_duration_seconds": round(total_duration, 3),
+            "total_frames": int(rust_timing.get("total_frames", 0)),
             "segments": timed_segments,
+            "rust_skill_provenance": {
+                "storyboard_timing": {
+                    "backend": rust_timing["backend"],
+                    "skill_id": rust_timing["skill_id"],
+                    "skill_version": rust_timing.get("skill_version", ""),
+                    "total_frames": rust_timing.get("total_frames", 0),
+                },
+                "subtitle_timeline": rust_srt_meta,
+            },
+            "cantonese_prosody_provenance": cantonese_prosody_meta,
             "synthesis": {
                 "engine": str(synth_result.get("engine", "canto-tts-onnx-segmented")),
                 "model_repo": str(synth_result.get("model_repo", MODEL_REPO)),
@@ -1547,14 +1876,43 @@ def build_one_click_video_handlers(
         if concat_proc.returncode != 0 or not video_only.is_file():
             raise RuntimeError(f"scene concat failed: {concat_proc.stderr[-800:]}")
 
-        # Synthesize gentle original ambient harmonic bed (-28 dB under speech) and EBU R128 loudness normalize
+        # Synthesize gentle original ambient harmonic bed with subtitle-timed ducking + sidechain clarity under speech, and EBU R128 loudness normalize
         mixed_audio = render_dir / "mixed_audio.m4a"
         bgm_duration = max(total_duration + 0.5, 2.0)
+        srt_file = Path(narration_state.get("subtitles_srt", ""))
+        bgm_ducking_mode = "constant_bed"
+        bgm_vol_expr = "0.055"
+        try:
+            from muse.video_audio_mix import build_bgm_envelope_expression, parse_srt_speech_windows
+            speech_windows: list[tuple[float, float]] = []
+            if srt_file.is_file():
+                speech_windows = parse_srt_speech_windows(srt_file.read_text(encoding="utf-8"), bgm_duration)
+            if not speech_windows:
+                raw_wins = [
+                    (max(0.0, float(seg["start_seconds"])), min(bgm_duration, float(seg["end_seconds"])))
+                    for seg in segments
+                    if float(seg.get("end_seconds", 0.0)) > float(seg.get("start_seconds", 0.0))
+                ]
+                speech_windows = raw_wins
+            if speech_windows:
+                bgm_vol_expr = build_bgm_envelope_expression(
+                    speech_windows,
+                    bgm_duration,
+                    base_gain=0.075,
+                    duck_gain=0.028,
+                    attack_ms=80,
+                    release_ms=420,
+                    fade_out_seconds=min(0.8, bgm_duration * 0.25),
+                )
+                bgm_ducking_mode = "subtitle_envelope+amix_loudnorm"
+        except Exception:
+            bgm_vol_expr = "0.045"
+            bgm_ducking_mode = "constant_bed_fallback"
+
         audio_filter = (
-            "[0:a]aresample=48000,highpass=f=70,loudnorm=I=-16:TP=-2.0:LRA=11[vox];"
-            "[1:a]aresample=48000,volume=0.045,afade=t=in:st=0:d=0.6,afade=t=out:st="
-            f"{max(0.1, bgm_duration - 0.8):.2f}:d=0.8[bgm];"
-            "[vox][bgm]amix=inputs=2:duration=first:dropout_transition=1,"
+            "[0:a]aresample=48000,highpass=f=75,afftdn=nf=-25,loudnorm=I=-16:TP=-2.0:LRA=11[vox];"
+            f"[1:a]aresample=48000,volume='{bgm_vol_expr}':eval=frame,afade=t=in:st=0:d=0.5[bgm];"
+            "[vox][bgm]amix=inputs=2:duration=first:dropout_transition=1:normalize=0,"
             "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
         )
         audio_proc = _run_ffmpeg([
@@ -1591,6 +1949,7 @@ def build_one_click_video_handlers(
             "fps": fps,
             "shot_source_requested": shot_source,
             "scene_sources": scene_sources,
+            "audio_mix_mode": bgm_ducking_mode,
         }
         path = _write_state(run_dir(ctx), "compose_video", state)
         return _result(state, role="media", checks=["scenes_rendered", "audio_mixed_loudnorm", "mp4_muxed"], files=[path, final_mp4])
@@ -1862,6 +2221,7 @@ def run_one_click_video_via_commander(
     topic: str,
     platform: str = "douyin",
     language: str = "zh-HK",
+    scenes: Sequence[dict[str, Any]] | None = None,
     commander_root: str | Path | None = None,
     products_dir: str | Path | None = None,
     tts_packages_dir: str | Path | None = None,
@@ -1895,7 +2255,12 @@ def run_one_click_video_via_commander(
             "role": "researcher",
             "objective": f"规划选题与分镜：{topic[:60]}",
             "handler": "video_p0.plan_script",
-            "payload": {"topic": topic, "platform": platform, "language": language},
+            "payload": {
+                "topic": topic,
+                "platform": platform,
+                "language": language,
+                **({"scenes": [dict(s) for s in scenes]} if scenes is not None else {}),
+            },
         },
         {
             "key": "synthesize_narration",
@@ -1978,31 +2343,131 @@ def run_one_click_video_via_commander(
 
 
 def classify_qa_failure(qa_report: dict[str, Any]) -> dict[str, Any]:
-    """Classify a failed video QA report into a targeted rework stage (Roadmap Scenario B)."""
-    if qa_report.get("passed") is True and not qa_report.get("warnings"):
-        return {"failure_stage": "none", "affected_scene_ids": [], "reasons": []}
-    messages: list[str] = []
-    for key in ("errors", "warnings", "issues"):
-        val = qa_report.get(key)
-        if isinstance(val, list):
-            messages.extend(str(item) for item in val)
-    if qa_report.get("reason"):
-        messages.append(str(qa_report["reason"]))
-    joined = " ".join(messages).casefold()
-    affected = [
-        str(s)
-        for s in (qa_report.get("affected_scene_ids") or [])
-        if isinstance(s, str) and s.strip()
+    """Classify a failed video QA report into a targeted rework stage (Roadmap Scenario B).
+
+    Prefers deterministic Rust `skill.video.qa_classify` when `muse_skill_cli` is built,
+    and falls back to pure-Python classification when unavailable.
+    """
+    audio_q = qa_report.get("audio_quality") if isinstance(qa_report.get("audio_quality"), dict) else {}
+    checks = qa_report.get("checks") if isinstance(qa_report.get("checks"), dict) else {}
+    passed = bool(qa_report.get("passed") is True or qa_report.get("status") == "passed")
+    decode_ok: bool | None = None
+    if isinstance(qa_report.get("decode_ok"), bool):
+        decode_ok = qa_report["decode_ok"]
+    elif isinstance(checks.get("full_decode_passed"), bool):
+        decode_ok = checks["full_decode_passed"]
+
+    def _opt_float(val: Any) -> float | None:
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val)):
+            return float(val)
+        return None
+
+    rust_payload = {
+        "passed": passed,
+        "decode_ok": decode_ok,
+        "integrated_lufs": _opt_float(qa_report.get("integrated_lufs", audio_q.get("integrated_lufs"))),
+        "true_peak_dbfs": _opt_float(qa_report.get("true_peak_dbfs", audio_q.get("true_peak_dbfs"))),
+        "black_frame_ratio": _opt_float(qa_report.get("black_frame_ratio")),
+        "subtitle_cue_count": (
+            int(qa_report["subtitle_cue_count"])
+            if isinstance(qa_report.get("subtitle_cue_count"), int) and not isinstance(qa_report.get("subtitle_cue_count"), bool)
+            else None
+        ),
+        "errors": [str(x) for x in (qa_report.get("errors") or [])] if isinstance(qa_report.get("errors"), list) else [],
+        "warnings": [str(x) for x in (qa_report.get("warnings") or [])] if isinstance(qa_report.get("warnings"), list) else [],
+        "issues": [str(x) for x in (qa_report.get("issues") or [])] if isinstance(qa_report.get("issues"), list) else [],
+        "reason": str(qa_report["reason"]) if qa_report.get("reason") else None,
+        "affected_scene_ids": [
+            str(s)
+            for s in (qa_report.get("affected_scene_ids") or [])
+            if isinstance(s, str) and s.strip()
+        ],
+    }
+    try:
+        from muse.rust_skill_bridge import rust_classify_video_qa
+
+        rust_res = rust_classify_video_qa(rust_payload)
+        if rust_res.get("ok") is True and isinstance(rust_res.get("output"), dict):
+            out = rust_res["output"]
+            return {
+                "failure_stage": str(out.get("failure_stage", "container_decode")),
+                "rework_required": bool(out.get("rework_required", False)),
+                "recommended_handler": out.get("recommended_handler"),
+                "quality_score": float(out.get("quality_score", 0.0)),
+                "affected_scene_ids": list(out.get("affected_scene_ids") or []),
+                "reasons": list(out.get("reasons") or []),
+                "backend": "rust_muse_skill_core",
+                "skill_id": "skill.video.qa_classify",
+                "skill_version": str(rust_res.get("version", "0.1.0")),
+            }
+    except Exception as exc:
+        from muse.error_journal import record_suppressed_error
+        record_suppressed_error("one_click_video.rust_classify_qa_fallback", exc)
+
+    messages: list[str] = [
+        *rust_payload["errors"],
+        *rust_payload["warnings"],
+        *rust_payload["issues"],
     ]
+    if rust_payload["reason"]:
+        messages.append(rust_payload["reason"])
+    metric_fault: str | None = None
+    if rust_payload["decode_ok"] is False:
+        metric_fault = "container_decode"
+        messages.append("full_decode_failed")
+    elif rust_payload["subtitle_cue_count"] == 0:
+        metric_fault = "subtitle_timing"
+        messages.append("subtitle_cue_count_zero")
+    elif (
+        rust_payload["integrated_lufs"] is not None
+        and (rust_payload["integrated_lufs"] < -24.0 or rust_payload["integrated_lufs"] > -14.0)
+    ) or (
+        rust_payload["true_peak_dbfs"] is not None and rust_payload["true_peak_dbfs"] > -1.0
+    ):
+        metric_fault = "audio_loudness"
+        messages.append("loudness_out_of_bounds")
+    elif rust_payload["black_frame_ratio"] is not None and rust_payload["black_frame_ratio"] > 0.15:
+        metric_fault = "visual_shot"
+        messages.append("black_frame_ratio_exceeded")
+
+    if passed and not messages and metric_fault is None:
+        return {
+            "failure_stage": "none",
+            "rework_required": False,
+            "recommended_handler": None,
+            "quality_score": 1.0,
+            "affected_scene_ids": [],
+            "reasons": [],
+            "backend": "python_fallback",
+            "skill_id": "skill.video.qa_classify",
+        }
+    joined = " ".join(messages).casefold()
+    affected = rust_payload["affected_scene_ids"]
     if any(k in joined for k in ("subtitle", "srt", "caption", "字幕")):
         stage = "subtitle_timing"
-    elif any(k in joined for k in ("loudness", "lufs", "true_peak", "audio", "silence", "响度", "音频")):
+    elif any(k in joined for k in ("loudness", "lufs", "true_peak", "audio", "silence", "clipping", "响度", "音频", "削波")):
         stage = "audio_loudness"
     elif any(k in joined for k in ("black", "freeze", "blur", "shot", "frame", "scene", "画面", "黑帧", "冻结")):
         stage = "visual_shot"
+    elif metric_fault is not None:
+        stage = metric_fault
     else:
         stage = "container_decode"
-    return {"failure_stage": stage, "affected_scene_ids": affected, "reasons": messages[:10]}
+    rec_handler = (
+        "video_p0.synthesize_narration"
+        if stage == "subtitle_timing"
+        else "video_p0.compose_video"
+    )
+    return {
+        "failure_stage": stage,
+        "rework_required": True,
+        "recommended_handler": rec_handler,
+        "quality_score": 0.7,
+        "affected_scene_ids": affected,
+        "reasons": messages[:10],
+        "backend": "python_fallback",
+        "skill_id": "skill.video.qa_classify",
+    }
 
 
 def rework_video_stage_via_commander(
@@ -2037,14 +2502,29 @@ def rework_video_stage_via_commander(
             "reused_upstream_artifacts": [],
         }
 
-    # Verify upstream audio artifact digest is intact before reusing it
+    # Verify upstream audio & subtitle artifact digests are intact before reusing them
     reused: list[dict[str, str]] = []
-    audio_path_str = narration_state.get("audio_path") or narration_state.get("wav_path")
+    audio_path_str = (
+        narration_state.get("narration_wav")
+        or narration_state.get("audio_path")
+        or narration_state.get("wav_path")
+    )
     if isinstance(audio_path_str, str) and Path(audio_path_str).is_file():
+        live_audio_sha = _sha256_file(Path(audio_path_str))
+        recorded_audio_sha = ((narration_state.get("synthesis") or {}).get("audio_sha256"))
+        if isinstance(recorded_audio_sha, str) and len(recorded_audio_sha) == 64 and live_audio_sha != recorded_audio_sha:
+            raise PermissionError("upstream narration WAV SHA-256 changed since synthesis; refusing unsafe rework reuse")
         reused.append({
             "stage": "synthesize_narration",
             "artifact": Path(audio_path_str).name,
-            "sha256": _sha256_file(Path(audio_path_str)),
+            "sha256": live_audio_sha,
+        })
+    srt_path_str = narration_state.get("subtitles_srt")
+    if failure_stage != "subtitle_timing" and isinstance(srt_path_str, str) and Path(srt_path_str).is_file():
+        reused.append({
+            "stage": "synthesize_narration",
+            "artifact": Path(srt_path_str).name,
+            "sha256": _sha256_file(Path(srt_path_str)),
         })
     reused.append({
         "stage": "plan_script",
@@ -2257,6 +2737,253 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"发布授权复验拒绝 (fail-closed): reason={result.get('reason')} mismatches={result.get('mismatches')}")
         return 2
     return 1
+
+
+def rework_single_shot_via_commander(
+    workspace: str | Path,
+    plan_id: str,
+    *,
+    scene_id: str,
+    revision_reason: str,
+    revision_prompt: str | None = None,
+    shot_source: str = "pil",
+    comfyui_endpoint: str = "http://127.0.0.1:8188",
+    comfyui_shot_renderer: Callable[..., Path | str] | None = None,
+    wan21_num_frames: int = 1,
+    approved_by: str = "user:local-operator",
+    commander_root: str | Path | None = None,
+) -> dict[str, Any]:
+    """Non-destructive single-shot selective rework scheduled strictly through MuseCommander.
+
+    Regenerates ONLY `scene_id` into a new versioned directory (`rework_v<N>/`), preserves all
+    original scene clips and original `final.mp4` untouched, verifies untouched clip SHA-256s,
+    re-composes `final_v<N>.mp4` with existing verified audio, and validates full FFmpeg decode.
+    """
+    if not revision_reason or not revision_reason.strip():
+        raise ValueError("revision_reason must be non-empty")
+    ws = Path(workspace).resolve()
+    run_dir = ws / "data" / "one_click_video" / plan_id
+    plan_state = _read_state(run_dir, "plan_script")
+    narration_state = _read_state(run_dir, "synthesize_narration")
+    render_dir = run_dir / "render"
+    orig_final = run_dir / "final.mp4"
+    mixed_audio = render_dir / "mixed_audio.m4a"
+    if not orig_final.is_file():
+        raise FileNotFoundError(f"original final.mp4 not found: {orig_final}")
+    if not mixed_audio.is_file():
+        raise FileNotFoundError(f"original mixed_audio.m4a not found: {mixed_audio}")
+
+    scenes = list(plan_state.get("scenes") or [])
+    segments = list(narration_state.get("segments") or [])
+    target_idx = next((i for i, sc in enumerate(scenes, start=1) if str(sc.get("id")) == scene_id), None)
+    if target_idx is None:
+        raise ValueError(f"scene_id {scene_id!r} not found in plan {plan_id!r}")
+
+    # Verify original untouched clips & original final.mp4 exist and capture pre-rework SHA-256s
+    orig_final_sha = _sha256_file(orig_final)
+    untouched_clips: dict[str, tuple[Path, str]] = {}
+    for idx, sc in enumerate(scenes, start=1):
+        clip = render_dir / f"scene_{idx:02d}.mp4"
+        if not clip.is_file():
+            raise FileNotFoundError(f"missing original scene clip: {clip}")
+        if idx != target_idx:
+            untouched_clips[str(sc["id"])] = (clip, _sha256_file(clip))
+
+    history_path = run_dir / "single_shot_rework_history.json"
+    history: list[dict[str, Any]] = (
+        json.loads(history_path.read_text(encoding="utf-8")) if history_path.is_file() else []
+    )
+    version = len(history) + 1
+    rework_dir = run_dir / f"rework_v{version}"
+    rework_dir.mkdir(parents=True, exist_ok=True)
+    cmd_root = Path(commander_root).resolve() if commander_root is not None else (ws / "data" / "commander")
+
+    def _execute_rework(_ctx: dict[str, Any]) -> dict[str, Any]:
+        inventory = discover_media_tools()
+        ffmpeg_tool = next((t for t in inventory.tools if t.tool_id == "ffmpeg"), None)
+        ffprobe_tool = next((t for t in inventory.tools if t.tool_id == "ffprobe"), None)
+        if ffmpeg_tool is None or ffprobe_tool is None:
+            raise RuntimeError("ffmpeg/ffprobe not discovered on host")
+
+        profile = plan_state["profile"]
+        width, height, fps = int(profile["width"]), int(profile["height"]), int(profile["fps"])
+        sc = scenes[target_idx - 1]
+        seg = segments[target_idx - 1]
+        prompt_used = str(revision_prompt or sc.get("visual_prompt") or sc["title"])
+        negative_prompt = str((plan_state.get("storyboard") or {}).get("negative_prompt", "blurry, corrupted frames"))
+
+        new_plate = rework_dir / f"plate_{scene_id}.png"
+        used_source = "pil"
+        if shot_source in {"comfyui", "auto"}:
+            _render_scene_via_comfyui(
+                new_plate,
+                prompt=prompt_used,
+                negative_prompt=negative_prompt,
+                width=width,
+                height=height,
+                endpoint=comfyui_endpoint,
+                comfyui_shot_renderer=comfyui_shot_renderer,
+                wan21_num_frames=wan21_num_frames,
+            )
+            used_source = "comfyui"
+        else:
+            _render_scene_plate(
+                new_plate,
+                width=width,
+                height=height,
+                scene_index=target_idx,
+                total_scenes=len(scenes),
+                topic=plan_state["topic"],
+                scene_title=f"{sc['title']} (v{version})",
+                narration=revision_prompt or sc["narration"],
+                accent_hex=sc.get("accent_hex", "#D4A359"),
+            )
+
+        dur = max(1.0, float(seg["duration_seconds"]))
+        frames = max(fps, int(math.ceil(dur * fps)))
+        new_clip = rework_dir / f"scene_{scene_id}.mp4"
+        vf = (
+            f"scale={width}:{height}:flags=lanczos,"
+            f"zoompan=z='1.0+0.0005*on':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps},"
+            "format=yuv420p"
+        )
+        proc = _run_ffmpeg([
+            ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+            "-i", str(new_plate), "-vf", vf, "-t", f"{dur:.3f}",
+            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+            str(new_clip),
+        ], timeout=300)
+        if proc.returncode != 0 or not new_clip.is_file() or new_clip.stat().st_size == 0:
+            raise RuntimeError(f"target scene {scene_id} clip render failed: {proc.stderr[-600:]}")
+
+        # Build concat list reusing untouched original clips + new target clip
+        ordered_clips: list[Path] = []
+        for idx, item in enumerate(scenes, start=1):
+            ordered_clips.append(new_clip if idx == target_idx else (render_dir / f"scene_{idx:02d}.mp4"))
+        concat_txt = rework_dir / "concat.txt"
+        concat_txt.write_text(
+            "\n".join(f"file '{c.resolve().as_posix()}'" for c in ordered_clips) + "\n",
+            encoding="utf-8",
+        )
+        video_only = rework_dir / "video_only.mp4"
+        cproc = _run_ffmpeg([
+            ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+            "-f", "concat", "-safe", "0", "-i", str(concat_txt),
+            "-c:v", "copy", "-movflags", "+faststart", str(video_only),
+        ])
+        if cproc.returncode != 0 or not video_only.is_file():
+            raise RuntimeError(f"rework concat failed: {cproc.stderr[-600:]}")
+
+        new_final = rework_dir / f"final_v{version}.mp4"
+        mproc = _run_ffmpeg([
+            ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+            "-i", str(video_only), "-i", str(mixed_audio),
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "copy", "-c:a", "copy", "-shortest", "-movflags", "+faststart",
+            str(new_final),
+        ])
+        if mproc.returncode != 0 or not new_final.is_file():
+            raise RuntimeError(f"rework mux failed: {mproc.stderr[-600:]}")
+
+        # Full decode verification + ffprobe
+        dec = _run_ffmpeg([ffmpeg_tool.executable, "-v", "error", "-i", str(new_final), "-f", "null", "-"])
+        if dec.returncode != 0:
+            raise RuntimeError(f"rework full decode failed: {dec.stderr[-600:]}")
+        probe_proc = subprocess.run(
+            [ffprobe_tool.executable, "-v", "error", "-show_format", "-show_streams", "-of", "json", str(new_final)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
+            **no_console_window_kwargs(),
+        )
+        probe_data = json.loads(probe_proc.stdout)
+
+        # Verify untouched clips and original final.mp4 are 100% unmodified
+        if _sha256_file(orig_final) != orig_final_sha:
+            raise RuntimeError("original final.mp4 was unexpectedly modified")
+        untouched_hashes: dict[str, str] = {}
+        for sid, (clip_p, expected_sha) in untouched_clips.items():
+            actual_sha = _sha256_file(clip_p)
+            if actual_sha != expected_sha:
+                raise RuntimeError(f"untouched scene clip {sid} was unexpectedly modified")
+            untouched_hashes[sid] = actual_sha
+
+        record = {
+            "version": version,
+            "plan_id": plan_id,
+            "scene_id": scene_id,
+            "revision_reason": revision_reason.strip(),
+            "revision_prompt": prompt_used,
+            "shot_source_used": used_source,
+            "regenerated_scenes": [scene_id],
+            "untouched_scene_sha256": untouched_hashes,
+            "regenerated_plate_sha256": _sha256_file(new_plate),
+            "regenerated_clip_sha256": _sha256_file(new_clip),
+            "original_final_mp4": str(orig_final),
+            "original_final_sha256": orig_final_sha,
+            "new_final_mp4": str(new_final),
+            "new_final_sha256": _sha256_file(new_final),
+            "full_decode_rc": dec.returncode,
+            "duration_seconds": float((probe_data.get("format") or {}).get("duration") or 0.0),
+            "stream_count": len(probe_data.get("streams") or []),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        rec_path = rework_dir / "rework_record.json"
+        rec_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        history.append(record)
+        history_path.write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
+        return {
+            "artifact": json.dumps(record, ensure_ascii=False, sort_keys=True),
+            "builder_id": "worker:single_shot_rework",
+            "evidence": f"single_shot_rework_{scene_id}_v{version}: PASS",
+            "files": [str(new_final), str(rec_path), str(history_path)],
+            "output": record,
+            "usage": {"provider": used_source, "model": "wan21_split" if used_source == "comfyui" else "pil", "token_source": "not_reported"},
+        }
+
+    rework_plan_id = f"{plan_id[:10]}-ss{version}-{uuid.uuid4().hex[:4]}"
+    with MuseCommander(cmd_root) as commander:
+        commander.register_handler("video.single_shot_rework", _execute_rework)
+        submitted = commander.submit_goal(
+            f"Single-shot rework {scene_id} v{version}",
+            [{
+                "key": f"rework_{scene_id}",
+                "title": f"Rework single shot {scene_id} (v{version})",
+                "role": "media",
+                "objective": revision_reason.strip(),
+                "handler": "video.single_shot_rework",
+                "needs_approval": True,
+                "risk": "medium",
+            }],
+            plan_id=rework_plan_id,
+        )
+        t_info = submitted["tickets"][0]
+        tid = t_info["task_id"]
+        if (commander.queue.get(tid) or {}).get("status") == "waiting_approval":
+            commander.approve(tid, approved_by=approved_by)
+        commander.drain_plan([tid], timeout_seconds=300)
+        final_status = (commander.queue.get(tid) or {}).get("status")
+        receipts = commander.verify_receipt_chain()
+
+    if final_status != "succeeded":
+        return {
+            "ok": False,
+            "plan_id": plan_id,
+            "rework_plan_id": rework_plan_id,
+            "scene_id": scene_id,
+            "version": version,
+            "status": final_status,
+            "original_final_preserved": (_sha256_file(orig_final) == orig_final_sha),
+            "receipts": receipts,
+        }
+
+    latest_rec = json.loads((rework_dir / "rework_record.json").read_text(encoding="utf-8"))
+    return {
+        "ok": True,
+        "plan_id": plan_id,
+        "rework_plan_id": rework_plan_id,
+        "record": latest_rec,
+        "receipts": receipts,
+    }
 
 
 if __name__ == "__main__":

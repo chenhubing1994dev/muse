@@ -9,6 +9,7 @@
 pub mod error;
 pub mod planner;
 pub mod project_context;
+pub mod qa_classifier;
 pub mod registry;
 pub mod scheduler;
 pub mod skill;
@@ -20,6 +21,10 @@ pub use planner::{validate_plan, Plan, PlanError, PlanStep, RiskTier};
 pub use project_context::{
     InspirationRecord, ProjectContext, ProjectRecord, ProvenanceRecord, QaReportRecord,
     ResearchNoteRecord, DEFAULT_METAPHYSICS_TAG,
+};
+pub use qa_classifier::{
+    classify_and_record_qa_report, VideoQaClassifierSkill, VideoQaClassifyInput,
+    VideoQaClassifyOutput, VIDEO_QA_CLASSIFY_SKILL_ID,
 };
 pub use registry::{
     RegistryHealthReport, RegistryPolicy, SkillHealthEntry, SkillPolicyEntry, SkillRegistry,

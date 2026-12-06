@@ -29,7 +29,10 @@ function draw(dimensions) {
 }
 
 async function refresh() {
-  const data = await call("/omega/consciousness");
+  const [data, mind] = await Promise.all([
+    call("/omega/consciousness"),
+    call("/mind/state").catch(() => null),
+  ]);
   $("cm-phase").textContent = data.phase || "—";
   $("cm-prev").textContent = data.previous_phase ? "（上一相位：" + data.previous_phase + "）" : "";
   draw(data.dimensions || {});
@@ -37,6 +40,21 @@ async function refresh() {
   table($("cm-table"), rows, [["name", "维度"], ["value", "数值"], ["level", "等级"], [(row) => (row.drivers || []).join("；"), "驱动证据"]]);
   table($("cm-timeline"), data.timeline || [], [["id", "#"], ["phase", "相位"], [(row) => new Date(row.created_at * 1000).toLocaleString(), "时间"]]);
   pre($("cm-sources"), (data.telemetry || {}).sources || {});
+  if (mind && $("mind-mood")) {
+    const inner = mind.inner_state || {};
+    $("mind-mood").textContent = inner.mood || inner.status || "—";
+    $("mind-approvals").textContent = String(mind.pending_approvals ?? 0);
+    pre($("mind-gaps"), {
+      affect: inner.affect || {},
+      wiki_research_gaps: mind.wiki_research_gaps || {},
+    });
+    table($("mind-cycles"), mind.recent_cycles || [], [
+      [(row) => String(row.cycle_id || "").slice(0, 10), "周期"],
+      ["source", "来源"],
+      ["status", "状态"],
+      ["started_at", "开始时间"],
+    ]);
+  }
 }
 
 $("cm-refresh").addEventListener("click", () => guarded($("cm-refresh"), refresh));

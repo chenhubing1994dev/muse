@@ -1,6 +1,7 @@
 # ROADMAP — Muse 全量计划盘点（Rust 技能化改造视角）
 
-> 生成：2026-11-30（AWS Quick，续作本仓库既有工程）。
+> 最新同步：2026-12-06（`crates/muse-skill-core` 已落地 `SkillRegistry`、`ProjectContext`、`planner`、`scheduler`、`SubtitleTimelineSkill`、`StoryboardTimingSkill` 与 `muse_skill_cli`，并已正式接入 Python `commander_planner.py`、`commander_api.py` 与 `one_click_video.py` 真实视频生产链路；详见 `reports/MUSE_FULL_SYSTEM_AUDIT.md` 与 `reports/MUSE_TEST_EVIDENCE.md`）。
+> 初始生成：2026-11-30（AWS Quick，续作本仓库既有工程）。
 > 本文件**不取代**既有权威文件，是在它们之上新增的「单份合并索引」，专用于本轮「统一技能体系／Rust 编排引擎」改造：
 > - 续作入口仍是 `QUICK_STATE.md` →「下一步」。
 > - 验收真相仍是 `docs_quick_state/00–05`（AC 矩阵/拓扑/四态矩阵/缺陷总账/波次/自动账本）与 `reports/diag_latest.json`。

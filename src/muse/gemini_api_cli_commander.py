@@ -324,7 +324,9 @@ def build_gemini_api_cli_commander_handler(
                 )
                 try:
                     principle_links = philosophy.distill_principles(experience["id"])
-                except Exception:
+                except Exception as exc:
+                    from muse.error_journal import record_suppressed_error
+                    record_suppressed_error("gemini_api_cli_commander.distill_principles", exc)
                     principle_links = []
             receipt = {
                 "status": "captured",

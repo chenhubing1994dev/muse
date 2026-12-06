@@ -300,7 +300,9 @@ def _probe_gpu_memory_dxgi() -> dict[str, Any] | None:
         finally:
             _vtable_fn(factory.value, 2, wintypes.ULONG)(factory.value)
         return best
-    except Exception:
+    except Exception as exc:
+        from muse.error_journal import record_suppressed_error
+        record_suppressed_error("resource_governor.dxgi_probe", exc)
         return None
 
 

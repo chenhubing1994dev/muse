@@ -193,7 +193,9 @@ def _default_live_fetcher(query: str) -> dict[str, list[dict[str, Any]]]:
     for stance, q in (("supports", query[:180]), ("refutes", f"{query[:160]} criticism limitations")):
         try:
             hits = adapter.search(q, limit=3)
-        except Exception:
+        except Exception as exc:
+            from muse.error_journal import record_suppressed_error
+            record_suppressed_error("workflow_a.live_search", exc, stance=stance)
             hits = []
         for hit in hits[:3]:
             url = str(hit.get("url") or "")
@@ -210,7 +212,9 @@ def _default_live_fetcher(query: str) -> dict[str, list[dict[str, Any]]]:
                         "excerpt": text[:600],
                         "content_sha256": sha,
                     })
-            except Exception:
+            except Exception as exc:
+                from muse.error_journal import record_suppressed_error
+                record_suppressed_error("workflow_a.live_read", exc, url=url[:120])
                 continue
     return out
 
@@ -255,6 +259,96 @@ def build_verified_script_brief_from_wiki(
                 "language": language,
             })
     return scenes
+
+
+def enqueue_next_round_research_from_gaps(
+    workspace: str | Path,
+    *,
+    max_tasks: int = 3,
+    commander_root: str | Path | None = None,
+) -> dict[str, Any]:
+    """Inspect ResearchWiki knowledge gaps, record retrospective experience in PhilosophyStore,
+    and enqueue idempotent approval-gated next-round research tickets via MuseCommander.
+
+    Never auto-approves or executes external network calls without human authorization.
+    """
+    from muse.philosophy import PhilosophyStore
+    from muse.research_wiki import ResearchWiki
+
+    ws = Path(workspace).resolve()
+    data_dir = ws / "data"
+    cmd_root = Path(commander_root).resolve() if commander_root is not None else (data_dir / "commander")
+    wiki_db = data_dir / "research" / "knowledge.sqlite3"
+    if not wiki_db.is_file():
+        return {
+            "ok": True,
+            "gaps": {"counts": {}, "prioritized_next_topics": []},
+            "enqueued_tickets": [],
+            "philosophy_experience_id": None,
+        }
+
+    with ResearchWiki(wiki_db) as wiki:
+        gaps = wiki.detect_knowledge_gaps(limit=50)
+
+    candidates = gaps["prioritized_next_topics"][: max(1, min(int(max_tasks), 10))]
+    enqueued: list[dict[str, Any]] = []
+    if candidates:
+        steps: list[dict[str, Any]] = []
+        digest_seed = "|".join(f"{c['gap_kind']}:{c['target_id']}" for c in candidates)
+        plan_id = "gap-" + hashlib.sha256(digest_seed.encode("utf-8")).hexdigest()[:12]
+        for idx, cand in enumerate(candidates, start=1):
+            steps.append({
+                "key": f"gap_{idx}_{cand['target_id'][:8]}",
+                "title": f"下一轮研究（{cand['gap_kind']}）：{cand['proposed_question'][:72]}",
+                "role": "researcher",
+                "objective": cand["proposed_question"],
+                "handler": "wf_a.research",
+                "risk_override": "medium",
+                "payload": {
+                    "gap_kind": cand["gap_kind"],
+                    "target_id": cand["target_id"],
+                    "epistemic_basis": cand["epistemic_basis"],
+                    "priority": cand["priority"],
+                },
+            })
+        with MuseCommander(cmd_root) as commander:
+            plan = commander.submit_goal(
+                f"ResearchWiki 知识缺口驱动下一轮研究（{len(steps)} 项）",
+                steps,
+                plan_id=plan_id,
+            )
+            for t in plan["tickets"]:
+                row = commander.queue.get(t["task_id"])
+                enqueued.append({
+                    "task_id": t["task_id"],
+                    "key": t["key"],
+                    "status": row["status"] if row else t["status"],
+                    "risk": t["risk"],
+                })
+
+    phil_id: str | None = None
+    with PhilosophyStore(data_dir / "philosophy" / "muse.sqlite3") as phil:
+        exp = phil.capture_experience(
+            "reflection",
+            (
+                f"ResearchWiki 复盘扫描：待补证主张 {gaps['counts']['insufficient_evidence_claims']} 项、"
+                f"争议主张 {gaps['counts']['contested_claims']} 项、"
+                f"缺反证审查 {gaps['counts']['missing_counter_search_claims']} 项、"
+                f"未闭环失败 {gaps['counts']['unaddressed_failures']} 项；"
+                f"已生成 {len(enqueued)} 张待人工审批研究票据。"
+            ),
+            source_ref=f"research_gap_scan:{len(enqueued)}:{gaps['counts']['prioritized_next_topics']}",
+            epistemic_status="experience",
+        )
+        phil.distill_principles(exp["id"])
+        phil_id = exp["id"]
+
+    return {
+        "ok": True,
+        "gaps": gaps,
+        "enqueued_tickets": enqueued,
+        "philosophy_experience_id": phil_id,
+    }
 
 
 def plan_steps(*, live_research: bool = False) -> list[dict[str, Any]]:

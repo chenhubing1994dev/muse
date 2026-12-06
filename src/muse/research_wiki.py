@@ -202,5 +202,192 @@ class ResearchWiki:
                 counts[obj] = int(n)
         return counts
 
+    def refresh_claim_citations(
+        self,
+        claim_id: str,
+        *,
+        reader: Any = None,
+        max_checks: int = 24,
+    ) -> dict[str, int]:
+        """Re-fetch reviewed citation anchors for one claim via `muse.source_freshness` (fail-closed)."""
+        from muse.source_freshness import refresh_dossier_citations
+
+        dossier = self.knowledge.claim_dossier(claim_id)
+        return refresh_dossier_citations(
+            self.knowledge,
+            dossier,
+            reader=reader,
+            max_checks=max_checks,
+        )
+
+    def detect_knowledge_gaps(self, *, limit: int = 50) -> dict[str, Any]:
+        """Identify actionable research gaps across Claims, Sources, Experiments, and Failures.
+
+        Distinguishes epistemic categories strictly:
+        - `insufficient_evidence_claims`: claims with <2 independent supporting domains and 0 refuting domains
+        - `missing_counter_search_claims`: supported claims that have 0 counter-evidence/alternative explanations
+        - `contested_claims`: claims with both independent support and independent refutation needing decisive experiment
+        - `unread_sources`: registered URLs still in `pending_fetch`
+        - `unaddressed_failures`: failure nodes not yet linked to a remedial experiment or decision
+        """
+        cap = max(1, min(int(limit), 200))
+        claims = self.knowledge.list_nodes(node_type="claim", limit=cap * 2)
+        insufficient: list[dict[str, Any]] = []
+        missing_counter: list[dict[str, Any]] = []
+        contested: list[dict[str, Any]] = []
+
+        for claim in claims:
+            cid = _node_id(claim)
+            split = self.evidence_split(claim)
+            verdict = split["verdict"]
+            alt_edges = self.knowledge.list_edges(node_id=cid, edge_type="alternative", limit=10)
+            exp_edges = self.knowledge.list_edges(node_id=cid, edge_type="tested_by", limit=10)
+            summary_row = {
+                "claim_id": cid,
+                "title": str(claim.get("title") or "")[:160],
+                "epistemic_tag": str((claim.get("metadata") or {}).get("epistemic_tag") or "hypothesis"),
+                "verdict": verdict,
+                "supporting_independent": split["supporting_independent"],
+                "refuting_independent": split["refuting_independent"],
+                "has_alternative": len(alt_edges) > 0,
+                "has_experiment": len(exp_edges) > 0,
+            }
+            if verdict == INSUFFICIENT_EVIDENCE and len(insufficient) < cap:
+                insufficient.append(summary_row)
+            elif verdict == "supported" and split["refuting_independent"] == 0 and len(alt_edges) == 0 and len(missing_counter) < cap:
+                missing_counter.append(summary_row)
+            elif verdict == "contested" and len(contested) < cap:
+                contested.append(summary_row)
+
+        unread_rows = self.knowledge.connection.execute(
+            "SELECT id, title, external_ref FROM knowledge_nodes "
+            "WHERE deleted_at IS NULL AND node_type='source' "
+            "AND json_extract(metadata_json, '$.fetch_status') = 'pending_fetch' "
+            "ORDER BY created_at DESC LIMIT ?",
+            (cap,),
+        ).fetchall()
+        unread_sources = [
+            {"source_id": str(r[0]), "title": str(r[1] or "")[:160], "url": str(r[2] or "")[:300]}
+            for r in unread_rows
+        ]
+
+        failure_nodes = self.knowledge.list_nodes(node_type="failure", limit=cap)
+        unaddressed_failures: list[dict[str, Any]] = []
+        for fn in failure_nodes:
+            fid = _node_id(fn)
+            remedial = self.knowledge.list_edges(node_id=fid, edge_type="addresses_gap", limit=5)
+            if not remedial:
+                unaddressed_failures.append({
+                    "failure_id": fid,
+                    "title": str(fn.get("title") or "")[:160],
+                    "lesson": str(fn.get("summary") or "")[:240],
+                })
+
+        # Inspect append-only citation_freshness_checked events to detect stale reviewed citations
+        stale_citations: list[dict[str, Any]] = []
+        try:
+            import json as _json
+
+            ev_rows = self.knowledge.connection.execute(
+                "SELECT ce.id, ce.claim_id, n.title FROM claim_evidence ce "
+                "JOIN knowledge_nodes n ON n.id = ce.claim_id "
+                "WHERE n.deleted_at IS NULL LIMIT ?",
+                (cap * 4,),
+            ).fetchall()
+            seen_citation_ids: set[str] = set()
+            for ev_id, c_id, c_title in ev_rows:
+                fresh_rows = self.knowledge.connection.execute(
+                    "SELECT payload_json, created_at FROM knowledge_events "
+                    "WHERE entity_type='task' AND entity_id=? AND event_type='citation_freshness_checked' "
+                    "ORDER BY sequence DESC LIMIT 50",
+                    (ev_id,),
+                ).fetchall()
+                latest_by_cit: dict[str, tuple[dict[str, Any], str]] = {}
+                for f_row in fresh_rows:
+                    payload = _json.loads(f_row[0])
+                    cit_id = str(payload.get("citation_id") or "")
+                    if cit_id and cit_id not in latest_by_cit:
+                        latest_by_cit[cit_id] = (payload, str(f_row[1]))
+                for cit_id, (payload, rec_at) in latest_by_cit.items():
+                    if payload.get("source_current") is False and cit_id not in seen_citation_ids:
+                        seen_citation_ids.add(cit_id)
+                        stale_citations.append({
+                            "claim_id": str(c_id),
+                            "claim_title": str(c_title or "")[:160],
+                            "evidence_id": str(ev_id),
+                            "citation_id": cit_id,
+                            "outcome": str(payload.get("outcome") or "stale"),
+                            "recorded_at": rec_at,
+                        })
+                        if len(stale_citations) >= cap:
+                            break
+                if len(stale_citations) >= cap:
+                    break
+        except Exception as exc:
+            from muse.error_journal import record_suppressed_error
+            record_suppressed_error("research_wiki.stale_citations", exc)
+            stale_citations = []
+
+        prioritized_topics: list[dict[str, Any]] = []
+        for item in stale_citations[:5]:
+            prioritized_topics.append({
+                "gap_kind": "stale_citation_reverification",
+                "target_id": item["claim_id"],
+                "priority": 85,
+                "proposed_question": f"重新核验已漂移来源引用（{item['outcome']}）：{item['claim_title']}",
+                "epistemic_basis": "observed_source_drift",
+            })
+        for item in contested[:5]:
+            prioritized_topics.append({
+                "gap_kind": "contested_claim_experiment",
+                "target_id": item["claim_id"],
+                "priority": 80,
+                "proposed_question": f"设计可证伪实验裁决争议主张：{item['title']}",
+                "epistemic_basis": "contested_evidence",
+            })
+        for item in unaddressed_failures[:5]:
+            prioritized_topics.append({
+                "gap_kind": "failure_remediation_research",
+                "target_id": item["failure_id"],
+                "priority": 75,
+                "proposed_question": f"针对历史失败复盘研究恢复机制：{item['title']}",
+                "epistemic_basis": "observed_failure",
+            })
+        for item in missing_counter[:5]:
+            prioritized_topics.append({
+                "gap_kind": "counter_evidence_audit",
+                "target_id": item["claim_id"],
+                "priority": 70,
+                "proposed_question": f"补充反面证据与替代解释审查：{item['title']}",
+                "epistemic_basis": "confirmation_bias_guard",
+            })
+        for item in insufficient[:5]:
+            prioritized_topics.append({
+                "gap_kind": "independent_source_collection",
+                "target_id": item["claim_id"],
+                "priority": 60,
+                "proposed_question": f"检索至少两个独立域名来源核验假设：{item['title']}",
+                "epistemic_basis": "insufficient_evidence",
+            })
+
+        return {
+            "counts": {
+                "insufficient_evidence_claims": len(insufficient),
+                "missing_counter_search_claims": len(missing_counter),
+                "contested_claims": len(contested),
+                "unread_sources": len(unread_sources),
+                "unaddressed_failures": len(unaddressed_failures),
+                "stale_citations": len(stale_citations),
+                "prioritized_next_topics": len(prioritized_topics),
+            },
+            "insufficient_evidence_claims": insufficient,
+            "missing_counter_search_claims": missing_counter,
+            "contested_claims": contested,
+            "unread_sources": unread_sources,
+            "unaddressed_failures": unaddressed_failures,
+            "stale_citations": stale_citations,
+            "prioritized_next_topics": prioritized_topics,
+        }
+
 
 __all__ = ["ResearchWiki", "WIKI_OBJECTS", "INSUFFICIENT_EVIDENCE", "normalize_tag"]

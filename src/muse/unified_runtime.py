@@ -2044,6 +2044,9 @@ def main(argv: list[str] | None = None) -> int:
                 task_id=args.task_id, approved=args.approve, approval_credential=credential, worker_id=args.worker_id,
             )
         elif args.action == "commander-once":
+            from muse.commander_gate import commander_root
+            from muse.muse_commander import MuseCommander
+
             credential = None
             if args.approve:
                 with TaskQueue(runtime.database) as queue:
@@ -2051,10 +2054,16 @@ def main(argv: list[str] | None = None) -> int:
                         args.task_id, issuer="user:local-cli", source="muse-runtime-cli",
                         confirmation="APPROVE",
                     )
-            result = runtime.dispatch_commander_once(
-                task_id=args.task_id, approved=args.approve, approval_credential=credential,
-                max_workers=args.max_workers,
-            )
+            ws_root = getattr(runtime, "workspace", None) or args.workspace or Path.cwd()
+            with MuseCommander(commander_root(ws_root), task_db=runtime.database) as commander:
+                result = commander.dispatch_runtime_ticket(
+                    task_id=args.task_id,
+                    workspace=ws_root,
+                    approved=args.approve,
+                    approval_credential=credential,
+                    max_workers=args.max_workers,
+                    runtime=runtime,
+                )
         else:
             result = runtime.desktop_snapshot(app=args.app, task_id=args.task_id)
     except Exception as exc:

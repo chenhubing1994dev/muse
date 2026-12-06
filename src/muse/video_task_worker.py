@@ -27,7 +27,8 @@ from muse.video_checkpoint_adapter import cleanup_video_attempt_staging_director
 
 
 def trigger_publish_bundle_after_video(workspace: Any, *, initiative_id: str, package_sha256: str,
-                                       relative_path: str | None = None) -> dict[str, Any]:
+                                       relative_path: str | None = None,
+                                       initiative_db: str | Path | None = None) -> dict[str, Any]:
     """T4 post-commit hook: hand a completed video package to Workflow C (bundle → revenue → publish gate).
 
     Runs only after the Attempt is committed and never reverses that success; any failure is
@@ -36,7 +37,8 @@ def trigger_publish_bundle_after_video(workspace: Any, *, initiative_id: str, pa
     try:
         from muse.workflow_c import on_video_completed
         return on_video_completed(workspace, initiative_id=initiative_id, package_sha256=package_sha256,
-                                  relative_path=relative_path, title=f"视频成片 {str(initiative_id)[:8]}")
+                                  relative_path=relative_path, initiative_db=initiative_db,
+                                  title=f"视频成片 {str(initiative_id)[:8]}")
     except Exception as exc:
         from muse.error_journal import record_suppressed_error
         record_suppressed_error("video_task_worker.publish_bundle_hook", exc, initiative_id=initiative_id)
@@ -1004,7 +1006,8 @@ class VideoTaskWorker:
                     attempt_commit["attempt_id"], exc_info=True,
                 )
         trigger_publish_bundle_after_video(self.workspace, initiative_id=attempt_commit["initiative_id"],
-                                           package_sha256=attempt_commit["package_sha256"])
+                                           package_sha256=attempt_commit["package_sha256"],
+                                           initiative_db=self.database)
         return {"status": "succeeded", "attempt_id": completed["attempt_id"],
                 "product_id": completed["product_id"], "version_id": completed["version_id"]}
 
@@ -1664,7 +1667,8 @@ class VideoTaskWorker:
                 if completed.get("status") == "succeeded":
                     trigger_publish_bundle_after_video(self.workspace, initiative_id=result["initiative_id"],
                                                        package_sha256=result["package_sha256"],
-                                                       relative_path=result.get("relative_path"))
+                                                       relative_path=result.get("relative_path"),
+                                                       initiative_db=self.database)
                 return {
                     "status": completed["status"], "attempt_id": attempt_id,
                     "product_id": completed["product_id"], "version_id": completed["version_id"],

@@ -3,7 +3,8 @@
 param(
     [switch]$Once,
     [int]$IntervalSeconds = 60,
-    [switch]$Quiet
+    [switch]$Quiet,
+    [switch]$AllowNonMain
 )
 
 $ErrorActionPreference = 'Continue'
@@ -38,6 +39,18 @@ function Invoke-Sync {
 
     Push-Location $RepoRoot
     try {
+        # Single-trunk guard: verify branch BEFORE staging or committing anything
+        # so detached HEAD or accidental side branches never get auto-committed.
+        $branch = (git rev-parse --abbrev-ref HEAD 2>$null).Trim()
+        if (-not $branch -or $branch -eq 'HEAD') {
+            Write-Log 'ERROR: detached HEAD, refusing to stage/commit/push'
+            return $false
+        }
+        if (-not $AllowNonMain -and $branch -ne 'main') {
+            Write-Log "BLOCKED: current branch is '$branch' (expected 'main'); pass -AllowNonMain only if intentional"
+            return $false
+        }
+
         $status = git status --porcelain 2>$null
         if (-not $status) { return $false }
 
@@ -60,13 +73,6 @@ function Invoke-Sync {
         $ts = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
         $count = ($staged | Measure-Object -Line).Lines
         git -c user.name='Muse Workspace' -c user.email='muse@localhost' commit -m "auto-sync: $ts ($count files)" --quiet 2>&1 | Out-Null
-
-        # Push the branch we are actually on, not a hard-coded 'main'.
-        $branch = (git rev-parse --abbrev-ref HEAD 2>$null).Trim()
-        if (-not $branch -or $branch -eq 'HEAD') {
-            Write-Log 'ERROR: detached HEAD, skipping push'
-            return $false
-        }
 
         $env:GIT_TERMINAL_PROMPT = '0'
 

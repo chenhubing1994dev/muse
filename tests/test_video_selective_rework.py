@@ -15,6 +15,7 @@ from muse.one_click_video import (
     bundle_verified_product_for_workflow_c,
     classify_qa_failure,
     default_human_review_passphrase_path,
+    enrich_cantonese_narration_segments,
     get_passphrase_file_fingerprint,
     rework_video_stage_via_commander,
     run_one_click_video_via_commander,
@@ -42,7 +43,9 @@ def _write_wav(path: Path, *, duration_seconds: float = 4.5, sample_rate: int = 
 
 class VideoSelectiveReworkAndBundleTests(unittest.TestCase):
     def test_classify_qa_failure_maps_stages(self) -> None:
-        self.assertEqual(classify_qa_failure({"passed": True, "warnings": []})["failure_stage"], "none")
+        clean = classify_qa_failure({"passed": True, "warnings": []})
+        self.assertEqual(clean["failure_stage"], "none")
+        self.assertFalse(clean["rework_required"])
         self.assertEqual(
             classify_qa_failure({"passed": False, "warnings": ["subtitle timing overflow"]})["failure_stage"],
             "subtitle_timing",
@@ -51,10 +54,20 @@ class VideoSelectiveReworkAndBundleTests(unittest.TestCase):
             classify_qa_failure({"passed": False, "warnings": ["audio loudness -28 LUFS"]})["failure_stage"],
             "audio_loudness",
         )
-        self.assertEqual(
-            classify_qa_failure({"passed": False, "warnings": ["black frame detected in scene_2"], "affected_scene_ids": ["scene_2"]}),
-            {"failure_stage": "visual_shot", "affected_scene_ids": ["scene_2"], "reasons": ["black frame detected in scene_2"]},
+        vis = classify_qa_failure(
+            {"passed": False, "warnings": ["black frame detected in scene_2"], "affected_scene_ids": ["scene_2"]}
         )
+        self.assertEqual(vis["failure_stage"], "visual_shot")
+        self.assertEqual(vis["affected_scene_ids"], ["scene_2"])
+        self.assertEqual(vis["reasons"], ["black frame detected in scene_2"])
+        self.assertTrue(vis["rework_required"])
+        self.assertEqual(vis["recommended_handler"], "video_p0.compose_video")
+        self.assertEqual(vis["skill_id"], "skill.video.qa_classify")
+
+        # Numeric loudness bounds should also trigger audio_loudness classification
+        loud_num = classify_qa_failure({"passed": False, "audio_quality": {"integrated_lufs": -8.2, "true_peak_dbfs": -0.1}})
+        self.assertEqual(loud_num["failure_stage"], "audio_loudness")
+        self.assertTrue(loud_num["rework_required"])
 
     def test_selective_rework_reuses_upstream_and_workflow_c_bundle_enforces_hmac(self) -> None:
         inv = discover_media_tools()
@@ -100,8 +113,16 @@ class VideoSelectiveReworkAndBundleTests(unittest.TestCase):
                 nonlocal rework_calls
                 rework_calls += 1
                 self.assertEqual(payload["failure_stage"], "subtitle_timing")
-                self.assertGreaterEqual(len(payload["reused_upstream_artifacts"]), 1)
+                artifacts = {item["artifact"]: item for item in payload["reused_upstream_artifacts"]}
+                self.assertIn("narration.wav", artifacts)
+                self.assertIn("plan_script.json", artifacts)
+                self.assertEqual(len(artifacts["narration.wav"]["sha256"]), 64)
                 return {"rebuilt_srt": True}
+
+            compose_meta = json.loads(
+                (ws / "data" / "one_click_video" / plan_id / "compose_video.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(compose_meta.get("audio_mix_mode"), "subtitle_envelope+amix_loudnorm")
 
             rw = rework_video_stage_via_commander(
                 ws,
@@ -124,6 +145,22 @@ class VideoSelectiveReworkAndBundleTests(unittest.TestCase):
             )
             self.assertFalse(rw2["ok"])
             self.assertEqual(rw2["status"], "rework_budget_exhausted")
+
+            # Tampering with upstream narration.wav must fail-closed on subsequent rework
+            wav_file = ws / "data" / "one_click_video" / plan_id / "audio" / "narration.wav"
+            orig_bytes = wav_file.read_bytes()
+            try:
+                wav_file.write_bytes(orig_bytes + b"\x00\x00")
+                with self.assertRaises(PermissionError):
+                    rework_video_stage_via_commander(
+                        ws,
+                        plan_id,
+                        failure_stage="visual_shot",
+                        rework_handler=subtitle_rework_handler,
+                        max_rework_attempts=5,
+                    )
+            finally:
+                wav_file.write_bytes(orig_bytes)
 
             # Workflow C publish bundle bridge: must reject unapproved product, accept real HMAC approval
             products_root = ws / "data" / "products"
@@ -163,6 +200,61 @@ class VideoSelectiveReworkAndBundleTests(unittest.TestCase):
             self.assertTrue(bundled["ok"])
             self.assertFalse(bundled["publish_allowed"])
             self.assertTrue(Path(bundled["manifest_path"]).is_file())
+
+    def test_cantonese_jyutping_and_prosodic_boundary_enrichment(self) -> None:
+        scenes = [
+            {
+                "id": "sc_1",
+                "title": "开场",
+                "narration": "你好香港",
+                "jyutping_hint": "nei5 hou2 hoeng1 gong2",
+                "boundary_candidates": [
+                    {
+                        "time_seconds": 2.18,
+                        "semantic_boundary_confirmed": True,
+                        "acoustic_cues": ["pause", "preboundary_lengthening"],
+                        "continuity_risk": "low",
+                    }
+                ],
+            },
+            {
+                "id": "sc_2",
+                "title": "核心",
+                "narration": "今日讲下入声字",
+                "jyutping_hint": "gam1 jat6 gong2 haa5 jap6 sing1 zi6",
+                "boundary_candidates": [
+                    {
+                        # Pitch reset alone must be rejected for Cantonese
+                        "time_seconds": 4.10,
+                        "semantic_boundary_confirmed": True,
+                        "acoustic_cues": ["pitch_reset"],
+                        "continuity_risk": "low",
+                    }
+                ],
+            },
+            {
+                "id": "sc_3",
+                "title": "收尾",
+                "narration": "多谢收睇",
+            },
+        ]
+        segments = [
+            {"scene_id": "sc_1", "start_seconds": 0.0, "end_seconds": 2.0, "duration_seconds": 2.0},
+            {"scene_id": "sc_2", "start_seconds": 2.0, "end_seconds": 4.0, "duration_seconds": 2.0},
+            {"scene_id": "sc_3", "start_seconds": 4.0, "end_seconds": 6.0, "duration_seconds": 2.0},
+        ]
+        adjusted, meta = enrich_cantonese_narration_segments(scenes, segments)
+        self.assertEqual(meta["jyutping_validated_scenes"], 2)
+        self.assertEqual(meta["boundaries_snapped"], 1)
+        self.assertAlmostEqual(adjusted[0]["end_seconds"], 2.18)
+        self.assertAlmostEqual(adjusted[1]["start_seconds"], 2.18)
+        self.assertAlmostEqual(adjusted[1]["end_seconds"], 4.0)  # pitch_reset alone rejected
+        self.assertEqual(adjusted[1]["jyutping"]["checked_tone_count"], 2)  # jat6, jap6
+
+        # Invalid Jyutping must fail closed rather than silently stripping
+        bad_scenes = [{"id": "sc_bad", "jyutping_hint": "not_jyutping_99"}]
+        with self.assertRaises(ValueError):
+            enrich_cantonese_narration_segments(bad_scenes, segments[:1])
 
 
 if __name__ == "__main__":

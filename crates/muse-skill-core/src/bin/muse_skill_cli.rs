@@ -10,7 +10,7 @@ use serde_json::json;
 
 use muse_skill_core::{
     next_batch, validate_plan, Plan, PlanStep, ProjectContext, ResourceSnapshot, SkillId,
-    SkillRegistry, StoryboardTimingSkill, SubtitleTimelineSkill,
+    SkillRegistry, StoryboardTimingSkill, SubtitleTimelineSkill, VideoQaClassifierSkill,
 };
 
 const MAX_STDIN_BYTES: usize = 1024 * 1024;
@@ -28,6 +28,8 @@ fn default_registry() -> SkillRegistry {
         .expect("register subtitle timeline skill");
     reg.register(Arc::new(StoryboardTimingSkill::new()))
         .expect("register storyboard timing skill");
+    reg.register(Arc::new(VideoQaClassifierSkill::new()))
+        .expect("register video QA classifier skill");
     reg
 }
 

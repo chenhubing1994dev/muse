@@ -153,8 +153,14 @@ class CyberCosmosApiTests(unittest.TestCase):
         self.assertEqual(stages["creation"]["orchestration_runs_count"], 1)
         self.assertEqual(stages["transmission"]["user_track_memories_count"], 1)
         self.assertEqual(stages["transmission"]["agent_track_memories_count"], 1)
-        self.assertIsNone(data["resource_governor"]["gpu_available_memory_bytes"])
-        self.assertEqual(data["resource_governor"]["maximum_workers"], 32)
+        rg = data["resource_governor"]
+        gpu_source = rg.get("gpu_memory_source", "unknown")
+        if gpu_source == "unknown":
+            self.assertIsNone(rg["gpu_available_memory_bytes"])
+        else:
+            self.assertIsInstance(rg["gpu_available_memory_bytes"], int)
+            self.assertGreater(rg["gpu_available_memory_bytes"], 0)
+        self.assertEqual(rg["maximum_workers"], 32)
         self.assertFalse(data["memory_privacy_guard"]["user_track_text_exposed"])
         self.assertNotIn("SECRET_USER_PRIVATE_MEMORY_TEXT", json.dumps(data, ensure_ascii=False))
 

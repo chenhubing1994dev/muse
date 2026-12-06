@@ -1019,9 +1019,35 @@ export interface CommanderApproval {
   plan_id?: string | null;
   goal?: string | null;
 }
+export interface RustSkillReport {
+  ok: boolean;
+  available: boolean;
+  backend: string;
+  version?: string;
+  skills?: Array<{ id: string; version: string; status: string; resource_class?: string; cost_tier?: string; blocked_reason?: string | null }>;
+  error?: string;
+}
+export interface AutoresearchExperimentItem {
+  experiment_id: string;
+  title: string;
+  objective_metric: string;
+  direction: string;
+  baseline_sha256: string;
+  candidate_sha256: string;
+  decision: string | null;
+  proposal_id: string | null;
+  promotion_status?: string | null;
+}
 export interface CommanderStatusResponse {
   api_version: 1;
-  status: { tasks: Record<string, number>; safety: { mode: string; reason: string; kill_switch_file_present?: boolean }; receipts: { ok: boolean; count?: number } };
+  status: {
+    tasks: Record<string, number>;
+    safety: { mode: string; reason: string; kill_switch_file_present?: boolean };
+    receipts: { ok: boolean; count?: number };
+    unified_queue?: { counts: Record<string, number>; total: number };
+    queue_consistency?: { verdict: string; overlap_count?: number; divergent_count?: number; runtime_count?: number; commander_count?: number };
+    rust_skill_core?: RustSkillReport;
+  };
 }
 export interface CommanderAdapterRow { adapter: string; framework: string; state: string; detail: string; risk: string }
 
@@ -1043,6 +1069,12 @@ export interface ApiClient {
   commanderCapacity(): Promise<{ api_version: 1; capacity: Record<string, unknown> }>;
   commanderAdapters(): Promise<{ api_version: 1; adapters: CommanderAdapterRow[] }>;
   commanderFleet(): Promise<{ api_version: 1; fleet: Array<Record<string, unknown>> }>;
+  commanderRustSkills(): Promise<{ api_version: 1; rust_skill_core: RustSkillReport }>;
+  commanderAutoresearch(): Promise<{ api_version: 1; experiments: AutoresearchExperimentItem[] }>;
+  submitAutoresearch(payload: { title: string; hypothesis: string; objective_metric: string; direction?: "minimize" | "maximize"; minimum_improvement?: number; timeout_seconds?: number; baseline_script: string; candidate_script: string }): Promise<{ api_version: 1; submission: { ok: boolean; status: string; experiment_id: string; statuses: Record<string, string> } }>;
+  approveAutoresearch(experimentId: string, approvedBy: string): Promise<{ api_version: 1; approval: { ok: boolean; status: string; experiment_id: string; approved_by: string; statuses: Record<string, string> } }>;
+  runAutoresearch(experimentId: string, sandboxMode?: "auto" | "strict" | "job_only"): Promise<{ api_version: 1; outcome: { ok: boolean; status: string; experiment_id: string; result?: { decision?: string; proposal_id?: string | null; evaluation?: Record<string, unknown> } | null } }>;
+  promoteAutoresearch(experimentId: string, approvedBy: string, baselineTestScript: string, candidateTestScript: string): Promise<{ api_version: 1; promotion: { ok: boolean; experiment_id: string; proposal_id: string; promotion_status: string; review_id: string } }>;
   commanderApprove(taskId: string, approvedBy: string): Promise<{ api_version: 1; task: Record<string, unknown> }>;
   commanderCancel(taskId: string, by: string, reason?: string): Promise<{ api_version: 1; result: Record<string, unknown> }>;
   commanderKill(actor: string, reason: string): Promise<{ api_version: 1; result: Record<string, unknown> }>;

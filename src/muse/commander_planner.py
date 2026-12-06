@@ -339,3 +339,97 @@ class CommanderPlanConsensus:
             candidate = self.planner.plan(goal, revision_feedback=critique.revision_feedback)
         raise PlanConsensusBlocked("plan consensus did not reach approval")
 
+
+def _python_validate_skill_plan_fallback(plan: dict[str, Any]) -> dict[str, Any]:
+    """Deterministic Python Kahn topological wave validator matching Rust `muse-skill-core`."""
+    steps = plan.get("steps")
+    if not isinstance(steps, list) or not steps:
+        return {"ok": False, "error": "plan contains no steps"}
+    by_key: dict[str, dict[str, Any]] = {}
+    for step in steps:
+        if not isinstance(step, dict):
+            return {"ok": False, "error": "each plan step must be an object"}
+        key = str(step.get("key", "")).strip()
+        if not key or key in by_key:
+            return {"ok": False, "error": f"duplicate step key: {key}"}
+        by_key[key] = step
+    for key, step in by_key.items():
+        deps = step.get("depends_on") or []
+        if not isinstance(deps, list):
+            return {"ok": False, "error": f"step '{key}' has non-list depends_on"}
+        for dep in deps:
+            if dep not in by_key:
+                return {"ok": False, "error": f"step '{key}' depends on unknown step '{dep}'"}
+    pending = set(by_key)
+    completed: set[str] = set()
+    waves: list[list[str]] = []
+    while pending:
+        wave = sorted(k for k in pending if set(by_key[k].get("depends_on") or []) <= completed)
+        if not wave:
+            return {"ok": False, "error": f"plan contains a dependency cycle involving: {sorted(pending)}"}
+        waves.append(wave)
+        completed.update(wave)
+        pending.difference_update(wave)
+    return {"ok": True, "waves": waves}
+
+
+def validate_skill_plan_with_rust(
+    plan: dict[str, Any],
+    *,
+    cli_path: str | Any = None,
+) -> dict[str, Any]:
+    """Validate a skill DAG plan via Rust `muse_skill_cli`, with deterministic Python fallback."""
+    from muse.rust_skill_bridge import rust_validate_plan
+
+    rust_res = rust_validate_plan(plan, cli_path=cli_path)
+    if rust_res.get("available"):
+        return {
+            "ok": bool(rust_res.get("ok")),
+            "backend": "rust_muse_skill_core",
+            "waves": rust_res.get("waves", []),
+            "error": rust_res.get("error"),
+        }
+    fb = _python_validate_skill_plan_fallback(plan)
+    return {
+        "ok": bool(fb.get("ok")),
+        "backend": "python_fallback",
+        "fallback_reason": rust_res.get("error", "rust_cli_unavailable"),
+        "waves": fb.get("waves", []),
+        "error": fb.get("error"),
+    }
+
+
+def schedule_next_batch_with_rust(
+    ready: list[dict[str, Any]],
+    *,
+    cpu_slots_free: int,
+    gpu_state: str = "unknown",
+    hard_cap: int = 32,
+    cli_path: str | Any = None,
+) -> dict[str, Any]:
+    """Select next execution batch via Rust `muse_skill_cli`, with conservative Python fallback."""
+    from muse.rust_skill_bridge import rust_next_batch
+
+    rust_res = rust_next_batch(
+        ready,
+        cpu_slots_free=cpu_slots_free,
+        gpu_state=gpu_state,
+        hard_cap=hard_cap,
+        cli_path=cli_path,
+    )
+    if rust_res.get("available") and rust_res.get("ok"):
+        return {
+            "ok": True,
+            "backend": "rust_muse_skill_core",
+            "selected": list(rust_res.get("selected", [])),
+        }
+    cap = max(0, min(int(cpu_slots_free), int(hard_cap)))
+    selected = [str(item.get("key", "")) for item in ready[:cap] if isinstance(item, dict) and item.get("key")]
+    return {
+        "ok": True,
+        "backend": "python_fallback",
+        "fallback_reason": rust_res.get("error", "rust_cli_unavailable"),
+        "selected": selected,
+    }
+
+

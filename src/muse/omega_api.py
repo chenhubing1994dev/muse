@@ -37,9 +37,14 @@ class OmegaNotFound(LookupError):
 
 def _paths(workspace: Path) -> dict[str, Path]:
     data = workspace / "data"
+    opp = data / "business" / "opportunities.sqlite3"
+    if not opp.is_file() and (data / "opportunities.sqlite3").is_file():
+        opp = data / "opportunities.sqlite3"
     return {"safety": data / "autonomy" / "safety.sqlite3", "versions": data / "evolution" / "versions.sqlite3",
             "claims": data / "research" / "claims.sqlite3", "feedback": data / "research" / "feedback.sqlite3",
-            "memory": data / "memory" / "muse.sqlite3", "kill": workspace / "KILL_SWITCH"}
+            "memory": data / "memory" / "muse.sqlite3", "kill": workspace / "KILL_SWITCH",
+            "opportunities": opp, "leads": data / "leads.sqlite3",
+            "ledger": data / "commerce" / "revenue-ledger.sqlite3"}
 
 
 def max_body_bytes(path: str) -> int:
@@ -70,6 +75,149 @@ def _get(path: str, query: str, workspace: Path) -> dict[str, Any]:
         from muse.evolution_guard import PROTECTED_SURFACES, EvolutionVersionLedger
         with EvolutionVersionLedger(p["versions"], workspace) as ledger:
             return {"versions": ledger.list_versions(), "protected_surfaces": [label for label, _ in PROTECTED_SURFACES]}
+    if path == "/api/v1/omega/commerce/summary":
+        from muse.business_opportunities import BusinessOpportunityStore
+        from muse.lead_intake import LeadStore
+        from muse.revenue_ledger import RevenueLedger
+
+        q = parse_qs(query or "")
+        currency = str((q.get("currency") or ["USD"])[0]).upper()
+        if not re.fullmatch(r"[A-Z]{3}", currency):
+            currency = "USD"
+        opp_count = 0
+        opp_items: list[dict[str, Any]] = []
+        if p["opportunities"].is_file():
+            with BusinessOpportunityStore(p["opportunities"]) as ostore:
+                opp_count = int(ostore.connection.execute("SELECT COUNT(*) FROM business_opportunities").fetchone()[0])
+                rows = ostore.shortlist(limit=6)
+                opp_items = [
+                    {
+                        "id": r.get("id"),
+                        "title": str(r.get("title") or "")[:120],
+                        "status": r.get("status"),
+                        "score": r.get("score"),
+                        "validation_state": (r.get("evidence_summary") or {}).get("validation_state"),
+                    }
+                    for r in rows[:6]
+                ]
+        lead_count = 0
+        if p["leads"].is_file():
+            lead_count = LeadStore(p["leads"]).count()
+        with RevenueLedger(p["ledger"]) as rledger:
+            ledger_summary = rledger.summary(currency=currency)
+        return {
+            "commerce": {
+                "opportunity_count": opp_count,
+                "opportunities": opp_items,
+                "consented_leads_count": lead_count,
+                "revenue_ledger": ledger_summary,
+                "honesty_boundary": "settled_revenue_requires_verified_receipt_never_simulated",
+            }
+        }
+    if path == "/api/v1/omega/external-ai/status":
+        from muse.external_agents import adapters as load_ext_adapters
+        ext = {name: ad.health() for name, ad in load_ext_adapters().items()}
+        cmd_db = workspace / "data" / "commander" / "tasks.sqlite3"
+        gemini_counts = {"waiting_approval": 0, "queued": 0, "running": 0, "succeeded": 0, "failed": 0, "cancelled": 0}
+        if cmd_db.is_file():
+            import sqlite3
+            con = sqlite3.connect(f"file:{cmd_db.as_posix()}?mode=ro", uri=True, timeout=5)
+            try:
+                rows = con.execute(
+                    "SELECT status, COUNT(*) FROM tasks "
+                    "WHERE json_extract(payload_json, '$.adapter') = 'gemini_api_cli' GROUP BY status"
+                ).fetchall()
+                for st, cnt in rows:
+                    if st in gemini_counts:
+                        gemini_counts[st] = int(cnt)
+            finally:
+                con.close()
+        return {
+            "external_ai": {
+                "sole_scheduler": "MuseCommander",
+                "competing_schedulers": 0,
+                "gemini_cli_tickets": gemini_counts,
+                "loopback_gateways": ext,
+            }
+        }
+    if path == "/api/v1/omega/film/status":
+        from muse.one_click_video import probe_comfyui_shot_source
+        from muse.rust_skill_bridge import rust_health_report
+
+        comfy = probe_comfyui_shot_source(timeout_seconds=1.2)
+        rust_core = rust_health_report()
+        ocv_root = workspace / "data" / "one_click_video"
+        plans: list[dict[str, Any]] = []
+        if ocv_root.is_dir():
+            plan_dirs = sorted(
+                (d for d in ocv_root.iterdir() if d.is_dir() and re.fullmatch(r"vid-[0-9a-f]{12}", d.name)),
+                key=lambda d: d.stat().st_mtime,
+                reverse=True,
+            )[:15]
+            for d in plan_dirs:
+                p_script = d / "plan_script.json"
+                if not p_script.is_file():
+                    continue
+                try:
+                    ps = json.loads(p_script.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                comp = {}
+                if (d / "compose_video.json").is_file():
+                    try:
+                        comp = json.loads((d / "compose_video.json").read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        comp = {}
+                synth = {}
+                if (d / "synthesize_narration.json").is_file():
+                    try:
+                        synth = json.loads((d / "synthesize_narration.json").read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        synth = {}
+                rw_hist: list[dict[str, Any]] = []
+                if (d / "single_shot_rework_history.json").is_file():
+                    try:
+                        rw_hist = json.loads((d / "single_shot_rework_history.json").read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        rw_hist = []
+                latest_rw = rw_hist[-1] if rw_hist else None
+                plans.append({
+                    "plan_id": d.name,
+                    "topic": str(ps.get("topic") or "")[:120],
+                    "platform": ps.get("platform"),
+                    "language": ps.get("language"),
+                    "scene_ids": [str(s.get("id")) for s in (ps.get("scenes") or []) if isinstance(s, dict)],
+                    "has_final_mp4": (d / "final.mp4").is_file(),
+                    "audio_mix_mode": comp.get("audio_mix_mode"),
+                    "total_frames": synth.get("total_frames"),
+                    "single_shot_rework_count": len(rw_hist),
+                    "latest_rework": (
+                        {
+                            "version": latest_rw.get("version"),
+                            "scene_id": latest_rw.get("scene_id"),
+                            "shot_source_used": latest_rw.get("shot_source_used"),
+                            "new_final_name": f"rework_v{latest_rw.get('version')}/final_v{latest_rw.get('version')}.mp4",
+                            "new_final_sha256": latest_rw.get("new_final_sha256"),
+                            "original_final_sha256": latest_rw.get("original_final_sha256"),
+                            "full_decode_rc": latest_rw.get("full_decode_rc"),
+                            "created_at": latest_rw.get("created_at"),
+                        }
+                        if isinstance(latest_rw, dict)
+                        else None
+                    ),
+                })
+        return {
+            "film_status": {
+                "sole_scheduler": "MuseCommander",
+                "comfyui": comfy,
+                "rust_skill_core": {
+                    "ok": bool(rust_core.get("ok")),
+                    "available": bool(rust_core.get("available")),
+                    "skills": [s.get("id") for s in (rust_core.get("skills") or []) if isinstance(s, dict)],
+                },
+                "plans": plans,
+            }
+        }
     match = re.fullmatch(r"/api/v1/omega/claims/([a-z0-9][a-z0-9._-]{0,95})", path)
     if match:
         from muse.feedback_bridge import FeedbackBridge
@@ -173,6 +321,73 @@ def _post(path: str, payload: dict[str, Any], workspace: Path) -> tuple[int, dic
         with MemoryStore(p["memory"]) as store:
             proposals = retention_to_agent_track(curve, hook_id=hook_id, video_id=video_id, memory_store=store)
         return 201, {"curve": curve, "agent_track_candidates": len(proposals)}
+    if path == "/api/v1/omega/film/rework-shot":
+        from muse.one_click_video import rework_single_shot_via_commander
+
+        if payload.get("confirmation") != "REWORK-SINGLE-SHOT":
+            raise PermissionError("confirmation phrase REWORK-SINGLE-SHOT is required")
+        approved_by = str(payload.get("approved_by") or "").strip()
+        if not re.fullmatch(r"(user|human):[A-Za-z0-9_.-]{1,64}", approved_by):
+            raise PermissionError("approved_by must be a named human identity (user:<name> or human:<name>)")
+        plan_id = str(payload.get("plan_id") or "").strip()
+        if not re.fullmatch(r"vid-[0-9a-f]{12}", plan_id):
+            raise ValueError("plan_id must match vid-<12 lowercase hex>")
+        scene_id = str(payload.get("scene_id") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", scene_id):
+            raise ValueError("scene_id must be 1..64 safe identifier characters")
+        shot_source = str(payload.get("shot_source") or "pil").strip().lower()
+        if shot_source not in {"pil", "comfyui", "auto"}:
+            raise ValueError("shot_source must be pil, comfyui, or auto")
+        raw_frames = payload.get("wan21_num_frames", 1)
+        if isinstance(raw_frames, bool) or not isinstance(raw_frames, int) or not 1 <= raw_frames <= 33:
+            raise ValueError("wan21_num_frames must be an integer between 1 and 33")
+        revision_reason = str(payload.get("revision_reason") or "").strip()[:300]
+        if not revision_reason:
+            raise ValueError("revision_reason is required")
+        revision_prompt_raw = payload.get("revision_prompt")
+        revision_prompt = (
+            str(revision_prompt_raw).strip()[:600]
+            if isinstance(revision_prompt_raw, str) and revision_prompt_raw.strip()
+            else None
+        )
+        out = rework_single_shot_via_commander(
+            workspace,
+            plan_id,
+            scene_id=scene_id,
+            revision_reason=revision_reason,
+            revision_prompt=revision_prompt,
+            shot_source=shot_source,
+            wan21_num_frames=raw_frames,
+            approved_by=approved_by,
+        )
+        rec = out.get("record") if isinstance(out.get("record"), dict) else None
+        sanitized = {
+            "ok": bool(out.get("ok")),
+            "plan_id": out.get("plan_id"),
+            "rework_plan_id": out.get("rework_plan_id"),
+            "status": "succeeded" if out.get("ok") else out.get("status", "failed"),
+            "original_final_preserved": bool(
+                rec.get("original_final_sha256") if rec else out.get("original_final_preserved")
+            ),
+            "record": (
+                {
+                    "version": rec.get("version"),
+                    "scene_id": rec.get("scene_id"),
+                    "shot_source_used": rec.get("shot_source_used"),
+                    "regenerated_scenes": rec.get("regenerated_scenes"),
+                    "untouched_scene_sha256": rec.get("untouched_scene_sha256"),
+                    "original_final_sha256": rec.get("original_final_sha256"),
+                    "new_final_name": f"rework_v{rec.get('version')}/final_v{rec.get('version')}.mp4",
+                    "new_final_sha256": rec.get("new_final_sha256"),
+                    "full_decode_rc": rec.get("full_decode_rc"),
+                    "duration_seconds": rec.get("duration_seconds"),
+                    "created_at": rec.get("created_at"),
+                }
+                if rec
+                else None
+            ),
+        }
+        return (200 if sanitized["ok"] else 409), {"rework": sanitized}
     raise OmegaNotFound("unknown omega route")
 
 

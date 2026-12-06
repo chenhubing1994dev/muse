@@ -69,6 +69,15 @@
   <table id="quote-table"></table>
   <pre id="quote-raw"></pre>
 </section>
+<section class="card">
+  <h2>③ 真实商业账本与外部 AI 桥接状态 <span class="badge">verified_receipt_only</span></h2>
+  <p class="muted">仅经过签名回执核验的结算才计入收入；浏览、线索与待付款订单绝不冒充已入账收入。外部 AI 调用一律由唯一 MuseCommander 审批与派发。</p>
+  <button id="commerce-refresh" type="button">刷新商业账本与外部桥接状态</button>
+  <h3>已结算收入账本（哈希链校验）</h3>
+  <pre id="commerce-ledger"></pre>
+  <h3>外部 AI 桥接（Gemini CLI / Loopback Gateways）</h3>
+  <pre id="external-ai-status"></pre>
+</section>
 </main>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script type="module" src="./unit-economics.js"></script>

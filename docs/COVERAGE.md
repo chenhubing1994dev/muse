@@ -1,6 +1,7 @@
 # COVERAGE — 旧功能 → Rust 新实现 覆盖矩阵
 
-> 生成：2026-11-30（AWS Quick）。与 `docs/ROADMAP.md` 配套；读取顺序建议先看 ROADMAP 再看本文件。
+> 最新实测更新（2026-12-06）：`crates/muse-skill-core`（含 `planner.rs`、`scheduler.rs`、`storyboard_timing.rs`、`subtitle_timeline.rs`、`muse_skill_cli.rs`）已通过 `scripts/diag_rust_stage.py`（`fmt`/`clippy -D warnings`/`cargo test` 全绿），并经 `src/muse/rust_skill_bridge.py` 正式接入 `commander_planner.py`、`commander_api.py` 与 `one_click_video.py` 真实一键出片链路（实测 `skill.storyboard.timing` 658 帧 + `skill.subtitle.timeline` 3 cues，详见 `reports/MUSE_TEST_EVIDENCE.md`）。
+> 初始生成：2026-11-30（AWS Quick）。与 `docs/ROADMAP.md` 配套；读取顺序建议先看 ROADMAP 再看本文件。
 > 列定义：**旧功能**＝当前 `src/muse/`（Python，227+ 模块，见 `QUICK_STATE.md` 模块矩阵）里已存在、已验证或部分验证的能力。**Rust 新实现**＝对应 Rust crate 当前状态。**验证方式**＝该行状态依据的真实证据来源。**验证结果**＝原文引用的真实数字，不新增判断。
 > 结论先置：截至本轮盘点，**Rust 侧除桌面壳与反向代理壳外没有任何业务技能实现**；下表因此绝大多数「Rust 新实现」列为「未开始」。这是本次全面盘点的核心发现，必须如实呈现，不得为了让覆盖矩阵看起来更完整而少报。
 

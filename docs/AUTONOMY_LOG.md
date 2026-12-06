@@ -177,3 +177,18 @@
 - **内容**：新增 `docs/design/TAURI_SHELLS_COMPARISON.md`，对比 identifier/前端来源/引擎打包方式/CSP/安装器；建议保留根目录 `src-tauri/`（内置 sidecar 引擎、CSP 更严、与已验证 `muse_e2e` 链路一致）为发行壳。未移动、未删除任何文件，取舍写入 `PENDING_HUMAN.md` 待确认。
 - **验证**：纯文档，基线不受影响。
 - **是否回滚**：否。
+
+### [019] B3 — `status_api` / `commander_routes` 灵感写入口 Commander 票据闭环与 P1-11 账实对齐（2026-12-06）
+- **核查结论**：`POST /api/v1/inspirations`、`POST /api/v1/inspirations/evolve`、`POST /api/v1/control/xuanshu/hypotheses`、`daemon`、`radar`、`rollback` 已于 T2 统一经 `muse.commander_routes.submit_and_wait` 提交票据并用 `require_commander_ticket` 防绕过，但 `tests/` 缺少直接回归测试且 `docs_quick_state/03_ISSUES_LEDGER.md` P1-11 仍标 `🔴 旧入口`。
+- **改动**：新增 `tests/test_commander_routes.py`（6 项回归：防绕过 `BypassCommanderError` + 哈希链 `bypass_audit.jsonl`、票据回执与同库幂等重放、跨库隔离、GPU/产品进化 medium 风险 `pending_approval`、`KILL_SWITCH` 熔断阻断、玄枢假设标签写入与过期票据拒绝）；更新 `docs_quick_state/03_ISSUES_LEDGER.md` P1-11 为 `🟢 已收口`。
+- **验证**：`pytest tests/test_commander_routes.py tests/test_status_api.py tests/test_inspiration_evolution.py tests/test_b391_p2_hardening.py tests/test_workflow_a_live_research.py -v` **104 passed / 0 failed**（`muse-video-factory`）；补丁已导出 `%TEMP%\muse-auto\patches\019-B3.patch`。
+
+### [020] B4 — 视频完成自动触发 `publish_gate`（P1-06 收口与自定义库修复，2026-12-06）
+- **根因**：`video_task_worker.py` 两处成功提交路径已调用 `trigger_publish_bundle_after_video`，但 `commit_approved_ticket` 未传 `relative_path` 且未传 `self.database`，导致 `workflow_c.resolve_video_package_dir` 硬编码读取 `ws/data/initiatives/muse.sqlite3`，在自定义库路径下报 `sqlite3.OperationalError`，且仓库缺少针对该自动钩子的回归测试、`03_ISSUES_LEDGER.md` P1-06 仍标 `🔴 自动触发`。
+- **改动**：`src/muse/workflow_c.py`（`resolve_video_package_dir` / `on_video_completed` / `video_bundle` 支持可选 `initiative_db` 与显式缺失报错）；`src/muse/video_task_worker.py`（`trigger_publish_bundle_after_video` 及两处提交点透传 `initiative_db=self.database`）；新增 `tests/test_video_publish_hook.py`（RED→GREEN：自定义库自动触发打包+幂等+`publish_allowed=False`+残缺包安全降级+越界路径拒绝）；同步 `docs_quick_state/03_ISSUES_LEDGER.md` P1-06 为 `🟢 已收口`。
+- **验证**：`pytest tests/test_video_publish_hook.py tests/test_video_task_worker.py -v` **51 passed / 0 failed**（`muse-video-factory`）；补丁已导出 `%TEMP%\muse-auto\patches\020-B4.patch`。
+
+### [021] B5 — `AutoresearchEvaluator` Commander Worker 治理加固与文档同步（2026-12-06）
+- **核查结论**：`src/muse/autoresearch_runner.py` 已落地 3 票据 Commander DAG（`autoresearch.baseline` → `candidate` → `evaluate`）、人工审批门与 OS 沙箱执行，但缺少“提交后篡改脚本”“guardrail 越界丢弃不建提案且不写 User Track”“`KILL_SWITCH` 熔断”3 项回归测试，且 `docs/AUTORESEARCH_FUSION.md` 仍将 Commander Worker 列为未完成项。
+- **改动**：在 `tests/test_autoresearch_governance.py` 新增 3 项回归测试（防篡改 `PermissionError`、guardrail `discard` 零提案 + `DualTrackMemory.contamination_audit()` 零 User Track 污染、`KILL_SWITCH` 阻断）；更新 `docs/AUTORESEARCH_FUSION.md` 区分已落地 Commander 闭环与剩余 AMD 训练后端工作。
+- **验证**：`pytest tests/test_autoresearch_governance.py tests/test_autoresearch_adapter.py tests/test_research_autoresearch_philosophy_loop.py -v` **19 passed / 0 failed**（`muse-video-factory`）；补丁已导出 `%TEMP%\muse-auto\patches\021-B5.patch`。

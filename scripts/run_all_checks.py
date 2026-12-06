@@ -241,10 +241,18 @@ def step_ui_build() -> dict[str, Any]:
     # before handing it to cmd.exe, which is the standard, intentional workaround
     # for this exact pitfall (not a loosening of quoting safety -- out_dir is always
     # a path this script built itself, never user input).
-    command_line = f'"{npm}" run build -- --outDir "{out_dir}"'
+    node = shutil.which("node")
+    npm_cli = Path(node).resolve().parent / "node_modules" / "npm" / "bin" / "npm-cli.js" if node else None
+    vite_cli = UI_PROTOTYPE_DIR / "node_modules" / "vite" / "bin" / "vite.js"
+    if node and npm_cli and npm_cli.is_file():
+        build_argv = [node, str(npm_cli), "run", "build", "--", "--outDir", str(out_dir)]
+    elif node and vite_cli.is_file():
+        build_argv = [node, str(vite_cli), "build", "--configLoader", "native", "--outDir", str(out_dir)]
+    else:
+        build_argv = [npm, "run", "build", "--", "--outDir", str(out_dir)]
     try:
         proc = subprocess.run(
-            command_line, shell=True, cwd=str(UI_PROTOTYPE_DIR), capture_output=True, text=True,
+            build_argv, cwd=str(UI_PROTOTYPE_DIR), capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=600, stdin=subprocess.DEVNULL,
         )
         rc, out, err, timed_out = proc.returncode, proc.stdout, proc.stderr, False

@@ -44,6 +44,25 @@
   <button id="vf-retention" type="button">导入并生成 Agent-Track 候选</button>
   <pre id="vf-retention-result"></pre>
 </section>
+<section class="card">
+  <h2>③ Wan 2.1 显存遥测与单镜头无损局部返工 <span class="badge">MuseCommander 门控</span></h2>
+  <p class="muted">实时只读探测 ComfyUI / Wan 2.1 显存与 Rust 三技能状态；单镜头返工只重生成目标镜头至新版本目录（rework_vN），原成片与其余镜头 SHA-256 严格保持未变。</p>
+  <button id="vf-refresh-status" type="button">刷新硬件与成片状态</button>
+  <pre id="vf-telemetry"></pre>
+  <h3>已生成工程列表</h3>
+  <table id="vf-plans"></table>
+  <h3>提交单镜头局部返工</h3>
+  <label>工程编号 (vid-xxxxxxxxxxxx)<input id="vf-rw-plan" placeholder="vid-000000000000"></label>
+  <label>目标镜头 ID<input id="vf-rw-scene" value="scene_core"></label>
+  <label>渲染源<select id="vf-rw-source"><option value="pil">PIL 本地确定性版式</option><option value="comfyui">ComfyUI Wan 2.1 扩散</option><option value="auto">自动探测</option></select></label>
+  <label>Wan 2.1 帧数（>1 自动切 VAEDecodeTiled）<select id="vf-rw-frames"><option value="1">1 帧（关键帧）</option><option value="9">9 帧（Tiled VAE）</option><option value="17">17 帧（Tiled VAE）</option></select></label>
+  <label>返工原因<input id="vf-rw-reason" value="替换核心镜头布光与构图"></label>
+  <label>新视觉提示词（可选）<input id="vf-rw-prompt" placeholder="留空则沿用原镜头提示词"></label>
+  <label>人工审批人<input id="vf-rw-approver" value="user:owner"></label>
+  <label>确认口令<input id="vf-rw-confirm" value="REWORK-SINGLE-SHOT"></label>
+  <button id="vf-rw-submit" type="button">经 Commander 执行单镜头返工</button>
+  <pre id="vf-rw-result"></pre>
+</section>
 </main>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script type="module" src="./video-factory.js"></script>

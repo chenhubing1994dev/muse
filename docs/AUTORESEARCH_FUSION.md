@@ -81,13 +81,15 @@ decision 为 keep、discard 或 inconclusive。调用方必须检查返回值和
 
 Muse 后续应把 ML 训练实现作为独立的领域 Runner 适配器：先验证本机 PyTorch/AMD 后端、Kernel 可用性、显存限制、数据与评估脚本来源，再通过 ExperimentBridge 记录环境和产物。README 列出的 AMD fork 可作为下一轮侦察对象，但必须独立核查其平台支持、许可证、模型/数据来源和评估等价性。
 
+## 已落地的 Commander Worker 闭环（2026-12-06 同步）
+
+- `src/muse/autoresearch_runner.py` 已把 `AutoresearchEvaluator` 接入专用 Commander DAG（`autoresearch.baseline` → `autoresearch.candidate` → `autoresearch.evaluate`），复用唯一 `MuseCommander` 队列与 `human.decision` 审批门（`user:`/`human:` 前缀校验），不另建调度器或队列。
+- 已落盘提交后 SHA-256 脚本防篡改校验、OS 沙箱隔离执行（`windows_appcontainer` / `restricted_subprocess` 超时与内存上限）、`KILL_SWITCH` 熔断阻断、guardrail 越界自动 `discard` 且不生成改进提案、仅写入 Agent Track 经验（不碰 User Track），以及 `keep` 后经 `ImprovementStore.validate_and_promote` + 独立 `reviewer_id != implementer_id` 晋级（由 `tests/test_autoresearch_governance.py` 回归锁定）。
+
 ## 尚未完成的下一阶段
 
-- 把本比较器接到专用的 Commander-approved autoresearch Ticket/Worker 处理器；不得另建调度器或队列。
-- 定义可复现的训练 Runner：数据集/数据切分哈希、随机种子、模型/代码版本、硬件/驱动、精确命令和评估器版本都要进入 manifest。
+- 定义可复现的 ML 训练 Runner：数据集/数据切分哈希、随机种子、模型/代码版本、硬件/驱动、精确命令和评估器版本都要进入 manifest。
 - 为 AMD 环境选择并验证训练后端；对比实验必须在相同数据、评估器、预算与硬件条件下进行。
-- 增加候选快照与产物校验；保留每轮原始日志、指标、指纹和失败原因。
 - 在现有资源预算下设置有限批次/停止条件；不能继承上游“永不停止”行为。
-- 最终通过基线/候选实测、独立审查和人工审批后，才允许调用现有能力晋级流程。
 
-本次交付是“实验结果比较与经验回流层”的代码融合，不宣称 Muse 已具备全自动训练、无限夜间研究或 AMD GPU 成功训练能力。
+本次交付覆盖“实验结果比较、Commander 隔离 Worker 闭环与经验回流层”，不宣称 Muse 已具备全自动训练、无限夜间研究或 AMD GPU 成功训练能力。

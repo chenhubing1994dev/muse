@@ -5,6 +5,7 @@ import unittest
 
 from muse.rust_skill_bridge import (
     resolve_rust_skill_cli,
+    rust_classify_video_qa,
     rust_health_report,
     rust_next_batch,
     rust_run_skill,
@@ -29,6 +30,7 @@ class RustSkillBridgeTests(unittest.TestCase):
         skill_ids = {entry["id"] for entry in health["entries"]}
         self.assertIn("skill.subtitle.timeline", skill_ids)
         self.assertIn("skill.storyboard.timing", skill_ids)
+        self.assertIn("skill.video.qa_classify", skill_ids)
 
         # Valid DAG -> deterministic waves
         plan_ok = rust_validate_plan(
@@ -101,6 +103,21 @@ class RustSkillBridgeTests(unittest.TestCase):
         )
         self.assertTrue(sb_res["ok"])
         self.assertEqual(sb_res["output"]["total_frames"], 84)
+
+        qa_res = rust_classify_video_qa(
+            {
+                "passed": False,
+                "integrated_lufs": -9.5,
+                "true_peak_dbfs": -0.2,
+                "affected_scene_ids": ["scene_02"],
+            },
+            cli_path=binary,
+        )
+        self.assertTrue(qa_res["ok"])
+        self.assertEqual(qa_res["output"]["failure_stage"], "audio_loudness")
+        self.assertTrue(qa_res["output"]["rework_required"])
+        self.assertEqual(qa_res["output"]["recommended_handler"], "video_p0.compose_video")
+        self.assertEqual(qa_res["output"]["affected_scene_ids"], ["scene_02"])
 
 
 if __name__ == "__main__":

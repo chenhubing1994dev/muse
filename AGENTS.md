@@ -36,6 +36,7 @@ Before **every** WebCodex/MCP operation:
 ## Change discipline
 
 - Preserve unrelated work and existing project conventions.
+- **Single-trunk Git discipline (`main`)**: Keep the canonical `<MUSE_ROOT>` checkout on `main` as the single authoritative trunk. Do not switch branches in `<MUSE_ROOT>` or leave long-lived side branches behind; if temporary worktree isolation is explicitly needed for parallel multi-agent work, merge verified changes back into `main`, archive historical tips with `archive/*` tags if needed, and detach/prune temporary branches promptly.
 - For project edits, inspect first, make the smallest reviewable change, review the resulting files, run task-fit non-destructive validation, and report exact evidence.
 - Do not upgrade/reconfigure WebCodex Server or Runner unless the user explicitly asks.
 - The detailed runbook and acceptance checklist live in [docs/WEBCODEX_INTERFACE.md](docs/WEBCODEX_INTERFACE.md).

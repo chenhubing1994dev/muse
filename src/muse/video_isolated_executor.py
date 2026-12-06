@@ -827,15 +827,18 @@ class IsolatedVideoCapabilityAdapter:
                     job_handle=job_handle_val,
                     root_process_handle=proc_handle_val,
                 )
-            except Exception:
+            except Exception as exc:
+                from muse.error_journal import record_suppressed_error
+                record_suppressed_error("video_isolated_executor.process_tree", exc)
                 observed_pids = None
             cleanup_ok = observed_pids is not None
             if termination_requested and job is not None:
                 try:
                     job.terminate()
-                except Exception:
+                except Exception as exc:
                     # Closing a KILL_ON_JOB_CLOSE handle below is the second enforcement path.
-                    pass
+                    from muse.error_journal import record_suppressed_error
+                    record_suppressed_error("video_isolated_executor.job_terminate", exc)
             try:
                 process.wait(timeout=5)
             except subprocess.TimeoutExpired:
@@ -844,7 +847,9 @@ class IsolatedVideoCapabilityAdapter:
                 if job is not None:
                     job.close()
                     resources["job_object_closed"] = True
-            except Exception:
+            except Exception as exc:
+                from muse.error_journal import record_suppressed_error
+                record_suppressed_error("video_isolated_executor.job_close", exc)
                 cleanup_ok = False
             try:
                 process.wait(timeout=5)
@@ -855,7 +860,9 @@ class IsolatedVideoCapabilityAdapter:
                     appcontainer.close()
                     resources["appcontainer_profile_deleted"] = True
                     resources["sandbox_acl_removed"] = appcontainer.acl_removed
-            except Exception:
+            except Exception as exc:
+                from muse.error_journal import record_suppressed_error
+                record_suppressed_error("video_isolated_executor.appcontainer_close", exc)
                 cleanup_ok = False
         else:
             if termination_requested:
@@ -871,7 +878,9 @@ class IsolatedVideoCapabilityAdapter:
         if os.name == "nt":
             try:
                 process.close()
-            except Exception:
+            except Exception as exc:
+                from muse.error_journal import record_suppressed_error
+                record_suppressed_error("video_isolated_executor.process_close", exc)
                 cleanup_ok = False
             tree_cleanup_verified = bool(
                 cleanup_ok
@@ -1102,8 +1111,9 @@ class IsolatedVideoCapabilityAdapter:
                     "reason": str(final_process.get("reason", ""))[:240],
                     "exit_code": final_process.get("exit_code"),
                 })
-            except Exception:
-                pass
+            except Exception as exc:
+                from muse.error_journal import record_suppressed_error
+                record_suppressed_error("video_isolated_executor.record_failed_event", exc, task_id=task_id)
             if status != "cleanup_incomplete":
                 try:
                     self._remove_run_directory(run_dir)

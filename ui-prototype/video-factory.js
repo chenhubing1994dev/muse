@@ -44,3 +44,46 @@ $("vf-retention").addEventListener("click", () => guarded($("vf-retention"), asy
   const data = await call("/omega/film/retention", { body: { csv_text: file.text(), hook_id: $("vf-hook-id").value.trim(), video_id: $("vf-video-id").value.trim() } });
   pre($("vf-retention-result"), data);
 }));
+
+async function loadFilmStatus() {
+  const data = await call("/omega/film/status");
+  const fs = data.film_status || {};
+  pre($("vf-telemetry"), {
+    sole_scheduler: fs.sole_scheduler,
+    comfyui: fs.comfyui,
+    rust_skill_core: fs.rust_skill_core,
+  });
+  const plans = fs.plans || [];
+  table($("vf-plans"), plans, [
+    ["plan_id", "工程编号"],
+    ["topic", "主题"],
+    ["platform", "平台"],
+    [(r) => (r.scene_ids || []).join(", "), "镜头列表"],
+    ["total_frames", "总帧数"],
+    ["single_shot_rework_count", "单镜返工次数"],
+  ]);
+  if (plans.length && !$("vf-rw-plan").value.trim()) {
+    $("vf-rw-plan").value = plans[0].plan_id || "";
+  }
+}
+
+$("vf-refresh-status").addEventListener("click", () => guarded($("vf-refresh-status"), loadFilmStatus));
+
+$("vf-rw-submit").addEventListener("click", () => guarded($("vf-rw-submit"), async () => {
+  const body = {
+    plan_id: $("vf-rw-plan").value.trim(),
+    scene_id: $("vf-rw-scene").value.trim(),
+    shot_source: $("vf-rw-source").value,
+    wan21_num_frames: Number($("vf-rw-frames").value),
+    revision_reason: $("vf-rw-reason").value.trim(),
+    revision_prompt: $("vf-rw-prompt").value.trim(),
+    approved_by: $("vf-rw-approver").value.trim(),
+    confirmation: $("vf-rw-confirm").value.trim(),
+  };
+  const out = await call("/omega/film/rework-shot", { body });
+  pre($("vf-rw-result"), out.rework || out);
+  toast("单镜头返工已完成，原成片未覆盖", "ok");
+  await loadFilmStatus();
+}));
+
+loadFilmStatus().catch(() => {});

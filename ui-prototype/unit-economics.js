@@ -19,3 +19,15 @@ $("quote-run").addEventListener("click", () => guarded($("quote-run"), async () 
   table($("quote-table"), items, [["description", "项目"], ["quantity", "数量"], ["unit", "单位"], ["unit_price", "单价"], ["confidence", "可信度"], ["source", "出处"]]);
   pre($("quote-raw"), data.extraction);
 }));
+
+async function refreshCommerceAndBridge() {
+  const [comm, ext] = await Promise.all([
+    call("/omega/commerce/summary?currency=USD"),
+    call("/omega/external-ai/status"),
+  ]);
+  pre($("commerce-ledger"), comm.commerce || comm);
+  pre($("external-ai-status"), ext.external_ai || ext);
+}
+
+$("commerce-refresh").addEventListener("click", () => guarded($("commerce-refresh"), refreshCommerceAndBridge));
+refreshCommerceAndBridge().catch((error) => toast("商业与桥接状态读取失败：" + error.message, "warn"));

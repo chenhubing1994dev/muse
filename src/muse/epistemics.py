@@ -161,6 +161,7 @@ LEGACY_TAG_MAP: dict[str, str] = {
     "unverified_user_feedback_signal": "experience",
     "active_principle_experience_grounded": "experience",
     "engineering_failure_not_claim_refutation": "experience",
+    "engineering_experiment_comparison_not_external_evidence": "experience",
     "engineering_review_rejected_not_external_evidence": "experience",
     "engineering_validation_not_external_evidence": "experience",
     "review_pipeline_failure_not_claim_refutation": "experience",

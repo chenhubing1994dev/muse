@@ -154,6 +154,7 @@ class MuseCommander:
                 {"kind": "commander_step", "plan_id": plan_id, "goal": goal, "step_key": key, "role": role,
                  "objective": objective, "handler": str(step.get("handler", "")), "risk": risk,
                  "risk_reasons": reasons, "adapter": step.get("adapter"),
+                 **({"step_payload": step["payload"]} if isinstance(step.get("payload"), dict) else {}),
                  **({"route_args": step["route_args"]} if isinstance(step.get("route_args"), dict) else {})},
                 depends_on=deps, require_approval=risk in ("high", "medium"),
                 # High-risk work must not silently resume after a crash: expired leases go back to a human.
@@ -405,8 +406,9 @@ class MuseCommander:
                                     task_id, "commander.post_success_hook_failed",
                                     actor="system:commander", payload={"error_type": type(post_success_error).__name__},
                                 )
-                            except Exception:
-                                pass
+                            except Exception as ev_exc:
+                                from muse.error_journal import record_suppressed_error
+                                record_suppressed_error("muse_commander.post_success_event", ev_exc, task_id=task_id)
                             self.queue.finish(task_id, status="failed", result=result, worker_id=worker_id)
                             self.safety.record_result(False, error="post_success_hook_failed")
                             return {"status": "failed", "task_id": task_id, "result": result}

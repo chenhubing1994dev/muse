@@ -97,6 +97,12 @@ class ReviewStore:
     def close(self) -> None:
         self.connection.close()
 
+    def __enter__(self) -> "ReviewStore":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
     def record(self, result: ReviewResult) -> None:
         self.connection.execute(
             "INSERT INTO reviews VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

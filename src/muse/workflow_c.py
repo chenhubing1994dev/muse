@@ -188,7 +188,8 @@ def build_handlers(workspace: Path) -> dict[str, Callable[[dict[str, Any]], dict
         args = ctx["payload"].get("route_args") or {}
         package_dir = resolve_video_package_dir(workspace, initiative_id=str(args.get("initiative_id", "")),
                                                 package_sha256=str(args.get("package_sha256", "")),
-                                                relative_path=args.get("relative_path"))
+                                                relative_path=args.get("relative_path"),
+                                                initiative_db=args.get("initiative_db"))
         manifest = bundle_from_video_package(package_dir, run_dir(ctx) / "bundle", title=str(ctx["payload"]["goal"])[:120],
                                              channel="manual_upload")
         if not manifest["all_artifacts_valid"] or manifest["publish_allowed"] is not False:
@@ -247,13 +248,16 @@ def approve_publish(workspace: str | Path, plan_result: dict[str, Any], *, appro
 
 
 def resolve_video_package_dir(workspace: str | Path, *, initiative_id: str, package_sha256: str,
-                              relative_path: str | None = None) -> Path:
+                              relative_path: str | None = None,
+                              initiative_db: str | Path | None = None) -> Path:
     """Locate a completed video product directory (prefers its ``publish-package-v1`` sub-folder)."""
     ws = Path(workspace).resolve()
     rel = relative_path
     if not rel:
         import sqlite3
-        db = ws / "data" / "initiatives" / "muse.sqlite3"
+        db = Path(initiative_db).resolve() if initiative_db is not None else (ws / "data" / "initiatives" / "muse.sqlite3")
+        if not db.is_file():
+            raise FileNotFoundError(f"initiative store not found: {db}")
         con = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True, timeout=10)
         try:
             for (details_json,) in con.execute(
@@ -285,13 +289,15 @@ def video_plan_steps() -> list[dict[str, Any]]:
 
 
 def on_video_completed(workspace: str | Path, *, initiative_id: str, package_sha256: str,
-                       relative_path: str | None = None, title: str = "视频成片") -> dict[str, Any]:
+                       relative_path: str | None = None, title: str = "视频成片",
+                       initiative_db: str | Path | None = None) -> dict[str, Any]:
     """Idempotent: one Commander plan per completed video package (plan id derived from its hash)."""
     ws = Path(workspace).resolve()
     pid = hashlib.sha256(f"wf-c-video|{package_sha256}".encode("utf-8")).hexdigest()[:16]
     steps = video_plan_steps()
     steps[0]["route_args"] = {"initiative_id": initiative_id, "package_sha256": package_sha256,
-                              "relative_path": relative_path}
+                              "relative_path": relative_path,
+                              "initiative_db": str(Path(initiative_db).resolve()) if initiative_db is not None else None}
     with MuseCommander(ws / "data" / "commander") as commander:
         for name, handler in build_handlers(ws).items():
             commander.register_handler(name, handler)

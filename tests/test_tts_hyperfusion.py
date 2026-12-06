@@ -67,7 +67,7 @@ class TtsHyperfusionContractTests(unittest.TestCase):
             synthesize_index_mlx("hello", self.root / "out.wav", config={}, reference_audio={})
 
     def test_soulx_adapter_direct_call_reports_unsupported_before_workspace_or_dependencies(self):
-        with self.assertRaisesRegex(TTSHyperfusionError, "unsupported:.*Linux \+ CUDA"):
+        with self.assertRaisesRegex(TTSHyperfusionError, r"unsupported:.*Linux \+ CUDA"):
             synthesize_soulx_podcast({}, self.root / "out.wav", config={}, reference_audio_sources={})
 
     def test_index_mlx_is_unsupported_on_windows_even_with_dependencies(self):

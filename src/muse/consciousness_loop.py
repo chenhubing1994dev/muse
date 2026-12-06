@@ -393,6 +393,7 @@ class MindLoop:
         review_call: Callable[[str], str] | None = None,
         memory_db: str | Path | None = None,
         task_db: str | Path | None = None,
+        knowledge_db: str | Path | None = None,
         mind_dir: str | Path | None = None,
         auto_approve: str = "low",
         max_cycles_per_hour: int = 30,
@@ -410,6 +411,9 @@ class MindLoop:
         self.mind_dir = Path(mind_dir) if mind_dir else self.workspace / "data" / "mind"
         self.memory_db = Path(memory_db) if memory_db else self.workspace / "data" / "memory" / "muse.sqlite3"
         self.task_db = Path(task_db) if task_db else self.workspace / "data" / "tasks" / "muse.sqlite3"
+        self.knowledge_db = (
+            Path(knowledge_db) if knowledge_db else self.workspace / "data" / "knowledge" / "muse.sqlite3"
+        )
         self.mind_dir.mkdir(parents=True, exist_ok=True)
         self.model = model
         self.review_call = review_call
@@ -862,7 +866,38 @@ class MindLoop:
                 closed.append(goal_id)
         return closed
 
+    def discover_research_gap_topics(self, *, limit: int = 2) -> list[dict[str, Any]]:
+        """Inspect ResearchWiki knowledge gaps (if knowledge DB exists) for curiosity introspection."""
+        if not self.knowledge_db.is_file():
+            return []
+        cap = max(1, min(int(limit), 10))
+        existing_texts = {str(g.get("text", "")).strip() for g in self.state.state.get("goals", [])}
+        try:
+            from muse.research_wiki import ResearchWiki
+
+            with ResearchWiki(self.knowledge_db) as wiki:
+                gaps = wiki.detect_knowledge_gaps(limit=max(10, cap * 3))
+        except Exception as exc:
+            LOG.warning("mind research-gap lookup unavailable: %s", type(exc).__name__)
+            return []
+        selected: list[dict[str, Any]] = []
+        for topic in gaps.get("prioritized_next_topics") or []:
+            if not isinstance(topic, dict):
+                continue
+            question = str(topic.get("proposed_question") or "").strip()
+            gap_kind = str(topic.get("gap_kind") or "knowledge_gap").strip()
+            if not question:
+                continue
+            goal_text = f"[wiki-gap:{gap_kind}] {question}"[:1000]
+            if goal_text in existing_texts:
+                continue
+            selected.append({**topic, "goal_text": goal_text})
+            if len(selected) >= cap:
+                break
+        return selected
+
     def idle_tick(self) -> dict[str, Any]:
+        seeded_gap: dict[str, Any] | None = None
         if not self._cycle_lock.acquire(timeout=1):
             return {"status": "busy"}
         try:
@@ -872,11 +907,31 @@ class MindLoop:
             in_flight = self.open_goal_ids()
             ready, reason = self.state.should_think(exclude=in_flight)
             goal = self.state.top_goal(exclude=in_flight) if ready else None
+            if goal is None:
+                # Even when no manual goal exists yet, check if curiosity is high enough to seed a ResearchWiki gap goal
+                can_seed = ready or (
+                    reason == "no_active_goal"
+                    and float(self.state.state.get("affect", {}).get("curiosity", 0.0)) >= 0.55
+                    and float(self.state.state.get("affect", {}).get("energy", 0.0)) >= 0.35
+                )
+                if can_seed:
+                    candidates = self.discover_research_gap_topics(limit=1)
+                    if candidates:
+                        seeded_gap = candidates[0]
+                        prio = min(0.85, max(0.35, float(seeded_gap.get("priority", 60)) / 100.0))
+                        goal = self.state.add_goal(seeded_gap["goal_text"], priority=prio)
+                        ready, reason = self.state.should_think(exclude=in_flight)
             self.state.save()
         finally:
             self._cycle_lock.release()
         result: dict[str, Any] = {"status": "rested", "reason": reason, "affect": affect,
                                   "expired_approvals": expired, "executed_after_approval": drained}
+        if seeded_gap is not None:
+            result["seeded_research_gap"] = {
+                "gap_kind": seeded_gap.get("gap_kind"),
+                "target_id": seeded_gap.get("target_id"),
+                "epistemic_basis": seeded_gap.get("epistemic_basis"),
+            }
         if ready:
             if goal is not None:
                 self.state.mark_thought()
@@ -941,6 +996,36 @@ def read_mind_status(workspace_root: str | Path) -> dict[str, Any]:
                     (MIND_STEP_KIND,)).fetchone()[0])
         except sqlite3.Error as exc:
             result["task_error"] = type(exc).__name__
+    knowledge = root / "data" / "knowledge" / "muse.sqlite3"
+    result["wiki_research_gaps"] = {
+        "available": False,
+        "active_claims": 0,
+        "unread_sources": 0,
+        "unaddressed_failures": 0,
+    }
+    if knowledge.is_file():
+        try:
+            with closing(sqlite3.connect(knowledge.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
+                claims_n = int(db.execute(
+                    "SELECT COUNT(*) FROM knowledge_nodes WHERE deleted_at IS NULL AND node_type='claim'"
+                ).fetchone()[0])
+                unread_n = int(db.execute(
+                    "SELECT COUNT(*) FROM knowledge_nodes WHERE deleted_at IS NULL AND node_type='source' "
+                    "AND json_extract(metadata_json, '$.fetch_status')='pending_fetch'"
+                ).fetchone()[0])
+                unaddr_fail_n = int(db.execute(
+                    "SELECT COUNT(*) FROM knowledge_nodes f WHERE f.deleted_at IS NULL AND f.node_type='failure' "
+                    "AND NOT EXISTS (SELECT 1 FROM knowledge_edges e WHERE (e.source_id=f.id OR e.target_id=f.id) "
+                    "AND e.edge_type='addresses_gap')"
+                ).fetchone()[0])
+                result["wiki_research_gaps"] = {
+                    "available": True,
+                    "active_claims": claims_n,
+                    "unread_sources": unread_n,
+                    "unaddressed_failures": unaddr_fail_n,
+                }
+        except sqlite3.Error as exc:
+            result["knowledge_error"] = type(exc).__name__
     return result
 
 

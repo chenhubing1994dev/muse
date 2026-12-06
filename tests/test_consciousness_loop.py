@@ -221,6 +221,49 @@ class MindLoopTests(unittest.TestCase):
             self.assertEqual(loop.perceive("你好")["status"], "completed")
             self.assertEqual(loop.perceive("你好")["status"], "throttled")
 
+    def test_idle_tick_seeds_research_wiki_gap_and_read_mind_status_is_read_only(self) -> None:
+        from muse.research_wiki import ResearchWiki
+
+        with tempfile.TemporaryDirectory(prefix="Muse 意识缺口 ") as directory:
+            root = Path(directory)
+            # Before knowledge DB exists, read_mind_status never creates data/knowledge
+            initial_status = read_mind_status(root)
+            self.assertFalse(initial_status["wiki_research_gaps"]["available"])
+            self.assertFalse((root / "data" / "knowledge" / "muse.sqlite3").exists())
+
+            # Seed an insufficient-evidence claim and unread source in ResearchWiki
+            know_db = root / "data" / "knowledge" / "muse.sqlite3"
+            with ResearchWiki(know_db) as wiki:
+                wiki.add_claim(
+                    "粤语韵律停顿边界优于纯音高重设切点",
+                    tag="hypothesis",
+                )
+                wiki.add_source(
+                    "https://linguistics.example.org/cantonese-prosody",
+                    title="Cantonese Prosody Study",
+                )
+
+            loop = MindLoop(root)
+            # Raise curiosity above introspection threshold without adding any manual goal
+            loop.state.state["affect"]["curiosity"] = 0.78
+            loop.state.state["affect"]["energy"] = 0.85
+            loop.state.save()
+
+            tick = loop.idle_tick()
+            self.assertEqual(tick["status"], "introspected")
+            self.assertIn("seeded_research_gap", tick)
+            self.assertEqual(tick["seeded_research_gap"]["gap_kind"], "independent_source_collection")
+            self.assertEqual(tick["seeded_research_gap"]["epistemic_basis"], "insufficient_evidence")
+
+            # Verify User Track remains completely untouched by autonomous gap introspection
+            with MemoryStore(loop.memory_db) as memory:
+                self.assertEqual(memory.list_memories(project="profile", track="user"), [])
+
+            status_after = read_mind_status(root)
+            self.assertTrue(status_after["wiki_research_gaps"]["available"])
+            self.assertEqual(status_after["wiki_research_gaps"]["active_claims"], 1)
+            self.assertEqual(status_after["wiki_research_gaps"]["unread_sources"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

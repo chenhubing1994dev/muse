@@ -22,12 +22,11 @@ Git 管理 Muse 的源代码、测试、文档和可复现工程配置；它不�
 
 这些目录仍留在本机。需要备份时使用独立快照/归档流程；不要通过 Git 清理或重建它们。
 
-## 日常开发
+## 日常开发（单主干 `main` 纪律）
 
-1. 开始任务前执行 `git status --short --branch`，确认当前分支和工作区。
-2. 一个独立功能或修复使用一个短期分支：`feature/<topic>` 或 `fix/<topic>`。
-3. 多智能体任务分配不同分支或独立 worktree；禁止多个 Agent 同时直接写同一工作树/同一文件。
-4. 写入前读取目标文件；小步修改；运行与改动匹配的测试。
+1. **唯一主干**：项目根目录始终保持在 `main` 分支（开始任务前执行 `git status --short --branch` 确认 `## main`）。AI 编码会话严禁在主工作区私自切换分支或遗留长期分支；自动同步脚本 `scripts/Muse-GitHubSync.ps1` 亦默认强制校验 `HEAD == main`（非 `main` 或游离 HEAD 拒绝自动提交推送）。
+2. 如确需高风险实验或多智能体并行隔离，使用短生命周期 `feature/<topic>` 或独立 worktree，验证合并回 `main` 后立即用 `archive/<branch>` 打标签归档并清理分支引用（`git branch -d`），不保留长期平行分支。
+3. 写入前读取目标文件；小步修改；运行与改动匹配的测试。
 5. 检查 `git diff --check`、`git diff`、`git status`，确认没有密钥、数据库、模型、成片或无关文件。
 6. 测试通过后提交。提交信息使用清晰的动词和范围，例如 `feat(research): add Crossref fallback`。
 7. 合并前重新运行相关测试；主分支保持可验证、可构建。

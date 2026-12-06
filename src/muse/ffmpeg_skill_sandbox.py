@@ -208,8 +208,9 @@ def _run_bounded(
                     else:
                         os.killpg(process.pid, signal.SIGKILL)
                     process.wait(timeout=5)
-                except Exception:
-                    pass
+                except Exception as cleanup_exc:
+                    from muse.error_journal import record_suppressed_error
+                    record_suppressed_error("ffmpeg_skill_sandbox.cleanup", cleanup_exc)
             raise
         finally:
             try:

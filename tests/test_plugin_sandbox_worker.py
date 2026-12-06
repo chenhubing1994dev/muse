@@ -104,9 +104,14 @@ class PluginSandboxWorkerTests(unittest.TestCase):
             payload={"msg": "hello-sandbox"},
             approved_by="user:owner",
         )
-        self.assertTrue(res["ok"])
+        self.assertTrue(res["ok"], f"Sandbox run failed: {res}")
         self.assertEqual(res["output"]["echo"], "hello-sandbox")
         self.assertEqual(res["supply_chain"]["artifacts"], 1)
+        if os.name == "nt":
+            self.assertTrue(res["sandbox"]["windows_appcontainer"])
+            self.assertTrue(res["sandbox"]["windows_job_object"])
+            self.assertTrue(res["sandbox"]["network_isolated"])
+            self.assertTrue(res["sandbox"]["filesystem_isolated"])
 
         # Tamper with entrypoint after signing -> verify_supply_chain must fail closed
         self.entry.write_text("print('tampered')\n", encoding="utf-8")

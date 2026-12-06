@@ -1,7 +1,7 @@
 # Muse 万象融合计划 — 测试与真实端到端验收报告（2026-12-05）
 
 ## 1. 环境与基线保护
-- **仓库根目录**：`D:\AI AGENT\Muse`
+- **仓库根目录**：`<MUSE_ROOT>`
 - **Git 基线**：分支 `main`，HEAD `8503dd3f8c59c20506151ad55cc1661fba2dc0a1`
 - **开工前工作区变更**：`? tts-engines/CosyVoice`（已完整保留，未执行任何 `git reset` / `git clean` / 覆盖操作）
 - **修改前备份**：`.muse-backups/wanxiang-20261205/`（含 `MANIFEST.json` 与 5 份原件 SHA-256 快照）

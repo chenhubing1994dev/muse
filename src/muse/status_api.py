@@ -3112,6 +3112,7 @@ def create_status_server(
                 if body is None:
                     return
                 try:
+                    # Enqueues a waiting_approval Commander ticket (HTTP 202); never executes unapproved work.
                     self._send(202, self._gemini_service().enqueue(body))
                 except PermissionError:
                     self._send(403, {"error": "Gemini task rejected by security policy"})

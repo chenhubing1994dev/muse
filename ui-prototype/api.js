@@ -652,6 +652,59 @@ export function createApiClient({ baseUrl, token, fetchImpl = globalThis.fetch, 
     commanderCapacity: () => get("/api/v1/commander/capacity"),
     commanderAdapters: () => get("/api/v1/commander/adapters"),
     commanderFleet: () => get("/api/v1/commander/fleet"),
+    commanderRustSkills: () => get("/api/v1/commander/rust-skills"),
+    commanderAutoresearch: () => get("/api/v1/commander/autoresearch"),
+    submitAutoresearch: (payload) => {
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Autoresearch 实验参数必须是对象");
+      if (typeof payload.title !== "string" || !payload.title.trim()) throw new Error("请提供实验标题");
+      if (typeof payload.hypothesis !== "string" || !payload.hypothesis.trim()) throw new Error("请提供实验假设");
+      if (typeof payload.objective_metric !== "string" || !payload.objective_metric.trim()) throw new Error("请提供评估指标名称");
+      if (typeof payload.baseline_script !== "string" || !payload.baseline_script.trim()
+          || typeof payload.candidate_script !== "string" || !payload.candidate_script.trim()) {
+        throw new Error("请同时提供基准脚本与候选脚本");
+      }
+      return request("/api/v1/commander/autoresearch/submit", {
+        method: "POST",
+        body: { ...payload, confirmation: "SUBMIT-AUTORESEARCH" },
+        requestTimeoutMs: 30000,
+      });
+    },
+    approveAutoresearch: (experimentId, approvedBy) => {
+      if (typeof experimentId !== "string" || !/^exp-[a-f0-9]{12}$/.test(experimentId)) throw new Error("实验编号无效");
+      if (typeof approvedBy !== "string" || !/^(user|human):[\w.@-]{1,64}$/.test(approvedBy)) throw new Error("批准人必须是 user: 或 human: 身份");
+      return request("/api/v1/commander/autoresearch/approve", {
+        method: "POST",
+        body: { experiment_id: experimentId, approved_by: approvedBy, confirmation: "APPROVE-AUTORESEARCH" },
+      });
+    },
+    runAutoresearch: (experimentId, sandboxMode = "auto") => {
+      if (typeof experimentId !== "string" || !/^exp-[a-f0-9]{12}$/.test(experimentId)) throw new Error("实验编号无效");
+      if (!["auto", "strict", "job_only"].includes(sandboxMode)) throw new Error("沙箱模式无效");
+      return request("/api/v1/commander/autoresearch/run", {
+        method: "POST",
+        body: { experiment_id: experimentId, sandbox_mode: sandboxMode, confirmation: "RUN-APPROVED-AUTORESEARCH" },
+        requestTimeoutMs: 120000,
+      });
+    },
+    promoteAutoresearch: (experimentId, approvedBy, baselineTestScript, candidateTestScript) => {
+      if (typeof experimentId !== "string" || !/^exp-[a-f0-9]{12}$/.test(experimentId)) throw new Error("实验编号无效");
+      if (typeof approvedBy !== "string" || !/^(user|human):[\w.@-]{1,64}$/.test(approvedBy)) throw new Error("批准人必须是 user: 或 human: 身份");
+      if (typeof baselineTestScript !== "string" || !baselineTestScript.trim()
+          || typeof candidateTestScript !== "string" || !candidateTestScript.trim()) {
+        throw new Error("请提供回归基准与候选测试脚本");
+      }
+      return request("/api/v1/commander/autoresearch/promote", {
+        method: "POST",
+        body: {
+          experiment_id: experimentId,
+          approved_by: approvedBy,
+          baseline_test_script: baselineTestScript,
+          candidate_test_script: candidateTestScript,
+          confirmation: "PROMOTE-AUTORESEARCH",
+        },
+        requestTimeoutMs: 120000,
+      });
+    },
     commanderApprove: (taskId, approvedBy) => {
       if (typeof taskId !== "string" || !/^[a-f0-9]{32}$/.test(taskId)) throw new Error("票据编号无效");
       if (typeof approvedBy !== "string" || !/^(user|human):[\w.@-]{1,64}$/.test(approvedBy)) throw new Error("批准人必须是 user: 或 human: 身份");

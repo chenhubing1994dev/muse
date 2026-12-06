@@ -97,7 +97,32 @@ def _invoke_cli(
 
 
 def rust_health_report(*, cli_path: str | Path | None = None) -> dict[str, Any]:
-    return _invoke_cli(["health-report"], cli_path=cli_path)
+    res = _invoke_cli(["health-report"], cli_path=cli_path)
+    if not res.get("available"):
+        return res
+    entries = res.get("entries")
+    if isinstance(entries, list):
+        skills = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            sid = str(entry.get("id", ""))
+            blocked = bool(entry.get("blocked", False))
+            health = entry.get("health")
+            health_label = health if isinstance(health, str) else ("blocked" if blocked else "healthy")
+            skills.append({
+                "id": sid,
+                "version": "0.1.0",
+                "status": "blocked" if blocked else str(health_label).lower(),
+                "resource_class": "cpu",
+                "blocked_reason": entry.get("reason"),
+            })
+        return {
+            "ok": not any(bool(e.get("blocked")) for e in entries if isinstance(e, dict)),
+            **res,
+            "skills": skills,
+        }
+    return {"ok": bool(res.get("ok", True)), **res}
 
 
 def rust_validate_plan(plan: dict[str, Any], *, cli_path: str | Path | None = None) -> dict[str, Any]:
@@ -130,3 +155,12 @@ def rust_run_skill(
     cli_path: str | Path | None = None,
 ) -> dict[str, Any]:
     return _invoke_cli(["run-skill", skill_id], payload=skill_input, cli_path=cli_path)
+
+
+def rust_classify_video_qa(
+    qa_input: dict[str, Any],
+    *,
+    cli_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Run deterministic Rust `skill.video.qa_classify` via `muse_skill_cli`."""
+    return rust_run_skill("skill.video.qa_classify", qa_input, cli_path=cli_path)

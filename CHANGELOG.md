@@ -1,4 +1,89 @@
 
+## 2026-12-06（第二轮持续自主研发 Checkpoint 008：Tauri 安装/启动/卸载四阶段全闭环 + 非破坏性单镜头局部返工 + Wan 2.1 多帧 ROCm 诊断与 `VAEDecodeTiled` 适配 + 全量 5/5 3,426 passed）
+
+- **Tauri Windows NSIS 四阶段闭环验证**：定位并绕过 `cmd.exe` 空格路径参数截断，完成 `Muse_0.1.0_x64-setup.exe /S /NS /D=<isolated>` 隔离安装（exit 0，1,830 文件）、`muse-engine.exe --self-test`（exit 0）+ `--serve`（`/api/v1/health` HTTP 200 + Dashboard `/` HTTP 200）与静默卸载（exit 0，0 残留，生产数据完好），达成 `BUILD_VERIFIED` + `INSTALL_VERIFIED` + `STARTUP_VERIFIED` + `UNINSTALL_VERIFIED`。
+- **非破坏性单镜头局部返工 (`rework_single_shot_via_commander`)**：在 `src/muse/one_click_video.py` 新增经由 `MuseCommander` 统一调度的单镜头返工接口，仅重生成目标 `scene_id` 至 `rework_v<N>/`、校验未改动镜头与原片 SHA-256 零变更、验证新片 `ffprobe` 与全片解码；新增 `tests/test_single_shot_rework.py`（全部通过）并在真实 `vid-d82fff51d5b3` 上验证 `scene_core` 局部返工。
+- **Wan 2.1 多帧动态视频 ROCm 实测与 `VAEDecodeTiled` 适配**：实测 `length=9` (`480x320`) `KSampler` 成功但 `VAEDecode` 触发 ROCm 7.14 alpha `HIP error: unspecified launch failure`（186.262s），如实落盘硬件阻塞证据并在 `one_click_video.py` 为 `wan21_num_frames > 1` 自动切换 `VAEDecodeTiled`。
+- **收尾全量回归 5/5 全绿**：`scripts/run_all_checks.py` 5 步全绿（`pytest` **3,426 passed / 0 failed / 1 skipped / 337 subtests passed**，652.9s，exit 0）；检查点落盘 `reports/continuous_development/CHECKPOINTS/ckpt-r2-008.md`。
+
+## 2026-12-06（第二轮持续自主研发 Checkpoint 007：补齐 006 五份文档 + ComfyUI Wan 2.1 真实扩散出片解锁 + 35,837 份历史快照只复制全量归档 + Tauri Windows NSIS 安装包生成 + 全量 5/5 3,424 passed）
+
+- **恢复核验与 006 文档补齐**：核验 Checkpoint 006 全部 9 份磁盘产件 SHA-256 并补齐 5 份 Markdown 文档；定位并规避 WebCodex MCP `insert_after`/`insert_before` 断连触发点。
+- **ComfyUI Wan 2.1 1.3B 真实扩散解锁与生产接入 (`src/muse/one_click_video.py`, `tests/test_comfyui_preflight.py`)**：发现并复用本机已装分体权重（`wan2.1_t2v_1.3B_fp16.safetensors` + `umt5_xxl_fp8_e4m3fn_scaled.safetensors` + `wan_2.1_vae.safetensors`），扩展 `probe_comfyui_shot_source()` 与 `_render_scene_via_comfyui()` 原生支持 `wan21_split`；实测端到端 `run_one_click_video_via_commander(..., platform="bilibili", shot_source="comfyui")` 3/3 镜头全部由真实 ComfyUI Wan 2.1 扩散生成（零 PIL 回退，1920x1080 MP4，QA 全通过）。
+- **35,837 份历史快照只复制不删源全量归档**：产出 `handoff-snapshots-20261206T124526Z.zip`（25.81 MB / 8.00% 压缩比，`deleted_count=0`，源目录 36,089 份完整保留），全量 CRC 通过，200 份分层解压复验 SHA-256 与 SQLite `quick_check=ok` 100% 通过。
+- **`src-tauri/` Windows NSIS 安装包构建**：通过 `@tauri-apps/cli@2` 成功生成 `Muse_0.1.0_x64-setup.exe`（12.95 MiB，SHA-256 `17324fa2...`）；无界面 `/S` 静默安装返回 NSIS exit 2，已如实记入阻塞项。
+- **收尾全量回归 5/5 全绿**：`scripts/run_all_checks.py` 5 步全绿（`pytest` **3,424 passed / 0 failed / 1 skipped / 337 subtests passed**，648.6s，exit 0）；检查点落盘 `reports/continuous_development/CHECKPOINTS/ckpt-r2-007.md`。
+
+## 2026-12-06（第二轮持续自主研发 Checkpoint 006：Runtime 压测 O(1) 与 `--resume` 升级 + ResearchWiki→Autoresearch→PhilosophyStore 闭环 + 前端 94/94 + Tauri 打包预检 + 全量 5/5 3,409 passed）
+
+- **Runtime 压测脚本 O(1) 记账与 `--resume` 跨阶段续跑**：升级 `scripts/muse_runtime_soak.py`（逐轮清理 UUID 容器 + SQLite 总量一致校验 + `soak_state.json` 续跑），新增 `tests/test_runtime_soak_harness.py` 验证两阶段续跑 0 重复 / 0 丢失。
+- **Research Wiki + Autoresearch + PhilosophyStore 三系统闭环验收**：新增 `tests/test_research_autoresearch_philosophy_loop.py`，实测转载源独立域折叠、3 轮 OS 沙箱实验（`keep`/`discard`/`inconclusive`）两阶段人审与 `PhilosophyStore`（`data/philosophy/muse.sqlite3`）持久化回写。
+- **Dashboard 前端全量测试与 `src-tauri/` 打包预检**：实跑 `ui-prototype` `node --test *.test.js` **94 passed / 0 failed**（534ms）；新增 `scripts/muse_tauri_preflight.py` 与 `tests/test_tauri_preflight.py`，确认 `bundle_assets_ready=true`（1,827 `sidecar-runtime` 文件与 `muse-engine` 齐全），仅缺 `cargo-tauri` 与 NSIS/WiX CLI。
+- **收尾全量回归 5/5 全绿**：`scripts/run_all_checks.py` 5 步全绿（`pytest` **3,409 passed / 0 failed / 1 skipped / 337 subtests passed**，637.0s，exit 0，日志 `reports/qw_smoke/pytest_20261206_155008.log`）；备份于 `.muse-backups/wanxiang-r2-ckpt006/`；上轮 MCP 中断仅影响 5 份状态文档落盘，Checkpoint 007 核验磁盘实证后已完整补齐 `reports/continuous_development/CHECKPOINTS/ckpt-r2-006.md` 等 5 份记录。
+
+## 2026-12-06（第三轮持续自主研发 Checkpoint 009：Rust `skill.video.qa_classify` 第三技能 + `MindLoop` ↔ `ResearchWiki` 自省缺口与星图面板 + 粤语 `jyutping`/`prosodic_boundary` 与 `source_freshness` 生产接线 + 全量 5/5 3,429 passed）
+
+- **Rust `muse-skill-core` 第三业务技能与 Python 桥接**：新增 `crates/muse-skill-core/src/qa_classifier.rs`（`VideoQaClassifierSkill` / `skill.video.qa_classify` + `classify_and_record_qa_report`），注册至 `muse_skill_cli` 并打通 `rust_skill_bridge.py` 与 `one_click_video.classify_qa_failure()`（`diag_rust_stage` `fmt`+`clippy -D warnings`+`test` 全绿）。
+- **Mind 内省闭环与知识缺口只读联动**：`src/muse/consciousness_loop.py` 新增 `discover_research_gap_topics()` 支持好奇心门控发现 `ResearchWiki` 知识缺口（中/高风险待人工审批，User Track 零自动写入），`read_mind_status()` 新增只读 `wiki_research_gaps` 并接入 `ui-prototype/consciousness-map.{html,js}`（`muse_full_diag.py` 29/29 阶段 250/250 检查全绿）。
+- **粤语韵律切点 / Jyutping 与引用新鲜度生产接线**：`one_click_video.py` 新增 `enrich_cantonese_narration_segments()` 接入 `jyutping` 与 `prosodic_boundary`；`research_wiki.py` 新增 `refresh_claim_citations()` 与 `stale_citations` 漂移缺口识别；真机粤语多镜头 + HTTP E2E（`e2e-ckpt007`）全通。
+- **全量 5/5 回归全绿**：`psmux` 会话实跑 `scripts/run_all_checks.py` 5 步全绿（`pytest` **3,429 passed / 0 failed / 1 skipped / 337 subtests passed**，651.4s，日志 `reports/qw_smoke/pytest_20261206_231259.log`）；Stage-2 60 分钟续跑压测后台稳态推进中；检查点落盘 `reports/continuous_development/CHECKPOINTS/ckpt-r2-009.md`。
+
+## 2026-12-06（第三轮持续自主研发 Checkpoint 006：一键出片字幕包络 BGM Ducking 与返工防篡改 + Autoresearch 晋升全闭环与三大 Svelte 视图挂载 + ResearchWiki 缺口调度 + 插件 AppContainer 沙箱 + 商业化/外部 AI 面板 + 45 分钟 5,859 任务 O(1) 内存压测 + 3,427 测试通过）
+
+- **一键出片 BGM Ducking 与局部返工修复 (`src/muse/one_click_video.py`)**：接入 `muse.video_audio_mix` 字幕时间窗包络闪避 + `afftdn` + `amix` + EBU R128 `loudnorm`；修复 `rework_video_stage_via_commander()` 漏读 `narration_wav` 缺陷并增加上游 WAV SHA-256 防篡改校验；真机粤语多镜头 E2E 产出 `7,882,334` B MP4（`-17.1 LUFS` / `-1.9 dBFS` / `noise_floor -39.1 dBFS` / `0 warnings`）。
+- **Autoresearch 端到端晋升治理与前端三大核心视图挂载**：新增 `validate_and_promote_autoresearch_proposal()`（沙箱基线/候选测试 → `IndependentReviewGate` 异体审查 → `ImprovementStore.validate_and_promote()` → `PhilosophyStore` 经验回流）及 `/api/v1/commander/autoresearch/{submit,approve,run,promote}`；在 `App.svelte` 正式挂载 `PlanProgressView`、`SkillCapabilityView`、`QualityExperienceView`（`svelte-check` 0 errors，`node --test` 94/94 passed，Vite 184 modules）。
+- **ResearchWiki 知识缺口识别、插件 AppContainer 沙箱与商业化状态面**：新增 `ResearchWiki.detect_knowledge_gaps()` 与 `enqueue_next_round_research_from_gaps()`；`PluginSandboxWorker` 在 Windows 下升级为无网络 AppContainer + Job Object 沙箱；`omega_api.py` 新增 `/api/v1/omega/commerce/summary` 与 `/api/v1/omega/external-ai/status` 并接入 `unit-economics.{html,js}`。
+- **45 分钟 Runtime 隔离压测与 3,427 全量测试核验**：`runtime-soak-ckpt006` 连续运行 `2700.141s / 651 轮 / 5859 任务`，**0 重复、0 丢失、651/651 租约回收与 fencing、15/15 崩溃探测/Kill Switch/SQLite `quick_check=ok`**，`tracemalloc` 末期 `356.8 KiB`（O(1) 平台期）；`psmux` 交互会话核验 `test_ffmpeg_skill_sandbox.py` 14/14 通过，全套合计 **3,427 passed / 0 failed / 1 skipped**；检查点落盘 `reports/continuous_development/CHECKPOINTS/ckpt-r2-006.md`。
+
+## 2026-12-06（第二轮持续自主研发 Checkpoint 005：15m+30m Runtime 双阶段压测 + `src-tauri` Release 构建与端口冲突恢复 + `MuseCommander.submit_goal` 负载转发修复与 16:9 多镜头回归 + ComfyUI 预检增强 + 全量 5/5 3,406 passed）
+
+- **Runtime 15 分钟 + 30 分钟隔离长跑压测**：完成 `runtime-soak-15m`（`905.016s / 241 轮 / 2169 任务`）与 `runtime-soak-30m`（`1803.047s / 410 轮 / 3690 任务`），全程 **0 重复、0 丢失、100% 过期租约回收与 fencing 拦截、15/15 子进程强杀探测/Kill Switch/SQLite `quick_check=ok`**，内存峰值稳定在 `8868.1 KiB` 平台期。
+- **`src-tauri/` Windows Release 构建与 Sidecar 端口冲突恢复**：实测 `cargo build --release --manifest-path src-tauri/Cargo.toml`（164.77s，exit 0，产出 `muse.exe` `8,211,968` B）；新增 `tests/test_sidecar_port_conflict_recovery.py` 固化占端口 `OSError` 识别、`port=0` 换端口自恢复与释放后原端口恢复。
+- **修复 `MuseCommander.submit_goal` 丢弃 `step["payload"]` 缺陷并完成 `bilibili` 16:9 成片回归**：修复 `src/muse/muse_commander.py` 与 `src/muse/one_click_video.py`，实测产出 `1920x1080` / `26.875s` / 3 镜头 / 1v+1a / `qa_status="passed"` / `tmp_leftover_files=[]` 成片。
+- **ComfyUI 无权重预检与可执行提示改进**：增强 `probe_comfyui_shot_source()` 与 `_render_scene_via_comfyui()`（`gpu_device`、`vram_free_bytes`、`ready_for_diffusion`、`blocker_code`、`actionable_hint`），新增 `tests/test_comfyui_preflight.py`；保留外部权重阻塞不伪造验收。
+- **收尾全量回归 5/5 全绿**：`scripts/run_all_checks.py` 5 步全绿（`pytest` **3,406 passed / 0 failed / 1 skipped / 337 subtests passed**，636.2s，exit 0）；备份于 `.muse-backups/wanxiang-r2-ckpt005/`，检查点落盘 `reports/continuous_development/CHECKPOINTS/ckpt-r2-005.md`。
+
+## 2026-12-06（第二轮持续自主研发 Checkpoint 004：全量 `run_all_checks` 5/5 全绿 3,401 passed + 91.75s Runtime 连续压测 + 150 份分层快照恢复验证 + 商业化本地闭环测试）
+
+- **全量聚合回归 5/5 全绿**：`scripts/run_all_checks.py`（日志 `reports/qw_smoke/pytest_20261206_131755.log`）全部 5 步通过（`py_compile` 0.2s、`diag_rust_stage` 0.7s、`pytest` **3,401 passed / 0 failed / 1 skipped / 337 subtests passed** 635.82s、`ui-prototype build` 2.2s、`muse_e2e` 1.8s，exit 0）。
+- **Runtime 连续压测 (`scripts/muse_runtime_soak.py`)**：新增隔离可续跑压测脚本并完成 Stage-1 **91.75s / 51 轮**实跑（`459` 任务完成、0 重复、0 丢失、51/51 租约回收与 fencing 拦截、5/5 子进程强杀 PID 检测与 Kill Switch 两阶段释放、5/5 SQLite `quick_check=ok`，`tracemalloc` 末期 `454.2 KiB`）。
+- **快照归档可恢复交付 (`scripts/muse_snapshot_archive.py`)**：新增 `ARCHIVE_INDEX.json`、`RECOVERY_RUNBOOK.md` 与逐库 SQLite `PRAGMA quick_check` 还原校验；150 份跨日期/双前缀真实副本实测压缩至 **9.18%**、**150/150** SHA-256 与 SQLite 完整性全通过（生产 `data/handoff/` 零修改）。
+- **商业化本地闭环测试 (`tests/test_commercialization_e2e_loop.py`)**：使用真实 `BusinessOpportunityStore`、`LeadStore`/`LeadRateLimiter`/`export_leads_csv`、`RevenueLedger`/`WebhookVerifier` 与 `unit_economics` 完成隔离闭环验证。
+
+## 2026-12-06（第二轮持续自主研发 Checkpoint 002–003：全量 3,401 回归与 DXGI 断言修复 + Dashboard 64/64 与 13/13 实时 HTTP 验收 + Runtime 压测 + 3 套 Rust Crates 全检 + 快照副本归档验证）
+
+- **全量回归与缺陷修复**：运行 `scripts/run_all_checks.py`（`py_compile`/`diag_rust_stage`/`ui-prototype build`/`muse_e2e` 4 步全绿；全量 `pytest` 首跑 **3,400 passed / 1 failed / 1 skipped / 337 subtests passed**，651.34s）。定位并修复唯一失败 `tests/test_cyber_cosmos_api.py:156`（备份于 `.muse-backups/wanxiang-r2-20261206-fix/`），按 `gpu_memory_source` 校验 DXGI 实测显存与 `unknown` fail-closed 契约，修复后定向复验全绿。
+- **Dashboard 前后端全链路贯通验收**：静态扫描 `ui-prototype/` 全部 **64/64** 前端 API 均命中真实后端处理器；实时启动 `create_status_server` 验证 **13/13** HTTP 场景（含 `/api/v1/commander/status` 的 `unified_queue`+`queue_consistency`+`rust_skill_core`、`POST /api/v1/commander/approve` 重启持久化与 401/403/421 安全门）。
+- **Runtime 压测、快照归档验证与三套 Rust Crates 全检**：隔离压测（7.875s，0 重复、5/5 fencing 拦截、子进程强杀 PID 探测、Kill Switch 两阶段释放）全绿；100 份真实 `data/handoff/` 副本归档压缩率 **7.63%** 且 **100/100** 还原 SHA-256 一致；`src-tauri` `cargo check` PASS（48.44s）、`server/rust` `cargo test` **2/2 PASS**（15.94s）；视频深度 QA 实测 `-17.5 LUFS` / `-2.7 dBFS` / `noise_floor -34.0 dBFS` / `0 warnings`。
+- **检查点落盘**：`reports/continuous_development/CHECKPOINTS/ckpt-r2-002.md` 与 `ckpt-r2-003.md`。
+
+## 2026-12-06（第二轮持续自主研发 Checkpoint 001：P0 双任务库治理 + Runtime 并发/围栏/崩溃恢复验证 + P1 快照审计归档工具 + 双 Tauri 架构核查）
+
+- **P0 双 TaskQueue 一致性治理与安全迁移 (`src/muse/task_store_governance.py`, `src/muse/commander_api.py`)**：
+  - 只读实测生产双库：`data/tasks/muse.sqlite3`（12 表，47 任务，`quick_check=ok`）vs `data/commander/tasks.sqlite3`（2 表，1 任务，`quick_check=ok`），`overlap_count=0`，`divergent_count=0`，`verdict="split_non_overlapping"`。
+  - 新增 `audit_task_store_consistency()`（接入 `GET /api/v1/commander/status` 的 `queue_consistency`）与 `migrate_tasks_to_authoritative_db()`（默认 `dry_run=True`，实写前用 SQLite Online Backup API 备份双库并写 SHA-256 清单，幂等插入、不覆盖、不删源库）。
+- **P0 Runtime 压力与恢复验证 (`tests/test_runtime_stress_recovery.py`)**：
+  - 隔离验证 6 线程并发幂等入队、4 Worker 并发独占领取、1s 过期租约 `recover_expired()` 回收、fencing 拦截旧 Worker 写入、子进程终止 `_pid_alive()` 探测、以及 `MuseCommander` Kill Switch 两阶段释放（`reset_kill_switch` → `paused` → `resume`）。
+- **P1 历史快照容量审计与安全归档工具 (`scripts/muse_snapshot_audit.py`, `scripts/muse_snapshot_archive.py`)**：
+  - 只读实测 `data/handoff/`：共 **36,089** 个 `.sqlite3`（655.17 MiB，31/31 抽样 `quick_check=ok`），其中 `runtime-state` 32,466 个、`routine-op` 3,571 个，集中在 2026-11-30 至 12-02；归档脚本默认 `dry_run=True`、默认按前缀保护 52 个里程碑备份、支持 CRC 与解压 SHA-256 还原验证（删除需显式确认令牌）。
+- **P1 双 Tauri 架构与 ComfyUI 只读诊断**：
+  - 确认 `src-tauri/`（`com.muse.consciousness`，含 `sidecar-runtime/` 与完整托盘/崩溃/备份/JobObject）为唯一正式发布客户端，`desktop/src-tauri/`（`local.muse.command-center`）为早期开发原型壳（保留未删）。
+  - 确认 ComfyUI `:8188`（0.23.0 + ROCm + RX 6750 GRE 12GB，空闲显存 11.85 GiB）在线但 `checkpoints=[]`（0 模型，未擅自下载）。
+- **持续研发检查点落盘**：建立 `reports/continuous_development/{SESSION_STATE,DEVELOPMENT_LOG,TASK_BACKLOG,TEST_HISTORY,BLOCKERS}.md` 与 `CHECKPOINTS/ckpt-r2-001.md`；备份位于 `.muse-backups/wanxiang-r2-20261206/`。
+
+## 2026-12-06（万象融合全系统审计 + P0 Commander 收口 + Rust Skill Core 真实生产接入与端到端验收）
+
+- **P0 Commander 派发收口**：`src/muse/unified_runtime.py` 的 `commander-once` CLI 入口改道至 `MuseCommander.dispatch_runtime_ticket()`，消除绕过 `SafetyController` 与全局 `commander_gate` 的直调路径。
+- **P0 Rust Skill Core 正式接入 Python 生产链路**：
+  - `src/muse/commander_api.py` 在 `GET /api/v1/commander/status` 附加 `rust_skill_core` 实时健康状态，并新增 `GET /api/v1/commander/rust-skills`。
+  - `src/muse/commander_planner.py` 新增 `validate_skill_plan_with_rust()` 与 `schedule_next_batch_with_rust()`，提供 Rust↔Python 一致性与二进制缺失时的确定性安全回退。
+  - `src/muse/one_click_video.py` 在 `synthesize_narration()` 正式接入 Rust `skill.storyboard.timing` 与 `skill.subtitle.timeline`，并在 `synthesize_narration.json` 记录 `rust_skill_provenance` 与 `total_frames`。
+- **真机实测与交付证据（2026-12-06）**：
+  - 备份位置：`.muse-backups/wanxiang-full-20261206/`（8 文件完整副本 + `MANIFEST.json` SHA-256），既有 4 处工作区修改与生产 `data/`、`tts-engines/CosyVoice` 完整未损。
+  - 新增 `tests/test_wanxiang_production_integration.py`；7 套定向集成+回归 pytest **36 passed / 0 failed**；`scripts/diag_rust_stage.py` **PASS**（`verified=true`）；`scripts/muse_e2e.py` **PASS**（E1 13/13 + E2 10/10）；`ui-prototype` Vite build **PASS**（178 modules）。
+  - 隔离一键出片 E2E（`artifacts/wanxiang-full-20261206/e2e_evidence.json`）：真实生成 MP4（`5,188,263`B，FFmpeg 全片解码 `rc=0`，`qa_warnings=[]`）与 ZIP（`8,379,211`B，CRC 通过），实测 Status API HTTP 206 流式播放与 HTTP 200 ZIP 下载 SHA-256 100% 一致，`rust_skill_provenance` 证实 Rust `skill.storyboard.timing`（658 帧）与 `skill.subtitle.timeline`（3 cues / 27,360ms）真实参与生产；3 轮 Autoresearch（`keep`/`discard`/`inconclusive`）两阶段人审隔离运行通过。
+  - 产出完整审计与交付报告：`reports/MUSE_FULL_SYSTEM_AUDIT.md`、`MUSE_DEVELOPMENT_PLAN.md`、`MUSE_IMPLEMENTATION_REPORT.md`、`MUSE_ARCHITECTURE_FINAL.md`、`MUSE_TEST_EVIDENCE.md`、`MUSE_KNOWN_LIMITATIONS.md`。
+
 ## 2026-12-06（P0-2 + P0-1 + P1-1 + P1-2 + P1-3 路线图连续落地）
 
 - **P0-2（Autoresearch 治理加固 + `server/rust` 缺陷修复）**：

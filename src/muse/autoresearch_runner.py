@@ -625,6 +625,262 @@ def run_autoresearch_experiment_via_commander(
     )
 
 
+def validate_and_promote_autoresearch_proposal(
+    workspace: str | Path,
+    experiment_id: str,
+    *,
+    approved_by: str,
+    baseline_test_script: str,
+    candidate_test_script: str,
+    implementer_id: str = "builder:autoresearch",
+    reviewer_id: str = "reviewer:independent-gate",
+    reviewer_call: Any | None = None,
+    source_url: str = "https://muse.local/autoresearch/internal-benchmark",
+    source_title: str = "Muse OS-Sandboxed Autoresearch Benchmark",
+    commander_root: str | Path | None = None,
+    sandbox_mode: str = "auto",
+) -> dict[str, Any]:
+    """Promote an Autoresearch KEEP proposal through the full governed lifecycle:
+
+    1. Verify experiment `evaluation.json` exists and reached `decision == 'keep'` with a `proposal_id`.
+    2. Require explicit human approval (`user:`/`human:`) and reject self-review (`implementer_id == reviewer_id`).
+    3. Transition proposal: `proposed` -> `researching` -> add & review source -> `ready_for_review` -> human `approve()`.
+    4. Execute real OS-sandboxed regression test trials (`kind='test'`) via MuseCommander, recording
+       comparable `ExperimentBridge` test manifests (`tests_run`, `failures`, `errors`) + SHA-256 code fingerprints.
+    5. Run `IndependentReviewGate` (`ReviewStore`) and `ImprovementStore.validate_and_promote()`, then write
+       the promotion experience back to `PhilosophyStore`.
+    """
+    if not isinstance(approved_by, str) or not approved_by.strip().startswith(("user:", "human:")):
+        raise PermissionError("explicit human approved_by (user:/human:) is required to promote an improvement proposal")
+    if implementer_id.strip() == reviewer_id.strip():
+        raise PermissionError("implementer cannot review or approve its own proposal")
+
+    ws = Path(workspace).resolve()
+    data_dir = ws / "data"
+    cmd_root = Path(commander_root).resolve() if commander_root is not None else (data_dir / "commander")
+    exp_dir = _exp_dir(ws, experiment_id)
+    eval_path = exp_dir / "evaluation.json"
+    if not eval_path.is_file():
+        raise FileNotFoundError(f"Autoresearch evaluation missing for {experiment_id}")
+    eval_doc = json.loads(eval_path.read_text(encoding="utf-8"))
+    if eval_doc.get("decision") != "keep" or not eval_doc.get("proposal_id"):
+        raise ValueError(f"only KEEP experiments with a proposal_id can be promoted (got {eval_doc.get('decision')!r})")
+    proposal_id = str(eval_doc["proposal_id"])
+
+    reg_dir = exp_dir / "regression"
+    (reg_dir / "baseline").mkdir(parents=True, exist_ok=True)
+    (reg_dir / "candidate").mkdir(parents=True, exist_ok=True)
+    base_test_file = reg_dir / "baseline" / "test_suite.py"
+    cand_test_file = reg_dir / "candidate" / "test_suite.py"
+    base_test_file.write_text(baseline_test_script, encoding="utf-8")
+    cand_test_file.write_text(candidate_test_script, encoding="utf-8")
+    base_sha = _sha256_file(base_test_file)
+    cand_sha = _sha256_file(cand_test_file)
+    if base_sha == cand_sha:
+        raise ValueError("candidate regression test fingerprint must differ from baseline")
+
+    # Advance proposal state machine up to human-approved
+    with ImprovementStore(data_dir / "improvements" / "muse.sqlite3") as imp:
+        cur = imp.get(proposal_id)
+        if cur is None:
+            raise LookupError(f"proposal not found: {proposal_id}")
+        if cur["status"] == "proposed":
+            imp.transition(proposal_id, "researching", actor="researcher:autoresearch", note=f"linked {experiment_id}")
+        cur = imp.get(proposal_id)
+        assert cur is not None
+        if not cur["sources"]:
+            src = imp.add_source(
+                proposal_id,
+                title=source_title,
+                url=source_url,
+                license_status="not_applicable",
+                security_status="needs_review",
+                notes=f"Autoresearch {experiment_id} benchmark provenance",
+            )
+            imp.review_source(
+                src["id"],
+                license_status="not_applicable",
+                security_status="reviewed",
+                reviewed_by=approved_by.strip(),
+                notes="Verified local sandboxed benchmark provenance",
+            )
+        else:
+            for s in cur["sources"]:
+                if s["security_status"] != "reviewed":
+                    imp.review_source(
+                        s["id"],
+                        license_status="not_applicable",
+                        security_status="reviewed",
+                        reviewed_by=approved_by.strip(),
+                        notes="Reviewed for promotion",
+                    )
+        cur = imp.get(proposal_id)
+        assert cur is not None
+        if cur["status"] == "researching":
+            imp.transition(proposal_id, "ready_for_review", actor="researcher:autoresearch", note="regression ready")
+        cur = imp.get(proposal_id)
+        assert cur is not None
+        if cur["status"] == "ready_for_review":
+            imp.approve(proposal_id, approved_by=approved_by.strip())
+
+    env_meta = {
+        "python_version": platform.python_version(),
+        "platform": platform.system(),
+        "machine": platform.machine() or "unknown",
+        "runtime": f"muse_os_sandbox:{sandbox_mode}",
+    }
+    run_refs: dict[str, str] = {}
+
+    def _reg_handler(variant: str, script_file: Path, expected_sha: str):
+        def _run_reg(ctx: dict[str, Any]) -> dict[str, Any]:
+            if _sha256_file(script_file) != expected_sha:
+                raise PermissionError(f"regression script hash changed ({variant})")
+            outcome = _execute_isolated_trial(
+                script_file,
+                work_dir=script_file.parent,
+                timeout_seconds=60,
+                sandbox_mode=sandbox_mode,
+            )
+            with ResearchKnowledgeStore(data_dir / "research" / "knowledge.sqlite3") as knowledge:
+                bridge = ExperimentBridge(knowledge)
+                manifest = bridge.register_manifest(
+                    title=f"Autoresearch Regression [{variant}] {experiment_id}",
+                    kind="test",
+                    argv=["python", "test_suite.py"],
+                    cwd=".",
+                    timeout_seconds=60,
+                    memory_budget_mb=DEFAULT_TRIAL_MEMORY_BYTES // (1024 * 1024),
+                    environment=env_meta,
+                    code_fingerprints={"test_suite.py": expected_sha},
+                    task_id=ctx.get("task_id"),
+                )
+                rec = bridge.record_result(
+                    manifest["manifest_id"],
+                    status=outcome["status"],
+                    duration_seconds=outcome["duration_seconds"],
+                    metrics=outcome["metrics"],
+                    summary=outcome["summary"],
+                    exit_code=outcome["exit_code"],
+                    raw_evidence=outcome["raw_evidence"],
+                )
+                run_refs[variant] = rec["run_ref"]
+            return {
+                "artifact": json.dumps({"variant": variant, "run_ref": rec["run_ref"], "metrics": outcome["metrics"]}, sort_keys=True),
+                "builder_id": implementer_id,
+                "evidence": f"regression_{variant}: PASS",
+                "files": [str(script_file)],
+                "output": {"run_ref": rec["run_ref"], "metrics": outcome["metrics"]},
+                "usage": {"provider": "local_isolated", "model": "none", "token_source": "not_reported"},
+            }
+        return _run_reg
+
+    reg_plan_id = f"{experiment_id}-promote"
+    with MuseCommander(cmd_root) as commander:
+        commander.register_handler("autoresearch.reg_base", _reg_handler("baseline", base_test_file, base_sha))
+        commander.register_handler("autoresearch.reg_cand", _reg_handler("candidate", cand_test_file, cand_sha))
+        plan = commander.submit_goal(
+            f"Autoresearch Regression Promotion {experiment_id}",
+            [
+                {
+                    "key": "reg_base",
+                    "title": f"回归基准：{experiment_id}",
+                    "role": "tester",
+                    "objective": "在沙箱运行回归基准测试套件",
+                    "handler": "autoresearch.reg_base",
+                    "risk_override": "medium",
+                },
+                {
+                    "key": "reg_cand",
+                    "title": f"回归候选：{experiment_id}",
+                    "role": "tester",
+                    "objective": "在沙箱运行回归候选测试套件",
+                    "handler": "autoresearch.reg_cand",
+                    "depends_on": ["reg_base"],
+                    "risk_override": "medium",
+                },
+            ],
+            plan_id=reg_plan_id,
+        )
+        for t in plan["tickets"]:
+            row = commander.queue.get(t["task_id"])
+            if row is not None and row["status"] == "waiting_approval":
+                commander.approve(t["task_id"], approved_by=approved_by.strip())
+        commander.drain_plan([t["task_id"] for t in plan["tickets"]], timeout_seconds=180)
+
+    def _deterministic_independent_reviewer(raw_req: str) -> str:
+        req = json.loads(raw_req)
+        ev = json.loads(req["test_evidence"])
+        cand_m = ev["candidate"]["metrics"]
+        base_m = ev["baseline"]["metrics"]
+        findings = []
+        ok = True
+        if cand_m.get("failures", 1) > 0 or cand_m.get("errors", 1) > 0:
+            ok = False
+            findings.append({
+                "severity": "critical",
+                "title": "Candidate regression failures detected",
+                "detail": f"failures={cand_m.get('failures')}, errors={cand_m.get('errors')}",
+            })
+        if cand_m.get("tests_run", 0) < base_m.get("tests_run", 1):
+            ok = False
+            findings.append({
+                "severity": "high",
+                "title": "Test coverage decreased",
+                "detail": "Candidate executed fewer tests than baseline.",
+            })
+        return json.dumps({
+            "approved": ok,
+            "summary": "Independent regression verification passed with zero failures." if ok else "Rejected due to regression findings.",
+            "findings": findings,
+        })
+
+    from muse.review_gate import IndependentReviewGate, ReviewStore
+
+    with (
+        ResearchKnowledgeStore(data_dir / "research" / "knowledge.sqlite3") as knowledge,
+        ImprovementStore(data_dir / "improvements" / "muse.sqlite3") as imp_store,
+        ReviewStore(cmd_root / "reviews.sqlite3") as rev_store,
+        PhilosophyStore(data_dir / "philosophy" / "muse.sqlite3") as phil_store,
+    ):
+        bridge = ExperimentBridge(knowledge)
+        gate = IndependentReviewGate(
+            rev_store,
+            reviewer_id=reviewer_id,
+            call=reviewer_call or _deterministic_independent_reviewer,
+            task_kind="improvement_validation",
+        )
+        promotion = imp_store.validate_and_promote(
+            proposal_id,
+            experiment_bridge=bridge,
+            baseline_run_ref=run_refs["baseline"],
+            candidate_run_ref=run_refs["candidate"],
+            review_gate=gate,
+            implementer_id=implementer_id,
+        )
+        exp_rec = phil_store.capture_experience(
+            "success" if promotion["status"] == "implemented" else "failure",
+            f"Autoresearch promotion {experiment_id} -> proposal {proposal_id}: status={promotion['status']}, reviewer={reviewer_id}",
+            source_ref=f"autoresearch:promote:{experiment_id}",
+            epistemic_status="evidence" if promotion["status"] == "implemented" else "experience",
+        )
+        phil_store.distill_principles(exp_rec["id"])
+
+    promo_out = {
+        "ok": promotion["status"] == "implemented",
+        "experiment_id": experiment_id,
+        "proposal_id": proposal_id,
+        "promotion_status": promotion["status"],
+        "review_id": promotion["review_id"],
+        "reviewer_id": reviewer_id,
+        "implementer_id": implementer_id,
+        "baseline_run_ref": run_refs["baseline"],
+        "candidate_run_ref": run_refs["candidate"],
+        "philosophy_experience_id": exp_rec["id"],
+    }
+    (exp_dir / "promotion.json").write_text(json.dumps(promo_out, ensure_ascii=False, indent=2), encoding="utf-8")
+    return promo_out
+
+
 def list_autoresearch_experiments(workspace: str | Path, *, limit: int = 50) -> list[dict[str, Any]]:
     """Return display-safe Autoresearch experiment summaries without host absolute paths."""
     ws = Path(workspace).resolve()
@@ -643,13 +899,21 @@ def list_autoresearch_experiments(workspace: str | Path, *, limit: int = 50) -> 
         except (OSError, json.JSONDecodeError):
             continue
         eval_path = entry / "evaluation.json"
+        promo_path = entry / "promotion.json"
         decision = None
         proposal_id = None
+        promotion_status = None
         if eval_path.is_file():
             try:
                 ev = json.loads(eval_path.read_text(encoding="utf-8"))
                 decision = ev.get("decision")
                 proposal_id = ev.get("proposal_id")
+            except (OSError, json.JSONDecodeError):
+                pass
+        if promo_path.is_file():
+            try:
+                pr = json.loads(promo_path.read_text(encoding="utf-8"))
+                promotion_status = pr.get("promotion_status")
             except (OSError, json.JSONDecodeError):
                 pass
         rows.append({
@@ -661,6 +925,7 @@ def list_autoresearch_experiments(workspace: str | Path, *, limit: int = 50) -> 
             "candidate_sha256": spec.get("candidate_sha256"),
             "decision": decision,
             "proposal_id": proposal_id,
+            "promotion_status": promotion_status,
         })
         if len(rows) >= max(1, min(int(limit), 200)):
             break

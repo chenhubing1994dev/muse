@@ -21,6 +21,9 @@
   import VideoVisualReview from "./lib/VideoVisualReview.svelte";
   import MemPalacePanel from "./lib/MemPalacePanel.svelte";
   import CommanderPanel from "./lib/CommanderPanel.svelte";
+  import PlanProgressView from "./lib/PlanProgressView.svelte";
+  import SkillCapabilityView from "./lib/SkillCapabilityView.svelte";
+  import QualityExperienceView from "./lib/QualityExperienceView.svelte";
   import CompanionPanel from "./lib/CompanionPanel.svelte";
   import MobileCompanionPanel from "./lib/MobileCompanionPanel.svelte";
   import {
@@ -55,6 +58,9 @@
     type FusionRecord,
     type ContextualInquiryReviewSummary,
     type ContextualInquiryReviewResult,
+    type CommanderStatusResponse,
+    type RustSkillReport,
+    type AutoresearchExperimentItem,
   } from "./lib/api";
   const POLL_INTERVAL_MS = 5000;
 
@@ -95,6 +101,9 @@
   let selfImprovementStatus: SelfImprovementStatus | null = null;
   let mempalaceStatus: MemPalaceStatusResponse | null = null;
   let systemDashboard: SystemDashboardResponse | null = null;
+  let commanderStatusSnapshot: CommanderStatusResponse["status"] | null = null;
+  let rustSkillCoreSnapshot: RustSkillReport | null = null;
+  let autoresearchExperiments: AutoresearchExperimentItem[] = [];
   let contextualReviewTickets: ContextualInquiryReviewSummary[] = [];
   let selectedContextualReviewId: string | null = null;
   let contextualReviewResult: ContextualInquiryReviewResult | null = null;
@@ -760,7 +769,7 @@
           if (!client) {
             client = createApiClient(await resolveDesktopConnection());
           }
-          const [health, agentResponse, overview, feedbackResponse, improvementResponse, selfImprovementResponse, inspirationResponse, artifactResponse, productResponse, engineResponse, videoAttemptResponse, videoApprovalResponse, gpuResourceResponse, daemonResponse, recipesResponse, jobsResponse, celestialResponse, prometheusResponse, graphResponse, galaxyResponse, mempalaceResponse, contextualReviewResponse, systemDashboardResponse] = await Promise.all([
+          const [health, agentResponse, overview, feedbackResponse, improvementResponse, selfImprovementResponse, inspirationResponse, artifactResponse, productResponse, engineResponse, videoAttemptResponse, videoApprovalResponse, gpuResourceResponse, daemonResponse, recipesResponse, jobsResponse, celestialResponse, prometheusResponse, graphResponse, galaxyResponse, mempalaceResponse, contextualReviewResponse, systemDashboardResponse, commanderStatusRes, rustSkillsRes, autoresearchRes] = await Promise.all([
             client.health(),
             client.agents(),
             client.overview(),
@@ -784,6 +793,9 @@
             client.mempalaceStatus().catch(() => null),
             client.contextualInquiryReviews(100).catch(() => null),
             client.systemDashboard().catch(() => null),
+            client.commanderStatus().catch(() => null),
+            client.commanderRustSkills().catch(() => null),
+            client.commanderAutoresearch().catch(() => null),
           ]);
           lastSnapshot = {
             agents: Array.isArray(agentResponse.agents) ? agentResponse.agents : [],
@@ -801,6 +813,10 @@
           selfImprovementStatus = selfImprovementResponse;
           if (mempalaceResponse) mempalaceStatus = mempalaceResponse;
           if (systemDashboardResponse) systemDashboard = systemDashboardResponse;
+          if (commanderStatusRes?.status) commanderStatusSnapshot = commanderStatusRes.status;
+          if (rustSkillsRes?.rust_skill_core) rustSkillCoreSnapshot = rustSkillsRes.rust_skill_core;
+          else if (commanderStatusRes?.status?.rust_skill_core) rustSkillCoreSnapshot = commanderStatusRes.status.rust_skill_core;
+          if (autoresearchRes?.experiments) autoresearchExperiments = autoresearchRes.experiments;
           if (contextualReviewResponse) {
             contextualReviewTickets = Array.isArray(contextualReviewResponse.reviews) ? contextualReviewResponse.reviews : [];
             if (selectedContextualReviewId && !contextualReviewTickets.some((item) => item.task_id === selectedContextualReviewId)) {
@@ -2143,6 +2159,8 @@
         <div class="stat"><small>工作区文件</small><b>{systemDashboard?.files.count ?? "—"}</b><em>安全白名单目录</em></div>
       </section>
 
+      <SkillCapabilityView {systemDashboard} rustSkillCore={rustSkillCoreSnapshot} {connected} />
+
       <div class="cols-2">
         <section class="card">
           <div class="card-h">
@@ -2956,6 +2974,8 @@
         </div>
       </header>
 
+      <PlanProgressView queue={queueSnapshot} {workflowRuns} commanderStatus={commanderStatusSnapshot} {connected} />
+
     <div class="cols-2">
       <section class="card" id="queue">
         <div class="card-h">
@@ -3061,6 +3081,8 @@
           <span class={`chip ${selfImprovementStatus?.automatic_code_changes ? "is-stale" : "is-live"}`}>{selfImprovementStatus?.automatic_code_changes ? "自动改码已启用" : "自动改码关闭"}</span>
         </div>
       </header>
+
+      <QualityExperienceView {products} experiments={autoresearchExperiments} {client} {connected} onRefresh={refresh} />
 
       <div class="cols-2">
       <section class="card" id="feedback">
