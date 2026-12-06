@@ -97,6 +97,7 @@ muse-reviewer-attest = "muse.reviewer_attestation:main"
 muse-ref-repair = "muse.inspiration_ref_repair:main"
 muse-revenue-ledger = "muse.revenue_ledger:main"
 muse-signed-review = "muse.signed_review:main"
+muse-autoresearch = "muse.autoresearch_runner:main"
 
 [project.optional-dependencies]
 plugin-security = [

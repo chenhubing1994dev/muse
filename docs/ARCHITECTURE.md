@@ -71,7 +71,10 @@
 - `CommanderPlanner`、`SpecialistRouter`、`AgentRegistry` 和 `MultiAgentOrchestrator` 是 Muse 的规划/专家选择/执行核心；`MultiAgentOrchestrator` 默认启用 `ResourcePolicy`，在每次 fan-out 或 DAG wave 前重新探测 CPU/RAM 并限制 worker slots；只有明确的压力测试可用 `resource_aware=False` 关闭。
 - `resource_governor.py` 使用标准库探测逻辑 CPU 与可用物理内存；默认保留 1 个 CPU 核、2 GiB RAM，每个并发 worker 预留 512 MiB，硬上限 32。未知内存时自动并发保守降为 1；内存不足以同时满足 reserve 与一个 worker 时暂停自动派发。
 - `muse-worker --auto-workers --max-workers N` 可按一次实时快照选择并发数；默认 `muse-worker` 仍保持单 worker 兼容行为。多 Agent 编排和 `ResearchPipeline` 默认启用资源感知，在每个 fan-out/DAG wave 或研究阶段前重新探测 CPU/RAM；可注入自定义 `ResourcePolicy` 调整预算，明确指定 `resource_aware=False` 才回到固定并发模式。
-- 当前 GPU 显存探测未实现，始终报告 unknown；本阶段不据此增加 GPU 并发。资源快照是派发前采样，不是持续 OS 级资源监控；运行中动态降载、任务级 CPU/GPU 分类、跨进程全局配额和公平队列仍待后续实现。
+- Windows/AMD 显存遥测已通过纯标准库实现（`resource_governor.py`）：
+  - **主路径（DXGI）**：调用 `IDXGIAdapter3::QueryVideoMemoryInfo`（`NodeIndex=0`, `MemorySegmentGroup=0` 即 `DXGI_MEMORY_SEGMENT_GROUP_LOCAL`），口径为 `available_bytes = max(0, Budget - CurrentUsage)`。其中 `Budget` 是 WDDM 按当前系统压力动态分配给本进程的本地显存配额（通常略低于物理 `DedicatedVideoMemory`），`CurrentUsage` 是本进程当前本地显存占用；因此该值反映**本进程在不被降级到共享系统内存前可分配的本地显存余量**，而非整机未分配物理显存。
+  - **回退路径（注册表 + 性能计数器）**：读取 64 位注册表 `HardwareInformation.qwMemorySize` 与 `\GPU Adapter Memory(*)\Dedicated Usage`（禁止 4 GiB 封顶的 WMI `AdapterRAM`），口径为 `available_bytes = max(0, qwMemorySize - max(Dedicated Usage))`，即静态物理独立显存减去全机所有进程已占用的专用显存。因 `Budget < Total` 且统计作用域不同（进程配额 vs 全机用量），同一块 12GB 显卡上两路径存在 ~1–2 GiB 差异属正常现象（如 RX 6750 GRE 实测 DXGI `11.21 GiB` vs 回退 `9.53 GiB`）。
+  - **Fail-closed 守卫不变**：两路径均不可用（或计数器不可读）时仍报告 `gpu_available_memory_bytes=None`、`gpu_memory_source="unknown"` 及原因，不据此盲目增加 GPU 并发。资源快照仍是派发前采样，不是持续 OS 级资源监控；运行中动态降载、任务级 CPU/GPU 分类、跨进程全局配额和公平队列仍待后续实现。
 - 本地 Runner 的实际硬件规格、任务平均内存和 GPU 能力必须现场测量后校准默认估算；估算值是保守调度参数，不是实测保证。
 
 - `muse.inspiration.InspirationEngine` / `muse-inspire` 是离线灵感上下文构建器：仅检索匹配的 User Track 记忆，组合易经/紫微/奇门/六壬的象征视角、研究问题和可证伪证据清单；不做起卦/排盘、不调用模型、不写记忆。需要模型生成时，后续只允许接入经 loopback 验证的本地模型，不能静默回退云端。
@@ -134,3 +137,13 @@ pub trait Skill: Send + Sync {
 - 玄学灵感↔研究的双向链接：灵感记录可以是研究任务的 `seed`（切入角度），研究产出的 `claim`/`evidence` 也可以反向关联到灵感记录，形成补充指令「三.3」要求的双向联动；但灵感记录本身必须始终携带"玄学推演／待验证假设"标签，不能因为被研究引用过就升级为事实（继承 `docs/VISION.md`「四大核心支柱」第 1 条红线）。
 - 配音真实时间戳驱动字幕/镜头时长：`skill-voiceover` 的输出结构必须包含逐句/逐词时间戳，`skill-subtitle` 和分镜时长计算只读这个字段，不允许任何技能自己估算时长后硬编码（对应补充指令「三.3」）。
 - 质检失败的返工路由：`skill-qa` 的失败输出必须标注失败所属环节（`subtitle`/`script`/`shot`/`audio`），调度器据此只重新入队对应技能的任务节点，其余节点复用已有产物（而不是重跑整条链）——这是补充指令「六.场景 B」的直接实现要求，当前没有代码，落地顺序见 `docs/BLOCKERS.md` RB-004。
+
+## 万象融合闭环落地（2026-12-05，已实测验证）
+
+- **P0 一键出片闭环（`src/muse/one_click_video.py`）**：以 `MuseCommander` 为唯一控制平面执行 `plan_script -> synthesize_narration -> compose_video -> quality_gate -> package_product -> record_experience`，接入本机离线粤语 `canto-tts-nano` ONNX、FFmpeg EBU R128 混音归一化、`video_qa.inspect_video_file` 全片解码质检、`VideoProductBuilder.verify_path` 产物打包校验、Dashboard HTTP 200/206 播放下载以及 Agent Track / ResearchWiki 经验回流。
+- **P1 统一能力生命周期（`src/muse/capabilities.py` + `src/muse/status_api.py`）**：向后兼容扩展标准能力契约与 6 阶段生命周期（`discovered / installed / registered / tested / runnable / production`），`sync_muse_builtin_capabilities` 实时探测本机工具与模块健康状态，并在 `/api/v1/capabilities` 与 `/api/v1/system-dashboard` 暴露脱敏聚合视图。
+- **P2 Autoresearch 自主实验闭环（`src/muse/autoresearch_runner.py`）**：复用 `MuseCommander`、`ExperimentBridge`、`AutoresearchEvaluator`、`PhilosophyStore`、`DualTrackMemory` 与 `ImprovementStore`，在隔离目录执行基准/候选对照，产出 `KEEP / DISCARD / INCONCLUSIVE` 裁决；`KEEP` 仅生成待审提案，不绕过独立审查与 `validate_and_promote()`。
+- **2026-12-06 遗留项收口**：
+  - **人工复核闸门（R3/R4 防伪与 CLI 入口加固）**：`one_click_video.py` 自动产出 `review_package/`（成片/字幕/配音/检查清单），本地口令采用 `hashlib.scrypt`（`n=2^17=131072, r=8, p=1, dklen=32`，最短 12 位，参数落盘，改口令须先验旧口令）并输出口令文件 SHA-256 指纹防替换；批准记录同时绑定三工件 SHA-256、口令文件指纹与口令派生的 `hmac-sha256-scrypt` 认证标签，发布授权前须经 `verify-publish-auth`（`verify_human_review_binding(..., require_hmac=True)`）再次输入口令复验，手改 `manifest.json` 即使哈希一致亦无法解锁；人用主入口为强制 TTY + `getpass` 的交互式 CLI（`set-review-passphrase` / `approve-review` / `verify-publish-auth`）；`status_api.py` 仅监听 `127.0.0.1` 且 `POST .../human-review/approve` 默认关闭（HTTP 403，须显式开启），Dashboard（`ui-prototype`）仅只读展示复核状态并提示该 CLI 命令。
+  - **AMD 显存遥测**：`resource_governor.py` 新增 DXGI 主路径 + 注册表 `qwMemorySize`/性能计数器回退，显式标注来源并禁止 WMI `AdapterRAM`。
+  - **ComfyUI 可选镜头源**：`capabilities.py` 探测 `:8188`（LM Studio `:1234` 只探测不启动）并经 `register_standard_capability` 按健康检查 → 测试 → `promote_lifecycle` 逐级晋升；`one_click_video.py` 支持可选 ComfyUI 镜头路径与自动 PIL 回落，所有来源成片均过同一 `quality_gate`。

@@ -80,10 +80,12 @@ class CommanderError(RuntimeError):
 class MuseCommander:
     def __init__(self, root: str | Path, *, reviewer_id: str = "reviewer:objective",
                  reviewer_call: Callable[[str], str] = objective_reviewer,
-                 max_review_retries: int = 1) -> None:
+                 max_review_retries: int = 1,
+                 task_db: str | Path | None = None) -> None:
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
-        self.queue = TaskQueue(self.root / "tasks.sqlite3")
+        self.task_db = Path(task_db).resolve() if task_db is not None else (self.root / "tasks.sqlite3")
+        self.queue = TaskQueue(self.task_db)
         self.safety = SafetyController(self.root / "safety.sqlite3", kill_switch_file=self.root / "KILL_SWITCH")
         self.review_store = ReviewStore(self.root / "reviews.sqlite3")
         self.reviewer = IndependentReviewGate(self.review_store, reviewer_id=reviewer_id, call=reviewer_call,
@@ -206,7 +208,7 @@ class MuseCommander:
     # ---- full-table reads (TaskQueue.list_tasks is paged to 200 by design) ------------
     def _task_rows(self, statuses: tuple[str, ...] | None = None) -> list[tuple[str, str]]:
         import sqlite3
-        con = sqlite3.connect(self.root / "tasks.sqlite3", timeout=10)
+        con = sqlite3.connect(self.task_db, timeout=10)
         try:
             if statuses:
                 marks = ",".join("?" for _ in statuses)
@@ -493,6 +495,96 @@ class MuseCommander:
         for _task_id, task_status in self._task_rows():
             by[task_status] = by.get(task_status, 0) + 1
         return {"tasks": by, "safety": self.safety.status(), "receipts": self.verify_receipt_chain()}
+
+    def dispatch_runtime_ticket(
+        self,
+        task_id: str,
+        *,
+        workspace: str | Path,
+        approved: bool = False,
+        approval_credential: str | None = None,
+        worker_id: str = "muse-commander",
+        max_workers: int = 4,
+        planner: Any = None,
+        runtime: Any = None,
+    ) -> dict[str, Any]:
+        """Single Commander facade delegating a Ruflo consensus DAG ticket to MuseRuntime.
+
+        Enforces both Commander's own SafetyController and the global kill gate before
+        delegating to ``MuseRuntime.dispatch_commander_once`` on ``self.task_db``.
+        """
+        gate = self.safety.check()
+        if not gate.get("allowed"):
+            return {"status": "blocked", "task_id": task_id, "gate": gate}
+        from muse.commander_gate import check_global_gate
+        global_gate = check_global_gate(workspace)
+        if not global_gate.get("allowed"):
+            return {"status": "blocked", "task_id": task_id, "gate": global_gate}
+        if runtime is None:
+            from muse.unified_runtime import MuseRuntime
+            runtime = MuseRuntime(self.task_db, workspace=workspace)
+        try:
+            outcome = runtime.dispatch_commander_once(
+                task_id=task_id,
+                approved=approved,
+                approval_credential=approval_credential,
+                worker_id=worker_id,
+                max_workers=max_workers,
+                planner=planner,
+            )
+        except Exception as exc:
+            self.safety.record_result(False, error=type(exc).__name__)
+            raise
+        ok = isinstance(outcome, dict) and outcome.get("status") not in {"failed", "blocked"}
+        self.safety.record_result(ok, error=None if ok else str(outcome.get("status", "failed")))
+        return outcome
+
+
+def unified_queue_snapshot(
+    workspace_root: str | Path,
+    *,
+    commander_db: str | Path | None = None,
+    runtime_db: str | Path | None = None,
+) -> dict[str, Any]:
+    """Read-only unified view over Commander and Runtime TaskQueue stores (deduplicated when unified)."""
+    import sqlite3
+
+    ws = Path(workspace_root).resolve()
+    cmd_path = Path(commander_db).resolve() if commander_db is not None else (ws / "data" / "commander" / "tasks.sqlite3").resolve()
+    rt_path = Path(runtime_db).resolve() if runtime_db is not None else (ws / "data" / "tasks" / "muse.sqlite3").resolve()
+    unified_store = cmd_path == rt_path
+
+    candidates: list[tuple[str, Path]] = [("commander", cmd_path)]
+    if not unified_store:
+        candidates.append(("runtime", rt_path))
+
+    totals: dict[str, int] = {}
+    stores: list[dict[str, Any]] = []
+    for name, db_path in candidates:
+        counts: dict[str, int] = {}
+        present = db_path.is_file()
+        if present:
+            try:
+                con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=5)
+                try:
+                    con.execute("PRAGMA query_only=ON")
+                    has_tasks = con.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'"
+                    ).fetchone()
+                    if has_tasks:
+                        for status, cnt in con.execute("SELECT status, COUNT(*) FROM tasks GROUP BY status").fetchall():
+                            counts[str(status)] = int(cnt)
+                            totals[str(status)] = totals.get(str(status), 0) + int(cnt)
+                finally:
+                    con.close()
+            except sqlite3.Error as exc:
+                record_suppressed_error("muse_commander.unified_queue_snapshot", exc)
+        stores.append({"name": name, "present": present, "counts": counts})
+    return {
+        "unified_store": unified_store,
+        "counts": totals,
+        "stores": stores,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:

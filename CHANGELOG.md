@@ -1,4 +1,23 @@
 
+## 2026-12-06（P0-2 + P0-1 + P1-1 + P1-2 + P1-3 路线图连续落地）
+
+- **P0-2（Autoresearch 治理加固 + `server/rust` 缺陷修复）**：
+  - `src/muse/autoresearch_runner.py` 改为两阶段人工审批（`submit_autoresearch_experiment` 停在 `waiting_approval`，`approve_autoresearch_experiment` 强制 `user:`/`human:`，`run_approved_autoresearch_experiment` 未批准 fail-closed；默认 `auto_approve=False`），Windows 下 `_execute_isolated_trial` 接入 `windows_appcontainer`（无网络 AppContainer + Job Object 内存/CPU/进程上限）；新增 `muse-autoresearch` CLI（`pyproject.toml`）与只读无路径泄漏 `list_autoresearch_experiments`。
+  - `server/rust/src/main.rs` 修复 `--autonomy` 漏传必填子命令 `"run"` 导致子进程静默退出、反向代理请求体上限从 `usize::MAX` 收紧至 `96 MiB`（超限返回 `413`）、新增可选 `MUSE_SERVER_UPSTREAM_TOKEN` 供 `readyz` 探针鉴权，并补齐 2 项 Rust 单测（`cargo fmt --check` / `clippy -D warnings` / `cargo test` 全绿）。
+- **P0-1 / B1（Commander 控制面与任务库统一）**：
+  - `src/muse/muse_commander.py` 支持可选 `task_db` 绑定统一 `TaskQueue`，新增 `dispatch_runtime_ticket()` 单一门面（受 `SafetyController` 与全局 `commander_gate` 双重约束后委托 `MuseRuntime.dispatch_commander_once`），新增只读去重聚合 `unified_queue_snapshot()`；`src/muse/commander_api.py` 在 `/api/v1/commander/status` 暴露 `unified_queue`；`src/muse_sidecar_main.py` 在 `DATA_LAYOUT` 与 `prepare_data_root()` 补齐 `data/commander`。
+- **P1-1 / C2–C3（Rust 规划/调度纯库、分镜时长技能与 Python 桥接）**：
+  - `crates/muse-skill-core` 新增 `src/planner.rs`（Kahn 确定性 DAG 拓扑分层、环检测、缺依赖与 blocked 技能阻断）、`src/scheduler.rs`（GPU 串行且 `Unknown`/`Busy` fail-closed、`CloudPaid` 排除、CPU 槽位受 `hard_cap` 约束）、`src/storyboard_timing.rs`（`StoryboardTimingSkill` 实测音长驱动帧数）、`src/bin/muse_skill_cli.rs`（有界 stdin/stdout JSON CLI）；新增 Python 桥接 `src/muse/rust_skill_bridge.py`（固定 argv、UTF-8、`no_console_window_kwargs()`）。
+- **P1-2（Workflow A 受控联网检索与 Wiki 诚实脚本生成）**：
+  - `src/muse/workflow_a.py` 新增可选 `--enable-live-research` / `live_research=True`（将 `research` 节点升为中风险待审，调用双向支持/反证检索并按 `ResearchWiki` 独立域去重登记已读来源，离线模式仍保持 `insufficient_evidence`），新增 `build_verified_script_brief_from_wiki()` 按真实认识论标签生成视频分镜脚本。
+- **P1-3（视频 QA 定向局部返工 + R4→Workflow C 发布包桥接）**：
+  - `src/muse/one_click_video.py` 新增 `classify_qa_failure()`、`rework_video_stage_via_commander()`（按 `failure_stage` 仅重跑故障环节并校验复用上游 SHA-256 产物、有界最大返工次数）与 `bundle_verified_product_for_workflow_c()`（强制通过 R4 `verify_human_review_binding(..., require_hmac=True)` 且非夹具才生成 `publish_allowed=False` 本地发布包）。
+- **实测验证（2026-12-06）**：
+  - 定向 + 回归 + 全仓 AST 编码守卫：`pytest` 8 文件 **54 passed / 0 failed / 0 warnings**（新增 `test_autoresearch_governance.py`、`test_commander_unification.py`、`test_rust_skill_bridge.py`、`test_workflow_a_live_research.py`、`test_video_selective_rework.py`）；
+  - Rust `crates/muse-skill-core`：`scripts/diag_rust_stage.py` `overall=PASS, verified=true`（`fmt` + `clippy -D warnings` + `cargo test` **37 passed / 0 failed**，较 32 净增 +5）；`server/rust` `fmt` + `clippy -D warnings` + `cargo test` **2 passed**；
+  - Sidecar E2E：`py -3.11 scripts/muse_e2e.py` **PASS**（E1 13/13 + E2 10/10）；
+  - 备份位置：`%TEMP%\muse-auto\{p0-2,p0-1,p1-1,p1-2-3,docs-sync-20261206}\`；未执行任何 git 写操作；全量 3,357+ `run_all_checks.py` 可按需复跑。
+
 ## 2026-12-05（自主持续优化 #001–#013：基线清零、并发/隔离竞态根治、全仓子进程编码 AST 守卫与报告源修复）
 
 - **B0 + E2 + F1 + F2 基线与偶发竞态清零**：修复 `windows_appcontainer` / `ffmpeg_skill_sandbox` / `muse_e2e` 在 Windows venv 启动器下的 `pyvenv.cfg` 底层解释器解析与严格 PID 校验；在 `TaskQueue` / `TriggerStore` 中加 `BEGIN IMMEDIATE` 建表迁移串行化与构造异常句柄关闭保护（根治 `WinError 32`）；在 `video_isolated_executor._windows_process_tree` 中加入 `IsProcessInJob` + `GetProcessTimes` 创建时间因果性校验与退出轮询（根治父 PID 复用假阳性导致的 `cleanup_incomplete`）。

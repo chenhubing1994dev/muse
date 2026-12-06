@@ -47,7 +47,13 @@ def _result(artifact_obj: Any, *, role: str, checks: list[str], files: list[Path
             "usage": {"provider": "local_deterministic", "model": "none", "token_source": "not_reported"}}
 
 
-def build_handlers(workspace: Path, *, obsidian_vault: Path | None = None) -> dict[str, Callable[[dict[str, Any]], dict[str, Any]]]:
+def build_handlers(
+    workspace: Path,
+    *,
+    obsidian_vault: Path | None = None,
+    live_research: bool = False,
+    research_fetcher: Callable[[str], dict[str, list[dict[str, Any]]]] | None = None,
+) -> dict[str, Callable[[dict[str, Any]], dict[str, Any]]]:
     data = workspace / "data"
 
     def run_dir(ctx: dict[str, Any]) -> Path:
@@ -74,7 +80,8 @@ def build_handlers(workspace: Path, *, obsidian_vault: Path | None = None) -> di
     def research(ctx: dict[str, Any]) -> dict[str, Any]:
         from muse.research_wiki import ResearchWiki
         upstream = _read_state(run_dir(ctx), "inspire")
-        verdicts = {}
+        verdicts: dict[str, str] = {}
+        evidence_counts: dict[str, dict[str, int]] = {}
         with ResearchWiki(data / "research" / "knowledge.sqlite3") as wiki:
             for claim_id in upstream["claim_ids"]:
                 claim = wiki.knowledge.get_node(claim_id)
@@ -82,11 +89,37 @@ def build_handlers(workspace: Path, *, obsidian_vault: Path | None = None) -> di
                     raise LookupError(f"claim vanished: {claim_id}")
                 wiki.add_experiment(claim, f"为「{claim['title'][:80]}」设计最小可证伪实验", success_signal="预注册指标达到阈值")
                 wiki.add_alternative(claim, "观察到的效应可能来自选择偏差或练习量差异")
+                if live_research:
+                    fetcher = research_fetcher or _default_live_fetcher
+                    fetched = fetcher(str(claim["title"]))
+                    for stance_key, stance_label in (("supports", "supports"), ("refutes", "refutes")):
+                        for item in (fetched.get(stance_key) or [])[:8]:
+                            url = str(item.get("url") or "").strip()
+                            excerpt = str(item.get("excerpt") or "").strip()
+                            content_sha = str(item.get("content_sha256") or "").strip()
+                            if not url.startswith(("http://", "https://")) or not excerpt or len(content_sha) != 64:
+                                continue
+                            src_node = wiki.add_source(
+                                url,
+                                title=str(item.get("title") or url)[:200],
+                                syndicated_from=str(item.get("syndicated_from") or ""),
+                            )
+                            read_src = wiki.mark_source_read(src_node, content_sha256=content_sha, excerpt=excerpt[:1000])
+                            wiki.add_evidence(claim, read_src, stance=stance_label, excerpt=excerpt[:600])
                 split = wiki.evidence_split(claim)
                 verdicts[claim_id] = split["verdict"]
-                if split["verdict"] == "supported":
+                evidence_counts[claim_id] = {
+                    "supports": int(split.get("supporting_independent", 0)),
+                    "refutes": int(split.get("refuting_independent", 0)),
+                }
+                if not live_research and split["verdict"] == "supported":
                     raise RuntimeError("offline research must never conclude 'supported' without read sources")
-        state = {"verdicts": verdicts, "note": "离线运行未读取任何来源 → 诚实输出 insufficient_evidence"}
+        note = (
+            "受控联网双向检索完成（仅已读全文且含 64 位 SHA-256 摘录计入独立域证据）"
+            if live_research
+            else "离线运行未读取任何来源 → 诚实输出 insufficient_evidence"
+        )
+        state = {"verdicts": verdicts, "evidence_counts": evidence_counts, "live_research": bool(live_research), "note": note}
         path = _write_state(run_dir(ctx), "research", state)
         return _result(state, role="researcher", checks=["experiments_designed", "alternatives_listed", "honest_verdict"], files=[path])
 
@@ -149,10 +182,95 @@ def build_handlers(workspace: Path, *, obsidian_vault: Path | None = None) -> di
             "wf_a.build": build, "wf_a.evolve": evolve}
 
 
-def plan_steps() -> list[dict[str, Any]]:
+def _default_live_fetcher(query: str) -> dict[str, list[dict[str, Any]]]:
+    """Bounded bidirectional public-source search+fetch via ResearchPipeline (Bing RSS, no API key)."""
+    from muse.research import BingRSSSearchAdapter
+    from muse.research_fetch import PublicSourceReader
+
+    adapter = BingRSSSearchAdapter(timeout_seconds=10.0)
+    reader = PublicSourceReader(timeout_seconds=10.0)
+    out: dict[str, list[dict[str, Any]]] = {"supports": [], "refutes": []}
+    for stance, q in (("supports", query[:180]), ("refutes", f"{query[:160]} criticism limitations")):
+        try:
+            hits = adapter.search(q, limit=3)
+        except Exception:
+            hits = []
+        for hit in hits[:3]:
+            url = str(hit.get("url") or "")
+            if not url.startswith(("http://", "https://")):
+                continue
+            try:
+                page = reader.read(url)
+                text = str(page.get("text") or "").strip()
+                sha = str(page.get("content_sha256") or "")
+                if text and len(sha) == 64:
+                    out[stance].append({
+                        "url": url,
+                        "title": str(page.get("title") or hit.get("title") or url)[:200],
+                        "excerpt": text[:600],
+                        "content_sha256": sha,
+                    })
+            except Exception:
+                continue
+    return out
+
+
+def build_verified_script_brief_from_wiki(
+    knowledge_db: str | Path,
+    claim_ids: list[str] | tuple[str, ...],
+    *,
+    language: str = "zh-HK",
+) -> list[dict[str, Any]]:
+    """Convert Research Wiki claims into honest video scene briefs preserving epistemic status."""
+    from muse.research_wiki import ResearchWiki
+
+    scenes: list[dict[str, Any]] = []
+    accents = ("#D4A359", "#3FA88C", "#5E8BFF")
+    with ResearchWiki(Path(knowledge_db)) as wiki:
+        for idx, cid in enumerate(claim_ids[:6]):
+            node = wiki.knowledge.get_node(cid)
+            if node is None:
+                continue
+            split = wiki.evidence_split(node)
+            verdict = str(split.get("verdict") or "insufficient_evidence")
+            title = str(node.get("title") or cid)[:60]
+            epistemic_prefix = (
+                "【已核验主张】" if verdict == "supported"
+                else "【存在反证／争议】" if verdict in {"contested", "refuted"}
+                else "【待验证假设】"
+            )
+            narration = (
+                f"{epistemic_prefix}{title}。"
+                f"目前独立支持来源 {split.get('supporting_independent', 0)} 个，"
+                f"独立反证来源 {split.get('refuting_independent', 0)} 个。"
+            )
+            scenes.append({
+                "id": f"wiki_scene_{idx + 1}",
+                "title": f"{epistemic_prefix}{title[:24]}",
+                "narration": narration,
+                "visual_prompt": f"Editorial obsidian card illustrating research claim {title}",
+                "accent_hex": accents[idx % len(accents)],
+                "claim_id": cid,
+                "verdict": verdict,
+                "language": language,
+            })
+    return scenes
+
+
+def plan_steps(*, live_research: bool = False) -> list[dict[str, Any]]:
+    research_step: dict[str, Any] = {
+        "key": "research",
+        "title": "正反证研究（受控联网）" if live_research else "正反证研究",
+        "role": "researcher",
+        "objective": "双向检索公开来源并核验独立域证据" if live_research else "设计实验并列出替代解释",
+        "handler": "wf_a.research",
+        "depends_on": ["inspire"],
+    }
+    if live_research:
+        research_step["risk_override"] = "medium"
     return [
         {"key": "inspire", "title": "灵感拆解（象征实验室）", "role": "researcher", "objective": "生成可检验假设", "handler": "wf_a.inspire"},
-        {"key": "research", "title": "正反证研究", "role": "researcher", "objective": "设计实验并列出替代解释", "handler": "wf_a.research", "depends_on": ["inspire"]},
+        research_step,
         {"key": "memory", "title": "经验沉淀", "role": "researcher", "objective": "记录系统经验", "handler": "wf_a.memory", "depends_on": ["research"]},
         {"key": "build", "title": "原型制作", "role": "writer", "objective": "生成本地静态原型", "handler": "wf_a.build", "depends_on": ["memory"]},
         {"key": "evolve", "title": "受控进化提案", "role": "developer", "objective": "起草进化提案（不应用补丁）", "handler": "wf_a.evolve",
@@ -161,14 +279,17 @@ def plan_steps() -> list[dict[str, Any]]:
 
 
 def run_workflow_a(workspace: str | Path, question: str, *, obsidian_vault: str | Path | None = None,
-                   plan_id: str | None = None) -> dict[str, Any]:
+                   plan_id: str | None = None, live_research: bool = False,
+                   research_fetcher: Callable[[str], dict[str, list[dict[str, Any]]]] | None = None) -> dict[str, Any]:
     ws = Path(workspace).resolve()
     vault = Path(obsidian_vault).resolve() if obsidian_vault else None
     with MuseCommander(ws / "data" / "commander") as commander:
-        for name, handler in build_handlers(ws, obsidian_vault=vault).items():
+        for name, handler in build_handlers(
+            ws, obsidian_vault=vault, live_research=live_research, research_fetcher=research_fetcher
+        ).items():
             commander.register_handler(name, handler)
         pid = plan_id or hashlib.sha256(f"{question}|{time.time_ns()}".encode("utf-8")).hexdigest()[:16]
-        plan = commander.submit_goal(question, plan_steps(), plan_id=pid)
+        plan = commander.submit_goal(question, plan_steps(live_research=live_research), plan_id=pid)
         outcomes = commander.drain_plan([t["task_id"] for t in plan["tickets"]], timeout_seconds=120)
         statuses = {t["key"]: commander.queue.get(t["task_id"])["status"] for t in plan["tickets"]}
         receipts = commander.verify_receipt_chain()
@@ -177,10 +298,14 @@ def run_workflow_a(workspace: str | Path, question: str, *, obsidian_vault: str 
             "outcomes": [{k: o.get(k) for k in ("status", "task_id")} for o in outcomes]}
 
 
-def approve_and_finish(workspace: str | Path, plan_result: dict[str, Any], *, approved_by: str) -> dict[str, Any]:
+def approve_and_finish(workspace: str | Path, plan_result: dict[str, Any], *, approved_by: str,
+                       live_research: bool = False,
+                       research_fetcher: Callable[[str], dict[str, list[dict[str, Any]]]] | None = None) -> dict[str, Any]:
     ws = Path(workspace).resolve()
     with MuseCommander(ws / "data" / "commander") as commander:
-        for name, handler in build_handlers(ws).items():
+        for name, handler in build_handlers(
+            ws, live_research=live_research, research_fetcher=research_fetcher
+        ).items():
             commander.register_handler(name, handler)
         for ticket in plan_result["tickets"]:
             if commander.queue.get(ticket["task_id"])["status"] == "waiting_approval":
@@ -197,8 +322,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("question")
     parser.add_argument("--workspace", default=str(Path(__file__).resolve().parents[2]))
     parser.add_argument("--obsidian-vault", default=None)
+    parser.add_argument("--enable-live-research", action="store_true", help="enable Commander-gated live public search")
     args = parser.parse_args(argv)
-    result = run_workflow_a(args.workspace, args.question, obsidian_vault=args.obsidian_vault)
+    result = run_workflow_a(
+        args.workspace,
+        args.question,
+        obsidian_vault=args.obsidian_vault,
+        live_research=args.enable_live_research,
+    )
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
     print("进化提案步骤需人工批准：在控制台「统帅控制台」或 POST /api/v1/commander/approve 处理。")
     return 0

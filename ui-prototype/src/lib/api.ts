@@ -353,6 +353,26 @@ export interface ProductRecord {
   scene_timeline?: ProductSceneTimeline[];
   narration?: ProductNarrationMetadata;
   subtitle_review?: { status: "approved" | "pending_human_review" | "unavailable" | "ambiguous"; human_approved: boolean; review_available?: boolean; approved_by?: string; revision_version_id?: string };
+  human_review?: {
+    status: string;
+    approved: boolean;
+    real_human_approved: boolean;
+    test_fixture?: boolean;
+    passphrase_verified?: boolean;
+    hmac_present?: boolean;
+    passphrase_fingerprint_valid?: boolean;
+    hash_binding_valid?: boolean;
+    publish_requires_passphrase_reverify?: boolean;
+    http_approve_enabled?: boolean;
+    cli_approve_command?: string;
+    cli_verify_command?: string;
+    decision?: string | null;
+    reviewer?: string | null;
+    reviewed_at?: string | null;
+    notes?: string;
+    review_package_ready?: boolean;
+    review_package_path?: string;
+  };
 }
 export interface InitiativeTimelineEvent {  id: string;
   event_type: "created" | "status_changed" | "feedback_recorded" | "product_built" | "product_failed" | "knowledge_linked";

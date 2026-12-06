@@ -63,8 +63,11 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
         if route == "approvals":
             return 200, {"api_version": 1, "approvals": _approvals(root)}
         if route == "status":
+            from muse.muse_commander import unified_queue_snapshot
             with MuseCommander(root) as commander:
-                return 200, {"api_version": 1, "status": commander.status()}
+                payload = commander.status()
+                payload["unified_queue"] = unified_queue_snapshot(workspace_root, commander_db=commander.task_db)
+                return 200, {"api_version": 1, "status": payload}
         return 404, {"error": "unknown commander route"}
     if method != "POST":
         return 405, {"error": "method not allowed"}

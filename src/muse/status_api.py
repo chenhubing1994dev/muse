@@ -566,11 +566,14 @@ def build_system_dashboard(
     runner = _read_runner_snapshot(root)
     capabilities = []
     capability_state = "not_configured"
+    capability_lifecycle: dict[str, Any] | None = None
     if capability_db is not None:
         database = Path(capability_db)
         if database.is_file() and not database.is_symlink():
             try:
                 capabilities = build_capabilities(database)
+                with CapabilityRegistry(database) as reg:
+                    capability_lifecycle = reg.lifecycle_summary()
                 capability_state = "available"
             except (OSError, sqlite3.Error, ValueError):
                 capability_state = "unavailable"
@@ -594,7 +597,12 @@ def build_system_dashboard(
         "runner": runner,
         "projects": runner["projects"],
         "skills": runner["skills"],
-        "local_capabilities": {"status": capability_state, "count": len(capabilities), "items": capabilities},
+        "local_capabilities": {
+            "status": capability_state,
+            "count": len(capabilities),
+            "items": capabilities,
+            **({"lifecycle_summary": capability_lifecycle} if capability_lifecycle is not None else {}),
+        },
         "scheduled_tasks": _dashboard_scheduled_tasks(platform_name=platform_name, command_runner=command_runner),
         "integrations": integrations,
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -608,7 +616,21 @@ def build_capabilities(capability_db: str | Path) -> list[dict[str, Any]]:
     with CapabilityRegistry(capability_db) as registry:
         items = registry.list_all()
     fields = ("capability_id", "domain", "name", "description", "capabilities", "requirements", "trust", "license", "status", "version")
-    return [{key: item.get(key) for key in fields} for item in items]
+    rows: list[dict[str, Any]] = []
+    for item in items:
+        row = {key: item.get(key) for key in fields}
+        contract = (item.get("metadata") or {}).get("contract")
+        if isinstance(contract, dict):
+            row["lifecycle_stage"] = contract.get("lifecycle_stage")
+            row["health_status"] = contract.get("health_status")
+            row["risk_level"] = contract.get("risk_level")
+            row["execution_mode"] = contract.get("execution_mode")
+            row["last_health_check_at"] = contract.get("last_health_check_at")
+            last_test = contract.get("last_test_result")
+            if isinstance(last_test, dict):
+                row["last_test_passed"] = bool(last_test.get("passed"))
+        rows.append(row)
+    return rows
 
 
 def build_agent_org_chart(agent_db: str | Path, *, limit: int = 500) -> dict[str, object]:
@@ -1166,12 +1188,125 @@ def build_products(products_dir: str | Path, *, limit: int = 50) -> list[dict[st
                             row["video_metrics"]["frames"] = max(0, int(round(float(fps_value) * float(motion_duration))))
                 manifest_files = manifest.get("files", {})
                 quality_gate = manifest.get("quality_gate")
+                human_review_raw = manifest.get("human_review")
+                human_review_safe: dict[str, Any] | None = None
+                if isinstance(human_review_raw, dict):
+                    hr_status = human_review_raw.get("status")
+                    hr_decision = human_review_raw.get("decision")
+                    hr_reviewer = human_review_raw.get("reviewer")
+                    hr_reviewed_at = human_review_raw.get("reviewed_at")
+                    hr_notes = human_review_raw.get("notes")
+                    hr_test_fixture = human_review_raw.get("test_fixture") is True
+                    hr_passphrase_verified = human_review_raw.get("passphrase_verified") is True
+                    hr_bound_video = human_review_raw.get("bound_video_sha256")
+                    hr_bound_subtitles = human_review_raw.get("bound_subtitles_sha256")
+                    hr_bound_voiceover = human_review_raw.get("bound_voiceover_sha256")
+
+                    def _live_sha(p: Path) -> str | None:
+                        if not p.is_file() or p.is_symlink():
+                            return None
+                        h = hashlib.sha256()
+                        with p.open("rb") as fh:
+                            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                                h.update(chunk)
+                        return h.hexdigest()
+
+                    live_video_sha = _live_sha(product_dir / "video.mp4")
+                    live_srt_sha = _live_sha(product_dir / "subtitles.srt")
+                    live_wav_sha = _live_sha(product_dir / "review_package" / "voiceover.wav")
+                    video_hash_matches = (
+                        isinstance(hr_bound_video, str)
+                        and isinstance(live_video_sha, str)
+                        and hmac.compare_digest(hr_bound_video, live_video_sha)
+                    )
+                    srt_hash_matches = (
+                        live_srt_sha is None
+                        or (isinstance(hr_bound_subtitles, str) and hmac.compare_digest(hr_bound_subtitles, live_srt_sha))
+                    )
+                    wav_hash_matches = (
+                        live_wav_sha is None
+                        or (isinstance(hr_bound_voiceover, str) and hmac.compare_digest(hr_bound_voiceover, live_wav_sha))
+                    )
+                    hash_binding_valid = video_hash_matches and srt_hash_matches and wav_hash_matches
+                    hr_hmac_algo = human_review_raw.get("hmac_algorithm")
+                    hr_hmac_tag = human_review_raw.get("hmac_tag")
+                    hr_bound_fp = human_review_raw.get("passphrase_file_fingerprint")
+                    hmac_present = (
+                        hr_hmac_algo == "hmac-sha256-scrypt"
+                        and isinstance(hr_hmac_tag, str)
+                        and len(hr_hmac_tag) == 64
+                        and all(ch in "0123456789abcdef" for ch in hr_hmac_tag)
+                    )
+                    live_pass_fp = _live_sha(root.parent / "security" / "human_review_passphrase.json")
+                    passphrase_fingerprint_valid = (
+                        isinstance(hr_bound_fp, str)
+                        and isinstance(live_pass_fp, str)
+                        and hmac.compare_digest(hr_bound_fp, live_pass_fp)
+                    )
+                    hr_approved = (
+                        human_review_raw.get("approved") is True
+                        and not hr_test_fixture
+                        and hr_passphrase_verified
+                        and hmac_present
+                        and passphrase_fingerprint_valid
+                        and hr_decision == "approved"
+                        and isinstance(hr_reviewer, str)
+                        and (hr_reviewer.startswith("user:") or hr_reviewer.startswith("human:"))
+                        and hash_binding_valid
+                    )
+                    review_pkg_exists = (product_dir / "review_package" / "review-package.json").is_file()
+                    if hr_decision == "approved" and not hash_binding_valid:
+                        safe_status = "invalidated_hash_mismatch"
+                    elif hr_decision == "approved" and not passphrase_fingerprint_valid:
+                        safe_status = "invalidated_fingerprint_mismatch"
+                    elif hr_decision == "approved" and not hmac_present:
+                        safe_status = "invalidated_hmac_missing"
+                    else:
+                        safe_status = (
+                            hr_status
+                            if hr_status in {"pending", "approved", "approved_test_fixture", "rejected", "changes_requested"}
+                            else "unknown"
+                        )
+                    cli_approve_cmd = (
+                        f"python -m muse.one_click_video approve-review "
+                        f"--initiative-id {initiative_root.name} --version-id {product_dir.name}"
+                    )
+                    cli_verify_cmd = (
+                        f"python -m muse.one_click_video verify-publish-auth "
+                        f"--initiative-id {initiative_root.name} --version-id {product_dir.name}"
+                    )
+                    human_review_safe = {
+                        "status": safe_status,
+                        "approved": hr_approved,
+                        "real_human_approved": hr_approved,
+                        "test_fixture": hr_test_fixture,
+                        "passphrase_verified": hr_passphrase_verified,
+                        "hmac_present": hmac_present,
+                        "passphrase_fingerprint_valid": passphrase_fingerprint_valid,
+                        "hash_binding_valid": hash_binding_valid,
+                        "publish_requires_passphrase_reverify": True,
+                        "http_approve_enabled": False,
+                        "cli_approve_command": cli_approve_cmd,
+                        "cli_verify_command": cli_verify_cmd,
+                        "decision": hr_decision if hr_decision in {"pending", "approved", "rejected", "changes_requested"} else None,
+                        "reviewer": hr_reviewer[:120] if isinstance(hr_reviewer, str) and hr_reviewer else None,
+                        "reviewed_at": hr_reviewed_at[:64] if isinstance(hr_reviewed_at, str) and hr_reviewed_at else None,
+                        "notes": hr_notes[:300] if isinstance(hr_notes, str) else "",
+                        "review_package_ready": review_pkg_exists,
+                    }
+                    if review_pkg_exists:
+                        human_review_safe["review_package_path"] = (
+                            f"/api/v1/products/{initiative_root.name}/{product_dir.name}/human-review"
+                        )
+                    row["human_review"] = human_review_safe
                 if isinstance(quality_gate, dict):
                     technical_status = quality_gate.get("status") if quality_gate.get("status") in {"passed", "failed", "blocked"} else "unknown"
+                    human_gate_ok = True if human_review_safe is None else bool(human_review_safe["approved"])
                     ready_to_publish = (
                         technical_status == "passed"
                         and quality_gate.get("ready_to_publish") is True
                         and quality_gate.get("warning_review_required") is not True
+                        and human_gate_ok
                     )
                     row["quality_gate"] = {
                         "status": technical_status,
@@ -1179,9 +1314,14 @@ def build_products(products_dir: str | Path, *, limit: int = 50) -> list[dict[st
                         "technical_qa_status": quality_gate.get("technical_qa_status", technical_status),
                         "publication_status": quality_gate.get(
                             "publication_status", "ready" if ready_to_publish else "not_ready"
+                        ) if ready_to_publish else (
+                            "pending_human_review" if (human_review_safe is not None and not human_review_safe["approved"]) else quality_gate.get("publication_status", "not_ready")
                         ),
-                        "publication_blocking_reason": quality_gate.get(
-                            "publication_blocking_reason", quality_gate.get("blocking_reason")
+                        "publication_blocking_reason": (
+                            None if ready_to_publish else (
+                                quality_gate.get("publication_blocking_reason", quality_gate.get("blocking_reason"))
+                                or ("human_review_required" if human_review_safe is not None else None)
+                            )
                         ),
                         "review_warning_count": quality_gate.get("review_warning_count", 0) if isinstance(quality_gate.get("review_warning_count"), int) else 0,
                         "review_warning_codes": [code for code in quality_gate.get("review_warning_codes", []) if isinstance(code, str)][:20] if isinstance(quality_gate.get("review_warning_codes"), list) else [],
@@ -1592,6 +1732,7 @@ def create_status_server(
     products_dir: str | Path | None = None, gpu_resource_db: str | Path | None = None,
     memory_db: str | Path | None = None, plugin_db: str | Path | None = None,
     store_health: dict[str, dict[str, str]] | None = None,
+    enable_http_human_review_approve: bool = False,
 ) -> tuple[BoundedStatusServer, str]:
     """Create a loopback API with bounded reads and narrow, authenticated feedback writes."""
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
@@ -1827,6 +1968,22 @@ def create_status_server(
                 self.send_header("Vary", "Origin")
             self.end_headers()
             self.wfile.write(body)
+        def _loopback_host_ok(self) -> bool:
+            """DNS rebinding protection: Host header must match local loopback address."""
+            raw_host = (self.headers.get("Host") or "").strip().lower()
+            if not raw_host:
+                return False
+            port = self.server.server_address[1]
+            allowed = {
+                f"127.0.0.1:{port}",
+                f"localhost:{port}",
+                f"[::1]:{port}",
+                "127.0.0.1",
+                "localhost",
+                "[::1]",
+            }
+            return any(hmac.compare_digest(raw_host, item) for item in allowed)
+
         def _gemini_host_ok(self) -> bool:
             expected = f"127.0.0.1:{self.server.server_address[1]}"
             return hmac.compare_digest((self.headers.get("Host") or "").strip().lower(), expected)
@@ -2003,6 +2160,9 @@ def create_status_server(
         def do_GET(self) -> None:
             if not self.client_address or self.client_address[0] not in {"127.0.0.1", "::1"}:
                 self._send(403, {"error": "loopback clients only"})
+                return
+            if not self._loopback_host_ok():
+                self._send(421, {"error": "host not allowed"})
                 return
             if not _allowed_origin(self.headers.get("Origin")):
                 self._send(403, {"error": "origin not allowed"})
@@ -2601,7 +2761,7 @@ def create_status_server(
                     if products_path is None:
                         self._send(503, {"error": "product store is not configured"})
                         return
-                    match = re.fullmatch(r"/api/v1/products/([0-9a-f]{32})/([0-9a-f]{20})/(download|preview|video|subtitle-review|contact-sheet|visual-review|revision-brief)", parsed.path)
+                    match = re.fullmatch(r"/api/v1/products/([0-9a-f]{32})/([0-9a-f]{20})/(download|preview|video|subtitle-review|contact-sheet|visual-review|revision-brief|human-review)", parsed.path)
                     if not match:
                         self._send(400, {"error": "invalid product path"})
                         return
@@ -2616,6 +2776,78 @@ def create_status_server(
                         return
                     is_video = manifest.get("product_kind") == "video_creator"
                     is_video_asset = manifest.get("product_kind") in {"video_creator", "video_talking_head"}
+                    if action == "human-review":
+                        if not is_video:
+                            self._send(404, {"error": "video product not found"})
+                            return
+                        pkg_path = product_dir / "review_package" / "review-package.json"
+                        if pkg_path.is_symlink() or not pkg_path.is_file():
+                            self._send(404, {"error": "human review package not found"})
+                            return
+                        try:
+                            pkg_doc = json.loads(pkg_path.read_text(encoding="utf-8"))
+                        except (OSError, json.JSONDecodeError):
+                            self._send(409, {"error": "human review package is unreadable"})
+                            return
+                        hr = manifest.get("human_review") if isinstance(manifest.get("human_review"), dict) else {}
+                        qg = manifest.get("quality_gate") if isinstance(manifest.get("quality_gate"), dict) else {}
+                        safe_artifacts = {}
+                        raw_artifacts = pkg_doc.get("artifacts") if isinstance(pkg_doc.get("artifacts"), dict) else {}
+                        for k in ("video", "subtitles", "voiceover", "checklist"):
+                            entry = raw_artifacts.get(k)
+                            if isinstance(entry, dict):
+                                safe_artifacts[k] = {
+                                    field: entry[field]
+                                    for field in ("relative_path", "bytes", "sha256")
+                                    if field in entry
+                                }
+                        raw_checklist = pkg_doc.get("checklist") if isinstance(pkg_doc.get("checklist"), list) else []
+                        safe_checklist = [
+                            {"id": str(c.get("id", ""))[:80], "label": str(c.get("label", ""))[:200], "status": str(c.get("status", "pending"))[:32]}
+                            for c in raw_checklist[:20] if isinstance(c, dict)
+                        ]
+                        from muse.one_click_video import build_human_review_cli_command, verify_human_review_binding
+                        binding = verify_human_review_binding(products_path, initiative_id, version, allow_test_fixture=False)
+                        hr_approved = bool(binding.get("valid"))
+                        hr_hmac_tag = hr.get("hmac_tag")
+                        hmac_present = (
+                            hr.get("hmac_algorithm") == "hmac-sha256-scrypt"
+                            and isinstance(hr_hmac_tag, str)
+                            and len(hr_hmac_tag) == 64
+                        )
+                        self._send(200, {
+                            "api_version": 1,
+                            "initiative_id": initiative_id,
+                            "version_id": version,
+                            "artifacts": safe_artifacts,
+                            "checklist": safe_checklist,
+                            "human_review": {
+                                "status": hr.get("status", "pending"),
+                                "approved": hr_approved,
+                                "real_human_approved": hr_approved,
+                                "test_fixture": hr.get("test_fixture") is True,
+                                "passphrase_verified": hr.get("passphrase_verified") is True,
+                                "hmac_present": hmac_present,
+                                "passphrase_fingerprint_valid": binding.get("reason") not in {
+                                    "passphrase_fingerprint_missing",
+                                    "passphrase_store_missing",
+                                    "passphrase_fingerprint_mismatch",
+                                    "expected_passphrase_fingerprint_mismatch",
+                                },
+                                "hash_binding_valid": binding.get("reason") != "artifact_hash_mismatch",
+                                "binding_reason": binding.get("reason"),
+                                "publish_requires_passphrase_reverify": True,
+                                "http_approve_enabled": bool(enable_http_human_review_approve),
+                                "cli_approve_command": build_human_review_cli_command(initiative_id, version, action="approve-review"),
+                                "cli_verify_command": build_human_review_cli_command(initiative_id, version, action="verify-publish-auth"),
+                                "decision": hr.get("decision"),
+                                "reviewer": hr.get("reviewer"),
+                                "reviewed_at": hr.get("reviewed_at"),
+                                "notes": hr.get("notes", ""),
+                            },
+                            "ready_to_publish": qg.get("ready_to_publish") is True and hr_approved,
+                        })
+                        return
                     if action == "revision-brief":
                         if not is_video:
                             self._send(404, {"error": "video product not found"})
@@ -2845,13 +3077,13 @@ def create_status_server(
                 for value in self.headers.get("Access-Control-Request-Headers", "").split(",")
                 if value.strip()
             }
-            if requested_method not in {"GET", "POST"} or not requested_headers.issubset({"authorization", "accept", "content-type"}):
+            if requested_method not in {"GET", "POST"} or not requested_headers.issubset({"authorization", "accept", "content-type", "x-muse-human-review"}):
                 self._send(403, {"error": "preflight request not allowed"})
                 return
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Methods", "GET, POST")
-            self.send_header("Access-Control-Allow-Headers", "Authorization, Accept, Content-Type")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Accept, Content-Type, X-Muse-Human-Review")
             self.send_header("Access-Control-Max-Age", "300")
             self.send_header("Vary", "Origin")
             self.send_header("Cache-Control", "no-store")
@@ -2861,6 +3093,9 @@ def create_status_server(
         def do_POST(self) -> None:
             if not self.client_address or self.client_address[0] not in {"127.0.0.1", "::1"}:
                 self._send(403, {"error": "loopback clients only"})
+                return
+            if not self._loopback_host_ok():
+                self._send(421, {"error": "host not allowed"})
                 return
             if not _allowed_origin(self.headers.get("Origin")):
                 self._send(403, {"error": "origin not allowed"})
@@ -3292,6 +3527,101 @@ def create_status_server(
                     self._send(409, {"error": "visual review product evidence is incomplete"})
                 except (OSError, sqlite3.Error):
                     self._send(503, {"error": "visual review ledger unavailable"})
+                return
+            human_review_approval_match = re.fullmatch(
+                r"/api/v1/products/([0-9a-f]{32})/([0-9a-f]{20})/human-review/approve",
+                parsed.path,
+            )
+            if human_review_approval_match:
+                initiative_id, version = human_review_approval_match.groups()
+                if not enable_http_human_review_approve:
+                    from muse.one_click_video import build_human_review_cli_command
+                    self._send(403, {
+                        "error": "HTTP human-review approve endpoint is disabled by default; use the interactive CLI",
+                        "cli_command": build_human_review_cli_command(initiative_id, version, action="approve-review"),
+                    })
+                    return
+                if products_path is None:
+                    self._send(503, {"error": "product store is not configured"})
+                    return
+                try:
+                    if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                        self._send(415, {"error": "application/json required"})
+                        return
+                    if not (self.headers.get("X-Muse-Human-Review") or "").strip():
+                        self._send(403, {"error": "missing required custom header X-Muse-Human-Review"})
+                        return
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length < 1 or length > 64 * 1024:
+                        raise ValueError("request body must contain 1-65536 bytes")
+                    raw = self.rfile.read(length)
+                    if len(raw) != length:
+                        raise ValueError("incomplete request body")
+                    payload = json.loads(raw.decode("utf-8"))
+                    if not isinstance(payload, dict):
+                        raise ValueError("request body must be a JSON object")
+                    allowed_keys = {
+                        "reviewer",
+                        "decision",
+                        "notes",
+                        "confirmation",
+                        "passphrase",
+                        "expected_passphrase_fingerprint",
+                        "test_fixture",
+                        "checklist_checked",
+                    }
+                    if not set(payload).issubset(allowed_keys) or "reviewer" not in payload or "decision" not in payload:
+                        raise ValueError(
+                            "body requires reviewer and decision (optional notes, confirmation, passphrase, expected_passphrase_fingerprint, test_fixture, checklist_checked)"
+                        )
+                    test_fixture_flag = payload.get("test_fixture", False)
+                    if not isinstance(test_fixture_flag, bool):
+                        raise ValueError("test_fixture must be a boolean")
+                    from muse.one_click_video import submit_human_review
+                    outcome = submit_human_review(
+                        products_path,
+                        initiative_id,
+                        version,
+                        reviewer=str(payload["reviewer"]),
+                        decision=str(payload["decision"]),
+                        notes=str(payload.get("notes", "")),
+                        confirmation=str(payload.get("confirmation", "")),
+                        passphrase=payload.get("passphrase") if isinstance(payload.get("passphrase"), str) else None,
+                        expected_passphrase_fingerprint=(
+                            payload.get("expected_passphrase_fingerprint")
+                            if isinstance(payload.get("expected_passphrase_fingerprint"), str)
+                            else None
+                        ),
+                        test_fixture=test_fixture_flag,
+                        checklist_checked=payload.get("checklist_checked") if isinstance(payload.get("checklist_checked"), list) else None,
+                    )
+                    hr = outcome["human_review"]
+                    self._send(200, {
+                        "api_version": 1,
+                        "initiative_id": initiative_id,
+                        "version_id": version,
+                        "ready_to_publish": outcome["ready_to_publish"],
+                        "test_fixture": hr.get("test_fixture") is True,
+                        "human_review": {
+                            "status": hr["status"],
+                            "approved": hr["approved"],
+                            "real_human_approved": hr.get("real_human_approved") is True,
+                            "test_fixture": hr.get("test_fixture") is True,
+                            "passphrase_verified": hr.get("passphrase_verified") is True,
+                            "decision": hr["decision"],
+                            "reviewer": hr["reviewer"],
+                            "reviewed_at": hr["reviewed_at"],
+                            "notes": hr["notes"],
+                        },
+                    })
+                except PermissionError as exc:
+                    self._send(403, {"error": str(exc)})
+                except FileNotFoundError:
+                    self._send(404, {"error": "product not found"})
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                    self._send(400, {"error": str(exc)})
+                except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
+                    self._send(409, {"error": str(exc)})
                 return
             subtitle_approval_match = re.fullmatch(
                 r"/api/v1/products/([0-9a-f]{32})/([0-9a-f]{20})/subtitle-review/approve",

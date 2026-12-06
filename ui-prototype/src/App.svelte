@@ -2662,6 +2662,16 @@
                         {/if}
                       </small>
                     {/if}
+                    {#if product.human_review}
+                      <small class="quality-gate-line">
+                        人工复核（只读）：{product.human_review.approved ? `已批准（${product.human_review.reviewer ?? "user"}）` : `未批准（${product.human_review.status}）`}
+                        · HMAC：{product.human_review.hmac_present ? "已签发" : "缺失"}
+                        · 指纹：{product.human_review.passphrase_fingerprint_valid ? "一致" : "未核验/已变动"}
+                        {#if product.human_review.cli_approve_command}
+                          · 交互终端命令：<code>{product.human_review.cli_approve_command}</code>
+                        {/if}
+                      </small>
+                    {/if}
                     {#if product.noise_floor}
                       <small class="quality-gate-line">
                         噪声底：

@@ -58,14 +58,25 @@ struct Config {
     #[arg(long, env = "MUSE_SERVER_AUTONOMY", default_value_t = false)]
     autonomy: bool,
 
+    /// Optional bearer token for authenticated upstream health checks.
+    #[arg(long, env = "MUSE_SERVER_UPSTREAM_TOKEN", default_value = "")]
+    upstream_token: String,
+
     /// Public URL for deployment checks. Empty means local/trusted-network mode.
     #[arg(long, env = "MUSE_SERVER_PUBLIC_URL", default_value = "")]
     public_url: String,
 }
 
+const MAX_PROXY_BODY_BYTES: usize = 96 * 1024 * 1024;
+
+fn build_autonomy_args() -> [&'static str; 3] {
+    ["-m", "muse.autonomous_runtime", "run"]
+}
+
 #[derive(Clone)]
 struct AppState {
     upstream: String,
+    upstream_token: String,
     http: reqwest::Client,
     managed_child: Arc<Mutex<Option<Child>>>,
     started_unix: u64,
@@ -113,6 +124,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     runtime.block_on(async move {
         let state = AppState {
             upstream: config.upstream.trim_end_matches('/').to_string(),
+            upstream_token: config.upstream_token.trim().to_string(),
             http: reqwest::Client::builder().no_proxy().build()?,
             managed_child: Arc::new(Mutex::new(None)),
             started_unix,
@@ -120,18 +132,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
         if config.autonomy {
             let child = Command::new(&config.python)
-                .arg("-m")
-                .arg("muse.autonomous_runtime")
+                .args(build_autonomy_args())
                 .current_dir(&project_root)
                 .env("PYTHONPATH", project_root.join("src"))
                 .stdout(Stdio::null())
-                .stderr(Stdio::null())
+                .stderr(Stdio::inherit())
                 .spawn();
 
             match child {
-                Ok(child) => {
+                Ok(mut child) => {
                     info!("spawned managed autonomous runtime pid={:?}", child.id());
-                    *state.managed_child.lock().await = Some(child);
+                    if let Ok(Some(status)) = child.try_wait() {
+                        warn!("managed autonomous runtime exited immediately with {status}");
+                    } else {
+                        *state.managed_child.lock().await = Some(child);
+                    }
                 }
                 Err(err) => warn!("failed to spawn autonomous runtime: {err}"),
             }
@@ -193,7 +208,14 @@ async fn healthz(State(state): State<AppState>) -> Response {
 
 async fn readyz(State(state): State<AppState>) -> Response {
     let target = format!("{}/api/v1/health", state.upstream);
-    match state.http.get(&target).send().await {
+    let mut req = state.http.get(&target);
+    if !state.upstream_token.is_empty() {
+        req = req.header(
+            header::AUTHORIZATION,
+            format!("Bearer {}", state.upstream_token),
+        );
+    }
+    match req.send().await {
         Ok(resp) if resp.status().is_success() => {
             (StatusCode::OK, Json(json!({"ready":true,"upstream":"ok"}))).into_response()
         }
@@ -241,9 +263,15 @@ async fn proxy_or_static(State(state): State<AppState>, req: Request<Body>) -> R
     let method: Method = req.method().clone();
     let headers: HeaderMap = req.headers().clone();
     let body = req.into_body();
-    let bytes = match axum::body::to_bytes(body, usize::MAX).await {
+    let bytes = match axum::body::to_bytes(body, MAX_PROXY_BODY_BYTES).await {
         Ok(bytes) => bytes,
-        Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+        Err(_) => {
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "request body exceeds 96 MiB proxy limit",
+            )
+                .into_response()
+        }
     };
 
     let upstream_req = state
@@ -272,5 +300,23 @@ async fn proxy_or_static(State(state): State<AppState>, req: Request<Body>) -> R
             format!("upstream unavailable: {err}"),
         )
             .into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn autonomy_args_include_required_run_subcommand() {
+        assert_eq!(
+            build_autonomy_args(),
+            ["-m", "muse.autonomous_runtime", "run"]
+        );
+    }
+
+    #[test]
+    fn proxy_body_limit_is_bounded_to_96_mib() {
+        assert_eq!(MAX_PROXY_BODY_BYTES, 96 * 1024 * 1024);
     }
 }

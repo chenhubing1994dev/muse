@@ -3336,6 +3336,67 @@ class VideoProductBuilder:
             except (OSError, json.JSONDecodeError) as exc:
                 raise VideoProductError("video technical QA report is invalid") from exc
             quality_gate = manifest.get("quality_gate")
+            human_review = manifest.get("human_review")
+            voiceover_review_path = directory / "review_package" / "voiceover.wav"
+            voiceover_live_sha = (
+                _hash_file(voiceover_review_path)
+                if voiceover_review_path.is_file() and not voiceover_review_path.is_symlink()
+                else None
+            )
+            subtitles_bound_ok = (
+                "subtitles.srt" not in files
+                or (
+                    isinstance(human_review, dict)
+                    and human_review.get("bound_subtitles_sha256") == files["subtitles.srt"]
+                )
+            )
+            voiceover_bound_ok = (
+                voiceover_live_sha is None
+                or (
+                    isinstance(human_review, dict)
+                    and human_review.get("bound_voiceover_sha256") == voiceover_live_sha
+                )
+            )
+            passphrase_store = root.parent / "security" / "human_review_passphrase.json"
+            passphrase_fp_live = (
+                _hash_file(passphrase_store)
+                if passphrase_store.is_file() and not passphrase_store.is_symlink()
+                else None
+            )
+            bound_hmac_tag = human_review.get("hmac_tag") if isinstance(human_review, dict) else None
+            bound_fp = human_review.get("passphrase_file_fingerprint") if isinstance(human_review, dict) else None
+            hmac_and_fp_ok = (
+                isinstance(human_review, dict)
+                and human_review.get("hmac_algorithm") == "hmac-sha256-scrypt"
+                and isinstance(bound_hmac_tag, str)
+                and len(bound_hmac_tag) == 64
+                and all(ch in "0123456789abcdef" for ch in bound_hmac_tag)
+                and isinstance(bound_fp, str)
+                and isinstance(passphrase_fp_live, str)
+                and bound_fp == passphrase_fp_live
+            )
+            human_review_approved = (
+                isinstance(human_review, dict)
+                and human_review.get("approved") is True
+                and human_review.get("test_fixture") is not True
+                and human_review.get("passphrase_verified") is True
+                and hmac_and_fp_ok
+                and human_review.get("decision") == "approved"
+                and isinstance(human_review.get("reviewer"), str)
+                and (human_review["reviewer"].startswith("user:") or human_review["reviewer"].startswith("human:"))
+                and isinstance(human_review.get("reviewed_at"), str)
+                and bool(human_review["reviewed_at"].strip())
+                and human_review.get("bound_video_sha256") == files["video.mp4"]
+                and subtitles_bound_ok
+                and voiceover_bound_ok
+                and qa_report.get("status") == "passed"
+            )
+            ready_flag = quality_gate.get("ready_to_publish") if isinstance(quality_gate, dict) else None
+            ready_flag_valid = (ready_flag is False) or (ready_flag is True and human_review_approved)
+            status_valid = (
+                manifest.get("status") == "testing"
+                or (human_review_approved and manifest.get("status") == "reviewed_ready")
+            )
             if (not isinstance(qa_report, dict)
                     or qa_report.get("schema_version") != 1
                     or qa_report.get("status") not in {"passed", "failed", "blocked"}
@@ -3344,9 +3405,9 @@ class VideoProductBuilder:
                     or not isinstance(quality_gate, dict)
                     or quality_gate.get("status") != qa_report.get("status")
                     or quality_gate.get("passed") is not (qa_report.get("status") == "passed")
-                    or quality_gate.get("ready_to_publish") is not False
+                    or not ready_flag_valid
                     or quality_gate.get("report") != "qa-report.json"
-                    or manifest.get("status") != "testing"):
+                    or not status_valid):
                 raise VideoProductError("video technical QA gate does not match its MP4 artifact")
 
         with zipfile.ZipFile(resolved["product.zip"][0]) as archive:

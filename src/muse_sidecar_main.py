@@ -60,7 +60,7 @@ FORWARD_REQUEST_HEADERS = frozenset({"content-type", "accept", "accept-language"
                                      "if-none-match", "if-modified-since"})
 HOP_BY_HOP = frozenset({"connection", "keep-alive", "transfer-encoding", "content-length", "server", "date",
                         "proxy-authenticate", "proxy-authorization", "te", "trailer", "upgrade"})
-DATA_LAYOUT = ("data/tasks", "data/progress", "data/capabilities", "data/memory", "data/autonomy",
+DATA_LAYOUT = ("data/tasks", "data/commander", "data/progress", "data/capabilities", "data/memory", "data/autonomy",
                "data/evolution", "data/agents", "data/research", "data/studio", "data/plugins", "data/companion",
                "logs", "inbox", "backups")
 mimetypes.add_type("text/javascript", ".js")
@@ -124,6 +124,7 @@ def prepare_data_root(root: Path) -> dict[str, Path]:
     reports_dir.mkdir(parents=True, exist_ok=True)
     return {
         "task_db": data / "tasks" / "muse.sqlite3",
+        "commander_root": data / "commander",
         "progress_db": data / "progress" / "muse.sqlite3",
         "capability_db": data / "capabilities" / "muse.sqlite3",
         "memory_db": data / "memory" / "muse.sqlite3",
