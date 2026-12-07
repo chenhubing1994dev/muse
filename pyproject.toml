@@ -12,6 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
+muse = "muse.cli:main"
 muse-memory = "muse.memory_cli:main"
 muse-chat = "muse.chat_cli:main"
 muse-task = "muse.task_cli:main"

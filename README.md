@@ -4,8 +4,10 @@
 >
 > **让知识之火不断传递，让未知成为探索的起点。**
 
-状态快照：**2026-12-05（B402 · 自主优化实测基线）** · 持续开发中 · 本地优先
+状态快照：**2026-12-07（Round 2 · Checkpoint 020 · 3,485 passed 实测基线）** · 持续开发中 · 本地优先
 本介绍按「已验证 / 已实现待验收 / 开发中 / 规划中」诚实分层，不把路线图包装成现成功能。
+
+> **桌面端与 CLI 快速入口**：Windows 桌面安装包由 Tauri v2 + NSIS 构建；命令行用户可直接阅读 [`docs/MUSE_CLI_GUIDE.md`](docs/MUSE_CLI_GUIDE.md)（含 43 个精选子命令、独立绿色版 `muse.exe` 用法与 5 大可落地变现实战玩法）。
 
 Muse 是一个由创造者发起的长期智能体项目：以唯一的 **Muse Commander** 为调度中枢，把长期记忆、研究求证、专家协作、内容创作与验证改进连接进同一条可追溯、可审计的工作循环。它不是单轮聊天助手，也不是要堆叠一群聊天机器人；"意识体""宇宙最强"等表述仅作品牌修辞与长期愿景，**不代表软件已被证明拥有主观意识或客观排名**。
 
@@ -55,16 +57,16 @@ Muse 的品牌叙事与对外介绍有一套独立的宣传资料，本处统一
 
 ---
 
-## 四、当前状态速览（2026-12-05 / B402）
+## 四、当前状态速览（2026-12-07 / Round 2 · Checkpoint 020）
 
 | 成熟度 | 能力 | 证据 |
 |---|---|---|
-| **已验证** | 本地任务队列、Worker 租约/心跳、崩溃回收、Watchdog；SQLite 双轨记忆与修订历史；受约束 DAG 规划、专家路由、Ed25519 独立审查签名门；公开来源研究管线与 Research Wiki 图谱；Web Portal 登录态/只读状态 API；Sidecar 子进程生命周期；`crates/muse-skill-core` Rust 技能契约/注册中心/项目上下文；Linux x86_64 原生构建与 Debian 包 | 本机 Windows 一键聚合 `scripts/run_all_checks.py` **5/5 verified**：`pytest`（`D:\venvs\muse_dev`）**3,356+ passed / 0 failed / 1 skipped / 0 warnings**（337 subtests）；Rust `muse-skill-core` `cargo fmt --check` + `clippy -D warnings` + `cargo test` **21 passed**；`ui-prototype` Vite 构建 178 modules 通过；`muse_e2e`（E1 13/13 + E2 10/10）全绿。另含隔离 Linux 副本 2,475 tests 与 Debian 包 smoke 记录（[`docs/PROGRESS_B384_LINUX_NATIVE_CROSS_PLATFORM.md`](docs/PROGRESS_B384_LINUX_NATIVE_CROSS_PLATFORM.md)） |
-| **已实现待完整验收** | 粤语本地 TTS/ASR 与旁白封装；IndexTTS-2 MLX / SoulX-Podcast 本地 TTS 适配器（当前 Windows/AMD 仅验证 fail-closed）；OpenMotion Studio 多镜头恢复与导出 QA；视频产品打包与 ZIP 哈希校验；GPU 资源租约与 Supervisor 让位；Web Portal 离线产品原型库；创作者反馈回写 Research Wiki | 有本地合成/封装记录与专项回归，但 Apple Silicon / Linux CUDA 真实 TTS 合成、人工听感、真实 Wan 镜头旁白与端到端发布门禁仍未在目标硬件执行。详见 [`docs/PROGRESS_B400_TTS_HYPERFUSION.md`](docs/PROGRESS_B400_TTS_HYPERFUSION.md)、[`docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md`](docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md) |
-| **持续演进（B391–B402 & 自主优化）** | 意识主循环 `muse-mind` 与十维遥测；FFmpeg 沙箱与隔离视频执行器（Windows AppContainer + Job Object + `IsProcessInJob`/创建时间核验）；全仓子进程 OEM/UTF-8 编码守卫；环回 `NO_PROXY` 自动保护；半小时运营报告改读 `CHANGELOG.md`/`QUICK_STATE.md` | 详见 [`QUICK_STATE.md`](QUICK_STATE.md)、[`CHANGELOG.md`](CHANGELOG.md) 与 [`docs/AUTONOMY_LOG.md`](docs/AUTONOMY_LOG.md) |
-| **规划中** | 经用户授权的 Windows 常驻服务与无人值守；多平台 OAuth/API 发布、数据回流与收益复盘；Android APK/AAB、iOS/macOS 构建与真机 PWA 验收；动态插件执行（WASM 隔离 + 能力代理 + 资源配额 + 审批 + 回滚）；公网部署与反向代理安全验收 | 尚无对应实现/授权，不作已可用宣传。Android 仅完成只读 preflight（报告 JDK/SDK/Rust target 缺失，未构建） |
+| **已验证** | 唯一 **MuseCommander** / **TaskQueue** / **PhilosophyStore** 调度与持久化架构（L0–L4 规划执行分离、租约/心跳、fencing、崩溃恢复与 105 分钟 O(1) 压测）；**Omega 路由自动 AST 治理探针**（10/10 Omega POST 路由自动枚举与分类核验接入 `L4.12`，`DEBT_CEILING = 2`）；**视频工厂端到端交付闭环**（Dashboard 视频工厂、音视频 11 场景 QA 门禁、单镜头无损返工、人工视觉/听审 7 状态审批、`prompt_id`/`workflow_sha256`/`model_identity`/`artifact_sha256`/`qa_report_sha256` 全链溯源绑定、双线程原子打包 + TOCTOU 防护 + ZIP 路径穿越/重复成员/CRC 失败零解压拦截）；**统一 CLI 入口**（`muse` / `src/muse/cli.py`，含 Windows 绿色独立版 `muse.exe` 与 [`docs/MUSE_CLI_GUIDE.md`](docs/MUSE_CLI_GUIDE.md)）；**商业化本地闭环**（`RevenueLedger` 账本对账 + 4 平台统一适配器 `draft_only` 门控）；`crates/muse-skill-core` Rust 三技能（含 `skill.video.qa_classify`）；Tauri v2 Windows NSIS 桌面安装包本地构建 | 本机 Windows 一键聚合 `scripts/run_all_checks.py` **5/5 PASS**：`pytest` **3,485 passed / 0 failed / 1 skipped / 337 subtests passed**（712.89s）；Rust `diag_rust_stage`（`fmt` + `clippy -D warnings` + `test`）PASS；前端 `node --test` **101/101 PASS**、`svelte-check` **0 errors**、隔离 `vite build` **185 modules**、`muse_e2e` PASS；`muse_diag.py`（`L1.3`/`L1.6`/`L4.12`）**3/3 PASS**；Checkpoint 020 `SHA256SUMS.txt` **22/22 独立复算一致** |
+| **已实现待完整验收** | Wan 2.1 1.3B 本地多帧动态视频真机（`S0`–`S3`）验收（单帧 3/3 扩散镜头成片已解锁，软件层 `VAEDecodeTiled` 与防伪核验已通过，待本机手动以 `--cpu-vae` 启动 ComfyUI `:8188` 实跑多帧）；粤语本地 TTS/ASR 与 Apple Silicon / Linux CUDA 实机语音合成；OpenMotion Studio 多镜头恢复与人工听感/视觉终审 | 详见 `reports/continuous_development/CHECKPOINTS/ckpt-r2-020.md`、[`docs/PROGRESS_B400_TTS_HYPERFUSION.md`](docs/PROGRESS_B400_TTS_HYPERFUSION.md) 与 [`docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md`](docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md) |
+| **持续演进（Round 2 · Checkpoint 001–020）** | 意识主循环 `muse-mind` 与 ResearchWiki 知识缺口联动；Autoresearch 沙箱假设实验与 `ImprovementStore.validate_and_promote()` 异体审查晋升；FFmpeg Windows AppContainer + Job Object 沙箱；35,837 份历史快照只复制归档与可恢复校验；零密钥泄露预同步审计 `scripts/pre_github_sync_audit.py` | 详见 [`CHANGELOG.md`](CHANGELOG.md) 与 [`docs/AUTONOMY_LOG.md`](docs/AUTONOMY_LOG.md) |
+| **规划中** | 经用户授权的外部平台 OAuth/API 真实发布、付费投放与真实收款；Android APK/AAB、iOS/macOS 构建与真机 PWA 验收；动态插件 WASM 执行；公网部署与反向代理安全验收 | 外部商业发布与收款默认 `draft_only` / `waiting_approval`，未经人工授权绝不执行 |
 
-> 统计口径：2026-12-05 实测全量聚合以 `scripts/run_all_checks.py` 为准（`pytest` 3,356+ passed / 0 failed / 1 skipped，唯一跳过为可选包 `celestial-calendar==0.8.0` 未安装）；历史 B385 Linux 隔离副本基线（2,475 tests）见对应进度文档。正式 `data/` 早期写入痕迹不做删除，后续保持 workspace 隔离。
+> 统计口径：2026-12-07 Checkpoint 020 全量聚合以 `scripts/run_all_checks.py` 为准（`pytest` **3,485 passed / 0 failed / 1 skipped / 337 subtests passed**，唯一跳过为可选包 `celestial-calendar==0.8.0` 未安装）。正式 `data/` 与历史快照保持隔离保护。
 
 ---
 
