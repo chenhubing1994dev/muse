@@ -1038,15 +1038,119 @@ export interface AutoresearchExperimentItem {
   proposal_id: string | null;
   promotion_status?: string | null;
 }
+export interface PendingSignedReviewItem {
+  task_id: string;
+  title: string;
+  kind?: string | null;
+  store: string;
+  requested_at?: string | null;
+}
+export interface VideoGenerationTelemetry {
+  probed_at?: string;
+  comfyui: {
+    online: boolean;
+    api_health?: string;
+    probed_at?: string;
+    model_status?: string;
+    active_queue_running?: number;
+    active_queue_pending?: number;
+    ready_for_diffusion?: boolean;
+    gpu_device?: string | null;
+    vram_total_bytes?: number | null;
+    vram_used_bytes?: number | null;
+    vram_free_bytes?: number | null;
+    blocker_code?: string | null;
+    actionable_hint?: string | null;
+    error?: string | null;
+  };
+  gpu?: {
+    gpu_model?: string | null;
+    vram_total_gib?: number | null;
+    vram_used_gib?: number | null;
+    vram_free_gib?: number | null;
+    vram_source?: string;
+    current_tier?: string;
+    recommended_tier?: string;
+    recommended_tier_hardware_verified?: boolean;
+  };
+  wan21_tiers: Record<string, {
+    tier: string;
+    label?: string;
+    target_frames: number;
+    vae_node: string;
+    estimated_vram_gib: number;
+    observed_vram_free_gib: number | null;
+    hardware_verified_on_host: boolean;
+    verification_status?: string;
+    admitted: boolean;
+    reason?: string | null;
+  }>;
+  video_runs: Array<{
+    video_id?: string;
+    plan_id: string;
+    topic?: string | null;
+    platform?: string | null;
+    created_at?: string | null;
+    version_count?: number;
+    duration_seconds?: number | null;
+    scene_count?: number | null;
+    width?: number | null;
+    height?: number | null;
+    fps?: number | null;
+    shot_source_requested?: string | null;
+    scene_sources?: Array<{ scene_id: string; actual_source: string }>;
+    shots?: Array<{
+      scene_id: string;
+      scene_name: string;
+      shot_source: string;
+      prompt: string;
+      actual_frames: number;
+      resolution?: string | null;
+      generation_time_seconds?: number | null;
+      vram_peak_gib?: number | null;
+      qa_passed?: boolean | null;
+      clip_sha256?: string | null;
+      preview_url?: string | null;
+    }>;
+    final_mp4_sha256?: string | null;
+    qa_passed?: boolean | null;
+    qa_warnings?: string[];
+    preview_url?: string | null;
+    download_url?: string | null;
+    rework_versions?: Array<{
+      version: number;
+      scene_id: string;
+      revision_reason: string;
+      revision_prompt?: string | null;
+      shot_source_used: string;
+      wan21_num_frames?: number;
+      commander_task_id?: string | null;
+      approval_status?: string;
+      approved_by?: string | null;
+      original_scene_sha256?: string | null;
+      new_scene_sha256?: string | null;
+      untouched_scenes_preserved?: boolean;
+      untouched_scene_count?: number;
+      original_final_sha256?: string | null;
+      new_final_sha256: string;
+      ffprobe_summary?: Record<string, unknown>;
+      full_decode_rc: number;
+      created_at: string;
+      preview_url?: string | null;
+      download_url?: string | null;
+    }>;
+  }>;
+}
 export interface CommanderStatusResponse {
   api_version: 1;
   status: {
     tasks: Record<string, number>;
     safety: { mode: string; reason: string; kill_switch_file_present?: boolean };
     receipts: { ok: boolean; count?: number };
-    unified_queue?: { counts: Record<string, number>; total: number };
+    unified_queue?: { counts: Record<string, number>; total?: number };
     queue_consistency?: { verdict: string; overlap_count?: number; divergent_count?: number; runtime_count?: number; commander_count?: number };
     rust_skill_core?: RustSkillReport;
+    pending_signed_reviews?: { count: number; review_desk_href: string; items: PendingSignedReviewItem[] };
   };
 }
 export interface CommanderAdapterRow { adapter: string; framework: string; state: string; detail: string; risk: string }
@@ -1071,6 +1175,35 @@ export interface ApiClient {
   commanderFleet(): Promise<{ api_version: 1; fleet: Array<Record<string, unknown>> }>;
   commanderRustSkills(): Promise<{ api_version: 1; rust_skill_core: RustSkillReport }>;
   commanderAutoresearch(): Promise<{ api_version: 1; experiments: AutoresearchExperimentItem[] }>;
+  commanderVideoTelemetry(): Promise<{ api_version: 1; telemetry: VideoGenerationTelemetry }>;
+  commanderSuperAgentOverview(): Promise<{ api_version: 1; overview: {
+    sole_scheduler: string;
+    research_wiki: { available: boolean; claims_count: number; knowledge_gaps_count: number; contested_claims_count: number };
+    autoresearch: { total_experiments: number; waiting_approval: number; kept_count: number; promoted_count: number };
+    philosophy_store: { available: boolean; experiences_count: number };
+    video_factory: { comfyui_online: boolean; gpu_model?: string | null; vram_free_gib?: number | null; vram_total_gib?: number | null; recommended_tier?: string; video_runs_count: number; rework_versions_total: number };
+    commerce: { attributed_video_count: number; attributed_leads_count: number; settled_net_minor: number; revenue_by_state_minor: Record<string, number> };
+    alerts: Array<{ severity: string; code: string; message: string }>;
+  } }>;
+  commanderSuperAgentDispatch(payload: {
+    task_kind: "research_gap_scan" | "commerce_reconcile" | "improvement_audit" | "publish_draft_prep";
+    objective: string;
+    requested_by: string;
+    idempotency_key?: string;
+  }): Promise<{ api_version: 1; dispatch: { ok: boolean; deduplicated: boolean; task_id: string; task_kind: string; risk: string; status: string; approval_status: string; sole_scheduler: string } }>;
+  commanderSuperAgentRiskTiers(): Promise<{ api_version: 1; risk_tiers: Record<string, { level: string; label: string; auto_executable: boolean; requires_human_approval: boolean }> }>;
+  commanderSuperAgentPlan(payload: {
+    goal: string;
+    requested_by: string;
+    goal_kind?: string;
+  }): Promise<{ api_version: 1; plan: { planning_only: boolean; executed: boolean; goal: string; goal_kind: string; highest_risk_tier: string; requires_human_approval: boolean; step_count: number; steps: Array<{ step_key: string; title: string; role: string; depends_on: string[]; risk_tier: string; risk_label: string; needs_approval: boolean }> } }>;
+  commanderSuperAgentLifecycle(payload: {
+    action: "pause" | "resume" | "cancel" | "retry" | "verify_experience";
+    task_id: string;
+    actor: string;
+    reason?: string;
+  }): Promise<{ api_version: 1; lifecycle: { ok: boolean; action: string; task_id: string; status: string; sole_scheduler: string } }>;
+  commanderVideoRework(payload: { plan_id: string; scene_id: string; revision_reason: string; revision_prompt?: string; shot_source?: "pil" | "comfyui" | "auto"; wan21_num_frames?: number; approved_by: string }): Promise<{ api_version: 1; rework: { ok: boolean; plan_id: string; rework_plan_id?: string; record?: Record<string, unknown> } }>;
   submitAutoresearch(payload: { title: string; hypothesis: string; objective_metric: string; direction?: "minimize" | "maximize"; minimum_improvement?: number; timeout_seconds?: number; baseline_script: string; candidate_script: string }): Promise<{ api_version: 1; submission: { ok: boolean; status: string; experiment_id: string; statuses: Record<string, string> } }>;
   approveAutoresearch(experimentId: string, approvedBy: string): Promise<{ api_version: 1; approval: { ok: boolean; status: string; experiment_id: string; approved_by: string; statuses: Record<string, string> } }>;
   runAutoresearch(experimentId: string, sandboxMode?: "auto" | "strict" | "job_only"): Promise<{ api_version: 1; outcome: { ok: boolean; status: string; experiment_id: string; result?: { decision?: string; proposal_id?: string | null; evaluation?: Record<string, unknown> } | null } }>;

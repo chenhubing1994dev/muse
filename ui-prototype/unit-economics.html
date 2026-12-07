@@ -70,10 +70,22 @@
   <pre id="quote-raw"></pre>
 </section>
 <section class="card">
-  <h2>③ 真实商业账本与外部 AI 桥接状态 <span class="badge">verified_receipt_only</span></h2>
-  <p class="muted">仅经过签名回执核验的结算才计入收入；浏览、线索与待付款订单绝不冒充已入账收入。外部 AI 调用一律由唯一 MuseCommander 审批与派发。</p>
+  <h2>③ 真实商业账本、视频归因运营台与外部 AI 桥接状态 <span class="badge">verified_receipt_only</span></h2>
+  <p class="muted">仅经过签名回执核验的结算才计入已到账收入；浏览、线索、预估与未核实订单绝不冒充已到账收入。严格区分生产数据、沙盒/测试数据与未验证数据。</p>
+  <div class="vf-actions">
+    <label>平台筛选<select id="commerce-filter-platform"><option value="">全部平台</option><option value="bilibili">bilibili</option><option value="douyin">douyin</option><option value="youtube">youtube</option></select></label>
+    <label>数据来源<select id="commerce-filter-origin"><option value="">全部来源</option><option value="production">生产数据 (production)</option><option value="sandbox">沙盒数据 (sandbox)</option><option value="test">测试数据 (test)</option></select></label>
+    <label>视频计划 ID<input id="commerce-filter-video" placeholder="如 vid-..." maxlength="64"></label>
+  </div>
   <button id="commerce-refresh" type="button">刷新商业账本与外部桥接状态</button>
-  <h3>已结算收入账本（哈希链校验）</h3>
+  <p id="commerce-updated-at" class="muted">尚未加载商业数据</p>
+  <div id="commerce-kpis" class="vf-cards"></div>
+  <div id="commerce-empty-state" class="vf-empty hidden">当前筛选条件下暂无视频商业归因记录（生产账本为空，未伪造任何订单或收入）。</div>
+  <h3>视频商业归因明细</h3>
+  <table id="commerce-attribution-table"></table>
+  <h3>外部平台适配器授权状态（默认 draft_only）</h3>
+  <table id="commerce-adapters-table"></table>
+  <h3>已结算收入账本与对账详情（哈希链校验）</h3>
   <pre id="commerce-ledger"></pre>
   <h3>外部 AI 桥接（Gemini CLI / Loopback Gateways）</h3>
   <pre id="external-ai-status"></pre>

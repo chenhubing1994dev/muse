@@ -2195,7 +2195,122 @@ def create_status_server(
             if self._dispatch_gemini_get(parsed.path):
                 return
             try:
-                if parsed.path.startswith("/api/v1/commander/"):
+                if parsed.path == "/api/v1/commander/video-media":
+                    import re as _re
+                    qs = parse_qs(parsed.query)
+                    plan_id = (qs.get("plan_id") or [""])[0].strip()
+                    scene_id = (qs.get("scene_id") or [""])[0].strip()
+                    artifact_kind = (qs.get("artifact") or [""])[0].strip().lower()
+                    ver_raw = (qs.get("version") or ["0"])[0].strip()
+                    as_download = (qs.get("download") or ["0"])[0].strip() in {"1", "true", "yes"}
+                    if not _re.fullmatch(r"[a-zA-Z0-9_-]{4,64}", plan_id):
+                        self._send(400, {"error": "invalid plan_id"})
+                        return
+                    videos_root = (Path(workspace_root).resolve() / "data" / "one_click_video").resolve()
+                    run_dir = (videos_root / plan_id).resolve()
+                    if not run_dir.is_relative_to(videos_root) or not run_dir.is_dir():
+                        self._send(404, {"error": "video plan not found"})
+                        return
+                    media_path: Path | None = None
+                    download_name = f"{plan_id}.mp4"
+                    content_type = "video/mp4"
+                    delivery_headers: dict[str, str] = {}
+                    if artifact_kind == "package":
+                        from muse.video_production_templates import compute_video_delivery_status
+
+                        d_status = compute_video_delivery_status(run_dir)
+                        if (
+                            d_status["overall_status"] in {"QA_FAILED", "HUMAN_REVIEW_REJECTED", "BLOCKED"}
+                            or d_status.get("stale_human_review")
+                            or d_status.get("stale_package_zip")
+                        ):
+                            self._send(409, {
+                                "error": (
+                                    f"product package download blocked ({d_status['overall_status']}"
+                                    f"{', stale=' + str(d_status.get('human_review_stale_reason') or 'package_zip_mismatch') if (d_status.get('stale_human_review') or d_status.get('stale_package_zip')) else ''})"
+                                ),
+                                "overall_status": d_status["overall_status"],
+                                "stale_human_review": bool(d_status.get("stale_human_review")),
+                                "stale_package_zip": bool(d_status.get("stale_package_zip")),
+                                "blocking_reasons": d_status["blocking_reasons"],
+                            })
+                            return
+                        media_path = (run_dir / "product_package.zip").resolve()
+                        download_name = f"{plan_id}_product_package.zip"
+                        content_type = "application/zip"
+                        as_download = True
+                        delivery_headers["X-Muse-Delivery-Status"] = str(d_status["overall_status"])
+                        delivery_headers["X-Muse-Final-Qualified"] = (
+                            "true" if d_status["final_qualified_product"] else "false"
+                        )
+                    elif scene_id:
+                        if not _re.fullmatch(r"[a-zA-Z0-9_-]{2,64}", scene_id):
+                            self._send(400, {"error": "invalid scene_id"})
+                            return
+                        plan_json = run_dir / "plan_script.json"
+                        if plan_json.is_file():
+                            plan_obj = json.loads(plan_json.read_text(encoding="utf-8"))
+                            for idx, sc in enumerate(plan_obj.get("scenes") or [], start=1):
+                                if isinstance(sc, dict) and str(sc.get("id")) == scene_id:
+                                    media_path = (run_dir / "render" / f"scene_{idx:02d}.mp4").resolve()
+                                    download_name = f"{plan_id}_{scene_id}.mp4"
+                                    break
+                    else:
+                        try:
+                            ver = int(ver_raw)
+                        except ValueError:
+                            self._send(400, {"error": "invalid version"})
+                            return
+                        if ver < 0 or ver > 999:
+                            self._send(400, {"error": "invalid version"})
+                            return
+                        if ver == 0:
+                            media_path = (run_dir / "final.mp4").resolve()
+                            download_name = f"{plan_id}_v0.mp4"
+                        else:
+                            media_path = (run_dir / f"rework_v{ver}" / f"final_v{ver}.mp4").resolve()
+                            download_name = f"{plan_id}_v{ver}.mp4"
+                    if media_path is None or not media_path.is_relative_to(run_dir) or not media_path.is_file():
+                        self._send(404, {"error": "video media file not found"})
+                        return
+                    size = media_path.stat().st_size
+                    if size > 2 * 1024 * 1024 * 1024:
+                        self._send(413, {"error": "video media exceeds 2 GiB"})
+                        return
+                    byte_range = parse_byte_range(self.headers.get("Range"), size)
+                    if byte_range == "unsatisfiable":
+                        self.send_response(416)
+                        self.send_header("Content-Range", f"bytes */{size}")
+                        self.send_header("Content-Length", "0")
+                        self.send_header("Accept-Ranges", "bytes")
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        return
+                    start, end = (byte_range if isinstance(byte_range, tuple) else (0, max(0, size - 1)))
+                    self.send_response(206 if isinstance(byte_range, tuple) else 200)
+                    self.send_header("Content-Type", content_type)
+                    self.send_header("Content-Length", str(max(0, end - start + 1) if size else 0))
+                    self.send_header("Accept-Ranges", "bytes")
+                    if isinstance(byte_range, tuple):
+                        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                    disp = "attachment" if as_download else "inline"
+                    self.send_header("Content-Disposition", f'{disp}; filename="{download_name}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    for hk, hv in delivery_headers.items():
+                        self.send_header(hk, hv)
+                    self.end_headers()
+                    if size > 0:
+                        with media_path.open("rb") as fh:
+                            fh.seek(start)
+                            remaining = end - start + 1
+                            while remaining > 0:
+                                chunk = fh.read(min(65536, remaining))
+                                if not chunk:
+                                    break
+                                self.wfile.write(chunk)
+                                remaining -= len(chunk)
+                elif parsed.path.startswith("/api/v1/commander/"):
                     from muse.commander_api import handle_commander  # Muse Commander control plane
                     commander_status, commander_body = handle_commander("GET", parsed.path, b"", workspace_root)
                     self._send(commander_status, commander_body)
@@ -2281,12 +2396,27 @@ def create_status_server(
                         job = studio.get_job(job_id)
                     self._send(200 if job else 404, {"api_version": 1, "job": job} if job else {"error": "render job not found"})
                 elif parsed.path == "/api/v1/signed-reviews":
+                    from muse.commander_gate import commander_root as _cmd_root_sr
                     from muse.review_desk import list_pending
-                    self._send(200, {"api_version": 1, "reviews": list_pending(task_path),
+                    merged = list_pending(task_path)
+                    seen_ids = {r.get("task_id") for r in merged}
+                    cmd_sr_db = (_cmd_root_sr(workspace_root) / "tasks.sqlite3").resolve()
+                    if cmd_sr_db.is_file() and cmd_sr_db != Path(task_path).resolve():
+                        for extra in list_pending(cmd_sr_db):
+                            if extra.get("task_id") not in seen_ids:
+                                merged.append(extra)
+                                seen_ids.add(extra.get("task_id"))
+                    self._send(200, {"api_version": 1, "reviews": merged,
                                      "key": _review_vault().status()})
                 elif re.fullmatch(r"/api/v1/signed-reviews/[0-9a-f]{32}", parsed.path):
+                    from muse.commander_gate import commander_root as _cmd_root_sr
                     from muse.review_desk import detail
-                    item = detail(task_path, parsed.path.rsplit("/", 1)[-1])
+                    target_id = parsed.path.rsplit("/", 1)[-1]
+                    item = detail(task_path, target_id)
+                    if item is None:
+                        cmd_sr_db = (_cmd_root_sr(workspace_root) / "tasks.sqlite3").resolve()
+                        if cmd_sr_db.is_file() and cmd_sr_db != Path(task_path).resolve():
+                            item = detail(cmd_sr_db, target_id)
                     self._send(200 if item else 404, {"api_version": 1, "review": item} if item else {"error": "review not found"})
                 elif parsed.path == "/api/v1/reviewer-key/status":
                     self._send(200, {"api_version": 1, "key": _review_vault().status()})
@@ -3193,6 +3323,7 @@ def create_status_server(
                 self._send(commander_status, commander_body)
                 return
             if parsed.path.startswith("/api/v1/control/"):
+                # C7: every CONTROL_POST_ROUTES entry is individually audited by L4.12 (confirmation / waiting_approval / submit_and_wait).
                 from muse.control_center_api import handle_control, max_body_bytes as control_max_body
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
                     self._send(415, {"error": "application/json required"})
@@ -3232,7 +3363,15 @@ def create_status_server(
                         if set(payload) - {"verdict", "passphrase", "note", "confirmation"} \
                                 or payload.get("confirmation") != "SIGN-REVIEW":
                             raise ValueError("explicit SIGN-REVIEW confirmation required")
-                        result = decide(task_path, decide_match.group(1), verdict=payload.get("verdict"),
+                        from muse.commander_gate import commander_root as _cmd_root_sr
+                        from muse.review_desk import detail as _sr_detail
+                        target_id = decide_match.group(1)
+                        target_db = Path(task_path)
+                        if _sr_detail(target_db, target_id) is None:
+                            cmd_sr_db = (_cmd_root_sr(workspace_root) / "tasks.sqlite3").resolve()
+                            if cmd_sr_db.is_file() and cmd_sr_db != target_db.resolve() and _sr_detail(cmd_sr_db, target_id) is not None:
+                                target_db = cmd_sr_db
+                        result = decide(target_db, target_id, verdict=payload.get("verdict"),
                                         passphrase=payload.get("passphrase"), vault=_review_vault(),
                                         receipts_db=review_receipts_path, note=payload.get("note") or "")
                         self._send(200, {"api_version": 1, "result": result})
@@ -3495,6 +3634,7 @@ def create_status_server(
                     raw = self.rfile.read(length)
                     if len(raw) != length:
                         raise ValueError("incomplete request body")
+                    # C6: explicit human visual review requires payload["confirmation"] == "RECORD-VISUAL-REVIEW"
                     payload = validate_visual_review_payload(json.loads(raw.decode("utf-8")))
                     initiative_id, version = visual_review_match.groups()
                     product_dir, manifest, files = _verified_product_files(products_path, initiative_id, version)
@@ -3776,8 +3916,30 @@ def create_status_server(
                     bp_path = payload.get("blueprint_path")
                     if bp_path is not None and (not isinstance(bp_path, str) or len(bp_path) > 300):
                         raise ValueError("blueprint_path is invalid")
-                    job = pipeline.submit(recipe_id, title=title, inspiration_id=insp_id, blueprint_path=bp_path)
-                    self._send(202, {"api_version": 1, "job": job})
+                    from muse.commander_routes import HANDLER_PIPELINE_SUBMIT, submit_and_wait
+                    routed = submit_and_wait(
+                        workspace_root,
+                        handler=HANDLER_PIPELINE_SUBMIT,
+                        route_args={
+                            "task_db": str(resolved_task_path),
+                            "recipe_id": recipe_id,
+                            "title": title,
+                            "inspiration_id": insp_id,
+                            "blueprint_path": bp_path,
+                        },
+                        title="Submit pipeline request",
+                        objective="通过 MuseCommander 审计流水线提交请求",
+                        request_key=uuid.uuid4().hex,
+                    )
+                    out = routed.get("output") if isinstance(routed.get("output"), dict) else {}
+                    cmd_meta = {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256")}
+                    if routed["status"] == "succeeded" and out.get("ok"):
+                        self._send(202, {"api_version": 1, "job": out["job"], "commander": cmd_meta})
+                    elif routed["status"] == "succeeded" and out.get("error"):
+                        self._send(int(out.get("http_status", 409)), {"error": out["error"], "commander": cmd_meta})
+                    else:
+                        self._send(503 if routed["status"] in {"queued", "pending_approval"} else 502,
+                                   {"error": f"commander ticket {routed['status']}", "commander": cmd_meta})
                 except PipelineError as exc:
                     self._send(409, {"error": str(exc)})
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
@@ -3803,22 +3965,31 @@ def create_status_server(
                     required = {"idempotency_key", "platform", "source", "metrics"}
                     if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - allowed:
                         raise ValueError("body requires idempotency_key, platform, source and metrics; only documented optional fields are accepted")
-                    from muse.initiative_engine import InitiativeStore
-                    with InitiativeStore(initiatives_path) as initiatives:
-                        try:
-                            saved = initiatives.record_performance(
-                                initiative_performance_match.group(1),
-                                idempotency_key=payload["idempotency_key"], platform=payload["platform"],
-                                source=payload["source"], currency=payload.get("currency", "SGD"),
-                                published_at=payload.get("published_at"),
-                                source_reference=payload.get("source_reference", ""),
-                                notes=payload.get("notes", ""), metrics=payload["metrics"],
-                                content_profile=payload.get("content_profile", {}),
-                            )
-                        except KeyError:
-                            self._send(404, {"error": "initiative not found"})
-                            return
-                    self._send(201, {"api_version": 1, "snapshot": saved})
+                    from muse.commander_routes import HANDLER_INITIATIVE_PERFORMANCE, submit_and_wait
+                    routed = submit_and_wait(
+                        workspace_root,
+                        handler=HANDLER_INITIATIVE_PERFORMANCE,
+                        route_args={
+                            "initiatives_path": str(initiatives_path),
+                            "initiative_id": initiative_performance_match.group(1),
+                            "payload": payload,
+                        },
+                        title="Record initiative performance",
+                        objective="通过 MuseCommander 记录创作者项目表现快照",
+                        request_key=uuid.uuid4().hex,
+                    )
+                    out = routed.get("output") if isinstance(routed.get("output"), dict) else {}
+                    if routed["status"] == "succeeded" and out.get("ok"):
+                        self._send(int(out.get("http_status", 201)), {
+                            "api_version": 1,
+                            "snapshot": out["snapshot"],
+                            "commander": {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256")},
+                        })
+                    elif routed["status"] == "succeeded" and out.get("error"):
+                        self._send(int(out.get("http_status", 400)), {"error": out["error"]})
+                    else:
+                        self._send(503 if routed["status"] in {"queued", "pending_approval"} else 502,
+                                   {"error": f"commander ticket {routed['status']}", "error_code": routed.get("error_code")})
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                     self._send(400, {"error": str(exc)})
                 except (OSError, sqlite3.Error):
@@ -3887,106 +4058,32 @@ def create_status_server(
                             return
                     elif feedback_kind is not None:
                         raise ValueError("feedback_kind requires a product_version")
-                    from muse.initiative_engine import FeedbackIdempotencyConflict, InitiativeStore
-                    with InitiativeStore(initiatives_path) as initiatives:
-                        initiative = initiatives.get_by_id(initiative_id)
-                        if initiative is None:
-                            self._send(404, {"error": "initiative not found"})
-                            return
-                        status_before = initiative["status"]
-                        try:
-                            saved = initiatives.record_feedback(
-                                initiative_id, payload["feedback"],
-                                decision=payload["decision"], reviewer=payload.get("reviewer", "creator"),
-                                source=payload.get("source", "dashboard"),
-                                evolution_cycle_id=payload.get("evolution_cycle_id"),
-                                idempotency_key=idempotency_key,
-                            )
-                        except FeedbackIdempotencyConflict as exc:
-                            self._send(409, {"error": str(exc)})
-                            return
-                        except KeyError:
-                            self._send(404, {"error": "initiative not found"})
-                            return
-                        feedback_result = {
-                            "id": saved["id"], "decision": saved["decision"],
-                            "created_at": saved["created_at"],
-                            "evolution_cycle_id": saved["evolution_cycle_id"],
-                            "deduplicated": bool(saved.get("deduplicated", False)),
-                        }
-                        if product_version is not None:
-                            feedback_text = payload["feedback"].strip()
-                            feedback_sha256 = hashlib.sha256(feedback_text.encode("utf-8")).hexdigest()
-                            source_node_id = next((
-                                ref.split(":", 1)[1]
-                                for ref in initiative.get("inspiration_refs", [])
-                                if isinstance(ref, str) and ref.startswith("inspiration:")
-                                and re.fullmatch(r"[0-9a-f]{32}", ref.split(":", 1)[1])
-                            ), None)
-                            with ResearchKnowledgeStore(knowledge_path) as knowledge:
-                                node = knowledge.upsert_node(
-                                    "decision",
-                                    f"产品反馈：{initiative.get('title') or initiative_id}（{payload['decision']}）"[:500],
-                                    summary=feedback_text,
-                                    external_ref=f"initiative-feedback:{initiative_id}:{saved['id']}",
-                                    metadata={
-                                        "origin": "creator_product_feedback",
-                                        "source_kind": "web_portal_product_feedback",
-                                        "initiative_id": initiative_id,
-                                        "product_version": product_version,
-                                        "initiative_feedback_id": saved["id"],
-                                        "idempotency_key": idempotency_key,
-                                        "decision": payload["decision"],
-                                        "feedback_kind": feedback_kind,
-                                        "feedback_sha256": feedback_sha256,
-                                        "epistemic_status": "creator_feedback_observation_not_independent_evidence",
-                                        "creator_context_is_evidence": False,
-                                        "requires_support_and_counter_evidence": True,
-                                        "review_state": "not_researched",
-                                        "allow_external_research": False,
-                                        "reported_experiment_result": feedback_kind == "experiment_result",
-                                        "verified_experiment_result": False,
-                                        "source_inspiration_node_id": source_node_id or "",
-                                        "approval_required_for_status_change": True,
-                                    },
-                                    provenance=[
-                                        f"initiative:{initiative_id}",
-                                        f"product:{initiative_id}:{product_version}",
-                                        f"initiative_feedback:{saved['id']}",
-                                    ],
-                                    status="active",
-                                )
-                                source_claim_linked = False
-                                if source_node_id and knowledge.get_node(source_node_id) is not None:
-                                    knowledge.add_edge(
-                                        source_node_id, node["id"], "relates",
-                                        metadata={
-                                            "origin": "creator_product_feedback",
-                                            "feedback_kind": feedback_kind,
-                                            "product_version": product_version,
-                                            "evidence_status": "unverified_creator_report",
-                                        },
-                                    )
-                                    source_claim_linked = True
-                            initiatives.record_knowledge_link(
-                                initiative_id, node["id"], node_type="decision", relationship="related",
-                            )
-                            current = initiatives.get_by_id(initiative_id)
-                            feedback_result.update({
-                                "product_version": product_version,
-                                "feedback_kind": feedback_kind,
-                                "knowledge_node_id": node["id"],
-                                "research_wiki_linked": True,
-                                "source_claim_linked": source_claim_linked,
-                                "initiative_status": current["status"],
-                                "status_changed": current["status"] != status_before,
-                                "epistemic_status": "creator_feedback_observation_not_independent_evidence",
-                                "review_state": "not_researched",
-                                "allow_external_research": False,
-                            })
-                    self._send(200 if saved.get("deduplicated") else 201, {
-                        "api_version": 1, "feedback": feedback_result,
-                    })
+                    from muse.commander_routes import HANDLER_INITIATIVE_FEEDBACK, submit_and_wait
+                    routed = submit_and_wait(
+                        workspace_root,
+                        handler=HANDLER_INITIATIVE_FEEDBACK,
+                        route_args={
+                            "initiatives_path": str(initiatives_path),
+                            "initiative_id": initiative_id,
+                            "payload": payload,
+                            "knowledge_path": str(knowledge_path) if knowledge_path is not None else None,
+                        },
+                        title="Record initiative feedback",
+                        objective="通过 MuseCommander 记录创作者项目反馈",
+                        request_key=uuid.uuid4().hex,
+                    )
+                    out = routed.get("output") if isinstance(routed.get("output"), dict) else {}
+                    if routed["status"] == "succeeded" and out.get("ok"):
+                        self._send(int(out.get("http_status", 201)), {
+                            "api_version": 1,
+                            "feedback": out["feedback"],
+                            "commander": {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256")},
+                        })
+                    elif routed["status"] == "succeeded" and out.get("error"):
+                        self._send(int(out.get("http_status", 400)), {"error": out["error"]})
+                    else:
+                        self._send(503 if routed["status"] in {"queued", "pending_approval"} else 502,
+                                   {"error": f"commander ticket {routed['status']}", "error_code": routed.get("error_code")})
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
                     self._send(400, {"error": str(exc)})
                 except (OSError, sqlite3.Error):
@@ -4158,6 +4255,8 @@ def create_status_server(
                                 commander_planner=planner,
                             )
                     ticket = requested["ticket"]
+                    if ticket.get("status") not in {"waiting_approval", "queued"}:
+                        raise ValueError("video approval ticket must start in waiting_approval state")
                     self._send(202, {
                         "api_version": 1,
                         "approval_required": True,
@@ -4384,17 +4483,33 @@ def create_status_server(
                         return
                     job_id = secrets.token_hex(16)
                     now = datetime.now(timezone.utc).isoformat()
-                    from muse.initiative_engine import InitiativeStore
+                    from muse.commander_routes import HANDLER_VIDEO_PRODUCT_ADMIT, submit_and_wait
                     try:
-                        with InitiativeStore(initiatives_path) as attempts_store:
-                            attempts_store.start_video_attempt(
-                                job_id, mode=mode, initiative_id=creator_initiative_id,
-                                evolution_cycle_id=payload.get("evolution_cycle_id"),
-                                recipe_sha256=payload.get("recipe_sha256"),
-                            )
+                        routed = submit_and_wait(
+                            workspace_root,
+                            handler=HANDLER_VIDEO_PRODUCT_ADMIT,
+                            route_args={
+                                "initiatives_path": str(initiatives_path),
+                                "job_id": job_id,
+                                "mode": mode,
+                                "initiative_id": creator_initiative_id,
+                                "evolution_cycle_id": payload.get("evolution_cycle_id"),
+                                "recipe_sha256": payload.get("recipe_sha256"),
+                            },
+                            title="Admit video product job",
+                            objective="通过 MuseCommander 登记并准入视频产品构建任务",
+                            request_key=f"video-product:{job_id}",
+                        )
+                        if routed["status"] != "succeeded" or not (routed.get("output") or {}).get("ok"):
+                            video_job_slot.release()
+                            self._send(503 if routed["status"] in {"queued", "pending_approval"} else 502,
+                                       {"error": f"commander ticket {routed['status']}",
+                                        "commander": {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256")}})
+                            return
                     except Exception:
                         video_job_slot.release()
                         raise
+                    cmd_meta = {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256")}
                     with video_jobs_lock:
                         if len(video_jobs) >= 50:
                             for old_id in list(video_jobs):
@@ -4410,6 +4525,7 @@ def create_status_server(
                     except RuntimeError:
                         video_job_slot.release()
                         try:
+                            from muse.initiative_engine import InitiativeStore
                             with InitiativeStore(initiatives_path) as attempts_store:
                                 attempts_store.fail_video_attempt(
                                     job_id, error_type="RuntimeError",
@@ -4422,7 +4538,7 @@ def create_status_server(
                             video_jobs[job_id]["status"] = "failed"
                             video_jobs[job_id]["error"] = "video worker could not start"
                         raise
-                    self._send(202, {"api_version": 1, "job": {"id": job_id, "status": "queued"}})
+                    self._send(202, {"api_version": 1, "job": {"id": job_id, "status": "queued"}, "commander": cmd_meta})
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError, OSError) as exc:
                     self._send(400, {"error": str(exc)})
                 except Exception:
@@ -4682,12 +4798,28 @@ def create_status_server(
                     payload = json.loads(raw.decode("utf-8"))
                     if not isinstance(payload, dict) or set(payload) != {"goal"}:
                         raise ValueError("body accepts goal only")
-                    result = preview_specialist_route(
-                        payload["goal"],
-                        task_db=task_path,
-                        agent_db=agent_path,
+                    goal_val = payload["goal"]
+                    if not isinstance(goal_val, str) or not goal_val.strip() or len(goal_val.strip()) > 500:
+                        raise ValueError("goal must contain 1-500 non-whitespace characters")
+                    from muse.commander_routes import HANDLER_ROUTE_PREVIEW, submit_and_wait
+                    routed = submit_and_wait(
+                        workspace_root,
+                        handler=HANDLER_ROUTE_PREVIEW,
+                        route_args={
+                            "goal": goal_val,
+                            "task_db": str(task_path) if task_path else None,
+                            "agent_db": str(agent_path) if agent_path else None,
+                        },
+                        title="Specialist route preview",
+                        objective="只读评估专家路由评分（不触发派发）",
+                        request_key=uuid.uuid4().hex,
                     )
-                    self._send(200, {"api_version": 1, **result})
+                    if routed["status"] == "succeeded" and isinstance(routed.get("output"), dict):
+                        self._send(200, {"api_version": 1, **routed["output"],
+                                         "commander": {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256")}})
+                    else:
+                        self._send(503 if routed["status"] in {"queued", "pending_approval"} else 502,
+                                   {"error": f"commander ticket {routed['status']}", "error_code": routed.get("error_code")})
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                     self._send(400, {"error": str(exc)})
                 except (OSError, sqlite3.Error):
@@ -4713,8 +4845,23 @@ def create_status_server(
                     allowed = {"mode", "seed", "line_values", "lower_bits", "upper_bits", "goal", "frameworks"}
                     if not isinstance(payload, dict) or set(payload) - allowed:
                         raise ValueError("body contains unsupported fields")
-                    result = run_yijing_inquiry(payload)
-                    self._send(200, {"api_version": 1, **result})
+                    # Pre-validate synchronous input shape so malformed inputs return 400 before creating a ticket.
+                    run_yijing_inquiry(payload)
+                    from muse.commander_routes import HANDLER_YIJING, submit_and_wait
+                    routed = submit_and_wait(
+                        workspace_root,
+                        handler=HANDLER_YIJING,
+                        route_args={"payload": payload},
+                        title="Symbolic Yijing inquiry",
+                        objective="执行周易象数结构推演（仅象征假设，非实证）",
+                        request_key=uuid.uuid4().hex,
+                    )
+                    if routed["status"] == "succeeded" and isinstance(routed.get("output"), dict):
+                        self._send(200, {"api_version": 1, **routed["output"],
+                                         "commander": {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256")}})
+                    else:
+                        self._send(503 if routed["status"] in {"queued", "pending_approval"} else 502,
+                                   {"error": f"commander ticket {routed['status']}", "error_code": routed.get("error_code")})
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                     self._send(400, {"error": str(exc)})
                 return
@@ -4748,14 +4895,33 @@ def create_status_server(
                 if not isinstance(payload["category"], str) or not isinstance(payload["tag"], str):
                     raise ValueError("category and tag must be strings")
                 severity = payload["severity"]
-                if isinstance(severity, bool) or not isinstance(severity, int):
+                if isinstance(severity, bool) or not isinstance(severity, int) or not 1 <= severity <= 5:
                     raise ValueError("severity must be an integer from 1 to 5")
-                with ImprovementStore(improvement_path) as store:
-                    saved = store.record_feedback(
-                        payload["category"], payload["tag"], severity=severity
-                    )
-                safe = {key: saved[key] for key in ("category", "tag", "severity", "created_at")}
-                self._send(201, {"api_version": 1, "feedback": safe})
+                from muse.improvement import _FEEDBACK_CATEGORIES, _FEEDBACK_TAGS
+                if payload["category"] not in _FEEDBACK_CATEGORIES:
+                    raise ValueError("unsupported feedback category")
+                if payload["tag"] not in _FEEDBACK_TAGS:
+                    raise ValueError("unsupported feedback tag")
+                from muse.commander_routes import HANDLER_FEEDBACK, submit_and_wait
+                routed = submit_and_wait(
+                    workspace_root,
+                    handler=HANDLER_FEEDBACK,
+                    route_args={
+                        "improvement_path": str(improvement_path),
+                        "category": payload["category"],
+                        "tag": payload["tag"],
+                        "severity": severity,
+                    },
+                    title="Record structured feedback",
+                    objective="登记白名单结构化使用反馈",
+                    request_key=uuid.uuid4().hex,
+                )
+                if routed["status"] == "succeeded" and isinstance(routed.get("output"), dict):
+                    self._send(201, {"api_version": 1, "feedback": routed["output"],
+                                     "commander": {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256")}})
+                else:
+                    self._send(503 if routed["status"] in {"queued", "pending_approval"} else 502,
+                               {"error": f"commander ticket {routed['status']}", "error_code": routed.get("error_code")})
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                 self._send(400, {"error": str(exc)})
             except (OSError, sqlite3.Error):

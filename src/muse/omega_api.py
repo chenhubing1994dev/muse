@@ -105,12 +105,29 @@ def _get(path: str, query: str, workspace: Path) -> dict[str, Any]:
             lead_count = LeadStore(p["leads"]).count()
         with RevenueLedger(p["ledger"]) as rledger:
             ledger_summary = rledger.summary(currency=currency)
+        from muse.commerce_attribution import (
+            read_commercial_attribution_summary,
+            reconcile_attribution_with_ledger,
+        )
+        video_attribution = read_commercial_attribution_summary(
+            workspace,
+            video_plan_id=str((q.get("video_plan_id") or [""])[0]).strip() or None,
+            platform=str((q.get("platform") or [""])[0]).strip() or None,
+            campaign_id=str((q.get("campaign_id") or [""])[0]).strip() or None,
+            data_origin=str((q.get("data_origin") or [""])[0]).strip() or None,
+        )
+        ledger_reconciliation = reconcile_attribution_with_ledger(workspace, currency=currency)
+        from muse.commerce_adapters import PlatformAdapterRegistry
+        platform_adapters = PlatformAdapterRegistry(workspace).summary()
         return {
             "commerce": {
                 "opportunity_count": opp_count,
                 "opportunities": opp_items,
                 "consented_leads_count": lead_count,
                 "revenue_ledger": ledger_summary,
+                "video_attribution": video_attribution,
+                "ledger_reconciliation": ledger_reconciliation,
+                "platform_adapters": platform_adapters,
                 "honesty_boundary": "settled_revenue_requires_verified_receipt_never_simulated",
             }
         }
@@ -270,32 +287,53 @@ def _post(path: str, payload: dict[str, Any], workspace: Path) -> tuple[int, dic
         return 200, {"result": fuse(str(payload.get("question", "")), seed=str(payload.get("seed", "")),
                                     symbolic_fallback=True, moment=today_in_shanghai())}
     if path == "/api/v1/omega/feedback/upload":
-        from muse.feedback_bridge import FeedbackBridge
-        from muse.research_closed_loop import ClaimDossierStore
-        with ClaimDossierStore(p["claims"]) as claims, FeedbackBridge(p["feedback"], claims) as bridge:
-            result = bridge.upload(filename=payload.get("filename", ""), content_base64=payload.get("content_base64", ""),
-                                   declared_sha256=payload.get("declared_sha256", ""))
-        return (201 if result["status"] == "accepted" else 200), {"result": result}
+        import uuid as _uuid
+        from muse.commander_routes import HANDLER_OMEGA_FEEDBACK_UPLOAD, submit_and_wait
+
+        req_key = str(payload.get("idempotency_key") or _uuid.uuid4().hex)[:64]
+        routed = submit_and_wait(
+            workspace,
+            handler=HANDLER_OMEGA_FEEDBACK_UPLOAD,
+            route_args={"payload": payload},
+            title="Omega feedback upload",
+            objective="通过 MuseCommander 登记 Omega 反馈回传文件",
+            request_key=f"omega-fb:{req_key}",
+        )
+        out = routed.get("output") if isinstance(routed.get("output"), dict) else {}
+        if routed["status"] == "queued" and routed.get("gate"):
+            raise PermissionError(f"commander kill switch engaged ({routed.get('gate')})")
+        if routed["status"] != "succeeded" or not out.get("ok"):
+            raise ValueError(str(routed.get("detail") or routed.get("error_code") or f"commander ticket {routed['status']}"))
+        cmd_meta = {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256", "replayed")}
+        return int(out.get("http_status", 201)), {"result": out["result"], "commander": cmd_meta}
     if path == "/api/v1/omega/research/investigate":
-        from muse.research_closed_loop import ClaimDossierStore, ResearchClosedLoop, Source
+        import uuid as _uuid
+        from muse.commander_routes import HANDLER_OMEGA_RESEARCH_INVESTIGATE, submit_and_wait
 
-        def sources(key: str, stance: str) -> list[Source]:
-            items = payload.get(key) or []
-            if not isinstance(items, list) or len(items) > 40:
-                raise ValueError(f"{key} must be a list of at most 40 sources")
-            out = []
-            for item in items:
-                if not isinstance(item, dict) or not str(item.get("url", "")).startswith(("https://", "http://")):
+        # Validate input shape upfront for crisp 400 errors before ticket creation
+        for _k in ("support_sources", "counter_sources"):
+            _items = payload.get(_k) or []
+            if not isinstance(_items, list) or len(_items) > 40:
+                raise ValueError(f"{_k} must be a list of at most 40 sources")
+            for _item in _items:
+                if not isinstance(_item, dict) or not str(_item.get("url", "")).startswith(("https://", "http://")):
                     raise ValueError("each source needs an http(s) url")
-                out.append(Source(url=item["url"], title=str(item.get("title", ""))[:300], text=str(item.get("text", ""))[:20000],
-                                  publisher=str(item.get("publisher", ""))[:120], stance=stance))
-            return out
-
-        support, counter = sources("support_sources", "supports"), sources("counter_sources", "refutes")
-        with ClaimDossierStore(p["claims"]) as claims:
-            loop = ResearchClosedLoop(support_search=lambda q: support, counter_search=lambda q: counter, store=claims)
-            return 201, {"dossier": loop.investigate(str(payload.get("claim_id", "")), str(payload.get("claim", "")),
-                                                      citations=payload.get("citations") or [])}
+        req_key = str(payload.get("idempotency_key") or _uuid.uuid4().hex)[:64]
+        routed = submit_and_wait(
+            workspace,
+            handler=HANDLER_OMEGA_RESEARCH_INVESTIGATE,
+            route_args={"payload": payload},
+            title="Omega research investigate",
+            objective="通过 MuseCommander 执行深度研究并持久化主张档案",
+            request_key=f"omega-inv:{req_key}",
+        )
+        out = routed.get("output") if isinstance(routed.get("output"), dict) else {}
+        if routed["status"] == "queued" and routed.get("gate"):
+            raise PermissionError(f"commander kill switch engaged ({routed.get('gate')})")
+        if routed["status"] != "succeeded" or not out.get("ok"):
+            raise ValueError(str(routed.get("detail") or routed.get("error_code") or f"commander ticket {routed['status']}"))
+        cmd_meta = {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256", "replayed")}
+        return int(out.get("http_status", 201)), {"dossier": out["dossier"], "commander": cmd_meta}
     if path == "/api/v1/omega/unit-economics/simulate":
         from muse.unit_economics import simulate
         return 200, {"simulation": simulate(payload.get("hypothesis") or {})}
@@ -311,16 +349,32 @@ def _post(path: str, payload: dict[str, Any], workspace: Path) -> tuple[int, dic
         from muse.cinematic_factory import CinematicFactory, request_from_payload
         return 200, {"manifest": CinematicFactory().plan(request_from_payload(payload))}
     if path == "/api/v1/omega/film/retention":
-        from muse.cinematic_factory import import_retention_curve, retention_to_agent_track
-        from muse.memory import MemoryStore
+        import uuid as _uuid
+        from muse.commander_routes import HANDLER_OMEGA_FILM_RETENTION, submit_and_wait
+
         csv_text = payload.get("csv_text")
         if not isinstance(csv_text, str) or len(csv_text) > 2 * 1024 * 1024:
             raise ValueError("csv_text must be at most 2 MiB")
-        curve = import_retention_curve(csv_text, duration_seconds=payload.get("duration_seconds"))
-        hook_id, video_id = str(payload.get("hook_id", "unknown-hook"))[:80], str(payload.get("video_id", "video"))[:80]
-        with MemoryStore(p["memory"]) as store:
-            proposals = retention_to_agent_track(curve, hook_id=hook_id, video_id=video_id, memory_store=store)
-        return 201, {"curve": curve, "agent_track_candidates": len(proposals)}
+        req_key = str(payload.get("idempotency_key") or _uuid.uuid4().hex)[:64]
+        routed = submit_and_wait(
+            workspace,
+            handler=HANDLER_OMEGA_FILM_RETENTION,
+            route_args={"payload": payload},
+            title="Omega film retention import",
+            objective="通过 MuseCommander 导入视频留存曲线并生成 Agent-Track 候选",
+            request_key=f"omega-ret:{req_key}",
+        )
+        out = routed.get("output") if isinstance(routed.get("output"), dict) else {}
+        if routed["status"] == "queued" and routed.get("gate"):
+            raise PermissionError(f"commander kill switch engaged ({routed.get('gate')})")
+        if routed["status"] != "succeeded" or not out.get("ok"):
+            raise ValueError(str(routed.get("detail") or routed.get("error_code") or f"commander ticket {routed['status']}"))
+        cmd_meta = {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256", "replayed")}
+        return int(out.get("http_status", 201)), {
+            "curve": out["curve"],
+            "agent_track_candidates": out["agent_track_candidates"],
+            "commander": cmd_meta,
+        }
     if path == "/api/v1/omega/film/rework-shot":
         from muse.one_click_video import rework_single_shot_via_commander
 

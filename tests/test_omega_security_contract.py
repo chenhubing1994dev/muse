@@ -177,6 +177,13 @@ class OmegaApiTests(unittest.TestCase):
         self.assertEqual(self.post("/api/v1/omega/safety/control", {"action": "kill", "confirmation": "KILL-SWITCH"})[0], 200)
         self.assertEqual(self.post("/api/v1/omega/safety/control", {"action": "resume"})[0], 409)
         self.assertEqual(handle_omega("GET", "/api/v1/omega/safety", "", b"", self.ws)[1]["status"]["mode"], "killed")
+        # While kill switch is engaged, Commander-routed Omega writes MUST fail closed (409)
+        self.assertEqual(self.post("/api/v1/omega/research/investigate", {
+            "claim_id": "blocked-by-kill", "claim": "must not execute while killed",
+            "support_sources": [{"url": "https://a.example.com/k", "text": "x"}]})[0], 409)
+        from muse.autonomy_safety import KILL_RESET_PHRASE
+        self.assertEqual(self.post("/api/v1/omega/safety/control", {"action": "reset", "confirmation": KILL_RESET_PHRASE})[0], 200)
+        self.assertEqual(self.post("/api/v1/omega/safety/control", {"action": "resume"})[0], 200)
         code, body = self.post("/api/v1/omega/xuanshu/fuse", {"question": "灵感", "seed": "s"})
         self.assertEqual(list(body["result"]["epistemic_labels"]), ["symbolic_inspiration", "unverified_hypothesis"])
         code, body = self.post("/api/v1/omega/research/investigate", {

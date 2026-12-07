@@ -45,23 +45,88 @@
   <pre id="vf-retention-result"></pre>
 </section>
 <section class="card">
-  <h2>③ Wan 2.1 显存遥测与单镜头无损局部返工 <span class="badge">MuseCommander 门控</span></h2>
-  <p class="muted">实时只读探测 ComfyUI / Wan 2.1 显存与 Rust 三技能状态；单镜头返工只重生成目标镜头至新版本目录（rework_vN），原成片与其余镜头 SHA-256 严格保持未变。</p>
-  <button id="vf-refresh-status" type="button">刷新硬件与成片状态</button>
-  <pre id="vf-telemetry"></pre>
+  <h2>③ 视频工厂实时遥测与 Wan 2.1 分级矩阵 <span class="badge">MuseCommander 门控</span></h2>
+  <p class="muted">实时只读探测 ComfyUI :8188、本机 GPU 显存与 Wan 2.1 S0–S4 生成档位；严格区分「已在当前硬件真实运行」「推荐可运行」「已单元测试」「硬件阻塞」与「当前不可用」，绝不虚报未实测档位。</p>
+  <button id="vf-refresh-status" type="button">刷新遥测与视频工程</button>
+  <h3>ComfyUI 状态</h3>
+  <div id="vf-comfyui-cards" class="vf-cards"></div>
+  <h3>GPU 与显存状态</h3>
+  <div id="vf-gpu-cards" class="vf-cards"></div>
+  <h3>Wan 2.1 生成档位（S0 → S4）</h3>
+  <table id="vf-tier-table"></table>
+  <details>
+    <summary class="muted">查看原始遥测 JSON</summary>
+    <pre id="vf-telemetry"></pre>
+  </details>
+</section>
+<section class="card">
+  <h2>④ 视频与镜头管理</h2>
+  <p class="muted">所有视频与镜头信息均来自真实 TaskQueue / 产物目录记录；点击镜头行可直接选为单镜头返工目标。</p>
+  <label>选择视频工程<select id="vf-video-select"></select></label>
+  <div id="vf-empty-state" class="vf-empty hidden">暂无已生成的视频工程记录。请先通过上方出片流程或 Commander 生成至少一个视频。</div>
   <h3>已生成工程列表</h3>
   <table id="vf-plans"></table>
-  <h3>提交单镜头局部返工</h3>
-  <label>工程编号 (vid-xxxxxxxxxxxx)<input id="vf-rw-plan" placeholder="vid-000000000000"></label>
-  <label>目标镜头 ID<input id="vf-rw-scene" value="scene_core"></label>
+  <h3>镜头列表与质检详情</h3>
+  <table id="vf-shot-table"></table>
+</section>
+<section class="card" id="vf-qa-review-section">
+  <h2>④-B 视频 QA 阻断与人工审核闭环 <span id="vf-qa-status-badge" class="badge">PENDING_HUMAN_REVIEW</span></h2>
+  <p class="muted">严格区分自动技术质检（QA_PASSED / QA_FAILED）与人工视听审核（VISUAL_REVIEW_PENDING / LISTENING_REVIEW_PENDING）。自动测量通过不等于人工审核通过；QA 失败或人工拒绝时禁止生成或下载最终合格产品包。</p>
+  <div id="vf-qa-banner" class="vf-notice">请选择视频工程以查看 QA 门禁与人工审核状态。</div>
+  <div id="vf-qa-cards" class="vf-cards"></div>
+  <h3>阻断项与受影响镜头</h3>
+  <table id="vf-qa-blockers-table"></table>
+  <h3>人工视听审核提交</h3>
+  <label>视觉人工审核结论<select id="vf-hr-visual"><option value="pending">待视觉审核 (VISUAL_REVIEW_PENDING)</option><option value="approved">人工审核通过 (HUMAN_REVIEW_APPROVED)</option><option value="rejected">人工审核拒绝 (HUMAN_REVIEW_REJECTED)</option></select></label>
+  <label>听审人工审核结论<select id="vf-hr-listening"><option value="pending">待人工听审 (LISTENING_REVIEW_PENDING)</option><option value="approved">人工审核通过 (HUMAN_REVIEW_APPROVED)</option><option value="rejected">人工审核拒绝 (HUMAN_REVIEW_REJECTED)</option></select></label>
+  <label>审核人身份（user: 或 human: 前缀）<input id="vf-hr-reviewer" value="user:owner"></label>
+  <label>人工审核备注（可选，最多 500 字）<input id="vf-hr-notes" maxlength="500" placeholder="记录视觉构图、字幕与人声听审结论"></label>
+  <label>审核确认令牌（RECORD-VIDEO-HUMAN-REVIEW）<input id="vf-hr-confirm" value="RECORD-VIDEO-HUMAN-REVIEW"></label>
+  <div class="vf-actions">
+    <button id="vf-hr-submit" type="button">提交人工审核结论</button>
+    <button id="vf-pkg-build" type="button" disabled>生成最终合格产品包 (FINAL_QUALIFIED)</button>
+  </div>
+  <pre id="vf-hr-result"></pre>
+</section>
+<section class="card">
+  <h2>⑤ 单镜头无损返工工作台 <span class="badge">仅经 MuseCommander 调度</span></h2>
+  <div id="vf-rw-nondestructive-note" class="vf-notice">无损版本保护：单镜头返工仅重新生成所选镜头并写入新版本目录（rework_vN），原视频（v0）与未修改镜头 SHA-256 严格保持不变。</div>
+  <div id="vf-rw-target-summary" class="muted">当前目标：尚未选择视频与镜头</div>
+  <label>工程编号 (plan_id)<input id="vf-rw-plan" placeholder="vid-000000000000"></label>
+  <label>目标镜头 ID (scene_id)<input id="vf-rw-scene" value="scene_core"></label>
   <label>渲染源<select id="vf-rw-source"><option value="pil">PIL 本地确定性版式</option><option value="comfyui">ComfyUI Wan 2.1 扩散</option><option value="auto">自动探测</option></select></label>
-  <label>Wan 2.1 帧数（>1 自动切 VAEDecodeTiled）<select id="vf-rw-frames"><option value="1">1 帧（关键帧）</option><option value="9">9 帧（Tiled VAE）</option><option value="17">17 帧（Tiled VAE）</option></select></label>
-  <label>返工原因<input id="vf-rw-reason" value="替换核心镜头布光与构图"></label>
-  <label>新视觉提示词（可选）<input id="vf-rw-prompt" placeholder="留空则沿用原镜头提示词"></label>
-  <label>人工审批人<input id="vf-rw-approver" value="user:owner"></label>
-  <label>确认口令<input id="vf-rw-confirm" value="REWORK-SINGLE-SHOT"></label>
-  <button id="vf-rw-submit" type="button">经 Commander 执行单镜头返工</button>
+  <label>Wan 2.1 帧数（>1 自动切 VAEDecodeTiled）<select id="vf-rw-frames"><option value="1">S0 · 1 帧（单帧基线）</option><option value="5">S1 · 5 帧（短动态镜头）</option><option value="9">S2 · 9 帧（标准动态镜头）</option><option value="17">S3 · 17 帧（扩展动态镜头）</option></select></label>
+  <label>自然语言修改意见（1–500 字，必填）<input id="vf-rw-reason" maxlength="500" value="替换核心镜头布光与构图"></label>
+  <label>新视觉提示词（可选，最多 500 字）<input id="vf-rw-prompt" maxlength="500" placeholder="留空则沿用原镜头提示词"></label>
+  <label>人工操作者身份（必须为 user: 或 human: 前缀）<input id="vf-rw-approver" value="user:owner"></label>
+  <label>确认令牌（REWORK-VIDEO-SHOT）<input id="vf-rw-confirm" value="REWORK-VIDEO-SHOT"></label>
+  <div class="vf-actions">
+    <button id="vf-rw-gen-token" type="button">填入标准确认令牌</button>
+    <button id="vf-rw-submit" type="button">经 Commander 提交单镜头返工</button>
+  </div>
+  <div id="vf-rw-status" class="vf-cards"></div>
   <pre id="vf-rw-result"></pre>
+</section>
+<section class="card">
+  <h2>⑥ 版本管理与新旧视频对比</h2>
+  <p class="muted">展示原视频（v0）与历次单镜头返工版本，核对原镜头/新镜头哈希、未修改镜头一致性、FFprobe 与完整解码结果，支持在线预览与下载。</p>
+  <table id="vf-versions-table"></table>
+  <div id="vf-compare-wrap" class="vf-compare hidden">
+    <div class="vf-video-box">
+      <h3>原视频（v0 · 始终可访问）</h3>
+      <video id="vf-compare-orig" controls preload="metadata"></video>
+      <div class="vf-actions">
+        <a id="vf-download-orig" class="vf-link-btn" download>下载原视频 v0</a>
+        <a id="vf-download-zip" class="vf-link-btn hidden" download>下载产品 ZIP</a>
+      </div>
+    </div>
+    <div class="vf-video-box">
+      <h3>最新返工版本</h3>
+      <video id="vf-compare-new" controls preload="metadata"></video>
+      <div class="vf-actions"><a id="vf-download-new" class="vf-link-btn" download>下载新版本</a></div>
+    </div>
+  </div>
+  <pre id="vf-compare-meta"></pre>
 </section>
 </main>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>

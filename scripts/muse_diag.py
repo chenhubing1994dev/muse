@@ -1166,6 +1166,15 @@ def l4_entrypoint_audit(ctx: Ctx):
                      if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
             seg += "\n" + "\n".join(functions.get(f, "") for f in inner)
             check(f"control {route}", reg.CONTROL_POST_ROUTES[route][0], seg)
+    omega_src = (SRC / "muse" / "omega_api.py").read_text(encoding="utf-8")
+    reg_src = (SRC / "muse" / "entrypoint_registry.py").read_text(encoding="utf-8")
+    cmd_routes_src = (SRC / "muse" / "commander_routes.py").read_text(encoding="utf-8")
+    omega_audit = reg.audit_omega_post_routes(
+        omega_src,
+        registry_source=reg_src,
+        commander_routes_source=cmd_routes_src,
+    )
+    problems += list(omega_audit["problems"])
     auto = (SRC / "muse" / "autonomous_runtime.py").read_text(encoding="utf-8")
     handlers_src = auto[auto.find("self._routine_handlers = {"):]
     handlers_src = handlers_src[:handlers_src.find("\n        }") + 10]
@@ -1204,7 +1213,8 @@ def l4_entrypoint_audit(ctx: Ctx):
     for cls, _why in reg.all_entries().values():
         counts[cls] = counts.get(cls, 0) + 1
     return {"classes": counts, "debt": debt, "debt_blocks": debt_blocks, "cli": len(scripts | mains), "status_blocks": len(blocks),
-            "control_routes": len(actual_ctrl), "routines": sorted(routines), "worker_handlers": sorted(handlers)}
+            "control_routes": len(actual_ctrl), "omega_routes": len(omega_audit["actual_routes"]),
+            "omega_classes": omega_audit["counts_by_class"], "routines": sorted(routines), "worker_handlers": sorted(handlers)}
 
 
 @probe("L4.8", "L4", "插件 Manifest 校验", ("AC-060",))

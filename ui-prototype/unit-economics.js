@@ -20,14 +20,77 @@ $("quote-run").addEventListener("click", () => guarded($("quote-run"), async () 
   pre($("quote-raw"), data.extraction);
 }));
 
+function renderCommerceCards(container, cards) {
+  container.replaceChildren();
+  for (const c of cards) {
+    const box = el("div", "", "vf-stat");
+    box.append(el("small", c.label), el("b", c.value, c.tone || ""));
+    container.append(box);
+  }
+}
+
 async function refreshCommerceAndBridge() {
+  const params = new URLSearchParams({ currency: "USD" });
+  const plat = $("commerce-filter-platform").value.trim();
+  const origin = $("commerce-filter-origin").value.trim();
+  const vid = $("commerce-filter-video").value.trim();
+  if (plat) params.set("platform", plat);
+  if (origin) params.set("data_origin", origin);
+  if (vid) params.set("video_plan_id", vid);
+
   const [comm, ext] = await Promise.all([
-    call("/omega/commerce/summary?currency=USD"),
+    call("/omega/commerce/summary?" + params.toString()),
     call("/omega/external-ai/status"),
   ]);
-  pre($("commerce-ledger"), comm.commerce || comm);
+  const c = comm.commerce || {};
+  const attr = c.video_attribution || {};
+  const rec = c.ledger_reconciliation || {};
+  const rev = attr.revenue_by_state_minor || {};
+  $("commerce-updated-at").textContent = `数据更新时间：${attr.updated_at || "—"} · 来源分布：${JSON.stringify(attr.data_origin_breakdown || {})} · 对账：${rec.reconciliation_ok === false ? "存在差异" : "一致"}`;
+
+  renderCommerceCards($("commerce-kpis"), [
+    { label: "已归因视频", value: String(attr.attributed_video_count ?? 0), tone: "muted" },
+    { label: "草稿 / 待人工发布", value: `${attr.draft_only_count ?? 0} 草稿 · ${attr.approved_for_manual_publish_count ?? 0} 已审`, tone: "muted" },
+    { label: "线索 / 转化", value: `${attr.attributed_leads_count ?? 0} 线索 · ${attr.attributed_conversions_count ?? 0} 转化`, tone: "muted" },
+    { label: "预估 / 未核实 (minor)", value: `${rev.estimated ?? 0} / ${rev.unverified ?? 0}`, tone: "warn" },
+    { label: "已到账净收入 (USD)", value: `$${Number(attr.settled_net_major || 0).toFixed(2)} (退款 $${Number(attr.refunded_major || 0).toFixed(2)})`, tone: "ok" },
+    { label: "成本 / ROI", value: `$${Number(attr.total_cost_major || 0).toFixed(2)} · ROI ${attr.settled_roi_ratio ?? "—"}`, tone: "muted" },
+  ]);
+
+  const rows = Array.isArray(attr.records) ? attr.records : [];
+  if (!rows.length) {
+    $("commerce-empty-state").classList.remove("hidden");
+  } else {
+    $("commerce-empty-state").classList.add("hidden");
+  }
+  table($("commerce-attribution-table"), rows, [
+    ["video_plan_id", "视频 ID"],
+    ["video_version", "版本"],
+    ["platform", "平台"],
+    ["data_origin", "数据来源"],
+    ["publish_status", "发布审批状态"],
+    ["campaign_id", "Campaign"],
+    [(r) => (r.lead_ids || []).length, "线索数"],
+    [(r) => (r.revenue_by_state_minor || {}).settled ?? 0, "已到账(minor)"],
+    [(r) => (r.revenue_by_state_minor || {}).refunded ?? 0, "退款(minor)"],
+  ]);
+
+  const adapters = (c.platform_adapters && Array.isArray(c.platform_adapters.adapters))
+    ? c.platform_adapters.adapters
+    : [];
+  table($("commerce-adapters-table"), adapters, [
+    ["display_name", "平台"],
+    ["account_status", "账号状态"],
+    ["default_mode", "默认模式"],
+    [(r) => (r.external_publish_authorized ? "已授权" : "未授权（仅草稿）"), "外部发布授权"],
+    ["local_draft_count", "本地草稿数"],
+  ]);
+
+  pre($("commerce-ledger"), c);
   pre($("external-ai-status"), ext.external_ai || ext);
 }
 
+$("commerce-filter-platform").addEventListener("change", () => guarded($("commerce-refresh"), refreshCommerceAndBridge));
+$("commerce-filter-origin").addEventListener("change", () => guarded($("commerce-refresh"), refreshCommerceAndBridge));
 $("commerce-refresh").addEventListener("click", () => guarded($("commerce-refresh"), refreshCommerceAndBridge));
 refreshCommerceAndBridge().catch((error) => toast("商业与桥接状态读取失败：" + error.message, "warn"));

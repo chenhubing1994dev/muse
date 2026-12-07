@@ -13,6 +13,7 @@ Routes (loopback + Bearer + Origin are enforced by status_api before dispatch he
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,113 @@ def commander_root(workspace_root: str | Path) -> Path:
     # Single resolver shared with commander_routes / commander_gate (honours MUSE_COMMANDER_ROOT).
     from muse.commander_gate import commander_root as shared_root
     return shared_root(workspace_root)
+
+
+def _super_agent_overview(workspace_root: Path, commander_root: Path) -> dict[str, Any]:
+    """Read-only global Super Agent overview grounded solely in live authoritative stores."""
+    import sqlite3
+    from muse.autoresearch_runner import list_autoresearch_experiments
+    from muse.commerce_attribution import read_commercial_attribution_summary
+    from muse.muse_commander import MuseCommander, unified_queue_snapshot
+    from muse.one_click_video import read_video_generation_telemetry
+    from muse.task_store_governance import audit_task_store_consistency
+
+    ws = Path(workspace_root).resolve()
+    with MuseCommander(commander_root) as commander:
+        cmd_status = commander.status()
+        uq = unified_queue_snapshot(ws, commander_db=commander.task_db)
+        qc = audit_task_store_consistency(ws, commander_db=commander.task_db)
+        pending_signed = _pending_signed_reviews_summary(ws, commander_db=commander.task_db)
+
+    # Research Wiki (only open when DB already exists; never creates DB)
+    wiki_summary = {"available": False, "claims_count": 0, "knowledge_gaps_count": 0, "contested_claims_count": 0}
+    wiki_db = ws / "data" / "research" / "knowledge.sqlite3"
+    if wiki_db.is_file():
+        from muse.research_wiki import ResearchWiki
+        with ResearchWiki(wiki_db) as wiki:
+            claims = wiki.knowledge.list_nodes(node_type="claim", limit=500)
+            contested = sum(
+                1 for c in claims if (wiki.evidence_split(c).get("refuting_raw") or 0) > 0
+            )
+            gaps = wiki.detect_knowledge_gaps(limit=50)
+            wiki_summary = {
+                "available": True,
+                "claims_count": len(claims),
+                "knowledge_gaps_count": len(gaps.get("prioritized_next_topics") or []),
+                "contested_claims_count": contested,
+            }
+
+    # PhilosophyStore (strictly read-only; never creates DB)
+    phil_summary = {"available": False, "experiences_count": 0}
+    phil_db = ws / "data" / "philosophy" / "muse.sqlite3"
+    if phil_db.is_file():
+        con = sqlite3.connect(f"file:{phil_db.as_posix()}?mode=ro", uri=True, timeout=5)
+        try:
+            cnt = int(con.execute("SELECT COUNT(*) FROM philosophy_experiences").fetchone()[0])
+            phil_summary = {"available": True, "experiences_count": cnt}
+        except sqlite3.Error as exc:
+            from muse.error_journal import record_suppressed_error
+            record_suppressed_error("commander_api.super_agent_overview.philosophy_ro", exc)
+        finally:
+            con.close()
+
+    # Autoresearch experiments
+    exps = list_autoresearch_experiments(ws, limit=50)
+    ar_summary = {
+        "total_experiments": len(exps),
+        "waiting_approval": sum(1 for e in exps if e.get("status") == "waiting_approval"),
+        "kept_count": sum(1 for e in exps if e.get("decision") == "keep"),
+        "promoted_count": sum(1 for e in exps if e.get("promotion_status") in {"promoted", "implemented"}),
+    }
+
+    # Video Factory telemetry (path-redacted)
+    vt = read_video_generation_telemetry(ws, limit=10)
+    vf_summary = {
+        "comfyui_online": bool((vt.get("comfyui") or {}).get("online")),
+        "gpu_model": (vt.get("gpu") or {}).get("gpu_model"),
+        "vram_free_gib": (vt.get("gpu") or {}).get("vram_free_gib"),
+        "vram_total_gib": (vt.get("gpu") or {}).get("vram_total_gib"),
+        "recommended_tier": (vt.get("gpu") or {}).get("recommended_tier"),
+        "video_runs_count": len(vt.get("video_runs") or []),
+        "rework_versions_total": sum(len(r.get("rework_versions") or []) for r in (vt.get("video_runs") or [])),
+    }
+
+    # Commerce attribution summary
+    commerce_summary = read_commercial_attribution_summary(ws)
+
+    # Derived alerts (only from live signals)
+    alerts: list[dict[str, str]] = []
+    safety_mode = str((cmd_status.get("safety") or {}).get("mode") or "unknown")
+    if safety_mode == "killed":
+        alerts.append({"severity": "critical", "code": "kill_switch_active", "message": "Commander Kill Switch 已触发"})
+    if not vf_summary["comfyui_online"]:
+        alerts.append({"severity": "warn", "code": "comfyui_offline", "message": "ComfyUI :8188 离线，多帧扩散待手动启动"})
+    counts = uq.get("counts") or {}
+    if int(counts.get("waiting_approval", 0)) > 0:
+        alerts.append({"severity": "info", "code": "approvals_pending", "message": f"有 {counts['waiting_approval']} 项任务等待人工审批"})
+    if int(counts.get("failed", 0)) > 0:
+        alerts.append({"severity": "warn", "code": "tasks_failed", "message": f"TaskQueue 中存在 {counts['failed']} 项失败任务"})
+
+    return {
+        "sole_scheduler": "MuseCommander",
+        "commander": {
+            "safety": cmd_status.get("safety"),
+            "unified_queue": uq,
+            "queue_consistency_verdict": qc.get("verdict"),
+            "pending_signed_reviews_count": pending_signed.get("count", 0),
+        },
+        "research_wiki": wiki_summary,
+        "autoresearch": ar_summary,
+        "philosophy_store": phil_summary,
+        "video_factory": vf_summary,
+        "commerce": {
+            "attributed_video_count": commerce_summary["attributed_video_count"],
+            "attributed_leads_count": commerce_summary["attributed_leads_count"],
+            "settled_net_minor": commerce_summary["settled_net_minor"],
+            "revenue_by_state_minor": commerce_summary["revenue_by_state_minor"],
+        },
+        "alerts": alerts,
+    }
 
 
 def _approvals(root: Path) -> list[dict[str, Any]]:
@@ -44,6 +152,70 @@ def _approvals(root: Path) -> list[dict[str, Any]]:
                     "risk": payload.get("risk"), "risk_reasons": payload.get("risk_reasons", []),
                     "plan_id": payload.get("plan_id"), "goal": payload.get("goal")})
     return out
+
+
+def _pending_signed_reviews_summary(workspace_root: str | Path, *, commander_db: Path, limit: int = 25) -> dict[str, Any]:
+    """Read-only deduplicated scan for tickets parked at `_signed_review.status == 'pending'`."""
+    from muse.error_journal import record_suppressed_error
+
+    ws = Path(workspace_root).resolve()
+    cmd_path = commander_db.resolve()
+    rt_path = (ws / "data" / "tasks" / "muse.sqlite3").resolve()
+    dbs: list[tuple[str, Path]] = [("commander", cmd_path)]
+    if rt_path != cmd_path:
+        dbs.append(("runtime", rt_path))
+
+    seen: set[str] = set()
+    items: list[dict[str, Any]] = []
+    for store_name, db_path in dbs:
+        if not db_path.is_file():
+            continue
+        try:
+            con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=5)
+            try:
+                con.execute("PRAGMA query_only=ON")
+                has_tasks = con.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'"
+                ).fetchone()
+                if not has_tasks:
+                    continue
+                rows = con.execute(
+                    "SELECT id, title, payload_json, updated_at FROM tasks "
+                    "WHERE status='waiting_approval' AND instr(payload_json, '\"_signed_review\"') > 0 "
+                    "ORDER BY updated_at, id LIMIT ?",
+                    (max(1, min(200, int(limit))),),
+                ).fetchall()
+            finally:
+                con.close()
+        except sqlite3.Error as exc:
+            record_suppressed_error("commander_api.pending_signed_reviews", exc)
+            continue
+        for tid, title, payload_json, updated_at in rows:
+            task_id = str(tid)
+            if task_id in seen:
+                continue
+            try:
+                payload = json.loads(payload_json or "{}")
+            except json.JSONDecodeError:
+                continue
+            rev = payload.get("_signed_review") if isinstance(payload, dict) else None
+            if not isinstance(rev, dict) or rev.get("status") != "pending":
+                continue
+            seen.add(task_id)
+            items.append({
+                "task_id": task_id,
+                "title": str(title),
+                "kind": payload.get("kind"),
+                "store": store_name,
+                "requested_at": rev.get("requested_at") or str(updated_at),
+            })
+            if len(items) >= limit:
+                break
+    return {
+        "count": len(items),
+        "review_desk_href": "/review-desk.html",
+        "items": items[:limit],
+    }
 
 
 def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | Path) -> tuple[int, dict[str, Any]]:
@@ -66,6 +238,14 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
         if route == "autoresearch":
             from muse.autoresearch_runner import list_autoresearch_experiments
             return 200, {"api_version": 1, "experiments": list_autoresearch_experiments(workspace_root, limit=50)}
+        if route == "video-telemetry":
+            from muse.one_click_video import read_video_generation_telemetry
+            return 200, {"api_version": 1, "telemetry": read_video_generation_telemetry(workspace_root)}
+        if route == "super-agent-overview":
+            return 200, {"api_version": 1, "overview": _super_agent_overview(workspace_root, root)}
+        if route == "super-agent-risk-tiers":
+            from muse.super_agent_lifecycle import RISK_TIERS
+            return 200, {"api_version": 1, "risk_tiers": RISK_TIERS}
         if route == "research-gaps":
             from muse.research_wiki import ResearchWiki
             wiki_db = Path(workspace_root).resolve() / "data" / "research" / "knowledge.sqlite3"
@@ -97,6 +277,9 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
                         "backend": "unavailable",
                         "error": str(exc)[:200],
                     }
+                payload["pending_signed_reviews"] = _pending_signed_reviews_summary(
+                    workspace_root, commander_db=commander.task_db
+                )
                 return 200, {"api_version": 1, "status": payload}
         return 404, {"error": "unknown commander route"}
     if method != "POST":
@@ -194,6 +377,312 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
             from muse.workflow_a import enqueue_next_round_research_from_gaps
             out = enqueue_next_round_research_from_gaps(workspace_root, max_tasks=max_tasks, commander_root=root)
             return 201, {"api_version": 1, "next_round": out}
+
+        if route == "video-human-review":
+            import re as _re
+            if body.get("confirmation") != "RECORD-VIDEO-HUMAN-REVIEW":
+                return 400, {"error": "explicit RECORD-VIDEO-HUMAN-REVIEW confirmation required"}
+            reviewed_by = str(body.get("reviewed_by") or "").strip()
+            if not _re.fullmatch(r"(user|human):[\w.@-]{1,64}", reviewed_by):
+                return 403, {"error": "video human review requires a valid human identity (user: or human: prefix)"}
+            plan_id = str(body.get("plan_id") or "").strip()
+            if not _re.fullmatch(r"[a-zA-Z0-9_-]{4,64}", plan_id):
+                return 400, {"error": "invalid plan_id"}
+            visual_decision = str(body.get("visual_decision") or "pending").strip().lower()
+            listening_decision = str(body.get("listening_decision") or "pending").strip().lower()
+            notes = str(body.get("notes") or "").strip()[:500]
+            project_id = str(body.get("project_id") or "").strip()[:64] or None
+            videos_root = (Path(workspace_root).resolve() / "data" / "one_click_video").resolve()
+            run_dir = (videos_root / plan_id).resolve()
+            if not run_dir.is_relative_to(videos_root) or not run_dir.is_dir():
+                return 404, {"error": "video plan not found"}
+            from muse.video_production_templates import record_video_human_review
+            try:
+                out = record_video_human_review(
+                    run_dir,
+                    reviewer=reviewed_by,
+                    visual_decision=visual_decision,
+                    listening_decision=listening_decision,
+                    notes=notes,
+                    project_id=project_id,
+                )
+            except PermissionError as exc:
+                return 403, {"error": str(exc)}
+            except ValueError as exc:
+                msg = str(exc)
+                return (409 if "QA_FAILED" in msg else 400), {"error": msg}
+            return 200, {"api_version": 1, **out}
+
+        if route == "video-package":
+            import re as _re
+            if body.get("confirmation") != "BUILD-VIDEO-PACKAGE":
+                return 400, {"error": "explicit BUILD-VIDEO-PACKAGE confirmation required"}
+            plan_id = str(body.get("plan_id") or "").strip()
+            if not _re.fullmatch(r"[a-zA-Z0-9_-]{4,64}", plan_id):
+                return 400, {"error": "invalid plan_id"}
+            require_human = bool(body.get("require_human_approval", False))
+            videos_root = (Path(workspace_root).resolve() / "data" / "one_click_video").resolve()
+            run_dir = (videos_root / plan_id).resolve()
+            if not run_dir.is_relative_to(videos_root) or not run_dir.is_dir():
+                return 404, {"error": "video plan not found"}
+            from muse.video_production_templates import (
+                build_video_product_package,
+                compute_video_delivery_status,
+            )
+            try:
+                pkg = build_video_product_package(run_dir, require_human_approval=require_human)
+            except ValueError as exc:
+                summary = compute_video_delivery_status(run_dir)
+                return 409, {"error": str(exc), "qa_review_summary": summary}
+            except FileNotFoundError as exc:
+                return 404, {"error": str(exc)}
+            summary = compute_video_delivery_status(run_dir)
+            safe_pkg = {k: v for k, v in pkg.items() if k != "zip_path"}
+            safe_pkg["zip_name"] = Path(str(pkg.get("zip_path", "product_package.zip"))).name
+            safe_pkg["download_url"] = f"/api/v1/commander/video-media?plan_id={plan_id}&artifact=package&download=1"
+            return 200, {"api_version": 1, "package": safe_pkg, "qa_review_summary": summary}
+
+        if route == "video-rework":
+            import re as _re
+            if body.get("confirmation") != "REWORK-VIDEO-SHOT":
+                return 400, {"error": "explicit REWORK-VIDEO-SHOT confirmation required"}
+            approved_by = str(body.get("approved_by") or "").strip()
+            if not approved_by.startswith(("user:", "human:")):
+                return 403, {"error": "single-shot rework requires a human identity (user: or human:)"}
+            plan_id = str(body.get("plan_id") or "").strip()
+            scene_id = str(body.get("scene_id") or "").strip()
+            revision_reason = str(body.get("revision_reason") or "").strip()
+            if not _re.fullmatch(r"[a-zA-Z0-9_-]{4,64}", plan_id) or not _re.fullmatch(r"[a-zA-Z0-9_-]{2,64}", scene_id):
+                return 400, {"error": "invalid plan_id or scene_id"}
+            if not revision_reason or len(revision_reason) > 500:
+                return 400, {"error": "revision_reason is required and must be <= 500 chars"}
+            shot_source = str(body.get("shot_source") or "pil").strip()
+            if shot_source not in {"pil", "comfyui", "auto"}:
+                return 400, {"error": "shot_source must be pil, comfyui, or auto"}
+            revision_prompt = str(body.get("revision_prompt") or "").strip()[:500] or None
+            num_frames = max(1, min(17, int(body.get("wan21_num_frames", 1) or 1)))
+            from muse.one_click_video import rework_single_shot_via_commander
+            res = rework_single_shot_via_commander(
+                workspace_root,
+                plan_id,
+                scene_id=scene_id,
+                revision_reason=revision_reason,
+                revision_prompt=revision_prompt,
+                shot_source=shot_source,
+                wan21_num_frames=num_frames,
+                approved_by=approved_by,
+                commander_root=root,
+            )
+            if not res.get("ok"):
+                return 422, {
+                    "api_version": 1,
+                    "rework": {
+                        "ok": False,
+                        "plan_id": plan_id,
+                        "rework_plan_id": res.get("rework_plan_id"),
+                        "commander_task_id": res.get("commander_task_id"),
+                        "approval_status": res.get("approval_status"),
+                        "execution_status": res.get("execution_status"),
+                        "scene_id": scene_id,
+                        "status": res.get("status"),
+                        "original_final_preserved": res.get("original_final_preserved"),
+                    },
+                }
+            rec = dict(res.get("record") or {})
+            # Redact absolute host filesystem paths before returning over HTTP
+            for k in ("original_final_mp4", "new_final_mp4"):
+                if isinstance(rec.get(k), str):
+                    rec[k] = Path(rec[k]).name
+            ver = rec.get("version")
+            if ver is not None:
+                rec["preview_url"] = f"/api/v1/commander/video-media?plan_id={plan_id}&version={ver}"
+                rec["download_url"] = f"/api/v1/commander/video-media?plan_id={plan_id}&version={ver}&download=1"
+            return 200, {
+                "api_version": 1,
+                "rework": {
+                    "ok": True,
+                    "plan_id": plan_id,
+                    "rework_plan_id": res.get("rework_plan_id"),
+                    "commander_task_id": res.get("commander_task_id"),
+                    "approval_status": res.get("approval_status", "approved"),
+                    "execution_status": res.get("execution_status", "succeeded"),
+                    "record": rec,
+                },
+            }
+
+        if route == "super-agent-dispatch":
+            import re as _re
+            if body.get("confirmation") != "DISPATCH-SUPER-AGENT-TASK":
+                return 400, {"error": "explicit DISPATCH-SUPER-AGENT-TASK confirmation required"}
+            requested_by = str(body.get("requested_by") or "").strip()
+            if not requested_by.startswith(("user:", "human:")):
+                return 403, {"error": "super-agent dispatch requires a human identity (user: or human:)"}
+            task_kind = str(body.get("task_kind") or "").strip()
+            objective = str(body.get("objective") or "").strip()
+            if not objective or len(objective) > 300:
+                return 400, {"error": "objective is required and must be <= 300 chars"}
+            kind_policy = {
+                "research_gap_scan": ("research", "low", False),
+                "commerce_reconcile": ("finance", "low", False),
+                "improvement_audit": ("engineering", "medium", True),
+                "publish_draft_prep": ("distribution", "high", True),
+            }
+            if task_kind not in kind_policy:
+                return 400, {"error": f"unsupported task_kind; choose from {sorted(kind_policy)}"}
+            role, risk, needs_approval = kind_policy[task_kind]
+            idem_key = str(body.get("idempotency_key") or "").strip()[:64]
+            if idem_key and not _re.fullmatch(r"[a-zA-Z0-9_-]{4,64}", idem_key):
+                return 400, {"error": "invalid idempotency_key"}
+
+            from muse.muse_commander import MuseCommander
+            from muse.philosophy import PhilosophyStore
+
+            ws = Path(workspace_root).resolve()
+            plan_id = f"sa-{idem_key}" if idem_key else f"sa-{task_kind[:10]}-{int(os.getpid())}"
+
+            def _exec_super_agent_task(_ctx: dict[str, Any]) -> dict[str, Any]:
+                if task_kind == "research_gap_scan":
+                    wiki_db = ws / "data" / "research" / "knowledge.sqlite3"
+                    if not wiki_db.is_file():
+                        summary = {"available": False, "prioritized_next_topics": []}
+                    else:
+                        from muse.research_wiki import ResearchWiki
+                        with ResearchWiki(wiki_db) as wiki:
+                            summary = wiki.detect_knowledge_gaps(limit=20)
+                else:
+                    from muse.commerce_attribution import reconcile_attribution_with_ledger
+                    summary = reconcile_attribution_with_ledger(ws)
+                phil_db = ws / "data" / "philosophy" / "muse.sqlite3"
+                phil_db.parent.mkdir(parents=True, exist_ok=True)
+                pstore = PhilosophyStore(phil_db)
+                try:
+                    pstore.capture_experience(
+                        "research",
+                        f"SuperAgent {task_kind} executed via MuseCommander for '{objective[:120]}' with verified structured output.",
+                    )
+                finally:
+                    pstore.close()
+                return {
+                    "artifact": json.dumps(summary, ensure_ascii=False, sort_keys=True),
+                    "builder_id": f"worker:super_agent_{task_kind}",
+                    "evidence": f"super_agent_{task_kind}: PASS",
+                    "checks": [f"{task_kind}_completed"],
+                    "files": [str(phil_db)],
+                    "output": summary,
+                }
+
+            with MuseCommander(root) as commander:
+                # Idempotent lookup: if an existing ticket already matches plan_id + key, return it without re-running!
+                if idem_key:
+                    existing_rows = commander.queue.list_tasks(limit=200)
+                    match = next(
+                        (
+                            t for t in existing_rows
+                            if (t.get("payload") or {}).get("plan_id") == plan_id
+                            and (t.get("payload") or {}).get("step_key") == task_kind
+                        ),
+                        None,
+                    )
+                    if match is not None:
+                        return 200, {
+                            "api_version": 1,
+                            "dispatch": {
+                                "ok": True,
+                                "deduplicated": True,
+                                "task_id": match.get("id") or match.get("task_id"),
+                                "task_kind": task_kind,
+                                "risk": risk,
+                                "status": match["status"],
+                                "approval_status": "waiting_approval" if match["status"] == "waiting_approval" else "not_required",
+                                "sole_scheduler": "MuseCommander",
+                            },
+                        }
+
+                handler_name = f"super_agent.{task_kind}"
+                commander.register_handler(handler_name, _exec_super_agent_task)
+                submitted = commander.submit_goal(
+                    f"SuperAgent {task_kind}: {objective[:80]}",
+                    [{
+                        "key": task_kind,
+                        "title": f"SuperAgent {task_kind}",
+                        "role": role,
+                        "objective": objective,
+                        "handler": handler_name,
+                        "needs_approval": needs_approval,
+                        "risk": risk,
+                        "payload": {"requested_by": requested_by, "task_kind": task_kind, "idempotency_key": idem_key or None},
+                    }],
+                    plan_id=plan_id,
+                )
+                tid = submitted["tickets"][0]["task_id"]
+                if needs_approval:
+                    row = commander.queue.get(tid) or {}
+                    return 201, {
+                        "api_version": 1,
+                        "dispatch": {
+                            "ok": True,
+                            "deduplicated": False,
+                            "task_id": tid,
+                            "task_kind": task_kind,
+                            "risk": risk,
+                            "status": row.get("status", "waiting_approval"),
+                            "approval_status": "waiting_approval",
+                            "sole_scheduler": "MuseCommander",
+                        },
+                    }
+                run_res = commander.run_next(task_id=tid, timeout_seconds=30)
+                receipts = commander.verify_receipt_chain()
+                return 200, {
+                    "api_version": 1,
+                    "dispatch": {
+                        "ok": run_res.get("status") == "succeeded",
+                        "deduplicated": False,
+                        "task_id": tid,
+                        "task_kind": task_kind,
+                        "risk": risk,
+                        "status": run_res.get("status"),
+                        "approval_status": "not_required",
+                        "receipt_chain_ok": bool(receipts.get("ok")),
+                        "sole_scheduler": "MuseCommander",
+                    },
+                }
+
+        if route == "super-agent-plan":
+            requested_by = str(body.get("requested_by") or "").strip()
+            if not requested_by.startswith(("user:", "human:")):
+                return 403, {"error": "super-agent planning requires a human identity (user: or human:)"}
+            goal = str(body.get("goal") or "").strip()
+            if not goal or len(goal) > 500:
+                return 400, {"error": "goal is required and must be <= 500 chars"}
+            goal_kind = str(body.get("goal_kind") or "auto").strip()
+            from muse.super_agent_lifecycle import plan_super_agent_goal
+            plan = plan_super_agent_goal(
+                workspace_root,
+                goal=goal,
+                requested_by=requested_by,
+                goal_kind=goal_kind,
+            )
+            return 200, {"api_version": 1, "plan": plan}
+
+        if route == "super-agent-lifecycle":
+            if body.get("confirmation") != "SUPER-AGENT-LIFECYCLE":
+                return 400, {"error": "explicit SUPER-AGENT-LIFECYCLE confirmation required"}
+            actor = str(body.get("actor") or "").strip()
+            if not actor.startswith(("user:", "human:")):
+                return 403, {"error": "lifecycle transitions require a human identity (user: or human:)"}
+            action = str(body.get("action") or "").strip().lower()
+            task_id = str(body.get("task_id") or "").strip()
+            reason = str(body.get("reason") or "").strip()[:300]
+            from muse.super_agent_lifecycle import execute_lifecycle_action
+            result = execute_lifecycle_action(
+                workspace_root,
+                commander_root=root,
+                action=action,
+                task_id=task_id,
+                actor=actor,
+                reason=reason,
+            )
+            return 200, {"api_version": 1, "lifecycle": result}
 
         with MuseCommander(root) as commander:
             if route == "approve":

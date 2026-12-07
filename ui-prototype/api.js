@@ -654,6 +654,93 @@ export function createApiClient({ baseUrl, token, fetchImpl = globalThis.fetch, 
     commanderFleet: () => get("/api/v1/commander/fleet"),
     commanderRustSkills: () => get("/api/v1/commander/rust-skills"),
     commanderAutoresearch: () => get("/api/v1/commander/autoresearch"),
+    commanderVideoTelemetry: () => get("/api/v1/commander/video-telemetry"),
+    commanderSuperAgentOverview: () => get("/api/v1/commander/super-agent-overview"),
+    commanderSuperAgentRiskTiers: () => get("/api/v1/commander/super-agent-risk-tiers"),
+    commanderSuperAgentPlan: (payload) => {
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("SuperAgent 规划参数必须是对象");
+      const goal = String(payload.goal || "").trim();
+      const requestedBy = String(payload.requested_by || "").trim();
+      if (!goal || goal.length > 500) throw new Error("请提供 1-500 字的规划目标");
+      if (!/^(user|human):[\w.@-]{1,64}$/.test(requestedBy)) throw new Error("发起人必须是 user: 或 human: 身份");
+      return request("/api/v1/commander/super-agent-plan", {
+        method: "POST",
+        body: {
+          goal,
+          requested_by: requestedBy,
+          goal_kind: payload.goal_kind ? String(payload.goal_kind).trim() : "auto",
+        },
+      });
+    },
+    commanderSuperAgentLifecycle: (payload) => {
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("生命周期操作参数必须是对象");
+      const action = String(payload.action || "").trim().toLowerCase();
+      const taskId = String(payload.task_id || "").trim();
+      const actor = String(payload.actor || "").trim();
+      if (!["pause", "resume", "cancel", "retry", "verify_experience"].includes(action)) {
+        throw new Error("无效的生命周期操作类型");
+      }
+      if (!taskId) throw new Error("必须提供任务编号 task_id");
+      if (!/^(user|human):[\w.@-]{1,64}$/.test(actor)) throw new Error("操作人必须是 user: 或 human: 身份");
+      return request("/api/v1/commander/super-agent-lifecycle", {
+        method: "POST",
+        body: {
+          action,
+          task_id: taskId,
+          actor,
+          reason: payload.reason ? String(payload.reason).trim().slice(0, 300) : "",
+          confirmation: "SUPER-AGENT-LIFECYCLE",
+        },
+      });
+    },
+    commanderSuperAgentDispatch: (payload) => {
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("SuperAgent 任务参数必须是对象");
+      const kind = String(payload.task_kind || "").trim();
+      const objective = String(payload.objective || "").trim();
+      const requestedBy = String(payload.requested_by || "").trim();
+      if (!["research_gap_scan", "commerce_reconcile", "improvement_audit", "publish_draft_prep"].includes(kind)) {
+        throw new Error("无效的 SuperAgent 任务类型");
+      }
+      if (!objective || objective.length > 300) throw new Error("请提供 1-300 字的任务目标");
+      if (!/^(user|human):[\w.@-]{1,64}$/.test(requestedBy)) throw new Error("发起人必须是 user: 或 human: 身份");
+      return request("/api/v1/commander/super-agent-dispatch", {
+        method: "POST",
+        body: {
+          task_kind: kind,
+          objective,
+          requested_by: requestedBy,
+          idempotency_key: payload.idempotency_key ? String(payload.idempotency_key).trim() : undefined,
+          confirmation: "DISPATCH-SUPER-AGENT-TASK",
+        },
+      });
+    },
+    commanderVideoRework: (payload) => {
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("单镜头返工参数必须是对象");
+      const planId = String(payload.plan_id || "").trim();
+      const sceneId = String(payload.scene_id || "").trim();
+      const reason = String(payload.revision_reason || "").trim();
+      const approvedBy = String(payload.approved_by || "").trim();
+      if (!/^[a-zA-Z0-9_-]{4,64}$/.test(planId)) throw new Error("视频计划编号无效");
+      if (!/^[a-zA-Z0-9_-]{2,64}$/.test(sceneId)) throw new Error("镜头编号无效");
+      if (!reason || reason.length > 500) throw new Error("请提供 1-500 字的返工原因");
+      if (!/^(user|human):[\w.@-]{1,64}$/.test(approvedBy)) throw new Error("批准人必须是 user: 或 human: 身份");
+      const shotSource = payload.shot_source ? String(payload.shot_source).trim() : "pil";
+      if (!["pil", "comfyui", "auto"].includes(shotSource)) throw new Error("镜头生成来源无效");
+      return request("/api/v1/commander/video-rework", {
+        method: "POST",
+        body: {
+          plan_id: planId,
+          scene_id: sceneId,
+          revision_reason: reason,
+          revision_prompt: payload.revision_prompt ? String(payload.revision_prompt).trim() : undefined,
+          shot_source: shotSource,
+          wan21_num_frames: payload.wan21_num_frames ? Number(payload.wan21_num_frames) : 1,
+          approved_by: approvedBy,
+          confirmation: "REWORK-VIDEO-SHOT",
+        },
+        requestTimeoutMs: 180000,
+      });
+    },
     submitAutoresearch: (payload) => {
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Autoresearch 实验参数必须是对象");
       if (typeof payload.title !== "string" || !payload.title.trim()) throw new Error("请提供实验标题");

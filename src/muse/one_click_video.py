@@ -326,8 +326,17 @@ def build_srt_with_rust(
     }
 
 
-def build_default_scenes(topic: str, *, platform: str = "douyin", language: str = "zh-HK") -> list[dict[str, Any]]:
-    """Build a deterministic 3-scene Cantonese or Mandarin short-video script."""
+def build_default_scenes(
+    topic: str,
+    *,
+    platform: str = "douyin",
+    language: str = "zh-HK",
+    template_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """Build a deterministic 3-scene Cantonese or Mandarin short-video script (optionally from a production template)."""
+    if template_id:
+        from muse.video_production_templates import build_template_scenes
+        return build_template_scenes(template_id, topic, language=language)
     clean_topic = topic.strip()[:120]
     if language == "zh-HK":
         return [
@@ -498,15 +507,23 @@ def probe_comfyui_shot_source(endpoint: str = "http://127.0.0.1:8188", *, timeou
         raise ValueError("ComfyUI endpoint must be loopback http://127.0.0.1 or http://localhost")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     base = endpoint.rstrip("/")
+    probed_at = datetime.now(timezone.utc).isoformat()
     try:
         with opener.open(f"{base}/system_stats", timeout=timeout_seconds) as resp:
             stats = json.loads(resp.read(256 * 1024).decode("utf-8", errors="replace"))
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as exc:
         return {
             "online": False,
+            "api_health": "offline",
+            "probed_at": probed_at,
             "version": None,
             "checkpoints": [],
+            "model_status": "offline",
+            "active_queue_running": 0,
+            "active_queue_pending": 0,
             "gpu_device": None,
+            "vram_total_bytes": None,
+            "vram_used_bytes": None,
             "vram_free_bytes": None,
             "ready_for_diffusion": False,
             "blocker_code": "comfyui_offline",
@@ -521,12 +538,30 @@ def probe_comfyui_shot_source(endpoint: str = "http://127.0.0.1:8188", *, timeou
 
     gpu_device = None
     vram_free_bytes = None
+    vram_total_bytes = None
+    vram_used_bytes = None
     devices = stats.get("devices") if isinstance(stats, dict) else None
     if isinstance(devices, list) and devices and isinstance(devices[0], dict):
         gpu_device = str(devices[0].get("name") or "") or None
         raw_free = devices[0].get("vram_free")
+        raw_total = devices[0].get("vram_total")
         if isinstance(raw_free, int) and raw_free >= 0:
             vram_free_bytes = raw_free
+        if isinstance(raw_total, int) and raw_total >= 0:
+            vram_total_bytes = raw_total
+        if vram_total_bytes is not None and vram_free_bytes is not None:
+            vram_used_bytes = max(0, vram_total_bytes - vram_free_bytes)
+
+    active_queue_running = 0
+    active_queue_pending = 0
+    try:
+        with opener.open(f"{base}/queue", timeout=timeout_seconds) as resp:
+            qdata = json.loads(resp.read(128 * 1024).decode("utf-8", errors="replace"))
+        if isinstance(qdata, dict):
+            active_queue_running = len(qdata.get("queue_running") or [])
+            active_queue_pending = len(qdata.get("queue_pending") or [])
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        pass
 
     def _probe_loader_list(node_name: str, field_name: str) -> list[str]:
         try:
@@ -552,15 +587,25 @@ def probe_comfyui_shot_source(endpoint: str = "http://127.0.0.1:8188", *, timeou
     wan21_ready = bool(diffusion_models and text_encoders and vaes)
     ready = bool(checkpoints) or wan21_ready
     pipeline_mode = "checkpoint" if checkpoints else ("wan21_split" if wan21_ready else None)
+    model_status = (
+        "checkpoint_ready" if checkpoints else ("wan21_split_ready" if wan21_ready else "no_models_installed")
+    )
     return {
         "online": True,
+        "api_health": "healthy" if ready else "degraded",
+        "probed_at": probed_at,
         "version": version,
         "checkpoints": checkpoints,
         "diffusion_models": diffusion_models,
         "text_encoders": text_encoders,
         "vaes": vaes,
         "pipeline_mode": pipeline_mode,
+        "model_status": model_status,
+        "active_queue_running": active_queue_running,
+        "active_queue_pending": active_queue_pending,
         "gpu_device": gpu_device,
+        "vram_total_bytes": vram_total_bytes,
+        "vram_used_bytes": vram_used_bytes,
         "vram_free_bytes": vram_free_bytes,
         "ready_for_diffusion": ready,
         "blocker_code": None if ready else "no_checkpoints_installed",
@@ -570,6 +615,287 @@ def probe_comfyui_shot_source(endpoint: str = "http://127.0.0.1:8188", *, timeou
             else "ComfyUI is online but checkpoints/ and split diffusion_models/text_encoders/vae are empty; place a ROCm-compatible .safetensors model into ComfyUI/models/checkpoints (or diffusion_models+text_encoders+vae) and refresh."
         ),
         "error": None,
+    }
+
+
+def build_wan21_workflow(
+    *,
+    prompt: str,
+    negative_prompt: str,
+    width: int,
+    height: int,
+    num_frames: int,
+    diffusion_model: str,
+    text_encoder: str,
+    vae: str,
+    steps: int = 8,
+    cfg: float = 5.0,
+    tile_size: int = 256,
+    overlap: int = 64,
+    temporal_size: int = 8,
+    temporal_overlap: int = 4,
+) -> tuple[dict[str, Any], set[str]]:
+    """Construct a split-weight Wan 2.1 ComfyUI workflow with mandatory VAEDecodeTiled for num_frames > 1."""
+    aspect_landscape = width >= height
+    gen_w, gen_h = (480, 320) if aspect_landscape else (320, 480)
+    frames = max(1, int(num_frames))
+    use_tiled_vae = frames > 1
+    vae_node: dict[str, Any] = (
+        {
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+                "samples": ["8", 0],
+                "vae": ["4", 0],
+                "tile_size": int(tile_size),
+                "overlap": int(overlap),
+                "temporal_size": int(temporal_size),
+                "temporal_overlap": int(temporal_overlap),
+            },
+        }
+        if use_tiled_vae
+        else {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["4", 0]}}
+    )
+    workflow: dict[str, Any] = {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": diffusion_model, "weight_dtype": "default"}},
+        "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
+        "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": text_encoder, "type": "wan"}},
+        "4": {"class_type": "VAELoader", "inputs": {"vae_name": vae}},
+        "5": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt[:400], "clip": ["3", 0]}},
+        "6": {"class_type": "CLIPTextEncode", "inputs": {"text": negative_prompt[:300], "clip": ["3", 0]}},
+        "7": {"class_type": "EmptyHunyuanLatentVideo", "inputs": {"width": gen_w, "height": gen_h, "length": frames, "batch_size": 1}},
+        "8": {
+            "class_type": "KSampler",
+            "inputs": {
+                "seed": abs(hash(prompt)) % (2**31 - 1),
+                "steps": int(steps),
+                "cfg": float(cfg),
+                "sampler_name": "uni_pc",
+                "scheduler": "simple",
+                "denoise": 1.0,
+                "model": ["2", 0],
+                "positive": ["5", 0],
+                "negative": ["6", 0],
+                "latent_image": ["7", 0],
+            },
+        },
+        "9": vae_node,
+        "10": {"class_type": "SaveImage", "inputs": {"filename_prefix": "muse_wan21_shot", "images": ["9", 0]}},
+    }
+    allowlist = {
+        "UNETLoader", "ModelSamplingSD3", "CLIPLoader", "VAELoader",
+        "CLIPTextEncode", "EmptyHunyuanLatentVideo", "KSampler",
+        "VAEDecode", "VAEDecodeTiled", "SaveImage",
+    }
+    return workflow, allowlist
+
+
+def validate_wan21_workflow(
+    workflow: dict[str, Any],
+    *,
+    target_frames: int,
+    allowed_nodes: set[str] | None = None,
+) -> dict[str, Any]:
+    """Validate Wan 2.1 workflow structure, node allowlist, frame count, and mandatory VAEDecodeTiled policy."""
+    errors: list[str] = []
+    if not isinstance(workflow, dict) or not workflow:
+        return {"valid": False, "vae_node": None, "errors": ["workflow must be a non-empty dict"]}
+
+    class_types: dict[str, str] = {}
+    for nid, node in workflow.items():
+        if not isinstance(node, dict) or not node.get("class_type"):
+            errors.append(f"node {nid} missing class_type")
+            continue
+        ct = str(node["class_type"])
+        class_types[str(nid)] = ct
+        if allowed_nodes is not None and ct not in allowed_nodes:
+            errors.append(f"node {nid} uses disallowed class_type {ct!r}")
+
+    present_types = set(class_types.values())
+    for req in ("UNETLoader", "CLIPLoader", "VAELoader", "EmptyHunyuanLatentVideo", "KSampler", "SaveImage"):
+        if req not in present_types:
+            errors.append(f"missing required node class_type: {req}")
+
+    latent_nodes = [n for n in workflow.values() if isinstance(n, dict) and n.get("class_type") == "EmptyHunyuanLatentVideo"]
+    if latent_nodes:
+        length = int((latent_nodes[0].get("inputs") or {}).get("length") or 0)
+        if length != int(target_frames):
+            errors.append(f"EmptyHunyuanLatentVideo length ({length}) != target_frames ({target_frames})")
+
+    expected_vae = "VAEDecodeTiled" if int(target_frames) > 1 else "VAEDecode"
+    vae_nodes = [n for n in workflow.values() if isinstance(n, dict) and n.get("class_type") in {"VAEDecode", "VAEDecodeTiled"}]
+    actual_vae = str(vae_nodes[0]["class_type"]) if vae_nodes else None
+    if int(target_frames) > 1 and actual_vae != "VAEDecodeTiled":
+        errors.append(f"multi-frame generation (target_frames={target_frames}) requires VAEDecodeTiled, got {actual_vae!r}")
+    elif not vae_nodes:
+        errors.append("missing VAE decode node")
+
+    if actual_vae == "VAEDecodeTiled" and vae_nodes:
+        inp = vae_nodes[0].get("inputs") or {}
+        ts = int(inp.get("tile_size") or 0)
+        ov = int(inp.get("overlap") or 0)
+        tm = int(inp.get("temporal_size") or 0)
+        tov = int(inp.get("temporal_overlap") or 0)
+        if ts < 64:
+            errors.append(f"VAEDecodeTiled tile_size too small: {ts}")
+        if ov < 0 or ov >= ts:
+            errors.append(f"VAEDecodeTiled overlap ({ov}) must be in [0, tile_size={ts})")
+        if tm < 4:
+            errors.append(f"VAEDecodeTiled temporal_size too small: {tm}")
+        if tov < 0 or tov >= tm:
+            errors.append(f"VAEDecodeTiled temporal_overlap ({tov}) must be in [0, temporal_size={tm})")
+
+    return {
+        "valid": len(errors) == 0,
+        "target_frames": int(target_frames),
+        "expected_vae_node": expected_vae,
+        "vae_node": actual_vae,
+        "node_count": len(workflow),
+        "errors": errors,
+    }
+
+
+def verify_wan21_execution_record(
+    history_entry: dict[str, Any],
+    *,
+    expected_vae_node: str = "VAEDecodeTiled",
+    expected_prompt_id: str | None = None,
+    expected_workflow_sha256: str | None = None,
+    expected_models: dict[str, str] | None = None,
+    expected_frames: int | None = None,
+    actual_frames: int | None = None,
+    output_path: str | Path | None = None,
+    expected_output_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Verify from a ComfyUI history record that execution succeeded and the expected VAE node actually ran."""
+    if not isinstance(history_entry, dict):
+        return {
+            "verified": False,
+            "vae_node_executed": False,
+            "error_message": "history entry is not a dict",
+            "rejection_reasons": ["history_not_dict"],
+            "runtime_verified_eligible": False,
+        }
+
+    rejection_reasons: list[str] = []
+    status = history_entry.get("status") if isinstance(history_entry.get("status"), dict) else {}
+    status_str = str(status.get("status_str") or "").lower()
+    completed = bool(status.get("completed", False))
+    messages = status.get("messages") if isinstance(status.get("messages"), list) else []
+
+    error_message: str | None = None
+    for msg in messages:
+        if isinstance(msg, (list, tuple)) and len(msg) >= 2 and msg[0] == "execution_error":
+            detail = msg[1] if isinstance(msg[1], dict) else {"raw": str(msg[1])}
+            error_message = str(detail.get("exception_message") or detail.get("message") or detail)
+            rejection_reasons.append(f"execution_error:{error_message}")
+            break
+
+    prompt_tuple = history_entry.get("prompt")
+    prompt_id = ""
+    if isinstance(prompt_tuple, (list, tuple)) and len(prompt_tuple) >= 2 and isinstance(prompt_tuple[1], str):
+        prompt_id = prompt_tuple[1].strip()
+    elif isinstance(history_entry.get("prompt_id"), str):
+        prompt_id = str(history_entry.get("prompt_id")).strip()
+
+    if expected_prompt_id is not None:
+        exp_pid = str(expected_prompt_id).strip()
+        if not exp_pid or prompt_id != exp_pid:
+            rejection_reasons.append(f"prompt_id_mismatch:{prompt_id!r}!={exp_pid!r}")
+    if prompt_id and any(prompt_id.lower().startswith(p) for p in ("fake", "mock", "dummy", "forged")):
+        rejection_reasons.append(f"forged_prompt_id:{prompt_id}")
+
+    wf_graph = prompt_tuple[2] if isinstance(prompt_tuple, (list, tuple)) and len(prompt_tuple) >= 3 and isinstance(prompt_tuple[2], dict) else {}
+    workflow_sha256 = hashlib.sha256(
+        json.dumps(wf_graph, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest() if wf_graph else None
+
+    if expected_workflow_sha256 is not None and workflow_sha256 != str(expected_workflow_sha256).strip().lower():
+        rejection_reasons.append("workflow_sha256_mismatch")
+
+    vae_in_graph = any(
+        isinstance(n, dict) and n.get("class_type") == expected_vae_node
+        for n in wf_graph.values()
+    )
+    if not vae_in_graph:
+        rejection_reasons.append(f"missing_expected_vae:{expected_vae_node}")
+
+    if expected_models:
+        model_map = {
+            "diffusion_model": ("UNETLoader", "unet_name"),
+            "text_encoder": ("CLIPLoader", "clip_name"),
+            "vae": ("VAELoader", "vae_name"),
+        }
+        for key, exp_val in expected_models.items():
+            spec = model_map.get(key)
+            if not spec:
+                continue
+            ct, field = spec
+            matched_node = next(
+                (n for n in wf_graph.values() if isinstance(n, dict) and n.get("class_type") == ct),
+                None,
+            )
+            actual_val = str((matched_node.get("inputs") or {}).get(field) or "") if matched_node else ""
+            if actual_val != str(exp_val):
+                rejection_reasons.append(f"model_mismatch:{key}:{actual_val!r}!={exp_val!r}")
+
+    if expected_frames is not None:
+        latent_node = next(
+            (n for n in wf_graph.values() if isinstance(n, dict) and n.get("class_type") == "EmptyHunyuanLatentVideo"),
+            None,
+        )
+        wf_frames = int((latent_node.get("inputs") or {}).get("length") or 0) if latent_node else 0
+        if wf_frames != int(expected_frames):
+            rejection_reasons.append(f"workflow_frames_mismatch:{wf_frames}!={expected_frames}")
+        if actual_frames is not None and int(actual_frames) != int(expected_frames):
+            rejection_reasons.append(f"actual_frames_mismatch:{actual_frames}!={expected_frames}")
+
+    actual_output_sha256: str | None = None
+    output_verified = False
+    if output_path is not None:
+        op = Path(output_path)
+        if not op.is_file() or op.stat().st_size == 0:
+            rejection_reasons.append("output_file_missing_or_empty")
+        else:
+            h = hashlib.sha256()
+            with op.open("rb") as fh:
+                for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                    h.update(chunk)
+            actual_output_sha256 = h.hexdigest()
+            if expected_output_sha256 is not None and actual_output_sha256 != str(expected_output_sha256).strip().lower():
+                rejection_reasons.append("output_sha256_mismatch")
+            else:
+                output_verified = True
+    elif expected_output_sha256 is not None:
+        rejection_reasons.append("output_path_required_for_sha256_check")
+
+    outputs = history_entry.get("outputs") if isinstance(history_entry.get("outputs"), dict) else {}
+    has_media_output = any(
+        isinstance(node_out, dict) and (bool(node_out.get("images")) or bool(node_out.get("gifs")) or bool(node_out.get("videos")))
+        for node_out in outputs.values()
+    )
+    if status_str != "success":
+        rejection_reasons.append(f"status_not_success:{status_str or 'unknown'}")
+    if not completed:
+        rejection_reasons.append("not_completed")
+    if not has_media_output:
+        rejection_reasons.append("no_media_output")
+
+    succeeded = (status_str == "success") and completed and (error_message is None) and has_media_output
+    vae_executed = succeeded and vae_in_graph and (len(rejection_reasons) == 0)
+    return {
+        "verified": vae_executed,
+        "status_str": status_str or "unknown",
+        "completed": completed,
+        "has_media_output": has_media_output,
+        "vae_in_workflow_graph": vae_in_graph,
+        "vae_node_executed": vae_executed,
+        "expected_vae_node": expected_vae_node,
+        "prompt_id": prompt_id or None,
+        "workflow_sha256": workflow_sha256,
+        "output_sha256": actual_output_sha256,
+        "runtime_verified_eligible": bool(vae_executed and output_verified and bool(prompt_id)),
+        "rejection_reasons": rejection_reasons,
+        "error_message": error_message,
     }
 
 
@@ -584,6 +910,7 @@ def _render_scene_via_comfyui(
     comfyui_shot_renderer: Callable[..., Path | str] | None = None,
     timeout_seconds: float = 60.0,
     wan21_num_frames: int = 1,
+    cancel_check: Callable[[], bool] | None = None,
 ) -> Path:
     """Attempt to render one scene plate via local ComfyUI (:8188); raises on any failure for clean fallback."""
     if comfyui_shot_renderer is not None:
@@ -649,56 +976,20 @@ def _render_scene_via_comfyui(
         allowlist = {"CheckpointLoaderSimple", "CLIPTextEncode", "EmptyLatentImage", "KSampler", "VAEDecode", "SaveImage"}
     else:
         # Split-weight Wan 2.1 (UNETLoader + CLIPLoader(type="wan") + VAELoader)
-        aspect_landscape = width >= height
-        gen_w, gen_h = (480, 320) if aspect_landscape else (320, 480)
         num_frames = max(1, int(wan21_num_frames))
-        use_tiled_vae = num_frames > 1
-        vae_node: dict[str, Any] = (
-            {
-                "class_type": "VAEDecodeTiled",
-                "inputs": {
-                    "samples": ["8", 0],
-                    "vae": ["4", 0],
-                    "tile_size": 256,
-                    "overlap": 64,
-                    "temporal_size": 8,
-                    "temporal_overlap": 4,
-                },
-            }
-            if use_tiled_vae
-            else {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["4", 0]}}
+        workflow, allowlist = build_wan21_workflow(
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            width=width,
+            height=height,
+            num_frames=num_frames,
+            diffusion_model=diffusion_models[0],
+            text_encoder=text_encoders[0],
+            vae=vaes[0],
         )
-        workflow = {
-            "1": {"class_type": "UNETLoader", "inputs": {"unet_name": diffusion_models[0], "weight_dtype": "default"}},
-            "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
-            "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": text_encoders[0], "type": "wan"}},
-            "4": {"class_type": "VAELoader", "inputs": {"vae_name": vaes[0]}},
-            "5": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt[:400], "clip": ["3", 0]}},
-            "6": {"class_type": "CLIPTextEncode", "inputs": {"text": negative_prompt[:300], "clip": ["3", 0]}},
-            "7": {"class_type": "EmptyHunyuanLatentVideo", "inputs": {"width": gen_w, "height": gen_h, "length": num_frames, "batch_size": 1}},
-            "8": {
-                "class_type": "KSampler",
-                "inputs": {
-                    "seed": abs(hash(prompt)) % (2**31 - 1),
-                    "steps": 8,
-                    "cfg": 5.0,
-                    "sampler_name": "uni_pc",
-                    "scheduler": "simple",
-                    "denoise": 1.0,
-                    "model": ["2", 0],
-                    "positive": ["5", 0],
-                    "negative": ["6", 0],
-                    "latent_image": ["7", 0],
-                },
-            },
-            "9": vae_node,
-            "10": {"class_type": "SaveImage", "inputs": {"filename_prefix": "muse_wan21_shot", "images": ["9", 0]}},
-        }
-        allowlist = {
-            "UNETLoader", "ModelSamplingSD3", "CLIPLoader", "VAELoader",
-            "CLIPTextEncode", "EmptyHunyuanLatentVideo", "KSampler",
-            "VAEDecode", "VAEDecodeTiled", "SaveImage",
-        }
+        wf_check = validate_wan21_workflow(workflow, target_frames=num_frames, allowed_nodes=allowlist)
+        if not wf_check["valid"]:
+            raise RuntimeError(f"Wan 2.1 workflow validation failed: {wf_check['errors']}")
         timeout_seconds = max(float(timeout_seconds), 120.0 if num_frames == 1 else 360.0)
     client = ComfyUIClient(endpoint=endpoint, timeout_seconds=min(15.0, timeout_seconds))
     queued = client.submit_workflow(workflow, node_allowlist=allowlist, approved=True)
@@ -706,9 +997,32 @@ def _render_scene_via_comfyui(
     deadline = time.monotonic() + timeout_seconds
     image_meta: dict[str, Any] | None = None
     while time.monotonic() < deadline:
+        if cancel_check is not None and cancel_check():
+            try:
+                opener_int = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                req_int = urllib.request.Request(f"{endpoint.rstrip('/')}/interrupt", data=b"{}", method="POST")
+                opener_int.open(req_int, timeout=2)
+            except Exception as exc:
+                from muse.error_journal import record_suppressed_error
+
+                record_suppressed_error(
+                    "one_click_video._render_scene_via_comfyui.interrupt",
+                    exc,
+                    context={"prompt_id": prompt_id},
+                )
+            raise InterruptedError(f"ComfyUI prompt {prompt_id} cancelled by caller")
         hist = client.history(prompt_id)
         entry = hist.get(prompt_id) if isinstance(hist, dict) else None
         if isinstance(entry, dict):
+            status_obj = entry.get("status") if isinstance(entry.get("status"), dict) else {}
+            if str(status_obj.get("status_str") or "").lower() == "error":
+                err_msg = "ComfyUI execution_error"
+                for msg in (status_obj.get("messages") or []):
+                    if isinstance(msg, (list, tuple)) and len(msg) >= 2 and msg[0] == "execution_error":
+                        detail = msg[1] if isinstance(msg[1], dict) else {"raw": str(msg[1])}
+                        err_msg = str(detail.get("exception_message") or detail.get("message") or detail)
+                        break
+                raise RuntimeError(f"ComfyUI prompt {prompt_id} failed: {err_msg}")
             outputs = entry.get("outputs")
             if isinstance(outputs, dict):
                 for node_out in outputs.values():
@@ -730,6 +1044,8 @@ def _render_scene_via_comfyui(
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open(f"{endpoint.rstrip('/')}/view?{query}", timeout=15) as resp:
         raw_bytes = resp.read(25 * 1024 * 1024)
+    if not raw_bytes:
+        raise RuntimeError(f"ComfyUI prompt {prompt_id} returned empty image payload")
     output_png.parent.mkdir(parents=True, exist_ok=True)
     raw_tmp = output_png.with_suffix(".raw.png")
     raw_tmp.write_bytes(raw_bytes)
@@ -1633,10 +1949,24 @@ def build_one_click_video_handlers(
         )
         payload = {**raw_payload, **nested}
         topic = str(payload.get("topic") or payload.get("goal") or "").strip()
+        template_id = str(payload.get("template_id") or "").strip().lower() or None
         platform = str(payload.get("platform", "douyin")).strip().lower()
         language = str(payload.get("language", "zh-HK")).strip()
-        profile = PLATFORM_PROFILES.get(platform, PLATFORM_PROFILES["douyin"])
-        scenes = payload.get("scenes") or build_default_scenes(topic, platform=platform, language=language)
+        template_spec = None
+        if template_id:
+            from muse.video_production_templates import get_video_production_template
+            template_spec = get_video_production_template(template_id)
+            if not payload.get("platform"):
+                platform = str(template_spec.get("platform_default") or platform)
+        profile = dict(PLATFORM_PROFILES.get(platform, PLATFORM_PROFILES["douyin"]))
+        if template_spec is not None:
+            profile["width"] = int(template_spec["width"])
+            profile["height"] = int(template_spec["height"])
+            profile["fps"] = int(template_spec["fps"])
+            profile["aspect_ratio"] = str(template_spec["aspect_ratio"])
+        scenes = payload.get("scenes") or build_default_scenes(
+            topic, platform=platform, language=language, template_id=template_id
+        )
 
         storyboard_raw = {
             "schema_version": 1,
@@ -1659,6 +1989,8 @@ def build_one_click_video_handlers(
         validated = validate_storyboard(storyboard_raw)
         state = {
             "topic": topic,
+            "template_id": template_id,
+            "template_spec": template_spec,
             "platform": platform,
             "profile": profile,
             "language": language,
@@ -1939,6 +2271,41 @@ def build_one_click_video_handlers(
         if mux_proc.returncode != 0 or not final_mp4.is_file() or final_mp4.stat().st_size == 0:
             raise RuntimeError(f"final MP4 mux failed: {mux_proc.stderr[-800:]}")
 
+        from muse.video_production_templates import (
+            classify_shot_provenance,
+            evaluate_shot_consistency,
+            summarize_video_provenance,
+        )
+        shot_provenance_records: list[dict[str, Any]] = []
+        consistency_inputs: list[dict[str, Any]] = []
+        for idx, (sc, src_info) in enumerate(zip(scenes, scene_sources), start=1):
+            plate_p = render_dir / f"plate_{idx:02d}.png"
+            clip_p = render_dir / f"scene_{idx:02d}.mp4"
+            prov = classify_shot_provenance(
+                scene_id=sc["id"],
+                actual_source=str(src_info.get("actual_source") or "unknown"),
+                requested_source=str(src_info.get("requested_source") or shot_source),
+                prompt=str(sc.get("visual_prompt") or sc.get("title") or ""),
+                source_asset_path=plate_p if plate_p.is_file() else None,
+                shot_clip_path=clip_p if clip_p.is_file() else None,
+                task_id=str(ctx.get("task_id") or "") or None,
+                video_version=0,
+                audio_version=0,
+                qa_gate_status="pending",
+                fallback_reason=src_info.get("fallback_reason"),
+            )
+            src_info["provenance_category"] = prov["provenance_category"]
+            src_info["generator_name"] = prov["generator_name"]
+            shot_provenance_records.append(prov)
+            consistency_inputs.append({
+                "scene_id": sc["id"],
+                "image_path": str(plate_p) if plate_p.is_file() else None,
+                "prompt": str(sc.get("visual_prompt") or sc.get("title") or ""),
+                "consistency_anchors": sc.get("consistency_anchors") or {},
+            })
+        provenance_summary = summarize_video_provenance(shot_provenance_records)
+        shot_consistency = evaluate_shot_consistency(consistency_inputs)
+
         state = {
             "final_mp4": str(final_mp4),
             "final_mp4_bytes": final_mp4.stat().st_size,
@@ -1949,6 +2316,8 @@ def build_one_click_video_handlers(
             "fps": fps,
             "shot_source_requested": shot_source,
             "scene_sources": scene_sources,
+            "provenance_summary": provenance_summary,
+            "shot_consistency": shot_consistency,
             "audio_mix_mode": bgm_ducking_mode,
         }
         path = _write_state(run_dir(ctx), "compose_video", state)
@@ -2221,6 +2590,7 @@ def run_one_click_video_via_commander(
     topic: str,
     platform: str = "douyin",
     language: str = "zh-HK",
+    template_id: str | None = None,
     scenes: Sequence[dict[str, Any]] | None = None,
     commander_root: str | Path | None = None,
     products_dir: str | Path | None = None,
@@ -2259,6 +2629,7 @@ def run_one_click_video_via_commander(
                 "topic": topic,
                 "platform": platform,
                 "language": language,
+                **({"template_id": template_id} if template_id else {}),
                 **({"scenes": [dict(s) for s in scenes]} if scenes is not None else {}),
             },
         },
@@ -2781,12 +3152,15 @@ def rework_single_shot_via_commander(
 
     # Verify original untouched clips & original final.mp4 exist and capture pre-rework SHA-256s
     orig_final_sha = _sha256_file(orig_final)
+    orig_target_clip_sha: str | None = None
     untouched_clips: dict[str, tuple[Path, str]] = {}
     for idx, sc in enumerate(scenes, start=1):
         clip = render_dir / f"scene_{idx:02d}.mp4"
         if not clip.is_file():
             raise FileNotFoundError(f"missing original scene clip: {clip}")
-        if idx != target_idx:
+        if idx == target_idx:
+            orig_target_clip_sha = _sha256_file(clip)
+        else:
             untouched_clips[str(sc["id"])] = (clip, _sha256_file(clip))
 
     history_path = run_dir / "single_shot_rework_history.json"
@@ -2907,6 +3281,16 @@ def rework_single_shot_via_commander(
                 raise RuntimeError(f"untouched scene clip {sid} was unexpectedly modified")
             untouched_hashes[sid] = actual_sha
 
+        vstreams = [s for s in (probe_data.get("streams") or []) if s.get("codec_type") == "video"]
+        v0 = vstreams[0] if vstreams else {}
+        ffprobe_summary = {
+            "width": v0.get("width"),
+            "height": v0.get("height"),
+            "codec_name": v0.get("codec_name"),
+            "duration_seconds": float((probe_data.get("format") or {}).get("duration") or 0.0),
+            "stream_count": len(probe_data.get("streams") or []),
+        }
+        new_clip_sha = _sha256_file(new_clip)
         record = {
             "version": version,
             "plan_id": plan_id,
@@ -2914,17 +3298,24 @@ def rework_single_shot_via_commander(
             "revision_reason": revision_reason.strip(),
             "revision_prompt": prompt_used,
             "shot_source_used": used_source,
+            "wan21_num_frames": int(wan21_num_frames),
+            "approved_by": approved_by,
+            "approval_status": "approved",
             "regenerated_scenes": [scene_id],
+            "original_scene_sha256": orig_target_clip_sha,
+            "new_scene_sha256": new_clip_sha,
+            "untouched_scenes_preserved": True,
             "untouched_scene_sha256": untouched_hashes,
             "regenerated_plate_sha256": _sha256_file(new_plate),
-            "regenerated_clip_sha256": _sha256_file(new_clip),
+            "regenerated_clip_sha256": new_clip_sha,
             "original_final_mp4": str(orig_final),
             "original_final_sha256": orig_final_sha,
             "new_final_mp4": str(new_final),
             "new_final_sha256": _sha256_file(new_final),
+            "ffprobe_summary": ffprobe_summary,
             "full_decode_rc": dec.returncode,
-            "duration_seconds": float((probe_data.get("format") or {}).get("duration") or 0.0),
-            "stream_count": len(probe_data.get("streams") or []),
+            "duration_seconds": ffprobe_summary["duration_seconds"],
+            "stream_count": ffprobe_summary["stream_count"],
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         rec_path = rework_dir / "rework_record.json"
@@ -2969,6 +3360,9 @@ def rework_single_shot_via_commander(
             "ok": False,
             "plan_id": plan_id,
             "rework_plan_id": rework_plan_id,
+            "commander_task_id": tid,
+            "approval_status": "approved",
+            "execution_status": final_status,
             "scene_id": scene_id,
             "version": version,
             "status": final_status,
@@ -2977,12 +3371,329 @@ def rework_single_shot_via_commander(
         }
 
     latest_rec = json.loads((rework_dir / "rework_record.json").read_text(encoding="utf-8"))
+    latest_rec["commander_task_id"] = tid
+    latest_rec["execution_status"] = final_status
+    (rework_dir / "rework_record.json").write_text(
+        json.dumps(latest_rec, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    if history_path.is_file():
+        persisted_hist = json.loads(history_path.read_text(encoding="utf-8"))
+        if isinstance(persisted_hist, list) and persisted_hist:
+            persisted_hist[-1]["commander_task_id"] = tid
+            persisted_hist[-1]["execution_status"] = final_status
+            history_path.write_text(json.dumps(persisted_hist, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
         "ok": True,
         "plan_id": plan_id,
         "rework_plan_id": rework_plan_id,
+        "commander_task_id": tid,
+        "approval_status": "approved",
+        "execution_status": final_status,
         "record": latest_rec,
         "receipts": receipts,
+    }
+
+
+def evaluate_wan21_generation_tier(
+    vram_free_bytes: int | None,
+    *,
+    target_frames: int = 1,
+    width: int = 480,
+    height: int = 320,
+    steps: int = 8,
+    comfyui_online: bool = True,
+) -> dict[str, Any]:
+    """Evaluate Wan 2.1 generation tier (S0..S4) against observed free VRAM without inventing hardware metrics."""
+    raw_frames = int(target_frames)
+    vram_free_gib = (
+        round(vram_free_bytes / (1024**3), 2)
+        if isinstance(vram_free_bytes, int) and vram_free_bytes >= 0
+        else None
+    )
+    if raw_frames <= 0:
+        return {
+            "tier": "S4",
+            "label": "安全降级",
+            "target_frames": 0,
+            "width": int(width),
+            "height": int(height),
+            "steps": 0,
+            "vae_node": "PIL/FFmpeg fallback",
+            "tiled_vae_params": None,
+            "estimated_vram_gib": 0.0,
+            "observed_vram_free_gib": vram_free_gib,
+            "hardware_verified_on_host": True,
+            "verification_status": "HARDWARE_VERIFIED",
+            "admitted": True,
+            "reason": "safe CPU/PIL fallback when GPU or ComfyUI is unavailable",
+        }
+
+    frames = max(1, raw_frames)
+    if frames == 1:
+        tier, label, est_gib, verified = "S0", "单帧基线", 8.5, True
+    elif frames <= 5:
+        tier, label, est_gib, verified = "S1", "短动态镜头", 9.5, False
+    elif frames <= 9:
+        tier, label, est_gib, verified = "S2", "标准动态镜头", 10.5, False
+    elif frames <= 17:
+        tier, label, est_gib, verified = "S3", "扩展动态镜头", 11.5, False
+    else:
+        tier, label, est_gib, verified = "S4", "安全降级", 13.5, False
+
+    use_tiled = frames > 1
+    admitted = True if vram_free_gib is None else (vram_free_gib >= est_gib)
+    if verified:
+        verification_status = "HARDWARE_VERIFIED" if comfyui_online else "UNAVAILABLE"
+    elif not comfyui_online:
+        verification_status = "HARDWARE_BLOCKED" if tier == "S2" else "UNAVAILABLE"
+    elif not admitted:
+        verification_status = "UNAVAILABLE"
+    else:
+        verification_status = "RECOMMENDED_RUNNABLE"
+
+    return {
+        "tier": tier,
+        "label": label,
+        "target_frames": frames,
+        "width": int(width),
+        "height": int(height),
+        "steps": int(steps),
+        "vae_node": "VAEDecodeTiled" if use_tiled else "VAEDecode",
+        "tiled_vae_params": (
+            {"tile_size": 256, "overlap": 64, "temporal_size": 8, "temporal_overlap": 4}
+            if use_tiled
+            else None
+        ),
+        "estimated_vram_gib": est_gib,
+        "observed_vram_free_gib": vram_free_gib,
+        "hardware_verified_on_host": verified,
+        "verification_status": verification_status,
+        "admitted": admitted,
+        "reason": None if admitted else f"observed free VRAM ({vram_free_gib} GiB) below {tier} floor ({est_gib} GiB)",
+    }
+
+
+def _bytes_to_gib(value: int | None) -> float | None:
+    if isinstance(value, int) and value >= 0:
+        return round(value / (1024**3), 2)
+    return None
+
+
+def read_video_generation_telemetry(
+    workspace_root: str | Path,
+    *,
+    comfyui_endpoint: str = "http://127.0.0.1:8188",
+    limit: int = 20,
+) -> dict[str, Any]:
+    """Read-only, path-redacted telemetry combining live ComfyUI GPU/VRAM probe with persisted video runs."""
+    ws = Path(workspace_root).resolve()
+    probe = probe_comfyui_shot_source(comfyui_endpoint, timeout_seconds=1.5)
+    comfyui_online = bool(probe.get("online"))
+
+    gpu_model = probe.get("gpu_device")
+    vram_total = probe.get("vram_total_bytes")
+    vram_free = probe.get("vram_free_bytes")
+    vram_used = probe.get("vram_used_bytes")
+    vram_source = "comfyui" if comfyui_online and vram_free is not None else "unavailable"
+
+    if vram_free is None or gpu_model is None:
+        try:
+            from muse.resource_governor import probe_host_resources
+
+            host = probe_host_resources()
+            if gpu_model is None and host.gpu_adapter_name:
+                gpu_model = host.gpu_adapter_name
+            if vram_total is None and host.gpu_total_memory_bytes is not None:
+                vram_total = host.gpu_total_memory_bytes
+            if vram_free is None and host.gpu_available_memory_bytes is not None:
+                vram_free = host.gpu_available_memory_bytes
+                vram_source = str(host.gpu_memory_source or "dxgi")
+            if vram_used is None and isinstance(vram_total, int) and isinstance(vram_free, int):
+                vram_used = max(0, vram_total - vram_free)
+        except Exception as exc:
+            from muse.error_journal import record_suppressed_error
+
+            record_suppressed_error(
+                "one_click_video.read_video_generation_telemetry.gpu_probe",
+                exc,
+                context={"endpoint": comfyui_endpoint},
+            )
+
+    tier_matrix = {
+        t: evaluate_wan21_generation_tier(vram_free, target_frames=f, comfyui_online=comfyui_online)
+        for t, f in (("S0", 1), ("S1", 5), ("S2", 9), ("S3", 17), ("S4", 0))
+    }
+
+    recommended_tier = "S4"
+    if comfyui_online and probe.get("ready_for_diffusion"):
+        for candidate in ("S2", "S1", "S0"):
+            if tier_matrix[candidate]["admitted"]:
+                recommended_tier = candidate
+                break
+    current_tier = "S0" if (comfyui_online and probe.get("ready_for_diffusion")) else "S4"
+    gpu_summary = {
+        "gpu_model": gpu_model,
+        "vram_total_bytes": vram_total,
+        "vram_total_gib": _bytes_to_gib(vram_total),
+        "vram_used_bytes": vram_used,
+        "vram_used_gib": _bytes_to_gib(vram_used),
+        "vram_free_bytes": vram_free,
+        "vram_free_gib": _bytes_to_gib(vram_free),
+        "vram_source": vram_source,
+        "current_tier": current_tier,
+        "recommended_tier": recommended_tier,
+        "recommended_tier_hardware_verified": bool(tier_matrix[recommended_tier]["hardware_verified_on_host"]),
+    }
+
+    runs_root = ws / "data" / "one_click_video"
+    runs: list[dict[str, Any]] = []
+    if runs_root.is_dir():
+        plan_dirs = sorted(
+            (p for p in runs_root.iterdir() if p.is_dir()),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )[: max(1, min(50, int(limit)))]
+        for pdir in plan_dirs:
+            plan_path = pdir / "plan_script.json"
+            compose_path = pdir / "compose_video.json"
+            qa_path = pdir / "quality_gate.json"
+            rework_path = pdir / "single_shot_rework_history.json"
+            plan_data = json.loads(plan_path.read_text(encoding="utf-8")) if plan_path.is_file() else {}
+            compose = json.loads(compose_path.read_text(encoding="utf-8")) if compose_path.is_file() else {}
+            qa = json.loads(qa_path.read_text(encoding="utf-8")) if qa_path.is_file() else {}
+            reworks_raw = json.loads(rework_path.read_text(encoding="utf-8")) if rework_path.is_file() else []
+
+            scene_sources = compose.get("scene_sources") or []
+            src_by_id = {
+                str(item.get("scene_id")): item
+                for item in scene_sources
+                if isinstance(item, dict) and item.get("scene_id")
+            }
+            width = compose.get("width")
+            height = compose.get("height")
+            fps = compose.get("fps")
+            resolution = f"{width}x{height}" if width and height else None
+
+            shots: list[dict[str, Any]] = []
+            for idx, sc in enumerate(plan_data.get("scenes") or [], start=1):
+                if not isinstance(sc, dict):
+                    continue
+                sid = str(sc.get("id") or f"scene_{idx:02d}")
+                sinfo = src_by_id.get(sid) or {}
+                clip_p = pdir / "render" / f"scene_{idx:02d}.mp4"
+                clip_exists = clip_p.is_file()
+                shots.append({
+                    "scene_id": sid,
+                    "scene_name": str(sc.get("title") or sid),
+                    "shot_source": sinfo.get("actual_source") or compose.get("shot_source_requested") or "unknown",
+                    "provenance_category": sinfo.get("provenance_category") or "UNKNOWN_SOURCE",
+                    "generator_name": sinfo.get("generator_name"),
+                    "prompt": str(sc.get("visual_prompt") or sc.get("title") or ""),
+                    "actual_frames": sinfo.get("actual_frames") or sinfo.get("wan21_num_frames") or 1,
+                    "resolution": resolution,
+                    "generation_time_seconds": sinfo.get("generation_time_seconds"),
+                    "vram_peak_gib": sinfo.get("vram_peak_gib"),
+                    "qa_passed": qa.get("passed"),
+                    "clip_sha256": _sha256_file(clip_p) if clip_exists else None,
+                    "preview_url": (
+                        f"/api/v1/commander/video-media?plan_id={pdir.name}&scene_id={sid}"
+                        if clip_exists
+                        else None
+                    ),
+                })
+
+            reworks = []
+            for r in (reworks_raw if isinstance(reworks_raw, list) else []):
+                if not isinstance(r, dict):
+                    continue
+                ver = r.get("version")
+                untouched_map = r.get("untouched_scene_sha256")
+                reworks.append({
+                    "version": ver,
+                    "scene_id": r.get("scene_id"),
+                    "revision_reason": r.get("revision_reason"),
+                    "revision_prompt": r.get("revision_prompt"),
+                    "shot_source_used": r.get("shot_source_used"),
+                    "wan21_num_frames": r.get("wan21_num_frames", 1),
+                    "commander_task_id": r.get("commander_task_id"),
+                    "approval_status": r.get("approval_status", "approved"),
+                    "approved_by": r.get("approved_by"),
+                    "original_scene_sha256": r.get("original_scene_sha256"),
+                    "new_scene_sha256": r.get("new_scene_sha256") or r.get("regenerated_clip_sha256"),
+                    "untouched_scenes_preserved": r.get("untouched_scenes_preserved", True),
+                    "untouched_scene_count": len(untouched_map) if isinstance(untouched_map, dict) else 0,
+                    "original_final_sha256": r.get("original_final_sha256"),
+                    "new_final_sha256": r.get("new_final_sha256"),
+                    "ffprobe_summary": r.get("ffprobe_summary") or {
+                        "duration_seconds": r.get("duration_seconds"),
+                        "stream_count": r.get("stream_count"),
+                    },
+                    "full_decode_rc": r.get("full_decode_rc"),
+                    "created_at": r.get("created_at"),
+                    "preview_url": f"/api/v1/commander/video-media?plan_id={pdir.name}&version={ver}" if ver else None,
+                    "download_url": (
+                        f"/api/v1/commander/video-media?plan_id={pdir.name}&version={ver}&download=1" if ver else None
+                    ),
+                })
+
+            orig_exists = (pdir / "final.mp4").is_file()
+            pkg_path = pdir / "product_package.zip"
+            pkg_exists = pkg_path.is_file()
+            pkg_sha = _sha256_file(pkg_path) if pkg_exists else None
+            from muse.video_production_templates import compute_video_delivery_status
+
+            qa_review_summary = compute_video_delivery_status(pdir)
+            pkg_download_allowed = pkg_exists and qa_review_summary["overall_status"] not in {
+                "QA_FAILED",
+                "HUMAN_REVIEW_REJECTED",
+            }
+            runs.append({
+                "video_id": pdir.name,
+                "plan_id": pdir.name,
+                "topic": plan_data.get("topic"),
+                "platform": plan_data.get("platform"),
+                "created_at": plan_data.get("created_at") or datetime.fromtimestamp(
+                    pdir.stat().st_mtime, tz=timezone.utc
+                ).isoformat(),
+                "version_count": 1 + len(reworks),
+                "duration_seconds": compose.get("duration_seconds") or qa.get("duration_seconds"),
+                "scene_count": compose.get("scene_count") or len(shots),
+                "width": width,
+                "height": height,
+                "fps": fps,
+                "shot_source_requested": compose.get("shot_source_requested"),
+                "template_id": plan_data.get("template_id"),
+                "provenance_summary": compose.get("provenance_summary"),
+                "shot_consistency": compose.get("shot_consistency"),
+                "scene_sources": scene_sources,
+                "shots": shots,
+                "final_mp4_sha256": compose.get("final_mp4_sha256"),
+                "product_package_ready": pkg_download_allowed,
+                "product_package_sha256": pkg_sha if pkg_download_allowed else None,
+                "package_download_url": (
+                    f"/api/v1/commander/video-media?plan_id={pdir.name}&artifact=package&download=1"
+                    if pkg_download_allowed
+                    else None
+                ),
+                "qa_passed": qa_review_summary["qa_status"] == "QA_PASSED",
+                "qa_warnings": qa.get("warnings") or [],
+                "qa_review_summary": qa_review_summary,
+                "preview_url": f"/api/v1/commander/video-media?plan_id={pdir.name}&version=0" if orig_exists else None,
+                "download_url": (
+                    f"/api/v1/commander/video-media?plan_id={pdir.name}&version=0&download=1" if orig_exists else None
+                ),
+                "rework_versions": reworks,
+            })
+
+    from muse.video_production_templates import list_video_production_templates
+
+    return {
+        "probed_at": probe.get("probed_at") or datetime.now(timezone.utc).isoformat(),
+        "comfyui": probe,
+        "gpu": gpu_summary,
+        "wan21_tiers": tier_matrix,
+        "available_templates": list_video_production_templates(),
+        "video_runs": runs,
     }
 
 

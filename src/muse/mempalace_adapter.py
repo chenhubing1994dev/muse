@@ -345,3 +345,21 @@ def load_mempalace_adapter(
         environment=child_environment,
     )
 
+
+def verify_or_backup_palace_offline(
+    palace_path: str | Path,
+    backup_path: str | Path,
+    *,
+    quiesced: bool = False,
+    verify_only: bool = False,
+) -> dict[str, Any]:
+    """Offline lifecycle helper delegating to :mod:`muse.mempalace_lifecycle`.
+
+    Never starts a MemPalace process; requires explicit ``quiesced=True`` before writing a backup.
+    """
+    from muse.mempalace_lifecycle import backup_palace, verify_backup
+
+    if verify_only:
+        return verify_backup(backup_path)
+    return backup_palace(palace_path, backup_path, quiesced=quiesced)
+

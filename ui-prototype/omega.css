@@ -27,3 +27,19 @@ pre { white-space:pre-wrap; word-break:break-word; background:#070a18; border:1p
 .star-map .label { fill:var(--ink); font-size:11px; } .star-map .ring { fill:none; stroke:#1a2147; }
 .dag { display:flex; flex-wrap:wrap; gap:6px; } .dag span { font-size:12px; padding:4px 8px; border-radius:8px; border:1px solid var(--line); }
 .dag .done, .dag .submitted { border-color:var(--ok); } .dag .blocked, .dag .blocked_gpu { border-color:var(--bad); }
+.vf-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:10px 0 14px; }
+.vf-stat { background:#070a18; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+.vf-stat small { display:block; color:var(--muted); font-size:11px; margin-bottom:4px; }
+.vf-stat b { display:block; font-size:13px; word-break:break-word; }
+.vf-notice { background:#111938; border:1px solid #3a4aa0; border-radius:10px; padding:10px 12px; font-size:13px; margin:10px 0; }
+.vf-empty { background:#070a18; border:1px dashed var(--line); border-radius:10px; padding:16px; color:var(--muted); text-align:center; margin:10px 0; }
+.vf-compare { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; margin-top:12px; }
+.vf-video-box { background:#070a18; border:1px solid var(--line); border-radius:10px; padding:10px; }
+.vf-video-box video { width:100%; max-height:240px; border-radius:8px; background:#000; margin:6px 0; }
+.vf-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:6px; }
+.vf-link-btn { display:inline-block; color:var(--accent); text-decoration:none; font-size:12px; padding:5px 10px; border:1px solid var(--line); border-radius:8px; }
+.vf-pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); }
+.vf-pill.ok { border-color:var(--ok); color:var(--ok); }
+.vf-pill.warn { border-color:var(--warn); color:var(--warn); }
+.vf-pill.bad { border-color:var(--bad); color:var(--bad); }
+.vf-pill.muted { border-color:var(--line); color:var(--muted); }

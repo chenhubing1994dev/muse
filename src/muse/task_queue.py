@@ -2023,3 +2023,100 @@ class TaskQueue:
         task = self.get(task_id)
         assert task is not None
         return task
+
+    def pause_task(self, task_id: str, *, actor: str, reason: str = "") -> dict[str, Any]:
+        """Pause a queued task by parking it in waiting_approval with an explicit paused marker."""
+        if not isinstance(actor, str) or not actor.strip().startswith(("user:", "human:")):
+            raise PermissionError("pause_task requires a named human identity (user: or human:)")
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._connection.execute(
+                "SELECT status, payload_json FROM tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"task not found: {task_id}")
+            if row["status"] != "queued":
+                raise ValueError(f"only queued tasks can be paused (current status: {row['status']})")
+            payload = json.loads(row["payload_json"])
+            now = self._now()
+            lc = dict(payload.get("_lifecycle") or {})
+            lc.update({"paused": True, "paused_by": actor.strip(), "paused_at": now, "pause_reason": reason[:300]})
+            payload["_lifecycle"] = lc
+            self._connection.execute(
+                "UPDATE tasks SET status = 'waiting_approval', payload_json = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(payload, ensure_ascii=False), now, task_id),
+            )
+            self._record_event(task_id, "task.paused", actor.strip(), {"reason": reason[:300]})
+            self._connection.commit()
+        except Exception:
+            self._connection.rollback()
+            raise
+        task = self.get(task_id)
+        assert task is not None
+        return task
+
+    def resume_task(self, task_id: str, *, actor: str, reason: str = "") -> dict[str, Any]:
+        """Resume a previously paused task back to queued (cannot bypass normal approval gates)."""
+        if not isinstance(actor, str) or not actor.strip().startswith(("user:", "human:")):
+            raise PermissionError("resume_task requires a named human identity (user: or human:)")
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._connection.execute(
+                "SELECT status, payload_json FROM tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"task not found: {task_id}")
+            payload = json.loads(row["payload_json"])
+            lc = dict(payload.get("_lifecycle") or {})
+            if row["status"] != "waiting_approval" or not lc.get("paused"):
+                raise PermissionError("only explicitly paused tasks can be resumed via resume_task; unapproved tasks require approve()")
+            now = self._now()
+            lc.update({"paused": False, "resumed_by": actor.strip(), "resumed_at": now, "resume_reason": reason[:300]})
+            payload["_lifecycle"] = lc
+            self._connection.execute(
+                "UPDATE tasks SET status = 'queued', payload_json = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(payload, ensure_ascii=False), now, task_id),
+            )
+            self._record_event(task_id, "task.resumed", actor.strip(), {"reason": reason[:300]})
+            self._connection.commit()
+        except Exception:
+            self._connection.rollback()
+            raise
+        task = self.get(task_id)
+        assert task is not None
+        return task
+
+    def retry_task(self, task_id: str, *, actor: str, reason: str = "") -> dict[str, Any]:
+        """Re-queue a failed or cancelled task with full audit trail."""
+        if not isinstance(actor, str) or not actor.strip().startswith(("user:", "human:")):
+            raise PermissionError("retry_task requires a named human identity (user: or human:)")
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._connection.execute(
+                "SELECT status, payload_json FROM tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"task not found: {task_id}")
+            if row["status"] not in {"failed", "cancelled"}:
+                raise ValueError(f"only failed or cancelled tasks can be retried (current status: {row['status']})")
+            payload = json.loads(row["payload_json"])
+            now = self._now()
+            lc = dict(payload.get("_lifecycle") or {})
+            lc["retry_count"] = int(lc.get("retry_count", 0)) + 1
+            lc["last_retried_by"] = actor.strip()
+            lc["last_retried_at"] = now
+            lc["retry_reason"] = reason[:300]
+            payload["_lifecycle"] = lc
+            self._connection.execute(
+                "UPDATE tasks SET status = 'queued', lease_owner = NULL, lease_expires_at = NULL, "
+                "payload_json = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(payload, ensure_ascii=False), now, task_id),
+            )
+            self._record_event(task_id, "task.retried", actor.strip(), {"reason": reason[:300], "retry_count": lc["retry_count"]})
+            self._connection.commit()
+        except Exception:
+            self._connection.rollback()
+            raise
+        task = self.get(task_id)
+        assert task is not None
+        return task

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import type { ApiClient, CommanderAdapterRow, CommanderApproval, CommanderStatusResponse } from "./api";
+  import type { ApiClient, CommanderAdapterRow, CommanderApproval, CommanderStatusResponse, VideoGenerationTelemetry } from "./api";
 
   export let client: ApiClient | null = null;
   export let connected = false;
@@ -8,6 +8,20 @@
   let status: CommanderStatusResponse["status"] | null = null;
   let approvals: CommanderApproval[] = [];
   let adapters: CommanderAdapterRow[] = [];
+  let videoTelemetry: VideoGenerationTelemetry | null = null;
+  let superOverview: Awaited<ReturnType<ApiClient["commanderSuperAgentOverview"]>>["overview"] | null = null;
+  let dispatchKind: "research_gap_scan" | "commerce_reconcile" | "improvement_audit" | "publish_draft_prep" = "research_gap_scan";
+  let dispatchObjective = "";
+  let planGoal = "";
+  let plannedSteps: Array<{ step_key: string; title: string; role: string; risk_tier: string; needs_approval: boolean; depends_on: string[] }> = [];
+  let planHighestRisk = "";
+  let lifecycleTaskId = "";
+  let lifecycleAction: "pause" | "resume" | "cancel" | "retry" | "verify_experience" = "pause";
+  let lifecycleReason = "";
+  let reworkPlanId = "";
+  let reworkSceneId = "scene_core";
+  let reworkReason = "";
+  let reworkShotSource: "pil" | "comfyui" | "auto" = "pil";
   let operator = "user:owner";
   let killReason = "";
   let killArmed = false;
@@ -24,10 +38,106 @@
   async function refresh(): Promise<void> {
     if (!client || !connected) return;
     try {
-      const [s, a, d] = await Promise.all([client.commanderStatus(), client.commanderApprovals(), client.commanderAdapters()]);
-      status = s.status; approvals = a.approvals; adapters = d.adapters; error = "";
+      const [s, a, d, vt, so] = await Promise.all([
+        client.commanderStatus(),
+        client.commanderApprovals(),
+        client.commanderAdapters(),
+        client.commanderVideoTelemetry().catch(() => null),
+        client.commanderSuperAgentOverview().catch(() => null),
+      ]);
+      status = s.status;
+      approvals = a.approvals;
+      adapters = d.adapters;
+      if (so?.overview) superOverview = so.overview;
+      if (vt?.telemetry) {
+        videoTelemetry = vt.telemetry;
+        if (!reworkPlanId && vt.telemetry.video_runs?.length > 0) {
+          reworkPlanId = vt.telemetry.video_runs[0].plan_id;
+        }
+      }
+      error = "";
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  async function submitSuperAgentTask(): Promise<void> {
+    if (!client || busy) return;
+    busy = true; message = ""; error = "";
+    try {
+      const res = await client.commanderSuperAgentDispatch({
+        task_kind: dispatchKind,
+        objective: dispatchObjective.trim(),
+        requested_by: operator.trim(),
+      });
+      const d = res.dispatch;
+      message = `SuperAgent 任务已入队 MuseCommander：${d.task_id}（状态：${d.status} · 审批：${d.approval_status}）`;
+      dispatchObjective = "";
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      busy = false;
+      await refresh();
+    }
+  }
+
+  async function runSuperAgentPlan(): Promise<void> {
+    if (!client || busy || !planGoal.trim()) return;
+    busy = true; message = ""; error = "";
+    try {
+      const res = await client.commanderSuperAgentPlan({
+        goal: planGoal.trim(),
+        requested_by: operator.trim(),
+      });
+      plannedSteps = res.plan.steps;
+      planHighestRisk = res.plan.highest_risk_tier;
+      message = `已生成只读执行计划（${res.plan.step_count} 步 · 最高风险 ${res.plan.highest_risk_tier} · 未自动执行）`;
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function runSuperAgentLifecycle(): Promise<void> {
+    if (!client || busy || !lifecycleTaskId.trim()) return;
+    busy = true; message = ""; error = "";
+    try {
+      const res = await client.commanderSuperAgentLifecycle({
+        action: lifecycleAction,
+        task_id: lifecycleTaskId.trim(),
+        actor: operator.trim(),
+        reason: lifecycleReason.trim(),
+      });
+      message = `生命周期操作 ${res.lifecycle.action} 完成：${res.lifecycle.task_id} -> ${res.lifecycle.status}`;
+      lifecycleReason = "";
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      busy = false;
+      await refresh();
+    }
+  }
+
+  async function submitVideoRework(): Promise<void> {
+    if (!client || busy) return;
+    busy = true; message = ""; error = "";
+    try {
+      const res = await client.commanderVideoRework({
+        plan_id: reworkPlanId.trim(),
+        scene_id: reworkSceneId.trim(),
+        revision_reason: reworkReason.trim(),
+        shot_source: reworkShotSource,
+        approved_by: operator.trim(),
+      });
+      message = res.rework.ok
+        ? `单镜头返工已完成：${res.rework.rework_plan_id ?? reworkPlanId}`
+        : `单镜头返工未通过（原片已无损保留）`;
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      busy = false;
+      await refresh();
     }
   }
 
@@ -84,6 +194,18 @@
         <div><small>{k}</small><b>{v}</b></div>
       {/each}
       <div><small>完成凭证链</small><b>{status ? (status.receipts.ok ? `完整 · ${status.receipts.count ?? 0}` : "已被篡改") : "—"}</b></div>
+      <div>
+        <small>待独立签名审查</small>
+        <b>
+          {#if (status?.pending_signed_reviews?.count ?? 0) > 0}
+            <a href={status?.pending_signed_reviews?.review_desk_href ?? "/review-desk.html"}>
+              {status?.pending_signed_reviews?.count} 张待签 →
+            </a>
+          {:else}
+            0
+          {/if}
+        </b>
+      </div>
     </div>
 
     <h3>待人工审批（{approvals.length}）</h3>
@@ -110,6 +232,87 @@
         <div title={row.detail}><small>{row.framework}</small><b>{stateLabel(row.state)}</b></div>
       {/each}
     </div>
+
+    {#if superOverview}
+      <h3>Super Agent 全局总控</h3>
+      <div class="memory-grid">
+        <div><small>Research Wiki</small><b>{superOverview.research_wiki.claims_count} 结论 · {superOverview.research_wiki.knowledge_gaps_count} 缺口 · {superOverview.research_wiki.contested_claims_count} 反证</b></div>
+        <div><small>Autoresearch 进化</small><b>{superOverview.autoresearch.total_experiments} 实验 · {superOverview.autoresearch.promoted_count} 已晋升</b></div>
+        <div><small>PhilosophyStore</small><b>{superOverview.philosophy_store.experiences_count} 经验</b></div>
+        <div><small>商业归因流水</small><b>{superOverview.commerce.attributed_video_count} 视频 · {superOverview.commerce.attributed_leads_count} 线索 · 已到账 {superOverview.commerce.settled_net_minor}</b></div>
+      </div>
+      <div class="commander-rework">
+        <select bind:value={dispatchKind} aria-label="SuperAgent 任务类型">
+          <option value="research_gap_scan">只读 · 扫描知识缺口 (low)</option>
+          <option value="commerce_reconcile">只读 · 核对商业账本 (low)</option>
+          <option value="improvement_audit">中风险 · 改进审计 (需人工审批)</option>
+          <option value="publish_draft_prep">高风险 · 发布草稿准备 (需人工审批)</option>
+        </select>
+        <input bind:value={dispatchObjective} maxlength="300" placeholder="输入 SuperAgent 任务目标（经 MuseCommander 统一调度）" aria-label="SuperAgent 任务目标" />
+        <button type="button" disabled={busy || !dispatchObjective.trim()} on:click={submitSuperAgentTask}>派发受控任务</button>
+      </div>
+      <div class="commander-rework">
+        <input bind:value={planGoal} maxlength="500" placeholder="输入目标生成只读执行计划（规划与执行分离 · L0-L4 风险分级）" aria-label="SuperAgent 规划目标" />
+        <button type="button" disabled={busy || !planGoal.trim()} on:click={runSuperAgentPlan}>生成只读计划</button>
+      </div>
+      {#if plannedSteps.length > 0}
+        <ul class="commander-approvals">
+          {#each plannedSteps as step (step.step_key)}
+            <li>
+              <b>[{step.risk_tier}] {step.title}</b> ({step.role})
+              <small>依赖：{step.depends_on.length ? step.depends_on.join(", ") : "无"} · {step.needs_approval ? "需人工审批" : "允许受控执行"} · 最高风险 {planHighestRisk}</small>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <div class="commander-rework">
+        <input bind:value={lifecycleTaskId} maxlength="64" placeholder="任务编号 task_id" aria-label="生命周期目标任务编号" />
+        <select bind:value={lifecycleAction} aria-label="生命周期操作">
+          <option value="pause">暂停 (pause)</option>
+          <option value="resume">恢复 (resume)</option>
+          <option value="cancel">取消 (cancel)</option>
+          <option value="retry">重试 (retry)</option>
+          <option value="verify_experience">验证并回写经验</option>
+        </select>
+        <input bind:value={lifecycleReason} maxlength="300" placeholder="操作说明（可选）" aria-label="生命周期操作说明" />
+        <button type="button" disabled={busy || !lifecycleTaskId.trim()} on:click={runSuperAgentLifecycle}>执行生命周期控制</button>
+      </div>
+    {/if}
+
+    {#if videoTelemetry}
+      <h3>Wan 2.1 分级遥测与单镜头局部返工</h3>
+      <div class="memory-grid">
+        <div>
+          <small>ComfyUI :8188</small>
+          <b>{videoTelemetry.comfyui.online ? "在线" : `离线 (${videoTelemetry.comfyui.blocker_code ?? "offline"})`}</b>
+        </div>
+        {#if videoTelemetry.gpu}
+          <div>
+            <small>{videoTelemetry.gpu.gpu_model ?? "本机 GPU"}</small>
+            <b>可用 {videoTelemetry.gpu.vram_free_gib ?? "—"} / {videoTelemetry.gpu.vram_total_gib ?? "—"} GiB · 推荐 {videoTelemetry.gpu.recommended_tier ?? "S4"}</b>
+          </div>
+        {/if}
+        {#each Object.values(videoTelemetry.wan21_tiers ?? {}) as tier (tier.tier)}
+          <div>
+            <small>{tier.tier} · {tier.target_frames === 0 ? "fallback" : `${tier.target_frames}f`} ({tier.vae_node})</small>
+            <b>{tier.hardware_verified_on_host ? "已硬件实测" : (tier.admitted ? "推荐可运行" : "显存不足")} · {tier.verification_status ?? "UNAVAILABLE"}</b>
+          </div>
+        {/each}
+      </div>
+      <div class="commander-rework">
+        <input bind:value={reworkPlanId} maxlength="64" placeholder="视频计划编号 (如 vid-...)" aria-label="返工视频计划编号" />
+        <input bind:value={reworkSceneId} maxlength="64" placeholder="镜头编号 (如 scene_core)" aria-label="返工镜头编号" />
+        <select bind:value={reworkShotSource} aria-label="镜头生成源">
+          <option value="pil">PIL 确定性渲染</option>
+          <option value="comfyui">ComfyUI 扩散渲染</option>
+          <option value="auto">自动选择</option>
+        </select>
+        <input bind:value={reworkReason} maxlength="300" placeholder="返工原因（必填，原片 SHA-256 保持不变）" aria-label="单镜头返工原因" />
+        <button type="button" disabled={busy || !reworkPlanId.trim() || !reworkReason.trim()} on:click={submitVideoRework}>
+          提交单镜头返工
+        </button>
+      </div>
+    {/if}
 
     <div class="commander-kill">
       <input bind:value={killReason} maxlength="200" placeholder="紧急停止原因（可选）" aria-label="紧急停止原因" />
@@ -151,6 +354,8 @@
   .commander-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
   .commander-kill { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
   .commander-kill input { flex: 1 1 240px; min-width: 0; }
+  .commander-rework { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
+  .commander-rework input { flex: 1 1 180px; min-width: 0; }
   .danger { background: #b3261e; color: #fff; font-weight: 700; }
   .commander-err { color: #ff8a80; }
   .commander-msg { color: #b9f6ca; }

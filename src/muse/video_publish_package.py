@@ -873,6 +873,30 @@ def build_publish_package_with_optional_generated_contact_sheet(
     }
     return result
 
+
+def build_social_draft_kit_for_publish_package(
+    workspace: str | Path,
+    publish_package_dir: str,
+    *,
+    campaign: str = "muse-manual-draft",
+    platforms: Sequence[str] | None = None,
+    output_dir: str | None = None,
+) -> dict[str, Any]:
+    """Generate an offline, non-publishing multi-platform draft kit (`can_publish=False`) from a verified publish pack."""
+    from muse.social_content_kit import DEFAULT_PLATFORMS as KIT_PLATFORMS, build_social_content_kit
+
+    selected_platforms = tuple(platforms) if platforms is not None else KIT_PLATFORMS
+    kit = build_social_content_kit(
+        Path(workspace).resolve(),
+        publish_package_dir,
+        campaign=campaign,
+        platforms=selected_platforms,
+        output_dir=output_dir,
+    )
+    if kit.get("can_publish") is not False or kit.get("release_state") != "draft_only":
+        raise VideoPublishPackageError("social content kit violated draft_only non-publishing contract")
+    return kit
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build a Muse manual multi-platform video publish package")
     parser.add_argument("source_dir", help="existing production directory containing generation.json")
@@ -881,6 +905,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--platforms", nargs="+", choices=tuple(_PLATFORM_COPY), default=list(DEFAULT_PLATFORMS))
     parser.add_argument("--contact-sheet", help="workspace-relative PNG contact sheet for human visual review")
     parser.add_argument("--generate-contact-sheet", action="store_true", help="generate and verify a local FFmpeg contact sheet automatically")
+    parser.add_argument("--with-social-kit", action="store_true", help="also generate an offline draft-only social content kit")
     args = parser.parse_args(argv)
     try:
         if args.generate_contact_sheet and args.contact_sheet:
@@ -892,6 +917,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             result = build_publish_package(args.workspace, args.source_dir, output_dir=args.output,
                                            platforms=args.platforms, contact_sheet=args.contact_sheet)
+        if args.with_social_kit and isinstance(result.get("output_dir"), str):
+            result["social_content_kit"] = build_social_draft_kit_for_publish_package(
+                args.workspace, result["output_dir"]
+            )
     except (OSError, ValueError, VideoProductError, VideoPublishPackageError) as exc:
         print(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False))
         return 2

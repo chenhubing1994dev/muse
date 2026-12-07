@@ -30,6 +30,16 @@ HANDLER_XUANSHU = "route.xuanshu_write"
 HANDLER_DAEMON = "route.daemon_control"
 HANDLER_RADAR = "route.radar_scan"
 HANDLER_ROLLBACK = "route.evolution_rollback"
+HANDLER_FEEDBACK = "route.structured_feedback"
+HANDLER_ROUTE_PREVIEW = "route.galaxy_route_preview"
+HANDLER_YIJING = "route.yijing_inquiry"
+HANDLER_INITIATIVE_PERFORMANCE = "route.initiative_performance"
+HANDLER_INITIATIVE_FEEDBACK = "route.initiative_feedback"
+HANDLER_PIPELINE_SUBMIT = "route.pipeline_submit"
+HANDLER_VIDEO_PRODUCT_ADMIT = "route.video_product_admit"
+HANDLER_OMEGA_FEEDBACK_UPLOAD = "route.omega_feedback_upload"
+HANDLER_OMEGA_RESEARCH_INVESTIGATE = "route.omega_research_investigate"
+HANDLER_OMEGA_FILM_RETENTION = "route.omega_film_retention"
 
 
 from muse.commander_gate import BypassCommanderError  # single shared exception type (T2 + T6)
@@ -149,6 +159,392 @@ def write_xuanshu_hypotheses_core(workspace_root: str | Path, knowledge_path: st
         return write_hypotheses_to_wiki(store, hypotheses)
 
 
+def record_structured_feedback_core(
+    workspace_root: str | Path,
+    improvement_path: str | Path,
+    *,
+    category: str,
+    tag: str,
+    severity: int,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_FEEDBACK,
+        function="record_structured_feedback_core",
+        workspace_root=workspace_root,
+    )
+    from muse.improvement import ImprovementStore
+    with ImprovementStore(Path(improvement_path)) as store:
+        saved = store.record_feedback(category, tag, severity=severity)
+    return {key: saved[key] for key in ("category", "tag", "severity", "created_at")}
+
+
+def preview_galaxy_route_core(
+    workspace_root: str | Path,
+    *,
+    goal: str,
+    task_db: str | Path | None,
+    agent_db: str | Path | None,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_ROUTE_PREVIEW,
+        function="preview_galaxy_route_core",
+        workspace_root=workspace_root,
+    )
+    from muse.cyber_cosmos import preview_specialist_route
+    return preview_specialist_route(
+        goal,
+        task_db=Path(task_db) if task_db else None,
+        agent_db=Path(agent_db) if agent_db else None,
+    )
+
+
+def run_yijing_inquiry_core(
+    workspace_root: str | Path,
+    payload: dict[str, Any],
+    *,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_YIJING,
+        function="run_yijing_inquiry_core",
+        workspace_root=workspace_root,
+    )
+    from muse.cyber_cosmos import run_yijing_inquiry
+    out = run_yijing_inquiry(payload)
+    # Charter enforcement: symbolic inquiry never becomes factual evidence or auto-approval.
+    if out.get("is_evidence") is not False or out.get("is_prediction") is not False:
+        raise ValueError("yijing inquiry violated symbolic_hypothesis_only epistemic contract")
+    return out
+
+
+def record_initiative_performance_core(
+    workspace_root: str | Path,
+    initiatives_path: str | Path,
+    *,
+    initiative_id: str,
+    payload: dict[str, Any],
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_INITIATIVE_PERFORMANCE,
+        function="record_initiative_performance_core",
+        workspace_root=workspace_root,
+    )
+    from muse.initiative_engine import InitiativeStore
+    with InitiativeStore(Path(initiatives_path)) as initiatives:
+        try:
+            saved = initiatives.record_performance(
+                initiative_id,
+                idempotency_key=payload["idempotency_key"],
+                platform=payload["platform"],
+                source=payload["source"],
+                currency=payload.get("currency", "SGD"),
+                published_at=payload.get("published_at"),
+                source_reference=payload.get("source_reference", ""),
+                notes=payload.get("notes", ""),
+                metrics=payload["metrics"],
+                content_profile=payload.get("content_profile", {}),
+            )
+        except KeyError:
+            return {"ok": False, "http_status": 404, "error": "initiative not found"}
+        except ValueError as exc:
+            return {"ok": False, "http_status": 400, "error": str(exc)}
+    return {"ok": True, "http_status": 201, "snapshot": saved}
+
+
+def record_initiative_feedback_core(
+    workspace_root: str | Path,
+    initiatives_path: str | Path,
+    *,
+    initiative_id: str,
+    payload: dict[str, Any],
+    knowledge_path: str | Path | None = None,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_INITIATIVE_FEEDBACK,
+        function="record_initiative_feedback_core",
+        workspace_root=workspace_root,
+    )
+    import re as _re
+    from muse.initiative_engine import FeedbackIdempotencyConflict, InitiativeStore
+    from muse.research_knowledge import ResearchKnowledgeStore
+
+    idempotency_key = payload.get("idempotency_key")
+    product_version = payload.get("product_version")
+    feedback_kind = payload.get("feedback_kind")
+
+    with InitiativeStore(Path(initiatives_path)) as initiatives:
+        initiative = initiatives.get_by_id(initiative_id)
+        if initiative is None:
+            return {"ok": False, "http_status": 404, "error": "initiative not found"}
+        status_before = initiative["status"]
+        try:
+            saved = initiatives.record_feedback(
+                initiative_id,
+                payload["feedback"],
+                decision=payload["decision"],
+                reviewer=payload.get("reviewer", "creator"),
+                source=payload.get("source", "dashboard"),
+                evolution_cycle_id=payload.get("evolution_cycle_id"),
+                idempotency_key=idempotency_key,
+            )
+        except FeedbackIdempotencyConflict as exc:
+            return {"ok": False, "http_status": 409, "error": str(exc)}
+        except KeyError:
+            return {"ok": False, "http_status": 404, "error": "initiative not found"}
+        except (ValueError, TypeError) as exc:
+            return {"ok": False, "http_status": 400, "error": str(exc)}
+
+        feedback_result: dict[str, Any] = {
+            "id": saved["id"],
+            "decision": saved["decision"],
+            "created_at": saved["created_at"],
+            "evolution_cycle_id": saved["evolution_cycle_id"],
+            "deduplicated": bool(saved.get("deduplicated", False)),
+        }
+        if product_version is not None and knowledge_path is not None:
+            feedback_text = payload["feedback"].strip()
+            feedback_sha256 = hashlib.sha256(feedback_text.encode("utf-8")).hexdigest()
+            source_node_id = next((
+                ref.split(":", 1)[1]
+                for ref in initiative.get("inspiration_refs", [])
+                if isinstance(ref, str) and ref.startswith("inspiration:")
+                and _re.fullmatch(r"[0-9a-f]{32}", ref.split(":", 1)[1])
+            ), None)
+            with ResearchKnowledgeStore(Path(knowledge_path)) as knowledge:
+                node = knowledge.upsert_node(
+                    "decision",
+                    f"产品反馈：{initiative.get('title') or initiative_id}（{payload['decision']}）"[:500],
+                    summary=feedback_text,
+                    external_ref=f"initiative-feedback:{initiative_id}:{saved['id']}",
+                    metadata={
+                        "origin": "creator_product_feedback",
+                        "source_kind": "web_portal_product_feedback",
+                        "initiative_id": initiative_id,
+                        "product_version": product_version,
+                        "initiative_feedback_id": saved["id"],
+                        "idempotency_key": idempotency_key,
+                        "decision": payload["decision"],
+                        "feedback_kind": feedback_kind,
+                        "feedback_sha256": feedback_sha256,
+                        "epistemic_status": "creator_feedback_observation_not_independent_evidence",
+                        "creator_context_is_evidence": False,
+                        "requires_support_and_counter_evidence": True,
+                        "review_state": "not_researched",
+                        "allow_external_research": False,
+                        "reported_experiment_result": feedback_kind == "experiment_result",
+                        "verified_experiment_result": False,
+                        "source_inspiration_node_id": source_node_id or "",
+                        "approval_required_for_status_change": True,
+                    },
+                    provenance=[
+                        f"initiative:{initiative_id}",
+                        f"product:{initiative_id}:{product_version}",
+                        f"initiative_feedback:{saved['id']}",
+                    ],
+                    status="active",
+                )
+                source_claim_linked = False
+                if source_node_id and knowledge.get_node(source_node_id) is not None:
+                    knowledge.add_edge(
+                        source_node_id, node["id"], "relates",
+                        metadata={
+                            "origin": "creator_product_feedback",
+                            "feedback_kind": feedback_kind,
+                            "product_version": product_version,
+                            "evidence_status": "unverified_creator_report",
+                        },
+                    )
+                    source_claim_linked = True
+            initiatives.record_knowledge_link(
+                initiative_id, node["id"], node_type="decision", relationship="related",
+            )
+            current = initiatives.get_by_id(initiative_id)
+            feedback_result.update({
+                "product_version": product_version,
+                "feedback_kind": feedback_kind,
+                "knowledge_node_id": node["id"],
+                "research_wiki_linked": True,
+                "source_claim_linked": source_claim_linked,
+                "initiative_status": current["status"],
+                "status_changed": current["status"] != status_before,
+                "epistemic_status": "creator_feedback_observation_not_independent_evidence",
+                "review_state": "not_researched",
+                "allow_external_research": False,
+            })
+    return {
+        "ok": True,
+        "http_status": 200 if saved.get("deduplicated") else 201,
+        "feedback": feedback_result,
+    }
+
+
+def submit_pipeline_core(
+    workspace_root: str | Path,
+    task_db: str | Path,
+    *,
+    recipe_id: str,
+    title: str | None = None,
+    inspiration_id: str | None = None,
+    blueprint_path: str | None = None,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_PIPELINE_SUBMIT,
+        function="submit_pipeline_core",
+        workspace_root=workspace_root,
+    )
+    from muse.pipeline_control import PipelineController, PipelineError
+
+    controller = PipelineController(workspace_root, task_db=task_db)
+    try:
+        job = controller.submit(
+            recipe_id,
+            title=title,
+            inspiration_id=inspiration_id,
+            blueprint_path=blueprint_path,
+        )
+    except PipelineError as exc:
+        return {"ok": False, "http_status": 409, "error": str(exc)}
+    return {"ok": True, "http_status": 202, "job": job}
+
+
+def admit_video_product_core(
+    workspace_root: str | Path,
+    initiatives_path: str | Path,
+    *,
+    job_id: str,
+    mode: str,
+    initiative_id: str | None = None,
+    evolution_cycle_id: str | None = None,
+    recipe_sha256: str | None = None,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_VIDEO_PRODUCT_ADMIT,
+        function="admit_video_product_core",
+        workspace_root=workspace_root,
+    )
+    from muse.initiative_engine import InitiativeStore
+
+    with InitiativeStore(Path(initiatives_path)) as attempts_store:
+        attempts_store.start_video_attempt(
+            job_id,
+            mode=mode,
+            initiative_id=initiative_id,
+            evolution_cycle_id=evolution_cycle_id,
+            recipe_sha256=recipe_sha256,
+        )
+    return {"ok": True, "http_status": 202, "job_id": job_id, "mode": mode}
+
+
+def omega_feedback_upload_core(
+    workspace_root: str | Path,
+    payload: dict[str, Any],
+    *,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_OMEGA_FEEDBACK_UPLOAD,
+        function="omega_feedback_upload_core",
+        workspace_root=workspace_root,
+    )
+    from muse.feedback_bridge import FeedbackBridge
+    from muse.research_closed_loop import ClaimDossierStore
+
+    data_root = Path(workspace_root).resolve() / "data"
+    with ClaimDossierStore(data_root / "research" / "claims.sqlite3") as claims, \
+            FeedbackBridge(data_root / "research" / "feedback.sqlite3", claims) as bridge:
+        result = bridge.upload(
+            filename=payload.get("filename", ""),
+            content_base64=payload.get("content_base64", ""),
+            declared_sha256=payload.get("declared_sha256", ""),
+        )
+    return {"ok": True, "http_status": 201 if result.get("status") == "accepted" else 200, "result": result}
+
+
+def omega_research_investigate_core(
+    workspace_root: str | Path,
+    payload: dict[str, Any],
+    *,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_OMEGA_RESEARCH_INVESTIGATE,
+        function="omega_research_investigate_core",
+        workspace_root=workspace_root,
+    )
+    from muse.research_closed_loop import ClaimDossierStore, ResearchClosedLoop, Source
+
+    def _sources(key: str, stance: str) -> list[Source]:
+        items = payload.get(key) or []
+        if not isinstance(items, list) or len(items) > 40:
+            raise ValueError(f"{key} must be a list of at most 40 sources")
+        out = []
+        for item in items:
+            if not isinstance(item, dict) or not str(item.get("url", "")).startswith(("https://", "http://")):
+                raise ValueError("each source needs an http(s) url")
+            out.append(Source(
+                url=item["url"],
+                title=str(item.get("title", ""))[:300],
+                text=str(item.get("text", ""))[:20000],
+                publisher=str(item.get("publisher", ""))[:120],
+                stance=stance,
+            ))
+        return out
+
+    support = _sources("support_sources", "supports")
+    counter = _sources("counter_sources", "refutes")
+    claims_db = Path(workspace_root).resolve() / "data" / "research" / "claims.sqlite3"
+    with ClaimDossierStore(claims_db) as claims:
+        loop = ResearchClosedLoop(support_search=lambda q: support, counter_search=lambda q: counter, store=claims)
+        dossier = loop.investigate(
+            str(payload.get("claim_id", "")),
+            str(payload.get("claim", "")),
+            citations=payload.get("citations") or [],
+        )
+    return {"ok": True, "http_status": 201, "dossier": dossier}
+
+
+def omega_film_retention_core(
+    workspace_root: str | Path,
+    payload: dict[str, Any],
+    *,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_OMEGA_FILM_RETENTION,
+        function="omega_film_retention_core",
+        workspace_root=workspace_root,
+    )
+    from muse.cinematic_factory import import_retention_curve, retention_to_agent_track
+    from muse.memory import MemoryStore
+
+    csv_text = payload.get("csv_text")
+    if not isinstance(csv_text, str) or len(csv_text) > 2 * 1024 * 1024:
+        raise ValueError("csv_text must be at most 2 MiB")
+    curve = import_retention_curve(csv_text, duration_seconds=payload.get("duration_seconds"))
+    hook_id = str(payload.get("hook_id", "unknown-hook"))[:80]
+    video_id = str(payload.get("video_id", "video"))[:80]
+    memory_db = Path(workspace_root).resolve() / "data" / "memory" / "muse.sqlite3"
+    with MemoryStore(memory_db) as store:
+        proposals = retention_to_agent_track(curve, hook_id=hook_id, video_id=video_id, memory_store=store)
+    return {"ok": True, "http_status": 201, "curve": curve, "agent_track_candidates": len(proposals)}
+
+
 # ------------------------------------------------------------------------------------ handlers
 def _result(output: dict[str, Any], *, role: str, checks: list[str]) -> dict[str, Any]:
     return {"artifact": json.dumps(output, ensure_ascii=False, sort_keys=True, default=str),
@@ -220,8 +616,110 @@ def build_route_handlers(workspace_root: str | Path) -> dict[str, Any]:
             out = ledger.rollback(int(args["version"]), actor=approver)
         return _result(out, role="operator", checks=["human_approved", "atomic_rollback"])
 
+    def structured_feedback(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = record_structured_feedback_core(
+            ws,
+            args["improvement_path"],
+            category=str(args["category"]),
+            tag=str(args["tag"]),
+            severity=int(args["severity"]),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="researcher", checks=["allowlisted_structured_feedback", "commander_ticket"])
+
+    def galaxy_route_preview(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = preview_galaxy_route_core(
+            ws,
+            goal=str(args["goal"]),
+            task_db=args.get("task_db"),
+            agent_db=args.get("agent_db"),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="researcher", checks=["readonly_route_preview", "commander_ticket"])
+
+    def yijing_inquiry(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = run_yijing_inquiry_core(ws, dict(args["payload"]), commander_ctx=ctx)
+        return _result(out, role="researcher", checks=["symbolic_hypothesis_only", "no_auto_memory_write"])
+
+    def initiative_performance(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = record_initiative_performance_core(
+            ws,
+            args["initiatives_path"],
+            initiative_id=str(args["initiative_id"]),
+            payload=dict(args["payload"]),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="researcher", checks=["initiative_performance_recorded", "commander_ticket"])
+
+    def initiative_feedback(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = record_initiative_feedback_core(
+            ws,
+            args["initiatives_path"],
+            initiative_id=str(args["initiative_id"]),
+            payload=dict(args["payload"]),
+            knowledge_path=args.get("knowledge_path"),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="researcher", checks=["initiative_feedback_recorded", "commander_ticket"])
+
+    def pipeline_submit(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = submit_pipeline_core(
+            ws,
+            args["task_db"],
+            recipe_id=str(args["recipe_id"]),
+            title=args.get("title"),
+            inspiration_id=args.get("inspiration_id"),
+            blueprint_path=args.get("blueprint_path"),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="operator", checks=["pipeline_submit_audited", "commander_ticket"])
+
+    def video_product_admit(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = admit_video_product_core(
+            ws,
+            args["initiatives_path"],
+            job_id=str(args["job_id"]),
+            mode=str(args["mode"]),
+            initiative_id=args.get("initiative_id"),
+            evolution_cycle_id=args.get("evolution_cycle_id"),
+            recipe_sha256=args.get("recipe_sha256"),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="operator", checks=["video_product_admitted", "commander_ticket"])
+
+    def omega_feedback_upload(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = omega_feedback_upload_core(ws, dict(args["payload"]), commander_ctx=ctx)
+        return _result(out, role="researcher", checks=["omega_feedback_uploaded", "commander_ticket"])
+
+    def omega_research_investigate(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = omega_research_investigate_core(ws, dict(args["payload"]), commander_ctx=ctx)
+        return _result(out, role="researcher", checks=["omega_dossier_persisted", "commander_ticket"])
+
+    def omega_film_retention(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = omega_film_retention_core(ws, dict(args["payload"]), commander_ctx=ctx)
+        return _result(out, role="researcher", checks=["omega_retention_persisted", "commander_ticket"])
+
     return {HANDLER_CAPTURE: capture, HANDLER_EVOLVE: evolve, HANDLER_XUANSHU: xuanshu, HANDLER_DAEMON: daemon_control,
             HANDLER_RADAR: radar_scan, HANDLER_ROLLBACK: evolution_rollback,
+            HANDLER_FEEDBACK: structured_feedback, HANDLER_ROUTE_PREVIEW: galaxy_route_preview,
+            HANDLER_YIJING: yijing_inquiry,
+            HANDLER_INITIATIVE_PERFORMANCE: initiative_performance,
+            HANDLER_INITIATIVE_FEEDBACK: initiative_feedback,
+            HANDLER_PIPELINE_SUBMIT: pipeline_submit,
+            HANDLER_VIDEO_PRODUCT_ADMIT: video_product_admit,
+            HANDLER_OMEGA_FEEDBACK_UPLOAD: omega_feedback_upload,
+            HANDLER_OMEGA_RESEARCH_INVESTIGATE: omega_research_investigate,
+            HANDLER_OMEGA_FILM_RETENTION: omega_film_retention,
             "route.external_invoke": external_invoke}
 
 

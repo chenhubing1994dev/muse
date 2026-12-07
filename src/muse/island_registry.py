@@ -9,19 +9,19 @@ from __future__ import annotations
 from pathlib import Path
 
 ISLANDS: dict[str, dict[str, str]] = {
-    "jyutping": {"decision": "wired", "via": "cinematic_factory.align_subtitles (jyutping field validation)"},
-    "mempalace_lifecycle": {"decision": "archived", "reason": "offline backup/restore tool; run manually before MemPalace upgrades"},
+    "jyutping": {"decision": "wired", "via": "cinematic_factory.align_subtitles & one_click_video.enrich_cantonese_narration_segments"},
+    "mempalace_lifecycle": {"decision": "wired", "via": "mempalace_adapter.verify_or_backup_palace_offline"},
     "openrouter": {"decision": "archived", "reason": "cloud provider conflicts with the local/free-only policy (G-provider)"},
-    "usage_observer": {"decision": "archived", "reason": "optional decorator; enable only when a provider needs usage metering"},
+    "usage_observer": {"decision": "wired", "via": "providers.ProviderRegistry (optional usage_ledger metering)"},
     "harness_evolution": {"decision": "archived", "reason": "superseded by evolution_guard signed-patch pipeline (B394)"},
     "lightpanda_adapter": {"decision": "archived", "reason": "optional CDP browser; requires a separately installed Lightpanda binary"},
     "celestial_calendar_provider": {"decision": "archived", "reason": "optional CalendarContext source for xuanshu providers; needs pinned engine"},
     "zhenyi_bazi_provider": {"decision": "archived", "reason": "optional symbolic lens; xuanshu_fusion accepts it as an injected provider"},
     "open_design_recovery": {"decision": "archived", "reason": "manual persistence-only recovery for interrupted Open Design runs"},
     "sandbox_file_manager": {"decision": "archived", "reason": "superseded by security_guards.safe_join/safe_extract_zip for Omega pages"},
-    "social_content_kit": {"decision": "archived", "reason": "publishing step stays manual until the video factory release gate is signed"},
+    "social_content_kit": {"decision": "wired", "via": "video_publish_package.build_social_draft_kit_for_publish_package"},
     "creator_media_plan": {"decision": "archived", "reason": "superseded by cinematic_factory.CinematicFactory.plan"},
-    "prosodic_boundary": {"decision": "archived", "reason": "narration cut snapping requires reviewed phrase data not yet produced"},
+    "prosodic_boundary": {"decision": "wired", "via": "one_click_video.enrich_cantonese_narration_segments"},
 }
 
 

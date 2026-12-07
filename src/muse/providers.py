@@ -154,6 +154,7 @@ class ProviderRegistry:
         self, *, circuit_breaker_threshold: int = 3, circuit_cooldown_seconds: float = 30.0,
         metrics_database: str | Path | None = None,
         allow_paid_cloud: bool = False,
+        usage_ledger: Any | None = None,
     ) -> None:
         if circuit_breaker_threshold < 1 or circuit_cooldown_seconds <= 0:
             raise ValueError("invalid circuit breaker configuration")
@@ -165,6 +166,7 @@ class ProviderRegistry:
         self._circuit_breaker_threshold = circuit_breaker_threshold
         self._circuit_cooldown_seconds = circuit_cooldown_seconds
         self._metrics_store = ProviderMetricsStore(metrics_database) if metrics_database is not None else None
+        self._usage_ledger = usage_ledger
 
     def close(self) -> None:
         if self._metrics_store is not None:
@@ -174,6 +176,10 @@ class ProviderRegistry:
         descriptor = adapter.descriptor
         if not descriptor.supports_chat:
             raise ValueError("adapter does not support chat")
+        if self._usage_ledger is not None:
+            from muse.usage_observer import UsageRecordingAdapter
+            if not isinstance(adapter, UsageRecordingAdapter):
+                adapter = UsageRecordingAdapter(adapter, self._usage_ledger)
         with self._lock:
             if descriptor.provider_id in self._adapters:
                 raise ValueError(f"provider already registered: {descriptor.provider_id}")
