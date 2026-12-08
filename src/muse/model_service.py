@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
+import json
 import os
 import shutil
 import subprocess
@@ -59,6 +61,37 @@ def probe_model_service(base_url: str, expected_model: str = "", *, timeout: flo
             "model_count": len(model_ids), "latency_ms": round((time.monotonic() - started) * 1000, 2)}
 
 
+def _fetch_lmstudio_v0_model_states(base_url: str, *, timeout: float = 1.5) -> dict[str, str]:
+    """Query LM Studio's loopback `/api/v0/models` to distinguish `loaded` vs `not-loaded` models."""
+    if not isinstance(base_url, str) or not _is_loopback_model_url(base_url):
+        return {}
+    parsed = urlsplit(base_url)
+    host = parsed.hostname
+    if not host:
+        return {}
+    port = parsed.port or 80
+    conn = http.client.HTTPConnection(host, port, timeout=max(0.2, min(float(timeout), 5.0)))
+    try:
+        conn.request("GET", "/api/v0/models")
+        resp = conn.getresponse()
+        if resp.status != 200:
+            return {}
+        raw = resp.read(256 * 1024)
+        payload = json.loads(raw.decode("utf-8", errors="replace"))
+    except (OSError, http.client.HTTPException, ValueError):
+        return {}
+    finally:
+        conn.close()
+    items = payload.get("data") if isinstance(payload, dict) else payload
+    if not isinstance(items, list):
+        return {}
+    states: dict[str, str] = {}
+    for item in items:
+        if isinstance(item, dict) and isinstance(item.get("id"), str) and isinstance(item.get("state"), str):
+            states[item["id"]] = item["state"].strip().lower()
+    return states
+
+
 def probe_configured_model_service(workspace: str) -> dict[str, Any]:
     """Load Muse's non-secret model route and probe it without starting/stopping processes."""
     try:
@@ -72,8 +105,15 @@ def probe_configured_model_service(workspace: str) -> dict[str, Any]:
         return {"status": "not_managed", "provider": provider or "unspecified",
                 "model_configured": bool(config.get("model")), "model_available": None,
                 "model_count": 0, "latency_ms": None}
-    result = probe_model_service(config.get("base_url", ""), config.get("model", ""))
+    base_url = config.get("base_url", "")
+    result = probe_model_service(base_url, config.get("model", ""))
     result["provider"] = provider
+    if provider == "lmstudio" and result.get("status") in {"healthy", "model_mismatch"}:
+        v0_states = _fetch_lmstudio_v0_model_states(base_url, timeout=1.5)
+        if v0_states and not any(st == "loaded" for st in v0_states.values()):
+            result["status"] = "no_models"
+            result["model_available"] = False
+            result["model_count"] = 0
     return result
 
 
@@ -135,16 +175,22 @@ def probe_lmstudio_runtime(
             "lms_cli_available": lms_cli is not None,
             "latency_ms": round((time.monotonic() - started) * 1000, 2),
         }
-    model_ids = [
+    raw_ids = [
         str(item.get("id"))[:120]
         for item in models
         if isinstance(item, dict) and isinstance(item.get("id"), str) and item.get("id").strip()
+    ]
+    v0_states = _fetch_lmstudio_v0_model_states(base_url, timeout=timeout) if raw_ids else {}
+    model_ids = [
+        mid for mid in raw_ids
+        if (mid not in v0_states) or (v0_states[mid] == "loaded")
     ]
     status = "models_loaded" if model_ids else "idle_no_models"
     return {
         "online": True,
         "status": status,
         "loaded_model_count": len(model_ids),
+        "installed_model_count": len(raw_ids),
         "loaded_models": model_ids[:8],
         "lms_cli_available": lms_cli is not None,
         "latency_ms": round((time.monotonic() - started) * 1000, 2),

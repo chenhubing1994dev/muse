@@ -36,6 +36,17 @@ class SharedVramCoordinationTests(unittest.TestCase):
         self.assertEqual(loaded["loaded_model_count"], 1)
         self.assertEqual(loaded["loaded_models"], ["qwen2.5-7b-instruct"])
 
+        # LM Studio v0.3+ /v1/models lists downloaded models; /api/v0/models reports state="not-loaded"
+        with (
+            patch("muse.model_service.LMStudioClient.list_models", return_value=[{"id": "deep"}, {"id": "voxcpm2"}]),
+            patch("muse.model_service._fetch_lmstudio_v0_model_states", return_value={"deep": "not-loaded", "voxcpm2": "not-loaded"}),
+        ):
+            v0_idle = probe_lmstudio_runtime("http://127.0.0.1:1234/v1")
+        self.assertTrue(v0_idle["online"])
+        self.assertEqual(v0_idle["status"], "idle_no_models")
+        self.assertEqual(v0_idle["loaded_model_count"], 0)
+        self.assertEqual(v0_idle["installed_model_count"], 2)
+
     def test_unload_lmstudio_models_runs_lms_unload_all_and_verifies_empty(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             fake_cli = Path(tmp) / "lms.exe"

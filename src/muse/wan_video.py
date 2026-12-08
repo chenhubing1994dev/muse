@@ -618,10 +618,29 @@ def generate_wan21_t2v(
     if lmstudio_release is not None:
         coordinator.record_lmstudio_memory_release(lmstudio_release)
     owner_id = "wan21-" + __import__("secrets").token_hex(8)
+
+    def _wan_model_probe() -> dict[str, Any]:
+        probe = probe_configured_model_service(str(workspace_root))
+        if (
+            auto_unload_lmstudio
+            and probe.get("status") in {"configuration_error", "not_managed"}
+            and not (workspace_root / "config" / "muse.toml").is_file()
+        ):
+            from muse.model_service import probe_lmstudio_runtime
+
+            lms = probe_lmstudio_runtime(lmstudio_base_url, timeout=1.2)
+            if not lms.get("online"):
+                return {"status": "unavailable", "provider": "lmstudio", "model_count": 0}
+            count = int(lms.get("loaded_model_count") or 0)
+            if count == 0:
+                return {"status": "no_models", "provider": "lmstudio", "model_count": 0}
+            return {"status": "healthy", "provider": "lmstudio", "model_count": count}
+        return probe
+
     try:
         with GpuLeaseSession(
             coordinator, owner_id,
-            model_probe=lambda: probe_configured_model_service(str(workspace_root)),
+            model_probe=_wan_model_probe,
             wait_timeout_seconds=min(90, max(0, timeout_seconds)),
         ) as lease:
             before_submit = None
