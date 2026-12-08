@@ -1243,6 +1243,30 @@ def record_commercial_feedback(
             metadata={"run_id": run_id, "data_origin": data_origin, "signals": signals_input},
         )
 
+    from muse.research_wiki import ResearchWiki
+
+    wiki_db = ws / "data" / "research" / "knowledge.sqlite3"
+    with ResearchWiki(wiki_db) as wiki:
+        wiki_node = wiki.knowledge.upsert_node(
+            "experiment",
+            f"商业反馈观察：{run_id} ({manifest['workflow_id']})",
+            summary=(
+                f"[{data_origin}] views={signals_input['view']}, likes={signals_input['like']}, "
+                f"leads={signals_input['lead']}, inquiries={signals_input['inquiry']} | "
+                f"观察：{clean_notes or '无'} | 阻力：{clean_blockers or '无'}"
+            ),
+            external_ref=f"commercial-feedback:{run_id}:{fb_digest}",
+            status="observed_signal_not_settled_revenue",
+            metadata={
+                "run_id": run_id,
+                "workflow_id": manifest["workflow_id"],
+                "data_origin": data_origin,
+                "signals": signals_input,
+                "counts_as_revenue": False,
+                "settled_revenue_display": ledger_summary["settled_revenue_display"],
+            },
+        )
+
     fb_entry = {
         "feedback_id": f"fb-{fb_digest}",
         "run_id": run_id,
@@ -1253,6 +1277,7 @@ def record_commercial_feedback(
         "conversion_blockers": clean_blockers,
         "recorded_ledger_signals": recorded_signals,
         "philosophy_experience_id": exp["id"],
+        "wiki_node_id": wiki_node["id"],
         "settled_revenue_display": ledger_summary["settled_revenue_display"],
         "honesty_boundary": "attention_and_funnel_signals_never_count_as_settled_revenue",
         "recorded_at": _utc_now(),
