@@ -26,20 +26,18 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "scripts" / "diag_rust_stage.py"
 
 
-def _load_classify_failure():
-    """Load scripts/diag_rust_stage.py's classify_failure() without importing the
-    subprocess module at module scope (classify_failure never calls it; only _run()
-    and run_rust_stage() do, which this test never invokes)."""
+def _load_diag_rust_helpers():
+    """Load scripts/diag_rust_stage.py helpers without importing subprocess at module scope."""
     source = SCRIPT_PATH.read_text(encoding="utf-8")
     source = source.replace("import subprocess\n", "")
     namespace: dict = {"__file__": str(SCRIPT_PATH)}
     exec(compile(source, str(SCRIPT_PATH), "exec"), namespace)  # noqa: S102
-    return namespace["classify_failure"]
+    return namespace["classify_failure"], namespace["_stale_out_dir_packages"]
 
 
 class ClassifyFailureTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.classify_failure = _load_classify_failure()
+        self.classify_failure, self.stale_out_dir_packages = _load_diag_rust_helpers()
         self.toolchain = {"cargo": "cargo", "cl": None, "gcc": None, "cc": None}
 
     def test_real_test_failure_is_not_masked_by_unrelated_missing_component(self) -> None:
@@ -107,6 +105,34 @@ class ClassifyFailureTests(unittest.TestCase):
         }
         category, reason = self.classify_failure(self.toolchain, stages)
         self.assertEqual(category, "missing_cargo_component")
+
+    def test_compile_error_in_test_stage_is_not_misclassified_as_test_failed(self) -> None:
+        stages = {
+            "fmt": {"returncode": 0, "timed_out": False, "elapsed_seconds": 0.1, "stdout": "", "stderr": ""},
+            "clippy": {
+                "returncode": 101,
+                "timed_out": False,
+                "elapsed_seconds": 0.2,
+                "stdout": "",
+                "stderr": (
+                    "error: couldn't find file `C:\\Temp\\muse-cargo-target\\debug\\build\\libsqlite3-sys\\out/bindgen.rs`\n"
+                    "error: could not compile `libsqlite3-sys` (lib) due to 1 previous error\n"
+                ),
+            },
+            "test": {
+                "returncode": 101,
+                "timed_out": False,
+                "elapsed_seconds": 0.2,
+                "stdout": "",
+                "stderr": (
+                    "error: couldn't find file `C:\\Temp\\muse-cargo-target\\debug\\build\\libsqlite3-sys\\out/bindgen.rs`\n"
+                    "error: could not compile `libsqlite3-sys` (lib) due to 1 previous error\n"
+                ),
+            },
+        }
+        category, _ = self.classify_failure(self.toolchain, stages)
+        self.assertEqual(category, "missing_c_compiler")
+        self.assertEqual(self.stale_out_dir_packages(stages), ["libsqlite3-sys"])
 
 
 if __name__ == "__main__":

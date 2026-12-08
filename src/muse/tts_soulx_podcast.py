@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from muse.error_journal import record_suppressed_error
 from muse.tts_hyperfusion import (
     SOULX_CODE_REPOSITORY, SOULX_CODE_REVISION,
     SOULX_DIALECT_MODEL_REPOSITORY, SOULX_DIALECT_MODEL_REVISION,
@@ -247,7 +248,8 @@ def _soulx_cuda_available() -> bool:
     try:
         import torch
         return bool(torch.cuda.is_available())
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("tts_soulx_podcast._soulx_cuda_available", exc)
         return False
 
 

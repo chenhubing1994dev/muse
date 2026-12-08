@@ -23,7 +23,9 @@ struct ApiConnection {
 }
 
 #[tauri::command]
-fn get_status_connection(state: tauri::State<'_, sidecar::EngineState>) -> Result<ApiConnection, String> {
+fn get_status_connection(
+    state: tauri::State<'_, sidecar::EngineState>,
+) -> Result<ApiConnection, String> {
     let guard = state
         .inner
         .lock()

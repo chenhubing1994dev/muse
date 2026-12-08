@@ -9,6 +9,7 @@
 //!   1. next to `Muse.exe`
 //!   2. `%LOCALAPPDATA%\Muse\`
 //!   3. `%TEMP%\`
+//!
 //! Dialogs are suppressed when `MUSE_SMOKE_TEST=1` or `MUSE_NO_DIALOG=1` (unattended builds/tests).
 
 use std::io::Write;
@@ -68,7 +69,11 @@ fn append(file_name: &str, line: &str) -> Option<PathBuf> {
     for dir in log_dirs() {
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join(file_name);
-        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+        {
             if writeln!(file, "{stamped}").is_ok() && first.is_none() {
                 first = Some(path);
             }
@@ -85,7 +90,10 @@ pub fn launch_breadcrumb(version: &str) {
     let cwd = std::env::current_dir()
         .map(|p| p.display().to_string())
         .unwrap_or_default();
-    append(LAUNCH_LOG, &format!("启动 Muse {version} · exe={exe} · cwd={cwd}"));
+    append(
+        LAUNCH_LOG,
+        &format!("启动 Muse {version} · exe={exe} · cwd={cwd}"),
+    );
 }
 
 /// Record a non-fatal but important error (e.g. the engine failed to start after all retries).
@@ -105,7 +113,12 @@ pub fn show_error(title: &str, body: &str) {
     }
     #[link(name = "user32")]
     extern "system" {
-        fn MessageBoxW(hwnd: *mut core::ffi::c_void, text: *const u16, caption: *const u16, kind: u32) -> i32;
+        fn MessageBoxW(
+            hwnd: *mut core::ffi::c_void,
+            text: *const u16,
+            caption: *const u16,
+            kind: u32,
+        ) -> i32;
     }
     const MB_OK: u32 = 0x0000_0000;
     const MB_ICONERROR: u32 = 0x0000_0010;
@@ -145,7 +158,10 @@ pub fn fatal(stage: &str, detail: &str) -> ! {
         .unwrap_or_else(|| "（日志无法写入）".to_string());
     show_error(
         "Muse 启动失败",
-        &format!("Muse 在「{stage}」阶段出错，无法继续：\n\n{detail}\n\n{}\n\n详细日志：{where_}", hints()),
+        &format!(
+            "Muse 在「{stage}」阶段出错，无法继续：\n\n{detail}\n\n{}\n\n详细日志：{where_}",
+            hints()
+        ),
     );
     std::process::exit(1);
 }
@@ -164,7 +180,10 @@ pub fn install_panic_hook() {
                 .unwrap_or_else(|| "（日志无法写入）".to_string());
             show_error(
                 "Muse 意外崩溃",
-                &format!("Muse 遇到未处理的错误：\n\n{message}\n\n{}\n\n详细日志：{where_}", hints()),
+                &format!(
+                    "Muse 遇到未处理的错误：\n\n{message}\n\n{}\n\n详细日志：{where_}",
+                    hints()
+                ),
             );
         }
         previous(info);

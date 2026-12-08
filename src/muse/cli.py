@@ -25,6 +25,7 @@ SUBCOMMANDS: dict[str, tuple[str, str, str]] = {
     "runtime": ("muse.unified_runtime", "日常与总控", "统一运行时控制入口"),
     "watchdog": ("muse.watchdog", "日常与总控", "服务健康守望与异常恢复"),
     # Video Factory
+    "one-click-video": ("muse.one_click_video", "视频工厂", "一键出片主流程（选题→粤语配音→渲染→QA→MP4/ZIP）与环境自检"),
     "video": ("muse.video_factory", "视频工厂", "视频工坊主入口（脚本/分镜/合成）"),
     "film": ("muse.cinematic_factory", "视频工厂", "电影级分镜与多镜头生产"),
     "video-studio": ("muse.video_studio", "视频工厂", "视频工作室批量编排"),

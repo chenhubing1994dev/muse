@@ -49,7 +49,13 @@ fn collect(dir: &Path, skip: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
 fn sanitize(version: &str) -> String {
     version
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
@@ -81,7 +87,10 @@ fn prune(backups: &Path) -> io::Result<()> {
 }
 
 /// Returns `Ok(Some(dir))` when a backup was taken, `Ok(None)` when no upgrade happened.
-pub fn backup_before_upgrade(data_dir: &Path, current_version: &str) -> io::Result<Option<PathBuf>> {
+pub fn backup_before_upgrade(
+    data_dir: &Path,
+    current_version: &str,
+) -> io::Result<Option<PathBuf>> {
     fs::create_dir_all(data_dir)?;
     let marker = data_dir.join(VERSION_MARKER);
     let previous = fs::read_to_string(&marker)
@@ -158,7 +167,10 @@ mod tests {
     fn first_run_only_writes_marker() {
         let root = temp_root("first");
         assert!(backup_before_upgrade(&root, "0.1.0").expect("ok").is_none());
-        assert_eq!(fs::read_to_string(root.join(VERSION_MARKER)).unwrap(), "0.1.0");
+        assert_eq!(
+            fs::read_to_string(root.join(VERSION_MARKER)).unwrap(),
+            "0.1.0"
+        );
         let _ = fs::remove_dir_all(root);
     }
 
@@ -170,7 +182,9 @@ mod tests {
         fs::write(root.join("data/tasks/muse.sqlite3-wal"), b"wal").unwrap();
         fs::write(root.join("data/tasks/notes.txt"), b"skip").unwrap();
         fs::write(root.join(VERSION_MARKER), "0.0.9").unwrap();
-        let target = backup_before_upgrade(&root, "0.1.0").expect("ok").expect("backup taken");
+        let target = backup_before_upgrade(&root, "0.1.0")
+            .expect("ok")
+            .expect("backup taken");
         assert!(target.join("data/tasks/muse.sqlite3").is_file());
         assert!(target.join("data/tasks/muse.sqlite3-wal").is_file());
         assert!(!target.join("data/tasks/notes.txt").exists());

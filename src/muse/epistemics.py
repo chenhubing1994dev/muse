@@ -179,6 +179,8 @@ LEGACY_TAG_MAP: dict[str, str] = {
     "hypothesis_only": "hypothesis",
     "hypothesis_only_not_fact": "hypothesis",
     "local_inspiration_hypothesis_only": "hypothesis",
+    "market_hypothesis_not_validated_demand": "hypothesis",
+    "research_hypothesis_not_order": "hypothesis",
     "research_plan_not_result": "hypothesis",
     "third_party_research_unverified_by_muse": "hypothesis",
     "unreviewed_counter_evidence_candidate": "hypothesis",

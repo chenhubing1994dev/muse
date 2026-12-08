@@ -73,7 +73,10 @@ fn memory_mb() -> (u64, u64) {
         let mut status: MEMORYSTATUSEX = std::mem::zeroed();
         status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
         if GlobalMemoryStatusEx(&mut status) != 0 {
-            (status.ullTotalPhys / 1_048_576, status.ullAvailPhys / 1_048_576)
+            (
+                status.ullTotalPhys / 1_048_576,
+                status.ullAvailPhys / 1_048_576,
+            )
         } else {
             (0, 0)
         }
@@ -234,7 +237,8 @@ fn gpus(_total_memory_mb: u64) -> Vec<GpuInfo> {
     }
     if let Ok(entries) = std::fs::read_dir("/proc/driver/nvidia/gpus") {
         for entry in entries.flatten() {
-            let info = std::fs::read_to_string(entry.path().join("information")).unwrap_or_default();
+            let info =
+                std::fs::read_to_string(entry.path().join("information")).unwrap_or_default();
             let model = info
                 .lines()
                 .find(|line| line.starts_with("Model:"))

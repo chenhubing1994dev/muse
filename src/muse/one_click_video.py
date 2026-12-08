@@ -634,6 +634,7 @@ def build_wan21_workflow(
     overlap: int = 64,
     temporal_size: int = 8,
     temporal_overlap: int = 4,
+    clip_device: str = "default",
 ) -> tuple[dict[str, Any], set[str]]:
     """Construct a split-weight Wan 2.1 ComfyUI workflow with mandatory VAEDecodeTiled for num_frames > 1."""
     aspect_landscape = width >= height
@@ -658,7 +659,7 @@ def build_wan21_workflow(
     workflow: dict[str, Any] = {
         "1": {"class_type": "UNETLoader", "inputs": {"unet_name": diffusion_model, "weight_dtype": "default"}},
         "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
-        "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": text_encoder, "type": "wan"}},
+        "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": text_encoder, "type": "wan", "device": clip_device}},
         "4": {"class_type": "VAELoader", "inputs": {"vae_name": vae}},
         "5": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt[:400], "clip": ["3", 0]}},
         "6": {"class_type": "CLIPTextEncode", "inputs": {"text": negative_prompt[:300], "clip": ["3", 0]}},
@@ -1916,6 +1917,227 @@ def _result(artifact_obj: Any, *, role: str, checks: list[str], files: list[Path
     }
 
 
+def _resolve_cantonese_tts_paths(
+    workspace: Path,
+    tts_packages_dir: str | Path | None = None,
+    tts_model_dir: str | Path | None = None,
+) -> tuple[Path, Path]:
+    """Resolve local Cantonese TTS runtime paths with explicit -> env -> workspace -> repo-root fallback."""
+    ws = Path(workspace).resolve()
+    repo_root = Path(__file__).resolve().parents[2]
+
+    if tts_packages_dir is not None:
+        pkg_dir = Path(tts_packages_dir).resolve()
+    else:
+        env_pkg = os.environ.get("MUSE_CANTO_TTS_PACKAGES_DIR", "").strip()
+        if env_pkg:
+            pkg_dir = Path(env_pkg).expanduser().resolve()
+        elif (ws / ".muse-canto-tts-py314").is_dir():
+            pkg_dir = ws / ".muse-canto-tts-py314"
+        elif (repo_root / ".muse-canto-tts-py314").is_dir():
+            pkg_dir = repo_root / ".muse-canto-tts-py314"
+        else:
+            pkg_dir = ws / ".muse-canto-tts-py314"
+
+    if tts_model_dir is not None:
+        mdl_dir = Path(tts_model_dir).resolve()
+    else:
+        env_mdl = os.environ.get("MUSE_CANTO_TTS_MODEL_DIR", "").strip()
+        if env_mdl:
+            mdl_dir = Path(env_mdl).expanduser().resolve()
+        elif (ws / "data" / "models" / "canto-tts-nano").is_dir():
+            mdl_dir = ws / "data" / "models" / "canto-tts-nano"
+        elif (repo_root / "data" / "models" / "canto-tts-nano").is_dir():
+            mdl_dir = repo_root / "data" / "models" / "canto-tts-nano"
+        else:
+            mdl_dir = ws / "data" / "models" / "canto-tts-nano"
+
+    return pkg_dir, mdl_dir
+
+
+def diagnose_video_environment(
+    workspace: str | Path,
+    *,
+    comfyui_endpoint: str = "http://127.0.0.1:8188",
+    tts_packages_dir: str | Path | None = None,
+    tts_model_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Run a read-only readiness check for the local Muse one-click video pipeline."""
+    ws = Path(workspace).resolve()
+    inv = discover_media_tools()
+    tools_by_id = {t.tool_id: t for t in inv.tools}
+    ffmpeg_tool = tools_by_id.get("ffmpeg")
+    ffprobe_tool = tools_by_id.get("ffprobe")
+    pkg_dir, mdl_dir = _resolve_cantonese_tts_paths(ws, tts_packages_dir, tts_model_dir)
+    try:
+        tts_preflight = preflight_cantonese_tts_runtime(pkg_dir, mdl_dir)
+    except Exception as exc:
+        tts_preflight = {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+    comfy = probe_comfyui_shot_source(comfyui_endpoint, timeout_seconds=2.0)
+
+    ffmpeg_ready = ffmpeg_tool is not None and ffprobe_tool is not None
+    tts_ready = tts_preflight.get("status") == "ready"
+    comfy_ready = bool(comfy.get("online")) and bool(comfy.get("ready_for_diffusion"))
+    core_ready = ffmpeg_ready and tts_ready
+    hints: list[str] = []
+    if not ffmpeg_ready:
+        hints.append("Install FFmpeg/FFprobe and ensure they are on PATH or configured in muse.media.")
+    if not tts_ready:
+        hints.append(
+            f"Cantonese TTS runtime not ready (packages={pkg_dir}, model={mdl_dir}); "
+            "set MUSE_CANTO_TTS_PACKAGES_DIR / MUSE_CANTO_TTS_MODEL_DIR or install canto-tts-nano."
+        )
+    if not comfy_ready:
+        hints.append(
+            str(comfy.get("actionable_hint") or f"Start local ComfyUI on {comfyui_endpoint} with --cpu-vae for Wan 2.1 AI shots; shot_source='auto' will fall back to PIL.")
+        )
+    return {
+        "core_ready": core_ready,
+        "ai_video_ready": comfy_ready,
+        "ffmpeg": {
+            "ready": ffmpeg_ready,
+            "ffmpeg": ffmpeg_tool.executable if ffmpeg_tool else None,
+            "ffprobe": ffprobe_tool.executable if ffprobe_tool else None,
+            "version": inv.ffmpeg_version,
+            "hardware_encoders": list(inv.hardware_encoders),
+        },
+        "cantonese_tts": {
+            "ready": tts_ready,
+            "packages_dir": str(pkg_dir),
+            "model_dir": str(mdl_dir),
+            "preflight": tts_preflight,
+        },
+        "comfyui": comfy,
+        "hints": hints,
+    }
+
+
+DEFAULT_COMFYUI_ROCM_SAFE_FLAGS: tuple[str, ...] = (
+    "--windows-standalone-build",
+    "--listen",
+    "127.0.0.1",
+    "--port",
+    "8188",
+    "--cpu-vae",
+    "--disable-async-offload",
+    "--disable-pinned-memory",
+)
+
+
+def resolve_comfyui_portable_launch_spec(
+    comfyui_root: str | Path | None = None,
+    *,
+    port: int = 8188,
+    cpu_vae: bool = False,
+) -> dict[str, Any]:
+    """Locate local ComfyUI portable installation and build safe Windows/ROCm launch arguments."""
+    candidates: list[Path] = []
+    if comfyui_root is not None:
+        candidates.append(Path(comfyui_root).expanduser())
+    env_root = os.environ.get("MUSE_COMFYUI_ROOT", "").strip()
+    if env_root:
+        candidates.append(Path(env_root).expanduser())
+    candidates.extend([
+        Path(r"D:\AI\ComfyUI-Rinsei\portable\ComfyUI_windows_portable"),
+        Path(r"D:\ComfyUI\ComfyUI_windows_portable"),
+        Path(r"C:\ComfyUI\ComfyUI_windows_portable"),
+    ])
+    for root in candidates:
+        py_exe = root / "python_embeded" / "python.exe"
+        main_py = root / "ComfyUI" / "main.py"
+        if py_exe.is_file() and main_py.is_file():
+            args = [
+                str(py_exe),
+                "-s",
+                str(main_py),
+                "--windows-standalone-build",
+                "--listen",
+                "127.0.0.1",
+                "--port",
+                str(int(port)),
+                "--disable-async-offload",
+                "--disable-pinned-memory",
+            ]
+            if cpu_vae:
+                args.append("--cpu-vae")
+            return {
+                "found": True,
+                "root": str(root),
+                "python_executable": str(py_exe),
+                "main_py": str(main_py),
+                "command": args,
+                "endpoint": f"http://127.0.0.1:{int(port)}",
+            }
+    return {
+        "found": False,
+        "searched": [str(c) for c in candidates],
+        "endpoint": f"http://127.0.0.1:{int(port)}",
+    }
+
+
+def start_local_comfyui(
+    comfyui_root: str | Path | None = None,
+    *,
+    port: int = 8188,
+    wait_seconds: float = 90.0,
+    cpu_vae: bool = False,
+) -> dict[str, Any]:
+    """Start local ComfyUI portable in detached mode with ROCm-safe flags if not already online."""
+    import time
+
+    endpoint = f"http://127.0.0.1:{int(port)}"
+    probe = probe_comfyui_shot_source(endpoint, timeout_seconds=2.0)
+    if probe.get("online"):
+        return {"ok": True, "already_running": True, "endpoint": endpoint, "probe": probe}
+
+    spec = resolve_comfyui_portable_launch_spec(comfyui_root, port=port, cpu_vae=cpu_vae)
+    if not spec.get("found"):
+        return {"ok": False, "error": "comfyui_portable_not_found", **spec}
+
+    log_dir = Path(tempfile.gettempdir())
+    out_log = log_dir / f"muse_comfyui_{int(port)}_stdout.log"
+    err_log = log_dir / f"muse_comfyui_{int(port)}_stderr.log"
+    creationflags = 0
+    if sys.platform == "win32":
+        creationflags = (
+            getattr(subprocess, "DETACHED_PROCESS", 0)
+            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        )
+    with out_log.open("wb") as out_fh, err_log.open("wb") as err_fh:
+        proc = subprocess.Popen(
+            spec["command"],
+            cwd=spec["root"],
+            stdout=out_fh,
+            stderr=err_fh,
+            stdin=subprocess.DEVNULL,
+            creationflags=creationflags,
+        )
+
+    deadline = time.monotonic() + max(5.0, float(wait_seconds))
+    while time.monotonic() < deadline:
+        time.sleep(2.0)
+        probe = probe_comfyui_shot_source(endpoint, timeout_seconds=2.0)
+        if probe.get("online"):
+            return {
+                "ok": True,
+                "already_running": False,
+                "pid": proc.pid,
+                "endpoint": endpoint,
+                "stdout_log": str(out_log),
+                "stderr_log": str(err_log),
+                "probe": probe,
+            }
+    return {
+        "ok": False,
+        "error": "comfyui_startup_timeout",
+        "pid": proc.pid,
+        "endpoint": endpoint,
+        "stdout_log": str(out_log),
+        "stderr_log": str(err_log),
+    }
+
+
 def build_one_click_video_handlers(
     workspace: Path,
     *,
@@ -1933,8 +2155,7 @@ def build_one_click_video_handlers(
     ws = Path(workspace).resolve()
     data_dir = ws / "data"
     out_products = Path(products_dir).resolve() if products_dir is not None else (data_dir / "products")
-    pkg_dir = Path(tts_packages_dir).resolve() if tts_packages_dir is not None else (ws / ".muse-canto-tts-py314")
-    mdl_dir = Path(tts_model_dir).resolve() if tts_model_dir is not None else (ws / "data" / "models" / "canto-tts-nano")
+    pkg_dir, mdl_dir = _resolve_cantonese_tts_paths(ws, tts_packages_dir, tts_model_dir)
     synth_fn = narration_synthesizer or synthesize_cantonese_segment_payload_with_runtime
 
     def run_dir(ctx: dict[str, Any]) -> Path:
@@ -3020,12 +3241,76 @@ def bundle_verified_product_for_workflow_c(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Interactive owner CLI for local human review passphrase setup, approval, and publish authorization."""
+    """Muse One-Click Video CLI: environment doctor, one-click production, and human review security."""
     import argparse
 
     default_ws = str(Path(__file__).resolve().parents[2])
-    parser = argparse.ArgumentParser(description="Muse One-Click Video human review security CLI (TTY only)")
+    parser = argparse.ArgumentParser(description="Muse One-Click Video production & human review CLI")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_doctor = sub.add_parser(
+        "doctor",
+        help="Check FFmpeg, local Cantonese TTS, and ComfyUI/Wan 2.1 readiness",
+    )
+    p_doctor.add_argument("--workspace", default=default_ws, help="Muse workspace root")
+    p_doctor.add_argument("--comfyui-endpoint", default="http://127.0.0.1:8188", help="Local ComfyUI endpoint")
+    p_doctor.add_argument("--tts-packages-dir", default=None, help="Optional Cantonese TTS packages directory")
+    p_doctor.add_argument("--tts-model-dir", default=None, help="Optional Cantonese TTS model directory")
+    p_doctor.add_argument("--json", action="store_true", help="Print JSON output")
+
+    p_produce = sub.add_parser(
+        "produce",
+        help="Run the end-to-end One-Click Video pipeline (script -> narration -> compose -> QA -> MP4/ZIP)",
+    )
+    p_produce.add_argument("--topic", required=True, help="Video topic or title")
+    p_produce.add_argument(
+        "--platform",
+        default="douyin",
+        choices=sorted(PLATFORM_PROFILES.keys()),
+        help="Target platform aspect/FPS profile (default: douyin)",
+    )
+    p_produce.add_argument("--language", default="zh-HK", help="Narration language (default: zh-HK)")
+    p_produce.add_argument("--template", default=None, help="Optional production template ID (e.g. knowledge_explainer)")
+    p_produce.add_argument(
+        "--shot-source",
+        default="auto",
+        choices=list(SHOT_SOURCES),
+        help="Shot visual source: auto (ComfyUI with PIL fallback), pil, or comfyui",
+    )
+    p_produce.add_argument("--workspace", default=default_ws, help="Muse workspace root")
+    p_produce.add_argument("--products-dir", default=None, help="Optional output products directory")
+    p_produce.add_argument("--commander-root", default=None, help="Optional Commander SQLite state directory")
+    p_produce.add_argument("--tts-packages-dir", default=None, help="Optional Cantonese TTS packages directory")
+    p_produce.add_argument("--tts-model-dir", default=None, help="Optional Cantonese TTS model directory")
+    p_produce.add_argument("--comfyui-endpoint", default="http://127.0.0.1:8188", help="Local ComfyUI endpoint")
+    p_produce.add_argument("--approved-by", default="user:local-operator", help="Human operator identity")
+    p_produce.add_argument("--json", action="store_true", help="Print JSON output")
+
+    p_comfy = sub.add_parser(
+        "comfyui-start",
+        help="Start local ComfyUI portable with ROCm-safe flags (--disable-async-offload --disable-pinned-memory)",
+    )
+    p_comfy.add_argument("--comfyui-root", default=None, help="Optional ComfyUI portable directory")
+    p_comfy.add_argument("--port", type=int, default=8188, help="Loopback port (default: 8188)")
+    p_comfy.add_argument("--wait-seconds", type=float, default=90.0, help="Max startup wait seconds")
+    p_comfy.add_argument("--cpu-vae", action="store_true", help="Force VAE onto CPU (slower, for low VRAM)")
+    p_comfy.add_argument("--json", action="store_true", help="Print JSON output")
+
+    p_wan = sub.add_parser(
+        "wan21-generate",
+        help="Generate a real multi-frame Wan 2.1 1.3B MP4 clip via local ComfyUI and run video_qa",
+    )
+    p_wan.add_argument("--prompt", required=True, help="Visual prompt for Wan 2.1 text-to-video")
+    p_wan.add_argument("--output", required=True, help="Target .mp4 output path (must not already exist)")
+    p_wan.add_argument("--negative-prompt", default="blurry, distorted, static, watermark, text, low quality")
+    p_wan.add_argument("--aspect-ratio", default="16:9", choices=["16:9", "9:16", "1:1"])
+    p_wan.add_argument("--duration", type=float, default=1.1, help="Duration seconds (1.0 - 5.0)")
+    p_wan.add_argument("--steps", type=int, default=12, help="Sampling steps (8 - 30)")
+    p_wan.add_argument("--seed", type=int, default=20261208, help="Deterministic seed")
+    p_wan.add_argument("--clip-device", default="default", choices=["default", "cpu"], help="CLIPLoader device (default: default/GPU)")
+    p_wan.add_argument("--comfyui-endpoint", default="http://127.0.0.1:8188", help="Local ComfyUI endpoint")
+    p_wan.add_argument("--timeout", type=int, default=600, help="Generation timeout seconds")
+    p_wan.add_argument("--json", action="store_true", help="Print JSON output")
 
     p_set = sub.add_parser(
         "set-review-passphrase",
@@ -3070,6 +3355,108 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     args = parser.parse_args(list(argv) if argv is not None else None)
+    if args.command == "doctor":
+        report = diagnose_video_environment(
+            args.workspace,
+            comfyui_endpoint=args.comfyui_endpoint,
+            tts_packages_dir=args.tts_packages_dir,
+            tts_model_dir=args.tts_model_dir,
+        )
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
+        else:
+            print(f"核心出片链路 (FFmpeg + 粤语 TTS): {'READY' if report['core_ready'] else 'BLOCKED'}")
+            print(f"AI 视频引擎 (ComfyUI / Wan 2.1):  {'READY' if report['ai_video_ready'] else 'OFFLINE/NOT_READY'}")
+            print(f"  - FFmpeg: {report['ffmpeg']['ffmpeg']} ({report['ffmpeg']['version']})")
+            print(f"  - Cantonese TTS: {report['cantonese_tts']['preflight'].get('status')} ({report['cantonese_tts']['model_dir']})")
+            print(f"  - ComfyUI: {report['comfyui'].get('api_health')} / model_status={report['comfyui'].get('model_status')}")
+            for hint in report.get("hints") or []:
+                print(f"  [提示] {hint}")
+        return 0 if report["core_ready"] else 2
+    if args.command == "produce":
+        outcome = run_one_click_video_via_commander(
+            args.workspace,
+            topic=args.topic,
+            platform=args.platform,
+            language=args.language,
+            template_id=args.template,
+            commander_root=args.commander_root,
+            products_dir=args.products_dir,
+            tts_packages_dir=args.tts_packages_dir,
+            tts_model_dir=args.tts_model_dir,
+            shot_source=args.shot_source,
+            comfyui_endpoint=args.comfyui_endpoint,
+            approved_by=args.approved_by,
+        )
+        if args.json:
+            print(json.dumps(outcome, ensure_ascii=False, indent=2, default=str))
+        elif outcome.get("ok"):
+            prod = outcome.get("product") or {}
+            qa = outcome.get("qa") or {}
+            print(f"一键出片成功: plan_id={outcome.get('plan_id')}")
+            print(f"  MP4:  {prod.get('video_path')}")
+            print(f"  ZIP:  {prod.get('zip_path')}")
+            print(f"  QA:   passed={qa.get('passed')} duration={qa.get('duration_seconds')}s")
+        else:
+            print(
+                f"一键出片失败: plan_id={outcome.get('plan_id')} failed_steps={outcome.get('failed_steps')}",
+                file=sys.stderr,
+            )
+        return 0 if outcome.get("ok") else 2
+    if args.command == "comfyui-start":
+        res = start_local_comfyui(
+            args.comfyui_root,
+            port=args.port,
+            wait_seconds=args.wait_seconds,
+            cpu_vae=bool(args.cpu_vae),
+        )
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2, default=str))
+        elif res.get("ok"):
+            status = "已在运行" if res.get("already_running") else f"已启动 (PID={res.get('pid')})"
+            probe = res.get("probe") or {}
+            print(f"ComfyUI {status}: {res.get('endpoint')} | model_status={probe.get('model_status')} | gpu={probe.get('gpu_device')}")
+        else:
+            print(f"ComfyUI 启动失败: {res.get('error')}", file=sys.stderr)
+        return 0 if res.get("ok") else 2
+    if args.command == "wan21-generate":
+        from muse.wan_video import generate_wan21_t2v
+
+        out_path = Path(args.output).resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        gen = generate_wan21_t2v(
+            args.prompt,
+            out_path,
+            negative_prompt=args.negative_prompt,
+            aspect_ratio=args.aspect_ratio,
+            duration_seconds=args.duration,
+            steps=args.steps,
+            seed=args.seed,
+            timeout_seconds=args.timeout,
+            max_attempts=1,
+            endpoint=args.comfyui_endpoint,
+            clip_device=args.clip_device,
+        )
+        inv = discover_media_tools()
+        tools_by_id = {t.tool_id: t for t in inv.tools}
+        ffprobe_exe = tools_by_id["ffprobe"].executable if "ffprobe" in tools_by_id else None
+        ffmpeg_exe = tools_by_id["ffmpeg"].executable if "ffmpeg" in tools_by_id else None
+        qa = inspect_video_file(
+            out_path,
+            ffprobe_path=ffprobe_exe,
+            ffmpeg_path=ffmpeg_exe,
+            require_audio=False,
+        )
+        qa_passed = qa.get("status") == "passed"
+        payload = {"generation": gen, "video_qa": qa, "qa_passed": qa_passed, "output_path": str(out_path)}
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+        else:
+            dur_detail = ((qa.get("checks") or {}).get("duration") or {}).get("detail", "")
+            print(f"Wan 2.1 成片完成: {out_path}")
+            print(f"  规格: {gen.get('width')}x{gen.get('height')} @ {gen.get('fps')}fps ({gen.get('frames')} frames)")
+            print(f"  QA:   status={qa.get('status')} ({dur_detail})")
+        return 0 if qa_passed else 2
     if args.command == "set-review-passphrase":
         store = Path(args.store).resolve() if args.store else Path(args.workspace).resolve() / "data" / "security" / "human_review_passphrase.json"
         info = set_human_review_passphrase_interactive(store)

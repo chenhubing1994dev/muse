@@ -181,7 +181,8 @@ def classify_failure(toolchain: dict[str, Any], stages: dict[str, dict[str, Any]
     test_stage = stages.get("test")
     if test_stage is not None and test_stage.get("returncode") not in (0, None):
         test_text = f"{test_stage.get('stdout', '')}\n{test_stage.get('stderr', '')}".lower()
-        if not any(marker in test_text for marker in _COMPONENT_MISSING_MARKERS):
+        has_compile_error = any(marker in test_text for marker in _COMPILE_ERROR_MARKERS)
+        if not has_compile_error and not any(marker in test_text for marker in _COMPONENT_MISSING_MARKERS):
             other_markers = [
                 name for name, stage in stages.items()
                 if name != "test" and stage.get("returncode") not in (0, None)
@@ -246,6 +247,25 @@ def classify_failure(toolchain: dict[str, Any], stages: dict[str, dict[str, Any]
     )
 
 
+_STALE_OUT_DIR_RE = re.compile(
+    r"couldn't find file `[^`]*[/\\]out[/\\][^`]+`.*?could not compile `([A-Za-z0-9_-]+)`",
+    re.DOTALL,
+)
+
+
+def _stale_out_dir_packages(stages: dict[str, dict[str, Any]]) -> list[str]:
+    pkgs: list[str] = []
+    for stage in stages.values():
+        if stage.get("returncode") in (0, None):
+            continue
+        blob = f"{stage.get('stdout', '')}\n{stage.get('stderr', '')}"
+        for m in _STALE_OUT_DIR_RE.finditer(blob):
+            pkg = m.group(1)
+            if pkg not in pkgs:
+                pkgs.append(pkg)
+    return pkgs
+
+
 def run_rust_stage() -> dict[str, Any]:
     toolchain = probe_toolchain()
 
@@ -276,6 +296,14 @@ def run_rust_stage() -> dict[str, Any]:
         clippy = _run(toolchain["cargo"], ["clippy", "--all-targets", "--", "-D", "warnings"], manifest, target_dir=MUSE_DIAG_RUST_TARGET_DIR)
         test = _run(toolchain["cargo"], ["test"], manifest, target_dir=MUSE_DIAG_RUST_TARGET_DIR)
         stages = {"fmt": fmt, "clippy": clippy, "test": test}
+
+        stale_pkgs = _stale_out_dir_packages(stages)
+        if stale_pkgs:
+            for pkg in stale_pkgs:
+                _run(toolchain["cargo"], ["clean", "-p", pkg], manifest, target_dir=MUSE_DIAG_RUST_TARGET_DIR)
+            clippy = _run(toolchain["cargo"], ["clippy", "--all-targets", "--", "-D", "warnings"], manifest, target_dir=MUSE_DIAG_RUST_TARGET_DIR)
+            test = _run(toolchain["cargo"], ["test"], manifest, target_dir=MUSE_DIAG_RUST_TARGET_DIR)
+            stages = {"fmt": fmt, "clippy": clippy, "test": test}
 
         crate_ok = all(s["returncode"] == 0 and not s["timed_out"] for s in stages.values())
         overall_ok = overall_ok and crate_ok

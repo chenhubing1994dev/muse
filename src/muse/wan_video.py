@@ -97,6 +97,7 @@ def build_wan21_t2v_workflow(
     duration_seconds: float = WAN21_T2V_480P_PROFILE["default_duration_seconds"],
     steps: int = WAN21_T2V_480P_PROFILE["default_steps"], seed: int = 0,
     filename_prefix: str = "muse_wan21",
+    clip_device: str = "default",
 ) -> dict[str, dict[str, Any]]:
     """Build a bounded, fixed Wan 2.1 1.3B T2V graph; no custom nodes."""
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt.strip()) > 2000:
@@ -113,6 +114,8 @@ def build_wan21_t2v_workflow(
         raise ValueError("seed must be an unsigned 32-bit integer")
     if not isinstance(filename_prefix, str) or not re.fullmatch(r"muse_wan21_[a-f0-9]{8,32}", filename_prefix):
         raise ValueError("filename_prefix must be a generated Muse job identifier")
+    if clip_device not in {"cpu", "default"}:
+        raise ValueError("clip_device must be 'cpu' or 'default'")
 
     width, height = WAN21_T2V_480P_PROFILE["resolution_by_aspect"][aspect_ratio]
     # Wan latent video length must be 4n+1. The 1.3B checkpoint is trained
@@ -130,7 +133,7 @@ def build_wan21_t2v_workflow(
             "unet_name": WAN21_MODEL_FILES["diffusion_model"], "weight_dtype": "default"}},
         "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": WAN21_T2V_480P_PROFILE["shift"]}},
         "3": {"class_type": "CLIPLoader", "inputs": {
-            "clip_name": WAN21_MODEL_FILES["text_encoder"], "type": "wan", "device": "default"}},
+            "clip_name": WAN21_MODEL_FILES["text_encoder"], "type": "wan", "device": clip_device}},
         "4": {"class_type": "VAELoader", "inputs": {"vae_name": WAN21_MODEL_FILES["vae"]}},
         "5": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt.strip(), "clip": ["3", 0]}},
         "6": {"class_type": "CLIPTextEncode", "inputs": {"text": negative_prompt.strip(), "clip": ["3", 0]}},
@@ -348,6 +351,7 @@ def _generate_wan21_t2v_unleased(
     steps: int = WAN21_T2V_480P_PROFILE["default_steps"], seed: int = 0,
     timeout_seconds: int = 1800, max_attempts: int = 3,
     endpoint: str = "http://127.0.0.1:8188",
+    clip_device: str = "default",
     _before_submit: Callable[[], None] | None = None,
     _on_submitted: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
@@ -377,6 +381,7 @@ def _generate_wan21_t2v_unleased(
             prompt, negative_prompt=negative_prompt, aspect_ratio=aspect_ratio,
             duration_seconds=duration_seconds, steps=steps, seed=actual_seed,
             filename_prefix="muse_wan21_" + __import__("secrets").token_hex(8),
+            clip_device=clip_device,
         )
         try:
             submitted = client.submit_workflow(
@@ -572,6 +577,7 @@ def generate_wan21_t2v(
     steps: int = WAN21_T2V_480P_PROFILE["default_steps"], seed: int = 0,
     timeout_seconds: int = 1800, max_attempts: int = 3,
     endpoint: str = "http://127.0.0.1:8188",
+    clip_device: str = "default",
     resource_db: str | Path | None = None, workspace: str | Path | None = None,
     admission_guard: Callable[[Any], None] | None = None,
 ) -> dict[str, Any]:
@@ -585,6 +591,7 @@ def generate_wan21_t2v(
             prompt, output_path, negative_prompt=negative_prompt, aspect_ratio=aspect_ratio,
             duration_seconds=duration_seconds, steps=steps, seed=seed,
             timeout_seconds=timeout_seconds, max_attempts=max_attempts, endpoint=endpoint,
+            clip_device=clip_device,
         )
     from muse.gpu_resources import GpuLeaseSession, GpuResourceBusy, GpuResourceCoordinator
     from muse.model_service import probe_configured_model_service
@@ -615,7 +622,7 @@ def generate_wan21_t2v(
                     prompt, output_path, negative_prompt=negative_prompt, aspect_ratio=aspect_ratio,
                     duration_seconds=duration_seconds, steps=steps, seed=seed,
                     timeout_seconds=timeout_seconds, max_attempts=max_attempts,
-                    endpoint=endpoint, _before_submit=before_submit,
+                    endpoint=endpoint, clip_device=clip_device, _before_submit=before_submit,
                     _on_submitted=on_submitted,
                 )
             except Exception as generation_error:

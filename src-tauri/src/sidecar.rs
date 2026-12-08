@@ -113,7 +113,9 @@ impl EngineState {
 
     pub fn connection(&self) -> Option<(u16, String)> {
         match self.inner.lock() {
-            Ok(guard) => guard.as_ref().map(|engine| (engine.port, engine.token.clone())),
+            Ok(guard) => guard
+                .as_ref()
+                .map(|engine| (engine.port, engine.token.clone())),
             Err(_) => None,
         }
     }
@@ -165,7 +167,8 @@ fn platform_data_dir() -> PathBuf {
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .or_else(|| {
-            std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("AppData").join("Local"))
+            std::env::var_os("USERPROFILE")
+                .map(|home| PathBuf::from(home).join("AppData").join("Local"))
         })
         .unwrap_or_else(|| PathBuf::from("."))
         .join("Muse")
@@ -208,12 +211,18 @@ fn engine_binary() -> Result<PathBuf, String> {
     let candidates = [
         dir.join(format!("muse-engine{ext}")),
         dir.join(format!("muse-engine-{triple}{ext}")),
-        dir.join("binaries").join(format!("muse-engine-{triple}{ext}")),
+        dir.join("binaries")
+            .join(format!("muse-engine-{triple}{ext}")),
     ];
     candidates
         .into_iter()
         .find(|path| path.is_file())
-        .ok_or_else(|| format!("找不到内置引擎 muse-engine{ext}（客户端目录：{}）", dir.display()))
+        .ok_or_else(|| {
+            format!(
+                "找不到内置引擎 muse-engine{ext}（客户端目录：{}）",
+                dir.display()
+            )
+        })
 }
 
 // ------------------------------------------------------------------------------------------
@@ -228,7 +237,9 @@ fn random_hex(bytes: usize) -> Result<String, String> {
 
 #[cfg(windows)]
 fn fill_random(buffer: &mut [u8]) -> Result<(), String> {
-    use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+    use windows_sys::Win32::Security::Cryptography::{
+        BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+    };
     let status = unsafe {
         BCryptGenRandom(
             std::mem::zeroed(),
@@ -540,7 +551,14 @@ pub fn post_api(app: &AppHandle, path: &str, body: &str) -> Result<(u16, String)
         .state::<EngineState>()
         .connection()
         .ok_or_else(|| "Muse 引擎尚未就绪".to_string())?;
-    http_request(port, "POST", path, &token, Some(body), Duration::from_secs(15))
+    http_request(
+        port,
+        "POST",
+        path,
+        &token,
+        Some(body),
+        Duration::from_secs(15),
+    )
 }
 
 // ------------------------------------------------------------------------------------------
@@ -584,7 +602,11 @@ pub fn navigate_main(app: &AppHandle, page: &str) -> bool {
 /// Absolute engine URL for secondary windows (quick note).
 pub fn engine_url(app: &AppHandle, page: &str) -> Option<Url> {
     let (port, _) = app.state::<EngineState>().connection()?;
-    Url::parse(&format!("http://127.0.0.1:{port}/{}", page.trim_start_matches('/'))).ok()
+    Url::parse(&format!(
+        "http://127.0.0.1:{port}/{}",
+        page.trim_start_matches('/')
+    ))
+    .ok()
 }
 
 // ------------------------------------------------------------------------------------------
@@ -607,7 +629,14 @@ fn write_smoke_report(data_dir: &Path, report: &serde_json::Value) {
 fn run_smoke(app: &AppHandle, port: u16, token: &str, data_dir: &Path) {
     let state = app.state::<EngineState>();
     let boot_ms = state.started.elapsed().as_millis() as u64;
-    let health = http_request(port, "GET", "/api/v1/health", token, None, Duration::from_secs(20));
+    let health = http_request(
+        port,
+        "GET",
+        "/api/v1/health",
+        token,
+        None,
+        Duration::from_secs(20),
+    );
     let consciousness = http_request(
         port,
         "GET",
@@ -684,7 +713,8 @@ fn supervise(app: &AppHandle, data_dir: &Path) {
             );
             match start_engine(data_dir) {
                 Ok(engine) => {
-                    let (port, token, nonce) = (engine.port, engine.token.clone(), engine.nonce.clone());
+                    let (port, token, nonce) =
+                        (engine.port, engine.token.clone(), engine.nonce.clone());
                     if let Ok(mut guard) = state.inner.lock() {
                         *guard = Some(engine);
                     }
@@ -709,13 +739,19 @@ fn supervise(app: &AppHandle, data_dir: &Path) {
                         state.set_phase("error", error.clone());
                         crate::crash::log_error("内置引擎启动失败（已重试 5 次）", &error);
                         if smoke_mode() {
-                            write_smoke_report(data_dir, &serde_json::json!({"ok": false, "error": error}));
+                            write_smoke_report(
+                                data_dir,
+                                &serde_json::json!({"ok": false, "error": error}),
+                            );
                             shutdown(app);
                             app.exit(4);
                             break;
                         }
                     } else {
-                        state.set_phase("starting", format!("{error}（{failures}/{MAX_FAILURES}，即将重试）"));
+                        state.set_phase(
+                            "starting",
+                            format!("{error}（{failures}/{MAX_FAILURES}，即将重试）"),
+                        );
                         thread::sleep(Duration::from_millis(800 * u64::from(failures)));
                     }
                 }
@@ -727,9 +763,17 @@ fn supervise(app: &AppHandle, data_dir: &Path) {
                 if failures < MAX_FAILURES {
                     need_start = true;
                 } else {
-                    state.set_phase("error", "内置引擎多次异常退出，请点击“重新启动引擎”或查看日志");
-                    crate::crash::log_error("内置引擎多次异常退出",
-                        &format!("日志：{}", data_dir.join("logs").join("muse-engine.log").display()));
+                    state.set_phase(
+                        "error",
+                        "内置引擎多次异常退出，请点击“重新启动引擎”或查看日志",
+                    );
+                    crate::crash::log_error(
+                        "内置引擎多次异常退出",
+                        &format!(
+                            "日志：{}",
+                            data_dir.join("logs").join("muse-engine.log").display()
+                        ),
+                    );
                     navigate_url(app, SPLASH_URL);
                 }
             }
@@ -772,7 +816,10 @@ mod tests {
 
     #[test]
     fn ready_line_is_parsed_strictly() {
-        assert_eq!(parse_ready(r#"{"event":"ready","port":51234,"pid":1}"#), Some(51234));
+        assert_eq!(
+            parse_ready(r#"{"event":"ready","port":51234,"pid":1}"#),
+            Some(51234)
+        );
         assert_eq!(parse_ready(r#"{"event":"ready","port":0}"#), None);
         assert_eq!(parse_ready(r#"{"event":"log","port":5}"#), None);
         assert_eq!(parse_ready("not json"), None);

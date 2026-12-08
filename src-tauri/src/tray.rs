@@ -17,7 +17,13 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
     let note = MenuItem::with_id(app, "note", "快速记灵感", true, None::<&str>)?;
     let separator_a = PredefinedMenuItem::separator(app)?;
     let pause = MenuItem::with_id(app, "pause", "暂停自主任务", true, None::<&str>)?;
-    let kill = MenuItem::with_id(app, "kill", "紧急熔断停止（Kill Switch）", true, None::<&str>)?;
+    let kill = MenuItem::with_id(
+        app,
+        "kill",
+        "紧急熔断停止（Kill Switch）",
+        true,
+        None::<&str>,
+    )?;
     let separator_b = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "安全退出", true, None::<&str>)?;
     let menu = Menu::with_items(
@@ -110,7 +116,10 @@ fn control(app: AppHandle, body: &'static str, done: &'static str) {
             }
             Ok((status, text)) => {
                 let snippet: String = text.chars().take(80).collect();
-                set_tooltip(&app, &format!("Muse 星枢 · 操作失败 HTTP {status} {snippet}"));
+                set_tooltip(
+                    &app,
+                    &format!("Muse 星枢 · 操作失败 HTTP {status} {snippet}"),
+                );
             }
             Err(error) => set_tooltip(&app, &format!("Muse 星枢 · 操作失败：{error}")),
         }

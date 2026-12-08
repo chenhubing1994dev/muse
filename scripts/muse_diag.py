@@ -2578,8 +2578,10 @@ MUTATIONS: dict[str, tuple[str, str, str, str]] = {
     "skip_approval_gate": ("L5.A2", "muse_commander.py",
                            'require_approval=risk in ("high", "medium"),', "require_approval=False,"),
     "accept_agent_approver": ("L4.1", "muse_commander.py",
+                              '    def approve(self, task_id: str, *, approved_by: str) -> dict[str, Any]:\n'
                               '        if not isinstance(approved_by, str) or not approved_by.startswith(HUMAN_PREFIXES):\n'
                               '            raise PermissionError("high/medium-risk steps require a human approver (user:/human:)")',
+                              '    def approve(self, task_id: str, *, approved_by: str) -> dict[str, Any]:\n'
                               '        if False:\n            raise PermissionError("disabled")'),
     "bypass_guard_open": ("L5.A3", "commander_routes.py",
                           "    if reason:\n        _audit_bypass(root, function=function, reason=reason, ctx=ctx)",
