@@ -119,6 +119,10 @@ def _get(path: str, query: str, workspace: Path) -> dict[str, Any]:
         ledger_reconciliation = reconcile_attribution_with_ledger(workspace, currency=currency)
         from muse.commerce_adapters import PlatformAdapterRegistry
         platform_adapters = PlatformAdapterRegistry(workspace).summary()
+        from muse.commercial_workflows import read_commercial_workflows_summary
+        commercial_workflows = read_commercial_workflows_summary(workspace)
+        from muse.commercial_autonomy import read_commercial_autonomy_summary
+        commercial_autonomy = read_commercial_autonomy_summary(workspace)
         return {
             "commerce": {
                 "opportunity_count": opp_count,
@@ -128,6 +132,8 @@ def _get(path: str, query: str, workspace: Path) -> dict[str, Any]:
                 "video_attribution": video_attribution,
                 "ledger_reconciliation": ledger_reconciliation,
                 "platform_adapters": platform_adapters,
+                "commercial_workflows": commercial_workflows,
+                "commercial_autonomy": commercial_autonomy,
                 "honesty_boundary": "settled_revenue_requires_verified_receipt_never_simulated",
             }
         }

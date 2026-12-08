@@ -116,6 +116,7 @@ DEBT_CEILING = 2
 
 # Console scripts (pyproject) and `python -m` modules: direct local user commands (class user_cli).
 CONSOLE_SCRIPTS: frozenset[str] = frozenset({
+    "muse=muse.cli:main",
     "muse-agent-status=muse.herdr_adapter:main",
     "muse-agents=muse.agent_discovery:main",
     "muse-autonomous=muse.autonomous_runtime:main",
@@ -200,6 +201,7 @@ CONSOLE_SCRIPTS: frozenset[str] = frozenset({
     "muse-worker=muse.worker:main",
 })
 MAIN_MODULES: frozenset[str] = frozenset({
+    "muse.__main__",
     "muse.audit",
     "muse.agent_discovery",
     "muse.autonomous_runtime",
@@ -214,6 +216,8 @@ MAIN_MODULES: frozenset[str] = frozenset({
     "muse.chatgpt_bridge",
     "muse.chimera_vocal",
     "muse.cinematic_factory",
+    "muse.cli",
+    "muse.commercial_workflows",
     "muse.companion_transport",
     "muse.consciousness_engine",
     "muse.consciousness_loop",

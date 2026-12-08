@@ -498,6 +498,78 @@ class MuseCommander:
             by[task_status] = by.get(task_status, 0) + 1
         return {"tasks": by, "safety": self.safety.status(), "receipts": self.verify_receipt_chain()}
 
+    def submit_ruflo_dag(
+        self,
+        goal: str,
+        *,
+        title: str | None = None,
+        plan_id: str | None = None,
+        model: str = "sonnet",
+        max_tokens: int = 2048,
+        require_approval: bool = True,
+        metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Enqueue a canonical Ruflo consensus DAG ticket under MuseCommander's single TaskQueue."""
+        if not isinstance(goal, str) or not goal.strip():
+            raise ValueError("goal must be non-empty")
+        if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or not 256 <= max_tokens <= 8192:
+            raise ValueError("max_tokens must be between 256 and 8192")
+        plan_id = plan_id or f"ruflo-{uuid.uuid4().hex[:12]}"
+        ticket_title = (title or goal.strip())[:160]
+        payload: dict[str, Any] = {
+            "kind": "ruflo_dag",
+            "plan_id": plan_id,
+            "step_key": "ruflo_dag",
+            "goal": goal.strip(),
+            "model": str(model or "sonnet"),
+            "max_tokens": max_tokens,
+        }
+        if isinstance(metadata, dict) and metadata:
+            payload["metadata"] = dict(metadata)
+        ticket = self._enqueue_idempotent(
+            ticket_title,
+            payload,
+            require_approval=bool(require_approval),
+            recovery_policy="manual" if require_approval else "retry",
+            idempotency_key=f"commander:ruflo_dag:{plan_id}",
+            workload_class="operations",
+            estimated_seconds=180,
+        )
+        return {
+            "plan_id": plan_id,
+            "task_id": ticket["id"],
+            "status": ticket["status"],
+            "kind": "ruflo_dag",
+        }
+
+    def approve_and_issue_credential(
+        self,
+        task_id: str,
+        *,
+        approved_by: str,
+        source: str = "muse-commander",
+        confirmation: str = "APPROVE",
+    ) -> dict[str, Any]:
+        """Approve a waiting ticket (if needed) and mint a single-use Ruflo dispatch credential."""
+        if not isinstance(approved_by, str) or not approved_by.startswith(HUMAN_PREFIXES):
+            raise PermissionError("high/medium-risk steps require a human approver (user:/human:)")
+        current = self.queue.get(task_id)
+        if current is None:
+            raise KeyError(task_id)
+        if current.get("status") == "waiting_approval":
+            self.approve(task_id, approved_by=approved_by)
+        credential = self.queue.issue_approval_credential(
+            task_id,
+            issuer=approved_by,
+            source=source,
+            confirmation=confirmation,
+        )
+        return {
+            "task_id": task_id,
+            "approved_by": approved_by,
+            "approval_credential": credential,
+        }
+
     def dispatch_runtime_ticket(
         self,
         task_id: str,
@@ -509,36 +581,114 @@ class MuseCommander:
         max_workers: int = 4,
         planner: Any = None,
         runtime: Any = None,
+        mode: str = "commander_dag",
     ) -> dict[str, Any]:
-        """Single Commander facade delegating a Ruflo consensus DAG ticket to MuseRuntime.
+        """Single Commander facade delegating Ruflo DAG / single-agent tickets to MuseRuntime.
 
-        Enforces both Commander's own SafetyController and the global kill gate before
-        delegating to ``MuseRuntime.dispatch_commander_once`` on ``self.task_db``.
+        Enforces Commander's SafetyController, global kill gate, Omega switch, crash-recovery
+        receipt idempotency, hash-chained ``receipts.jsonl`` recording, and disk result persistence.
         """
+        if mode not in {"commander_dag", "single_agent"}:
+            raise ValueError(f"unsupported runtime dispatch mode: {mode!r}")
         gate = self.safety.check()
         if not gate.get("allowed"):
             return {"status": "blocked", "task_id": task_id, "gate": gate}
+        if self.root.name == "commander" and self.root.parent.name == "data":
+            from muse.commander_gate import _omega_gate
+            omega = _omega_gate(self.root.parent.parent)
+            if omega is not None:
+                return {"status": "blocked", "task_id": task_id, "gate": omega}
         from muse.commander_gate import check_global_gate
         global_gate = check_global_gate(workspace)
         if not global_gate.get("allowed"):
             return {"status": "blocked", "task_id": task_id, "gate": global_gate}
+        try:
+            prior = self._receipt_for(task_id)
+        except CommanderError as exc:
+            result = {
+                "error_code": "commander.receipt_chain_corrupt",
+                "failure_category": "storage",
+                "retryable": False,
+                "detail": str(exc)[:500],
+            }
+            self.safety.record_result(False, error="receipt_chain_corrupt")
+            record = {"status": "failed", "task_id": task_id, "result": result}
+            self._persist_result(task_id, record)
+            return record
+        if prior is not None:
+            recovered_result: dict[str, Any] = {
+                "artifact_sha256": prior["artifact_sha256"],
+                "review_id": prior["review_id"],
+                "receipt_sha256": prior["receipt_sha256"],
+                "recovered_from_receipt": True,
+            }
+            stored = self.stored_result(task_id) or {}
+            if isinstance(stored.get("result"), dict):
+                recovered_result = {**stored["result"], **recovered_result}
+            record = {
+                "status": "succeeded",
+                "task_id": task_id,
+                "receipt_sha256": prior["receipt_sha256"],
+                "recovered_from_receipt": True,
+                "result": recovered_result,
+            }
+            self._persist_result(task_id, record)
+            return record
         if runtime is None:
             from muse.unified_runtime import MuseRuntime
             runtime = MuseRuntime(self.task_db, workspace=workspace)
         try:
-            outcome = runtime.dispatch_commander_once(
-                task_id=task_id,
-                approved=approved,
-                approval_credential=approval_credential,
-                worker_id=worker_id,
-                max_workers=max_workers,
-                planner=planner,
-            )
+            if mode == "single_agent":
+                outcome = runtime.dispatch_once(
+                    task_id=task_id,
+                    approved=approved,
+                    approval_credential=approval_credential,
+                    worker_id=worker_id,
+                )
+            else:
+                outcome = runtime.dispatch_commander_once(
+                    task_id=task_id,
+                    approved=approved,
+                    approval_credential=approval_credential,
+                    worker_id=worker_id,
+                    max_workers=max_workers,
+                    planner=planner,
+                )
         except Exception as exc:
             self.safety.record_result(False, error=type(exc).__name__)
             raise
         ok = isinstance(outcome, dict) and outcome.get("status") not in {"failed", "blocked"}
-        self.safety.record_result(ok, error=None if ok else str(outcome.get("status", "failed")))
+        if isinstance(outcome, dict):
+            outcome = dict(outcome)
+            if outcome.get("status") == "succeeded":
+                from types import SimpleNamespace
+                res_obj = outcome.get("result")
+                res_dict = res_obj if isinstance(res_obj, dict) else {}
+                row = self.queue.get(task_id)
+                row_payload = (row.get("payload") or {}) if isinstance(row, dict) else {}
+                plan_id = res_dict.get("plan_id") or row_payload.get("plan_id") or f"ruflo:{task_id}"
+                review_block = res_dict.get("review") if isinstance(res_dict.get("review"), dict) else {}
+                review_ns = SimpleNamespace(
+                    reviewer_id=str(review_block.get("reviewer_id") or f"ruflo:{mode}"),
+                    review_id=str(
+                        review_block.get("review_id")
+                        or res_dict.get("orchestration_run_id")
+                        or f"ruflo-review:{task_id}"
+                    ),
+                )
+                artifact_text = json.dumps(res_obj if res_obj is not None else outcome, sort_keys=True, ensure_ascii=False, default=str)
+                receipt = self._receipt(
+                    task_id,
+                    {"plan_id": plan_id, "step_key": f"ruflo:{mode}"},
+                    artifact_text,
+                    review_ns,
+                    f"runtime:{worker_id}",
+                )
+                outcome["receipt_sha256"] = receipt["receipt_sha256"]
+                if isinstance(outcome.get("result"), dict):
+                    outcome["result"] = {**outcome["result"], "receipt_sha256": receipt["receipt_sha256"]}
+            self._persist_result(task_id, outcome)
+        self.safety.record_result(ok, error=None if ok else str((outcome or {}).get("status", "failed")))
         return outcome
 
 

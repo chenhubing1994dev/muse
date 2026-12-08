@@ -1,4 +1,22 @@
 
+## 2026-12-08（商业自主运营专项 Checkpoint 025：反馈驱动权重校准与 ImprovementStore 待审提案 + L4.12 全入口治理清零 + 全栈回归全绿）
+
+- **反馈闭环与自我进化接线 (`src/muse/commercial_autonomy.py`, `tests/test_ckpt023_commercial_autonomy.py`)**: `optimize_next_round()` 自动汇总上轮 `feedback_history` 线索与转化阻力用于下轮权重校准，并在检测到阻力或耗时超阈值时向 `ImprovementStore` 写入幂等待审提案（`auto_approved=false`，不自批）；补齐 `record_suppressed_error()` 确保 `L1.3` 全绿。
+- **全入口治理清零与全栈回归 (`src/muse/entrypoint_registry.py`)**: 补齐 `muse=muse.cli:main`、`muse.__main__`、`muse.cli`、`muse.commercial_workflows` 4 项 `user_cli` 登记；`muse_diag.py` (`L1.3`/`L1.6`/`L4.12`) **3/3 PASS**（`DEBT_CEILING=2`）、`diag_rust_stage.py` **PASS (`verified=true`)**、`muse_e2e.py` **PASS (E1 13/13 + E2 10/10)**、`pytest`（`ckpt023`+`022`+`018`+`020`）**16/16 PASS**，`RevenueLedger` 如实保持 `US$0.00`。
+
+## 2026-12-07（商业自主运营专项 Checkpoint 024：零种子实时公网自主发现 + 反馈信号闭环 + Round 3 实机运行）
+
+- **零种子实时公网商机发现与反馈信号闭环 (`src/muse/commercial_autonomy.py`, `src/muse/commercial_workflows.py`, `src/muse/cli.py`)**: 接入 `BingRSSSearchAdapter` 实现 `python -m muse.cli business autonomous --live-discover`（无需 `--seed-file` 即可实时检索公网发现 ≥10 候选并自主决策生产），新增 `python -m muse.cli business feedback <run_id>` 将观看/点赞/线索/定性观察写入 `RevenueLedger.record_signal()`（绝不计入已结算收入）与 `PhilosophyStore`；实机跑通 Round 3 (`cyc-ckpt024-live-r3`：`cw-744dfdfd70c9` 视频 + `cw-8a8e35ec6a36` 数字产品)，`pytest` 3/3 PASS，`RevenueLedger` 保持 `US$0.00`。
+
+## 2026-12-07（商业自主运营专项 Checkpoint 023：自主市场研究与 7 维评分/否决引擎 + 两轮自主生产与优化 + 全链路追踪与四中心运营台）
+
+- **自主市场研究、评分、否决与多轮优化 (`src/muse/commercial_autonomy.py`, `src/muse/commercial_workflows.py`, `src/muse/cli.py`)**: 基于 2026-12-07 实时公开来源建立 11 个去重候选商机池、7 维可解释加权评分与 7 条否决门禁，支持自主选出 1 条短视频 + 1 个数字产品、自动生成并校验生产 brief、幂等断点恢复、四态成本核算（`ESTIMATED`/`OBSERVED`/`INVOICED`/`SETTLED`）、`opportunity_id → RevenueLedger` 全链路追踪（`muse business trace`）及基于上轮实测耗时/成本的二轮优化（`muse business autonomous` / `optimize`）。
+- **两轮真实自主运行与 Dashboard 扩展 (`src/muse/omega_api.py`, `ui-prototype/unit-economics.*`, `tests/test_ckpt023_commercial_autonomy.py`)**: 隔离工作区实机跑通 Round 1（`cw-d5d4482d5f90` 视频 + `cw-de904e025bec` 数字产品）与 Round 2 优化（`cw-d9398549522d` 视频 + `cw-651a7c3db15b` 数字产品），全部通过 FFprobe/全帧解码/示例脚本真运行 QA、`human.decision` 审批、四平台 `draft_only` 原子 ZIP 与本地回执，`RevenueLedger` 已结算收入如实保持 `US$0.00`；`pytest` **5/5 PASS**（96.04s）、前端 **101/101 PASS**、`svelte-check` 0 errors、隔离 `vite build` 185 modules / 1.99s PASS、`artifacts/monetization/ckpt023/SHA256SUMS.txt` **28/28 复算一致**。
+
+## 2026-12-07（商业变现专项 Checkpoint 022：统一 CLI 驱动双商业流水线 + 四平台 draft_only 导出 + RevenueLedger 诚实闭环）
+
+- **统一商业工作流与双样板流水线 (`src/muse/commercial_workflows.py`, `src/muse/cli.py`, `tests/test_ckpt022_commercial_workflows.py`)**: 新增 `python -m muse.cli business <list|inspect|run|status|review|export|receipt|revenue>`，沿用唯一 `MuseCommander`/`TaskQueue`/`PhilosophyStore`/`LocalArtifactEvidenceVerifier`/`RevenueLedger` 跑通 `cantonese-tech-video`（`cw-0e85770b6a59`）与 `digital-product-delivery`（`cw-7319db3437fb`）两条完整流水线；`pytest` **13/13 PASS**、`artifacts/monetization/ckpt022/SHA256SUMS.txt` **9/9 一致**，`RevenueLedger` 如实保持 `US$0.00`。
+
 ## 2026-12-07（第二轮持续自主研发 Checkpoint 020：视频工厂全链溯源绑定与 ZIP 零解压安全加固 + Wan/NSIS 只读探测与隔离运行态复验 + 全量 5/5 3,485 passed）
 
 - **视频工厂溯源强绑定与 ZIP 零解压安全加固 (`src/muse/video_production_templates.py`, `tests/test_ckpt020_wan_factory_delivery_nsis.py`)**: 新增 `_read_video_generation_provenance()`，将 `prompt_id`、`comfyui_task_id`、`workflow_sha256`、`model_identity` 纳入 `record_video_human_review()`、`build_video_product_package()`（含提交前 TOCTOU 二次校验）与 `compute_video_delivery_status()` 失效判定，任意溯源字段变化均使旧审核与旧 ZIP 失效并触发后端 HTTP 409 拦截；加固 `verify_video_product_package()` 在 CRC 损坏/路径穿越/重复成员/缺清单时于解压前 fail-closed（`extracted_any_file=false`，零文件落盘）。

@@ -57,6 +57,49 @@ async function refreshCommerceAndBridge() {
     { label: "成本 / ROI", value: `$${Number(attr.total_cost_major || 0).toFixed(2)} · ROI ${attr.settled_roi_ratio ?? "—"}`, tone: "muted" },
   ]);
 
+  const auto = c.commercial_autonomy || {};
+  const oppRanks = Array.isArray(auto.latest_ranked_opportunities) ? auto.latest_ranked_opportunities : [];
+  const oppTable = $("commerce-opportunities-table");
+  if (oppTable) {
+    table(oppTable, oppRanks, [
+      ["opportunity_id", "机会 ID"],
+      ["topic", "候选主题"],
+      ["recommended_workflow", "推荐流水线"],
+      ["weighted_score", "综合评分"],
+      ["evidence_source_count", "来源数"],
+      [(r) => (r.vetoed ? `已否决(${(r.veto_reasons || []).join(",")})` : (r.already_produced_in_prior_round ? "已生产" : "可用")), "状态"],
+    ]);
+  }
+
+  const ops = auto.operations_metrics || {};
+  const opsContainer = $("commerce-autonomy-ops");
+  if (opsContainer) {
+    renderCommerceCards(opsContainer, [
+      { label: "自主研究周期数", value: String(auto.cycle_count ?? 0), tone: "muted" },
+      { label: "估算成本 (ESTIMATED)", value: `$${(Number(ops.total_estimated_cost_minor || 0) / 100).toFixed(2)}`, tone: "warn" },
+      { label: "实测本地耗时 (OBSERVED)", value: `视频 ${ops.total_observed_video_seconds ?? 0}s · 产品 ${ops.total_observed_digital_seconds ?? 0}s`, tone: "muted" },
+      { label: "云端账单 (INVOICED)", value: `$${(Number(ops.cloud_api_invoiced_minor || 0) / 100).toFixed(2)}`, tone: "muted" },
+      { label: "已结算收入 (SETTLED)", value: (c.revenue_ledger && c.revenue_ledger.settled_revenue_display) || "US$0.00", tone: "ok" },
+    ]);
+  }
+
+  const wfRuns = (c.commercial_workflows && Array.isArray(c.commercial_workflows.runs))
+    ? c.commercial_workflows.runs
+    : [];
+  const wfTable = $("commerce-workflows-table");
+  if (wfTable) {
+    table(wfTable, wfRuns, [
+      ["run_id", "Run ID"],
+      ["workflow_id", "工作流"],
+      ["status", "当前阶段"],
+      ["human_review_status", "人工复核"],
+      [(r) => (r.exported ? (r.export_publish_mode || "exported") : "未导出"), "导出包"],
+      [(r) => r.delivery_receipt_id || "—", "交付回执"],
+      [(r) => (r.break_even_units != null ? `${r.break_even_units} 单` : "—"), "保本假设"],
+      ["settled_revenue_display", "已结算收入"],
+    ]);
+  }
+
   const rows = Array.isArray(attr.records) ? attr.records : [];
   if (!rows.length) {
     $("commerce-empty-state").classList.remove("hidden");

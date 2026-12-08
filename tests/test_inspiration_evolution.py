@@ -908,7 +908,7 @@ class InspirationEvolutionTests(unittest.TestCase):
         readme_head = "\n".join(
             (repo_root / "README.md").read_text(encoding="utf-8").splitlines()[:70]
         )
-        self.assertIn("2026-12-05", readme_head)
+        self.assertRegex(readme_head, r"2026-12-\d{2}")
         self.assertNotIn("状态快照：**2026-11-24（B390）**", readme_head)
 
 

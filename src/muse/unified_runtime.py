@@ -2033,6 +2033,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.action == "swarm-init":
             result = runtime.initialize_swarm(approved=args.approve, max_agents=args.max_agents)
         elif args.action == "dispatch-once":
+            from muse.commander_gate import commander_root
+            from muse.muse_commander import MuseCommander
+
             credential = None
             if args.approve:
                 with TaskQueue(runtime.database) as queue:
@@ -2040,9 +2043,17 @@ def main(argv: list[str] | None = None) -> int:
                         args.task_id, issuer="user:local-cli", source="muse-runtime-cli",
                         confirmation="APPROVE",
                     )
-            result = runtime.dispatch_once(
-                task_id=args.task_id, approved=args.approve, approval_credential=credential, worker_id=args.worker_id,
-            )
+            ws_root = getattr(runtime, "workspace", None) or args.workspace or Path.cwd()
+            with MuseCommander(commander_root(ws_root), task_db=runtime.database) as commander:
+                result = commander.dispatch_runtime_ticket(
+                    task_id=args.task_id,
+                    workspace=ws_root,
+                    approved=args.approve,
+                    approval_credential=credential,
+                    worker_id=args.worker_id,
+                    runtime=runtime,
+                    mode="single_agent",
+                )
         elif args.action == "commander-once":
             from muse.commander_gate import commander_root
             from muse.muse_commander import MuseCommander

@@ -45,7 +45,8 @@ SUBCOMMANDS: dict[str, tuple[str, str, str]] = {
     "quotes": ("muse.quote_intelligence", "深度研究与知识", "金句/观点情报提取与结构化入库"),
     "inspire": ("muse.inspiration", "深度研究与知识", "灵感库采集、聚类与创意孵化"),
     # Monetization & Delivery
-    "business": ("muse.business_opportunities", "商业变现与交付", "商业机会扫描、痛点评估与变现方案生成"),
+    "business": ("muse.commercial_workflows", "商业变现与交付", "商业变现工作流统一入口（list/inspect/run/status/review/export/receipt/revenue）"),
+    "opportunities": ("muse.business_opportunities", "商业变现与交付", "商业机会扫描、痛点评估与变现方案账本"),
     "value": ("muse.value_forge", "商业变现与交付", "高价值产品定位、定价与卖点锻造"),
     "revenue": ("muse.revenue_ledger", "商业变现与交付", "收入账本记录、对账与单位经济效益核算"),
     "product": ("muse.product_builder", "商业变现与交付", "数字化产品/服务交付包构建"),
@@ -124,6 +125,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         target = rest[0]
         mod_name = target if target.startswith("muse.") else f"muse.{target}"
         return _invoke_module(mod_name, rest[1:])
+    if cmd == "business":
+        _wf_verbs = {"list", "inspect", "run", "status", "review", "export", "receipt", "revenue", "autonomous", "optimize", "trace", "feedback", "-h", "--help"}
+        first_token = rest[0].strip().lower() if rest else "--help"
+        if first_token in _wf_verbs or first_token == "--workspace":
+            return _invoke_module("muse.commercial_workflows", rest)
+        return _invoke_module("muse.business_opportunities", rest)
     if cmd in SUBCOMMANDS:
         mod_name = SUBCOMMANDS[cmd][0]
         return _invoke_module(mod_name, rest)
