@@ -243,9 +243,10 @@ class ModelSupervisorTests(unittest.TestCase):
                     return CompletedProcess(argv, 0, ok_gbk, b"")
                 return CompletedProcess(argv, 1, b"", err_gbk)
 
+            local_path_cls = type(Path())
             with (
                 patch.object(model_supervisor.os, "name", "nt"),
-                patch.object(model_supervisor, "Path", type(Path())),
+                patch.object(model_supervisor, "Path", local_path_cls),
                 patch("muse.process_utils.get_windows_oem_encoding", return_value="cp936"),
                 patch.object(model_supervisor.subprocess, "run", side_effect=fake_run),
             ):

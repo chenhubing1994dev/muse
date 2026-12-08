@@ -9,10 +9,12 @@ from unittest.mock import patch
 
 from muse.cli import SUBCOMMANDS
 from muse.one_click_video import (
+    SHOT_SOURCES,
     _resolve_cantonese_tts_paths,
     build_wan21_workflow,
     diagnose_video_environment,
     resolve_comfyui_portable_launch_spec,
+    run_one_click_video_via_commander,
 )
 from muse.wan_video import build_wan21_t2v_workflow
 
@@ -137,6 +139,86 @@ class VideoOutOfBoxCliTests(unittest.TestCase):
                 self.assertFalse(report["ai_video_ready"])
                 self.assertEqual(report["ffmpeg"]["version"], "8.1.1")
                 self.assertTrue(report["cantonese_tts"]["ready"])
+
+    def test_one_click_video_supports_mixed_wan21_dynamic_mp4_and_pil_shots(self) -> None:
+        import math
+        import shutil
+        import struct
+        import subprocess
+        import wave
+        from muse.media import discover_media_tools
+
+        self.assertIn("wan21", SHOT_SOURCES)
+        inv = discover_media_tools()
+        tools = {t.tool_id: t for t in inv.tools}
+        if "ffmpeg" not in tools or "ffprobe" not in tools:
+            self.skipTest("ffmpeg/ffprobe unavailable")
+        ffmpeg_exe = tools["ffmpeg"].executable
+
+        with tempfile.TemporaryDirectory(prefix="muse_wan21_mix_") as tmp:
+            root = Path(tmp)
+            sample_clip = root / "sample_wan21.mp4"
+            subprocess.run(
+                [
+                    ffmpeg_exe, "-hide_banner", "-loglevel", "error", "-y",
+                    "-f", "lavfi", "-i", "testsrc2=size=480x320:rate=16:duration=1.2",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(sample_clip),
+                ],
+                check=True, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            )
+
+            def fake_tts(segments, out_wav, **_kw):
+                sr = 24000
+                dur_each = 1.5
+                frames = bytearray()
+                timed = []
+                cursor = 0.0
+                for idx, seg in enumerate(segments):
+                    n = int(sr * dur_each)
+                    freq = 330.0 + idx * 40.0
+                    for i in range(n):
+                        val = int(9000 * math.sin(2 * math.pi * freq * i / sr))
+                        frames.extend(struct.pack("<h", val))
+                    timed.append({
+                        "start_seconds": cursor,
+                        "end_seconds": cursor + dur_each,
+                        "duration_seconds": dur_each,
+                    })
+                    cursor += dur_each
+                with wave.open(str(out_wav), "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(sr)
+                    wf.writeframes(bytes(frames))
+                return {"segments": timed}
+
+            calls: list[str] = []
+
+            def fake_wan21(*, output_mp4, prompt, **_kw):
+                calls.append(prompt)
+                shutil.copy2(sample_clip, output_mp4)
+                return {"output_path": str(output_mp4), "frames": 17, "prompt_id": "test-wan21-prompt-1"}
+
+            scenes = [
+                {"id": "s1", "title": "动态开场", "narration": "第一段动态镜头。", "visual_prompt": "sunrise mountain", "shot_source": "wan21"},
+                {"id": "s2", "title": "静态图表", "narration": "第二段静态板式。", "visual_prompt": "clean chart", "shot_source": "pil"},
+            ]
+            res = run_one_click_video_via_commander(
+                root,
+                topic="混剪动态视频测试",
+                platform="bilibili",
+                scenes=scenes,
+                narration_synthesizer=fake_tts,
+                shot_source="pil",
+                wan21_video_renderer=fake_wan21,
+            )
+            self.assertTrue(res["ok"], f"pipeline failed: {res}")
+            self.assertEqual(len(calls), 1)
+            sources = res["product"]["scene_sources"]
+            self.assertEqual(sources[0]["actual_source"], "wan21")
+            self.assertEqual(sources[0]["provenance_category"], "AI_GENERATED")
+            self.assertEqual(sources[1]["actual_source"], "pil")
+            self.assertEqual(sources[1]["provenance_category"], "DETERMINISTIC_RENDER")
 
 
 if __name__ == "__main__":

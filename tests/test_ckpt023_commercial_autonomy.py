@@ -1,13 +1,18 @@
 """Verification tests for Muse Commercial Autonomous Operation (Checkpoint 023)."""
 from __future__ import annotations
 
+import contextlib
 import json
+import math
 import os
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import wave
 from pathlib import Path
+from unittest import mock
 
 from muse.commercial_autonomy import (
     discover_opportunities,
@@ -22,6 +27,45 @@ from muse.commercial_autonomy import (
 )
 from muse.commercial_workflows import WORKFLOW_CANTONESE_VIDEO, WORKFLOW_DIGITAL_PRODUCT
 from muse.omega_api import handle_omega
+
+
+@contextlib.contextmanager
+def _ensure_tts_for_ci():
+    repo = Path(__file__).resolve().parents[1]
+    pkg = repo / ".muse-canto-tts-py314"
+    mdl = repo / "data" / "models" / "canto-tts-nano"
+    from muse.cantonese_tts import preflight_cantonese_tts_runtime
+
+    if pkg.is_dir() and mdl.is_dir() and preflight_cantonese_tts_runtime(pkg, mdl).get("status") == "ready":
+        yield
+        return
+
+    def _fake_synth(segments, out_wav, **_kw):
+        sr = 24000
+        dur_each = 1.5
+        frames = bytearray()
+        timed = []
+        cursor = 0.0
+        for idx, _seg in enumerate(segments):
+            n = int(sr * dur_each)
+            freq = 320.0 + idx * 35.0
+            for i in range(n):
+                val = int(9000 * math.sin(2 * math.pi * freq * i / sr))
+                frames.extend(struct.pack("<h", val))
+            timed.append({"start_seconds": cursor, "end_seconds": cursor + dur_each, "duration_seconds": dur_each})
+            cursor += dur_each
+        with wave.open(str(out_wav), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes(bytes(frames))
+        return {"segments": timed}
+
+    with (
+        mock.patch("muse.one_click_video.preflight_cantonese_tts_runtime", return_value={"status": "ready", "model_loaded": True}),
+        mock.patch("muse.one_click_video.synthesize_cantonese_segment_payload_with_runtime", side_effect=_fake_synth),
+    ):
+        yield
 
 
 def _sample_sources_and_seeds() -> tuple[list[dict], list[dict]]:
@@ -137,7 +181,7 @@ class TestCheckpoint023CommercialAutonomy(unittest.TestCase):
 
     def test_autonomous_cycle_idempotency_lineage_and_round2_optimization(self) -> None:
         sources, seeds = _sample_sources_and_seeds()
-        with tempfile.TemporaryDirectory(prefix="muse_ckpt023_e2e_") as tmp:
+        with _ensure_tts_for_ci(), tempfile.TemporaryDirectory(prefix="muse_ckpt023_e2e_") as tmp:
             ws = Path(tmp)
             r1 = run_autonomous_cycle(
                 ws,

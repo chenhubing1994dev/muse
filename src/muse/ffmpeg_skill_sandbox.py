@@ -89,7 +89,13 @@ def _posix_limits(timeout_seconds: int, memory_limit_bytes: int):
         import resource
         cpu_seconds = max(1, int(math.ceil(timeout_seconds)))
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1))
-        resource.setrlimit(resource.RLIMIT_AS, (memory_limit_bytes, memory_limit_bytes))
+        # 64-bit Linux FFmpeg/libx264 reserves substantial virtual address space for shared
+        # libraries and pthread stacks; clamp a generous RLIMIT_AS ceiling so pthread_create succeeds.
+        as_limit = max(int(memory_limit_bytes) * 4, 4 * 1024 * 1024 * 1024)
+        _, hard_as = resource.getrlimit(resource.RLIMIT_AS)
+        if hard_as != resource.RLIM_INFINITY and as_limit > hard_as:
+            as_limit = hard_as
+        resource.setrlimit(resource.RLIMIT_AS, (as_limit, as_limit))
         resource.setrlimit(resource.RLIMIT_FSIZE, (512 * 1024 * 1024, 512 * 1024 * 1024))
         os.umask(0o077)
     return apply

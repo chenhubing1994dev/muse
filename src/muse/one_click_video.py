@@ -86,7 +86,7 @@ HUMAN_REVIEW_CHECKLIST_ITEMS: tuple[dict[str, str], ...] = (
     {"id": "audio_mix_and_loudness", "label": "人声与背景音比例、听感舒适度复核"},
     {"id": "editorial_accuracy_and_platform_compliance", "label": "事实准确性、版权合规与平台发布规范复核"},
 )
-SHOT_SOURCES = ("pil", "comfyui", "auto")
+SHOT_SOURCES = ("pil", "comfyui", "wan21", "auto")
 
 
 def _sha256_file(path: Path) -> str:
@@ -2148,6 +2148,9 @@ def build_one_click_video_handlers(
     shot_source: str = "pil",
     comfyui_endpoint: str = "http://127.0.0.1:8188",
     comfyui_shot_renderer: Callable[..., Path | str] | None = None,
+    wan21_video_renderer: Callable[..., Path | str | dict[str, Any]] | None = None,
+    wan21_duration_seconds: float = 1.5,
+    wan21_steps: int = 10,
 ) -> dict[str, Callable[[dict[str, Any]], dict[str, Any]]]:
     """Build MuseCommander step handlers for the One-Click Video pipeline."""
     if shot_source not in SHOT_SOURCES:
@@ -2355,11 +2358,70 @@ def build_one_click_video_handlers(
         scene_sources: list[dict[str, Any]] = []
         negative_prompt = str(plan_state["storyboard"].get("negative_prompt", "blurry, corrupted frames"))
 
+        aspect_ratio = str(profile.get("aspect_ratio") or ("16:9" if width >= height else "9:16"))
+        if aspect_ratio not in {"16:9", "9:16", "1:1"}:
+            aspect_ratio = "16:9" if width >= height else "9:16"
+
         for idx, (sc, seg) in enumerate(zip(scenes, segments), start=1):
             plate_png = render_dir / f"plate_{idx:02d}.png"
+            raw_wan_mp4 = render_dir / f"wan21_raw_{idx:02d}.mp4"
+            scene_req = str(sc.get("shot_source") or shot_source).strip().lower()
+            if scene_req not in SHOT_SOURCES:
+                scene_req = shot_source
             used_source = "pil"
             fallback_reason: str | None = None
-            if shot_source in {"comfyui", "auto"}:
+            wan_meta: dict[str, Any] = {}
+            dur = max(1.0, float(seg["duration_seconds"]))
+            frames = max(fps, int(math.ceil(dur * fps)))
+            clip_mp4 = render_dir / f"scene_{idx:02d}.mp4"
+
+            if scene_req == "wan21":
+                try:
+                    wan_dur = max(1.0, min(5.0, float(sc.get("wan21_duration_seconds") or wan21_duration_seconds)))
+                    wan_st = max(8, min(30, int(sc.get("wan21_steps") or wan21_steps)))
+                    wan_seed = abs(hash(f"{plan_state['topic']}:{sc['id']}:{idx}")) % (2**31 - 1)
+                    if wan21_video_renderer is not None:
+                        res = wan21_video_renderer(
+                            output_mp4=raw_wan_mp4,
+                            prompt=str(sc.get("visual_prompt") or sc["title"]),
+                            negative_prompt=negative_prompt,
+                            aspect_ratio=aspect_ratio,
+                            duration_seconds=wan_dur,
+                            steps=wan_st,
+                            seed=wan_seed,
+                            endpoint=comfyui_endpoint,
+                        )
+                        if isinstance(res, dict):
+                            wan_meta = dict(res)
+                            produced_mp4 = Path(str(res.get("output_path") or raw_wan_mp4))
+                        else:
+                            produced_mp4 = Path(res)
+                    else:
+                        from muse.wan_video import generate_wan21_t2v
+
+                        gen = generate_wan21_t2v(
+                            str(sc.get("visual_prompt") or sc["title"]),
+                            raw_wan_mp4,
+                            negative_prompt=negative_prompt,
+                            aspect_ratio=aspect_ratio,
+                            duration_seconds=wan_dur,
+                            steps=wan_st,
+                            seed=wan_seed,
+                            timeout_seconds=480,
+                            max_attempts=1,
+                            endpoint=comfyui_endpoint,
+                            clip_device="default",
+                        )
+                        wan_meta = dict(gen)
+                        produced_mp4 = raw_wan_mp4
+                    if not produced_mp4.is_file() or produced_mp4.stat().st_size == 0:
+                        raise RuntimeError("wan21_video_renderer did not produce a valid MP4 file")
+                    raw_wan_mp4 = produced_mp4
+                    used_source = "wan21"
+                except Exception as exc:
+                    used_source = "pil_fallback"
+                    fallback_reason = f"{type(exc).__name__}: {exc}"
+            elif scene_req in {"comfyui", "auto"}:
                 try:
                     _render_scene_via_comfyui(
                         plate_png,
@@ -2374,42 +2436,60 @@ def build_one_click_video_handlers(
                 except Exception as exc:
                     used_source = "pil_fallback"
                     fallback_reason = f"{type(exc).__name__}: {exc}"
-            if used_source != "comfyui":
-                _render_scene_plate(
-                    plate_png,
-                    width=width,
-                    height=height,
-                    scene_index=idx,
-                    total_scenes=len(scenes),
-                    topic=plan_state["topic"],
-                    scene_title=sc["title"],
-                    narration=sc["narration"],
-                    accent_hex=sc.get("accent_hex", "#D4A359"),
+
+            if used_source == "wan21":
+                vf = (
+                    f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"crop={width}:{height},fps={fps},format=yuv420p"
                 )
-            scene_sources.append({
+                cmd = [
+                    ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                    "-stream_loop", "-1", "-i", str(raw_wan_mp4),
+                    "-t", f"{dur:.3f}",
+                    "-vf", vf,
+                    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                    "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                    str(clip_mp4),
+                ]
+            else:
+                if used_source != "comfyui":
+                    _render_scene_plate(
+                        plate_png,
+                        width=width,
+                        height=height,
+                        scene_index=idx,
+                        total_scenes=len(scenes),
+                        topic=plan_state["topic"],
+                        scene_title=sc["title"],
+                        narration=sc["narration"],
+                        accent_hex=sc.get("accent_hex", "#D4A359"),
+                    )
+                # Subtle Ken Burns zoompan prevents static-frame freeze warnings and adds clean motion
+                vf = (
+                    f"scale={width}:{height}:flags=lanczos,"
+                    f"zoompan=z='1.0+0.0005*on':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps},"
+                    f"format=yuv420p"
+                )
+                cmd = [
+                    ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                    "-i", str(plate_png),
+                    "-vf", vf,
+                    "-t", f"{dur:.3f}",
+                    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                    "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                    str(clip_mp4),
+                ]
+            src_record: dict[str, Any] = {
                 "scene_id": sc["id"],
-                "requested_source": shot_source,
+                "requested_source": scene_req,
                 "actual_source": used_source,
                 "fallback_reason": fallback_reason,
-            })
-            dur = max(1.0, float(seg["duration_seconds"]))
-            frames = max(fps, int(math.ceil(dur * fps)))
-            clip_mp4 = render_dir / f"scene_{idx:02d}.mp4"
-            # Subtle Ken Burns zoompan prevents static-frame freeze warnings and adds clean motion
-            vf = (
-                f"scale={width}:{height}:flags=lanczos,"
-                f"zoompan=z='1.0+0.0005*on':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps},"
-                f"format=yuv420p"
-            )
-            cmd = [
-                ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                "-i", str(plate_png),
-                "-vf", vf,
-                "-t", f"{dur:.3f}",
-                "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                str(clip_mp4),
-            ]
+            }
+            if used_source == "wan21":
+                src_record["wan21_num_frames"] = wan_meta.get("frames")
+                src_record["prompt_id"] = wan_meta.get("prompt_id")
+                src_record["raw_mp4_sha256"] = _sha256_file(raw_wan_mp4)
+            scene_sources.append(src_record)
             proc = _run_ffmpeg(cmd, timeout=300)
             if proc.returncode != 0 or not clip_mp4.is_file() or clip_mp4.stat().st_size == 0:
                 raise RuntimeError(f"scene {idx} render failed: {proc.stderr[-800:]}")
@@ -2821,6 +2901,9 @@ def run_one_click_video_via_commander(
     shot_source: str = "pil",
     comfyui_endpoint: str = "http://127.0.0.1:8188",
     comfyui_shot_renderer: Callable[..., Path | str] | None = None,
+    wan21_video_renderer: Callable[..., Path | str | dict[str, Any]] | None = None,
+    wan21_duration_seconds: float = 1.5,
+    wan21_steps: int = 10,
     approved_by: str = "user:local-operator",
 ) -> dict[str, Any]:
     """Execute the complete One-Click Video DAG through MuseCommander."""
@@ -2837,6 +2920,9 @@ def run_one_click_video_via_commander(
         shot_source=shot_source,
         comfyui_endpoint=comfyui_endpoint,
         comfyui_shot_renderer=comfyui_shot_renderer,
+        wan21_video_renderer=wan21_video_renderer,
+        wan21_duration_seconds=wan21_duration_seconds,
+        wan21_steps=wan21_steps,
     )
 
     step_specs = [
@@ -3275,8 +3361,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--shot-source",
         default="auto",
         choices=list(SHOT_SOURCES),
-        help="Shot visual source: auto (ComfyUI with PIL fallback), pil, or comfyui",
+        help="Shot visual source: auto (ComfyUI with PIL fallback), wan21 (multi-frame dynamic MP4), pil, or comfyui",
     )
+    p_produce.add_argument("--wan21-duration", type=float, default=1.5, help="Per-shot Wan 2.1 clip duration (1.0-5.0s)")
+    p_produce.add_argument("--wan21-steps", type=int, default=10, help="Per-shot Wan 2.1 sampling steps (8-30)")
     p_produce.add_argument("--workspace", default=default_ws, help="Muse workspace root")
     p_produce.add_argument("--products-dir", default=None, help="Optional output products directory")
     p_produce.add_argument("--commander-root", default=None, help="Optional Commander SQLite state directory")
@@ -3386,6 +3474,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             tts_model_dir=args.tts_model_dir,
             shot_source=args.shot_source,
             comfyui_endpoint=args.comfyui_endpoint,
+            wan21_duration_seconds=args.wan21_duration,
+            wan21_steps=args.wan21_steps,
             approved_by=args.approved_by,
         )
         if args.json:

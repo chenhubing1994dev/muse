@@ -213,6 +213,10 @@ def _port_is_free(port: int) -> bool:
             probe.bind(("127.0.0.1", port))
             return True
         except OSError:
+            if os.name != "nt":
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as conn:
+                    conn.settimeout(0.5)
+                    return conn.connect_ex(("127.0.0.1", port)) != 0
             return False
 
 

@@ -376,13 +376,41 @@ def _windows_pid_is_running(pid: int) -> bool:
 
 
 def _terminate_process_tree(process: subprocess.Popen) -> bool:
-    """Kill the Windows process tree and verify every observed descendant exited."""
+    """Kill the process tree and verify every observed descendant exited."""
     if os.name != "nt":
+        import signal
+        pgid = process.pid
+        pgid_gone = False
         try:
-            process.kill()
+            os.killpg(pgid, signal.SIGKILL)
+        except ProcessLookupError:
+            pgid_gone = True
+        except OSError:
+            try:
+                process.kill()
+            except OSError:
+                return False
+        try:
             process.wait(timeout=5)
-            return False  # Child/grandchild termination cannot be proven portably here.
-        except (OSError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
+            return False
+        if pgid_gone:
+            return True
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            try:
+                os.killpg(pgid, 0)
+            except ProcessLookupError:
+                return True
+            except PermissionError:
+                return False
+            time.sleep(0.05)
+        try:
+            os.killpg(pgid, 0)
+            return False
+        except ProcessLookupError:
+            return True
+        except OSError:
             return False
 
     pids = _windows_process_tree(process.pid)
@@ -771,6 +799,7 @@ class IsolatedVideoCapabilityAdapter:
                     stderr=subprocess.PIPE,
                     shell=False,
                     close_fds=True,
+                    start_new_session=True,
                 )
         except FileNotFoundError as exc:
             return {"status": "unavailable", "reason": str(exc)[:240], "exit_code": None}
