@@ -580,24 +580,43 @@ def generate_wan21_t2v(
     clip_device: str = "default",
     resource_db: str | Path | None = None, workspace: str | Path | None = None,
     admission_guard: Callable[[Any], None] | None = None,
+    auto_unload_lmstudio: bool = False,
+    lmstudio_base_url: str = "http://127.0.0.1:1234/v1",
 ) -> dict[str, Any]:
     """Generate Wan media; an admission guard runs inside a live GPU lease before submission."""
     if admission_guard is not None and not callable(admission_guard):
         raise ValueError("admission_guard must be callable")
+    lmstudio_release: dict[str, Any] | None = None
+    if auto_unload_lmstudio:
+        from muse.model_service import probe_lmstudio_runtime, unload_lmstudio_models
+
+        lms_probe = probe_lmstudio_runtime(lmstudio_base_url, timeout=1.2)
+        if lms_probe.get("online") and int(lms_probe.get("loaded_model_count") or 0) > 0:
+            lmstudio_release = unload_lmstudio_models(lmstudio_base_url, timeout_seconds=20.0)
+            if not lmstudio_release.get("unloaded"):
+                raise WanVideoError(
+                    "Wan generation blocked: LM Studio has loaded models and automatic VRAM unload was not confirmed "
+                    f"({lmstudio_release.get('status', 'unknown')})"
+                )
     if resource_db is None:
         if admission_guard is not None:
             raise WanVideoError("Commander admission_guard requires resource_db and a live GPU lease")
-        return _generate_wan21_t2v_unleased(
+        result = _generate_wan21_t2v_unleased(
             prompt, output_path, negative_prompt=negative_prompt, aspect_ratio=aspect_ratio,
             duration_seconds=duration_seconds, steps=steps, seed=seed,
             timeout_seconds=timeout_seconds, max_attempts=max_attempts, endpoint=endpoint,
             clip_device=clip_device,
         )
+        if lmstudio_release is not None:
+            result["lmstudio_memory_release"] = lmstudio_release
+        return result
     from muse.gpu_resources import GpuLeaseSession, GpuResourceBusy, GpuResourceCoordinator
     from muse.model_service import probe_configured_model_service
 
     workspace_root = Path(workspace).resolve() if workspace is not None else Path(resource_db).resolve().parent.parent
     coordinator = GpuResourceCoordinator(resource_db)
+    if lmstudio_release is not None:
+        coordinator.record_lmstudio_memory_release(lmstudio_release)
     owner_id = "wan21-" + __import__("secrets").token_hex(8)
     try:
         with GpuLeaseSession(
@@ -648,6 +667,8 @@ def generate_wan21_t2v(
             lease.assert_valid()
             result["gpu_resource_coordination"] = lease.coordination
             result["gpu_memory_release"] = memory_release
+            if lmstudio_release is not None:
+                result["lmstudio_memory_release"] = lmstudio_release
             return result
     except GpuResourceBusy as exc:
         raise WanVideoError("GPU resource coordination blocked Wan generation: " + str(exc)) from exc

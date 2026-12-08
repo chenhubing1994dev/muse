@@ -1,16 +1,24 @@
 import { $, call, el, guarded, pre, readFile, table, toast } from "./omega-common.js";
 import {
+  COMFYUI_START_CONFIRMATION_TOKEN,
   HUMAN_REVIEW_CONFIRMATION_TOKEN,
   PACKAGE_BUILD_CONFIRMATION_TOKEN,
+  PRODUCE_CONFIRMATION_TOKEN,
   REWORK_CONFIRMATION_TOKEN,
+  VRAM_COORDINATE_CONFIRMATION_TOKEN,
   formatQaReviewPanel,
   formatShotRows,
   formatTelemetryCards,
   formatTierRows,
   formatVersionComparison,
+  formatVramCoordinationPanel,
+  normalizeTemplateOptions,
   selectVideoRun,
+  validateComfyuiStartInput,
   validateHumanReviewInput,
+  validateOneClickProduceInput,
   validateReworkInput,
+  validateVramCoordinateInput,
 } from "./video-factory-logic.js";
 
 let latestTelemetry = null;
@@ -213,6 +221,49 @@ async function loadFilmStatus() {
   renderCards($("vf-comfyui-cards"), comfyCards);
   renderCards($("vf-gpu-cards"), gpuCards);
 
+  const vramPanel = formatVramCoordinationPanel(telemetry);
+  if ($("vf-vram-coord-summary")) {
+    $("vf-vram-coord-summary").textContent = vramPanel.summary_zh;
+  }
+  if ($("vf-vram-coord-cards")) {
+    renderCards($("vf-vram-coord-cards"), vramPanel.cards);
+  }
+  if ($("vf-vram-yield-comfyui")) {
+    $("vf-vram-yield-comfyui").disabled = !vramPanel.can_yield_to_comfyui;
+  }
+  if ($("vf-vram-yield-lmstudio")) {
+    $("vf-vram-yield-lmstudio").disabled = !vramPanel.can_yield_to_lmstudio;
+  }
+
+  const tplSelect = $("vf-ocv-template");
+  if (tplSelect) {
+    const prev = tplSelect.value;
+    const opts = normalizeTemplateOptions(telemetry.available_templates);
+    tplSelect.replaceChildren();
+    const blank = el("option", "默认分镜（不指定模板）");
+    blank.value = "";
+    tplSelect.append(blank);
+    for (const item of opts) {
+      const opt = el("option", item.label);
+      opt.value = item.template_id;
+      tplSelect.append(opt);
+    }
+    if (prev && opts.some((o) => o.template_id === prev)) {
+      tplSelect.value = prev;
+    } else if (opts.some((o) => o.template_id === "knowledge_explainer")) {
+      tplSelect.value = "knowledge_explainer";
+    }
+  }
+
+  const comfyStartBtn = $("vf-comfyui-start");
+  if (comfyStartBtn) {
+    const isOnline = Boolean((telemetry.comfyui || {}).online);
+    comfyStartBtn.disabled = isOnline;
+    comfyStartBtn.textContent = isOnline
+      ? "ComfyUI 已在线 (:8188)"
+      : "一键启动本机 ComfyUI (:8188 · ROCm 安全模式)";
+  }
+
   const tierRows = formatTierRows(telemetry.wan21_tiers);
   table($("vf-tier-table"), tierRows, [
     ["tier", "档位"],
@@ -263,6 +314,79 @@ $("vf-rw-gen-token").addEventListener("click", () => {
 });
 
 $("vf-refresh-status").addEventListener("click", () => guarded($("vf-refresh-status"), loadFilmStatus));
+
+if ($("vf-ocv-produce")) {
+  $("vf-ocv-produce").addEventListener("click", () => guarded($("vf-ocv-produce"), async () => {
+    const body = validateOneClickProduceInput({
+      topic: $("vf-ocv-topic").value,
+      platform: $("vf-ocv-platform").value,
+      template_id: $("vf-ocv-template").value,
+      language: $("vf-ocv-language").value,
+      shot_source: $("vf-ocv-shot-source").value,
+      approved_by: $("vf-ocv-approver").value,
+      confirmation: PRODUCE_CONFIRMATION_TOKEN,
+    });
+    const out = await call("/commander/video-produce", { body, timeoutMs: 600000 });
+    const prod = out.production || out;
+    pre($("vf-ocv-result"), prod);
+    toast(
+      prod.ok ? `一键出片完成：${prod.plan_id} (${prod.language} / ${prod.shot_source})` : "一键出片失败，请查看详情",
+      prod.ok ? "ok" : "bad",
+    );
+    if (prod.plan_id) selectedPlanId = prod.plan_id;
+    await loadFilmStatus();
+  }));
+}
+
+if ($("vf-comfyui-start")) {
+  $("vf-comfyui-start").addEventListener("click", () => guarded($("vf-comfyui-start"), async () => {
+    const body = validateComfyuiStartInput({
+      approved_by: ($("vf-ocv-approver") && $("vf-ocv-approver").value) || ($("vf-rw-approver") && $("vf-rw-approver").value) || "user:owner",
+      confirmation: COMFYUI_START_CONFIRMATION_TOKEN,
+      cpu_vae: Boolean($("vf-comfyui-cpu-vae") && $("vf-comfyui-cpu-vae").checked),
+    });
+    const out = await call("/commander/comfyui-start", { body, timeoutMs: 120000 });
+    const info = out.comfyui_start || out;
+    pre($("vf-comfyui-start-result"), info);
+    toast(
+      info.ok
+        ? (info.already_running ? "ComfyUI 已在线 (:8188)" : `ComfyUI 已启动 (PID=${info.pid})`)
+        : `ComfyUI 启动失败：${info.error || "unknown"}`,
+      info.ok ? "ok" : "bad",
+    );
+    await loadFilmStatus();
+  }));
+}
+
+async function runVramCoordinate(action) {
+  const body = validateVramCoordinateInput({
+    action,
+    approved_by: ($("vf-ocv-approver") && $("vf-ocv-approver").value) || ($("vf-rw-approver") && $("vf-rw-approver").value) || "user:owner",
+    confirmation: VRAM_COORDINATE_CONFIRMATION_TOKEN,
+  });
+  const out = await call("/commander/vram-coordinate", { body, timeoutMs: 45000 });
+  const coord = out.coordination || out;
+  if ($("vf-vram-coord-result")) pre($("vf-vram-coord-result"), coord);
+  toast(
+    coord.ok
+      ? (action === "yield_to_comfyui" ? "已释放 LM Studio 显存给 ComfyUI" : "已释放 ComfyUI 显存给 LM Studio")
+      : `显存协同未完全确认：${((coord.operation || {}).status) || "unknown"}`,
+    coord.ok ? "ok" : "warn",
+  );
+  await loadFilmStatus();
+}
+
+if ($("vf-vram-yield-comfyui")) {
+  $("vf-vram-yield-comfyui").addEventListener("click", () =>
+    guarded($("vf-vram-yield-comfyui"), () => runVramCoordinate("yield_to_comfyui")),
+  );
+}
+
+if ($("vf-vram-yield-lmstudio")) {
+  $("vf-vram-yield-lmstudio").addEventListener("click", () =>
+    guarded($("vf-vram-yield-lmstudio"), () => runVramCoordinate("yield_to_lmstudio")),
+  );
+}
 
 if ($("vf-hr-submit")) {
   $("vf-hr-submit").addEventListener("click", () => guarded($("vf-hr-submit"), async () => {

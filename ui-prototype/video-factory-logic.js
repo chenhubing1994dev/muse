@@ -3,6 +3,170 @@
 export const REWORK_CONFIRMATION_TOKEN = "REWORK-VIDEO-SHOT";
 export const HUMAN_REVIEW_CONFIRMATION_TOKEN = "RECORD-VIDEO-HUMAN-REVIEW";
 export const PACKAGE_BUILD_CONFIRMATION_TOKEN = "BUILD-VIDEO-PACKAGE";
+export const PRODUCE_CONFIRMATION_TOKEN = "PRODUCE-ONE-CLICK-VIDEO";
+export const COMFYUI_START_CONFIRMATION_TOKEN = "START-LOCAL-COMFYUI";
+export const VRAM_COORDINATE_CONFIRMATION_TOKEN = "COORDINATE-SHARED-VRAM";
+
+export const VRAM_COORDINATION_STATE_META = {
+  ready_for_video: { label: "12GB 显存协同就绪（可直接 Wan 2.1）", tone: "ok" },
+  contention_lmstudio_loaded: { label: "LM Studio 已载入模型（建议先释放显存）", tone: "warn" },
+  contention_comfyui_resident: { label: "ComfyUI 显存常驻（可释放回给 LM Studio）", tone: "warn" },
+  comfyui_generating: { label: "ComfyUI 正在执行扩散任务", tone: "warn" },
+  lease_active: { label: "GPU 独占租约占用中", tone: "warn" },
+  insufficient_vram: { label: "剩余显存低于 7.7 GiB / 70% 安全线", tone: "bad" },
+  vram_unknown: { label: "显存遥测不可用（fail-closed）", tone: "bad" },
+};
+
+export function formatVramCoordinationPanel(telemetry) {
+  const t = telemetry && typeof telemetry === "object" ? telemetry : {};
+  const vc = t.vram_coordination && typeof t.vram_coordination === "object" ? t.vram_coordination : {};
+  const lms = vc.lmstudio && typeof vc.lmstudio === "object" ? vc.lmstudio : {};
+  const stateKey = String(vc.coordination_state || "vram_unknown");
+  const meta = VRAM_COORDINATION_STATE_META[stateKey] || { label: stateKey, tone: "muted" };
+  const lmsCount = Number(lms.loaded_model_count || 0);
+  const lmsText = !lms.online
+    ? "离线 (:1234)"
+    : (lmsCount > 0 ? `已载入 ${lmsCount} 个模型` : "在线空闲（0 模型驻留）");
+  const lmsTone = !lms.online ? "muted" : (lmsCount > 0 ? "warn" : "ok");
+  const lmsRel = vc.lmstudio_memory_release && typeof vc.lmstudio_memory_release === "object"
+    ? vc.lmstudio_memory_release : {};
+  const comfyRel = vc.comfyui_memory_release && typeof vc.comfyui_memory_release === "object"
+    ? vc.comfyui_memory_release : {};
+
+  return {
+    state: stateKey,
+    label: meta.label,
+    tone: meta.tone,
+    summary_zh: vc.summary_zh || meta.label,
+    can_yield_to_comfyui: Boolean(vc.can_yield_to_comfyui),
+    can_yield_to_lmstudio: Boolean(vc.can_yield_to_lmstudio),
+    cards: [
+      { label: "显存协同状态", value: meta.label, tone: meta.tone },
+      { label: "LM Studio (:1234)", value: lmsText, tone: lmsTone },
+      { label: "lms CLI 卸载能力", value: lms.lms_cli_available ? "可用 (lms unload --all)" : "未检测到 lms", tone: lms.lms_cli_available ? "ok" : "warn" },
+      { label: "GPU 独占租约", value: vc.lease_status === "reserved" ? `占用中 (${(vc.gpu_lease || {}).owner_kind || "active"})` : "空闲 (idle)", tone: vc.lease_status === "reserved" ? "warn" : "ok" },
+      { label: "最近 LM Studio 释放", value: lmsRel.status || "not_observed", tone: lmsRel.status === "unloaded" || lmsRel.status === "already_idle" ? "ok" : "muted" },
+      { label: "最近 ComfyUI 释放", value: comfyRel.status || "not_observed", tone: comfyRel.status === "released" ? "ok" : "muted" },
+    ],
+  };
+}
+
+export function validateVramCoordinateInput(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("显存协同参数必须是对象");
+  }
+  const action = String(input.action || "").trim().toLowerCase();
+  const approved_by = String(input.approved_by || "").trim();
+  const confirmation = String(input.confirmation || "").trim();
+  if (!["yield_to_comfyui", "yield_to_lmstudio"].includes(action)) {
+    throw new Error("无效的显存协同动作（仅支持 yield_to_comfyui / yield_to_lmstudio）");
+  }
+  if (!/^(user|human):[\w.@-]{1,64}$/.test(approved_by)) {
+    throw new Error("显存协同操作需要合法人工身份（user: 或 human: 前缀）");
+  }
+  if (confirmation !== VRAM_COORDINATE_CONFIRMATION_TOKEN) {
+    throw new Error(`确认令牌无效，必须为 ${VRAM_COORDINATE_CONFIRMATION_TOKEN}`);
+  }
+  return { action, approved_by, confirmation };
+}
+
+export const SUPPORTED_VIDEO_LANGUAGES = [
+  { id: "zh-HK", label: "粤语旁白 (zh-HK · canto-tts-nano)" },
+  { id: "zh-CN", label: "普通话旁白 (zh-CN · Piper)" },
+];
+
+export const SUPPORTED_SHOT_SOURCES = [
+  { id: "auto", label: "auto · 自动探测（ComfyUI 优先，离线自动降级 PIL）" },
+  { id: "wan21", label: "wan21 · Wan 2.1 多帧动态 MP4（需 ComfyUI 在线）" },
+  { id: "comfyui", label: "comfyui · ComfyUI 扩散分镜" },
+  { id: "pil", label: "pil · 本地 PIL 确定性版式" },
+];
+
+export const DEFAULT_VIDEO_TEMPLATES = [
+  { template_id: "knowledge_explainer", label: "知识科普", aspect_ratio: "16:9", target_duration_seconds: 45, platform_default: "bilibili" },
+  { template_id: "product_intro", label: "产品介绍", aspect_ratio: "9:16", target_duration_seconds: 30, platform_default: "douyin" },
+  { template_id: "finance_analysis", label: "财经分析", aspect_ratio: "16:9", target_duration_seconds: 45, platform_default: "bilibili" },
+];
+
+export function normalizeTemplateOptions(availableTemplates) {
+  const list = Array.isArray(availableTemplates) && availableTemplates.length
+    ? availableTemplates
+    : DEFAULT_VIDEO_TEMPLATES;
+  return list
+    .filter((t) => t && typeof t === "object" && t.template_id)
+    .map((t) => ({
+      template_id: String(t.template_id),
+      label: `${t.label || t.template_id} (${t.aspect_ratio || "9:16"} · ${t.target_duration_seconds ?? 30}s)`,
+      platform_default: String(t.platform_default || "douyin"),
+    }));
+}
+
+export function validateOneClickProduceInput(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("一键出片参数必须是对象");
+  }
+  const topic = String(input.topic || "").trim();
+  const platform = String(input.platform || "douyin").trim().toLowerCase();
+  const template_id = String(input.template_id || "").trim().toLowerCase() || undefined;
+  const language = String(input.language || "zh-HK").trim();
+  const shot_source = String(input.shot_source || "auto").trim().toLowerCase();
+  const approved_by = String(input.approved_by || "").trim();
+  const confirmation = String(input.confirmation || "").trim();
+  const wan21_duration_seconds = Number(input.wan21_duration_seconds ?? 1.5);
+  const wan21_steps = Number(input.wan21_steps ?? 10);
+
+  if (!topic || topic.length > 160) {
+    throw new Error("请填写视频主题（1–160 字）");
+  }
+  if (!["douyin", "xiaohongshu", "youtube_shorts", "bilibili", "youtube"].includes(platform)) {
+    throw new Error("不支持的目标平台");
+  }
+  if (!["zh-HK", "zh-CN"].includes(language)) {
+    throw new Error("仅支持粤语 (zh-HK) 或普通话 (zh-CN)");
+  }
+  if (!["auto", "wan21", "comfyui", "pil"].includes(shot_source)) {
+    throw new Error("无效的镜头源（仅支持 auto / wan21 / comfyui / pil）");
+  }
+  if (!/^(user|human):[\w.@-]{1,64}$/.test(approved_by)) {
+    throw new Error("必须使用合法的人工操作者身份（user: 或 human: 前缀）");
+  }
+  if (confirmation !== PRODUCE_CONFIRMATION_TOKEN) {
+    throw new Error(`确认令牌无效，必须为 ${PRODUCE_CONFIRMATION_TOKEN}`);
+  }
+  if (!Number.isFinite(wan21_duration_seconds) || wan21_duration_seconds < 1.0 || wan21_duration_seconds > 5.0) {
+    throw new Error("Wan 2.1 单镜头时长必须在 1.0–5.0 秒之间");
+  }
+  if (!Number.isInteger(wan21_steps) || wan21_steps < 8 || wan21_steps > 30) {
+    throw new Error("Wan 2.1 采样步数必须在 8–30 之间");
+  }
+  return {
+    topic,
+    platform,
+    template_id,
+    language,
+    shot_source,
+    wan21_duration_seconds,
+    wan21_steps,
+    approved_by,
+    confirmation,
+  };
+}
+
+export function validateComfyuiStartInput(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("启动 ComfyUI 参数必须是对象");
+  }
+  const approved_by = String(input.approved_by || "").trim();
+  const confirmation = String(input.confirmation || "").trim();
+  const cpu_vae = Boolean(input.cpu_vae);
+  if (!/^(user|human):[\w.@-]{1,64}$/.test(approved_by)) {
+    throw new Error("启动本机 ComfyUI 需要合法人工身份（user: 或 human: 前缀）");
+  }
+  if (confirmation !== COMFYUI_START_CONFIRMATION_TOKEN) {
+    throw new Error(`确认令牌无效，必须为 ${COMFYUI_START_CONFIRMATION_TOKEN}`);
+  }
+  return { approved_by, confirmation, cpu_vae };
+}
 
 export const VIDEO_DELIVERY_STATUS_META = {
   QA_PASSED: { label: "自动技术质量检测通过", tone: "ok" },
@@ -170,8 +334,8 @@ export function validateReworkInput(input) {
   if (confirmation !== REWORK_CONFIRMATION_TOKEN) {
     throw new Error(`确认令牌无效，必须为 ${REWORK_CONFIRMATION_TOKEN}`);
   }
-  if (!["pil", "comfyui", "auto"].includes(shot_source)) {
-    throw new Error("无效的镜头渲染源（仅支持 pil / comfyui / auto）");
+  if (!["pil", "comfyui", "wan21", "auto"].includes(shot_source)) {
+    throw new Error("无效的镜头渲染源（仅支持 pil / comfyui / wan21 / auto）");
   }
   if (!Number.isInteger(wan21_num_frames) || wan21_num_frames < 1 || wan21_num_frames > 17) {
     throw new Error("Wan 2.1 帧数必须在 1-17 之间");

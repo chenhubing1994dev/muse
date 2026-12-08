@@ -442,6 +442,135 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
             safe_pkg["download_url"] = f"/api/v1/commander/video-media?plan_id={plan_id}&artifact=package&download=1"
             return 200, {"api_version": 1, "package": safe_pkg, "qa_review_summary": summary}
 
+        if route == "video-produce":
+            import re as _re
+            if body.get("confirmation") != "PRODUCE-ONE-CLICK-VIDEO":
+                return 400, {"error": "explicit PRODUCE-ONE-CLICK-VIDEO confirmation required"}
+            approved_by = str(body.get("approved_by") or "").strip()
+            if not _re.fullmatch(r"(user|human):[\w.@-]{1,64}", approved_by):
+                return 403, {"error": "one-click video production requires a valid human identity (user: or human: prefix)"}
+            topic = str(body.get("topic") or "").strip()
+            if not topic or len(topic) > 160:
+                return 400, {"error": "topic is required and must be 1..160 chars"}
+            from muse.one_click_video import (
+                PLATFORM_PROFILES,
+                SHOT_SOURCES,
+                run_one_click_video_via_commander,
+            )
+            from muse.video_production_templates import VIDEO_PRODUCTION_TEMPLATES
+
+            platform = str(body.get("platform") or "douyin").strip().lower()
+            if platform not in PLATFORM_PROFILES:
+                return 400, {"error": f"unsupported platform; choose from {sorted(PLATFORM_PROFILES)}"}
+            language = str(body.get("language") or "zh-HK").strip()
+            if language not in {"zh-HK", "zh-CN"}:
+                return 400, {"error": "language must be zh-HK or zh-CN"}
+            shot_source = str(body.get("shot_source") or "auto").strip().lower()
+            if shot_source not in SHOT_SOURCES:
+                return 400, {"error": f"shot_source must be one of {list(SHOT_SOURCES)}"}
+            template_id = str(body.get("template_id") or "").strip().lower() or None
+            if template_id is not None and template_id not in VIDEO_PRODUCTION_TEMPLATES:
+                return 400, {"error": f"unsupported template_id; choose from {sorted(VIDEO_PRODUCTION_TEMPLATES)}"}
+            try:
+                wan21_duration = max(1.0, min(5.0, float(body.get("wan21_duration_seconds", 1.5) or 1.5)))
+                wan21_steps = max(8, min(30, int(body.get("wan21_steps", 10) or 10)))
+            except (TypeError, ValueError):
+                return 400, {"error": "invalid wan21_duration_seconds or wan21_steps"}
+
+            outcome = run_one_click_video_via_commander(
+                workspace_root,
+                topic=topic,
+                platform=platform,
+                language=language,
+                template_id=template_id,
+                commander_root=root,
+                shot_source=shot_source,
+                wan21_duration_seconds=wan21_duration,
+                wan21_steps=wan21_steps,
+                approved_by=approved_by,
+            )
+            plan_id = str(outcome.get("plan_id") or "")
+            if not outcome.get("ok"):
+                return 422, {
+                    "api_version": 1,
+                    "production": {
+                        "ok": False,
+                        "plan_id": plan_id,
+                        "failed_steps": outcome.get("failed_steps") or [],
+                        "statuses": outcome.get("statuses") or {},
+                    },
+                }
+            prod = outcome.get("product") or {}
+            qa = outcome.get("qa") or {}
+            return 201, {
+                "api_version": 1,
+                "production": {
+                    "ok": True,
+                    "plan_id": plan_id,
+                    "topic": topic,
+                    "platform": platform,
+                    "language": language,
+                    "template_id": template_id,
+                    "shot_source": shot_source,
+                    "statuses": outcome.get("statuses") or {},
+                    "qa_passed": bool(qa.get("passed")),
+                    "duration_seconds": qa.get("duration_seconds"),
+                    "video_bytes": prod.get("video_bytes"),
+                    "zip_bytes": prod.get("zip_bytes"),
+                    "scene_sources": prod.get("scene_sources") or [],
+                    "preview_url": f"/api/v1/commander/video-media?plan_id={plan_id}&version=0",
+                    "download_url": f"/api/v1/commander/video-media?plan_id={plan_id}&version=0&download=1",
+                },
+            }
+
+        if route == "comfyui-start":
+            import re as _re
+            if body.get("confirmation") != "START-LOCAL-COMFYUI":
+                return 400, {"error": "explicit START-LOCAL-COMFYUI confirmation required"}
+            approved_by = str(body.get("approved_by") or "").strip()
+            if not _re.fullmatch(r"(user|human):[\w.@-]{1,64}", approved_by):
+                return 403, {"error": "starting local ComfyUI requires a valid human identity (user: or human: prefix)"}
+            try:
+                port = int(body.get("port", 8188) or 8188)
+                wait_seconds = max(5.0, min(90.0, float(body.get("wait_seconds", 60.0) or 60.0)))
+            except (TypeError, ValueError):
+                return 400, {"error": "invalid port or wait_seconds"}
+            if not 1024 <= port <= 65535:
+                return 400, {"error": "port must be between 1024 and 65535"}
+            cpu_vae = bool(body.get("cpu_vae", False))
+            from muse.one_click_video import start_local_comfyui
+
+            res = start_local_comfyui(port=port, wait_seconds=wait_seconds, cpu_vae=cpu_vae)
+            safe_res = {
+                "ok": bool(res.get("ok")),
+                "already_running": bool(res.get("already_running", False)),
+                "pid": res.get("pid"),
+                "endpoint": res.get("endpoint"),
+                "cpu_vae": cpu_vae,
+                "error": res.get("error"),
+                "probe": res.get("probe"),
+            }
+            return (200 if safe_res["ok"] else 503), {"api_version": 1, "comfyui_start": safe_res}
+
+        if route == "vram-coordinate":
+            import re as _re
+            if body.get("confirmation") != "COORDINATE-SHARED-VRAM":
+                return 400, {"error": "explicit COORDINATE-SHARED-VRAM confirmation required"}
+            approved_by = str(body.get("approved_by") or "").strip()
+            if not _re.fullmatch(r"(user|human):[\w.@-]{1,64}", approved_by):
+                return 403, {"error": "shared VRAM coordination requires a valid human identity (user: or human: prefix)"}
+            action = str(body.get("action") or "").strip().lower()
+            if action not in {"yield_to_comfyui", "yield_to_lmstudio"}:
+                return 400, {"error": "action must be yield_to_comfyui or yield_to_lmstudio"}
+            from muse.gpu_resources import coordinate_shared_vram
+
+            out = coordinate_shared_vram(
+                workspace_root,
+                action=action,
+                timeout_seconds=25.0,
+            )
+            return (200 if out.get("ok") else 409), {"api_version": 1, "coordination": out}
+
         if route == "video-rework":
             import re as _re
             if body.get("confirmation") != "REWORK-VIDEO-SHOT":
@@ -457,8 +586,8 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
             if not revision_reason or len(revision_reason) > 500:
                 return 400, {"error": "revision_reason is required and must be <= 500 chars"}
             shot_source = str(body.get("shot_source") or "pil").strip()
-            if shot_source not in {"pil", "comfyui", "auto"}:
-                return 400, {"error": "shot_source must be pil, comfyui, or auto"}
+            if shot_source not in {"pil", "comfyui", "wan21", "auto"}:
+                return 400, {"error": "shot_source must be pil, comfyui, wan21, or auto"}
             revision_prompt = str(body.get("revision_prompt") or "").strip()[:500] or None
             num_frames = max(1, min(17, int(body.get("wan21_num_frames", 1) or 1)))
             from muse.one_click_video import rework_single_shot_via_commander

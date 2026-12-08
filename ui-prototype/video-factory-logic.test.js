@@ -1,17 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  COMFYUI_START_CONFIRMATION_TOKEN,
   HUMAN_REVIEW_CONFIRMATION_TOKEN,
+  PRODUCE_CONFIRMATION_TOKEN,
   REWORK_CONFIRMATION_TOKEN,
+  VRAM_COORDINATE_CONFIRMATION_TOKEN,
   VIDEO_DELIVERY_STATUS_META,
   formatQaReviewPanel,
   formatShotRows,
   formatTelemetryCards,
   formatTierRows,
   formatVersionComparison,
+  formatVramCoordinationPanel,
+  normalizeTemplateOptions,
   selectVideoRun,
+  validateComfyuiStartInput,
   validateHumanReviewInput,
+  validateOneClickProduceInput,
   validateReworkInput,
+  validateVramCoordinateInput,
 } from "./video-factory-logic.js";
 
 test("Telemetry cards accurately represent ComfyUI offline vs online and GPU honesty", () => {
@@ -222,4 +230,73 @@ test("QA blocking & human review panel separates all 7 unified delivery states",
   assert.equal(hr.reviewed_by, "user:owner");
   assert.throws(() => validateHumanReviewInput({ ...hr, reviewed_by: "agent:bot" }), /合法人工身份/);
   assert.throws(() => validateHumanReviewInput({ ...hr, confirmation: "WRONG" }), /确认令牌/);
+});
+
+test("One-click produce & ComfyUI start validators enforce template, language, shot_source & human identity", () => {
+  const opts = normalizeTemplateOptions([
+    { template_id: "finance_analysis", label: "财经分析", aspect_ratio: "16:9", target_duration_seconds: 45, platform_default: "bilibili" },
+  ]);
+  assert.equal(opts.length, 1);
+  assert.equal(opts[0].template_id, "finance_analysis");
+  assert.match(opts[0].label, /财经分析.*16:9.*45s/);
+
+  const fallbackOpts = normalizeTemplateOptions([]);
+  assert.ok(fallbackOpts.length >= 3);
+
+  const prod = validateOneClickProduceInput({
+    topic: "本地 AI 视频工厂",
+    platform: "douyin",
+    template_id: "knowledge_explainer",
+    language: "zh-CN",
+    shot_source: "wan21",
+    approved_by: "user:owner",
+    confirmation: PRODUCE_CONFIRMATION_TOKEN,
+  });
+  assert.equal(prod.language, "zh-CN");
+  assert.equal(prod.shot_source, "wan21");
+  assert.equal(prod.template_id, "knowledge_explainer");
+
+  assert.throws(() => validateOneClickProduceInput({ ...prod, language: "en-US" }), /粤语|普通话/);
+  assert.throws(() => validateOneClickProduceInput({ ...prod, shot_source: "invalid" }), /镜头源/);
+  assert.throws(() => validateOneClickProduceInput({ ...prod, approved_by: "agent:bot" }), /人工操作者/);
+  assert.throws(() => validateOneClickProduceInput({ ...prod, confirmation: "BAD" }), /确认令牌/);
+
+  const start = validateComfyuiStartInput({
+    approved_by: "user:owner",
+    confirmation: COMFYUI_START_CONFIRMATION_TOKEN,
+    cpu_vae: false,
+  });
+  assert.equal(start.cpu_vae, false);
+  assert.throws(() => validateComfyuiStartInput({ ...start, approved_by: "agent:auto" }), /合法人工身份/);
+  assert.throws(() => validateComfyuiStartInput({ ...start, confirmation: "NOPE" }), /确认令牌/);
+});
+
+test("Shared 12GB VRAM coordination panel & validator handle LM Studio / ComfyUI states", () => {
+  const panel = formatVramCoordinationPanel({
+    vram_coordination: {
+      coordination_state: "contention_lmstudio_loaded",
+      summary_zh: "LM Studio 已加载 1 个模型，建议先释放显存。",
+      can_yield_to_comfyui: true,
+      can_yield_to_lmstudio: false,
+      lease_status: "idle",
+      lmstudio: { online: true, loaded_model_count: 1, lms_cli_available: true },
+      lmstudio_memory_release: { status: "not_observed" },
+      comfyui_memory_release: { status: "released" },
+    },
+  });
+  assert.equal(panel.state, "contention_lmstudio_loaded");
+  assert.equal(panel.can_yield_to_comfyui, true);
+  assert.equal(panel.can_yield_to_lmstudio, false);
+  assert.equal(panel.cards.length, 6);
+  assert.match(panel.cards[1].value, /已载入 1 个模型/);
+
+  const valid = validateVramCoordinateInput({
+    action: "yield_to_comfyui",
+    approved_by: "user:owner",
+    confirmation: VRAM_COORDINATE_CONFIRMATION_TOKEN,
+  });
+  assert.equal(valid.action, "yield_to_comfyui");
+  assert.throws(() => validateVramCoordinateInput({ ...valid, action: "kill_all" }), /无效的显存协同动作/);
+  assert.throws(() => validateVramCoordinateInput({ ...valid, approved_by: "agent:bot" }), /合法人工身份/);
+  assert.throws(() => validateVramCoordinateInput({ ...valid, confirmation: "BAD" }), /确认令牌/);
 });

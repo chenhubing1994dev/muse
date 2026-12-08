@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import ipaddress
+import os
+import shutil
+import subprocess
 import time
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from muse.model_client import LMStudioClient, ModelError
+from muse.process_utils import no_console_window_kwargs
 from muse.ruflo_adapter import load_muse_model_config
 
 
@@ -70,3 +75,153 @@ def probe_configured_model_service(workspace: str) -> dict[str, Any]:
     result = probe_model_service(config.get("base_url", ""), config.get("model", ""))
     result["provider"] = provider
     return result
+
+
+def find_lmstudio_cli(explicit_path: str | Path | None = None) -> Path | None:
+    """Locate the local LM Studio `lms` CLI executable without invoking it."""
+    candidates: list[Path] = []
+    if explicit_path is not None:
+        candidates.append(Path(explicit_path).expanduser())
+    env_override = os.environ.get("MUSE_LMSTUDIO_CLI", "").strip()
+    if env_override:
+        candidates.append(Path(env_override).expanduser())
+    found = shutil.which("lms")
+    if found:
+        candidates.append(Path(found))
+    home = Path.home()
+    candidates.extend([
+        home / ".lmstudio" / "bin" / ("lms.exe" if os.name == "nt" else "lms"),
+        home / ".cache" / "lm-studio" / "bin" / ("lms.exe" if os.name == "nt" else "lms"),
+    ])
+    for cand in candidates:
+        try:
+            if cand.is_file() and not cand.is_symlink():
+                return cand.resolve()
+        except OSError:
+            continue
+    return None
+
+
+def probe_lmstudio_runtime(
+    base_url: str = "http://127.0.0.1:1234/v1",
+    *,
+    timeout: float = 1.5,
+    cli_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Read-only probe of loopback LM Studio server state and loaded models.
+
+    Never starts or stops LM Studio, and omits host/port/CLI paths from the
+    returned payload so it is safe to expose via Dashboard telemetry.
+    """
+    lms_cli = find_lmstudio_cli(cli_path)
+    if not isinstance(base_url, str) or not _is_loopback_model_url(base_url):
+        return {
+            "online": False,
+            "status": "endpoint_rejected",
+            "loaded_model_count": 0,
+            "loaded_models": [],
+            "lms_cli_available": lms_cli is not None,
+            "latency_ms": None,
+        }
+    started = time.monotonic()
+    try:
+        models = LMStudioClient(base_url, timeout=max(0.1, min(float(timeout), 10.0))).list_models()
+    except (ModelError, TypeError, ValueError):
+        return {
+            "online": False,
+            "status": "offline",
+            "loaded_model_count": 0,
+            "loaded_models": [],
+            "lms_cli_available": lms_cli is not None,
+            "latency_ms": round((time.monotonic() - started) * 1000, 2),
+        }
+    model_ids = [
+        str(item.get("id"))[:120]
+        for item in models
+        if isinstance(item, dict) and isinstance(item.get("id"), str) and item.get("id").strip()
+    ]
+    status = "models_loaded" if model_ids else "idle_no_models"
+    return {
+        "online": True,
+        "status": status,
+        "loaded_model_count": len(model_ids),
+        "loaded_models": model_ids[:8],
+        "lms_cli_available": lms_cli is not None,
+        "latency_ms": round((time.monotonic() - started) * 1000, 2),
+    }
+
+
+def unload_lmstudio_models(
+    base_url: str = "http://127.0.0.1:1234/v1",
+    *,
+    timeout_seconds: float = 20.0,
+    runner=subprocess.run,
+    cli_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Gracefully unload resident LM Studio models via `lms unload --all` to free VRAM.
+
+    Never terminates the LM Studio application or server process; verifies model
+    unloading by re-probing the loopback `/v1/models` endpoint.
+    """
+    before = probe_lmstudio_runtime(base_url, timeout=1.5, cli_path=cli_path)
+    if before["status"] == "endpoint_rejected":
+        return {"status": "endpoint_rejected", "unloaded": False, "before": before, "after": before}
+    if not before["online"] or before["loaded_model_count"] == 0:
+        return {"status": "already_idle", "unloaded": True, "before": before, "after": before}
+
+    lms_cli = find_lmstudio_cli(cli_path)
+    if lms_cli is None:
+        return {
+            "status": "cli_missing",
+            "unloaded": False,
+            "reason": "lms CLI not found; unload models manually in LM Studio to free VRAM",
+            "before": before,
+            "after": before,
+        }
+
+    bounded_timeout = max(5.0, min(float(timeout_seconds), 60.0))
+    try:
+        completed = runner(
+            [str(lms_cli), "unload", "--all"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=bounded_timeout,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            **no_console_window_kwargs(),
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {
+            "status": "failed",
+            "unloaded": False,
+            "reason": f"lms unload failed ({type(exc).__name__})",
+            "before": before,
+            "after": probe_lmstudio_runtime(base_url, timeout=1.5, cli_path=cli_path),
+        }
+
+    if completed.returncode != 0:
+        return {
+            "status": "failed",
+            "unloaded": False,
+            "reason": f"lms unload exited with code {completed.returncode}",
+            "before": before,
+            "after": probe_lmstudio_runtime(base_url, timeout=1.5, cli_path=cli_path),
+        }
+
+    deadline = time.monotonic() + min(10.0, bounded_timeout)
+    after = probe_lmstudio_runtime(base_url, timeout=1.5, cli_path=cli_path)
+    while after["online"] and after["loaded_model_count"] > 0 and time.monotonic() < deadline:
+        time.sleep(0.5)
+        after = probe_lmstudio_runtime(base_url, timeout=1.5, cli_path=cli_path)
+
+    if not after["online"] or after["loaded_model_count"] == 0:
+        return {"status": "unloaded", "unloaded": True, "before": before, "after": after}
+    return {
+        "status": "unconfirmed",
+        "unloaded": False,
+        "reason": "LM Studio still reports loaded models after lms unload --all",
+        "before": before,
+        "after": after,
+    }

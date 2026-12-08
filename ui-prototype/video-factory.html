@@ -32,6 +32,20 @@
   <div id="vf-dag" class="dag"></div>
   <h3>制作与审批状态</h3><pre id="vf-submission"></pre>
 </section>
+<section class="card" id="vf-ocv-section">
+  <h2>①-B 一键本地出片工坊 <span class="badge">模板 · 粤语/普通话 · Wan 2.1</span></h2>
+  <p class="muted">直接经 MuseCommander 跑完「选题分镜 → 粤语/普通话离线配音 → 镜头渲染（PIL / ComfyUI / Wan 2.1 动态 MP4）→ 自动音视频 QA → MP4 + ZIP 打包」全链路，产出后立即出现在下方工程列表中供预览与人工审核。</p>
+  <label>视频主题<input id="vf-ocv-topic" maxlength="160" value="三分钟看懂本地AI视频工厂"></label>
+  <label>生产模板<select id="vf-ocv-template"><option value="knowledge_explainer">知识科普 (16:9 · 45s)</option></select></label>
+  <label>目标平台<select id="vf-ocv-platform"><option value="douyin">抖音 / 竖屏 9:16</option><option value="bilibili">Bilibili / 横屏 16:9</option><option value="xiaohongshu">小红书 / 竖屏 9:16</option><option value="youtube_shorts">YouTube Shorts / 9:16</option><option value="youtube">YouTube / 横屏 16:9</option></select></label>
+  <label>旁白语言<select id="vf-ocv-language"><option value="zh-HK">粤语旁白 (zh-HK · canto-tts-nano)</option><option value="zh-CN">普通话旁白 (zh-CN · Piper)</option></select></label>
+  <label>镜头来源<select id="vf-ocv-shot-source"><option value="auto">auto · 自动探测（ComfyUI 优先，离线降级 PIL）</option><option value="wan21">wan21 · Wan 2.1 多帧动态 MP4（需 ComfyUI 在线）</option><option value="comfyui">comfyui · ComfyUI 扩散分镜</option><option value="pil">pil · 本地 PIL 确定性版式</option></select></label>
+  <label>人工操作者身份（user: 或 human: 前缀）<input id="vf-ocv-approver" value="user:owner"></label>
+  <div class="vf-actions">
+    <button id="vf-ocv-produce" type="button">一键本地出片（经 Commander）</button>
+  </div>
+  <pre id="vf-ocv-result"></pre>
+</section>
 <section class="grid2">
   <div class="card"><h2>黄金前 3 秒钩子</h2><table id="vf-hooks"></table></div>
   <div class="card"><h2>镜头导演</h2><table id="vf-shots"></table></div>
@@ -47,11 +61,24 @@
 <section class="card">
   <h2>③ 视频工厂实时遥测与 Wan 2.1 分级矩阵 <span class="badge">MuseCommander 门控</span></h2>
   <p class="muted">实时只读探测 ComfyUI :8188、本机 GPU 显存与 Wan 2.1 S0–S4 生成档位；严格区分「已在当前硬件真实运行」「推荐可运行」「已单元测试」「硬件阻塞」与「当前不可用」，绝不虚报未实测档位。</p>
-  <button id="vf-refresh-status" type="button">刷新遥测与视频工程</button>
+  <div class="vf-actions">
+    <button id="vf-refresh-status" type="button">刷新遥测与视频工程</button>
+    <button id="vf-comfyui-start" type="button">一键启动本机 ComfyUI (:8188 · ROCm 安全模式)</button>
+    <label class="muted"><input id="vf-comfyui-cpu-vae" type="checkbox"> 低显存 --cpu-vae</label>
+  </div>
+  <pre id="vf-comfyui-start-result"></pre>
   <h3>ComfyUI 状态</h3>
   <div id="vf-comfyui-cards" class="vf-cards"></div>
   <h3>GPU 与显存状态</h3>
   <div id="vf-gpu-cards" class="vf-cards"></div>
+  <h3>LM Studio × ComfyUI 12GB 显存协同</h3>
+  <div id="vf-vram-coord-summary" class="vf-notice">等待加载 LM Studio 与 ComfyUI 共享显存协同状态...</div>
+  <div id="vf-vram-coord-cards" class="vf-cards"></div>
+  <div class="vf-actions">
+    <button id="vf-vram-yield-comfyui" type="button">释放 LM Studio 显存给 ComfyUI (lms unload --all)</button>
+    <button id="vf-vram-yield-lmstudio" type="button">释放 ComfyUI 显存给 LM Studio (/free)</button>
+  </div>
+  <pre id="vf-vram-coord-result"></pre>
   <h3>Wan 2.1 生成档位（S0 → S4）</h3>
   <table id="vf-tier-table"></table>
   <details>
@@ -94,7 +121,7 @@
   <div id="vf-rw-target-summary" class="muted">当前目标：尚未选择视频与镜头</div>
   <label>工程编号 (plan_id)<input id="vf-rw-plan" placeholder="vid-000000000000"></label>
   <label>目标镜头 ID (scene_id)<input id="vf-rw-scene" value="scene_core"></label>
-  <label>渲染源<select id="vf-rw-source"><option value="pil">PIL 本地确定性版式</option><option value="comfyui">ComfyUI Wan 2.1 扩散</option><option value="auto">自动探测</option></select></label>
+  <label>渲染源<select id="vf-rw-source"><option value="pil">PIL 本地确定性版式</option><option value="comfyui">ComfyUI Wan 2.1 扩散</option><option value="wan21">Wan 2.1 多帧动态 MP4</option><option value="auto">自动探测</option></select></label>
   <label>Wan 2.1 帧数（>1 自动切 VAEDecodeTiled）<select id="vf-rw-frames"><option value="1">S0 · 1 帧（单帧基线）</option><option value="5">S1 · 5 帧（短动态镜头）</option><option value="9">S2 · 9 帧（标准动态镜头）</option><option value="17">S3 · 17 帧（扩展动态镜头）</option></select></label>
   <label>自然语言修改意见（1–500 字，必填）<input id="vf-rw-reason" maxlength="500" value="替换核心镜头布光与构图"></label>
   <label>新视觉提示词（可选，最多 500 字）<input id="vf-rw-prompt" maxlength="500" placeholder="留空则沿用原镜头提示词"></label>

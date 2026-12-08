@@ -8,6 +8,7 @@ import json
 import math
 import struct
 import threading
+import unittest.mock
 import urllib.error
 import urllib.request
 import wave
@@ -277,6 +278,82 @@ def test_dashboard_video_factory_full_19_scenario_e2e(tmp_path: Path) -> None:
         assert "attachment" in hdrs.get("Content-Disposition", "")
         assert hashlib.sha256(dl_bytes).hexdigest() == v1["new_final_sha256"]
         assert v1["new_final_sha256"] != v1["original_final_sha256"]
+
+        # Scenario 20: POST /api/v1/commander/comfyui-start enforces human identity & returns safe payload
+        code, _, _ = _http_req(
+            f"{base_url}/api/v1/commander/comfyui-start",
+            method="POST",
+            token=token,
+            body={"approved_by": "agent:bot", "confirmation": "START-LOCAL-COMFYUI"},
+        )
+        assert code == 403
+        with unittest.mock.patch(
+            "muse.one_click_video.start_local_comfyui",
+            return_value={
+                "ok": True,
+                "already_running": True,
+                "endpoint": "http://127.0.0.1:8188",
+                "stdout_log": "C:\\secret\\host\\path.log",
+                "probe": {"online": True, "api_health": "healthy"},
+            },
+        ):
+            code, _, raw = _http_req(
+                f"{base_url}/api/v1/commander/comfyui-start",
+                method="POST",
+                token=token,
+                body={"approved_by": "user:owner", "confirmation": "START-LOCAL-COMFYUI", "cpu_vae": False},
+            )
+            assert code == 200
+            start_body = json.loads(raw.decode("utf-8"))["comfyui_start"]
+            assert start_body["ok"] is True
+            assert "stdout_log" not in start_body
+
+        # Scenario 21: POST /api/v1/commander/video-produce validates language/shot_source/template & runs via Commander
+        code, _, _ = _http_req(
+            f"{base_url}/api/v1/commander/video-produce",
+            method="POST",
+            token=token,
+            body={
+                "topic": "测试",
+                "language": "fr-FR",
+                "shot_source": "wan21",
+                "approved_by": "user:owner",
+                "confirmation": "PRODUCE-ONE-CLICK-VIDEO",
+            },
+        )
+        assert code == 400
+        with unittest.mock.patch(
+            "muse.one_click_video.run_one_click_video_via_commander",
+            return_value={
+                "ok": True,
+                "plan_id": "vid-ui-demo0001",
+                "statuses": {"plan_script": "succeeded"},
+                "qa": {"passed": True, "duration_seconds": 12.5},
+                "product": {"video_bytes": 123456, "zip_bytes": 234567, "scene_sources": []},
+            },
+        ) as mock_prod:
+            code, _, raw = _http_req(
+                f"{base_url}/api/v1/commander/video-produce",
+                method="POST",
+                token=token,
+                body={
+                    "topic": "仪表盘一键出片测试",
+                    "platform": "bilibili",
+                    "template_id": "knowledge_explainer",
+                    "language": "zh-CN",
+                    "shot_source": "wan21",
+                    "approved_by": "user:owner",
+                    "confirmation": "PRODUCE-ONE-CLICK-VIDEO",
+                },
+            )
+            assert code == 201
+            prod_body = json.loads(raw.decode("utf-8"))["production"]
+            assert prod_body["ok"] is True
+            assert prod_body["language"] == "zh-CN"
+            assert prod_body["shot_source"] == "wan21"
+            assert prod_body["template_id"] == "knowledge_explainer"
+            assert mock_prod.call_args.kwargs["language"] == "zh-CN"
+            assert mock_prod.call_args.kwargs["shot_source"] == "wan21"
     finally:
         server.shutdown()
         server.server_close()

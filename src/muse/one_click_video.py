@@ -2577,6 +2577,9 @@ def build_one_click_video_handlers(
                             max_attempts=1,
                             endpoint=comfyui_endpoint,
                             clip_device="default",
+                            resource_db=data_dir / "gpu-resources.sqlite3",
+                            workspace=ws,
+                            auto_unload_lmstudio=True,
                         )
                         wan_meta = dict(gen)
                         produced_mp4 = raw_wan_mp4
@@ -4330,12 +4333,22 @@ def read_video_generation_telemetry(
                 "rework_versions": reworks,
             })
 
+    from muse.gpu_resources import inspect_shared_vram_state
     from muse.video_production_templates import list_video_production_templates
+
+    vram_coordination = inspect_shared_vram_state(
+        ws,
+        comfyui_endpoint=comfyui_endpoint,
+        comfyui_probe=probe,
+        vram_total_bytes=vram_total if isinstance(vram_total, int) else None,
+        vram_free_bytes=vram_free if isinstance(vram_free, int) else None,
+    )
 
     return {
         "probed_at": probe.get("probed_at") or datetime.now(timezone.utc).isoformat(),
         "comfyui": probe,
         "gpu": gpu_summary,
+        "vram_coordination": vram_coordination,
         "wan21_tiers": tier_matrix,
         "available_templates": list_video_production_templates(),
         "video_runs": runs,

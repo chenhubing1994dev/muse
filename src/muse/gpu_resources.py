@@ -286,6 +286,24 @@ class GpuResourceCoordinator:
         with self._connect() as connection:
             self._record_event(connection, "comfyui_memory_release", "video_generation", current, detail)
 
+    def record_lmstudio_memory_release(
+        self, result: dict[str, Any], *, now: float | None = None,
+    ) -> None:
+        status = result.get("status")
+        if status not in {"unloaded", "already_idle", "unconfirmed", "cli_missing", "failed", "endpoint_rejected"}:
+            raise ValueError("unsupported LM Studio memory release status")
+        before = result.get("before") if isinstance(result.get("before"), dict) else {}
+        after = result.get("after") if isinstance(result.get("after"), dict) else {}
+        detail: dict[str, Any] = {
+            "status": status,
+            "unloaded": bool(result.get("unloaded", False)),
+            "before_model_count": int(before.get("loaded_model_count", 0) or 0),
+            "after_model_count": int(after.get("loaded_model_count", 0) or 0),
+        }
+        current = time.time() if now is None else float(now)
+        with self._connect() as connection:
+            self._record_event(connection, "lmstudio_memory_release", "video_generation", current, detail)
+
     def supervisor_state(self) -> dict[str, Any] | None:
         with self._connect() as connection:
             row = connection.execute(
@@ -335,6 +353,8 @@ class GpuResourceCoordinator:
                     last_reason = "waiting for the Muse model supervisor to pause its managed model process"
             elif model_status == "unavailable":
                 return {"mode": "model_offline_supervisor_not_running", "restore_managed": False}
+            elif model_status == "no_models" and health.get("provider") == "lmstudio" and int(health.get("model_count") or 0) == 0:
+                return {"mode": "lmstudio_idle_no_models", "restore_managed": False}
             elif model_status == "healthy":
                 raise GpuResourceBusy("configured model endpoint is active without a live Muse supervisor; refusing to stop an unowned process")
             else:
@@ -353,6 +373,10 @@ class GpuResourceCoordinator:
                 "SELECT created_at,detail FROM gpu_resource_events "
                 "WHERE event_type='comfyui_memory_release' ORDER BY event_id DESC LIMIT 1"
             ).fetchone()
+            lms_row = connection.execute(
+                "SELECT created_at,detail FROM gpu_resource_events "
+                "WHERE event_type='lmstudio_memory_release' ORDER BY event_id DESC LIMIT 1"
+            ).fetchone()
         release_state: dict[str, Any]
         if row is None:
             release_state = {"status": "not_observed", "updated_age_seconds": None}
@@ -369,6 +393,21 @@ class GpuResourceCoordinator:
                 value = release_detail.get(key)
                 if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
                     release_state[key] = value
+        lms_release_state: dict[str, Any]
+        if lms_row is None:
+            lms_release_state = {"status": "not_observed", "updated_age_seconds": None}
+        else:
+            try:
+                lms_detail = json.loads(lms_row["detail"])
+            except (TypeError, json.JSONDecodeError):
+                lms_detail = {}
+            lms_release_state = {
+                "status": str(lms_detail.get("status", "unknown")),
+                "unloaded": bool(lms_detail.get("unloaded", False)),
+                "before_model_count": int(lms_detail.get("before_model_count", 0) or 0),
+                "after_model_count": int(lms_detail.get("after_model_count", 0) or 0),
+                "updated_age_seconds": max(0, int(current - float(lms_row["created_at"]))),
+            }
         return {
             "status": "reserved" if lease else "idle",
             "lease": ({
@@ -383,6 +422,7 @@ class GpuResourceCoordinator:
             } if state else {"status": "not_observed", "action": "unknown", "heartbeat_age_seconds": None,
                              "restore_pending": False, "managed_child": False}),
             "comfyui_memory_release": release_state,
+            "lmstudio_memory_release": lms_release_state,
             "policy": "exclusive_gpu_lease; unknown_vram_is_not_guessed; external_processes_are_never_stopped",
         }
 
@@ -466,3 +506,178 @@ def gpu_video_encoding_session(
         model_probe=lambda: probe_gpu_workloads(root),
         wait_timeout_seconds=wait_timeout_seconds,
     )
+
+
+def _default_gpu_db(workspace: str | Path, resource_db: str | Path | None = None) -> Path:
+    if resource_db is not None:
+        return Path(resource_db).expanduser().resolve()
+    env_db = os.environ.get("MUSE_GPU_RESOURCE_DB", "").strip()
+    if env_db:
+        return Path(env_db).expanduser().resolve()
+    return Path(workspace).resolve() / "data" / "gpu-resources.sqlite3"
+
+
+def inspect_shared_vram_state(
+    workspace: str | Path,
+    *,
+    comfyui_endpoint: str = "http://127.0.0.1:8188",
+    lmstudio_base_url: str = "http://127.0.0.1:1234/v1",
+    resource_db: str | Path | None = None,
+    comfyui_probe: dict[str, Any] | None = None,
+    vram_total_bytes: int | None = None,
+    vram_free_bytes: int | None = None,
+) -> dict[str, Any]:
+    """Read-only shared 12GB GPU coordination snapshot for LM Studio + ComfyUI."""
+    from muse.model_service import probe_lmstudio_runtime
+
+    ws = Path(workspace).resolve()
+    lms = probe_lmstudio_runtime(lmstudio_base_url, timeout=1.2)
+    comfy = dict(comfyui_probe) if isinstance(comfyui_probe, dict) else {}
+    if not comfy:
+        from muse.one_click_video import probe_comfyui_shot_source
+
+        comfy = probe_comfyui_shot_source(comfyui_endpoint, timeout_seconds=1.2)
+
+    db_path = _default_gpu_db(ws, resource_db)
+    if db_path.is_file():
+        snap = GpuResourceCoordinator(db_path).status_snapshot()
+    else:
+        snap = {
+            "status": "idle",
+            "lease": None,
+            "comfyui_memory_release": {"status": "not_observed", "updated_age_seconds": None},
+            "lmstudio_memory_release": {"status": "not_observed", "updated_age_seconds": None},
+            "policy": "exclusive_gpu_lease; unknown_vram_is_not_guessed; external_processes_are_never_stopped",
+        }
+
+    total = vram_total_bytes if isinstance(vram_total_bytes, int) else comfy.get("vram_total_bytes")
+    free = vram_free_bytes if isinstance(vram_free_bytes, int) else comfy.get("vram_free_bytes")
+    if total is None or free is None:
+        try:
+            from muse.resource_governor import probe_host_resources
+
+            host = probe_host_resources()
+            if total is None and isinstance(host.gpu_total_memory_bytes, int):
+                total = host.gpu_total_memory_bytes
+            if free is None and isinstance(host.gpu_available_memory_bytes, int):
+                free = host.gpu_available_memory_bytes
+        except Exception as exc:
+            from muse.error_journal import record_suppressed_error
+
+            record_suppressed_error("gpu_resources.inspect_shared_vram_state.host_probe", exc)
+
+    free_ratio = round(free / total, 4) if (isinstance(total, int) and total > 0 and isinstance(free, int) and free >= 0) else None
+    free_gib = round(free / (1024**3), 2) if isinstance(free, int) else None
+    total_gib = round(total / (1024**3), 2) if isinstance(total, int) else None
+    headroom_ok = bool(
+        isinstance(free_gib, float) and free_gib >= 7.7 and isinstance(free_ratio, float) and free_ratio >= 0.70
+    )
+
+    comfy_online = bool(comfy.get("online"))
+    comfy_busy = bool((comfy.get("active_queue_running") or 0) or (comfy.get("active_queue_pending") or 0))
+    lms_loaded = bool(lms.get("online") and int(lms.get("loaded_model_count") or 0) > 0)
+    lease_active = snap.get("status") == "reserved"
+
+    if lease_active:
+        state = "lease_active"
+        recommended_action = "wait_for_active_lease"
+        summary_zh = f"GPU 独占租约占用中（{(snap.get('lease') or {}).get('owner_kind', 'active')}），请等待当前任务完成。"
+    elif lms_loaded and not headroom_ok:
+        state = "contention_lmstudio_loaded"
+        recommended_action = "yield_to_comfyui"
+        summary_zh = (
+            f"LM Studio 已加载 {lms.get('loaded_model_count')} 个模型且可用显存不足（{free_gib if free_gib is not None else '未知'} GiB），"
+            "建议先释放 LM Studio 显存再运行 Wan 2.1。"
+        )
+    elif lms_loaded and comfy_online:
+        state = "contention_lmstudio_loaded"
+        recommended_action = "yield_to_comfyui"
+        summary_zh = (
+            f"ComfyUI 与 LM Studio（已载入 {lms.get('loaded_model_count')} 个模型）同时在线，"
+            "建议在 Wan 2.1 出片前释放 LM Studio 显存以防 12GB 显存争抢。"
+        )
+    elif comfy_online and comfy_busy:
+        state = "comfyui_generating"
+        recommended_action = "wait_for_comfyui_queue"
+        summary_zh = "ComfyUI 队列正在执行扩散任务，LM Studio 应暂缓加载大模型。"
+    elif comfy_online and not headroom_ok and free_ratio is not None:
+        state = "contention_comfyui_resident"
+        recommended_action = "yield_to_lmstudio"
+        summary_zh = (
+            f"ComfyUI 队列空闲但仍有常驻显存未释放（可用 {free_gib} GiB），可点击释放 ComfyUI 显存回给 LM Studio。"
+        )
+    elif free_ratio is None:
+        state = "vram_unknown"
+        recommended_action = "probe_gpu"
+        summary_zh = "显存遥测暂不可用，按 fail-closed 原则不猜测剩余显存。"
+    elif not headroom_ok:
+        state = "insufficient_vram"
+        recommended_action = "free_host_vram"
+        summary_zh = f"当前可用显存 {free_gib} GiB 低于 Wan 2.1 安全阈值（7.7 GiB / 70%），请关闭其他显存占用进程。"
+    else:
+        state = "ready_for_video"
+        recommended_action = "none"
+        summary_zh = f"12GB 显存协同就绪（可用 {free_gib} / {total_gib} GiB，LM Studio 未占用显存），可直接运行 Wan 2.1。"
+
+    return {
+        "coordination_state": state,
+        "recommended_action": recommended_action,
+        "summary_zh": summary_zh,
+        "headroom_ok_for_wan21": headroom_ok,
+        "vram_total_gib": total_gib,
+        "vram_free_gib": free_gib,
+        "vram_free_ratio": free_ratio,
+        "lmstudio": lms,
+        "comfyui_online": comfy_online,
+        "comfyui_queue_busy": comfy_busy,
+        "gpu_lease": snap.get("lease"),
+        "lease_status": snap.get("status", "idle"),
+        "comfyui_memory_release": snap.get("comfyui_memory_release"),
+        "lmstudio_memory_release": snap.get("lmstudio_memory_release"),
+        "can_yield_to_comfyui": bool(lms_loaded and lms.get("lms_cli_available")),
+        "can_yield_to_lmstudio": bool(comfy_online and not comfy_busy),
+        "policy": snap.get("policy"),
+    }
+
+
+def coordinate_shared_vram(
+    workspace: str | Path,
+    *,
+    action: str,
+    comfyui_endpoint: str = "http://127.0.0.1:8188",
+    lmstudio_base_url: str = "http://127.0.0.1:1234/v1",
+    resource_db: str | Path | None = None,
+    timeout_seconds: float = 25.0,
+) -> dict[str, Any]:
+    """Execute one explicit, non-destructive shared-VRAM handoff between LM Studio and ComfyUI."""
+    if action not in {"yield_to_comfyui", "yield_to_lmstudio"}:
+        raise ValueError("action must be 'yield_to_comfyui' or 'yield_to_lmstudio'")
+    ws = Path(workspace).resolve()
+    db_path = _default_gpu_db(ws, resource_db)
+    coordinator = GpuResourceCoordinator(db_path)
+
+    if action == "yield_to_comfyui":
+        from muse.model_service import unload_lmstudio_models
+
+        op_result = unload_lmstudio_models(lmstudio_base_url, timeout_seconds=timeout_seconds)
+        coordinator.record_lmstudio_memory_release(op_result)
+        ok = bool(op_result.get("unloaded"))
+    else:
+        from muse.wan_video import _request_comfyui_model_release
+
+        op_result = _request_comfyui_model_release(comfyui_endpoint, timeout_seconds=timeout_seconds)
+        coordinator.record_comfyui_memory_release(op_result)
+        ok = op_result.get("status") == "released"
+
+    state = inspect_shared_vram_state(
+        ws,
+        comfyui_endpoint=comfyui_endpoint,
+        lmstudio_base_url=lmstudio_base_url,
+        resource_db=db_path,
+    )
+    return {
+        "ok": ok,
+        "action": action,
+        "operation": op_result,
+        "vram_coordination": state,
+    }
