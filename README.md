@@ -98,7 +98,7 @@ Muse 的品牌叙事与对外介绍有一套独立的宣传资料，本处统一
 - 相关文档：[`docs/MUSE_HIGH_VALUE_VIDEO_FACTORY.md`](docs/MUSE_HIGH_VALUE_VIDEO_FACTORY.md)、[`docs/MUSE_VIDEO_NARRATION.md`](docs/MUSE_VIDEO_NARRATION.md)
 
 ### 5. 桌面、Web Portal 与平台
-- **桌面壳**：Tauri 2 + Rust（`desktop/src-tauri/`），启用 `custom-protocol` 后用内嵌生产前端，不依赖 Vite 端口。
+- **桌面壳**：根目录 `src-tauri/` 为唯一正式发行桌面壳（Tauri 2 + Rust + 内置 sidecar 引擎，无需目标机预装 Python，NSIS 安装器与严格 `ipc:` CSP）；`desktop/src-tauri/` 保留作开发/历史参考壳（详见 [`docs/design/TAURI_SHELLS_COMPARISON.md`](docs/design/TAURI_SHELLS_COMPARISON.md)）。
 - **本地控制台**：loopback-only 浏览器宿主与 Status API v1（Bearer 认证），只读展示 Agent、DAG、任务、审查、知识与真实事件时间线；无连接时明确显示空态/错误。
 - **Web Portal 产品库（B387）**：灵感/Commander TaskQueue/演化 Worker/Initiative → 离线产品原型，Portal 只展示 `offline_product`，对 Initiative ID、版本 ID、预览/下载路径做严格校验与 HTML 转义；固定 allowlist 只读代理、服务端 Bearer、禁用代理与重定向、仅 HTML/ZIP MIME、20 MiB 上限、严格 CSP + sandbox，缺失策略即 fail-closed。产品创建成功后轮询 Commander 账本自动刷新。
 - **反馈闭环（B388–B390）**：离线产品导出的 JSON 由本地 CLI 显式导入，严格 schema、1 MiB 上限、拒绝重复键、校验产物哈希、幂等内容摘要；创作者观察作为**未验证** `experiment` 节点写入 Research Wiki，并以 `tested_by` 回链到源灵感 claim——记录测试关系，不等于支持/反驳/升级主张。
@@ -239,7 +239,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 | `docs/` | 产品宪章、架构、路线图、品牌与宣传资料、逐批进度与事实核验底稿；从 [`docs/PROGRESS.md`](docs/PROGRESS.md) 起步 |
 | `ember-fire/` | 原创竖屏宣传短片《火种不灭》工程（导演方案、风格规则、QA 报告、海报、字幕、源码） |
 | `web-portal/` | 本机浏览器控制台（状态、灵感、原型库、反馈） |
-| `desktop/src-tauri/` | Tauri 2 + Rust 桌面壳源码 |
+| `src-tauri/` | Tauri 2 + Rust **正式发行桌面壳**（内置 sidecar 引擎与 NSIS 安装器） |
+| `desktop/src-tauri/` | 开发/历史参考桌面壳（保留不删，发行统一以根目录 `src-tauri/` 为准） |
 | `ui-prototype/` | 真实 API 驱动的只读桌面 UI 原型 |
 | `config/` | 非敏感配置样例（真实密钥/配置不入库） |
 | `deploy/`、`tools/`、`pipeline/` | 部署、本地工具与历史视频流水线脚本 |

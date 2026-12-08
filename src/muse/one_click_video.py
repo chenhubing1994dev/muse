@@ -1955,6 +1955,145 @@ def _resolve_cantonese_tts_paths(
     return pkg_dir, mdl_dir
 
 
+def _resolve_mandarin_piper_paths(
+    workspace: Path,
+    piper_executable: str | Path | None = None,
+    piper_model: str | Path | None = None,
+) -> tuple[Path | None, Path | None]:
+    """Resolve local Mandarin Piper CLI executable and Chinese .onnx voice model."""
+    ws = Path(workspace).resolve()
+    repo_root = Path(__file__).resolve().parents[2]
+    inv = discover_media_tools()
+    tools_by_id = {t.tool_id: t for t in inv.tools}
+
+    exe_path: Path | None = None
+    if piper_executable is not None:
+        cand = Path(piper_executable).expanduser().resolve()
+        if cand.is_file():
+            exe_path = cand
+    else:
+        env_exe = os.environ.get("MUSE_PIPER_EXECUTABLE", "").strip()
+        if env_exe:
+            cand = Path(env_exe).expanduser().resolve()
+            if cand.is_file():
+                exe_path = cand
+        if exe_path is None and "piper_tts" in tools_by_id:
+            cand = Path(tools_by_id["piper_tts"].executable).expanduser()
+            if cand.is_file():
+                exe_path = cand.resolve()
+
+    model_path: Path | None = None
+    model_candidates: list[Path] = []
+    if piper_model is not None:
+        model_candidates.append(Path(piper_model).expanduser())
+    env_mdl = os.environ.get("MUSE_PIPER_MODEL", "").strip()
+    if env_mdl:
+        model_candidates.append(Path(env_mdl).expanduser())
+    search_dirs: list[Path] = [
+        ws / "data" / "models" / "piper",
+        repo_root / "data" / "models" / "piper",
+    ]
+    if exe_path is not None and len(exe_path.parents) >= 3:
+        search_dirs.append(exe_path.parents[2] / "models")
+    for sdir in search_dirs:
+        if sdir.is_dir():
+            preferred = sdir / "zh_CN-huayan-medium.onnx"
+            if preferred.is_file():
+                model_candidates.append(preferred)
+            for onnx in sorted(sdir.glob("zh_CN*.onnx")):
+                if onnx not in model_candidates:
+                    model_candidates.append(onnx)
+            for onnx in sorted(sdir.glob("*.onnx")):
+                if onnx not in model_candidates:
+                    model_candidates.append(onnx)
+
+    for cand in model_candidates:
+        try:
+            resolved = cand.resolve()
+        except OSError:
+            continue
+        if resolved.is_file() and Path(f"{resolved}.json").is_file():
+            model_path = resolved
+            break
+
+    return exe_path, model_path
+
+
+def _synthesize_mandarin_segments_with_piper(
+    segment_payload: Sequence[dict[str, Any]],
+    output_wav: Path,
+    *,
+    executable: Path,
+    model_path: Path,
+) -> dict[str, Any]:
+    """Synthesize ordered Mandarin narration segments with local Piper CLI and stitch into one WAV."""
+    from muse.piper_tts import synthesize_with_cli
+
+    output_wav = Path(output_wav).resolve()
+    output_wav.parent.mkdir(parents=True, exist_ok=True)
+    pcm_chunks: list[bytes] = []
+    timed_segments: list[dict[str, Any]] = []
+    sample_rate: int | None = None
+    channels = 1
+    sample_width = 2
+    cursor = 0.0
+
+    with tempfile.TemporaryDirectory(prefix="muse_piper_segs_") as seg_tmp:
+        tmp_dir = Path(seg_tmp)
+        for idx, item in enumerate(segment_payload, start=1):
+            text = str(item.get("text") or "").strip()
+            pause_ms = max(0, int(item.get("pause_after_ms", 240)))
+            if not text:
+                continue
+            seg_wav = tmp_dir / f"seg_{idx:03d}.wav"
+            synthesize_with_cli(
+                text,
+                model_path,
+                seg_wav,
+                executable=executable,
+            )
+            with wave.open(str(seg_wav), "rb") as wf:
+                sr = wf.getframerate()
+                ch = wf.getnchannels()
+                sw = wf.getsampwidth()
+                raw = wf.readframes(wf.getnframes())
+            if sample_rate is None:
+                sample_rate, channels, sample_width = sr, ch, sw
+            elif sr != sample_rate or ch != channels or sw != sample_width:
+                raise RuntimeError(f"Piper segment {idx} format mismatch: {sr}Hz/{ch}ch/{sw}B vs {sample_rate}Hz")
+            speech_dur = len(raw) / float(sample_rate * channels * sample_width)
+            pause_frames = int(round(sample_rate * (pause_ms / 1000.0)))
+            silence = b"\x00" * (pause_frames * channels * sample_width)
+            pcm_chunks.append(raw)
+            if silence:
+                pcm_chunks.append(silence)
+            seg_dur = speech_dur + (pause_frames / float(sample_rate))
+            timed_segments.append({
+                "start_seconds": round(cursor, 3),
+                "end_seconds": round(cursor + seg_dur, 3),
+                "duration_seconds": round(seg_dur, 3),
+            })
+            cursor += seg_dur
+
+    if not pcm_chunks or sample_rate is None:
+        raise RuntimeError("Piper Mandarin synthesis produced no audio segments")
+
+    with wave.open(str(output_wav), "wb") as out_wf:
+        out_wf.setnchannels(channels)
+        out_wf.setsampwidth(sample_width)
+        out_wf.setframerate(sample_rate)
+        for chunk in pcm_chunks:
+            out_wf.writeframes(chunk)
+
+    return {
+        "engine": "piper_mandarin_cli",
+        "model": str(model_path),
+        "executable": str(executable),
+        "sample_rate": sample_rate,
+        "segments": timed_segments,
+    }
+
+
 def diagnose_video_environment(
     workspace: str | Path,
     *,
@@ -1973,12 +2112,14 @@ def diagnose_video_environment(
         tts_preflight = preflight_cantonese_tts_runtime(pkg_dir, mdl_dir)
     except Exception as exc:
         tts_preflight = {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+    piper_exe, piper_model = _resolve_mandarin_piper_paths(ws)
+    mandarin_ready = piper_exe is not None and piper_model is not None
     comfy = probe_comfyui_shot_source(comfyui_endpoint, timeout_seconds=2.0)
 
     ffmpeg_ready = ffmpeg_tool is not None and ffprobe_tool is not None
     tts_ready = tts_preflight.get("status") == "ready"
     comfy_ready = bool(comfy.get("online")) and bool(comfy.get("ready_for_diffusion"))
-    core_ready = ffmpeg_ready and tts_ready
+    core_ready = ffmpeg_ready and (tts_ready or mandarin_ready)
     hints: list[str] = []
     if not ffmpeg_ready:
         hints.append("Install FFmpeg/FFprobe and ensure they are on PATH or configured in muse.media.")
@@ -1987,9 +2128,14 @@ def diagnose_video_environment(
             f"Cantonese TTS runtime not ready (packages={pkg_dir}, model={mdl_dir}); "
             "set MUSE_CANTO_TTS_PACKAGES_DIR / MUSE_CANTO_TTS_MODEL_DIR or install canto-tts-nano."
         )
+    if not mandarin_ready:
+        hints.append(
+            "Mandarin Piper TTS not ready; place zh_CN-huayan-medium.onnx (+ .onnx.json) in Piper models dir "
+            "or set MUSE_PIPER_EXECUTABLE / MUSE_PIPER_MODEL."
+        )
     if not comfy_ready:
         hints.append(
-            str(comfy.get("actionable_hint") or f"Start local ComfyUI on {comfyui_endpoint} with --cpu-vae for Wan 2.1 AI shots; shot_source='auto' will fall back to PIL.")
+            str(comfy.get("actionable_hint") or f"Start local ComfyUI on {comfyui_endpoint} for Wan 2.1 AI shots; shot_source='auto' will fall back to PIL.")
         )
     return {
         "core_ready": core_ready,
@@ -2006,6 +2152,11 @@ def diagnose_video_environment(
             "packages_dir": str(pkg_dir),
             "model_dir": str(mdl_dir),
             "preflight": tts_preflight,
+        },
+        "mandarin_piper_tts": {
+            "ready": mandarin_ready,
+            "executable": str(piper_exe) if piper_exe else None,
+            "model": str(piper_model) if piper_model else None,
         },
         "comfyui": comfy,
         "hints": hints,
@@ -2235,19 +2386,34 @@ def build_one_click_video_handlers(
             for sc in scenes
         ]
         texts = [item["text"] for item in segment_payload]
+        lang_key = str(plan_state.get("language") or "zh-HK").strip().lower()
+        use_mandarin_piper = narration_synthesizer is None and lang_key.startswith(("zh-cn", "zh_cn", "cmn", "mandarin"))
 
-        if narration_synthesizer is None:
-            preflight = preflight_cantonese_tts_runtime(pkg_dir, mdl_dir)
-            if preflight.get("status") != "ready":
-                raise RuntimeError(f"local Cantonese TTS runtime is not ready: {preflight}")
+        if use_mandarin_piper:
+            piper_exe, piper_model = _resolve_mandarin_piper_paths(ws)
+            if piper_exe is None or piper_model is None:
+                raise RuntimeError(
+                    f"local Mandarin Piper TTS is not ready (executable={piper_exe}, model={piper_model})"
+                )
+            synth_result = _synthesize_mandarin_segments_with_piper(
+                segment_payload,
+                narration_wav,
+                executable=piper_exe,
+                model_path=piper_model,
+            )
+        else:
+            if narration_synthesizer is None:
+                preflight = preflight_cantonese_tts_runtime(pkg_dir, mdl_dir)
+                if preflight.get("status") != "ready":
+                    raise RuntimeError(f"local Cantonese TTS runtime is not ready: {preflight}")
 
-        synth_result = synth_fn(
-            segment_payload,
-            narration_wav,
-            model_dir=mdl_dir,
-            packages_dir=pkg_dir,
-            quality="duration_filter",
-        )
+            synth_result = synth_fn(
+                segment_payload,
+                narration_wav,
+                model_dir=mdl_dir,
+                packages_dir=pkg_dir,
+                quality="duration_filter",
+            )
         if not narration_wav.is_file() or narration_wav.stat().st_size < 44:
             raise RuntimeError("narration WAV was not generated")
 
@@ -3453,10 +3619,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.json:
             print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
         else:
-            print(f"核心出片链路 (FFmpeg + 粤语 TTS): {'READY' if report['core_ready'] else 'BLOCKED'}")
+            m_tts = report.get("mandarin_piper_tts") or {}
+            print(f"核心出片链路 (FFmpeg + 本地 TTS): {'READY' if report['core_ready'] else 'BLOCKED'}")
             print(f"AI 视频引擎 (ComfyUI / Wan 2.1):  {'READY' if report['ai_video_ready'] else 'OFFLINE/NOT_READY'}")
             print(f"  - FFmpeg: {report['ffmpeg']['ffmpeg']} ({report['ffmpeg']['version']})")
-            print(f"  - Cantonese TTS: {report['cantonese_tts']['preflight'].get('status')} ({report['cantonese_tts']['model_dir']})")
+            print(f"  - Cantonese TTS (zh-HK): {report['cantonese_tts']['preflight'].get('status')} ({report['cantonese_tts']['model_dir']})")
+            print(f"  - Mandarin Piper (zh-CN): {'ready' if m_tts.get('ready') else 'missing'} ({m_tts.get('model')})")
             print(f"  - ComfyUI: {report['comfyui'].get('api_health')} / model_status={report['comfyui'].get('model_status')}")
             for hint in report.get("hints") or []:
                 print(f"  [提示] {hint}")

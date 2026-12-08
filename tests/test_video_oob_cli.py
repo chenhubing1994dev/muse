@@ -11,6 +11,7 @@ from muse.cli import SUBCOMMANDS
 from muse.one_click_video import (
     SHOT_SOURCES,
     _resolve_cantonese_tts_paths,
+    _resolve_mandarin_piper_paths,
     build_wan21_workflow,
     diagnose_video_environment,
     resolve_comfyui_portable_launch_spec,
@@ -219,6 +220,24 @@ class VideoOutOfBoxCliTests(unittest.TestCase):
             self.assertEqual(sources[0]["provenance_category"], "AI_GENERATED")
             self.assertEqual(sources[1]["actual_source"], "pil")
             self.assertEqual(sources[1]["provenance_category"], "DETERMINISTIC_RENDER")
+
+    def test_mandarin_piper_paths_respect_env_and_require_json_config(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / "piper.exe"
+            exe.write_bytes(b"")
+            mdl = root / "zh_CN-huayan-medium.onnx"
+            mdl.write_bytes(b"onnx")
+            Path(f"{mdl}.json").write_text("{}", encoding="utf-8")
+
+            with patch.dict(
+                os.environ,
+                {"MUSE_PIPER_EXECUTABLE": str(exe), "MUSE_PIPER_MODEL": str(mdl)},
+                clear=False,
+            ):
+                got_exe, got_mdl = _resolve_mandarin_piper_paths(root)
+                self.assertEqual(got_exe, exe.resolve())
+                self.assertEqual(got_mdl, mdl.resolve())
 
 
 if __name__ == "__main__":

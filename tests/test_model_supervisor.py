@@ -229,6 +229,8 @@ class ModelSupervisorTests(unittest.TestCase):
                 model_supervisor._load_runtime(root)
 
     def test_startup_task_commands_decode_gbk_bytes_without_text_mode(self) -> None:
+        if model_supervisor.os.name != "nt":
+            self.skipTest("Windows schtasks GBK decoding test requires Windows pathlib")
         from subprocess import CompletedProcess
 
         with tempfile.TemporaryDirectory() as directory:
