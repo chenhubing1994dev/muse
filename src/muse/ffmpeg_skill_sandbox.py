@@ -347,7 +347,7 @@ def execute_ffmpeg_sandboxed(
             staged_subtitle = input_dir / "captions.srt"
             shutil.copyfile(subtitle, staged_subtitle)
         staged_output = output_dir / "verified.mp4"
-        argv = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y"]
+        argv = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-filter_threads", "1", "-y"]
         if realtime_input:
             argv.append("-re")
         argv.extend(["-protocol_whitelist", "file", "-i", str(staged_source)])
@@ -361,7 +361,7 @@ def execute_ffmpeg_sandboxed(
         else:
             argv.append("-sn")
         argv.extend([
-            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-threads", "1", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
             "-f", "mp4", str(staged_output),
         ])

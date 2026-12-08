@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 from contextlib import contextmanager
+from types import SimpleNamespace
 import json
 import os
 import sqlite3
@@ -57,6 +58,37 @@ def _ruflo_ticket_bound(method):
 class RuntimeBlocked(RuntimeError):
     """The requested execution cannot safely proceed with current providers/policy."""
 
+class _UnavailableRufloAdapter:
+    """Health-visible offline adapter; never claims a task or pretends Ruflo is ready."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+
+    def health(self):
+        return SimpleNamespace(result={
+            "success": False, "ok": False, "status": "unavailable", "reason": self.reason,
+        })
+
+    def call_tool(self, tool_name: str, arguments: dict[str, Any]):
+        raise RuntimeBlocked(f"Ruflo CLI is unavailable: {self.reason}")
+
+class _UnavailableDesktopAdapter:
+    """Health-visible offline adapter for the optional native desktop bridge."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+
+    def status(self):
+        raise RuntimeBlocked(f"native desktop bridge is unavailable: {self.reason}")
+
+    def snapshot(self, app: str | None = None, **kwargs):
+        raise RuntimeBlocked(f"native desktop bridge is unavailable: {self.reason}")
+
+    def call(self, command: str, args=(), **kwargs):
+        raise RuntimeBlocked(f"native desktop bridge is unavailable: {self.reason}")
+
+
+
 
 class MuseRuntime:
     def __init__(self, database: str | Path, *, workspace: str | Path,
@@ -94,11 +126,31 @@ class MuseRuntime:
             except Exception as exc:
                 self.mempalace = None
                 self.mempalace_error = type(exc).__name__
-        self.ruflo = ruflo or RufloMCPAdapter.from_installed(
-            workspace=self.workspace,
-            enabled_tools=("swarm_init", "agent_spawn", "agent_execute", "memory_store"),
-        )
-        self.desktop = desktop or AgentDesktopAdapter.from_installed()
+        self.ruflo_error: str | None = None
+        if ruflo is not None:
+            self.ruflo = ruflo
+        else:
+            try:
+                self.ruflo = RufloMCPAdapter.from_installed(
+                    workspace=self.workspace,
+                    enabled_tools=("swarm_init", "agent_spawn", "agent_execute", "memory_store"),
+                )
+            except FileNotFoundError as exc:
+                # Ruflo is an optional executor, not a prerequisite for Muse's
+                # local runtime, health APIs, queue inspection or safety controls.
+                self.ruflo_error = str(exc)
+                self.ruflo = _UnavailableRufloAdapter(self.ruflo_error)
+        self.desktop_error: str | None = None
+        if desktop is not None:
+            self.desktop = desktop
+        else:
+            try:
+                self.desktop = AgentDesktopAdapter.from_installed()
+            except FileNotFoundError as exc:
+                # Native UIA is a Windows-only optional bridge. Its absence must
+                # not prevent queue inspection, health checks or local execution.
+                self.desktop_error = str(exc)
+                self.desktop = _UnavailableDesktopAdapter(self.desktop_error)
         db = sqlite3.connect(self.database, timeout=10)
         try:
             db.execute("PRAGMA busy_timeout=10000")
@@ -940,6 +992,8 @@ class MuseRuntime:
         provider = self._configured_llm_provider(self.workspace)
         if provider is None:
             raise RuntimeBlocked("Ruflo agent_execute requires a configured provider credential or local endpoint; no task was claimed")
+        if isinstance(self.ruflo, _UnavailableRufloAdapter):
+            raise RuntimeBlocked(f"Ruflo executor is unavailable ({self.ruflo_error}); no task was claimed")
         with TaskQueue(self.database) as queue:
             selected = queue.get(task_id)
             if selected is None or selected["status"] != "queued":

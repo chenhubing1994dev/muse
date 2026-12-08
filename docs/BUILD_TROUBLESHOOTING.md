@@ -91,13 +91,11 @@
 - **根因**：CI 干净环境缺可选依赖与外部可执行文件。
 - **修复**：CI 安装 `cryptography>=42`、`ziwei==0.4.1`、`qimen-rs==0.2.1`、`kinliuren==0.1.2.9`（版本见 B384）与 `ffmpeg`；为 `config/muse.toml` 生成本机配置夹具（仅 loopback，无密钥）。
 
-## BLD-011 — `upsert_node()` 位置参数不匹配（待提交修复）
+## BLD-011 — `upsert_node()` keyword-only 摘要参数（已关闭）
 
-- **现象**：`TypeError: ResearchKnowledgeStore.upsert_node() takes 3 positional arguments but 4 positional arguments ... were given`。
-- **根因**：`tests/test_status_api.py` 中调用把摘要作为位置参数传入，而签名为 `def upsert_node(self, node_type, title, *, summary=...)`（keyword-only）。工作区已改为 `summary=`，但该修复尚未提交（与一批业务改动一起）。
-- **临时处理**：CI 通过 `MUSE_CI_SKIP_TESTS=test_creator_inspiration_inbox_and_research_report_download` 精确跳过该项，日志打印 `MUSE_CI_SKIPPED_COUNT`，不掩盖其它失败。
-- **关闭条件**：对应测试修复提交后，从 `ci.yml` 移除该环境变量，CI 恢复 100% 覆盖。
-
+- **现象**：旧测试曾把摘要作为位置参数传入，触发 `ResearchKnowledgeStore.upsert_node()` 的 keyword-only 参数签名错误。
+- **修复**：`tests/test_status_api.py` 已统一使用 `summary=` 关键字参数；2026-12-08 同步移除 CI 的 `MUSE_CI_SKIP_TESTS` 例外，不再跳过该回归测试。
+- **验证**：本机全量运行确实执行了该测试并通过；CI 依赖环境补齐后再以 GitHub Actions 结果作为最终验收。
 ## BLD-012 — 便携版 / Server 包内容不完整
 
 - **现象**：`Muse-Windows-portable.zip` 只含 NSIS 安装器 exe（解压后仍需安装）；`muse-server-*.tar.gz` 只有 Rust 二进制 + web-portal，缺 Python 源码，代理无上游。

@@ -10,13 +10,13 @@
 - **推送即验证**：每次代码推送都会触发 CI，四个 job 并行执行；同一分支的新 push 会取消尚未完成的旧 CI（`cancel-in-progress: true`），节省 runner。任一 job 失败则该次提交标记为失败。
 - **定时发布**：保证即使没有新提交，也每 3 天产出一个可下载版本。发布版本号规则见下文。
 
-## CI 验证范围与已知例外
+## CI 验证范围
 
-- Python：`scripts/validate_ci_suite.py` 跑全量 unittest（约 2,494 项）+ `compileall`，并安装 `cryptography`、玄学三引擎（`ziwei`/`qimen-rs`/`kinliuren`）与 `ffmpeg` 等必需依赖。
+- Python：`scripts/validate_ci_suite.py` 跑全量 unittest（当前约 3,453 项）+ `compileall`；安装项目声明的 `plugin-security`、`metaphysics`、`imaging`、`video-diagnostics` extras，以及 `pytest`、`tzdata`、`qimen-rs`、`kinliuren` 与 `ffmpeg`。
 - 前端：`npm ci` → `npm run check` → `npm test` → `npm run build` → `node --check web-portal/sw.js`。
 - Rust 桌面：先构建前端（`tauri::generate_context!` 编译期需要 `ui-prototype/dist`），并装 GTK/WebKit 系统库，再 `cargo fmt/test/clippy`。
 - Rust Server：`server/rust` 独立 crate 的 `cargo fmt/test/clippy`。
-- **已知失败例外**：`MUSE_CI_SKIP_TESTS` 当前排除 `test_creator_inspiration_inbox_and_research_report_download`——其修复（把 `upsert_node` 的 `summary` 改为关键字参数）已在工作区但未提交。该名单精确、显式打印在日志中（当前 `MUSE_CI_SKIPPED_COUNT=1`）；对应修复提交后必须从 `ci.yml` 中移除该变量，CI 不掩盖其他任何失败。
+- **测试跳过策略**：CI 不配置 `MUSE_CI_SKIP_TESTS`，不使用失败名单掩盖回归；仅保留明确标注的平台专属跳过（例如 Linux runner 不执行 Windows-only DXGI/Registry 测试）。本地未分发的内部审片 MP4 仅跳过依赖该私有素材的完整性测试。
 
 ## 发布节奏
 

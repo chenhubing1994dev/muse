@@ -111,9 +111,14 @@ def _resolve_executable(value: Any) -> Path:
         if not found:
             raise FileNotFoundError(f"external executable is unavailable: {value}")
         candidate = Path(found)
-    if _is_reparse_point(candidate):
-        raise ValueError("external executable may not be a symlink or junction")
     resolved = candidate.resolve(strict=True)
+    if _is_reparse_point(candidate):
+        # Linux toolchains commonly expose Python through a same-directory symlink
+        # (for example bin/python -> bin/python3.11). Permit only that canonical
+        # launcher case; do not follow links or junctions that redirect elsewhere.
+        same_directory_launcher = candidate.is_symlink() and resolved.parent == candidate.parent.resolve(strict=True)
+        if not same_directory_launcher:
+            raise ValueError("external executable may not use a symlink or junction outside its own directory")
     if not resolved.is_file() or _is_reparse_point(resolved):
         raise ValueError("external executable must be an existing regular file")
     return resolved

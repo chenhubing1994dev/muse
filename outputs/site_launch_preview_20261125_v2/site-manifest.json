@@ -10,16 +10,16 @@
   "assets": {
     "commerce.css": "c718648c051edfc3682ba3854c1047ee9b2aee547bd558d497f2a61818699d5e",
     "commerce.js": "7311133ef213c023ed5582839da5780d10232d5b1541b71493c54806307c1df6",
-    "index.html": "52579f17bf96c4250f4c0759d072b70afcbad11680527a097c0de49ceb9196cc",
+    "index.html": "d4bbe7df8722700db21585704886f3f24eca95fbff79e9b40be1503054bf465a",
     "media/muse-ai-fact-check-64s-silent.mp4": "cf8f2d1fbbcff7708272eace5431bfb08cfc777bd683d22e2117ea7970119367",
-    "portfolio.html": "3af4133826c20967403beae3890cfd13dc6476cf9cdee4ab2b09a968e725b8bf",
+    "portfolio.html": "548845b8af26f76fa923fdc7aa2438da814f32ee0a4db68caeffe4766f15780d",
     "products.css": "1772503d9027cd017f3b759891d74f2f08464d57b37c5587825d761c695727cc",
-    "products.html": "29ed56c44c379d7b442d507ed7ed85e3665f897efecfae0feea9db86610a2d30",
-    "README.md": "7b4c4fe90b2e06c4f7d50a6451ccb6b0f6ca9e335f60ba951b3f559455a5b24d",
-    "robots.txt": "a8f31103361fca68bef71fc69cff844b7c23bd3d64d2b872d74690cbda656bfc",
+    "products.html": "71919dbc87df681e82dd26dbc212be08452c49c4060ba3bf6b20308fc7a9a5f7",
+    "README.md": "d418e586d9072f64413b4ecbb5d1ec30815c4195c66c0c7f39d0bb38b68bd1b5",
+    "robots.txt": "331ea9090db0c9f6f597bd9840fd5b171830f6e0b3ba1cb24dfa91f0c95aedc1",
     "showcase.css": "81926f0110e1f7ae419a9974e22bf4157de3cd6d6c98a57ec11f20758d4b89dc",
-    "showcase.html": "52579f17bf96c4250f4c0759d072b70afcbad11680527a097c0de49ceb9196cc",
-    "social-copy.md": "653bceb378d064faf6d8964e682621511648d87135d76699e6dc9a4b3c71f486"
+    "showcase.html": "d4bbe7df8722700db21585704886f3f24eca95fbff79e9b40be1503054bf465a",
+    "social-copy.md": "bae4b5c7b764e214e2c4333b07a5d33bc0cb272b56f66a809067f9086283571d"
   },
   "status": "preview_only",
   "public_deployment_allowed": false,

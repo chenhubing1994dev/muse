@@ -245,6 +245,7 @@ class ModelSupervisorTests(unittest.TestCase):
 
             with (
                 patch.object(model_supervisor.os, "name", "nt"),
+                patch.object(model_supervisor, "Path", type(Path())),
                 patch("muse.process_utils.get_windows_oem_encoding", return_value="cp936"),
                 patch.object(model_supervisor.subprocess, "run", side_effect=fake_run),
             ):

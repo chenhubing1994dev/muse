@@ -773,6 +773,7 @@ class WanxiangHardeningAndCoverageTests(unittest.TestCase):
                 finally:
                     target.write_bytes(orig)
 
+    @unittest.skipUnless(__import__("os").name == "nt", "DXGI and Windows Registry GPU telemetry are Windows-only")
     def test_dxgi_primary_registry_fallback_and_double_failure_telemetry(self) -> None:
         from unittest.mock import patch
 

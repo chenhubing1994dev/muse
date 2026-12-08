@@ -242,6 +242,15 @@ def _synthesize_soulx_podcast_unleased(
     return manifest
 
 
+def _soulx_cuda_available() -> bool:
+    """Return false unless this optional adapter has a usable CUDA runtime."""
+    try:
+        import torch
+        return bool(torch.cuda.is_available())
+    except Exception:
+        return False
+
+
 def synthesize_soulx_podcast(
     dialogue_script: Mapping[str, Any],
     output_path: str | Path,
@@ -254,7 +263,7 @@ def synthesize_soulx_podcast(
     cancelled: Callable[[], bool] | None = None,
     process_runner: Callable[..., dict[str, Any]] = run_bounded_process,
 ) -> dict[str, Any]:
-    if platform.system() != "Linux":
+    if platform.system() != "Linux" or not _soulx_cuda_available():
         raise TTSHyperfusionError("unsupported: SoulX-Podcast pinned runtime requires Linux + CUDA")
     workspace = config.get("workspace")
     if not isinstance(workspace, str) or not workspace:

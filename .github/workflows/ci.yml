@@ -40,10 +40,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-      - name: 安装可选 Python 依赖
+      - name: 安装 Python 测试与媒体依赖
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "cryptography>=42.0" "ziwei==0.4.1" "qimen-rs==0.2.1" "kinliuren==0.1.2.9"
+          python -m pip install -e ".[plugin-security,metaphysics,imaging,video-diagnostics]" "qimen-rs==0.2.1" "kinliuren==0.1.2.9" "pytest>=8" "tzdata>=2024.1"
       - name: 生成本机配置测试夹具（不含任何密钥）
         run: |
           cp config/muse.example.toml config/muse.toml
@@ -59,10 +59,6 @@ jobs:
       - name: 全量 unittest + compileall
         env:
           PYTHONPATH: src
-          # KNOWN-FAILING allow-list: this test's fix (keyword-only summary=)
-          # exists in the working tree but is not committed yet. Remove this
-          # variable once tests/test_status_api.py fix is committed.
-          MUSE_CI_SKIP_TESTS: test_creator_inspiration_inbox_and_research_report_download
         run: python scripts/validate_ci_suite.py
 
   frontend:

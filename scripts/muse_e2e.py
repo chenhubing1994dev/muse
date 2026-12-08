@@ -205,6 +205,10 @@ def _http_request(port: int, method: str, path: str, *, headers: dict[str, str] 
 def _port_is_free(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.settimeout(1.0)
+        # On POSIX a closed listener can leave accepted connections in TIME_WAIT;
+        # SO_REUSEADDR distinguishes that from a process still listening on the port.
+        if os.name != "nt":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind(("127.0.0.1", port))
             return True

@@ -530,22 +530,6 @@ test("feedback listing validates bounds and improvement proposals use the authen
 });
 
 test("desktop connection is obtained through the Tauri v2 IPC bridge", async () => {
-test("proposal detail uses a validated id and authenticated no-store GET", async () => {
-  const calls = [];
-  const client = createApiClient({
-    baseUrl: "http://localhost:8765", token,
-    fetchImpl: async (url, options) => {
-      calls.push({ url: String(url), options });
-      return { ok: true, json: async () => ({ api_version: 1, proposal: { id: "a".repeat(32), title: "Review" } }) };
-    },
-  });
-  await client.improvementDetail("a".repeat(32));
-  assert.equal(calls[0].url, "http://localhost:8765/api/v1/improvements/" + "a".repeat(32));
-  assert.equal(calls[0].options.headers.Authorization, "Bearer " + token);
-  assert.equal(calls[0].options.cache, "no-store");
-  assert.throws(() => client.improvementDetail("../bad"), /编号无效/);
-});
-
   const previousWindow = globalThis.window;
   let invokedCommand = "";
   globalThis.window = {
@@ -569,6 +553,21 @@ test("proposal detail uses a validated id and authenticated no-store GET", async
   }
 });
 
+test("proposal detail uses a validated id and authenticated no-store GET", async () => {
+  const calls = [];
+  const client = createApiClient({
+    baseUrl: "http://localhost:8765", token,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return { ok: true, json: async () => ({ api_version: 1, proposal: { id: "a".repeat(32), title: "Review" } }) };
+    },
+  });
+  await client.improvementDetail("a".repeat(32));
+  assert.equal(calls[0].url, "http://localhost:8765/api/v1/improvements/" + "a".repeat(32));
+  assert.equal(calls[0].options.headers.Authorization, "Bearer " + token);
+  assert.equal(calls[0].options.cache, "no-store");
+  assert.throws(() => client.improvementDetail("../bad"), /编号无效/);
+});
 test("local browser dashboard connection uses the ephemeral same-origin bootstrap", async () => {
   const previousWindow = globalThis.window;
   const expected = { baseUrl: "http://127.0.0.1:43211", token };

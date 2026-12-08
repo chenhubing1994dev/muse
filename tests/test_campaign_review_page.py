@@ -51,6 +51,12 @@ class CampaignReviewPageTests(unittest.TestCase):
         }
         self.assertEqual(set(self.parser.video_sources), expected)
         self.assertEqual(len(self.parser.video_sources), 3)
+        missing = [relative for relative in self.parser.video_sources if not (UI_ROOT / relative).is_file()]
+        if missing:
+            self.skipTest(
+                "internal-review MP4s are local ignored assets and are not distributed in CI: "
+                + ", ".join(missing)
+            )
         for relative in self.parser.video_sources:
             target = (UI_ROOT / relative).resolve(strict=True)
             self.assertTrue(target.is_relative_to(UI_ROOT.resolve()))
@@ -58,6 +64,15 @@ class CampaignReviewPageTests(unittest.TestCase):
 
     def test_preview_video_sha256_matches_manifest(self) -> None:
         self.assertEqual(len(self.manifest["episodes"]), 3)
+        missing = [
+            episode["local_preview"] for episode in self.manifest["episodes"]
+            if not (UI_ROOT / episode["local_preview"]).is_file()
+        ]
+        if missing:
+            self.skipTest(
+                "internal-review MP4s are local ignored assets and are not distributed in CI: "
+                + ", ".join(missing)
+            )
         for episode in self.manifest["episodes"]:
             target = (UI_ROOT / episode["local_preview"]).resolve(strict=True)
             digest = hashlib.sha256(target.read_bytes()).hexdigest()

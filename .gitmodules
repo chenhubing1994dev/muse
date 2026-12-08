@@ -1,0 +1,11 @@
+[submodule "RuiC-oc-ferry"]
+	path = RuiC-oc-ferry
+	url = https://github.com/HRuiCcc/RuiC-oc-ferry.git
+
+[submodule "dsh-our-free-model"]
+	path = dsh-our-free-model
+	url = https://github.com/Ebony-Vinyl/dsh-our-free-model.git
+
+[submodule "tts-engines/CosyVoice"]
+	path = tts-engines/CosyVoice
+	url = https://github.com/FunAudioLLM/CosyVoice.git

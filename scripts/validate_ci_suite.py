@@ -1,13 +1,8 @@
-"""CI-friendly Python validation: full unittest suite with an explicit, auditable
-allow-list of known-failing tests.
+"""CI-friendly Python validation with a guarded unittest entry point.
 
-The allow-list exists only for tests whose fixes are present in an uncommitted
-workspace change but not yet in the committed tree. Each entry MUST be removed
-once the corresponding source/test fix is committed. The list is intentionally
-narrow (exact test method names) and always printed, so a green CI cannot hide
-regressions in other tests.
-
-Set MUSE_CI_SKIP_TESTS to a comma-separated list of exact test method names.
+The __main__ guard is required because tests spawn child processes with the
+multiprocessing "spawn" context. Importing this module in a child must not
+recursively launch the entire test suite.
 """
 from __future__ import annotations
 
@@ -24,14 +19,6 @@ for entry in (PROJECT_ROOT, SOURCE_ROOT, TEST_ROOT):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
-skip_names = {
-    name.strip()
-    for name in os.environ.get("MUSE_CI_SKIP_TESTS", "").split(",")
-    if name.strip()
-}
-if skip_names:
-    print("MUSE_CI_SKIPPED=" + ",".join(sorted(skip_names)))
-
 
 def iter_tests(suite):
     for item in suite:
@@ -41,18 +28,31 @@ def iter_tests(suite):
             yield item
 
 
-discovered = unittest.defaultTestLoader.discover(str(TEST_ROOT), top_level_dir=str(TEST_ROOT))
-kept = unittest.TestSuite()
-skipped_count = 0
-for test in iter_tests(discovered):
-    if getattr(test, "_testMethodName", "") in skip_names:
-        skipped_count += 1
-        continue
-    kept.addTest(test)
-if skip_names:
-    print(f"MUSE_CI_SKIPPED_COUNT={skipped_count}")
+def main() -> int:
+    skip_names = {
+        name.strip()
+        for name in os.environ.get("MUSE_CI_SKIP_TESTS", "").split(",")
+        if name.strip()
+    }
+    if skip_names:
+        print("MUSE_CI_SKIPPED=" + ",".join(sorted(skip_names)))
 
-result = unittest.TextTestRunner(verbosity=1).run(kept)
-compiled = compileall.compile_dir(str(SOURCE_ROOT / "muse"), quiet=1)
-print("MUSE_PYTHON_COMPILEALL_OK" if compiled else "MUSE_PYTHON_COMPILEALL_FAILED")
-raise SystemExit(0 if result.wasSuccessful() and compiled else 1)
+    discovered = unittest.defaultTestLoader.discover(str(TEST_ROOT), top_level_dir=str(TEST_ROOT))
+    kept = unittest.TestSuite()
+    skipped_count = 0
+    for test in iter_tests(discovered):
+        if getattr(test, "_testMethodName", "") in skip_names:
+            skipped_count += 1
+            continue
+        kept.addTest(test)
+    if skip_names:
+        print(f"MUSE_CI_SKIPPED_COUNT={skipped_count}")
+
+    result = unittest.TextTestRunner(verbosity=1).run(kept)
+    compiled = compileall.compile_dir(str(SOURCE_ROOT / "muse"), quiet=1)
+    print("MUSE_PYTHON_COMPILEALL_OK" if compiled else "MUSE_PYTHON_COMPILEALL_FAILED")
+    return 0 if result.wasSuccessful() and compiled else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
