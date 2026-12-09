@@ -1,0 +1,960 @@
+"""Hyper-Fusion Video Production Engine distilled from Top-20 GitHub Video Repositories.
+
+Clean-room mathematical, typesetting, signal-processing, and NLE-interchange algorithms
+synthesized from permissive (MIT / Apache-2.0 / BSD / Unlicense) open-source leaders,
+governed strictly by MuseCommander without cloning or linking copyleft code:
+
+1. Manifest & License Gate (`load_top20_hyperfusion_manifest`, `summarize_top20_hyperfusion`):
+   - SHA-pinned 20-repository catalog enforcing strict isolation for GPL/AGPL/Remotion
+     and clean-room mathematical absorption for permissive engines.
+2. Netflix-Grade ASS & Karaoke Subtitle Engine (`build_cinematic_ass_subtitles`, `split_cjk_balanced_lines`):
+   - Golden-unit resolution-invariant typography (`short_side / 288`, inspired by VideoLingo).
+   - CJK visual-width balanced line splitting with punctuation-hanging protection (no orphan `。！？，`).
+   - Phoneme/character-weighted sub-segment `\kf` karaoke sweep highlights (inspired by WhisperX & Short-Video-Maker).
+3. Signal-Driven Smart Breath Trimming & Adaptive Cut Detection (`compute_energy_keep_windows`, `detect_adaptive_scene_cuts`):
+   - Boolean energy mask + asymmetric attack/release margin dilation (`pad_before=80ms`, `pad_after=160ms`,
+     inspired by Auto-Editor `Unlicense`) so dead silence is tightened while natural breaths survive.
+   - Rolling-window adaptive frame-difference cut detector (`score > ratio * local_mean` + min_scene_len,
+     inspired by PySceneDetect `BSD-3-Clause`).
+4. Dual Lossless NLE Project Interchange (`build_opentimelineio_document`, `build_jianying_draft_bundle`):
+   - ASWF OpenTimelineIO (`Timeline.1` / `RationalTime.1`) JSON for DaVinci Resolve / Premiere / Nuke.
+   - Native Jianying Pro / CapCut (`draft_content.json` + `draft_meta_info.json`, microsecond timeline,
+     multi-track video + voiceover + BGM + text captions, inspired by pyJianYingDraft `Apache-2.0`).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+import struct
+import uuid
+import wave
+from pathlib import Path
+from typing import Any, Sequence
+
+_MANIFEST_PATH = Path(__file__).with_name("video_github_hyperfusion_manifest.json")
+
+_CJK_CLOSING_PUNCT = frozenset("。！？；，、：）》」』】”’!?,.;:)]}")
+_CJK_OPENING_PUNCT = frozenset("（《「『【“‘([{")
+_NATURAL_BREAK_PUNCT = frozenset("。！？；，、：!?,.;:")
+
+
+# ---------------------------------------------------------------------------
+# 1. SHA-Pinned Top-20 GitHub Hyper-Fusion Registry & License Governance
+# ---------------------------------------------------------------------------
+
+
+def load_top20_hyperfusion_manifest() -> dict[str, Any]:
+    """Load and validate the SHA-pinned 20-repository GitHub video hyper-fusion manifest."""
+    payload = json.loads(_MANIFEST_PATH.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+        raise ValueError("top20 hyperfusion manifest schema_version must be 1")
+    repos = payload.get("repositories")
+    if not isinstance(repos, list) or len(repos) != 20:
+        raise ValueError("top20 hyperfusion manifest must contain exactly 20 repositories")
+
+    seen_ids: set[str] = set()
+    seen_names: set[str] = set()
+    for row in repos:
+        if not isinstance(row, dict):
+            raise ValueError("repository entry must be an object")
+        rid = str(row.get("repo_id") or "")
+        fname = str(row.get("full_name") or "")
+        sha = str(row.get("commit_sha") or "")
+        spdx = str(row.get("spdx_license") or "")
+        mode = str(row.get("integration_mode") or "")
+        if not rid or rid in seen_ids or not fname or fname in seen_names:
+            raise ValueError(f"duplicate or empty repo identity: {rid} / {fname}")
+        if not re.fullmatch(r"[0-9a-f]{40}", sha):
+            raise ValueError(f"repository {rid} missing valid 40-char commit_sha")
+        if spdx in {"GPL-3.0", "AGPL-3.0"} and mode != "external_process_only":
+            raise ValueError(f"copyleft repository {rid} ({spdx}) must use external_process_only")
+        if row.get("license_category") == "custom_commercial_threshold" and row.get("commercial_use_allowed") is not False:
+            raise ValueError(f"custom-threshold repository {rid} must block unverified commercial use by default")
+        seen_ids.add(rid)
+        seen_names.add(fname)
+    return payload
+
+
+def summarize_top20_hyperfusion(*, commercial: bool = True) -> dict[str, Any]:
+    """Return a license-audited summary of all 20 GitHub repositories and active clean-room techniques."""
+    manifest = load_top20_hyperfusion_manifest()
+    repos = manifest["repositories"]
+    clean_room_active: list[str] = []
+    isolated_reference: list[str] = []
+    commercial_blocked: list[str] = []
+    total_stars = 0
+
+    for row in repos:
+        total_stars += int(row.get("stars") or 0)
+        rid = row["repo_id"]
+        if commercial and not row.get("commercial_use_allowed", False):
+            commercial_blocked.append(rid)
+        elif row["integration_mode"] == "clean_room_algorithm":
+            clean_room_active.append(rid)
+        else:
+            isolated_reference.append(rid)
+
+    return {
+        "manifest_id": manifest["manifest_id"],
+        "repository_count": len(repos),
+        "total_community_stars": total_stars,
+        "commercial_mode": bool(commercial),
+        "clean_room_active_repos": clean_room_active,
+        "isolated_or_reference_repos": isolated_reference,
+        "commercial_blocked_repos": commercial_blocked,
+        "commander_is_sole_scheduler": True,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 2. Netflix-Grade ASS & Karaoke Subtitle Engine (VideoLingo + WhisperX + SVM)
+# ---------------------------------------------------------------------------
+
+
+def visual_char_units(ch: str) -> float:
+    """Estimate normalized visual advance width (CJK ideograph = 1.0, ASCII letter/digit = 0.55)."""
+    if not ch:
+        return 0.0
+    code = ord(ch)
+    if ch.isspace():
+        return 0.32
+    if (
+        0x2E80 <= code <= 0x9FFF
+        or 0xAC00 <= code <= 0xD7AF
+        or 0xF900 <= code <= 0xFAFF
+        or 0xFF01 <= code <= 0xFF60
+    ):
+        return 1.0
+    return 0.55
+
+
+def measure_visual_units(text: str) -> float:
+    return round(sum(visual_char_units(ch) for ch in text), 3)
+
+
+def split_cjk_balanced_lines(
+    text: str,
+    *,
+    max_units_per_line: float = 14.5,
+    max_lines: int = 2,
+) -> list[str]:
+    """Split subtitle text into visually balanced lines while preventing orphan punctuation.
+
+    Inspired by VideoLingo's CJK visual-width typesetter:
+    - Never starts a new line with closing punctuation (`。！？，、；：`).
+    - Never leaves an opening bracket (`《「（【`) dangling at the end of a line.
+    - Balances 2-line splits near the midpoint at natural punctuation/space boundaries.
+    """
+    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not cleaned:
+        return []
+    limit = max(4.0, float(max_units_per_line))
+    total_units = measure_visual_units(cleaned)
+    if total_units <= limit or max_lines <= 1:
+        return [cleaned]
+
+    # If fits within 2 lines, search for the best balanced split near the visual midpoint
+    if max_lines == 2 and total_units <= limit * 2.0:
+        half = total_units / 2.0
+        acc = 0.0
+        best_idx: int | None = None
+        best_cost = float("inf")
+        for idx in range(1, len(cleaned)):
+            acc += visual_char_units(cleaned[idx - 1])
+            right_units = total_units - acc
+            if acc > limit * 1.12 or right_units > limit * 1.12:
+                continue
+            left_end = cleaned[idx - 1]
+            right_start = cleaned[idx]
+            if right_start in _CJK_CLOSING_PUNCT or left_end in _CJK_OPENING_PUNCT:
+                continue
+            # Avoid splitting mid-ASCII word
+            if left_end.isascii() and left_end.isalnum() and right_start.isascii() and right_start.isalnum():
+                continue
+            bonus = -2.2 if left_end in _NATURAL_BREAK_PUNCT else (-1.2 if left_end == " " else 0.0)
+            cost = abs(acc - half) + bonus
+            if cost < best_cost:
+                best_cost = cost
+                best_idx = idx
+        if best_idx is not None:
+            left = cleaned[:best_idx].strip().rstrip("，,、")
+            right = cleaned[best_idx:].strip()
+            return [line for line in (left, right) if line]
+
+    # Greedy visual-width wrapping with punctuation-hanging guard
+    lines: list[str] = []
+    buf = ""
+    buf_units = 0.0
+    i = 0
+    n = len(cleaned)
+    while i < n:
+        ch = cleaned[i]
+        w = visual_char_units(ch)
+        if buf and (buf_units + w > limit) and ch not in _CJK_CLOSING_PUNCT:
+            if buf[-1] in _CJK_OPENING_PUNCT and len(buf) > 1:
+                carry = buf[-1]
+                lines.append(buf[:-1].strip())
+                buf = carry + ch
+                buf_units = measure_visual_units(buf)
+            else:
+                lines.append(buf.strip().rstrip("，,、"))
+                buf = ch.lstrip()
+                buf_units = measure_visual_units(buf)
+        else:
+            buf += ch
+            buf_units += w
+        i += 1
+    if buf.strip():
+        lines.append(buf.strip())
+
+    if len(lines) > max_lines:
+        kept = lines[: max_lines - 1]
+        tail = "".join(lines[max_lines - 1 :])
+        kept.append(tail)
+        return kept
+    return lines
+
+
+def hex_to_ass_color(hex_rgb: str, *, alpha: int = 0) -> str:
+    """Convert `#RRGGBB` + alpha (0=opaque .. 255=transparent) into ASS `&HAABBGGRR`."""
+    raw = str(hex_rgb or "#FFFFFF").strip().lstrip("#")
+    if not re.fullmatch(r"[0-9A-Fa-f]{6}", raw):
+        raw = "FFFFFF"
+    r, g, b = raw[0:2].upper(), raw[2:4].upper(), raw[4:6].upper()
+    a = max(0, min(255, int(alpha)))
+    return f"&H{a:02X}{b}{g}{r}"
+
+
+def _format_ass_timestamp(seconds: float) -> str:
+    cs_total = max(0, int(round(float(seconds) * 100)))
+    hours, rem = divmod(cs_total, 360_000)
+    minutes, rem = divmod(rem, 6_000)
+    secs, cs = divmod(rem, 100)
+    return f"{hours:d}:{minutes:02d}:{secs:02d}.{cs:02d}"
+
+
+def _tokenize_for_karaoke(line: str) -> list[tuple[str, float]]:
+    """Tokenize a line into CJK characters / Latin words with acoustic duration weights."""
+    tokens: list[tuple[str, float]] = []
+    pattern = re.compile(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?|\s+|.")
+    for match in pattern.finditer(line):
+        tok = match.group(0)
+        if tok.isspace():
+            tokens.append((tok, 0.25))
+        elif tok in _NATURAL_BREAK_PUNCT:
+            tokens.append((tok, 0.65))
+        elif len(tok) > 1 and tok[0].isascii():
+            tokens.append((tok, max(0.8, len(tok) * 0.28)))
+        else:
+            tokens.append((tok, 1.0))
+    return tokens
+
+
+def _escape_ass_text(text: str) -> str:
+    return text.replace("\\", r"\\").replace("{", r"\{").replace("}", r"\}")
+
+
+def allocate_karaoke_centiseconds(tokens: Sequence[tuple[str, float]], total_cs: int) -> list[int]:
+    """Deterministically distribute `total_cs` across tokens so `sum(durations) == total_cs`."""
+    if not tokens:
+        return []
+    budget = max(len(tokens), int(total_cs))
+    weights = [max(0.05, float(w)) for _, w in tokens]
+    weight_sum = sum(weights)
+    raw = [budget * (w / weight_sum) for w in weights]
+    floors = [max(1, int(math.floor(val))) for val in raw]
+    diff = budget - sum(floors)
+    order = sorted(range(len(tokens)), key=lambda i: (raw[i] - math.floor(raw[i])), reverse=(diff > 0))
+    idx_ptr = 0
+    while diff != 0 and order:
+        target = order[idx_ptr % len(order)]
+        if diff > 0:
+            floors[target] += 1
+            diff -= 1
+        elif floors[target] > 1:
+            floors[target] -= 1
+            diff += 1
+        idx_ptr += 1
+        if idx_ptr > len(tokens) * 4 and diff < 0:
+            break
+    return floors
+
+
+def build_cinematic_ass_subtitles(
+    segments: Sequence[dict[str, Any]],
+    *,
+    width: int = 1080,
+    height: int = 1920,
+    font_family: str = "Microsoft YaHei UI",
+    primary_hex: str = "#FFFDF7",
+    highlight_hex: str = "#F5B95F",
+    outline_hex: str = "#0B0E14",
+    karaoke: bool = True,
+) -> str:
+    """Compile timed segments into a resolution-locked Netflix/TikTok-grade ASS script.
+
+    Combines:
+    - VideoLingo's `golden_unit = min(width, height) / 288.0` proportional scaling.
+    - Safe-zone bottom margin (`12%` on 9:16 portrait so platform UI buttons never cover captions;
+      `7.5%` on 16:9 landscape).
+    - Smooth `\kf` karaoke highlight sweep (`SecondaryColour` -> `PrimaryColour`) + subtle `\\fad(90,90)`.
+    """
+    w = max(320, int(width))
+    h = max(320, int(height))
+    short_side = min(w, h)
+    golden_unit = short_side / 288.0
+    is_portrait = h > w
+
+    font_size = max(22, int(round((14.5 if is_portrait else 17.5) * golden_unit)))
+    outline_px = round(max(2.0, 0.90 * golden_unit), 2)
+    shadow_px = round(max(1.2, 0.55 * golden_unit), 2)
+    spacing_px = round(0.42 * golden_unit, 2)
+    margin_v = int(round(h * (0.125 if is_portrait else 0.075)))
+    margin_h = int(round(w * 0.075))
+    max_units = 13.5 if is_portrait else 24.0
+
+    # In ASS \kf karaoke: SecondaryColour is shown BEFORE sweep, PrimaryColour AFTER sweep.
+    primary_ass = hex_to_ass_color(highlight_hex if karaoke else primary_hex, alpha=0)
+    secondary_ass = hex_to_ass_color(primary_hex, alpha=24 if karaoke else 0)
+    outline_ass = hex_to_ass_color(outline_hex, alpha=12)
+    back_ass = hex_to_ass_color("#05070C", alpha=96)
+
+    safe_font = re.sub(r"[,:;='\\\[\]\r\n]", "", str(font_family or "Microsoft YaHei")).strip() or "Arial"
+
+    header = [
+        "[Script Info]",
+        "Title: Muse Hyper-Fusion Cinematic Subtitles",
+        "ScriptType: v4.00+",
+        "WrapStyle: 2",
+        "ScaledBorderAndShadow: yes",
+        "YCbCr Matrix: TV.709",
+        f"PlayResX: {w}",
+        f"PlayResY: {h}",
+        "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
+        "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        f"Style: MuseMain,{safe_font},{font_size},{primary_ass},{secondary_ass},{outline_ass},{back_ass},"
+        f"-1,0,0,0,100,100,{spacing_px},0,1,{outline_px},{shadow_px},2,{margin_h},{margin_h},{margin_v},1",
+        "",
+        "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ]
+
+    events: list[str] = []
+    prev_end = 0.0
+    for seg in segments:
+        raw_text = str(seg.get("text") or "").strip()
+        if not raw_text:
+            continue
+        start_s = max(prev_end, float(seg.get("start_seconds", 0.0)))
+        end_s = max(start_s + 0.12, float(seg.get("end_seconds", start_s + 1.5)))
+        prev_end = end_s
+
+        # Split long segments into breathable bite-sized sub-cues
+        total_units = measure_visual_units(raw_text)
+        clause_chunks: list[str] = []
+        if total_units > max_units * 1.65:
+            clauses = [c.strip() for c in re.split(r"(?<=[。！？；!?;])", raw_text) if c.strip()]
+            if len(clauses) <= 1:
+                clauses = [c.strip() for c in re.split(r"(?<=[，、,:：])", raw_text) if c.strip()]
+            buf = ""
+            for cl in clauses:
+                candidate = f"{buf}{cl}" if buf else cl
+                if buf and measure_visual_units(candidate) > max_units * 1.65:
+                    clause_chunks.append(buf)
+                    buf = cl
+                else:
+                    buf = candidate
+            if buf:
+                clause_chunks.append(buf)
+        else:
+            clause_chunks = [raw_text]
+
+        chunk_weights = [max(1.0, measure_visual_units(ch)) for ch in clause_chunks]
+        weight_total = sum(chunk_weights)
+        seg_dur = end_s - start_s
+        cursor = start_s
+
+        for idx, (chunk, cw) in enumerate(zip(clause_chunks, chunk_weights)):
+            sub_end = end_s if idx == len(clause_chunks) - 1 else round(cursor + seg_dur * (cw / weight_total), 3)
+            sub_end = max(cursor + 0.08, sub_end)
+            lines = split_cjk_balanced_lines(chunk, max_units_per_line=max_units, max_lines=2)
+            total_cs = max(8, int(round((sub_end - cursor) * 100)))
+            # Soft antialiased edges + breathing fade + gentle 3% organic settle-in
+            breath_tag = r"{\blur0.8\fad(110,120)\fscx97\fscy97\t(0,130,\fscx100\fscy100)}"
+
+            if karaoke:
+                line_tokens = [_tokenize_for_karaoke(ln) for ln in lines]
+                flat_tokens = [tok for group in line_tokens for tok in group]
+                # Reserve short breath lead-in and warm tail hold when cue has enough headroom
+                lead_cs = 0
+                sweep_cs = total_cs
+                if total_cs >= 35 and len(flat_tokens) <= total_cs - 12:
+                    lead_cs = min(6, max(3, total_cs // 25))
+                    tail_cs = min(8, max(4, total_cs // 20))
+                    sweep_cs = max(len(flat_tokens), total_cs - lead_cs - tail_cs)
+                cs_alloc = allocate_karaoke_centiseconds(flat_tokens, sweep_cs)
+                ptr = 0
+                rendered_lines: list[str] = []
+                for group in line_tokens:
+                    parts: list[str] = []
+                    for tok_str, _ in group:
+                        dur_cs = cs_alloc[ptr]
+                        ptr += 1
+                        parts.append(f"{{\\kf{dur_cs}}}{_escape_ass_text(tok_str)}")
+                    rendered_lines.append("".join(parts))
+                lead_tag = f"{{\\k{lead_cs}}}" if lead_cs > 0 else ""
+                ass_body = breath_tag + lead_tag + r"\N".join(rendered_lines)
+            else:
+                ass_body = breath_tag + r"\N".join(_escape_ass_text(ln) for ln in lines)
+
+            events.append(
+                f"Dialogue: 0,{_format_ass_timestamp(cursor)},{_format_ass_timestamp(sub_end)},"
+                f"MuseMain,,0,0,0,,{ass_body}"
+            )
+            cursor = sub_end
+
+    return "\n".join(header + events) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# 3. Signal-Driven Breath-Preserving Silence Trimming & Adaptive Cut Detector
+#    (Clean-room synthesis of Auto-Editor + PySceneDetect)
+# ---------------------------------------------------------------------------
+
+
+def compute_energy_keep_windows(
+    wav_path: str | Path,
+    *,
+    window_ms: int = 25,
+    silence_threshold_db: float = -40.0,
+    pad_before_ms: int = 80,
+    pad_after_ms: int = 160,
+    min_cut_gap_ms: int = 280,
+) -> dict[str, Any]:
+    """Analyze a PCM16 WAV using boolean energy mask dilation (Auto-Editor style).
+
+    Tightens dead air longer than `min_cut_gap_ms` while preserving natural pre-phonation
+    breaths (`pad_before_ms`) and consonant/reverb tails (`pad_after_ms`).
+    """
+    path = Path(wav_path)
+    with wave.open(str(path), "rb") as wf:
+        channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        rate = wf.getframerate()
+        nframes = wf.getnframes()
+        raw = wf.readframes(nframes)
+
+    if rate <= 0 or nframes <= 0 or sampwidth != 2:
+        dur = round(nframes / max(1, rate), 3)
+        return {
+            "total_duration_seconds": dur,
+            "kept_duration_seconds": dur,
+            "saved_seconds": 0.0,
+            "windows": [(0.0, dur)] if dur > 0 else [],
+        }
+
+    total_dur = nframes / float(rate)
+    frames_per_win = max(1, int(round(rate * (max(5, int(window_ms)) / 1000.0))))
+    bytes_per_frame = channels * 2
+    win_bytes = frames_per_win * bytes_per_frame
+    thresh_linear = 32768.0 * (10.0 ** (float(silence_threshold_db) / 20.0))
+
+    active_mask: list[bool] = []
+    for offset in range(0, len(raw), win_bytes):
+        chunk = raw[offset : offset + win_bytes]
+        sample_count = len(chunk) // 2
+        if sample_count == 0:
+            break
+        samples = struct.unpack(f"<{sample_count}h", chunk[: sample_count * 2])
+        mean_sq = sum(s * s for s in samples) / sample_count
+        rms = math.sqrt(mean_sq)
+        active_mask.append(rms >= thresh_linear)
+
+    if not active_mask or not any(active_mask):
+        return {
+            "total_duration_seconds": round(total_dur, 3),
+            "kept_duration_seconds": round(total_dur, 3),
+            "saved_seconds": 0.0,
+            "windows": [(0.0, round(total_dur, 3))],
+        }
+
+    # Asymmetric boolean dilation (Auto-Editor margin algebra)
+    pre_bins = max(0, int(round(pad_before_ms / max(5, window_ms))))
+    post_bins = max(0, int(round(pad_after_ms / max(5, window_ms))))
+    n_bins = len(active_mask)
+    dilated = [False] * n_bins
+    for idx, val in enumerate(active_mask):
+        if val:
+            lo = max(0, idx - pre_bins)
+            hi = min(n_bins, idx + post_bins + 1)
+            for j in range(lo, hi):
+                dilated[j] = True
+
+    # Bridge micro-gaps shorter than min_cut_gap_ms so speech rhythm never sounds choppy
+    min_gap_bins = max(1, int(round(min_cut_gap_ms / max(5, window_ms))))
+    run_start: int | None = None
+    for idx, val in enumerate(dilated):
+        if not val and run_start is None:
+            run_start = idx
+        elif val and run_start is not None:
+            if 0 < (idx - run_start) < min_gap_bins and run_start > 0:
+                for j in range(run_start, idx):
+                    dilated[j] = True
+            run_start = None
+
+    win_sec = frames_per_win / float(rate)
+    windows: list[tuple[float, float]] = []
+    seg_start: int | None = None
+    for idx, val in enumerate(dilated):
+        if val and seg_start is None:
+            seg_start = idx
+        elif not val and seg_start is not None:
+            windows.append((round(seg_start * win_sec, 3), round(min(total_dur, idx * win_sec), 3)))
+            seg_start = None
+    if seg_start is not None:
+        windows.append((round(seg_start * win_sec, 3), round(total_dur, 3)))
+
+    kept_dur = round(sum(e - s for s, e in windows), 3)
+    return {
+        "total_duration_seconds": round(total_dur, 3),
+        "kept_duration_seconds": kept_dur,
+        "saved_seconds": round(max(0.0, total_dur - kept_dur), 3),
+        "windows": windows,
+    }
+
+
+def detect_adaptive_scene_cuts(
+    frame_scores: Sequence[float],
+    *,
+    fps: float = 24.0,
+    adaptive_ratio: float = 3.0,
+    min_content_val: float = 12.0,
+    window_width: int = 3,
+    min_scene_seconds: float = 0.6,
+) -> list[dict[str, float | int]]:
+    """Two-pass rolling-average adaptive cut detector (inspired by PySceneDetect AdaptiveDetector).
+
+    Suppresses false cuts during fast camera pans by requiring a frame delta to exceed BOTH
+    `min_content_val` AND `adaptive_ratio * local_rolling_neighbor_mean`, spaced by `min_scene_seconds`.
+    """
+    scores = [max(0.0, float(s)) for s in frame_scores]
+    n = len(scores)
+    rate = max(1.0, float(fps))
+    w = max(1, int(window_width))
+    min_gap_frames = max(1, int(round(float(min_scene_seconds) * rate)))
+
+    cuts: list[dict[str, float | int]] = []
+    last_cut_frame = -min_gap_frames
+    for i in range(n):
+        val = scores[i]
+        if val < min_content_val or (i - last_cut_frame) < min_gap_frames:
+            continue
+        neighbors = [
+            scores[j]
+            for j in range(max(0, i - w), min(n, i + w + 1))
+            if j != i
+        ]
+        local_mean = (sum(neighbors) / len(neighbors)) if neighbors else 0.0
+        ratio = val / max(0.25, local_mean)
+        if ratio >= adaptive_ratio:
+            cuts.append({
+                "frame": i,
+                "time_seconds": round(i / rate, 3),
+                "content_score": round(val, 3),
+                "adaptive_ratio": round(ratio, 3),
+            })
+            last_cut_frame = i
+    return cuts
+
+
+# ---------------------------------------------------------------------------
+# 4. Dual Lossless NLE Project Interchange: OpenTimelineIO + Jianying/CapCut
+#    (Clean-room synthesis of ASWF OpenTimelineIO & pyJianYingDraft schemas)
+# ---------------------------------------------------------------------------
+
+
+def _otio_rational_time(seconds: float, rate: int) -> dict[str, Any]:
+    frames = int(round(max(0.0, float(seconds)) * int(rate)))
+    return {
+        "OTIO_SCHEMA": "RationalTime.1",
+        "rate": float(rate),
+        "value": float(frames),
+    }
+
+
+def _otio_time_range(start_seconds: float, duration_seconds: float, rate: int) -> dict[str, Any]:
+    return {
+        "OTIO_SCHEMA": "TimeRange.1",
+        "start_time": _otio_rational_time(start_seconds, rate),
+        "duration": _otio_rational_time(duration_seconds, rate),
+    }
+
+
+def build_opentimelineio_document(
+    *,
+    title: str,
+    fps: int,
+    width: int,
+    height: int,
+    scenes: Sequence[dict[str, Any]],
+    segments: Sequence[dict[str, Any]],
+    boundary_transitions: Sequence[float] = (),
+    narration_relpath: str = "narration/voiceover.wav",
+    bgm_relpath: str | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Generate a standards-compliant ASWF OpenTimelineIO (`Timeline.1`) interchange JSON."""
+    rate = max(1, int(fps))
+    video_children: list[dict[str, Any]] = []
+    total_dur = 0.0
+
+    for idx, (sc, seg) in enumerate(zip(scenes, segments), start=1):
+        dur = max(0.1, float(seg.get("duration_seconds", 2.0)))
+        trans_before = float(boundary_transitions[idx - 2]) if idx >= 2 and (idx - 2) < len(boundary_transitions) else 0.0
+        if trans_before > 0:
+            half_frames = max(1, int(round((trans_before * 0.5) * rate)))
+            video_children.append({
+                "OTIO_SCHEMA": "Transition.1",
+                "name": f"xfade_{idx - 1}_{idx}",
+                "transition_type": "SMPTE_Dissolve",
+                "in_offset": {"OTIO_SCHEMA": "RationalTime.1", "rate": float(rate), "value": float(half_frames)},
+                "out_offset": {"OTIO_SCHEMA": "RationalTime.1", "rate": float(rate), "value": float(half_frames)},
+                "metadata": {"muse_transition_seconds": round(trans_before, 3)},
+            })
+        clip_rel = str(sc.get("clip_relpath") or f"scenes/scene_{idx:02d}.mp4")
+        video_children.append({
+            "OTIO_SCHEMA": "Clip.2",
+            "name": str(sc.get("title") or sc.get("id") or f"Scene {idx}"),
+            "source_range": _otio_time_range(0.0, dur, rate),
+            "media_references": {
+                "DEFAULT_MEDIA": {
+                    "OTIO_SCHEMA": "ExternalReference.1",
+                    "name": Path(clip_rel).name,
+                    "target_url": clip_rel,
+                    "available_range": _otio_time_range(0.0, dur, rate),
+                    "metadata": {"width": int(width), "height": int(height)},
+                }
+            },
+            "DEFAULT_MEDIA_KEY": "DEFAULT_MEDIA",
+            "effects": [],
+            "markers": [
+                {
+                    "OTIO_SCHEMA": "Marker.2",
+                    "name": str(sc.get("id") or f"scene_{idx}"),
+                    "color": "GOLD",
+                    "marked_range": _otio_time_range(0.0, min(0.5, dur), rate),
+                    "comment": str(seg.get("text") or sc.get("narration") or "")[:160],
+                }
+            ],
+            "metadata": {
+                "scene_id": str(sc.get("id") or f"scene_{idx}"),
+                "visual_prompt": str(sc.get("visual_prompt") or ""),
+                "camera_move": str(sc.get("camera_move") or ""),
+            },
+        })
+        total_dur += dur
+
+    total_dur = round(max(0.1, total_dur), 3)
+    tracks: list[dict[str, Any]] = [
+        {
+            "OTIO_SCHEMA": "Track.1",
+            "name": "V1 - Muse Storyboard Video",
+            "kind": "Video",
+            "children": video_children,
+            "metadata": {"canvas_width": int(width), "canvas_height": int(height)},
+        },
+        {
+            "OTIO_SCHEMA": "Track.1",
+            "name": "A1 - Local TTS Narration",
+            "kind": "Audio",
+            "children": [
+                {
+                    "OTIO_SCHEMA": "Clip.2",
+                    "name": "Voiceover",
+                    "source_range": _otio_time_range(0.0, total_dur, rate),
+                    "media_references": {
+                        "DEFAULT_MEDIA": {
+                            "OTIO_SCHEMA": "ExternalReference.1",
+                            "name": Path(narration_relpath).name,
+                            "target_url": narration_relpath,
+                            "available_range": _otio_time_range(0.0, total_dur, rate),
+                        }
+                    },
+                    "DEFAULT_MEDIA_KEY": "DEFAULT_MEDIA",
+                    "effects": [],
+                    "markers": [],
+                    "metadata": {"role": "dialogue", "loudness_target_lufs": -16.0},
+                }
+            ],
+            "metadata": {},
+        },
+    ]
+
+    if bgm_relpath:
+        tracks.append({
+            "OTIO_SCHEMA": "Track.1",
+            "name": "A2 - Ducked BGM Bed",
+            "kind": "Audio",
+            "children": [
+                {
+                    "OTIO_SCHEMA": "Clip.2",
+                    "name": "BGM Bed",
+                    "source_range": _otio_time_range(0.0, total_dur, rate),
+                    "media_references": {
+                        "DEFAULT_MEDIA": {
+                            "OTIO_SCHEMA": "ExternalReference.1",
+                            "name": Path(bgm_relpath).name,
+                            "target_url": bgm_relpath,
+                            "available_range": _otio_time_range(0.0, total_dur, rate),
+                        }
+                    },
+                    "DEFAULT_MEDIA_KEY": "DEFAULT_MEDIA",
+                    "effects": [],
+                    "markers": [],
+                    "metadata": {"role": "music", "sidechain_ducked": True},
+                }
+            ],
+            "metadata": {},
+        })
+
+    return {
+        "OTIO_SCHEMA": "Timeline.1",
+        "name": str(title)[:160],
+        "global_start_time": _otio_rational_time(0.0, rate),
+        "tracks": {
+            "OTIO_SCHEMA": "Stack.1",
+            "name": "tracks",
+            "children": tracks,
+            "metadata": {},
+        },
+        "metadata": {
+            "generator": "Muse Hyper-Fusion Video Engine",
+            "canvas": {"width": int(width), "height": int(height), "fps": rate},
+            **(metadata or {}),
+        },
+    }
+
+
+def _det_uuid(seed: str) -> str:
+    digest = hashlib.sha256(seed.encode("utf-8")).hexdigest()[:32]
+    return str(uuid.UUID(digest)).upper()
+
+
+def build_jianying_draft_bundle(
+    *,
+    draft_id: str,
+    title: str,
+    width: int,
+    height: int,
+    fps: int,
+    scenes: Sequence[dict[str, Any]],
+    segments: Sequence[dict[str, Any]],
+    narration_relpath: str = "narration/voiceover.wav",
+    bgm_relpath: str | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Build native Jianying Pro / CapCut `draft_content.json` + `draft_meta_info.json` payloads.
+
+    Uses Jianying's exact microsecond (`1_000_000 us/s`) timeline convention and relational
+    `materials` <-> `tracks.segments` UUID binding so creators can open the package directly
+    in Jianying/CapCut with separate Video, Voiceover, BGM, and Editable Text Subtitle tracks.
+    """
+    w = max(320, int(width))
+    h = max(320, int(height))
+    rate = float(max(1, int(fps)))
+    ratio_label = "9:16" if h > w else ("16:9" if w > h else "1:1")
+
+    video_materials: list[dict[str, Any]] = []
+    audio_materials: list[dict[str, Any]] = []
+    text_materials: list[dict[str, Any]] = []
+    speed_materials: list[dict[str, Any]] = []
+
+    video_segments: list[dict[str, Any]] = []
+    audio_vox_segments: list[dict[str, Any]] = []
+    audio_bgm_segments: list[dict[str, Any]] = []
+    text_segments: list[dict[str, Any]] = []
+
+    cursor_us = 0
+    for idx, (sc, seg) in enumerate(zip(scenes, segments), start=1):
+        dur_s = max(0.1, float(seg.get("duration_seconds", 2.0)))
+        dur_us = max(100_000, int(round(dur_s * 1_000_000)))
+        clip_rel = str(sc.get("clip_relpath") or f"scenes/scene_{idx:02d}.mp4")
+
+        v_mat_id = _det_uuid(f"{draft_id}:vmat:{idx}")
+        v_spd_id = _det_uuid(f"{draft_id}:vspd:{idx}")
+        v_seg_id = _det_uuid(f"{draft_id}:vseg:{idx}")
+
+        video_materials.append({
+            "id": v_mat_id,
+            "type": "video",
+            "path": clip_rel,
+            "material_name": Path(clip_rel).name,
+            "width": w,
+            "height": h,
+            "duration": dur_us,
+            "has_audio": False,
+            "crop_ratio": "free",
+        })
+        speed_materials.append({"id": v_spd_id, "type": "speed", "speed": 1.0, "mode": 0})
+        video_segments.append({
+            "id": v_seg_id,
+            "material_id": v_mat_id,
+            "extra_material_refs": [v_spd_id],
+            "source_timerange": {"start": 0, "duration": dur_us},
+            "target_timerange": {"start": cursor_us, "duration": dur_us},
+            "speed": 1.0,
+            "volume": 0.0,
+            "visible": True,
+            "render_index": 0,
+        })
+
+        caption_text = "\n".join(
+            split_cjk_balanced_lines(
+                str(seg.get("text") or sc.get("narration") or ""),
+                max_units_per_line=13.5 if h > w else 24.0,
+                max_lines=2,
+            )
+        )
+        if caption_text:
+            t_mat_id = _det_uuid(f"{draft_id}:tmat:{idx}")
+            t_seg_id = _det_uuid(f"{draft_id}:tseg:{idx}")
+            text_content_json = json.dumps(
+                {
+                    "text": caption_text,
+                    "styles": [
+                        {
+                            "fill": {"content": {"solid": {"color": [1.0, 0.98, 0.94]}}},
+                            "range": [0, len(caption_text)],
+                            "size": 8.0 if h > w else 7.0,
+                            "bold": True,
+                            "strokes": [{"content": {"solid": {"color": [0.05, 0.06, 0.09]}}, "width": 0.08}],
+                        }
+                    ],
+                },
+                ensure_ascii=False,
+            )
+            text_materials.append({
+                "id": t_mat_id,
+                "type": "subtitle",
+                "content": text_content_json,
+                "alignment": 1,
+                "font_size": 8.0 if h > w else 7.0,
+                "text_color": "#FFFDF7",
+                "border_color": "#0B0E14",
+                "border_width": 0.08,
+            })
+            text_segments.append({
+                "id": t_seg_id,
+                "material_id": t_mat_id,
+                "extra_material_refs": [],
+                "source_timerange": {"start": 0, "duration": dur_us},
+                "target_timerange": {"start": cursor_us, "duration": dur_us},
+                "visible": True,
+                "render_index": 14000,
+                "clip": {"alpha": 1.0, "rotation": 0.0, "scale": {"x": 1.0, "y": 1.0}, "transform": {"x": 0.0, "y": -0.74}},
+            })
+
+        cursor_us += dur_us
+
+    total_us = max(100_000, cursor_us)
+    vox_mat_id = _det_uuid(f"{draft_id}:amat:vox")
+    vox_spd_id = _det_uuid(f"{draft_id}:aspd:vox")
+    vox_seg_id = _det_uuid(f"{draft_id}:aseg:vox")
+    audio_materials.append({
+        "id": vox_mat_id,
+        "type": "extract_music",
+        "path": narration_relpath,
+        "name": Path(narration_relpath).name,
+        "duration": total_us,
+    })
+    speed_materials.append({"id": vox_spd_id, "type": "speed", "speed": 1.0, "mode": 0})
+    audio_vox_segments.append({
+        "id": vox_seg_id,
+        "material_id": vox_mat_id,
+        "extra_material_refs": [vox_spd_id],
+        "source_timerange": {"start": 0, "duration": total_us},
+        "target_timerange": {"start": 0, "duration": total_us},
+        "speed": 1.0,
+        "volume": 1.0,
+        "visible": True,
+    })
+
+    tracks: list[dict[str, Any]] = [
+        {"id": _det_uuid(f"{draft_id}:track:video"), "type": "video", "attribute": 0, "flag": 0, "segments": video_segments},
+        {"id": _det_uuid(f"{draft_id}:track:text"), "type": "text", "attribute": 0, "flag": 0, "segments": text_segments},
+        {"id": _det_uuid(f"{draft_id}:track:vox"), "type": "audio", "attribute": 0, "flag": 0, "segments": audio_vox_segments},
+    ]
+
+    if bgm_relpath:
+        bgm_mat_id = _det_uuid(f"{draft_id}:amat:bgm")
+        bgm_spd_id = _det_uuid(f"{draft_id}:aspd:bgm")
+        bgm_seg_id = _det_uuid(f"{draft_id}:aseg:bgm")
+        audio_materials.append({
+            "id": bgm_mat_id,
+            "type": "music",
+            "path": bgm_relpath,
+            "name": Path(bgm_relpath).name,
+            "duration": total_us,
+        })
+        speed_materials.append({"id": bgm_spd_id, "type": "speed", "speed": 1.0, "mode": 0})
+        audio_bgm_segments.append({
+            "id": bgm_seg_id,
+            "material_id": bgm_mat_id,
+            "extra_material_refs": [bgm_spd_id],
+            "source_timerange": {"start": 0, "duration": total_us},
+            "target_timerange": {"start": 0, "duration": total_us},
+            "speed": 1.0,
+            "volume": 0.16,
+            "visible": True,
+        })
+        tracks.append(
+            {"id": _det_uuid(f"{draft_id}:track:bgm"), "type": "audio", "attribute": 0, "flag": 0, "segments": audio_bgm_segments}
+        )
+
+    draft_content: dict[str, Any] = {
+        "id": _det_uuid(f"{draft_id}:root"),
+        "name": str(title)[:120],
+        "duration": total_us,
+        "fps": rate,
+        "color_space": 0,
+        "canvas_config": {"width": w, "height": h, "ratio": ratio_label},
+        "config": {
+            "maintrack_adsorb": True,
+            "subtitle_sync": True,
+            "video_mute": False,
+            "material_save_mode": 0,
+        },
+        "platform": {"app_id": 3704, "app_source": "lv", "app_version": "5.9.0", "os": "windows"},
+        "last_modified_platform": {"app_id": 3704, "app_source": "lv", "app_version": "5.9.0", "os": "windows"},
+        "keyframes": {
+            "adjusts": [], "audios": [], "effects": [], "filters": [],
+            "handwrites": [], "stickers": [], "texts": [], "videos": [],
+        },
+        "materials": {
+            "videos": video_materials,
+            "audios": audio_materials,
+            "texts": text_materials,
+            "speeds": speed_materials,
+            "transitions": [],
+            "canvases": [],
+            "effects": [],
+            "material_animations": [],
+        },
+        "tracks": tracks,
+    }
+
+    draft_meta_info: dict[str, Any] = {
+        "draft_id": draft_content["id"],
+        "draft_name": str(title)[:120],
+        "tm_duration": total_us,
+        "draft_materials_copied": False,
+        "muse_generator": "muse.video_hyperfusion_engine",
+    }
+    return {
+        "draft_content": draft_content,
+        "draft_meta_info": draft_meta_info,
+    }

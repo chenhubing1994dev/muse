@@ -222,6 +222,64 @@ class CommanderUnificationTests(unittest.TestCase):
         parsed = json.loads(buf.getvalue())
         self.assertEqual(parsed["status"], "blocked")
 
+    def test_run_next_and_drain_plan_natively_dispatch_ruflo_dag_with_commander_scope(self) -> None:
+        from muse.commander_gate import current_commander_dispatch_scope
+
+        cmd_root = self.ws / "data" / "commander"
+        observed_scopes: list[dict[str, Any] | None] = []
+
+        class _ScopeCapturingRuntime(_StubRuntime):
+            def dispatch_commander_once(self, **kwargs: Any) -> dict[str, Any]:
+                observed_scopes.append(current_commander_dispatch_scope())
+                return super().dispatch_commander_once(**kwargs)
+
+        stub = _ScopeCapturingRuntime()
+        with MuseCommander(cmd_root) as commander:
+            self.assertIsNone(current_commander_dispatch_scope())
+
+            submitted = commander.submit_ruflo_dag(
+                "Unified run_next Ruflo DAG test",
+                plan_id="p102-run-next-001",
+                require_approval=True,
+            )
+            cred = commander.approve_and_issue_credential(submitted["task_id"], approved_by="user:owner")
+
+            res = commander.run_next(
+                task_id=submitted["task_id"],
+                approval_credential=cred["approval_credential"],
+                workspace=self.ws,
+                runtime=stub,
+            )
+            self.assertEqual(res["status"], "succeeded")
+            self.assertTrue(res.get("receipt_sha256"))
+            self.assertEqual(len(observed_scopes), 1)
+            self.assertIsNotNone(observed_scopes[0])
+            self.assertEqual(observed_scopes[0]["task_id"], submitted["task_id"])
+            self.assertEqual(observed_scopes[0]["mode"], "commander_dag")
+            self.assertIsNone(current_commander_dispatch_scope())
+            self.assertTrue(commander.verify_receipt_chain()["ok"])
+
+            submitted2 = commander.submit_ruflo_dag(
+                "Unified drain_plan Ruflo DAG test",
+                plan_id="p102-drain-002",
+                require_approval=False,
+            )
+            orig_dispatch = stub.dispatch_commander_once
+
+            def _finishing_dispatch(**kwargs: Any) -> dict[str, Any]:
+                tid = kwargs["task_id"]
+                commander.queue.claim_next(worker_id=kwargs.get("worker_id", "muse-commander"), task_id=tid)
+                out = orig_dispatch(**kwargs)
+                commander.queue.finish(tid, status="succeeded", result=out["result"], worker_id=kwargs.get("worker_id", "muse-commander"))
+                return out
+
+            stub.dispatch_commander_once = _finishing_dispatch  # type: ignore[method-assign]
+            outcomes = commander.drain_plan([submitted2["task_id"]], workspace=self.ws, runtime=stub, approved=True)
+            self.assertEqual(len(outcomes), 1)
+            self.assertEqual(outcomes[0]["status"], "succeeded")
+            self.assertEqual(len(observed_scopes), 2)
+            self.assertEqual(observed_scopes[1]["task_id"], submitted2["task_id"])
+
 
 if __name__ == "__main__":
     unittest.main()

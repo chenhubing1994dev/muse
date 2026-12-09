@@ -1,0 +1,191 @@
+"""HTTP API facade for Muse Money Center (CP024–CP025).
+
+All read endpoints (GET) read directly from MoneyEngine + existing SSOT stores.
+All write endpoints (POST) execute strictly inside a MuseCommander ticket via
+``commander_routes.submit_and_wait(..., handler=HANDLER_MONEY_CENTER)``.
+"""
+from __future__ import annotations
+
+import json
+import uuid
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs
+
+from muse.commander_routes import HANDLER_MONEY_CENTER, submit_and_wait
+from muse.live_market_research import run_live_opportunity_research
+from muse.local_llm_advisor import run_live_research_with_local_synthesis
+from muse.money_engine import MoneyEngine, MoneyEngineError
+from muse.money_os import AutonomousMoneyOS
+from muse.skill_registry import build_default_skill_registry, get_specialist_agent_profiles
+
+MAX_BODY = 256 * 1024
+
+_POST_ACTION_MAP: dict[str, str] = {
+    "/api/v1/money-center/products": "register_product",
+    "/api/v1/money-center/customers": "create_customer",
+    "/api/v1/money-center/customers/stage": "update_customer_stage",
+    "/api/v1/money-center/customers/outreach-draft": "generate_outreach_draft",
+    "/api/v1/money-center/quotes": "create_quote",
+    "/api/v1/money-center/quotes/adjust": "adjust_quote",
+    "/api/v1/money-center/orders": "create_order",
+    "/api/v1/money-center/orders/delivery-evidence": "attach_delivery_evidence",
+    "/api/v1/money-center/orders/deliver": "mark_order_delivered",
+    "/api/v1/money-center/orders/accept": "record_order_acceptance",
+    "/api/v1/money-center/finance/reconcile": "reconcile_order_statement",
+    "/api/v1/money-center/marketing/pack": "generate_marketing_pack",
+    "/api/v1/money-center/autopilot/run": "run_autopilot_cycle",
+    "/api/v1/money-center/research": "create_research_report",
+    "/api/v1/money-center/research/live": "run_live_opportunity_research",
+    "/api/v1/money-center/research/synthesize": "run_live_research_with_local_synthesis",
+    "/api/v1/money-center/costs/analyze": "analyze_costs_and_quote_v2",
+    "/api/v1/money-center/sales/bundle": "generate_sales_bundle",
+    "/api/v1/money-center/orders/package-zip": "build_and_verify_delivery_zip",
+    "/api/v1/money-center/optimize": "run_business_optimizer",
+}
+
+
+def dispatch_money_center_action(workspace_root: str | Path, action: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Execute one MoneyEngine action (called exclusively from commander_routes.money_center_action_core)."""
+    with MoneyEngine(workspace_root) as engine:
+        if action == "register_product":
+            return engine.register_product(**payload)
+        if action == "create_customer":
+            return engine.create_customer(**payload)
+        if action == "update_customer_stage":
+            return engine.update_customer_stage(**payload)
+        if action == "generate_outreach_draft":
+            return engine.generate_outreach_draft(**payload)
+        if action == "create_quote":
+            return engine.create_quote(**payload)
+        if action == "adjust_quote":
+            return engine.adjust_quote(**payload)
+        if action == "create_order":
+            return engine.create_order(**payload)
+        if action == "attach_delivery_evidence":
+            return engine.attach_delivery_evidence(**payload)
+        if action == "mark_order_delivered":
+            return engine.mark_order_delivered(**payload)
+        if action == "record_order_acceptance":
+            return engine.record_order_acceptance(**payload)
+        if action == "reconcile_order_statement":
+            return engine.reconcile_order_statement(**payload)
+        if action == "generate_marketing_pack":
+            return engine.generate_marketing_pack(**payload)
+        if action == "run_autopilot_cycle":
+            return engine.run_autopilot_cycle(**payload)
+    if action == "run_live_opportunity_research":
+        return run_live_opportunity_research(str(workspace_root), **payload)
+    if action == "run_live_research_with_local_synthesis":
+        return run_live_research_with_local_synthesis(str(workspace_root), **payload)
+    with AutonomousMoneyOS(workspace_root) as mos:
+        if action == "create_research_report":
+            return mos.create_research_report(**payload)
+        if action == "analyze_costs_and_quote_v2":
+            return mos.analyze_costs_and_quote_v2(**payload)
+        if action == "generate_sales_bundle":
+            return mos.generate_sales_bundle(**payload)
+        if action == "build_and_verify_delivery_zip":
+            return mos.build_and_verify_delivery_zip(**payload)
+        if action == "run_business_optimizer":
+            return mos.run_business_optimizer(**payload)
+    raise MoneyEngineError(f"unsupported money center action: {action}")
+
+
+def handle_money_center(
+    method: str,
+    path: str,
+    query: str,
+    raw_body: bytes,
+    workspace_root: str | Path,
+) -> tuple[int, dict[str, Any]]:
+    """Handle GET/POST requests under ``/api/v1/money-center/*``."""
+    qs = parse_qs(query or "")
+    currency = (qs.get("currency", ["USD"])[0] or "USD").upper()
+    origin_param = qs.get("data_origin", [None])[0]
+
+    if method == "GET":
+        try:
+            with MoneyEngine(workspace_root) as engine:
+                if path == "/api/v1/money-center/snapshot":
+                    return 200, {"api_version": 1, "ok": True, "snapshot": engine.get_money_center_snapshot(currency=currency)}
+                if path == "/api/v1/money-center/finance":
+                    return 200, {"api_version": 1, "ok": True, "finance": engine.get_financial_summary(currency=currency)}
+                if path == "/api/v1/money-center/products":
+                    return 200, {"api_version": 1, "ok": True, "products": engine.list_products(data_origin=origin_param)}
+                if path == "/api/v1/money-center/customers":
+                    return 200, {"api_version": 1, "ok": True, "customers": engine.list_customers(data_origin=origin_param, mask_pii=True)}
+                if path == "/api/v1/money-center/quotes":
+                    return 200, {"api_version": 1, "ok": True, "quotes": engine.list_quotes(data_origin=origin_param)}
+                if path == "/api/v1/money-center/orders":
+                    return 200, {"api_version": 1, "ok": True, "orders": engine.list_orders(data_origin=origin_param)}
+                if path == "/api/v1/money-center/marketing":
+                    return 200, {"api_version": 1, "ok": True, "marketing_packs": engine.list_marketing_packs(data_origin=origin_param)}
+                if path == "/api/v1/money-center/skills":
+                    reg = build_default_skill_registry(workspace_root)
+                    return 200, {
+                        "api_version": 1,
+                        "ok": True,
+                        "skills": reg.list_skills(),
+                        "specialists": get_specialist_agent_profiles(),
+                    }
+            with AutonomousMoneyOS(workspace_root) as mos:
+                if path == "/api/v1/money-center/research":
+                    return 200, {"api_version": 1, "ok": True, "research_reports": mos.list_research_reports(data_origin=origin_param)}
+                if path == "/api/v1/money-center/costs":
+                    return 200, {"api_version": 1, "ok": True, "cost_analyses": mos.list_cost_analyses_v2(data_origin=origin_param)}
+                if path == "/api/v1/money-center/finance/report":
+                    return 200, {"api_version": 1, "ok": True, "report": mos.get_operating_report(currency=currency)}
+                if path == "/api/v1/money-center/timeline":
+                    return 200, {"api_version": 1, "ok": True, "timeline": mos.get_commercial_timeline()}
+            return 404, {"error": f"unknown money-center endpoint: {path}"}
+        except MoneyEngineError as exc:
+            return 400, {"error": str(exc)}
+        except Exception as exc:
+            return 500, {"error": f"money-center read error: {type(exc).__name__}"}
+
+    if method == "POST":
+        action = _POST_ACTION_MAP.get(path)
+        if not action:
+            return 404, {"error": f"unknown money-center write endpoint: {path}"}
+        try:
+            body = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return 400, {"error": "invalid JSON body"}
+        if not isinstance(body, dict):
+            return 400, {"error": "JSON object body required"}
+
+        request_key = str(body.pop("request_key", "") or f"mc-{action}-{uuid.uuid4().hex[:12]}")
+        outcome = submit_and_wait(
+            workspace_root,
+            handler=HANDLER_MONEY_CENTER,
+            route_args={"action": action, "payload": body},
+            title=f"Money Center: {action}",
+            objective=f"Execute Money Center action '{action}' under MuseCommander governance",
+            request_key=request_key,
+        )
+        if outcome["status"] == "succeeded":
+            return 200, {
+                "api_version": 1,
+                "ok": True,
+                "action": action,
+                "ticket_id": outcome["ticket_id"],
+                "receipt_sha256": outcome["receipt_sha256"],
+                "result": outcome["output"],
+            }
+        if outcome["status"] == "pending_approval":
+            return 202, {
+                "api_version": 1,
+                "ok": False,
+                "status": "pending_approval",
+                "ticket_id": outcome["ticket_id"],
+                "detail": "action requires human approval",
+            }
+        if outcome.get("gate"):
+            return 409, {"error": "commander gate closed", "gate": outcome["gate"], "ticket_id": outcome["ticket_id"]}
+        return 400, {
+            "error": outcome.get("detail") or outcome.get("error_code") or f"money-center action failed ({outcome['status']})",
+            "ticket_id": outcome["ticket_id"],
+        }
+
+    return 405, {"error": "method not allowed"}

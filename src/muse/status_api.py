@@ -49,33 +49,61 @@ from datetime import datetime, timezone
 from muse.error_journal import record_suppressed_error
 
 
-class VideoProductBuilder:
-    """Lazy compatibility facade: keep unrelated dashboard APIs importable if video extras are broken."""
+from muse.status_products import (  # noqa: E402
+    VideoProductBuilder,
+    _creator_initiative_map,
+    _find_product_subtitle_review,
+    _safe_storyboard_warning_mapping,
+    _verified_product_files,
+    build_initiative_timeline,
+    build_products as _build_products_impl,
+)
+from muse.status_dashboard import (  # noqa: E402
+    _DASHBOARD_FILE_CACHE_LOCK,
+    _DASHBOARD_TASK_STATUS_LOCK,
+    _build_video_commander_planner,
+    _commander_planner_readiness,
+    _dashboard_file_inventory,
+    _dashboard_scheduled_tasks,
+    _query_dashboard_scheduled_tasks,
+    _read_runner_snapshot,
+    build_capabilities,
+    build_mempalace_status,
+    build_overview,
+    build_system_dashboard as _build_system_dashboard_impl,
+)
 
-    def __init__(self, workspace):
-        self.workspace = Path(workspace)
 
-    def _implementation(self):
-        from muse.video_product_builder import VideoProductBuilder as Implementation
-        return Implementation(self.workspace)
+def build_system_dashboard(
+    workspace_root: str | Path,
+    capability_db: str | Path | None = None,
+    *,
+    platform_name: str | None = None,
+    command_runner=None,
+) -> dict[str, Any]:
+    """Delegate to status_dashboard while preserving muse.status_api.subprocess.run patching."""
+    return _build_system_dashboard_impl(
+        workspace_root,
+        capability_db,
+        platform_name=platform_name,
+        command_runner=command_runner if command_runner is not None else subprocess.run,
+    )
 
-    def build_from_prompt(self, *args, **kwargs):
-        return self._implementation().build_from_prompt(*args, **kwargs)
 
-    def package_approved_subtitle_revision(self, *args, **kwargs):
-        return self._implementation().package_approved_subtitle_revision(*args, **kwargs)
-
-    def _source(self, *args, **kwargs):
-        return self._implementation()._source(*args, **kwargs)
-
-    @staticmethod
-    def verify_path(*args, **kwargs):
-        from muse.video_product_builder import VideoProductBuilder as Implementation
-        return Implementation.verify_path(*args, **kwargs)
-
-    def __getattr__(self, name):
-        return getattr(self._implementation(), name)
-
+def build_products(
+    products_dir: str | Path,
+    *,
+    limit: int = 50,
+    verified_files_fn=None,
+    subtitle_review_fn=None,
+) -> list[dict[str, Any]]:
+    """Delegate to status_products while preserving muse.status_api monkeypatches."""
+    return _build_products_impl(
+        products_dir,
+        limit=limit,
+        verified_files_fn=verified_files_fn if verified_files_fn is not None else _verified_product_files,
+        subtitle_review_fn=subtitle_review_fn if subtitle_review_fn is not None else _find_product_subtitle_review,
+    )
 
 def _validate_json_nesting(raw: bytes, *, max_depth: int = 64) -> None:
     """Reject deeply nested JSON before schema validation can mask the depth error."""
@@ -114,524 +142,6 @@ def _allowed_origin(origin: str | None) -> bool:
         and parsed.username is None
         and parsed.password is None
     )
-
-def build_mempalace_status(workspace_root: str | Path, memory_db: str | Path | None = None) -> dict[str, Any]:
-    """Read-only, privacy-minimal MemPalace and projection-outbox health snapshot."""
-    root = Path(workspace_root)
-    config_path = root / "config" / "muse.toml"
-    config: dict[str, Any] = {}
-    config_state = "not_configured"
-    if config_path.is_file():
-        try:
-            parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
-            section = parsed.get("mempalace", {})
-            if not isinstance(section, dict):
-                raise ValueError("mempalace section must be a table")
-            config = section
-            config_state = "configured"
-        except (OSError, tomllib.TOMLDecodeError, ValueError):
-            config_state = "invalid_config"
-
-    raw_enabled = os.environ.get("MUSE_MEMPALACE_ENABLED")
-    enabled = config.get("enabled", False) is True
-    if raw_enabled is not None:
-        normalized_enabled = raw_enabled.strip().casefold()
-        if normalized_enabled not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
-            config_state = "invalid_config"
-        else:
-            enabled = normalized_enabled in {"1", "true", "yes", "on"}
-    palace_present = False
-    vector_index_present = False
-    model = config.get("embedding_model", "embeddinggemma")
-    device = config.get("embedding_device", "cpu")
-    raw_palace = os.environ.get("MUSE_MEMPALACE_PALACE") or config.get("palace_path")
-    if enabled and isinstance(raw_palace, str) and raw_palace.strip():
-        candidate = Path(raw_palace).expanduser()
-        if candidate.is_absolute() and not candidate.is_symlink():
-            palace_present = candidate.is_dir()
-            vector_index_present = palace_present and (candidate / "chroma.sqlite3").is_file()
-    if config_state == "invalid_config":
-        connection_state = "invalid_config"
-    elif not enabled:
-        connection_state = "disabled" if config_state == "configured" else "not_configured"
-    elif palace_present:
-        connection_state = "local_store_present"
-    else:
-        connection_state = "configured_store_missing"
-
-    database = Path(memory_db) if memory_db is not None else root / "data" / "memory" / "muse.sqlite3"
-    outbox = {
-        "initialized": False, "status": "not_initialized", "total": 0,
-        "pending": 0, "failed": 0, "delivered": 0,
-        "oldest_pending_at": None, "latest_delivered_at": None,
-        "latest_created_at": None, "content_included": False,
-    }
-    memory_store_state = "not_initialized"
-    if database.is_file():
-        try:
-            uri = database.resolve().as_uri() + "?mode=ro"
-            with closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as connection:
-                connection.execute("PRAGMA query_only=ON")
-                exists = connection.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mempalace_projection_outbox'"
-                ).fetchone()
-                memory_store_state = "ready"
-                if exists:
-                    outbox["initialized"] = True
-                    rows = connection.execute(
-                        "SELECT status, COUNT(*) AS amount, MAX(created_at) AS latest "
-                        "FROM mempalace_projection_outbox GROUP BY status"
-                    ).fetchall()
-                    for status, amount, latest in rows:
-                        if status in {"pending", "failed", "delivered"}:
-                            outbox[status] = int(amount)
-                        if isinstance(latest, str) and (outbox["latest_created_at"] is None or latest > outbox["latest_created_at"]):
-                            outbox["latest_created_at"] = latest
-                    outbox["oldest_pending_at"] = connection.execute(
-                        "SELECT MIN(created_at) FROM mempalace_projection_outbox WHERE status='pending'"
-                    ).fetchone()[0]
-                    outbox["latest_delivered_at"] = connection.execute(
-                        "SELECT MAX(delivered_at) FROM mempalace_projection_outbox WHERE status='delivered'"
-                    ).fetchone()[0]
-                    outbox["total"] = outbox["pending"] + outbox["failed"] + outbox["delivered"]
-                    outbox["status"] = (
-                        "attention_required" if outbox["failed"] else
-                        "pending" if outbox["pending"] else "healthy"
-                    )
-        except (OSError, sqlite3.Error, ValueError):
-            memory_store_state = "unavailable"
-
-    return {
-        "api_version": 1,
-        "config_state": config_state,
-        "enabled": enabled,
-        "connection_state": connection_state,
-        "palace_directory_present": palace_present,
-        "vector_index_present": vector_index_present,
-        "index_freshness": "not_measured",
-        "embedding_model": model if model in {"embeddinggemma", "minilm"} else "unknown",
-        "embedding_device": device if device in {"cpu", "dml", "auto"} else "unknown",
-        "memory_store_state": memory_store_state,
-        "projection_outbox": outbox,
-        "remote_process_started": False,
-        "private_content_exposed": False,
-    }
-
-
-def build_overview(task_db: str | Path, progress_db: str | Path) -> dict[str, Any]:
-    """Return bounded operational data only; never expose task payloads or chat text."""
-    with TaskQueue(task_db) as queue:
-        queue_snapshot = queue.snapshot(limit=50)
-        workflows = []
-        for task in queue_snapshot.get("active", [])[:20]:
-            if queue.workflow_revision(task["id"]) == 0:
-                continue
-            events_for_task = queue.workflow_events(task["id"])
-            bound = next((event for event in events_for_task if event["event_type"] == "workflow.bound"), None)
-            if bound is None:
-                continue
-            stage_event = next(
-                (event for event in reversed(events_for_task) if event["event_type"] == "workflow.stage_changed"),
-                None,
-            )
-            stage_payload = stage_event["payload"] if stage_event else {}
-            profile = bound["payload"].get("profile", {})
-            workflows.append({
-                "ticket_id": task["id"], "title": task["title"],
-                "workflow_id": bound["payload"].get("workflow_id"),
-                "profile_name": profile.get("name"),
-                "profile_version": profile.get("schema_version"),
-                "status": queue.workflow_status(task["id"]),
-                "stage": stage_payload.get("stage", "plan"),
-                "attempt": stage_payload.get("attempt", task.get("attempts", 0)),
-                "step_id": stage_payload.get("step_id"),
-                "next_action": stage_payload.get("next_action"),
-            })
-    with ProgressEventStore(progress_db) as progress:
-        workers = progress.list_workers(limit=50)
-        events = progress.list_events(limit=20)
-    return {"queue": queue_snapshot, "workers": workers, "recent_events": events, "workflow_runs": workflows}
-
-def _build_video_commander_planner(memory_database: Path):
-    """Build a strict, loopback-only Commander planner for one-time video approval."""
-    from muse.commander_planner import CommanderPlanner
-    from muse.local_planner import LocalModelCommanderPlanner
-
-    base_url = (
-        os.environ.get("MUSE_COMMANDER_LLM_BASE_URL")
-        or os.environ.get("MUSE_LOCAL_LLM_BASE_URL")
-        or "http://127.0.0.1:1235/v1"
-    )
-    model = os.environ.get("MUSE_COMMANDER_LLM_MODEL") or None
-    local_planner = LocalModelCommanderPlanner(
-        base_url=base_url,
-        model=model,
-        memory_database=memory_database,
-        project="muse",
-    )
-    return CommanderPlanner(local_planner, strict_model=True)
-def _commander_planner_readiness() -> dict[str, Any]:
-    """Probe only the configured loopback model-list endpoint; never run a prompt here."""
-    base_url = (
-        os.environ.get("MUSE_COMMANDER_LLM_BASE_URL")
-        or os.environ.get("MUSE_LOCAL_LLM_BASE_URL")
-        or "http://127.0.0.1:1235/v1"
-    )
-    model = os.environ.get("MUSE_COMMANDER_LLM_MODEL") or None
-    try:
-        from muse.local_planner import _require_loopback
-        from muse.model_client import LMStudioClient
-
-        safe_base_url = _require_loopback(base_url)
-        client = LMStudioClient(
-            base_url=safe_base_url, model=model, timeout=0.5, bypass_proxies=True,
-        )
-        models = client.list_models()
-        model_ids = [
-            item.get("id") for item in models
-            if isinstance(item, dict) and isinstance(item.get("id"), str) and item.get("id")
-        ]
-        if not model_ids:
-            return {"status": "no_model", "model_count": 0}
-        if model and model not in model_ids:
-            return {"status": "model_not_loaded", "model_count": len(model_ids)}
-        return {
-            "status": "ready", "model_count": len(model_ids),
-            "model": model or model_ids[0],
-        }
-    except Exception as exc:
-        return {"status": "unavailable", "reason": type(exc).__name__}
-
-
-
-
-_DASHBOARD_FILE_CACHE: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
-_DASHBOARD_FILE_CACHE_LOCK = Lock()
-
-def _dashboard_file_inventory(workspace_root: Path, *, limit: int = 160) -> dict[str, Any]:
-    """Return a bounded, allowlisted project file inventory; never read file contents."""
-    cache_key = (str(workspace_root.resolve()), limit)
-    with _DASHBOARD_FILE_CACHE_LOCK:
-        cached = _DASHBOARD_FILE_CACHE.get(cache_key)
-        if cached is not None and cached[0] > time.monotonic():
-            return dict(cached[1])
-    allowed_roots = ("docs", "scripts", "tests", "src/muse", "ui-prototype", "workflows")
-    root_files = ("README.md", "AGENTS.md", "pyproject.toml")
-    excluded_parts = {
-        ".git", ".venv", "node_modules", "__pycache__", "data", "models",
-        "third_party", "vault", "logs", "tmp", ".muse-backups",
-    }
-    excluded_suffixes = {
-        ".sqlite", ".sqlite3", ".db", ".log", ".pem", ".p12", ".pfx",
-        ".key", ".env", ".bak",
-    }
-    rows: list[dict[str, Any]] = []
-    seen: set[str] = set()
-
-    def add_file(candidate: Path) -> None:
-        try:
-            if candidate.is_symlink() or not candidate.is_file():
-                return
-            relative = candidate.relative_to(workspace_root).as_posix()
-            parts = Path(relative).parts
-            if any(part in excluded_parts or part.startswith(".") for part in parts):
-                return
-            lowered = candidate.name.casefold()
-            if lowered.endswith(tuple(excluded_suffixes)) or any(
-                marker in lowered for marker in ("secret", "credential", "password", "token")
-            ):
-                return
-            resolved = candidate.resolve(strict=True)
-            resolved.relative_to(workspace_root)
-            stat = candidate.stat()
-        except (OSError, ValueError):
-            return
-        if relative in seen:
-            return
-        seen.add(relative)
-        rows.append({
-            "path": relative,
-            "size_bytes": stat.st_size,
-            "modified_at": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
-        })
-
-    for name in root_files:
-        add_file(workspace_root / name)
-    for relative_root in allowed_roots:
-        directory = workspace_root / relative_root
-        if directory.is_symlink() or not directory.is_dir():
-            continue
-        try:
-            candidates = directory.rglob("*")
-            for candidate in candidates:
-                add_file(candidate)
-        except OSError:
-            continue
-    rows.sort(key=lambda item: item["path"].casefold())
-    result = {
-        "status": "available",
-        "count": len(rows),
-        "items": rows[:limit],
-        "truncated": len(rows) > limit,
-        "content_included": False,
-    }
-    with _DASHBOARD_FILE_CACHE_LOCK:
-        _DASHBOARD_FILE_CACHE[cache_key] = (time.monotonic() + 60.0, result)
-    return result
-
-
-_DASHBOARD_TASK_STATUS_CACHE: tuple[float, dict[str, Any]] | None = None
-_DASHBOARD_TASK_STATUS_LOCK = Lock()
-
-
-def _dashboard_scheduled_tasks(*, platform_name: str | None = None, command_runner=None) -> dict[str, Any]:
-    global _DASHBOARD_TASK_STATUS_CACHE
-    cacheable = platform_name is None and command_runner is None
-    if cacheable:
-        with _DASHBOARD_TASK_STATUS_LOCK:
-            cached = _DASHBOARD_TASK_STATUS_CACHE
-            if cached is not None and cached[0] > time.monotonic():
-                return dict(cached[1])
-    result = _query_dashboard_scheduled_tasks(platform_name=platform_name, command_runner=command_runner)
-    if cacheable:
-        with _DASHBOARD_TASK_STATUS_LOCK:
-            _DASHBOARD_TASK_STATUS_CACHE = (time.monotonic() + 30.0, result)
-    return result
-
-
-def _query_dashboard_scheduled_tasks(*, platform_name: str | None = None, command_runner=None) -> dict[str, Any]:
-    """Read only the two documented Muse Task Scheduler entries using fixed argv."""
-    from muse.process_utils import decode_subprocess_bytes
-
-    platform_value = platform_name if platform_name is not None else sys.platform
-    if platform_value != "win32":
-        return {"status": "unsupported", "items": [], "note": "Windows Task Scheduler is unavailable on this platform."}
-    runner = command_runner or subprocess.run
-    names = ("MuseAutonomousRuntime", "MuseDesktopDashboard")
-    items = []
-    any_ok = False
-    for name in names:
-        try:
-            completed = runner(
-                ["schtasks.exe", "/Query", "/TN", name, "/FO", "CSV"],
-                capture_output=True, text=False, timeout=4, check=False,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except (OSError, subprocess.SubprocessError):
-            items.append({"name": name, "state": "unknown", "next_run_time": None})
-            continue
-        stdout_text = decode_subprocess_bytes(completed.stdout)
-        if completed.returncode != 0 or not stdout_text.strip():
-            items.append({"name": name, "state": "unknown", "next_run_time": None})
-            continue
-        try:
-            records = [
-                row for row in csv.reader(io.StringIO(stdout_text))
-                if any(str(cell).strip() for cell in row)
-            ]
-        except (csv.Error, TypeError):
-            items.append({"name": name, "state": "unknown", "next_run_time": None})
-            continue
-        if len(records) < 2:
-            items.append({"name": name, "state": "unknown", "next_run_time": None})
-            continue
-        record = next((
-            row for row in records[1:]
-            if row and str(row[0]).strip().lstrip("\\").rstrip("\\") == name
-        ), None)
-        if record is None:
-            items.append({"name": name, "state": "unknown", "next_run_time": None})
-            continue
-        raw_state = str(record[2] if len(record) > 2 else "").strip().casefold()
-        state = {
-            "running": "running", "ready": "ready", "disabled": "disabled",
-            "正在运行": "running", "就绪": "ready", "已禁用": "disabled", "禁用": "disabled",
-        }.get(raw_state, "unknown")
-        items.append({
-            "name": name,
-            "state": state,
-            "next_run_time": str(record[1] if len(record) > 1 else "").strip() or None,
-        })
-        any_ok = True
-    return {
-        "status": "available" if any_ok else "degraded",
-        "items": items,
-        "note": "Ready/就绪 means registered and idle; Running/正在运行 means currently executing.",
-    }
-
-
-def _read_runner_snapshot(workspace_root: Path) -> dict[str, Any]:
-    """Read a redacted, timestamped WebCodex observation snapshot, never credentials."""
-    path = workspace_root / "data" / "dashboard" / "runner_snapshot.json"
-
-    def empty(status: str) -> dict[str, Any]:
-        return {
-            "status": status, "captured_at": None, "age_seconds": None,
-            "runner_status": "unknown", "connected": False,
-            "projects": [], "skills": [], "project_count": None,
-            "skill_count": None, "invalid_skill_count": None,
-            "active_job_count": None, "running_job_count": None,
-            "queued_job_count": None, "concurrency_limit": None,
-            "active_jobs": [], "skill_sources": [],
-            "mcp_servers": [], "plugins": [],
-        }
-
-    if path.is_symlink() or not path.is_file():
-        return empty("not_synced")
-    try:
-        path.resolve(strict=True).relative_to(workspace_root.resolve())
-    except (OSError, ValueError):
-        return empty("invalid")
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict) or raw.get("schema_version") != 1:
-            raise ValueError("unsupported snapshot")
-        captured = datetime.fromisoformat(str(raw["captured_at"]))
-        if captured.tzinfo is None:
-            captured = captured.replace(tzinfo=timezone.utc)
-        captured = captured.astimezone(timezone.utc)
-        age = max(0, int((datetime.now(timezone.utc) - captured).total_seconds()))
-
-        def safe_count(key: str) -> int | None:
-            value = raw.get(key)
-            return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
-
-        projects = [
-            {"name": str(item["name"])[:80], "connected": item.get("connected") is True}
-            for item in raw.get("projects", [])
-            if isinstance(item, dict) and isinstance(item.get("name"), str)
-        ][:100]
-        skills = [
-            {"name": str(item["name"])[:100]}
-            for item in raw.get("skills", [])
-            if isinstance(item, dict) and isinstance(item.get("name"), str)
-        ][:100]
-        mcp_servers = [str(item)[:100] for item in raw.get("mcp_servers", []) if isinstance(item, str)][:50]
-        plugins = [str(item)[:100] for item in raw.get("plugins", []) if isinstance(item, str)][:50]
-        invalid_count = safe_count("invalid_skill_count") or 0
-        active_jobs = []
-        for item in raw.get("active_jobs", []):
-            if not isinstance(item, dict):
-                continue
-            kind = item.get("kind")
-            status = item.get("status")
-            elapsed = item.get("elapsed_secs")
-            if not isinstance(kind, str) or not isinstance(status, str):
-                continue
-            active_jobs.append({
-                "kind": kind[:60], "status": status[:24],
-                "elapsed_secs": elapsed if isinstance(elapsed, int) and not isinstance(elapsed, bool) and elapsed >= 0 else None,
-                "project": str(item.get("project", ""))[:80],
-            })
-        active_jobs = active_jobs[:30]
-        skill_sources = []
-        for item in raw.get("skill_sources", []):
-            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
-                continue
-            count = item.get("count")
-            invalid = item.get("invalid_count", 0)
-            skill_sources.append({
-                "name": item["name"][:80],
-                "count": count if isinstance(count, int) and not isinstance(count, bool) and count >= 0 else 0,
-                "invalid_count": invalid if isinstance(invalid, int) and not isinstance(invalid, bool) and invalid >= 0 else 0,
-            })
-        runner_status = raw.get("runner_status")
-        if runner_status not in {"online", "offline"}:
-            runner_status = "unknown"
-        return {
-            "status": "stale" if age > 900 else "fresh",
-            "captured_at": captured.isoformat(), "age_seconds": age,
-            "runner_status": runner_status, "connected": runner_status == "online",
-            "projects": projects, "skills": skills,
-            "project_count": len(projects), "skill_count": len(skills),
-            "invalid_skill_count": min(invalid_count, len(skills)),
-            "active_job_count": safe_count("active_job_count"),
-            "running_job_count": safe_count("running_job_count"),
-            "queued_job_count": safe_count("queued_job_count"),
-            "concurrency_limit": safe_count("concurrency_limit"),
-            "active_jobs": active_jobs, "skill_sources": skill_sources,
-            "mcp_servers": mcp_servers, "plugins": plugins,
-        }
-    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
-        return empty("invalid")
-
-
-
-def build_system_dashboard(
-    workspace_root: str | Path, capability_db: str | Path | None = None,
-    *, platform_name: str | None = None, command_runner=None,
-) -> dict[str, Any]:
-    """Build the unified read-only system dashboard from local sources and a timestamped Runner snapshot."""
-    root = Path(workspace_root).resolve()
-    runner = _read_runner_snapshot(root)
-    capabilities = []
-    capability_state = "not_configured"
-    capability_lifecycle: dict[str, Any] | None = None
-    if capability_db is not None:
-        database = Path(capability_db)
-        if database.is_file() and not database.is_symlink():
-            try:
-                capabilities = build_capabilities(database)
-                with CapabilityRegistry(database) as reg:
-                    capability_lifecycle = reg.lifecycle_summary()
-                capability_state = "available"
-            except (OSError, sqlite3.Error, ValueError):
-                capability_state = "unavailable"
-    spaces = {
-        "status": "not_configured",
-        "count": 0,
-        "items": [],
-        "note": "Muse 当前没有独立 Space 注册表；本项目根目录是已确认的本地工作区。",
-    }
-    integrations = [
-        {"id": "webcodex_runner", "label": "WebCodex Runner", "status": "snapshot_only" if runner["status"] in {"fresh", "stale"} else "not_bridged", "detail": f"{runner['runner_status']} · {runner['active_job_count'] if runner['active_job_count'] is not None else 0} 个活跃任务；本地 API 仍未建立实时桥接。"},
-        {"id": "mcp", "label": "MCP 服务", "status": ("not_bridged" if runner["status"] not in {"fresh", "stale"} else "available" if runner["mcp_servers"] else "empty"), "detail": f"{len(runner['mcp_servers'])} 个已登记服务（快照）。"},
-        {"id": "plugins", "label": "Runner 插件", "status": ("not_bridged" if runner["status"] not in {"fresh", "stale"} else "available" if runner["plugins"] else "empty"), "detail": f"{len(runner['plugins'])} 个已登记插件（快照）。"},
-        {"id": "email", "label": "邮件", "status": "not_connected", "detail": "当前没有可验证的邮件连接器。"},
-    ]
-    return {
-        "api_version": 1,
-        "workspace": {"name": root.name, "status": "available"},
-        "files": _dashboard_file_inventory(root),
-        "spaces": spaces,
-        "runner": runner,
-        "projects": runner["projects"],
-        "skills": runner["skills"],
-        "local_capabilities": {
-            "status": capability_state,
-            "count": len(capabilities),
-            "items": capabilities,
-            **({"lifecycle_summary": capability_lifecycle} if capability_lifecycle is not None else {}),
-        },
-        "scheduled_tasks": _dashboard_scheduled_tasks(platform_name=platform_name, command_runner=command_runner),
-        "integrations": integrations,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "read_only": True,
-    }
-
-
-
-def build_capabilities(capability_db: str | Path) -> list[dict[str, Any]]:
-    """Expose display-safe capability metadata, excluding executable paths and opaque metadata."""
-    with CapabilityRegistry(capability_db) as registry:
-        items = registry.list_all()
-    fields = ("capability_id", "domain", "name", "description", "capabilities", "requirements", "trust", "license", "status", "version")
-    rows: list[dict[str, Any]] = []
-    for item in items:
-        row = {key: item.get(key) for key in fields}
-        contract = (item.get("metadata") or {}).get("contract")
-        if isinstance(contract, dict):
-            row["lifecycle_stage"] = contract.get("lifecycle_stage")
-            row["health_status"] = contract.get("health_status")
-            row["risk_level"] = contract.get("risk_level")
-            row["execution_mode"] = contract.get("execution_mode")
-            row["last_health_check_at"] = contract.get("last_health_check_at")
-            last_test = contract.get("last_test_result")
-            if isinstance(last_test, dict):
-                row["last_test_passed"] = bool(last_test.get("passed"))
-        rows.append(row)
-    return rows
-
 
 def build_agent_org_chart(agent_db: str | Path, *, limit: int = 500) -> dict[str, object]:
     """Return the bounded, display-safe reporting tree without exposing runtime secrets."""
@@ -887,785 +397,6 @@ def parse_byte_range(header: str | None, size: int) -> tuple[int, int] | str | N
     if start >= size or (last != "" and end < start):
         return "unsatisfiable"
     return start, min(end, size - 1)
-
-
-def _verified_product_files(products_dir: str | Path, initiative_id: str, version: str):
-    if not re.fullmatch(r"[0-9a-f]{32}", initiative_id) or not re.fullmatch(r"[0-9a-f]{20}", version):
-        raise ValueError("invalid product identity")
-    root = Path(products_dir)
-    if root.is_symlink() or root.parent.is_symlink():
-        raise ValueError("product root and parent must not be symlinks")
-    root = root.resolve()
-    initiative_root = root / initiative_id
-    product_dir = initiative_root / version
-    if initiative_root.is_symlink() or product_dir.is_symlink():
-        raise ValueError("product path must not contain symlinks")
-    if not product_dir.is_dir() or product_dir.resolve().parent != initiative_root.resolve():
-        raise FileNotFoundError("product not found")
-    manifest_path = product_dir / "manifest.json"
-    if manifest_path.is_symlink() or not manifest_path.is_file():
-        raise FileNotFoundError("product manifest not found")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    files = manifest.get("files")
-    if manifest.get("product_kind") == "video_talking_head":
-        expected = {"README.md", "video.mp4", "subtitles.srt", "review.json", "qa-report.json", "product.zip"}
-        if (manifest.get("initiative_id") != initiative_id or manifest.get("version_id") != version
-                or not isinstance(files, dict) or set(files) != expected):
-            raise ValueError("talking-head product manifest is invalid")
-        resolved = {}
-        for name, digest in files.items():
-            path = product_dir / name
-            if (path.is_symlink() or not path.is_file() or path.resolve().parent != product_dir.resolve()
-                    or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)):
-                raise ValueError("talking-head product file is missing or unsafe")
-            if path.stat().st_size > 2 * 1024 * 1024 * 1024:
-                raise ValueError("talking-head product file exceeds the 2 GiB limit")
-            checksum = hashlib.sha256()
-            with path.open("rb") as stream:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                    checksum.update(chunk)
-            if checksum.hexdigest() != digest:
-                raise ValueError("talking-head product file integrity check failed")
-            resolved[name] = (path, None if name in {"video.mp4", "product.zip"} else path.read_bytes())
-        with zipfile.ZipFile(resolved["product.zip"][0]) as archive:
-            if set(archive.namelist()) != expected - {"product.zip"} or archive.testzip() is not None:
-                raise ValueError("talking-head product ZIP structure or CRC is invalid")
-            for name in expected - {"product.zip"}:
-                member_hash = hashlib.sha256()
-                with archive.open(name) as stream:
-                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                        member_hash.update(chunk)
-                if member_hash.hexdigest() != files[name]:
-                    raise ValueError("talking-head product ZIP member does not match its manifest")
-        return product_dir, manifest, resolved
-    if manifest.get("product_kind") == "video_creator":
-        VideoProductBuilder.verify_path(root, initiative_id, version)
-        resolved = {}
-        for name in ("README.md", "storyboard.json", "video.mp4", "product.zip", "qa-report.json"):
-            path = product_dir / name
-            if name == "qa-report.json" and not path.is_file():
-                continue
-            resolved[name] = (path, None if name in {"video.mp4", "product.zip"} else path.read_bytes())
-        return product_dir, manifest, resolved
-    expected = {"index.html", "README.md", "product.zip"}
-    if manifest.get("initiative_id") != initiative_id or not isinstance(files, dict) or set(files) != expected:
-        raise ValueError("product manifest is invalid")
-    resolved_files = {}
-    for name, digest in files.items():
-        path = product_dir / name
-        if path.is_symlink() or not path.is_file() or path.resolve().parent != product_dir.resolve():
-            raise FileNotFoundError("product file missing or unsafe")
-        body = path.read_bytes()
-        if len(body) > 20 * 1024 * 1024 or hashlib.sha256(body).hexdigest() != digest:
-            raise ValueError("product file integrity check failed")
-        resolved_files[name] = (path, body)
-    try:
-        LocalProductBuilder._validate_html(resolved_files["index.html"][1].decode("utf-8"))
-    except (UnicodeDecodeError, ProductBuildError) as exc:
-        raise ValueError("product HTML does not match the trusted offline template") from exc
-    with zipfile.ZipFile(resolved_files["product.zip"][0]) as archive:
-        if set(archive.namelist()) != {"index.html", "README.md"} or archive.testzip() is not None:
-            raise ValueError("product package structure is invalid")
-        if archive.read("index.html") != resolved_files["index.html"][1]:
-            raise ValueError("product package HTML mismatch")
-        if archive.read("README.md") != resolved_files["README.md"][1]:
-            raise ValueError("product package README mismatch")
-    return product_dir, manifest, resolved_files
-
-def _creator_initiative_map(products_root: Path) -> dict[str, str]:
-    """Resolve product-directory identities to their owning Creator Initiatives."""
-    database = products_root.parent / "initiatives" / "muse.sqlite3"
-    if database.is_symlink() or database.parent.is_symlink() or not database.is_file():
-        return {}
-    uri = "file:" + quote(database.resolve().as_posix(), safe="/:") + "?mode=ro"
-    try:
-        connection = sqlite3.connect(uri, uri=True, timeout=3)
-        try:
-            rows = connection.execute(
-                "SELECT initiative_id,details_json FROM initiative_events "
-                "WHERE event_type='product_built' ORDER BY sequence DESC LIMIT 10000"
-            ).fetchall()
-        finally:
-            connection.close()
-    except (OSError, sqlite3.Error):
-        return {}
-    mapping: dict[str, str] = {}
-    for initiative_id, encoded in rows:
-        if not isinstance(initiative_id, str) or not re.fullmatch(r"[0-9a-f]{32}", initiative_id):
-            continue
-        try:
-            details = json.loads(encoded)
-        except (TypeError, json.JSONDecodeError):
-            continue
-        relative_path = details.get("relative_path") if isinstance(details, dict) else None
-        if isinstance(relative_path, str) and relative_path.startswith("data/products/"):
-            mapping.setdefault(relative_path, initiative_id)
-    return mapping
-
-
-def _safe_storyboard_warning_mapping(mapping: object, warning: dict[str, Any]) -> dict[str, Any] | None:
-    """Return a bounded, path-safe storyboard mapping for one verified QA warning."""
-    if not isinstance(mapping, dict):
-        return None
-    if (mapping.get("code") != warning.get("code")
-            or mapping.get("start_seconds") != warning.get("start_seconds")
-            or mapping.get("duration_seconds") != warning.get("duration_seconds")):
-        return None
-    status = mapping.get("mapping_status")
-    if status not in {"mapped", "outside_storyboard", "not_time_based"}:
-        return None
-    matches = []
-    raw_matches = mapping.get("storyboard_matches")
-    if isinstance(raw_matches, list):
-        for match in raw_matches[:12]:
-            if not isinstance(match, dict):
-                continue
-            scene_id = match.get("scene_id")
-            source_file = match.get("source_file")
-            if (not isinstance(scene_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", scene_id)
-                    or not isinstance(source_file, str)
-                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,179}", source_file)
-                    or source_file in {".", ".."}):
-                continue
-            numeric_keys = (
-                "scene_start_seconds", "scene_end_seconds", "overlap_start_seconds",
-                "overlap_end_seconds", "overlap_seconds",
-            )
-            values = [match.get(key) for key in numeric_keys]
-            if any(isinstance(value, bool) or not isinstance(value, (int, float))
-                   or not math.isfinite(value) or value < 0 for value in values):
-                continue
-            scene_start, scene_end, overlap_start, overlap_end, overlap_seconds = map(float, values)
-            warning_start = float(warning["start_seconds"])
-            warning_end = warning_start + float(warning["duration_seconds"])
-            if (scene_end <= scene_start or overlap_end <= overlap_start
-                    or overlap_start < scene_start - 1e-5 or overlap_end > scene_end + 1e-5
-                    or overlap_start < warning_start - 1e-5 or overlap_end > warning_end + 1e-5
-                    or abs((overlap_end - overlap_start) - overlap_seconds) > 1e-4):
-                continue
-            matches.append({
-                "scene_id": scene_id, "source_file": source_file,
-                "scene_start_seconds": scene_start, "scene_end_seconds": scene_end,
-                "overlap_start_seconds": overlap_start, "overlap_end_seconds": overlap_end,
-                "overlap_seconds": overlap_seconds,
-            })
-    if status == "mapped" and not matches:
-        return None
-    return {"mapping_status": status, "storyboard_matches": matches}
-
-
-def build_products(products_dir: str | Path, *, limit: int = 50) -> list[dict[str, Any]]:
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
-        raise ValueError("limit must be between 1 and 100")
-    root = Path(products_dir)
-    if root.is_symlink() or not root.is_dir():
-        return []
-    rows = []
-    creator_initiatives = _creator_initiative_map(root)
-    for initiative_root in sorted(root.iterdir(), key=lambda item: item.name):
-        if initiative_root.is_symlink() or not initiative_root.is_dir() or not re.fullmatch(r"[0-9a-f]{32}", initiative_root.name):
-            continue
-        for product_dir in sorted(initiative_root.iterdir(), key=lambda item: item.name):
-            if product_dir.is_symlink() or not product_dir.is_dir() or not re.fullmatch(r"[0-9a-f]{20}", product_dir.name):
-                continue
-            try:
-                _, manifest, files = _verified_product_files(root, initiative_root.name, product_dir.name)
-            except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, json.JSONDecodeError):
-                continue
-            modified = max(path.stat().st_mtime for path, _ in files.values())
-            product_kind = manifest.get("product_kind", "offline_product")
-            row = {
-                "id": initiative_root.name + "-" + product_dir.name,
-                "initiative_id": initiative_root.name,
-                "creator_initiative_id": creator_initiatives.get(
-                    f"data/products/{initiative_root.name}/{product_dir.name}"
-                ),
-                "creator_feedback_enabled": (
-                    f"data/products/{initiative_root.name}/{product_dir.name}" in creator_initiatives
-                ),
-                "version_id": product_dir.name,
-                "name": manifest.get("title") if isinstance(manifest.get("title"), str) else "Muse 本地产品 " + initiative_root.name[:8],
-                "kind": product_kind,
-                "status": manifest.get("status", "testing"),
-                "version": "v" + str(manifest.get("builder_version", 1)),
-                "size_bytes": files["product.zip"][0].stat().st_size,
-                "modified_at": datetime.fromtimestamp(modified, timezone.utc).isoformat(),
-                "download_path": f"/api/v1/products/{initiative_root.name}/{product_dir.name}/download",
-                "preview_path": f"/api/v1/products/{initiative_root.name}/{product_dir.name}/preview",
-            }
-            if product_kind in {"video_creator", "video_talking_head"}:
-                row["video_path"] = f"/api/v1/products/{initiative_root.name}/{product_dir.name}/video"
-                row["video_bytes"] = files["video.mp4"][0].stat().st_size
-            if product_kind == "video_creator":
-                storyboard_entry = files.get("storyboard.json")
-                if storyboard_entry and isinstance(storyboard_entry[1], bytes):
-                    try:
-                        storyboard_data = json.loads(storyboard_entry[1].decode("utf-8"))
-                    except (UnicodeDecodeError, json.JSONDecodeError):
-                        storyboard_data = {}
-                    if isinstance(storyboard_data, dict):
-                        narration_data = storyboard_data.get("narration")
-                        synthesis = narration_data.get("synthesis") if isinstance(narration_data, dict) else None
-                        if isinstance(synthesis, dict):
-                            engine = synthesis.get("engine")
-                            model_repo = synthesis.get("model_repo")
-                            model_revision = synthesis.get("model_revision")
-                            license_name = synthesis.get("license")
-                            audio_sha256 = synthesis.get("audio_sha256")
-                            non_commercial = synthesis.get("non_commercial")
-                            reference_sources = synthesis.get("reference_audio_sources")
-                            if (isinstance(engine, str) and re.fullmatch(r"[a-z0-9_-]{1,80}", engine)
-                                    and isinstance(license_name, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", license_name)
-                                    and isinstance(audio_sha256, str) and re.fullmatch(r"[0-9a-f]{64}", audio_sha256)
-                                    and isinstance(non_commercial, bool)):
-                                narration_summary = {
-                                    "engine": engine, "license": license_name,
-                                    "non_commercial": non_commercial, "audio_sha256": audio_sha256,
-                                }
-                                if isinstance(model_repo, str) and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", model_repo):
-                                    narration_summary["model_repo"] = model_repo
-                                if isinstance(model_revision, str) and re.fullmatch(r"[0-9a-f]{40,64}", model_revision):
-                                    narration_summary["model_revision"] = model_revision
-                                if isinstance(reference_sources, list):
-                                    narration_summary["reference_source_count"] = min(len(reference_sources), 32)
-                                row["narration"] = narration_summary
-                    raw_scenes = storyboard_data.get("scenes", []) if isinstance(storyboard_data, dict) else []
-                    safe_scenes = []
-                    if isinstance(raw_scenes, list):
-                        for scene in raw_scenes[:100]:
-                            if not isinstance(scene, dict):
-                                continue
-                            scene_id = scene.get("id")
-                            source_asset = scene.get("source_asset")
-                            if not isinstance(scene_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", scene_id):
-                                continue
-                            if not isinstance(source_asset, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,179}", source_asset) or source_asset in {".", ".."}:
-                                continue
-                            summary = {"scene_id": scene_id, "source_asset": source_asset}
-                            camera_move = scene.get("camera_move")
-                            if camera_move in {"push_in", "drift_left", "pull_out", "rise", "drift_right"}:
-                                summary["camera_move"] = camera_move
-                            for key in ("timeline_start_seconds", "timeline_end_seconds", "duration_seconds", "transition_in_seconds", "transition_out_seconds"):
-                                value = scene.get(key)
-                                if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0:
-                                    summary[key] = value
-                            if ("timeline_start_seconds" in summary and "timeline_end_seconds" in summary
-                                    and summary["timeline_end_seconds"] < summary["timeline_start_seconds"]):
-                                summary.pop("timeline_start_seconds", None)
-                                summary.pop("timeline_end_seconds", None)
-                            safe_scenes.append(summary)
-                    if safe_scenes:
-                        row["scene_timeline"] = safe_scenes
-                metadata = manifest.get("video_metadata", {})
-                if isinstance(metadata, dict):
-                    motion = metadata.get("motion")
-                    if isinstance(motion, dict):
-                        motion_summary = {
-                            key: value[:80] for key in ("profile", "renderer", "remotion_version", "composition_id", "transition", "audio_mode")
-                            if isinstance((value := motion.get(key)), str) and value and len(value) <= 80
-                        }
-                        for key in ("transition_seconds", "scene_transition_seconds", "scene_count", "intro_seconds", "outro_seconds"):
-                            value = motion.get(key)
-                            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):                                motion_summary[key] = value
-                        if motion_summary:
-                            row["motion"] = motion_summary
-                    metric_keys = (
-                        "duration_seconds", "fps", "frames", "width", "height",
-                        "encoder", "model", "seed", "steps", "aspect_ratio",
-                    )
-                    row["video_metrics"] = {
-                        key: value for key in metric_keys
-                        if isinstance((value := metadata.get(key)), (str, int, float))
-                        and not isinstance(value, bool)
-                        and (not isinstance(value, float) or math.isfinite(value))
-                    }
-                    motion_duration = motion.get("duration_seconds") if isinstance(motion, dict) else None
-                    if (isinstance(motion_duration, (int, float)) and not isinstance(motion_duration, bool)
-                            and math.isfinite(motion_duration)):
-                        row["video_metrics"]["duration_seconds"] = motion_duration
-                        fps_value = row["video_metrics"].get("fps")
-                        if isinstance(fps_value, (int, float)) and not isinstance(fps_value, bool) and math.isfinite(fps_value):
-                            row["video_metrics"]["frames"] = max(0, int(round(float(fps_value) * float(motion_duration))))
-                manifest_files = manifest.get("files", {})
-                quality_gate = manifest.get("quality_gate")
-                human_review_raw = manifest.get("human_review")
-                human_review_safe: dict[str, Any] | None = None
-                if isinstance(human_review_raw, dict):
-                    hr_status = human_review_raw.get("status")
-                    hr_decision = human_review_raw.get("decision")
-                    hr_reviewer = human_review_raw.get("reviewer")
-                    hr_reviewed_at = human_review_raw.get("reviewed_at")
-                    hr_notes = human_review_raw.get("notes")
-                    hr_test_fixture = human_review_raw.get("test_fixture") is True
-                    hr_passphrase_verified = human_review_raw.get("passphrase_verified") is True
-                    hr_bound_video = human_review_raw.get("bound_video_sha256")
-                    hr_bound_subtitles = human_review_raw.get("bound_subtitles_sha256")
-                    hr_bound_voiceover = human_review_raw.get("bound_voiceover_sha256")
-
-                    def _live_sha(p: Path) -> str | None:
-                        if not p.is_file() or p.is_symlink():
-                            return None
-                        h = hashlib.sha256()
-                        with p.open("rb") as fh:
-                            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-                                h.update(chunk)
-                        return h.hexdigest()
-
-                    live_video_sha = _live_sha(product_dir / "video.mp4")
-                    live_srt_sha = _live_sha(product_dir / "subtitles.srt")
-                    live_wav_sha = _live_sha(product_dir / "review_package" / "voiceover.wav")
-                    video_hash_matches = (
-                        isinstance(hr_bound_video, str)
-                        and isinstance(live_video_sha, str)
-                        and hmac.compare_digest(hr_bound_video, live_video_sha)
-                    )
-                    srt_hash_matches = (
-                        live_srt_sha is None
-                        or (isinstance(hr_bound_subtitles, str) and hmac.compare_digest(hr_bound_subtitles, live_srt_sha))
-                    )
-                    wav_hash_matches = (
-                        live_wav_sha is None
-                        or (isinstance(hr_bound_voiceover, str) and hmac.compare_digest(hr_bound_voiceover, live_wav_sha))
-                    )
-                    hash_binding_valid = video_hash_matches and srt_hash_matches and wav_hash_matches
-                    hr_hmac_algo = human_review_raw.get("hmac_algorithm")
-                    hr_hmac_tag = human_review_raw.get("hmac_tag")
-                    hr_bound_fp = human_review_raw.get("passphrase_file_fingerprint")
-                    hmac_present = (
-                        hr_hmac_algo == "hmac-sha256-scrypt"
-                        and isinstance(hr_hmac_tag, str)
-                        and len(hr_hmac_tag) == 64
-                        and all(ch in "0123456789abcdef" for ch in hr_hmac_tag)
-                    )
-                    live_pass_fp = _live_sha(root.parent / "security" / "human_review_passphrase.json")
-                    passphrase_fingerprint_valid = (
-                        isinstance(hr_bound_fp, str)
-                        and isinstance(live_pass_fp, str)
-                        and hmac.compare_digest(hr_bound_fp, live_pass_fp)
-                    )
-                    hr_approved = (
-                        human_review_raw.get("approved") is True
-                        and not hr_test_fixture
-                        and hr_passphrase_verified
-                        and hmac_present
-                        and passphrase_fingerprint_valid
-                        and hr_decision == "approved"
-                        and isinstance(hr_reviewer, str)
-                        and (hr_reviewer.startswith("user:") or hr_reviewer.startswith("human:"))
-                        and hash_binding_valid
-                    )
-                    review_pkg_exists = (product_dir / "review_package" / "review-package.json").is_file()
-                    if hr_decision == "approved" and not hash_binding_valid:
-                        safe_status = "invalidated_hash_mismatch"
-                    elif hr_decision == "approved" and not passphrase_fingerprint_valid:
-                        safe_status = "invalidated_fingerprint_mismatch"
-                    elif hr_decision == "approved" and not hmac_present:
-                        safe_status = "invalidated_hmac_missing"
-                    else:
-                        safe_status = (
-                            hr_status
-                            if hr_status in {"pending", "approved", "approved_test_fixture", "rejected", "changes_requested"}
-                            else "unknown"
-                        )
-                    cli_approve_cmd = (
-                        f"python -m muse.one_click_video approve-review "
-                        f"--initiative-id {initiative_root.name} --version-id {product_dir.name}"
-                    )
-                    cli_verify_cmd = (
-                        f"python -m muse.one_click_video verify-publish-auth "
-                        f"--initiative-id {initiative_root.name} --version-id {product_dir.name}"
-                    )
-                    human_review_safe = {
-                        "status": safe_status,
-                        "approved": hr_approved,
-                        "real_human_approved": hr_approved,
-                        "test_fixture": hr_test_fixture,
-                        "passphrase_verified": hr_passphrase_verified,
-                        "hmac_present": hmac_present,
-                        "passphrase_fingerprint_valid": passphrase_fingerprint_valid,
-                        "hash_binding_valid": hash_binding_valid,
-                        "publish_requires_passphrase_reverify": True,
-                        "http_approve_enabled": False,
-                        "cli_approve_command": cli_approve_cmd,
-                        "cli_verify_command": cli_verify_cmd,
-                        "decision": hr_decision if hr_decision in {"pending", "approved", "rejected", "changes_requested"} else None,
-                        "reviewer": hr_reviewer[:120] if isinstance(hr_reviewer, str) and hr_reviewer else None,
-                        "reviewed_at": hr_reviewed_at[:64] if isinstance(hr_reviewed_at, str) and hr_reviewed_at else None,
-                        "notes": hr_notes[:300] if isinstance(hr_notes, str) else "",
-                        "review_package_ready": review_pkg_exists,
-                    }
-                    if review_pkg_exists:
-                        human_review_safe["review_package_path"] = (
-                            f"/api/v1/products/{initiative_root.name}/{product_dir.name}/human-review"
-                        )
-                    row["human_review"] = human_review_safe
-                if isinstance(quality_gate, dict):
-                    technical_status = quality_gate.get("status") if quality_gate.get("status") in {"passed", "failed", "blocked"} else "unknown"
-                    human_gate_ok = True if human_review_safe is None else bool(human_review_safe["approved"])
-                    ready_to_publish = (
-                        technical_status == "passed"
-                        and quality_gate.get("ready_to_publish") is True
-                        and quality_gate.get("warning_review_required") is not True
-                        and human_gate_ok
-                    )
-                    row["quality_gate"] = {
-                        "status": technical_status,
-                        "status_semantics": quality_gate.get("status_semantics", "technical_mp4_qa_only"),
-                        "technical_qa_status": quality_gate.get("technical_qa_status", technical_status),
-                        "publication_status": quality_gate.get(
-                            "publication_status", "ready" if ready_to_publish else "not_ready"
-                        ) if ready_to_publish else (
-                            "pending_human_review" if (human_review_safe is not None and not human_review_safe["approved"]) else quality_gate.get("publication_status", "not_ready")
-                        ),
-                        "publication_blocking_reason": (
-                            None if ready_to_publish else (
-                                quality_gate.get("publication_blocking_reason", quality_gate.get("blocking_reason"))
-                                or ("human_review_required" if human_review_safe is not None else None)
-                            )
-                        ),
-                        "review_warning_count": quality_gate.get("review_warning_count", 0) if isinstance(quality_gate.get("review_warning_count"), int) else 0,
-                        "review_warning_codes": [code for code in quality_gate.get("review_warning_codes", []) if isinstance(code, str)][:20] if isinstance(quality_gate.get("review_warning_codes"), list) else [],
-                        "warning_review_required": quality_gate.get("warning_review_required") is True,
-                        "ready_to_publish": ready_to_publish,
-                    }
-                noise_floor = manifest.get("noise_floor")
-                if isinstance(noise_floor, dict):
-                    noise_status = noise_floor.get("status")
-                    noise_value = noise_floor.get("value_dbfs")
-                    row["noise_floor"] = {
-                        "status": noise_status if noise_status in {"measured", "unmeasurable", "unavailable", "not_applicable"} else "unavailable",
-                        "value_dbfs": noise_value if isinstance(noise_value, (int, float)) and not isinstance(noise_value, bool) and math.isfinite(noise_value) else None,
-                        "detail": noise_floor.get("detail")[:160] if isinstance(noise_floor.get("detail"), str) else "未取得噪声底测量值",
-                        "measurement_scope": noise_floor.get("measurement_scope") if isinstance(noise_floor.get("measurement_scope"), str) else "unknown",
-                        "window_count": noise_floor.get("window_count") if isinstance(noise_floor.get("window_count"), int) and not isinstance(noise_floor.get("window_count"), bool) and noise_floor.get("window_count") >= 0 else 0,
-                        "measured_duration_seconds": noise_floor.get("measured_duration_seconds") if isinstance(noise_floor.get("measured_duration_seconds"), (int, float)) and not isinstance(noise_floor.get("measured_duration_seconds"), bool) and math.isfinite(noise_floor.get("measured_duration_seconds")) and noise_floor.get("measured_duration_seconds") >= 0 else None,
-                    }
-                subtitle_review = manifest.get("subtitle_review")
-                if isinstance(manifest.get("subtitles"), dict):
-                    if isinstance(subtitle_review, dict) and subtitle_review.get("human_approved") is True:
-                        review_status = "approved"
-                        review_available = True
-                    else:
-                        try:
-                            review_document = _find_product_subtitle_review(root.parent.parent, manifest)
-                        except FileNotFoundError:
-                            review_status = "unavailable"
-                            review_available = False
-                        except ValueError:
-                            review_status = "ambiguous"
-                            review_available = False
-                        else:
-                            review_available = True
-                            review_status = "approved" if review_document.get("human_approved") is True else "pending_human_review"
-                    row["subtitle_review"] = {
-                        "status": review_status,
-                        "human_approved": review_status == "approved",
-                        "review_available": review_available,
-                        **({
-                            "approved_by": subtitle_review["approved_by"],
-                            "approval_timestamp": subtitle_review["approval_timestamp"],
-                            "language": subtitle_review.get("language", "yue"),
-                            "muxed_subtitle_codec": subtitle_review.get("muxed_subtitle_codec", "mov_text"),
-                        } if review_status == "approved" and isinstance(subtitle_review, dict)
-                           and isinstance(subtitle_review.get("approved_by"), str)
-                           and isinstance(subtitle_review.get("approval_timestamp"), str) else {}),
-                    }
-                qa_entry = files.get("qa-report.json")
-                if qa_entry and qa_entry[0].is_file():
-                    try:
-                        qa_report = json.loads(qa_entry[0].read_text(encoding="utf-8"))
-                    except (OSError, json.JSONDecodeError):
-                        qa_report = {}
-                    raw_warnings = qa_report.get("warnings", []) if isinstance(qa_report, dict) else []
-                    raw_mappings = qa_report.get("storyboard_mapping", []) if isinstance(qa_report, dict) else []
-                    safe_warnings = []
-                    if isinstance(raw_warnings, list):
-                        for warning_index, warning in enumerate(raw_warnings[:50]):
-                            if not isinstance(warning, dict) or not isinstance(warning.get("code"), str):
-                                continue
-                            summary = {
-                                "code": warning["code"],
-                                "message": warning.get("message", "")[:500] if isinstance(warning.get("message"), str) else "",
-                            }
-                            start, duration = warning.get("start_seconds"), warning.get("duration_seconds")
-                            valid_timing = (
-                                isinstance(start, (int, float)) and not isinstance(start, bool)
-                                and math.isfinite(start) and start >= 0
-                                and isinstance(duration, (int, float)) and not isinstance(duration, bool)
-                                and math.isfinite(duration) and duration > 0
-                            )
-                            if valid_timing:
-                                summary["start_seconds"] = start
-                                summary["duration_seconds"] = duration
-                            threshold = warning.get("review_threshold_seconds")
-                            if isinstance(threshold, (int, float)) and not isinstance(threshold, bool) and math.isfinite(threshold):
-                                summary["review_threshold_seconds"] = threshold
-                            value, unit = warning.get("value"), warning.get("unit")
-                            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
-                                summary["value"] = value
-                            if isinstance(unit, str) and unit in {"LUFS", "dBFS", "dB", "seconds"}:
-                                summary["unit"] = unit
-                            if isinstance(raw_mappings, list) and warning_index < len(raw_mappings):
-                                mapping_summary = _safe_storyboard_warning_mapping(raw_mappings[warning_index], warning)
-                                if mapping_summary is not None:
-                                    summary.update(mapping_summary)
-                            safe_warnings.append(summary)
-                    row["quality_warnings"] = safe_warnings
-
-                if isinstance(manifest_files, dict):
-                    row["video_mp4_sha256"] = manifest_files.get("video.mp4")
-                    row["video_package_sha256"] = manifest_files.get("product.zip")
-            rows.append(row)
-    return sorted(rows, key=lambda item: item["modified_at"], reverse=True)[:limit]
-
-
-
-def _find_product_subtitle_review(workspace: str | Path, manifest: dict[str, Any]) -> dict[str, Any]:
-    """Find the exact run-side subtitle review bound to a verified product's audio/script/SRT."""
-    run_root = Path(workspace) / "data" / "prometheus" / "runs"
-    if run_root.is_symlink() or not run_root.is_dir():
-        raise FileNotFoundError("subtitle review run store is not configured")
-    initiative_id = manifest.get("initiative_id")
-    version_id = manifest.get("version_id")
-    if (not isinstance(initiative_id, str) or not re.fullmatch(r"[0-9a-f]{32}", initiative_id)
-            or not isinstance(version_id, str) or not re.fullmatch(r"[0-9a-f]{20}", version_id)):
-        raise FileNotFoundError("product identity is missing for subtitle review provenance")
-    expected_product_path = f"data/products/{initiative_id}/{version_id}"
-    narration = manifest.get("narration")
-    asr_fact = manifest.get("narration_asr")
-    subtitle_fact = manifest.get("subtitles")
-    if not isinstance(narration, dict) or not isinstance(asr_fact, dict) or not isinstance(subtitle_fact, dict):
-        raise FileNotFoundError("product has no narration subtitle review source")
-    expected = {
-        "audio_sha256": asr_fact.get("audio_sha256"),
-        "model_repo": asr_fact.get("model_repo"),
-        "model_revision": asr_fact.get("model_revision"),
-        "reference_script": narration.get("script"),
-        "raw_asr_transcript": asr_fact.get("transcript"),
-        "subtitle_sha256": subtitle_fact.get("sha256"),
-    }
-    if any(not isinstance(value, str) or not value for value in expected.values()):
-        raise FileNotFoundError("product subtitle review binding metadata is incomplete")
-    root = run_root.resolve()
-    matches: list[dict[str, Any]] = []
-    inspected = 0
-    for path in root.glob("*/*/subtitle-review.json"):
-        inspected += 1
-        if inspected > 2000:
-            raise ValueError("subtitle review lookup exceeded its bounded run limit")
-        if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
-            continue
-        resolved = path.resolve()
-        if resolved.parent.parent.parent != root or resolved.stat().st_size > 512 * 1024:
-            continue
-        generation_path = resolved.parent / "generation.json"
-        if generation_path.is_symlink() or not generation_path.is_file() or generation_path.stat().st_size > 512 * 1024:
-            continue
-        try:
-            generation = json.loads(generation_path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            continue
-        product_source = generation.get("product") if isinstance(generation, dict) else None
-        if not isinstance(product_source, dict):
-            continue
-        relative_product_path = product_source.get("relative_path")
-        if (product_source.get("initiative_id") != initiative_id
-                or product_source.get("version_id") != version_id
-                or not isinstance(relative_product_path, str)
-                or relative_product_path.replace("\\", "/") != expected_product_path):
-            continue
-        try:
-            review = json.loads(resolved.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            continue
-        asr = review.get("asr") if isinstance(review, dict) else None
-        if not isinstance(asr, dict):
-            continue
-        subtitle_file = review.get("subtitle_file")
-        if (not isinstance(subtitle_file, str)
-                or not re.fullmatch(r"[A-Za-z0-9_.-]{1,120}\.srt", subtitle_file)):
-            continue
-        if any((
-            asr.get("audio_sha256") != expected["audio_sha256"],
-            asr.get("model_repo") != expected["model_repo"],
-            asr.get("model_revision") != expected["model_revision"],
-            review.get("reference_script") != expected["reference_script"],
-            review.get("raw_asr_transcript") != expected["raw_asr_transcript"],
-        )):
-            continue
-        srt_path = resolved.parent / subtitle_file
-        if srt_path.is_symlink() or not srt_path.is_file() or srt_path.stat().st_size > 4 * 1024 * 1024:
-            continue
-        if hashlib.sha256(srt_path.read_bytes()).hexdigest() != expected["subtitle_sha256"]:
-            continue
-        segments = review.get("segments")
-        if (review.get("schema_version") != 1 or not isinstance(segments, list)
-                or not 1 <= len(segments) <= 500 or review.get("subtitle_cue_count") != len(segments)):
-            continue
-        matches.append(review)
-        if len(matches) > 1:
-            raise ValueError("multiple subtitle review documents match this product; manual reconciliation is required")
-    if not matches:
-        raise FileNotFoundError("matching subtitle review document not found")
-    return matches[0]
-
-def build_initiative_timeline(
-    initiative_db: str | Path, initiative_id: str, *, limit: int = 100,
-) -> dict[str, Any] | None:
-    """Read a bounded, allowlisted initiative timeline without creating or mutating its database."""
-    if not isinstance(initiative_id, str) or not re.fullmatch(r"[0-9a-f]{32}", initiative_id):
-        raise ValueError("invalid initiative id")
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 200:
-        raise ValueError("limit must be between 1 and 200")
-    path = Path(initiative_db)
-    if not path.is_file():
-        raise FileNotFoundError("initiative store is not configured")
-    uri = "file:" + quote(path.resolve().as_posix(), safe="/:") + "?mode=ro"
-    connection = sqlite3.connect(uri, uri=True, timeout=3)
-    connection.row_factory = sqlite3.Row
-    try:
-        try:
-            initiative = connection.execute(
-                """SELECT id,title,kind,status,created_at,updated_at
-                FROM creator_initiatives WHERE id=?""",
-                (initiative_id,),
-            ).fetchone()
-        except sqlite3.OperationalError:
-            return None
-        if initiative is None:
-            return None
-        history_complete = False
-        try:
-            rows = connection.execute(
-                """SELECT id,event_type,from_status,to_status,actor,source,
-                    details_json,created_at,sequence
-                FROM (
-                    SELECT * FROM initiative_events WHERE initiative_id=?
-                    ORDER BY sequence DESC LIMIT ?
-                ) ORDER BY sequence ASC""",
-                (initiative_id, limit),
-            ).fetchall()
-            history_complete = connection.execute(
-                """SELECT 1 FROM initiative_events
-                WHERE initiative_id=? AND event_type='created' LIMIT 1""",
-                (initiative_id,),
-            ).fetchone() is not None
-        except sqlite3.OperationalError:
-            rows = []
-            history_complete = False
-        events = []
-        event_order: dict[str, int] = {}
-        for row in rows:
-            try:
-                details = json.loads(row["details_json"])
-            except (TypeError, json.JSONDecodeError):
-                details = {}
-            if not isinstance(details, dict):
-                details = {}
-            event_type = row["event_type"]
-            if event_type == "feedback_recorded":
-                details = {
-                    "feedback_id": details.get("feedback_id")
-                    if isinstance(details.get("feedback_id"), str)
-                    and re.fullmatch(r"[0-9a-f]{32}", details["feedback_id"]) else "",
-                    "decision": details.get("decision")
-                    if details.get("decision") in {"accept", "revise", "reject"} else "",
-                    "evolution_cycle_id": details.get("evolution_cycle_id")
-                    if isinstance(details.get("evolution_cycle_id"), str)
-                    and re.fullmatch(r"cycle_[0-9a-f]{32}", details["evolution_cycle_id"]) else None,
-                }
-            elif event_type == "product_built":
-                relative_path = details.get("relative_path")
-                if (
-                    not isinstance(relative_path, str)
-                    or not relative_path.startswith("data/products/")
-                    or chr(92) in relative_path
-                    or ".." in relative_path.split("/")
-                ):
-                    relative_path = ""
-                artifact = details.get("artifact_metadata")
-                if not isinstance(artifact, dict):
-                    artifact = {}
-                artifact_allowlist = {
-                    key: artifact[key] for key in (
-                        "mp4_sha256", "manifest_sha256", "storyboard_sha256", "readme_sha256",
-                        "source_asset_hashes", "generation_metadata", "validation",
-                        "evolution_cycle_id", "product_id", "version_id",
-                    ) if key in artifact
-                }
-                details = {
-                    "relative_path": relative_path,
-                    "package_sha256": details.get("package_sha256")
-                    if isinstance(details.get("package_sha256"), str)
-                    and re.fullmatch(r"[0-9a-f]{64}", details["package_sha256"]) else "",
-                    "validated": details.get("validated") is True,
-                    "artifact_metadata": artifact_allowlist,
-                }
-            elif event_type == "status_changed":
-                details = {"outcome_recorded": details.get("outcome_recorded") is True}
-            else:
-                details = {}
-            events.append({
-                "id": row["id"],
-                "event_type": event_type,
-                "from_status": row["from_status"],
-                "to_status": row["to_status"],
-                "actor": row["actor"],
-                "source": row["source"],
-                "created_at": row["created_at"],
-                "details": details,
-            })
-            event_order[row["id"]] = row["sequence"]
-        try:
-            links = connection.execute(
-                "SELECT id,knowledge_node_id,node_type,relationship,evolution_cycle_id,created_at "
-                "FROM initiative_knowledge_links WHERE initiative_id=? ORDER BY created_at,id LIMIT ?",
-                (initiative_id, limit),
-            ).fetchall()
-        except sqlite3.OperationalError:
-            links = []
-        for link in links:
-            events.append({
-                "id": link["id"], "event_type": "knowledge_linked",
-                "from_status": None, "to_status": None, "actor": "system",
-                "source": "research_knowledge", "created_at": link["created_at"],
-                "details": {
-                    "knowledge_node_id": link["knowledge_node_id"],
-                    "node_type": link["node_type"], "relationship": link["relationship"],
-                    "evolution_cycle_id": link["evolution_cycle_id"],
-                },
-            })
-            event_order[link["id"]] = 2**63 - 1
-        try:
-            failures = connection.execute(
-                "SELECT id,failure_code,error_type,evolution_cycle_id,created_at "
-                "FROM initiative_failures WHERE initiative_id=? ORDER BY created_at,id LIMIT ?",
-                (initiative_id, limit),
-            ).fetchall()
-        except sqlite3.OperationalError:
-            failures = []
-        for failure in failures:
-            events.append({
-                "id": failure["id"], "event_type": "product_failed",
-                "from_status": None, "to_status": None, "actor": "system",
-                "source": "video_product_job", "created_at": failure["created_at"],
-                "details": {
-                    "failure_code": failure["failure_code"],
-                    "error_type": failure["error_type"],
-                    "evolution_cycle_id": failure["evolution_cycle_id"] or None,
-                },
-            })
-            event_order[failure["id"]] = 2**63 - 1
-        events.sort(key=lambda item: (
-            item["created_at"], event_order.get(item["id"], 2**63 - 1), item["id"]
-        ))
-        return {
-            "initiative": dict(initiative),
-            "events": events,
-            "history_complete": history_complete,
-        }
-    finally:
-        connection.close()
 
 
 def build_gpu_resource_status(database: str | Path) -> dict[str, Any]:
@@ -2188,13 +919,83 @@ def create_status_server(
             if self.path.startswith("/api/v1/approvals/") and self._gemini_task_authorized():
                 self._send(403, {"error": "task scope cannot access the approval domain"})
                 return
+            parsed = urlsplit(self.path)
+            sse_video_match = re.fullmatch(
+                r"/(?:api/video-produce|api/v1/commander/video-produce)/([a-zA-Z0-9_-]{4,64})/events",
+                parsed.path,
+            )
+            if sse_video_match:
+                qs_sse = parse_qs(parsed.query)
+                query_token = (qs_sse.get("access_token") or [""])[0]
+                auth_ok = hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + bearer) or (
+                    bool(query_token) and hmac.compare_digest(query_token, bearer)
+                )
+                if not auth_ok:
+                    self._send(401, {"error": "unauthorized"})
+                    return
+                task_id = sse_video_match.group(1)
+                raw_last_id = (
+                    self.headers.get("Last-Event-ID")
+                    or (qs_sse.get("last_event_id") or [""])[0]
+                ).strip()
+                last_event_id = 0
+                if raw_last_id:
+                    if not re.fullmatch(r"[0-9]{1,9}", raw_last_id):
+                        self._send(400, {"error": "invalid Last-Event-ID"})
+                        return
+                    last_event_id = int(raw_last_id)
+                try:
+                    hb_param = float((qs_sse.get("heartbeat_seconds") or ["5.0"])[0])
+                except (TypeError, ValueError):
+                    hb_param = 5.0
+                hb_param = max(0.05, min(30.0, hb_param))
+                from muse.commander_api import (
+                    get_video_produce_task_state,
+                    iter_video_produce_sse_frames,
+                )
+
+                if get_video_produce_task_state(task_id) is None:
+                    self._send(404, {"error": "video-produce task not found"})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache, no-store")
+                self.send_header("Connection", "close")
+                self.send_header("X-Accel-Buffering", "no")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                origin = self.headers.get("Origin")
+                if origin and _allowed_origin(origin):
+                    self.send_header("Access-Control-Allow-Origin", origin)
+                    self.send_header("Vary", "Origin")
+                self.end_headers()
+                self.close_connection = True
+                try:
+                    for frame in iter_video_produce_sse_frames(
+                        task_id,
+                        last_event_id=last_event_id,
+                        heartbeat_interval=hb_param,
+                        max_duration=300.0,
+                    ):
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                    pass
+                return
             if not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + bearer):
                 self._send(401, {"error": "unauthorized"})
                 return
-            parsed = urlsplit(self.path)
             if self._dispatch_gemini_get(parsed.path):
                 return
             try:
+                video_status_match = re.fullmatch(r"/api/video-produce/([a-zA-Z0-9_-]{4,64})", parsed.path)
+                if video_status_match:
+                    from muse.commander_api import get_video_produce_task_state
+                    snap = get_video_produce_task_state(video_status_match.group(1))
+                    if snap is None:
+                        self._send(404, {"error": "video-produce task not found"})
+                    else:
+                        self._send(200, {"api_version": 1, "task": snap})
+                    return
                 if parsed.path == "/api/v1/commander/video-media":
                     import re as _re
                     qs = parse_qs(parsed.query)
@@ -2318,6 +1119,10 @@ def create_status_server(
                     from muse.omega_api import handle_omega  # B394-B398 Omega routes
                     omega_status, omega_body = handle_omega("GET", parsed.path, parsed.query, b"", workspace_root)
                     self._send(omega_status, omega_body)
+                elif parsed.path.startswith("/api/v1/money-center/"):
+                    from muse.money_center_api import handle_money_center  # CP024 Money Center API
+                    mc_status, mc_body = handle_money_center("GET", parsed.path, parsed.query, b"", workspace_root)
+                    self._send(mc_status, mc_body)
                 elif parsed.path.startswith("/api/v1/control/"):
                     from muse.control_center_api import handle_control  # B391 P1 control plane
                     control_status, control_body = handle_control("GET", parsed.path, parsed.query, b"", control_context)
@@ -3285,6 +2090,7 @@ def create_status_server(
                     self._send(503, {"error": "Gemini approval operation unavailable"})
                 return
             if parsed.path.startswith("/api/v1/omega/"):
+                # P1/C10: every OMEGA_POST_ROUTES entry (10/10) is individually AST-audited by L4.12 (confirmation / HUMAN_APPROVAL_REQUIRED / submit_and_wait / STATELESS_ALLOWED).
                 from muse.omega_api import handle_omega, max_body_bytes
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
                     self._send(415, {"error": "application/json required"})
@@ -3302,6 +2108,26 @@ def create_status_server(
                     return
                 omega_status, omega_body = handle_omega("POST", parsed.path, parsed.query, raw, workspace_root)
                 self._send(omega_status, omega_body)
+                return
+            if parsed.path.startswith("/api/v1/money-center/"):
+                # CP024: Money Center POST routes execute strictly via commander_routes.submit_and_wait (route.money_center_action)
+                from muse.money_center_api import MAX_BODY as mc_max_body, handle_money_center
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                    self._send(415, {"error": "application/json required"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    length = -1
+                if not 1 <= length <= mc_max_body:
+                    self._send(413 if length > 0 else 400, {"error": "request body size not allowed"})
+                    return
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    self._send(400, {"error": "incomplete request body"})
+                    return
+                mc_status, mc_body = handle_money_center("POST", parsed.path, parsed.query, raw, workspace_root)
+                self._send(mc_status, mc_body)
                 return
             if parsed.path.startswith("/api/v1/commander/"):
                 from muse.commander_api import MAX_BODY as commander_max_body, handle_commander
@@ -3545,10 +2371,9 @@ def create_status_server(
                 "/api/v1/studio/search-media", "/api/v1/studio/generate-script",
                 "/api/v1/studio/render", "/api/v1/studio/philosophy-inject",
             }:
-                from muse.creative_studio_api import (
-                    CreativeStudioStore, generate_script, philosophy_inject,
-                    search_media, submit_render, validate_render_request,
-                )
+                from muse.commander_routes import HANDLER_STUDIO_ACTION, submit_and_wait
+                from muse.creative_studio_api import validate_render_request
+                from muse.error_journal import record_suppressed_error
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
                     self._send(415, {"error": "application/json required"})
                     return
@@ -3561,55 +2386,43 @@ def create_status_server(
                         raise ValueError("incomplete request body")
                     payload = json.loads(raw.decode("utf-8"))
                     request = validate_render_request(payload)
-                    if parsed.path == "/api/v1/studio/generate-script":
-                        self._send(200, generate_script(request))
-                    elif parsed.path == "/api/v1/studio/search-media":
-                        self._send(200, search_media(request))
-                    elif parsed.path == "/api/v1/studio/philosophy-inject":
-                        self._send(200, philosophy_inject(
-                            request, philosophy_db=studio_db.parent.parent / "philosophy" / "muse.sqlite3",
-                        ))
-                    else:
+                    action = parsed.path.rsplit("/", 1)[-1]
+                    if action == "render":
                         if len(request["topic"]) > 160:
                             raise ValueError("topic must contain 1-160 characters for the video factory")
                         if request["narration_style"] == "none":
                             raise ValueError("一键成片需要粤语旁白；请选择御姐、可爱或新闻粤语风格")
-                        def execute_studio_video_factory(_job_id: str, render_request: dict[str, Any]) -> dict[str, Any]:
-                            from muse.video_factory_intake import create_video_task
-                            created = create_video_task(
-                                workspace_root,
-                                commander_planner=_build_video_commander_planner(memory_path),
-                                topic=render_request["topic"],
-                                research_text=render_request["research_text"],
-                                inspiration=render_request["inspiration"],
-                                visual_style=render_request["style"],
-                                narration_style=render_request["narration_style"],
-                                aspect_ratio=render_request["aspect_ratio"],
-                                duration_seconds=render_request["duration_seconds"],
-                                background_music_path=render_request.get("background_music_path"),
-                                background_music_metadata=render_request.get("background_music_metadata"),
-                            )
-                            return {
-                                "status": "waiting_approval",
-                                "progress": 5,
-                                "stage": "commander_approval",
-                                "approval_task_id": created["approval_task_id"],
-                                "attempt_id": created["attempt_id"],
-                                "initiative_id": created["initiative_id"],
-                                "dispatch_authority": created["dispatch_authority"],
-                                "gpu_execution": "not_started",
-                                "auto_publish": False,
-                                "duration_seconds": created["duration_seconds"],
-                                "scene_count": created["scene_count"],
-                                "narration_segment_count": created["narration_segment_count"],
-                                "artifact_paths": created["artifact_paths"],
-                                "video_brief_sha256": created["video_brief_sha256"],
-                            }
-                        with CreativeStudioStore(studio_db) as studio:
-                            self._send(201, submit_render(request, store=studio, execute=execute_studio_video_factory))
+                    routed = submit_and_wait(
+                        workspace_root,
+                        handler=HANDLER_STUDIO_ACTION,
+                        route_args={
+                            "studio_db": str(studio_db),
+                            "memory_path": str(memory_path) if memory_path is not None else None,
+                            "action": action,
+                            "request": request,
+                        },
+                        title=f"Creative studio {action}",
+                        objective=f"通过 MuseCommander 审计创意工坊请求 ({action})",
+                        request_key=uuid.uuid4().hex,
+                    )
+                    out = routed.get("output") if isinstance(routed.get("output"), dict) else {}
+                    cmd_meta = {k: routed.get(k) for k in ("ticket_id", "status", "receipt_sha256")}
+                    if routed["status"] == "succeeded" and out.get("ok"):
+                        body = out.get("data") if isinstance(out.get("data"), dict) else {"result": out.get("data")}
+                        self._send(int(out.get("http_status", 200)), {**body, "commander": cmd_meta})
+                    elif routed["status"] == "succeeded" and out.get("error"):
+                        self._send(int(out.get("http_status", 400)), {"error": out["error"], "commander": cmd_meta})
+                    elif routed.get("gate"):
+                        self._send(409, {"error": "commander gate closed", "gate": routed["gate"], "commander": cmd_meta})
+                    else:
+                        self._send(
+                            503 if routed["status"] in {"queued", "pending_approval"} else 502,
+                            {"error": f"commander ticket {routed['status']}", "commander": cmd_meta},
+                        )
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                     self._send(400, {"error": str(exc)})
-                except Exception:
+                except Exception as exc:
+                    record_suppressed_error("status_api.studio_post", exc)
                     self._send(503, {"error": "creative studio operation unavailable"})
                 return
             visual_review_match = re.fullmatch(

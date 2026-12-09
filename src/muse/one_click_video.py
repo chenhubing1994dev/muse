@@ -22,9 +22,12 @@ import math
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import uuid
 import wave
 import zipfile
@@ -48,6 +51,62 @@ from muse.video_product_builder import VideoProductBuilder
 from muse.video_qa import inspect_video_file
 from muse.video_workflow import validate_storyboard
 
+from muse.video_comfy_wan_bridge import (  # noqa: F401
+    _render_scene_via_comfyui,
+    build_wan21_workflow,
+    probe_comfyui_shot_source,
+    resolve_comfyui_portable_launch_spec,
+    start_local_comfyui,
+    validate_wan21_workflow,
+    verify_wan21_execution_record,
+)
+from muse.video_plate_renderer import (  # noqa: F401
+    _pick_cjk_font,
+    _render_scene_plate,
+    _wrap_text,
+)
+from muse.video_review_crypto import (  # noqa: F401
+    HUMAN_REVIEW_CHECKLIST_ITEMS,
+    HUMAN_REVIEW_CONFIRMATION_PHRASE,
+    HUMAN_REVIEW_DECISIONS,
+    HUMAN_REVIEW_FINGERPRINT_ENV,
+    HUMAN_REVIEW_HEADER_NAME,
+    HUMAN_REVIEW_HMAC_ALGORITHM,
+    HUMAN_REVIEW_HMAC_DOMAIN,
+    HUMAN_REVIEW_PASSPHRASE_MIN_LEN,
+    HUMAN_REVIEW_SCRYPT_DKLEN,
+    HUMAN_REVIEW_SCRYPT_MAXMEM,
+    HUMAN_REVIEW_SCRYPT_MIN_N,
+    HUMAN_REVIEW_SCRYPT_N,
+    HUMAN_REVIEW_SCRYPT_P,
+    HUMAN_REVIEW_SCRYPT_R,
+    _HEX64_RE,
+    _canonical_human_review_mac_payload,
+    _derive_human_review_hmac_key,
+    _load_passphrase_record,
+    _validate_scrypt_params,
+    approve_human_review_interactive,
+    build_human_review_cli_command,
+    build_human_review_package,
+    compute_human_review_hmac,
+    default_human_review_passphrase_path,
+    get_passphrase_file_fingerprint,
+    hash_human_review_passphrase,
+    save_human_review_passphrase_hash,
+    set_human_review_passphrase_interactive,
+    submit_human_review,
+    verify_human_review_binding,
+    verify_human_review_passphrase,
+    verify_publish_authorization_interactive,
+)
+from muse.video_tts_local import (  # noqa: F401
+    _measure_wav_duration,
+    _resolve_cantonese_tts_paths,
+    _resolve_mandarin_piper_paths,
+    _synthesize_mandarin_segments_with_piper,
+    enrich_cantonese_narration_segments,
+)
+
 PLATFORM_PROFILES: dict[str, dict[str, Any]] = {
     "douyin": {"aspect_ratio": "9:16", "width": 1080, "height": 1920, "fps": 24, "label": "抖音 / 竖屏短视频"},
     "xiaohongshu": {"aspect_ratio": "9:16", "width": 1080, "height": 1920, "fps": 24, "label": "小红书 / 竖屏短视频"},
@@ -65,28 +124,7 @@ STEPS = (
     "record_experience",
 )
 
-HUMAN_REVIEW_CONFIRMATION_PHRASE = "APPROVE-HUMAN-REVIEW"
-HUMAN_REVIEW_DECISIONS = ("approved", "rejected", "changes_requested")
-HUMAN_REVIEW_HEADER_NAME = "X-Muse-Human-Review"
-HUMAN_REVIEW_PASSPHRASE_MIN_LEN = 12
-HUMAN_REVIEW_SCRYPT_N = 131072  # 2^17 (~0.3s, 128 MiB working memory)
-HUMAN_REVIEW_SCRYPT_MIN_N = 131072
-HUMAN_REVIEW_SCRYPT_R = 8
-HUMAN_REVIEW_SCRYPT_P = 1
-HUMAN_REVIEW_SCRYPT_DKLEN = 32
-HUMAN_REVIEW_SCRYPT_MAXMEM = 256 * 1024 * 1024
-HUMAN_REVIEW_HMAC_ALGORITHM = "hmac-sha256-scrypt"
-HUMAN_REVIEW_HMAC_DOMAIN = b"|muse-human-review-hmac-v1"
-HUMAN_REVIEW_FINGERPRINT_ENV = "MUSE_REVIEW_PASSPHRASE_FINGERPRINT"
-_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
-HUMAN_REVIEW_CHECKLIST_ITEMS: tuple[dict[str, str], ...] = (
-    {"id": "visual_composition_and_aesthetics", "label": "画面构图、清晰度与分镜节奏人工复核"},
-    {"id": "cantonese_pronunciation_naturalness", "label": "配音发音自然度、停顿与语义准确度人工复核"},
-    {"id": "subtitle_timing_and_accuracy", "label": "字幕断句、错别字与音画时间轴对齐复核"},
-    {"id": "audio_mix_and_loudness", "label": "人声与背景音比例、听感舒适度复核"},
-    {"id": "editorial_accuracy_and_platform_compliance", "label": "事实准确性、版权合规与平台发布规范复核"},
-)
-SHOT_SOURCES = ("pil", "comfyui", "wan21", "auto")
+SHOT_SOURCES = ("pil", "comfyui", "wan21", "hybrid_hook", "auto")
 
 
 def _sha256_file(path: Path) -> str:
@@ -133,86 +171,6 @@ def build_srt_from_segments(segments: Sequence[dict[str, Any]]) -> str:
         lines.append(text)
         lines.append("")
     return "\n".join(lines)
-
-
-def enrich_cantonese_narration_segments(
-    scenes: Sequence[dict[str, Any]],
-    timed_segments: Sequence[dict[str, Any]],
-    *,
-    boundary_window_seconds: float = 0.6,
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Validate optional Cantonese Jyutping annotations and snap cuts to human-confirmed prosodic boundaries.
-
-    Preserves conservative linguistics contracts:
-    - Never guesses Jyutping from characters; only validates explicit `jyutping_hint` via `muse.jyutping.parse_jyutping`
-      and fails closed (`ValueError`) on malformed Jyutping.
-    - Never auto-detects acoustic boundaries; delegates cut snapping to `muse.prosodic_boundary.snap_cut_to_verified_boundary`
-      (requiring `semantic_boundary_confirmed=True`, non-pitch cue, and `continuity_risk != 'high'`).
-    """
-    from muse.jyutping import JyutpingError, parse_jyutping
-    from muse.prosodic_boundary import snap_cut_to_verified_boundary
-
-    adjusted = [dict(seg) for seg in timed_segments]
-    jyutping_reports: list[dict[str, Any]] = []
-    boundary_snaps: list[dict[str, Any]] = []
-
-    for idx, (sc, seg) in enumerate(zip(scenes, adjusted)):
-        hint = sc.get("jyutping_hint")
-        if hint is not None and str(hint).strip():
-            try:
-                syllables = parse_jyutping(str(hint))
-            except JyutpingError as exc:
-                raise ValueError(f"invalid jyutping_hint for scene {sc.get('id', idx)}: {exc}") from exc
-            meta = {
-                "scene_id": str(sc.get("id", idx)),
-                "syllable_count": len(syllables),
-                "checked_tone_count": sum(1 for s in syllables if s.checked),
-                "tones": [s.tone for s in syllables],
-            }
-            seg["jyutping"] = meta
-            jyutping_reports.append(meta)
-
-    for idx in range(min(len(scenes), len(adjusted)) - 1):
-        sc = scenes[idx]
-        candidates = sc.get("boundary_candidates")
-        if not candidates:
-            continue
-        left = adjusted[idx]
-        right = adjusted[idx + 1]
-        planned_cut = float(left["end_seconds"])
-        snap_res = snap_cut_to_verified_boundary(
-            planned_cut,
-            candidates,
-            window_seconds=boundary_window_seconds,
-        )
-        applied = False
-        if snap_res.get("snapped") is True:
-            new_cut = float(snap_res["cut_seconds"])
-            left_start = float(left["start_seconds"])
-            right_end = float(right["end_seconds"])
-            if left_start + 0.4 <= new_cut <= right_end - 0.4:
-                left["end_seconds"] = round(new_cut, 3)
-                left["duration_seconds"] = round(new_cut - left_start, 3)
-                right["start_seconds"] = round(new_cut, 3)
-                right["duration_seconds"] = round(right_end - new_cut, 3)
-                applied = True
-        boundary_snaps.append({
-            "after_scene_id": str(sc.get("id", idx)),
-            "snapped": bool(snap_res.get("snapped")),
-            "applied": applied,
-            "original_cut_seconds": snap_res.get("original_cut_seconds"),
-            "cut_seconds": left["end_seconds"],
-            "reason": snap_res.get("reason"),
-        })
-
-    provenance = {
-        "jyutping_validated_scenes": len(jyutping_reports),
-        "jyutping_reports": jyutping_reports,
-        "boundary_checks": len(boundary_snaps),
-        "boundaries_snapped": sum(1 for b in boundary_snaps if b["applied"]),
-        "boundary_snaps": boundary_snaps,
-    }
-    return adjusted, provenance
 
 
 def compute_storyboard_timing_with_rust(
@@ -387,1511 +345,6 @@ def build_default_scenes(
     ]
 
 
-def _pick_cjk_font(size: int) -> Any:
-    from PIL import ImageFont
-
-    candidates = [
-        r"C:\Windows\Fonts\msyhbd.ttc",
-        r"C:\Windows\Fonts\msyh.ttc",
-        r"C:\Windows\Fonts\simhei.ttf",
-        r"C:\Windows\Fonts\mingliub.ttc",
-        r"C:\Windows\Fonts\arial.ttf",
-    ]
-    for path in candidates:
-        if Path(path).is_file():
-            try:
-                return ImageFont.truetype(path, size=size)
-            except OSError:
-                continue
-    return ImageFont.load_default()
-
-
-def _wrap_text(text: str, max_chars: int) -> list[str]:
-    lines: list[str] = []
-    current = ""
-    for ch in text.strip():
-        current += ch
-        if len(current) >= max_chars or ch in "。！？!?；;":
-            lines.append(current.strip())
-            current = ""
-    if current.strip():
-        lines.append(current.strip())
-    return [line for line in lines if line]
-
-
-def _render_scene_plate(
-    output_png: Path,
-    *,
-    width: int,
-    height: int,
-    scene_index: int,
-    total_scenes: int,
-    topic: str,
-    scene_title: str,
-    narration: str,
-    accent_hex: str,
-) -> Path:
-    """Render a crisp, editorial dark-obsidian + copper-gold scene plate using PIL."""
-    from PIL import Image, ImageDraw
-
-    img = Image.new("RGB", (width, height), (14, 17, 24))
-    draw = ImageDraw.Draw(img)
-
-    # Subtle vertical gradient bands for visual depth
-    accent_rgb = tuple(int(accent_hex.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
-    for y in range(0, height, 6):
-        ratio = y / max(1, height)
-        r = int(14 + ratio * 16 + (accent_rgb[0] * 0.06 * (1 - abs(ratio - 0.35))))
-        g = int(17 + ratio * 18 + (accent_rgb[1] * 0.06 * (1 - abs(ratio - 0.35))))
-        b = int(24 + ratio * 24 + (accent_rgb[2] * 0.06 * (1 - abs(ratio - 0.35))))
-        draw.rectangle([(0, y), (width, min(height, y + 6))], fill=(min(255, r), min(255, g), min(255, b)))
-
-    margin = int(width * 0.08)
-    # Top brand header
-    font_brand = _pick_cjk_font(max(24, int(width * 0.032)))
-    font_title = _pick_cjk_font(max(42, int(width * 0.062)))
-    font_body = _pick_cjk_font(max(30, int(width * 0.042)))
-    font_small = _pick_cjk_font(max(22, int(width * 0.028)))
-
-    draw.rectangle([(margin, int(height * 0.07)), (width - margin, int(height * 0.07) + 4)], fill=accent_rgb)
-    draw.text((margin, int(height * 0.09)), f"MUSE STUDIO  ·  SCENE {scene_index}/{total_scenes}", fill=accent_rgb, font=font_brand)
-
-    # Topic pill
-    topic_y = int(height * 0.16)
-    for idx, line in enumerate(_wrap_text(topic, 16 if width < height else 28)[:2]):
-        draw.text((margin, topic_y + idx * int(width * 0.055)), line, fill=(215, 222, 235), font=font_small)
-
-    # Scene title
-    title_y = int(height * 0.30)
-    draw.text((margin, title_y), scene_title, fill=(248, 250, 252), font=font_title)
-    draw.rectangle([(margin, title_y + int(width * 0.09)), (margin + int(width * 0.28), title_y + int(width * 0.09) + 6)], fill=accent_rgb)
-
-    # Narration card (acts as crisp burned-in Chinese subtitle card, immune to Windows fontconfig issues)
-    card_top = int(height * 0.56)
-    card_bottom = int(height * 0.84)
-    draw.rounded_rectangle(
-        [(margin - 16, card_top), (width - margin + 16, card_bottom)],
-        radius=24,
-        fill=(22, 27, 38),
-        outline=accent_rgb,
-        width=3,
-    )
-    wrapped = _wrap_text(narration, 14 if width < height else 26)
-    line_step = int(width * 0.062)
-    text_y = card_top + 42
-    for line in wrapped[:5]:
-        draw.text((margin + 14, text_y), line, fill=(240, 244, 248), font=font_body)
-        text_y += line_step
-
-    # Progress bar at bottom
-    bar_y = int(height * 0.90)
-    bar_w = width - 2 * margin
-    draw.rounded_rectangle([(margin, bar_y), (margin + bar_w, bar_y + 12)], radius=6, fill=(40, 48, 64))
-    prog_w = int(bar_w * (scene_index / max(1, total_scenes)))
-    draw.rounded_rectangle([(margin, bar_y), (margin + prog_w, bar_y + 12)], radius=6, fill=accent_rgb)
-    draw.text((margin, bar_y + 24), "LOCAL-FIRST  ·  COMMANDER VERIFIED  ·  CANTO-TTS + FFMPEG QA", fill=(148, 163, 184), font=font_small)
-
-    output_png.parent.mkdir(parents=True, exist_ok=True)
-    img.save(output_png, format="PNG")
-    return output_png
-
-
-def probe_comfyui_shot_source(endpoint: str = "http://127.0.0.1:8188", *, timeout_seconds: float = 2.0) -> dict[str, Any]:
-    """Read-only loopback probe for local ComfyUI (:8188) availability and installed checkpoints."""
-    import urllib.error
-    import urllib.parse
-    import urllib.request
-
-    parsed = urllib.parse.urlparse(endpoint)
-    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost"}:
-        raise ValueError("ComfyUI endpoint must be loopback http://127.0.0.1 or http://localhost")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    base = endpoint.rstrip("/")
-    probed_at = datetime.now(timezone.utc).isoformat()
-    try:
-        with opener.open(f"{base}/system_stats", timeout=timeout_seconds) as resp:
-            stats = json.loads(resp.read(256 * 1024).decode("utf-8", errors="replace"))
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as exc:
-        return {
-            "online": False,
-            "api_health": "offline",
-            "probed_at": probed_at,
-            "version": None,
-            "checkpoints": [],
-            "model_status": "offline",
-            "active_queue_running": 0,
-            "active_queue_pending": 0,
-            "gpu_device": None,
-            "vram_total_bytes": None,
-            "vram_used_bytes": None,
-            "vram_free_bytes": None,
-            "ready_for_diffusion": False,
-            "blocker_code": "comfyui_offline",
-            "actionable_hint": f"Start local ComfyUI service on {base} or use shot_source='pil'.",
-            "error": f"{type(exc).__name__}: {exc}",
-        }
-
-    version = None
-    sys_info = stats.get("system") if isinstance(stats, dict) else None
-    if isinstance(sys_info, dict) and isinstance(sys_info.get("comfyui_version"), str):
-        version = sys_info["comfyui_version"]
-
-    gpu_device = None
-    vram_free_bytes = None
-    vram_total_bytes = None
-    vram_used_bytes = None
-    devices = stats.get("devices") if isinstance(stats, dict) else None
-    if isinstance(devices, list) and devices and isinstance(devices[0], dict):
-        gpu_device = str(devices[0].get("name") or "") or None
-        raw_free = devices[0].get("vram_free")
-        raw_total = devices[0].get("vram_total")
-        if isinstance(raw_free, int) and raw_free >= 0:
-            vram_free_bytes = raw_free
-        if isinstance(raw_total, int) and raw_total >= 0:
-            vram_total_bytes = raw_total
-        if vram_total_bytes is not None and vram_free_bytes is not None:
-            vram_used_bytes = max(0, vram_total_bytes - vram_free_bytes)
-
-    active_queue_running = 0
-    active_queue_pending = 0
-    try:
-        with opener.open(f"{base}/queue", timeout=timeout_seconds) as resp:
-            qdata = json.loads(resp.read(128 * 1024).decode("utf-8", errors="replace"))
-        if isinstance(qdata, dict):
-            active_queue_running = len(qdata.get("queue_running") or [])
-            active_queue_pending = len(qdata.get("queue_pending") or [])
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
-        pass
-
-    def _probe_loader_list(node_name: str, field_name: str) -> list[str]:
-        try:
-            with opener.open(f"{base}/object_info/{node_name}", timeout=timeout_seconds) as resp:
-                info = json.loads(resp.read(256 * 1024).decode("utf-8", errors="replace"))
-            raw = (
-                info.get(node_name, {})
-                .get("input", {})
-                .get("required", {})
-                .get(field_name, [[]])
-            )
-            if isinstance(raw, list) and raw and isinstance(raw[0], list):
-                return [str(c) for c in raw[0] if isinstance(c, str) and c.strip()]
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
-            pass
-        return []
-
-    checkpoints = _probe_loader_list("CheckpointLoaderSimple", "ckpt_name")
-    diffusion_models = _probe_loader_list("UNETLoader", "unet_name")
-    text_encoders = _probe_loader_list("CLIPLoader", "clip_name")
-    vaes = [v for v in _probe_loader_list("VAELoader", "vae_name") if v.endswith((".safetensors", ".pt", ".pth", ".ckpt"))]
-
-    wan21_ready = bool(diffusion_models and text_encoders and vaes)
-    ready = bool(checkpoints) or wan21_ready
-    pipeline_mode = "checkpoint" if checkpoints else ("wan21_split" if wan21_ready else None)
-    model_status = (
-        "checkpoint_ready" if checkpoints else ("wan21_split_ready" if wan21_ready else "no_models_installed")
-    )
-    return {
-        "online": True,
-        "api_health": "healthy" if ready else "degraded",
-        "probed_at": probed_at,
-        "version": version,
-        "checkpoints": checkpoints,
-        "diffusion_models": diffusion_models,
-        "text_encoders": text_encoders,
-        "vaes": vaes,
-        "pipeline_mode": pipeline_mode,
-        "model_status": model_status,
-        "active_queue_running": active_queue_running,
-        "active_queue_pending": active_queue_pending,
-        "gpu_device": gpu_device,
-        "vram_total_bytes": vram_total_bytes,
-        "vram_used_bytes": vram_used_bytes,
-        "vram_free_bytes": vram_free_bytes,
-        "ready_for_diffusion": ready,
-        "blocker_code": None if ready else "no_checkpoints_installed",
-        "actionable_hint": (
-            None
-            if ready
-            else "ComfyUI is online but checkpoints/ and split diffusion_models/text_encoders/vae are empty; place a ROCm-compatible .safetensors model into ComfyUI/models/checkpoints (or diffusion_models+text_encoders+vae) and refresh."
-        ),
-        "error": None,
-    }
-
-
-def build_wan21_workflow(
-    *,
-    prompt: str,
-    negative_prompt: str,
-    width: int,
-    height: int,
-    num_frames: int,
-    diffusion_model: str,
-    text_encoder: str,
-    vae: str,
-    steps: int = 8,
-    cfg: float = 5.0,
-    tile_size: int = 256,
-    overlap: int = 64,
-    temporal_size: int = 8,
-    temporal_overlap: int = 4,
-    clip_device: str = "default",
-) -> tuple[dict[str, Any], set[str]]:
-    """Construct a split-weight Wan 2.1 ComfyUI workflow with mandatory VAEDecodeTiled for num_frames > 1."""
-    aspect_landscape = width >= height
-    gen_w, gen_h = (480, 320) if aspect_landscape else (320, 480)
-    frames = max(1, int(num_frames))
-    use_tiled_vae = frames > 1
-    vae_node: dict[str, Any] = (
-        {
-            "class_type": "VAEDecodeTiled",
-            "inputs": {
-                "samples": ["8", 0],
-                "vae": ["4", 0],
-                "tile_size": int(tile_size),
-                "overlap": int(overlap),
-                "temporal_size": int(temporal_size),
-                "temporal_overlap": int(temporal_overlap),
-            },
-        }
-        if use_tiled_vae
-        else {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["4", 0]}}
-    )
-    workflow: dict[str, Any] = {
-        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": diffusion_model, "weight_dtype": "default"}},
-        "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
-        "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": text_encoder, "type": "wan", "device": clip_device}},
-        "4": {"class_type": "VAELoader", "inputs": {"vae_name": vae}},
-        "5": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt[:400], "clip": ["3", 0]}},
-        "6": {"class_type": "CLIPTextEncode", "inputs": {"text": negative_prompt[:300], "clip": ["3", 0]}},
-        "7": {"class_type": "EmptyHunyuanLatentVideo", "inputs": {"width": gen_w, "height": gen_h, "length": frames, "batch_size": 1}},
-        "8": {
-            "class_type": "KSampler",
-            "inputs": {
-                "seed": abs(hash(prompt)) % (2**31 - 1),
-                "steps": int(steps),
-                "cfg": float(cfg),
-                "sampler_name": "uni_pc",
-                "scheduler": "simple",
-                "denoise": 1.0,
-                "model": ["2", 0],
-                "positive": ["5", 0],
-                "negative": ["6", 0],
-                "latent_image": ["7", 0],
-            },
-        },
-        "9": vae_node,
-        "10": {"class_type": "SaveImage", "inputs": {"filename_prefix": "muse_wan21_shot", "images": ["9", 0]}},
-    }
-    allowlist = {
-        "UNETLoader", "ModelSamplingSD3", "CLIPLoader", "VAELoader",
-        "CLIPTextEncode", "EmptyHunyuanLatentVideo", "KSampler",
-        "VAEDecode", "VAEDecodeTiled", "SaveImage",
-    }
-    return workflow, allowlist
-
-
-def validate_wan21_workflow(
-    workflow: dict[str, Any],
-    *,
-    target_frames: int,
-    allowed_nodes: set[str] | None = None,
-) -> dict[str, Any]:
-    """Validate Wan 2.1 workflow structure, node allowlist, frame count, and mandatory VAEDecodeTiled policy."""
-    errors: list[str] = []
-    if not isinstance(workflow, dict) or not workflow:
-        return {"valid": False, "vae_node": None, "errors": ["workflow must be a non-empty dict"]}
-
-    class_types: dict[str, str] = {}
-    for nid, node in workflow.items():
-        if not isinstance(node, dict) or not node.get("class_type"):
-            errors.append(f"node {nid} missing class_type")
-            continue
-        ct = str(node["class_type"])
-        class_types[str(nid)] = ct
-        if allowed_nodes is not None and ct not in allowed_nodes:
-            errors.append(f"node {nid} uses disallowed class_type {ct!r}")
-
-    present_types = set(class_types.values())
-    for req in ("UNETLoader", "CLIPLoader", "VAELoader", "EmptyHunyuanLatentVideo", "KSampler", "SaveImage"):
-        if req not in present_types:
-            errors.append(f"missing required node class_type: {req}")
-
-    latent_nodes = [n for n in workflow.values() if isinstance(n, dict) and n.get("class_type") == "EmptyHunyuanLatentVideo"]
-    if latent_nodes:
-        length = int((latent_nodes[0].get("inputs") or {}).get("length") or 0)
-        if length != int(target_frames):
-            errors.append(f"EmptyHunyuanLatentVideo length ({length}) != target_frames ({target_frames})")
-
-    expected_vae = "VAEDecodeTiled" if int(target_frames) > 1 else "VAEDecode"
-    vae_nodes = [n for n in workflow.values() if isinstance(n, dict) and n.get("class_type") in {"VAEDecode", "VAEDecodeTiled"}]
-    actual_vae = str(vae_nodes[0]["class_type"]) if vae_nodes else None
-    if int(target_frames) > 1 and actual_vae != "VAEDecodeTiled":
-        errors.append(f"multi-frame generation (target_frames={target_frames}) requires VAEDecodeTiled, got {actual_vae!r}")
-    elif not vae_nodes:
-        errors.append("missing VAE decode node")
-
-    if actual_vae == "VAEDecodeTiled" and vae_nodes:
-        inp = vae_nodes[0].get("inputs") or {}
-        ts = int(inp.get("tile_size") or 0)
-        ov = int(inp.get("overlap") or 0)
-        tm = int(inp.get("temporal_size") or 0)
-        tov = int(inp.get("temporal_overlap") or 0)
-        if ts < 64:
-            errors.append(f"VAEDecodeTiled tile_size too small: {ts}")
-        if ov < 0 or ov >= ts:
-            errors.append(f"VAEDecodeTiled overlap ({ov}) must be in [0, tile_size={ts})")
-        if tm < 4:
-            errors.append(f"VAEDecodeTiled temporal_size too small: {tm}")
-        if tov < 0 or tov >= tm:
-            errors.append(f"VAEDecodeTiled temporal_overlap ({tov}) must be in [0, temporal_size={tm})")
-
-    return {
-        "valid": len(errors) == 0,
-        "target_frames": int(target_frames),
-        "expected_vae_node": expected_vae,
-        "vae_node": actual_vae,
-        "node_count": len(workflow),
-        "errors": errors,
-    }
-
-
-def verify_wan21_execution_record(
-    history_entry: dict[str, Any],
-    *,
-    expected_vae_node: str = "VAEDecodeTiled",
-    expected_prompt_id: str | None = None,
-    expected_workflow_sha256: str | None = None,
-    expected_models: dict[str, str] | None = None,
-    expected_frames: int | None = None,
-    actual_frames: int | None = None,
-    output_path: str | Path | None = None,
-    expected_output_sha256: str | None = None,
-) -> dict[str, Any]:
-    """Verify from a ComfyUI history record that execution succeeded and the expected VAE node actually ran."""
-    if not isinstance(history_entry, dict):
-        return {
-            "verified": False,
-            "vae_node_executed": False,
-            "error_message": "history entry is not a dict",
-            "rejection_reasons": ["history_not_dict"],
-            "runtime_verified_eligible": False,
-        }
-
-    rejection_reasons: list[str] = []
-    status = history_entry.get("status") if isinstance(history_entry.get("status"), dict) else {}
-    status_str = str(status.get("status_str") or "").lower()
-    completed = bool(status.get("completed", False))
-    messages = status.get("messages") if isinstance(status.get("messages"), list) else []
-
-    error_message: str | None = None
-    for msg in messages:
-        if isinstance(msg, (list, tuple)) and len(msg) >= 2 and msg[0] == "execution_error":
-            detail = msg[1] if isinstance(msg[1], dict) else {"raw": str(msg[1])}
-            error_message = str(detail.get("exception_message") or detail.get("message") or detail)
-            rejection_reasons.append(f"execution_error:{error_message}")
-            break
-
-    prompt_tuple = history_entry.get("prompt")
-    prompt_id = ""
-    if isinstance(prompt_tuple, (list, tuple)) and len(prompt_tuple) >= 2 and isinstance(prompt_tuple[1], str):
-        prompt_id = prompt_tuple[1].strip()
-    elif isinstance(history_entry.get("prompt_id"), str):
-        prompt_id = str(history_entry.get("prompt_id")).strip()
-
-    if expected_prompt_id is not None:
-        exp_pid = str(expected_prompt_id).strip()
-        if not exp_pid or prompt_id != exp_pid:
-            rejection_reasons.append(f"prompt_id_mismatch:{prompt_id!r}!={exp_pid!r}")
-    if prompt_id and any(prompt_id.lower().startswith(p) for p in ("fake", "mock", "dummy", "forged")):
-        rejection_reasons.append(f"forged_prompt_id:{prompt_id}")
-
-    wf_graph = prompt_tuple[2] if isinstance(prompt_tuple, (list, tuple)) and len(prompt_tuple) >= 3 and isinstance(prompt_tuple[2], dict) else {}
-    workflow_sha256 = hashlib.sha256(
-        json.dumps(wf_graph, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    ).hexdigest() if wf_graph else None
-
-    if expected_workflow_sha256 is not None and workflow_sha256 != str(expected_workflow_sha256).strip().lower():
-        rejection_reasons.append("workflow_sha256_mismatch")
-
-    vae_in_graph = any(
-        isinstance(n, dict) and n.get("class_type") == expected_vae_node
-        for n in wf_graph.values()
-    )
-    if not vae_in_graph:
-        rejection_reasons.append(f"missing_expected_vae:{expected_vae_node}")
-
-    if expected_models:
-        model_map = {
-            "diffusion_model": ("UNETLoader", "unet_name"),
-            "text_encoder": ("CLIPLoader", "clip_name"),
-            "vae": ("VAELoader", "vae_name"),
-        }
-        for key, exp_val in expected_models.items():
-            spec = model_map.get(key)
-            if not spec:
-                continue
-            ct, field = spec
-            matched_node = next(
-                (n for n in wf_graph.values() if isinstance(n, dict) and n.get("class_type") == ct),
-                None,
-            )
-            actual_val = str((matched_node.get("inputs") or {}).get(field) or "") if matched_node else ""
-            if actual_val != str(exp_val):
-                rejection_reasons.append(f"model_mismatch:{key}:{actual_val!r}!={exp_val!r}")
-
-    if expected_frames is not None:
-        latent_node = next(
-            (n for n in wf_graph.values() if isinstance(n, dict) and n.get("class_type") == "EmptyHunyuanLatentVideo"),
-            None,
-        )
-        wf_frames = int((latent_node.get("inputs") or {}).get("length") or 0) if latent_node else 0
-        if wf_frames != int(expected_frames):
-            rejection_reasons.append(f"workflow_frames_mismatch:{wf_frames}!={expected_frames}")
-        if actual_frames is not None and int(actual_frames) != int(expected_frames):
-            rejection_reasons.append(f"actual_frames_mismatch:{actual_frames}!={expected_frames}")
-
-    actual_output_sha256: str | None = None
-    output_verified = False
-    if output_path is not None:
-        op = Path(output_path)
-        if not op.is_file() or op.stat().st_size == 0:
-            rejection_reasons.append("output_file_missing_or_empty")
-        else:
-            h = hashlib.sha256()
-            with op.open("rb") as fh:
-                for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-                    h.update(chunk)
-            actual_output_sha256 = h.hexdigest()
-            if expected_output_sha256 is not None and actual_output_sha256 != str(expected_output_sha256).strip().lower():
-                rejection_reasons.append("output_sha256_mismatch")
-            else:
-                output_verified = True
-    elif expected_output_sha256 is not None:
-        rejection_reasons.append("output_path_required_for_sha256_check")
-
-    outputs = history_entry.get("outputs") if isinstance(history_entry.get("outputs"), dict) else {}
-    has_media_output = any(
-        isinstance(node_out, dict) and (bool(node_out.get("images")) or bool(node_out.get("gifs")) or bool(node_out.get("videos")))
-        for node_out in outputs.values()
-    )
-    if status_str != "success":
-        rejection_reasons.append(f"status_not_success:{status_str or 'unknown'}")
-    if not completed:
-        rejection_reasons.append("not_completed")
-    if not has_media_output:
-        rejection_reasons.append("no_media_output")
-
-    succeeded = (status_str == "success") and completed and (error_message is None) and has_media_output
-    vae_executed = succeeded and vae_in_graph and (len(rejection_reasons) == 0)
-    return {
-        "verified": vae_executed,
-        "status_str": status_str or "unknown",
-        "completed": completed,
-        "has_media_output": has_media_output,
-        "vae_in_workflow_graph": vae_in_graph,
-        "vae_node_executed": vae_executed,
-        "expected_vae_node": expected_vae_node,
-        "prompt_id": prompt_id or None,
-        "workflow_sha256": workflow_sha256,
-        "output_sha256": actual_output_sha256,
-        "runtime_verified_eligible": bool(vae_executed and output_verified and bool(prompt_id)),
-        "rejection_reasons": rejection_reasons,
-        "error_message": error_message,
-    }
-
-
-def _render_scene_via_comfyui(
-    output_png: Path,
-    *,
-    prompt: str,
-    negative_prompt: str,
-    width: int,
-    height: int,
-    endpoint: str = "http://127.0.0.1:8188",
-    comfyui_shot_renderer: Callable[..., Path | str] | None = None,
-    timeout_seconds: float = 60.0,
-    wan21_num_frames: int = 1,
-    cancel_check: Callable[[], bool] | None = None,
-) -> Path:
-    """Attempt to render one scene plate via local ComfyUI (:8188); raises on any failure for clean fallback."""
-    if comfyui_shot_renderer is not None:
-        produced = Path(
-            comfyui_shot_renderer(
-                output_png=output_png,
-                prompt=prompt,
-                negative_prompt=negative_prompt,
-                width=width,
-                height=height,
-                endpoint=endpoint,
-            )
-        )
-        if not produced.is_file() or produced.stat().st_size == 0:
-            raise RuntimeError("comfyui_shot_renderer did not produce a valid image file")
-        return produced
-
-    probe = probe_comfyui_shot_source(endpoint, timeout_seconds=min(3.0, timeout_seconds))
-    if not probe.get("online"):
-        raise RuntimeError(f"ComfyUI offline at {endpoint}: {probe.get('error')}")
-    checkpoints = probe.get("checkpoints") or []
-    diffusion_models = probe.get("diffusion_models") or []
-    text_encoders = probe.get("text_encoders") or []
-    vaes = probe.get("vaes") or []
-    pipeline_mode = probe.get("pipeline_mode")
-    if not checkpoints and not (diffusion_models and text_encoders and vaes):
-        hint = probe.get("actionable_hint") or "install a checkpoint in ComfyUI/models/checkpoints"
-        raise RuntimeError(f"ComfyUI online ({probe.get('version')}) but no checkpoints installed in CheckpointLoaderSimple: {hint}")
-
-    import time
-    import urllib.parse
-    import urllib.request
-    from PIL import Image
-
-    from muse.video_engines import ComfyUIClient
-
-    if checkpoints:
-        gen_w = max(512, min(1024, (width // 64) * 64))
-        gen_h = max(512, min(1024, (height // 64) * 64))
-        workflow = {
-            "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": checkpoints[0]}},
-            "2": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt[:400], "clip": ["1", 1]}},
-            "3": {"class_type": "CLIPTextEncode", "inputs": {"text": negative_prompt[:300], "clip": ["1", 1]}},
-            "4": {"class_type": "EmptyLatentImage", "inputs": {"width": gen_w, "height": gen_h, "batch_size": 1}},
-            "5": {
-                "class_type": "KSampler",
-                "inputs": {
-                    "seed": abs(hash(prompt)) % (2**31 - 1),
-                    "steps": 12,
-                    "cfg": 6.5,
-                    "sampler_name": "euler",
-                    "scheduler": "normal",
-                    "denoise": 1.0,
-                    "model": ["1", 0],
-                    "positive": ["2", 0],
-                    "negative": ["3", 0],
-                    "latent_image": ["4", 0],
-                },
-            },
-            "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
-            "7": {"class_type": "SaveImage", "inputs": {"filename_prefix": "muse_shot", "images": ["6", 0]}},
-        }
-        allowlist = {"CheckpointLoaderSimple", "CLIPTextEncode", "EmptyLatentImage", "KSampler", "VAEDecode", "SaveImage"}
-    else:
-        # Split-weight Wan 2.1 (UNETLoader + CLIPLoader(type="wan") + VAELoader)
-        num_frames = max(1, int(wan21_num_frames))
-        workflow, allowlist = build_wan21_workflow(
-            prompt=prompt,
-            negative_prompt=negative_prompt,
-            width=width,
-            height=height,
-            num_frames=num_frames,
-            diffusion_model=diffusion_models[0],
-            text_encoder=text_encoders[0],
-            vae=vaes[0],
-        )
-        wf_check = validate_wan21_workflow(workflow, target_frames=num_frames, allowed_nodes=allowlist)
-        if not wf_check["valid"]:
-            raise RuntimeError(f"Wan 2.1 workflow validation failed: {wf_check['errors']}")
-        timeout_seconds = max(float(timeout_seconds), 120.0 if num_frames == 1 else 360.0)
-    client = ComfyUIClient(endpoint=endpoint, timeout_seconds=min(15.0, timeout_seconds))
-    queued = client.submit_workflow(workflow, node_allowlist=allowlist, approved=True)
-    prompt_id = queued["prompt_id"]
-    deadline = time.monotonic() + timeout_seconds
-    image_meta: dict[str, Any] | None = None
-    while time.monotonic() < deadline:
-        if cancel_check is not None and cancel_check():
-            try:
-                opener_int = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-                req_int = urllib.request.Request(f"{endpoint.rstrip('/')}/interrupt", data=b"{}", method="POST")
-                opener_int.open(req_int, timeout=2)
-            except Exception as exc:
-                from muse.error_journal import record_suppressed_error
-
-                record_suppressed_error(
-                    "one_click_video._render_scene_via_comfyui.interrupt",
-                    exc,
-                    context={"prompt_id": prompt_id},
-                )
-            raise InterruptedError(f"ComfyUI prompt {prompt_id} cancelled by caller")
-        hist = client.history(prompt_id)
-        entry = hist.get(prompt_id) if isinstance(hist, dict) else None
-        if isinstance(entry, dict):
-            status_obj = entry.get("status") if isinstance(entry.get("status"), dict) else {}
-            if str(status_obj.get("status_str") or "").lower() == "error":
-                err_msg = "ComfyUI execution_error"
-                for msg in (status_obj.get("messages") or []):
-                    if isinstance(msg, (list, tuple)) and len(msg) >= 2 and msg[0] == "execution_error":
-                        detail = msg[1] if isinstance(msg[1], dict) else {"raw": str(msg[1])}
-                        err_msg = str(detail.get("exception_message") or detail.get("message") or detail)
-                        break
-                raise RuntimeError(f"ComfyUI prompt {prompt_id} failed: {err_msg}")
-            outputs = entry.get("outputs")
-            if isinstance(outputs, dict):
-                for node_out in outputs.values():
-                    images = node_out.get("images") if isinstance(node_out, dict) else None
-                    if isinstance(images, list) and images and isinstance(images[0], dict):
-                        image_meta = images[0]
-                        break
-        if image_meta is not None:
-            break
-        time.sleep(0.5)
-    if image_meta is None:
-        raise TimeoutError(f"ComfyUI prompt {prompt_id} did not finish within {timeout_seconds}s")
-
-    query = urllib.parse.urlencode({
-        "filename": image_meta["filename"],
-        "subfolder": image_meta.get("subfolder", ""),
-        "type": image_meta.get("type", "output"),
-    })
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(f"{endpoint.rstrip('/')}/view?{query}", timeout=15) as resp:
-        raw_bytes = resp.read(25 * 1024 * 1024)
-    if not raw_bytes:
-        raise RuntimeError(f"ComfyUI prompt {prompt_id} returned empty image payload")
-    output_png.parent.mkdir(parents=True, exist_ok=True)
-    raw_tmp = output_png.with_suffix(".raw.png")
-    raw_tmp.write_bytes(raw_bytes)
-    with Image.open(raw_tmp) as img:
-        img.convert("RGB").resize((width, height)).save(output_png, format="PNG")
-    raw_tmp.unlink(missing_ok=True)
-    return output_png
-
-
-def build_human_review_package(
-    product_dir: Path,
-    *,
-    initiative_id: str,
-    version_id: str,
-    topic: str,
-    platform: str,
-    language: str,
-    video_path: Path,
-    subtitles_path: Path,
-    voiceover_bytes: bytes,
-    qa_report: dict[str, Any],
-) -> dict[str, Any]:
-    """Generate a self-contained human review package (video/subtitles/voiceover/checklist) without approving publish."""
-    review_dir = product_dir / "review_package"
-    review_dir.mkdir(parents=True, exist_ok=True)
-
-    voiceover_dst = review_dir / "voiceover.wav"
-    voiceover_dst.write_bytes(voiceover_bytes)
-
-    video_sha = _sha256_file(video_path)
-    subtitles_sha = _sha256_file(subtitles_path)
-    voiceover_sha = _sha256_file(voiceover_dst)
-    now = datetime.now(timezone.utc).isoformat()
-
-    audio_q = qa_report.get("audio_quality", {}) if isinstance(qa_report, dict) else {}
-    checklist = [
-        {"id": item["id"], "label": item["label"], "status": "pending"}
-        for item in HUMAN_REVIEW_CHECKLIST_ITEMS
-    ]
-    package_doc: dict[str, Any] = {
-        "schema_version": 1,
-        "initiative_id": initiative_id,
-        "version_id": version_id,
-        "topic": topic,
-        "platform": platform,
-        "language": language,
-        "created_at": now,
-        "artifacts": {
-            "video": {"relative_path": "video.mp4", "bytes": video_path.stat().st_size, "sha256": video_sha},
-            "subtitles": {"relative_path": "subtitles.srt", "bytes": subtitles_path.stat().st_size, "sha256": subtitles_sha},
-            "voiceover": {"relative_path": "review_package/voiceover.wav", "bytes": voiceover_dst.stat().st_size, "sha256": voiceover_sha},
-            "checklist": {"relative_path": "review_package/REVIEW_CHECKLIST.md"},
-        },
-        "technical_qa": {
-            "status": qa_report.get("status", "unknown") if isinstance(qa_report, dict) else "unknown",
-            "integrated_lufs": audio_q.get("integrated_lufs"),
-            "true_peak_dbfs": audio_q.get("true_peak_dbfs"),
-            "warnings_count": len(qa_report.get("warnings", [])) if isinstance(qa_report, dict) and isinstance(qa_report.get("warnings"), list) else 0,
-            "note": "自动技术质检不代替人工复核；必须由人工批准后才可将 ready_to_publish 置为 true。",
-        },
-        "checklist": checklist,
-        "human_review": {
-            "status": "pending",
-            "approved": False,
-            "decision": "pending",
-            "reviewer": None,
-            "reviewed_at": None,
-            "notes": "",
-            "bound_video_sha256": video_sha,
-            "bound_subtitles_sha256": subtitles_sha,
-            "bound_voiceover_sha256": voiceover_sha,
-        },
-    }
-
-    checklist_md = review_dir / "REVIEW_CHECKLIST.md"
-    checklist_lines = [
-        f"# 人工复核检查清单 — {topic}",
-        "",
-        f"- 产品标识：`{initiative_id}/{version_id}`",
-        f"- 平台 / 语言：`{platform}` / `{language}`",
-        f"- 成片 `video.mp4` SHA-256：`{video_sha}`（{video_path.stat().st_size} bytes）",
-        f"- 字幕 `subtitles.srt` SHA-256：`{subtitles_sha}`（{subtitles_path.stat().st_size} bytes）",
-        f"- 配音 `review_package/voiceover.wav` SHA-256：`{voiceover_sha}`（{voiceover_dst.stat().st_size} bytes）",
-        f"- 自动技术质检：`{package_doc['technical_qa']['status']}`（LUFS={audio_q.get('integrated_lufs')}, TP={audio_q.get('true_peak_dbfs')} dBFS）",
-        "",
-        "## 复核项（全部人工确认后方可执行「人工批准」）",
-        *[f"- [ ] `{item['id']}`：{item['label']}" for item in HUMAN_REVIEW_CHECKLIST_ITEMS],
-        "",
-        "## 批准规则",
-        f"- 复核人必须为人类身份（`user:<name>` 或 `human:<name>`），拒绝 `agent:` 自动批准。",
-        f"- 批准需明确提交确认短语 `{HUMAN_REVIEW_CONFIRMATION_PHRASE}`。",
-        "- 批准仅将 `ready_to_publish` 置为 `true`；对外发布仍受发布闸门控制。",
-        "",
-    ]
-    checklist_md.write_text("\n".join(checklist_lines), encoding="utf-8")
-
-    pkg_json_path = review_dir / "review-package.json"
-    pkg_tmp = review_dir / ".review-package.json.tmp"
-    pkg_tmp.write_text(json.dumps(package_doc, ensure_ascii=False, indent=2), encoding="utf-8")
-    pkg_tmp.replace(pkg_json_path)
-
-    return {
-        "review_package_dir": str(review_dir),
-        "review_package_json": str(pkg_json_path),
-        "checklist_md": str(checklist_md),
-        "voiceover_wav": str(voiceover_dst),
-        "review_package_sha256": _sha256_file(pkg_json_path),
-        "bound_video_sha256": video_sha,
-        "bound_subtitles_sha256": subtitles_sha,
-        "bound_voiceover_sha256": voiceover_sha,
-    }
-
-
-def build_human_review_cli_command(
-    initiative_id: str,
-    version_id: str,
-    *,
-    action: str = "approve-review",
-) -> str:
-    """Return the canonical human-facing interactive CLI command for a video product."""
-    return (
-        f"python -m muse.one_click_video {action} "
-        f"--initiative-id {initiative_id} --version-id {version_id}"
-    )
-
-
-def default_human_review_passphrase_path(products_root: str | Path) -> Path:
-    """Default local salted scrypt hash file path for human review passphrase verification."""
-    return Path(products_root).resolve().parent / "security" / "human_review_passphrase.json"
-
-
-def _validate_scrypt_params(n: int, r: int, p: int, dklen: int) -> int:
-    if (
-        isinstance(n, bool) or isinstance(r, bool) or isinstance(p, bool) or isinstance(dklen, bool)
-        or n < HUMAN_REVIEW_SCRYPT_MIN_N or (n & (n - 1)) != 0
-        or r < 1 or p < 1 or dklen < 16
-    ):
-        raise ValueError(
-            f"invalid scrypt parameters (require power-of-2 n >= {HUMAN_REVIEW_SCRYPT_MIN_N}, r >= 1, p >= 1, dklen >= 16)"
-        )
-    return max(HUMAN_REVIEW_SCRYPT_MAXMEM, 256 * r * n)
-
-
-def hash_human_review_passphrase(
-    passphrase: str,
-    *,
-    salt: bytes | None = None,
-    hmac_salt: bytes | None = None,
-    n: int | None = None,
-    r: int | None = None,
-    p: int | None = None,
-    dklen: int | None = None,
-) -> dict[str, Any]:
-    """Derive a salted hashlib.scrypt record (n >= 2^17) for a human-owned review passphrase (never stores plaintext)."""
-    if not isinstance(passphrase, str) or len(passphrase) < HUMAN_REVIEW_PASSPHRASE_MIN_LEN:
-        raise ValueError(f"human review passphrase must be at least {HUMAN_REVIEW_PASSPHRASE_MIN_LEN} characters")
-    scrypt_n = HUMAN_REVIEW_SCRYPT_N if n is None else int(n)
-    scrypt_r = HUMAN_REVIEW_SCRYPT_R if r is None else int(r)
-    scrypt_p = HUMAN_REVIEW_SCRYPT_P if p is None else int(p)
-    scrypt_dklen = HUMAN_REVIEW_SCRYPT_DKLEN if dklen is None else int(dklen)
-    maxmem = _validate_scrypt_params(scrypt_n, scrypt_r, scrypt_p, scrypt_dklen)
-    raw_salt = salt if salt is not None else secrets.token_bytes(16)
-    raw_hmac_salt = hmac_salt if hmac_salt is not None else secrets.token_bytes(16)
-    if len(raw_salt) < 16 or len(raw_hmac_salt) < 16:
-        raise ValueError("salt and hmac_salt must be at least 16 bytes")
-    derived = hashlib.scrypt(
-        passphrase.encode("utf-8"),
-        salt=raw_salt,
-        n=scrypt_n,
-        r=scrypt_r,
-        p=scrypt_p,
-        maxmem=maxmem,
-        dklen=scrypt_dklen,
-    )
-    return {
-        "schema_version": 2,
-        "algorithm": "scrypt",
-        "n": scrypt_n,
-        "r": scrypt_r,
-        "p": scrypt_p,
-        "dklen": scrypt_dklen,
-        "maxmem": maxmem,
-        "salt_hex": raw_salt.hex(),
-        "hmac_salt_hex": raw_hmac_salt.hex(),
-        "hash_hex": derived.hex(),
-        "set_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-
-def get_passphrase_file_fingerprint(store_path: str | Path) -> str:
-    """Compute the live SHA-256 fingerprint of the local passphrase hash file (fail-closed)."""
-    target = Path(store_path).resolve()
-    if not target.is_file() or target.is_symlink():
-        raise FileNotFoundError(f"passphrase file missing or symlink: {target}")
-    raw = json.loads(target.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or raw.get("algorithm") != "scrypt":
-        raise ValueError("invalid passphrase store record")
-    return _sha256_file(target)
-
-
-def _load_passphrase_record(store_path: str | Path) -> tuple[Path, dict[str, Any], str]:
-    target = Path(store_path).resolve()
-    if not target.is_file() or target.is_symlink():
-        raise FileNotFoundError(f"passphrase file missing or symlink: {target}")
-    record = json.loads(target.read_text(encoding="utf-8"))
-    if not isinstance(record, dict) or record.get("algorithm") != "scrypt":
-        raise ValueError("invalid passphrase store record")
-    return target, record, _sha256_file(target)
-
-
-def _derive_human_review_hmac_key(passphrase: str, record: dict[str, Any]) -> bytes:
-    hmac_salt_hex = record.get("hmac_salt_hex")
-    if not isinstance(hmac_salt_hex, str) or len(hmac_salt_hex) < 32:
-        raise ValueError("passphrase record missing hmac_salt_hex")
-    hmac_salt = bytes.fromhex(hmac_salt_hex)
-    if len(hmac_salt) < 16:
-        raise ValueError("hmac_salt must be at least 16 bytes")
-    n = int(record["n"])
-    r = int(record["r"])
-    p = int(record["p"])
-    dklen = int(record["dklen"])
-    maxmem = max(_validate_scrypt_params(n, r, p, dklen), int(record.get("maxmem", HUMAN_REVIEW_SCRYPT_MAXMEM)))
-    return hashlib.scrypt(
-        passphrase.encode("utf-8"),
-        salt=hmac_salt + HUMAN_REVIEW_HMAC_DOMAIN,
-        n=n,
-        r=r,
-        p=p,
-        maxmem=maxmem,
-        dklen=32,
-    )
-
-
-def _canonical_human_review_mac_payload(
-    *,
-    initiative_id: str,
-    version_id: str,
-    review_record: dict[str, Any],
-) -> bytes:
-    payload = {
-        "schema_version": 2,
-        "initiative_id": str(initiative_id),
-        "version_id": str(version_id),
-        "decision": review_record.get("decision"),
-        "approved": bool(review_record.get("approved")),
-        "real_human_approved": bool(review_record.get("real_human_approved")),
-        "test_fixture": bool(review_record.get("test_fixture")),
-        "passphrase_verified": bool(review_record.get("passphrase_verified")),
-        "reviewer": review_record.get("reviewer"),
-        "reviewed_at": review_record.get("reviewed_at"),
-        "notes": review_record.get("notes", ""),
-        "checklist_checked": list(review_record.get("checklist_checked") or []),
-        "bound_video_sha256": review_record.get("bound_video_sha256"),
-        "bound_subtitles_sha256": review_record.get("bound_subtitles_sha256"),
-        "bound_voiceover_sha256": review_record.get("bound_voiceover_sha256"),
-        "passphrase_file_fingerprint": review_record.get("passphrase_file_fingerprint"),
-    }
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-
-
-def compute_human_review_hmac(
-    passphrase: str,
-    store_path: str | Path,
-    *,
-    initiative_id: str,
-    version_id: str,
-    review_record: dict[str, Any],
-) -> str:
-    """Compute HMAC-SHA256 authentication tag over a human_review record using a scrypt-derived key."""
-    if not verify_human_review_passphrase(passphrase, store_path):
-        raise PermissionError("invalid human review passphrase")
-    _, record, _ = _load_passphrase_record(store_path)
-    hmac_key = _derive_human_review_hmac_key(passphrase, record)
-    canonical = _canonical_human_review_mac_payload(
-        initiative_id=initiative_id,
-        version_id=version_id,
-        review_record=review_record,
-    )
-    return hmac.new(hmac_key, canonical, hashlib.sha256).hexdigest()
-
-
-def save_human_review_passphrase_hash(
-    store_path: str | Path,
-    passphrase: str,
-    *,
-    old_passphrase: str | None = None,
-) -> Path:
-    """Persist only the salted scrypt hash record to local storage (atomic write).
-
-    Changing an existing passphrase file requires verifying `old_passphrase` first (fail-closed).
-    """
-    target = Path(store_path).resolve()
-    if target.exists() or target.is_symlink():
-        if not verify_human_review_passphrase(old_passphrase, target):
-            raise PermissionError("existing passphrase file requires valid old_passphrase to change")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    record = hash_human_review_passphrase(passphrase)
-    tmp = target.parent / f".{target.name}.tmp"
-    tmp.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(target)
-    return target
-
-
-def verify_human_review_passphrase(
-    passphrase: str | None,
-    store_path: str | Path,
-    *,
-    expected_fingerprint: str | None = None,
-) -> bool:
-    """Verify a human review passphrase against the local salted scrypt hash and optional fingerprint (fail-closed)."""
-    if not isinstance(passphrase, str) or not passphrase:
-        return False
-    try:
-        _, record, live_fp = _load_passphrase_record(store_path)
-        if expected_fingerprint is not None:
-            clean_exp = expected_fingerprint.strip().lower()
-            if not _HEX64_RE.fullmatch(clean_exp) or not hmac.compare_digest(live_fp, clean_exp):
-                return False
-        salt = bytes.fromhex(str(record["salt_hex"]))
-        expected = bytes.fromhex(str(record["hash_hex"]))
-        n = int(record["n"])
-        r = int(record["r"])
-        p = int(record["p"])
-        dklen = int(record["dklen"])
-        maxmem = max(_validate_scrypt_params(n, r, p, dklen), int(record.get("maxmem", HUMAN_REVIEW_SCRYPT_MAXMEM)))
-        if len(salt) < 16 or len(expected) < 16:
-            return False
-        actual = hashlib.scrypt(
-            passphrase.encode("utf-8"),
-            salt=salt,
-            n=n,
-            r=r,
-            p=p,
-            maxmem=maxmem,
-            dklen=dklen,
-        )
-        return hmac.compare_digest(actual, expected)
-    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError, FileNotFoundError):
-        return False
-
-
-def set_human_review_passphrase_interactive(store_path: str | Path) -> dict[str, Any]:
-    """Interactive terminal-only passphrase setup/rotation for the human owner (rejects non-TTY stdin)."""
-    if not sys.stdin.isatty():
-        raise PermissionError("interactive terminal (TTY) is required; agents must not set the owner passphrase")
-    target = Path(store_path).resolve()
-    old_pass: str | None = None
-    if target.exists() or target.is_symlink():
-        old_pass = getpass.getpass("检测到已有口令文件，请先输入旧口令（不回显）: ")
-        if not verify_human_review_passphrase(old_pass, target):
-            raise PermissionError("old passphrase verification failed; refusing to overwrite passphrase file")
-    first = getpass.getpass(f"设置 Muse 人工批准口令（至少 {HUMAN_REVIEW_PASSPHRASE_MIN_LEN} 位，不回显）: ")
-    second = getpass.getpass("再次输入以确认口令: ")
-    if first != second:
-        raise ValueError("passphrases do not match")
-    saved = save_human_review_passphrase_hash(target, first, old_passphrase=old_pass)
-    fingerprint = get_passphrase_file_fingerprint(saved)
-    return {
-        "path": str(saved),
-        "fingerprint_sha256": fingerprint,
-        "scrypt": {
-            "n": HUMAN_REVIEW_SCRYPT_N,
-            "r": HUMAN_REVIEW_SCRYPT_R,
-            "p": HUMAN_REVIEW_SCRYPT_P,
-            "dklen": HUMAN_REVIEW_SCRYPT_DKLEN,
-            "maxmem": HUMAN_REVIEW_SCRYPT_MAXMEM,
-        },
-    }
-
-
-def verify_human_review_binding(
-    products_root: str | Path,
-    initiative_id: str,
-    version_id: str,
-    *,
-    allow_test_fixture: bool = False,
-    passphrase: str | None = None,
-    passphrase_store_path: str | Path | None = None,
-    expected_passphrase_fingerprint: str | None = None,
-    require_hmac: bool = False,
-) -> dict[str, Any]:
-    """Re-verify human approval + passphrase file fingerprint + live 3-file SHA-256 + scrypt HMAC tag (fail-closed)."""
-    root = Path(products_root).resolve()
-    product_dir = root / initiative_id / version_id
-    manifest_path = product_dir / "manifest.json"
-    if not manifest_path.is_file():
-        return {"valid": False, "reason": "manifest_missing", "is_test_fixture": False, "hmac_verified": False, "mismatches": ["manifest.json"]}
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {"valid": False, "reason": "manifest_unreadable", "is_test_fixture": False, "hmac_verified": False, "mismatches": ["manifest.json"]}
-
-    hr = manifest.get("human_review")
-    if not isinstance(hr, dict):
-        return {"valid": False, "reason": "human_review_missing", "is_test_fixture": False, "hmac_verified": False, "mismatches": []}
-
-    is_fixture = hr.get("test_fixture") is True
-    reviewer = hr.get("reviewer")
-    if not isinstance(reviewer, str) or not reviewer.startswith(("user:", "human:")):
-        return {"valid": False, "reason": "invalid_human_reviewer", "is_test_fixture": is_fixture, "hmac_verified": False, "mismatches": []}
-    if hr.get("decision") != "approved":
-        return {"valid": False, "reason": f"human_review_not_approved:{hr.get('decision')}", "is_test_fixture": is_fixture, "hmac_verified": False, "mismatches": []}
-    if hr.get("passphrase_verified") is not True:
-        return {"valid": False, "reason": "passphrase_not_verified", "is_test_fixture": is_fixture, "hmac_verified": False, "mismatches": []}
-    if is_fixture and not allow_test_fixture:
-        return {"valid": False, "reason": "test_fixture_not_real_approval", "is_test_fixture": True, "hmac_verified": False, "mismatches": []}
-    if not is_fixture and hr.get("approved") is not True:
-        return {"valid": False, "reason": "human_review_not_approved", "is_test_fixture": False, "hmac_verified": False, "mismatches": []}
-
-    hmac_algo = hr.get("hmac_algorithm")
-    bound_tag = hr.get("hmac_tag")
-    bound_fp = hr.get("passphrase_file_fingerprint")
-    if hmac_algo != HUMAN_REVIEW_HMAC_ALGORITHM or not isinstance(bound_tag, str) or not _HEX64_RE.fullmatch(bound_tag):
-        return {"valid": False, "reason": "hmac_tag_missing_or_invalid", "is_test_fixture": is_fixture, "hmac_verified": False, "mismatches": []}
-    if not isinstance(bound_fp, str) or not _HEX64_RE.fullmatch(bound_fp):
-        return {"valid": False, "reason": "passphrase_fingerprint_missing", "is_test_fixture": is_fixture, "hmac_verified": False, "mismatches": []}
-
-    store_path = (
-        Path(passphrase_store_path).resolve()
-        if passphrase_store_path is not None
-        else default_human_review_passphrase_path(root)
-    )
-    try:
-        live_fp = get_passphrase_file_fingerprint(store_path)
-    except (OSError, ValueError, FileNotFoundError, json.JSONDecodeError):
-        return {"valid": False, "reason": "passphrase_store_missing", "is_test_fixture": is_fixture, "hmac_verified": False, "mismatches": []}
-
-    if not hmac.compare_digest(live_fp, bound_fp):
-        return {
-            "valid": False,
-            "reason": "passphrase_fingerprint_mismatch",
-            "is_test_fixture": is_fixture,
-            "hmac_verified": False,
-            "mismatches": ["passphrase_file_fingerprint"],
-            "live_passphrase_fingerprint": live_fp,
-            "bound_passphrase_fingerprint": bound_fp,
-        }
-
-    exp_fp = (
-        expected_passphrase_fingerprint.strip().lower()
-        if isinstance(expected_passphrase_fingerprint, str) and expected_passphrase_fingerprint.strip()
-        else os.environ.get(HUMAN_REVIEW_FINGERPRINT_ENV, "").strip().lower() or None
-    )
-    if exp_fp is not None:
-        if not _HEX64_RE.fullmatch(exp_fp) or not hmac.compare_digest(live_fp, exp_fp):
-            return {
-                "valid": False,
-                "reason": "expected_passphrase_fingerprint_mismatch",
-                "is_test_fixture": is_fixture,
-                "hmac_verified": False,
-                "mismatches": ["expected_passphrase_fingerprint"],
-                "live_passphrase_fingerprint": live_fp,
-                "bound_passphrase_fingerprint": bound_fp,
-            }
-
-    artifact_paths = {
-        "video": product_dir / "video.mp4",
-        "subtitles": product_dir / "subtitles.srt",
-        "voiceover": product_dir / "review_package" / "voiceover.wav",
-    }
-    bound_keys = {
-        "video": "bound_video_sha256",
-        "subtitles": "bound_subtitles_sha256",
-        "voiceover": "bound_voiceover_sha256",
-    }
-    live_hashes: dict[str, str | None] = {}
-    bound_hashes: dict[str, Any] = {}
-    mismatches: list[str] = []
-    for name, path in artifact_paths.items():
-        bound = hr.get(bound_keys[name])
-        bound_hashes[name] = bound
-        if not path.is_file() or path.is_symlink():
-            live_hashes[name] = None
-            mismatches.append(f"{name}:missing")
-            continue
-        live = _sha256_file(path)
-        live_hashes[name] = live
-        if not isinstance(bound, str) or not hmac.compare_digest(live, bound):
-            mismatches.append(f"{name}:sha256_mismatch")
-
-    if mismatches:
-        return {
-            "valid": False,
-            "reason": "artifact_hash_mismatch",
-            "is_test_fixture": is_fixture,
-            "hmac_verified": False,
-            "mismatches": mismatches,
-            "live_hashes": live_hashes,
-            "bound_hashes": bound_hashes,
-            "passphrase_file_fingerprint": live_fp,
-        }
-
-    hmac_verified = False
-    if require_hmac or passphrase is not None:
-        if not isinstance(passphrase, str) or not passphrase:
-            return {
-                "valid": False,
-                "reason": "passphrase_required_for_hmac_verification",
-                "is_test_fixture": is_fixture,
-                "hmac_verified": False,
-                "mismatches": ["hmac_tag"],
-                "live_hashes": live_hashes,
-                "bound_hashes": bound_hashes,
-                "passphrase_file_fingerprint": live_fp,
-            }
-        if not verify_human_review_passphrase(passphrase, store_path, expected_fingerprint=exp_fp):
-            return {
-                "valid": False,
-                "reason": "invalid_passphrase",
-                "is_test_fixture": is_fixture,
-                "hmac_verified": False,
-                "mismatches": ["passphrase"],
-                "live_hashes": live_hashes,
-                "bound_hashes": bound_hashes,
-                "passphrase_file_fingerprint": live_fp,
-            }
-        try:
-            expected_tag = compute_human_review_hmac(
-                passphrase,
-                store_path,
-                initiative_id=initiative_id,
-                version_id=version_id,
-                review_record=hr,
-            )
-        except (OSError, ValueError, PermissionError, FileNotFoundError):
-            return {
-                "valid": False,
-                "reason": "hmac_computation_failed",
-                "is_test_fixture": is_fixture,
-                "hmac_verified": False,
-                "mismatches": ["hmac_tag"],
-                "live_hashes": live_hashes,
-                "bound_hashes": bound_hashes,
-                "passphrase_file_fingerprint": live_fp,
-            }
-        if not hmac.compare_digest(expected_tag, bound_tag):
-            return {
-                "valid": False,
-                "reason": "hmac_tag_mismatch",
-                "is_test_fixture": is_fixture,
-                "hmac_verified": False,
-                "mismatches": ["hmac_tag"],
-                "live_hashes": live_hashes,
-                "bound_hashes": bound_hashes,
-                "passphrase_file_fingerprint": live_fp,
-            }
-        hmac_verified = True
-
-    return {
-        "valid": True,
-        "reason": None,
-        "is_test_fixture": is_fixture,
-        "hmac_verified": hmac_verified,
-        "mismatches": [],
-        "live_hashes": live_hashes,
-        "bound_hashes": bound_hashes,
-        "passphrase_file_fingerprint": live_fp,
-    }
-
-
-def submit_human_review(
-    products_root: str | Path,
-    initiative_id: str,
-    version_id: str,
-    *,
-    reviewer: str,
-    decision: str,
-    notes: str = "",
-    confirmation: str = "",
-    passphrase: str | None = None,
-    passphrase_store_path: str | Path | None = None,
-    expected_passphrase_fingerprint: str | None = None,
-    test_fixture: bool = False,
-    checklist_checked: Sequence[str] | None = None,
-) -> dict[str, Any]:
-    """Record an explicit human review decision and unlock ready_to_publish ONLY when approved by a real human.
-
-    Fail-closed rules:
-    1. Product must pass VideoProductBuilder.verify_path before and after update.
-    2. Reviewer must be a human actor ('user:<name>' or 'human:<name>'); agent actors are rejected.
-    3. decision='approved' requires confirmation == 'APPROVE-HUMAN-REVIEW', passed technical QA,
-       passphrase file fingerprint check, and a valid human-owned passphrase verified against the local scrypt file.
-    4. Approval binds live disk SHA-256 digests of video.mp4, subtitles.srt, and voiceover.wav,
-       plus an HMAC-SHA256 tag derived from the passphrase via scrypt and the passphrase file fingerprint.
-    5. test_fixture=True marks the record as a test fixture and NEVER unlocks real ready_to_publish.
-    """
-    if not isinstance(reviewer, str) or not reviewer.strip():
-        raise PermissionError("reviewer must be a non-empty human identity (user:<name> or human:<name>)")
-    clean_reviewer = reviewer.strip()
-    if not (clean_reviewer.startswith("user:") or clean_reviewer.startswith("human:")) or len(clean_reviewer) > 120:
-        raise PermissionError("only human reviewers (user:<name> or human:<name>) may submit human review decisions")
-    if decision not in HUMAN_REVIEW_DECISIONS:
-        raise ValueError(f"decision must be one of {HUMAN_REVIEW_DECISIONS}")
-    if not isinstance(notes, str) or len(notes) > 1000:
-        raise ValueError("notes must be a string up to 1000 characters")
-    if not isinstance(test_fixture, bool):
-        raise ValueError("test_fixture must be a boolean")
-
-    root = Path(products_root).resolve()
-    store_path: Path | None = None
-    live_fp: str | None = None
-    exp_fp: str | None = None
-    if decision == "approved":
-        if confirmation != HUMAN_REVIEW_CONFIRMATION_PHRASE:
-            raise ValueError(f"explicit confirmation '{HUMAN_REVIEW_CONFIRMATION_PHRASE}' is required to approve")
-        store_path = (
-            Path(passphrase_store_path).resolve()
-            if passphrase_store_path is not None
-            else default_human_review_passphrase_path(root)
-        )
-        if not store_path.is_file() or store_path.is_symlink():
-            raise PermissionError(
-                "local human review passphrase is not configured; owner must set it in an interactive terminal"
-            )
-        live_fp = get_passphrase_file_fingerprint(store_path)
-        exp_fp = (
-            expected_passphrase_fingerprint.strip().lower()
-            if isinstance(expected_passphrase_fingerprint, str) and expected_passphrase_fingerprint.strip()
-            else os.environ.get(HUMAN_REVIEW_FINGERPRINT_ENV, "").strip().lower() or None
-        )
-        if exp_fp is not None and (not _HEX64_RE.fullmatch(exp_fp) or not hmac.compare_digest(live_fp, exp_fp)):
-            raise PermissionError(
-                "passphrase file fingerprint mismatch; possible passphrase file replacement (fail-closed)"
-            )
-        if not verify_human_review_passphrase(passphrase, store_path, expected_fingerprint=exp_fp):
-            raise PermissionError("invalid or missing human review passphrase")
-
-    VideoProductBuilder.verify_path(root, initiative_id, version_id)
-    product_dir = root / initiative_id / version_id
-    manifest_path = product_dir / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-
-    quality_gate = dict(manifest.get("quality_gate") or {})
-    passphrase_verified = False
-    if decision == "approved":
-        if quality_gate.get("status") != "passed":
-            raise ValueError("cannot approve product whose technical quality_gate has not passed")
-        passphrase_verified = True
-
-    video_path = product_dir / "video.mp4"
-    subtitles_path = product_dir / "subtitles.srt"
-    voiceover_path = product_dir / "review_package" / "voiceover.wav"
-    if decision == "approved":
-        for req_name, req_path in (
-            ("video.mp4", video_path),
-            ("subtitles.srt", subtitles_path),
-            ("review_package/voiceover.wav", voiceover_path),
-        ):
-            if not req_path.is_file() or req_path.is_symlink():
-                raise ValueError(f"cannot bind human approval: required artifact missing ({req_name})")
-    video_sha = _sha256_file(video_path) if video_path.is_file() else (manifest.get("files") or {}).get("video.mp4")
-    subtitles_sha = _sha256_file(subtitles_path) if subtitles_path.is_file() else (manifest.get("files") or {}).get("subtitles.srt")
-    voiceover_sha = _sha256_file(voiceover_path) if voiceover_path.is_file() else (manifest.get("audio_asset") or {}).get("sha256")
-    reviewed_at = datetime.now(timezone.utc).isoformat()
-    real_approved = decision == "approved" and not test_fixture
-    fixture_approved = decision == "approved" and test_fixture
-    checked_ids = [str(item) for item in (checklist_checked or []) if isinstance(item, str)][:20]
-
-    quality_gate["ready_to_publish"] = real_approved
-    if real_approved:
-        quality_gate["publication_status"] = "ready"
-        quality_gate["publication_blocking_reason"] = None
-    elif fixture_approved:
-        quality_gate["publication_status"] = "test_fixture_only"
-        quality_gate["publication_blocking_reason"] = "test_fixture_not_real_human_review"
-    else:
-        quality_gate["publication_status"] = "not_ready"
-        quality_gate["publication_blocking_reason"] = f"human_review_{decision}"
-    manifest["quality_gate"] = quality_gate
-
-    review_pkg_path = product_dir / "review_package" / "review-package.json"
-    review_record: dict[str, Any] = {
-        "status": "approved_test_fixture" if fixture_approved else decision,
-        "approved": real_approved,
-        "real_human_approved": real_approved,
-        "test_fixture": test_fixture,
-        "fixture_approved": fixture_approved,
-        "passphrase_verified": passphrase_verified,
-        "decision": decision,
-        "reviewer": clean_reviewer,
-        "reviewed_at": reviewed_at,
-        "notes": notes.strip()[:300],
-        "checklist_checked": checked_ids,
-        "review_package_ready": review_pkg_path.is_file(),
-        "bound_video_sha256": video_sha,
-        "bound_subtitles_sha256": subtitles_sha,
-        "bound_voiceover_sha256": voiceover_sha,
-        "passphrase_file_fingerprint": live_fp,
-        "hmac_algorithm": HUMAN_REVIEW_HMAC_ALGORITHM if passphrase_verified else None,
-        "hmac_tag": None,
-    }
-    if passphrase_verified and store_path is not None and isinstance(passphrase, str):
-        review_record["hmac_tag"] = compute_human_review_hmac(
-            passphrase,
-            store_path,
-            initiative_id=initiative_id,
-            version_id=version_id,
-            review_record=review_record,
-        )
-    manifest["human_review"] = review_record
-    if real_approved:
-        manifest["status"] = "reviewed_ready"
-    else:
-        manifest["status"] = "testing"
-
-    tmp_manifest = product_dir / ".manifest.json.tmp"
-    tmp_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp_manifest.replace(manifest_path)
-
-    if review_pkg_path.is_file():
-        pkg_doc = json.loads(review_pkg_path.read_text(encoding="utf-8"))
-        pkg_doc["human_review"] = review_record
-        if isinstance(pkg_doc.get("checklist"), list) and checked_ids:
-            checked_set = set(checked_ids)
-            for item in pkg_doc["checklist"]:
-                if isinstance(item, dict) and item.get("id") in checked_set:
-                    item["status"] = "checked"
-        tmp_pkg = review_pkg_path.parent / ".review-package.json.tmp"
-        tmp_pkg.write_text(json.dumps(pkg_doc, ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp_pkg.replace(review_pkg_path)
-
-        audit_log = review_pkg_path.parent / "review-audit.jsonl"
-        with audit_log.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(review_record, ensure_ascii=False) + "\n")
-
-    VideoProductBuilder.verify_path(root, initiative_id, version_id)
-    return {
-        "initiative_id": initiative_id,
-        "version_id": version_id,
-        "human_review": review_record,
-        "quality_gate": quality_gate,
-        "ready_to_publish": real_approved,
-        "test_fixture": test_fixture,
-    }
-
-
-def approve_human_review_interactive(
-    products_root: str | Path,
-    initiative_id: str,
-    version_id: str,
-    *,
-    reviewer: str,
-    expected_passphrase_fingerprint: str | None = None,
-    passphrase_store_path: str | Path | None = None,
-) -> dict[str, Any]:
-    """Interactive TTY-only human approval workflow: shows 3 hashes + checklist, requires confirmation phrase + passphrase."""
-    if not sys.stdin.isatty():
-        raise PermissionError("interactive terminal (TTY) is required for human review approval")
-    root = Path(products_root).resolve()
-    product_dir = root / initiative_id / version_id
-    VideoProductBuilder.verify_path(root, initiative_id, version_id)
-    store_path = (
-        Path(passphrase_store_path).resolve()
-        if passphrase_store_path is not None
-        else default_human_review_passphrase_path(root)
-    )
-    live_fp = get_passphrase_file_fingerprint(store_path)
-    exp_fp = (
-        expected_passphrase_fingerprint.strip().lower()
-        if isinstance(expected_passphrase_fingerprint, str) and expected_passphrase_fingerprint.strip()
-        else os.environ.get(HUMAN_REVIEW_FINGERPRINT_ENV, "").strip().lower() or None
-    )
-    if exp_fp is not None and (not _HEX64_RE.fullmatch(exp_fp) or not hmac.compare_digest(live_fp, exp_fp)):
-        raise PermissionError("passphrase file fingerprint mismatch; aborting interactive approval (fail-closed)")
-
-    video_sha = _sha256_file(product_dir / "video.mp4")
-    srt_sha = _sha256_file(product_dir / "subtitles.srt")
-    wav_sha = _sha256_file(product_dir / "review_package" / "voiceover.wav")
-
-    print("=== Muse 人工复核批准（仅限真实人类交互终端）===")
-    print(f"产物 ID: {initiative_id}/{version_id}")
-    print(f"复核人: {reviewer}")
-    print(f"口令文件指纹 (SHA-256): {live_fp}")
-    print("三项核心工件实时 SHA-256:")
-    print(f"  1. video.mp4                 : {video_sha}")
-    print(f"  2. subtitles.srt             : {srt_sha}")
-    print(f"  3. review_package/voiceover.wav: {wav_sha}")
-    print("人工复核检查清单:")
-    for idx, item in enumerate(HUMAN_REVIEW_CHECKLIST_ITEMS, start=1):
-        print(f"  [{idx}] {item['id']} — {item['label']}")
-
-    typed_confirm = input(f"如已亲自试看并确认通过全部检查项，请键入确认短语 '{HUMAN_REVIEW_CONFIRMATION_PHRASE}': ").strip()
-    if typed_confirm != HUMAN_REVIEW_CONFIRMATION_PHRASE:
-        raise ValueError(f"confirmation phrase mismatch; expected '{HUMAN_REVIEW_CONFIRMATION_PHRASE}'")
-    notes = input("复核备注（可选，直接回车跳过）: ").strip()
-    passphrase = getpass.getpass("请输入您的人工批准口令（不回显）: ")
-    return submit_human_review(
-        root,
-        initiative_id,
-        version_id,
-        reviewer=reviewer,
-        decision="approved",
-        notes=notes,
-        confirmation=typed_confirm,
-        passphrase=passphrase,
-        passphrase_store_path=store_path,
-        expected_passphrase_fingerprint=exp_fp or live_fp,
-        test_fixture=False,
-        checklist_checked=[item["id"] for item in HUMAN_REVIEW_CHECKLIST_ITEMS],
-    )
-
-
-def verify_publish_authorization_interactive(
-    products_root: str | Path,
-    initiative_id: str,
-    version_id: str,
-    *,
-    expected_passphrase_fingerprint: str | None = None,
-    passphrase_store_path: str | Path | None = None,
-) -> dict[str, Any]:
-    """Interactive TTY-only publish authorization re-verification: re-prompts passphrase and verifies HMAC + fingerprint."""
-    if not sys.stdin.isatty():
-        raise PermissionError("interactive terminal (TTY) is required for publish authorization re-verification")
-    root = Path(products_root).resolve()
-    store_path = (
-        Path(passphrase_store_path).resolve()
-        if passphrase_store_path is not None
-        else default_human_review_passphrase_path(root)
-    )
-    live_fp = get_passphrase_file_fingerprint(store_path)
-    print("=== Muse 发布授权口令与 HMAC 复验（仅限真实人类交互终端）===")
-    print(f"产物 ID: {initiative_id}/{version_id}")
-    print(f"当前口令文件指纹 (SHA-256): {live_fp}")
-    passphrase = getpass.getpass("请再次输入您的人工批准口令以复验 HMAC 标签（不回显）: ")
-    return verify_human_review_binding(
-        root,
-        initiative_id,
-        version_id,
-        allow_test_fixture=False,
-        passphrase=passphrase,
-        passphrase_store_path=store_path,
-        expected_passphrase_fingerprint=expected_passphrase_fingerprint,
-        require_hmac=True,
-    )
-
-
-def _measure_wav_duration(wav_path: Path) -> float:
-    with wave.open(str(wav_path), "rb") as handle:
-        frames = handle.getnframes()
-        rate = handle.getframerate()
-    if rate <= 0 or frames <= 0:
-        raise ValueError(f"invalid wav duration for {wav_path}")
-    return round(frames / float(rate), 6)
-
-
 def _run_ffmpeg(cmd: list[str], *, timeout: int = 300) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         cmd,
@@ -1914,183 +367,6 @@ def _result(artifact_obj: Any, *, role: str, checks: list[str], files: list[Path
         "files": [str(f) for f in files],
         "output": artifact_obj,
         "usage": {"provider": "local_deterministic", "model": "canto-tts-nano+ffmpeg", "token_source": "not_reported"},
-    }
-
-
-def _resolve_cantonese_tts_paths(
-    workspace: Path,
-    tts_packages_dir: str | Path | None = None,
-    tts_model_dir: str | Path | None = None,
-) -> tuple[Path, Path]:
-    """Resolve local Cantonese TTS runtime paths with explicit -> env -> workspace -> repo-root fallback."""
-    ws = Path(workspace).resolve()
-    repo_root = Path(__file__).resolve().parents[2]
-
-    if tts_packages_dir is not None:
-        pkg_dir = Path(tts_packages_dir).resolve()
-    else:
-        env_pkg = os.environ.get("MUSE_CANTO_TTS_PACKAGES_DIR", "").strip()
-        if env_pkg:
-            pkg_dir = Path(env_pkg).expanduser().resolve()
-        elif (ws / ".muse-canto-tts-py314").is_dir():
-            pkg_dir = ws / ".muse-canto-tts-py314"
-        elif (repo_root / ".muse-canto-tts-py314").is_dir():
-            pkg_dir = repo_root / ".muse-canto-tts-py314"
-        else:
-            pkg_dir = ws / ".muse-canto-tts-py314"
-
-    if tts_model_dir is not None:
-        mdl_dir = Path(tts_model_dir).resolve()
-    else:
-        env_mdl = os.environ.get("MUSE_CANTO_TTS_MODEL_DIR", "").strip()
-        if env_mdl:
-            mdl_dir = Path(env_mdl).expanduser().resolve()
-        elif (ws / "data" / "models" / "canto-tts-nano").is_dir():
-            mdl_dir = ws / "data" / "models" / "canto-tts-nano"
-        elif (repo_root / "data" / "models" / "canto-tts-nano").is_dir():
-            mdl_dir = repo_root / "data" / "models" / "canto-tts-nano"
-        else:
-            mdl_dir = ws / "data" / "models" / "canto-tts-nano"
-
-    return pkg_dir, mdl_dir
-
-
-def _resolve_mandarin_piper_paths(
-    workspace: Path,
-    piper_executable: str | Path | None = None,
-    piper_model: str | Path | None = None,
-) -> tuple[Path | None, Path | None]:
-    """Resolve local Mandarin Piper CLI executable and Chinese .onnx voice model."""
-    ws = Path(workspace).resolve()
-    repo_root = Path(__file__).resolve().parents[2]
-    inv = discover_media_tools()
-    tools_by_id = {t.tool_id: t for t in inv.tools}
-
-    exe_path: Path | None = None
-    if piper_executable is not None:
-        cand = Path(piper_executable).expanduser().resolve()
-        if cand.is_file():
-            exe_path = cand
-    else:
-        env_exe = os.environ.get("MUSE_PIPER_EXECUTABLE", "").strip()
-        if env_exe:
-            cand = Path(env_exe).expanduser().resolve()
-            if cand.is_file():
-                exe_path = cand
-        if exe_path is None and "piper_tts" in tools_by_id:
-            cand = Path(tools_by_id["piper_tts"].executable).expanduser()
-            if cand.is_file():
-                exe_path = cand.resolve()
-
-    model_path: Path | None = None
-    model_candidates: list[Path] = []
-    if piper_model is not None:
-        model_candidates.append(Path(piper_model).expanduser())
-    env_mdl = os.environ.get("MUSE_PIPER_MODEL", "").strip()
-    if env_mdl:
-        model_candidates.append(Path(env_mdl).expanduser())
-    search_dirs: list[Path] = [
-        ws / "data" / "models" / "piper",
-        repo_root / "data" / "models" / "piper",
-    ]
-    if exe_path is not None and len(exe_path.parents) >= 3:
-        search_dirs.append(exe_path.parents[2] / "models")
-    for sdir in search_dirs:
-        if sdir.is_dir():
-            preferred = sdir / "zh_CN-huayan-medium.onnx"
-            if preferred.is_file():
-                model_candidates.append(preferred)
-            for onnx in sorted(sdir.glob("zh_CN*.onnx")):
-                if onnx not in model_candidates:
-                    model_candidates.append(onnx)
-            for onnx in sorted(sdir.glob("*.onnx")):
-                if onnx not in model_candidates:
-                    model_candidates.append(onnx)
-
-    for cand in model_candidates:
-        try:
-            resolved = cand.resolve()
-        except OSError:
-            continue
-        if resolved.is_file() and Path(f"{resolved}.json").is_file():
-            model_path = resolved
-            break
-
-    return exe_path, model_path
-
-
-def _synthesize_mandarin_segments_with_piper(
-    segment_payload: Sequence[dict[str, Any]],
-    output_wav: Path,
-    *,
-    executable: Path,
-    model_path: Path,
-) -> dict[str, Any]:
-    """Synthesize ordered Mandarin narration segments with local Piper CLI and stitch into one WAV."""
-    from muse.piper_tts import synthesize_with_cli
-
-    output_wav = Path(output_wav).resolve()
-    output_wav.parent.mkdir(parents=True, exist_ok=True)
-    pcm_chunks: list[bytes] = []
-    timed_segments: list[dict[str, Any]] = []
-    sample_rate: int | None = None
-    channels = 1
-    sample_width = 2
-    cursor = 0.0
-
-    with tempfile.TemporaryDirectory(prefix="muse_piper_segs_") as seg_tmp:
-        tmp_dir = Path(seg_tmp)
-        for idx, item in enumerate(segment_payload, start=1):
-            text = str(item.get("text") or "").strip()
-            pause_ms = max(0, int(item.get("pause_after_ms", 240)))
-            if not text:
-                continue
-            seg_wav = tmp_dir / f"seg_{idx:03d}.wav"
-            synthesize_with_cli(
-                text,
-                model_path,
-                seg_wav,
-                executable=executable,
-            )
-            with wave.open(str(seg_wav), "rb") as wf:
-                sr = wf.getframerate()
-                ch = wf.getnchannels()
-                sw = wf.getsampwidth()
-                raw = wf.readframes(wf.getnframes())
-            if sample_rate is None:
-                sample_rate, channels, sample_width = sr, ch, sw
-            elif sr != sample_rate or ch != channels or sw != sample_width:
-                raise RuntimeError(f"Piper segment {idx} format mismatch: {sr}Hz/{ch}ch/{sw}B vs {sample_rate}Hz")
-            speech_dur = len(raw) / float(sample_rate * channels * sample_width)
-            pause_frames = int(round(sample_rate * (pause_ms / 1000.0)))
-            silence = b"\x00" * (pause_frames * channels * sample_width)
-            pcm_chunks.append(raw)
-            if silence:
-                pcm_chunks.append(silence)
-            seg_dur = speech_dur + (pause_frames / float(sample_rate))
-            timed_segments.append({
-                "start_seconds": round(cursor, 3),
-                "end_seconds": round(cursor + seg_dur, 3),
-                "duration_seconds": round(seg_dur, 3),
-            })
-            cursor += seg_dur
-
-    if not pcm_chunks or sample_rate is None:
-        raise RuntimeError("Piper Mandarin synthesis produced no audio segments")
-
-    with wave.open(str(output_wav), "wb") as out_wf:
-        out_wf.setnchannels(channels)
-        out_wf.setsampwidth(sample_width)
-        out_wf.setframerate(sample_rate)
-        for chunk in pcm_chunks:
-            out_wf.writeframes(chunk)
-
-    return {
-        "engine": "piper_mandarin_cli",
-        "model": str(model_path),
-        "executable": str(executable),
-        "sample_rate": sample_rate,
-        "segments": timed_segments,
     }
 
 
@@ -2175,117 +451,58 @@ DEFAULT_COMFYUI_ROCM_SAFE_FLAGS: tuple[str, ...] = (
 )
 
 
-def resolve_comfyui_portable_launch_spec(
-    comfyui_root: str | Path | None = None,
+_ENCODER_PROBE_CACHE: dict[tuple[str, str], bool] = {}
+
+
+def select_one_click_video_encoder(
+    ffmpeg_exe: str,
+    ffprobe_exe: str | None,
     *,
-    port: int = 8188,
-    cpu_vae: bool = False,
+    preference: str = "auto",
+    workspace: Path | None = None,
 ) -> dict[str, Any]:
-    """Locate local ComfyUI portable installation and build safe Windows/ROCm launch arguments."""
-    candidates: list[Path] = []
-    if comfyui_root is not None:
-        candidates.append(Path(comfyui_root).expanduser())
-    env_root = os.environ.get("MUSE_COMFYUI_ROOT", "").strip()
-    if env_root:
-        candidates.append(Path(env_root).expanduser())
-    candidates.extend([
-        Path(r"D:\AI\ComfyUI-Rinsei\portable\ComfyUI_windows_portable"),
-        Path(r"D:\ComfyUI\ComfyUI_windows_portable"),
-        Path(r"C:\ComfyUI\ComfyUI_windows_portable"),
-    ])
-    for root in candidates:
-        py_exe = root / "python_embeded" / "python.exe"
-        main_py = root / "ComfyUI" / "main.py"
-        if py_exe.is_file() and main_py.is_file():
-            args = [
-                str(py_exe),
-                "-s",
-                str(main_py),
-                "--windows-standalone-build",
-                "--listen",
-                "127.0.0.1",
-                "--port",
-                str(int(port)),
-                "--disable-async-offload",
-                "--disable-pinned-memory",
-            ]
-            if cpu_vae:
-                args.append("--cpu-vae")
-            return {
-                "found": True,
-                "root": str(root),
-                "python_executable": str(py_exe),
-                "main_py": str(main_py),
-                "command": args,
-                "endpoint": f"http://127.0.0.1:{int(port)}",
-            }
+    """Process-cached adaptive hardware/CPU encoder selection (h264_amf -> libx264 fallback)."""
+    pref = str(preference or "auto").strip().lower()
+    if pref not in {"auto", "h264_amf", "libx264"}:
+        pref = "auto"
+
+    if pref in {"auto", "h264_amf"} and ffprobe_exe:
+        cache_key = (str(ffmpeg_exe), str(ffprobe_exe))
+        amf_ready = _ENCODER_PROBE_CACHE.get(cache_key)
+        if amf_ready is None:
+            try:
+                from muse.video_capabilities import probe_ffmpeg_encoder
+
+                obs = probe_ffmpeg_encoder(ffmpeg_exe, ffprobe_exe, "h264_amf", timeout_seconds=15)
+                amf_ready = bool(obs.get("ready"))
+            except Exception:
+                amf_ready = False
+            _ENCODER_PROBE_CACHE[cache_key] = amf_ready
+
+        if amf_ready:
+            gpu_busy = False
+            if workspace is not None:
+                try:
+                    from muse.gpu_resources import GpuResourceCoordinator
+
+                    coord = GpuResourceCoordinator(Path(workspace) / "data" / "gpu-resources.sqlite3")
+                    snap = coord.status()
+                    gpu_busy = bool(snap.get("active_leases"))
+                except Exception:
+                    gpu_busy = False
+            if not gpu_busy:
+                return {
+                    "encoder": "h264_amf",
+                    "vcodec_args": ["-c:v", "h264_amf"],
+                    "pix_fmt": "nv12",
+                    "hardware_accelerated": True,
+                }
+
     return {
-        "found": False,
-        "searched": [str(c) for c in candidates],
-        "endpoint": f"http://127.0.0.1:{int(port)}",
-    }
-
-
-def start_local_comfyui(
-    comfyui_root: str | Path | None = None,
-    *,
-    port: int = 8188,
-    wait_seconds: float = 90.0,
-    cpu_vae: bool = False,
-) -> dict[str, Any]:
-    """Start local ComfyUI portable in detached mode with ROCm-safe flags if not already online."""
-    import time
-
-    endpoint = f"http://127.0.0.1:{int(port)}"
-    probe = probe_comfyui_shot_source(endpoint, timeout_seconds=2.0)
-    if probe.get("online"):
-        return {"ok": True, "already_running": True, "endpoint": endpoint, "probe": probe}
-
-    spec = resolve_comfyui_portable_launch_spec(comfyui_root, port=port, cpu_vae=cpu_vae)
-    if not spec.get("found"):
-        return {"ok": False, "error": "comfyui_portable_not_found", **spec}
-
-    log_dir = Path(tempfile.gettempdir())
-    out_log = log_dir / f"muse_comfyui_{int(port)}_stdout.log"
-    err_log = log_dir / f"muse_comfyui_{int(port)}_stderr.log"
-    creationflags = 0
-    if sys.platform == "win32":
-        creationflags = (
-            getattr(subprocess, "DETACHED_PROCESS", 0)
-            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        )
-    with out_log.open("wb") as out_fh, err_log.open("wb") as err_fh:
-        proc = subprocess.Popen(
-            spec["command"],
-            cwd=spec["root"],
-            stdout=out_fh,
-            stderr=err_fh,
-            stdin=subprocess.DEVNULL,
-            creationflags=creationflags,
-        )
-
-    deadline = time.monotonic() + max(5.0, float(wait_seconds))
-    while time.monotonic() < deadline:
-        time.sleep(2.0)
-        probe = probe_comfyui_shot_source(endpoint, timeout_seconds=2.0)
-        if probe.get("online"):
-            return {
-                "ok": True,
-                "already_running": False,
-                "pid": proc.pid,
-                "endpoint": endpoint,
-                "stdout_log": str(out_log),
-                "stderr_log": str(err_log),
-                "probe": probe,
-            }
-    return {
-        "ok": False,
-        "error": "comfyui_startup_timeout",
-        "pid": proc.pid,
-        "endpoint": endpoint,
-        "stdout_log": str(out_log),
-        "stderr_log": str(err_log),
+        "encoder": "libx264",
+        "vcodec_args": ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"],
+        "pix_fmt": "yuv420p",
+        "hardware_accelerated": False,
     }
 
 
@@ -2302,15 +519,56 @@ def build_one_click_video_handlers(
     wan21_video_renderer: Callable[..., Path | str | dict[str, Any]] | None = None,
     wan21_duration_seconds: float = 1.5,
     wan21_steps: int = 10,
+    bgm_path: str | Path | None = None,
+    transition_seconds: float = 0.35,
+    camera_easing: str = "auto",
+    color_grade: str | None = "obsidian_gold",
+    burn_ass_subtitles: bool = False,
+    max_scene_workers: int | None = None,
+    enable_cache: bool = True,
+    cache_dir: str | Path | None = None,
+    video_encoder: str = "auto",
+    progress_callback: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Callable[[dict[str, Any]], dict[str, Any]]]:
     """Build MuseCommander step handlers for the One-Click Video pipeline."""
+    from muse.video_scene_cache import ContentHashVideoCache
+
     if shot_source not in SHOT_SOURCES:
         raise ValueError(f"unsupported shot_source: {shot_source!r} (expected one of {SHOT_SOURCES})")
     ws = Path(workspace).resolve()
     data_dir = ws / "data"
     out_products = Path(products_dir).resolve() if products_dir is not None else (data_dir / "products")
+    resolved_cache_dir = Path(cache_dir).resolve() if cache_dir is not None else (data_dir / "video_cache")
+    video_cache = ContentHashVideoCache(resolved_cache_dir, enabled=bool(enable_cache))
     pkg_dir, mdl_dir = _resolve_cantonese_tts_paths(ws, tts_packages_dir, tts_model_dir)
     synth_fn = narration_synthesizer or synthesize_cantonese_segment_payload_with_runtime
+    pipeline_started_at = time.monotonic()
+    progress_lock = threading.Lock()
+
+    def _emit_progress(
+        stage: str,
+        percent: int | float,
+        message: str,
+        *,
+        cache_hit: bool = False,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        if progress_callback is None:
+            return
+        event: dict[str, Any] = {
+            "stage": str(stage),
+            "percent": int(max(0, min(100, round(float(percent))))),
+            "message": str(message),
+            "elapsed_seconds": round(max(0.0, time.monotonic() - pipeline_started_at), 3),
+            "cache_hit": bool(cache_hit),
+        }
+        if extra:
+            event.update(extra)
+        with progress_lock:
+            try:
+                progress_callback(event)
+            except Exception:
+                pass
 
     def run_dir(ctx: dict[str, Any]) -> Path:
         return data_dir / "one_click_video" / str(ctx["payload"]["plan_id"])
@@ -2339,9 +597,33 @@ def build_one_click_video_handlers(
             profile["height"] = int(template_spec["height"])
             profile["fps"] = int(template_spec["fps"])
             profile["aspect_ratio"] = str(template_spec["aspect_ratio"])
-        scenes = payload.get("scenes") or build_default_scenes(
-            topic, platform=platform, language=language, template_id=template_id
-        )
+        explicit_scenes = payload.get("scenes")
+        if explicit_scenes:
+            scenes = explicit_scenes
+            director_provenance: dict[str, Any] = {
+                "source": "user_supplied_scenes",
+                "reason": "explicit_scenes_provided",
+                "scene_count": len(scenes),
+            }
+        elif bool(payload.get("use_llm_director", True)):
+            from muse.video_script_director import plan_dynamic_scenes
+
+            scenes, director_provenance = plan_dynamic_scenes(
+                topic,
+                platform=platform,
+                language=language,
+                template_id=template_id,
+                fallback_builder=build_default_scenes,
+            )
+        else:
+            scenes = build_default_scenes(
+                topic, platform=platform, language=language, template_id=template_id
+            )
+            director_provenance = {
+                "source": "deterministic_template_fallback",
+                "reason": "llm_director_disabled",
+                "scene_count": len(scenes),
+            }
 
         storyboard_raw = {
             "schema_version": 1,
@@ -2370,9 +652,16 @@ def build_one_click_video_handlers(
             "profile": profile,
             "language": language,
             "scenes": scenes,
+            "director_provenance": director_provenance,
             "storyboard": validated,
         }
         path = _write_state(run_dir(ctx), "plan_script", state)
+        _emit_progress(
+            "plan_script",
+            10,
+            f"脚本与分镜规划完成（共 {len(scenes)} 幕）",
+            cache_hit=False,
+        )
         return _result(state, role="researcher", checks=["storyboard_validated", "script_segmented"], files=[path])
 
     def synthesize_narration(ctx: dict[str, Any]) -> dict[str, Any]:
@@ -2400,20 +689,70 @@ def build_one_click_video_handlers(
                 narration_wav,
                 executable=piper_exe,
                 model_path=piper_model,
+                cache=video_cache,
+                max_workers=max_scene_workers,
             )
         else:
-            if narration_synthesizer is None:
-                preflight = preflight_cantonese_tts_runtime(pkg_dir, mdl_dir)
-                if preflight.get("status") != "ready":
-                    raise RuntimeError(f"local Cantonese TTS runtime is not ready: {preflight}")
+            from muse.video_scene_cache import build_narration_cache_key, file_stat_fingerprint
 
-            synth_result = synth_fn(
-                segment_payload,
-                narration_wav,
-                model_dir=mdl_dir,
-                packages_dir=pkg_dir,
-                quality="duration_filter",
-            )
+            canto_cache_hit = False
+            canto_cache_key = ""
+            if narration_synthesizer is None:
+                canto_cache_key = build_narration_cache_key(
+                    engine="canto-tts-onnx-segmented",
+                    model_fingerprint=f"{MODEL_REPO}:{MODEL_REVISION}:{file_stat_fingerprint(mdl_dir)}",
+                    language=lang_key,
+                    segment_payload=segment_payload,
+                    quality="duration_filter",
+                )
+                cached_meta = video_cache.get(
+                    "tts_segments",
+                    canto_cache_key,
+                    narration_wav,
+                    primary_ext=".wav",
+                )
+                if cached_meta is not None and narration_wav.is_file() and narration_wav.stat().st_size >= 44:
+                    canto_cache_hit = True
+                    synth_result = {
+                        "engine": str(cached_meta.get("engine", "canto-tts-onnx-segmented")),
+                        "model_repo": str(cached_meta.get("model_repo", MODEL_REPO)),
+                        "model_revision": str(cached_meta.get("model_revision", MODEL_REVISION)),
+                        "license": str(cached_meta.get("license", MODEL_LICENSE)),
+                        "segments": cached_meta.get("segments"),
+                        "cache_stats": {"enabled": video_cache.enabled, "hits": 1, "misses": 0},
+                    }
+            if not canto_cache_hit:
+                if narration_synthesizer is None:
+                    preflight = preflight_cantonese_tts_runtime(pkg_dir, mdl_dir)
+                    if preflight.get("status") != "ready":
+                        raise RuntimeError(f"local Cantonese TTS runtime is not ready: {preflight}")
+
+                synth_result = synth_fn(
+                    segment_payload,
+                    narration_wav,
+                    model_dir=mdl_dir,
+                    packages_dir=pkg_dir,
+                    quality="duration_filter",
+                )
+                if narration_synthesizer is None and canto_cache_key and narration_wav.is_file() and narration_wav.stat().st_size >= 44:
+                    video_cache.put(
+                        "tts_segments",
+                        canto_cache_key,
+                        narration_wav,
+                        primary_ext=".wav",
+                        metadata={
+                            "engine": str((synth_result or {}).get("engine", "canto-tts-onnx-segmented")),
+                            "model_repo": str((synth_result or {}).get("model_repo", MODEL_REPO)),
+                            "model_revision": str((synth_result or {}).get("model_revision", MODEL_REVISION)),
+                            "license": str((synth_result or {}).get("license", MODEL_LICENSE)),
+                            "segments": (synth_result or {}).get("segments"),
+                        },
+                    )
+                if isinstance(synth_result, dict) and "cache_stats" not in synth_result:
+                    synth_result = {
+                        **synth_result,
+                        "cache_stats": {"enabled": video_cache.enabled, "hits": 0, "misses": 1},
+                    }
         if not narration_wav.is_file() or narration_wav.stat().st_size < 44:
             raise RuntimeError("narration WAV was not generated")
 
@@ -2472,13 +811,42 @@ def build_one_click_video_handlers(
         srt_path = run_dir(ctx) / "subtitles.srt"
         srt_path.write_text(srt_text, encoding="utf-8")
 
+        ass_path = run_dir(ctx) / "subtitles.ass"
+        ass_available = False
+        ass_fallback_reason: str | None = None
+        energy_pacing: dict[str, Any] = {"status": "skipped", "windows": []}
+        try:
+            from muse.video_hyperfusion_engine import (
+                build_cinematic_ass_subtitles,
+                compute_energy_keep_windows,
+            )
+
+            profile_cfg = plan_state.get("profile") or {}
+            ass_text = build_cinematic_ass_subtitles(
+                timed_segments,
+                width=int(profile_cfg.get("width", 1080)),
+                height=int(profile_cfg.get("height", 1920)),
+                karaoke=True,
+            )
+            ass_path.write_text(ass_text, encoding="utf-8")
+            ass_available = True
+            try:
+                energy_pacing = compute_energy_keep_windows(narration_wav)
+            except Exception as exc:
+                energy_pacing = {"status": "fallback", "reason": f"{type(exc).__name__}: {exc}", "windows": []}
+        except Exception as exc:
+            ass_fallback_reason = f"{type(exc).__name__}: {exc}"
+
         audio_sha = _sha256_file(narration_wav)
         state = {
             "narration_wav": str(narration_wav),
             "subtitles_srt": str(srt_path),
+            "subtitles_ass": str(ass_path) if ass_available else None,
+            "ass_fallback_reason": ass_fallback_reason,
             "total_duration_seconds": round(total_duration, 3),
             "total_frames": int(rust_timing.get("total_frames", 0)),
             "segments": timed_segments,
+            "energy_pacing_analysis": energy_pacing,
             "rust_skill_provenance": {
                 "storyboard_timing": {
                     "backend": rust_timing["backend"],
@@ -2497,10 +865,28 @@ def build_one_click_video_handlers(
                 "language": plan_state["language"],
                 "non_commercial": False,
                 "audio_sha256": audio_sha,
+                "tts_worker_count": synth_result.get("tts_worker_count", 1),
+                "cache_stats": synth_result.get("cache_stats") or {"enabled": video_cache.enabled, "hits": 0, "misses": 0},
             },
         }
         path = _write_state(run_dir(ctx), "synthesize_narration", state)
-        return _result(state, role="media", checks=["local_tts_synthesized", "wav_verified", "srt_time_aligned"], files=[path, narration_wav, srt_path])
+        tts_cache_hit = bool((state.get("synthesis", {}).get("cache_stats") or {}).get("hits", 0) > 0)
+        _emit_progress(
+            "synthesize_tts",
+            25,
+            "本地配音与时间轴字幕生成完成" + ("（命中缓存）" if tts_cache_hit else ""),
+            cache_hit=tts_cache_hit,
+        )
+        narration_files = [path, narration_wav, srt_path] + ([ass_path] if ass_available else [])
+        narration_checks = ["local_tts_synthesized", "wav_verified", "srt_time_aligned"] + (
+            ["ass_karaoke_typeset"] if ass_available else ["ass_karaoke_fallback"]
+        )
+        return _result(
+            state,
+            role="media",
+            checks=narration_checks,
+            files=narration_files,
+        )
 
     def compose_video(ctx: dict[str, Any]) -> dict[str, Any]:
         plan_state = _read_state(run_dir(ctx), "plan_script")
@@ -2518,216 +904,744 @@ def build_one_click_video_handlers(
         narration_wav = Path(narration_state["narration_wav"])
         total_duration = float(narration_state["total_duration_seconds"])
 
+        from concurrent.futures import Future, ThreadPoolExecutor
+        import time as _time
+        from muse.video_compose_quality import (
+            allocate_ffmpeg_threads,
+            build_ambient_bgm_lavfi,
+            build_hybrid_ducking_audio_filter,
+            build_still_motion_vf,
+            build_wan_enhance_vf,
+            build_xfade_filter_complex,
+            compute_bounded_scene_workers,
+            compute_cpu_thread_budget,
+            compute_scene_render_durations,
+            pick_camera_easing,
+            pick_camera_move,
+            resolve_bgm_source,
+        )
+        from muse.video_scene_cache import (
+            build_audio_mix_cache_key,
+            build_scene_clip_cache_key,
+            file_stat_fingerprint,
+        )
+
         render_dir = run_dir(ctx) / "render"
         render_dir.mkdir(parents=True, exist_ok=True)
         scene_clips: list[Path] = []
         scene_sources: list[dict[str, Any]] = []
+        camera_moves: list[str] = []
+        camera_easings: list[str] = []
+        encode_jobs: list[dict[str, Any]] = []
         negative_prompt = str(plan_state["storyboard"].get("negative_prompt", "blurry, corrupted frames"))
+        cpu_thread_budget = compute_cpu_thread_budget()
+        substage_seconds: dict[str, float] = {}
+        scene_cache_hits = 0
+        scene_cache_misses = 0
+        total_scenes = max(1, len(scenes))
+        rendered_scenes_count = 0
+        scene_progress_lock = threading.Lock()
+
+        def _emit_scene_rendered(scene_idx: int, scene_id: str, hit: bool) -> None:
+            nonlocal rendered_scenes_count
+            with scene_progress_lock:
+                rendered_scenes_count += 1
+                completed = rendered_scenes_count
+            pct = 25 + int(round((completed / total_scenes) * 30))
+            _emit_progress(
+                "render_scenes",
+                min(55, pct),
+                f"镜头 {completed}/{total_scenes} 渲染完成" + ("（命中缓存）" if hit else ""),
+                cache_hit=hit,
+                extra={"scene_index": scene_idx, "scene_id": scene_id, "total_scenes": total_scenes},
+            )
 
         aspect_ratio = str(profile.get("aspect_ratio") or ("16:9" if width >= height else "9:16"))
         if aspect_ratio not in {"16:9", "9:16", "1:1"}:
             aspect_ratio = "16:9" if width >= height else "9:16"
 
-        for idx, (sc, seg) in enumerate(zip(scenes, segments), start=1):
-            plate_png = render_dir / f"plate_{idx:02d}.png"
-            raw_wan_mp4 = render_dir / f"wan21_raw_{idx:02d}.mp4"
-            scene_req = str(sc.get("shot_source") or shot_source).strip().lower()
-            if scene_req not in SHOT_SOURCES:
-                scene_req = shot_source
-            used_source = "pil"
-            fallback_reason: str | None = None
-            wan_meta: dict[str, Any] = {}
-            dur = max(1.0, float(seg["duration_seconds"]))
-            frames = max(fps, int(math.ceil(dur * fps)))
-            clip_mp4 = render_dir / f"scene_{idx:02d}.mp4"
+        seg_base_durations = [float(seg["duration_seconds"]) for seg in segments]
+        if seg_base_durations:
+            # +0.08s frame-rounding safety margin on final scene (MoneyPrinterTurbo technique)
+            seg_base_durations[-1] = round(seg_base_durations[-1] + 0.08, 3)
 
-            if scene_req == "wan21":
-                try:
-                    wan_dur = max(1.0, min(5.0, float(sc.get("wan21_duration_seconds") or wan21_duration_seconds)))
-                    wan_st = max(8, min(30, int(sc.get("wan21_steps") or wan21_steps)))
-                    wan_seed = abs(hash(f"{plan_state['topic']}:{sc['id']}:{idx}")) % (2**31 - 1)
-                    if wan21_video_renderer is not None:
-                        res = wan21_video_renderer(
-                            output_mp4=raw_wan_mp4,
-                            prompt=str(sc.get("visual_prompt") or sc["title"]),
-                            negative_prompt=negative_prompt,
-                            aspect_ratio=aspect_ratio,
-                            duration_seconds=wan_dur,
-                            steps=wan_st,
-                            seed=wan_seed,
-                            endpoint=comfyui_endpoint,
-                        )
-                        if isinstance(res, dict):
-                            wan_meta = dict(res)
-                            produced_mp4 = Path(str(res.get("output_path") or raw_wan_mp4))
-                        else:
-                            produced_mp4 = Path(res)
-                    else:
-                        from muse.wan_video import generate_wan21_t2v
-
-                        gen = generate_wan21_t2v(
-                            str(sc.get("visual_prompt") or sc["title"]),
-                            raw_wan_mp4,
-                            negative_prompt=negative_prompt,
-                            aspect_ratio=aspect_ratio,
-                            duration_seconds=wan_dur,
-                            steps=wan_st,
-                            seed=wan_seed,
-                            timeout_seconds=480,
-                            max_attempts=1,
-                            endpoint=comfyui_endpoint,
-                            clip_device="default",
-                            resource_db=data_dir / "gpu-resources.sqlite3",
-                            workspace=ws,
-                            auto_unload_lmstudio=True,
-                        )
-                        wan_meta = dict(gen)
-                        produced_mp4 = raw_wan_mp4
-                    if not produced_mp4.is_file() or produced_mp4.stat().st_size == 0:
-                        raise RuntimeError("wan21_video_renderer did not produce a valid MP4 file")
-                    raw_wan_mp4 = produced_mp4
-                    used_source = "wan21"
-                except Exception as exc:
-                    used_source = "pil_fallback"
-                    fallback_reason = f"{type(exc).__name__}: {exc}"
-            elif scene_req in {"comfyui", "auto"}:
-                try:
-                    _render_scene_via_comfyui(
-                        plate_png,
-                        prompt=str(sc.get("visual_prompt") or sc["title"]),
-                        negative_prompt=negative_prompt,
-                        width=width,
-                        height=height,
-                        endpoint=comfyui_endpoint,
-                        comfyui_shot_renderer=comfyui_shot_renderer,
-                    )
-                    used_source = "comfyui"
-                except Exception as exc:
-                    used_source = "pil_fallback"
-                    fallback_reason = f"{type(exc).__name__}: {exc}"
-
-            if used_source == "wan21":
-                vf = (
-                    f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos,"
-                    f"crop={width}:{height},fps={fps},format=yuv420p"
-                )
-                cmd = [
-                    ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                    "-stream_loop", "-1", "-i", str(raw_wan_mp4),
-                    "-t", f"{dur:.3f}",
-                    "-vf", vf,
-                    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                    "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                    str(clip_mp4),
-                ]
-            else:
-                if used_source != "comfyui":
-                    _render_scene_plate(
-                        plate_png,
-                        width=width,
-                        height=height,
-                        scene_index=idx,
-                        total_scenes=len(scenes),
-                        topic=plan_state["topic"],
-                        scene_title=sc["title"],
-                        narration=sc["narration"],
-                        accent_hex=sc.get("accent_hex", "#D4A359"),
-                    )
-                # Subtle Ken Burns zoompan prevents static-frame freeze warnings and adds clean motion
-                vf = (
-                    f"scale={width}:{height}:flags=lanczos,"
-                    f"zoompan=z='1.0+0.0005*on':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps},"
-                    f"format=yuv420p"
-                )
-                cmd = [
-                    ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                    "-i", str(plate_png),
-                    "-vf", vf,
-                    "-t", f"{dur:.3f}",
-                    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                    "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                    str(clip_mp4),
-                ]
-            src_record: dict[str, Any] = {
-                "scene_id": sc["id"],
-                "requested_source": scene_req,
-                "actual_source": used_source,
-                "fallback_reason": fallback_reason,
-            }
-            if used_source == "wan21":
-                src_record["wan21_num_frames"] = wan_meta.get("frames")
-                src_record["prompt_id"] = wan_meta.get("prompt_id")
-                src_record["raw_mp4_sha256"] = _sha256_file(raw_wan_mp4)
-            scene_sources.append(src_record)
-            proc = _run_ffmpeg(cmd, timeout=300)
-            if proc.returncode != 0 or not clip_mp4.is_file() or clip_mp4.stat().st_size == 0:
-                raise RuntimeError(f"scene {idx} render failed: {proc.stderr[-800:]}")
-            scene_clips.append(clip_mp4)
-
-        concat_txt = render_dir / "concat.txt"
-        concat_txt.write_text(
-            "\n".join(f"file '{c.resolve().as_posix()}'" for c in scene_clips) + "\n",
-            encoding="utf-8",
+        render_durations, boundary_transitions = compute_scene_render_durations(
+            seg_base_durations,
+            transition_seconds=transition_seconds,
         )
-        video_only = render_dir / "video_only.mp4"
-        concat_proc = _run_ffmpeg([
-            ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-            "-f", "concat", "-safe", "0", "-i", str(concat_txt),
-            "-c:v", "copy", "-movflags", "+faststart", str(video_only),
-        ])
-        if concat_proc.returncode != 0 or not video_only.is_file():
-            raise RuntimeError(f"scene concat failed: {concat_proc.stderr[-800:]}")
 
-        # Synthesize gentle original ambient harmonic bed with subtitle-timed ducking + sidechain clarity under speech, and EBU R128 loudness normalize
+        # Prepare concurrent audio mastering (depends ONLY on narration.wav + subtitles.srt, zero video dependency)
         mixed_audio = render_dir / "mixed_audio.m4a"
         bgm_duration = max(total_duration + 0.5, 2.0)
         srt_file = Path(narration_state.get("subtitles_srt", ""))
-        bgm_ducking_mode = "constant_bed"
-        bgm_vol_expr = "0.055"
-        try:
-            from muse.video_audio_mix import build_bgm_envelope_expression, parse_srt_speech_windows
-            speech_windows: list[tuple[float, float]] = []
-            if srt_file.is_file():
-                speech_windows = parse_srt_speech_windows(srt_file.read_text(encoding="utf-8"), bgm_duration)
-            if not speech_windows:
-                raw_wins = [
-                    (max(0.0, float(seg["start_seconds"])), min(bgm_duration, float(seg["end_seconds"])))
-                    for seg in segments
-                    if float(seg.get("end_seconds", 0.0)) > float(seg.get("start_seconds", 0.0))
-                ]
-                speech_windows = raw_wins
-            if speech_windows:
-                bgm_vol_expr = build_bgm_envelope_expression(
-                    speech_windows,
-                    bgm_duration,
-                    base_gain=0.075,
-                    duck_gain=0.028,
-                    attack_ms=80,
-                    release_ms=420,
-                    fade_out_seconds=min(0.8, bgm_duration * 0.25),
-                )
-                bgm_ducking_mode = "subtitle_envelope+amix_loudnorm"
-        except Exception:
-            bgm_vol_expr = "0.045"
-            bgm_ducking_mode = "constant_bed_fallback"
-
-        audio_filter = (
-            "[0:a]aresample=48000,highpass=f=75,afftdn=nf=-25,loudnorm=I=-16:TP=-2.0:LRA=11[vox];"
-            f"[1:a]aresample=48000,volume='{bgm_vol_expr}':eval=frame,afade=t=in:st=0:d=0.5[bgm];"
-            "[vox][bgm]amix=inputs=2:duration=first:dropout_transition=1:normalize=0,"
-            "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
+        bgm_file, bgm_source_kind = resolve_bgm_source(ws, bgm_path)
+        narration_sha = str((narration_state.get("synthesis") or {}).get("audio_sha256") or "")
+        if not narration_sha and narration_wav.is_file():
+            narration_sha = _sha256_file(narration_wav)
+        srt_sha = _sha256_file(srt_file) if srt_file.is_file() else "none"
+        audio_cache_key = build_audio_mix_cache_key(
+            narration_wav_sha256=narration_sha,
+            srt_sha256=srt_sha,
+            bgm_source_kind=bgm_source_kind,
+            bgm_fingerprint=file_stat_fingerprint(bgm_file),
+            bgm_duration=bgm_duration,
         )
-        audio_proc = _run_ffmpeg([
-            ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-            "-i", str(narration_wav),
-            "-f", "lavfi", "-i", f"aevalsrc=0.35*sin(2*PI*220*t)+0.25*sin(2*PI*277.18*t)+0.2*sin(2*PI*329.63*t):s=48000:d={bgm_duration:.2f}",
-            "-filter_complex", audio_filter,
-            "-map", "[out]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-            str(mixed_audio),
-        ])
-        if audio_proc.returncode != 0 or not mixed_audio.is_file():
-            raise RuntimeError(f"audio mix/loudnorm failed: {audio_proc.stderr[-800:]}")
 
+        def _produce_mixed_audio(audio_threads: int) -> dict[str, Any]:
+            t0 = _time.perf_counter()
+            cached_audio = video_cache.get(
+                "audio_mix",
+                audio_cache_key,
+                mixed_audio,
+                primary_ext=".m4a",
+            )
+            if cached_audio is not None and mixed_audio.is_file() and mixed_audio.stat().st_size > 0:
+                return {
+                    "audio_mix_mode": str(cached_audio.get("audio_mix_mode", "subtitle_envelope+amix_loudnorm")),
+                    "sidechain_active": bool(cached_audio.get("sidechain_active", True)),
+                    "cache_hit": True,
+                    "seconds": round(_time.perf_counter() - t0, 3),
+                }
+
+            local_ducking_mode = "constant_bed"
+            local_sidechain = False
+            local_vol_expr = "0.055"
+            try:
+                from muse.video_audio_mix import build_bgm_envelope_expression, parse_srt_speech_windows
+                speech_windows: list[tuple[float, float]] = []
+                if srt_file.is_file():
+                    speech_windows = parse_srt_speech_windows(srt_file.read_text(encoding="utf-8"), bgm_duration)
+                if not speech_windows:
+                    speech_windows = [
+                        (max(0.0, float(seg["start_seconds"])), min(bgm_duration, float(seg["end_seconds"])))
+                        for seg in segments
+                        if float(seg.get("end_seconds", 0.0)) > float(seg.get("start_seconds", 0.0))
+                    ]
+                if speech_windows:
+                    local_vol_expr = build_bgm_envelope_expression(
+                        speech_windows,
+                        bgm_duration,
+                        base_gain=0.14 if bgm_file is not None else 0.075,
+                        duck_gain=0.055 if bgm_file is not None else 0.028,
+                        attack_ms=80,
+                        release_ms=420,
+                        fade_out_seconds=min(0.8, bgm_duration * 0.25),
+                    )
+                    local_ducking_mode = "subtitle_envelope+amix_loudnorm"
+            except Exception:
+                local_vol_expr = "0.045"
+                local_ducking_mode = "constant_bed_fallback"
+
+            bgm_tone_filter = "highpass=f=80,lowpass=f=6000," if bgm_file is not None else "highpass=f=80,lowpass=f=950,"
+            bgm_input_args = (
+                ["-stream_loop", "-1", "-i", str(bgm_file)]
+                if bgm_file is not None
+                else ["-f", "lavfi", "-i", build_ambient_bgm_lavfi(bgm_duration)]
+            )
+            audio_filter = build_hybrid_ducking_audio_filter(
+                bgm_tone_filter=bgm_tone_filter,
+                bgm_vol_expr=local_vol_expr,
+                enable_sidechain=True,
+            )
+            a_threads = str(max(1, int(audio_threads)))
+            audio_proc = _run_ffmpeg([
+                ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-threads", a_threads,
+                "-i", str(narration_wav),
+                *bgm_input_args,
+                "-filter_complex", audio_filter,
+                "-map", "[out]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                str(mixed_audio),
+            ])
+            if audio_proc.returncode == 0 and mixed_audio.is_file():
+                local_sidechain = True
+            else:
+                # Tier-2 graceful fallback if custom FFmpeg build lacks sidechaincompress filter
+                fallback_filter = build_hybrid_ducking_audio_filter(
+                    bgm_tone_filter=bgm_tone_filter,
+                    bgm_vol_expr=local_vol_expr,
+                    enable_sidechain=False,
+                )
+                audio_proc = _run_ffmpeg([
+                    ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                    "-threads", a_threads,
+                    "-i", str(narration_wav),
+                    *bgm_input_args,
+                    "-filter_complex", fallback_filter,
+                    "-map", "[out]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                    str(mixed_audio),
+                ])
+                if audio_proc.returncode != 0 or not mixed_audio.is_file():
+                    # Tier-3 deterministic baseline fallback: constant low BGM bed + loudnorm
+                    local_ducking_mode = "constant_bed_loudnorm_fallback"
+                    safe_audio_filter = build_hybrid_ducking_audio_filter(
+                        bgm_tone_filter="lowpass=f=950,",
+                        bgm_vol_expr="0.045",
+                        enable_sidechain=False,
+                    )
+                    audio_proc = _run_ffmpeg([
+                        ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                        "-threads", a_threads,
+                        "-i", str(narration_wav),
+                        *bgm_input_args,
+                        "-filter_complex", safe_audio_filter,
+                        "-map", "[out]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                        str(mixed_audio),
+                    ])
+            if audio_proc.returncode != 0 or not mixed_audio.is_file():
+                raise RuntimeError(f"audio mix/loudnorm failed: {audio_proc.stderr[-800:]}")
+            video_cache.put(
+                "audio_mix",
+                audio_cache_key,
+                mixed_audio,
+                primary_ext=".m4a",
+                metadata={
+                    "audio_mix_mode": local_ducking_mode,
+                    "sidechain_active": local_sidechain,
+                },
+            )
+            return {
+                "audio_mix_mode": local_ducking_mode,
+                "sidechain_active": local_sidechain,
+                "cache_hit": False,
+                "seconds": round(_time.perf_counter() - t0, 3),
+            }
+
+        # Prepare concurrent audio overlap (launched right before xfade+ass so scene encoding uses full 50% CPU budget)
+        overlap_audio = cpu_thread_budget >= 2
+        audio_executor: ThreadPoolExecutor | None = None
+        audio_future: Future[dict[str, Any]] | None = None
+        video_thread_budget = cpu_thread_budget
+
+        try:
+            t_scenes_0 = _time.perf_counter()
+            for idx, (sc, seg) in enumerate(zip(scenes, segments), start=1):
+                plate_png = render_dir / f"plate_{idx:02d}.png"
+                raw_wan_mp4 = render_dir / f"wan21_raw_{idx:02d}.mp4"
+                scene_req = str(sc.get("shot_source") or shot_source).strip().lower()
+                if scene_req not in SHOT_SOURCES:
+                    scene_req = shot_source
+                used_source = "pil"
+                fallback_reason: str | None = None
+                wan_meta: dict[str, Any] = {}
+                dur = render_durations[idx - 1]
+                frames = max(fps, int(math.ceil(dur * fps)))
+                clip_mp4 = render_dir / f"scene_{idx:02d}.mp4"
+
+                if scene_req == "hybrid_hook":
+                    if idx == 1:
+                        # Golden 3-second Hook: try Wan2.1 -> ComfyUI -> PIL fallback
+                        try:
+                            wan_dur = max(1.0, min(5.0, float(sc.get("wan21_duration_seconds") or wan21_duration_seconds)))
+                            wan_st = max(8, min(30, int(sc.get("wan21_steps") or wan21_steps)))
+                            wan_seed = abs(hash(f"{plan_state['topic']}:{sc['id']}:{idx}")) % (2**31 - 1)
+                            if wan21_video_renderer is not None:
+                                res = wan21_video_renderer(
+                                    output_mp4=raw_wan_mp4,
+                                    prompt=str(sc.get("visual_prompt") or sc["title"]),
+                                    negative_prompt=negative_prompt,
+                                    aspect_ratio=aspect_ratio,
+                                    duration_seconds=wan_dur,
+                                    steps=wan_st,
+                                    seed=wan_seed,
+                                    endpoint=comfyui_endpoint,
+                                )
+                                if isinstance(res, dict):
+                                    wan_meta = dict(res)
+                                    produced_mp4 = Path(str(res.get("output_path") or raw_wan_mp4))
+                                else:
+                                    produced_mp4 = Path(res)
+                            else:
+                                from muse.wan_video import generate_wan21_t2v
+
+                                gen = generate_wan21_t2v(
+                                    str(sc.get("visual_prompt") or sc["title"]),
+                                    raw_wan_mp4,
+                                    negative_prompt=negative_prompt,
+                                    aspect_ratio=aspect_ratio,
+                                    duration_seconds=wan_dur,
+                                    steps=wan_st,
+                                    seed=wan_seed,
+                                    timeout_seconds=480,
+                                    max_attempts=1,
+                                    endpoint=comfyui_endpoint,
+                                    clip_device="default",
+                                    resource_db=data_dir / "gpu-resources.sqlite3",
+                                    workspace=ws,
+                                    auto_unload_lmstudio=True,
+                                )
+                                wan_meta = dict(gen)
+                                produced_mp4 = raw_wan_mp4
+                            if not produced_mp4.is_file() or produced_mp4.stat().st_size == 0:
+                                raise RuntimeError("wan21_video_renderer did not produce a valid MP4 file")
+                            raw_wan_mp4 = produced_mp4
+                            used_source = "wan21"
+                        except Exception as wan_exc:
+                            try:
+                                _render_scene_via_comfyui(
+                                    plate_png,
+                                    prompt=str(sc.get("visual_prompt") or sc["title"]),
+                                    negative_prompt=negative_prompt,
+                                    width=width,
+                                    height=height,
+                                    endpoint=comfyui_endpoint,
+                                    comfyui_shot_renderer=comfyui_shot_renderer,
+                                )
+                                used_source = "comfyui"
+                                fallback_reason = f"hybrid_hook_wan21_fallback:{type(wan_exc).__name__}"
+                            except Exception as comfy_exc:
+                                used_source = "pil_fallback"
+                                fallback_reason = (
+                                    f"hybrid_hook_fallback:wan21={type(wan_exc).__name__};"
+                                    f"comfyui={type(comfy_exc).__name__}"
+                                )
+                    else:
+                        used_source = "pil"
+                elif scene_req == "wan21":
+                    try:
+                        wan_dur = max(1.0, min(5.0, float(sc.get("wan21_duration_seconds") or wan21_duration_seconds)))
+                        wan_st = max(8, min(30, int(sc.get("wan21_steps") or wan21_steps)))
+                        wan_seed = abs(hash(f"{plan_state['topic']}:{sc['id']}:{idx}")) % (2**31 - 1)
+                        if wan21_video_renderer is not None:
+                            res = wan21_video_renderer(
+                                output_mp4=raw_wan_mp4,
+                                prompt=str(sc.get("visual_prompt") or sc["title"]),
+                                negative_prompt=negative_prompt,
+                                aspect_ratio=aspect_ratio,
+                                duration_seconds=wan_dur,
+                                steps=wan_st,
+                                seed=wan_seed,
+                                endpoint=comfyui_endpoint,
+                            )
+                            if isinstance(res, dict):
+                                wan_meta = dict(res)
+                                produced_mp4 = Path(str(res.get("output_path") or raw_wan_mp4))
+                            else:
+                                produced_mp4 = Path(res)
+                        else:
+                            from muse.wan_video import generate_wan21_t2v
+
+                            gen = generate_wan21_t2v(
+                                str(sc.get("visual_prompt") or sc["title"]),
+                                raw_wan_mp4,
+                                negative_prompt=negative_prompt,
+                                aspect_ratio=aspect_ratio,
+                                duration_seconds=wan_dur,
+                                steps=wan_st,
+                                seed=wan_seed,
+                                timeout_seconds=480,
+                                max_attempts=1,
+                                endpoint=comfyui_endpoint,
+                                clip_device="default",
+                                resource_db=data_dir / "gpu-resources.sqlite3",
+                                workspace=ws,
+                                auto_unload_lmstudio=True,
+                            )
+                            wan_meta = dict(gen)
+                            produced_mp4 = raw_wan_mp4
+                        if not produced_mp4.is_file() or produced_mp4.stat().st_size == 0:
+                            raise RuntimeError("wan21_video_renderer did not produce a valid MP4 file")
+                        raw_wan_mp4 = produced_mp4
+                        used_source = "wan21"
+                    except Exception as exc:
+                        used_source = "pil_fallback"
+                        fallback_reason = f"{type(exc).__name__}: {exc}"
+                elif scene_req in {"comfyui", "auto"}:
+                    try:
+                        _render_scene_via_comfyui(
+                            plate_png,
+                            prompt=str(sc.get("visual_prompt") or sc["title"]),
+                            negative_prompt=negative_prompt,
+                            width=width,
+                            height=height,
+                            endpoint=comfyui_endpoint,
+                            comfyui_shot_renderer=comfyui_shot_renderer,
+                        )
+                        used_source = "comfyui"
+                    except Exception as exc:
+                        used_source = "pil_fallback"
+                        fallback_reason = f"{type(exc).__name__}: {exc}"
+
+                scene_grade = sc.get("color_grade", color_grade)
+                scene_cache_hit = False
+                if used_source == "wan21":
+                    cam_move = "wan21_native"
+                    cam_easing = "native"
+                    camera_moves.append(cam_move)
+                    camera_easings.append(cam_easing)
+                    raw_wan_sha = _sha256_file(raw_wan_mp4)
+                    scene_cache_key = build_scene_clip_cache_key(
+                        source_kind="wan21",
+                        width=width,
+                        height=height,
+                        fps=fps,
+                        duration_seconds=dur,
+                        frames=frames,
+                        camera_move=cam_move,
+                        camera_easing=cam_easing,
+                        color_grade=scene_grade,
+                        compact_for_ass=bool(burn_ass_subtitles),
+                        visual_payload={"raw_wan_sha256": raw_wan_sha},
+                    )
+                    cached_scene = video_cache.get(
+                        "scene_clips",
+                        scene_cache_key,
+                        clip_mp4,
+                        primary_ext=".mp4",
+                    )
+                    if cached_scene is not None and clip_mp4.is_file() and clip_mp4.stat().st_size > 0:
+                        scene_cache_hit = True
+                        scene_cache_hits += 1
+                    else:
+                        scene_cache_misses += 1
+                        vf = build_wan_enhance_vf(width, height, fps, color_grade=scene_grade)
+                        encode_jobs.append({
+                            "idx": idx,
+                            "scene_id": sc["id"],
+                            "source_kind": "wan21",
+                            "vf": vf,
+                            "clip_mp4": clip_mp4,
+                            "plate_png": plate_png,
+                            "raw_wan_mp4": raw_wan_mp4,
+                            "dur": dur,
+                            "cache_key": scene_cache_key,
+                            "render_plate_kwargs": None,
+                        })
+                else:
+                    cam_move = pick_camera_move(idx, sc.get("camera_move"))
+                    cam_easing = pick_camera_easing(idx, len(scenes), sc.get("camera_easing") or camera_easing)
+                    camera_moves.append(cam_move)
+                    camera_easings.append(cam_easing)
+                    if used_source == "comfyui":
+                        visual_payload: dict[str, Any] = {"comfyui_plate_sha256": _sha256_file(plate_png)}
+                        render_plate_kwargs = None
+                    else:
+                        visual_payload = {
+                            "layout_ver": "editorial_v2",
+                            "topic": plan_state["topic"],
+                            "scene_index": idx,
+                            "total_scenes": len(scenes),
+                            "scene_title": sc["title"],
+                            "narration": sc["narration"],
+                            "accent_hex": sc.get("accent_hex", "#D4A359"),
+                            "compact_for_ass": bool(burn_ass_subtitles),
+                            "scene_role": sc.get("scene_role"),
+                            "highlight_keywords": list(sc.get("highlight_keywords") or []),
+                        }
+                        render_plate_kwargs = {
+                            "width": width,
+                            "height": height,
+                            "scene_index": idx,
+                            "total_scenes": len(scenes),
+                            "topic": plan_state["topic"],
+                            "scene_title": sc["title"],
+                            "narration": sc["narration"],
+                            "accent_hex": sc.get("accent_hex", "#D4A359"),
+                            "compact_for_ass": bool(burn_ass_subtitles),
+                            "scene_role": sc.get("scene_role"),
+                            "highlight_keywords": list(sc.get("highlight_keywords") or []),
+                        }
+                    scene_cache_key = build_scene_clip_cache_key(
+                        source_kind=used_source,
+                        width=width,
+                        height=height,
+                        fps=fps,
+                        duration_seconds=dur,
+                        frames=frames,
+                        camera_move=cam_move,
+                        camera_easing=cam_easing,
+                        color_grade=scene_grade,
+                        compact_for_ass=bool(burn_ass_subtitles),
+                        visual_payload=visual_payload,
+                    )
+                    cached_scene = video_cache.get(
+                        "scene_clips",
+                        scene_cache_key,
+                        clip_mp4,
+                        primary_ext=".mp4",
+                        dest_companion=plate_png if render_plate_kwargs is not None else None,
+                        companion_ext=".png" if render_plate_kwargs is not None else None,
+                    )
+                    if cached_scene is not None and clip_mp4.is_file() and clip_mp4.stat().st_size > 0:
+                        scene_cache_hit = True
+                        scene_cache_hits += 1
+                    else:
+                        scene_cache_misses += 1
+                        vf = build_still_motion_vf(
+                            width,
+                            height,
+                            fps,
+                            frames,
+                            cam_move,
+                            easing=cam_easing,
+                            color_grade=scene_grade,
+                        )
+                        encode_jobs.append({
+                            "idx": idx,
+                            "scene_id": sc["id"],
+                            "source_kind": used_source,
+                            "vf": vf,
+                            "clip_mp4": clip_mp4,
+                            "plate_png": plate_png,
+                            "raw_wan_mp4": None,
+                            "dur": dur,
+                            "cache_key": scene_cache_key,
+                            "render_plate_kwargs": render_plate_kwargs,
+                        })
+
+                src_record: dict[str, Any] = {
+                    "scene_id": sc["id"],
+                    "requested_source": scene_req,
+                    "actual_source": used_source,
+                    "fallback_reason": fallback_reason,
+                    "cache_hit": scene_cache_hit,
+                }
+                if used_source == "wan21":
+                    src_record["wan21_num_frames"] = wan_meta.get("frames")
+                    src_record["prompt_id"] = wan_meta.get("prompt_id")
+                    src_record["raw_mp4_sha256"] = _sha256_file(raw_wan_mp4)
+                scene_sources.append(src_record)
+                scene_clips.append(clip_mp4)
+                if scene_cache_hit:
+                    _emit_scene_rendered(idx, str(sc["id"]), True)
+
+            # Resource-aware bounded parallel CPU scene encoding (strict <=50% CPU core ceiling)
+            encoder_info = select_one_click_video_encoder(
+                ffmpeg_tool.executable,
+                ffprobe_tool.executable if ffprobe_tool else None,
+                preference=video_encoder,
+                workspace=ws,
+            )
+            primary_vcodec_args: list[str] = list(encoder_info["vcodec_args"])
+            primary_pix_fmt: str = str(encoder_info["pix_fmt"])
+            scene_worker_count = compute_bounded_scene_workers(len(encode_jobs), max_scene_workers) if encode_jobs else 0
+            ffmpeg_threads_per_worker = (
+                allocate_ffmpeg_threads(scene_worker_count, video_thread_budget)
+                if scene_worker_count > 0
+                else 0
+            )
+
+            def _encode_one(job: dict[str, Any]) -> None:
+                s_idx = int(job["idx"])
+                s_out: Path = job["clip_mp4"]
+                s_plate: Path = job["plate_png"]
+                s_wan: Path | None = job["raw_wan_mp4"]
+                s_dur = float(job["dur"])
+                s_vf = str(job["vf"])
+                s_plate_kwargs = job["render_plate_kwargs"]
+                s_threads = str(max(1, ffmpeg_threads_per_worker))
+
+                if s_plate_kwargs is not None:
+                    _render_scene_plate(s_plate, **s_plate_kwargs)
+
+                if s_wan is not None:
+                    s_cmd = [
+                        ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                        "-threads", s_threads,
+                        "-stream_loop", "-1", "-i", str(s_wan),
+                        "-t", f"{s_dur:.3f}",
+                        "-vf", s_vf,
+                        "-an", *primary_vcodec_args,
+                        "-r", str(fps), "-pix_fmt", primary_pix_fmt, "-movflags", "+faststart",
+                        str(s_out),
+                    ]
+                else:
+                    s_cmd = [
+                        ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                        "-threads", s_threads,
+                        "-i", str(s_plate),
+                        "-vf", s_vf,
+                        "-t", f"{s_dur:.3f}",
+                        "-an", *primary_vcodec_args,
+                        "-r", str(fps), "-pix_fmt", primary_pix_fmt, "-movflags", "+faststart",
+                        str(s_out),
+                    ]
+
+                proc = _run_ffmpeg(s_cmd, timeout=300)
+                if proc.returncode != 0 or not s_out.is_file() or s_out.stat().st_size == 0:
+                    # Deterministic baseline fallback: if advanced easing/colorgrade filter fails, re-encode cleanly
+                    safe_vf = (
+                        f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                        f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=#0B1020,"
+                        f"fps={fps},format=yuv420p"
+                    )
+                    if s_wan is not None and s_wan.is_file():
+                        fb_cmd = [
+                            ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                            "-threads", s_threads,
+                            "-stream_loop", "-1", "-i", str(s_wan),
+                            "-t", f"{s_dur:.3f}",
+                            "-vf", safe_vf,
+                            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                            "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                            str(s_out),
+                        ]
+                    else:
+                        fb_cmd = [
+                            ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                            "-threads", s_threads,
+                            "-loop", "1", "-i", str(s_plate),
+                            "-t", f"{s_dur:.3f}",
+                            "-vf", safe_vf,
+                            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                            "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                            str(s_out),
+                        ]
+                    fb_proc = _run_ffmpeg(fb_cmd, timeout=300)
+                    if fb_proc.returncode != 0 or not s_out.is_file() or s_out.stat().st_size == 0:
+                        raise RuntimeError(
+                            f"scene {s_idx} render failed (primary: {proc.stderr[-400:]}; fallback: {fb_proc.stderr[-400:]})"
+                        )
+                    scene_sources[s_idx - 1]["filter_fallback"] = True
+                    scene_sources[s_idx - 1]["filter_fallback_reason"] = (proc.stderr or "primary filter failed")[-200:]
+
+                # Populate L2 content-hash scene cache atomically after verified encode
+                video_cache.put(
+                    "scene_clips",
+                    str(job["cache_key"]),
+                    s_out,
+                    primary_ext=".mp4",
+                    src_companion=s_plate if (s_plate_kwargs is not None and s_plate.is_file()) else None,
+                    companion_ext=".png" if s_plate_kwargs is not None else None,
+                    metadata={"source_kind": job["source_kind"], "duration_seconds": s_dur},
+                )
+                _emit_scene_rendered(s_idx, str(job.get("scene_id") or f"scene_{s_idx:02d}"), False)
+
+            if len(encode_jobs) == 1 or scene_worker_count <= 1:
+                for job in encode_jobs:
+                    _encode_one(job)
+            elif encode_jobs:
+                with ThreadPoolExecutor(max_workers=scene_worker_count) as pool:
+                    list(pool.map(_encode_one, encode_jobs))
+            substage_seconds["scenes_render"] = round(_time.perf_counter() - t_scenes_0, 3)
+
+            # Single-pass fused xfade + optional ASS karaoke burn-in (eliminates redundant full-video re-encode)
+            t_xfade_0 = _time.perf_counter()
+            video_only = render_dir / "video_only.mp4"
+            ass_burned = False
+            ass_burn_fallback_reason: str | None = None
+            fused_xfade_ass = False
+            ass_raw_path = narration_state.get("subtitles_ass")
+            ass_file = Path(ass_raw_path) if ass_raw_path else None
+            want_ass_burn = bool(
+                (burn_ass_subtitles or any(s.get("actual_source") in {"comfyui", "wan21"} for s in scene_sources))
+                and ass_file is not None
+                and ass_file.is_file()
+            )
+            ass_expr: str | None = None
+            if want_ass_burn and ass_file is not None:
+                ass_escaped = (
+                    ass_file.resolve().as_posix()
+                    .replace("\\", r"\\")
+                    .replace(":", r"\:")
+                    .replace("'", r"\'")
+                )
+                ass_expr = f"ass='{ass_escaped}'"
+
+            # Overlap audio mastering with fused xfade+ass while honoring strict <=50% CPU thread ceiling
+            if overlap_audio:
+                audio_executor = ThreadPoolExecutor(max_workers=1)
+                audio_future = audio_executor.submit(_produce_mixed_audio, 1)
+
+            xfade_threads = str(max(1, cpu_thread_budget - 1) if overlap_audio else cpu_thread_budget)
+            transition_mode = "xfade" if len(scene_clips) > 1 else "single_fade"
+            xfade_fc, xfade_out, _expected_dur = build_xfade_filter_complex(
+                render_durations,
+                boundary_transitions,
+                fps=fps,
+                ass_filter_expr=ass_expr,
+            )
+            xfade_cmd: list[str] = [
+                ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-threads", xfade_threads,
+            ]
+            for clip_path in scene_clips:
+                xfade_cmd.extend(["-i", str(clip_path)])
+            xfade_cmd.extend([
+                "-filter_complex", xfade_fc,
+                "-map", xfade_out,
+                "-an", *primary_vcodec_args,
+                "-r", str(fps), "-pix_fmt", primary_pix_fmt, "-movflags", "+faststart",
+                str(video_only),
+            ])
+            concat_proc = _run_ffmpeg(xfade_cmd, timeout=300)
+            if concat_proc.returncode == 0 and video_only.is_file() and video_only.stat().st_size > 0:
+                if ass_expr is not None:
+                    ass_burned = True
+                    fused_xfade_ass = True
+                    transition_mode = f"{transition_mode}+ass"
+            else:
+                # Graceful fallback 1: retry xfade without fused ASS, then attempt separate ASS burn-in
+                if ass_expr is not None:
+                    ass_burn_fallback_reason = (concat_proc.stderr or "fused xfade+ass failed")[-200:]
+                    xfade_fc_plain, xfade_out_plain, _ = build_xfade_filter_complex(
+                        render_durations,
+                        boundary_transitions,
+                        fps=fps,
+                    )
+                    plain_cmd: list[str] = [
+                        ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                        "-threads", xfade_threads,
+                    ]
+                    for clip_path in scene_clips:
+                        plain_cmd.extend(["-i", str(clip_path)])
+                    plain_cmd.extend([
+                        "-filter_complex", xfade_fc_plain,
+                        "-map", xfade_out_plain,
+                        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                        "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                        str(video_only),
+                    ])
+                    concat_proc = _run_ffmpeg(plain_cmd, timeout=300)
+
+                if concat_proc.returncode != 0 or not video_only.is_file() or video_only.stat().st_size == 0:
+                    transition_mode = "concat_fallback"
+                    concat_txt = render_dir / "concat.txt"
+                    concat_txt.write_text(
+                        "\n".join(f"file '{c.resolve().as_posix()}'" for c in scene_clips) + "\n",
+                        encoding="utf-8",
+                    )
+                    concat_proc = _run_ffmpeg([
+                        ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                        "-f", "concat", "-safe", "0", "-i", str(concat_txt),
+                        "-c:v", "copy", "-movflags", "+faststart", str(video_only),
+                    ])
+                    if concat_proc.returncode != 0 or not video_only.is_file():
+                        raise RuntimeError(f"scene concat failed: {concat_proc.stderr[-800:]}")
+
+                if ass_expr is not None and not ass_burned:
+                    subbed_video = render_dir / "video_subbed.mp4"
+                    ass_proc = _run_ffmpeg([
+                        ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                        "-threads", xfade_threads,
+                        "-i", str(video_only),
+                        "-vf", ass_expr,
+                        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                        "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                        str(subbed_video),
+                    ])
+                    if ass_proc.returncode == 0 and subbed_video.is_file() and subbed_video.stat().st_size > 0:
+                        video_only = subbed_video
+                        ass_burned = True
+                        ass_burn_fallback_reason = None
+                    else:
+                        ass_burn_fallback_reason = (ass_proc.stderr or "ass burn-in failed")[-200:]
+            substage_seconds["xfade_and_ass"] = round(_time.perf_counter() - t_xfade_0, 3)
+
+            # Join concurrent audio mastering (or run now if single-core budget)
+            if audio_future is not None:
+                audio_meta = audio_future.result()
+            else:
+                audio_meta = _produce_mixed_audio(cpu_thread_budget)
+            bgm_ducking_mode = str(audio_meta["audio_mix_mode"])
+            sidechain_active = bool(audio_meta["sidechain_active"])
+            audio_cache_hit = bool(audio_meta["cache_hit"])
+            substage_seconds["audio_mix_wall"] = float(audio_meta["seconds"])
+        finally:
+            if audio_executor is not None:
+                audio_executor.shutdown(wait=True)
+
+        t_mux_0 = _time.perf_counter()
         final_mp4 = run_dir(ctx) / "final.mp4"
         mux_proc = _run_ffmpeg([
             ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
@@ -2740,6 +1654,7 @@ def build_one_click_video_handlers(
         ])
         if mux_proc.returncode != 0 or not final_mp4.is_file() or final_mp4.stat().st_size == 0:
             raise RuntimeError(f"final MP4 mux failed: {mux_proc.stderr[-800:]}")
+        substage_seconds["mux"] = round(_time.perf_counter() - t_mux_0, 3)
 
         from muse.video_production_templates import (
             classify_shot_provenance,
@@ -2781,6 +1696,28 @@ def build_one_click_video_handlers(
             "final_mp4_bytes": final_mp4.stat().st_size,
             "final_mp4_sha256": _sha256_file(final_mp4),
             "scene_count": len(scene_clips),
+            "scene_clips": [str(c) for c in scene_clips],
+            "boundary_transitions": boundary_transitions,
+            "scene_worker_count": scene_worker_count,
+            "encoder": encoder_info["encoder"],
+            "hardware_accelerated": encoder_info["hardware_accelerated"],
+            "cpu_thread_budget": cpu_thread_budget,
+            "ffmpeg_threads_per_worker": ffmpeg_threads_per_worker,
+            "fused_xfade_ass": fused_xfade_ass,
+            "audio_overlap_parallel": overlap_audio,
+            "cache_stats": {
+                "enabled": video_cache.enabled,
+                "tts_hit": bool((narration_state.get("synthesis", {}).get("cache_stats") or {}).get("hits", 0) > 0),
+                "scene_hits": scene_cache_hits,
+                "scene_misses": scene_cache_misses,
+                "audio_mix_hit": audio_cache_hit,
+            },
+            "substage_seconds": substage_seconds,
+            "camera_easing": camera_easing,
+            "camera_easings": camera_easings,
+            "color_grade": color_grade,
+            "ass_subtitles_burned": ass_burned,
+            "ass_burn_fallback_reason": ass_burn_fallback_reason,
             "width": width,
             "height": height,
             "fps": fps,
@@ -2789,8 +1726,18 @@ def build_one_click_video_handlers(
             "provenance_summary": provenance_summary,
             "shot_consistency": shot_consistency,
             "audio_mix_mode": bgm_ducking_mode,
+            "sidechain_ducking_active": sidechain_active,
+            "bgm_source": bgm_source_kind,
+            "transition_mode": transition_mode,
+            "camera_moves": camera_moves,
         }
         path = _write_state(run_dir(ctx), "compose_video", state)
+        _emit_progress(
+            "compose_and_mix",
+            80,
+            "画面转场合成与混音均衡完成" + ("（混音命中缓存）" if audio_cache_hit else ""),
+            cache_hit=bool(audio_cache_hit),
+        )
         return _result(state, role="media", checks=["scenes_rendered", "audio_mixed_loudnorm", "mp4_muxed"], files=[path, final_mp4])
 
     def quality_gate(ctx: dict[str, Any]) -> dict[str, Any]:
@@ -2828,9 +1775,16 @@ def build_one_click_video_handlers(
         if not qa_passed:
             raise RuntimeError(f"video QA gate failed: {json.dumps(qa_report.get('checks'), ensure_ascii=False)}")
 
+        qa_meta = qa_report.get("metadata") or {}
+        measured_duration = qa_meta.get("duration_seconds")
         state = {
             "qa_report_path": str(qa_path),
             "passed": True,
+            "duration_seconds": measured_duration,
+            "width": qa_meta.get("width", int(profile["width"])),
+            "height": qa_meta.get("height", int(profile["height"])),
+            "fps": qa_meta.get("fps", int(profile["fps"])),
+            "metadata": qa_meta,
             "checks": qa_report.get("checks", {}),
             "audio_quality": qa_report.get("audio_quality", {}),
             "warnings": qa_report.get("warnings", []),
@@ -2852,12 +1806,12 @@ def build_one_click_video_handlers(
         product_dir = out_products / initiative_id / version_id
         product_dir.mkdir(parents=True, exist_ok=True)
 
-        # Copy verified artifacts into product_dir
+        # Copy verified artifacts into product_dir using streaming copyfile (avoid double-RAM peak on large MP4s)
         video_dst = product_dir / "video.mp4"
-        video_dst.write_bytes(Path(compose_state["final_mp4"]).read_bytes())
+        shutil.copyfile(Path(compose_state["final_mp4"]), video_dst)
 
         srt_dst = product_dir / "subtitles.srt"
-        srt_dst.write_bytes(Path(narration_state["subtitles_srt"]).read_bytes())
+        shutil.copyfile(Path(narration_state["subtitles_srt"]), srt_dst)
 
         qa_payload = json.loads(Path(qa_state["qa_report_path"]).read_text(encoding="utf-8"))
         qa_payload["schema_version"] = 1
@@ -2866,10 +1820,115 @@ def build_one_click_video_handlers(
         qa_dst = product_dir / "qa-report.json"
         qa_dst.write_text(json.dumps(qa_payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
+        # Archive verified per-scene MP4 clips so OpenMotion, Jianying/CapCut, and OTIO timelines remain losslessly editable
+        scenes_out_dir = product_dir / "scenes"
+        scene_asset_facts: list[dict[str, Any]] = []
+        raw_scene_clips = [Path(p) for p in compose_state.get("scene_clips", [])]
+        if len(raw_scene_clips) == len(plan_state["scenes"]) and all(p.is_file() for p in raw_scene_clips):
+            scenes_out_dir.mkdir(parents=True, exist_ok=True)
+            for s_idx, clip_src in enumerate(raw_scene_clips, start=1):
+                clip_name = f"scene_{s_idx:02d}.mp4"
+                clip_dst = scenes_out_dir / clip_name
+                shutil.copyfile(clip_src, clip_dst)
+                scene_asset_facts.append({
+                    "order": s_idx,
+                    "name": clip_name,
+                    "archive_path": f"scenes/{clip_name}",
+                    "bytes": clip_dst.stat().st_size,
+                    "sha256": _sha256_file(clip_dst),
+                })
+
+        # Export lossless NLE & subtitle sidecar bundle + high-contrast cover frame (graceful fallback)
+        nle_dir = product_dir / "nle_interchange"
+        nle_dir.mkdir(parents=True, exist_ok=True)
+        ass_raw = narration_state.get("subtitles_ass")
+        ass_src = Path(ass_raw) if ass_raw else None
+        ass_dst = nle_dir / "subtitles.ass"
+        if ass_src is not None and ass_src.is_file():
+            shutil.copyfile(ass_src, ass_dst)
+
+        cover_dst = nle_dir / "cover.png"
+        first_plate = run_dir(ctx) / "render" / "plate_01.png"
+        if first_plate.is_file() and first_plate.stat().st_size > 0:
+            shutil.copyfile(first_plate, cover_dst)
+        else:
+            try:
+                inv_cover = discover_media_tools()
+                ff_cover = next((t for t in inv_cover.tools if t.tool_id == "ffmpeg"), None)
+                if ff_cover is not None:
+                    _run_ffmpeg([
+                        ff_cover.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                        "-i", str(video_dst), "-frames:v", "1", "-f", "image2", "-vcodec", "png", str(cover_dst),
+                    ], timeout=60)
+            except Exception:
+                pass
+
+        otio_dst = nle_dir / "timeline.otio"
+        jy_dir = nle_dir / "jianying_draft"
+        nle_export_warnings: list[str] = []
+        hyperfusion_summary: dict[str, Any] = {"manifest_id": "fallback", "repository_count": 0}
+        try:
+            from muse.video_hyperfusion_engine import (
+                build_jianying_draft_bundle,
+                build_opentimelineio_document,
+                summarize_top20_hyperfusion,
+            )
+
+            otio_doc = build_opentimelineio_document(
+                title=plan_state["topic"],
+                fps=int(plan_state["profile"]["fps"]),
+                width=int(plan_state["profile"]["width"]),
+                height=int(plan_state["profile"]["height"]),
+                scenes=plan_state["scenes"],
+                segments=narration_state["segments"],
+                boundary_transitions=compose_state.get("boundary_transitions", []),
+                narration_relpath="../narration/voiceover.wav",
+                metadata={"initiative_id": initiative_id, "version_id": version_id},
+            )
+            otio_dst.write_text(json.dumps(otio_doc, ensure_ascii=False, indent=2), encoding="utf-8")
+
+            jy_dir.mkdir(parents=True, exist_ok=True)
+            jy_bundle = build_jianying_draft_bundle(
+                draft_id=f"{initiative_id}:{version_id}",
+                title=plan_state["topic"],
+                width=int(plan_state["profile"]["width"]),
+                height=int(plan_state["profile"]["height"]),
+                fps=int(plan_state["profile"]["fps"]),
+                scenes=plan_state["scenes"],
+                segments=narration_state["segments"],
+                narration_relpath="../../narration/voiceover.wav",
+            )
+            jy_content_dst = jy_dir / "draft_content.json"
+            jy_meta_dst = jy_dir / "draft_meta_info.json"
+            jy_content_dst.write_text(json.dumps(jy_bundle["draft_content"], ensure_ascii=False, indent=2), encoding="utf-8")
+            jy_meta_dst.write_text(json.dumps(jy_bundle["draft_meta_info"], ensure_ascii=False, indent=2), encoding="utf-8")
+            hyperfusion_summary = summarize_top20_hyperfusion(commercial=True)
+        except Exception as exc:
+            nle_export_warnings.append(f"nle_export_fallback: {type(exc).__name__}: {exc}")
+
         storyboard_doc = dict(plan_state["storyboard"])
+        if scene_asset_facts:
+            for s_idx, (sc_entry, fact) in enumerate(zip(storyboard_doc.get("scenes", []), scene_asset_facts), start=1):
+                sc_entry["order"] = s_idx
+                sc_entry["source_file"] = fact["name"]
+            storyboard_doc["scene_assets"] = scene_asset_facts
         storyboard_doc["platform"] = plan_state["platform"]
         storyboard_doc["shot_source_requested"] = compose_state.get("shot_source_requested", "pil")
         storyboard_doc["scene_sources"] = compose_state.get("scene_sources", [])
+        storyboard_doc["hyperfusion_engine"] = {
+            "manifest_id": hyperfusion_summary["manifest_id"],
+            "repository_count": hyperfusion_summary["repository_count"],
+            "camera_easing": compose_state.get("camera_easing"),
+            "color_grade": compose_state.get("color_grade"),
+            "audio_mix_mode": compose_state.get("audio_mix_mode"),
+            "scene_worker_count": compose_state.get("scene_worker_count", 1),
+            "nle_exports": {
+                "ass_karaoke_subtitles": "nle_interchange/subtitles.ass",
+                "opentimelineio": "nle_interchange/timeline.otio",
+                "jianying_draft_content": "nle_interchange/jianying_draft/draft_content.json",
+                "jianying_draft_meta": "nle_interchange/jianying_draft/draft_meta_info.json",
+            },
+        }
         storyboard_doc["narration"] = {
             "language": plan_state["language"],
             "segments": narration_state["segments"],
@@ -2884,6 +1943,9 @@ def build_one_click_video_handlers(
             f"- Platform: `{plan_state['platform']}` ({plan_state['profile']['aspect_ratio']})\n"
             f"- Language: `{plan_state['language']}`\n"
             f"- Narration Engine: `{narration_state['synthesis']['engine']}` ({narration_state['synthesis']['model_repo']})\n"
+            f"- Motion & Color Science: `{compose_state.get('camera_easing', 'ease_in_out_cubic')}` + `{compose_state.get('color_grade', 'obsidian_gold')}`\n"
+            f"- Audio Mastering: `{compose_state.get('audio_mix_mode', 'loudnorm')}`\n"
+            f"- NLE Editable Sidecars: `nle_interchange/timeline.otio` & `nle_interchange/jianying_draft/`\n"
             f"- Technical QA: `PASS` (Subjective visual/pronunciation review remains required)\n"
             f"- Generated at: `{datetime.now(timezone.utc).isoformat()}`\n",
             encoding="utf-8",
@@ -2894,11 +1956,31 @@ def build_one_click_video_handlers(
         narration_wav_sha = hashlib.sha256(narration_wav_bytes).hexdigest()
         full_script = "\n".join(str(seg["text"]).strip() for seg in narration_state["segments"])
 
+        # Collect verified NLE interchange sidecars for inclusion in product.zip + manifest
+        nle_interchange_files: dict[str, dict[str, Any]] = {}
+        for nle_rel in (
+            "nle_interchange/subtitles.ass",
+            "nle_interchange/timeline.otio",
+            "nle_interchange/jianying_draft/draft_content.json",
+            "nle_interchange/jianying_draft/draft_meta_info.json",
+            "nle_interchange/cover.png",
+        ):
+            nle_file = product_dir / nle_rel
+            if nle_file.is_file() and nle_file.stat().st_size > 0:
+                nle_interchange_files[nle_rel] = {
+                    "bytes": nle_file.stat().st_size,
+                    "sha256": _sha256_file(nle_file),
+                }
+
         zip_members = ("README.md", "storyboard.json", "video.mp4", "qa-report.json", "subtitles.srt")
         zip_dst = product_dir / "product.zip"
         with zipfile.ZipFile(zip_dst, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name in zip_members:
                 archive.write(product_dir / name, arcname=name)
+            for fact in scene_asset_facts:
+                archive.write(product_dir / fact["archive_path"], arcname=fact["archive_path"])
+            for nle_rel in sorted(nle_interchange_files):
+                archive.write(product_dir / nle_rel, arcname=nle_rel)
             archive.writestr("narration/voiceover.wav", narration_wav_bytes)
             archive.writestr("narration/script.txt", full_script.encode("utf-8"))
 
@@ -2921,6 +2003,11 @@ def build_one_click_video_handlers(
             qa_report=qa_payload,
         )
 
+        qa_meta = qa_payload.get("metadata") or {}
+        measured_duration = qa_meta.get("duration_seconds") or qa_state.get("duration_seconds")
+        measured_width = qa_meta.get("width", int(plan_state["profile"]["width"]))
+        measured_height = qa_meta.get("height", int(plan_state["profile"]["height"]))
+        measured_fps = qa_meta.get("fps", int(plan_state["profile"]["fps"]))
         file_hashes = {name: _sha256_file(product_dir / name) for name in (*zip_members, "product.zip")}
         manifest = {
             "schema_version": 1,
@@ -2932,6 +2019,15 @@ def build_one_click_video_handlers(
             "status": "testing",
             "created_at": datetime.now(timezone.utc).isoformat(),
             "files": file_hashes,
+            "video_metadata": {
+                "width": measured_width,
+                "height": measured_height,
+                "fps": measured_fps,
+                "duration_seconds": measured_duration,
+                "aspect_ratio": plan_state["profile"]["aspect_ratio"],
+                "encoder": str(compose_state.get("encoder") or "libx264"),
+                "model": f"one_click_video:{compose_state.get('shot_source_requested', 'pil')}",
+            },
             "quality_gate": {
                 "status": "passed",
                 "passed": True,
@@ -2969,21 +2065,91 @@ def build_one_click_video_handlers(
                 "bytes": srt_dst.stat().st_size,
                 "sha256": file_hashes["subtitles.srt"],
             },
-            "scene_assets": [],
+            "scene_assets": scene_asset_facts,
+            **({"nle_interchange": {"files": nle_interchange_files}} if nle_interchange_files else {}),
         }
         manifest_dst = product_dir / "manifest.json"
         manifest_dst.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
         # Authoritative verification using VideoProductBuilder.verify_path
-        VideoProductBuilder.verify_path(out_products, initiative_id, version_id)
+        verified_product = VideoProductBuilder.verify_path(out_products, initiative_id, version_id)
+
+        # Generate visual review contact sheet & evidence pack (graceful fallback: never blocks delivery)
+        visual_evidence_info: dict[str, Any] = {"status": "skipped"}
+        try:
+            from muse.video_visual_evidence import create_visual_review_evidence_pack
+
+            inv_vis = discover_media_tools()
+            ff_vis = next((t for t in inv_vis.tools if t.tool_id == "ffmpeg"), None)
+            fp_vis = next((t for t in inv_vis.tools if t.tool_id == "ffprobe"), None)
+            visual_evidence_info = create_visual_review_evidence_pack(
+                out_products,
+                initiative_id,
+                version_id,
+                ffmpeg_path=ff_vis.executable if ff_vis else None,
+                ffprobe_path=fp_vis.executable if fp_vis else None,
+            )
+        except Exception as exc:
+            visual_evidence_info = {"status": "unavailable", "reason": f"{type(exc).__name__}: {exc}"[:240]}
+
+        # Bind product artifact to Creator Initiative Ledger (graceful fallback: never blocks delivery)
+        creator_initiative_id: str | None = None
+        try:
+            from muse.initiative_engine import InitiativeStore
+
+            init_db = out_products.parent / "initiatives" / "muse.sqlite3"
+            init_db.parent.mkdir(parents=True, exist_ok=True)
+            with InitiativeStore(init_db) as store:
+                created_init = store.propose(
+                    f"{plan_state['topic'][:120]}（一键视频 {initiative_id[:8]}）",
+                    kind="creative_output",
+                    creator_value="把一句话选题通过 MuseCommander 流水线自动转化为可播放、可编辑、可审片的视频作品",
+                    concept=f"One-Click Video ({plan_state['platform']} / {plan_state['language']}): {plan_state['topic']}"[:3900],
+                    first_step="完成分镜、本地配音、运镜合成、全帧 QA 与 NLE 工程打包",
+                    expected_output="MP4、含 NLE 工程的 product.zip、视觉联系表与 SHA-256 清单",
+                    inspiration_refs=[f"video-product:{initiative_id}"],
+                    capability_gap="一键视频自动化交付与审片反馈闭环",
+                    autonomy_level="prototype",
+                )
+                creator_initiative_id = str(created_init["id"])
+                store.update(
+                    creator_initiative_id,
+                    status="testing",
+                    outcome="One-Click Video verified locally; awaiting human review.",
+                )
+                store.record_product_artifact(
+                    creator_initiative_id,
+                    relative_path=f"data/products/{initiative_id}/{version_id}",
+                    package_sha256=file_hashes["product.zip"],
+                    validated=True,
+                    artifact_metadata={
+                        "mp4_sha256": file_hashes["video.mp4"],
+                        "manifest_sha256": verified_product.get("manifest_sha256"),
+                        "product_id": initiative_id,
+                        "version_id": version_id,
+                        "source": "one_click_video",
+                    },
+                )
+        except Exception:
+            creator_initiative_id = None
 
         state = {
             "initiative_id": initiative_id,
             "version_id": version_id,
+            "creator_initiative_id": creator_initiative_id,
             "product_dir": str(product_dir),
             "video_path": str(video_dst),
             "zip_path": str(zip_dst),
             "manifest_path": str(manifest_dst),
+            "visual_evidence": visual_evidence_info,
+            "nle_interchange": {
+                "ass_subtitles_path": str(ass_dst) if ass_dst.is_file() else None,
+                "opentimelineio_path": str(otio_dst) if otio_dst.is_file() else None,
+                "jianying_draft_dir": str(jy_dir) if jy_dir.is_dir() else None,
+                "cover_path": str(cover_dst) if cover_dst.is_file() else None,
+                "archived_in_zip": sorted(nle_interchange_files),
+                "warnings": nle_export_warnings,
+            },
             "review_package": review_pkg,
             "files_sha256": file_hashes,
             "video_bytes": video_dst.stat().st_size,
@@ -3000,6 +2166,12 @@ def build_one_click_video_handlers(
             },
         }
         path = _write_state(run_dir(ctx), "package_product", state)
+        _emit_progress(
+            "package_product",
+            92,
+            "成片 MP4 与工程 ZIP 打包及 SHA-256 校验完成",
+            cache_hit=False,
+        )
         return _result(state, role="operator", checks=["zip_crc_ok", "manifest_verified", "video_product_builder_verified"], files=[path, video_dst, zip_dst, manifest_dst])
 
     def record_experience(ctx: dict[str, Any]) -> dict[str, Any]:
@@ -3042,6 +2214,12 @@ def build_one_click_video_handlers(
             "wiki_node_id": node["id"],
         }
         path = _write_state(run_dir(ctx), "record_experience", state)
+        _emit_progress(
+            "verify_and_done",
+            100,
+            "质量校验与经验回流全部完成",
+            cache_hit=False,
+        )
         return _result(state, role="researcher", checks=["agent_experience_saved", "wiki_node_recorded"], files=[path])
 
     return {
@@ -3073,12 +2251,23 @@ def run_one_click_video_via_commander(
     wan21_video_renderer: Callable[..., Path | str | dict[str, Any]] | None = None,
     wan21_duration_seconds: float = 1.5,
     wan21_steps: int = 10,
+    bgm_path: str | Path | None = None,
+    transition_seconds: float = 0.35,
+    camera_easing: str = "auto",
+    color_grade: str | None = "obsidian_gold",
+    burn_ass_subtitles: bool = False,
+    max_scene_workers: int | None = None,
+    enable_cache: bool = True,
+    cache_dir: str | Path | None = None,
     approved_by: str = "user:local-operator",
+    plan_id: str | None = None,
+    progress_callback: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Execute the complete One-Click Video DAG through MuseCommander."""
     ws = Path(workspace).resolve()
     cmd_root = Path(commander_root).resolve() if commander_root is not None else (ws / "data" / "commander")
-    plan_id = "vid-" + uuid.uuid4().hex[:12]
+    resolved_plan_id = plan_id.strip() if isinstance(plan_id, str) and plan_id.strip() else ("vid-" + uuid.uuid4().hex[:12])
+    plan_id = resolved_plan_id
 
     handlers = build_one_click_video_handlers(
         ws,
@@ -3092,6 +2281,15 @@ def run_one_click_video_via_commander(
         wan21_video_renderer=wan21_video_renderer,
         wan21_duration_seconds=wan21_duration_seconds,
         wan21_steps=wan21_steps,
+        bgm_path=bgm_path,
+        transition_seconds=transition_seconds,
+        camera_easing=camera_easing,
+        color_grade=color_grade,
+        burn_ass_subtitles=burn_ass_subtitles,
+        max_scene_workers=max_scene_workers,
+        enable_cache=enable_cache,
+        cache_dir=cache_dir,
+        progress_callback=progress_callback,
     )
 
     step_specs = [
@@ -3162,7 +2360,14 @@ def run_one_click_video_via_commander(
             if row is not None and row["status"] == "waiting_approval":
                 commander.approve(t["task_id"], approved_by=approved_by)
         commander.drain_plan([t["task_id"] for t in plan["tickets"]], timeout_seconds=300)
-        statuses = {t["key"]: commander.queue.get(t["task_id"])["status"] for t in plan["tickets"]}
+        statuses = {}
+        step_errors: dict[str, str] = {}
+        for t in plan["tickets"]:
+            row = commander.queue.get(t["task_id"])
+            st = row["status"] if row is not None else "unknown"
+            statuses[t["key"]] = st
+            if st != "succeeded" and row is not None and row.get("last_error"):
+                step_errors[t["key"]] = str(row["last_error"])[:500]
         receipts = commander.verify_receipt_chain()
 
     failed = [k for k, st in statuses.items() if st != "succeeded"]
@@ -3171,6 +2376,7 @@ def run_one_click_video_via_commander(
             "ok": False,
             "plan_id": plan_id,
             "failed_steps": failed,
+            "errors": step_errors,
             "ticket_ids": ticket_ids,
             "statuses": statuses,
             "receipts": receipts,

@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-08T22:45:00-06:00",
+  "checkpoint": "CP024",
+  "target_environment": {
+    "os": "Windows 11",
+    "gpu": "AMD RX 6750 GRE 12GB",
+    "ram_gb": 32,
+    "policy": "local-first, zero-paid-api-by-default, single-commander"
+  },
+  "scoring_weights": {
+    "business_fit": 25,
+    "tech_maturity": 15,
+    "activity_maintenance": 15,
+    "local_amd_windows_compat": 10,
+    "security_license": 10,
+    "performance_efficiency": 10,
+    "architecture_compat": 10,
+    "maintenance_cost": 5
+  },
+  "projects": [
+    {"rank": 1, "name": "llama.cpp", "domain": "multimodal_local_llm", "repo": "https://github.com/ggml-org/llama.cpp", "license": "MIT", "score": 95, "decision": "D_INDEPENDENT_SERVICE", "local_runnable": true, "paid_required": false},
+    {"rank": 2, "name": "FFmpeg", "domain": "video_creation", "repo": "https://github.com/FFmpeg/FFmpeg", "license": "LGPL-2.1/GPL", "score": 94, "decision": "A_DIRECT_INTEGRATION", "local_runnable": true, "paid_required": false},
+    {"rank": 3, "name": "LangGraph", "domain": "agent_core", "repo": "https://github.com/langchain-ai/langgraph", "license": "MIT", "score": 91, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 4, "name": "PydanticAI", "domain": "agent_core", "repo": "https://github.com/pydantic/pydantic-ai", "license": "MIT", "score": 90, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 5, "name": "ComfyUI", "domain": "video_creation", "repo": "https://github.com/comfyanonymous/ComfyUI", "license": "GPL-3.0", "score": 89, "decision": "D_INDEPENDENT_SERVICE", "local_runnable": true, "paid_required": false},
+    {"rank": 6, "name": "MCP Python SDK", "domain": "agent_skills", "repo": "https://github.com/modelcontextprotocol/python-sdk", "license": "MIT", "score": 89, "decision": "B_ADAPTER_FUSION", "local_runnable": true, "paid_required": false},
+    {"rank": 7, "name": "Piper TTS", "domain": "speech_tech", "repo": "https://github.com/rhasspy/piper", "license": "MIT", "score": 89, "decision": "A_DIRECT_INTEGRATION", "local_runnable": true, "paid_required": false},
+    {"rank": 8, "name": "faster-whisper", "domain": "speech_tech", "repo": "https://github.com/SYSTRAN/faster-whisper", "license": "MIT", "score": 88, "decision": "B_ADAPTER_FUSION", "local_runnable": true, "paid_required": false},
+    {"rank": 9, "name": "LLM Guard", "domain": "security_governance", "repo": "https://github.com/protectai/llm-guard", "license": "MIT", "score": 88, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 10, "name": "Langfuse", "domain": "eval_observability", "repo": "https://github.com/langfuse/langfuse", "license": "MIT", "score": 87, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 11, "name": "Promptfoo", "domain": "eval_observability", "repo": "https://github.com/promptfoo/promptfoo", "license": "MIT", "score": 86, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 12, "name": "OpenTelemetry GenAI", "domain": "eval_observability", "repo": "https://github.com/open-telemetry/semantic-conventions", "license": "Apache-2.0", "score": 86, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 13, "name": "CosyVoice 3", "domain": "speech_tech", "repo": "https://github.com/FunAudioLLM/CosyVoice", "license": "Apache-2.0", "score": 86, "decision": "B_ADAPTER_FUSION", "local_runnable": true, "paid_required": false},
+    {"rank": 14, "name": "Wan 2.1", "domain": "multimodal_generation", "repo": "https://github.com/Wan-Video/Wan2.1", "license": "Apache-2.0", "score": 85, "decision": "D_INDEPENDENT_SERVICE", "local_runnable": true, "paid_required": false},
+    {"rank": 15, "name": "Ruff", "domain": "code_intelligence", "repo": "https://github.com/astral-sh/ruff", "license": "MIT", "score": 85, "decision": "A_DIRECT_INTEGRATION", "local_runnable": true, "paid_required": false},
+    {"rank": 16, "name": "Aider", "domain": "code_intelligence", "repo": "https://github.com/Aider-AI/aider", "license": "Apache-2.0", "score": 84, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 17, "name": "Opik", "domain": "eval_observability", "repo": "https://github.com/comet-ml/opik", "license": "Apache-2.0", "score": 84, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 18, "name": "Mem0", "domain": "knowledge_memory", "repo": "https://github.com/mem0ai/mem0", "license": "Apache-2.0", "score": 83, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 19, "name": "Graphiti", "domain": "knowledge_memory", "repo": "https://github.com/getzep/graphiti", "license": "Apache-2.0", "score": 83, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 20, "name": "Temporal", "domain": "workflow_orchestration", "repo": "https://github.com/temporalio/temporal", "license": "MIT", "score": 82, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 21, "name": "Kokoro-82M", "domain": "speech_tech", "repo": "https://github.com/hexgrad/kokoro", "license": "Apache-2.0", "score": 82, "decision": "B_ADAPTER_FUSION", "local_runnable": true, "paid_required": false},
+    {"rank": 22, "name": "SolidInvoice", "domain": "finance_analytics", "repo": "https://github.com/SolidInvoice/SolidInvoice", "license": "MIT", "score": 81, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 23, "name": "Smolagents", "domain": "agent_core", "repo": "https://github.com/huggingface/smolagents", "license": "Apache-2.0", "score": 80, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 24, "name": "HyperFrames", "domain": "video_creation", "repo": "https://github.com/heygen-com/hyperframes", "license": "MIT/Apache-2.0", "score": 79, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 25, "name": "Twenty CRM", "domain": "commercial_crm", "repo": "https://github.com/twentyhq/twenty", "license": "AGPL-3.0", "score": 78, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 26, "name": "PostHog", "domain": "product_marketing", "repo": "https://github.com/PostHog/posthog", "license": "MIT", "score": 77, "decision": "C_CAPABILITY_ABSORPTION", "local_runnable": true, "paid_required": false},
+    {"rank": 27, "name": "Browser-Use", "domain": "browser_automation", "repo": "https://github.com/browser-use/browser-use", "license": "MIT", "score": 75, "decision": "B_BLOCKED_PLAYWRIGHT_APPROVAL", "local_runnable": true, "paid_required": false},
+    {"rank": 28, "name": "Remotion", "domain": "video_creation", "repo": "https://github.com/remotion-dev/remotion", "license": "Remotion-Company-License", "score": 72, "decision": "E_DO_NOT_EXPAND", "local_runnable": true, "paid_required": false},
+    {"rank": 29, "name": "n8n", "domain": "workflow_orchestration", "repo": "https://github.com/n8n-io/n8n", "license": "SUL-Non-OSI", "score": 64, "decision": "E_DO_NOT_ADOPT", "local_runnable": true, "paid_required": false},
+    {"rank": 30, "name": "OpenHands / Windmill", "domain": "execution_env", "repo": "https://github.com/All-Hands-AI/OpenHands", "license": "MIT/AGPL-3.0", "score": 61, "decision": "E_DO_NOT_ADOPT", "local_runnable": false, "paid_required": false}
+  ]
+}

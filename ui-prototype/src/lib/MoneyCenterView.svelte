@@ -1,0 +1,741 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import {
+    fetchMoneyCenterSnapshot,
+    fetchMoneyCenterTimeline,
+    postMoneyCenterAction,
+    type MoneyCenterSnapshot,
+    type MoneyCenterTimelineEvent,
+  } from "./api";
+
+  export let baseUrl = "";
+  export let token = "";
+  export let connected = false;
+
+  type SectionKey =
+    | "overview"
+    | "opportunities"
+    | "products"
+    | "quotes"
+    | "customers"
+    | "orders"
+    | "marketing"
+    | "finance"
+    | "agents"
+    | "experiments"
+    | "approvals"
+    | "audit";
+
+  const SECTIONS: Array<{ key: SectionKey; label: string }> = [
+    { key: "overview", label: "总览" },
+    { key: "opportunities", label: "商机雷达" },
+    { key: "products", label: "产品中心" },
+    { key: "quotes", label: "报价中心" },
+    { key: "customers", label: "客户中心" },
+    { key: "orders", label: "订单中心" },
+    { key: "marketing", label: "营销中心" },
+    { key: "finance", label: "财务中心" },
+    { key: "agents", label: "Agent与技能" },
+    { key: "experiments", label: "实验中心" },
+    { key: "approvals", label: "审批中心" },
+    { key: "audit", label: "审计中心" },
+  ];
+
+  let activeSection: SectionKey = "overview";
+  let currency = "USD";
+  let originFilter: "all" | "real" | "simulation" = "all";
+  let searchQuery = "";
+  let loading = false;
+  let busy = false;
+  let errorMsg = "";
+  let noticeMsg = "";
+  let snapshot: MoneyCenterSnapshot | null = null;
+  let timeline: MoneyCenterTimelineEvent[] = [];
+
+  // Interactive Commander-routed form states (default simulation unless operator explicitly switches)
+  let newCustName = "";
+  let newCustNeeds = "";
+  let newCustOrigin: "real" | "simulation" = "simulation";
+
+  let newProdName = "";
+  let newProdType = "cantonese_tech_video";
+  let newProdOrigin: "real" | "simulation" = "simulation";
+
+  let newQuoteTier: "starter" | "standard" | "pro" | "enterprise" = "standard";
+  let newQuoteBilling: "per_unit" | "per_project" | "monthly" | "usage_based" | "custom" = "per_project";
+  let newQuotePriceMinor = 4900;
+  let newQuoteGpuCostMinor = 200;
+  let newQuoteHumanCostMinor = 600;
+  let newQuoteOrigin: "real" | "simulation" = "simulation";
+
+  let newResearchTitle = "";
+  let newResearchTarget = "";
+  let newResearchCounter = "需通过种子客户实测验证付费意愿";
+  let newResearchOrigin: "real" | "simulation" = "simulation";
+  let liveResearchQuery = "";
+
+  async function loadSnapshot(): Promise<void> {
+    if (!baseUrl) return;
+    loading = true;
+    errorMsg = "";
+    try {
+      const [res, tl] = await Promise.all([
+        fetchMoneyCenterSnapshot(baseUrl, token, currency),
+        fetchMoneyCenterTimeline(baseUrl, token).catch(() => ({ timeline: [] as MoneyCenterTimelineEvent[] })),
+      ]);
+      snapshot = res.snapshot;
+      timeline = Array.isArray(tl.timeline) ? tl.timeline : [];
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "加载 Money Center 数据失败";
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function runAutopilot(): Promise<void> {
+    if (!baseUrl || busy) return;
+    busy = true;
+    noticeMsg = "";
+    errorMsg = "";
+    try {
+      const res = await postMoneyCenterAction(baseUrl, token, "/api/v1/money-center/optimize", {
+        data_origin: originFilter === "simulation" ? "simulation" : "real",
+      });
+      noticeMsg = `自主经营优化（Observe→Analyze→Propose）已完成（Ticket ${res.ticket_id}），改进提案已写入 ImprovementStore 等待人工评审（未自动晋级）。`;
+      await loadSnapshot();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "执行自主经营优化失败";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function createProductForm(): Promise<void> {
+    if (!baseUrl || busy || !newProdName.trim()) return;
+    busy = true;
+    noticeMsg = "";
+    errorMsg = "";
+    try {
+      const res = await postMoneyCenterAction(baseUrl, token, "/api/v1/money-center/products", {
+        name: newProdName.trim(),
+        product_type: newProdType,
+        version: "1.0.0",
+        data_origin: newProdOrigin,
+      });
+      noticeMsg = `已通过 Commander 注册产品档案（Ticket ${res.ticket_id} · ${newProdOrigin.toUpperCase()}）。`;
+      newProdName = "";
+      await loadSnapshot();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "创建产品失败";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function createCostQuoteForm(): Promise<void> {
+    if (!baseUrl || busy) return;
+    busy = true;
+    noticeMsg = "";
+    errorMsg = "";
+    try {
+      const res = await postMoneyCenterAction(baseUrl, token, "/api/v1/money-center/costs/analyze", {
+        tier: newQuoteTier,
+        billing_model: newQuoteBilling,
+        currency,
+        quoted_price_minor: Number(newQuotePriceMinor) || 0,
+        cost_items: {
+          gpu_compute: { amount_minor: Number(newQuoteGpuCostMinor) || 0, provenance: "MEASURED", note: "本地 RX 6750 GRE" },
+          human_time: { amount_minor: Number(newQuoteHumanCostMinor) || 0, provenance: "ESTIMATED", note: "人工 QA 与交付" },
+        },
+        data_origin: newQuoteOrigin,
+      });
+      noticeMsg = `已通过 Commander 完成 15 类成本核算与智能报价 2.0（Ticket ${res.ticket_id} · ${newQuoteOrigin.toUpperCase()}）。`;
+      await loadSnapshot();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "成本核算与报价生成失败";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function createResearchForm(): Promise<void> {
+    if (!baseUrl || busy || !newResearchTitle.trim()) return;
+    busy = true;
+    noticeMsg = "";
+    errorMsg = "";
+    try {
+      const res = await postMoneyCenterAction(baseUrl, token, "/api/v1/money-center/research", {
+        title: newResearchTitle.trim(),
+        target_customer: newResearchTarget.trim() || "中小科技团队与独立创作者",
+        market_demand: { summary: `商业中枢发起研究：${newResearchTitle.trim()}`, epistemic_status: "ESTIMATED" },
+        pain_points: ["本地化部署成本高", "内容与交付缺乏可复用模板"],
+        competitors: [],
+        competitor_price_range: { min_minor: 1900, max_minor: 19900, epistemic_status: "ESTIMATED" },
+        estimated_cost_minor: 600,
+        estimated_price_minor: 4900,
+        currency,
+        evidence_sources: [],
+        counter_evidence: [newResearchCounter.trim() || "需通过真实客户验证付费意愿"],
+        validation_tasks: ["采集竞品公开定价与目标客户访谈"],
+        data_origin: newResearchOrigin,
+      });
+      noticeMsg = `已通过 Commander 生成结构化商业研究报告（Ticket ${res.ticket_id} · 结论已标注 ESTIMATED）。`;
+      newResearchTitle = "";
+      newResearchTarget = "";
+      await loadSnapshot();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "生成商业研究报告失败";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function runLiveResearchForm(): Promise<void> {
+    if (!baseUrl || busy || !liveResearchQuery.trim()) return;
+    busy = true;
+    noticeMsg = "";
+    errorMsg = "";
+    try {
+      const res = await postMoneyCenterAction(baseUrl, token, "/api/v1/money-center/research/live", {
+        query: liveResearchQuery.trim(),
+        target_customer: newResearchTarget.trim() || "独立创作者与中小科技团队",
+        currency,
+        data_origin: newResearchOrigin,
+      });
+      noticeMsg = `已通过 Commander 完成公网实时商业信号采集与入库（Ticket ${res.ticket_id}）。`;
+      liveResearchQuery = "";
+      await loadSnapshot();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "公网实时研究失败";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function runLocalSynthesisForm(): Promise<void> {
+    if (!baseUrl || busy || !liveResearchQuery.trim()) return;
+    busy = true;
+    noticeMsg = "";
+    errorMsg = "";
+    try {
+      const res = await postMoneyCenterAction(baseUrl, token, "/api/v1/money-center/research/synthesize", {
+        query: liveResearchQuery.trim(),
+        target_customer: newResearchTarget.trim() || "独立创作者与中小科技团队",
+        currency,
+        data_origin: newResearchOrigin,
+      });
+      noticeMsg = `已通过 Commander 完成公网信号 + 本地 LM Studio 商业蓝图综合（Ticket ${res.ticket_id} · 综合结论已标 ESTIMATED）。`;
+      liveResearchQuery = "";
+      await loadSnapshot();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "本地 LM Studio 综合调研失败";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function createCustomerQuick(): Promise<void> {
+    if (!baseUrl || busy || !newCustName.trim()) return;
+    busy = true;
+    noticeMsg = "";
+    errorMsg = "";
+    try {
+      const res = await postMoneyCenterAction(baseUrl, token, "/api/v1/money-center/customers", {
+        name: newCustName.trim(),
+        needs_summary: newCustNeeds.trim() || "待需求沟通",
+        data_origin: newCustOrigin,
+      });
+      noticeMsg = `已通过 Commander 创建客户档案（Ticket ${res.ticket_id} · ${newCustOrigin.toUpperCase()}）。`;
+      newCustName = "";
+      newCustNeeds = "";
+      await loadSnapshot();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "创建客户失败";
+    } finally {
+      busy = false;
+    }
+  }
+
+  function matchesFilter<T extends { data_origin?: string }>(items: T[]): T[] {
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter((item) => {
+      if (originFilter !== "all" && item.data_origin && item.data_origin !== originFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return JSON.stringify(item).toLowerCase().includes(q);
+    });
+  }
+
+  onMount(() => {
+    void loadSnapshot();
+  });
+</script>
+
+<section class="mc-shell">
+  <header class="view-head">
+    <div>
+      <h1>Muse <em>Money Center</em> · 商业驾驶舱</h1>
+      <p>本地优先、单一 Commander 调度、实收与模拟严格隔离的 AI 商业生产与运营中枢。</p>
+    </div>
+    <div class="view-head-meta mc-controls">
+      <select bind:value={currency} onchange={() => loadSnapshot()} aria-label="币种">
+        <option value="USD">USD</option>
+        <option value="HKD">HKD</option>
+        <option value="CNY">CNY</option>
+      </select>
+      <select bind:value={originFilter} aria-label="数据来源筛选">
+        <option value="all">全部数据 (REAL + SIM)</option>
+        <option value="real">仅真实数据 (REAL)</option>
+        <option value="simulation">仅模拟数据 (SIMULATION)</option>
+      </select>
+      <input
+        type="search"
+        bind:value={searchQuery}
+        placeholder="搜索商机 / 产品 / 客户 / 订单..."
+        class="mc-search"
+      />
+      <button type="button" class="btn" onclick={() => loadSnapshot()} disabled={loading}>
+        {loading ? "刷新中..." : "刷新真实数据"}
+      </button>
+      <button type="button" class="btn is-primary" onclick={runAutopilot} disabled={busy || !connected}>
+        {busy ? "调度中..." : "运行 Autopilot 诊断"}
+      </button>
+    </div>
+  </header>
+
+  {#if errorMsg}
+    <div class="mc-banner is-error">{errorMsg}</div>
+  {/if}
+  {#if noticeMsg}
+    <div class="mc-banner is-ok">{noticeMsg}</div>
+  {/if}
+
+  <nav class="mc-tabs" aria-label="Money Center 模块导航">
+    {#each SECTIONS as sec (sec.key)}
+      <button
+        type="button"
+        class="mc-tab"
+        class:is-active={activeSection === sec.key}
+        onclick={() => (activeSection = sec.key)}
+      >
+        {sec.label}
+      </button>
+    {/each}
+  </nav>
+
+  {#if !snapshot && loading}
+    <div class="mc-empty">正在从 Muse Money Engine 加载实时数据...</div>
+  {:else if !snapshot}
+    <div class="mc-empty">暂未连接到本地 Muse API 服务，请先启动本地后端后点击刷新。</div>
+  {:else if activeSection === "overview"}
+    <div class="mc-kpis">
+      <article class="mc-kpi">
+        <span>真实已结算收入 (REAL)</span>
+        <strong>{snapshot.overview.real_settled_revenue_formatted}</strong>
+        <small>仅含经核验凭证 · 模拟永不混入</small>
+      </article>
+      <article class="mc-kpi">
+        <span>真实净利润 (REAL)</span>
+        <strong>{snapshot.overview.real_net_profit_formatted}</strong>
+        <small>实收 - 退款 - 手续费 - 已测成本</small>
+      </article>
+      <article class="mc-kpi">
+        <span>商机池 / 真实产品</span>
+        <strong>{snapshot.overview.opportunities_count} / {snapshot.overview.products_real_count}</strong>
+        <small>模拟产品: {snapshot.overview.products_sim_count}</small>
+      </article>
+      <article class="mc-kpi">
+        <span>真实订单 / 待审批项</span>
+        <strong>{snapshot.overview.orders_real_count} / {snapshot.overview.pending_approvals_count}</strong>
+        <small>审计链状态: {snapshot.overview.audit_chain_ok ? "VERIFIED" : "ALERT"}</small>
+      </article>
+    </div>
+
+    <div class="mc-grid-2">
+      <div class="mc-card">
+        <h3>真实账本 vs 模拟账本隔离状态</h3>
+        <p class="mc-muted">{snapshot.finance.accounting_invariant}</p>
+        <div class="mc-kv">
+          <div><span>REAL 订单数</span><b>{snapshot.finance.real.order_count}</b></div>
+          <div><span>REAL 实收</span><b>{snapshot.finance.real.settled_revenue_formatted}</b></div>
+          <div><span>SIMULATION 订单数</span><b class="mc-sim-tag">{snapshot.finance.simulation.order_count} [SIM]</b></div>
+          <div><span>SIMULATION 模拟实收</span><b class="mc-sim-tag">{snapshot.finance.simulation.settled_revenue_formatted} [SIM]</b></div>
+        </div>
+      </div>
+
+      <div class="mc-card">
+        <h3>快速录入客户线索（经 Commander 调度）</h3>
+        <div class="mc-form">
+          <input type="text" bind:value={newCustName} placeholder="客户/联系人名称" />
+          <input type="text" bind:value={newCustNeeds} placeholder="需求摘要（如：粤语 AI 科技短视频系列）" />
+          <select bind:value={newCustOrigin}>
+            <option value="simulation">SIMULATION（测试/演练）</option>
+            <option value="real">REAL（真实业务线索）</option>
+          </select>
+          <button type="button" class="btn is-primary" onclick={createCustomerQuick} disabled={busy || !newCustName.trim()}>
+            提交 Commander 创建
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mc-card">
+      <h3>统一商业任务时间线（研究 → 产品 → 报价 → 订单 → 利润）</h3>
+      {#if !timeline.length}
+        <p class="mc-empty">暂无商业时间线记录。通过下方表单或 `muse money` CLI 创建记录后自动呈现。</p>
+      {:else}
+        <div class="mc-list">
+          {#each matchesFilter(timeline) as ev (`${ev.stage}-${ev.entity_id}-${ev.at}`)}
+            <div class="mc-row">
+              <div>
+                <strong>[{ev.stage.toUpperCase()}] {ev.title}</strong>
+                <small>{ev.entity_id} · {ev.at}</small>
+              </div>
+              <span class="mc-badge" class:is-sim={ev.data_origin === "simulation"}>{ev.data_origin.toUpperCase()}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else if activeSection === "opportunities"}
+    <div class="mc-card">
+      <h3>公网实时商业信号采集（GitHub API · 提示注入过滤 · VERIFIED 证据留痕）</h3>
+      <div class="mc-form">
+        <input type="text" bind:value={liveResearchQuery} placeholder="输入实时检索关键词（如：cantonese tts video automation）" />
+        <button type="button" class="btn is-primary" onclick={runLiveResearchForm} disabled={busy || !liveResearchQuery.trim()}>
+          提交 Commander 执行公网实时调研
+        </button>
+        <button type="button" class="btn" onclick={runLocalSynthesisForm} disabled={busy || !liveResearchQuery.trim()}>
+          实时采集 + 本地 LM Studio 商业综合
+        </button>
+      </div>
+    </div>
+    <div class="mc-card">
+      <h3>发起结构化商业研究（自动标注 MEASURED / VERIFIED / ESTIMATED / MISSING）</h3>
+      <div class="mc-form">
+        <input type="text" bind:value={newResearchTitle} placeholder="研究课题名称（如：粤语科技短视频批量生产套餐）" />
+        <input type="text" bind:value={newResearchTarget} placeholder="目标客户画像" />
+        <input type="text" bind:value={newResearchCounter} placeholder="必填反向证据 / 风险假设" />
+        <select bind:value={newResearchOrigin}>
+          <option value="simulation">SIMULATION</option>
+          <option value="real">REAL</option>
+        </select>
+        <button type="button" class="btn is-primary" onclick={createResearchForm} disabled={busy || !newResearchTitle.trim()}>
+          提交 Commander 生成研究报告
+        </button>
+      </div>
+    </div>
+    <div class="mc-card">
+      <h3>商机雷达（{snapshot.opportunities.length}）</h3>
+      {#if !snapshot.opportunities.length}
+        <p class="mc-empty">暂无商机记录。可运行 <code>python -m muse.cli business autonomous --live-discover</code> 发现真实机会。</p>
+      {:else}
+        <div class="mc-list">
+          {#each snapshot.opportunities as opp (opp.id)}
+            <div class="mc-row">
+              <div>
+                <strong>{opp.title}</strong>
+                <small>{opp.customer_segment} · 状态: {opp.status}</small>
+              </div>
+              <span class="mc-badge">评分 {opp.score}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else if activeSection === "products"}
+    {@const items = matchesFilter(snapshot.products)}
+    <div class="mc-card">
+      <h3>产品创建表单（经 Commander 注册产品工厂档案）</h3>
+      <div class="mc-form">
+        <input type="text" bind:value={newProdName} placeholder="产品名称（如：粤语科技短视频本地工作流 v1）" />
+        <select bind:value={newProdType}>
+          <option value="cantonese_tech_video">粤语科技短视频</option>
+          <option value="ai_short_video">AI 短视频服务</option>
+          <option value="digital_product_kit">数字产品与工具包</option>
+          <option value="ai_automation_workflow">AI 自动化工作流</option>
+          <option value="enterprise_knowledge_assistant">企业知识库助手</option>
+          <option value="industry_solution">行业解决方案</option>
+        </select>
+        <select bind:value={newProdOrigin}>
+          <option value="simulation">SIMULATION</option>
+          <option value="real">REAL</option>
+        </select>
+        <button type="button" class="btn is-primary" onclick={createProductForm} disabled={busy || !newProdName.trim()}>
+          提交 Commander 创建产品
+        </button>
+      </div>
+    </div>
+    <div class="mc-card">
+      <h3>产品工厂档案（{items.length}）</h3>
+      {#if !items.length}
+        <p class="mc-empty">当前筛选条件下暂无产品记录。</p>
+      {:else}
+        <div class="mc-list">
+          {#each items as prod (prod.id)}
+            <div class="mc-row">
+              <div>
+                <strong>{prod.name}</strong>
+                <small>{prod.product_type} · v{prod.version} · 渲染层级: {prod.render_tier} · QA: {prod.qa_status}</small>
+                {#if prod.package_sha256}
+                  <small class="mc-mono">SHA256: {prod.package_sha256.slice(0, 16)}...</small>
+                {/if}
+              </div>
+              <span class="mc-badge" class:is-sim={prod.data_origin === "simulation"}>{prod.data_origin.toUpperCase()}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else if activeSection === "quotes"}
+    {@const items = matchesFilter(snapshot.quotes)}
+    <div class="mc-card">
+      <h3>成本录入与智能报价 2.0 表单（15 类成本 · 区分已测/估算/缺失）</h3>
+      <div class="mc-form">
+        <select bind:value={newQuoteTier}>
+          <option value="starter">入门版 (starter)</option>
+          <option value="standard">标准版 (standard)</option>
+          <option value="pro">专业版 (pro)</option>
+          <option value="enterprise">企业定制版 (enterprise)</option>
+        </select>
+        <select bind:value={newQuoteBilling}>
+          <option value="per_project">按项目计费</option>
+          <option value="per_unit">按件计费</option>
+          <option value="monthly">按月订阅</option>
+          <option value="usage_based">按使用量计费</option>
+          <option value="custom">定制报价</option>
+        </select>
+        <input type="number" bind:value={newQuotePriceMinor} placeholder="报价（分/minor units）" />
+        <input type="number" bind:value={newQuoteGpuCostMinor} placeholder="本地 GPU 实测成本（分）" />
+        <input type="number" bind:value={newQuoteHumanCostMinor} placeholder="人工估算成本（分）" />
+        <select bind:value={newQuoteOrigin}>
+          <option value="simulation">SIMULATION</option>
+          <option value="real">REAL</option>
+        </select>
+        <button type="button" class="btn is-primary" onclick={createCostQuoteForm} disabled={busy}>
+          提交 Commander 核算成本并报价
+        </button>
+      </div>
+    </div>
+    <div class="mc-card">
+      <h3>成本与多档报价中心（{items.length}）</h3>
+      {#if !items.length}
+        <p class="mc-empty">暂无报价记录。</p>
+      {:else}
+        <div class="mc-list">
+          {#each items as qt (qt.id)}
+            <div class="mc-row">
+              <div>
+                <strong>{qt.id} · {qt.tier.toUpperCase()} ({qt.billing_model}) · v{qt.version}</strong>
+                <small>报价 {qt.quoted_price_formatted} · 总成本 {qt.total_cost_formatted} · 预计毛利率 {qt.projected_margin_pct}% · 盈亏平衡 {qt.break_even_units ?? "N/A"} 单</small>
+              </div>
+              <span class="mc-badge" class:is-sim={qt.data_origin === "simulation"}>{qt.data_origin.toUpperCase()}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else if activeSection === "customers"}
+    {@const items = matchesFilter(snapshot.customers)}
+    <div class="mc-card">
+      <h3>CRM 客户中心（联系方式自动脱敏 · {items.length}）</h3>
+      {#if !items.length}
+        <p class="mc-empty">暂无客户记录。</p>
+      {:else}
+        <div class="mc-list">
+          {#each items as c (c.id)}
+            <div class="mc-row">
+              <div>
+                <strong>{c.name} {c.organization ? `(${c.organization})` : ""}</strong>
+                <small>阶段: {c.stage} · 来源: {c.source} · 联系: {c.contact_value || "未填写"} · 需求: {c.needs_summary}</small>
+              </div>
+              <span class="mc-badge" class:is-sim={c.data_origin === "simulation"}>{c.data_origin.toUpperCase()}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else if activeSection === "orders"}
+    {@const items = matchesFilter(snapshot.orders)}
+    <div class="mc-card">
+      <h3>订单与交付追踪中心（无交付凭据不可标为已交付 · {items.length}）</h3>
+      {#if !items.length}
+        <p class="mc-empty">暂无订单记录。</p>
+      {:else}
+        <div class="mc-list">
+          {#each items as o (o.id)}
+            <div class="mc-row">
+              <div>
+                <strong>{o.id} · {o.order_amount_formatted}（已核验实收 {o.paid_amount_formatted}）</strong>
+                <small>订单状态: {o.order_status} · 收入状态: {o.revenue_status} · 审批: {o.approval_status} · 交付文件数: {o.delivery_artifacts.length}</small>
+              </div>
+              <span class="mc-badge" class:is-sim={o.data_origin === "simulation"}>{o.data_origin.toUpperCase()}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else if activeSection === "marketing"}
+    {@const items = matchesFilter(snapshot.marketing_packs)}
+    <div class="mc-card">
+      <h3>多平台营销中心（默认 DRAFT_ONLY · {items.length}）</h3>
+      {#if !items.length}
+        <p class="mc-empty">暂无营销素材包。</p>
+      {:else}
+        <div class="mc-list">
+          {#each items as m (m.id)}
+            <div class="mc-row">
+              <div>
+                <strong>{m.title}</strong>
+                <small>平台: {m.platforms.join(", ")} · 模式: {m.publish_mode} · 审批: {m.approval_status}</small>
+              </div>
+              <span class="mc-badge" class:is-sim={m.data_origin === "simulation"}>{m.data_origin.toUpperCase()}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else if activeSection === "finance"}
+    <div class="mc-grid-2">
+      <div class="mc-card">
+        <h3>真实经营账本 (REAL · {snapshot.finance.currency})</h3>
+        <div class="mc-kv">
+          <div><span>订单总额</span><b>{snapshot.finance.real.order_amount_minor} minor</b></div>
+          <div><span>已核验实收</span><b>{snapshot.finance.real.settled_revenue_formatted}</b></div>
+          <div><span>已测生产成本</span><b>{snapshot.finance.real.measured_production_cost_minor} minor</b></div>
+          <div><span>真实净利润</span><b>{snapshot.finance.real.real_net_profit_formatted}</b></div>
+          <div><span>账本哈希链校验</span><b>{snapshot.finance.real.ledger_chain_ok ? "PASS" : "FAIL"}</b></div>
+        </div>
+      </div>
+      <div class="mc-card">
+        <h3>模拟演练账本 (SIMULATION · 严格隔离)</h3>
+        <div class="mc-kv">
+          <div><span>模拟订单数</span><b class="mc-sim-tag">{snapshot.finance.simulation.order_count}</b></div>
+          <div><span>模拟已收</span><b class="mc-sim-tag">{snapshot.finance.simulation.settled_revenue_formatted}</b></div>
+          <div><span>模拟净利润</span><b class="mc-sim-tag">{snapshot.finance.simulation.real_net_profit_formatted}</b></div>
+          <div><span>隔离状态</span><b>{snapshot.finance.isolation_verified ? "ISOLATED" : "CHECK"}</b></div>
+        </div>
+      </div>
+    </div>
+  {:else if activeSection === "agents"}
+    <div class="mc-grid-2">
+      <div class="mc-card">
+        <h3>13 个按需专业 Agent 岗位（唯一调度：{snapshot.agents.commander}）</h3>
+        <div class="mc-list">
+          {#each snapshot.agents.specialists as ag (ag.role)}
+            <div class="mc-row">
+              <div>
+                <strong>{ag.title}</strong>
+                <small>{ag.responsibility}</small>
+              </div>
+              <span class="mc-badge">{ag.permission_level}</span>
+            </div>
+          {/each}
+        </div>
+      </div>
+      <div class="mc-card">
+        <h3>统一 Skill Registry 与 Top-30 融合技能（{snapshot.agents.skills.length}）</h3>
+        <div class="mc-list">
+          {#each snapshot.agents.skills as sk (sk.skill_id)}
+            <div class="mc-row">
+              <div>
+                <strong>{sk.name}</strong>
+                <small>{sk.skill_id} · {sk.license} · {sk.purpose}</small>
+              </div>
+              <span class="mc-badge">{sk.permission_level}</span>
+            </div>
+          {/each}
+        </div>
+      </div>
+    </div>
+  {:else if activeSection === "experiments"}
+    <div class="mc-card">
+      <h3>实验与持续进化中心（禁止自批 · {snapshot.experiments.length}）</h3>
+      {#if !snapshot.experiments.length}
+        <p class="mc-empty">暂无改进提案。点击右上角「运行 Autopilot 诊断」可基于当前基线生成待审提案。</p>
+      {:else}
+        <div class="mc-list">
+          {#each snapshot.experiments as exp (exp.id)}
+            <div class="mc-row">
+              <div>
+                <strong>{exp.title}</strong>
+                <small>目标: {exp.target_capability} · 状态: {exp.status} · 风险: {exp.risk_level}</small>
+              </div>
+              <span class="mc-badge">{exp.status}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else if activeSection === "approvals"}
+    <div class="mc-card">
+      <h3>高风险与外部动作审批中心（L3/L4 · {snapshot.approvals.length}）</h3>
+      {#if !snapshot.approvals.length}
+        <p class="mc-empty">当前无待审批事项。</p>
+      {:else}
+        <div class="mc-list">
+          {#each snapshot.approvals as item (item.entity_id)}
+            <div class="mc-row">
+              <div>
+                <strong>{item.title}</strong>
+                <small>{item.entity_type} · {item.entity_id}</small>
+              </div>
+              <span class="mc-badge is-sim">{item.status}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else if activeSection === "audit"}
+    <div class="mc-card">
+      <h3>防篡改审计中心（Hash-Chain {snapshot.audit.ok ? "VALID" : "INVALID"} · 共 {snapshot.audit.count} 条）</h3>
+      {#if !snapshot.audit.tail.length}
+        <p class="mc-empty">暂无审计记录。</p>
+      {:else}
+        <div class="mc-list">
+          {#each snapshot.audit.tail as row, idx (idx)}
+            <div class="mc-row">
+              <div>
+                <strong>{row.action} · {row.entity_id}</strong>
+                <small>{row.at} · 执行主体: {row.actor} · 来源: {row.data_origin}</small>
+              </div>
+              <span class="mc-badge" class:is-sim={row.data_origin === "simulation"}>{row.data_origin}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+</section>
+
+<style>
+  .mc-shell { display: grid; gap: 14px; }
+  .mc-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .mc-controls select, .mc-search { background: #0c1018; border: 1px solid var(--hair-soft); color: var(--ivory); padding: 6px 10px; border-radius: 6px; font-size: 12px; }
+  .mc-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--hair-soft); padding-bottom: 8px; }
+  .mc-tab { background: transparent; border: 1px solid var(--hair-soft); color: var(--muted); padding: 6px 11px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  .mc-tab.is-active { background: rgba(212, 175, 55, 0.16); border-color: rgba(212, 175, 55, 0.55); color: var(--ivory); }
+  .mc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .mc-kpi, .mc-card { background: #0a0e16; border: 1px solid var(--hair-soft); border-radius: 10px; padding: 14px; }
+  .mc-kpi span { font-size: 11px; color: var(--muted); display: block; }
+  .mc-kpi strong { font-size: 22px; color: var(--ivory); display: block; margin: 6px 0; font-family: var(--font-data); }
+  .mc-kpi small { font-size: 11px; color: var(--muted); }
+  .mc-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  .mc-list { display: grid; gap: 8px; margin-top: 10px; }
+  .mc-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--hair-soft); border-radius: 8px; background: rgba(255,255,255,0.02); }
+  .mc-row strong { display: block; color: var(--ivory); font-size: 13px; }
+  .mc-row small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+  .mc-badge { font-size: 10.5px; padding: 3px 8px; border-radius: 99px; border: 1px solid rgba(110, 231, 183, 0.4); color: #6ee7b7; white-space: nowrap; }
+  .mc-badge.is-sim, .mc-sim-tag { border-color: rgba(251, 191, 36, 0.55); color: #fbbf24; }
+  .mc-kv { display: grid; gap: 8px; margin-top: 10px; }
+  .mc-kv > div { display: flex; justify-content: space-between; font-size: 12.5px; border-bottom: 1px dashed var(--hair-soft); padding-bottom: 4px; }
+  .mc-form { display: grid; gap: 8px; margin-top: 10px; }
+  .mc-form input, .mc-form select { background: #0c1018; border: 1px solid var(--hair-soft); color: var(--ivory); padding: 8px 10px; border-radius: 6px; font-size: 12.5px; }
+  .mc-banner { padding: 10px 12px; border-radius: 8px; font-size: 12.5px; }
+  .mc-banner.is-error { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; }
+  .mc-banner.is-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+  .mc-empty { color: var(--muted); font-size: 13px; padding: 16px 0; }
+  .mc-muted { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .mc-mono { font-family: var(--font-data); }
+</style>

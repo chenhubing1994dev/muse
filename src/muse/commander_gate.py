@@ -108,6 +108,29 @@ import json as _json
 import time as _time
 
 _RUFLO_SCOPE: _contextvars.ContextVar[dict[str, Any] | None] = _contextvars.ContextVar("muse_ruflo_scope", default=None)
+_COMMANDER_DISPATCH_SCOPE: _contextvars.ContextVar[dict[str, Any] | None] = _contextvars.ContextVar(
+    "muse_commander_dispatch_scope", default=None
+)
+
+
+@_contextlib.contextmanager
+def commander_dispatch_scope(commander_root_path: str | Path, *, task_id: str | None, mode: str = "commander_dag"):
+    """Mark the current runtime dispatch as governed by MuseCommander.dispatch_runtime_ticket."""
+    token = _COMMANDER_DISPATCH_SCOPE.set({
+        "commander_root": str(Path(commander_root_path).resolve()),
+        "task_id": task_id,
+        "mode": mode,
+    })
+    try:
+        yield
+    finally:
+        _COMMANDER_DISPATCH_SCOPE.reset(token)
+
+
+def current_commander_dispatch_scope() -> dict[str, Any] | None:
+    """Return the active Commander dispatch scope if invoked via MuseCommander, else None."""
+    scope = _COMMANDER_DISPATCH_SCOPE.get()
+    return dict(scope) if isinstance(scope, dict) else None
 
 
 class BypassCommanderError(PermissionError):

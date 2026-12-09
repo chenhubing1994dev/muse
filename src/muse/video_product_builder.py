@@ -3416,6 +3416,44 @@ class VideoProductBuilder:
             narration = manifest.get("narration")
             allowed_members = set(expected_members)
             allowed_members.update(scene_asset_paths)
+            nle_asset_checks: dict[str, tuple[int, str]] = {}
+            nle_interchange = manifest.get("nle_interchange")
+            if nle_interchange is not None:
+                _allowed_nle_paths = frozenset({
+                    "nle_interchange/subtitles.ass",
+                    "nle_interchange/timeline.otio",
+                    "nle_interchange/jianying_draft/draft_content.json",
+                    "nle_interchange/jianying_draft/draft_meta_info.json",
+                    "nle_interchange/cover.png",
+                })
+                if not isinstance(nle_interchange, dict) or not isinstance(nle_interchange.get("files"), dict):
+                    raise VideoProductError("video NLE interchange manifest is invalid")
+                for nle_rel, nle_fact in nle_interchange["files"].items():
+                    if (
+                        not isinstance(nle_rel, str)
+                        or nle_rel not in _allowed_nle_paths
+                        or not isinstance(nle_fact, dict)
+                        or isinstance(nle_fact.get("bytes"), bool)
+                        or not isinstance(nle_fact.get("bytes"), int)
+                        or nle_fact["bytes"] <= 0
+                        or not isinstance(nle_fact.get("sha256"), str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", nle_fact["sha256"])
+                    ):
+                        raise VideoProductError("video NLE interchange provenance is invalid")
+                    nle_disk = directory / nle_rel
+                    nle_root = directory / "nle_interchange"
+                    if (
+                        nle_root.is_symlink()
+                        or nle_disk.parent.is_symlink()
+                        or nle_disk.is_symlink()
+                        or not nle_disk.is_file()
+                        or not nle_disk.resolve().is_relative_to(directory.resolve())
+                        or nle_disk.stat().st_size != nle_fact["bytes"]
+                        or _hash_file(nle_disk) != nle_fact["sha256"]
+                    ):
+                        raise VideoProductError("video NLE interchange asset is missing, unsafe or has changed")
+                    allowed_members.add(nle_rel)
+                    nle_asset_checks[nle_rel] = (nle_fact["bytes"], nle_fact["sha256"])
             narration_member = None
             background_music_member = None
             if background_music_fact is not None:
@@ -3472,6 +3510,10 @@ class VideoProductBuilder:
                 if (len(scene_bytes) != asset_path.stat().st_size
                         or hashlib.sha256(scene_bytes).hexdigest() != _hash_file(asset_path)):
                     raise VideoProductError("video scene asset ZIP integrity check failed")
+            for nle_rel, (nle_size, nle_sha) in nle_asset_checks.items():
+                nle_bytes = archive.read(nle_rel)
+                if len(nle_bytes) != nle_size or hashlib.sha256(nle_bytes).hexdigest() != nle_sha:
+                    raise VideoProductError("video NLE interchange ZIP integrity check failed")
             if narration_member:
                 audio_fact = manifest.get("audio_asset")
                 if not isinstance(audio_fact, dict):

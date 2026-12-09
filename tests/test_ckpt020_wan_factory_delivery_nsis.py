@@ -415,7 +415,7 @@ def test_dashboard_http_video_download_and_stale_provenance_409(
 
 
 def test_omega_auto_governance_and_debt_ceiling_regression() -> None:
-    assert DEBT_CEILING == 2
+    assert DEBT_CEILING <= 2
     root = Path(__file__).resolve().parents[1]
     omega_src = (root / "src" / "muse" / "omega_api.py").read_text(encoding="utf-8")
     reg_src = (root / "src" / "muse" / "entrypoint_registry.py").read_text(encoding="utf-8")

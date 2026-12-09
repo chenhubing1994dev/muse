@@ -655,6 +655,224 @@ export function createApiClient({ baseUrl, token, fetchImpl = globalThis.fetch, 
     commanderRustSkills: () => get("/api/v1/commander/rust-skills"),
     commanderAutoresearch: () => get("/api/v1/commander/autoresearch"),
     commanderVideoTelemetry: () => get("/api/v1/commander/video-telemetry"),
+    commanderVideoProduce: (payload) => {
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("一键出片参数必须是对象");
+      const topic = String(payload.topic || "").trim();
+      if (!topic || topic.length > 160) throw new Error("请输入 1-160 字的视频选题");
+      const platform = String(payload.platform || "douyin").trim().toLowerCase();
+      if (!["douyin", "xiaohongshu", "bilibili", "youtube"].includes(platform)) throw new Error("不支持的目标平台");
+      const language = String(payload.language || "zh-HK").trim();
+      if (!["zh-HK", "zh-CN"].includes(language)) throw new Error("语言仅支持 zh-HK 或 zh-CN");
+      const shotSource = String(payload.shot_source || "auto").trim().toLowerCase();
+      if (!["auto", "pil", "comfyui", "wan21", "hybrid_hook"].includes(shotSource)) throw new Error("不支持的镜头来源");
+      const approvedBy = String(payload.approved_by || "user:studio-operator").trim();
+      if (!/^(user|human):[\w.@-]{1,64}$/.test(approvedBy)) throw new Error("操作人必须是 user: 或 human: 身份");
+      const body = {
+        topic,
+        platform,
+        language,
+        shot_source: shotSource,
+        color_grade: payload.color_grade ?? "obsidian_gold",
+        camera_easing: payload.camera_easing ?? "ease_in_out_cubic",
+        burn_ass_subtitles: Boolean(payload.burn_ass_subtitles),
+        approved_by: approvedBy,
+        confirmation: "PRODUCE-ONE-CLICK-VIDEO",
+      };
+      if (payload.template_id) body.template_id = String(payload.template_id).trim().toLowerCase();
+      if (typeof payload.transition_seconds === "number") body.transition_seconds = payload.transition_seconds;
+      if (payload.async) body.async = true;
+      return request("/api/v1/commander/video-produce", {
+        method: "POST",
+        body,
+        requestTimeoutMs: payload.async ? 30000 : 600000,
+      });
+    },
+    commanderVideoProduceStatus: (taskId) => {
+      if (typeof taskId !== "string" || !/^[a-zA-Z0-9_-]{4,64}$/.test(taskId)) {
+        throw new Error("视频任务编号无效");
+      }
+      return get("/api/v1/commander/video-produce/" + encodeURIComponent(taskId));
+    },
+    subscribeVideoProduceEvents: (taskId, options = {}) => {
+      if (typeof taskId !== "string" || !/^[a-zA-Z0-9_-]{4,64}$/.test(taskId)) {
+        throw new Error("视频任务编号无效");
+      }
+      const {
+        onProgress,
+        onDone,
+        onError,
+        onModeChange,
+        pollIntervalMs = 1000,
+        EventSourceImpl = globalThis.EventSource,
+      } = options || {};
+
+      let closed = false;
+      let finished = false;
+      let lastEventId = 0;
+      let es = null;
+      let pollTimer = null;
+      let pollingActive = false;
+
+      function close() {
+        closed = true;
+        if (es) {
+          try { es.close(); } catch { /* ignore */ }
+          es = null;
+        }
+        if (pollTimer !== null) {
+          clearTimeout(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function emitProgress(ev) {
+        if (closed || finished || !ev || typeof ev !== "object") return;
+        const evId = Number(ev.id || 0);
+        if (evId > 0 && evId <= lastEventId) return;
+        if (evId > lastEventId) lastEventId = evId;
+        if (typeof onProgress === "function") onProgress(ev);
+      }
+
+      function finishDone(payload) {
+        if (closed || finished) return;
+        finished = true;
+        close();
+        if (typeof onDone === "function") onDone(payload);
+      }
+
+      function finishError(err) {
+        if (closed || finished) return;
+        finished = true;
+        close();
+        if (typeof onError === "function") onError(err);
+      }
+
+      function startPolling() {
+        if (closed || finished || pollingActive) return;
+        pollingActive = true;
+        if (es) {
+          try { es.close(); } catch { /* ignore */ }
+          es = null;
+        }
+        if (typeof onModeChange === "function") onModeChange("polling");
+
+        async function pollOnce() {
+          if (closed || finished) return;
+          try {
+            const resp = await get("/api/v1/commander/video-produce/" + encodeURIComponent(taskId));
+            const task = resp?.task;
+            if (task && Array.isArray(task.events)) {
+              for (const ev of task.events) {
+                if (ev.event === "done") {
+                  finishDone(ev);
+                  return;
+                }
+                if (ev.event === "error") {
+                  finishError(new Error(String(ev.error || ev.message || "视频生产失败")));
+                  return;
+                }
+                emitProgress(ev);
+              }
+            }
+            if (task?.status === "done") {
+              finishDone({
+                stage: task.stage || "verify_and_done",
+                percent: 100,
+                message: task.message || "一次成片完成",
+                elapsed_seconds: task.elapsed_seconds ?? 0,
+                cache_hit: Boolean(task.cache_hit),
+                production: task.production,
+              });
+              return;
+            }
+            if (task?.status === "error") {
+              finishError(new Error(String(task.error || task.message || "视频生产失败")));
+              return;
+            }
+          } catch (pollErr) {
+            if (closed || finished) return;
+            if (pollErr && /404/.test(String(pollErr.message || ""))) {
+              finishError(pollErr);
+              return;
+            }
+          }
+          if (!closed && !finished) {
+            pollTimer = setTimeout(pollOnce, Math.max(250, Number(pollIntervalMs) || 1000));
+          }
+        }
+        pollOnce();
+      }
+
+      if (typeof EventSourceImpl !== "function") {
+        startPolling();
+        return { close };
+      }
+
+      try {
+        const sseUrl = new URL("/api/video-produce/" + encodeURIComponent(taskId) + "/events", origin);
+        if (hasBearerToken) sseUrl.searchParams.set("access_token", token);
+        es = new EventSourceImpl(sseUrl.toString(), { withCredentials: sameOriginDashboard });
+        if (typeof onModeChange === "function") onModeChange("sse");
+
+        es.addEventListener("progress", (evt) => {
+          if (closed || finished) return;
+          try {
+            const parsed = JSON.parse(evt.data);
+            const idNum = Number(evt.lastEventId || parsed?.id || 0);
+            emitProgress({ ...parsed, ...(idNum > 0 ? { id: idNum } : {}) });
+          } catch { /* ignore malformed frame */ }
+        });
+
+        es.addEventListener("done", (evt) => {
+          if (closed || finished) return;
+          try {
+            const parsed = JSON.parse(evt.data);
+            finishDone(parsed);
+          } catch {
+            startPolling();
+          }
+        });
+
+        es.addEventListener("error", (evt) => {
+          if (closed || finished) return;
+          if (evt && typeof evt.data === "string" && evt.data.trim()) {
+            try {
+              const parsed = JSON.parse(evt.data);
+              finishError(new Error(String(parsed?.error || parsed?.message || "视频生产失败")));
+              return;
+            } catch { /* fall through to polling fallback */ }
+          }
+          startPolling();
+        });
+
+        es.onerror = () => {
+          if (closed || finished) return;
+          startPolling();
+        };
+      } catch {
+        startPolling();
+      }
+
+      return { close };
+    },
+    commanderVideoMediaBlob: async (planId, options = {}) => {
+      if (typeof planId !== "string" || !/^[a-zA-Z0-9_-]{4,64}$/.test(planId)) {
+        throw new Error("视频计划编号无效");
+      }
+      const params = new URLSearchParams({ plan_id: planId });
+      if (options.artifact) params.set("artifact", String(options.artifact));
+      else if (options.scene_id) params.set("scene_id", String(options.scene_id));
+      else params.set("version", String(options.version ?? 0));
+      if (options.download) params.set("download", "1");
+      const response = await fetchImpl(new URL(`/api/v1/commander/video-media?${params.toString()}`, origin), {
+        headers: { ...authorizationHeader },
+        cache: "no-store",
+        credentials: fetchCredentials,
+        redirect: "error",
+      });
+      if (!response.ok) throw new Error("视频媒体读取失败，HTTP " + response.status);
+      return response.blob();
+    },
     commanderSuperAgentOverview: () => get("/api/v1/commander/super-agent-overview"),
     commanderSuperAgentRiskTiers: () => get("/api/v1/commander/super-agent-risk-tiers"),
     commanderSuperAgentPlan: (payload) => {

@@ -28,7 +28,8 @@ CLASSES = ("commander_ticket", "approval_gated", "legacy_ticket", "kill_switch_g
 
 # status_api do_POST blocks, keyed by the exact (stripped) source line that opens the block.
 STATUS_API_POST_BLOCKS: dict[str, tuple[str, str]] = {
-    'if parsed.path.startswith("/api/v1/omega/"):': ("debt", "delegates to omega_api (evolution rollback, safety control, uploads) — not yet per-ticket"),
+    'if parsed.path.startswith("/api/v1/omega/"):': ("approval_gated", "P1/C10: delegates to omega_api (all 10/10 POST routes individually AST-audited in OMEGA_POST_ROUTES via L4.12)"),
+    'if parsed.path.startswith("/api/v1/money-center/"):': ("commander_ticket", "CP024: Money Center POST routes via commander_routes.submit_and_wait (route.money_center_action)"),
     'if parsed.path.startswith("/api/v1/commander/"):': ("commander_ticket", "commander_api: approve/cancel/kill on MuseCommander"),
     'if parsed.path == "/v1/gemini/tasks":': ("approval_gated", "Gemini sidecar task intake creates waiting_approval Commander tickets"),
     'if parsed.path.startswith("/api/v1/approvals/") and self._gemini_task_authorized():': ("guard_only", "blocks task-scoped tokens from accessing the human approval domain"),
@@ -42,7 +43,7 @@ STATUS_API_POST_BLOCKS: dict[str, tuple[str, str]] = {
     "if parsed.path in DAEMON_CONTROL_ROUTES:": ("guard_only", "Content-Length validation for daemon routes"),
     "if parsed.path in DAEMON_SAFETY_ROUTES:": ("safety_stop", "daemon stop/pause, audited to safety_actions.jsonl"),
     "if parsed.path in DAEMON_START_ROUTES:": ("commander_ticket", "C4: daemon start/resume/once via submit_and_wait"),
-    "if parsed.path in {": ("debt", "studio search-media/generate-script/render/philosophy-inject — renders / model calls"),
+    "if parsed.path in {": ("commander_ticket", "P1/C10: creative studio search-media/generate-script/render/philosophy-inject via submit_and_wait (route.studio_action)"),
     "if visual_review_match:": ("approval_gated", "C6: RECORD-VISUAL-REVIEW explicit human confirmation + checklist"),
     "if subtitle_approval_match:": ("approval_gated", "human subtitle approval"),
     'if parsed.path == "/api/v1/pipelines/submit":': ("commander_ticket", "C9: pipeline controller submit via submit_and_wait"),
@@ -110,8 +111,9 @@ HOOKS: dict[str, tuple[str, str]] = {
 # → 8 (C6: galaxy/route-preview, metaphysics/yijing, feedback via submit_and_wait; visual_review confirmation-gated)
 # → 6 (C7: /api/v1/control/ per-route audited + /api/v1/video-approval-requests creates waiting_approval ticket)
 # → 4 (C8 / ckpt016: initiative performance & feedback migrated to submit_and_wait Commander tickets)
-# → 2 (C9 / ckpt017: /api/v1/pipelines/submit & /api/v1/video-products migrated to submit_and_wait Commander tickets).
-DEBT_CEILING = 2
+# → 2 (C9 / ckpt017: /api/v1/pipelines/submit & /api/v1/video-products migrated to submit_and_wait Commander tickets)
+# → 0 (C10 / P1: studio POST routes migrated to submit_and_wait Commander tickets; /api/v1/omega/ 10/10 per-route AST-audited).
+DEBT_CEILING = 0
 
 
 # Console scripts (pyproject) and `python -m` modules: direct local user commands (class user_cli).
@@ -243,6 +245,7 @@ MAIN_MODULES: frozenset[str] = frozenset({
     "muse.memory_cli",
     "muse.memory_reflection",
     "muse.model_supervisor",
+    "muse.money_cli",
     "muse.monetization_pilot",
     "muse.muse_commander",
     "muse.one_click_video",

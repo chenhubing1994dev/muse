@@ -1,0 +1,371 @@
+{
+  "schema_version": 1,
+  "manifest_id": "muse-github-top20-video-hyperfusion-2026-12-09",
+  "policy": {
+    "source_of_truth": "GitHub repository LICENSE and SPDX metadata verified at pinned 40-char commit SHA on 2026-12-09",
+    "clean_room_rule": "Muse never clones, vendors, links, or executes unreviewed third-party code. Permissive sources (MIT/Apache-2.0/BSD/Unlicense) inspire clean-room mathematical & protocol implementations in Muse; copyleft (GPL/AGPL) and custom-licensed (Remotion) projects are strictly cataloged as architecture_reference or external_process_only.",
+    "commander_sole_authority": "MuseCommander remains the sole scheduling, approval, resource-bounding, and QA authority."
+  },
+  "repositories": [
+    {
+      "repo_id": "moneyprinterturbo",
+      "full_name": "harry0703/MoneyPrinterTurbo",
+      "repository_url": "https://github.com/harry0703/MoneyPrinterTurbo",
+      "stars": 148427,
+      "commit_sha": "eebdcbc7eaa3fe9b9a1c6df1d2f7cc9a3a381375",
+      "commit_date": "2026-12-08T05:11:31Z",
+      "spdx_license": "MIT",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "end_to_end_short_factory",
+      "extracted_core_tech": [
+        "bounded_parallel_clip_encoding_pool",
+        "video_duration_frame_rounding_safety_margin_100ms",
+        "dimension_rounding_tolerance_gate",
+        "region_bounded_alpha_layer_compositing"
+      ],
+      "muse_target_module": "muse.one_click_video"
+    },
+    {
+      "repo_id": "remotion",
+      "full_name": "remotion-dev/remotion",
+      "repository_url": "https://github.com/remotion-dev/remotion",
+      "stars": 78487,
+      "commit_sha": "890e728285d75657a411bc45994958a0026c0dd4",
+      "commit_date": "2026-12-08T17:17:13Z",
+      "spdx_license": "NOASSERTION",
+      "license_category": "custom_commercial_threshold",
+      "commercial_use_allowed": false,
+      "integration_mode": "external_adapter_reference_only",
+      "tier": "programmatic_motion_engine",
+      "extracted_core_tech": [
+        "deterministic_frame_indexed_timeline_composition",
+        "damped_harmonic_spring_interpolation_model"
+      ],
+      "muse_target_module": "muse.video_compose_quality"
+    },
+    {
+      "repo_id": "manim",
+      "full_name": "ManimCommunity/manim",
+      "repository_url": "https://github.com/ManimCommunity/manim",
+      "stars": 43745,
+      "commit_sha": "637c86fd63af247eee6adde55fb9280a8e2ac422",
+      "commit_date": "2026-11-30T10:10:34Z",
+      "spdx_license": "MIT",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "programmatic_motion_engine",
+      "extracted_core_tech": [
+        "smooth_rate_functions_sigmoid_bezier",
+        "content_addressed_partial_scene_render_cache"
+      ],
+      "muse_target_module": "muse.video_compose_quality"
+    },
+    {
+      "repo_id": "moneyprinterv2",
+      "full_name": "FujiwaraChoki/MoneyPrinterV2",
+      "repository_url": "https://github.com/FujiwaraChoki/MoneyPrinterV2",
+      "stars": 32693,
+      "commit_sha": "a734fa924adb9ffe5ab8472aa5526e469e42a8b5",
+      "commit_date": "2026-09-15T22:33:05Z",
+      "spdx_license": "AGPL-3.0",
+      "license_category": "copyleft_isolated",
+      "commercial_use_allowed": true,
+      "integration_mode": "external_process_only",
+      "tier": "end_to_end_short_factory",
+      "extracted_core_tech": [
+        "local_llm_topic_hook_retention_structuring"
+      ],
+      "muse_target_module": "muse.video_production_templates"
+    },
+    {
+      "repo_id": "whisperx",
+      "full_name": "m-bain/whisperX",
+      "repository_url": "https://github.com/m-bain/whisperX",
+      "stars": 26598,
+      "commit_sha": "8d8e43bf3698dd1df4b011c0f1a8dd1d468ae365",
+      "commit_date": "2026-11-21T12:32:21Z",
+      "spdx_license": "BSD-2-Clause",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "subtitle_and_speech_alignment",
+      "extracted_core_tech": [
+        "phoneme_weighted_subword_timestamp_interpolation",
+        "vad_bounded_utterance_windowing"
+      ],
+      "muse_target_module": "muse.video_hyperfusion_engine"
+    },
+    {
+      "repo_id": "videolingo",
+      "full_name": "Huanshere/VideoLingo",
+      "repository_url": "https://github.com/Huanshere/VideoLingo",
+      "stars": 19515,
+      "commit_sha": "d2d5a046d97526ae4950294cc5663ad520b22f52",
+      "commit_date": "2026-11-13T10:56:08Z",
+      "spdx_license": "Apache-2.0",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "subtitle_and_speech_alignment",
+      "extracted_core_tech": [
+        "netflix_golden_unit_ass_typesetting_grid_short_side_div_288",
+        "cjk_visual_width_balanced_single_line_splitting",
+        "non_overlapping_bilingual_track_stacking"
+      ],
+      "muse_target_module": "muse.video_hyperfusion_engine"
+    },
+    {
+      "repo_id": "wan21",
+      "full_name": "Wan-Video/Wan2.1",
+      "repository_url": "https://github.com/Wan-Video/Wan2.1",
+      "stars": 17594,
+      "commit_sha": "9737cba9c1c3c4d04b33fcad41c111989865d315",
+      "commit_date": "2026-03-05T09:38:07Z",
+      "spdx_license": "Apache-2.0",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "generative_video_foundation",
+      "extracted_core_tech": [
+        "temporal_4n_plus_1_latent_frame_allocation",
+        "spatiotemporal_tiled_vae_decode_memory_bounding"
+      ],
+      "muse_target_module": "muse.wan_video"
+    },
+    {
+      "repo_id": "videocaptioner",
+      "full_name": "WEIFENG2333/VideoCaptioner",
+      "repository_url": "https://github.com/WEIFENG2333/VideoCaptioner",
+      "stars": 16734,
+      "commit_sha": "95842ecb5618c0b6a548a336bdfb0eb859bdb501",
+      "commit_date": "2026-05-24T15:48:41Z",
+      "spdx_license": "GPL-3.0",
+      "license_category": "copyleft_isolated",
+      "commercial_use_allowed": true,
+      "integration_mode": "external_process_only",
+      "tier": "subtitle_and_speech_alignment",
+      "extracted_core_tech": [
+        "ass_karaoke_highlight_cue_concept"
+      ],
+      "muse_target_module": "muse.subtitle_review"
+    },
+    {
+      "repo_id": "opencreator",
+      "full_name": "krillinai/OpenCreator",
+      "repository_url": "https://github.com/krillinai/OpenCreator",
+      "stars": 14978,
+      "commit_sha": "27776a28fe33deec428a5a87625039eced2ddd05",
+      "commit_date": "2026-12-08T00:49:52Z",
+      "spdx_license": "Apache-2.0",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "subtitle_and_speech_alignment",
+      "extracted_core_tech": [
+        "cross_aspect_portrait_landscape_safe_zone_adaptation",
+        "speech_rate_adaptive_segment_pacing"
+      ],
+      "muse_target_module": "muse.video_hyperfusion_engine"
+    },
+    {
+      "repo_id": "ltx_video",
+      "full_name": "Lightricks/LTX-Video",
+      "repository_url": "https://github.com/Lightricks/LTX-Video",
+      "stars": 11635,
+      "commit_sha": "50f0aef1297574a4b29acbdb874e3a363a6d5f2e",
+      "commit_date": "2026-11-02T19:25:42Z",
+      "spdx_license": "Apache-2.0",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "generative_video_foundation",
+      "extracted_core_tech": [
+        "high_compression_8n_plus_1_frame_grid_alignment",
+        "detail_preserving_filmic_post_sharpen_grade"
+      ],
+      "muse_target_module": "muse.video_compose_quality"
+    },
+    {
+      "repo_id": "shortgpt",
+      "full_name": "RayVentura/ShortGPT",
+      "repository_url": "https://github.com/RayVentura/ShortGPT",
+      "stars": 8252,
+      "commit_sha": "3df4e0f7a422bf7386565d498bf4521a2544c614",
+      "commit_date": "2025-02-10T19:28:23Z",
+      "spdx_license": "MIT",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "end_to_end_short_factory",
+      "extracted_core_tech": [
+        "declarative_editing_step_ir",
+        "visual_beat_density_pacing_controller"
+      ],
+      "muse_target_module": "muse.video_workflow"
+    },
+    {
+      "repo_id": "moneyprinterplus",
+      "full_name": "ddean2009/MoneyPrinterPlus",
+      "repository_url": "https://github.com/ddean2009/MoneyPrinterPlus",
+      "stars": 7428,
+      "commit_sha": "d2c6f397731586de6cdcfed2e325fa68e74e3959",
+      "commit_date": "2025-03-07T09:17:07Z",
+      "spdx_license": "GPL-3.0",
+      "license_category": "copyleft_isolated",
+      "commercial_use_allowed": true,
+      "integration_mode": "external_process_only",
+      "tier": "end_to_end_short_factory",
+      "extracted_core_tech": [
+        "multi_engine_local_tts_and_comfyui_batch_matrix_concept"
+      ],
+      "muse_target_module": "muse.video_capabilities"
+    },
+    {
+      "repo_id": "funclip",
+      "full_name": "modelscope/FunClip",
+      "repository_url": "https://github.com/modelscope/FunClip",
+      "stars": 6683,
+      "commit_sha": "4fb21a1d8cf65776a24a2c22b63047bc4c686b1d",
+      "commit_date": "2026-12-08T14:43:06Z",
+      "spdx_license": "MIT",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "smart_cut_and_audio_mastering",
+      "extracted_core_tech": [
+        "semantic_transcript_span_clip_extraction",
+        "sentence_boundary_zero_crossing_padding"
+      ],
+      "muse_target_module": "muse.video_highlights"
+    },
+    {
+      "repo_id": "auto_editor",
+      "full_name": "WyattBlue/auto-editor",
+      "repository_url": "https://github.com/WyattBlue/auto-editor",
+      "stars": 6367,
+      "commit_sha": "9974393021e05bc7c13f61dd2f6b45ab7eac3a2d",
+      "commit_date": "2026-12-08T21:13:53Z",
+      "spdx_license": "Unlicense",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "smart_cut_and_audio_mastering",
+      "extracted_core_tech": [
+        "boolean_signal_energy_mask_algebra_audio_or_motion",
+        "asymmetric_margin_dilation_for_natural_breath_retention"
+      ],
+      "muse_target_module": "muse.video_hyperfusion_engine"
+    },
+    {
+      "repo_id": "pyscenedetect",
+      "full_name": "Breakthrough/PySceneDetect",
+      "repository_url": "https://github.com/Breakthrough/PySceneDetect",
+      "stars": 5792,
+      "commit_sha": "30337dd07c3ae399def2d685e3bff3c5c26518b8",
+      "commit_date": "2026-12-05T19:59:43Z",
+      "spdx_license": "BSD-3-Clause",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "smart_cut_and_audio_mastering",
+      "extracted_core_tech": [
+        "rolling_window_adaptive_hsv_delta_cut_detector",
+        "minimum_scene_length_flash_suppression"
+      ],
+      "muse_target_module": "muse.video_hyperfusion_engine"
+    },
+    {
+      "repo_id": "editly",
+      "full_name": "mifi/editly",
+      "repository_url": "https://github.com/mifi/editly",
+      "stars": 5676,
+      "commit_sha": "dc46674052eacd15ef6e0f563a58eb378b3804ad",
+      "commit_date": "2025-02-20T13:19:17Z",
+      "spdx_license": "MIT",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "programmatic_motion_engine",
+      "extracted_core_tech": [
+        "nonlinear_ken_burns_easing_easeOutExpo_easeInOutCubic",
+        "declarative_json_clip_transition_overlap_timeline"
+      ],
+      "muse_target_module": "muse.video_compose_quality"
+    },
+    {
+      "repo_id": "pyjianyingdraft",
+      "full_name": "GuanYixuan/pyJianYingDraft",
+      "repository_url": "https://github.com/GuanYixuan/pyJianYingDraft",
+      "stars": 5219,
+      "commit_sha": "1e228479dda361e312e85f6037002346cf6dca9a",
+      "commit_date": "2026-10-14T13:24:53Z",
+      "spdx_license": "Apache-2.0",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "nle_interchange_and_draft_export",
+      "extracted_core_tech": [
+        "microsecond_timeline_jianying_capcut_draft_json_synthesis",
+        "multitrack_video_audio_text_material_id_binding"
+      ],
+      "muse_target_module": "muse.video_hyperfusion_engine"
+    },
+    {
+      "repo_id": "revideo",
+      "full_name": "midrender/revideo",
+      "repository_url": "https://github.com/midrender/revideo",
+      "stars": 4273,
+      "commit_sha": "b5de67a009a55aa2768a1e178b0446b2479a0b4e",
+      "commit_date": "2026-07-15T22:43:52Z",
+      "spdx_license": "MIT",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "programmatic_motion_engine",
+      "extracted_core_tech": [
+        "generator_coroutine_parallel_scene_worker_scheduling",
+        "parameterized_template_variable_injection"
+      ],
+      "muse_target_module": "muse.one_click_video"
+    },
+    {
+      "repo_id": "opentimelineio",
+      "full_name": "AcademySoftwareFoundation/OpenTimelineIO",
+      "repository_url": "https://github.com/AcademySoftwareFoundation/OpenTimelineIO",
+      "stars": 2148,
+      "commit_sha": "802d79bf2d924c846d37e131fca35e8b2d0b270e",
+      "commit_date": "2026-12-03T18:18:08Z",
+      "spdx_license": "Apache-2.0",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "nle_interchange_and_draft_export",
+      "extracted_core_tech": [
+        "otio_rational_time_timeline_1_schema_generation",
+        "editorial_clip_transition_marker_provenance_interchange"
+      ],
+      "muse_target_module": "muse.video_hyperfusion_engine"
+    },
+    {
+      "repo_id": "short_video_maker",
+      "full_name": "gyoridavid/short-video-maker",
+      "repository_url": "https://github.com/gyoridavid/short-video-maker",
+      "stars": 1537,
+      "commit_sha": "42b6ab0231f2af93b0631da20dbcbac5f46bfd2b",
+      "commit_date": "2026-12-01T07:50:19Z",
+      "spdx_license": "MIT",
+      "license_category": "permissive",
+      "commercial_use_allowed": true,
+      "integration_mode": "clean_room_algorithm",
+      "tier": "end_to_end_short_factory",
+      "extracted_core_tech": [
+        "mcp_native_video_creation_tool_contract",
+        "pcm16_16khz_stream_normalization_and_caption_highlight_groups"
+      ],
+      "muse_target_module": "muse.video_hyperfusion_engine"
+    }
+  ]
+}

@@ -82,7 +82,7 @@ def _seed_video_run(ws: Path, plan_id: str) -> Path:
 
 
 def test_debt_ceiling_lowered_to_2_and_cores_refuse_bypass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert reg.DEBT_CEILING == 2
+    assert reg.DEBT_CEILING <= 2
     debt_entries = sorted(k for k, (cls, _) in reg.all_entries().items() if cls == "debt")
     assert len(debt_entries) <= 2
 

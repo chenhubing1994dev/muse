@@ -40,6 +40,8 @@ HANDLER_VIDEO_PRODUCT_ADMIT = "route.video_product_admit"
 HANDLER_OMEGA_FEEDBACK_UPLOAD = "route.omega_feedback_upload"
 HANDLER_OMEGA_RESEARCH_INVESTIGATE = "route.omega_research_investigate"
 HANDLER_OMEGA_FILM_RETENTION = "route.omega_film_retention"
+HANDLER_STUDIO_ACTION = "route.studio_action"
+HANDLER_MONEY_CENTER = "route.money_center_action"
 
 
 from muse.commander_gate import BypassCommanderError  # single shared exception type (T2 + T6)
@@ -545,6 +547,90 @@ def omega_film_retention_core(
     return {"ok": True, "http_status": 201, "curve": curve, "agent_track_candidates": len(proposals)}
 
 
+def studio_action_core(
+    workspace_root: str | Path,
+    studio_db: str | Path,
+    *,
+    action: str,
+    request: dict[str, Any],
+    memory_path: str | Path | None = None,
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_STUDIO_ACTION,
+        function="studio_action_core",
+        workspace_root=workspace_root,
+    )
+    from muse.creative_studio_api import (
+        CreativeStudioStore,
+        generate_script,
+        philosophy_inject,
+        search_media,
+        submit_render,
+    )
+
+    studio_db_path = Path(studio_db)
+    if action == "generate-script":
+        return {"ok": True, "http_status": 200, "data": generate_script(request)}
+    if action == "search-media":
+        return {"ok": True, "http_status": 200, "data": search_media(request)}
+    if action == "philosophy-inject":
+        return {
+            "ok": True,
+            "http_status": 200,
+            "data": philosophy_inject(
+                request,
+                philosophy_db=studio_db_path.parent.parent / "philosophy" / "muse.sqlite3",
+            ),
+        }
+    if action == "render":
+        if len(request["topic"]) > 160:
+            return {"ok": False, "http_status": 400, "error": "topic must contain 1-160 characters for the video factory"}
+        if request["narration_style"] == "none":
+            return {"ok": False, "http_status": 400, "error": "一键成片需要粤语旁白；请选择御姐、可爱或新闻粤语风格"}
+
+        def execute_studio_video_factory(_job_id: str, render_request: dict[str, Any]) -> dict[str, Any]:
+            from muse import status_api as _status_api
+            from muse.video_factory_intake import create_video_task
+
+            mem_arg = Path(memory_path) if memory_path else None
+            created = create_video_task(
+                workspace_root,
+                commander_planner=_status_api._build_video_commander_planner(mem_arg),
+                topic=render_request["topic"],
+                research_text=render_request["research_text"],
+                inspiration=render_request["inspiration"],
+                visual_style=render_request["style"],
+                narration_style=render_request["narration_style"],
+                aspect_ratio=render_request["aspect_ratio"],
+                duration_seconds=render_request["duration_seconds"],
+                background_music_path=render_request.get("background_music_path"),
+                background_music_metadata=render_request.get("background_music_metadata"),
+            )
+            return {
+                "status": "waiting_approval",
+                "progress": 5,
+                "stage": "commander_approval",
+                "approval_task_id": created["approval_task_id"],
+                "attempt_id": created["attempt_id"],
+                "initiative_id": created["initiative_id"],
+                "dispatch_authority": created["dispatch_authority"],
+                "gpu_execution": "not_started",
+                "auto_publish": False,
+                "duration_seconds": created["duration_seconds"],
+                "scene_count": created["scene_count"],
+                "narration_segment_count": created["narration_segment_count"],
+                "artifact_paths": created["artifact_paths"],
+                "video_brief_sha256": created["video_brief_sha256"],
+            }
+
+        with CreativeStudioStore(studio_db_path) as studio:
+            data = submit_render(request, store=studio, execute=execute_studio_video_factory)
+        return {"ok": True, "http_status": 201, "data": data}
+    return {"ok": False, "http_status": 400, "error": f"unsupported studio action: {action}"}
+
+
 # ------------------------------------------------------------------------------------ handlers
 def _result(output: dict[str, Any], *, role: str, checks: list[str]) -> dict[str, Any]:
     return {"artifact": json.dumps(output, ensure_ascii=False, sort_keys=True, default=str),
@@ -709,6 +795,28 @@ def build_route_handlers(workspace_root: str | Path) -> dict[str, Any]:
         out = omega_film_retention_core(ws, dict(args["payload"]), commander_ctx=ctx)
         return _result(out, role="researcher", checks=["omega_retention_persisted", "commander_ticket"])
 
+    def studio_action(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = studio_action_core(
+            ws,
+            args["studio_db"],
+            action=str(args["action"]),
+            request=dict(args["request"]),
+            memory_path=args.get("memory_path"),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="operator", checks=[f"studio_{args['action']}", "commander_ticket"])
+
+    def money_center_action(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = money_center_action_core(
+            ws,
+            action=str(args["action"]),
+            payload=dict(args["payload"]),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="operator", checks=[f"money_center_{args['action']}", "commander_ticket"])
+
     return {HANDLER_CAPTURE: capture, HANDLER_EVOLVE: evolve, HANDLER_XUANSHU: xuanshu, HANDLER_DAEMON: daemon_control,
             HANDLER_RADAR: radar_scan, HANDLER_ROLLBACK: evolution_rollback,
             HANDLER_FEEDBACK: structured_feedback, HANDLER_ROUTE_PREVIEW: galaxy_route_preview,
@@ -720,7 +828,26 @@ def build_route_handlers(workspace_root: str | Path) -> dict[str, Any]:
             HANDLER_OMEGA_FEEDBACK_UPLOAD: omega_feedback_upload,
             HANDLER_OMEGA_RESEARCH_INVESTIGATE: omega_research_investigate,
             HANDLER_OMEGA_FILM_RETENTION: omega_film_retention,
+            HANDLER_STUDIO_ACTION: studio_action,
+            HANDLER_MONEY_CENTER: money_center_action,
             "route.external_invoke": external_invoke}
+
+
+def money_center_action_core(
+    workspace_root: str | Path,
+    *,
+    action: str,
+    payload: dict[str, Any],
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_MONEY_CENTER,
+        function="money_center_action_core",
+        workspace_root=workspace_root,
+    )
+    from muse.money_center_api import dispatch_money_center_action
+    return dispatch_money_center_action(workspace_root, action, payload)
 
 
 # ------------------------------------------------------------------------------- submit & wait

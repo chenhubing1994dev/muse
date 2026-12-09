@@ -46,6 +46,7 @@ SUBCOMMANDS: dict[str, tuple[str, str, str]] = {
     "quotes": ("muse.quote_intelligence", "深度研究与知识", "金句/观点情报提取与结构化入库"),
     "inspire": ("muse.inspiration", "深度研究与知识", "灵感库采集、聚类与创意孵化"),
     # Monetization & Delivery
+    "money": ("muse.money_cli", "商业变现与交付", "Muse Autonomous Money OS 命令行入口（status/research/products/costs/quote/orders/finance/optimize）"),
     "business": ("muse.commercial_workflows", "商业变现与交付", "商业变现工作流统一入口（list/inspect/run/status/review/export/receipt/revenue）"),
     "opportunities": ("muse.business_opportunities", "商业变现与交付", "商业机会扫描、痛点评估与变现方案账本"),
     "value": ("muse.value_forge", "商业变现与交付", "高价值产品定位、定价与卖点锻造"),

@@ -268,7 +268,9 @@ class MuseCommander:
         return result
 
     def run_next(self, *, worker_id: str = "commander-worker", timeout_seconds: float = 30.0,
-                 task_id: str | None = None, approval_credential: str | None = None) -> dict[str, Any]:
+                 task_id: str | None = None, approval_credential: str | None = None,
+                 workspace: str | Path | None = None, runtime: Any = None,
+                 approved: bool | None = None, planner: Any = None, max_workers: int = 4) -> dict[str, Any]:
         gate = self.safety.check()
         if not gate.get("allowed"):
             return {"status": "blocked", "gate": gate}
@@ -278,6 +280,34 @@ class MuseCommander:
             omega = _omega_gate(self.root.parent.parent)
             if omega is not None:
                 return {"status": "blocked", "gate": omega}
+        if task_id is not None:
+            candidate = self.queue.get(task_id)
+            cand_payload = (candidate.get("payload") or {}) if isinstance(candidate, dict) else {}
+            if (isinstance(candidate, dict)
+                    and candidate.get("status") == "queued"
+                    and isinstance(cand_payload, dict)
+                    and cand_payload.get("kind") == "ruflo_dag"):
+                resolved_ws = (
+                    workspace
+                    if workspace is not None
+                    else (self.root.parent.parent if self.root.name == "commander" and self.root.parent.name == "data" else self.root.parent)
+                )
+                effective_approved = (
+                    bool(approved)
+                    if approved is not None
+                    else bool(approval_credential is not None or not candidate.get("require_approval", False))
+                )
+                return self.dispatch_runtime_ticket(
+                    task_id,
+                    workspace=resolved_ws,
+                    approved=effective_approved,
+                    approval_credential=approval_credential,
+                    worker_id=worker_id,
+                    max_workers=max_workers,
+                    planner=planner,
+                    runtime=runtime,
+                    mode="commander_dag",
+                )
         task = self.queue.claim_next(worker_id=worker_id, lease_seconds=max(30, int(timeout_seconds) + 30),
                                      task_id=task_id)
         if task is None:
@@ -335,17 +365,38 @@ class MuseCommander:
         path = self.root / "results" / f"{task_id}.json"
         return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
-    def drain_plan(self, task_ids: list[str], *, timeout_seconds: float = 30.0) -> list[dict[str, Any]]:
+    def drain_plan(
+        self,
+        task_ids: list[str],
+        *,
+        timeout_seconds: float = 30.0,
+        workspace: str | Path | None = None,
+        runtime: Any = None,
+        approved: bool | None = None,
+        planner: Any = None,
+        max_workers: int = 4,
+        approval_credentials: dict[str, str] | None = None,
+    ) -> list[dict[str, Any]]:
         """Run only this plan's queued tickets in order; never touches other plans' tickets."""
         outcomes = []
         progressed = True
+        creds = approval_credentials or {}
         while progressed:
             progressed = False
             for tid in task_ids:
                 task = self.queue.get(tid)
                 if task is None or task["status"] != "queued":
                     continue
-                outcome = self.run_next(task_id=tid, timeout_seconds=timeout_seconds)
+                outcome = self.run_next(
+                    task_id=tid,
+                    timeout_seconds=timeout_seconds,
+                    approval_credential=creds.get(tid),
+                    workspace=workspace,
+                    runtime=runtime,
+                    approved=approved,
+                    planner=planner,
+                    max_workers=max_workers,
+                )
                 outcomes.append(outcome)
                 if outcome["status"] == "blocked":
                     return outcomes
@@ -637,23 +688,25 @@ class MuseCommander:
         if runtime is None:
             from muse.unified_runtime import MuseRuntime
             runtime = MuseRuntime(self.task_db, workspace=workspace)
+        from muse.commander_gate import commander_dispatch_scope
         try:
-            if mode == "single_agent":
-                outcome = runtime.dispatch_once(
-                    task_id=task_id,
-                    approved=approved,
-                    approval_credential=approval_credential,
-                    worker_id=worker_id,
-                )
-            else:
-                outcome = runtime.dispatch_commander_once(
-                    task_id=task_id,
-                    approved=approved,
-                    approval_credential=approval_credential,
-                    worker_id=worker_id,
-                    max_workers=max_workers,
-                    planner=planner,
-                )
+            with commander_dispatch_scope(self.root, task_id=task_id, mode=mode):
+                if mode == "single_agent":
+                    outcome = runtime.dispatch_once(
+                        task_id=task_id,
+                        approved=approved,
+                        approval_credential=approval_credential,
+                        worker_id=worker_id,
+                    )
+                else:
+                    outcome = runtime.dispatch_commander_once(
+                        task_id=task_id,
+                        approved=approved,
+                        approval_credential=approval_credential,
+                        worker_id=worker_id,
+                        max_workers=max_workers,
+                        planner=planner,
+                    )
         except Exception as exc:
             self.safety.record_result(False, error=type(exc).__name__)
             raise

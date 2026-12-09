@@ -1176,6 +1176,22 @@ export interface ApiClient {
   commanderRustSkills(): Promise<{ api_version: 1; rust_skill_core: RustSkillReport }>;
   commanderAutoresearch(): Promise<{ api_version: 1; experiments: AutoresearchExperimentItem[] }>;
   commanderVideoTelemetry(): Promise<{ api_version: 1; telemetry: VideoGenerationTelemetry }>;
+  commanderVideoProduce(payload: {
+    topic: string;
+    platform?: "douyin" | "xiaohongshu" | "bilibili" | "youtube";
+    language?: "zh-HK" | "zh-CN";
+    shot_source?: "auto" | "pil" | "comfyui" | "wan21" | "hybrid_hook";
+    template_id?: string;
+    color_grade?: "obsidian_gold" | "cinema_teal_orange" | "clean_editorial" | "cyber_emerald" | "none";
+    camera_easing?: "ease_in_out_cubic" | "ease_out_expo" | "linear";
+    burn_ass_subtitles?: boolean;
+    transition_seconds?: number;
+    approved_by?: string;
+    async?: boolean;
+  }): Promise<VideoProduceResponse>;
+  commanderVideoProduceStatus(taskId: string): Promise<{ api_version: 1; task: VideoProduceTaskSnapshot }>;
+  subscribeVideoProduceEvents(taskId: string, options?: VideoProduceSubscriptionOptions): VideoProduceSubscriptionHandle;
+  commanderVideoMediaBlob(planId: string, options?: { version?: number; scene_id?: string; artifact?: string; download?: boolean }): Promise<Blob>;
   commanderSuperAgentOverview(): Promise<{ api_version: 1; overview: {
     sole_scheduler: string;
     research_wiki: { available: boolean; claims_count: number; knowledge_gaps_count: number; contested_claims_count: number };
@@ -1326,3 +1342,238 @@ export const createCompanionRemoteClient = createRemoteCompanionClient as
 
 export const resolveDesktopConnection = async (): Promise<ApiConnection> =>
   (await resolveConnection()) as ApiConnection;
+
+export interface MoneyCenterSnapshot {
+  generated_at: string;
+  overview: {
+    opportunities_count: number;
+    products_real_count: number;
+    products_sim_count: number;
+    orders_real_count: number;
+    orders_sim_count: number;
+    real_settled_revenue_formatted: string;
+    real_net_profit_formatted: string;
+    pending_approvals_count: number;
+    audit_chain_ok: boolean;
+  };
+  opportunities: Array<{ id: string; title: string; customer_segment: string; status: string; score: number }>;
+  products: Array<{
+    id: string;
+    name: string;
+    product_type: string;
+    version: string;
+    render_tier: string;
+    qa_status: string;
+    package_sha256: string;
+    data_origin: string;
+  }>;
+  quotes: Array<{
+    id: string;
+    tier: string;
+    billing_model: string;
+    version: number;
+    quoted_price_formatted: string;
+    total_cost_formatted: string;
+    projected_margin_pct: number;
+    break_even_units: number | null;
+    data_origin: string;
+  }>;
+  customers: Array<{
+    id: string;
+    name: string;
+    organization: string;
+    stage: string;
+    source: string;
+    contact_value: string;
+    needs_summary: string;
+    data_origin: string;
+  }>;
+  orders: Array<{
+    id: string;
+    order_amount_formatted: string;
+    paid_amount_formatted: string;
+    order_status: string;
+    revenue_status: string;
+    approval_status: string;
+    delivery_artifacts: Array<{ path: string; sha256: string }>;
+    data_origin: string;
+  }>;
+  marketing_packs: Array<{
+    id: string;
+    title: string;
+    platforms: string[];
+    publish_mode: string;
+    approval_status: string;
+    data_origin: string;
+  }>;
+  finance: {
+    currency: string;
+    accounting_invariant: string;
+    isolation_verified: boolean;
+    real: {
+      order_count: number;
+      order_amount_minor: number;
+      settled_revenue_formatted: string;
+      measured_production_cost_minor: number;
+      real_net_profit_formatted: string;
+      ledger_chain_ok: boolean;
+    };
+    simulation: {
+      order_count: number;
+      settled_revenue_formatted: string;
+      real_net_profit_formatted: string;
+    };
+  };
+  agents: {
+    commander: string;
+    specialists: Array<{ role: string; title: string; permission_level: string; responsibility: string }>;
+    skills: Array<{ skill_id: string; name: string; license: string; purpose: string; permission_level: string }>;
+  };
+  experiments: Array<{ id: string; title: string; target_capability: string; status: string; risk_level: string }>;
+  approvals: Array<{ entity_type: string; entity_id: string; title: string; status: string; data_origin: string }>;
+  audit: {
+    ok: boolean;
+    count: number;
+    tail: Array<{ action: string; entity_id: string; at: string; actor: string; data_origin: string }>;
+  };
+}
+
+export async function fetchMoneyCenterSnapshot(
+  baseUrl: string,
+  token: string,
+  currency = "USD",
+): Promise<{ api_version: 1; ok: boolean; snapshot: MoneyCenterSnapshot }> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/snapshot?currency=${encodeURIComponent(currency)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export interface MoneyCenterTimelineEvent {
+  at: string;
+  stage: string;
+  entity_id: string;
+  title: string;
+  data_origin: string;
+}
+
+export async function fetchMoneyCenterTimeline(
+  baseUrl: string,
+  token: string,
+): Promise<{ api_version: 1; ok: boolean; timeline: MoneyCenterTimelineEvent[] }> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/timeline`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function postMoneyCenterAction(
+  baseUrl: string,
+  token: string,
+  path: string,
+  payload: Record<string, unknown>,
+): Promise<{ api_version: 1; ok: boolean; ticket_id: string; receipt_sha256?: string; result?: unknown }> {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export interface VideoProduceProgressEvent {
+  id?: number;
+  event?: "progress" | "done" | "error";
+  task_id?: string;
+  plan_id?: string;
+  stage: string;
+  percent: number;
+  message: string;
+  elapsed_seconds: number;
+  cache_hit: boolean;
+  scene_index?: number;
+  scene_id?: string;
+  total_scenes?: number;
+  production?: VideoProduceProductionResult;
+  error?: string;
+}
+
+export interface VideoProduceProductionResult {
+  ok: boolean;
+  plan_id: string;
+  initiative_id?: string;
+  version_id?: string;
+  topic?: string;
+  platform?: string;
+  language?: string;
+  shot_source?: string;
+  color_grade?: string | null;
+  camera_easing?: string;
+  burn_ass_subtitles?: boolean;
+  statuses?: Record<string, string>;
+  failed_steps?: string[];
+  errors?: Record<string, string>;
+  qa_passed?: boolean;
+  duration_seconds?: number | null;
+  width?: number | null;
+  height?: number | null;
+  fps?: number | null;
+  audio_lufs?: number | null;
+  video_bytes?: number | null;
+  zip_bytes?: number | null;
+  video_sha256?: string | null;
+  zip_sha256?: string | null;
+  scene_sources?: Array<Record<string, unknown>>;
+  dashboard_routes?: Record<string, string>;
+  preview_url?: string;
+  download_url?: string;
+}
+
+export interface VideoProduceResponse {
+  api_version: 1;
+  accepted?: boolean;
+  async?: boolean;
+  task_id?: string;
+  plan_id?: string;
+  status?: string;
+  events_url?: string;
+  status_url?: string;
+  sole_scheduler?: string;
+  production?: VideoProduceProductionResult;
+}
+
+export interface VideoProduceTaskSnapshot {
+  task_id: string;
+  plan_id: string;
+  status: "queued" | "running" | "done" | "error";
+  stage: string;
+  percent: number;
+  message: string;
+  elapsed_seconds: number;
+  cache_hit: boolean;
+  events: VideoProduceProgressEvent[];
+  production?: VideoProduceProductionResult | null;
+  error?: string | null;
+  sole_scheduler: string;
+}
+
+export interface VideoProduceSubscriptionOptions {
+  onProgress?: (event: VideoProduceProgressEvent) => void;
+  onDone?: (event: VideoProduceProgressEvent) => void;
+  onError?: (error: Error) => void;
+  onModeChange?: (mode: "sse" | "polling") => void;
+  pollIntervalMs?: number;
+}
+
+export interface VideoProduceSubscriptionHandle {
+  close: () => void;
+}
