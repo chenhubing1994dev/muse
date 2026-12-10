@@ -1,0 +1,532 @@
+"""Quality gate, product packaging, and experience recording stages for One-Click Video."""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import uuid
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from muse.dual_track_memory import DualTrackMemory
+from muse.error_journal import record_suppressed_error
+from muse.one_click_video_helpers import (
+    _read_state,
+    _result,
+    _run_ffmpeg,
+    _sha256_file,
+    _write_state,
+)
+from muse.research_wiki import ResearchWiki
+from muse.video_product_builder import VideoProductBuilder
+from muse.video_qa import inspect_video_file
+from muse.video_review_crypto import build_human_review_package
+
+
+def run_quality_gate_stage(
+    ctx: dict[str, Any],
+    *,
+    run_dir_fn: Callable[[dict[str, Any]], Path],
+    discover_media_tools_fn: Callable[[], Any],
+) -> dict[str, Any]:
+    """Run automated FFprobe + full decode + audio QA gate on the composed MP4."""
+    plan_state = _read_state(run_dir_fn(ctx), "plan_script")
+    compose_state = _read_state(run_dir_fn(ctx), "compose_video")
+    final_mp4 = Path(compose_state["final_mp4"])
+    profile = plan_state["profile"]
+
+    inventory = discover_media_tools_fn()
+    ffmpeg_tool = next((t for t in inventory.tools if t.tool_id == "ffmpeg"), None)
+    ffprobe_tool = next((t for t in inventory.tools if t.tool_id == "ffprobe"), None)
+    if ffmpeg_tool is None or ffprobe_tool is None:
+        raise RuntimeError("ffmpeg/ffprobe not discovered on host")
+
+    qa_report = inspect_video_file(
+        final_mp4,
+        ffprobe_path=ffprobe_tool.executable,
+        ffmpeg_path=ffmpeg_tool.executable,
+        expected_width=int(profile["width"]),
+        expected_height=int(profile["height"]),
+        min_duration_seconds=1.0,
+        require_audio=True,
+    )
+    # Honest boundary: automated technical QA does not fake subjective human aesthetic review
+    qa_report["subjective_review_required"] = True
+    qa_report["human_review_items"] = [
+        "visual_composition_and_aesthetics",
+        "cantonese_pronunciation_naturalness",
+        "editorial_accuracy_and_platform_compliance",
+    ]
+    qa_path = run_dir_fn(ctx) / "qa-report.json"
+    qa_path.write_text(json.dumps(qa_report, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    qa_passed = qa_report.get("status") == "passed"
+    if not qa_passed:
+        raise RuntimeError(f"video QA gate failed: {json.dumps(qa_report.get('checks'), ensure_ascii=False)}")
+
+    qa_meta = qa_report.get("metadata") or {}
+    measured_duration = qa_meta.get("duration_seconds")
+    state = {
+        "qa_report_path": str(qa_path),
+        "passed": True,
+        "duration_seconds": measured_duration,
+        "width": qa_meta.get("width", int(profile["width"])),
+        "height": qa_meta.get("height", int(profile["height"])),
+        "fps": qa_meta.get("fps", int(profile["fps"])),
+        "metadata": qa_meta,
+        "checks": qa_report.get("checks", {}),
+        "audio_quality": qa_report.get("audio_quality", {}),
+        "warnings": qa_report.get("warnings", []),
+        "subjective_review_required": True,
+    }
+    path = _write_state(run_dir_fn(ctx), "quality_gate", state)
+    return _result(state, role="reviewer", checks=["ffprobe_passed", "full_decode_passed", "audio_qa_passed"], files=[path, qa_path])
+
+
+def run_package_product_stage(
+    ctx: dict[str, Any],
+    *,
+    run_dir_fn: Callable[[dict[str, Any]], Path],
+    out_products: Path,
+    emit_progress_fn: Callable[..., None],
+    discover_media_tools_fn: Callable[[], Any],
+) -> dict[str, Any]:
+    """Package verified MP4, NLE sidecars, ZIP archive, manifest, visual evidence, and ledger binding."""
+    plan_state = _read_state(run_dir_fn(ctx), "plan_script")
+    narration_state = _read_state(run_dir_fn(ctx), "synthesize_narration")
+    compose_state = _read_state(run_dir_fn(ctx), "compose_video")
+    qa_state = _read_state(run_dir_fn(ctx), "quality_gate")
+    if not qa_state.get("passed"):
+        raise RuntimeError("refusing to package a video that did not pass QA")
+
+    initiative_id = uuid.uuid4().hex
+    version_id = uuid.uuid4().hex[:20]
+    product_dir = out_products / initiative_id / version_id
+    product_dir.mkdir(parents=True, exist_ok=True)
+
+    # Copy verified artifacts into product_dir using streaming copyfile (avoid double-RAM peak on large MP4s)
+    video_dst = product_dir / "video.mp4"
+    shutil.copyfile(Path(compose_state["final_mp4"]), video_dst)
+
+    srt_dst = product_dir / "subtitles.srt"
+    shutil.copyfile(Path(narration_state["subtitles_srt"]), srt_dst)
+
+    qa_payload = json.loads(Path(qa_state["qa_report_path"]).read_text(encoding="utf-8"))
+    qa_payload["schema_version"] = 1
+    qa_payload["path"] = "video.mp4"
+    qa_payload["artifact_sha256"] = _sha256_file(video_dst)
+    qa_dst = product_dir / "qa-report.json"
+    qa_dst.write_text(json.dumps(qa_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Archive verified per-scene MP4 clips so OpenMotion, Jianying/CapCut, and OTIO timelines remain losslessly editable
+    scenes_out_dir = product_dir / "scenes"
+    scene_asset_facts: list[dict[str, Any]] = []
+    raw_scene_clips = [Path(p) for p in compose_state.get("scene_clips", [])]
+    if len(raw_scene_clips) == len(plan_state["scenes"]) and all(p.is_file() for p in raw_scene_clips):
+        scenes_out_dir.mkdir(parents=True, exist_ok=True)
+        for s_idx, clip_src in enumerate(raw_scene_clips, start=1):
+            clip_name = f"scene_{s_idx:02d}.mp4"
+            clip_dst = scenes_out_dir / clip_name
+            shutil.copyfile(clip_src, clip_dst)
+            scene_asset_facts.append({
+                "order": s_idx,
+                "name": clip_name,
+                "archive_path": f"scenes/{clip_name}",
+                "bytes": clip_dst.stat().st_size,
+                "sha256": _sha256_file(clip_dst),
+            })
+
+    # Export lossless NLE & subtitle sidecar bundle + high-contrast cover frame (graceful fallback)
+    nle_dir = product_dir / "nle_interchange"
+    nle_dir.mkdir(parents=True, exist_ok=True)
+    ass_raw = narration_state.get("subtitles_ass")
+    ass_src = Path(ass_raw) if ass_raw else None
+    ass_dst = nle_dir / "subtitles.ass"
+    if ass_src is not None and ass_src.is_file():
+        shutil.copyfile(ass_src, ass_dst)
+
+    cover_dst = nle_dir / "cover.png"
+    first_plate = run_dir_fn(ctx) / "render" / "plate_01.png"
+    if first_plate.is_file() and first_plate.stat().st_size > 0:
+        shutil.copyfile(first_plate, cover_dst)
+    else:
+        try:
+            inv_cover = discover_media_tools_fn()
+            ff_cover = next((t for t in inv_cover.tools if t.tool_id == "ffmpeg"), None)
+            if ff_cover is not None:
+                _run_ffmpeg([
+                    ff_cover.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                    "-i", str(video_dst), "-frames:v", "1", "-f", "image2", "-vcodec", "png", str(cover_dst),
+                ], timeout=60)
+        except Exception as exc:
+            record_suppressed_error("one_click_video.extract_cover_frame", exc)
+
+    otio_dst = nle_dir / "timeline.otio"
+    jy_dir = nle_dir / "jianying_draft"
+    nle_export_warnings: list[str] = []
+    hyperfusion_summary: dict[str, Any] = {"manifest_id": "fallback", "repository_count": 0}
+    try:
+        from muse.video_hyperfusion_engine import (
+            build_jianying_draft_bundle,
+            build_opentimelineio_document,
+            summarize_top20_hyperfusion,
+        )
+
+        otio_doc = build_opentimelineio_document(
+            title=plan_state["topic"],
+            fps=int(plan_state["profile"]["fps"]),
+            width=int(plan_state["profile"]["width"]),
+            height=int(plan_state["profile"]["height"]),
+            scenes=plan_state["scenes"],
+            segments=narration_state["segments"],
+            boundary_transitions=compose_state.get("boundary_transitions", []),
+            narration_relpath="../narration/voiceover.wav",
+            metadata={"initiative_id": initiative_id, "version_id": version_id},
+        )
+        otio_dst.write_text(json.dumps(otio_doc, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        jy_dir.mkdir(parents=True, exist_ok=True)
+        jy_bundle = build_jianying_draft_bundle(
+            draft_id=f"{initiative_id}:{version_id}",
+            title=plan_state["topic"],
+            width=int(plan_state["profile"]["width"]),
+            height=int(plan_state["profile"]["height"]),
+            fps=int(plan_state["profile"]["fps"]),
+            scenes=plan_state["scenes"],
+            segments=narration_state["segments"],
+            narration_relpath="../../narration/voiceover.wav",
+        )
+        jy_content_dst = jy_dir / "draft_content.json"
+        jy_meta_dst = jy_dir / "draft_meta_info.json"
+        jy_content_dst.write_text(json.dumps(jy_bundle["draft_content"], ensure_ascii=False, indent=2), encoding="utf-8")
+        jy_meta_dst.write_text(json.dumps(jy_bundle["draft_meta_info"], ensure_ascii=False, indent=2), encoding="utf-8")
+        hyperfusion_summary = summarize_top20_hyperfusion(commercial=True)
+    except Exception as exc:
+        nle_export_warnings.append(f"nle_export_fallback: {type(exc).__name__}: {exc}")
+
+    storyboard_doc = dict(plan_state["storyboard"])
+    if scene_asset_facts:
+        for s_idx, (sc_entry, fact) in enumerate(zip(storyboard_doc.get("scenes", []), scene_asset_facts), start=1):
+            sc_entry["order"] = s_idx
+            sc_entry["source_file"] = fact["name"]
+        storyboard_doc["scene_assets"] = scene_asset_facts
+    storyboard_doc["platform"] = plan_state["platform"]
+    storyboard_doc["shot_source_requested"] = compose_state.get("shot_source_requested", "pil")
+    storyboard_doc["scene_sources"] = compose_state.get("scene_sources", [])
+    storyboard_doc["hyperfusion_engine"] = {
+        "manifest_id": hyperfusion_summary["manifest_id"],
+        "repository_count": hyperfusion_summary["repository_count"],
+        "camera_easing": compose_state.get("camera_easing"),
+        "color_grade": compose_state.get("color_grade"),
+        "audio_mix_mode": compose_state.get("audio_mix_mode"),
+        "scene_worker_count": compose_state.get("scene_worker_count", 1),
+        "nle_exports": {
+            "ass_karaoke_subtitles": "nle_interchange/subtitles.ass",
+            "opentimelineio": "nle_interchange/timeline.otio",
+            "jianying_draft_content": "nle_interchange/jianying_draft/draft_content.json",
+            "jianying_draft_meta": "nle_interchange/jianying_draft/draft_meta_info.json",
+        },
+    }
+    storyboard_doc["narration"] = {
+        "language": plan_state["language"],
+        "segments": narration_state["segments"],
+        "synthesis": narration_state["synthesis"],
+    }
+    storyboard_dst = product_dir / "storyboard.json"
+    storyboard_dst.write_text(json.dumps(storyboard_doc, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    readme_dst = product_dir / "README.md"
+    readme_dst.write_text(
+        f"# {plan_state['topic']}\n\n"
+        f"- Platform: `{plan_state['platform']}` ({plan_state['profile']['aspect_ratio']})\n"
+        f"- Language: `{plan_state['language']}`\n"
+        f"- Narration Engine: `{narration_state['synthesis']['engine']}` ({narration_state['synthesis']['model_repo']})\n"
+        f"- Motion & Color Science: `{compose_state.get('camera_easing', 'ease_in_out_cubic')}` + `{compose_state.get('color_grade', 'obsidian_gold')}`\n"
+        f"- Audio Mastering: `{compose_state.get('audio_mix_mode', 'loudnorm')}`\n"
+        f"- NLE Editable Sidecars: `nle_interchange/timeline.otio` & `nle_interchange/jianying_draft/`\n"
+        f"- Technical QA: `PASS` (Subjective visual/pronunciation review remains required)\n"
+        f"- Generated at: `{datetime.now(timezone.utc).isoformat()}`\n",
+        encoding="utf-8",
+    )
+
+    narration_wav_src = Path(narration_state["narration_wav"])
+    narration_wav_bytes = narration_wav_src.read_bytes()
+    narration_wav_sha = hashlib.sha256(narration_wav_bytes).hexdigest()
+    full_script = "\n".join(str(seg["text"]).strip() for seg in narration_state["segments"])
+
+    # Collect verified NLE interchange sidecars for inclusion in product.zip + manifest
+    nle_interchange_files: dict[str, dict[str, Any]] = {}
+    for nle_rel in (
+        "nle_interchange/subtitles.ass",
+        "nle_interchange/timeline.otio",
+        "nle_interchange/jianying_draft/draft_content.json",
+        "nle_interchange/jianying_draft/draft_meta_info.json",
+        "nle_interchange/cover.png",
+    ):
+        nle_file = product_dir / nle_rel
+        if nle_file.is_file() and nle_file.stat().st_size > 0:
+            nle_interchange_files[nle_rel] = {
+                "bytes": nle_file.stat().st_size,
+                "sha256": _sha256_file(nle_file),
+            }
+
+    zip_members = ("README.md", "storyboard.json", "video.mp4", "qa-report.json", "subtitles.srt")
+    zip_dst = product_dir / "product.zip"
+    with zipfile.ZipFile(zip_dst, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name in zip_members:
+            archive.write(product_dir / name, arcname=name)
+        for fact in scene_asset_facts:
+            archive.write(product_dir / fact["archive_path"], arcname=fact["archive_path"])
+        for nle_rel in sorted(nle_interchange_files):
+            archive.write(product_dir / nle_rel, arcname=nle_rel)
+        archive.writestr("narration/voiceover.wav", narration_wav_bytes)
+        archive.writestr("narration/script.txt", full_script.encode("utf-8"))
+
+    # Verify ZIP integrity immediately
+    with zipfile.ZipFile(zip_dst, "r") as archive:
+        bad = archive.testzip()
+        if bad is not None:
+            raise RuntimeError(f"product.zip CRC check failed on member: {bad}")
+
+    review_pkg = build_human_review_package(
+        product_dir,
+        initiative_id=initiative_id,
+        version_id=version_id,
+        topic=plan_state["topic"],
+        platform=plan_state["platform"],
+        language=plan_state["language"],
+        video_path=video_dst,
+        subtitles_path=srt_dst,
+        voiceover_bytes=narration_wav_bytes,
+        qa_report=qa_payload,
+    )
+
+    qa_meta = qa_payload.get("metadata") or {}
+    measured_duration = qa_meta.get("duration_seconds") or qa_state.get("duration_seconds")
+    measured_width = qa_meta.get("width", int(plan_state["profile"]["width"]))
+    measured_height = qa_meta.get("height", int(plan_state["profile"]["height"]))
+    measured_fps = qa_meta.get("fps", int(plan_state["profile"]["fps"]))
+    file_hashes = {name: _sha256_file(product_dir / name) for name in (*zip_members, "product.zip")}
+    manifest = {
+        "schema_version": 1,
+        "builder_version": 1,
+        "product_kind": "video_creator",
+        "initiative_id": initiative_id,
+        "version_id": version_id,
+        "title": plan_state["topic"][:160],
+        "status": "testing",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "files": file_hashes,
+        "video_metadata": {
+            "width": measured_width,
+            "height": measured_height,
+            "fps": measured_fps,
+            "duration_seconds": measured_duration,
+            "aspect_ratio": plan_state["profile"]["aspect_ratio"],
+            "encoder": str(compose_state.get("encoder") or "libx264"),
+            "model": f"one_click_video:{compose_state.get('shot_source_requested', 'pil')}",
+        },
+        "quality_gate": {
+            "status": "passed",
+            "passed": True,
+            "ready_to_publish": False,
+            "publication_status": "pending_human_review",
+            "publication_blocking_reason": "human_review_required",
+            "report": "qa-report.json",
+        },
+        "human_review": {
+            "status": "pending",
+            "approved": False,
+            "decision": "pending",
+            "reviewer": None,
+            "reviewed_at": None,
+            "notes": "",
+            "review_package_ready": True,
+            "review_package_sha256": review_pkg["review_package_sha256"],
+            "bound_video_sha256": review_pkg["bound_video_sha256"],
+            "bound_subtitles_sha256": review_pkg["bound_subtitles_sha256"],
+            "bound_voiceover_sha256": review_pkg["bound_voiceover_sha256"],
+        },
+        "narration": {
+            "audio_file": "narration/voiceover.wav",
+            "subtitles_file": "subtitles.srt",
+            "background_music_file": None,
+            "script": full_script,
+        },
+        "audio_asset": {
+            "name": "voiceover.wav",
+            "bytes": len(narration_wav_bytes),
+            "sha256": narration_wav_sha,
+        },
+        "subtitles": {
+            "name": "subtitles.srt",
+            "bytes": srt_dst.stat().st_size,
+            "sha256": file_hashes["subtitles.srt"],
+        },
+        "scene_assets": scene_asset_facts,
+        **({"nle_interchange": {"files": nle_interchange_files}} if nle_interchange_files else {}),
+    }
+    manifest_dst = product_dir / "manifest.json"
+    manifest_dst.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Authoritative verification using VideoProductBuilder.verify_path
+    verified_product = VideoProductBuilder.verify_path(out_products, initiative_id, version_id)
+
+    # Generate visual review contact sheet & evidence pack (graceful fallback: never blocks delivery)
+    visual_evidence_info: dict[str, Any] = {"status": "skipped"}
+    try:
+        from muse.video_visual_evidence import create_visual_review_evidence_pack
+
+        inv_vis = discover_media_tools_fn()
+        ff_vis = next((t for t in inv_vis.tools if t.tool_id == "ffmpeg"), None)
+        fp_vis = next((t for t in inv_vis.tools if t.tool_id == "ffprobe"), None)
+        visual_evidence_info = create_visual_review_evidence_pack(
+            out_products,
+            initiative_id,
+            version_id,
+            ffmpeg_path=ff_vis.executable if ff_vis else None,
+            ffprobe_path=fp_vis.executable if fp_vis else None,
+        )
+    except Exception as exc:
+        visual_evidence_info = {"status": "unavailable", "reason": f"{type(exc).__name__}: {exc}"[:240]}
+
+    # Bind product artifact to Creator Initiative Ledger (graceful fallback: never blocks delivery)
+    creator_initiative_id: str | None = None
+    try:
+        from muse.initiative_engine import InitiativeStore
+
+        init_db = out_products.parent / "initiatives" / "muse.sqlite3"
+        init_db.parent.mkdir(parents=True, exist_ok=True)
+        with InitiativeStore(init_db) as store:
+            created_init = store.propose(
+                f"{plan_state['topic'][:120]}（一键视频 {initiative_id[:8]}）",
+                kind="creative_output",
+                creator_value="把一句话选题通过 MuseCommander 流水线自动转化为可播放、可编辑、可审片的视频作品",
+                concept=f"One-Click Video ({plan_state['platform']} / {plan_state['language']}): {plan_state['topic']}"[:3900],
+                first_step="完成分镜、本地配音、运镜合成、全帧 QA 与 NLE 工程打包",
+                expected_output="MP4、含 NLE 工程的 product.zip、视觉联系表与 SHA-256 清单",
+                inspiration_refs=[f"video-product:{initiative_id}"],
+                capability_gap="一键视频自动化交付与审片反馈闭环",
+                autonomy_level="prototype",
+            )
+            creator_initiative_id = str(created_init["id"])
+            store.update(
+                creator_initiative_id,
+                status="testing",
+                outcome="One-Click Video verified locally; awaiting human review.",
+            )
+            store.record_product_artifact(
+                creator_initiative_id,
+                relative_path=f"data/products/{initiative_id}/{version_id}",
+                package_sha256=file_hashes["product.zip"],
+                validated=True,
+                artifact_metadata={
+                    "mp4_sha256": file_hashes["video.mp4"],
+                    "manifest_sha256": verified_product.get("manifest_sha256"),
+                    "product_id": initiative_id,
+                    "version_id": version_id,
+                    "source": "one_click_video",
+                },
+            )
+    except Exception as exc:
+        record_suppressed_error("one_click_video.register_creator_initiative", exc)
+        creator_initiative_id = None
+
+    state = {
+        "initiative_id": initiative_id,
+        "version_id": version_id,
+        "creator_initiative_id": creator_initiative_id,
+        "product_dir": str(product_dir),
+        "video_path": str(video_dst),
+        "zip_path": str(zip_dst),
+        "manifest_path": str(manifest_dst),
+        "visual_evidence": visual_evidence_info,
+        "nle_interchange": {
+            "ass_subtitles_path": str(ass_dst) if ass_dst.is_file() else None,
+            "opentimelineio_path": str(otio_dst) if otio_dst.is_file() else None,
+            "jianying_draft_dir": str(jy_dir) if jy_dir.is_dir() else None,
+            "cover_path": str(cover_dst) if cover_dst.is_file() else None,
+            "archived_in_zip": sorted(nle_interchange_files),
+            "warnings": nle_export_warnings,
+        },
+        "review_package": review_pkg,
+        "files_sha256": file_hashes,
+        "video_bytes": video_dst.stat().st_size,
+        "zip_bytes": zip_dst.stat().st_size,
+        "shot_source_requested": compose_state.get("shot_source_requested", "pil"),
+        "scene_sources": compose_state.get("scene_sources", []),
+        "dashboard_routes": {
+            "list": "/api/v1/products",
+            "video": f"/api/v1/products/{initiative_id}/{version_id}/video",
+            "download": f"/api/v1/products/{initiative_id}/{version_id}/download",
+            "preview": f"/api/v1/products/{initiative_id}/{version_id}/preview",
+            "human_review": f"/api/v1/products/{initiative_id}/{version_id}/human-review",
+            "human_review_approve": f"/api/v1/products/{initiative_id}/{version_id}/human-review/approve",
+        },
+    }
+    path = _write_state(run_dir_fn(ctx), "package_product", state)
+    emit_progress_fn(
+        "package_product",
+        92,
+        "成片 MP4 与工程 ZIP 打包及 SHA-256 校验完成",
+        cache_hit=False,
+    )
+    return _result(state, role="operator", checks=["zip_crc_ok", "manifest_verified", "video_product_builder_verified"], files=[path, video_dst, zip_dst, manifest_dst])
+
+
+def run_record_experience_stage(
+    ctx: dict[str, Any],
+    *,
+    run_dir_fn: Callable[[dict[str, Any]], Path],
+    data_dir: Path,
+    emit_progress_fn: Callable[..., None],
+) -> dict[str, Any]:
+    """Write QA-verified video product outcome back to Agent Track memory and ResearchWiki."""
+    plan_state = _read_state(run_dir_fn(ctx), "plan_script")
+    qa_state = _read_state(run_dir_fn(ctx), "quality_gate")
+    pkg_state = _read_state(run_dir_fn(ctx), "package_product")
+    plan_id = str(ctx["payload"]["plan_id"])
+
+    audio_lufs = qa_state.get("audio_quality", {}).get("integrated_lufs")
+    summary_text = (
+        f"One-click video completed (plan={plan_id}): topic='{plan_state['topic'][:60]}', "
+        f"platform={plan_state['platform']}, video_sha256={pkg_state['files_sha256']['video.mp4'][:12]}, "
+        f"audio_lufs={audio_lufs}, qa=PASS (human review pending)."
+    )
+    with DualTrackMemory(data_dir / "memory" / "muse.sqlite3") as mem:
+        saved = mem.record_agent_experience(
+            summary_text,
+            source=f"one_click_video:{plan_id}",
+            tag="experience",
+            kind="case",
+        )
+    with ResearchWiki(data_dir / "research" / "knowledge.sqlite3") as wiki:
+        node = wiki.knowledge.upsert_node(
+            "experiment",
+            f"视频成片验收：{plan_state['topic'][:80]}",
+            summary=summary_text,
+            external_ref=f"one-click-video:{pkg_state['initiative_id']}:{pkg_state['version_id']}",
+            status="qa_passed_pending_human_review",
+            metadata={
+                "plan_id": plan_id,
+                "platform": plan_state["platform"],
+                "video_sha256": pkg_state["files_sha256"]["video.mp4"],
+                "zip_sha256": pkg_state["files_sha256"]["product.zip"],
+                "audio_lufs": audio_lufs,
+            },
+        )
+    state = {
+        "agent_memory_id": saved["id"],
+        "memory_track": saved["track"],
+        "wiki_node_id": node["id"],
+    }
+    path = _write_state(run_dir_fn(ctx), "record_experience", state)
+    emit_progress_fn(
+        "verify_and_done",
+        100,
+        "质量校验与经验回流全部完成",
+        cache_hit=False,
+    )
+    return _result(state, role="researcher", checks=["agent_experience_saved", "wiki_node_recorded"], files=[path])

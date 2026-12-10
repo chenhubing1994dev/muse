@@ -126,6 +126,7 @@ def scan_sql_n_plus_one_hotspots(
     all_hits: list[dict[str, Any]] = []
     scanned_files = 0
     filtered_constant_loops = 0
+    filtered_retry_loops = 0
     filtered_iter_queries = 0
     for path in sorted(pkg_dir.rglob("*.py")):
         scanned_files += 1
@@ -155,6 +156,18 @@ def scan_sql_n_plus_one_hotspots(
                     isinstance(child.iter, (ast.Tuple, ast.List))
                     and len(child.iter.elts) <= 3
                 )
+                loop_is_bounded_retry = (
+                    isinstance(child.iter, ast.Call)
+                    and isinstance(child.iter.func, ast.Name)
+                    and child.iter.func.id == "range"
+                    and len(child.iter.args) == 1
+                    and isinstance(child.iter.args[0], ast.Constant)
+                    and isinstance(child.iter.args[0].value, int)
+                    and child.iter.args[0].value <= 16
+                    and len(child.body) == 1
+                    and isinstance(child.body[0], ast.Try)
+                    and any(isinstance(s, ast.Break) for s in child.body[0].body)
+                )
                 iter_has_sql = False
                 for sub in ast.walk(child.iter):
                     if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute):
@@ -177,6 +190,9 @@ def scan_sql_n_plus_one_hotspots(
                 if matched_lines:
                     if loop_is_tiny_literal:
                         filtered_constant_loops += 1
+                        continue
+                    if loop_is_bounded_retry:
+                        filtered_retry_loops += 1
                         continue
                     all_hits.append(
                         {
@@ -202,6 +218,7 @@ def scan_sql_n_plus_one_hotspots(
         "hotspot_count": len(all_hits),
         "actionable_count": len(actionable),
         "filtered_constant_loops": filtered_constant_loops,
+        "filtered_retry_loops": filtered_retry_loops,
         "filtered_iter_queries": filtered_iter_queries,
         "top_hotspots": actionable[: max(1, int(max_findings))],
     }
