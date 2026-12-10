@@ -146,6 +146,96 @@ def probe_comfyui_shot_source(endpoint: str = "http://127.0.0.1:8188", *, timeou
 
 
 
+WAN21_QUALITY_TIERS: dict[str, dict[str, Any]] = {
+    "S0": {
+        "tier": "S0",
+        "label": "smoke_5f_480x320",
+        "width": 480,
+        "height": 320,
+        "num_frames": 5,
+        "fps": 8,
+        "steps": 8,
+        "cfg": 5.0,
+        "tile_size": 256,
+        "overlap": 64,
+        "temporal_size": 8,
+        "temporal_overlap": 4,
+        "timeout_seconds": 240.0,
+        "cpu_vae_recommended": True,
+    },
+    "S1": {
+        "tier": "S1",
+        "label": "short_17f_480x320",
+        "width": 480,
+        "height": 320,
+        "num_frames": 17,
+        "fps": 8,
+        "steps": 8,
+        "cfg": 5.0,
+        "tile_size": 256,
+        "overlap": 64,
+        "temporal_size": 8,
+        "temporal_overlap": 4,
+        "timeout_seconds": 480.0,
+        "cpu_vae_recommended": True,
+    },
+    "S2": {
+        "tier": "S2",
+        "label": "long_33f_480x320",
+        "width": 480,
+        "height": 320,
+        "num_frames": 33,
+        "fps": 8,
+        "steps": 8,
+        "cfg": 5.0,
+        "tile_size": 256,
+        "overlap": 64,
+        "temporal_size": 8,
+        "temporal_overlap": 4,
+        "timeout_seconds": 900.0,
+        "cpu_vae_recommended": True,
+    },
+    "S3": {
+        "tier": "S3",
+        "label": "native_480p_17f_832x480",
+        "width": 832,
+        "height": 480,
+        "num_frames": 17,
+        "fps": 16,
+        "steps": 8,
+        "cfg": 5.0,
+        "tile_size": 256,
+        "overlap": 64,
+        "temporal_size": 8,
+        "temporal_overlap": 4,
+        "timeout_seconds": 1200.0,
+        "cpu_vae_recommended": True,
+    },
+}
+
+
+def resolve_wan21_tier_spec(
+    tier: str,
+    *,
+    width: int | None = None,
+    height: int | None = None,
+    portrait: bool = False,
+) -> dict[str, Any]:
+    """Resolve a hardware-verified Wan 2.1 quality tier (S0-S3), preserving portrait orientation if requested."""
+    key = str(tier or "").strip().upper()
+    if key not in WAN21_QUALITY_TIERS:
+        valid = ", ".join(sorted(WAN21_QUALITY_TIERS))
+        raise ValueError(f"Unknown Wan 2.1 tier {tier!r}; expected one of: {valid}")
+    spec = dict(WAN21_QUALITY_TIERS[key])
+    is_portrait = bool(portrait)
+    if width is not None and height is not None and int(width) < int(height):
+        is_portrait = True
+    if is_portrait and spec["width"] > spec["height"]:
+        spec["width"], spec["height"] = spec["height"], spec["width"]
+    spec["orientation"] = "portrait" if spec["width"] < spec["height"] else "landscape"
+    return spec
+
+
 def build_wan21_workflow(
     *,
     prompt: str,
@@ -163,10 +253,17 @@ def build_wan21_workflow(
     temporal_size: int = 8,
     temporal_overlap: int = 4,
     clip_device: str = "default",
+    tier: str | None = None,
+    seed: int | None = None,
+    filename_prefix: str = "muse_wan21_shot",
 ) -> tuple[dict[str, Any], set[str]]:
     """Construct a split-weight Wan 2.1 ComfyUI workflow with mandatory VAEDecodeTiled for num_frames > 1."""
-    aspect_landscape = width >= height
-    gen_w, gen_h = (480, 320) if aspect_landscape else (320, 480)
+    if tier is not None:
+        spec = resolve_wan21_tier_spec(tier, width=width, height=height)
+        gen_w, gen_h = int(spec["width"]), int(spec["height"])
+    else:
+        aspect_landscape = width >= height
+        gen_w, gen_h = (480, 320) if aspect_landscape else (320, 480)
     frames = max(1, int(num_frames))
     use_tiled_vae = frames > 1
     vae_node: dict[str, Any] = (
@@ -184,6 +281,7 @@ def build_wan21_workflow(
         if use_tiled_vae
         else {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["4", 0]}}
     )
+    resolved_seed = abs(hash(prompt)) % (2**31 - 1) if seed is None else int(seed)
     workflow: dict[str, Any] = {
         "1": {"class_type": "UNETLoader", "inputs": {"unet_name": diffusion_model, "weight_dtype": "default"}},
         "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
@@ -195,7 +293,7 @@ def build_wan21_workflow(
         "8": {
             "class_type": "KSampler",
             "inputs": {
-                "seed": abs(hash(prompt)) % (2**31 - 1),
+                "seed": resolved_seed,
                 "steps": int(steps),
                 "cfg": float(cfg),
                 "sampler_name": "uni_pc",
@@ -208,7 +306,7 @@ def build_wan21_workflow(
             },
         },
         "9": vae_node,
-        "10": {"class_type": "SaveImage", "inputs": {"filename_prefix": "muse_wan21_shot", "images": ["9", 0]}},
+        "10": {"class_type": "SaveImage", "inputs": {"filename_prefix": str(filename_prefix), "images": ["9", 0]}},
     }
     allowlist = {
         "UNETLoader", "ModelSamplingSD3", "CLIPLoader", "VAELoader",
@@ -216,6 +314,45 @@ def build_wan21_workflow(
         "VAEDecode", "VAEDecodeTiled", "SaveImage",
     }
     return workflow, allowlist
+
+
+def build_wan21_workflow_for_tier(
+    tier: str,
+    *,
+    prompt: str,
+    negative_prompt: str = "",
+    diffusion_model: str,
+    text_encoder: str,
+    vae: str,
+    portrait: bool = False,
+    seed: int | None = None,
+    clip_device: str = "default",
+    filename_prefix: str | None = None,
+) -> tuple[dict[str, Any], set[str], dict[str, Any]]:
+    """Build and validate a Wan 2.1 workflow from a hardware-verified S0-S3 tier preset."""
+    spec = resolve_wan21_tier_spec(tier, portrait=portrait)
+    prefix = filename_prefix or f"muse_wan21_{spec['tier'].lower()}"
+    workflow, allowlist = build_wan21_workflow(
+        prompt=prompt,
+        negative_prompt=negative_prompt,
+        width=int(spec["width"]),
+        height=int(spec["height"]),
+        num_frames=int(spec["num_frames"]),
+        diffusion_model=diffusion_model,
+        text_encoder=text_encoder,
+        vae=vae,
+        steps=int(spec["steps"]),
+        cfg=float(spec["cfg"]),
+        tile_size=int(spec["tile_size"]),
+        overlap=int(spec["overlap"]),
+        temporal_size=int(spec["temporal_size"]),
+        temporal_overlap=int(spec["temporal_overlap"]),
+        clip_device=clip_device,
+        tier=spec["tier"],
+        seed=seed,
+        filename_prefix=prefix,
+    )
+    return workflow, allowlist, spec
 
 
 
@@ -442,6 +579,7 @@ def _render_scene_via_comfyui(
     comfyui_shot_renderer: Callable[..., Path | str] | None = None,
     timeout_seconds: float = 60.0,
     wan21_num_frames: int = 1,
+    wan21_tier: str | None = None,
     cancel_check: Callable[[], bool] | None = None,
 ) -> Path:
     """Attempt to render one scene plate via local ComfyUI (:8188); raises on any failure for clean fallback."""
@@ -510,21 +648,43 @@ def _render_scene_via_comfyui(
         allowlist = {"CheckpointLoaderSimple", "CLIPTextEncode", "EmptyLatentImage", "KSampler", "VAEDecode", "SaveImage"}
     else:
         # Split-weight Wan 2.1 (UNETLoader + CLIPLoader(type="wan") + VAELoader)
-        num_frames = max(1, int(wan21_num_frames))
-        workflow, allowlist = build_wan21_workflow(
-            prompt=prompt,
-            negative_prompt=negative_prompt,
-            width=width,
-            height=height,
-            num_frames=num_frames,
-            diffusion_model=diffusion_models[0],
-            text_encoder=text_encoders[0],
-            vae=vaes[0],
-        )
+        if wan21_tier is not None:
+            tier_spec = resolve_wan21_tier_spec(wan21_tier, width=width, height=height)
+            num_frames = int(tier_spec["num_frames"])
+            workflow, allowlist = build_wan21_workflow(
+                prompt=prompt,
+                negative_prompt=negative_prompt,
+                width=width,
+                height=height,
+                num_frames=num_frames,
+                diffusion_model=diffusion_models[0],
+                text_encoder=text_encoders[0],
+                vae=vaes[0],
+                steps=int(tier_spec["steps"]),
+                cfg=float(tier_spec["cfg"]),
+                tile_size=int(tier_spec["tile_size"]),
+                overlap=int(tier_spec["overlap"]),
+                temporal_size=int(tier_spec["temporal_size"]),
+                temporal_overlap=int(tier_spec["temporal_overlap"]),
+                tier=tier_spec["tier"],
+            )
+            timeout_seconds = max(float(timeout_seconds), float(tier_spec["timeout_seconds"]))
+        else:
+            num_frames = max(1, int(wan21_num_frames))
+            workflow, allowlist = build_wan21_workflow(
+                prompt=prompt,
+                negative_prompt=negative_prompt,
+                width=width,
+                height=height,
+                num_frames=num_frames,
+                diffusion_model=diffusion_models[0],
+                text_encoder=text_encoders[0],
+                vae=vaes[0],
+            )
+            timeout_seconds = max(float(timeout_seconds), 120.0 if num_frames == 1 else 360.0)
         wf_check = validate_wan21_workflow(workflow, target_frames=num_frames, allowed_nodes=allowlist)
         if not wf_check["valid"]:
             raise RuntimeError(f"Wan 2.1 workflow validation failed: {wf_check['errors']}")
-        timeout_seconds = max(float(timeout_seconds), 120.0 if num_frames == 1 else 360.0)
     client = ComfyUIClient(endpoint=endpoint, timeout_seconds=min(15.0, timeout_seconds))
     queued = client.submit_workflow(workflow, node_allowlist=allowlist, approved=True)
     prompt_id = queued["prompt_id"]

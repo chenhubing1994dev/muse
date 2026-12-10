@@ -53,10 +53,13 @@ from muse.video_qa import inspect_video_file
 from muse.video_workflow import validate_storyboard
 
 from muse.video_comfy_wan_bridge import (  # noqa: F401
+    WAN21_QUALITY_TIERS,
     _render_scene_via_comfyui,
     build_wan21_workflow,
+    build_wan21_workflow_for_tier,
     probe_comfyui_shot_source,
     resolve_comfyui_portable_launch_spec,
+    resolve_wan21_tier_spec,
     start_local_comfyui,
     validate_wan21_workflow,
     verify_wan21_execution_record,

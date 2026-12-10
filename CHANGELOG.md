@@ -1,5 +1,7 @@
 
-## 2026-12-09（治理清零 + Wan 2.1 1.3B S0–S3 全梯度真机压测通关 + 发行件复验）
+## 2026-12-09（治理清零 + Wan 2.1 1.3B S0–S3 全梯度真机压测通关与生产桥接接入 + 发行件复验）
+
+- **Wan 2.1 `S0`–`S3` 质量档位正式接入生产桥接层 (`src/muse/video_comfy_wan_bridge.py`, `src/muse/one_click_video.py`, `tests/test_wan21_quality_tiers.py`)**: 新增经 RX 6750 GRE 12GB 实机验证的 `WAN21_QUALITY_TIERS`（`S0` 5 帧 480×320 / `S1` 17 帧 480×320 / `S2` 33 帧 480×320 / `S3` 17 帧 832×480 16 fps 原生 480P）、`resolve_wan21_tier_spec()`（支持横竖屏自动翻转与非法档位 fail-closed 拦截）与 `build_wan21_workflow_for_tier()`；扩展 `build_wan21_workflow()` 与 `_render_scene_via_comfyui()` 支持 `wan21_tier`、确定性 `seed` 与按档位自适应超时并保持 100% 向后兼容；`pytest`（`test_wan21_quality_tiers` + `ckpt020` + `ckpt019` + `video_oob_cli`）**26/26 PASS**（8.23s），`muse_diag.py` (`L1.3`/`L1.6`/`L4.12`) **3/3 PASS**，`pre_github_sync_audit.py` **PASS (0 findings)**。
 
 - **Wan 2.1 1.3B `S3` 原生 480P 宽屏档位真机通关 (`artifacts/wan21_s3_480p_verify_20261209/`)**: 同环境（`AMD Radeon RX 6750 GRE 12GB` ROCm native，ComfyUI `0.23.0` `--cpu-vae --disable-async-offload --disable-pinned-memory`）一次跑通原生训练规格 `832×480`（16:9）、`17` 帧、`16 fps`（`steps=8`、`cfg=5.0`、`seed=2026120983`、`prompt_id=a7173930-46ed-486b-be86-56d57df5941c`、`VAEDecodeTiled`），总耗时 `608.67s`（约 `35.80s/帧`，零 OOM，推理后显存驻留 `3.52 GiB` / 余量 `8.46 GiB`），`verify_wan21_execution_record` 通过（`execution_verified=true`），17 帧 PNG 哈希全部独立（`17/17`），FFmpeg 封装为 H.264 MP4 `wan21_s3_480p_preview.mp4`（`832×480`、`16 fps`、`1.0625s`、`17` 帧、`267,950 B`、SHA-256 `9c0fd964…`），`ffprobe` 与全帧解码校验全过（`full_decode_ok=true`），`evidence.json` 与 `SHA256SUMS.txt`（19/19）已落盘，测毕自动释放显存。至此 Wan 2.1 1.3B 本地 `S0`–`S3` 四档真机梯度验收全部通关。
 
