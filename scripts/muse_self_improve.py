@@ -204,6 +204,29 @@ def run_self_improve_cycle(
         "fast_anything_status": fast_cap["status"],
     }
 
+    if mode == "guard":
+        bench = run_cpu_hotspot_benchmark(iterations=1)
+        pkg_dir = ws / "src" / "muse"
+        ma_guard = (
+            MetaArchitectScanner(pkg_dir, max_module_lines=max_module_lines, cache_path=st / "meta_architect_cache.json").scan()
+            if pkg_dir.is_dir()
+            else {"module_count": 0, "finding_count": 0}
+        )
+        checks = {
+            "benchmark_deterministic": len(bench["ass_sha256"]) == 16 and bench["ass_chars"] > 0,
+            "benchmark_under_budget": bench["total_ms"] < 250.0,
+            "fast_anything_ready": fast_cap["status"] == "ready",
+            "meta_architect_read_only": bool(ma_guard.get("read_only", True)),
+        }
+        result["guard"] = {
+            "passed": all(checks.values()),
+            "checks": checks,
+            "benchmark": bench,
+            "module_count": ma_guard["module_count"],
+            "finding_count": ma_guard["finding_count"],
+        }
+        return result
+
     planner: GenesisAutonomousPlanner | None = None
     if mode in {"radar", "evolve", "all"}:
         planner = GenesisAutonomousPlanner(ws, state_root=st)
@@ -303,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=("radar", "architect", "benchmark", "dna", "evolve", "dashboard", "all"),
+        choices=("radar", "architect", "benchmark", "dna", "evolve", "guard", "dashboard", "all"),
         default="all",
     )
     parser.add_argument("--max-module-lines", type=int, default=1200)

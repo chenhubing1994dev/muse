@@ -72,3 +72,10 @@ def test_muse_self_improve_cli_dna_mode_registers_verified_capabilities(tmp_path
     assert payload["mode"] == "dna"
     assert payload["capability_dna"]["count"] >= 1
     assert "muse-video-hyperfusion-cpu" in payload["capability_dna"]["ids"]
+
+def test_muse_self_improve_cli_guard_mode_passes(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    payload = _run_cli(repo, tmp_path / "guard_state", "guard")
+    assert payload["mode"] == "guard"
+    assert payload["guard"]["passed"] is True
+    assert payload["guard"]["checks"]["benchmark_deterministic"] is True
