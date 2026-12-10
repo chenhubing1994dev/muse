@@ -47,6 +47,12 @@ from muse.cyber_cosmos import (
 )
 from datetime import datetime, timezone
 from muse.error_journal import record_suppressed_error
+from muse.status_gemini_routes import (
+    dispatch_gemini_get,
+    dispatch_gemini_post_authed,
+    dispatch_gemini_post_pre_auth,
+    send_gemini_artifact,
+)
 
 
 from muse.status_products import (  # noqa: E402
@@ -564,134 +570,10 @@ def create_status_server(
             return GeminiSidecarService(workspace_root, capability_path)
 
         def _send_gemini_artifact(self, ticket_id: str, artifact_index: int) -> None:
-            if not self._gemini_host_ok() or not self._gemini_origin_ok():
-                self._send(403, {"error": "verified artifact access requires the local Dashboard origin"})
-                return
-            try:
-                service = self._gemini_service()
-                detail = service.task_detail(ticket_id)
-                artifacts = detail.get("artifacts") if detail.get("status") == "verified_artifact" else None
-                if not isinstance(artifacts, list) or not 0 <= artifact_index < len(artifacts):
-                    self._send(409, {"error": "Gemini artifact is not verified or is unavailable"})
-                    return
-                from muse.gemini_api_cli import GeminiApiCliAdapter
-                from muse.philosophy import PhilosophyStore
-                candidate = Path(artifacts[artifact_index])
-                GeminiApiCliAdapter._reject_reparse_components(candidate)
-                path = candidate.resolve(strict=True)
-                workspace = Path(workspace_root).resolve(strict=True)
-                workspace_key = os.path.normcase(str(workspace))
-                artifact_key = os.path.normcase(str(path))
-                if os.path.commonpath([workspace_key, artifact_key]) != workspace_key:
-                    self._send(403, {"error": "Gemini artifact is outside the Muse workspace"})
-                    return
-                if not path.is_file() or path.is_symlink():
-                    self._send(404, {"error": "Gemini artifact is unavailable"})
-                    return
-                with PhilosophyStore(workspace / "data" / "philosophy" / "muse.sqlite3") as philosophy:
-                    row = philosophy.connection.execute(
-                        "SELECT metadata_json FROM philosophy_experiences "
-                        "WHERE source_ref=? AND kind='success' ORDER BY created_at DESC LIMIT 1",
-                        (f"gemini:ticket:{ticket_id}",),
-                    ).fetchone()
-                metadata = json.loads(row["metadata_json"]) if row else {}
-                manifest = metadata.get("artifact_manifest") if isinstance(metadata, dict) else None
-                expected = next((
-                    item for item in manifest if isinstance(item, dict)
-                    and item.get("path") == str(path)
-                ), None) if isinstance(manifest, list) else None
-                if (
-                    not isinstance(expected, dict)
-                    or not isinstance(expected.get("sha256"), str)
-                    or not re.fullmatch(r"[0-9a-f]{64}", expected["sha256"])
-                    or isinstance(expected.get("size_bytes"), bool)
-                    or not isinstance(expected.get("size_bytes"), int)
-                ):
-                    self._send(409, {"error": "Gemini artifact integrity manifest is unavailable"})
-                    return
-                with path.open("rb") as stream:
-                    digest = hashlib.sha256()
-                    size = 0
-                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                        size += len(chunk)
-                        digest.update(chunk)
-                    if size != expected["size_bytes"] or not hmac.compare_digest(digest.hexdigest(), expected["sha256"]):
-                        self._send(409, {"error": "Gemini artifact integrity check failed"})
-                        return
-                    stream.seek(0)
-                    filename = re.sub(r"[^A-Za-z0-9._-]", "_", path.name) or "artifact"
-                    download = parse_qs(urlsplit(self.path).query).get("download") == ["1"]
-                    disposition = "attachment" if download else "inline"
-                    self.send_response(200)
-                    self.send_header("Content-Type", mimetypes.guess_type(path.name)[0] or "application/octet-stream")
-                    self.send_header("Content-Length", str(size))
-                    self.send_header("Content-Disposition", f'{disposition}; filename="{filename}"')
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("X-Content-Type-Options", "nosniff")
-                    self.end_headers()
-                    while True:
-                        chunk = stream.read(1024 * 1024)
-                        if not chunk:
-                            break
-                        self.wfile.write(chunk)
-            except FileNotFoundError:
-                self._send(404, {"error": "Gemini artifact is unavailable"})
-            except PermissionError:
-                self._send(403, {"error": "Gemini artifact access denied"})
-            except (OSError, ValueError, KeyError, TypeError):
-                self._send(409, {"error": "Gemini artifact could not be verified"})
+            send_gemini_artifact(self, ticket_id, artifact_index, workspace_root=workspace_root)
 
         def _dispatch_gemini_get(self, parsed_path: str) -> bool:
-            if parsed_path.startswith("/api/v1/approvals/") and not self._gemini_origin_ok():
-                self._send(403, {"error": "approval Origin is required and must exactly match the local Sidecar host"})
-                return True
-            if parsed_path == "/api/v1/approvals/pending":
-                if not self._gemini_host_ok():
-                    self._send(421, {"error": "host not allowed"})
-                else:
-                    self._send(200, {"api_version": 1, "approvals": self._gemini_service().pending_approvals()})
-                return True
-            if parsed_path == "/api/v1/approvals/csrf":
-                if not self._gemini_host_ok():
-                    self._send(421, {"error": "host not allowed"})
-                else:
-                    self._send(200, {"api_version": 1, "csrf_token": gemini_csrf_token})
-                return True
-            if parsed_path.startswith("/v1/gemini/tasks/"):
-                if not self._gemini_host_ok() or not self._gemini_task_authorized():
-                    self._send(403, {"error": "task scope required"})
-                    return True
-                if self.headers.get("Origin") and not self._gemini_origin_ok():
-                    self._send(403, {"error": "origin not allowed"})
-                    return True
-                match = re.fullmatch(r"/v1/gemini/tasks/([0-9a-f]{32})", parsed_path)
-                if not match:
-                    self._send(404, {"error": "Gemini task not found"})
-                    return True
-                try:
-                    self._send(200, self._gemini_service().task_detail(match.group(1)))
-                except KeyError:
-                    self._send(404, {"error": "Gemini task not found"})
-                except (PermissionError, ValueError):
-                    self._send(403, {"error": "Gemini task access denied"})
-                return True
-            artifact_match = re.fullmatch(
-                r"/api/v1/gemini/tasks/([0-9a-f]{32})/artifacts/([0-9]{1,2})", parsed_path,
-            )
-            if artifact_match:
-                self._send_gemini_artifact(artifact_match.group(1), int(artifact_match.group(2)))
-                return True
-            match = re.fullmatch(r"/api/v1/gemini/tasks/([0-9a-f]{32})", parsed_path)
-            if match:
-                if not self._gemini_host_ok():
-                    self._send(421, {"error": "host not allowed"})
-                    return True
-                try:
-                    self._send(200, self._gemini_service().task_detail(match.group(1)))
-                except KeyError:
-                    self._send(404, {"error": "Gemini task not found"})
-                return True
-            return False
+            return dispatch_gemini_get(self, parsed_path, gemini_csrf_token=gemini_csrf_token)
 
         def do_GET(self) -> None:
             if not self.client_address or self.client_address[0] not in {"127.0.0.1", "::1"}:
@@ -1477,58 +1359,13 @@ def create_status_server(
                 self._send(403, {"error": "origin not allowed"})
                 return
             parsed = urlsplit(self.path)
-            if parsed.path == "/v1/gemini/tasks":
-                if not self._gemini_host_ok() or not self._gemini_task_authorized():
-                    self._send(403, {"error": "task scope required"})
-                    return
-                if self.headers.get("Origin") and not self._gemini_origin_ok():
-                    self._send(403, {"error": "origin not allowed"})
-                    return
-                body = self._gemini_json_body()
-                if body is None:
-                    return
-                try:
-                    # Enqueues a waiting_approval Commander ticket (HTTP 202); never executes unapproved work.
-                    self._send(202, self._gemini_service().enqueue(body))
-                except PermissionError:
-                    self._send(403, {"error": "Gemini task rejected by security policy"})
-                except (ValueError, KeyError) as exc:
-                    self._send(400, {"error": str(exc)[:200]})
-                except Exception:
-                    self._send(503, {"error": "Gemini task submission unavailable"})
-                return
-            if parsed.path.startswith("/api/v1/approvals/") and self._gemini_task_authorized():
-                self._send(403, {"error": "task scope cannot access the approval domain"})
+            if dispatch_gemini_post_pre_auth(self, parsed.path):
                 return
             if not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + bearer):
                 self._send(401, {"error": "unauthorized"})
                 return
             parsed = urlsplit(self.path)
-            if re.fullmatch(r"/api/v1/approvals/[0-9a-f]{32}/decision", parsed.path):
-                if not self._gemini_host_ok():
-                    self._send(421, {"error": "host not allowed"})
-                    return
-                if not self._gemini_origin_ok():
-                    self._send(403, {"error": "approval Origin is required and must exactly match the local Sidecar host"})
-                    return
-                supplied_csrf = self.headers.get("X-Muse-CSRF", "")
-                if not supplied_csrf or not hmac.compare_digest(supplied_csrf, gemini_csrf_token):
-                    self._send(403, {"error": "CSRF validation failed"})
-                    return
-                body = self._gemini_json_body()
-                if body is None:
-                    return
-                try:
-                    result = self._gemini_service().decide(
-                        parsed.path.split("/")[-2], body, approver="human:local-dashboard",
-                    )
-                    self._send(200, {"api_version": 1, **result})
-                except PermissionError:
-                    self._send(403, {"error": "approval rejected by security policy"})
-                except (ValueError, KeyError) as exc:
-                    self._send(409, {"error": str(exc)[:200]})
-                except Exception:
-                    self._send(503, {"error": "Gemini approval operation unavailable"})
+            if dispatch_gemini_post_authed(self, parsed.path, gemini_csrf_token=gemini_csrf_token):
                 return
             if parsed.path.startswith("/api/v1/genesis/"):
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":

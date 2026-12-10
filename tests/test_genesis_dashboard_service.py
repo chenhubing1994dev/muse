@@ -135,3 +135,92 @@ def test_dashboard_blocks_agent_self_approval_and_allows_human_control(tmp_path:
     assert svc.pause(actor="user:owner", reason="maintenance")["status"] == "paused"
     assert svc.resume(actor="user:owner")["status"] == "active"
     assert svc.stop(actor="human:admin", reason="halt")["status"] == "stopped"
+
+
+def test_dashboard_surfaces_real_evolution_lab_and_dna_dependency_audit(tmp_path: Path) -> None:
+    from muse.genesis_advanced_capabilities import (
+        CapabilityDNARegistry,
+        CapabilityDNASpec,
+        EvolutionLab,
+        LabVariant,
+    )
+
+    # Empty state reports explicit unavailable / no_experiments_yet without fabricated numbers.
+    empty_snap = GenesisDashboardService(tmp_path).build_control_center_snapshot()
+    assert empty_snap["evolution_lab_center"]["status"] == "no_experiments_yet"
+    assert empty_snap["evolution_lab_center"]["experiment_count"] == 0
+    assert empty_snap["overview"]["evolution_lab_experiment_count"] == 0
+    assert empty_snap["capability_health_radar"]["dna_dependency_audit"]["status"] == "unavailable"
+    assert empty_snap["overview"]["dna_dependency_ok"] is True
+
+    # Run a real EvolutionLab comparison persisted into research_knowledge.sqlite3
+    expected_sum = sum(range(400))
+    lab = EvolutionLab(tmp_path / "research_knowledge.sqlite3")
+    lab.run_comparison(
+        experiment_name="r31_dashboard_probe",
+        variants=[
+            LabVariant(
+                variant_id="baseline",
+                description="baseline loop",
+                fn=lambda: sum(range(400)),
+            ),
+            LabVariant(
+                variant_id="candidate",
+                description="formula",
+                fn=lambda: 399 * 400 // 2,
+            ),
+        ],
+        oracle_validator=lambda out: out == expected_sum,
+        repeats=5,
+        interleaved=True,
+    )
+
+    # Register a CapabilityDNA with a missing dependency to verify real graph audit exposure
+    dna_reg = CapabilityDNARegistry(tmp_path / "capabilities.sqlite3")
+    dna_reg.register_dna(
+        CapabilityDNASpec(
+            capability_id="dna.r31_probe",
+            domain="testing",
+            name="R31 Probe",
+            description="Probe DNA with missing dependency",
+            upstream_repo="local:muse",
+            commit_sha="eb37ef5",
+            version="1.0.0",
+            license="MIT",
+            rollback_command="git revert HEAD",
+            verified_evidence_path="artifacts/genesis_x/main_self_improve_r31_evidence.json",
+            dependencies=("dna.missing_dep",),
+            evidence_level="L2",
+        )
+    )
+
+    snap = GenesisDashboardService(tmp_path).build_control_center_snapshot()
+    evo = snap["evolution_lab_center"]
+    assert evo["status"] == "active"
+    assert evo["experiment_count"] == 1
+    assert evo["variant_record_count"] == 2
+    assert evo["experiments"][0]["experiment_name"] == "r31_dashboard_probe"
+    assert evo["experiments"][0]["verdict"] in {"PASS", "FAIL", "INCONCLUSIVE"}
+    assert snap["overview"]["evolution_lab_experiment_count"] == 1
+
+    audit = snap["capability_health_radar"]["dna_dependency_audit"]
+    assert audit["status"] == "issues_found"
+    assert audit["ok"] is False
+    assert audit["issue_count"] >= 1
+    assert snap["overview"]["dna_dependency_ok"] is False
+    assert snap["overview"]["dna_dependency_issue_count"] >= 1
+
+
+def test_r31_modularization_line_bounds_and_exports() -> None:
+    from muse import autonomous_research, autonomous_research_report_writer, status_api, status_gemini_routes
+
+    assert hasattr(autonomous_research_report_writer, "persist_autonomous_research_report")
+    assert hasattr(status_gemini_routes, "send_gemini_artifact")
+    assert hasattr(status_gemini_routes, "dispatch_gemini_get")
+    assert hasattr(status_gemini_routes, "dispatch_gemini_post_pre_auth")
+    assert hasattr(status_gemini_routes, "dispatch_gemini_post_authed")
+
+    ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
+    sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
+    assert ar_lines < 2150, f"autonomous_research.py unexpectedly large: {ar_lines}"
+    assert sa_lines < 2300, f"status_api.py unexpectedly large: {sa_lines}"

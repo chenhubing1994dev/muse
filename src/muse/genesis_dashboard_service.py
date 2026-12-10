@@ -333,6 +333,112 @@ class GenesisDashboardService:
             return CapabilityDNARegistry(db).list_dna()
         except Exception:
             return []
+
+    def _read_dna_dependency_audit(self) -> dict[str, Any]:
+        db = self.paths.capabilities_db
+        if not db.is_file():
+            return {
+                "status": "unavailable",
+                "ok": True,
+                "dna_count": 0,
+                "issue_count": 0,
+                "missing_dependencies": [],
+                "disabled_dependencies": [],
+                "cycles": [],
+                "expired_evidence": [],
+            }
+        try:
+            audit = CapabilityDNARegistry(db).audit_dependency_graph()
+            issue_count = (
+                len(audit.get("missing_dependencies", []))
+                + len(audit.get("disabled_dependencies", []))
+                + len(audit.get("cycles", []))
+                + len(audit.get("expired_evidence", []))
+            )
+            return {
+                "status": "ok" if audit.get("ok") else "issues_found",
+                "issue_count": issue_count,
+                **audit,
+            }
+        except Exception as exc:
+            return {
+                "status": "unavailable",
+                "ok": False,
+                "error": type(exc).__name__,
+                "dna_count": 0,
+                "issue_count": 0,
+                "missing_dependencies": [],
+                "disabled_dependencies": [],
+                "cycles": [],
+                "expired_evidence": [],
+            }
+
+    @staticmethod
+    def _summarize_evolution_lab(research_nodes: list[dict[str, Any]]) -> dict[str, Any]:
+        """Summarize real EvolutionLab comparison records stored in research_knowledge."""
+        experiment_records: list[dict[str, Any]] = []
+        grouped: dict[str, dict[str, Any]] = {}
+        for node in research_nodes:
+            meta = node.get("metadata") if isinstance(node.get("metadata"), dict) else {}
+            if str(meta.get("epistemic_label", "")) != "experiment_result":
+                continue
+            exp_name = str(meta.get("experiment_name") or node.get("title") or "unknown_experiment")
+            variant_id = str(meta.get("variant_id") or "")
+            verdict_raw = str(meta.get("verdict") or "").upper()
+            verdict = verdict_raw if verdict_raw in {"PASS", "FAIL", "INCONCLUSIVE"} else "UNKNOWN"
+            record = {
+                "experiment_name": exp_name,
+                "variant_id": variant_id,
+                "verdict": verdict,
+                "outcome": str(meta.get("outcome") or ""),
+                "winner": meta.get("winner"),
+                "passed_correctness": bool(meta.get("passed_correctness", False)),
+                "median_ms": meta.get("median_ms"),
+                "p95_ms": meta.get("p95_ms"),
+                "stdev_ms": meta.get("stdev_ms"),
+                "samples_count": meta.get("samples_count"),
+                "updated_at": node.get("updated_at") or node.get("created_at"),
+            }
+            experiment_records.append(record)
+            entry = grouped.setdefault(
+                exp_name,
+                {
+                    "experiment_name": exp_name,
+                    "verdict": verdict,
+                    "winner": record["winner"],
+                    "variant_count": 0,
+                    "variants": [],
+                    "updated_at": record["updated_at"],
+                },
+            )
+            entry["variant_count"] += 1
+            entry["variants"].append({
+                "variant_id": variant_id,
+                "passed_correctness": record["passed_correctness"],
+                "median_ms": record["median_ms"],
+                "p95_ms": record["p95_ms"],
+                "stdev_ms": record["stdev_ms"],
+                "samples_count": record["samples_count"],
+                "outcome": record["outcome"],
+            })
+            if entry["verdict"] == "UNKNOWN" and verdict != "UNKNOWN":
+                entry["verdict"] = verdict
+            if entry["winner"] is None and record["winner"] is not None:
+                entry["winner"] = record["winner"]
+
+        verdict_counts = {"PASS": 0, "FAIL": 0, "INCONCLUSIVE": 0, "UNKNOWN": 0}
+        for exp in grouped.values():
+            verdict_counts[exp["verdict"]] = verdict_counts.get(exp["verdict"], 0) + 1
+
+        experiments = list(grouped.values())[:20]
+        return {
+            "status": "active" if experiments else "no_experiments_yet",
+            "experiment_count": len(grouped),
+            "variant_record_count": len(experiment_records),
+            "verdict_counts": verdict_counts,
+            "experiments": experiments,
+        }
+
     def build_control_center_snapshot(self) -> dict[str, Any]:
         """Build the complete Phase 4 Evolution Control Center payload from real stores."""
         tasks = self._read_tasks()
@@ -344,6 +450,8 @@ class GenesisDashboardService:
         agent_memory = self._read_agent_memory_status()
         capabilities = self._read_capabilities()
         capability_dna = self._read_capability_dna()
+        dna_dependency_audit = self._read_dna_dependency_audit()
+        evolution_lab = self._summarize_evolution_lab(research["nodes"])
         meta_architect_cache_ready = (self.paths.state_dir / "meta_architect_cache.json").is_file()
 
         host = probe_host_resources()
@@ -390,6 +498,9 @@ class GenesisDashboardService:
                 "rollback_or_failure_count": len(rollbacks) + len(failed_tasks),
                 "capability_count": len(capabilities),
                 "dna_count": len(capability_dna),
+                "dna_dependency_ok": bool(dna_dependency_audit.get("ok", False)),
+                "dna_dependency_issue_count": int(dna_dependency_audit.get("issue_count", 0)),
+                "evolution_lab_experiment_count": int(evolution_lab["experiment_count"]),
                 "research_node_count": len(research["nodes"]),
                 "agent_memory_clean": agent_memory["contamination_clean"],
             },
@@ -416,6 +527,7 @@ class GenesisDashboardService:
             "capability_health_radar": {
                 "capabilities": capabilities,
                 "capability_dna": capability_dna,
+                "dna_dependency_audit": dna_dependency_audit,
                 "meta_architect_cache_ready": meta_architect_cache_ready,
                 "missing_capabilities": [c for c in capabilities if c.get("status") != "ready"],
                 "host_resources": {
@@ -424,6 +536,7 @@ class GenesisDashboardService:
                     "recommended_workers": resource_decision.recommended_workers,
                 },
             },
+            "evolution_lab_center": evolution_lab,
             "research_and_experience_graph": {
                 "research_nodes": research["nodes"],
                 "research_edges": research["edges"],
