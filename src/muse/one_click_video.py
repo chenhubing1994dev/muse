@@ -491,8 +491,7 @@ def select_one_click_video_encoder(
                     from muse.gpu_resources import GpuResourceCoordinator
 
                     coord = GpuResourceCoordinator(Path(workspace) / "data" / "gpu-resources.sqlite3")
-                    snap = coord.status()
-                    gpu_busy = bool(snap.get("active_leases"))
+                    gpu_busy = coord.active_lease() is not None
                 except Exception as exc:
                     record_suppressed_error("one_click_video.probe_gpu_busy", exc)
                     gpu_busy = False

@@ -103,3 +103,26 @@ def test_one_click_video_cli_forwards_wan21_tier_and_rejects_invalid(
 
     with pytest.raises(ValueError, match="Unknown Wan 2.1 tier"):
         ocv.build_one_click_video_handlers(tmp_path, wan21_tier="S9")
+
+
+def test_select_one_click_video_encoder_respects_active_gpu_lease(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from muse import one_click_video as ocv
+    from muse.gpu_resources import GpuResourceCoordinator
+
+    monkeypatch.setitem(ocv._ENCODER_PROBE_CACHE, ("fake_ffmpeg", "fake_ffprobe"), True)
+    idle = ocv.select_one_click_video_encoder("fake_ffmpeg", "fake_ffprobe", workspace=tmp_path)
+    assert idle["encoder"] == "h264_amf"
+    assert "probe_gpu_busy" not in capsys.readouterr().err
+
+    coord = GpuResourceCoordinator(tmp_path / "data" / "gpu-resources.sqlite3")
+    lease_id = coord.acquire("video_generation", "wan21-test", ttl_seconds=60)
+    try:
+        busy = ocv.select_one_click_video_encoder("fake_ffmpeg", "fake_ffprobe", workspace=tmp_path)
+        assert busy["encoder"] == "libx264"
+        assert "probe_gpu_busy" not in capsys.readouterr().err
+    finally:
+        coord.release(lease_id)
