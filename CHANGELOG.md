@@ -1,5 +1,7 @@
 
-## 2026-12-09（治理清零 + Wan 2.1 1.3B S0–S3 全梯度真机压测通关与生产桥接接入 + 发行件复验）
+## 2026-12-09（治理清零 + Wan 2.1 1.3B S0–S3 全梯度真机压测与生产接入 + 粤语本地 ONNX TTS 音画合流实机验收）
+
+- **离线粤语 ONNX TTS + Wan 2.1 多镜头音画合流实机验收 (`artifacts/cantonese_wan21_e2e_verify_20261209/`)**: 通过隔离 Python 3.14 运行时（`.muse-canto-tts-py314` + `data/models/canto-tts-nano`）实机跑通 `preflight_cantonese_tts_runtime()` 与 `synthesize_cantonese_segments_with_runtime()`，耗时 `9.05s` 产出 3 段带零 PCM 停顿核验（`waveform_pause_verified=true`）的 48 kHz 粤语配音 `cantonese_narration_48k.wav`（`11.68s`、`2,242,604 B`、SHA-256 `f2fc6bd8…`），并与真机 Wan 2.1 `S3`+`S2`+`S1` 多镜头合成为 832×480 16 fps 音画样片 `muse_cantonese_wan21_showcase.mp4`（`h264` + `aac 48 kHz 2ch`、`7.31s`、`1,039,010 B`、SHA-256 `8a0e0978…`），FFmpeg 全帧解码零报错（`full_decode_ok=true`），`evidence.json` 与 `SHA256SUMS.txt`（3/3）已落盘。
 
 - **Wan 2.1 `S0`–`S3` 质量档位正式接入生产桥接层 (`src/muse/video_comfy_wan_bridge.py`, `src/muse/one_click_video.py`, `tests/test_wan21_quality_tiers.py`)**: 新增经 RX 6750 GRE 12GB 实机验证的 `WAN21_QUALITY_TIERS`（`S0` 5 帧 480×320 / `S1` 17 帧 480×320 / `S2` 33 帧 480×320 / `S3` 17 帧 832×480 16 fps 原生 480P）、`resolve_wan21_tier_spec()`（支持横竖屏自动翻转与非法档位 fail-closed 拦截）与 `build_wan21_workflow_for_tier()`；扩展 `build_wan21_workflow()` 与 `_render_scene_via_comfyui()` 支持 `wan21_tier`、确定性 `seed` 与按档位自适应超时并保持 100% 向后兼容；`pytest`（`test_wan21_quality_tiers` + `ckpt020` + `ckpt019` + `video_oob_cli`）**26/26 PASS**（8.23s），`muse_diag.py` (`L1.3`/`L1.6`/`L4.12`) **3/3 PASS**，`pre_github_sync_audit.py` **PASS (0 findings)**。
 
