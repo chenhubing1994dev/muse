@@ -88,3 +88,28 @@ def test_cli_canto_video_dispatch_and_args(
     assert captured["output_dir"] == str(out_dir)
     payload = json.loads(capsys.readouterr().out)
     assert payload["final_mp4"]["full_decode_ok"] is True
+
+
+def test_one_click_video_cli_forwards_burn_subtitles(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from muse import one_click_video as ocv
+
+    captured: dict[str, object] = {}
+
+    def _fake_run(workspace: str, **kwargs: object) -> dict[str, object]:
+        captured.clear()
+        captured.update(kwargs)
+        return {"ok": True, "plan_id": "vid-test", "product": {}, "qa": {"passed": True}}
+
+    monkeypatch.setattr(ocv, "run_one_click_video_via_commander", _fake_run)
+    rc_off = ocv.main(["produce", "--topic", "demo", "--json"])
+    assert rc_off == 0
+    assert captured["burn_ass_subtitles"] is False
+    capsys.readouterr()
+
+    rc_on = ocv.main(["produce", "--topic", "demo", "--burn-subtitles", "--json"])
+    assert rc_on == 0
+    assert captured["burn_ass_subtitles"] is True
+    capsys.readouterr()

@@ -60,6 +60,8 @@ muse run <模块名> [参数...] # 直接调用 src/muse/<模块>.py 的 main()
 ### 2. 视频工厂（端到端出片、质检与交付）
 | 命令 | 功能说明 | 典型用法 |
 |---|---|---|
+| `muse one-click-video` | 一键出片主流程（选题→粤语配音→渲染→硬字幕→QA→MP4/ZIP）与环境自检 | `muse one-click-video produce --topic "主题" --burn-subtitles` |
+| `muse canto-video` | 粤语离线 ONNX 配音 + 离线 Whisper ASR 词级硬字幕 + Wan 2.1 多镜头自动时长匹配合流 | `muse canto-video --text-file script.txt --shots-dir shots/ --output-dir out/` |
 | `muse video` | 视频工坊主入口（脚本/分镜/合成） | `muse video --help` |
 | `muse film` | 电影级多镜头分镜与合成编排 | `muse film --help` |
 | `muse video-studio` | 批量视频工作室流水线 | `muse video-studio --help` |
@@ -116,15 +118,18 @@ muse quotes --help
 muse task --help
 ```
 
-### 示例 2：视频生产 + 音视频自动质检 + 交付打包
+### 示例 2：视频生产 + 粤语硬字幕合流 + 音视频自动质检 + 交付打包
 ```powershell
-# 1. 生成视频脚本、配音与成片
-muse video --help
+# 1. 一键全流程出片（支持 --burn-subtitles 直接烧录硬字幕）
+muse one-click-video produce --topic "本地 AI 多智能体架构实战" --burn-subtitles
 
-# 2. 执行技术质量门禁（检查黑帧、冻结帧、EBU R128 响度、削波与音画同步）
+# 2. 用已有 Wan 2.1 多镜头 + 粤语脚本一键生成离线配音 + Whisper ASR 词级硬字幕成片
+muse canto-video --text-file narration.txt --shots-dir ./wan21_shots --output-dir ./out_subtitled
+
+# 3. 执行技术质量门禁（检查黑帧、冻结帧、EBU R128 响度、削波与音画同步）
 muse video-qa --help
 
-# 3. 打包成含 SHA256SUMS 与多平台发布草稿的交付包（人工审核通过后方可交付）
+# 4. 打包成含 SHA256SUMS 与多平台发布草稿的交付包（人工审核通过后方可交付）
 muse video-pack --help
 ```
 

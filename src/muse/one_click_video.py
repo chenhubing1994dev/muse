@@ -2747,6 +2747,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     p_produce.add_argument("--wan21-duration", type=float, default=1.5, help="Per-shot Wan 2.1 clip duration (1.0-5.0s)")
     p_produce.add_argument("--wan21-steps", type=int, default=10, help="Per-shot Wan 2.1 sampling steps (8-30)")
+    p_produce.add_argument(
+        "--burn-subtitles",
+        "--burn-ass-subtitles",
+        dest="burn_ass_subtitles",
+        action="store_true",
+        help="Burn ASS/SRT hard subtitles directly into the composed MP4",
+    )
     p_produce.add_argument("--workspace", default=default_ws, help="Muse workspace root")
     p_produce.add_argument("--products-dir", default=None, help="Optional output products directory")
     p_produce.add_argument("--commander-root", default=None, help="Optional Commander SQLite state directory")
@@ -2860,6 +2867,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             comfyui_endpoint=args.comfyui_endpoint,
             wan21_duration_seconds=args.wan21_duration,
             wan21_steps=args.wan21_steps,
+            burn_ass_subtitles=bool(args.burn_ass_subtitles),
             approved_by=args.approved_by,
         )
         if args.json:
