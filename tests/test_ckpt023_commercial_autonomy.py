@@ -285,6 +285,51 @@ class TestCheckpoint023CommercialAutonomy(unittest.TestCase):
         for c in res["candidate_seeds"]:
             self.assertNotIn("\x00", c["topic"])
 
+    def test_live_discovery_filters_dictionary_and_noise_and_cleans_titles(self) -> None:
+        class _NoisyStubRSS:
+            def search(self, query: str, *, limit: int = 4):
+                return [
+                    {
+                        "title": "OPEN | English meaning - Cambridge Dictionary",
+                        "url": "https://dictionary.cambridge.org/dictionary/english/open",
+                        "snippet": "open definition in dictionary.",
+                    },
+                    {
+                        "title": "LOCAL Definition & Meaning - Merriam-Webster",
+                        "url": "https://www.merriam-webster.com/dictionary/local",
+                        "snippet": "The meaning of LOCAL is characterized by or relating to position in space.",
+                    },
+                    {
+                        "title": "Google Maps",
+                        "url": "https://maps.google.com/",
+                        "snippet": "Find local businesses and view maps.",
+                    },
+                    {
+                        "title": "Local",
+                        "url": "https://example.com/local",
+                        "snippet": "Generic single word page.",
+                    },
+                    {
+                        "title": "GitHub - acme/wan21-subtitle-workflow: Mirror of https://git.example.com/wan21",
+                        "url": "https://github.com/acme/wan21-subtitle-workflow",
+                        "snippet": "Automated local AI video workflow with ComfyUI, Wan2.1, FFmpeg, and Cantonese TTS subtitles.",
+                    },
+                ]
+
+        res = fetch_live_market_candidates(
+            queries=[{"query": "test", "category": "video_automation", "default_workflow": "cantonese-tech-video"}],
+            adapter=_NoisyStubRSS(),
+            limit_per_query=5,
+            round_number=5,
+        )
+        self.assertEqual(res["candidate_count"], 1)
+        self.assertEqual(res["filtered_noise_count"], 4)
+        topic = res["candidate_seeds"][0]["topic"]
+        self.assertIn("acme/wan21-subtitle-workflow", topic)
+        self.assertNotIn("https://", topic)
+        self.assertNotIn("GitHub - ", topic)
+        self.assertNotIn("Mirror of", topic)
+
 
 if __name__ == "__main__":
     unittest.main()

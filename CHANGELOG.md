@@ -1,6 +1,8 @@
 
 ## 2026-12-10（粤语离线 TTS + Whisper ASR 词级硬字幕 + Wan 2.1 多镜头自动时长匹配合流管线实机通关）
 
+- **升级 `--live-discover` 实时商机发现去噪与标题清洗引擎 (`src/muse/commercial_autonomy.py`, `tests/test_ckpt023_commercial_autonomy.py`)**: 聚焦 5 组高信噪比技术与工具工作流检索词（Ollama/llama.cpp、ComfyUI/Wan2.1、FFmpeg/TTS、MCP Agent、Obsidian/Notion 模板），新增 `_is_noisy_live_candidate()` 过滤词典/百科/地图/泛下载页与离题噪声（记录 `filtered_noise_count`）、`_clean_live_topic_title()` 去除原始 URL/`GitHub - `/`Mirror of` 杂质，并按可落地信号区分评分权重；单测全绿并实机复验公网候选池零词典噪声。
+
 - **修复 `one_click_video.select_one_click_video_encoder()` GPU 租约探测缺陷 (`src/muse/one_click_video.py`, `tests/test_wan21_quality_tiers.py`)**: 将误调不存在的 `coord.status()` 修正为 `coord.active_lease() is not None`，消除 `one_click_video.probe_gpu_busy` `AttributeError` 告警并恢复活跃 GPU 租约下自动回落 `libx264` 保护；新增租约空闲/占用双态回归单测。
 
 - **`muse one-click-video produce --wan21-tier S0|S1|S2|S3` 档位直选接线 (`src/muse/one_click_video.py`, `tests/test_wan21_quality_tiers.py`, `docs/MUSE_CLI_GUIDE.md`)**: 为 `build_one_click_video_handlers()`、`run_one_click_video_via_commander()` 与 `one-click-video produce` 命令行新增 `--wan21-tier`（`S0`/`S1`/`S2`/`S3` 实机验证档位直选，非法档位 fail-closed 拦截，自动应用对应时长/步数/超时并透传至 ComfyUI 渲染桥接层），补齐 CLI 转发与 fail-closed 单测及 `docs/MUSE_CLI_GUIDE.md` 示例。

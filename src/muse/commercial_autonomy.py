@@ -47,25 +47,86 @@ from muse.revenue_ledger import RevenueLedger
 
 LIVE_DISCOVERY_QUERIES: tuple[dict[str, str], ...] = (
     {
-        "query": "local AI Ollama LM Studio workflow privacy 2026",
+        "query": "Ollama llama.cpp local AI workflow automation GitHub",
         "category": "cantonese_local_ai",
         "default_workflow": WORKFLOW_CANTONESE_VIDEO,
     },
     {
-        "query": "open source AI agent MCP automation GitHub 2026",
-        "category": "agent_governance_kit",
-        "default_workflow": WORKFLOW_DIGITAL_PRODUCT,
-    },
-    {
-        "query": "FFmpeg local TTS short video automation GitHub",
+        "query": "ComfyUI Wan2.1 video generation workflow GitHub",
         "category": "video_automation",
         "default_workflow": WORKFLOW_CANTONESE_VIDEO,
     },
     {
-        "query": "AI workflow template checklist Obsidian Notion pricing 2026",
+        "query": "FFmpeg subtitle TTS short video automation GitHub",
+        "category": "video_automation",
+        "default_workflow": WORKFLOW_CANTONESE_VIDEO,
+    },
+    {
+        "query": "MCP server AI agent automation workflow GitHub",
+        "category": "agent_governance_kit",
+        "default_workflow": WORKFLOW_DIGITAL_PRODUCT,
+    },
+    {
+        "query": "Obsidian Notion AI workflow template automation checklist",
         "category": "digital_product_kit",
         "default_workflow": WORKFLOW_DIGITAL_PRODUCT,
     },
+)
+
+LIVE_DISCOVERY_NOISE_DOMAINS: tuple[str, ...] = (
+    "dictionary.cambridge.org",
+    "merriam-webster.com",
+    "dictionary.com",
+    "thesaurus.com",
+    "oxfordlearnersdictionaries.com",
+    "collinsdictionary.com",
+    "urbandictionary.com",
+    "wiktionary.org",
+    "wikipedia.org",
+    "britannica.com",
+    "maps.google.com",
+    "translate.google.com",
+    "beaconjournal.com",
+)
+
+LIVE_DISCOVERY_NOISE_TITLE_PATTERNS: tuple[str, ...] = (
+    "definition & meaning",
+    "english meaning",
+    "definition of",
+    "synonyms & antonyms",
+    "local news, politics",
+)
+
+LIVE_DISCOVERY_RELEVANCE_TERMS: tuple[str, ...] = (
+    "ai",
+    "llm",
+    "agent",
+    "mcp",
+    "ollama",
+    "llama",
+    "lm studio",
+    "comfyui",
+    "wan2",
+    "wan 2",
+    "ffmpeg",
+    "tts",
+    "whisper",
+    "subtitle",
+    "video",
+    "automation",
+    "workflow",
+    "template",
+    "checklist",
+    "obsidian",
+    "notion",
+    "github",
+    "open source",
+    "开源",
+    "本地",
+    "工作流",
+    "视频",
+    "字幕",
+    "语音",
 )
 
 SCORING_WEIGHTS: dict[str, float] = {
@@ -1064,6 +1125,38 @@ def read_commercial_autonomy_summary(workspace: str | Path, *, limit: int = 10) 
     }
 
 
+def _clean_live_topic_title(raw_title: str) -> str:
+    """Strip raw URLs, GitHub prefixes, mirror noise, and site suffixes from live search titles."""
+    cleaned = re.sub(r"https?://\S+", "", str(raw_title or "")).strip()
+    cleaned = re.sub(r"^GitHub\s*-\s*", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"\s*:\s*Mirror of\s*.*$", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"\s*-\s*(GitHub|Wikipedia|YouTube)\s*$", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"\s*\|\s*(English meaning|Cambridge Dictionary|Merriam-Webster).*$", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" -:|·")
+    return cleaned
+
+
+def _is_noisy_live_candidate(url: str, title: str, snippet: str) -> tuple[bool, str]:
+    """Return (is_noisy, reason) to filter out dictionaries, generic homepages, and off-topic noise."""
+    url_l = url.lower()
+    title_l = title.lower()
+    if any(dom in url_l for dom in LIVE_DISCOVERY_NOISE_DOMAINS):
+        return True, "noise_domain"
+    if any(pat in title_l for pat in LIVE_DISCOVERY_NOISE_TITLE_PATTERNS):
+        return True, "noise_title_pattern"
+    clean_title = _clean_live_topic_title(title)
+    if len(clean_title) < 6:
+        return True, "title_too_short"
+    if len(clean_title.split()) == 1 and "/" not in clean_title and "-" not in clean_title:
+        return True, "generic_single_word_title"
+    if clean_title.lower().startswith("download ") and len(clean_title.split()) <= 4:
+        return True, "generic_download_page"
+    combined = f"{clean_title} {snippet} {url}".lower()
+    if not any(term in combined for term in LIVE_DISCOVERY_RELEVANCE_TERMS):
+        return True, "off_topic"
+    return False, ""
+
+
 def fetch_live_market_candidates(
     *,
     queries: Sequence[dict[str, str]] | None = None,
@@ -1079,6 +1172,7 @@ def fetch_live_market_candidates(
     seen_urls: set[str] = set()
     seen_topics: set[str] = set()
     query_log: list[dict[str, Any]] = []
+    filtered_noise_count = 0
 
     for qspec in q_specs:
         q_text = str(qspec.get("query") or "").strip()
@@ -1098,10 +1192,15 @@ def fetch_live_market_candidates(
             if not isinstance(row, dict):
                 continue
             url = _sanitize_untrusted_text(row.get("url"), limit=2048)
-            title = _sanitize_untrusted_text(row.get("title"), limit=140)
+            raw_title = _sanitize_untrusted_text(row.get("title"), limit=140)
             snippet = _sanitize_untrusted_text(row.get("snippet"), limit=500)
-            if not url.startswith(("https://", "http://")) or not title or url in seen_urls:
+            if not url.startswith(("https://", "http://")) or not raw_title or url in seen_urls:
                 continue
+            noisy, _noise_reason = _is_noisy_live_candidate(url, raw_title, snippet)
+            if noisy:
+                filtered_noise_count += 1
+                continue
+            title = _clean_live_topic_title(raw_title) or raw_title
             dkey = _dedupe_key(title)
             if not dkey or dkey in seen_topics:
                 continue
@@ -1128,15 +1227,19 @@ def fetch_live_market_candidates(
             lowered = f"{title} {snippet}".lower()
             if any(k in lowered for k in ("template", "checklist", "kit", "pricing", "guide", "notion", "obsidian", "mcp")):
                 wf = WORKFLOW_DIGITAL_PRODUCT
-            elif any(k in lowered for k in ("video", "ffmpeg", "tts", "shorts", "subtitle", "ollama", "lm studio")):
+            elif any(k in lowered for k in ("video", "ffmpeg", "tts", "shorts", "subtitle", "ollama", "lm studio", "comfyui", "wan2")):
                 wf = WORKFLOW_CANTONESE_VIDEO
             else:
                 wf = def_wf
 
-            base_demand = 84 if is_first_party else 78
-            base_pain = 82 if len(snippet) >= 60 else 75
+            actionable_hits = sum(
+                1 for kw in ("workflow", "automation", "template", "mcp", "comfyui", "ollama", "subtitle", "tts", "agent", "benchmark", "guide")
+                if kw in lowered
+            )
+            base_demand = min(92, (84 if is_first_party else 77) + min(6, actionable_hits * 2))
+            base_pain = min(90, (82 if len(snippet) >= 80 else 75) + min(6, actionable_hits * 2))
             topic_label = (
-                f"实测解读：{title[:48]}（粤语本地视角）"
+                f"实测拆解：{title[:46]}（粤语本地实战）"
                 if wf == WORKFLOW_CANTONESE_VIDEO
                 else f"本地实战模板套件：{title[:46]}"
             )
@@ -1177,6 +1280,7 @@ def fetch_live_market_candidates(
         "query_log": query_log,
         "source_count": len(sources),
         "candidate_count": len(seeds),
+        "filtered_noise_count": filtered_noise_count,
         "research_sources": sources,
         "candidate_seeds": seeds,
     }
