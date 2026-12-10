@@ -12,6 +12,7 @@ import numpy as np
 from muse.evolution_guard import PROTECTED_SURFACES
 from muse.genesis_advanced_capabilities import MetaArchitectScanner
 from muse.research_knowledge import ResearchKnowledgeStore
+from muse.task_queue import TaskQueue
 from muse.video_hyperfusion_engine import (
     build_cinematic_ass_subtitles,
     compute_energy_keep_windows,
@@ -114,3 +115,37 @@ def test_meta_architect_cache_and_sha256_dedup_invariant(tmp_path: Path) -> None
         if any(isinstance(n, ast.FunctionDef) and n.name == "sha256_file" for n in tree.body):
             dup_files.append(py_file.name)
     assert dup_files == [], f"Duplicate sha256_file reintroduced in: {dup_files}"
+def test_task_queue_list_tasks_index_and_speed_guard(tmp_path: Path) -> None:
+    db = tmp_path / "tq_guard.sqlite3"
+    kinds = ("research", "coding", "media", "writing", "operations")
+    with TaskQueue(db) as q:
+        for i in range(300):
+            q.enqueue(
+                title=f"Guard task {i}",
+                payload={"kind": kinds[i % 5], "idx": i},
+                priority=i % 5,
+            )
+        plan_all = " ".join(
+            str(r["detail"])
+            for r in q._connection.execute(
+                "EXPLAIN QUERY PLAN SELECT * FROM tasks ORDER BY created_at DESC, id DESC LIMIT 100"
+            ).fetchall()
+        )
+        plan_kind = " ".join(
+            str(r["detail"])
+            for r in q._connection.execute(
+                "EXPLAIN QUERY PLAN SELECT * FROM tasks WHERE json_extract(payload_json, '$.kind') = 'research' ORDER BY created_at DESC, id DESC LIMIT 100"
+            ).fetchall()
+        )
+        assert "idx_tasks_created_at_id" in plan_all, f"Missing index on list_tasks(): {plan_all}"
+        assert "idx_tasks_kind_created_at" in plan_kind, f"Missing expression index on list_tasks(kind=...): {plan_kind}"
+
+        t0 = time.perf_counter()
+        for _ in range(30):
+            all_rows = q.list_tasks(limit=100)
+            res_rows = q.list_tasks(kind="research", limit=100)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        assert len(all_rows) == 100
+        assert len(res_rows) == 60
+        assert all(r["depends_on"] == [] for r in res_rows)
+        assert elapsed_ms < 250.0, f"TaskQueue.list_tasks regressed: {elapsed_ms:.1f}ms"
