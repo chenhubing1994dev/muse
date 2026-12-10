@@ -1,5 +1,7 @@
 
-## 2026-12-09（治理清零 + Wan 2.1 1.3B 5 帧 / S1 17 帧 / S2 33 帧真机压测验收 + 发行件复验）
+## 2026-12-09（治理清零 + Wan 2.1 1.3B S0–S3 全梯度真机压测通关 + 发行件复验）
+
+- **Wan 2.1 1.3B `S3` 原生 480P 宽屏档位真机通关 (`artifacts/wan21_s3_480p_verify_20261209/`)**: 同环境（`AMD Radeon RX 6750 GRE 12GB` ROCm native，ComfyUI `0.23.0` `--cpu-vae --disable-async-offload --disable-pinned-memory`）一次跑通原生训练规格 `832×480`（16:9）、`17` 帧、`16 fps`（`steps=8`、`cfg=5.0`、`seed=2026120983`、`prompt_id=a7173930-46ed-486b-be86-56d57df5941c`、`VAEDecodeTiled`），总耗时 `608.67s`（约 `35.80s/帧`，零 OOM，推理后显存驻留 `3.52 GiB` / 余量 `8.46 GiB`），`verify_wan21_execution_record` 通过（`execution_verified=true`），17 帧 PNG 哈希全部独立（`17/17`），FFmpeg 封装为 H.264 MP4 `wan21_s3_480p_preview.mp4`（`832×480`、`16 fps`、`1.0625s`、`17` 帧、`267,950 B`、SHA-256 `9c0fd964…`），`ffprobe` 与全帧解码校验全过（`full_decode_ok=true`），`evidence.json` 与 `SHA256SUMS.txt`（19/19）已落盘，测毕自动释放显存。至此 Wan 2.1 1.3B 本地 `S0`–`S3` 四档真机梯度验收全部通关。
 
 - **Wan 2.1 1.3B `S2` 档 33 帧长片段真机压测通过 (`artifacts/wan21_s2_33frame_verify_20261209/`)**: 同环境（`AMD Radeon RX 6750 GRE 12GB` ROCm native，ComfyUI `0.23.0` `--cpu-vae --disable-async-offload --disable-pinned-memory`）一次跑通 `S2` 档 `480×320`、`33` 帧（`steps=8`、`cfg=5.0`、`seed=2026120933`、`prompt_id=b12ba803-3605-4f41-b105-3c57d2ae329c`、`VAEDecodeTiled`），ComfyUI 推理与解码耗时 `530.05s`（总轮询 `533.26s`，约 `16.06s/帧`），推理后显存占用 `7.06 GiB` / 余量 `4.93 GiB`（零 OOM），`verify_wan21_execution_record` 通过（`execution_verified=true`），33 帧 PNG 哈希全部独立（`33/33`），FFmpeg 封装为 H.264 MP4 `wan21_s2_33frame_preview.mp4`（`480×320`、`8 fps`、`4.125s`、`33` 帧、`246,424 B`、SHA-256 `e9d82864…`），`ffprobe` 与全帧解码校验全过（`full_decode_ok=true`），`evidence.json` 与 `SHA256SUMS.txt`（35/35）已落盘，测毕自动释放显存。
 
