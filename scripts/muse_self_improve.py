@@ -213,7 +213,7 @@ def run_self_improve_cycle(
     if mode in {"architect", "evolve", "all"}:
         pkg_dir = ws / "src" / "muse"
         if pkg_dir.is_dir():
-            ma_full = MetaArchitectScanner(pkg_dir, max_module_lines=max_module_lines).scan()
+            ma_full = MetaArchitectScanner(pkg_dir, max_module_lines=max_module_lines, cache_path=st / "meta_architect_cache.json").scan()
             result["meta_architect"] = {
                 "module_count": ma_full["module_count"],
                 "finding_count": ma_full["finding_count"],

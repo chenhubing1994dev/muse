@@ -89,3 +89,27 @@ def test_capability_dna_register_and_revoke(tmp_path: Path) -> None:
     assert revoked["status"] == "disabled"
     assert revoked["trust"] == "revoked"
     assert revoked["metadata"]["revocation_reason"] == "regression_test"
+
+def test_meta_architect_scanner_cache_parity_and_invalidation(tmp_path: Path) -> None:
+    pkg_dir = tmp_path / "sample_pkg"
+    pkg_dir.mkdir()
+    mod_a = pkg_dir / "alpha.py"
+    mod_a.write_text("def shared_helper():\n    return 1\n", encoding="utf-8")
+    mod_b = pkg_dir / "beta.py"
+    mod_b.write_text("from sample_pkg import alpha\ndef shared_helper():\n    return 2\n", encoding="utf-8")
+
+    cache_file = tmp_path / "ma_cache.json"
+    s_uncached = MetaArchitectScanner(pkg_dir, cache_path=None, use_cache=False).scan()
+    s_cached_1 = MetaArchitectScanner(pkg_dir, cache_path=cache_file, use_cache=True).scan()
+    s_cached_2 = MetaArchitectScanner(pkg_dir, cache_path=cache_file, use_cache=True).scan()
+
+    assert cache_file.is_file()
+    for d in (s_uncached, s_cached_1, s_cached_2):
+        d.pop("scanned_at", None)
+    assert s_cached_1 == s_uncached
+    assert s_cached_2 == s_uncached
+
+    # Mutate mod_b to remove duplicate function and verify instant cache invalidation
+    mod_b.write_text("from sample_pkg import alpha\ndef unique_helper():\n    return 2\n", encoding="utf-8")
+    s_after = MetaArchitectScanner(pkg_dir, cache_path=cache_file, use_cache=True).scan()
+    assert s_after["finding_count"] == 0

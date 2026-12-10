@@ -13,6 +13,8 @@ Minimal viable, governance-compliant implementations built on existing Muse stor
 from __future__ import annotations
 
 import ast
+import json
+import os
 import hashlib
 import statistics
 import time
@@ -43,60 +45,194 @@ class ArchitectureFinding:
     recommendation: str
 
 
-class MetaArchitectScanner:
-    """Read-only architectural scanner over a Python package directory."""
+_AST_STMT_CONTAINERS: tuple[type[ast.AST], ...] = (
+    ast.Module,
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.ClassDef,
+    ast.If,
+    ast.For,
+    ast.AsyncFor,
+    ast.While,
+    ast.With,
+    ast.AsyncWith,
+    ast.Try,
+    ast.ExceptHandler,
+)
+if hasattr(ast, "TryStar"):
+    _AST_STMT_CONTAINERS = _AST_STMT_CONTAINERS + (ast.TryStar,)
+if hasattr(ast, "Match"):
+    _AST_STMT_CONTAINERS = _AST_STMT_CONTAINERS + (ast.Match, ast.match_case)
 
-    def __init__(self, package_dir: str | Path, *, max_module_lines: int = 1200) -> None:
+_SCANNER_MEM_CACHE: dict[tuple[str, int, int, str], tuple[int, tuple[str, ...], tuple[str, ...]]] = {}
+
+
+def _extract_module_ast_facts(
+    text: str, filename: str, pkg_name: str
+) -> tuple[int, tuple[str, ...], tuple[str, ...]]:
+    """Extract (line_count, public_top_level_fns, package_imports) via statement-only AST walk."""
+    line_count = len(text.splitlines())
+    try:
+        tree = ast.parse(text, filename=filename)
+    except SyntaxError:
+        return line_count, (), ()
+
+    public_fns: list[str] = []
+    imports: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if not node.name.startswith("_") and node.name not in {"main", "cli"}:
+                public_fns.append(node.name)
+
+    stack: list[ast.AST] = list(tree.body)
+    while stack:
+        n = stack.pop()
+        if isinstance(n, ast.ImportFrom):
+            if n.module:
+                parts = n.module.split(".")
+                if len(parts) >= 2 and parts[0] == pkg_name:
+                    imports.add(parts[1])
+        elif isinstance(n, ast.Import):
+            for alias in n.names:
+                parts = alias.name.split(".")
+                if len(parts) >= 2 and parts[0] == pkg_name:
+                    imports.add(parts[1])
+        elif isinstance(n, _AST_STMT_CONTAINERS):
+            body = getattr(n, "body", None)
+            if body:
+                stack.extend(body)
+            orelse = getattr(n, "orelse", None)
+            if orelse:
+                stack.extend(orelse)
+            handlers = getattr(n, "handlers", None)
+            if handlers:
+                stack.extend(handlers)
+            finalbody = getattr(n, "finalbody", None)
+            if finalbody:
+                stack.extend(finalbody)
+            cases = getattr(n, "cases", None)
+            if cases:
+                stack.extend(cases)
+
+    return line_count, tuple(public_fns), tuple(sorted(imports))
+
+
+class MetaArchitectScanner:
+    """Read-only architectural health scanner for Muse source packages.
+
+    Identifies oversized modules, duplicate public function names across modules,
+    and potentially unwired modules. Uses statement-only AST traversal plus
+    stat-keyed `(mtime_ns, st_size)` caching (in-memory and optional JSON cache)
+    for fast incremental scans without sacrificing exactness. Never modifies files.
+    """
+
+    def __init__(
+        self,
+        package_dir: str | Path,
+        *,
+        max_module_lines: int = 1200,
+        cache_path: str | Path | None = None,
+        use_cache: bool = True,
+    ) -> None:
         self.package_dir = Path(package_dir).resolve(strict=True)
-        self.max_module_lines = max(200, int(max_module_lines))
+        self.max_module_lines = max(100, int(max_module_lines))
+        self.cache_path = Path(cache_path).resolve() if cache_path is not None else None
+        self.use_cache = bool(use_cache)
+
+    def _load_disk_cache(self) -> dict[str, list[Any]]:
+        if not self.use_cache or self.cache_path is None or not self.cache_path.is_file():
+            return {}
+        try:
+            raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
+            return raw if isinstance(raw, dict) else {}
+        except Exception:
+            return {}
+
+    def _save_disk_cache(self, payload: dict[str, list[Any]]) -> None:
+        if not self.use_cache or self.cache_path is None:
+            return
+        try:
+            self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.cache_path.with_suffix(self.cache_path.suffix + ".tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(self.cache_path)
+        except Exception:
+            pass
 
     def scan(self) -> dict[str, Any]:
-        py_files = sorted(
-            p for p in self.package_dir.glob("*.py")
-            if p.is_file() and p.name != "__init__.py"
+        pkg_name = self.package_dir.name
+        entries = sorted(
+            (
+                e
+                for e in os.scandir(self.package_dir)
+                if e.is_file() and e.name.endswith(".py") and e.name != "__init__.py"
+            ),
+            key=lambda e: e.name,
         )
         findings: list[ArchitectureFinding] = []
         fn_locations: dict[str, list[str]] = {}
         imported_modules: set[str] = set()
         module_stats: list[dict[str, Any]] = []
 
-        for py_file in py_files:
-            text = py_file.read_text(encoding="utf-8", errors="replace")
-            line_count = len(text.splitlines())
-            mod_name = py_file.stem
+        disk_cache = self._load_disk_cache()
+        updated_disk_cache: dict[str, list[Any]] = {}
+        disk_dirty = False
+
+        for entry in entries:
+            st = entry.stat()
+            mtime_ns = st.st_mtime_ns
+            size = st.st_size
+            mem_key = (entry.path, mtime_ns, size, pkg_name)
+            facts = _SCANNER_MEM_CACHE.get(mem_key) if self.use_cache else None
+
+            if facts is None and self.use_cache:
+                cached = disk_cache.get(entry.name)
+                if (
+                    isinstance(cached, list)
+                    and len(cached) == 5
+                    and cached[0] == mtime_ns
+                    and cached[1] == size
+                ):
+                    facts = (int(cached[2]), tuple(cached[3]), tuple(cached[4]))
+                    _SCANNER_MEM_CACHE[mem_key] = facts
+
+            if facts is None:
+                text = Path(entry.path).read_text(encoding="utf-8", errors="replace")
+                facts = _extract_module_ast_facts(text, entry.path, pkg_name)
+                if self.use_cache:
+                    _SCANNER_MEM_CACHE[mem_key] = facts
+                disk_dirty = True
+
+            line_count, public_fns, imports = facts
+            if self.use_cache and self.cache_path is not None:
+                updated_disk_cache[entry.name] = [
+                    mtime_ns,
+                    size,
+                    line_count,
+                    list(public_fns),
+                    list(imports),
+                ]
+
+            mod_name = entry.name[:-3]
             module_stats.append({"module": mod_name, "lines": line_count})
 
             if line_count > self.max_module_lines:
                 findings.append(
                     ArchitectureFinding(
                         kind="oversized_module",
-                        target=py_file.name,
-                        evidence=f"{py_file.name} has {line_count} lines (threshold={self.max_module_lines})",
+                        target=entry.name,
+                        evidence=f"{entry.name} has {line_count} lines (threshold={self.max_module_lines})",
                         severity="medium" if line_count < self.max_module_lines * 2 else "high",
-                        recommendation=f"Extract cohesive submodules from {py_file.name} behind thin facade exports.",
+                        recommendation=f"Extract cohesive submodules from {entry.name} behind thin facade exports.",
                     )
                 )
 
-            try:
-                tree = ast.parse(text, filename=str(py_file))
-            except SyntaxError:
-                continue
+            for fn_name in public_fns:
+                fn_locations.setdefault(fn_name, []).append(entry.name)
+            imported_modules.update(imports)
 
-            for node in tree.body:
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    if not node.name.startswith("_") and node.name not in {"main", "cli"}:
-                        fn_locations.setdefault(node.name, []).append(py_file.name)
-
-            for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom) and node.module:
-                    parts = node.module.split(".")
-                    if len(parts) >= 2 and parts[0] == self.package_dir.name:
-                        imported_modules.add(parts[1])
-                elif isinstance(node, ast.Import):
-                    for alias in node.names:
-                        parts = alias.name.split(".")
-                        if len(parts) >= 2 and parts[0] == self.package_dir.name:
-                            imported_modules.add(parts[1])
+        if disk_dirty or (self.cache_path is not None and len(updated_disk_cache) != len(disk_cache)):
+            self._save_disk_cache(updated_disk_cache)
 
         for fn_name, files in sorted(fn_locations.items()):
             if len(files) >= 2:
@@ -111,15 +247,16 @@ class MetaArchitectScanner:
                 )
 
         unwired = [
-            p.stem for p in py_files
-            if p.stem not in imported_modules and not p.stem.startswith("_")
+            e.name[:-3]
+            for e in entries
+            if e.name[:-3] not in imported_modules and not e.name[:-3].startswith("_")
         ]
         module_stats.sort(key=lambda r: r["lines"], reverse=True)
 
         return {
             "scanned_at": _utc_now(),
             "package_dir": str(self.package_dir),
-            "module_count": len(py_files),
+            "module_count": len(entries),
             "top_largest_modules": module_stats[:8],
             "unwired_module_count": len(unwired),
             "unwired_modules_sample": unwired[:15],
@@ -127,12 +264,6 @@ class MetaArchitectScanner:
             "findings": [f.__dict__ for f in findings],
             "read_only": True,
         }
-
-
-# ---------------------------------------------------------------------------
-# 2. Evolution Lab (Multi-Variant Isolated Benchmark Comparison)
-# ---------------------------------------------------------------------------
-
 
 @dataclass(frozen=True)
 class LabVariant:
