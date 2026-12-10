@@ -104,3 +104,10 @@
 - **双子模块拆分**：将 `build_default_scenes`、`classify_qa_failure`、`bundle_verified_product_for_workflow_c` 提取至 `src/muse/one_click_video_qa.py`，将 `main()` CLI 入口提取至 `src/muse/one_click_video_cli.py`（通过 `api_mod` 动态路由保持 100% monkeypatch 兼容）。`src/muse/one_click_video.py` 从 **3,309 → 2,805 行（-504 行）** 并降至 3,000 行以下；8 个核心大模块累计瘦身 **3,861 行**。
 - **文档刷新**：更新 `README.md` 同步 R1–R15 全程实证性能指标（含 `TaskQueue.list_tasks()` **2.14x**）、累计瘦身 **3,861 行**、全链路 `scripts/muse_smoke.py` 20/20 阶段全通与 `--mode report --markdown` 命令。
 - **验证状态**：`已真实运行验证`（`py_compile` PASS；8 份视频 CLI/QA/返工/商业 E2E/守护测试集共 **34 passed, 0 failed**；Rust `diag_rust_stage.py` `overall: PASS`）；`独立审查未完成`。
+### Round 16 — 全仓清零 3,000 行以上超大模块（单轮 -1,162 行，累计突破 5,000 行）
+- **三线并行高内聚拆分**：
+  - `src/muse/video_product_builder.py`（**3,104 → 2648 行，-456 行**）：提取 466 行纯静态验证方法 `verify_path` 至 `src/muse/video_product_verify.py`（`verify_video_product_path`），保留原签名门面。
+  - `src/muse/autonomous_research.py`（**3,159 → 2891 行，-268 行**）：将 `_build_cross_source_discrepancy_candidates`、`_build_counter_evidence_candidates`、`_validate_claim_review` 与 `_persist_creator_inspired_hypotheses` 提取至 `src/muse/autonomous_research_synthesis.py`。
+  - `src/muse/status_api.py`（**3,254 → 2816 行，-438 行**）：将 `do_POST` 中的 `/api/v1/video-approval-requests`（含审批）与 `/api/v1/video-products` 路由提取至 `src/muse/status_video_post_routes.py`（`handle_video_post_routes`）。
+- **架构里程碑**：全仓 339 个 Python 模块全部降至 **3,000 行以下**；8 个核心大模块累计拆分瘦身 **5,023 行**。
+- **验证状态**：`已真实运行验证`（`py_compile` PASS；`test_status_api` + 全部 `*video_product*` + 全部 `*autonomous_research*` + `test_genesis_perf_regression_guard` + `test_muse_self_improve_cli` 共 **207 passed, 7 subtests passed, 0 failed**；Rust `diag_rust_stage.py` `overall: PASS`）；`独立审查未完成`。

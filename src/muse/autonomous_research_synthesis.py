@@ -10,6 +10,8 @@ import json
 import re
 from typing import Any
 
+from muse.research_knowledge import ResearchKnowledgeStore
+
 
 def decode_model_json_object(raw: Any, required_keys: set[str], *, exact_keys: bool = False) -> dict[str, Any]:
     """Recover one bounded JSON object from common local-model wrappers.
@@ -497,3 +499,284 @@ def source_lineage_mermaid(lineage: dict[str, Any]) -> str:
     if not edges:
         lines.append("%% 本轮没有已审或待审的来源关系边")
     return "\n".join(lines)
+
+
+def build_cross_source_discrepancy_candidates(
+    synthesis: dict[str, Any] | None, sources: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Preserve model-reported differences as unresolved review candidates, never verdicts."""
+    if not isinstance(synthesis, dict):
+        return []
+    source_index = {
+        f"S{index}": {
+            "source_id": f"S{index}", "title": str(source.get("title", ""))[:300],
+            "url": str(source.get("url", ""))[:1200],
+            "citation_id": source.get("citation_id"), "sha256": source.get("sha256"),
+        }
+        for index, source in enumerate(sources[:4], 1)
+    }
+    candidates = []
+    for statement in synthesis.get("differences", [])[:8]:
+        if not isinstance(statement, str) or not statement.strip():
+            continue
+        refs = list(dict.fromkeys(re.findall(r"\[S(\d+)\]", statement)))
+        citations = [source_index[f"S{ref}"] for ref in refs if f"S{ref}" in source_index]
+        if len({item["source_id"] for item in citations}) < 2:
+            continue
+        candidate_id = hashlib.sha256(
+            (statement.strip() + "\n" + "\n".join(item["url"] for item in citations)).encode("utf-8")
+        ).hexdigest()[:24]
+        candidates.append({
+            "candidate_id": candidate_id,
+            "statement": statement.strip()[:1200],
+            "candidate_kind": "reported_cross_source_discrepancy",
+            "source_ids": [item["source_id"] for item in citations],
+            "citations": citations,
+            "review_state": "pending_human_review",
+            "epistemic_status": "unverified_candidate_not_a_finding",
+            "possible_explanations": [
+                "actual_factual_contradiction",
+                "different_time_scope_population_or_method",
+                "incomplete_or_ambiguous_source_reporting",
+            ],
+            "contradiction_confirmed": False,
+            "claim_status_changed": False,
+        })
+    return candidates
+
+
+def build_counter_evidence_candidates(
+    synthesis: dict[str, Any] | None, sources: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Turn cited counter-evidence statements into pending candidates, not refutation verdicts."""
+    if not isinstance(synthesis, dict):
+        return []
+    source_index = {
+        f"S{index}": {
+            "source_id": f"S{index}", "title": str(source.get("title", ""))[:300],
+            "url": str(source.get("url", ""))[:1200],
+            "citation_id": source.get("citation_id"), "sha256": source.get("sha256"),
+        }
+        for index, source in enumerate(sources[:4], 1)
+    }
+    candidates = []
+    for statement in synthesis.get("counter_evidence", [])[:8]:
+        if not isinstance(statement, str) or not statement.strip():
+            continue
+        refs = list(dict.fromkeys(re.findall(r"\[S(\d+)\]", statement)))
+        citations = [source_index[f"S{ref}"] for ref in refs if f"S{ref}" in source_index]
+        if not citations:
+            continue
+        candidate_id = hashlib.sha256(
+            (statement.strip() + "\n" + "\n".join(item["url"] for item in citations)).encode("utf-8")
+        ).hexdigest()[:24]
+        candidates.append({
+            "candidate_id": candidate_id, "statement": statement.strip()[:1200],
+            "candidate_kind": "counter_evidence_candidate",
+            "source_ids": [item["source_id"] for item in citations],
+            "citations": citations, "review_state": "pending_human_review",
+            "epistemic_status": "unreviewed_counter_evidence_candidate",
+            "refutation_confirmed": False, "claim_status_changed": False,
+        })
+    return candidates
+
+
+def validate_claim_review(raw: Any, source_count: int) -> dict[str, Any]:
+    required = {"verdict", "rationale", "source_refs"}
+    raw = decode_model_json_object(raw, required, exact_keys=True)
+    if raw["verdict"] not in {"supported", "refuted", "contested", "insufficient"}:
+        raise ValueError("claim reviewer verdict is invalid")
+    rationale, refs = raw["rationale"], raw["source_refs"]
+    if not isinstance(rationale, str) or not rationale.strip() or len(rationale) > 1200:
+        raise ValueError("claim reviewer rationale is invalid")
+    if not isinstance(refs, list) or not refs or len(refs) > source_count:
+        raise ValueError("claim reviewer source references are invalid")
+    valid = {f"S{i}" for i in range(1, source_count + 1)}
+    if any(not isinstance(ref, str) or ref not in valid for ref in refs):
+        raise ValueError("claim reviewer cited an unknown source")
+    rationale = rationale.strip()
+    verdict = raw["verdict"]
+    partial_support_markers = (
+        r"(?i)(?:do not directly address|do not contradict|not directly support|"
+        r"does not establish|does not demonstrate|no direct evidence|general methodological stance|"
+        r"not evidence of|not shown by the source|未直接支持|未能证明|尚未证明|"
+        r"没有直接证据|不等于得到支持|未建立因果|没有证明软件收益)"
+    )
+    if verdict == "supported" and re.search(partial_support_markers, rationale):
+        verdict = "insufficient"
+        note = "；审查理由承认关键部分未获来源直接支持；未被反驳不等于得到支持。"
+        rationale = rationale[:1200 - len(note)] + note
+    return {"verdict": verdict, "rationale": rationale,
+            "source_refs": list(dict.fromkeys(refs))}
+
+
+def persist_creator_inspired_hypotheses(
+    self,
+    topic: dict[str, Any],
+    report: dict[str, Any],
+    *,
+    idea_id: str,
+    report_path: str | None,
+) -> list[dict[str, Any]]:
+    """Persist cited, falsifiable creator-inspired hypotheses without promoting them."""
+    synthesis = report.get("synthesis")
+    sources = report.get("sources", [])
+    hypotheses = synthesis.get("creator_inspired_hypotheses", []) if isinstance(synthesis, dict) else []
+    if not isinstance(hypotheses, list) or not hypotheses or not isinstance(sources, list):
+        report["creator_inspired_hypothesis_nodes"] = []
+        return []
+
+    source_by_number = {
+        index: item for index, item in enumerate(sources, start=1)
+        if isinstance(item, dict) and isinstance(item.get("url"), str)
+    }
+    context = report.get("inspiration_context", {})
+    context_types = sorted({
+        str(item.get("source_type", "unknown"))
+        for item in context.get("multi_source_context", [])
+        if isinstance(item, dict)
+    }) if isinstance(context, dict) else []
+    if isinstance(context, dict) and context.get("memory_context"):
+        context_types.append("creator_history")
+
+    records: list[dict[str, Any]] = []
+    with ResearchKnowledgeStore(self.knowledge_db) as knowledge:
+        existing_claims = knowledge.list_nodes(node_type="claim", limit=500)
+        for index, hypothesis in enumerate(hypotheses[:3], start=1):
+            if not isinstance(hypothesis, str) or not hypothesis.strip():
+                continue
+            refs = sorted({int(value) for value in re.findall(r"\[S(\d+)\]", hypothesis)})
+            if not refs or any(ref not in source_by_number for ref in refs):
+                continue
+            if not re.search(
+                r"(?i)(test|experiment|measure|compare|falsif|validation|reproducib|验证|检验|证伪|实验|测试|观察|评估)",
+                hypothesis,
+            ):
+                continue
+            cited_sources = [source_by_number[ref] for ref in refs]
+            source_urls = list(dict.fromkeys(item["url"] for item in cited_sources))
+            normalized = " ".join(re.sub(r"\[s\d+\]", "", hypothesis.casefold()).split())
+            digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+            exact = next(
+                (item for item in existing_claims
+                 if item.get("metadata", {}).get("hypothesis_digest") == digest),
+                None,
+            )
+            token_set = set(re.findall(r"[a-z0-9_]+|[\u3400-\u9fff]{2}", normalized))
+            potential_duplicates = []
+            if exact is None and token_set:
+                for candidate in knowledge.search_context(hypothesis, limit=8):
+                    if candidate.get("node_type") != "claim":
+                        continue
+                    candidate_tokens = set(re.findall(
+                        r"[a-z0-9_]+|[\u3400-\u9fff]{2}",
+                        (candidate.get("summary", "") + " " + candidate.get("title", "")).casefold(),
+                    ))
+                    union = token_set | candidate_tokens
+                    overlap = len(token_set & candidate_tokens) / len(union) if union else 0.0
+                    if overlap >= 0.45:
+                        potential_duplicates.append(candidate["id"])
+            if exact is not None:
+                node = exact
+                if node.get("status") in {"proposed", "unverified"}:
+                    node = knowledge.upsert_node(
+                        "claim", node["title"], summary=node["summary"],
+                        external_ref=node["external_ref"],
+                        metadata={
+                            **node.get("metadata", {}),
+                            "related_topic_keys": list(dict.fromkeys([
+                                *node.get("metadata", {}).get("related_topic_keys", []), topic["key"]
+                            ])),
+                            "source_refs": list(dict.fromkeys([
+                                *node.get("metadata", {}).get("source_refs", []),
+                                *[f"S{ref}" for ref in refs],
+                            ])),
+                            "source_urls": list(dict.fromkeys([
+                                *node.get("metadata", {}).get("source_urls", []), *source_urls,
+                            ])),
+                        },
+                        provenance=tuple(source_urls), status=node["status"],
+                    )
+                novelty_status = "exact_duplicate_reused"
+            else:
+                novelty_status = (
+                    "potential_overlap_requires_review" if potential_duplicates
+                    else "no_exact_duplicate_found_not_a_novelty_claim"
+                )
+                node = knowledge.upsert_node(
+                    "claim",
+                    "创造者启发假设：" + hypothesis[:180],
+                    summary=hypothesis[:2000],
+                    external_ref="creator-inspired-hypothesis:" + digest,
+                    metadata={
+                        "author_id": "muse-creator-inspired-research",
+                        "hypothesis_digest": digest,
+                        "research_topic_key": topic["key"],
+                        "related_topic_keys": [topic["key"]],
+                        "epistemic_status": "creator_inspired_hypothesis_only",
+                        "review_state": "not_researched",
+                        "novelty_status": novelty_status,
+                        "potential_duplicate_node_ids": potential_duplicates,
+                        "source_refs": [f"S{ref}" for ref in refs],
+                        "source_urls": source_urls,
+                        "creator_context_source_types": context_types,
+                        "creator_context_used": bool(context_types),
+                        "creator_context_is_evidence": False,
+                        "is_evidence": False,
+                        "is_prediction": False,
+                        "testability_marker_present": True,
+                        "requires_support_and_counter_evidence": True,
+                        "requires_independent_review": True,
+                        "requires_human_confirmation_before_fact_promotion": True,
+                        "research_report_path": report_path or "",
+                    },
+                    provenance=tuple(source_urls), status="proposed",
+                )
+                existing_claims.append(node)
+
+            knowledge.add_edge(
+                idea_id, node["id"], "inspired_by",
+                metadata={
+                    "origin": "creator_memory_dialogue_research_fusion",
+                    "relation_is_not_support_or_refutation": True,
+                    "epistemic_status": "creator_inspired_hypothesis_only",
+                },
+            )
+            for ref, source in zip(refs, cited_sources):
+                source_node = next(
+                    (item for item in knowledge.list_nodes(node_type="source", limit=500)
+                     if item.get("external_ref") == source["url"]),
+                    None,
+                )
+                if source_node:
+                    knowledge.add_edge(
+                        source_node["id"], node["id"], "relates",
+                        metadata={
+                            "citation_ref": f"S{ref}",
+                            "review_state": "unreviewed",
+                            "relation_is_not_support_or_refutation": True,
+                        },
+                    )
+            records.append({
+                "id": node["id"], "hypothesis_digest": digest,
+                "novelty_status": novelty_status,
+                "potential_duplicate_node_ids": potential_duplicates,
+            })
+
+        idea = knowledge.get_node(idea_id)
+        if idea is not None and records:
+            knowledge.upsert_node(
+                "idea", idea["title"], summary=idea["summary"],
+                external_ref=idea["external_ref"],
+                metadata={
+                    **idea["metadata"],
+                    "creator_inspired_hypothesis_node_ids": list(dict.fromkeys([
+                        *idea["metadata"].get("creator_inspired_hypothesis_node_ids", []),
+                        *[item["id"] for item in records],
+                    ])),
+                },
+                provenance=tuple(idea["provenance"]), status=idea["status"],
+            )
+    report["creator_inspired_hypothesis_nodes"] = records
+    report["creator_inspired_hypothesis_node_ids"] = [item["id"] for item in records]
+    return records
