@@ -320,10 +320,7 @@ def _build_video_produce_http_payload(
     }
 
 
-def commander_root(workspace_root: str | Path) -> Path:
-    # Single resolver shared with commander_routes / commander_gate (honours MUSE_COMMANDER_ROOT).
-    from muse.commander_gate import commander_root as shared_root
-    return shared_root(workspace_root)
+from muse.commander_gate import commander_root  # noqa: E402,F401
 
 
 def _super_agent_overview(workspace_root: Path, commander_root: Path) -> dict[str, Any]:
