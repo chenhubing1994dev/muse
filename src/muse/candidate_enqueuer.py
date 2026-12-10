@@ -223,6 +223,14 @@ class CandidateEnqueuer:
                     chunk,
                 ).fetchall():
                     preloaded_by_key[item["idempotency_key"]] = dict(item)
+            all_existing_keys: set[str] | None = None
+            if retry_failed:
+                all_existing_keys = {
+                    str(item[0])
+                    for item in tasks.execute(
+                        "SELECT idempotency_key FROM tasks WHERE idempotency_key IS NOT NULL"
+                    ).fetchall()
+                }
             for row in rows:
                 if len(candidates) >= max_candidates:
                     break
@@ -300,13 +308,14 @@ class CandidateEnqueuer:
                     continue
                 if has_failed:
                     round_value += 1
+                    existing_key_set = all_existing_keys if all_existing_keys is not None else set(preloaded_by_key)
                     while True:
                         keys = keys_for(round_value)
-                        collision = tasks.execute(
-                            "SELECT 1 FROM tasks WHERE idempotency_key IN (?,?,?) LIMIT 1",
-                            (keys["evidence_search"], keys["counter_evidence_search"], keys["research_parent"]),
-                        ).fetchone()
-                        if collision is None:
+                        if (
+                            keys["evidence_search"] not in existing_key_set
+                            and keys["counter_evidence_search"] not in existing_key_set
+                            and keys["research_parent"] not in existing_key_set
+                        ):
                             break
                         round_value += 1
                     existing_by_key = {}

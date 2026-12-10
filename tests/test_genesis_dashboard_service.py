@@ -219,6 +219,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         status_admin_routes,
         status_api,
         status_gemini_routes,
+        status_review_routes,
     )
 
     assert hasattr(autonomous_research_report_writer, "persist_autonomous_research_report")
@@ -231,8 +232,10 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(status_admin_routes, "read_bounded_json_bytes")
     assert hasattr(status_admin_routes, "dispatch_admin_get")
     assert hasattr(status_admin_routes, "dispatch_admin_post")
+    assert hasattr(status_review_routes, "dispatch_product_review_post")
+    assert hasattr(status_review_routes, "dispatch_initiative_post")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
     assert ar_lines < 1950, f"autonomous_research.py unexpectedly large: {ar_lines}"
-    assert sa_lines < 2050, f"status_api.py unexpectedly large: {sa_lines}"
+    assert sa_lines < 1750, f"status_api.py unexpectedly large: {sa_lines}"
