@@ -177,3 +177,17 @@
   - Head-to-head benchmark (100-node causal DAG, `depth=4`): **`170 → 10` SQL queries (17.0x fewer)**, median **`1.28 ms → 0.31 ms` (4.11x speedup)**.
 - **Permanent Guard**: Added `test_autonomy_refresh_and_memory_causal_timeline_batched_guard` to `tests/test_genesis_perf_regression_guard.py` (enforcing 0 steady-state `UPDATE`s, `<= 12` SQL queries for `causal_timeline`, latency budgets, and exact completeness).
 - **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across 9 `*autonomy*`, `*memory*`, guard & CLI suites **79 passed, 0 failed** (16.80s); Rust `diag_rust_stage.py` `overall: PASS`.
+### Round 25 Milestone (2026-12-10) — `MemoryLifecycle` `find_by_anchor` (6.08x / `201→1` SQL) & `mirror_to_obsidian` (`181→2` SQL) + `initiative_feedback_bridge` Batched Preload + Full 20-Stage `muse_smoke.py` PASS
+- **`MemoryLifecycle.find_by_anchor()` (`src/muse/memory_lifecycle.py`)**:
+  - Replaced `N+1` per-row `self.store.get(r["memory_id"])` existence checks with a single `JOIN memories m ON m.id = a.memory_id AND m.deleted_at IS NULL` SQL query.
+  - Head-to-head benchmark (200 anchors, 20 soft-deleted memories): **`201 → 1` SQL query (201.0x fewer)**, median **`1.10 ms → 0.18 ms` (6.08x speedup)** with 100% exact parity.
+- **`MemoryLifecycle.mirror_to_obsidian()` (`src/muse/memory_lifecycle.py`)**:
+  - Preloaded `memory_obsidian_mirror` records in a single batched `IN (...)` query and deferred `self._note(memory)` formatting until after unchanged/conflict checks.
+  - Head-to-head steady-state benchmark (180 mirrored memories): **`181 → 2` SQL queries (90.5x fewer)**, median **`15.01 ms → 12.76 ms` (1.18x speedup)** with 100% exact parity.
+- **`sync_initiative_feedback()` (`src/muse/initiative_feedback_bridge.py`)**:
+  - Eliminated duplicate `InitiativeStore` connection opening and replaced per-feedback/per-failure existence `SELECT` loops (`improvement_proposals`, `improvement_feedback`, `knowledge_nodes`) with 3 batched `IN (...)` preloads while maintaining exact idempotent counter semantics.
+- **Permanent Guard**: Added `test_memory_anchors_and_mirror_batched_guard` to `tests/test_genesis_perf_regression_guard.py` (enforcing `== 1` SQL query for `find_by_anchor` and `<= 2` steady-state SQL queries for `mirror_to_obsidian`).
+- **Full-Stack Milestone Verification (`已真实运行验证`)**:
+  - `py_compile` PASS; `pytest` across 12 `*memory*`, `*initiative*`, `*feedback*`, guard & CLI suites **122 passed, 3 subtests passed, 0 failed** (48.12s).
+  - Full 20-stage `scripts/muse_smoke.py`: **20/20 stages (100.0%), 92/92 checks, S9 355 tests 0 failures/errors (`RESULT: ALL PASSED`)**.
+  - Rust `scripts/diag_rust_stage.py`: **`overall: PASS`**.

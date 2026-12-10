@@ -301,18 +301,23 @@ class MemoryLifecycle:
     def find_by_anchor(self, *, sha256: str | None = None, uri: str | None = None, modality: str | None = None) -> list[dict[str, Any]]:
         clauses, params = [], []
         if sha256:
-            clauses.append("sha256=?")
+            clauses.append("a.sha256=?")
             params.append(sha256)
         if uri:
-            clauses.append("uri=?")
+            clauses.append("a.uri=?")
             params.append(uri)
         if modality:
-            clauses.append("modality=?")
+            clauses.append("a.modality=?")
             params.append(modality)
         if not clauses:
             raise ValueError("an anchor filter is required")
-        rows = self.db.execute("SELECT * FROM memory_anchors WHERE " + " AND ".join(clauses) + " ORDER BY id", params).fetchall()
-        return [dict(r) for r in rows if self.store.get(r["memory_id"]) is not None]
+        rows = self.db.execute(
+            "SELECT a.* FROM memory_anchors a "
+            "JOIN memories m ON m.id = a.memory_id AND m.deleted_at IS NULL "
+            "WHERE " + " AND ".join(clauses) + " ORDER BY a.id",
+            params,
+        ).fetchall()
+        return [dict(r) for r in rows]
 
     # ------------------------------------------------------------------ Obsidian one-way mirror
     @staticmethod
@@ -330,16 +335,24 @@ class MemoryLifecycle:
         target_dir.mkdir(parents=True, exist_ok=True)
         if root not in target_dir.resolve().parents:
             raise ValueError("mirror folder escapes the vault")
+        memories = self.store.list_memories(project=project, limit=200)
+        records_by_mid: dict[int, Any] = {}
+        if memories:
+            mids = [memory["id"] for memory in memories]
+            placeholders = ",".join("?" for _ in mids)
+            for rec in self.db.execute(
+                f"SELECT * FROM memory_obsidian_mirror WHERE memory_id IN ({placeholders})", mids
+            ):
+                records_by_mid[rec["memory_id"]] = rec
         written, unchanged, conflicts = [], [], []
-        for memory in self.store.list_memories(project=project, limit=200):
+        for memory in memories:
             name = _SAFE_NAME.sub("-", f"{memory['id']:06d}-{memory['content'][:40]}").strip("-.") + ".md"
-            record = self.db.execute("SELECT * FROM memory_obsidian_mirror WHERE memory_id=?", (memory["id"],)).fetchone()
+            record = records_by_mid.get(memory["id"])
             relative = record["relative_path"] if record else f"{folder}/{name}"
             path = root / relative
             if path.is_symlink():
                 conflicts.append({"memory_id": memory["id"], "path": relative, "reason": "symlink"})
                 continue
-            content = self._note(memory)
             if record is not None and path.exists():
                 found = hashlib.sha256(path.read_bytes()).hexdigest()
                 if found != record["written_sha256"]:
@@ -355,6 +368,7 @@ class MemoryLifecycle:
             elif record is None and path.exists():
                 conflicts.append({"memory_id": memory["id"], "path": relative, "reason": "foreign_file_exists"})
                 continue
+            content = self._note(memory)
             data = content.encode("utf-8")
             fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".muse-mirror-", suffix=".tmp")
             with os.fdopen(fd, "wb") as stream:

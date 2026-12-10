@@ -37,56 +37,81 @@ def sync_initiative_feedback(
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 200:
         raise ValueError("limit must be between 1 and 200")
 
+    knowledge_available = knowledge_database.is_file() and not knowledge_database.is_symlink()
     with InitiativeStore(initiative_database) as initiatives:
         feedback_items = initiatives.list_feedback(limit=limit)
         failure_items = initiatives.list_failures(limit=limit)
+        result: dict[str, Any] = {
+            "status": "completed", "scanned": len(feedback_items),
+            "proposals_created": 0, "proposals_existing": 0,
+            "knowledge_nodes_linked": 0, "structured_labels_recorded": 0,
+            "failures_scanned": len(failure_items), "failure_nodes_linked": 0,
+            "failure_nodes_created": 0, "failure_nodes_existing": 0,
+            "knowledge_status": "ready" if knowledge_available else "not_initialized",
+        }
+        with ImprovementStore(improvement_database) as improvements:
+            knowledge_context = ResearchKnowledgeStore(knowledge_database) if knowledge_available else None
+            try:
+                signal_fb_ids = list(dict.fromkeys(
+                    str(fb["id"]) for fb in feedback_items if fb["decision"] in _FEEDBACK_SIGNAL
+                ))
+                existing_proposal_fb_ids: set[str] = set()
+                existing_label_fb_ids: set[str] = set()
+                if signal_fb_ids:
+                    ph = ",".join("?" for _ in signal_fb_ids)
+                    existing_proposal_fb_ids = {
+                        str(r[0]) for r in improvements.connection.execute(
+                            f"SELECT source_feedback_id FROM improvement_proposals WHERE source_feedback_id IN ({ph})",
+                            signal_fb_ids,
+                        )
+                    }
+                    existing_label_fb_ids = {
+                        str(r[0]) for r in improvements.connection.execute(
+                            f"SELECT source_feedback_id FROM improvement_feedback WHERE source_feedback_id IN ({ph})",
+                            signal_fb_ids,
+                        )
+                    }
 
-    knowledge_available = knowledge_database.is_file() and not knowledge_database.is_symlink()
-    result: dict[str, Any] = {
-        "status": "completed", "scanned": len(feedback_items),
-        "proposals_created": 0, "proposals_existing": 0,
-        "knowledge_nodes_linked": 0, "structured_labels_recorded": 0,
-        "failures_scanned": len(failure_items), "failure_nodes_linked": 0,
-        "failure_nodes_created": 0, "failure_nodes_existing": 0,
-        "knowledge_status": "ready" if knowledge_available else "not_initialized",
-    }
-    with ImprovementStore(improvement_database) as improvements:
-        knowledge_context = ResearchKnowledgeStore(knowledge_database) if knowledge_available else None
-        try:
-            with InitiativeStore(initiative_database) as initiatives:
+                existing_node_keys: set[str] = set()
+                if knowledge_context is not None and (feedback_items or failure_items):
+                    all_keys = list(dict.fromkeys(
+                        [f"idea:initiative-feedback:{fb['id']}" for fb in feedback_items]
+                        + [f"failure:initiative-video-failure:{fl['id']}" for fl in failure_items]
+                    ))
+                    k_ph = ",".join("?" for _ in all_keys)
+                    existing_node_keys = {
+                        str(r[0]) for r in knowledge_context.connection.execute(
+                            f"SELECT natural_key FROM knowledge_nodes WHERE natural_key IN ({k_ph}) AND deleted_at IS NULL",
+                            all_keys,
+                        )
+                    }
+
                 for feedback in feedback_items:
                     feedback_id = feedback["id"]
                     initiative_id = feedback["initiative_id"]
                     decision = feedback["decision"]
-                    proposal_before = improvements.connection.execute(
-                        "SELECT id FROM improvement_proposals WHERE source_feedback_id=?",
-                        (feedback_id,),
-                    ).fetchone()
                     if decision in _FEEDBACK_SIGNAL:
+                        fb_key = str(feedback_id)
                         improvements.create_feedback_proposal(feedback)
-                        if proposal_before is None:
+                        if fb_key not in existing_proposal_fb_ids:
                             result["proposals_created"] += 1
+                            existing_proposal_fb_ids.add(fb_key)
                         else:
                             result["proposals_existing"] += 1
                         category, tag, severity = _FEEDBACK_SIGNAL[decision]
-                        label_before = improvements.connection.execute(
-                            "SELECT 1 FROM improvement_feedback WHERE source_feedback_id=?",
-                            (feedback_id,),
-                        ).fetchone()
                         improvements.record_feedback(
                             category, tag, severity=severity, source_feedback_id=feedback_id,
                         )
-                        if label_before is None:
+                        if fb_key not in existing_label_fb_ids:
                             result["structured_labels_recorded"] += 1
+                            existing_label_fb_ids.add(fb_key)
 
                     if knowledge_context is None:
                         continue
                     cycle_id = feedback.get("evolution_cycle_id")
                     external_ref = f"initiative-feedback:{feedback_id}"
-                    existing_node = knowledge_context.connection.execute(
-                        "SELECT id FROM knowledge_nodes WHERE natural_key=? AND deleted_at IS NULL",
-                        ("idea:" + external_ref,),
-                    ).fetchone()
+                    node_key = "idea:" + external_ref
+                    existing_node = node_key in existing_node_keys
                     metadata = {
                         "origin": "initiative_review_feedback",
                         "source_feedback_id": feedback_id,
@@ -114,9 +139,10 @@ def sync_initiative_feedback(
                         evolution_cycle_id=cycle_id,
                     )
                     result["knowledge_nodes_linked"] += 1
-                    if existing_node is None:
+                    if not existing_node:
                         result.setdefault("knowledge_nodes_created", 0)
                         result["knowledge_nodes_created"] += 1
+                        existing_node_keys.add(node_key)
                     else:
                         result.setdefault("knowledge_nodes_existing", 0)
                         result["knowledge_nodes_existing"] += 1
@@ -127,10 +153,8 @@ def sync_initiative_feedback(
                     initiative_id = failure["initiative_id"]
                     cycle_id = failure.get("evolution_cycle_id")
                     external_ref = f"initiative-video-failure:{failure_id}"
-                    existing_node = knowledge_context.connection.execute(
-                        "SELECT id FROM knowledge_nodes WHERE natural_key=? AND deleted_at IS NULL",
-                        ("failure:" + external_ref,),
-                    ).fetchone()
+                    fail_node_key = "failure:" + external_ref
+                    existing_node = fail_node_key in existing_node_keys
                     metadata = {
                         "origin": "creator_video_job_failure",
                         "source_failure_id": failure_id,
@@ -155,13 +179,14 @@ def sync_initiative_feedback(
                         relationship="addresses_gap", evolution_cycle_id=cycle_id,
                     )
                     result["failure_nodes_linked"] += 1
-                    if existing_node is None:
+                    if not existing_node:
                         result["failure_nodes_created"] += 1
+                        existing_node_keys.add(fail_node_key)
                     else:
                         result["failure_nodes_existing"] += 1
-        finally:
-            if knowledge_context is not None:
-                knowledge_context.close()
+            finally:
+                if knowledge_context is not None:
+                    knowledge_context.close()
     # Preserve the legacy autonomous-research result contract while exposing richer counters.
     result["created"] = result["proposals_created"]
     result["existing"] = result["proposals_existing"]

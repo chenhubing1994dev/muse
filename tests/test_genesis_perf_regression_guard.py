@@ -498,3 +498,42 @@ def test_autonomy_refresh_and_memory_causal_timeline_batched_guard(tmp_path: Pat
         assert tl_ms < 50.0, f"causal_timeline latency regression: {tl_ms:.2f} ms"
     finally:
         mstore.close()
+
+
+def test_memory_anchors_and_mirror_batched_guard(tmp_path: Path) -> None:
+    """Guard R25: MemoryLifecycle.find_by_anchor (1 SQL) & mirror_to_obsidian (2 SQL steady-state) must not regress to N+1."""
+    from muse.memory import MemoryStore
+    from muse.memory_lifecycle import MemoryLifecycle
+
+    mstore = MemoryStore(tmp_path / "memory.sqlite3")
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    try:
+        engine = MemoryLifecycle(mstore)
+        mids = []
+        for i in range(100):
+            m = mstore.add(f"Anchor memory {i}", source="guard", project="p1")
+            mids.append(m["id"])
+            engine.add_anchor(m["id"], modality="image", uri=f"file:///img/{i}.png")
+        for i in range(10):
+            mstore.delete(mids[i])
+
+        q_anchor = [0]
+        engine.db.set_trace_callback(lambda _s: q_anchor.__setitem__(0, q_anchor[0] + 1))
+        t0 = time.perf_counter()
+        anchors = engine.find_by_anchor(modality="image")
+        a_ms = (time.perf_counter() - t0) * 1000.0
+        engine.db.set_trace_callback(None)
+        assert len(anchors) == 90
+        assert q_anchor[0] == 1, f"find_by_anchor N+1 regression: {q_anchor[0]} SQL queries"
+        assert a_ms < 25.0, f"find_by_anchor latency regression: {a_ms:.2f} ms"
+
+        engine.mirror_to_obsidian(vault)
+        q_mirror = [0]
+        engine.db.set_trace_callback(lambda _s: q_mirror.__setitem__(0, q_mirror[0] + 1))
+        res = engine.mirror_to_obsidian(vault)
+        engine.db.set_trace_callback(None)
+        assert len(res["unchanged"]) == 90
+        assert q_mirror[0] <= 2, f"mirror_to_obsidian N+1 regression: {q_mirror[0]} SQL queries"
+    finally:
+        mstore.close()
