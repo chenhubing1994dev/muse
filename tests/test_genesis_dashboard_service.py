@@ -216,8 +216,12 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         autonomous_research,
         autonomous_research_persistence,
         autonomous_research_report_writer,
+        commercial_workflows,
+        commercial_workflows_cli,
         one_click_video,
         one_click_video_packaging,
+        research_knowledge,
+        research_knowledge_queries,
         status_admin_routes,
         status_api,
         status_gemini_routes,
@@ -244,12 +248,28 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(one_click_video_packaging, "run_quality_gate_stage")
     assert hasattr(one_click_video_packaging, "run_package_product_stage")
     assert hasattr(one_click_video_packaging, "run_record_experience_stage")
+    assert hasattr(research_knowledge_queries, "list_claim_evidence")
+    assert hasattr(research_knowledge_queries, "claim_evidence_coverage")
+    assert hasattr(research_knowledge_queries, "claim_dossier")
+    assert hasattr(research_knowledge_queries, "search_context")
+    assert hasattr(commercial_workflows_cli, "run_commercial_workflows_cli")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
     vpb_lines = len(Path(video_product_builder.__file__).read_text(encoding="utf-8").splitlines())
     ocv_lines = len(Path(one_click_video.__file__).read_text(encoding="utf-8").splitlines())
+    rk_lines = len(Path(research_knowledge.__file__).read_text(encoding="utf-8").splitlines())
+    cw_lines = len(Path(commercial_workflows.__file__).read_text(encoding="utf-8").splitlines())
     assert ar_lines < 1950, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sa_lines < 1750, f"status_api.py unexpectedly large: {sa_lines}"
     assert vpb_lines < 1975, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert ocv_lines < 1850, f"one_click_video.py unexpectedly large: {ocv_lines}"
+    assert rk_lines < 1750, f"research_knowledge.py unexpectedly large: {rk_lines}"
+    assert cw_lines < 1900, f"commercial_workflows.py unexpectedly large: {cw_lines}"
+    pkg_dir = Path(research_knowledge.__file__).parent
+    oversized = [
+        (p.name, len(p.read_text(encoding="utf-8").splitlines()))
+        for p in pkg_dir.rglob("*.py")
+        if len(p.read_text(encoding="utf-8").splitlines()) >= 2000
+    ]
+    assert not oversized, f"src/muse contains >=2000-line modules: {oversized}"
