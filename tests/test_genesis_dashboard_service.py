@@ -214,6 +214,7 @@ def test_dashboard_surfaces_real_evolution_lab_and_dna_dependency_audit(tmp_path
 def test_r31_modularization_line_bounds_and_exports() -> None:
     from muse import (
         autonomous_research,
+        autonomous_research_llm_ops,
         autonomous_research_persistence,
         autonomous_research_report_writer,
         commercial_workflows,
@@ -229,6 +230,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         status_gemini_routes,
         status_review_routes,
         video_product_builder,
+        video_product_prompt_ops,
         video_product_source_ops,
     )
 
@@ -259,6 +261,10 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(initiative_video_grants, "consume_video_admission_grant")
     assert hasattr(initiative_video_grants, "revoke_video_admission_grant")
     assert hasattr(initiative_video_grants, "expire_video_admission_grant")
+    assert hasattr(video_product_prompt_ops, "build_video_product_from_prompt")
+    assert hasattr(autonomous_research_llm_ops, "synthesize_research_report")
+    assert hasattr(autonomous_research_llm_ops, "review_research_claim")
+    assert hasattr(autonomous_research_llm_ops, "create_research_improvement_proposals")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
@@ -267,9 +273,9 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     rk_lines = len(Path(research_knowledge.__file__).read_text(encoding="utf-8").splitlines())
     cw_lines = len(Path(commercial_workflows.__file__).read_text(encoding="utf-8").splitlines())
     ie_lines = len(Path(initiative_engine.__file__).read_text(encoding="utf-8").splitlines())
-    assert ar_lines < 1950, f"autonomous_research.py unexpectedly large: {ar_lines}"
+    assert ar_lines < 1750, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sa_lines < 1750, f"status_api.py unexpectedly large: {sa_lines}"
-    assert vpb_lines < 1975, f"video_product_builder.py unexpectedly large: {vpb_lines}"
+    assert vpb_lines < 1750, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert ocv_lines < 1850, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1750, f"research_knowledge.py unexpectedly large: {rk_lines}"
     assert cw_lines < 1900, f"commercial_workflows.py unexpectedly large: {cw_lines}"
@@ -278,6 +284,6 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     oversized = [
         (p.name, len(p.read_text(encoding="utf-8").splitlines()))
         for p in pkg_dir.rglob("*.py")
-        if len(p.read_text(encoding="utf-8").splitlines()) >= 2000
+        if len(p.read_text(encoding="utf-8").splitlines()) >= 1900
     ]
-    assert not oversized, f"src/muse contains >=2000-line modules: {oversized}"
+    assert not oversized, f"src/muse contains >=1900-line modules: {oversized}"
