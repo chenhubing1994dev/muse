@@ -1,4 +1,8 @@
 
+## 2026-12-10（粤语离线 TTS + Whisper ASR 词级硬字幕 + Wan 2.1 多镜头自动时长匹配合流管线实机通关）
+
+- **一键粤语配音 + 离线 ASR 词级硬字幕 + Wan 2.1 多镜头合流管线 (`src/muse/cantonese_wan21_composer.py`, `tests/test_cantonese_wan21_composer.py`, `artifacts/cantonese_wan21_subtitled_20261209/`)**: 新增可复用合成器 `compose_cantonese_wan21_video()`（含 `plan_shot_sequence_for_duration()` 镜头序列自动补齐完整音频时长与 `escape_ffmpeg_subtitle_path()` Windows `libass` 路径转义），串联 48 kHz 离线粤语 ONNX TTS（`canto-tts-nano`）、本地离线粤语 Whisper ASR（`alvanlii/whisper-small-cantonese`，`faster-whisper-local` CPU int8）、词级 `.srt` 字幕生成与 FFmpeg 硬字幕烧录；实机验收耗时 `21.3s` 完成 ASR 转写与词级对齐（`timing_mode=word`、`cue_count=3`、`CER=0.130435` ≤ `0.25`、`encoding_integrity=passed`），自动按 `[0, 1, 2, 0, 1]` 序列拼接 Wan 2.1 `S3`/`S2`/`S1` 真机镜头并烧录硬字幕产出 `muse_cantonese_wan21_subtitled.mp4`（`832×480`、`16 fps`、`11.6875s` H.264 + `11.68s` 48 kHz 2ch AAC、`1,727,080 B`、SHA-256 `3a7a3707…`、`full_decode_ok=true`），`evidence.json` 与 `SHA256SUMS.txt`（4/4）已落盘；单元与回归测试全绿，`muse_diag.py` (`L1.3`/`L1.6`/`L4.12`) **3/3 PASS**。
+
 ## 2026-12-09（治理清零 + Wan 2.1 1.3B S0–S3 全梯度真机压测与生产接入 + 粤语本地 ONNX TTS 音画合流实机验收）
 
 - **发行件零解压校验脚本、ROCm 启动模板与文档口径同步 (`scripts/verify_windows_release_artifacts.py`, `scripts/start_qwen4_rocm_example.bat`, `tests/test_verify_windows_release_artifacts.py`, `README.md`)**: 固化 Windows 发行件 SHA-256 + ZIP 零解压 CRC/路径穿越一键核验脚本并通过本机 `开箱即用安装包/` 2/2 复验；新增无硬编码本机路径的 Qwen4-35B-A3B ROCm 环境变量启动模板；同步 `README.md` `DEBT_CEILING = 0` 实际清零状态。
