@@ -1,4 +1,9 @@
 
+## 2026-12-09（治理清零 + Wan 2.1 1.3B 5 帧动态视频真机实跑验收 + 发行件复验）
+
+- **Wan 2.1 1.3B 多帧动态视频真机实跑解锁 (`artifacts/wan21_multiframe_verify_20261209/`)**: 在本机 `AMD Radeon RX 6750 GRE 12GB`（ROCm native）以 `--cpu-vae --disable-async-offload --disable-pinned-memory` 启动 `ComfyUI 0.23.0`，通过 `validate_wan21_workflow`（`VAEDecodeTiled`，10 节点白名单全过）真实执行 5 帧扩散推理（`prompt_id=336aac2d-b535-4d5c-bfe3-a6703bfdd61a`，耗时 `90.7s`），完整产出 5 帧独立 PNG（帧间 SHA-256 全部不同）并经 FFmpeg 封装为可播放 H.264 预览视频 `wan21_5frame_preview.mp4`（480×320、8 fps、5 帧、`18,467 B`、SHA-256 `793d545b…`），证据清单 `evidence.json` 与 `SHA256SUMS.txt`（7/7）已落盘，测毕自动释放显存。
+- **治理回归清零与发行件核验 (`src/muse/one_click_video.py`, `src/muse/video_scene_cache.py`, `src/muse/redline_policy.py`, `docs/prompts/MUSE_VIDEO_ULTIMATE_DEV_PROMPT.md`)**: 清理 8 处静默吞错接入 `record_suppressed_error()`、登记 `live_market_research.py` 至 `NETWORK_ALLOWLIST`、替换提示词文档 4 处硬编码绝对路径；实测 `muse_diag.py --probe L1.3,L1.6,L4.12` **3/3 PASS**、`pre_github_sync_audit.py` **PASS (0 findings)**、`diag_rust_stage.py` **PASS (`verified=true`)**；独立复算 `开箱即用安装包/SHA256SUMS.txt`（`Muse_0.1.0_x64-setup.exe` 12.95 MB 与绿色免安装版 ZIP 21.26 MB）**2/2 一致**。
+
 ## 2026-12-08（商业自主运营专项 Checkpoint 025：反馈驱动权重校准与 ImprovementStore 待审提案 + L4.12 全入口治理清零 + 全栈回归全绿）
 
 - **反馈闭环与自我进化接线 (`src/muse/commercial_autonomy.py`, `tests/test_ckpt023_commercial_autonomy.py`)**: `optimize_next_round()` 自动汇总上轮 `feedback_history` 线索与转化阻力用于下轮权重校准，并在检测到阻力或耗时超阈值时向 `ImprovementStore` 写入幂等待审提案（`auto_approved=false`，不自批）；补齐 `record_suppressed_error()` 确保 `L1.3` 全绿。
