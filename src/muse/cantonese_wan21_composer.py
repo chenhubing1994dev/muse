@@ -87,6 +87,7 @@ def _probe_duration_seconds(ffprobe: str, media_path: Path) -> float:
             "-of", "default=noprint_wrappers=1:nokey=1", str(media_path),
         ],
         check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        encoding="utf-8", errors="replace",
     )
     val = float(out.stdout.strip())
     if not math.isfinite(val) or val <= 0.0:
@@ -196,11 +197,13 @@ def compose_cantonese_wan21_video(
     ffprobe_out = subprocess.run(
         [ffprobe, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(final_mp4)],
         check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        encoding="utf-8", errors="replace",
     )
     ffprobe_json = json.loads(ffprobe_out.stdout)
     decode_check = subprocess.run(
         [ffmpeg, "-v", "error", "-i", str(final_mp4), "-f", "null", "-"],
         check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        encoding="utf-8", errors="replace",
     )
     full_decode_ok = decode_check.returncode == 0 and not decode_check.stderr.strip()
 

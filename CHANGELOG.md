@@ -1,6 +1,10 @@
 
 ## 2026-12-10（粤语离线 TTS + Whisper ASR 词级硬字幕 + Wan 2.1 多镜头自动时长匹配合流管线实机通关）
 
+- **2026-12-10 全量回归巡检与 3 类守护缺陷清零 (`src/muse/cantonese_wan21_composer.py`, `src/muse/status_api.py`, `src/muse/island_registry.py`, `README.md`)**: 实跑 `scripts/run_all_checks.py`（`py_compile` 126 文件 / `diag_rust_stage` / `ui-prototype` 隔离构建 / `muse_e2e` 均 PASS，`pytest` 3,583 用例初扫 3,579 passed / 4 failed / 1 skipped / 337 subtests passed），当场定位并清零全部 3 类根因：① `cantonese_wan21_composer.py` 3 处 `subprocess.run(..., text=True)` 补齐显式 `encoding="utf-8", errors="replace"`；② `status_api.py` 清理 `do_POST()` 冗余局部 `record_suppressed_error` 导入消除 `UnboundLocalError` 隐患；③ `island_registry.py` 将 `prosodic_boundary` 与 `jyutping` 调用方同步至实际模块 `video_tts_local.enrich_cantonese_narration_segments`。修复后 5 份关联回归测试文件 **63 passed / 0 failed**。
+
+- **`--live-discover` 候补检索池与 `min_candidates=10` 自动补足 (`src/muse/commercial_autonomy.py`, `tests/test_ckpt023_commercial_autonomy.py`)**: 新增 `LIVE_DISCOVERY_FALLBACK_QUERIES`（3 组高信噪比候补词条）及 `fallback_queries` / `min_candidates=10` / `fallback_queries_used` 自动补足逻辑，保证在强去噪后仍稳定维持双位数有效商机池；实机公网复验触发 1 条候补查询即在过滤 `11` 条噪声后稳定保留 `13` 条有效候选，单测 `test_ckpt023_commercial_autonomy.py` **5 passed**。
+
 - **升级 `--live-discover` 实时商机发现去噪与标题清洗引擎 (`src/muse/commercial_autonomy.py`, `tests/test_ckpt023_commercial_autonomy.py`)**: 聚焦 5 组高信噪比技术与工具工作流检索词（Ollama/llama.cpp、ComfyUI/Wan2.1、FFmpeg/TTS、MCP Agent、Obsidian/Notion 模板），新增 `_is_noisy_live_candidate()` 过滤词典/百科/地图/泛下载页与离题噪声（记录 `filtered_noise_count`）、`_clean_live_topic_title()` 去除原始 URL/`GitHub - `/`Mirror of` 杂质，并按可落地信号区分评分权重；单测全绿并实机复验公网候选池零词典噪声。
 
 - **修复 `one_click_video.select_one_click_video_encoder()` GPU 租约探测缺陷 (`src/muse/one_click_video.py`, `tests/test_wan21_quality_tiers.py`)**: 将误调不存在的 `coord.status()` 修正为 `coord.active_lease() is not None`，消除 `one_click_video.probe_gpu_busy` `AttributeError` 告警并恢复活跃 GPU 租约下自动回落 `libx264` 保护；新增租约空闲/占用双态回归单测。

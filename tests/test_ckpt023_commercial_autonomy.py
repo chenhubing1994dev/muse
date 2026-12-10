@@ -330,6 +330,32 @@ class TestCheckpoint023CommercialAutonomy(unittest.TestCase):
         self.assertNotIn("GitHub - ", topic)
         self.assertNotIn("Mirror of", topic)
 
+    def test_live_discovery_uses_fallback_queries_when_below_min_candidates(self) -> None:
+        class _SparseStubRSS:
+            def search(self, query: str, *, limit: int = 4):
+                return [
+                    {
+                        "title": f"Local AI Workflow {query[:16]} #{i}",
+                        "url": f"https://github.com/example/{abs(hash(query)) % 10000}-{i}",
+                        "snippet": f"Automated local AI workflow template and guide #{i}.",
+                    }
+                    for i in range(2)
+                ]
+
+        res = fetch_live_market_candidates(
+            queries=[{"query": "Primary Query One", "category": "ai", "default_workflow": "cantonese-tech-video"}],
+            fallback_queries=[
+                {"query": "Backup Alpha Query", "category": "ai", "default_workflow": "cantonese-tech-video"},
+                {"query": "Backup Beta Query", "category": "ai", "default_workflow": "digital-product-delivery"},
+            ],
+            adapter=_SparseStubRSS(),
+            limit_per_query=4,
+            min_candidates=5,
+            round_number=6,
+        )
+        self.assertEqual(res["candidate_count"], 6)
+        self.assertEqual(res["fallback_queries_used"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2373,7 +2373,6 @@ def create_status_server(
             }:
                 from muse.commander_routes import HANDLER_STUDIO_ACTION, submit_and_wait
                 from muse.creative_studio_api import validate_render_request
-                from muse.error_journal import record_suppressed_error
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
                     self._send(415, {"error": "application/json required"})
                     return

@@ -73,6 +73,24 @@ LIVE_DISCOVERY_QUERIES: tuple[dict[str, str], ...] = (
     },
 )
 
+LIVE_DISCOVERY_FALLBACK_QUERIES: tuple[dict[str, str], ...] = (
+    {
+        "query": "Whisper Cantonese ASR subtitle automation GitHub",
+        "category": "video_automation",
+        "default_workflow": WORKFLOW_CANTONESE_VIDEO,
+    },
+    {
+        "query": "LM Studio local LLM API agent workflow guide",
+        "category": "cantonese_local_ai",
+        "default_workflow": WORKFLOW_CANTONESE_VIDEO,
+    },
+    {
+        "query": "Claude Code Cursor MCP workflow template GitHub",
+        "category": "digital_product_kit",
+        "default_workflow": WORKFLOW_DIGITAL_PRODUCT,
+    },
+)
+
 LIVE_DISCOVERY_NOISE_DOMAINS: tuple[str, ...] = (
     "dictionary.cambridge.org",
     "merriam-webster.com",
@@ -1160,33 +1178,44 @@ def _is_noisy_live_candidate(url: str, title: str, snippet: str) -> tuple[bool, 
 def fetch_live_market_candidates(
     *,
     queries: Sequence[dict[str, str]] | None = None,
+    fallback_queries: Sequence[dict[str, str]] | None = None,
     adapter: Any | None = None,
     limit_per_query: int = 4,
+    min_candidates: int = 10,
     round_number: int = 1,
 ) -> dict[str, Any]:
     """Zero-seed live public web discovery via BingRSSSearchAdapter (treats all results as untrusted data)."""
     searcher = adapter or BingRSSSearchAdapter(timeout=12.0)
     q_specs = list(queries or LIVE_DISCOVERY_QUERIES)
+    fb_specs = (
+        list(fallback_queries)
+        if fallback_queries is not None
+        else (list(LIVE_DISCOVERY_FALLBACK_QUERIES) if queries is None else [])
+    )
     sources: list[dict[str, Any]] = []
     seeds: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
     seen_topics: set[str] = set()
     query_log: list[dict[str, Any]] = []
     filtered_noise_count = 0
+    fallback_queries_used = 0
 
-    for qspec in q_specs:
+    def _run_query_spec(qspec: dict[str, str], *, is_fallback: bool = False) -> None:
+        nonlocal filtered_noise_count, fallback_queries_used
         q_text = str(qspec.get("query") or "").strip()
         if not q_text:
-            continue
+            return
         cat = str(qspec.get("category") or "ai_tech").strip()
         def_wf = str(qspec.get("default_workflow") or WORKFLOW_CANTONESE_VIDEO).strip()
+        if is_fallback:
+            fallback_queries_used += 1
         try:
             rows = searcher.search(q_text, limit=max(1, min(10, int(limit_per_query))))
-            query_log.append({"query": q_text, "ok": True, "result_count": len(rows)})
+            query_log.append({"query": q_text, "ok": True, "result_count": len(rows), "fallback": is_fallback})
         except Exception as exc:
             record_suppressed_error("commercial_autonomy.fetch_live_market_candidates", exc, context={"query": q_text[:80]})
-            query_log.append({"query": q_text, "ok": False, "error": f"{type(exc).__name__}: {exc}"})
-            continue
+            query_log.append({"query": q_text, "ok": False, "error": f"{type(exc).__name__}: {exc}", "fallback": is_fallback})
+            return
 
         for row in rows:
             if not isinstance(row, dict):
@@ -1275,12 +1304,22 @@ def fetch_live_market_candidates(
                 }
             )
 
+    for qspec in q_specs:
+        _run_query_spec(qspec, is_fallback=False)
+
+    target_min = max(0, int(min_candidates))
+    for fb_spec in fb_specs:
+        if len(seeds) >= target_min:
+            break
+        _run_query_spec(fb_spec, is_fallback=True)
+
     return {
         "captured_at": _utc_now(),
         "query_log": query_log,
         "source_count": len(sources),
         "candidate_count": len(seeds),
         "filtered_noise_count": filtered_noise_count,
+        "fallback_queries_used": fallback_queries_used,
         "research_sources": sources,
         "candidate_seeds": seeds,
     }
