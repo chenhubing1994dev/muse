@@ -10,6 +10,8 @@ import hashlib
 import json
 from pathlib import Path
 import re
+
+_SEARCH_TOKEN_RE = re.compile(r"[a-z0-9_]+|[\u3400-\u9fff]")
 import sqlite3
 import uuid
 from typing import Any, Iterable
@@ -1571,25 +1573,64 @@ class ResearchKnowledgeStore:
         query = self._text(query, "query", 2000)
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
             raise ValueError("limit must be between 1 and 20")
-        tokens = set(re.findall(r"[a-z0-9_]+|[\u3400-\u9fff]", query.casefold()))
+        findall = _SEARCH_TOKEN_RE.findall
+        tokens = set(findall(query.casefold()))
         if not tokens:
             return []
-        ranked = []
-        for node in self.list_nodes(limit=500):
-            metadata = node["metadata"]
-            searchable = " ".join((node["title"], node["summary"], metadata.get("original_claim", ""), metadata.get("signature", ""), metadata.get("reason_to_avoid", ""))).casefold()
-            candidate = set(re.findall(r"[a-z0-9_]+|[\u3400-\u9fff]", searchable))
-            score = len(tokens & candidate) / len(tokens)
-            if score > 0:
-                ranked.append((score, node["updated_at"], node))
+        token_tuple = tuple(tokens)
+        inv_len = 1.0 / len(tokens)
+
+        rows = self.connection.execute(
+            "SELECT id, node_type, title, summary, external_ref, status, "
+            "metadata_json, provenance_json, created_at, updated_at "
+            "FROM knowledge_nodes WHERE deleted_at IS NULL "
+            "ORDER BY updated_at DESC, id ASC LIMIT 500"
+        ).fetchall()
+
+        ranked: list[tuple[float, str, Any, dict[str, Any]]] = []
+        rows_by_id: dict[str, Any] = {}
+        for row in rows:
+            rows_by_id[row["id"]] = row
+            meta_json = row["metadata_json"]
+            if "\\u" not in meta_json:
+                raw_blob = f"{row['title']} {row['summary']} {meta_json}".casefold()
+                if not any(tok in raw_blob for tok in token_tuple):
+                    continue
+            metadata = json.loads(meta_json)
+            searchable = " ".join((
+                row["title"],
+                row["summary"],
+                metadata.get("original_claim", ""),
+                metadata.get("signature", ""),
+                metadata.get("reason_to_avoid", ""),
+            )).casefold()
+            if not any(tok in searchable for tok in token_tuple):
+                continue
+            candidate = set(findall(searchable))
+            hits = len(tokens & candidate)
+            if hits > 0:
+                ranked.append((hits * inv_len, row["updated_at"], row, metadata))
+
         ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
-        if len(ranked) <= limit:
-            lexical_budget = max(1, limit // 2) if ranked else 0
-        else:
-            lexical_budget = max(1, limit // 2)
+        lexical_budget = max(1, limit // 2) if ranked else 0
+
+        def _hydrate(row: Any, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+            return {
+                "id": row["id"],
+                "node_type": row["node_type"],
+                "title": row["title"],
+                "summary": row["summary"],
+                "external_ref": row["external_ref"],
+                "status": row["status"],
+                "metadata": metadata if metadata is not None else json.loads(row["metadata_json"]),
+                "provenance": json.loads(row["provenance_json"]),
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+            }
+
         selected = [
-            {**node, "match_score": round(score, 3), "context_origin": "lexical_match"}
-            for score, _, node in ranked[:lexical_budget]
+            {**_hydrate(row, meta), "match_score": round(score, 3), "context_origin": "lexical_match"}
+            for score, _, row, meta in ranked[:lexical_budget]
         ]
         selected_ids = {item["id"] for item in selected}
         for anchor in list(selected):
@@ -1599,7 +1640,8 @@ class ResearchKnowledgeStore:
                 neighbor_id = edge["target_id"] if edge["source_id"] == anchor["id"] else edge["source_id"]
                 if neighbor_id in selected_ids:
                     continue
-                neighbor = self.get_node(neighbor_id)
+                cached_row = rows_by_id.get(neighbor_id)
+                neighbor = _hydrate(cached_row) if cached_row is not None else self.get_node(neighbor_id)
                 if neighbor is None:
                     continue
                 selected.append({
@@ -1612,11 +1654,11 @@ class ResearchKnowledgeStore:
                 if len(selected) >= limit:
                     break
         if len(selected) < limit:
-            for score, _, node in ranked[lexical_budget:]:
-                if node["id"] in selected_ids:
+            for score, _, row, meta in ranked[lexical_budget:]:
+                if row["id"] in selected_ids:
                     continue
-                selected.append({**node, "match_score": round(score, 3), "context_origin": "lexical_match"})
-                selected_ids.add(node["id"])
+                selected.append({**_hydrate(row, meta), "match_score": round(score, 3), "context_origin": "lexical_match"})
+                selected_ids.add(row["id"])
                 if len(selected) >= limit:
                     break
         return selected
