@@ -1,6 +1,7 @@
 # Local secrets and machine-specific configuration
 config/muse.toml
 config/model-runtime.json
+config/magpie-fallback.json
 .env
 .env.*
 !.env.example

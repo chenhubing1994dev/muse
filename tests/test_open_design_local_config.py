@@ -17,16 +17,16 @@ class OpenDesignLocalConfigTests(unittest.TestCase):
         self.assertEqual(muse_config["open_design"]["allowed_agents"], [])
 
         local_config = json.loads((root / "config" / "opencode.local.jsonc").read_text(encoding="utf-8"))
-        self.assertEqual(local_config["model"], "muse-local/deep")
+        self.assertEqual(local_config["model"], "muse-local/Qwen4-35B-A3B")
         provider = local_config["provider"]["muse-local"]
         base_url = provider["options"]["baseURL"]
-        self.assertEqual(base_url, "http://127.0.0.1:1234/v1")
+        self.assertEqual(base_url, "http://127.0.0.1:8080/v1")
         self.assertIn(urlsplit(base_url).hostname, {"127.0.0.1", "localhost", "::1"})
-        self.assertIn("deep", provider["models"])
-        self.assertTrue(provider["models"]["deep"]["tool_call"])
+        self.assertIn("Qwen4-35B-A3B", provider["models"])
+        self.assertTrue(provider["models"]["Qwen4-35B-A3B"]["tool_call"])
         self.assertFalse(any(key.lower() in {"apikey", "api_key", "token", "secret"} for key in local_config))
         self.assertEqual(muse_config["models"]["base_url"], base_url)
-        self.assertEqual(muse_config["models"]["model"], "deep")
+        self.assertEqual(muse_config["models"]["model"], "Qwen4-35B-A3B")
 
 
 if __name__ == "__main__":

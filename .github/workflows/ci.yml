@@ -51,7 +51,7 @@ jobs:
           import pathlib
           p = pathlib.Path("config/muse.toml")
           s = p.read_text(encoding="utf-8")
-          s = s.replace('model = "" # empty means auto-detect the model exposed by /v1/models', 'model = "deep"')
+          s = s.replace('model = "" # empty means auto-detect the model exposed by /v1/models', 'model = "Qwen4-35B-A3B"')
           s += '\n[open_design]\nopencode_config_path = "D:\\\\AI AGENT\\\\Muse\\\\config\\\\opencode.local.jsonc"\nallowed_agents = []\n'
           p.write_text(s, encoding="utf-8")
           print("CI config fixture written")
