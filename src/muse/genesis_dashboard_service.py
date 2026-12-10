@@ -326,7 +326,7 @@ class GenesisDashboardService:
 
 
     def _read_capability_dna(self) -> list[dict[str, Any]]:
-        db = self.root / "capabilities.sqlite3"
+        db = self.paths.capabilities_db
         if not db.is_file():
             return []
         try:
@@ -344,7 +344,7 @@ class GenesisDashboardService:
         agent_memory = self._read_agent_memory_status()
         capabilities = self._read_capabilities()
         capability_dna = self._read_capability_dna()
-        meta_architect_cache_ready = (self.root / "meta_architect_cache.json").is_file()
+        meta_architect_cache_ready = (self.paths.state_dir / "meta_architect_cache.json").is_file()
 
         host = probe_host_resources()
         resource_decision = self.resource_policy.decide(host)
