@@ -5,7 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import heapq
 import re
+
+_MEMORY_TOKEN_RE = re.compile(r"[a-z0-9_]+|[\u3400-\u9fff]+")
+_MEMORY_CJK_RE = re.compile(r"[\u3400-\u9fff]")
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -249,10 +253,10 @@ class MemoryStore:
     ) -> list[dict[str, Any]]:
         if not isinstance(query, str):
             raise ValueError("query must be text")
-        raw_terms = re.findall(r"[a-z0-9_]+|[\u3400-\u9fff]+", query.casefold())
+        raw_terms = _MEMORY_TOKEN_RE.findall(query.casefold())
         terms: list[str] = []
         for token in raw_terms:
-            if re.search(r"[\u3400-\u9fff]", token):
+            if _MEMORY_CJK_RE.search(token):
                 if len(token) == 1:
                     terms.append(token)
                 else:
@@ -265,30 +269,45 @@ class MemoryStore:
         if limit < 1:
             raise ValueError("limit must be at least 1")
 
-        searchable = "lower(content || ' ' || source || ' ' || project)"
-        patterns = [f"%{term}%" for term in terms]
-        relevance = " + ".join(
-            f"CASE WHEN {searchable} LIKE ? THEN 1 ELSE 0 END" for _ in terms
-        )
-        matches = " OR ".join(f"{searchable} LIKE ?" for _ in terms)
-        sql = (
-            f"SELECT *, ({relevance}) AS relevance FROM memories "
-            f"WHERE deleted_at IS NULL AND ({matches})"
-        )
-        parameters: list[Any] = [*patterns, *patterns]
+        # Lightweight tuple scan + single CPython lower()/fastsearch + top-K hydration.
+        where_clauses = ["deleted_at IS NULL"]
+        params: list[Any] = []
         if project is not None:
-            sql += " AND project = ?"
-            parameters.append(self._validate_text(project, "project"))
+            where_clauses.append("project = ?")
+            params.append(self._validate_text(project, "project"))
         if kind is not None:
-            sql += " AND kind = ?"
-            parameters.append(self._validate_kind(kind))
+            where_clauses.append("kind = ?")
+            params.append(self._validate_kind(kind))
         if track is not None:
-            sql += " AND track = ?"
-            parameters.append(self._validate_track(track))
-        sql += " ORDER BY relevance DESC, updated_at DESC, id DESC LIMIT ?"
-        parameters.append(limit)
-        rows = self._connection.execute(sql, parameters).fetchall()
-        return [self._decode(row) for row in rows if row is not None]
+            where_clauses.append("track = ?")
+            params.append(self._validate_track(track))
+
+        scan_sql = (
+            "SELECT id, content, source, project, updated_at "
+            f"FROM memories WHERE {' AND '.join(where_clauses)}"
+        )
+        cur = self._connection.cursor()
+        cur.row_factory = None
+        scored: list[tuple[int, str, int]] = []
+        for mid, content, source, proj, updated_at in cur.execute(scan_sql, params):
+            haystack = f"{content} {source} {proj}".lower()
+            score = 0
+            for term in terms:
+                if term in haystack:
+                    score += 1
+            if score:
+                scored.append((score, updated_at, mid))
+        if not scored:
+            return []
+        top_ids = [item[2] for item in heapq.nlargest(limit, scored)]
+        placeholders = ",".join("?" * len(top_ids))
+        by_id = {
+            row["id"]: row
+            for row in self._connection.execute(
+                f"SELECT * FROM memories WHERE id IN ({placeholders})", top_ids
+            )
+        }
+        return [self._decode(by_id[mid]) for mid in top_ids if mid in by_id]
 
     def revise(
         self,

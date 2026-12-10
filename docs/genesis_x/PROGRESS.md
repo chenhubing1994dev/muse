@@ -111,3 +111,7 @@
   - `src/muse/status_api.py`（**3,254 → 2816 行，-438 行**）：将 `do_POST` 中的 `/api/v1/video-approval-requests`（含审批）与 `/api/v1/video-products` 路由提取至 `src/muse/status_video_post_routes.py`（`handle_video_post_routes`）。
 - **架构里程碑**：全仓 339 个 Python 模块全部降至 **3,000 行以下**；8 个核心大模块累计拆分瘦身 **5,023 行**。
 - **验证状态**：`已真实运行验证`（`py_compile` PASS；`test_status_api` + 全部 `*video_product*` + 全部 `*autonomous_research*` + `test_genesis_perf_regression_guard` + `test_muse_self_improve_cli` 共 **207 passed, 7 subtests passed, 0 failed**；Rust `diag_rust_stage.py` `overall: PASS`）；`独立审查未完成`。
+### Round 17 — `MemoryStore.search()` 双轨记忆检索加速（2.19x）+ 全仓 `<3,000 行` 永久架构守护
+- **热点实证优化（2.19x）**：经 `cProfile` 定位 `src/muse/memory.py` 的 `MemoryStore.search()` 每次查询对每行重复执行 `2 * len(terms)` 次 `lower(content || ' ' || source || ' ' || project)` 与 `LIKE` 全表扫描（600 条记忆 50×3 次查询基准 `259.87 ms`）。经三方案对比实测（淘汰 SQLite 嵌套子查询物化退化方案 `0.73x`），采用轻量元组扫描 + CPython 单次 `lower()`/`fastsearch` + `heapq.nlargest` Top-K 回表水合及模块级预编译正则 `_MEMORY_TOKEN_RE`/`_MEMORY_CJK_RE`，耗时降至 **118.93 ms（2.19x）** 且保持 100% 排序与结果一致。
+- **永久守护扩展**：在 `tests/test_genesis_perf_regression_guard.py` 新增 `test_zero_modules_over_3000_lines_architecture_guard`（锁死全仓无 ≥3,000 行超大模块上限）与 `test_memory_store_search_speed_and_parity_guard`（永久守护双轨记忆中英文检索一致性与延迟预算）。
+- **验证状态**：`已真实运行验证`（`py_compile` PASS；`test_genesis_perf_regression_guard` + `test_muse_self_improve_cli` + 全部 `*memory*` + 全部 `*consciousness*` 共 **82 passed, 0 failed**；Rust `diag_rust_stage.py` `overall: PASS`）；`独立审查未完成`。

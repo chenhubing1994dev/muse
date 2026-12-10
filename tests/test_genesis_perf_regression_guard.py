@@ -12,6 +12,7 @@ import numpy as np
 from muse.evolution_guard import PROTECTED_SURFACES
 from muse.genesis_advanced_capabilities import MetaArchitectScanner
 from muse.research_knowledge import ResearchKnowledgeStore
+from muse.memory import MemoryStore
 from muse.task_queue import TaskQueue
 from muse.video_hyperfusion_engine import (
     build_cinematic_ass_subtitles,
@@ -149,3 +150,35 @@ def test_task_queue_list_tasks_index_and_speed_guard(tmp_path: Path) -> None:
         assert len(res_rows) == 60
         assert all(r["depends_on"] == [] for r in res_rows)
         assert elapsed_ms < 250.0, f"TaskQueue.list_tasks regressed: {elapsed_ms:.1f}ms"
+def test_zero_modules_over_3000_lines_architecture_guard() -> None:
+    pkg = Path(__file__).resolve().parents[1] / "src" / "muse"
+    oversized = []
+    for py_file in sorted(pkg.glob("*.py")):
+        line_count = len(py_file.read_text(encoding="utf-8", errors="ignore").splitlines())
+        if line_count >= 3000:
+            oversized.append((py_file.name, line_count))
+    assert oversized == [], f"Modules exceeded 3,000-line ceiling: {oversized}"
+
+
+def test_memory_store_search_speed_and_parity_guard(tmp_path: Path) -> None:
+    db = tmp_path / "mem_guard.sqlite3"
+    with MemoryStore(db) as mem:
+        for i in range(400):
+            mem.add(
+                content=f"Muse architecture note {i}: deterministic video pipeline & 中文知识图谱优化策略 {i % 17}",
+                project="muse" if i % 2 == 0 else "video",
+                source="confirmed",
+                kind="fact" if i % 3 else "preference",
+                track="user" if i % 2 == 0 else "agent",
+            )
+        t0 = time.perf_counter()
+        for _ in range(30):
+            cjk_hits = mem.search("中文 知识图谱 优化", limit=10)
+            proj_hits = mem.search("deterministic video pipeline", project="video", limit=10)
+            miss_hits = mem.search("不存在的关键词 xyz999", limit=10)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        assert len(cjk_hits) == 10
+        assert len(proj_hits) == 10
+        assert all(item["project"] == "video" for item in proj_hits)
+        assert miss_hits == []
+        assert elapsed_ms < 250.0, f"MemoryStore.search regressed: {elapsed_ms:.1f}ms"
