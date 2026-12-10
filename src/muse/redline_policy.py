@@ -22,6 +22,7 @@ NETWORK_ALLOWLIST: dict[str, str] = {
     "src/muse/mingli_provider.py": "optional external chart engine (disabled unless configured)",
     "src/muse/openrouter.py": "paid/free cloud provider adapter gated by provider_policy (paid cloud disabled by default)",
     "src/muse/skill_fusion.py": "capability fusion fetch of public archives behind explicit FUSE-CAPABILITIES approval",
+    "src/muse/live_market_research.py": "public GitHub repository search (read-only API) behind _ALLOWED_HOSTS SSRF guard and UntrustedInputGuard",
 }
 
 # src files allowed to write the User Track directly (track="user") or promote candidates into it.

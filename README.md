@@ -4,7 +4,7 @@
 >
 > **让知识之火不断传递，让未知成为探索的起点。**
 
-状态快照：**2026-12-07（Round 2 · Checkpoint 020 · 3,485 passed 实测基线）** · 持续开发中 · 本地优先
+状态快照：**2026-12-08（商业自主运营专项 Checkpoint 025 · 全量回归基线 3,485 passed）** · 持续开发中 · 本地优先
 本介绍按「已验证 / 已实现待验收 / 开发中 / 规划中」诚实分层，不把路线图包装成现成功能。
 
 > **桌面端与 CLI 快速入口**：Windows 桌面安装包由 Tauri v2 + NSIS 构建；命令行用户可直接阅读 [`docs/MUSE_CLI_GUIDE.md`](docs/MUSE_CLI_GUIDE.md)（含 43 个精选子命令、独立绿色版 `muse.exe` 用法与 5 大可落地变现实战玩法）。
@@ -57,13 +57,13 @@ Muse 的品牌叙事与对外介绍有一套独立的宣传资料，本处统一
 
 ---
 
-## 四、当前状态速览（2026-12-07 / Round 2 · Checkpoint 020）
+## 四、当前状态速览（2026-12-08 / Checkpoint 025）
 
 | 成熟度 | 能力 | 证据 |
 |---|---|---|
-| **已验证** | 唯一 **MuseCommander** / **TaskQueue** / **PhilosophyStore** 调度与持久化架构（L0–L4 规划执行分离、租约/心跳、fencing、崩溃恢复与 105 分钟 O(1) 压测）；**Omega 路由自动 AST 治理探针**（10/10 Omega POST 路由自动枚举与分类核验接入 `L4.12`，`DEBT_CEILING = 2`）；**视频工厂端到端交付闭环**（Dashboard 视频工厂、音视频 11 场景 QA 门禁、单镜头无损返工、人工视觉/听审 7 状态审批、`prompt_id`/`workflow_sha256`/`model_identity`/`artifact_sha256`/`qa_report_sha256` 全链溯源绑定、双线程原子打包 + TOCTOU 防护 + ZIP 路径穿越/重复成员/CRC 失败零解压拦截）；**统一 CLI 入口**（`muse` / `src/muse/cli.py`，含 Windows 绿色独立版 `muse.exe` 与 [`docs/MUSE_CLI_GUIDE.md`](docs/MUSE_CLI_GUIDE.md)）；**商业化本地闭环**（`RevenueLedger` 账本对账 + 4 平台统一适配器 `draft_only` 门控）；`crates/muse-skill-core` Rust 三技能（含 `skill.video.qa_classify`）；Tauri v2 Windows NSIS 桌面安装包本地构建 | 本机 Windows 一键聚合 `scripts/run_all_checks.py` **5/5 PASS**：`pytest` **3,485 passed / 0 failed / 1 skipped / 337 subtests passed**（712.89s）；Rust `diag_rust_stage`（`fmt` + `clippy -D warnings` + `test`）PASS；前端 `node --test` **101/101 PASS**、`svelte-check` **0 errors**、隔离 `vite build` **185 modules**、`muse_e2e` PASS；`muse_diag.py`（`L1.3`/`L1.6`/`L4.12`）**3/3 PASS**；Checkpoint 020 `SHA256SUMS.txt` **22/22 独立复算一致** |
+| **已验证** | 唯一 **MuseCommander** / **TaskQueue** / **PhilosophyStore** 调度与持久化架构（L0–L4 规划执行分离、租约/心跳、fencing、崩溃恢复与 105 分钟 O(1) 压测）；**Omega 路由自动 AST 治理探针**（10/10 Omega POST 路由自动枚举与分类核验接入 `L4.12`，`DEBT_CEILING = 2`）；**视频工厂端到端交付闭环**（Dashboard 视频工厂、音视频 11 场景 QA 门禁、单镜头无损返工、人工视觉/听审 7 状态审批、`prompt_id`/`workflow_sha256`/`model_identity`/`artifact_sha256`/`qa_report_sha256` 全链溯源绑定、双线程原子打包 + TOCTOU 防护 + ZIP 路径穿越/重复成员/CRC 失败零解压拦截）；**统一 CLI 入口**（`muse` / `src/muse/cli.py`，含 Windows 绿色独立版 `muse.exe` 与 [`docs/MUSE_CLI_GUIDE.md`](docs/MUSE_CLI_GUIDE.md)）；**商业自主运营与反馈闭环（Checkpoint 022–025）**（零种子公网实时商机发现、7 维评分/否决引擎、粤语科技短视频 + 数字产品双流水线、`RevenueLedger` 账本对账 + 4 平台统一适配器 `draft_only` 门控、反馈信号权重校准与 `ImprovementStore` 待审提案，已结算收入如实 `US$0.00`）；`crates/muse-skill-core` Rust 三技能（含 `skill.video.qa_classify`）；Tauri v2 Windows NSIS 桌面安装包本地构建 | 本机 Windows 全量聚合 `scripts/run_all_checks.py`（Checkpoint 020）**5/5 PASS**：`pytest` **3,485 passed / 0 failed / 1 skipped / 337 subtests passed**（712.89s）；Checkpoint 025 全栈回归：Rust `diag_rust_stage`（`fmt` + `clippy -D warnings` + `test`）**PASS**、前端 `node --test` **101/101 PASS**、`svelte-check` **0 errors**、隔离 `vite build` **185 modules**、`muse_e2e` **PASS (E1 13/13 + E2 10/10)**、`muse_diag.py`（`L1.3`/`L1.6`/`L4.12`）**3/3 PASS**、`pre_github_sync_audit.py` **PASS (0 findings)** |
 | **已实现待完整验收** | Wan 2.1 1.3B 本地多帧动态视频真机（`S0`–`S3`）验收（单帧 3/3 扩散镜头成片已解锁，软件层 `VAEDecodeTiled` 与防伪核验已通过，待本机手动以 `--cpu-vae` 启动 ComfyUI `:8188` 实跑多帧）；粤语本地 TTS/ASR 与 Apple Silicon / Linux CUDA 实机语音合成；OpenMotion Studio 多镜头恢复与人工听感/视觉终审 | 详见 `reports/continuous_development/CHECKPOINTS/ckpt-r2-020.md`、[`docs/PROGRESS_B400_TTS_HYPERFUSION.md`](docs/PROGRESS_B400_TTS_HYPERFUSION.md) 与 [`docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md`](docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md) |
-| **持续演进（Round 2 · Checkpoint 001–020）** | 意识主循环 `muse-mind` 与 ResearchWiki 知识缺口联动；Autoresearch 沙箱假设实验与 `ImprovementStore.validate_and_promote()` 异体审查晋升；FFmpeg Windows AppContainer + Job Object 沙箱；35,837 份历史快照只复制归档与可恢复校验；零密钥泄露预同步审计 `scripts/pre_github_sync_audit.py` | 详见 [`CHANGELOG.md`](CHANGELOG.md) 与 [`docs/AUTONOMY_LOG.md`](docs/AUTONOMY_LOG.md) |
+| **持续演进（Checkpoint 001–025）** | 意识主循环 `muse-mind` 与 ResearchWiki 知识缺口联动；Autoresearch 沙箱假设实验与 `ImprovementStore.validate_and_promote()` 异体审查晋升；商业自主运营反馈闭环（`muse business autonomous --live-discover` / `feedback`）；FFmpeg Windows AppContainer + Job Object 沙箱；35,837 份历史快照只复制归档与可恢复校验；零密钥泄露预同步审计 `scripts/pre_github_sync_audit.py` | 详见 [`CHANGELOG.md`](CHANGELOG.md) 与 [`docs/AUTONOMY_LOG.md`](docs/AUTONOMY_LOG.md) |
 | **规划中** | 经用户授权的外部平台 OAuth/API 真实发布、付费投放与真实收款；Android APK/AAB、iOS/macOS 构建与真机 PWA 验收；动态插件 WASM 执行；公网部署与反向代理安全验收 | 外部商业发布与收款默认 `draft_only` / `waiting_approval`，未经人工授权绝不执行 |
 
 > 统计口径：2026-12-07 Checkpoint 020 全量聚合以 `scripts/run_all_checks.py` 为准（`pytest` **3,485 passed / 0 failed / 1 skipped / 337 subtests passed**，唯一跳过为可选包 `celestial-calendar==0.8.0` 未安装）。正式 `data/` 与历史快照保持隔离保护。

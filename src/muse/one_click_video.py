@@ -43,6 +43,7 @@ from muse.cantonese_tts import (
     synthesize_cantonese_segment_payload_with_runtime,
 )
 from muse.dual_track_memory import DualTrackMemory
+from muse.error_journal import record_suppressed_error
 from muse.media import discover_media_tools
 from muse.muse_commander import MuseCommander
 from muse.process_utils import no_console_window_kwargs
@@ -475,7 +476,8 @@ def select_one_click_video_encoder(
 
                 obs = probe_ffmpeg_encoder(ffmpeg_exe, ffprobe_exe, "h264_amf", timeout_seconds=15)
                 amf_ready = bool(obs.get("ready"))
-            except Exception:
+            except Exception as exc:
+                record_suppressed_error("one_click_video.probe_amf_encoder", exc)
                 amf_ready = False
             _ENCODER_PROBE_CACHE[cache_key] = amf_ready
 
@@ -488,7 +490,8 @@ def select_one_click_video_encoder(
                     coord = GpuResourceCoordinator(Path(workspace) / "data" / "gpu-resources.sqlite3")
                     snap = coord.status()
                     gpu_busy = bool(snap.get("active_leases"))
-                except Exception:
+                except Exception as exc:
+                    record_suppressed_error("one_click_video.probe_gpu_busy", exc)
                     gpu_busy = False
             if not gpu_busy:
                 return {
@@ -567,8 +570,8 @@ def build_one_click_video_handlers(
         with progress_lock:
             try:
                 progress_callback(event)
-            except Exception:
-                pass
+            except Exception as exc:
+                record_suppressed_error("one_click_video.progress_callback", exc)
 
     def run_dir(ctx: dict[str, Any]) -> Path:
         return data_dir / "one_click_video" / str(ctx["payload"]["plan_id"])
@@ -1860,8 +1863,8 @@ def build_one_click_video_handlers(
                         ff_cover.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                         "-i", str(video_dst), "-frames:v", "1", "-f", "image2", "-vcodec", "png", str(cover_dst),
                     ], timeout=60)
-            except Exception:
-                pass
+            except Exception as exc:
+                record_suppressed_error("one_click_video.extract_cover_frame", exc)
 
         otio_dst = nle_dir / "timeline.otio"
         jy_dir = nle_dir / "jianying_draft"
@@ -2130,7 +2133,8 @@ def build_one_click_video_handlers(
                         "source": "one_click_video",
                     },
                 )
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("one_click_video.register_creator_initiative", exc)
             creator_initiative_id = None
 
         state = {

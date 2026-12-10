@@ -6,7 +6,7 @@
 
 ## 📋 给 AI 编程助手的最高系统指令（System Brief）
 
-你现在接手 `d:\AI AGENT\Muse` 的视频子系统升级与架构优化任务。请严格遵守以下**四大工程铁律**，以最高效的开发速度（先打通闭环能用，再逐级提速与拉满质感）完成编码：
+你现在接手 `<MUSE_ROOT>` 的视频子系统升级与架构优化任务。请严格遵守以下**四大工程铁律**，以最高效的开发速度（先打通闭环能用，再逐级提速与拉满质感）完成编码：
 
 1. **架构与安全红线（违反即失败）**
    - **唯一总调度**：所有写操作、任务派发与阶段重跑必须经由 `MuseCommander`（`src/muse/muse_commander.py` + `TaskQueue`），**严禁**新建后台线程池队列、第二套调度器或绕过 `require_commander_ticket`。
@@ -15,7 +15,7 @@
    - **产品哈希校验兼容**：对 `product_dir` 或 `product.zip` 的任何改动，**必须**确保 `VideoProductBuilder.verify_path(products_root, initiative_id, version_id)` 100% 校验通过（注意其对 `manifest.json["files"]` 与 ZIP 成员集合的严格白名单断言）。
 
 2. **本机测试与验证环境（直接复用，勿猜路径）**
-   - Pytest 解释器：`D:\venvs\muse_dev\Scripts\python.exe`（运行前设置 `$env:PYTHONPATH="d:\AI AGENT\Muse\src"`）。
+   - Pytest 解释器：`D:\venvs\muse_dev\Scripts\python.exe`（运行前设置 `$env:PYTHONPATH="<MUSE_ROOT>\src"`）。
    - 前端构建校验：在 `ui-prototype/` 下执行 `npm run build`。
    - Windows 子进程无弹窗规范：所有新增 `subprocess.run` / `Popen` 调用必须附带 `**no_console_window_kwargs()`（来自 `muse.process_utils`）。
 
@@ -149,7 +149,7 @@ AI 在宣称任何阶段开发完成前，**必须在终端实测并贴出以下
 
 ```powershell
 # 1. 核心超融合、缓存、合成质量、局部返工与可编辑导出回归测试（必须 0 failed）
-$env:PYTHONPATH="d:\AI AGENT\Muse\src"
+$env:PYTHONPATH="<MUSE_ROOT>\src"
 D:\venvs\muse_dev\Scripts\python.exe -m pytest `
   tests/test_video_hyperfusion_top20.py `
   tests/test_video_compose_quality.py `
@@ -163,7 +163,7 @@ D:\venvs\muse_dev\Scripts\python.exe -m pytest `
 # 2. 缓存提速实测基准（同一选题连续跑 2 次 run_one_click_video_via_commander，验证第 2 次耗时下降 >= 50% 且输出 MP4 均通过 QA 与 VideoProductBuilder.verify_path）
 
 # 3. 若修改了 ui-prototype，必须通过前端类型与打包构建校验
-Push-Location "d:\AI AGENT\Muse\ui-prototype"
+Push-Location "<MUSE_ROOT>\ui-prototype"
 npm run build
 Pop-Location
 ```

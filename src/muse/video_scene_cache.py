@@ -24,6 +24,8 @@ import time
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from muse.error_journal import record_suppressed_error
+
 CACHE_SCHEMA_VERSION = "muse-video-cache-v1"
 DEFAULT_MAX_CACHE_BYTES = 512 * 1024 * 1024  # 512 MiB hard ceiling
 DEFAULT_MAX_CACHE_ENTRIES = 512
@@ -244,7 +246,8 @@ class ContentHashVideoCache:
             except OSError:
                 pass
             return dict(meta.get("metadata") or {})
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("video_scene_cache.get", exc, namespace=namespace)
             return None
 
     def put(
@@ -301,7 +304,8 @@ class ContentHashVideoCache:
                 if self._prune_counter % 8 == 0:
                     self._evict_if_needed_locked()
             return True
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("video_scene_cache.put", exc, namespace=namespace)
             return False
 
     def _evict_if_needed_locked(self) -> None:
@@ -330,7 +334,8 @@ class ContentHashVideoCache:
                         size += c_file.stat().st_size
                 entries.append((st.st_mtime, size, files))
                 total_bytes += size
-            except Exception:
+            except Exception as exc:
+                record_suppressed_error("video_scene_cache.evict_scan", exc, meta_path=str(meta_path))
                 continue
 
         if total_bytes <= self.max_bytes and len(entries) <= self.max_entries:
