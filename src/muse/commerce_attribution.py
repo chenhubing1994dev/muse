@@ -301,12 +301,17 @@ def reconcile_attribution_with_ledger(
         try:
             tables = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
             for tbl in tables:
-                cols = [r[1] for r in con.execute(f"PRAGMA table_info({tbl})").fetchall()]
-                for col in ("external_id", "event_id", "id"):
-                    if col in cols:
-                        for row in con.execute(f"SELECT {col} FROM {tbl} WHERE {col} IS NOT NULL").fetchall():
-                            if row and row[0]:
-                                ledger_ids.add(str(row[0]))
+                q_tbl = '"' + str(tbl).replace('"', '""') + '"'
+                cols = {r[1] for r in con.execute(f"PRAGMA table_info({q_tbl})").fetchall()}
+                present_cols = [col for col in ("external_id", "event_id", "id") if col in cols]
+                if not present_cols:
+                    continue
+                col_expr = ", ".join(f'"{c}"' for c in present_cols)
+                where_expr = " OR ".join(f'"{c}" IS NOT NULL' for c in present_cols)
+                for row in con.execute(f"SELECT {col_expr} FROM {q_tbl} WHERE {where_expr}").fetchall():
+                    for val in row:
+                        if val:
+                            ledger_ids.add(str(val))
         finally:
             con.close()
 

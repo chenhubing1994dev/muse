@@ -79,16 +79,24 @@ def _build_inspiration_context(
         pack = build_symbolic_inspiration_pack(goal[:2000])
         selected = [item for item in pack if item["id"] in {"iching", "qimen", "ziwei", "liu_ren"}]
         candidate_ids: list[str] = []
+        prepared_items: list[tuple[dict[str, Any], str]] = []
         for item in selected:
             candidate_digest = hashlib.sha256(
                 f"{inspiration['id']}|{item['id']}|{goal}".encode("utf-8")
             ).hexdigest()
-            external_ref = "inspiration-engine:sha256:" + candidate_digest
-            existing_row = knowledge.connection.execute(
-                "SELECT id FROM knowledge_nodes WHERE external_ref=? AND deleted_at IS NULL",
-                (external_ref,),
-            ).fetchone()
-            existing = knowledge.get_node(existing_row["id"]) if existing_row else None
+            prepared_items.append((item, "inspiration-engine:sha256:" + candidate_digest))
+        existing_id_by_ref: dict[str, str] = {}
+        if prepared_items:
+            refs = [ref for _, ref in prepared_items]
+            placeholders = ", ".join("?" for _ in refs)
+            for row in knowledge.connection.execute(
+                f"SELECT id, external_ref FROM knowledge_nodes WHERE external_ref IN ({placeholders}) AND deleted_at IS NULL",
+                refs,
+            ).fetchall():
+                existing_id_by_ref[str(row["external_ref"])] = str(row["id"])
+        for item, external_ref in prepared_items:
+            existing_id = existing_id_by_ref.get(external_ref)
+            existing = knowledge.get_node(existing_id) if existing_id else None
             if existing and existing["status"] in {"supported", "refuted", "contested", "superseded"}:
                 candidate = existing
             else:

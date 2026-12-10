@@ -118,5 +118,32 @@ def test_muse_self_improve_cli_report_markdown(tmp_path: Path) -> None:
         check=True,
     )
     assert "# Muse Genesis Evolution X — Cross-Round Trend Report" in proc.stdout
-    assert "| Round | Evidence File | OK |" in proc.stdout
+    assert "| Round | Evidence File | OK | Focus |" in proc.stdout
+    assert "SQL actionable hotspots" in proc.stdout
     assert "## Top Largest Modules" in proc.stdout
+
+
+def test_muse_self_improve_sql_scanner_ignores_iter_only_queries(tmp_path: Path) -> None:
+    import sys
+
+    repo = Path(__file__).resolve().parents[1]
+    scripts_dir = str(repo / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import muse_self_improve
+
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "sample.py").write_text(
+        "def ok_iter(con):\n"
+        "    for row in con.execute('SELECT id FROM items').fetchall():\n"
+        "        pass\n\n"
+        "def bad_body(con, ids):\n"
+        "    for item_id in ids:\n"
+        "        con.execute('SELECT * FROM items WHERE id = ?', (item_id,)).fetchone()\n",
+        encoding="utf-8",
+    )
+    res = muse_self_improve.scan_sql_n_plus_one_hotspots(pkg)
+    assert res["filtered_iter_queries"] == 1
+    assert res["actionable_count"] == 1
+    assert res["top_hotspots"][0]["function"] == "bad_body"

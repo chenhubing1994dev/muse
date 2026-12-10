@@ -226,16 +226,21 @@ def migrate_tasks_to_authoritative_db(
     try:
         src_con.execute("PRAGMA query_only=ON")
         dst_con.execute("BEGIN IMMEDIATE")
-        for tid in missing_ids:
-            row = src_con.execute(f"SELECT {col_sql} FROM tasks WHERE id = ?", (tid,)).fetchone()
-            if row is None:
-                continue
-            cur = dst_con.execute(
-                f"INSERT OR IGNORE INTO tasks ({col_sql}) VALUES ({placeholders})",
-                row,
-            )
-            if cur.rowcount > 0:
-                migrated_tasks += 1
+        chunk_size = 400
+        for start in range(0, len(missing_ids), chunk_size):
+            chunk = missing_ids[start : start + chunk_size]
+            id_ph = ", ".join("?" for _ in chunk)
+            rows = src_con.execute(
+                f"SELECT {col_sql} FROM tasks WHERE id IN ({id_ph})",
+                chunk,
+            ).fetchall()
+            if rows:
+                before_changes = dst_con.total_changes
+                dst_con.executemany(
+                    f"INSERT OR IGNORE INTO tasks ({col_sql}) VALUES ({placeholders})",
+                    rows,
+                )
+                migrated_tasks += dst_con.total_changes - before_changes
         # Copy task_events for migrated task IDs if table exists in both
         has_src_ev = src_con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='task_events'").fetchone()
         has_dst_ev = dst_con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='task_events'").fetchone()
@@ -246,12 +251,19 @@ def migrate_tasks_to_authoritative_db(
             if ev_cols and "task_id" in ev_cols:
                 ev_col_sql = ", ".join(ev_cols)
                 ev_ph = ", ".join("?" for _ in ev_cols)
-                for tid in missing_ids:
-                    for ev_row in src_con.execute(
-                        f"SELECT {ev_col_sql} FROM task_events WHERE task_id = ?", (tid,)
-                    ).fetchall():
-                        dst_con.execute(f"INSERT INTO task_events ({ev_col_sql}) VALUES ({ev_ph})", ev_row)
-                        migrated_events += 1
+                for start in range(0, len(missing_ids), chunk_size):
+                    chunk = missing_ids[start : start + chunk_size]
+                    id_ph = ", ".join("?" for _ in chunk)
+                    ev_rows = src_con.execute(
+                        f"SELECT {ev_col_sql} FROM task_events WHERE task_id IN ({id_ph})",
+                        chunk,
+                    ).fetchall()
+                    if ev_rows:
+                        dst_con.executemany(
+                            f"INSERT INTO task_events ({ev_col_sql}) VALUES ({ev_ph})",
+                            ev_rows,
+                        )
+                        migrated_events += len(ev_rows)
         dst_con.commit()
     except Exception:
         dst_con.rollback()

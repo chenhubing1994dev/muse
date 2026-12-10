@@ -862,3 +862,83 @@ def test_r28_research_knowledge_experiment_bridge_philosophy_batched_guard(tmp_p
         ("philosophy", "distill_principles"),
     ):
         assert cleared not in flagged, f"R28 hotspot still flagged: {cleared}"
+
+
+def test_r29_governance_migration_commerce_reconcile_and_sql_scanner_guard(tmp_path: Path) -> None:
+    """Guard R29: batched task migration (616->20 SQL), single-scan ledger reconcile & AST iter-query precision."""
+    import sqlite3
+    import sys
+    from muse.commerce_attribution import reconcile_attribution_with_ledger
+    from muse.task_queue import TaskQueue
+    from muse.task_store_governance import migrate_tasks_to_authoritative_db
+
+    # 1. migrate_tasks_to_authoritative_db: 100 tasks + 100 events must run in batched SQL (<=25 calls)
+    src = tmp_path / "src_tasks_r29.sqlite3"
+    dst = tmp_path / "dst_tasks_r29.sqlite3"
+    with TaskQueue(src) as sq, TaskQueue(dst) as _dq:
+        for i in range(100):
+            sq.enqueue(f"R29 Task {i}", {"kind": "r29_guard", "idx": i})
+
+    real_connect = sqlite3.connect
+    q_count = [0]
+
+    class _CountingConn(sqlite3.Connection):
+        def execute(self, sql, *args, **kwargs):
+            q_count[0] += 1
+            return super().execute(sql, *args, **kwargs)
+
+        def executemany(self, sql, *args, **kwargs):
+            q_count[0] += 1
+            return super().executemany(sql, *args, **kwargs)
+
+    def _patched_connect(*args, **kwargs):
+        kwargs.setdefault("factory", _CountingConn)
+        return real_connect(*args, **kwargs)
+
+    sqlite3.connect = _patched_connect
+    try:
+        res = migrate_tasks_to_authoritative_db(src, dst, backup_dir=tmp_path / "bak", dry_run=False)
+        mig_queries = q_count[0]
+
+        # 2. reconcile_attribution_with_ledger: single SELECT per table across id/event_id/external_id
+        ws = tmp_path / "ws_r29"
+        (ws / "data" / "commerce").mkdir(parents=True)
+        ldb = ws / "data" / "commerce" / "revenue-ledger.sqlite3"
+        lc = real_connect(str(ldb))
+        for tbl in ("ledger_entries", "settlements", "payouts"):
+            lc.execute(f"CREATE TABLE {tbl} (id TEXT, event_id TEXT, external_id TEXT, amount INTEGER)")
+            lc.executemany(
+                f"INSERT INTO {tbl} VALUES (?, ?, ?, ?)",
+                [(f"{tbl}-id-{i}", f"{tbl}-ev-{i}", f"{tbl}-ext-{i}", i) for i in range(200)],
+            )
+        lc.commit()
+        lc.close()
+
+        q_count[0] = 0
+        rec = reconcile_attribution_with_ledger(ws)
+        rec_queries = q_count[0]
+    finally:
+        sqlite3.connect = real_connect
+
+    assert res["ok"] is True
+    assert res["migrated_tasks"] == 100
+    assert res["migrated_events"] == 100
+    assert mig_queries <= 25, f"migrate_tasks_to_authoritative_db N+1 regression: {mig_queries} SQL queries"
+    assert rec["reconciliation_ok"] is True
+    assert rec_queries <= 8, f"reconcile_attribution_with_ledger multi-scan regression: {rec_queries} SQL queries"
+
+    # 3. AST SQL scanner precision: iter-only queries are filtered, body N+1 queries are caught, R29 targets cleared
+    scripts_dir = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import muse_self_improve
+
+    scan = muse_self_improve.scan_sql_n_plus_one_hotspots(Path(__file__).resolve().parents[1] / "src" / "muse", max_findings=50)
+    assert scan["filtered_iter_queries"] >= 10
+    flagged = {(h["module"], h["function"]) for h in scan["top_hotspots"]}
+    for cleared in (
+        ("task_store_governance", "migrate_tasks_to_authoritative_db"),
+        ("inspiration_evolution", "_build_inspiration_context"),
+        ("research_knowledge", "claim_dossier"),
+    ):
+        assert cleared not in flagged, f"R29 hotspot/false-positive still flagged: {cleared}"

@@ -126,6 +126,7 @@ def scan_sql_n_plus_one_hotspots(
     all_hits: list[dict[str, Any]] = []
     scanned_files = 0
     filtered_constant_loops = 0
+    filtered_iter_queries = 0
     for path in sorted(pkg_dir.rglob("*.py")):
         scanned_files += 1
         try:
@@ -154,18 +155,25 @@ def scan_sql_n_plus_one_hotspots(
                     isinstance(child.iter, (ast.Tuple, ast.List))
                     and len(child.iter.elts) <= 3
                 )
-                matched_lines: list[int] = []
-                for sub in ast.walk(child):
+                iter_has_sql = False
+                for sub in ast.walk(child.iter):
                     if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute):
                         if sub.func.attr in ("execute", "fetchone", "fetchall"):
-                            is_select = any(
-                                isinstance(arg, ast.Constant)
-                                and isinstance(arg.value, str)
-                                and "SELECT" in arg.value.upper()
-                                for arg in sub.args
-                            )
-                            if is_select or sub.func.attr in ("fetchone", "fetchall"):
-                                matched_lines.append(int(sub.lineno))
+                            iter_has_sql = True
+                            break
+                matched_lines: list[int] = []
+                for stmt in (*child.body, *child.orelse):
+                    for sub in ast.walk(stmt):
+                        if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute):
+                            if sub.func.attr in ("execute", "fetchone", "fetchall"):
+                                is_select = any(
+                                    isinstance(arg, ast.Constant)
+                                    and isinstance(arg.value, str)
+                                    and "SELECT" in arg.value.upper()
+                                    for arg in sub.args
+                                )
+                                if is_select or sub.func.attr in ("fetchone", "fetchall"):
+                                    matched_lines.append(int(sub.lineno))
                 if matched_lines:
                     if loop_is_tiny_literal:
                         filtered_constant_loops += 1
@@ -182,6 +190,8 @@ def scan_sql_n_plus_one_hotspots(
                         }
                     )
                     break
+                elif iter_has_sql:
+                    filtered_iter_queries += 1
     actionable = sorted(
         (h for h in all_hits if not h["protected"]),
         key=lambda h: (-int(h.get("sql_call_count", 1)), str(h["module"]), int(h["loop_line"])),
@@ -192,6 +202,7 @@ def scan_sql_n_plus_one_hotspots(
         "hotspot_count": len(all_hits),
         "actionable_count": len(actionable),
         "filtered_constant_loops": filtered_constant_loops,
+        "filtered_iter_queries": filtered_iter_queries,
         "top_hotspots": actionable[: max(1, int(max_findings))],
     }
 
@@ -353,6 +364,7 @@ def _collect_evolution_report(
                 "round": round_num,
                 "file": path.name,
                 "ok": bool(data.get("ok", True)),
+                "focus": str(data.get("focus") or data.get("summary") or "").strip(),
                 "keys": sorted(data.keys()),
             }
         )
@@ -368,6 +380,7 @@ def _collect_evolution_report(
         if pkg_dir.is_dir()
         else {"module_count": 0, "finding_count": 0, "top_largest_modules": [], "read_only": True}
     )
+    sql_guard = scan_sql_n_plus_one_hotspots(pkg_dir) if pkg_dir.is_dir() else {"actionable_count": 0, "scanned_files": 0, "filtered_iter_queries": 0}
     checks = {
         "benchmark_deterministic": len(bench["ass_sha256"]) == 16 and bench["ass_chars"] > 0,
         "benchmark_under_budget": bench["total_ms"] < 250.0,
@@ -385,6 +398,8 @@ def _collect_evolution_report(
             "benchmark": bench,
             "module_count": ma_guard["module_count"],
             "finding_count": ma_guard["finding_count"],
+            "sql_actionable_hotspots": sql_guard.get("actionable_count", 0),
+            "sql_filtered_iter_queries": sql_guard.get("filtered_iter_queries", 0),
             "top_largest_modules": ma_guard.get("top_largest_modules", [])[:5],
         },
     }
@@ -548,15 +563,16 @@ def render_evolution_report_markdown(payload: dict[str, Any]) -> str:
         f"- **Workspace**: `{payload.get('workspace', '')}`",
         f"- **Rounds Verified**: {report.get('rounds_found', 0)} (all_rounds_ok=`{report.get('all_rounds_ok', False)}`)",
         f"- **Live Guard**: `{'PASS' if live.get('passed') else 'FAIL'}` · CPU total `{bench.get('total_ms', 'n/a')} ms` · ASS SHA-256 `{bench.get('ass_sha256', 'n/a')}`",
-        f"- **Architecture Radar**: {live.get('module_count', 0)} modules · {live.get('finding_count', 0)} findings",
+        f"- **Architecture Radar**: {live.get('module_count', 0)} modules · {live.get('finding_count', 0)} findings · SQL actionable hotspots `{live.get('sql_actionable_hotspots', 0)}` (filtered iter-only `{live.get('sql_filtered_iter_queries', 0)}`)",
         "",
         "## Evidence Rounds",
         "",
-        "| Round | Evidence File | OK |",
-        "|---:|---|---|",
+        "| Round | Evidence File | OK | Focus |",
+        "|---:|---|---|---|",
     ]
     for item in report.get("rounds", []):
-        lines.append(f"| R{item.get('round')} | `{item.get('file')}` | {'PASS' if item.get('ok') else 'FAIL'} |")
+        focus_text = str(item.get("focus") or "—").replace("|", "/")[:110]
+        lines.append(f"| R{item.get('round')} | `{item.get('file')}` | {'PASS' if item.get('ok') else 'FAIL'} | {focus_text} |")
     top_mods = live.get("top_largest_modules", [])
     if top_mods:
         lines.extend(["", "## Top Largest Modules", "", "| Module | Lines |", "|---|---:|"])
