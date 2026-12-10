@@ -1157,5 +1157,47 @@ class ResearchKnowledgeStoreTests(unittest.TestCase):
                 self.assertIn(initiative["id"], second["node"]["metadata"]["creator_initiative_ids"])
                 self.assertIn(cycle_id, second["node"]["metadata"]["evolution_cycle_ids"])
 
+    def test_claim_evidence_coverage_counts_review_conflicts_once_per_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with ResearchKnowledgeStore(Path(directory) / "knowledge.sqlite3") as store:
+                claim = store.upsert_node("claim", "Conflict count claim")
+                source = store.upsert_node("source", "Primary source", external_ref="https://conflict.example/doc")
+                ev = store.record_claim_evidence(
+                    claim["id"],
+                    source["id"],
+                    direction="support_search_candidate",
+                )
+                anchor = {
+                    "verified": True,
+                    "source_url": "https://conflict.example/doc",
+                    "source_sha256": "a" * 64,
+                    "excerpt": "Measured throughput doubled under batching.",
+                    "start_char": 0,
+                    "end_char": 43,
+                    "excerpt_sha256": "b" * 64,
+                    "fetched_at": "2026-12-10T00:00:00+00:00",
+                    "content_type": "text/html",
+                }
+                store.record_claim_evidence_review(
+                    ev["id"],
+                    reviewer_id="reviewer-a",
+                    verdict="supports",
+                    quality="moderate",
+                    independence="independent",
+                    rationale="Matches benchmark table.",
+                    citation_anchor=anchor,
+                )
+                store.record_claim_evidence_review(
+                    ev["id"],
+                    reviewer_id="reviewer-b",
+                    verdict="refutes",
+                    quality="moderate",
+                    independence="independent",
+                    rationale="Missing baseline warmup.",
+                    citation_anchor=anchor,
+                )
+                coverage = store.claim_evidence_coverage(claim["id"])
+                self.assertEqual(coverage["review_conflict_count"], 1)
+
 if __name__ == "__main__":
     unittest.main()

@@ -192,15 +192,6 @@ def claim_evidence_coverage(store: Any, claim_id: str, *, source_limit: int = 32
                 "source_ref": row["external_ref"] or row["source_node_id"],
                 "metadata": json.loads(row["metadata_json"] or "{}"),
             }
-        if row["reviewer_id"]:
-            reviewer_ids.add(row["reviewer_id"])
-        if int(row["verdict_variants"] or 0) > 1:
-            review_conflict_count += 1
-        if row["source_node_id"] not in source_rows:
-            source_rows[row["source_node_id"]] = {
-                "source_ref": row["external_ref"] or row["source_node_id"],
-                "metadata": json.loads(row["metadata_json"] or "{}"),
-            }
 
     integrity = {
         "content_hash_present_count": 0,

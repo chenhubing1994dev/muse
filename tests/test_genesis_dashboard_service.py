@@ -218,6 +218,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         autonomous_research_report_writer,
         commercial_workflows,
         commercial_workflows_cli,
+        initiative_engine,
+        initiative_video_grants,
         one_click_video,
         one_click_video_packaging,
         research_knowledge,
@@ -253,6 +255,10 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(research_knowledge_queries, "claim_dossier")
     assert hasattr(research_knowledge_queries, "search_context")
     assert hasattr(commercial_workflows_cli, "run_commercial_workflows_cli")
+    assert hasattr(initiative_video_grants, "create_video_admission_grant")
+    assert hasattr(initiative_video_grants, "consume_video_admission_grant")
+    assert hasattr(initiative_video_grants, "revoke_video_admission_grant")
+    assert hasattr(initiative_video_grants, "expire_video_admission_grant")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
@@ -260,12 +266,14 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     ocv_lines = len(Path(one_click_video.__file__).read_text(encoding="utf-8").splitlines())
     rk_lines = len(Path(research_knowledge.__file__).read_text(encoding="utf-8").splitlines())
     cw_lines = len(Path(commercial_workflows.__file__).read_text(encoding="utf-8").splitlines())
+    ie_lines = len(Path(initiative_engine.__file__).read_text(encoding="utf-8").splitlines())
     assert ar_lines < 1950, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sa_lines < 1750, f"status_api.py unexpectedly large: {sa_lines}"
     assert vpb_lines < 1975, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert ocv_lines < 1850, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1750, f"research_knowledge.py unexpectedly large: {rk_lines}"
     assert cw_lines < 1900, f"commercial_workflows.py unexpectedly large: {cw_lines}"
+    assert ie_lines < 1800, f"initiative_engine.py unexpectedly large: {ie_lines}"
     pkg_dir = Path(research_knowledge.__file__).parent
     oversized = [
         (p.name, len(p.read_text(encoding="utf-8").splitlines()))
