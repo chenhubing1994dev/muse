@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -87,3 +88,33 @@ def test_muse_self_improve_cli_report_mode(tmp_path: Path) -> None:
     assert isinstance(report["rounds"], list)
     assert report["live_guard"]["passed"] is True
     assert report["live_guard"]["checks"]["benchmark_deterministic"] is True
+def test_muse_self_improve_cli_report_markdown(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not any(tok in k.upper() for tok in ("KEY", "TOKEN", "SECRET", "PASS", "AUTH", "CREDENTIAL", "COOKIE"))
+    }
+    env["PYTHONPATH"] = str(repo / "src")
+    env["PYTHONUTF8"] = "1"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(repo / "scripts" / "muse_self_improve.py"),
+            "--workspace",
+            str(repo),
+            "--state-dir",
+            str(tmp_path / "report_md_state"),
+            "--mode",
+            "report",
+            "--markdown",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        check=True,
+    )
+    assert "# Muse Genesis Evolution X — Cross-Round Trend Report" in proc.stdout
+    assert "| Round | Evidence File | OK |" in proc.stdout
+    assert "## Top Largest Modules" in proc.stdout

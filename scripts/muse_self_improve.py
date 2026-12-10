@@ -395,6 +395,34 @@ def run_self_improve_cycle(
     return result
 
 
+def render_evolution_report_markdown(payload: dict[str, Any]) -> str:
+    """Render a compact Markdown trend report from `--mode report` output."""
+    report = payload.get("report", {})
+    live = report.get("live_guard", {})
+    bench = live.get("benchmark", {})
+    lines = [
+        "# Muse Genesis Evolution X — Cross-Round Trend Report",
+        "",
+        f"- **Workspace**: `{payload.get('workspace', '')}`",
+        f"- **Rounds Verified**: {report.get('rounds_found', 0)} (all_rounds_ok=`{report.get('all_rounds_ok', False)}`)",
+        f"- **Live Guard**: `{'PASS' if live.get('passed') else 'FAIL'}` · CPU total `{bench.get('total_ms', 'n/a')} ms` · ASS SHA-256 `{bench.get('ass_sha256', 'n/a')}`",
+        f"- **Architecture Radar**: {live.get('module_count', 0)} modules · {live.get('finding_count', 0)} findings",
+        "",
+        "## Evidence Rounds",
+        "",
+        "| Round | Evidence File | OK |",
+        "|---:|---|---|",
+    ]
+    for item in report.get("rounds", []):
+        lines.append(f"| R{item.get('round')} | `{item.get('file')}` | {'PASS' if item.get('ok') else 'FAIL'} |")
+    top_mods = live.get("top_largest_modules", [])
+    if top_mods:
+        lines.extend(["", "## Top Largest Modules", "", "| Module | Lines |", "|---|---:|"])
+        for mod in top_mods:
+            lines.append(f"| `{mod.get('module')}` | {mod.get('lines')} |")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Muse governed self-improvement CLI")
     parser.add_argument("--workspace", default=".", help="Path to Muse repo root")
@@ -411,6 +439,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-module-lines", type=int, default=1200)
     parser.add_argument("--max-tickets", type=int, default=3)
     parser.add_argument("--json", action="store_true", help="Print compact JSON output")
+    parser.add_argument("--markdown", action="store_true", help="Render Markdown summary (with --mode report)")
     args = parser.parse_args(argv)
 
     out = run_self_improve_cycle(
@@ -420,7 +449,9 @@ def main(argv: list[str] | None = None) -> int:
         max_module_lines=args.max_module_lines,
         max_tickets=args.max_tickets,
     )
-    if args.json:
+    if args.markdown and args.mode == "report":
+        print(render_evolution_report_markdown(out), end="")
+    elif args.json:
         print(json.dumps(out, ensure_ascii=False))
     else:
         print(json.dumps(out, ensure_ascii=False, indent=2))

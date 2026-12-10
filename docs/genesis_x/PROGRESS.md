@@ -84,3 +84,7 @@
 - **跨轮次进化报告 CLI**：为 `scripts/muse_self_improve.py` 新增 `--mode report`（聚合 `artifacts/genesis_x/main_self_improve_r*_evidence.json` 历史证据与实时 `guard` 性能/结构遥测），并在 `tests/test_muse_self_improve_cli.py` 新增回归测试。
 - **文档同步**：更新 `README.md` 补充 Genesis Evolution X 受控自我进化架构、R1–R10 实证性能与架构基线，以及 `muse_self_improve.py --mode guard / report` 快速命令。
 - **验证状态**：`已真实运行验证`（`py_compile` PASS；`--mode report` 与 `--mode guard` PASS，纯 CPU 综合 `6.21–6.94 ms`、`ass_sha256=5d451d6d00365790`；7 份核心测试集 **108 passed, 3 subtests passed, 0 failed**；Rust `diag_rust_stage.py` `overall: PASS`）；`独立审查未完成`。
+### Round 11 — `research_knowledge.py` Schema 模块化 + `--mode report --markdown` 趋势表渲染
+- **模块化拆分**：将 `ResearchKnowledgeStore.__init__` 中的 SQLite 建表 DDL、触发器与 v1–v5 schema 迁移逻辑提取至 `src/muse/research_knowledge_schema.py`（`init_research_knowledge_schema()`），`research_knowledge.py` 从 **2,230 → 1,993 行（-237 行）** 并移出 Top 5 最大模块榜单；7 个核心大模块累计瘦身 **2,018 行**，行为零变更。
+- **Markdown 趋势报告**：为 `scripts/muse_self_improve.py` 新增 `--markdown` 输出模式（`render_evolution_report_markdown()`），可一键生成包含全轮次验证表、实时守护耗时与 Top 5 最大模块的 Markdown 报告，并在 `tests/test_muse_self_improve_cli.py` 新增 `test_muse_self_improve_cli_report_markdown` 回归测试。
+- **验证状态**：`已真实运行验证`（`py_compile` PASS；`--mode report --markdown` PASS，纯 CPU 综合 `6.87 ms`、`ass_sha256=5d451d6d00365790`；6 份核心回归测试集 **109 passed, 0 failed**，含全部 v1–v5 schema 迁移测试；Rust `diag_rust_stage.py` `overall: PASS`）；`独立审查未完成`。
