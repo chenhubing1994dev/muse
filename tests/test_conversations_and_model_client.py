@@ -147,5 +147,38 @@ class ModelClientTests(unittest.TestCase):
         with self.assertRaises(ModelError):
             client.list_models()
 
+    def test_captures_optional_reasoning_content(self) -> None:
+        import json
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from threading import Thread
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                body = json.dumps({
+                    "model": "Qwen4-35B-A3B",
+                    "choices": [{"message": {"content": "final answer", "reasoning_content": "step 1 -> step 2"}}],
+                    "usage": {"prompt_tokens": 5, "completion_tokens": 10, "total_tokens": 15},
+                }).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_: object) -> None:
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            client = LMStudioClient(f"http://127.0.0.1:{server.server_port}/v1", model="Qwen4-35B-A3B")
+            result = client.chat_with_usage([{"role": "user", "content": "hi"}])
+            self.assertEqual(result.content, "final answer")
+            self.assertEqual(result.reasoning_content, "step 1 -> step 2")
+        finally:
+            server.shutdown()
+            thread.join(timeout=2)
+            server.server_close()
+
 if __name__ == "__main__":
     unittest.main()

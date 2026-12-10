@@ -64,6 +64,28 @@ def load_muse_model_config(workspace: str | Path, environ: dict[str, str] | None
     return {"provider": provider, "base_url": base_url, "model": model}
 
 
+def resolve_default_local_model_route(
+    workspace: str | Path | None = None,
+    *,
+    fallback_base_url: str = "http://127.0.0.1:1234/v1",
+    strip_v1: bool = False,
+) -> tuple[str, str | None]:
+    """Resolve Muse's configured local llama.cpp/LM Studio route with safe fallback."""
+    try:
+        config = load_muse_model_config(workspace or Path.cwd())
+    except (OSError, ValueError):
+        config = {}
+    if config.get("provider") in {"llama_cpp", "lmstudio"} and config.get("base_url"):
+        url = str(config["base_url"]).rstrip("/")
+        model = str(config.get("model") or "").strip() or None
+    else:
+        url = fallback_base_url.rstrip("/")
+        model = None
+    if strip_v1 and url.endswith("/v1"):
+        url = url[:-3]
+    return url, model
+
+
 
 def resolve_lmstudio_ruflo_config(environ: dict[str, str] | None = None) -> tuple[str, str]:
     """Resolve a loopback LM Studio OpenAI endpoint and a model Ruflo can call.

@@ -41,6 +41,7 @@ class CircuitOpenError(RuntimeError):
 
 # --------------------------------------------------------------------------- parsing
 _FENCE = re.compile(r"```(?:json|JSON)?\s*\n?(.*?)```", re.S)
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.S | re.I)
 _TRAILING_COMMA = re.compile(r",(\s*[}\]])")
 _SMART_QUOTES = {"\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'", "\uff02": '"'}
 
@@ -114,9 +115,10 @@ def extract_json(text: Any, *, expect: type | tuple[type, ...] | None = None) ->
     stripped = text.strip().lstrip("\ufeff")
     if not stripped:
         raise StructuredOutputError("model output is empty")
-    candidates: list[str] = [stripped]
-    candidates.extend(match.group(1).strip() for match in _FENCE.finditer(stripped))
-    candidates.extend(_balanced_candidates(stripped))
+    cleaned = _THINK_BLOCK.sub("", stripped).strip() or stripped
+    candidates: list[str] = [cleaned]
+    candidates.extend(match.group(1).strip() for match in _FENCE.finditer(cleaned))
+    candidates.extend(_balanced_candidates(cleaned))
     last_error = "no JSON value found"
     seen: set[str] = set()
     for candidate in candidates:

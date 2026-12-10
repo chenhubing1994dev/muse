@@ -295,7 +295,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Ask the configured local model to propose Muse's next safe task")
     parser.add_argument("--backlog", default="docs/CAPABILITY_BACKLOG.md")
     parser.add_argument("--plan-db", default="data/autonomy/plans.sqlite3")
-    parser.add_argument("--base-url", default="http://127.0.0.1:1234/v1")
+    parser.add_argument("--base-url", default=None, help="loopback OpenAI-compatible URL (defaults to config/muse.toml local route)")
     parser.add_argument("--model", default=None)
     parser.add_argument("--list", action="store_true", help="list saved proposals without calling a model")
     parser.add_argument("--task-db", default="data/tasks/muse.sqlite3")
@@ -323,7 +323,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 store.refresh_execution_status(args.task_db)
             print(json.dumps(store.list_plans(), ensure_ascii=False, indent=2))
         return 0
-    client = LMStudioClient(args.base_url, model=args.model, timeout=90)
+    from muse.ruflo_adapter import resolve_default_local_model_route
+    default_url, default_model = resolve_default_local_model_route()
+    base_url = args.base_url or default_url
+    model_id = args.model if args.model is not None else default_model
+    client = LMStudioClient(base_url, model=model_id, timeout=90, bypass_proxies=True)
     def run_cycle() -> dict[str, Any]:
         if current_model_call_context() is not None:
             result = propose_next_step(

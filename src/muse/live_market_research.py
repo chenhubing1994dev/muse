@@ -84,8 +84,16 @@ def search_github_market_signals(query: str, *, limit: int = 5, timeout: float =
     }
 
 
-def probe_local_lm_studio(*, base_url: str = "http://127.0.0.1:1234", timeout: float = 3.0) -> dict[str, Any]:
-    """Read-only probe of local LM Studio OpenAI-compatible server."""
+def probe_local_lm_studio(
+    *,
+    base_url: str | None = None,
+    workspace: str | None = None,
+    timeout: float = 3.0,
+) -> dict[str, Any]:
+    """Read-only probe of Muse's configured local OpenAI-compatible server."""
+    if base_url is None:
+        from muse.ruflo_adapter import resolve_default_local_model_route
+        base_url, _ = resolve_default_local_model_route(workspace, strip_v1=True)
     try:
         data = _safe_http_json(f"{base_url.rstrip('/')}/v1/models", timeout=timeout)
         models = [str(m.get("id", "")) for m in (data.get("data") or []) if m.get("id")]
@@ -109,7 +117,7 @@ def run_live_opportunity_research(
 ) -> dict[str, Any]:
     """Execute live public GitHub signal discovery and persist a structured research report."""
     signals = search_github_market_signals(query, limit=limit)
-    lm_status = probe_local_lm_studio()
+    lm_status = probe_local_lm_studio(workspace=workspace_root)
 
     evidence_sources = [
         {

@@ -80,6 +80,27 @@ class LocalModelCommanderPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "containing steps"):
             planner("goal")
 
+    def test_strips_think_block_and_json_fence(self) -> None:
+        steps = {"steps": [
+            {"id": "research", "role": "researcher", "objective": "r", "depends_on": [], "required_capabilities": ["research"]},
+            {"id": "review", "role": "reviewer", "objective": "v", "depends_on": ["research"], "required_capabilities": ["review"]},
+        ]}
+        raw = f"<think>drafting {{\"wrong\": true}}</think>\n```json\n{json.dumps(steps)}\n```"
+        planner = LocalModelCommanderPlanner(client=FakeClient(raw))
+        self.assertEqual(planner("goal"), steps)
+
+    def test_resolves_default_route_from_workspace_muse_toml(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / "config" / "muse.toml").write_text(
+                '[models]\nprovider = "llama_cpp"\nbase_url = "http://127.0.0.1:8080/v1"\nmodel = "Qwen4-35B-A3B"\n',
+                encoding="utf-8",
+            )
+            planner = LocalModelCommanderPlanner(workspace=root)
+            self.assertEqual(planner.base_url, "http://127.0.0.1:8080/v1")
+            self.assertEqual(planner.client.model, "Qwen4-35B-A3B")
+
 
 if __name__ == "__main__":
     unittest.main()

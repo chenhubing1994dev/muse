@@ -191,11 +191,17 @@ class LMStudioRuleAssessor:
         self,
         rule_hints: Mapping[str, tuple[str, ...] | list[str]],
         *,
-        base_url: str = "http://127.0.0.1:1234/v1",
+        base_url: str | None = None,
         model: str | None = None,
+        workspace: str | Path | None = None,
         timeout_seconds: float = 10.0,
         client=None,
     ) -> None:
+        if base_url is None:
+            from muse.ruflo_adapter import resolve_default_local_model_route
+            base_url, default_model = resolve_default_local_model_route(workspace)
+            if model is None:
+                model = default_model
         parsed = urlparse(base_url)
         if (
             parsed.scheme not in {"http", "https"}
@@ -210,7 +216,11 @@ class LMStudioRuleAssessor:
             raise ValueError("model timeout must be greater than 0 and at most 30 seconds")
         validated = KeywordAssessor(rule_hints)
         self.rule_hints = validated.rule_hints
-        self.client = client or LMStudioClient(base_url, model=model, timeout=timeout_seconds)
+        self.client = client or LMStudioClient(
+            base_url, model=model, timeout=timeout_seconds,
+            chat_template_kwargs={"enable_thinking": False},
+            bypass_proxies=parsed.scheme == "http",
+        )
 
     def assess(self, payload: Mapping[str, object], enabled_rules: frozenset[str]) -> Mapping[str, bool]:
         text = payload.get("text", "")
@@ -389,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--github-repo", help="explicitly poll one public GitHub repository (no token; read-only)")
     parser.add_argument("--policy", required=True, help="local JSON admission policy")
     parser.add_argument("--assessor", choices=("keywords", "local-model"), default="keywords")
-    parser.add_argument("--model-url", default="http://127.0.0.1:1234/v1", help="must be loopback; no cloud fallback")
+    parser.add_argument("--model-url", default=None, help="must be loopback; defaults to config/muse.toml local route")
     parser.add_argument("--model", help="optional model ID already loaded in LM Studio")
     parser.add_argument("--model-timeout", type=float, default=10.0)
     parser.add_argument("--intake-db", default="data/intake/muse.sqlite3")

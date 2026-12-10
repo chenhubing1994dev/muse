@@ -33,6 +33,7 @@ class ModelChatResult:
     model: str
     usage: dict[str, int]
     usage_recorded: bool = False
+    reasoning_content: str | None = None
 
 
 class LMStudioClient:
@@ -93,10 +94,12 @@ class LMStudioClient:
         temperature: float = 0.7,
         max_tokens: int | None = None,
         usage_event_id: str | None = None,
+        chat_template_kwargs: dict[str, Any] | None = None,
     ) -> str:
         return self.chat_with_usage(
             messages, temperature=temperature, max_tokens=max_tokens,
             usage_event_id=usage_event_id,
+            chat_template_kwargs=chat_template_kwargs,
         ).content
 
     def chat_with_usage(
@@ -106,6 +109,7 @@ class LMStudioClient:
         temperature: float = 0.7,
         max_tokens: int | None = None,
         usage_event_id: str | None = None,
+        chat_template_kwargs: dict[str, Any] | None = None,
     ) -> ModelChatResult:
         """Return content plus provider-reported usage when the endpoint supplies it."""
         if not messages:
@@ -124,15 +128,21 @@ class LMStudioClient:
         }
         if max_tokens is not None:
             body["max_tokens"] = max_tokens
-        if self.chat_template_kwargs is not None:
-            body["chat_template_kwargs"] = self.chat_template_kwargs
+        effective_template_kwargs = (
+            chat_template_kwargs if chat_template_kwargs is not None else self.chat_template_kwargs
+        )
+        if effective_template_kwargs is not None:
+            body["chat_template_kwargs"] = effective_template_kwargs
         payload = self._request("POST", "/chat/completions", body)
         try:
-            content = payload["choices"][0]["message"]["content"]
+            message = payload["choices"][0]["message"]
+            content = message["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise ModelError("The local model returned an unexpected chat response") from exc
         if not isinstance(content, str):
             raise ModelError("The local model returned non-text chat content")
+        raw_reasoning = message.get("reasoning_content") if isinstance(message, dict) else None
+        reasoning_content = raw_reasoning if isinstance(raw_reasoning, str) and raw_reasoning.strip() else None
         response_model = payload.get("model")
         if not isinstance(response_model, str) or not response_model.strip():
             response_model = model
@@ -148,7 +158,7 @@ class LMStudioClient:
         )
         return ModelChatResult(
             content=content, model=response_model, usage=safe_usage,
-            usage_recorded=usage_recorded,
+            usage_recorded=usage_recorded, reasoning_content=reasoning_content,
         )
     @staticmethod
     def _is_transient(exc: BaseException) -> bool:

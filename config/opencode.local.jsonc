@@ -1,22 +1,127 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "autoupdate": false,
-  "model": "muse-local/deep",
+  "model": "muse-local/Qwen4-35B-A3B",
   "provider": {
     "muse-local": {
-      "name": "Muse Local LM Studio",
+      "name": "Muse Local ROCm llama.cpp",
       "npm": "@ai-sdk/openai-compatible",
       "options": {
-        "baseURL": "http://127.0.0.1:1234/v1"
+        "baseURL": "http://127.0.0.1:8080/v1"
       },
       "models": {
-        "deep": {
-          "name": "DeepSeek V4 Pro Qwen3.5 9B UNCENSORED Heretic (local)",
+        "Qwen4-35B-A3B": {
+          "name": "Qwen4-35B-A3B Uncensored (ROCm local)",
           "tool_call": true,
           "limit": {
-            "context": 262144,
-            "output": 16384
+            "context": 32768,
+            "output": 8192
           }
+        }
+      }
+    },
+    "magpie-fallback": {
+      "name": "Magpie Verified Fallback Models",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://127.0.0.1:3425/v1"
+      },
+      "models": {
+        "teleai/xing4.1-preview": {
+          "name": "teleai/xing4.1-preview (Magpie fallback)",
+          "tool_call": true
+        },
+        "kiro/claude-haiku-4.5": {
+          "name": "kiro/claude-haiku-4.5 (Magpie fallback)",
+          "tool_call": true
+        },
+        "kilo/nvidia/nemotron-3.5-super-vl:free": {
+          "name": "kilo/nvidia/nemotron-3.5-super-vl:free (Magpie fallback)",
+          "tool_call": true
+        },
+        "kilo/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
+          "name": "kilo/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free (Magpie fallback)",
+          "tool_call": true
+        },
+        "kilo/reflection/beam-contributor": {
+          "name": "kilo/reflection/beam-contributor (Magpie fallback)",
+          "tool_call": true
+        },
+        "kilo/liquid/lfm-3-1.7b:free": {
+          "name": "kilo/liquid/lfm-3-1.7b:free (Magpie fallback)",
+          "tool_call": true
+        },
+        "kilo/nvidia/nemotron-3.5-lightning:free": {
+          "name": "kilo/nvidia/nemotron-3.5-lightning:free (Magpie fallback)",
+          "tool_call": true
+        },
+        "kiro/deepseek-3.2": {
+          "name": "kiro/deepseek-3.2 (Magpie fallback)",
+          "tool_call": true
+        },
+        "kilo/particle-ai/particle-1:free": {
+          "name": "kilo/particle-ai/particle-1:free (Magpie fallback)",
+          "tool_call": true
+        },
+        "kiro/minimax-m2.5": {
+          "name": "kiro/minimax-m2.5 (Magpie fallback)",
+          "tool_call": true
+        },
+        "kiro/auto": {
+          "name": "kiro/auto (Magpie fallback)",
+          "tool_call": true
+        },
+        "kilo/openrouter/free": {
+          "name": "kilo/openrouter/free (Magpie fallback)",
+          "tool_call": true
+        },
+        "kilo/stealth/glyph-cluster": {
+          "name": "kilo/stealth/glyph-cluster (Magpie fallback)",
+          "tool_call": true
+        },
+        "aws-quick/smart": {
+          "name": "aws-quick/smart (Magpie fallback)",
+          "tool_call": true
+        },
+        "aws-quick/balanced": {
+          "name": "aws-quick/balanced (Magpie fallback)",
+          "tool_call": true
+        },
+        "kiro/glm-5": {
+          "name": "kiro/glm-5 (Magpie fallback)",
+          "tool_call": true
+        },
+        "aws-quick/fast": {
+          "name": "aws-quick/fast (Magpie fallback)",
+          "tool_call": true
+        },
+        "group/free-mix": {
+          "name": "group/free-mix (Magpie fallback)",
+          "tool_call": true
+        },
+        "kilo/recursive/flint-v1.1:free": {
+          "name": "kilo/recursive/flint-v1.1:free (Magpie fallback)",
+          "tool_call": true
+        },
+        "auto/claude-haiku-4-5": {
+          "name": "auto/claude-haiku-4-5 (Magpie fallback)",
+          "tool_call": true
+        },
+        "kiro/claude-sonnet-4.5": {
+          "name": "kiro/claude-sonnet-4.5 (Magpie fallback)",
+          "tool_call": true
+        },
+        "kiro/qwen3-coder-next": {
+          "name": "kiro/qwen3-coder-next (Magpie fallback)",
+          "tool_call": true
+        },
+        "codex/gpt-6-luna": {
+          "name": "codex/gpt-6-luna (Magpie fallback)",
+          "tool_call": true
+        },
+        "auto/claude-sonnet-4-5": {
+          "name": "auto/claude-sonnet-4-5 (Magpie fallback)",
+          "tool_call": true
         }
       }
     }

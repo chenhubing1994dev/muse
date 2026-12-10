@@ -52,6 +52,8 @@ async function refresh() {
       [(row) => String(row.cycle_id || "").slice(0, 10), "周期"],
       ["source", "来源"],
       ["status", "状态"],
+      [(row) => row.duration_ms != null ? (row.duration_ms >= 1000 ? (row.duration_ms / 1000).toFixed(1) + "s" : row.duration_ms + "ms") : "—", "耗时"],
+      [(row) => row.reasoning_summary || "—", "推理摘要"],
       ["started_at", "开始时间"],
     ]);
   }

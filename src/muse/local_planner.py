@@ -4,6 +4,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 from typing import Any
@@ -11,6 +12,28 @@ from typing import Any
 from muse.inspiration import InspirationEngine
 from muse.memory import MemoryStore
 from muse.model_client import LMStudioClient
+from muse.ruflo_adapter import load_muse_model_config
+
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.S | re.I)
+_JSON_FENCE = re.compile(r"^```(?:json|JSON)?\s*\n?(.*?)\n?```$", re.S)
+
+
+def _strip_think_and_fence(text: str) -> str:
+    cleaned = _THINK_BLOCK.sub("", text).strip()
+    match = _JSON_FENCE.match(cleaned)
+    if match:
+        cleaned = match.group(1).strip()
+    return cleaned
+
+
+def _resolve_default_local_route(workspace: str | Path | None = None) -> tuple[str, str | None]:
+    try:
+        config = load_muse_model_config(workspace or Path.cwd())
+    except (OSError, ValueError):
+        return "http://127.0.0.1:1234/v1", None
+    if config.get("provider") in {"llama_cpp", "lmstudio"} and config.get("base_url"):
+        return config["base_url"], (config.get("model") or None)
+    return "http://127.0.0.1:1234/v1", None
 
 
 SYSTEM_PROMPT = """你是 Muse Commander 的本地规划模型。
@@ -44,14 +67,17 @@ class LocalModelCommanderPlanner:
     def __init__(
         self,
         *,
-        base_url: str = "http://127.0.0.1:1234/v1",
+        base_url: str | None = None,
         model: str | None = None,
+        workspace: str | Path | None = None,
         memory_database: str | Path | None = None,
         project: str | None = None,
         timeout: float | None = None,
         client: Any | None = None,
     ) -> None:
-        self.base_url = _require_loopback(base_url)
+        default_url, default_model = _resolve_default_local_route(workspace) if base_url is None else (base_url, None)
+        self.base_url = _require_loopback(base_url if base_url is not None else default_url)
+        resolved_model = model if model is not None else default_model
         if timeout is None:
             try:
                 timeout = float(os.environ.get("MUSE_LMSTUDIO_TIMEOUT_SECONDS", "90"))
@@ -61,7 +87,9 @@ class LocalModelCommanderPlanner:
             raise ValueError("timeout must be between 1 and 180 seconds")
         self.memory_database = Path(memory_database) if memory_database is not None else None
         self.project = project
-        self.client = client or LMStudioClient(self.base_url, model=model, timeout=float(timeout))
+        self.client = client or LMStudioClient(
+            self.base_url, model=resolved_model, timeout=float(timeout), bypass_proxies=True,
+        )
 
     def __call__(self, goal: str) -> dict[str, Any]:
         if not isinstance(goal, str) or not goal.strip() or len(goal) > 8000:
@@ -90,7 +118,7 @@ class LocalModelCommanderPlanner:
         )
         if not isinstance(content, str) or len(content) > 32_000:
             raise ValueError("local planner response is invalid or exceeds 32 KiB")
-        parsed = json.loads(content)
+        parsed = json.loads(_strip_think_and_fence(content))
         if not isinstance(parsed, dict) or not isinstance(parsed.get("steps"), list):
             raise ValueError("local planner must return a JSON object containing steps")
         return parsed

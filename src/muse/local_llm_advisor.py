@@ -141,15 +141,22 @@ def synthesize_commercial_blueprint(
     query: str,
     signals: dict[str, Any],
     *,
-    base_url: str = "http://127.0.0.1:1234",
+    base_url: str | None = None,
     model: str = "",
-    timeout: float = 35.0,
-    max_tokens: int = 450,
+    workspace: str | None = None,
+    timeout: float = 60.0,
+    max_tokens: int = 900,
 ) -> dict[str, Any]:
-    """Use local LM Studio to synthesize an ESTIMATED commercial blueprint from VERIFIED signals."""
+    """Use Muse's configured local OpenAI-compatible server to synthesize an ESTIMATED commercial blueprint."""
     q = str(query or "").strip()
     if not q:
         raise ValueError("query must be non-empty")
+
+    if base_url is None:
+        from muse.ruflo_adapter import resolve_default_local_model_route
+        base_url, default_model = resolve_default_local_model_route(workspace, strip_v1=True)
+        if not model and default_model:
+            model = default_model
 
     lm_probe = probe_local_lm_studio(base_url=base_url, timeout=min(3.0, timeout))
     if not lm_probe.get("online"):
@@ -196,7 +203,9 @@ def synthesize_commercial_blueprint(
                     {"role": "user", "content": user_prompt},
                 ],
                 "temperature": 0.2,
-                "max_tokens": max(128, min(int(max_tokens), 1024)),
+                "max_tokens": max(128, min(int(max_tokens), 1536)),
+                "response_format": {"type": "json_object"},
+                "chat_template_kwargs": {"enable_thinking": False},
             },
             timeout=timeout,
         )
@@ -245,17 +254,18 @@ def run_live_research_with_local_synthesis(
     data_origin: str = "real",
     limit: int = 5,
     model: str = "",
-    base_url: str = "http://127.0.0.1:1234",
+    base_url: str | None = None,
     timeout: float = 35.0,
     actor: str = "agent:research",
 ) -> dict[str, Any]:
-    """Fetch VERIFIED public GitHub signals, synthesize ESTIMATED blueprint via local LM Studio, and persist."""
+    """Fetch VERIFIED public GitHub signals, synthesize ESTIMATED blueprint via local LLM, and persist."""
     signals = search_github_market_signals(query, limit=limit)
     synthesis = synthesize_commercial_blueprint(
         query,
         signals,
         base_url=base_url,
         model=model,
+        workspace=workspace_root,
         timeout=timeout,
     )
 

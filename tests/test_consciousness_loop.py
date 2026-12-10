@@ -264,6 +264,80 @@ class MindLoopTests(unittest.TestCase):
             self.assertEqual(status_after["wiki_research_gaps"]["active_claims"], 1)
             self.assertEqual(status_after["wiki_research_gaps"]["unread_sources"], 1)
 
+    def test_build_model_auto_resolves_workspace_llama_cpp_and_extract_json_strips_think(self) -> None:
+        from muse.consciousness_loop import _build_model
+        from muse.structured_output import extract_json
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / "config" / "muse.toml").write_text(
+                '[models]\nprovider = "llama_cpp"\nbase_url = "http://127.0.0.1:8080/v1"\nmodel = "Qwen4-35B-A3B"\n',
+                encoding="utf-8",
+            )
+            client = _build_model(None, None, workspace=root)
+            self.assertIsNotNone(client)
+            self.assertEqual(client.base_url, "http://127.0.0.1:8080/v1")
+            self.assertEqual(client.model, "Qwen4-35B-A3B")
+            self.assertIsNone(_build_model(None, None, workspace=root, disabled=True))
+
+        parsed = extract_json('<think>maybe {"wrong": 1}</think>{"ok": true}', expect=dict)
+        self.assertEqual(parsed, {"ok": True})
+
+    def test_reasoning_content_summary_persists_to_journal_and_mind_status(self) -> None:
+        from muse.model_client import ModelChatResult
+
+        class _ReasoningModel:
+            model = "Qwen4-35B-A3B"
+
+            def chat(self, messages):
+                return self.chat_with_usage(messages).content
+
+            def chat_with_usage(self, messages, **_kwargs):
+                return ModelChatResult(
+                    content=json.dumps({
+                        "summary": "简短问候，无需规划",
+                        "intent": "chat",
+                        "needs_plan": False,
+                        "risk_notes": [],
+                        "memory_candidates": [],
+                    }, ensure_ascii=False),
+                    model="Qwen4-35B-A3B",
+                    usage={"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
+                    reasoning_content=(
+                        "分析用户意图，注意脱敏 Bearer secretToken123456 "
+                        "和路径 C:\\Users\\Alice\\secret.txt 以及邮箱 alice@example.com "
+                        + "继续推演细节 " * 30
+                    ),
+                )
+
+        with tempfile.TemporaryDirectory() as directory:
+            loop = MindLoop(directory, model=_ReasoningModel(), auto_approve="low")
+            out = loop.perceive("你好，汇报一下当前状态")
+            self.assertEqual(out["status"], "completed")
+            self.assertIsInstance(out["duration_ms"], int)
+            self.assertTrue(out["reasoning_summary"])
+            self.assertNotIn("secretToken123456", out["reasoning_summary"])
+            self.assertNotIn("Alice", out["reasoning_summary"])
+            self.assertNotIn("alice@example.com", out["reasoning_summary"])
+            self.assertIn("[REDACTED]", out["reasoning_summary"])
+            self.assertIn("[EMAIL]", out["reasoning_summary"])
+            self.assertLessEqual(len(out["reasoning_summary"]), 360)
+
+            recent = loop.journal.recent(5)
+            self.assertEqual(len(recent), 1)
+            self.assertEqual(recent[0]["reasoning_summary"], out["reasoning_summary"])
+            self.assertEqual(recent[0]["reasoning_traces"][0]["purpose"], "reflect")
+            self.assertEqual(recent[0]["reasoning_traces"][0]["model"], "Qwen4-35B-A3B")
+
+            status = read_mind_status(directory)
+            cycle = status["recent_cycles"][0]
+            self.assertEqual(cycle["intent"], "chat")
+            self.assertIsInstance(cycle["duration_ms"], int)
+            self.assertEqual(cycle["reasoning_summary"], out["reasoning_summary"])
+            self.assertEqual(len(cycle["reasoning_traces"]), 1)
+            self.assertEqual(cycle["reasoning_traces"][0]["status"], "ok")
+
 
 if __name__ == "__main__":
     unittest.main()

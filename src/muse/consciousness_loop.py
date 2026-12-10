@@ -149,6 +149,64 @@ def sanitize_input(text: Any) -> str:
     return cleaned[:MAX_INPUT_CHARS]
 
 
+_REASONING_REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{8,}"), r"\1[REDACTED]"),
+    (re.compile(r"\b(?:sk|pk|ghp|gho|ghu|ghs|glpat)-[A-Za-z0-9_-]{8,}\b"), "[REDACTED]"),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{16,}\b"), "[REDACTED]"),
+    (re.compile(r"(?i)\b(api[_-]?key|token|secret|password|passwd)\s*[:=]\s*[^\s,;\"']{4,}"), r"\1=[REDACTED]"),
+    (re.compile(r"(?i)([A-Za-z]:\\Users\\|/Users/|/home/)[^\\/\s\"']+"), r"\1[REDACTED]"),
+    (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[EMAIL]"),
+)
+MAX_REASONING_SUMMARY_CHARS = 240
+MAX_CYCLE_REASONING_SUMMARY_CHARS = 360
+
+
+def summarize_reasoning(text: Any, *, max_chars: int = MAX_REASONING_SUMMARY_CHARS) -> str | None:
+    """Collapse, redact secrets/PII paths, and bound model reasoning text for safe persistence."""
+    if not isinstance(text, str):
+        return None
+    cleaned = _CONTROL.sub(" ", text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned:
+        return None
+    for pattern, replacement in _REASONING_REDACTIONS:
+        cleaned = pattern.sub(replacement, cleaned)
+    bound = max(16, int(max_chars))
+    if len(cleaned) > bound:
+        cleaned = cleaned[: bound - 1].rstrip() + "…"
+    return cleaned
+
+
+def _safe_reasoning_traces(raw: Any, *, max_items: int = 6) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    traces: list[dict[str, Any]] = []
+    for item in raw[:max_items]:
+        if not isinstance(item, dict):
+            continue
+        latency = item.get("latency_ms")
+        safe_latency = int(latency) if isinstance(latency, (int, float)) and not isinstance(latency, bool) and latency >= 0 else None
+        traces.append({
+            "purpose": str(item.get("purpose") or "")[:40],
+            "model": str(item.get("model") or "")[:120] or None,
+            "latency_ms": safe_latency,
+            "status": str(item.get("status") or "")[:60],
+            "reasoning_summary": summarize_reasoning(item.get("reasoning_summary"), max_chars=MAX_REASONING_SUMMARY_CHARS),
+        })
+    return traces
+
+
+def _aggregate_reasoning_summary(traces: list[dict[str, Any]]) -> str | None:
+    parts = [
+        f"[{t['purpose']}] {t['reasoning_summary']}"
+        for t in traces
+        if t.get("reasoning_summary")
+    ]
+    if not parts:
+        return None
+    return summarize_reasoning(" | ".join(parts), max_chars=MAX_CYCLE_REASONING_SUMMARY_CHARS)
+
+
 def _marker_hit(marker: str, lowered: str) -> bool:
     """CJK markers match as substrings; Latin markers only as whole words ("format" != "information")."""
     if marker.isascii():
@@ -312,6 +370,16 @@ class MindJournal:
                 summary = {}
             item["intent"] = summary.get("reflection", {}).get("intent")
             item["actions"] = summary.get("actions", {})
+            duration_ms = summary.get("duration_ms")
+            item["duration_ms"] = (
+                int(duration_ms)
+                if isinstance(duration_ms, (int, float)) and not isinstance(duration_ms, bool) and duration_ms >= 0
+                else None
+            )
+            item["reasoning_summary"] = summarize_reasoning(
+                summary.get("reasoning_summary"), max_chars=MAX_CYCLE_REASONING_SUMMARY_CHARS
+            )
+            item["reasoning_traces"] = _safe_reasoning_traces(summary.get("reasoning_traces"))
             result.append(item)
         return result
 
@@ -428,25 +496,84 @@ class MindLoop:
         self.handler = MindStepHandler(self.mind_dir / "packets", think=self._work_note if model else None)
         self._cycle_lock = threading.Lock()
         self.last_model_error: str | None = None
+        self._cycle_traces: list[dict[str, Any]] = []
         self.recovered_cycles = self.journal.recover_interrupted()
         self.state.save()
 
     # ------------------------------------------------------------------ model access
-    def _model_json(self, messages: list[dict[str, str]], schema: dict[str, Any], purpose: str) -> Any | None:
+    def _model_json(
+        self,
+        messages: list[dict[str, str]],
+        schema: dict[str, Any],
+        purpose: str,
+        *,
+        enable_thinking: bool | None = None,
+        max_tokens: int | None = None,
+    ) -> Any | None:
         if self.model is None:
             return None
         tokens = estimate_tokens("".join(m.get("content", "") for m in messages)) + 512
         if not self.state.try_consume(tokens=tokens):
             self.last_model_error = f"{purpose}:budget_exhausted"
             return None
+        call = self.model.chat
+        captured: dict[str, Any] = {"model": getattr(self.model, "model", None), "reasoning": None}
+        chat_with_usage = getattr(self.model, "chat_with_usage", None)
+        if callable(chat_with_usage):
+            from muse.model_client import LMStudioClient
+            is_lm_client = isinstance(self.model, LMStudioClient)
+            template_kwargs = {"enable_thinking": enable_thinking} if enable_thinking is not None else None
+
+            def _call_with_usage(msgs: list[dict[str, str]]) -> str:
+                if is_lm_client and (enable_thinking is not None or max_tokens is not None):
+                    res = chat_with_usage(
+                        msgs,
+                        temperature=0.2,
+                        max_tokens=max_tokens,
+                        chat_template_kwargs=template_kwargs,
+                    )
+                else:
+                    res = chat_with_usage(msgs)
+                if getattr(res, "model", None):
+                    captured["model"] = str(res.model)
+                raw_reason = getattr(res, "reasoning_content", None)
+                if isinstance(raw_reason, str) and raw_reason.strip():
+                    captured["reasoning"] = raw_reason
+                return str(getattr(res, "content", res))
+
+            call = _call_with_usage
+        elif enable_thinking is not None or max_tokens is not None:
+            from muse.model_client import LMStudioClient
+            if isinstance(self.model, LMStudioClient):
+                template_kwargs = {"enable_thinking": enable_thinking} if enable_thinking is not None else None
+                call = lambda msgs: self.model.chat(
+                    msgs,
+                    temperature=0.2,
+                    max_tokens=max_tokens,
+                    chat_template_kwargs=template_kwargs,
+                )
+        t0 = time.monotonic()
+        trace_status = "ok"
         try:
-            return self.breaker.call(request_structured, self.model.chat, messages, schema, max_repairs=2)
+            return self.breaker.call(request_structured, call, messages, schema, max_repairs=2)
         except CircuitOpenError:
             self.last_model_error = f"{purpose}:circuit_open"
+            trace_status = "circuit_open"
         except StructuredOutputError as exc:
             self.last_model_error = f"{purpose}:invalid_output:{str(exc)[:120]}"
+            trace_status = "invalid_output"
         except Exception as exc:
             self.last_model_error = f"{purpose}:{type(exc).__name__}"
+            trace_status = type(exc).__name__
+        finally:
+            if len(self._cycle_traces) < 12:
+                self._cycle_traces.append({
+                    "purpose": purpose,
+                    "model": captured["model"],
+                    "latency_ms": int((time.monotonic() - t0) * 1000),
+                    "status": trace_status,
+                    "reasoning_summary": summarize_reasoning(captured["reasoning"]),
+                })
         LOG.warning("mind model call degraded: %s", self.last_model_error)
         return None
 
@@ -462,7 +589,7 @@ class MindLoop:
                 f"Current mood: {snapshot['mood']}, risk appetite: {snapshot['risk_appetite']}. "
                 "Return JSON only matching: " + json.dumps(REFLECTION_SCHEMA, ensure_ascii=False))},
             {"role": "user", "content": f"Relevant memories:\n{context}\n\nInput:\n{text}"},
-        ], REFLECTION_SCHEMA, "reflect")
+        ], REFLECTION_SCHEMA, "reflect", enable_thinking=False, max_tokens=768)
         if isinstance(result, dict):
             return {**heuristic_reflection(text), **result, "source": "model"}
         return heuristic_reflection(text)
@@ -476,7 +603,7 @@ class MindLoop:
                 "spend money, publish, send messages or install software without saying human approval is required. "
                 "Return JSON only matching: " + json.dumps(PLAN_SCHEMA, ensure_ascii=False))},
             {"role": "user", "content": prompt},
-        ], PLAN_SCHEMA, "plan")
+        ], PLAN_SCHEMA, "plan", enable_thinking=False, max_tokens=1536)
 
     def _work_note(self, payload: dict[str, Any]) -> dict[str, Any] | None:
         return self._model_json([
@@ -484,7 +611,7 @@ class MindLoop:
                 "You produce a concise work note for one approved step. You cannot run tools or commands. "
                 "Return JSON only matching: " + json.dumps(WORK_NOTE_SCHEMA, ensure_ascii=False))},
             {"role": "user", "content": f"Role: {payload['role']}\nGoal: {payload.get('goal', '')}\nStep: {payload['objective']}"},
-        ], WORK_NOTE_SCHEMA, "work_note")
+        ], WORK_NOTE_SCHEMA, "work_note", enable_thinking=False, max_tokens=768)
 
     # ------------------------------------------------------------------ stores
     def _memory(self):
@@ -519,8 +646,10 @@ class MindLoop:
 
     def _cycle(self, text: str, source: str, goal_id: str | None = None) -> dict[str, Any]:
         cycle_id = uuid.uuid4().hex
+        cycle_t0 = time.monotonic()
         summary: dict[str, Any] = {"cycle_id": cycle_id, "source": source, "input_chars": len(text)}
         self.last_model_error = None
+        self._cycle_traces = []
         self.state.tick()
         self.state.apply_event("user_message" if source != "introspection" else "introspection", detail=text[:80])
         if self.journal.cycles_since(3600) >= self.max_cycles_per_hour:
@@ -560,12 +689,21 @@ class MindLoop:
                 status = "completed"
             summary["inner_state"] = {k: v for k, v in self.state.snapshot().items() if k in {"mood", "affect", "strategy"}}
             summary["model_error"] = self.last_model_error
+            summary["duration_ms"] = int((time.monotonic() - cycle_t0) * 1000)
+            summary["reasoning_traces"] = _safe_reasoning_traces(self._cycle_traces, max_items=12)
+            summary["reasoning_summary"] = _aggregate_reasoning_summary(summary["reasoning_traces"])
             return {"cycle_id": cycle_id, "status": status, **summary}
         except Exception as exc:
             summary["error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
             self.state.apply_event("task_failed", detail="cycle exception")
             raise
         finally:
+            if "duration_ms" not in summary:
+                summary["duration_ms"] = int((time.monotonic() - cycle_t0) * 1000)
+            if "reasoning_traces" not in summary:
+                summary["reasoning_traces"] = _safe_reasoning_traces(self._cycle_traces, max_items=12)
+            if "reasoning_summary" not in summary:
+                summary["reasoning_summary"] = _aggregate_reasoning_summary(summary["reasoning_traces"])
             self.journal.finish(cycle_id, status=status, summary=summary)
             self.state.save()
 
@@ -982,9 +1120,34 @@ def read_mind_status(workspace_root: str | Path) -> dict[str, Any]:
             # as_uri() percent-encodes spaces/CJK in Windows paths such as "D:\\My Projects\\Muse".
             with closing(sqlite3.connect(journal.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
                 db.row_factory = sqlite3.Row
-                rows = db.execute("SELECT cycle_id, started_at, finished_at, source, status FROM mind_cycles "
+                rows = db.execute("SELECT cycle_id, started_at, finished_at, source, status, summary_json FROM mind_cycles "
                                   "ORDER BY started_at DESC LIMIT 10").fetchall()
-                result["recent_cycles"] = [dict(row) for row in rows]
+                cycles: list[dict[str, Any]] = []
+                for row in rows:
+                    item = dict(row)
+                    raw_summary = item.pop("summary_json", "{}")
+                    try:
+                        parsed_summary = json.loads(raw_summary or "{}")
+                    except ValueError:
+                        parsed_summary = {}
+                    if not isinstance(parsed_summary, dict):
+                        parsed_summary = {}
+                    reflection = parsed_summary.get("reflection")
+                    item["intent"] = reflection.get("intent") if isinstance(reflection, dict) else None
+                    duration_ms = parsed_summary.get("duration_ms")
+                    item["duration_ms"] = (
+                        int(duration_ms)
+                        if isinstance(duration_ms, (int, float)) and not isinstance(duration_ms, bool) and duration_ms >= 0
+                        else None
+                    )
+                    traces = _safe_reasoning_traces(parsed_summary.get("reasoning_traces"), max_items=6)
+                    item["reasoning_traces"] = traces
+                    item["reasoning_summary"] = (
+                        summarize_reasoning(parsed_summary.get("reasoning_summary"), max_chars=MAX_CYCLE_REASONING_SUMMARY_CHARS)
+                        or _aggregate_reasoning_summary(traces)
+                    )
+                    cycles.append(item)
+                result["recent_cycles"] = cycles
         except sqlite3.Error as exc:
             result["journal_error"] = type(exc).__name__
     tasks = root / "data" / "tasks" / "muse.sqlite3"
@@ -1030,20 +1193,37 @@ def read_mind_status(workspace_root: str | Path) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- CLI
-def _build_model(url: str | None, model: str | None):
-    if not url:
+def _build_model(url: str | None, model: str | None, *, workspace: str | Path | None = None, disabled: bool = False):
+    if disabled:
         return None
-    if not is_loopback_url(url):
+    resolved_url = url
+    resolved_model = model
+    if not resolved_url and workspace is not None:
+        try:
+            from muse.ruflo_adapter import load_muse_model_config
+            config = load_muse_model_config(workspace)
+        except (OSError, ValueError):
+            config = {}
+        if config.get("provider") in {"llama_cpp", "lmstudio"} and config.get("base_url"):
+            candidate = config["base_url"]
+            if is_loopback_url(candidate):
+                resolved_url = candidate
+                if not resolved_model and config.get("model"):
+                    resolved_model = config["model"]
+    if not resolved_url:
+        return None
+    if not is_loopback_url(resolved_url):
         raise SystemExit("--llm-url must be a credential-free localhost/loopback URL; private context stays local")
     from muse.model_client import LMStudioClient
-    return LMStudioClient(url, model=model, timeout=90.0, max_retries=2)
+    return LMStudioClient(resolved_url, model=resolved_model, timeout=90.0, max_retries=2, bypass_proxies=True)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Muse mind loop: perceive, reflect, plan, gate, act, learn")
     parser.add_argument("--workspace", default=str(Path.cwd()))
-    parser.add_argument("--llm-url", default=os.environ.get("MUSE_MIND_LLM_URL"), help="loopback OpenAI-compatible URL (optional)")
+    parser.add_argument("--llm-url", default=os.environ.get("MUSE_MIND_LLM_URL"), help="loopback OpenAI-compatible URL (defaults to config/muse.toml local route)")
     parser.add_argument("--model", default=os.environ.get("MUSE_MIND_MODEL"))
+    parser.add_argument("--no-llm", action="store_true", help="disable local model and run deterministic heuristic mode only")
     parser.add_argument("--auto-approve", choices=("low", "none"), default="low")
     commands = parser.add_subparsers(dest="command", required=True)
     perceive = commands.add_parser("perceive", help="run one full cycle on an input")
@@ -1066,7 +1246,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    loop = MindLoop(args.workspace, model=_build_model(args.llm_url, args.model), auto_approve=args.auto_approve)
+    loop = MindLoop(
+        args.workspace,
+        model=_build_model(args.llm_url, args.model, workspace=args.workspace, disabled=args.no_llm),
+        auto_approve=args.auto_approve,
+    )
     if args.command == "perceive":
         output: Any = loop.perceive(args.text)
     elif args.command == "tick":

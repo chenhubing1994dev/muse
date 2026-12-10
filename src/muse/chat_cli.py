@@ -16,6 +16,17 @@ from muse.memory import MemoryStore
 from muse.memory_extraction import LocalMemoryCandidateExtractor
 from muse.model_client import LMStudioClient, ModelError
 from muse.model_call_context import current_model_call_context, model_call_scope
+from muse.ruflo_adapter import load_muse_model_config
+
+
+def _resolve_default_chat_route(workspace: str | Path | None = None) -> tuple[str, str | None]:
+    try:
+        config = load_muse_model_config(workspace or Path.cwd())
+    except (OSError, ValueError):
+        return "http://127.0.0.1:1234/v1", None
+    if config.get("provider") in {"llama_cpp", "lmstudio"} and config.get("base_url"):
+        return config["base_url"], (config.get("model") or None)
+    return "http://127.0.0.1:1234/v1", None
 
 
 def is_loopback_endpoint(base_url: str) -> bool:
@@ -84,12 +95,15 @@ def main() -> int:
         "--propose-memories", action="store_true",
         help="opt in to local-model memory extraction; candidates remain pending until explicitly approved",
     )
-    parser.add_argument("--base-url", default="http://127.0.0.1:1234/v1")
-    parser.add_argument("--model", default=None, help="optional exact model id exposed by LM Studio")
+    parser.add_argument("--base-url", default=None, help="loopback OpenAI-compatible URL (defaults to config/muse.toml local route)")
+    parser.add_argument("--model", default=None, help="optional exact model id exposed by the local server")
     args = parser.parse_args()
+    default_url, default_model = _resolve_default_chat_route()
+    base_url = args.base_url or default_url
+    model_id = args.model if args.model is not None else default_model
     if args.no_memory and args.propose_memories:
         parser.error("--propose-memories cannot be combined with --no-memory")
-    if args.propose_memories and not is_loopback_endpoint(args.base_url):
+    if args.propose_memories and not is_loopback_endpoint(base_url):
         parser.error("--propose-memories requires a localhost/loopback model endpoint; private messages must stay local")
 
     try:
@@ -97,7 +111,7 @@ def main() -> int:
             args.db,
             args.thread,
             args.message,
-            LMStudioClient(args.base_url, model=args.model, max_retries=2),
+            LMStudioClient(base_url, model=model_id, max_retries=2, bypass_proxies=is_loopback_endpoint(base_url)),
             memory_database=None if args.no_memory else args.memory_db,
             propose_memories=args.propose_memories,
         )
