@@ -432,3 +432,69 @@ def test_research_knowledge_claim_evidence_and_candidates_batched_guard(tmp_path
         assert cands[0]["status"] == "accepted"
     finally:
         store.close()
+
+
+def test_autonomy_refresh_and_memory_causal_timeline_batched_guard(tmp_path: Path) -> None:
+    """Guard R24: AutonomyPlanStore.refresh_execution_status & MemoryLifecycle.causal_timeline must batch SQL queries."""
+    import sqlite3
+    from muse.autonomy import AutonomyPlanStore
+    from muse.memory import MemoryStore
+    from muse.memory_lifecycle import MemoryLifecycle
+
+    tq_path = tmp_path / "tasks.sqlite3"
+    ap_path = tmp_path / "autonomy.sqlite3"
+    tconn = sqlite3.connect(tq_path)
+    with tconn:
+        tconn.execute("CREATE TABLE tasks (id TEXT PRIMARY KEY, status TEXT NOT NULL)")
+        for i in range(150):
+            tconn.execute("INSERT INTO tasks(id, status) VALUES(?, 'succeeded')", (f"task_{i:03d}",))
+    tconn.close()
+
+    with AutonomyPlanStore(ap_path) as ap:
+        now = "2026-12-10T10:00:00Z"
+        with ap.connection:
+            for i in range(150):
+                ap.connection.execute(
+                    "INSERT INTO autonomy_plans(id, fingerprint, title, plan_json, status, created_at, task_id, execution_status) "
+                    "VALUES(?, ?, ?, '{}', 'approved', ?, ?, 'pending')",
+                    (f"plan_{i:03d}", f"fp_{i:03d}", f"Plan {i}", now, f"task_{i:03d}"),
+                )
+        t0 = time.perf_counter()
+        receipts = ap.refresh_execution_status(tq_path, limit=200)
+        write_ms = (time.perf_counter() - t0) * 1000.0
+        assert len(receipts) == 150
+        assert all(r["execution_status"] == "succeeded" for r in receipts)
+        assert write_ms < 100.0, f"refresh_execution_status write regression: {write_ms:.2f} ms"
+
+        # Steady-state must issue 0 UPDATE statements
+        ap_sqls: list[str] = []
+        ap.connection.set_trace_callback(ap_sqls.append)
+        receipts2 = ap.refresh_execution_status(tq_path, limit=200)
+        ap.connection.set_trace_callback(None)
+        assert receipts2 == receipts
+        assert not any("UPDATE" in s.upper() for s in ap_sqls), f"Unexpected steady-state UPDATEs: {ap_sqls}"
+
+    mem_path = tmp_path / "memory.sqlite3"
+    mstore = MemoryStore(mem_path)
+    try:
+        engine = MemoryLifecycle(mstore)
+        mids = [
+            mstore.add(f"Memory {i}", source="guard", project=f"p{i % 4}")["id"]
+            for i in range(80)
+        ]
+        for i in range(1, 80):
+            engine.link(mids[(i - 1) // 3], mids[i], relation="caused", note="e", created_by="guard")
+
+        q_count = [0]
+        engine.db.set_trace_callback(lambda _s: q_count.__setitem__(0, q_count[0] + 1))
+        t0 = time.perf_counter()
+        tl = engine.causal_timeline(mids[0], depth=4)
+        tl_ms = (time.perf_counter() - t0) * 1000.0
+        engine.db.set_trace_callback(None)
+
+        assert len(tl["events"]) == 80
+        assert len(tl["edges"]) == 79
+        assert q_count[0] <= 12, f"causal_timeline N+1 regression: {q_count[0]} SQL queries"
+        assert tl_ms < 50.0, f"causal_timeline latency regression: {tl_ms:.2f} ms"
+    finally:
+        mstore.close()

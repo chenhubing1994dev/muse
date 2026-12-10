@@ -226,23 +226,60 @@ class MemoryLifecycle:
                                                      str(created_by)[:120], _iso(self.clock())))
 
     def causal_timeline(self, memory_id: int, *, depth: int = 4) -> dict[str, Any]:
-        nodes, edges, frontier = {}, [], [(int(memory_id), 0)]
-        while frontier:
-            node, level = frontier.pop()
-            if node in nodes or level > depth:
-                continue
-            memory = self.store.get(node)
-            if memory is None:
-                continue
-            nodes[node] = {"id": node, "project": memory["project"], "created_at": memory["created_at"],
-                           "preview": memory["content"][:100]}
-            for row in self.db.execute("SELECT * FROM memory_causal_links WHERE cause_id=? OR effect_id=?", (node, node)):
-                edge = (row["cause_id"], row["effect_id"], row["relation"])
-                if edge not in edges:
-                    edges.append(edge)
-                frontier.append((row["effect_id"] if row["cause_id"] == node else row["cause_id"], level + 1))
+        root_id = int(memory_id)
+        nodes: dict[int, dict[str, Any]] = {}
+        edges: list[tuple[int, int, str]] = []
+        seen_edges: set[tuple[int, int, str]] = set()
+        frontier: list[int] = [root_id]
+        visited: set[int] = set()
+
+        for level in range(max(0, depth) + 1):
+            batch = [n for n in dict.fromkeys(frontier) if n not in visited]
+            if not batch:
+                break
+            visited.update(batch)
+            found_ids: list[int] = []
+            for start in range(0, len(batch), 900):
+                chunk = batch[start:start + 900]
+                placeholders = ",".join("?" for _ in chunk)
+                for row in self.db.execute(
+                    f"SELECT id, project, created_at, content FROM memories WHERE id IN ({placeholders}) AND deleted_at IS NULL",
+                    chunk,
+                ):
+                    mid = int(row["id"])
+                    nodes[mid] = {
+                        "id": mid,
+                        "project": row["project"],
+                        "created_at": row["created_at"],
+                        "preview": row["content"][:100],
+                    }
+                    found_ids.append(mid)
+            if not found_ids:
+                break
+            next_frontier: list[int] = []
+            found_set = set(found_ids)
+            for start in range(0, len(found_ids), 450):
+                chunk = found_ids[start:start + 450]
+                placeholders = ",".join("?" for _ in chunk)
+                for row in self.db.execute(
+                    "SELECT cause_id, effect_id, relation FROM memory_causal_links "
+                    f"WHERE cause_id IN ({placeholders}) OR effect_id IN ({placeholders})",
+                    chunk + chunk,
+                ):
+                    cause_id, effect_id, relation = row["cause_id"], row["effect_id"], row["relation"]
+                    edge = (cause_id, effect_id, relation)
+                    if edge not in seen_edges:
+                        seen_edges.add(edge)
+                        edges.append(edge)
+                    if level < depth:
+                        if cause_id in found_set and effect_id not in visited:
+                            next_frontier.append(effect_id)
+                        if effect_id in found_set and cause_id not in visited:
+                            next_frontier.append(cause_id)
+            frontier = next_frontier
+
         ordered = sorted(nodes.values(), key=lambda n: (n["created_at"], n["id"]))
-        return {"root": int(memory_id), "events": ordered, "projects": sorted({n["project"] for n in ordered}),
+        return {"root": root_id, "events": ordered, "projects": sorted({n["project"] for n in ordered}),
                 "edges": [{"cause": c, "effect": e, "relation": r} for c, e, r in edges
                           if c in nodes and e in nodes]}
 

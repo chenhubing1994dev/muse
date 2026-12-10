@@ -181,33 +181,41 @@ class AutonomyPlanStore:
         if not 1 <= limit <= 200:
             raise ValueError("limit must be between 1 and 200")
         rows = self.connection.execute(
-            "SELECT id, task_id FROM autonomy_plans WHERE status='approved' AND task_id IS NOT NULL "
+            "SELECT id, task_id, execution_status FROM autonomy_plans WHERE status='approved' AND task_id IS NOT NULL "
             "ORDER BY created_at DESC LIMIT ?", (limit,)
         ).fetchall()
-        receipts: list[dict[str, Any]] = []
+        if not rows:
+            return []
         database_path = Path(task_database)
-        task_connection = None
+        status_by_task_id: dict[str, str] = {}
         if database_path.is_file():
+            task_ids = list(dict.fromkeys(str(row["task_id"]) for row in rows))
             task_connection = sqlite3.connect(f"{database_path.resolve().as_uri()}?mode=ro", uri=True, timeout=5)
             task_connection.row_factory = sqlite3.Row
-        try:
-            for row in rows:
-                task_row = (task_connection.execute(
-                    "SELECT status FROM tasks WHERE id=?", (row["task_id"],)
-                ).fetchone() if task_connection is not None else None)
-                task_status = task_row["status"] if task_row else "missing"
-                if task_status not in {"queued", "running", "succeeded", "failed", "waiting_approval", "cancelled", "missing"}:
-                    task_status = "unknown"
-                self.connection.execute(
-                    "UPDATE autonomy_plans SET execution_status=? WHERE id=?",
-                    (task_status, row["id"]),
-                )
-                receipts.append({"plan_id": row["id"], "task_id": row["task_id"],
-                                 "execution_status": task_status})
-        finally:
-            if task_connection is not None:
+            try:
+                placeholders = ",".join("?" for _ in task_ids)
+                for task_row in task_connection.execute(
+                    f"SELECT id, status FROM tasks WHERE id IN ({placeholders})", task_ids
+                ):
+                    status_by_task_id[str(task_row["id"])] = str(task_row["status"])
+            finally:
                 task_connection.close()
-        self.connection.commit()
+        valid_statuses = {"queued", "running", "succeeded", "failed", "waiting_approval", "cancelled", "missing"}
+        receipts: list[dict[str, Any]] = []
+        updates: list[tuple[str, Any]] = []
+        for row in rows:
+            task_status = status_by_task_id.get(str(row["task_id"]), "missing")
+            if task_status not in valid_statuses:
+                task_status = "unknown"
+            if row["execution_status"] != task_status:
+                updates.append((task_status, row["id"]))
+            receipts.append({"plan_id": row["id"], "task_id": row["task_id"],
+                             "execution_status": task_status})
+        if updates:
+            self.connection.executemany(
+                "UPDATE autonomy_plans SET execution_status=? WHERE id=?", updates
+            )
+            self.connection.commit()
         return receipts
     def reject(self, plan_id: str, *, rejected_by: str, reason: str = "") -> dict[str, Any]:
         if not isinstance(rejected_by, str) or not rejected_by.strip() or len(rejected_by) > 120:

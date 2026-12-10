@@ -167,3 +167,13 @@
   - Head-to-head benchmark (200 candidates × 2 reviews): **`201 → 2` SQL queries (100.5x fewer)**, median **`2.21 ms → 1.43 ms` (1.55x speedup)** with 100% exact parity.
 - **Permanent Guard**: Added `test_research_knowledge_claim_evidence_and_candidates_batched_guard` to `tests/test_genesis_perf_regression_guard.py` (enforcing `<= 6` and `<= 2` SQL statements via `set_trace_callback`, latency budgets, and exact nested citation/freshness/relationship parity).
 - **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across 16 `*research*`, guard & CLI suites **213 passed, 5 subtests passed, 0 failed** (51.18s); Rust `diag_rust_stage.py` `overall: PASS`.
+### Round 24 (2026-12-10) — `AutonomyPlanStore.refresh_execution_status()` 3.02x–6.27x Batch Sync + `MemoryLifecycle.causal_timeline()` 4.11x Level-BFS (`170→10` SQL)
+- **`AutonomyPlanStore.refresh_execution_status()` (`src/muse/autonomy.py`)**:
+  - Replaced up to 200 per-plan `SELECT status FROM tasks WHERE id=?` queries + 200 unconditional per-row `UPDATE autonomy_plans` writes with a single batched `SELECT id, status FROM tasks WHERE id IN (...)` query + dirty-only `executemany` write (0 `UPDATE` / `commit` when execution statuses are unchanged).
+  - Head-to-head benchmark (200 approved plans): write path **`6.01 ms → 1.99 ms` (3.02x speedup)**; steady-state path **`4.12 ms → 0.66 ms` (6.27x speedup)** with 100% exact parity.
+- **`MemoryLifecycle.causal_timeline()` (`src/muse/memory_lifecycle.py`)**:
+  - Replaced per-node DFS `store.get(node)` + `SELECT * FROM memory_causal_links WHERE cause_id=? OR effect_id=?` (`2N` queries) and $O(E^2)$ list deduplication with level-by-level batched BFS (`<= 2 × (depth + 1)` queries with 900/450-param chunking and `set`-based $O(1)$ edge deduplication).
+  - Also fixed a subtle DFS depth-truncation bug on DAGs with cross-links where LIFO traversal could visit a node via a longer path at `level == depth` and drop legitimate shortest-path `<= depth` descendants (`85 → 100` complete reachable nodes on 100-node cross-linked DAG).
+  - Head-to-head benchmark (100-node causal DAG, `depth=4`): **`170 → 10` SQL queries (17.0x fewer)**, median **`1.28 ms → 0.31 ms` (4.11x speedup)**.
+- **Permanent Guard**: Added `test_autonomy_refresh_and_memory_causal_timeline_batched_guard` to `tests/test_genesis_perf_regression_guard.py` (enforcing 0 steady-state `UPDATE`s, `<= 12` SQL queries for `causal_timeline`, latency budgets, and exact completeness).
+- **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across 9 `*autonomy*`, `*memory*`, guard & CLI suites **79 passed, 0 failed** (16.80s); Rust `diag_rust_stage.py` `overall: PASS`.
