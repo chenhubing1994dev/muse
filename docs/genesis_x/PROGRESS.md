@@ -100,3 +100,7 @@
 - **模块化拆分**：将 `StatusHandler.do_GET` 中的 `/api/v1/commander/video-media` 与 `/api/v1/products/<id>/<ver>/<action>` 两大只读流式分发路由提取至 `src/muse/status_media_routes.py`（`handle_commander_video_media_get`、`handle_product_asset_get`），完整透传 `_verified_product_files` / `_find_product_subtitle_review` 兼容钩子；`src/muse/status_api.py` 从 **3,620 → 3,254 行（-366 行）** 并退居第 2 大模块；8 个核心大模块累计瘦身 **3,357 行**。
 - **全链路离线冒烟复核**：运行 `scripts/muse_smoke.py` 全量 20 阶段校验（S1 全模块编译、S2 全模块导入、S3–S8 核心流、L1–L4 记忆/门禁/API/故障注入/并发、S9 355 项回归），**20/20 stages (100%)、92/92 checks、355 tests 0 failures** 全通。
 - **验证状态**：`已真实运行验证`（`test_status_api` + `test_genesis_perf_regression_guard` + `test_muse_self_improve_cli` 全通；`scripts/muse_smoke.py` `RESULT: ALL PASSED`；Rust `diag_rust_stage.py` `overall: PASS`）；`独立审查未完成`。
+### Round 15 — `one_click_video.py` 双子模块拆分（-504 行）+ `README.md` R1–R15 实证汇总刷新
+- **双子模块拆分**：将 `build_default_scenes`、`classify_qa_failure`、`bundle_verified_product_for_workflow_c` 提取至 `src/muse/one_click_video_qa.py`，将 `main()` CLI 入口提取至 `src/muse/one_click_video_cli.py`（通过 `api_mod` 动态路由保持 100% monkeypatch 兼容）。`src/muse/one_click_video.py` 从 **3,309 → 2,805 行（-504 行）** 并降至 3,000 行以下；8 个核心大模块累计瘦身 **3,861 行**。
+- **文档刷新**：更新 `README.md` 同步 R1–R15 全程实证性能指标（含 `TaskQueue.list_tasks()` **2.14x**）、累计瘦身 **3,861 行**、全链路 `scripts/muse_smoke.py` 20/20 阶段全通与 `--mode report --markdown` 命令。
+- **验证状态**：`已真实运行验证`（`py_compile` PASS；8 份视频 CLI/QA/返工/商业 E2E/守护测试集共 **34 passed, 0 failed**；Rust `diag_rust_stage.py` `overall: PASS`）；`独立审查未完成`。

@@ -89,7 +89,7 @@ Muse 是一个由创造者发起的**本地优先长期智能体系统**。区�
 ### 验证基线与复现口径
 - **2026-12-10 Windows 全量回归（`scripts/run_all_checks.py`）**：`py_compile`（126 文件）、Rust `diag_rust_stage`（`fmt + clippy -D warnings + test`）、`ui-prototype` 隔离 `vite build`、`muse_e2e` 均 **PASS**；`pytest` 覆盖 **3,583 用例 + 337 subtests**，初扫 4 项守护失败清零后 5 份关联回归测试 **63/63 PASS**；本地思考引擎与推理可观测性回归 `unittest` **29/29 PASS** + 实机 E2E 通关。
 - **历史多环境核验**：Linux x86_64 隔离副本全量回归与 Debian 包验证（B385）、B390 专项测试及事实核验底稿见 [`docs/MUSE_PRODUCT_EVIDENCE_MAP_2026-11-17.md`](docs/MUSE_PRODUCT_EVIDENCE_MAP_2026-11-17.md) 与 [`docs/PROGRESS.md`](docs/PROGRESS.md)。
-- **2026-12-10 Genesis Evolution X 连续自进（R1–R10）**：在单 `main` 分支完成 10 轮受控性能与架构进化——CJK 断行 **1.99x**、ASS 卡拉 OK 字幕 **1.60x–1.79x**、自适应切镜 **1.64x**（纯 CPU 综合 **2.01x**）、音频能量窗 **12.69x**、Research Wiki 检索 **1.53x**、`MetaArchitectScanner` 冷启 **1.72x** / 增量缓存 **1,853x**；6 个核心大模块累计拆分瘦身 **1,780+ 行**，并建立永久性能回归守护 `tests/test_genesis_perf_regression_guard.py`（详见 [`docs/genesis_x/PROGRESS.md`](docs/genesis_x/PROGRESS.md)）。
+- **2026-12-10 Genesis Evolution X 连续自进（R1–R15）**：在单 `main` 分支完成 15 轮受控性能与架构进化——CJK 断行 **1.99x**、ASS 卡拉 OK 字幕 **1.60x–1.79x**、自适应切镜 **1.64x**（纯 CPU 综合 **2.01x**）、音频能量窗 **12.69x**、Research Wiki 检索 **1.53x**、`TaskQueue.list_tasks()` 索引与反序列化 **2.14x**、`MetaArchitectScanner` 冷启 **1.72x** / 增量缓存 **1,853x**；8 个核心大模块累计拆分瘦身 **3,861 行**，建立永久性能回归守护 `tests/test_genesis_perf_regression_guard.py` 与 `--mode report --markdown` 跨轮次趋势报告，全链路 `scripts/muse_smoke.py`（20/20 阶段、92/92 检查、355 回归）全通（详见 [`docs/genesis_x/PROGRESS.md`](docs/genesis_x/PROGRESS.md)）。
 - **统计纪律**：代码存在 ≠ 端到端验收；测试夹具/合成测试音 ≠ 真实作品；每项数据均按范围与日期标注，不跨基线混算。
 
 ---
@@ -116,7 +116,7 @@ py -3.11 -m muse.main --check
 py -3.11 scripts\muse_smoke.py            # 离线冒烟 + 重点回归
 py -3.11 scripts\run_all_checks.py        # 五步全量聚合检查（py_compile + Rust + pytest + Vite + E2E）
 py -3.11 scripts\muse_self_improve.py --mode guard --json   # Genesis Evolution X 性能与结构守护
-py -3.11 scripts\muse_self_improve.py --mode report --json  # 跨轮次进化证据与实时雷达汇总
+py -3.11 scripts\muse_self_improve.py --mode report --markdown  # 跨轮次进化证据与实时雷达 Markdown 趋势表
 
 # 2. 意识主循环 muse-mind（自动读取 config/muse.toml 本地模型，加 --no-llm 可纯规则运行）
 py -3.11 -m muse.consciousness_loop perceive "请帮我规划一个离线复盘工具"
