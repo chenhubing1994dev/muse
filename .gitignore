@@ -141,3 +141,5 @@ backups/
 /-
 /nul
 *.tmp.ps1
+# Local machine-specific Qwen4 launchers (template lives in scripts/start_qwen4_rocm_example.bat)
+/Qwen4_*.bat

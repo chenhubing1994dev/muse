@@ -9,3 +9,4 @@
 [submodule "tts-engines/CosyVoice"]
 	path = tts-engines/CosyVoice
 	url = https://github.com/FunAudioLLM/CosyVoice.git
+	ignore = dirty
