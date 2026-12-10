@@ -114,8 +114,34 @@ class CapabilityRegistry:
     def find_by_capability(self, capability: str, *, status: str | None = None) -> list[dict[str, Any]]:
         if not isinstance(capability, str) or not capability.strip():
             raise ValueError("capability must be non-empty text")
-        items = self.list_all(status=status)
-        return [item for item in items if capability in item["capabilities"]]
+        if status is not None and status not in STATUSES:
+            raise ValueError(f"unsupported capability status: {status!r}")
+        # Pre-filter in SQLite via instr() on JSON-encoded capability token (both UTF-8 & ASCII-escaped)
+        # to avoid json.loads() on non-matching rows, then verify exact list membership in Python.
+        needle_utf8 = json.dumps(capability, ensure_ascii=False)
+        needle_ascii = json.dumps(capability, ensure_ascii=True)
+        clauses: list[str] = []
+        parameters: list[str] = []
+        if status is not None:
+            clauses.append("status = ?")
+            parameters.append(status)
+        if needle_utf8 == needle_ascii:
+            clauses.append("instr(capabilities_json, ?) > 0")
+            parameters.append(needle_utf8)
+        else:
+            clauses.append("(instr(capabilities_json, ?) > 0 OR instr(capabilities_json, ?) > 0)")
+            parameters.extend([needle_utf8, needle_ascii])
+        where = " WHERE " + " AND ".join(clauses)
+        rows = self._connection.execute(
+            "SELECT * FROM capabilities" + where + " ORDER BY domain, capability_id",
+            parameters,
+        ).fetchall()
+        matched: list[dict[str, Any]] = []
+        for row in rows:
+            item = self._decode(row)
+            if item is not None and capability in item["capabilities"]:
+                matched.append(item)
+        return matched
 
     def list_all(self, *, domain: str | None = None, status: str | None = None) -> list[dict[str, Any]]:
         if status is not None and status not in STATUSES:

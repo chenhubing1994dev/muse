@@ -142,3 +142,11 @@
   - `pytest` (6 video_product + guard + CLI suites): **97 passed, 7 subtests passed** (46.95s).
   - Full 20-stage `scripts/muse_smoke.py`: **20/20 stages (100.0%), 92/92 checks, S9 355 tests 0 failures/errors (`RESULT: ALL PASSED`)**.
   - Rust `scripts/diag_rust_stage.py`: **`overall: PASS`**.
+
+### Round 21 (2026-12-10) — `ProgressEventStore` 3.13x Covering Indexes + `CapabilityRegistry.find_by_capability()` 8.59x SQLite Pre-Filter
+- **`ProgressEventStore` (`src/muse/progress.py`)**: Added 3 additive covering/composite indexes (`idx_progress_events_subj_created_id`, `idx_progress_events_created_cat_ev`, and legacy-migration-safe partial covering index `idx_progress_events_fail_created` placed after `error_code` column migration).
+  - Head-to-head benchmark (3,000 events × 100 mixed `list_events` + `aggregate_event_counts` + `aggregate_failure_codes`): **`28.06 ms → 8.96 ms` (3.13x speedup)** with 100% parity.
+- **`CapabilityRegistry.find_by_capability()` (`src/muse/capabilities.py`)**: Replaced full-table `list_all()` JSON decoding with SQLite `instr(capabilities_json, ?)` pre-filtering (supporting both UTF-8 and `\uXXXX` ASCII-escaped JSON tokens) followed by exact Python list membership verification.
+  - Head-to-head benchmark (400 capabilities × 150 ASCII + CJK queries with hits): **`311.44 ms → 36.25 ms` (8.59x speedup)** with 100% parity.
+- **Permanent Guard**: Added `test_progress_and_capability_registry_speed_and_parity_guard` to `tests/test_genesis_perf_regression_guard.py`.
+- **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across all `*progress*`, `*capabilit*`, guard & CLI suites **72 passed, 0 failed** (40.08s); Rust `diag_rust_stage.py` `overall: PASS`.

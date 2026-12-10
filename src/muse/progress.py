@@ -40,6 +40,12 @@ class ProgressEventStore:
             "CREATE INDEX IF NOT EXISTS idx_progress_created ON progress_events(created_at, id)"
         )
         self._connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_progress_events_subj_created_id ON progress_events(subject_id, created_at DESC, id DESC)"
+        )
+        self._connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_progress_events_created_cat_ev ON progress_events(created_at, category, event)"
+        )
+        self._connection.execute(
             """CREATE TABLE IF NOT EXISTS worker_runtime (
                 worker_id TEXT PRIMARY KEY,
                 pid INTEGER NOT NULL,
@@ -72,6 +78,9 @@ class ProgressEventStore:
         columns = {row["name"] for row in self._connection.execute("PRAGMA table_info(progress_events)")}
         if "error_code" not in columns:
             self._connection.execute("ALTER TABLE progress_events ADD COLUMN error_code TEXT")
+        self._connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_progress_events_fail_created ON progress_events(event, created_at, error_code) WHERE event = 'failed' AND error_code IS NOT NULL"
+        )
         self._connection.commit()
 
     def __enter__(self) -> ProgressEventStore:

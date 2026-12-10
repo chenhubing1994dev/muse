@@ -226,3 +226,71 @@ def test_zero_modules_over_2500_lines_architecture_guard() -> None:
         if len(p.read_text(encoding="utf-8").splitlines()) >= 2500
     ]
     assert oversized == [], f"Modules >= 2,500 lines detected: {oversized}"
+
+
+def test_progress_and_capability_registry_speed_and_parity_guard(tmp_path: Path) -> None:
+    """Guard R21: ProgressEventStore indexes + CapabilityRegistry.find_by_capability pre-filter & parity."""
+    from datetime import datetime, timedelta, timezone
+    from muse.progress import ProgressEventStore
+    from muse.capabilities import CapabilityRegistry
+
+    # 1. ProgressEventStore indexes & query budget
+    p_db = tmp_path / "progress.sqlite3"
+    with ProgressEventStore(p_db) as store:
+        idx_names = {row["name"] for row in store._connection.execute("PRAGMA index_list(progress_events)").fetchall()}
+        assert "idx_progress_events_subj_created_id" in idx_names
+        assert "idx_progress_events_created_cat_ev" in idx_names
+        assert "idx_progress_events_fail_created" in idx_names
+
+        base_ts = datetime.now(timezone.utc) - timedelta(hours=12)
+        rows = [
+            (
+                f"ev{i:05d}",
+                "task" if i % 2 == 0 else "research",
+                f"subj-{i % 50}",
+                "failed" if i % 5 == 0 else "succeeded",
+                f"summary {i}",
+                (base_ts + timedelta(seconds=i * 30)).isoformat(),
+                f"err_{i % 5}" if i % 5 == 0 else None,
+            )
+            for i in range(600)
+        ]
+        store._connection.executemany(
+            "INSERT INTO progress_events (id, category, subject_id, event, summary, created_at, error_code) VALUES (?,?,?,?,?,?,?)",
+            rows,
+        )
+        store._connection.commit()
+
+        since = datetime.now(timezone.utc) - timedelta(hours=8)
+        t0 = time.perf_counter()
+        for _ in range(25):
+            ev_subj = store.list_events(subject_id="subj-3", limit=20)
+            counts = store.aggregate_event_counts(since=since)
+            fails = store.aggregate_failure_codes(since=since)
+        p_ms = (time.perf_counter() - t0) * 1000.0
+        assert len(ev_subj) == 12
+        assert sum(counts.values()) > 0
+        assert sum(fails.values()) > 0
+        assert p_ms < 250.0, f"ProgressEventStore regression: {p_ms:.2f} ms"
+
+    # 2. CapabilityRegistry.find_by_capability ASCII + CJK parity & speed
+    c_db = tmp_path / "caps.sqlite3"
+    with CapabilityRegistry(c_db) as reg:
+        for i in range(200):
+            reg.register(
+                capability_id=f"cap-{i:03d}",
+                name=f"Cap {i}",
+                domain=f"domain_{i % 4}",
+                description=f"desc {i}",
+                capabilities=[f"skill_{i % 20}", f"能力_{i % 20}"],
+                status="ready" if i % 2 == 0 else "disabled",
+            )
+        t0 = time.perf_counter()
+        for _ in range(50):
+            ascii_hits = reg.find_by_capability("skill_4", status="ready")
+            cjk_hits = reg.find_by_capability("能力_4", status="ready")
+        c_ms = (time.perf_counter() - t0) * 1000.0
+        expected_ids = [f"cap-{i:03d}" for i in range(200) if i % 2 == 0 and i % 20 == 4]
+        assert sorted(x["capability_id"] for x in ascii_hits) == expected_ids
+        assert sorted(x["capability_id"] for x in cjk_hits) == expected_ids
+        assert c_ms < 250.0, f"CapabilityRegistry.find_by_capability regression: {c_ms:.2f} ms"
