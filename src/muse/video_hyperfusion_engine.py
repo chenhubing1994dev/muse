@@ -24,6 +24,7 @@ governed strictly by MuseCommander without cloning or linking copyleft code:
 from __future__ import annotations
 
 import hashlib
+from functools import lru_cache
 import json
 import math
 import re
@@ -113,13 +114,14 @@ def summarize_top20_hyperfusion(*, commercial: bool = True) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+@lru_cache(maxsize=4096)
 def visual_char_units(ch: str) -> float:
     """Estimate normalized visual advance width (CJK ideograph = 1.0, ASCII letter/digit = 0.55)."""
     if not ch:
         return 0.0
-    code = ord(ch)
     if ch.isspace():
         return 0.32
+    code = ord(ch)
     if (
         0x2E80 <= code <= 0x9FFF
         or 0xAC00 <= code <= 0xD7AF
@@ -147,72 +149,81 @@ def split_cjk_balanced_lines(
     - Never leaves an opening bracket (`《「（【`) dangling at the end of a line.
     - Balances 2-line splits near the midpoint at natural punctuation/space boundaries.
     """
-    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not text:
+        return []
+    cleaned = " ".join(str(text).split())
     if not cleaned:
         return []
-    limit = max(4.0, float(max_units_per_line))
-    total_units = measure_visual_units(cleaned)
+    limit = 4.0 if max_units_per_line < 4.0 else float(max_units_per_line)
+    unit_fn = visual_char_units
+    widths = [unit_fn(ch) for ch in cleaned]
+    total_units = round(sum(widths), 3)
     if total_units <= limit or max_lines <= 1:
         return [cleaned]
 
+    closing = _CJK_CLOSING_PUNCT
+    opening = _CJK_OPENING_PUNCT
+
     # If fits within 2 lines, search for the best balanced split near the visual midpoint
     if max_lines == 2 and total_units <= limit * 2.0:
-        half = total_units / 2.0
+        half = total_units * 0.5
+        max_side = limit * 1.12
         acc = 0.0
-        best_idx: int | None = None
+        best_idx = -1
         best_cost = float("inf")
+        natural = _NATURAL_BREAK_PUNCT
         for idx in range(1, len(cleaned)):
-            acc += visual_char_units(cleaned[idx - 1])
-            right_units = total_units - acc
-            if acc > limit * 1.12 or right_units > limit * 1.12:
-                continue
             left_end = cleaned[idx - 1]
+            acc += widths[idx - 1]
+            right_units = total_units - acc
+            if acc > max_side or right_units > max_side:
+                continue
             right_start = cleaned[idx]
-            if right_start in _CJK_CLOSING_PUNCT or left_end in _CJK_OPENING_PUNCT:
+            if right_start in closing or left_end in opening:
                 continue
             # Avoid splitting mid-ASCII word
             if left_end.isascii() and left_end.isalnum() and right_start.isascii() and right_start.isalnum():
                 continue
-            bonus = -2.2 if left_end in _NATURAL_BREAK_PUNCT else (-1.2 if left_end == " " else 0.0)
+            bonus = -2.2 if left_end in natural else (-1.2 if left_end == " " else 0.0)
             cost = abs(acc - half) + bonus
             if cost < best_cost:
                 best_cost = cost
                 best_idx = idx
-        if best_idx is not None:
+        if best_idx != -1:
             left = cleaned[:best_idx].strip().rstrip("，,、")
             right = cleaned[best_idx:].strip()
             return [line for line in (left, right) if line]
 
     # Greedy visual-width wrapping with punctuation-hanging guard
     lines: list[str] = []
-    buf = ""
+    buf_chars: list[str] = []
     buf_units = 0.0
-    i = 0
-    n = len(cleaned)
-    while i < n:
-        ch = cleaned[i]
-        w = visual_char_units(ch)
-        if buf and (buf_units + w > limit) and ch not in _CJK_CLOSING_PUNCT:
-            if buf[-1] in _CJK_OPENING_PUNCT and len(buf) > 1:
-                carry = buf[-1]
-                lines.append(buf[:-1].strip())
-                buf = carry + ch
-                buf_units = measure_visual_units(buf)
+    for ch, w in zip(cleaned, widths):
+        if buf_chars and (buf_units + w > limit) and ch not in closing:
+            if buf_chars[-1] in opening and len(buf_chars) > 1:
+                carry = buf_chars.pop()
+                lines.append("".join(buf_chars).strip())
+                buf_chars = [carry, ch]
+                buf_units = round(unit_fn(carry) + w, 3)
             else:
-                lines.append(buf.strip().rstrip("，,、"))
-                buf = ch.lstrip()
-                buf_units = measure_visual_units(buf)
+                lines.append("".join(buf_chars).strip().rstrip("，,、"))
+                if ch.isspace():
+                    buf_chars = []
+                    buf_units = 0.0
+                else:
+                    buf_chars = [ch]
+                    buf_units = round(w, 3)
         else:
-            buf += ch
+            buf_chars.append(ch)
             buf_units += w
-        i += 1
-    if buf.strip():
-        lines.append(buf.strip())
+    if buf_chars:
+        tail_s = "".join(buf_chars).strip()
+        if tail_s:
+            lines.append(tail_s)
 
     if len(lines) > max_lines:
         kept = lines[: max_lines - 1]
-        tail = "".join(lines[max_lines - 1 :])
-        kept.append(tail)
+        kept.append("".join(lines[max_lines - 1 :]))
         return kept
     return lines
 
