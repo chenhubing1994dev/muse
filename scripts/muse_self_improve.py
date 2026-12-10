@@ -125,6 +125,7 @@ def scan_sql_n_plus_one_hotspots(
     protected_patterns = _protected_patterns_lower()
     all_hits: list[dict[str, Any]] = []
     scanned_files = 0
+    filtered_constant_loops = 0
     for path in sorted(pkg_dir.rglob("*.py")):
         scanned_files += 1
         try:
@@ -149,6 +150,10 @@ def scan_sql_n_plus_one_hotspots(
                 )
                 if loop_is_chunked:
                     continue
+                loop_is_tiny_literal = (
+                    isinstance(child.iter, (ast.Tuple, ast.List))
+                    and len(child.iter.elts) <= 3
+                )
                 matched_lines: list[int] = []
                 for sub in ast.walk(child):
                     if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute):
@@ -162,6 +167,9 @@ def scan_sql_n_plus_one_hotspots(
                             if is_select or sub.func.attr in ("fetchone", "fetchall"):
                                 matched_lines.append(int(sub.lineno))
                 if matched_lines:
+                    if loop_is_tiny_literal:
+                        filtered_constant_loops += 1
+                        continue
                     all_hits.append(
                         {
                             "module": module_name,
@@ -169,16 +177,21 @@ def scan_sql_n_plus_one_hotspots(
                             "function": node.name,
                             "loop_line": int(child.lineno),
                             "sql_lines": sorted(set(matched_lines))[:4],
+                            "sql_call_count": len(set(matched_lines)),
                             "protected": is_protected,
                         }
                     )
                     break
-    actionable = [h for h in all_hits if not h["protected"]]
+    actionable = sorted(
+        (h for h in all_hits if not h["protected"]),
+        key=lambda h: (-int(h.get("sql_call_count", 1)), str(h["module"]), int(h["loop_line"])),
+    )
     return {
         "read_only": True,
         "scanned_files": scanned_files,
         "hotspot_count": len(all_hits),
         "actionable_count": len(actionable),
+        "filtered_constant_loops": filtered_constant_loops,
         "top_hotspots": actionable[: max(1, int(max_findings))],
     }
 

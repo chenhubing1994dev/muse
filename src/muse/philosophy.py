@@ -91,13 +91,18 @@ class PhilosophyStore:
  def distill_principles(self,experience_id):
   item=self.get_experience(experience_id)
   if item is None: raise KeyError(experience_id)
-  content=(item["kind"]+" "+item["summary"]).casefold(); matched=[]
-  for key,(_,_,_,signals) in CORE_PRINCIPLES.items():
-   if any(signal in content for signal in signals):
-    row=self.connection.execute("SELECT * FROM philosophy_principles WHERE principle_key=?",(key,)).fetchone()
-    self.connection.execute("INSERT OR IGNORE INTO philosophy_links VALUES(?,?,?,?)",(experience_id,row["id"],"informs",self.now()))
-    matched.append(dict(row))
-  self.connection.commit(); return matched
+  content=(item["kind"]+" "+item["summary"]).casefold()
+  matched_keys=[key for key,(_,_,_,signals) in CORE_PRINCIPLES.items() if any(signal in content for signal in signals)]
+  if not matched_keys: return []
+  placeholders=",".join("?" for _ in matched_keys)
+  rows=self.connection.execute(f"SELECT * FROM philosophy_principles WHERE principle_key IN ({placeholders})",matched_keys).fetchall()
+  by_key={r["principle_key"]:dict(r) for r in rows}
+  matched=[by_key[k] for k in matched_keys if k in by_key]
+  if matched:
+   now=self.now()
+   self.connection.executemany("INSERT OR IGNORE INTO philosophy_links VALUES(?,?,?,?)",[(experience_id,row["id"],"informs",now) for row in matched])
+   self.connection.commit()
+  return matched
  def list_principles(self,*,limit=50):
   if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200: raise ValueError("limit must be 1..200")
   rows=self.connection.execute("""SELECT p.*,COUNT(DISTINCT l.experience_id) experience_count,COUNT(DISTINCT e.id) experiment_count FROM philosophy_principles p LEFT JOIN philosophy_links l ON l.principle_id=p.id LEFT JOIN philosophy_experiments e ON e.principle_id=p.id GROUP BY p.id ORDER BY p.confidence DESC,p.title LIMIT ?""",(limit,)).fetchall()

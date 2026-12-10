@@ -240,15 +240,13 @@ class ExperimentBridge:
         refs = list(dict.fromkeys(self._text(ref, "evidence_ref", 4096) for ref in evidence_refs))
         if run_ref not in refs:
             raise ValueError("evidence_refs must include the experiment run")
+        resolved_evidence = self.knowledge.batch_resolve_nodes_by_ref(refs)
         evidence_nodes = []
         for ref in refs:
-            row = self.knowledge.connection.execute(
-                "SELECT id,node_type FROM knowledge_nodes WHERE deleted_at IS NULL AND (id=? OR external_ref=?)",
-                (ref, ref),
-            ).fetchone()
-            if row is None or row["node_type"] not in {"source", "experiment"}:
+            node = resolved_evidence.get(ref)
+            if node is None or node["node_type"] not in {"source", "experiment"}:
                 raise ValueError(f"evidence reference must identify a stored source or experiment: {ref[:80]}")
-            evidence_nodes.append(self.knowledge.get_node(row["id"]))
+            evidence_nodes.append(node)
         evidence_package = {
             "claim": {"id": claim["id"], "title": claim["title"], "summary": claim["summary"], "metadata": claim["metadata"]},
             "experiment_run": run, "stored_evidence": evidence_nodes,

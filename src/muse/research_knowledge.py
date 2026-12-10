@@ -232,6 +232,56 @@ class ResearchKnowledgeStore:
         ).fetchall()
         return [self._decode_node(row) for row in rows]
 
+    def batch_resolve_nodes_by_ref(
+        self,
+        refs: Iterable[str],
+        *,
+        node_type: str | None = None,
+        external_ref_only: bool = False,
+        chunk_size: int = 200,
+    ) -> dict[str, dict[str, Any]]:
+        """Batch-resolve active knowledge nodes by id or external_ref in chunked SQL queries."""
+        unique_refs = list(dict.fromkeys(str(ref) for ref in refs if ref))
+        if not unique_refs:
+            return {}
+        if node_type is not None and node_type not in NODE_TYPES:
+            raise ValueError("unsupported research knowledge node type")
+        by_id: dict[str, dict[str, Any]] = {}
+        by_ext: dict[str, dict[str, Any]] = {}
+        step = max(1, min(400, int(chunk_size)))
+        for start in range(0, len(unique_refs), step):
+            chunk = unique_refs[start : start + step]
+            placeholders = ",".join("?" for _ in chunk)
+            clauses = ["deleted_at IS NULL"]
+            params: list[Any] = []
+            if node_type is not None:
+                clauses.append("node_type=?")
+                params.append(node_type)
+            if external_ref_only:
+                clauses.append(f"external_ref IN ({placeholders})")
+                params.extend(chunk)
+            else:
+                clauses.append(f"(id IN ({placeholders}) OR external_ref IN ({placeholders}))")
+                params.extend(chunk)
+                params.extend(chunk)
+            rows = self.connection.execute(
+                "SELECT * FROM knowledge_nodes WHERE " + " AND ".join(clauses),
+                params,
+            ).fetchall()
+            for row in rows:
+                node = self._decode_node(row)
+                by_id[node["id"]] = node
+                ext = node.get("external_ref")
+                if ext and ext not in by_ext:
+                    by_ext[ext] = node
+        resolved: dict[str, dict[str, Any]] = {}
+        for ref in unique_refs:
+            if not external_ref_only and ref in by_id:
+                resolved[ref] = by_id[ref]
+            elif ref in by_ext:
+                resolved[ref] = by_ext[ref]
+        return resolved
+
     def list_nodes_for_evolution_cycle(self, evolution_cycle_id: str, *, limit: int = 500) -> list[dict[str, Any]]:
         """Return active knowledge nodes explicitly tagged with one exact Muse cycle.
 
@@ -343,22 +393,22 @@ class ResearchKnowledgeStore:
         author_id = claim["metadata"].get("author_id")
         if author_id and author_id == reviewer_id:
             raise ValueError("claim reviewer must be independent from its author")
+        resolved_evidence = self.batch_resolve_nodes_by_ref(refs)
         evidence_nodes = []
+        evidence_by_id: dict[str, dict[str, Any]] = {}
         for ref in refs:
-            row = self.connection.execute(
-                "SELECT id,node_type FROM knowledge_nodes WHERE deleted_at IS NULL AND (id=? OR external_ref=?)",
-                (ref, ref),
-            ).fetchone()
-            if row is None or row["id"] == claim_id or row["node_type"] not in {"source", "experiment"}:
+            node = resolved_evidence.get(ref)
+            if node is None or node["id"] == claim_id or node["node_type"] not in {"source", "experiment"}:
                 raise ValueError(f"evidence reference must identify a stored source or experiment: {ref[:80]}")
-            evidence_nodes.append(row["id"])
+            evidence_nodes.append(node["id"])
+            evidence_by_id[node["id"]] = node
         # K-3 (D-032): an experiment proves nothing unless it actually ran, its raw output hash was captured and
         # its outcome matches the requested status (the experiment bridge checked this; direct calls did not).
         allowed_runs = {"supported": {"succeeded"}, "refuted": {"failed", "budget_exceeded"},
                         "contested": {"succeeded", "failed", "budget_exceeded"}}.get(status)
         if allowed_runs is not None:
             for evidence_id in evidence_nodes:
-                node = self.get_node(evidence_id)
+                node = evidence_by_id.get(evidence_id)
                 if node is not None and node["node_type"] == "experiment":
                     run_meta = node["metadata"]
                     if (run_meta.get("status") not in allowed_runs
@@ -374,29 +424,27 @@ class ResearchKnowledgeStore:
                     ("counter_search_candidate", "refutes"),
                 ),
             }[status]
-            source_ids = []
-            for evidence_id in evidence_nodes:
-                source_row = self.connection.execute(
-                    "SELECT node_type FROM knowledge_nodes WHERE id=?", (evidence_id,)
-                ).fetchone()
-                if source_row is not None and source_row["node_type"] == "source":
-                    source_ids.append(evidence_id)
+            source_ids = [
+                evidence_id for evidence_id in evidence_nodes
+                if (evidence_by_id.get(evidence_id) or {}).get("node_type") == "source"
+            ]
             if source_ids:
                 placeholders = ",".join("?" for _ in source_ids)
-                for direction, verdict in required_reviews:
-                    reviewed = self.connection.execute(
-                        "SELECT 1 FROM claim_evidence e "
+                found_pairs = {
+                    (row[0], row[1])
+                    for row in self.connection.execute(
+                        "SELECT DISTINCT e.direction, r.verdict FROM claim_evidence e "
                         "JOIN claim_evidence_reviews r ON r.claim_evidence_id=e.id "
                         "JOIN claim_evidence_review_citations c ON c.review_id=r.id "
-                        f"WHERE e.claim_id=? AND e.source_node_id IN ({placeholders}) "
-                        "AND e.direction=? AND r.verdict=? LIMIT 1",
-                        (claim_id, *source_ids, direction, verdict),
-                    ).fetchone()
-                    if reviewed is None:
-                        raise ValueError(
-                            "source evidence requires a direction-matched reviewed claim-evidence "
-                            "candidate with a verified citation anchor before claim promotion"
-                        )
+                        f"WHERE e.claim_id=? AND e.source_node_id IN ({placeholders})",
+                        (claim_id, *source_ids),
+                    ).fetchall()
+                }
+                if any(pair not in found_pairs for pair in required_reviews):
+                    raise ValueError(
+                        "source evidence requires a direction-matched reviewed claim-evidence "
+                        "candidate with a verified citation anchor before claim promotion"
+                    )
         now = self._now()
         metadata = {**claim["metadata"], "evidence_refs": refs, "reviewer_id": reviewer_id}
         with self.connection:
@@ -441,12 +489,10 @@ class ResearchKnowledgeStore:
         refs = list(dict.fromkeys(self._text(ref, "evidence reference", 4096) for ref in evidence_refs))
         if not refs:
             raise ValueError("claim review requires stored evidence references")
+        resolved_sources = self.batch_resolve_nodes_by_ref(refs)
         for ref in refs:
-            row = self.connection.execute(
-                "SELECT id,node_type FROM knowledge_nodes WHERE deleted_at IS NULL AND (id=? OR external_ref=?)",
-                (ref, ref),
-            ).fetchone()
-            if row is None or row["node_type"] != "source":
+            node = resolved_sources.get(ref)
+            if node is None or node["node_type"] != "source":
                 raise ValueError("claim review evidence must identify stored source nodes")
         review = {"reviewer_id": reviewer_id, "verdict": verdict, "rationale": rationale,
                   "evidence_refs": refs, "confidence_level": confidence_level,
@@ -1527,10 +1573,9 @@ class ResearchKnowledgeStore:
         )
         self.add_edge(idea["id"], experiment["id"], "tested_by")
         linked_sources = 0
+        resolved_sources = self.batch_resolve_nodes_by_ref(refs, node_type="source", external_ref_only=True)
         for ref in refs:
-            source = self.connection.execute(
-                "SELECT id FROM knowledge_nodes WHERE node_type='source' AND external_ref=? AND deleted_at IS NULL", (ref,)
-            ).fetchone()
+            source = resolved_sources.get(ref)
             if source is not None:
                 self.add_edge(source["id"], experiment["id"], "relates")
                 linked_sources += 1
@@ -1859,15 +1904,13 @@ class ResearchKnowledgeStore:
         hypothesis = self.get_node(hypothesis_id)
         if hypothesis is None or hypothesis["node_type"] != "idea" or hypothesis["metadata"].get("epistemic_status") != "hypothesis":
             raise ValueError("hypothesis_id must identify a classified-failure hypothesis")
+        resolved_evidence = self.batch_resolve_nodes_by_ref(refs)
         evidence_nodes = []
         for ref in refs:
-            row = self.connection.execute(
-                "SELECT id,node_type FROM knowledge_nodes WHERE deleted_at IS NULL AND (id=? OR external_ref=?)",
-                (ref, ref),
-            ).fetchone()
-            if row is None or row["node_type"] not in {"source", "experiment"}:
+            node = resolved_evidence.get(ref)
+            if node is None or node["node_type"] not in {"source", "experiment"}:
                 raise ValueError("experiment evidence reference must identify a stored source or experiment")
-            evidence_nodes.append(row["id"])
+            evidence_nodes.append(node["id"])
         error_code = hypothesis["metadata"].get("evidence_snapshot", {}).get("error_code", "unknown")
         experiment_ref = f"classified-failure-experiment:{hypothesis_id}:{run_id}"
         experiment_metadata = {

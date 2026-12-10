@@ -741,3 +741,124 @@ def test_candidate_enqueuer_and_feedback_research_batched_guard(tmp_path: Path) 
     assert res["status"] == "ready_for_review"
     assert res["sources_added"] == 4
     assert res["sources_existing"] == 4
+
+
+def test_r28_research_knowledge_experiment_bridge_philosophy_batched_guard(tmp_path: Path) -> None:
+    """Guard R28: batch_resolve_nodes_by_ref, PhilosophyStore.distill_principles & AST SQL scanner."""
+    import hashlib
+    import sys
+    from muse.philosophy import PhilosophyStore
+    from muse.research_knowledge import ResearchKnowledgeStore
+
+    kdb = tmp_path / "knowledge_r28.sqlite3"
+    with ResearchKnowledgeStore(kdb) as ks:
+        claim = ks.upsert_node("claim", "R28 batched claim", summary="claim summary", external_ref="r28:claim:1")
+        source_refs = []
+        for i in range(30):
+            ref = f"r28:src:{i}"
+            ks.upsert_node("source", f"Source {i}", summary="s", external_ref=ref)
+            source_refs.append(ref)
+
+        # 1. record_claim_review: 30 sources must resolve in 1 batch SELECT, not 30+ N+1 queries
+        q_review = [0]
+        ks.connection.set_trace_callback(lambda _s: q_review.__setitem__(0, q_review[0] + 1))
+        t0 = time.perf_counter()
+        reviewed = ks.record_claim_review(
+            claim["id"],
+            reviewer_id="reviewer:r28",
+            assessment={"verdict": "supported", "rationale": "all 30 sources verified"},
+            evidence_refs=source_refs,
+            confidence_level="high",
+        )
+        review_ms = (time.perf_counter() - t0) * 1000.0
+        ks.connection.set_trace_callback(None)
+        assert reviewed["metadata"]["research_claim_review_verdict"] == "supported"
+        assert q_review[0] <= 10, f"record_claim_review N+1 regression: {q_review[0]} SQL queries"
+        assert review_ms < 50.0, f"record_claim_review latency regression: {review_ms:.2f} ms"
+
+        # 2. transition_claim with 20 experiment runs: eliminates 3N queries (SELECT + get_node + SELECT node_type)
+        exp_refs = []
+        raw_hash = hashlib.sha256(b"r28-raw-output").hexdigest()
+        for i in range(20):
+            eref = f"r28:exp:{i}"
+            ks.upsert_node(
+                "experiment",
+                f"Exp {i}",
+                summary="ok",
+                external_ref=eref,
+                metadata={"status": "succeeded", "raw_evidence_sha256": raw_hash},
+            )
+            exp_refs.append(eref)
+
+        select_count = [0]
+
+        def count_node_selects(sql: str) -> None:
+            if "SELECT" in sql.upper() and "knowledge_nodes" in sql:
+                select_count[0] += 1
+
+        ks.connection.set_trace_callback(count_node_selects)
+        t1 = time.perf_counter()
+        updated = ks.transition_claim(
+            claim["id"],
+            "supported",
+            reviewer_id="reviewer:r28",
+            evidence_refs=exp_refs,
+        )
+        trans_ms = (time.perf_counter() - t1) * 1000.0
+        ks.connection.set_trace_callback(None)
+        assert updated["status"] == "supported"
+        # 1 get_node(claim) + 1 batch_resolve_nodes_by_ref + 20 _insert_edge endpoint checks + 1 final get_node
+        assert select_count[0] <= 25, f"transition_claim 3N regression: {select_count[0]} knowledge_nodes SELECTs"
+        assert trans_ms < 80.0, f"transition_claim latency regression: {trans_ms:.2f} ms"
+
+        # 3. record_research_run: 30 sources resolved in 1 batch SELECT
+        run_selects = [0]
+
+        def count_source_selects(sql: str) -> None:
+            if "SELECT" in sql.upper() and "knowledge_nodes" in sql and "source" in sql:
+                run_selects[0] += 1
+
+        ks.connection.set_trace_callback(count_source_selects)
+        run_res = ks.record_research_run(
+            run_id="r28-run-1",
+            query="batched source linking",
+            status="succeeded",
+            source_refs=source_refs,
+        )
+        ks.connection.set_trace_callback(None)
+        assert run_res["linked_source_count"] == 30
+        assert run_selects[0] <= 2, f"record_research_run source N+1 regression: {run_selects[0]} source SELECTs"
+
+    # 4. PhilosophyStore.distill_principles: batched SELECT + executemany
+    pdb = tmp_path / "philosophy_r28.sqlite3"
+    with PhilosophyStore(pdb) as ps:
+        exp = ps.capture_experience(
+            "reflection",
+            "evidence test verify failure rollback experiment honest audit scope safety",
+            source_ref="r28:phil:1",
+        )
+        q_phil = [0]
+        ps.connection.set_trace_callback(lambda _s: q_phil.__setitem__(0, q_phil[0] + 1))
+        matched = ps.distill_principles(exp["id"])
+        ps.connection.set_trace_callback(None)
+        assert len(matched) >= 2
+        assert q_phil[0] <= 8, f"PhilosophyStore.distill_principles N+1 regression: {q_phil[0]} SQL queries"
+
+    # 5. AST SQL scanner enhancement: filters constant small-literal loops & clears R28 targets
+    scripts_dir = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import muse_self_improve
+
+    scan = muse_self_improve.scan_sql_n_plus_one_hotspots(Path(__file__).resolve().parents[1] / "src" / "muse", max_findings=50)
+    assert scan["filtered_constant_loops"] >= 1
+    flagged = {(h["module"], h["function"]) for h in scan["top_hotspots"]}
+    for cleared in (
+        ("research_knowledge", "transition_claim"),
+        ("research_knowledge", "record_claim_review"),
+        ("research_knowledge", "record_research_run"),
+        ("research_knowledge", "record_classified_failure_experiment"),
+        ("experiment_bridge", "review_claim"),
+        ("philosophy", "distill_principles"),
+    ):
+        assert cleared not in flagged, f"R28 hotspot still flagged: {cleared}"
