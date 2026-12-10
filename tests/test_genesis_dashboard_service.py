@@ -220,6 +220,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         status_api,
         status_gemini_routes,
         status_review_routes,
+        video_product_builder,
+        video_product_source_ops,
     )
 
     assert hasattr(autonomous_research_report_writer, "persist_autonomous_research_report")
@@ -234,8 +236,13 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(status_admin_routes, "dispatch_admin_post")
     assert hasattr(status_review_routes, "dispatch_product_review_post")
     assert hasattr(status_review_routes, "dispatch_initiative_post")
+    assert hasattr(video_product_source_ops, "build_video_product_from_source")
+    assert hasattr(video_product_source_ops, "package_generated_clip_with_cantonese_narration")
+    assert hasattr(video_product_source_ops, "record_creator_artifact")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
+    vpb_lines = len(Path(video_product_builder.__file__).read_text(encoding="utf-8").splitlines())
     assert ar_lines < 1950, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sa_lines < 1750, f"status_api.py unexpectedly large: {sa_lines}"
+    assert vpb_lines < 1975, f"video_product_builder.py unexpectedly large: {vpb_lines}"

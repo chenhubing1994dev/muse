@@ -299,19 +299,19 @@ def reconcile_attribution_with_ledger(
     if ledger_db.is_file():
         con = sqlite3.connect(f"file:{ledger_db.as_posix()}?mode=ro", uri=True, timeout=5)
         try:
-            tables = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
-            for tbl in tables:
-                q_tbl = '"' + str(tbl).replace('"', '""') + '"'
-                cols = {r[1] for r in con.execute(f"PRAGMA table_info({q_tbl})").fetchall()}
-                present_cols = [col for col in ("external_id", "event_id", "id") if col in cols]
-                if not present_cols:
-                    continue
-                col_expr = ", ".join(f'"{c}"' for c in present_cols)
-                where_expr = " OR ".join(f'"{c}" IS NOT NULL' for c in present_cols)
-                for row in con.execute(f"SELECT {col_expr} FROM {q_tbl} WHERE {where_expr}").fetchall():
-                    for val in row:
-                        if val:
-                            ledger_ids.add(str(val))
+            table_col_pairs = con.execute(
+                "SELECT m.name, p.name "
+                "FROM sqlite_master AS m "
+                "JOIN pragma_table_info(m.name) AS p "
+                "WHERE m.type = 'table' AND p.name IN ('external_id', 'event_id', 'id')"
+            ).fetchall()
+            select_clauses = [
+                f'SELECT CAST("{col}" AS TEXT) FROM "{str(tbl).replace(chr(34), chr(34) * 2)}" WHERE "{col}" IS NOT NULL'
+                for tbl, col in table_col_pairs
+            ]
+            if select_clauses:
+                rows = con.execute(" UNION ".join(select_clauses)).fetchall()
+                ledger_ids.update(str(row[0]) for row in rows if row and row[0])
         finally:
             con.close()
 
