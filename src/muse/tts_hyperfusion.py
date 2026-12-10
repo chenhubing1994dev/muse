@@ -72,12 +72,7 @@ class TTSHyperfusionError(RuntimeError):
     """A TTS adapter could not safely satisfy its pinned runtime contract."""
 
 
-def sha256_file(path: str | Path) -> str:
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+from muse.hashing import sha256_file
 
 
 def _expected_revisions(engine_id: str, model_variant: str = "base") -> tuple[str, str]:

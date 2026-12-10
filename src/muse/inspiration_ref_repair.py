@@ -59,12 +59,7 @@ def ref_basename(value: str) -> str:
     return re.split(r"[\\/]", value.rstrip("\\/"))[-1][:240]
 
 
-def sha256_file(path: str | Path) -> str:
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+from muse.hashing import sha256_file
 
 
 def _readonly_uri(path: Path) -> str:

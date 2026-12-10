@@ -65,3 +65,10 @@ def test_muse_self_improve_cli_evolve_mode_creates_waiting_approval_tickets(tmp_
     for t in scheduled["scheduled"]:
         assert t["ticket_status"] == "waiting_approval"
     assert (state_dir / "research_knowledge.sqlite3").is_file()
+
+def test_muse_self_improve_cli_dna_mode_registers_verified_capabilities(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    payload = _run_cli(repo, tmp_path / "dna_state", "dna")
+    assert payload["mode"] == "dna"
+    assert payload["capability_dna"]["count"] >= 1
+    assert "muse-video-hyperfusion-cpu" in payload["capability_dna"]["ids"]

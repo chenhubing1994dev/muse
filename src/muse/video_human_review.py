@@ -36,12 +36,7 @@ def _canonical(value: Any) -> bytes:
                        indent=2, allow_nan=False) + "\n").encode("utf-8")
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+from muse.hashing import sha256_file
 
 
 def verify_visual_review_evidence(

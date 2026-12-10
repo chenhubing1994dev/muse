@@ -24,12 +24,7 @@ HUMAN_PREFIXES = ("user:", "human:")
 _SRT_CUE = re.compile(r"^\d+\s*\r?\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}", re.M)
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+from muse.hashing import sha256_file
 
 
 def validate_artifact(path: str | Path) -> dict[str, Any]:

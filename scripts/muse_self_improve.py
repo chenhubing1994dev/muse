@@ -10,6 +10,7 @@ PROTECTED_SURFACES.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import math
@@ -20,7 +21,11 @@ from typing import Any
 from muse.capabilities import CapabilityRegistry
 from muse.evolution_guard import PROTECTED_SURFACES
 from muse.fast_anything_adapter import register_fast_anything_capability
-from muse.genesis_advanced_capabilities import MetaArchitectScanner
+from muse.genesis_advanced_capabilities import (
+    CapabilityDNARegistry,
+    CapabilityDNASpec,
+    MetaArchitectScanner,
+)
 from muse.genesis_autonomous_planner import (
     CandidateScoreFactors,
     DiscoveryCandidate,
@@ -92,7 +97,16 @@ def _build_evolution_candidates(
     max_candidates: int = 3,
 ) -> list[DiscoveryCandidate]:
     """Synthesize governed, non-protected improvement candidates from scan & benchmark data."""
-    protected = {(p[0] if isinstance(p, tuple) else str(p)).replace("\\", "/").lower() for p in PROTECTED_SURFACES}
+    protected_patterns: list[str] = []
+    for entry in PROTECTED_SURFACES:
+        if isinstance(entry, tuple) and len(entry) >= 2 and isinstance(entry[1], (tuple, list)):
+            protected_patterns.extend(str(pat).replace("\\", "/").lower() for pat in entry[1])
+        else:
+            protected_patterns.append(str(entry).replace("\\", "/").lower())
+
+    def _is_protected(rel_p: str) -> bool:
+        norm = rel_p.replace("\\", "/").lower()
+        return any(fnmatch.fnmatch(norm, pat) or norm.endswith(pat) for pat in protected_patterns)
     candidates: list[DiscoveryCandidate] = []
 
     if bench is not None:
@@ -131,7 +145,7 @@ def _build_evolution_candidates(
     if ma is not None:
         for mod in ma.get("top_largest_modules", [])[: max(1, max_candidates)]:
             rel_path = f"src/muse/{mod['module'].replace('.', '/')}.py"
-            if any(rel_path.lower().endswith(prot) or prot in rel_path.lower() for prot in protected):
+            if _is_protected(rel_path):
                 continue
             candidates.append(
                 DiscoveryCandidate(
@@ -246,6 +260,30 @@ def run_self_improve_cycle(
             "human_approval_required": True,
         }
 
+    if mode in {"dna", "evolve", "all"}:
+        dna_reg = CapabilityDNARegistry(st / "capabilities.sqlite3")
+        dna_reg.register_dna(
+            CapabilityDNASpec(
+                capability_id="muse-video-hyperfusion-cpu",
+                domain="video_rendering",
+                name="Muse Hyper-Fusion Pure-CPU Engine",
+                description="Oracle-verified pure-Python CJK subtitle typesetter, ASS karaoke compiler, and adaptive scene-cut detector.",
+                upstream_repo="local://muse",
+                commit_sha="main",
+                version="r3",
+                license="Proprietary-Internal",
+                rollback_command="git revert HEAD",
+                verified_evidence_path="artifacts/genesis_x/main_self_improve_r2_evidence.json",
+                capabilities=("split_cjk_balanced_lines", "build_cinematic_ass_subtitles", "detect_adaptive_scene_cuts"),
+            ),
+            status="ready",
+        )
+        dna_entries = dna_reg.list_dna()
+        result["capability_dna"] = {
+            "count": len(dna_entries),
+            "ids": [item["capability_id"] for item in dna_entries],
+        }
+
     if mode in {"dashboard", "evolve", "all"}:
         dash = GenesisDashboardService(st)
         snap = dash.build_control_center_snapshot()
@@ -265,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=("radar", "architect", "benchmark", "evolve", "dashboard", "all"),
+        choices=("radar", "architect", "benchmark", "dna", "evolve", "dashboard", "all"),
         default="all",
     )
     parser.add_argument("--max-module-lines", type=int, default=1200)

@@ -595,27 +595,29 @@ def detect_adaptive_scene_cuts(
     Suppresses false cuts during fast camera pans by requiring a frame delta to exceed BOTH
     `min_content_val` AND `adaptive_ratio * local_rolling_neighbor_mean`, spaced by `min_scene_seconds`.
     """
-    scores = [max(0.0, float(s)) for s in frame_scores]
+    scores = [0.0 if (v := float(s)) < 0.0 else v for s in frame_scores]
     n = len(scores)
-    rate = max(1.0, float(fps))
-    w = max(1, int(window_width))
+    rate = 1.0 if fps < 1.0 else float(fps)
+    w = 1 if window_width < 1 else int(window_width)
     min_gap_frames = max(1, int(round(float(min_scene_seconds) * rate)))
 
     cuts: list[dict[str, float | int]] = []
+    append_cut = cuts.append
     last_cut_frame = -min_gap_frames
-    for i in range(n):
-        val = scores[i]
+    for i, val in enumerate(scores):
         if val < min_content_val or (i - last_cut_frame) < min_gap_frames:
             continue
-        neighbors = [
-            scores[j]
-            for j in range(max(0, i - w), min(n, i + w + 1))
-            if j != i
-        ]
-        local_mean = (sum(neighbors) / len(neighbors)) if neighbors else 0.0
-        ratio = val / max(0.25, local_mean)
+        lo = 0 if i < w else i - w
+        hi = n if i + w + 1 > n else i + w + 1
+        cnt = hi - lo - 1
+        if cnt > 0:
+            local_mean = (sum(scores[lo:i]) + sum(scores[i + 1 : hi])) / cnt
+        else:
+            local_mean = 0.0
+        denom = 0.25 if local_mean < 0.25 else local_mean
+        ratio = val / denom
         if ratio >= adaptive_ratio:
-            cuts.append({
+            append_cut({
                 "frame": i,
                 "time_seconds": round(i / rate, 3),
                 "content_score": round(val, 3),
