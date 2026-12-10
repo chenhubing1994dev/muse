@@ -1,4 +1,4 @@
-* text=auto
+* text=auto eol=lf
 .gitattributes text eol=lf
 # Windows launchers must keep CRLF; shell scripts LF
 *.bat text eol=crlf
