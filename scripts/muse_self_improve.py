@@ -1,21 +1,170 @@
 """One-command governed CLI for Muse Genesis Evolution X self-improvement.
 
-Runs read-only health radar, Meta Architect structural scanning, capability DNA
-audits, and Dashboard Control Center snapshots against a Muse workspace without
-ever bypassing human approval gates or modifying PROTECTED_SURFACES.
+Runs read-only health radar, Meta Architect structural scanning, pure-CPU
+hotspot microbenchmarks, governed Evolution discovery (`--mode evolve`, which
+creates `waiting_approval` improvement tickets and records structured findings
+in ResearchKnowledgeStore), and Dashboard Control Center snapshots against a
+Muse workspace without ever bypassing human approval gates or modifying
+PROTECTED_SURFACES.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
+import time
 from pathlib import Path
 from typing import Any
 
 from muse.capabilities import CapabilityRegistry
+from muse.evolution_guard import PROTECTED_SURFACES
 from muse.fast_anything_adapter import register_fast_anything_capability
 from muse.genesis_advanced_capabilities import MetaArchitectScanner
-from muse.genesis_autonomous_planner import GenesisAutonomousPlanner
+from muse.genesis_autonomous_planner import (
+    CandidateScoreFactors,
+    DiscoveryCandidate,
+    GenesisAutonomousPlanner,
+)
 from muse.genesis_dashboard_service import GenesisDashboardService
+from muse.research_knowledge import ResearchKnowledgeStore
+from muse.video_hyperfusion_engine import (
+    build_cinematic_ass_subtitles,
+    detect_adaptive_scene_cuts,
+    split_cjk_balanced_lines,
+)
+
+
+def run_cpu_hotspot_benchmark(*, iterations: int = 1) -> dict[str, Any]:
+    """Run a deterministic pure-CPU microbenchmark over core subtitle/cut hot paths."""
+    iters = max(1, int(iterations))
+    sample_texts = [
+        "当你把AI Agent放到真实的生产流水线里，第一件事不是堆模型，而是把延迟压到毫秒级。",
+        "Muse Genesis Evolution X: 100% deterministic CJK + English karaoke subtitle rendering!",
+        "如果一个字幕引擎在{特殊}花括号与\\反斜杠场景下崩溃，那它就不配叫Netflix-grade；我们必须守住零回归红线。",
+        "这是一个非常非常长的中文段落，用来触发按句号和逗号切分子字幕的分支，确保视觉宽度计算和卡拉OK时间分配完全一致。",
+    ] * 25
+    segments = [
+        {"start_seconds": i * 2.5, "end_seconds": i * 2.5 + 2.3, "text": txt}
+        for i, txt in enumerate(sample_texts)
+    ]
+    luma_series = [
+        100.0 + (48.0 if (i % 25 == 0) else math.sin(i * 0.37) * 4.0)
+        for i in range(600)
+    ]
+
+    t0 = time.perf_counter()
+    split_lines_count = 0
+    for _ in range(iters):
+        for txt in sample_texts:
+            split_lines_count += len(split_cjk_balanced_lines(txt, max_units_per_line=13.5, max_lines=2))
+    split_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+
+    t1 = time.perf_counter()
+    ass_text = ""
+    for _ in range(iters):
+        ass_text = build_cinematic_ass_subtitles(segments, karaoke=True)
+    ass_ms = round((time.perf_counter() - t1) * 1000.0, 2)
+
+    t2 = time.perf_counter()
+    cuts: list[dict[str, Any]] = []
+    for _ in range(iters):
+        cuts = detect_adaptive_scene_cuts(luma_series, fps=24.0)
+    cuts_ms = round((time.perf_counter() - t2) * 1000.0, 2)
+
+    return {
+        "iterations": iters,
+        "split_cjk_ms": split_ms,
+        "build_ass_ms": ass_ms,
+        "scene_cuts_ms": cuts_ms,
+        "total_ms": round(split_ms + ass_ms + cuts_ms, 2),
+        "split_lines_count": split_lines_count,
+        "ass_chars": len(ass_text),
+        "ass_sha256": hashlib.sha256(ass_text.encode("utf-8")).hexdigest()[:16],
+        "cuts_detected": len(cuts),
+    }
+
+
+def _build_evolution_candidates(
+    *,
+    ma: dict[str, Any] | None,
+    bench: dict[str, Any] | None,
+    max_candidates: int = 3,
+) -> list[DiscoveryCandidate]:
+    """Synthesize governed, non-protected improvement candidates from scan & benchmark data."""
+    protected = {(p[0] if isinstance(p, tuple) else str(p)).replace("\\", "/").lower() for p in PROTECTED_SURFACES}
+    candidates: list[DiscoveryCandidate] = []
+
+    if bench is not None:
+        candidates.append(
+            DiscoveryCandidate(
+                candidate_id=f"perf-ass-pipeline-{bench['ass_sha256'][:8]}",
+                title="Optimize pure-CPU subtitle & scene-cut pipeline hot paths",
+                why_needed=(
+                    f"Pure-CPU subtitle & cut microbenchmark measured total={bench['total_ms']}ms "
+                    f"(split={bench['split_cjk_ms']}ms, ass={bench['build_ass_ms']}ms)."
+                ),
+                problem="High-frequency subtitle rendering & CJK typesetting loops dominate CPU render latency.",
+                gap="Further vectorization or PyO3 Rust acceleration can reduce CPU latency under heavy batch loads.",
+                plan="Profile hot inner loops via cProfile / EvolutionLab, apply byte-exact optimizations, and verify 100% oracle parity.",
+                evidence=f"benchmark total_ms={bench['total_ms']} ass_sha256={bench['ass_sha256']} cuts={bench['cuts_detected']}",
+                source="muse_self_improve:benchmark",
+                impact_scope="src/muse/video_hyperfusion_engine.py",
+                acceptance_criteria="100% byte-exact ASS oracle match and zero regressions across video_hyperfusion & Genesis X suites.",
+                recovery_plan="Revert single commit or set FAST_ANYTHING_DISABLE=1 for instant pure-Python fallback.",
+                factors=CandidateScoreFactors(
+                    user_value=4,
+                    reliability=5,
+                    performance=5,
+                    business_value=4,
+                    cost=2,
+                    risk=1,
+                    dependencies=1,
+                    test_difficulty=2,
+                    resource_usage=1,
+                ),
+                risk_level="low",
+                expected_benefit="Lower video rendering CPU latency with zero behavioral drift.",
+            )
+        )
+
+    if ma is not None:
+        for mod in ma.get("top_largest_modules", [])[: max(1, max_candidates)]:
+            rel_path = f"src/muse/{mod['module'].replace('.', '/')}.py"
+            if any(rel_path.lower().endswith(prot) or prot in rel_path.lower() for prot in protected):
+                continue
+            candidates.append(
+                DiscoveryCandidate(
+                    candidate_id=f"arch-split-{mod['module'].replace('.', '-')}",
+                    title=f"Modularize oversized module {mod['module']} ({mod['lines']} lines)",
+                    why_needed=f"Module {rel_path} has {mod['lines']} lines, exceeding the maintainability threshold.",
+                    problem="Oversized modules slow onboarding, complicate targeted testing, and raise merge conflict risk.",
+                    gap="Extracting cohesive helper submodules preserves public API while shrinking blast radius.",
+                    plan=f"Extract pure helpers from {rel_path} into focused submodules and re-export public symbols.",
+                    evidence=f"MetaArchitectScanner: module={mod['module']} lines={mod['lines']}",
+                    source="muse_self_improve:meta_architect",
+                    impact_scope=rel_path,
+                    acceptance_criteria="All existing imports and pytest suites pass with zero regressions.",
+                    recovery_plan="Revert extraction commit via git revert.",
+                    factors=CandidateScoreFactors(
+                        user_value=3,
+                        reliability=4,
+                        performance=3,
+                        business_value=4,
+                        cost=2,
+                        risk=2,
+                        dependencies=2,
+                        test_difficulty=2,
+                        resource_usage=1,
+                    ),
+                    risk_level="low",
+                    expected_benefit="Cleaner module boundaries and faster targeted regression runs.",
+                )
+            )
+            if len(candidates) >= max_candidates:
+                break
+
+    return candidates[:max_candidates]
 
 
 def run_self_improve_cycle(
@@ -24,6 +173,7 @@ def run_self_improve_cycle(
     state_dir: str | Path,
     mode: str = "all",
     max_module_lines: int = 1200,
+    max_tickets: int = 3,
 ) -> dict[str, Any]:
     ws = Path(workspace).resolve(strict=True)
     st = Path(state_dir).resolve()
@@ -40,23 +190,63 @@ def run_self_improve_cycle(
         "fast_anything_status": fast_cap["status"],
     }
 
-    if mode in {"radar", "all"}:
+    planner: GenesisAutonomousPlanner | None = None
+    if mode in {"radar", "evolve", "all"}:
         planner = GenesisAutonomousPlanner(ws, state_root=st)
         result["health_radar"] = planner.observe_health_radar()
 
-    if mode in {"architect", "all"}:
+    ma_full: dict[str, Any] | None = None
+    if mode in {"architect", "evolve", "all"}:
         pkg_dir = ws / "src" / "muse"
         if pkg_dir.is_dir():
-            ma = MetaArchitectScanner(pkg_dir, max_module_lines=max_module_lines).scan()
+            ma_full = MetaArchitectScanner(pkg_dir, max_module_lines=max_module_lines).scan()
             result["meta_architect"] = {
-                "module_count": ma["module_count"],
-                "finding_count": ma["finding_count"],
-                "unwired_module_count": ma["unwired_module_count"],
-                "top_largest_modules": ma["top_largest_modules"][:5],
-                "read_only": ma["read_only"],
+                "module_count": ma_full["module_count"],
+                "finding_count": ma_full["finding_count"],
+                "unwired_module_count": ma_full["unwired_module_count"],
+                "top_largest_modules": ma_full["top_largest_modules"][:5],
+                "read_only": ma_full["read_only"],
             }
 
-    if mode in {"dashboard", "all"}:
+    bench: dict[str, Any] | None = None
+    if mode in {"benchmark", "evolve", "all"}:
+        bench = run_cpu_hotspot_benchmark(iterations=1)
+        result["benchmark"] = bench
+
+    if mode == "evolve" and planner is not None:
+        resource_decision = planner.check_resource_decision()
+        candidates = _build_evolution_candidates(ma=ma_full, bench=bench, max_candidates=max_tickets)
+        scheduled = planner.schedule_candidates(candidates, max_tickets=max_tickets)
+        with ResearchKnowledgeStore(st / "research_knowledge.sqlite3") as ks:
+            snapshot_node = ks.upsert_node(
+                "experiment",
+                "Muse Governed Self-Improvement Discovery Snapshot",
+                summary=(
+                    f"mode=evolve fast_anything={fast_cap['status']} "
+                    f"bench_total_ms={bench['total_ms'] if bench else 'n/a'} "
+                    f"scheduled={len(scheduled.get('scheduled', []))}"
+                ),
+                external_ref=f"muse://self-improve/{bench['ass_sha256'] if bench else 'na'}",
+                metadata={
+                    "benchmark": bench,
+                    "scheduled_count": len(scheduled.get("scheduled", [])),
+                    "resource_status": resource_decision.status,
+                    "recommended_workers": resource_decision.recommended_workers,
+                },
+                provenance=("muse_self_improve_cli",),
+                status="active",
+            )
+        result["evolution_discovery"] = {
+            "resource_status": resource_decision.status,
+            "recommended_workers": resource_decision.recommended_workers,
+            "resource_reasons": list(resource_decision.reasons),
+            "candidate_count": len(candidates),
+            "scheduled": scheduled,
+            "knowledge_node_id": snapshot_node["id"],
+            "human_approval_required": True,
+        }
+
+    if mode in {"dashboard", "evolve", "all"}:
         dash = GenesisDashboardService(st)
         snap = dash.build_control_center_snapshot()
         result["dashboard_overview"] = snap["overview"]
@@ -75,10 +265,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=("radar", "architect", "dashboard", "all"),
+        choices=("radar", "architect", "benchmark", "evolve", "dashboard", "all"),
         default="all",
     )
     parser.add_argument("--max-module-lines", type=int, default=1200)
+    parser.add_argument("--max-tickets", type=int, default=3)
     parser.add_argument("--json", action="store_true", help="Print compact JSON output")
     args = parser.parse_args(argv)
 
@@ -87,6 +278,7 @@ def main(argv: list[str] | None = None) -> int:
         state_dir=args.state_dir,
         mode=args.mode,
         max_module_lines=args.max_module_lines,
+        max_tickets=args.max_tickets,
     )
     if args.json:
         print(json.dumps(out, ensure_ascii=False))

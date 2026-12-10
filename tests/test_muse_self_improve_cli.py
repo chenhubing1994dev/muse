@@ -7,9 +7,7 @@ import sys
 from pathlib import Path
 
 
-def test_muse_self_improve_cli_runs_cleanly_in_isolated_state(tmp_path: Path) -> None:
-    repo = Path(__file__).resolve().parents[1]
-    state_dir = tmp_path / "self_improve_state"
+def _run_cli(repo: Path, state_dir: Path, mode: str) -> dict:
     proc = subprocess.run(
         [
             sys.executable,
@@ -19,7 +17,7 @@ def test_muse_self_improve_cli_runs_cleanly_in_isolated_state(tmp_path: Path) ->
             "--state-dir",
             str(state_dir),
             "--mode",
-            "all",
+            mode,
             "--json",
         ],
         cwd=str(repo),
@@ -28,9 +26,42 @@ def test_muse_self_improve_cli_runs_cleanly_in_isolated_state(tmp_path: Path) ->
         timeout=60,
     )
     assert proc.returncode == 0, proc.stderr
-    payload = json.loads(proc.stdout)
+    return json.loads(proc.stdout)
+
+
+def test_muse_self_improve_cli_runs_cleanly_in_isolated_state(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    payload = _run_cli(repo, tmp_path / "self_improve_state", "all")
     assert payload["mode"] == "all"
     assert payload["meta_architect"]["read_only"] is True
     assert payload["meta_architect"]["module_count"] > 0
+    assert payload["benchmark"]["ass_chars"] > 0
+    assert len(payload["benchmark"]["ass_sha256"]) == 16
     assert payload["dashboard_overview"]["agent_memory_clean"] is True
     assert payload["control"]["status"] == "active"
+
+
+def test_muse_self_improve_cli_benchmark_mode_is_deterministic(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    p1 = _run_cli(repo, tmp_path / "bench_1", "benchmark")
+    p2 = _run_cli(repo, tmp_path / "bench_2", "benchmark")
+    assert p1["benchmark"]["ass_sha256"] == p2["benchmark"]["ass_sha256"]
+    assert p1["benchmark"]["split_lines_count"] == p2["benchmark"]["split_lines_count"]
+    assert p1["benchmark"]["cuts_detected"] == p2["benchmark"]["cuts_detected"]
+
+
+def test_muse_self_improve_cli_evolve_mode_creates_waiting_approval_tickets(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    state_dir = tmp_path / "evolve_state"
+    payload = _run_cli(repo, state_dir, "evolve")
+    assert payload["mode"] == "evolve"
+    disc = payload["evolution_discovery"]
+    assert disc["human_approval_required"] is True
+    assert disc["candidate_count"] >= 1
+    assert disc["knowledge_node_id"]
+    # Tickets must be queued for human approval, never auto-approved or applied
+    scheduled = disc["scheduled"]
+    assert len(scheduled.get("scheduled", [])) >= 1
+    for t in scheduled["scheduled"]:
+        assert t["ticket_status"] == "waiting_approval"
+    assert (state_dir / "research_knowledge.sqlite3").is_file()

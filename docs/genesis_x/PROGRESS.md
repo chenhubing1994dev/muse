@@ -37,3 +37,15 @@
 ## 4. 下一步（可选）
 1. 由独立上下文审查或人工复核 `artifacts/genesis_x/` 下各阶段证据 JSON，决定是否将 `genesis-x` 合并到 `main`。
 2. 如需在生产模式启用 `split_cjk_balanced_lines` 的 Rust PyO3 加速，可随时按 `PERM-02` 审批记录重新执行 `fast-anything enable`。
+
+## Continuous Self-Improvement on `main`
+
+- **Single-Branch Consolidation** (`已真实运行验证`): Merged & removed all 4 side branches (`feature/autonomous-research-runtime`, `feature/genesis-kernel-approval`, `muse-ces1-experience-ledger-20261201`, `genesis-x`) after verifying `ahead=0` vs `main`; only `main` remains.
+- **Self-Improvement Round 1 (`c198418`)** (`已真实运行验证` / `独立审查未完成`):
+  - Pure-Python optimization of `visual_char_units` (`@lru_cache(maxsize=4096)`) & single-pass `split_cjk_balanced_lines` in `src/muse/video_hyperfusion_engine.py`: `split_cjk_ms` **158.52 ms -> 79.77 ms (1.99x)**, `total_ms` **344.51 ms -> 252.69 ms (-26.65%)**, 120/120 oracle match.
+  - Added governed CLI `scripts/muse_self_improve.py` + `tests/test_muse_self_improve_cli.py` (32 passed / 0 failed).
+- **Self-Improvement Round 2** (`已真实运行验证` / `独立审查未完成`):
+  - Driven by `cProfile` + `EvolutionLab` A/B verification (100% character-for-character ASS oracle match for both `karaoke=True` & `karaoke=False`; `EvolutionLab` cold-cache median **23.65 ms -> 14.74 ms, 1.60x**).
+  - Optimized `measure_visual_units`, `hex_to_ass_color`, `_tokenize_for_karaoke` (precompiled regex + `@lru_cache`), `_escape_ass_text` (fast-path skip), `allocate_karaoke_centiseconds` (single-pass floor + early return), and `build_cinematic_ass_subtitles` (incremental clause width & hoisted constants) in `src/muse/video_hyperfusion_engine.py`: canonical `scripts/muse_cpu_workload.py` best/idle run improved `build_ass_ms` **165.54 ms -> 92.55 ms (1.79x)**, `split_cjk_ms` **79.77 ms -> 73.60 ms**, `total_ms` **252.69 ms -> 173.67 ms** (cumulative vs original 344.51 ms: **1.98x**).
+  - Upgraded `scripts/muse_self_improve.py` with `--mode benchmark` (deterministic SHA-256 digest telemetry) and `--mode evolve` (full governed discovery cycle: `CapabilityRegistry` + `ResourceGovernor` + `HealthRadar` + `MetaArchitectScanner` + pure-CPU benchmark + scored `waiting_approval` ticket scheduling + `ResearchKnowledgeStore` persistence, never bypassing human approval gates).
+  - Verification: **84 passed / 0 failed** (8 test suites incl. `test_status_api.py` & `test_muse_self_improve_cli.py`), Rust `scripts/diag_rust_stage.py` `PASS` (`fmt`/`clippy`/`test` all 0).

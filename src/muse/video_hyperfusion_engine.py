@@ -133,7 +133,7 @@ def visual_char_units(ch: str) -> float:
 
 
 def measure_visual_units(text: str) -> float:
-    return round(sum(visual_char_units(ch) for ch in text), 3)
+    return round(sum(map(visual_char_units, text)), 3)
 
 
 def split_cjk_balanced_lines(
@@ -156,7 +156,7 @@ def split_cjk_balanced_lines(
         return []
     limit = 4.0 if max_units_per_line < 4.0 else float(max_units_per_line)
     unit_fn = visual_char_units
-    widths = [unit_fn(ch) for ch in cleaned]
+    widths = list(map(unit_fn, cleaned))
     total_units = round(sum(widths), 3)
     if total_units <= limit or max_lines <= 1:
         return [cleaned]
@@ -228,10 +228,18 @@ def split_cjk_balanced_lines(
     return lines
 
 
+_HEX_COLOR_RE = re.compile(r"[0-9A-Fa-f]{6}")
+_SAFE_FONT_RE = re.compile(r"[,:;='\\\[\]\r\n]")
+_KARAOKE_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?|\s+|.")
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[。！？；!?;])")
+_CLAUSE_SPLIT_RE = re.compile(r"(?<=[，、,:：])")
+_ASS_BREATH_TAG = r"{\blur0.8\fad(110,120)\fscx97\fscy97\t(0,130,\fscx100\fscy100)}"
+
+
 def hex_to_ass_color(hex_rgb: str, *, alpha: int = 0) -> str:
     """Convert `#RRGGBB` + alpha (0=opaque .. 255=transparent) into ASS `&HAABBGGRR`."""
     raw = str(hex_rgb or "#FFFFFF").strip().lstrip("#")
-    if not re.fullmatch(r"[0-9A-Fa-f]{6}", raw):
+    if not _HEX_COLOR_RE.fullmatch(raw):
         raw = "FFFFFF"
     r, g, b = raw[0:2].upper(), raw[2:4].upper(), raw[4:6].upper()
     a = max(0, min(255, int(alpha)))
@@ -246,41 +254,59 @@ def _format_ass_timestamp(seconds: float) -> str:
     return f"{hours:d}:{minutes:02d}:{secs:02d}.{cs:02d}"
 
 
-def _tokenize_for_karaoke(line: str) -> list[tuple[str, float]]:
-    """Tokenize a line into CJK characters / Latin words with acoustic duration weights."""
+@lru_cache(maxsize=2048)
+def _tokenize_for_karaoke_cached(line: str) -> tuple[tuple[str, float], ...]:
+    natural = _NATURAL_BREAK_PUNCT
     tokens: list[tuple[str, float]] = []
-    pattern = re.compile(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?|\s+|.")
-    for match in pattern.finditer(line):
-        tok = match.group(0)
+    for tok in _KARAOKE_TOKEN_RE.findall(line):
         if tok.isspace():
             tokens.append((tok, 0.25))
-        elif tok in _NATURAL_BREAK_PUNCT:
+        elif tok in natural:
             tokens.append((tok, 0.65))
         elif len(tok) > 1 and tok[0].isascii():
             tokens.append((tok, max(0.8, len(tok) * 0.28)))
         else:
             tokens.append((tok, 1.0))
-    return tokens
+    return tuple(tokens)
+
+
+def _tokenize_for_karaoke(line: str) -> list[tuple[str, float]]:
+    """Tokenize a line into CJK characters / Latin words with acoustic duration weights."""
+    return list(_tokenize_for_karaoke_cached(line))
 
 
 def _escape_ass_text(text: str) -> str:
+    if "\\" not in text and "{" not in text and "}" not in text:
+        return text
     return text.replace("\\", r"\\").replace("{", r"\{").replace("}", r"\}")
 
 
 def allocate_karaoke_centiseconds(tokens: Sequence[tuple[str, float]], total_cs: int) -> list[int]:
     """Deterministically distribute `total_cs` across tokens so `sum(durations) == total_cs`."""
-    if not tokens:
+    n = len(tokens)
+    if not n:
         return []
-    budget = max(len(tokens), int(total_cs))
-    weights = [max(0.05, float(w)) for _, w in tokens]
+    budget = n if total_cs < n else int(total_cs)
+    weights = [0.05 if (fw := float(w)) < 0.05 else fw for _, w in tokens]
     weight_sum = sum(weights)
-    raw = [budget * (w / weight_sum) for w in weights]
-    floors = [max(1, int(math.floor(val))) for val in raw]
-    diff = budget - sum(floors)
-    order = sorted(range(len(tokens)), key=lambda i: (raw[i] - math.floor(raw[i])), reverse=(diff > 0))
+    floors: list[int] = []
+    fracs: list[float] = []
+    floor_sum = 0
+    for w in weights:
+        val = budget * (w / weight_sum)
+        fl = int(val)
+        fracs.append(val - fl)
+        fval = fl if fl > 1 else 1
+        floors.append(fval)
+        floor_sum += fval
+    diff = budget - floor_sum
+    if diff == 0:
+        return floors
+    order = sorted(range(n), key=fracs.__getitem__, reverse=(diff > 0))
     idx_ptr = 0
+    max_iters = n * 4
     while diff != 0 and order:
-        target = order[idx_ptr % len(order)]
+        target = order[idx_ptr % n]
         if diff > 0:
             floors[target] += 1
             diff -= 1
@@ -288,7 +314,7 @@ def allocate_karaoke_centiseconds(tokens: Sequence[tuple[str, float]], total_cs:
             floors[target] -= 1
             diff += 1
         idx_ptr += 1
-        if idx_ptr > len(tokens) * 4 and diff < 0:
+        if idx_ptr > max_iters and diff < 0:
             break
     return floors
 
@@ -325,6 +351,7 @@ def build_cinematic_ass_subtitles(
     margin_v = int(round(h * (0.125 if is_portrait else 0.075)))
     margin_h = int(round(w * 0.075))
     max_units = 13.5 if is_portrait else 24.0
+    chunk_limit = max_units * 1.65
 
     # In ASS \kf karaoke: SecondaryColour is shown BEFORE sweep, PrimaryColour AFTER sweep.
     primary_ass = hex_to_ass_color(highlight_hex if karaoke else primary_hex, alpha=0)
@@ -332,9 +359,9 @@ def build_cinematic_ass_subtitles(
     outline_ass = hex_to_ass_color(outline_hex, alpha=12)
     back_ass = hex_to_ass_color("#05070C", alpha=96)
 
-    safe_font = re.sub(r"[,:;='\\\[\]\r\n]", "", str(font_family or "Microsoft YaHei")).strip() or "Arial"
+    safe_font = _SAFE_FONT_RE.sub("", str(font_family or "Microsoft YaHei")).strip() or "Arial"
 
-    header = [
+    lines_out = [
         "[Script Info]",
         "Title: Muse Hyper-Fusion Cinematic Subtitles",
         "ScriptType: v4.00+",
@@ -355,8 +382,16 @@ def build_cinematic_ass_subtitles(
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
 
-    events: list[str] = []
+    append_event = lines_out.append
+    measure_fn = measure_visual_units
+    split_lines_fn = split_cjk_balanced_lines
+    fmt_ts = _format_ass_timestamp
+    esc_fn = _escape_ass_text
+    tok_fn = _tokenize_for_karaoke_cached
+    alloc_fn = allocate_karaoke_centiseconds
+    breath_tag = _ASS_BREATH_TAG
     prev_end = 0.0
+
     for seg in segments:
         raw_text = str(seg.get("text") or "").strip()
         if not raw_text:
@@ -366,49 +401,56 @@ def build_cinematic_ass_subtitles(
         prev_end = end_s
 
         # Split long segments into breathable bite-sized sub-cues
-        total_units = measure_visual_units(raw_text)
-        clause_chunks: list[str] = []
-        if total_units > max_units * 1.65:
-            clauses = [c.strip() for c in re.split(r"(?<=[。！？；!?;])", raw_text) if c.strip()]
+        total_units = measure_fn(raw_text)
+        if total_units > chunk_limit:
+            clauses = [c.strip() for c in _SENTENCE_SPLIT_RE.split(raw_text) if c.strip()]
             if len(clauses) <= 1:
-                clauses = [c.strip() for c in re.split(r"(?<=[，、,:：])", raw_text) if c.strip()]
+                clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(raw_text) if c.strip()]
+            clause_chunks: list[str] = []
+            chunk_weights: list[float] = []
             buf = ""
+            buf_units = 0.0
             for cl in clauses:
-                candidate = f"{buf}{cl}" if buf else cl
-                if buf and measure_visual_units(candidate) > max_units * 1.65:
+                cl_units = measure_fn(cl)
+                if buf and round(buf_units + cl_units, 3) > chunk_limit:
                     clause_chunks.append(buf)
+                    chunk_weights.append(1.0 if buf_units < 1.0 else buf_units)
                     buf = cl
+                    buf_units = cl_units
                 else:
-                    buf = candidate
+                    buf = f"{buf}{cl}" if buf else cl
+                    buf_units = round(buf_units + cl_units, 3) if buf != cl else cl_units
             if buf:
                 clause_chunks.append(buf)
+                chunk_weights.append(1.0 if buf_units < 1.0 else buf_units)
         else:
             clause_chunks = [raw_text]
+            chunk_weights = [1.0 if total_units < 1.0 else total_units]
 
-        chunk_weights = [max(1.0, measure_visual_units(ch)) for ch in clause_chunks]
         weight_total = sum(chunk_weights)
         seg_dur = end_s - start_s
         cursor = start_s
+        last_chunk_idx = len(clause_chunks) - 1
 
         for idx, (chunk, cw) in enumerate(zip(clause_chunks, chunk_weights)):
-            sub_end = end_s if idx == len(clause_chunks) - 1 else round(cursor + seg_dur * (cw / weight_total), 3)
-            sub_end = max(cursor + 0.08, sub_end)
-            lines = split_cjk_balanced_lines(chunk, max_units_per_line=max_units, max_lines=2)
+            sub_end = end_s if idx == last_chunk_idx else round(cursor + seg_dur * (cw / weight_total), 3)
+            if sub_end < cursor + 0.08:
+                sub_end = cursor + 0.08
+            lines = split_lines_fn(chunk, max_units_per_line=max_units, max_lines=2)
             total_cs = max(8, int(round((sub_end - cursor) * 100)))
-            # Soft antialiased edges + breathing fade + gentle 3% organic settle-in
-            breath_tag = r"{\blur0.8\fad(110,120)\fscx97\fscy97\t(0,130,\fscx100\fscy100)}"
 
             if karaoke:
-                line_tokens = [_tokenize_for_karaoke(ln) for ln in lines]
+                line_tokens = [tok_fn(ln) for ln in lines]
                 flat_tokens = [tok for group in line_tokens for tok in group]
                 # Reserve short breath lead-in and warm tail hold when cue has enough headroom
                 lead_cs = 0
                 sweep_cs = total_cs
-                if total_cs >= 35 and len(flat_tokens) <= total_cs - 12:
+                n_flat = len(flat_tokens)
+                if total_cs >= 35 and n_flat <= total_cs - 12:
                     lead_cs = min(6, max(3, total_cs // 25))
                     tail_cs = min(8, max(4, total_cs // 20))
-                    sweep_cs = max(len(flat_tokens), total_cs - lead_cs - tail_cs)
-                cs_alloc = allocate_karaoke_centiseconds(flat_tokens, sweep_cs)
+                    sweep_cs = max(n_flat, total_cs - lead_cs - tail_cs)
+                cs_alloc = alloc_fn(flat_tokens, sweep_cs)
                 ptr = 0
                 rendered_lines: list[str] = []
                 for group in line_tokens:
@@ -416,20 +458,20 @@ def build_cinematic_ass_subtitles(
                     for tok_str, _ in group:
                         dur_cs = cs_alloc[ptr]
                         ptr += 1
-                        parts.append(f"{{\\kf{dur_cs}}}{_escape_ass_text(tok_str)}")
+                        parts.append(f"{{\\kf{dur_cs}}}{esc_fn(tok_str)}")
                     rendered_lines.append("".join(parts))
                 lead_tag = f"{{\\k{lead_cs}}}" if lead_cs > 0 else ""
                 ass_body = breath_tag + lead_tag + r"\N".join(rendered_lines)
             else:
-                ass_body = breath_tag + r"\N".join(_escape_ass_text(ln) for ln in lines)
+                ass_body = breath_tag + r"\N".join(esc_fn(ln) for ln in lines)
 
-            events.append(
-                f"Dialogue: 0,{_format_ass_timestamp(cursor)},{_format_ass_timestamp(sub_end)},"
+            append_event(
+                f"Dialogue: 0,{fmt_ts(cursor)},{fmt_ts(sub_end)},"
                 f"MuseMain,,0,0,0,,{ass_body}"
             )
             cursor = sub_end
 
-    return "\n".join(header + events) + "\n"
+    return "\n".join(lines_out) + "\n"
 
 
 # ---------------------------------------------------------------------------
