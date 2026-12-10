@@ -294,3 +294,42 @@ def test_progress_and_capability_registry_speed_and_parity_guard(tmp_path: Path)
         assert sorted(x["capability_id"] for x in ascii_hits) == expected_ids
         assert sorted(x["capability_id"] for x in cjk_hits) == expected_ids
         assert c_ms < 250.0, f"CapabilityRegistry.find_by_capability regression: {c_ms:.2f} ms"
+
+
+def test_improvement_store_list_proposals_batched_speed_and_parity_guard(tmp_path: Path) -> None:
+    """Guard R22: ImprovementStore.list_proposals must use batched O(1) queries with exact get() parity."""
+    from muse.improvement import ImprovementStore
+
+    db_path = tmp_path / "improvement.sqlite3"
+    with ImprovementStore(db_path) as store:
+        idx_names = {
+            row["name"]
+            for table in ("improvement_proposals", "improvement_sources", "improvement_events", "improvement_validations")
+            for row in store.connection.execute(f"PRAGMA index_list({table})").fetchall()
+        }
+        assert "idx_improvement_proposals_status_prio" in idx_names
+        assert "idx_improvement_sources_proposal" in idx_names
+        assert "idx_improvement_events_proposal" in idx_names
+        assert "idx_improvement_validations_proposal" in idx_names
+
+        for i in range(100):
+            p = store.create_proposal(
+                f"Proposal {i}",
+                f"Problem {i}",
+                f"Hypothesis {i}",
+                priority=(i % 5) * 10 + 10,
+                source_feedback_id=f"fb-{i}",
+            )
+            store.add_source(p["id"], title=f"Src {i}", url=f"https://example.com/{i}")
+
+        t0 = time.perf_counter()
+        for _ in range(10):
+            all_items = store.list_proposals()
+            proposed_items = store.list_proposals(status="proposed")
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+
+        assert len(all_items) == 100
+        assert all_items == proposed_items
+        for sample in (all_items[0], all_items[50], all_items[-1]):
+            assert sample == store.get(sample["id"])
+        assert elapsed_ms < 250.0, f"ImprovementStore.list_proposals regression: {elapsed_ms:.2f} ms"

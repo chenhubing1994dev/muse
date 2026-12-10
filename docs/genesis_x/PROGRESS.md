@@ -150,3 +150,11 @@
   - Head-to-head benchmark (400 capabilities × 150 ASCII + CJK queries with hits): **`311.44 ms → 36.25 ms` (8.59x speedup)** with 100% parity.
 - **Permanent Guard**: Added `test_progress_and_capability_registry_speed_and_parity_guard` to `tests/test_genesis_perf_regression_guard.py`.
 - **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across all `*progress*`, `*capabilit*`, guard & CLI suites **72 passed, 0 failed** (40.08s); Rust `diag_rust_stage.py` `overall: PASS`.
+
+### Round 22 (2026-12-10) — `ImprovementStore.list_proposals()` `4N+1` Elimination (4.76x) + 4 Additive Indexes
+- **`ImprovementStore` (`src/muse/improvement.py`)**:
+  - Eliminated the classic `4N+1` SQLite query explosion in `list_proposals()` (previously called `self.get(row["id"])` per proposal, executing 4 unindexed queries per row) by switching to a 4-query batched loader (chunked `IN (...)` for status-filtered lists, full-table batch when unfiltered, plus `metadata_json == "{}"` fast-path).
+  - Added 4 additive indexes: `idx_improvement_proposals_status_prio`, `idx_improvement_sources_proposal`, `idx_improvement_events_proposal`, and `idx_improvement_validations_proposal`.
+  - Head-to-head benchmark (200 proposals × 20 all+status queries): **`404.14 ms → 84.91 ms` (4.76x speedup)** with 100% exact `get()` parity.
+- **Permanent Guard**: Added `test_improvement_store_list_proposals_batched_speed_and_parity_guard` to `tests/test_genesis_perf_regression_guard.py`.
+- **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across all `*improvement*`, guard & CLI suites **41 passed, 0 failed** (14.67s); Rust `diag_rust_stage.py` `overall: PASS`.

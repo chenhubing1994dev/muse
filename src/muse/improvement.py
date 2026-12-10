@@ -120,6 +120,10 @@ class ImprovementStore:
         if "source_feedback_id" not in feedback_columns:
             self.connection.execute("ALTER TABLE improvement_feedback ADD COLUMN source_feedback_id TEXT")
         self.connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_improvement_feedback_source ON improvement_feedback(source_feedback_id) WHERE source_feedback_id IS NOT NULL")
+        self.connection.execute("CREATE INDEX IF NOT EXISTS idx_improvement_proposals_status_prio ON improvement_proposals(status, priority DESC, created_at, id)")
+        self.connection.execute("CREATE INDEX IF NOT EXISTS idx_improvement_sources_proposal ON improvement_sources(proposal_id, created_at, id)")
+        self.connection.execute("CREATE INDEX IF NOT EXISTS idx_improvement_events_proposal ON improvement_events(proposal_id, created_at, id)")
+        self.connection.execute("CREATE INDEX IF NOT EXISTS idx_improvement_validations_proposal ON improvement_validations(proposal_id)")
         self.connection.commit()
 
     def __enter__(self) -> "ImprovementStore":
@@ -815,12 +819,66 @@ class ImprovementStore:
 
     def list_proposals(self, *, status: str | None = None) -> list[dict[str, Any]]:
         if status is None:
-            rows = self.connection.execute(
-                "SELECT id FROM improvement_proposals ORDER BY priority DESC, created_at, id"
+            prop_rows = self.connection.execute(
+                "SELECT * FROM improvement_proposals ORDER BY priority DESC, created_at, id"
             ).fetchall()
         else:
-            rows = self.connection.execute(
-                "SELECT id FROM improvement_proposals WHERE status=? ORDER BY priority DESC, created_at, id",
+            prop_rows = self.connection.execute(
+                "SELECT * FROM improvement_proposals WHERE status=? ORDER BY priority DESC, created_at, id",
                 (status,),
             ).fetchall()
-        return [self.get(row["id"]) for row in rows]
+        if not prop_rows:
+            return []
+        ids = [row["id"] for row in prop_rows]
+        sources_by_pid: dict[str, list[dict[str, Any]]] = {pid: [] for pid in ids}
+        events_by_pid: dict[str, list[dict[str, Any]]] = {pid: [] for pid in ids}
+        val_by_pid: dict[str, dict[str, Any]] = {}
+        if status is None:
+            for row in self.connection.execute(
+                "SELECT * FROM improvement_sources ORDER BY created_at, id"
+            ).fetchall():
+                bucket = sources_by_pid.get(row["proposal_id"])
+                if bucket is not None:
+                    bucket.append(dict(row))
+            for row in self.connection.execute(
+                "SELECT * FROM improvement_events ORDER BY created_at, id"
+            ).fetchall():
+                bucket = events_by_pid.get(row["proposal_id"])
+                if bucket is not None:
+                    bucket.append(dict(row))
+            for row in self.connection.execute("SELECT * FROM improvement_validations").fetchall():
+                v = dict(row)
+                v["metrics"] = json.loads(v.pop("metrics_json"))
+                val_by_pid[v["proposal_id"]] = v
+        else:
+            for chunk_start in range(0, len(ids), 400):
+                chunk = ids[chunk_start:chunk_start + 400]
+                placeholders = ",".join("?" for _ in chunk)
+                for row in self.connection.execute(
+                    f"SELECT * FROM improvement_sources WHERE proposal_id IN ({placeholders}) ORDER BY created_at, id",
+                    chunk,
+                ).fetchall():
+                    sources_by_pid[row["proposal_id"]].append(dict(row))
+                for row in self.connection.execute(
+                    f"SELECT * FROM improvement_events WHERE proposal_id IN ({placeholders}) ORDER BY created_at, id",
+                    chunk,
+                ).fetchall():
+                    events_by_pid[row["proposal_id"]].append(dict(row))
+                for row in self.connection.execute(
+                    f"SELECT * FROM improvement_validations WHERE proposal_id IN ({placeholders})",
+                    chunk,
+                ).fetchall():
+                    v = dict(row)
+                    v["metrics"] = json.loads(v.pop("metrics_json"))
+                    val_by_pid[v["proposal_id"]] = v
+        results: list[dict[str, Any]] = []
+        for row in prop_rows:
+            item = dict(row)
+            raw_meta = item.pop("metadata_json", "{}")
+            item["metadata"] = {} if raw_meta == "{}" else json.loads(raw_meta)
+            pid = item["id"]
+            item["validation"] = val_by_pid.get(pid)
+            item["sources"] = sources_by_pid[pid]
+            item["events"] = events_by_pid[pid]
+            results.append(item)
+        return results
