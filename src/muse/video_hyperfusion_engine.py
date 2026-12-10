@@ -31,6 +31,11 @@ import re
 import struct
 import uuid
 import wave
+
+try:
+    import numpy as _np
+except ImportError:  # pragma: no cover
+    _np = None
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -512,21 +517,36 @@ def compute_energy_keep_windows(
         }
 
     total_dur = nframes / float(rate)
-    frames_per_win = max(1, int(round(rate * (max(5, int(window_ms)) / 1000.0))))
+    win_ms = max(5, int(window_ms))
+    frames_per_win = max(1, int(round(rate * (win_ms / 1000.0))))
     bytes_per_frame = channels * 2
     win_bytes = frames_per_win * bytes_per_frame
     thresh_linear = 32768.0 * (10.0 ** (float(silence_threshold_db) / 20.0))
+    thresh_sq = thresh_linear * thresh_linear
 
     active_mask: list[bool] = []
-    for offset in range(0, len(raw), win_bytes):
-        chunk = raw[offset : offset + win_bytes]
-        sample_count = len(chunk) // 2
-        if sample_count == 0:
-            break
-        samples = struct.unpack(f"<{sample_count}h", chunk[: sample_count * 2])
-        mean_sq = sum(s * s for s in samples) / sample_count
-        rms = math.sqrt(mean_sq)
-        active_mask.append(rms >= thresh_linear)
+    total_samples = len(raw) // 2
+    samples_per_win = win_bytes // 2
+    if _np is not None and total_samples > 0 and samples_per_win > 0:
+        arr = _np.frombuffer(raw, dtype="<i2", count=total_samples)
+        full_wins = total_samples // samples_per_win
+        if full_wins > 0:
+            blocks = arr[: full_wins * samples_per_win].reshape(full_wins, samples_per_win).astype(_np.float64)
+            mean_sq_arr = _np.mean(blocks * blocks, axis=1)
+            active_mask.extend((mean_sq_arr >= thresh_sq).tolist())
+        rem = total_samples - full_wins * samples_per_win
+        if rem > 0:
+            tail = arr[full_wins * samples_per_win :].astype(_np.float64)
+            active_mask.append(bool(float(_np.mean(tail * tail)) >= thresh_sq))
+    else:
+        for offset in range(0, len(raw), win_bytes):
+            chunk = raw[offset : offset + win_bytes]
+            sample_count = len(chunk) // 2
+            if sample_count == 0:
+                break
+            samples = struct.unpack(f"<{sample_count}h", chunk[: sample_count * 2])
+            mean_sq = sum(s * s for s in samples) / sample_count
+            active_mask.append(mean_sq >= thresh_sq)
 
     if not active_mask or not any(active_mask):
         return {
@@ -536,28 +556,33 @@ def compute_energy_keep_windows(
             "windows": [(0.0, round(total_dur, 3))],
         }
 
-    # Asymmetric boolean dilation (Auto-Editor margin algebra)
-    pre_bins = max(0, int(round(pad_before_ms / max(5, window_ms))))
-    post_bins = max(0, int(round(pad_after_ms / max(5, window_ms))))
+    # O(N) difference-array asymmetric boolean dilation (Auto-Editor margin algebra)
+    pre_bins = max(0, int(round(pad_before_ms / win_ms)))
+    post_bins = max(0, int(round(pad_after_ms / win_ms)))
     n_bins = len(active_mask)
-    dilated = [False] * n_bins
+    diff = [0] * (n_bins + 1)
     for idx, val in enumerate(active_mask):
         if val:
-            lo = max(0, idx - pre_bins)
-            hi = min(n_bins, idx + post_bins + 1)
-            for j in range(lo, hi):
-                dilated[j] = True
+            lo = 0 if idx < pre_bins else idx - pre_bins
+            hi = n_bins if idx + post_bins + 1 > n_bins else idx + post_bins + 1
+            diff[lo] += 1
+            diff[hi] -= 1
+    dilated = [False] * n_bins
+    acc = 0
+    for idx in range(n_bins):
+        acc += diff[idx]
+        if acc > 0:
+            dilated[idx] = True
 
     # Bridge micro-gaps shorter than min_cut_gap_ms so speech rhythm never sounds choppy
-    min_gap_bins = max(1, int(round(min_cut_gap_ms / max(5, window_ms))))
+    min_gap_bins = max(1, int(round(min_cut_gap_ms / win_ms)))
     run_start: int | None = None
     for idx, val in enumerate(dilated):
         if not val and run_start is None:
             run_start = idx
         elif val and run_start is not None:
             if 0 < (idx - run_start) < min_gap_bins and run_start > 0:
-                for j in range(run_start, idx):
-                    dilated[j] = True
+                dilated[run_start:idx] = [True] * (idx - run_start)
             run_start = None
 
     win_sec = frames_per_win / float(rate)
