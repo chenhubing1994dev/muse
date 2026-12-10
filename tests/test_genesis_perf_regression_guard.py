@@ -215,3 +215,14 @@ def test_dashboard_file_inventory_prunes_node_modules_and_speed_guard(tmp_path: 
     assert res["count"] == 3
     assert res["truncated"] is False
     assert elapsed_ms < 250.0, f"_dashboard_file_inventory regression: {elapsed_ms:.2f} ms"
+
+
+def test_zero_modules_over_2500_lines_architecture_guard() -> None:
+    """Guard R20 milestone: every module under src/muse/ must stay strictly under 2,500 lines."""
+    muse_dir = Path(__file__).resolve().parents[1] / "src" / "muse"
+    oversized = [
+        (p.name, len(p.read_text(encoding="utf-8").splitlines()))
+        for p in sorted(muse_dir.glob("*.py"))
+        if len(p.read_text(encoding="utf-8").splitlines()) >= 2500
+    ]
+    assert oversized == [], f"Modules >= 2,500 lines detected: {oversized}"

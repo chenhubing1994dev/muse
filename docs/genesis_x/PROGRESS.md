@@ -131,3 +131,14 @@
   - Cumulative 8-module slimming reaches **6,208 lines**; only 1 module across all 342 `src/muse/*.py` modules remains above 2,500 lines (`video_product_builder` at 2,648L).
 - **Honest SQLite Profiling**: Benchmarked consolidating the 3 `knowledge_nodes` queries in `read_mind_status()` into a single `IN (...)` + `CASE` pass (`300x` on 650 nodes: `180.76 ms → 193.00 ms`, `0.94x` regression due to existing `node_type` index favoring 3 indexed point-scans); **rejected** to preserve optimal latency.
 - **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across 8 research/status_api/guard/CLI suites **151 passed, 0 failed** (72.12s); Rust `diag_rust_stage.py` `overall: PASS`.
+
+### Round 20 Milestone (2026-12-10) — Zero `>2,500`-Line Modules Across Entire Codebase + `< 2,500`L Permanent Guard + Full 20-Stage `muse_smoke.py` PASS
+- **Architecture Modularization**: Extracted `VideoProductBuilder.package_approved_subtitle_revision` into `src/muse/video_product_subtitle_revision.py` (315L) with thin forwarding wrapper in `src/muse/video_product_builder.py` (**2,648 → 2,364 lines, -284L**).
+  - **Milestone Achieved**: **0 modules `>= 2,500` lines** across all **343 modules** in `src/muse/` (largest remaining: `one_click_video` 2,448L, `status_api` 2,445L, `autonomous_research` 2,434L, `video_product_builder` 2,364L, `commercial_workflows` 2,069L).
+  - Cumulative 8-module slimming reaches **6,492 lines**.
+- **Permanent Architecture Guard Tightened**: Added `test_zero_modules_over_2500_lines_architecture_guard` to `tests/test_genesis_perf_regression_guard.py`, locking every `src/muse/*.py` module strictly below 2,500 lines.
+- **Full-Stack Milestone Verification (`已真实运行验证`)**:
+  - `py_compile` + import smoke PASS.
+  - `pytest` (6 video_product + guard + CLI suites): **97 passed, 7 subtests passed** (46.95s).
+  - Full 20-stage `scripts/muse_smoke.py`: **20/20 stages (100.0%), 92/92 checks, S9 355 tests 0 failures/errors (`RESULT: ALL PASSED`)**.
+  - Rust `scripts/diag_rust_stage.py`: **`overall: PASS`**.
