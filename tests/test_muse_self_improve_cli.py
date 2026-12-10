@@ -79,3 +79,11 @@ def test_muse_self_improve_cli_guard_mode_passes(tmp_path: Path) -> None:
     assert payload["mode"] == "guard"
     assert payload["guard"]["passed"] is True
     assert payload["guard"]["checks"]["benchmark_deterministic"] is True
+def test_muse_self_improve_cli_report_mode(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    payload = _run_cli(repo, tmp_path / "report_state", "report")
+    assert payload["mode"] == "report"
+    report = payload["report"]
+    assert isinstance(report["rounds"], list)
+    assert report["live_guard"]["passed"] is True
+    assert report["live_guard"]["checks"]["benchmark_deterministic"] is True

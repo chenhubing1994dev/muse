@@ -14,6 +14,7 @@ import fnmatch
 import hashlib
 import json
 import math
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -181,6 +182,75 @@ def _build_evolution_candidates(
     return candidates[:max_candidates]
 
 
+_ROUND_RE = re.compile(r"_r(\d+)_evidence\.json$")
+
+
+def _collect_evolution_report(
+    *,
+    ws: Path,
+    st: Path,
+    max_module_lines: int,
+    fast_cap_status: str,
+) -> dict[str, Any]:
+    """Aggregate cross-round evidence files and live regression guard telemetry."""
+    evidence_dir = ws / "artifacts" / "genesis_x"
+    entries: list[tuple[int, Path]] = []
+    if evidence_dir.is_dir():
+        for path in evidence_dir.glob("main_self_improve_r*_evidence.json"):
+            m = _ROUND_RE.search(path.name)
+            if m:
+                entries.append((int(m.group(1)), path))
+    entries.sort(key=lambda item: item[0])
+
+    rounds: list[dict[str, Any]] = []
+    for round_num, path in entries:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            rounds.append({"round": round_num, "file": path.name, "ok": False, "error": "unreadable_json"})
+            continue
+        rounds.append(
+            {
+                "round": round_num,
+                "file": path.name,
+                "ok": bool(data.get("ok", True)),
+                "keys": sorted(data.keys()),
+            }
+        )
+
+    bench = run_cpu_hotspot_benchmark(iterations=1)
+    pkg_dir = ws / "src" / "muse"
+    ma_guard = (
+        MetaArchitectScanner(
+            pkg_dir,
+            max_module_lines=max_module_lines,
+            cache_path=st / "meta_architect_cache.json",
+        ).scan()
+        if pkg_dir.is_dir()
+        else {"module_count": 0, "finding_count": 0, "top_largest_modules": [], "read_only": True}
+    )
+    checks = {
+        "benchmark_deterministic": len(bench["ass_sha256"]) == 16 and bench["ass_chars"] > 0,
+        "benchmark_under_budget": bench["total_ms"] < 250.0,
+        "fast_anything_ready": fast_cap_status == "ready",
+        "meta_architect_read_only": bool(ma_guard.get("read_only", True)),
+    }
+    return {
+        "evidence_dir": str(evidence_dir),
+        "rounds_found": len(rounds),
+        "all_rounds_ok": all(item.get("ok", False) for item in rounds),
+        "rounds": rounds,
+        "live_guard": {
+            "passed": all(checks.values()),
+            "checks": checks,
+            "benchmark": bench,
+            "module_count": ma_guard["module_count"],
+            "finding_count": ma_guard["finding_count"],
+            "top_largest_modules": ma_guard.get("top_largest_modules", [])[:5],
+        },
+    }
+
+
 def run_self_improve_cycle(
     *,
     workspace: str | Path,
@@ -203,6 +273,15 @@ def run_self_improve_cycle(
         "mode": mode,
         "fast_anything_status": fast_cap["status"],
     }
+
+    if mode == "report":
+        result["report"] = _collect_evolution_report(
+            ws=ws,
+            st=st,
+            max_module_lines=max_module_lines,
+            fast_cap_status=fast_cap["status"],
+        )
+        return result
 
     if mode == "guard":
         bench = run_cpu_hotspot_benchmark(iterations=1)
@@ -326,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=("radar", "architect", "benchmark", "dna", "evolve", "guard", "dashboard", "all"),
+        choices=("radar", "architect", "benchmark", "dna", "evolve", "guard", "report", "dashboard", "all"),
         default="all",
     )
     parser.add_argument("--max-module-lines", type=int, default=1200)
