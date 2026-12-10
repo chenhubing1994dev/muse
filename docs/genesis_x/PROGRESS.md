@@ -123,3 +123,11 @@
 - **Permanent Guard**: Added `test_dashboard_file_inventory_prunes_node_modules_and_speed_guard` to `tests/test_genesis_perf_regression_guard.py`.
 - **Docs**: Refreshed `README.md` with verified R1–R18 metrics.
 - **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across 10 guard/CLI/dashboard/rework/commerce suites **50 passed, 3 subtests passed** (plus `test_status_api.py` 52/52 PASS); Rust `diag_rust_stage.py` `overall: PASS`.
+
+### Round 19 (2026-12-10) — Top-2 Core Modules Below `< 2,500`L (`-828L`, Cumulative `6,208L`) + Honest `read_mind_status` SQLite Profiling
+- **Architecture Modularization (`-828 lines` single round)**:
+  - Extracted `AutonomousResearchEngine._next_topic` into `src/muse/autonomous_research_topic_selector.py` (`select_next_research_topic`, preserving `autonomous_research.load_creator_bookmarks` monkeypatch compatibility) → `src/muse/autonomous_research.py` **2,891 → 2,434 lines (-457L)**.
+  - Extracted `/api/v1/radar/scan`, `/api/v1/inspirations*`, `/api/v1/galaxy/route-preview`, `/api/v1/metaphysics/yijing`, and `/api/v1/feedback` POST routes into `src/muse/status_creative_post_routes.py` (`handle_creative_post_routes`) → `src/muse/status_api.py` **2,816 → 2,445 lines (-371L)**.
+  - Cumulative 8-module slimming reaches **6,208 lines**; only 1 module across all 342 `src/muse/*.py` modules remains above 2,500 lines (`video_product_builder` at 2,648L).
+- **Honest SQLite Profiling**: Benchmarked consolidating the 3 `knowledge_nodes` queries in `read_mind_status()` into a single `IN (...)` + `CASE` pass (`300x` on 650 nodes: `180.76 ms → 193.00 ms`, `0.94x` regression due to existing `node_type` index favoring 3 indexed point-scans); **rejected** to preserve optimal latency.
+- **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across 8 research/status_api/guard/CLI suites **151 passed, 0 failed** (72.12s); Rust `diag_rust_stage.py` `overall: PASS`.
