@@ -422,7 +422,9 @@ export function createApiClient({ baseUrl, token, fetchImpl = globalThis.fetch, 
     },
     improvements: () => get("/api/v1/improvements"),
     inspirations: (limit = 50) => get(`/api/v1/inspirations?limit=${limit}`),
-    selfImprovement: () => get("/api/v1/self-improvement"),    artifacts: (limit = 50) => get(`/api/v1/artifacts?limit=${limit}`),
+    selfImprovement: () => get("/api/v1/self-improvement"),
+    genesisControlCenter: () => get("/api/v1/genesis/control-center"),
+    artifacts: (limit = 50) => get(`/api/v1/artifacts?limit=${limit}`),
     products: (limit = 50) => {
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError("产品数量必须介于 1 和 100 之间");
       // Product listing verifies package hashes on disk and routinely needs

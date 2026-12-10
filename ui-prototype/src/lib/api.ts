@@ -1236,6 +1236,7 @@ export interface ApiClient {
   feedback(limit?: number): Promise<{ api_version: number; count: number; feedback: FeedbackRecord[] }>;
   improvements(): Promise<{ api_version: number; count: number; proposals: ImprovementProposal[] }>;
   selfImprovement(): Promise<{ api_version: number } & SelfImprovementStatus>;
+  genesisControlCenter(): Promise<GenesisControlCenterSnapshot>;
   inspirations(limit?: number): Promise<{ api_version: number; count: number; inspirations: InspirationRecord[] }>;
   artifacts(limit?: number): Promise<{ api_version: number; count: number; artifacts: ArtifactRecord[] }>;
   products(limit?: number): Promise<{ api_version: number; count: number; products: ProductRecord[] }>;
@@ -1576,4 +1577,58 @@ export interface VideoProduceSubscriptionOptions {
 
 export interface VideoProduceSubscriptionHandle {
   close: () => void;
+}
+
+export interface EvolutionLabExperimentRecord {
+  experiment_name: string;
+  verdict: "PASS" | "FAIL" | "INCONCLUSIVE" | "UNKNOWN";
+  winner: string | null;
+  variant_count: number;
+  variants: Array<{
+    variant_id: string;
+    passed_correctness: boolean;
+    median_ms: number | null;
+    p95_ms: number | null;
+    stdev_ms: number | null;
+    samples_count: number | null;
+    outcome: string;
+  }>;
+  updated_at?: string | null;
+}
+
+export interface EvolutionLabCenter {
+  status: "active" | "no_experiments_yet";
+  experiment_count: number;
+  variant_record_count: number;
+  verdict_counts: Record<string, number>;
+  experiments: EvolutionLabExperimentRecord[];
+}
+
+export interface CapabilityDnaDependencyAudit {
+  status: "ok" | "issues_found" | "unavailable";
+  ok: boolean;
+  issue_count: number;
+  node_count?: number;
+  edge_count?: number;
+  missing_dependencies: Array<Record<string, unknown>>;
+  disabled_dependencies: Array<Record<string, unknown>>;
+  cycles: string[][];
+  expired_evidence: Array<Record<string, unknown>>;
+  error?: string;
+}
+
+export interface GenesisControlCenterSnapshot {
+  generated_at: string;
+  overview: {
+    dna_count?: number;
+    dna_dependency_ok?: boolean;
+    dna_dependency_issue_count?: number;
+    evolution_lab_experiment_count?: number;
+    [key: string]: unknown;
+  };
+  capability_health_radar: {
+    dna_dependency_audit?: CapabilityDnaDependencyAudit;
+    [key: string]: unknown;
+  };
+  evolution_lab_center?: EvolutionLabCenter;
 }

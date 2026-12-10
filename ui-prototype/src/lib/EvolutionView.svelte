@@ -5,6 +5,7 @@
     ApiClient,
     AutoresearchExperimentItem,
     FeedbackRecord,
+    GenesisControlCenterSnapshot,
     ImprovementDetail,
     ImprovementProposal,
     ProductRecord,
@@ -29,6 +30,28 @@
   let feedbackMessage = "";
   let radarBusy = false;
   let radarMessage = "";
+  let genesisSnapshot: GenesisControlCenterSnapshot | null = null;
+  let genesisBusy = false;
+  let genesisError = "";
+  let lastGenesisClient: ApiClient | null = null;
+
+  async function loadGenesisControlCenter(): Promise<void> {
+    if (!client || !connected || genesisBusy) return;
+    genesisBusy = true;
+    genesisError = "";
+    try {
+      genesisSnapshot = await client.genesisControlCenter();
+    } catch (error) {
+      genesisError = error instanceof Error ? error.message : "无法读取 Genesis 控制中心快照";
+    } finally {
+      genesisBusy = false;
+    }
+  }
+
+  $: if (client && connected && client !== lastGenesisClient) {
+    lastGenesisClient = client;
+    void loadGenesisControlCenter();
+  }
 
   async function submitFeedback(): Promise<void> {
     if (!client || feedbackBusy) return;
@@ -199,6 +222,105 @@
       {/if}
     {:else}
       <div class="empty"><b>尚无改进提案</b><span>反馈达到触发条件后可运行能力雷达生成。</span></div>
+    {/if}
+  </section>
+</div>
+
+<div class="cols-2 is-spaced">
+  <section class="card" id="evolution-lab">
+    <div class="card-h">
+      <div>
+        <h2>EvolutionLab · <em>对照实验</em></h2>
+        <p>交错 A/B 基准对比结果（来自本地 research_knowledge 真实记录，不伪造样本）。</p>
+      </div>
+      <div class="view-head-meta">
+        <span class={`chip ${genesisSnapshot?.evolution_lab_center?.status === "active" ? "is-live" : "is-quiet"}`}>
+          {genesisSnapshot?.evolution_lab_center?.status === "active"
+            ? `${genesisSnapshot.evolution_lab_center.experiment_count} 组实验`
+            : "暂无实验"}
+        </span>
+        <button type="button" class="btn is-sm" onclick={loadGenesisControlCenter} disabled={genesisBusy || !connected}>
+          {genesisBusy ? "刷新中…" : "刷新"}
+        </button>
+      </div>
+    </div>
+    {#if genesisError}
+      <p class="feedback-message" role="status">{genesisError}</p>
+    {/if}
+    {#if genesisSnapshot?.evolution_lab_center?.status === "active"}
+      {@const lab = genesisSnapshot.evolution_lab_center}
+      <div class="stats is-spaced" aria-label="EvolutionLab 统计">
+        <div class="stat"><small>实验总数</small><b>{lab.experiment_count}</b></div>
+        <div class="stat"><small>PASS</small><b class="is-live">{lab.verdict_counts.PASS ?? 0}</b></div>
+        <div class="stat"><small>FAIL</small><b class="is-warn">{lab.verdict_counts.FAIL ?? 0}</b></div>
+        <div class="stat"><small>INCONCLUSIVE</small><b class="is-dim">{lab.verdict_counts.INCONCLUSIVE ?? 0}</b></div>
+      </div>
+      <div class="rows">
+        {#each lab.experiments.slice(0, 6) as exp (exp.experiment_name)}
+          <div class="row">
+            <span>
+              <b>{exp.experiment_name}</b>
+              <small>胜出：{exp.winner ?? "无（未通过晋升门禁）"} · 变体数 {exp.variant_count}</small>
+            </span>
+            <span class={`chip ${exp.verdict === "PASS" ? "is-live" : exp.verdict === "FAIL" ? "is-stale" : "is-quiet"}`}>
+              {exp.verdict}
+            </span>
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="empty">
+        <b>尚未运行 EvolutionLab 对照实验</b>
+        <span>运行 `muse_self_improve.py --mode evolve` 后将在此展示真实 A/B 实验裁决。</span>
+      </div>
+    {/if}
+  </section>
+
+  <section class="card" id="dna-dependency-audit">
+    <div class="card-h">
+      <div>
+        <h2>CapabilityDNA · <em>依赖图审计</em></h2>
+        <p>检测已登记能力的缺失依赖、已禁用依赖、DFS 环路与过期证据。</p>
+      </div>
+      {#if genesisSnapshot?.capability_health_radar?.dna_dependency_audit}
+        {@const audit = genesisSnapshot.capability_health_radar.dna_dependency_audit}
+        <span class={`chip ${audit.status === "ok" ? "is-live" : audit.status === "issues_found" ? "is-stale" : "is-quiet"}`}>
+          {audit.status === "ok" ? "依赖图健康" : audit.status === "issues_found" ? `发现 ${audit.issue_count} 项问题` : "未初始化"}
+        </span>
+      {:else}
+        <span class="chip is-quiet">未读取</span>
+      {/if}
+    </div>
+    {#if genesisSnapshot?.capability_health_radar?.dna_dependency_audit}
+      {@const audit = genesisSnapshot.capability_health_radar.dna_dependency_audit}
+      <div class="stats is-spaced" aria-label="CapabilityDNA 依赖图统计">
+        <div class="stat"><small>DNA 节点</small><b>{audit.node_count ?? 0}</b></div>
+        <div class="stat"><small>依赖边</small><b>{audit.edge_count ?? 0}</b></div>
+        <div class="stat"><small>缺失 / 禁用</small><b class={audit.missing_dependencies.length + audit.disabled_dependencies.length > 0 ? "is-warn" : "is-live"}>{audit.missing_dependencies.length + audit.disabled_dependencies.length}</b></div>
+        <div class="stat"><small>环路 / 过期</small><b class={audit.cycles.length + audit.expired_evidence.length > 0 ? "is-warn" : "is-live"}>{audit.cycles.length + audit.expired_evidence.length}</b></div>
+      </div>
+      {#if audit.status === "issues_found"}
+        <div class="kv">
+          {#if audit.missing_dependencies.length}
+            <div class="kv-row"><span>缺失依赖</span><b class="is-warn">{audit.missing_dependencies.length} 项</b></div>
+          {/if}
+          {#if audit.disabled_dependencies.length}
+            <div class="kv-row"><span>已禁用/撤销依赖</span><b class="is-warn">{audit.disabled_dependencies.length} 项</b></div>
+          {/if}
+          {#if audit.cycles.length}
+            <div class="kv-row"><span>依赖环路</span><b class="is-warn">{audit.cycles.map((c) => c.join(" → ")).join("；")}</b></div>
+          {/if}
+          {#if audit.expired_evidence.length}
+            <div class="kv-row"><span>过期证据</span><b class="is-warn">{audit.expired_evidence.length} 项</b></div>
+          {/if}
+        </div>
+      {:else if audit.status === "ok"}
+        <div class="empty"><b>所有 CapabilityDNA 依赖关系健康</b><span>无缺失依赖、无环路且证据均在有效期内。</span></div>
+      {:else}
+        <div class="empty"><b>能力 DNA 数据库尚未初始化</b><span>运行 `--mode dna` 登记能力后即可查看依赖图审计。</span></div>
+      {/if}
+    {:else}
+      <div class="empty"><b>等待连接控制中心</b><span>连接后自动拉取真实 CapabilityDNA 依赖图状态。</span></div>
     {/if}
   </section>
 </div>

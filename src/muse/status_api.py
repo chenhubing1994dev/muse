@@ -47,6 +47,11 @@ from muse.cyber_cosmos import (
 )
 from datetime import datetime, timezone
 from muse.error_journal import record_suppressed_error
+from muse.status_admin_routes import (
+    dispatch_admin_get,
+    dispatch_admin_post,
+    read_bounded_json_bytes,
+)
 from muse.status_gemini_routes import (
     dispatch_gemini_get,
     dispatch_gemini_post_authed,
@@ -733,31 +738,13 @@ def create_status_server(
                         self._send(503, {**payload, "status": "not_configured"})
                     else:
                         self._send(503 if degraded else 200, payload)
-                elif parsed.path == "/api/v1/companion/pairings":
-                    from muse.companion_security import CompanionDeviceStore
-                    limit = int(parse_qs(parsed.query).get("limit", ["20"])[0])
-                    with CompanionDeviceStore(companion_db_path) as companion:
-                        self._send(200, {"api_version": 1, "pairings": companion.list_pending_pairings(limit=limit)})
-                elif parsed.path == "/api/v1/companion/devices":
-                    from muse.companion_security import CompanionDeviceStore
-                    limit = int(parse_qs(parsed.query).get("limit", ["50"])[0])
-                    with CompanionDeviceStore(companion_db_path) as companion:
-                        self._send(200, {"api_version": 1, "devices": companion.list_devices(limit=limit)})
-                elif parsed.path == "/api/v1/companion/audit":
-                    from muse.companion_security import CompanionDeviceStore
-                    limit = int(parse_qs(parsed.query).get("limit", ["100"])[0])
-                    with CompanionDeviceStore(companion_db_path) as companion:
-                        self._send(200, {"api_version": 1, "events": companion.list_audit_events(limit=limit)})
-                elif parsed.path == "/api/v1/plugins":
-                    from muse.plugin_platform import PluginRegistry
-                    limit = int(parse_qs(parsed.query).get("limit", ["100"])[0])
-                    with PluginRegistry(plugin_path) as plugins:
-                        self._send(200, {"api_version": 1, "plugins": plugins.list_plugins(limit=limit)})
-                elif parsed.path == "/api/v1/plugins/audit":
-                    from muse.plugin_platform import PluginRegistry
-                    limit = int(parse_qs(parsed.query).get("limit", ["100"])[0])
-                    with PluginRegistry(plugin_path) as plugins:
-                        self._send(200, {"api_version": 1, "events": plugins.list_audit_events(limit=limit)})
+                elif dispatch_admin_get(
+                    self, parsed,
+                    companion_db_path=companion_db_path, plugin_path=plugin_path,
+                    task_path=task_path, workspace_root=workspace_root,
+                    review_vault_fn=_review_vault,
+                ):
+                    pass
                 elif parsed.path == "/api/v1/mind/state":
                     # Read-only: inner state, recent mind cycles and pending mind_step approvals.
                     from muse.consciousness_loop import read_mind_status
@@ -780,31 +767,6 @@ def create_status_server(
                     with CreativeStudioStore(studio_db) as studio:
                         job = studio.get_job(job_id)
                     self._send(200 if job else 404, {"api_version": 1, "job": job} if job else {"error": "render job not found"})
-                elif parsed.path == "/api/v1/signed-reviews":
-                    from muse.commander_gate import commander_root as _cmd_root_sr
-                    from muse.review_desk import list_pending
-                    merged = list_pending(task_path)
-                    seen_ids = {r.get("task_id") for r in merged}
-                    cmd_sr_db = (_cmd_root_sr(workspace_root) / "tasks.sqlite3").resolve()
-                    if cmd_sr_db.is_file() and cmd_sr_db != Path(task_path).resolve():
-                        for extra in list_pending(cmd_sr_db):
-                            if extra.get("task_id") not in seen_ids:
-                                merged.append(extra)
-                                seen_ids.add(extra.get("task_id"))
-                    self._send(200, {"api_version": 1, "reviews": merged,
-                                     "key": _review_vault().status()})
-                elif re.fullmatch(r"/api/v1/signed-reviews/[0-9a-f]{32}", parsed.path):
-                    from muse.commander_gate import commander_root as _cmd_root_sr
-                    from muse.review_desk import detail
-                    target_id = parsed.path.rsplit("/", 1)[-1]
-                    item = detail(task_path, target_id)
-                    if item is None:
-                        cmd_sr_db = (_cmd_root_sr(workspace_root) / "tasks.sqlite3").resolve()
-                        if cmd_sr_db.is_file() and cmd_sr_db != Path(task_path).resolve():
-                            item = detail(cmd_sr_db, target_id)
-                    self._send(200 if item else 404, {"api_version": 1, "review": item} if item else {"error": "review not found"})
-                elif parsed.path == "/api/v1/reviewer-key/status":
-                    self._send(200, {"api_version": 1, "key": _review_vault().status()})
                 elif parsed.path == "/api/v1/gpu-resources":
                     self._send(200, {"api_version": 1, **build_gpu_resource_status(gpu_resource_path)})
                 elif parsed.path == "/api/v1/overview":
@@ -1368,19 +1330,8 @@ def create_status_server(
             if dispatch_gemini_post_authed(self, parsed.path, gemini_csrf_token=gemini_csrf_token):
                 return
             if parsed.path.startswith("/api/v1/genesis/"):
-                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    self._send(415, {"error": "application/json required"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                except ValueError:
-                    length = -1
-                if not 1 <= length <= MAX_GENESIS_API_BODY_BYTES:
-                    self._send(413 if length > 0 else 400, {"error": "request body size not allowed"})
-                    return
-                raw = self.rfile.read(length)
-                if len(raw) != length:
-                    self._send(400, {"error": "incomplete request body"})
+                raw = read_bounded_json_bytes(self, MAX_GENESIS_API_BODY_BYTES)
+                if raw is None:
                     return
                 g_status, g_body = handle_genesis_dashboard(
                     "POST", parsed.path, raw, genesis_state_dir, control_state=genesis_control_state,
@@ -1390,19 +1341,8 @@ def create_status_server(
             if parsed.path.startswith("/api/v1/omega/"):
                 # P1/C10: every OMEGA_POST_ROUTES entry (10/10) is individually AST-audited by L4.12 (confirmation / HUMAN_APPROVAL_REQUIRED / submit_and_wait / STATELESS_ALLOWED).
                 from muse.omega_api import handle_omega, max_body_bytes
-                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    self._send(415, {"error": "application/json required"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                except ValueError:
-                    length = -1
-                if not 1 <= length <= max_body_bytes(parsed.path):
-                    self._send(413 if length > 0 else 400, {"error": "request body size not allowed"})
-                    return
-                raw = self.rfile.read(length)
-                if len(raw) != length:
-                    self._send(400, {"error": "incomplete request body"})
+                raw = read_bounded_json_bytes(self, max_body_bytes(parsed.path))
+                if raw is None:
                     return
                 omega_status, omega_body = handle_omega("POST", parsed.path, parsed.query, raw, workspace_root)
                 self._send(omega_status, omega_body)
@@ -1410,38 +1350,16 @@ def create_status_server(
             if parsed.path.startswith("/api/v1/money-center/"):
                 # CP024: Money Center POST routes execute strictly via commander_routes.submit_and_wait (route.money_center_action)
                 from muse.money_center_api import MAX_BODY as mc_max_body, handle_money_center
-                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    self._send(415, {"error": "application/json required"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                except ValueError:
-                    length = -1
-                if not 1 <= length <= mc_max_body:
-                    self._send(413 if length > 0 else 400, {"error": "request body size not allowed"})
-                    return
-                raw = self.rfile.read(length)
-                if len(raw) != length:
-                    self._send(400, {"error": "incomplete request body"})
+                raw = read_bounded_json_bytes(self, mc_max_body)
+                if raw is None:
                     return
                 mc_status, mc_body = handle_money_center("POST", parsed.path, parsed.query, raw, workspace_root)
                 self._send(mc_status, mc_body)
                 return
             if parsed.path.startswith("/api/v1/commander/"):
                 from muse.commander_api import MAX_BODY as commander_max_body, handle_commander
-                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    self._send(415, {"error": "application/json required"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                except ValueError:
-                    length = -1
-                if not 1 <= length <= commander_max_body:
-                    self._send(413 if length > 0 else 400, {"error": "request body size not allowed"})
-                    return
-                raw = self.rfile.read(length)
-                if len(raw) != length:
-                    self._send(400, {"error": "incomplete request body"})
+                raw = read_bounded_json_bytes(self, commander_max_body)
+                if raw is None:
                     return
                 commander_status, commander_body = handle_commander("POST", parsed.path, raw, workspace_root)
                 self._send(commander_status, commander_body)
@@ -1449,175 +1367,18 @@ def create_status_server(
             if parsed.path.startswith("/api/v1/control/"):
                 # C7: every CONTROL_POST_ROUTES entry is individually audited by L4.12 (confirmation / waiting_approval / submit_and_wait).
                 from muse.control_center_api import handle_control, max_body_bytes as control_max_body
-                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    self._send(415, {"error": "application/json required"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                except ValueError:
-                    length = -1
-                if not 1 <= length <= control_max_body(parsed.path):
-                    self._send(413 if length > 0 else 400, {"error": "request body size not allowed"})
-                    return
-                raw = self.rfile.read(length)
-                if len(raw) != length:
-                    self._send(400, {"error": "incomplete request body"})
+                raw = read_bounded_json_bytes(self, control_max_body(parsed.path))
+                if raw is None:
                     return
                 control_status, control_body = handle_control("POST", parsed.path, parsed.query, raw, control_context)
                 self._send(control_status, control_body)
                 return
-            decide_match = re.fullmatch(r"/api/v1/signed-reviews/([0-9a-f]{32})/decide", parsed.path)
-            if decide_match or parsed.path == "/api/v1/reviewer-key/initialize":
-                from muse.review_desk import ReviewDeskError, decide
-                from muse.reviewer_attestation import ReviewAttestationError
-                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    self._send(415, {"error": "application/json required"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                    if not 1 <= length <= 8 * 1024:
-                        raise ValueError("request body must contain 1-8192 bytes")
-                    raw = self.rfile.read(length)
-                    if len(raw) != length:
-                        raise ValueError("incomplete request body")
-                    payload = json.loads(raw.decode("utf-8"))
-                    if not isinstance(payload, dict):
-                        raise ValueError("request body must be a JSON object")
-                    if decide_match:
-                        if set(payload) - {"verdict", "passphrase", "note", "confirmation"} \
-                                or payload.get("confirmation") != "SIGN-REVIEW":
-                            raise ValueError("explicit SIGN-REVIEW confirmation required")
-                        from muse.commander_gate import commander_root as _cmd_root_sr
-                        from muse.review_desk import detail as _sr_detail
-                        target_id = decide_match.group(1)
-                        target_db = Path(task_path)
-                        if _sr_detail(target_db, target_id) is None:
-                            cmd_sr_db = (_cmd_root_sr(workspace_root) / "tasks.sqlite3").resolve()
-                            if cmd_sr_db.is_file() and cmd_sr_db != target_db.resolve() and _sr_detail(cmd_sr_db, target_id) is not None:
-                                target_db = cmd_sr_db
-                        result = decide(target_db, target_id, verdict=payload.get("verdict"),
-                                        passphrase=payload.get("passphrase"), vault=_review_vault(),
-                                        receipts_db=review_receipts_path, note=payload.get("note") or "")
-                        self._send(200, {"api_version": 1, "result": result})
-                    else:
-                        if set(payload) != {"passphrase", "confirm_passphrase", "confirmation"} \
-                                or payload.get("confirmation") != "INIT-REVIEWER-KEY":
-                            raise ValueError("explicit INIT-REVIEWER-KEY confirmation required")
-                        key = _review_vault().initialize(payload["passphrase"],
-                                                         confirm_passphrase=payload["confirm_passphrase"])
-                        self._send(201, {"api_version": 1, "key": key})
-                except (ReviewDeskError, ReviewAttestationError, PermissionError) as exc:
-                    self._send(409, {"error": str(exc)[:300]})
-                except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-                    self._send(400, {"error": str(exc)[:300]})
-                except Exception:
-                    self._send(503, {"error": "signed review operation unavailable"})
-                return
-            if parsed.path == "/api/v1/plugins/discover" or parsed.path.startswith("/api/v1/plugins/"):
-                from muse.plugin_platform import PluginError, PluginRegistry, commander_task_queue_adapter
-                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    self._send(415, {"error": "application/json required"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                    if not 1 <= length <= 64 * 1024:
-                        raise ValueError("plugin request body must contain 1-65536 bytes")
-                    raw = self.rfile.read(length)
-                    if len(raw) != length:
-                        raise ValueError("incomplete request body")
-                    payload = json.loads(raw.decode("utf-8"))
-                    if not isinstance(payload, dict):
-                        raise ValueError("plugin request body must be a JSON object")
-                    with PluginRegistry(plugin_path) as plugins:
-                        if parsed.path == "/api/v1/plugins/discover":
-                            result = plugins.discover(payload)
-                            self._send(201, {"api_version": 1, "plugin": result})
-                        else:
-                            approve_match = re.fullmatch(r"/api/v1/plugins/([a-z0-9.-]{1,96})/approve", parsed.path)
-                            enable_match = re.fullmatch(r"/api/v1/plugins/([a-z0-9.-]{1,96})/enable", parsed.path)
-                            disable_match = re.fullmatch(r"/api/v1/plugins/([a-z0-9.-]{1,96})/disable", parsed.path)
-                            request_match = re.fullmatch(
-                                r"/api/v1/plugins/([a-z0-9.-]{1,96})/capabilities/([a-z0-9._-]{1,96})/request",
-                                parsed.path,
-                            )
-                            if approve_match:
-                                if payload != {"confirmation": "APPROVE-PLUGIN"}:
-                                    raise ValueError("explicit APPROVE-PLUGIN confirmation required")
-                                result = plugins.approve(approve_match.group(1), approved_by="local-host")
-                                self._send(200, {"api_version": 1, "plugin": result})
-                            elif enable_match:
-                                if payload != {"confirmation": "ENABLE-PLUGIN"}:
-                                    raise ValueError("explicit ENABLE-PLUGIN confirmation required")
-                                result = plugins.enable(enable_match.group(1), enabled_by="local-host")
-                                self._send(200, {"api_version": 1, "plugin": result})
-                            elif disable_match:
-                                if payload != {"confirmation": "DISABLE-PLUGIN"}:
-                                    raise ValueError("explicit DISABLE-PLUGIN confirmation required")
-                                result = plugins.disable(disable_match.group(1), disabled_by="local-host")
-                                self._send(200, {"api_version": 1, "plugin": result})
-                            elif request_match:
-                                if set(payload) != {"payload"} or not isinstance(payload["payload"], dict):
-                                    raise ValueError("capability request requires one JSON object field: payload")
-                                result = plugins.commander_request(
-                                    request_match.group(1), request_match.group(2), payload["payload"],
-                                    enqueue=commander_task_queue_adapter(task_path), requested_by="local-host",
-                                )
-                                self._send(202, {"api_version": 1, **result})
-                            else:
-                                self._send(404, {"error": "plugin operation not found"})
-                except PluginError as exc:
-                    self._send(409, {"error": str(exc)})
-                except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-                    self._send(400, {"error": str(exc)})
-                except Exception:
-                    self._send(503, {"error": "plugin management operation unavailable"})
-                return
-            if parsed.path.startswith("/api/v1/companion/"):
-                from muse.companion_security import CompanionDeviceStore, CompanionSecurityError
-                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    self._send(415, {"error": "application/json required"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                    if not 1 <= length <= 8192:
-                        raise ValueError("request body must contain 1-8192 bytes")
-                    raw = self.rfile.read(length)
-                    if len(raw) != length:
-                        raise ValueError("incomplete request body")
-                    payload = json.loads(raw.decode("utf-8"))
-                    if not isinstance(payload, dict):
-                        raise ValueError("request body must be a JSON object")
-                    with CompanionDeviceStore(companion_db_path) as companion:
-                        if parsed.path == "/api/v1/companion/pairing/start":
-                            if set(payload) - {"expires_in_seconds"}:
-                                raise ValueError("unsupported pairing start fields")
-                            challenge = companion.create_pairing_challenge(
-                                expires_in_seconds=payload.get("expires_in_seconds", 180),
-                            )
-                            self._send(201, {"api_version": 1, "challenge": challenge})
-                        else:
-                            approve_match = re.fullmatch(r"/api/v1/companion/pairings/([a-f0-9]{32})/approve", parsed.path)
-                            deny_match = re.fullmatch(r"/api/v1/companion/pairings/([a-f0-9]{32})/deny", parsed.path)
-                            revoke_match = re.fullmatch(r"/api/v1/companion/devices/([a-f0-9]{32})/revoke", parsed.path)
-                            if payload:
-                                raise ValueError("this operation does not accept request fields")
-                            if approve_match:
-                                result = companion.approve_pairing(approve_match.group(1), approved_by="local-host")
-                                self._send(200, {"api_version": 1, "pairing": result})
-                            elif deny_match:
-                                changed = companion.deny_pairing(deny_match.group(1), denied_by="local-host")
-                                self._send(200 if changed else 404, {"api_version": 1, "denied": changed})
-                            elif revoke_match:
-                                changed = companion.revoke_device(revoke_match.group(1), revoked_by="local-host")
-                                self._send(200 if changed else 404, {"api_version": 1, "revoked": changed})
-                            else:
-                                self._send(404, {"error": "companion operation not found"})
-                except CompanionSecurityError as exc:
-                    self._send(409, {"error": str(exc)})
-                except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-                    self._send(400, {"error": str(exc)})
-                except Exception:
-                    self._send(503, {"error": "companion management operation unavailable"})
+            if dispatch_admin_post(
+                self, parsed,
+                companion_db_path=companion_db_path, plugin_path=plugin_path,
+                task_path=task_path, workspace_root=workspace_root,
+                review_receipts_path=review_receipts_path, review_vault_fn=_review_vault,
+            ):
                 return
             if parsed.path == "/api/v1/fusion/submit" or re.fullmatch(r"/api/v1/fusion/jobs/[a-f0-9]{32}/(?:approve|rollback)", parsed.path):
                 from muse.skill_fusion import FusionError, SkillFusionService

@@ -212,15 +212,27 @@ def test_dashboard_surfaces_real_evolution_lab_and_dna_dependency_audit(tmp_path
 
 
 def test_r31_modularization_line_bounds_and_exports() -> None:
-    from muse import autonomous_research, autonomous_research_report_writer, status_api, status_gemini_routes
+    from muse import (
+        autonomous_research,
+        autonomous_research_persistence,
+        autonomous_research_report_writer,
+        status_admin_routes,
+        status_api,
+        status_gemini_routes,
+    )
 
     assert hasattr(autonomous_research_report_writer, "persist_autonomous_research_report")
+    assert hasattr(autonomous_research_persistence, "complete_feedback_proposal_research")
+    assert hasattr(autonomous_research_persistence, "persist_cross_source_discrepancy_candidates")
     assert hasattr(status_gemini_routes, "send_gemini_artifact")
     assert hasattr(status_gemini_routes, "dispatch_gemini_get")
     assert hasattr(status_gemini_routes, "dispatch_gemini_post_pre_auth")
     assert hasattr(status_gemini_routes, "dispatch_gemini_post_authed")
+    assert hasattr(status_admin_routes, "read_bounded_json_bytes")
+    assert hasattr(status_admin_routes, "dispatch_admin_get")
+    assert hasattr(status_admin_routes, "dispatch_admin_post")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
-    assert ar_lines < 2150, f"autonomous_research.py unexpectedly large: {ar_lines}"
-    assert sa_lines < 2300, f"status_api.py unexpectedly large: {sa_lines}"
+    assert ar_lines < 1950, f"autonomous_research.py unexpectedly large: {ar_lines}"
+    assert sa_lines < 2050, f"status_api.py unexpectedly large: {sa_lines}"
