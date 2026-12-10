@@ -26,6 +26,7 @@ from muse.evolution_journal import EvolutionJournal
 from muse.improvement import ImprovementStore
 from muse.philosophy import PhilosophyStore
 from muse.research_knowledge import ResearchKnowledgeStore
+from muse.genesis_advanced_capabilities import CapabilityDNARegistry
 from muse.resource_governor import ResourcePolicy, probe_host_resources
 from muse.review_gate import ReviewStore
 from muse.task_queue import TaskQueue
@@ -323,6 +324,15 @@ class GenesisDashboardService:
 
     # -- Public Dashboard Control Center Snapshot -----------------------------
 
+
+    def _read_capability_dna(self) -> list[dict[str, Any]]:
+        db = self.root / "capabilities.sqlite3"
+        if not db.is_file():
+            return []
+        try:
+            return CapabilityDNARegistry(db).list_dna()
+        except Exception:
+            return []
     def build_control_center_snapshot(self) -> dict[str, Any]:
         """Build the complete Phase 4 Evolution Control Center payload from real stores."""
         tasks = self._read_tasks()
@@ -333,6 +343,8 @@ class GenesisDashboardService:
         philosophy = self._read_philosophy()
         agent_memory = self._read_agent_memory_status()
         capabilities = self._read_capabilities()
+        capability_dna = self._read_capability_dna()
+        meta_architect_cache_ready = (self.root / "meta_architect_cache.json").is_file()
 
         host = probe_host_resources()
         resource_decision = self.resource_policy.decide(host)
@@ -377,6 +389,7 @@ class GenesisDashboardService:
                 "journal_tx_count": len(journal_txs),
                 "rollback_or_failure_count": len(rollbacks) + len(failed_tasks),
                 "capability_count": len(capabilities),
+                "dna_count": len(capability_dna),
                 "research_node_count": len(research["nodes"]),
                 "agent_memory_clean": agent_memory["contamination_clean"],
             },
@@ -402,6 +415,8 @@ class GenesisDashboardService:
             },
             "capability_health_radar": {
                 "capabilities": capabilities,
+                "capability_dna": capability_dna,
+                "meta_architect_cache_ready": meta_architect_cache_ready,
                 "missing_capabilities": [c for c in capabilities if c.get("status") != "ready"],
                 "host_resources": {
                     **host_dict,
