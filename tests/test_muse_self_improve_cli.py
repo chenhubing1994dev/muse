@@ -36,6 +36,8 @@ def test_muse_self_improve_cli_runs_cleanly_in_isolated_state(tmp_path: Path) ->
     assert payload["mode"] == "all"
     assert payload["meta_architect"]["read_only"] is True
     assert payload["meta_architect"]["module_count"] > 0
+    assert payload["sql_hotspot_scan"]["read_only"] is True
+    assert payload["sql_hotspot_scan"]["scanned_files"] > 0
     assert payload["benchmark"]["ass_chars"] > 0
     assert len(payload["benchmark"]["ass_sha256"]) == 16
     assert payload["dashboard_overview"]["agent_memory_clean"] is True

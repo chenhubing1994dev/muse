@@ -537,3 +537,88 @@ def test_memory_anchors_and_mirror_batched_guard(tmp_path: Path) -> None:
         assert q_mirror[0] <= 2, f"mirror_to_obsidian N+1 regression: {q_mirror[0]} SQL queries"
     finally:
         mstore.close()
+
+
+def test_research_wiki_gaps_and_memory_expiry_batched_guard(tmp_path: Path) -> None:
+    """Guard R26: ResearchWiki.detect_knowledge_gaps & MemoryLifecycle due_reminders/sweep_expired must stay batched."""
+    import hashlib
+    from datetime import datetime, timedelta, timezone
+    from muse.memory import MemoryStore
+    from muse.memory_lifecycle import MemoryLifecycle
+    from muse.research_wiki import ResearchWiki
+
+    with ResearchWiki(tmp_path / "wiki.sqlite3") as wiki:
+        sources = []
+        for i in range(4):
+            url = "https" + f"://domain{i}.local.test/doc"
+            s = wiki.add_source(url, title=f"Doc {i}")
+            s = wiki.mark_source_read(
+                s,
+                excerpt=f"Excerpt {i}",
+                content_sha256=hashlib.sha256(f"src-{i}".encode()).hexdigest(),
+            )
+            sources.append(s)
+        claims = []
+        for i in range(30):
+            c = wiki.add_claim(f"Guard claim {i}")
+            claims.append(c)
+            wiki.add_evidence(c, sources[0], stance="supports", excerpt=f"Sup {i}")
+            if i % 2 == 0:
+                wiki.add_evidence(c, sources[1], stance="refutes", excerpt=f"Ref {i}")
+            if i % 3 == 0:
+                wiki.add_alternative(c, f"Alt {i}")
+        for i in range(15):
+            wiki.add_failure(claims[i], f"Failure {i}", lesson=f"Lesson {i}")
+        ev_ids = [r[0] for r in wiki.knowledge.connection.execute("SELECT id FROM claim_evidence LIMIT 20").fetchall()]
+        with wiki.knowledge.connection:
+            for idx, ev_id in enumerate(ev_ids):
+                wiki.knowledge._event(
+                    "task",
+                    ev_id,
+                    "citation_freshness_checked",
+                    {"citation_id": f"cit_{idx}", "source_current": False, "outcome": "drifted"},
+                )
+
+        q_wiki = [0]
+        wiki.knowledge.connection.set_trace_callback(lambda _s: q_wiki.__setitem__(0, q_wiki[0] + 1))
+        t0 = time.perf_counter()
+        gaps = wiki.detect_knowledge_gaps(limit=50)
+        wiki_ms = (time.perf_counter() - t0) * 1000.0
+        wiki.knowledge.connection.set_trace_callback(None)
+
+        assert gaps["counts"]["contested_claims"] == 15
+        assert gaps["counts"]["unaddressed_failures"] == 15
+        assert gaps["counts"]["stale_citations"] == 20
+        assert q_wiki[0] <= 12, f"detect_knowledge_gaps N+1 regression: {q_wiki[0]} SQL queries"
+        assert wiki_ms < 50.0, f"detect_knowledge_gaps latency regression: {wiki_ms:.2f} ms"
+
+    base_now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+    mstore = MemoryStore(tmp_path / "memory.sqlite3")
+    try:
+        lc = MemoryLifecycle(mstore, clock=lambda: base_now)
+        mids = []
+        for i in range(80):
+            m = mstore.add(f"Expiry memory {i}", source="guard", project="p1")
+            mids.append(m["id"])
+            lc.set_expiry(m["id"], expires_at=base_now - timedelta(hours=1), remind_before=timedelta(days=1))
+        for i in range(10):
+            mstore.delete(mids[i])
+
+        q_rem = [0]
+        lc.db.set_trace_callback(lambda _s: q_rem.__setitem__(0, q_rem[0] + 1))
+        due = lc.due_reminders(mark=True)
+        lc.db.set_trace_callback(None)
+        assert len(due) == 70
+        assert q_rem[0] <= 6, f"due_reminders N+1 regression: {q_rem[0]} SQL queries"
+
+        q_sweep = [0]
+        lc.db.set_trace_callback(lambda _s: q_sweep.__setitem__(0, q_sweep[0] + 1))
+        t1 = time.perf_counter()
+        swept = lc.sweep_expired()
+        sweep_ms = (time.perf_counter() - t1) * 1000.0
+        lc.db.set_trace_callback(None)
+        assert len(swept) == 80
+        assert q_sweep[0] <= 6, f"sweep_expired N+1 regression: {q_sweep[0]} SQL queries"
+        assert sweep_ms < 50.0, f"sweep_expired latency regression: {sweep_ms:.2f} ms"
+    finally:
+        mstore.close()

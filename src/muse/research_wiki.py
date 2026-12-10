@@ -220,6 +220,143 @@ class ResearchWiki:
             max_checks=max_checks,
         )
 
+    def _batch_claim_gap_signals(
+        self,
+        claim_ids: list[str],
+    ) -> tuple[dict[str, dict[str, Any]], set[str], set[str]]:
+        """Batch-compute evidence_split, alternative-edge, and experiment-edge presence for claims."""
+        if not claim_ids:
+            return {}, set(), set()
+
+        conn = self.knowledge.connection
+        claim_id_set = set(claim_ids)
+        ev_edges_by_claim: dict[tuple[str, str], list[str]] = {}
+        has_alt: set[str] = set()
+        has_exp: set[str] = set()
+        ev_node_ids: set[str] = set()
+
+        for start in range(0, len(claim_ids), 450):
+            chunk = claim_ids[start:start + 450]
+            ph = ",".join("?" for _ in chunk)
+            rows = conn.execute(
+                "SELECT e.source_id, e.target_id, e.edge_type "
+                "FROM knowledge_edges e "
+                "JOIN knowledge_nodes s ON s.id = e.source_id AND s.deleted_at IS NULL "
+                "JOIN knowledge_nodes t ON t.id = e.target_id AND t.deleted_at IS NULL "
+                "WHERE e.edge_type IN ('supports', 'refutes', 'alternative', 'tested_by') "
+                f"AND (e.source_id IN ({ph}) OR e.target_id IN ({ph})) "
+                "ORDER BY e.created_at DESC, e.id",
+                chunk + chunk,
+            ).fetchall()
+            for src_id, tgt_id, etype in rows:
+                s_id, t_id = str(src_id), str(tgt_id)
+                if etype == "alternative":
+                    if s_id in claim_id_set:
+                        has_alt.add(s_id)
+                    if t_id in claim_id_set:
+                        has_alt.add(t_id)
+                elif etype == "tested_by":
+                    if s_id in claim_id_set:
+                        has_exp.add(s_id)
+                    if t_id in claim_id_set:
+                        has_exp.add(t_id)
+                elif etype in ("supports", "refutes") and t_id in claim_id_set:
+                    bucket = ev_edges_by_claim.setdefault((t_id, etype), [])
+                    if len(bucket) < 500:
+                        bucket.append(s_id)
+                        ev_node_ids.add(s_id)
+
+        ev_nodes: dict[str, dict[str, Any]] = {}
+        ev_id_list = list(ev_node_ids)
+        source_node_ids: set[str] = set()
+        for start in range(0, len(ev_id_list), 450):
+            chunk = ev_id_list[start:start + 450]
+            ph = ",".join("?" for _ in chunk)
+            for row in conn.execute(
+                f"SELECT * FROM knowledge_nodes WHERE id IN ({ph}) AND deleted_at IS NULL",
+                chunk,
+            ).fetchall():
+                decoded = self.knowledge._decode_node(row)
+                if decoded is not None:
+                    ev_nodes[decoded["id"]] = decoded
+                    sid = str((decoded.get("metadata") or {}).get("source_id") or "")
+                    if sid:
+                        source_node_ids.add(sid)
+
+        source_nodes: dict[str, dict[str, Any]] = {}
+        src_id_list = list(source_node_ids)
+        for start in range(0, len(src_id_list), 450):
+            chunk = src_id_list[start:start + 450]
+            ph = ",".join("?" for _ in chunk)
+            for row in conn.execute(
+                f"SELECT * FROM knowledge_nodes WHERE id IN ({ph}) AND deleted_at IS NULL",
+                chunk,
+            ).fetchall():
+                decoded = self.knowledge._decode_node(row)
+                if decoded is not None:
+                    source_nodes[decoded["id"]] = decoded
+
+        claim_ev_pairs: set[tuple[str, str, str]] = set()
+        for start in range(0, len(claim_ids), 450):
+            chunk = claim_ids[start:start + 450]
+            ph = ",".join("?" for _ in chunk)
+            for r in conn.execute(
+                f"SELECT DISTINCT claim_id, source_node_id, direction FROM claim_evidence WHERE claim_id IN ({ph})",
+                chunk,
+            ).fetchall():
+                claim_ev_pairs.add((str(r[0]), str(r[1]), str(r[2])))
+
+        splits: dict[str, dict[str, Any]] = {}
+        for cid in claim_ids:
+            split: dict[str, set[str]] = {"supports": set(), "refutes": set()}
+            raw: dict[str, int] = {"supports": 0, "refutes": 0}
+            ignored = 0
+            for stance in ("supports", "refutes"):
+                direction = "support_search_candidate" if stance == "supports" else "counter_search_candidate"
+                for ev_id in ev_edges_by_claim.get((cid, stance), ()):
+                    ev = ev_nodes.get(ev_id)
+                    if not ev:
+                        continue
+                    voice: str | None = None
+                    meta = ev.get("metadata") or {}
+                    source_id = str(meta.get("source_id") or "")
+                    if (
+                        meta.get("wiki_object") == "evidence"
+                        and meta.get("stance") == stance
+                        and meta.get("claim_id") == cid
+                        and ev.get("external_ref") == f"wiki-evidence:{cid}:{source_id}:{stance}"
+                        and source_id
+                    ):
+                        source = source_nodes.get(source_id)
+                        smeta = (source or {}).get("metadata") or {}
+                        if (
+                            source
+                            and source.get("node_type") == "source"
+                            and smeta.get("fetch_status") == "read"
+                            and len(str(smeta.get("content_sha256") or "")) == 64
+                            and (cid, source_id, direction) in claim_ev_pairs
+                        ):
+                            voice = str(meta.get("syndicated_from") or meta.get("registrable_domain") or source_id)
+                    if voice is None and stance == "refutes" and ev.get("node_type") == "failure":
+                        voice = "muse:own-failure"
+                    if voice is None:
+                        ignored += 1
+                        continue
+                    raw[stance] += 1
+                    split[stance].add(voice)
+            verdict = research_verdict(len(split["supports"]), len(split["refutes"]))
+            splits[cid] = {
+                "claim_id": cid,
+                "supporting_raw": raw["supports"],
+                "refuting_raw": raw["refutes"],
+                "supporting_independent": len(split["supports"]),
+                "refuting_independent": len(split["refutes"]),
+                "ignored_edges": ignored,
+                "verdict": verdict,
+                "honest": verdict != "supported" or len(split["supports"]) >= 2,
+            }
+        return splits, has_alt, has_exp
+
     def detect_knowledge_gaps(self, *, limit: int = 50) -> dict[str, Any]:
         """Identify actionable research gaps across Claims, Sources, Experiments, and Failures.
 
@@ -236,12 +373,15 @@ class ResearchWiki:
         missing_counter: list[dict[str, Any]] = []
         contested: list[dict[str, Any]] = []
 
+        claim_ids = [_node_id(claim) for claim in claims]
+        splits_by_claim, claims_with_alt, claims_with_exp = self._batch_claim_gap_signals(claim_ids)
+
         for claim in claims:
             cid = _node_id(claim)
-            split = self.evidence_split(claim)
+            split = splits_by_claim[cid]
             verdict = split["verdict"]
-            alt_edges = self.knowledge.list_edges(node_id=cid, edge_type="alternative", limit=10)
-            exp_edges = self.knowledge.list_edges(node_id=cid, edge_type="tested_by", limit=10)
+            has_alt = cid in claims_with_alt
+            has_exp = cid in claims_with_exp
             summary_row = {
                 "claim_id": cid,
                 "title": str(claim.get("title") or "")[:160],
@@ -249,12 +389,12 @@ class ResearchWiki:
                 "verdict": verdict,
                 "supporting_independent": split["supporting_independent"],
                 "refuting_independent": split["refuting_independent"],
-                "has_alternative": len(alt_edges) > 0,
-                "has_experiment": len(exp_edges) > 0,
+                "has_alternative": has_alt,
+                "has_experiment": has_exp,
             }
             if verdict == INSUFFICIENT_EVIDENCE and len(insufficient) < cap:
                 insufficient.append(summary_row)
-            elif verdict == "supported" and split["refuting_independent"] == 0 and len(alt_edges) == 0 and len(missing_counter) < cap:
+            elif verdict == "supported" and split["refuting_independent"] == 0 and not has_alt and len(missing_counter) < cap:
                 missing_counter.append(summary_row)
             elif verdict == "contested" and len(contested) < cap:
                 contested.append(summary_row)
@@ -272,11 +412,25 @@ class ResearchWiki:
         ]
 
         failure_nodes = self.knowledge.list_nodes(node_type="failure", limit=cap)
+        addressed_failures: set[str] = set()
+        if failure_nodes:
+            fids = [_node_id(fn) for fn in failure_nodes]
+            for start in range(0, len(fids), 450):
+                chunk = fids[start:start + 450]
+                ph = ",".join("?" for _ in chunk)
+                for row in self.knowledge.connection.execute(
+                    "SELECT e.source_id, e.target_id FROM knowledge_edges e "
+                    "JOIN knowledge_nodes s ON s.id = e.source_id AND s.deleted_at IS NULL "
+                    "JOIN knowledge_nodes t ON t.id = e.target_id AND t.deleted_at IS NULL "
+                    f"WHERE e.edge_type='addresses_gap' AND (e.source_id IN ({ph}) OR e.target_id IN ({ph}))",
+                    chunk + chunk,
+                ).fetchall():
+                    addressed_failures.add(str(row[0]))
+                    addressed_failures.add(str(row[1]))
         unaddressed_failures: list[dict[str, Any]] = []
         for fn in failure_nodes:
             fid = _node_id(fn)
-            remedial = self.knowledge.list_edges(node_id=fid, edge_type="addresses_gap", limit=5)
-            if not remedial:
+            if fid not in addressed_failures:
                 unaddressed_failures.append({
                     "failure_id": fid,
                     "title": str(fn.get("title") or "")[:160],
@@ -294,20 +448,29 @@ class ResearchWiki:
                 "WHERE n.deleted_at IS NULL LIMIT ?",
                 (cap * 4,),
             ).fetchall()
+            fresh_by_ev: dict[str, list[tuple[str, str]]] = {}
+            if ev_rows:
+                ev_ids = [str(r[0]) for r in ev_rows]
+                for start in range(0, len(ev_ids), 450):
+                    chunk = ev_ids[start:start + 450]
+                    ph = ",".join("?" for _ in chunk)
+                    for e_id, payload_json, created_at in self.knowledge.connection.execute(
+                        "SELECT entity_id, payload_json, created_at FROM knowledge_events "
+                        "WHERE entity_type='task' AND event_type='citation_freshness_checked' "
+                        f"AND entity_id IN ({ph}) ORDER BY sequence DESC",
+                        chunk,
+                    ).fetchall():
+                        bucket = fresh_by_ev.setdefault(str(e_id), [])
+                        if len(bucket) < 50:
+                            bucket.append((str(payload_json), str(created_at)))
             seen_citation_ids: set[str] = set()
             for ev_id, c_id, c_title in ev_rows:
-                fresh_rows = self.knowledge.connection.execute(
-                    "SELECT payload_json, created_at FROM knowledge_events "
-                    "WHERE entity_type='task' AND entity_id=? AND event_type='citation_freshness_checked' "
-                    "ORDER BY sequence DESC LIMIT 50",
-                    (ev_id,),
-                ).fetchall()
                 latest_by_cit: dict[str, tuple[dict[str, Any], str]] = {}
-                for f_row in fresh_rows:
-                    payload = _json.loads(f_row[0])
+                for payload_json, created_at in fresh_by_ev.get(str(ev_id), ()):
+                    payload = _json.loads(payload_json)
                     cit_id = str(payload.get("citation_id") or "")
                     if cit_id and cit_id not in latest_by_cit:
-                        latest_by_cit[cit_id] = (payload, str(f_row[1]))
+                        latest_by_cit[cit_id] = (payload, created_at)
                 for cit_id, (payload, rec_at) in latest_by_cit.items():
                     if payload.get("source_current") is False and cit_id not in seen_citation_ids:
                         seen_citation_ids.add(cit_id)

@@ -106,20 +106,32 @@ class MemoryLifecycle:
     def due_reminders(self, *, mark: bool = True) -> list[dict[str, Any]]:
         now = self.clock()
         due = []
-        for row in self.db.execute("SELECT * FROM memory_lifecycle WHERE expires_at IS NOT NULL AND archived_at IS NULL"
-                                   " AND reminded_at IS NULL").fetchall():
+        rows = self.db.execute(
+            "SELECT l.memory_id, l.expires_at, l.remind_before_seconds, m.content "
+            "FROM memory_lifecycle l "
+            "JOIN memories m ON m.id = l.memory_id AND m.deleted_at IS NULL "
+            "WHERE l.expires_at IS NOT NULL AND l.archived_at IS NULL AND l.reminded_at IS NULL"
+        ).fetchall()
+        for row in rows:
             expires = datetime.fromisoformat(row["expires_at"])
             if now >= expires - timedelta(seconds=row["remind_before_seconds"]):
-                memory = self.store.get(row["memory_id"])
-                if memory is None:
-                    continue
-                due.append({"memory_id": row["memory_id"], "expires_at": row["expires_at"],
-                            "expired": now >= expires, "preview": memory["content"][:120]})
+                due.append({
+                    "memory_id": row["memory_id"],
+                    "expires_at": row["expires_at"],
+                    "expired": now >= expires,
+                    "preview": row["content"][:120],
+                })
         if mark and due:
+            now_iso = _iso(now)
+            due_ids = [item["memory_id"] for item in due]
             with self.db:
-                for item in due:
-                    self.db.execute("UPDATE memory_lifecycle SET reminded_at=? WHERE memory_id=?",
-                                    (_iso(now), item["memory_id"]))
+                for start in range(0, len(due_ids), 450):
+                    chunk = due_ids[start:start + 450]
+                    placeholders = ",".join("?" for _ in chunk)
+                    self.db.execute(
+                        f"UPDATE memory_lifecycle SET reminded_at=? WHERE memory_id IN ({placeholders})",
+                        (now_iso, *chunk),
+                    )
         return due
 
     # ------------------------------------------------------------------ demotion / archive
@@ -142,12 +154,26 @@ class MemoryLifecycle:
     def sweep_expired(self) -> list[int]:
         """Archive (not delete) memories whose expiry passed."""
         now = _iso(self.clock())
-        ids = [r[0] for r in self.db.execute(
-            "SELECT memory_id FROM memory_lifecycle WHERE expires_at IS NOT NULL AND expires_at<=? AND archived_at IS NULL",
-            (now,))]
-        for memory_id in ids:
-            if self.store.get(memory_id) is not None:
-                self.archive(memory_id, reason="expired")
+        rows = self.db.execute(
+            "SELECT l.memory_id, (m.id IS NOT NULL) AS is_active "
+            "FROM memory_lifecycle l "
+            "LEFT JOIN memories m ON m.id = l.memory_id AND m.deleted_at IS NULL "
+            "WHERE l.expires_at IS NOT NULL AND l.expires_at<=? AND l.archived_at IS NULL",
+            (now,),
+        ).fetchall()
+        ids = [r[0] for r in rows]
+        active_ids = [r[0] for r in rows if r[1]]
+        if active_ids:
+            archived_at = _iso(self.clock())
+            with self.db:
+                for start in range(0, len(active_ids), 450):
+                    chunk = active_ids[start:start + 450]
+                    placeholders = ",".join("?" for _ in chunk)
+                    self.db.execute(
+                        f"UPDATE memory_lifecycle SET archived_at=?, archive_reason='expired', weight=0 "
+                        f"WHERE memory_id IN ({placeholders})",
+                        (archived_at, *chunk),
+                    )
         return ids
 
     def ranked(self, *, project: str | None = None, limit: int = 50) -> list[dict[str, Any]]:

@@ -10,6 +10,7 @@ PROTECTED_SURFACES.
 from __future__ import annotations
 
 import argparse
+import ast
 import fnmatch
 import hashlib
 import json
@@ -91,23 +92,109 @@ def run_cpu_hotspot_benchmark(*, iterations: int = 1) -> dict[str, Any]:
     }
 
 
+def _protected_patterns_lower() -> list[str]:
+    patterns: list[str] = []
+    for entry in PROTECTED_SURFACES:
+        if isinstance(entry, tuple) and len(entry) >= 2 and isinstance(entry[1], (tuple, list)):
+            patterns.extend(str(pat).replace("\\", "/").lower() for pat in entry[1])
+        else:
+            patterns.append(str(entry).replace("\\", "/").lower())
+    return patterns
+
+
+def _is_protected_rel_path(rel_path: str, patterns: list[str] | None = None) -> bool:
+    pats = patterns if patterns is not None else _protected_patterns_lower()
+    norm = rel_path.replace("\\", "/").lower()
+    return any(fnmatch.fnmatch(norm, pat) or norm.endswith(pat) for pat in pats)
+
+
+def scan_sql_n_plus_one_hotspots(
+    pkg_dir: Path,
+    *,
+    max_findings: int = 20,
+) -> dict[str, Any]:
+    """Read-only AST scan for SQLite SELECT/fetch calls inside Python loops."""
+    if not pkg_dir.is_dir():
+        return {
+            "read_only": True,
+            "scanned_files": 0,
+            "hotspot_count": 0,
+            "actionable_count": 0,
+            "top_hotspots": [],
+        }
+    protected_patterns = _protected_patterns_lower()
+    all_hits: list[dict[str, Any]] = []
+    scanned_files = 0
+    for path in sorted(pkg_dir.rglob("*.py")):
+        scanned_files += 1
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (OSError, SyntaxError, UnicodeDecodeError):
+            continue
+        rel_inside = path.relative_to(pkg_dir).as_posix()
+        rel_path = f"src/muse/{rel_inside}"
+        module_name = rel_inside[:-3].replace("/", ".")
+        is_protected = _is_protected_rel_path(rel_path, protected_patterns)
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for child in ast.walk(node):
+                if not isinstance(child, (ast.For, ast.AsyncFor)):
+                    continue
+                loop_is_chunked = (
+                    isinstance(child.iter, ast.Call)
+                    and isinstance(child.iter.func, ast.Name)
+                    and child.iter.func.id == "range"
+                    and len(child.iter.args) == 3
+                )
+                if loop_is_chunked:
+                    continue
+                matched_lines: list[int] = []
+                for sub in ast.walk(child):
+                    if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute):
+                        if sub.func.attr in ("execute", "fetchone", "fetchall"):
+                            is_select = any(
+                                isinstance(arg, ast.Constant)
+                                and isinstance(arg.value, str)
+                                and "SELECT" in arg.value.upper()
+                                for arg in sub.args
+                            )
+                            if is_select or sub.func.attr in ("fetchone", "fetchall"):
+                                matched_lines.append(int(sub.lineno))
+                if matched_lines:
+                    all_hits.append(
+                        {
+                            "module": module_name,
+                            "path": rel_path,
+                            "function": node.name,
+                            "loop_line": int(child.lineno),
+                            "sql_lines": sorted(set(matched_lines))[:4],
+                            "protected": is_protected,
+                        }
+                    )
+                    break
+    actionable = [h for h in all_hits if not h["protected"]]
+    return {
+        "read_only": True,
+        "scanned_files": scanned_files,
+        "hotspot_count": len(all_hits),
+        "actionable_count": len(actionable),
+        "top_hotspots": actionable[: max(1, int(max_findings))],
+    }
+
+
 def _build_evolution_candidates(
     *,
     ma: dict[str, Any] | None,
     bench: dict[str, Any] | None,
+    sql_scan: dict[str, Any] | None = None,
     max_candidates: int = 3,
 ) -> list[DiscoveryCandidate]:
     """Synthesize governed, non-protected improvement candidates from scan & benchmark data."""
-    protected_patterns: list[str] = []
-    for entry in PROTECTED_SURFACES:
-        if isinstance(entry, tuple) and len(entry) >= 2 and isinstance(entry[1], (tuple, list)):
-            protected_patterns.extend(str(pat).replace("\\", "/").lower() for pat in entry[1])
-        else:
-            protected_patterns.append(str(entry).replace("\\", "/").lower())
+    protected_patterns = _protected_patterns_lower()
 
     def _is_protected(rel_p: str) -> bool:
-        norm = rel_p.replace("\\", "/").lower()
-        return any(fnmatch.fnmatch(norm, pat) or norm.endswith(pat) for pat in protected_patterns)
+        return _is_protected_rel_path(rel_p, protected_patterns)
     candidates: list[DiscoveryCandidate] = []
 
     if bench is not None:
@@ -142,6 +229,45 @@ def _build_evolution_candidates(
                 expected_benefit="Lower video rendering CPU latency with zero behavioral drift.",
             )
         )
+
+    if sql_scan is not None:
+        for hit in sql_scan.get("top_hotspots", [])[:1]:
+            rel_path = str(hit["path"])
+            if _is_protected(rel_path):
+                continue
+            mod_slug = str(hit["module"]).replace(".", "-")
+            fn_name = str(hit["function"])
+            candidates.append(
+                DiscoveryCandidate(
+                    candidate_id=f"perf-sql-nplus1-{mod_slug}-{fn_name}",
+                    title=f"Batch SQL queries inside loop in {hit['module']}.{fn_name}",
+                    why_needed=(
+                        f"AST SQL scan detected per-iteration SQLite calls at {rel_path}:{hit['loop_line']} "
+                        f"({sql_scan['actionable_count']} actionable SQL loop hotspots across {sql_scan['scanned_files']} files)."
+                    ),
+                    problem="Per-row SQLite queries inside Python loops amplify latency and lock contention.",
+                    gap="Chunked IN(...) preloads or JOIN queries preserve semantics while eliminating N+1 queries.",
+                    plan=f"Measure SQL query count and latency for {hit['module']}.{fn_name}, batch queries, and add a perf regression guard.",
+                    evidence=f"scan_sql_n_plus_one_hotspots: {rel_path}:{hit['loop_line']} lines={hit['sql_lines']}",
+                    source="muse_self_improve:sql_hotspot_scan",
+                    impact_scope=rel_path,
+                    acceptance_criteria="Zero behavioral drift, reduced SQL query count, and passing pytest regression + perf guard.",
+                    recovery_plan="Revert single commit via git revert.",
+                    factors=CandidateScoreFactors(
+                        user_value=4,
+                        reliability=5,
+                        performance=5,
+                        business_value=4,
+                        cost=2,
+                        risk=1,
+                        dependencies=1,
+                        test_difficulty=2,
+                        resource_usage=1,
+                    ),
+                    risk_level="low",
+                    expected_benefit="Lower SQLite query count and latency on hot read/write paths.",
+                )
+            )
 
     if ma is not None:
         for mod in ma.get("top_largest_modules", [])[: max(1, max_candidates)]:
@@ -312,6 +438,7 @@ def run_self_improve_cycle(
         result["health_radar"] = planner.observe_health_radar()
 
     ma_full: dict[str, Any] | None = None
+    sql_scan: dict[str, Any] | None = None
     if mode in {"architect", "evolve", "all"}:
         pkg_dir = ws / "src" / "muse"
         if pkg_dir.is_dir():
@@ -323,6 +450,8 @@ def run_self_improve_cycle(
                 "top_largest_modules": ma_full["top_largest_modules"][:5],
                 "read_only": ma_full["read_only"],
             }
+            sql_scan = scan_sql_n_plus_one_hotspots(pkg_dir)
+            result["sql_hotspot_scan"] = sql_scan
 
     bench: dict[str, Any] | None = None
     if mode in {"benchmark", "evolve", "all"}:
@@ -331,7 +460,7 @@ def run_self_improve_cycle(
 
     if mode == "evolve" and planner is not None:
         resource_decision = planner.check_resource_decision()
-        candidates = _build_evolution_candidates(ma=ma_full, bench=bench, max_candidates=max_tickets)
+        candidates = _build_evolution_candidates(ma=ma_full, bench=bench, sql_scan=sql_scan, max_candidates=max_tickets)
         scheduled = planner.schedule_candidates(candidates, max_tickets=max_tickets)
         with ResearchKnowledgeStore(st / "research_knowledge.sqlite3") as ks:
             snapshot_node = ks.upsert_node(
