@@ -812,15 +812,25 @@ class ResearchKnowledgeStore:
             f"WHERE {where} "
             "ORDER BY c.created_at DESC,c.id LIMIT ?", tuple(params),
         ).fetchall()
+        if not rows:
+            return []
+        items = [dict(row) for row in rows]
+        cand_ids = [str(item["id"]) for item in items]
+        placeholders = ",".join("?" for _ in cand_ids)
+        reviews_by_cand: dict[str, list[dict[str, Any]]] = {}
+        for review in self.connection.execute(
+            "SELECT * FROM source_identity_candidate_reviews "
+            f"WHERE candidate_id IN ({placeholders}) ORDER BY reviewed_at,id",
+            cand_ids,
+        ):
+            review_dict = dict(review)
+            reviews_by_cand.setdefault(str(review_dict["candidate_id"]), []).append(review_dict)
         result = []
-        for row in rows:
-            item = dict(row)
-            item["evidence"] = json.loads(item.pop("evidence_json"))
+        for item in items:
+            raw_evidence = item.pop("evidence_json")
+            item["evidence"] = {} if raw_evidence == "{}" else json.loads(raw_evidence)
             item["status"] = item.pop("latest_decision") or "pending"
-            item["reviews"] = [dict(review) for review in self.connection.execute(
-                "SELECT * FROM source_identity_candidate_reviews WHERE candidate_id=? "
-                "ORDER BY reviewed_at,id", (item["id"],)
-            )]
+            item["reviews"] = reviews_by_cand.get(str(item["id"]), [])
             result.append(item)
         return result
 
@@ -1033,53 +1043,110 @@ class ResearchKnowledgeStore:
             "ORDER BY e.created_at DESC,e.id LIMIT ?",
             (claim_id, limit),
         ).fetchall()
+        if not rows:
+            return []
+        items = [dict(row) for row in rows]
+        evidence_ids = [str(item["id"]) for item in items]
+        source_node_ids = list(dict.fromkeys(str(item["source_node_id"]) for item in items))
+
+        ev_placeholders = ",".join("?" for _ in evidence_ids)
+        reviews_by_ev: dict[str, list[dict[str, Any]]] = {}
+        review_ids: list[str] = []
+        rev_to_ev: dict[str, str] = {}
+        for review in self.connection.execute(
+            "SELECT * FROM claim_evidence_reviews "
+            f"WHERE claim_evidence_id IN ({ev_placeholders}) ORDER BY reviewed_at,id",
+            evidence_ids,
+        ):
+            review_dict = dict(review)
+            ev_id = str(review_dict["claim_evidence_id"])
+            rev_id = str(review_dict["id"])
+            reviews_by_ev.setdefault(ev_id, []).append(review_dict)
+            review_ids.append(rev_id)
+            rev_to_ev[rev_id] = ev_id
+
+        citations_by_review: dict[str, list[dict[str, Any]]] = {}
+        ev_ids_with_citations: list[str] = []
+        ev_ids_with_citations_seen: set[str] = set()
+        if review_ids:
+            for start in range(0, len(review_ids), 900):
+                chunk = review_ids[start:start + 900]
+                cit_placeholders = ",".join("?" for _ in chunk)
+                for citation in self.connection.execute(
+                    "SELECT id,review_id,source_url,source_sha256,excerpt,start_char,end_char,"
+                    "excerpt_sha256,fetched_at,content_type FROM claim_evidence_review_citations "
+                    f"WHERE review_id IN ({cit_placeholders}) ORDER BY created_at,id",
+                    chunk,
+                ):
+                    citation_dict = dict(citation)
+                    rev_id = str(citation_dict["review_id"])
+                    citations_by_review.setdefault(rev_id, []).append(citation_dict)
+                    ev_id = rev_to_ev.get(rev_id)
+                    if ev_id and ev_id not in ev_ids_with_citations_seen:
+                        ev_ids_with_citations_seen.add(ev_id)
+                        ev_ids_with_citations.append(ev_id)
+
+        freshness_by_ev_cit: dict[tuple[str, Any], dict[str, Any]] = {}
+        if ev_ids_with_citations:
+            f_placeholders = ",".join("?" for _ in ev_ids_with_citations)
+            seen_per_ev: dict[str, int] = {}
+            for freshness_row in self.connection.execute(
+                "SELECT entity_id,payload_json,created_at FROM knowledge_events "
+                f"WHERE entity_type='task' AND entity_id IN ({f_placeholders}) "
+                "AND event_type='citation_freshness_checked' ORDER BY sequence DESC",
+                ev_ids_with_citations,
+            ):
+                ev_id = str(freshness_row["entity_id"])
+                cnt = seen_per_ev.get(ev_id, 0)
+                if cnt >= 100:
+                    continue
+                seen_per_ev[ev_id] = cnt + 1
+                freshness = json.loads(freshness_row["payload_json"])
+                cit_id = freshness.get("citation_id")
+                if cit_id is not None and (ev_id, cit_id) not in freshness_by_ev_cit:
+                    freshness_by_ev_cit[(ev_id, cit_id)] = {
+                        **freshness, "recorded_at": freshness_row["created_at"],
+                    }
+
+        src_placeholders = ",".join("?" for _ in source_node_ids)
+        rel_out_by_src: dict[str, list[dict[str, Any]]] = {}
+        for relation in self.connection.execute(
+            "SELECT r.*,n.external_ref AS related_source_ref,n.title AS related_source_title "
+            "FROM source_relationships r JOIN knowledge_nodes n "
+            f"ON n.id=r.related_source_node_id WHERE r.source_node_id IN ({src_placeholders})",
+            source_node_ids,
+        ):
+            rel_dict = dict(relation)
+            rel_out_by_src.setdefault(str(rel_dict["source_node_id"]), []).append(rel_dict)
+        rel_in_by_src: dict[str, list[dict[str, Any]]] = {}
+        for relation in self.connection.execute(
+            "SELECT r.*,n.external_ref AS related_source_ref,n.title AS related_source_title "
+            "FROM source_relationships r JOIN knowledge_nodes n "
+            f"ON n.id=r.source_node_id WHERE r.related_source_node_id IN ({src_placeholders})",
+            source_node_ids,
+        ):
+            rel_dict = dict(relation)
+            rel_in_by_src.setdefault(str(rel_dict["related_source_node_id"]), []).append(rel_dict)
+
         result = []
-        for row in rows:
-            item = dict(row)
-            item["source_metadata"] = json.loads(item.pop("source_metadata_json"))
-            item["reviews"] = [
-                dict(review) for review in self.connection.execute(
-                    "SELECT * FROM claim_evidence_reviews WHERE claim_evidence_id=? "
-                    "ORDER BY reviewed_at,id", (item["id"],),
-                )
-            ]
-            for review in item["reviews"]:
-                review["citations"] = [
-                    dict(citation) for citation in self.connection.execute(
-                        "SELECT id,review_id,source_url,source_sha256,excerpt,start_char,end_char,"
-                        "excerpt_sha256,fetched_at,content_type FROM claim_evidence_review_citations "
-                        "WHERE review_id=? ORDER BY created_at,id", (review["id"],)
-                    )
-                ]
-                for citation in review["citations"]:
-                    freshness_rows = self.connection.execute(
-                        "SELECT payload_json,created_at FROM knowledge_events "
-                        "WHERE entity_type='task' AND entity_id=? AND event_type='citation_freshness_checked' "
-                        "ORDER BY sequence DESC LIMIT 100", (item["id"],)
-                    ).fetchall()
-                    citation["freshness"] = None
-                    for freshness_row in freshness_rows:
-                        freshness = json.loads(freshness_row["payload_json"])
-                        if freshness.get("citation_id") == citation["id"]:
-                            citation["freshness"] = {**freshness, "recorded_at": freshness_row["created_at"]}
-                            break
-            latest_review = item["reviews"][-1] if item["reviews"] else None
+        for item in items:
+            raw_sm = item.pop("source_metadata_json")
+            item["source_metadata"] = {} if raw_sm == "{}" else json.loads(raw_sm)
+            ev_id = str(item["id"])
+            reviews = reviews_by_ev.get(ev_id, [])
+            for review in reviews:
+                citations = citations_by_review.get(str(review["id"]), [])
+                for citation in citations:
+                    citation["freshness"] = freshness_by_ev_cit.get((ev_id, citation["id"]))
+                review["citations"] = citations
+            item["reviews"] = reviews
+            latest_review = reviews[-1] if reviews else None
             item["latest_review"] = latest_review
             item["latest_verdict"] = latest_review["verdict"] if latest_review else None
             item["effective_quality"] = latest_review["quality"] if latest_review else item["quality"]
             item["effective_independence"] = latest_review["independence"] if latest_review else item["independence"]
-            item["source_relationships"] = [
-                dict(relation) for relation in self.connection.execute(
-                    "SELECT r.*,n.external_ref AS related_source_ref,n.title AS related_source_title "
-                    "FROM source_relationships r JOIN knowledge_nodes n "
-                    "ON n.id=r.related_source_node_id WHERE r.source_node_id=? "
-                    "UNION ALL "
-                    "SELECT r.*,n.external_ref AS related_source_ref,n.title AS related_source_title "
-                    "FROM source_relationships r JOIN knowledge_nodes n "
-                    "ON n.id=r.source_node_id WHERE r.related_source_node_id=?",
-                    (item["source_node_id"], item["source_node_id"]),
-                )
-            ]
+            sid = str(item["source_node_id"])
+            item["source_relationships"] = rel_out_by_src.get(sid, []) + rel_in_by_src.get(sid, [])
             result.append(item)
         return result
 

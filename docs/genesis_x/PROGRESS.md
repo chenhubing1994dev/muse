@@ -158,3 +158,12 @@
   - Head-to-head benchmark (200 proposals × 20 all+status queries): **`404.14 ms → 84.91 ms` (4.76x speedup)** with 100% exact `get()` parity.
 - **Permanent Guard**: Added `test_improvement_store_list_proposals_batched_speed_and_parity_guard` to `tests/test_genesis_perf_regression_guard.py`.
 - **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across all `*improvement*`, guard & CLI suites **41 passed, 0 failed** (14.67s); Rust `diag_rust_stage.py` `overall: PASS`.
+### Round 23 (2026-12-10) — `ResearchKnowledgeStore` Triple-Nested `N×R×C` & `N+1` Elimination (`list_claim_evidence` 2.39x / `481→6` SQL + `list_source_identity_candidates` 1.55x / `201→2` SQL)
+- **`ResearchKnowledgeStore.list_claim_evidence()` (`src/muse/research_knowledge.py`)**:
+  - Eliminated the triple-nested `1 + 2N + N×R + N×R×C` SQLite query explosion (per-evidence reviews, per-review citations, per-citation `knowledge_events` freshness scans, and per-evidence `source_relationships UNION ALL`) by switching to a constant `<= 6`-query batched `IN (...)` loader (900-param chunking for citations, preserving the exact per-evidence 100-event freshness cap, outgoing-then-incoming relationship ordering, and `source_metadata_json == "{}"` fast-path).
+  - Head-to-head benchmark (60 evidence × 2 reviews × 2 citations + 60 relationships): **`481 → 6` SQL queries (80.2x fewer)**, median **`4.22 ms → 1.77 ms` (2.39x speedup)** with 100% exact parity.
+- **`ResearchKnowledgeStore.list_source_identity_candidates()` (`src/muse/research_knowledge.py`)**:
+  - Eliminated the `N+1` per-candidate `source_identity_candidate_reviews` loop via a single batched `IN (...)` query + `evidence_json == "{}"` fast-path.
+  - Head-to-head benchmark (200 candidates × 2 reviews): **`201 → 2` SQL queries (100.5x fewer)**, median **`2.21 ms → 1.43 ms` (1.55x speedup)** with 100% exact parity.
+- **Permanent Guard**: Added `test_research_knowledge_claim_evidence_and_candidates_batched_guard` to `tests/test_genesis_perf_regression_guard.py` (enforcing `<= 6` and `<= 2` SQL statements via `set_trace_callback`, latency budgets, and exact nested citation/freshness/relationship parity).
+- **Verification (`已真实运行验证`)**: `py_compile` PASS; `pytest` across 16 `*research*`, guard & CLI suites **213 passed, 5 subtests passed, 0 failed** (51.18s); Rust `diag_rust_stage.py` `overall: PASS`.

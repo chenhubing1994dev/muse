@@ -333,3 +333,102 @@ def test_improvement_store_list_proposals_batched_speed_and_parity_guard(tmp_pat
         for sample in (all_items[0], all_items[50], all_items[-1]):
             assert sample == store.get(sample["id"])
         assert elapsed_ms < 250.0, f"ImprovementStore.list_proposals regression: {elapsed_ms:.2f} ms"
+
+
+def test_research_knowledge_claim_evidence_and_candidates_batched_guard(tmp_path: Path) -> None:
+    """Guard R23: list_claim_evidence & list_source_identity_candidates must run O(1) batched SQL queries."""
+    import json
+    from muse.research_knowledge import ResearchKnowledgeStore
+
+    db_path = tmp_path / "research_knowledge.sqlite3"
+    store = ResearchKnowledgeStore(db_path)
+    try:
+        conn = store.connection
+        now = "2026-12-10T10:00:00Z"
+        with conn:
+            conn.execute(
+                "INSERT INTO knowledge_nodes(id,node_type,natural_key,title,summary,status,external_ref,metadata_json,provenance_json,created_at,updated_at,deleted_at) "
+                "VALUES('claim_1','claim','claim:c1','Claim 1','Summary','active','claim://c1','{}','{}',?,?,NULL)",
+                (now, now),
+            )
+            for i in range(60):
+                sid = f"src_{i:03d}"
+                eid = f"ev_{i:03d}"
+                meta = json.dumps({"rank": i}) if i % 2 == 0 else "{}"
+                conn.execute(
+                    "INSERT INTO knowledge_nodes(id,node_type,natural_key,title,summary,status,external_ref,metadata_json,provenance_json,created_at,updated_at,deleted_at) "
+                    "VALUES(?,'source',?,?,'Summary','active',?,?,'{}',?,?,NULL)",
+                    (sid, f"source:{i}", f"Source {i}", f"https://example.com/{i}", meta, now, now),
+                )
+                conn.execute(
+                    "INSERT INTO claim_evidence(id,claim_id,source_node_id,direction,evidence_type,quality,independence,search_query,notes,created_at) "
+                    "VALUES(?,'claim_1',?,'support_search_candidate','primary_source','high','independent','q','n',?)",
+                    (eid, sid, now),
+                )
+                for r in range(2):
+                    rid = f"rev_{i:03d}_{r}"
+                    conn.execute(
+                        "INSERT INTO claim_evidence_reviews(id,claim_evidence_id,reviewer_id,verdict,quality,independence,rationale,reviewed_at) "
+                        "VALUES(?,?,'rev_0','supports','high','independent','rationale',?)",
+                        (rid, eid, now),
+                    )
+                    for c in range(2):
+                        cid = f"cit_{i:03d}_{r}_{c}"
+                        conn.execute(
+                            "INSERT INTO claim_evidence_review_citations(id,review_id,source_url,source_sha256,excerpt,start_char,end_char,excerpt_sha256,fetched_at,content_type,created_at) "
+                            "VALUES(?,?,?,?,'quote',0,5,?,?,'text/plain',?)",
+                            (cid, rid, f"https://cite.example.com/{i}/{r}/{c}", "a" * 64, "b" * 64, now, now),
+                        )
+                        conn.execute(
+                            "INSERT INTO knowledge_events(event_id,entity_type,entity_id,event_type,payload_json,created_at) "
+                            "VALUES(?,'task',?,'citation_freshness_checked',?,?)",
+                            (f"ke_{i:03d}_{r}_{c}", eid, json.dumps({"citation_id": cid, "status": "fresh", "http_status": 200}), now),
+                        )
+            for i in range(60):
+                conn.execute(
+                    "INSERT INTO source_relationships(id,source_node_id,related_source_node_id,relationship,confidence,basis,reviewer_id,created_at) "
+                    "VALUES(?,?,?,'same_publisher','high','Same org','rev_0',?)",
+                    (f"rel_{i:03d}", f"src_{i:03d}", f"src_{(i + 1) % 60:03d}", now),
+                )
+                cid = f"cand_{i:03d}"
+                conn.execute(
+                    "INSERT INTO source_identity_candidates(id,source_node_id,related_source_node_id,candidate_type,confidence,evidence_json,created_at) "
+                    "VALUES(?,?,?,'same_publisher',0.9,?,?)",
+                    (cid, f"src_{i:03d}", f"src_{(i + 1) % 60:03d}", json.dumps({"signal": "domain"}), now),
+                )
+                conn.execute(
+                    "INSERT INTO source_identity_candidate_reviews(id,candidate_id,reviewer_id,decision,rationale,reviewed_at) "
+                    "VALUES(?,?,'rev_0','accepted','ok',?)",
+                    (f"crev_{i:03d}", cid, now),
+                )
+
+        ev_queries = [0]
+        conn.set_trace_callback(lambda _sql: ev_queries.__setitem__(0, ev_queries[0] + 1))
+        t0 = time.perf_counter()
+        ev_items = store.list_claim_evidence("claim_1", limit=100)
+        ev_ms = (time.perf_counter() - t0) * 1000.0
+        conn.set_trace_callback(None)
+
+        assert len(ev_items) == 60
+        assert ev_queries[0] <= 6, f"list_claim_evidence N+1 regression: {ev_queries[0]} SQL queries"
+        assert ev_ms < 100.0, f"list_claim_evidence latency regression: {ev_ms:.2f} ms"
+        sample = ev_items[0]
+        assert len(sample["reviews"]) == 2
+        assert len(sample["reviews"][0]["citations"]) == 2
+        assert sample["reviews"][0]["citations"][0]["freshness"]["status"] == "fresh"
+        assert len(sample["source_relationships"]) == 2
+
+        cand_queries = [0]
+        conn.set_trace_callback(lambda _sql: cand_queries.__setitem__(0, cand_queries[0] + 1))
+        t0 = time.perf_counter()
+        cands = store.list_source_identity_candidates(status="all", limit=100)
+        cand_ms = (time.perf_counter() - t0) * 1000.0
+        conn.set_trace_callback(None)
+
+        assert len(cands) == 60
+        assert cand_queries[0] <= 2, f"list_source_identity_candidates N+1 regression: {cand_queries[0]} SQL queries"
+        assert cand_ms < 50.0, f"list_source_identity_candidates latency regression: {cand_ms:.2f} ms"
+        assert len(cands[0]["reviews"]) == 1
+        assert cands[0]["status"] == "accepted"
+    finally:
+        store.close()
