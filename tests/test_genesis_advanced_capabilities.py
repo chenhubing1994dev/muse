@@ -113,3 +113,123 @@ def test_meta_architect_scanner_cache_parity_and_invalidation(tmp_path: Path) ->
     mod_b.write_text("from sample_pkg import alpha\ndef unique_helper():\n    return 2\n", encoding="utf-8")
     s_after = MetaArchitectScanner(pkg_dir, cache_path=cache_file, use_cache=True).scan()
     assert s_after["finding_count"] == 0
+
+
+def test_evolution_lab_interleaved_verdicts_and_fail_closed_promotion(tmp_path: Path) -> None:
+    db = tmp_path / "research_r30.sqlite3"
+    lab = EvolutionLab(db)
+
+    # 1. Interleaved PASS with statistical summary
+    call_order: list[str] = []
+    variants = [
+        LabVariant("v_base", "Baseline", lambda: (call_order.append("base"), sum(range(15000)))[1]),
+        LabVariant("v_opt", "Optimized", lambda: (call_order.append("opt"), 14999 * 15000 // 2)[1]),
+    ]
+    expected = 14999 * 15000 // 2
+    rep = lab.run_comparison(
+        experiment_name="r30_interleaved",
+        variants=variants,
+        oracle_validator=lambda v: v == expected,
+        repeats=4,
+        interleaved=True,
+        baseline_variant_id="v_base",
+        min_speedup_ratio=1.2,
+        min_samples=3,
+    )
+    assert rep["interleaved"] is True
+    assert call_order[:4] == ["base", "opt", "opt", "base"]
+    assert rep["verdict"] == "PASS"
+    assert rep["can_promote"] is True
+    assert rep["promotion_requires_human_approval"] is True
+    assert rep["speedup_vs_baseline"] is not None and rep["speedup_vs_baseline"] >= 1.2
+    for r in rep["results"]:
+        assert r["samples_count"] == 4
+        assert r["p95_ms"] is not None
+
+    # 2. INCONCLUSIVE when samples < min_samples (fail-closed)
+    inc = lab.run_comparison(
+        experiment_name="r30_too_few_samples",
+        variants=variants,
+        oracle_validator=lambda v: v == expected,
+        repeats=2,
+        min_samples=4,
+    )
+    assert inc["verdict"] == "INCONCLUSIVE"
+    assert inc["can_promote"] is False
+
+    # 3. FAIL when no variant passes oracle (fail-closed)
+    fail = lab.run_comparison(
+        experiment_name="r30_all_fail",
+        variants=[
+            LabVariant("a", "bad a", lambda: 0),
+            LabVariant("b", "bad b", lambda: -1),
+        ],
+        oracle_validator=lambda v: v == 42,
+        repeats=3,
+    )
+    assert fail["verdict"] == "FAIL"
+    assert fail["can_promote"] is False
+    assert fail["winner_variant_id"] is None
+
+
+def test_capability_dna_dependency_graph_audit_detects_missing_disabled_cycle_and_expiry(tmp_path: Path) -> None:
+    db = tmp_path / "caps_r30.sqlite3"
+    reg = CapabilityDNARegistry(db)
+
+    def _spec(cid: str, *, deps: tuple[str, ...] = (), level: str = "L2", expires_at: str | None = None) -> CapabilityDNASpec:
+        return CapabilityDNASpec(
+            capability_id=cid,
+            domain="core",
+            name=cid,
+            description=cid,
+            upstream_repo="local://muse",
+            commit_sha="main",
+            version="1.0.0",
+            license="MIT",
+            rollback_command="git revert HEAD",
+            verified_evidence_path="artifacts/genesis_x/main_self_improve_r30_evidence.json",
+            dependencies=deps,
+            evidence_level=level,
+            expires_at=expires_at,
+        )
+
+    # Invalid evidence level must be rejected
+    with pytest.raises(ValueError, match="evidence_level"):
+        reg.register_dna(_spec("bad.level", level="L9"))
+
+    # Clean acyclic graph
+    reg.register_dna(_spec("cap.base"))
+    reg.register_dna(_spec("cap.child", deps=("cap.base",), expires_at="2099-01-01T00:00:00+00:00"))
+    clean = reg.audit_dependency_graph(now_iso="2026-12-10T17:00:00+00:00")
+    assert clean["ok"] is True
+    assert clean["node_count"] == 2
+    assert clean["edge_count"] == 1
+
+    # Add missing dep + cycle (cyc.a <-> cyc.b) + expired evidence + revoke cap.base
+    reg.register_dna(_spec("cap.missing_ref", deps=("cap.nonexistent",)))
+    reg.register_dna(_spec("cap.cyc_a", deps=("cap.cyc_b",), expires_at="2020-01-01T00:00:00+00:00"))
+    reg.register_dna(_spec("cap.cyc_b", deps=("cap.cyc_a",)))
+    reg.revoke_dna("cap.base", reason="r30_test_revoke")
+
+    audit = reg.audit_dependency_graph(now_iso="2026-12-10T17:00:00+00:00")
+    assert audit["ok"] is False
+    assert any(m["missing_dependency"] == "cap.nonexistent" for m in audit["missing_dependencies"])
+    assert any(d["dependency"] == "cap.base" for d in audit["disabled_dependencies"])
+    assert len(audit["cycles"]) >= 1
+    assert any(e["capability_id"] == "cap.cyc_a" for e in audit["expired_evidence"])
+
+
+def test_r30_one_click_video_helper_extraction_parity_and_size_guard() -> None:
+    from muse import one_click_video, one_click_video_helpers
+
+    for sym in (
+        "build_srt_from_segments",
+        "compute_storyboard_timing_with_rust",
+        "build_srt_with_rust",
+        "select_one_click_video_encoder",
+        "DEFAULT_COMFYUI_ROCM_SAFE_FLAGS",
+    ):
+        assert getattr(one_click_video, sym) is getattr(one_click_video_helpers, sym)
+
+    ocv_lines = len(Path(one_click_video.__file__).read_text(encoding="utf-8").splitlines())
+    assert ocv_lines < 2250, f"one_click_video.py line count regressed: {ocv_lines}"

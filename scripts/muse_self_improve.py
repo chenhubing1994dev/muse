@@ -538,9 +538,11 @@ def run_self_improve_cycle(
             status="ready",
         )
         dna_entries = dna_reg.list_dna()
+        dna_audit = dna_reg.audit_dependency_graph()
         result["capability_dna"] = {
             "count": len(dna_entries),
             "ids": [item["capability_id"] for item in dna_entries],
+            "dependency_audit": dna_audit,
         }
 
     if mode in {"dashboard", "evolve", "all"}:
