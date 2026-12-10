@@ -211,6 +211,7 @@ MAIN_MODULES: frozenset[str] = frozenset({
     "muse.autoresearch_runner",
     "muse.candidate_enqueuer",
     "muse.cantonese_tts",
+    "muse.cantonese_wan21_composer",
     "muse.capability_cli",
     "muse.capability_radar",
     "muse.chat_cli",

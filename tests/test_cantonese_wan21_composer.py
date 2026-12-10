@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 
 import pytest
 
+from muse import cantonese_wan21_composer as mod
+from muse import cli as muse_cli
 from muse.cantonese_wan21_composer import (
     escape_ffmpeg_subtitle_path,
     plan_shot_sequence_for_duration,
+    resolve_shot_paths,
 )
 
 
@@ -30,3 +34,57 @@ def test_escape_ffmpeg_subtitle_path_relative_and_windows_safe(tmp_path: Path) -
     sub.write_text("1\n00:00:00,000 --> 00:00:01,000\nhello\n", encoding="utf-8")
     escaped = escape_ffmpeg_subtitle_path(sub, cwd=tmp_path)
     assert escaped == "out/subtitles.srt"
+
+
+def test_resolve_shot_paths_from_dir_and_explicit(tmp_path: Path) -> None:
+    d = tmp_path / "shots"
+    d.mkdir()
+    s1 = d / "01_a.mp4"
+    s2 = d / "02_b.mp4"
+    extra = tmp_path / "00_intro.mp4"
+    for p in (s1, s2, extra):
+        p.write_bytes(b"mp4")
+    resolved = resolve_shot_paths([extra], d)
+    assert resolved == [extra, s1, s2]
+    with pytest.raises(ValueError, match="At least one shot"):
+        resolve_shot_paths([], None)
+
+
+def test_cli_canto_video_dispatch_and_args(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert "canto-video" in muse_cli.SUBCOMMANDS
+    assert muse_cli.SUBCOMMANDS["canto-video"][0] == "muse.cantonese_wan21_composer"
+
+    shots_dir = tmp_path / "shots"
+    shots_dir.mkdir()
+    shot_a = shots_dir / "shot_a.mp4"
+    shot_a.write_bytes(b"mp4")
+    script_file = tmp_path / "script.txt"
+    script_file.write_text("大家好，測試字幕合成。", encoding="utf-8")
+    out_dir = tmp_path / "out"
+
+    captured: dict[str, object] = {}
+
+    def _fake_compose(**kwargs: object) -> dict[str, object]:
+        captured.update(kwargs)
+        return {"pipeline": "mock", "final_mp4": {"file": "demo.mp4", "full_decode_ok": True}}
+
+    monkeypatch.setattr(mod, "compose_cantonese_wan21_video", _fake_compose)
+    rc = muse_cli.main([
+        "canto-video",
+        "--text-file", str(script_file),
+        "--shots-dir", str(shots_dir),
+        "--output-dir", str(out_dir),
+        "--width", "832",
+        "--height", "480",
+        "--fps", "16",
+    ])
+    assert rc == 0
+    assert captured["narration_text"] == "大家好，測試字幕合成。"
+    assert captured["shot_paths"] == [shot_a]
+    assert captured["output_dir"] == str(out_dir)
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["final_mp4"]["full_decode_ok"] is True

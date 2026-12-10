@@ -1,6 +1,7 @@
 """Compose Wan 2.1 multi-shot clips with offline Cantonese TTS, ASR word-timed subtitles, and FFmpeg muxing."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
@@ -9,7 +10,7 @@ import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from muse.cantonese_asr import transcribe_cantonese
 from muse.cantonese_tts import (
@@ -257,3 +258,82 @@ def compose_cantonese_wan21_video(
     ]
     (out_dir / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
     return evidence
+
+
+def resolve_shot_paths(
+    shots: Sequence[str | Path] | None = None,
+    shots_dir: str | Path | None = None,
+) -> list[Path]:
+    """Resolve explicit shot paths and/or sorted *.mp4 files from a directory."""
+    resolved: list[Path] = []
+    if shots:
+        for item in shots:
+            p = Path(item)
+            if not p.is_file():
+                raise FileNotFoundError(f"Shot file not found: {p}")
+            resolved.append(p)
+    if shots_dir is not None:
+        d = Path(shots_dir)
+        if not d.is_dir():
+            raise FileNotFoundError(f"Shots directory not found: {d}")
+        for p in sorted(d.glob("*.mp4")):
+            if p.is_file() and p not in resolved:
+                resolved.append(p)
+    if not resolved:
+        raise ValueError("At least one shot MP4 must be provided via --shot or --shots-dir")
+    return resolved
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="muse canto-video",
+        description="Compose Wan 2.1 multi-shot clips with offline Cantonese TTS and Whisper ASR word-timed hard subtitles.",
+    )
+    text_group = parser.add_mutually_exclusive_group(required=True)
+    text_group.add_argument("--text", help="Cantonese narration script text")
+    text_group.add_argument("--text-file", help="Path to UTF-8 text file containing Cantonese narration script")
+    parser.add_argument("--shot", action="append", default=[], help="Shot MP4 file path (repeatable)")
+    parser.add_argument("--shots-dir", default=None, help="Directory containing shot *.mp4 files (sorted)")
+    parser.add_argument("--output-dir", required=True, help="Output directory for WAV, SRT, MP4, evidence.json, and SHA256SUMS.txt")
+    parser.add_argument("--output-filename", default="muse_cantonese_wan21_subtitled.mp4", help="Output MP4 filename")
+    parser.add_argument("--existing-wav", default=None, help="Optional existing 48 kHz Cantonese WAV to reuse")
+    parser.add_argument("--tts-model-dir", default="data/models/canto-tts-nano", help="Local Cantonese ONNX TTS model directory")
+    parser.add_argument("--tts-packages-dir", default=".muse-canto-tts-py314", help="Isolated Python 3.14 TTS packages directory")
+    parser.add_argument("--asr-model-dir", default="data/models/whisper-small-cantonese", help="Local Cantonese Whisper ASR model directory")
+    parser.add_argument("--width", type=int, default=832, help="Output video width (default: 832)")
+    parser.add_argument("--height", type=int, default=480, help="Output video height (default: 480)")
+    parser.add_argument("--fps", type=int, default=16, help="Output video FPS (default: 16)")
+    parser.add_argument("--max-cer", type=float, default=0.25, help="Maximum allowed ASR CER threshold (default: 0.25)")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    if args.text_file:
+        narration_text = Path(args.text_file).read_text(encoding="utf-8").strip()
+    else:
+        narration_text = str(args.text).strip()
+    if not narration_text:
+        parser.error("Narration text must not be empty")
+    shot_paths = resolve_shot_paths(args.shot, args.shots_dir)
+    result = compose_cantonese_wan21_video(
+        narration_text=narration_text,
+        shot_paths=shot_paths,
+        output_dir=args.output_dir,
+        output_filename=args.output_filename,
+        tts_model_dir=args.tts_model_dir,
+        tts_packages_dir=args.tts_packages_dir,
+        asr_model_dir=args.asr_model_dir,
+        existing_wav=args.existing_wav,
+        width=args.width,
+        height=args.height,
+        fps=args.fps,
+        max_cer=args.max_cer,
+    )
+    print(json.dumps(result, ensure_ascii=True, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
