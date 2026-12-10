@@ -79,3 +79,27 @@ def test_build_wan21_workflow_backward_compatible_without_tier() -> None:
     assert wf1["7"]["inputs"]["height"] == 320
     assert wf1["9"]["class_type"] == "VAEDecode"
     assert validate_wan21_workflow(wf1, target_frames=1, allowed_nodes=allow1)["valid"] is True
+
+
+def test_one_click_video_cli_forwards_wan21_tier_and_rejects_invalid(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from muse import one_click_video as ocv
+
+    captured: dict[str, object] = {}
+
+    def _fake_run(workspace: str, **kwargs: object) -> dict[str, object]:
+        captured.clear()
+        captured.update(kwargs)
+        return {"ok": True, "plan_id": "vid-tier-test", "product": {}, "qa": {"passed": True}}
+
+    monkeypatch.setattr(ocv, "run_one_click_video_via_commander", _fake_run)
+    rc = ocv.main(["produce", "--topic", "demo", "--shot-source", "wan21", "--wan21-tier", "S3", "--json"])
+    assert rc == 0
+    assert captured["wan21_tier"] == "S3"
+    capsys.readouterr()
+
+    with pytest.raises(ValueError, match="Unknown Wan 2.1 tier"):
+        ocv.build_one_click_video_handlers(tmp_path, wan21_tier="S9")

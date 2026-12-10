@@ -525,6 +525,7 @@ def build_one_click_video_handlers(
     wan21_video_renderer: Callable[..., Path | str | dict[str, Any]] | None = None,
     wan21_duration_seconds: float = 1.5,
     wan21_steps: int = 10,
+    wan21_tier: str | None = None,
     bgm_path: str | Path | None = None,
     transition_seconds: float = 0.35,
     camera_easing: str = "auto",
@@ -541,6 +542,15 @@ def build_one_click_video_handlers(
 
     if shot_source not in SHOT_SOURCES:
         raise ValueError(f"unsupported shot_source: {shot_source!r} (expected one of {SHOT_SOURCES})")
+    resolved_wan21_tier_spec = resolve_wan21_tier_spec(wan21_tier) if wan21_tier is not None else None
+    resolved_wan21_tier_name = str(resolved_wan21_tier_spec["tier"]) if resolved_wan21_tier_spec is not None else None
+    effective_wan21_duration = (
+        max(1.0, min(5.0, round(float(resolved_wan21_tier_spec["num_frames"]) / float(resolved_wan21_tier_spec["fps"]), 4)))
+        if resolved_wan21_tier_spec is not None
+        else wan21_duration_seconds
+    )
+    effective_wan21_steps = int(resolved_wan21_tier_spec["steps"]) if resolved_wan21_tier_spec is not None else wan21_steps
+    effective_wan21_timeout = int(resolved_wan21_tier_spec["timeout_seconds"]) if resolved_wan21_tier_spec is not None else 480
     ws = Path(workspace).resolve()
     data_dir = ws / "data"
     out_products = Path(products_dir).resolve() if products_dir is not None else (data_dir / "products")
@@ -1138,8 +1148,8 @@ def build_one_click_video_handlers(
                     if idx == 1:
                         # Golden 3-second Hook: try Wan2.1 -> ComfyUI -> PIL fallback
                         try:
-                            wan_dur = max(1.0, min(5.0, float(sc.get("wan21_duration_seconds") or wan21_duration_seconds)))
-                            wan_st = max(8, min(30, int(sc.get("wan21_steps") or wan21_steps)))
+                            wan_dur = max(1.0, min(5.0, float(sc.get("wan21_duration_seconds") or effective_wan21_duration)))
+                            wan_st = max(8, min(30, int(sc.get("wan21_steps") or effective_wan21_steps)))
                             wan_seed = abs(hash(f"{plan_state['topic']}:{sc['id']}:{idx}")) % (2**31 - 1)
                             if wan21_video_renderer is not None:
                                 res = wan21_video_renderer(
@@ -1168,7 +1178,7 @@ def build_one_click_video_handlers(
                                     duration_seconds=wan_dur,
                                     steps=wan_st,
                                     seed=wan_seed,
-                                    timeout_seconds=480,
+                                    timeout_seconds=effective_wan21_timeout,
                                     max_attempts=1,
                                     endpoint=comfyui_endpoint,
                                     clip_device="default",
@@ -1192,6 +1202,7 @@ def build_one_click_video_handlers(
                                     height=height,
                                     endpoint=comfyui_endpoint,
                                     comfyui_shot_renderer=comfyui_shot_renderer,
+                                    wan21_tier=resolved_wan21_tier_name,
                                 )
                                 used_source = "comfyui"
                                 fallback_reason = f"hybrid_hook_wan21_fallback:{type(wan_exc).__name__}"
@@ -1205,8 +1216,8 @@ def build_one_click_video_handlers(
                         used_source = "pil"
                 elif scene_req == "wan21":
                     try:
-                        wan_dur = max(1.0, min(5.0, float(sc.get("wan21_duration_seconds") or wan21_duration_seconds)))
-                        wan_st = max(8, min(30, int(sc.get("wan21_steps") or wan21_steps)))
+                        wan_dur = max(1.0, min(5.0, float(sc.get("wan21_duration_seconds") or effective_wan21_duration)))
+                        wan_st = max(8, min(30, int(sc.get("wan21_steps") or effective_wan21_steps)))
                         wan_seed = abs(hash(f"{plan_state['topic']}:{sc['id']}:{idx}")) % (2**31 - 1)
                         if wan21_video_renderer is not None:
                             res = wan21_video_renderer(
@@ -1235,7 +1246,7 @@ def build_one_click_video_handlers(
                                 duration_seconds=wan_dur,
                                 steps=wan_st,
                                 seed=wan_seed,
-                                timeout_seconds=480,
+                                timeout_seconds=effective_wan21_timeout,
                                 max_attempts=1,
                                 endpoint=comfyui_endpoint,
                                 clip_device="default",
@@ -1262,6 +1273,7 @@ def build_one_click_video_handlers(
                             height=height,
                             endpoint=comfyui_endpoint,
                             comfyui_shot_renderer=comfyui_shot_renderer,
+                            wan21_tier=resolved_wan21_tier_name,
                         )
                         used_source = "comfyui"
                     except Exception as exc:
@@ -2258,6 +2270,7 @@ def run_one_click_video_via_commander(
     wan21_video_renderer: Callable[..., Path | str | dict[str, Any]] | None = None,
     wan21_duration_seconds: float = 1.5,
     wan21_steps: int = 10,
+    wan21_tier: str | None = None,
     bgm_path: str | Path | None = None,
     transition_seconds: float = 0.35,
     camera_easing: str = "auto",
@@ -2288,6 +2301,7 @@ def run_one_click_video_via_commander(
         wan21_video_renderer=wan21_video_renderer,
         wan21_duration_seconds=wan21_duration_seconds,
         wan21_steps=wan21_steps,
+        wan21_tier=wan21_tier,
         bgm_path=bgm_path,
         transition_seconds=transition_seconds,
         camera_easing=camera_easing,
@@ -2748,6 +2762,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_produce.add_argument("--wan21-duration", type=float, default=1.5, help="Per-shot Wan 2.1 clip duration (1.0-5.0s)")
     p_produce.add_argument("--wan21-steps", type=int, default=10, help="Per-shot Wan 2.1 sampling steps (8-30)")
     p_produce.add_argument(
+        "--wan21-tier",
+        default=None,
+        choices=sorted(WAN21_QUALITY_TIERS.keys()),
+        help="Optional hardware-verified Wan 2.1 quality tier preset (S0/S1/S2/S3)",
+    )
+    p_produce.add_argument(
         "--burn-subtitles",
         "--burn-ass-subtitles",
         dest="burn_ass_subtitles",
@@ -2867,6 +2887,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             comfyui_endpoint=args.comfyui_endpoint,
             wan21_duration_seconds=args.wan21_duration,
             wan21_steps=args.wan21_steps,
+            wan21_tier=args.wan21_tier,
             burn_ass_subtitles=bool(args.burn_ass_subtitles),
             approved_by=args.approved_by,
         )

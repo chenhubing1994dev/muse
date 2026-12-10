@@ -1,6 +1,8 @@
 
 ## 2026-12-10（粤语离线 TTS + Whisper ASR 词级硬字幕 + Wan 2.1 多镜头自动时长匹配合流管线实机通关）
 
+- **`muse one-click-video produce --wan21-tier S0|S1|S2|S3` 档位直选接线 (`src/muse/one_click_video.py`, `tests/test_wan21_quality_tiers.py`, `docs/MUSE_CLI_GUIDE.md`)**: 为 `build_one_click_video_handlers()`、`run_one_click_video_via_commander()` 与 `one-click-video produce` 命令行新增 `--wan21-tier`（`S0`/`S1`/`S2`/`S3` 实机验证档位直选，非法档位 fail-closed 拦截，自动应用对应时长/步数/超时并透传至 ComfyUI 渲染桥接层），补齐 CLI 转发与 fail-closed 单测及 `docs/MUSE_CLI_GUIDE.md` 示例。
+
 - **`muse one-click-video produce --burn-subtitles` 选项接入与 CLI 指南更新 (`src/muse/one_click_video.py`, `docs/MUSE_CLI_GUIDE.md`, `tests/test_cantonese_wan21_composer.py`)**: 在 `one-click-video produce` 暴露 `--burn-subtitles` / `--burn-ass-subtitles` 参数并透传至 `run_one_click_video_via_commander(burn_ass_subtitles=...)`；在 `docs/MUSE_CLI_GUIDE.md` 补齐 `muse one-click-video` 与 `muse canto-video` 命令表及一键硬字幕工作流示例。
 
 - **统一 CLI 子命令 `muse canto-video` 接线与全入口登记 (`src/muse/cantonese_wan21_composer.py`, `src/muse/cli.py`, `src/muse/entrypoint_registry.py`, `tests/test_cantonese_wan21_composer.py`)**: 为 `cantonese_wan21_composer` 补齐 `resolve_shot_paths()`（支持 `--shot` 多路径与 `--shots-dir` 自动排序收集）、`build_arg_parser()` 与 `main()`，在 `src/muse/cli.py` 注册 `canto-video` 子命令并同步登记至 `entrypoint_registry.py` `MAIN_MODULES`；单测与 CLI 回归 **21 passed**（6.71s），`muse_diag.py` (`L1.3`/`L1.6`/`L4.12`) **3/3 PASS**，`pre_github_sync_audit.py` **PASS (0 findings)**，并实机跑通 `python -m muse.cli canto-video` 一条命令出硬字幕成片。

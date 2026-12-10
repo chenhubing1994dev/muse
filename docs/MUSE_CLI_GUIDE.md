@@ -120,8 +120,8 @@ muse task --help
 
 ### 示例 2：视频生产 + 粤语硬字幕合流 + 音视频自动质检 + 交付打包
 ```powershell
-# 1. 一键全流程出片（支持 --burn-subtitles 直接烧录硬字幕）
-muse one-click-video produce --topic "本地 AI 多智能体架构实战" --burn-subtitles
+# 1. 一键全流程出片（支持 --burn-subtitles 烧录硬字幕，以及 --wan21-tier S0/S1/S2/S3 直选实机验证档位）
+muse one-click-video produce --topic "本地 AI 多智能体架构实战" --shot-source wan21 --wan21-tier S3 --burn-subtitles
 
 # 2. 用已有 Wan 2.1 多镜头 + 粤语脚本一键生成离线配音 + Whisper ASR 词级硬字幕成片
 muse canto-video --text-file narration.txt --shots-dir ./wan21_shots --output-dir ./out_subtitled
