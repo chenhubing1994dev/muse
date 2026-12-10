@@ -10,7 +10,7 @@ governed strictly by MuseCommander without cloning or linking copyleft code:
 2. Netflix-Grade ASS & Karaoke Subtitle Engine (`build_cinematic_ass_subtitles`, `split_cjk_balanced_lines`):
    - Golden-unit resolution-invariant typography (`short_side / 288`, inspired by VideoLingo).
    - CJK visual-width balanced line splitting with punctuation-hanging protection (no orphan `。！？，`).
-   - Phoneme/character-weighted sub-segment `\kf` karaoke sweep highlights (inspired by WhisperX & Short-Video-Maker).
+   - Phoneme/character-weighted sub-segment `\\kf` karaoke sweep highlights (inspired by WhisperX & Short-Video-Maker).
 3. Signal-Driven Smart Breath Trimming & Adaptive Cut Detection (`compute_energy_keep_windows`, `detect_adaptive_scene_cuts`):
    - Boolean energy mask + asymmetric attack/release margin dilation (`pad_before=80ms`, `pad_after=160ms`,
      inspired by Auto-Editor `Unlicense`) so dead silence is tightened while natural breaths survive.
@@ -299,7 +299,7 @@ def build_cinematic_ass_subtitles(
     - VideoLingo's `golden_unit = min(width, height) / 288.0` proportional scaling.
     - Safe-zone bottom margin (`12%` on 9:16 portrait so platform UI buttons never cover captions;
       `7.5%` on 16:9 landscape).
-    - Smooth `\kf` karaoke highlight sweep (`SecondaryColour` -> `PrimaryColour`) + subtle `\\fad(90,90)`.
+    - Smooth `\\kf` karaoke highlight sweep (`SecondaryColour` -> `PrimaryColour`) + subtle `\\fad(90,90)`.
     """
     w = max(320, int(width))
     h = max(320, int(height))

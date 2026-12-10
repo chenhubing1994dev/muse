@@ -1,0 +1,137 @@
+"""Tests for Phase 4 Dashboard Evolution Control Center service."""
+from __future__ import annotations
+
+from pathlib import Path
+import pytest
+
+from muse.capabilities import CapabilityRegistry
+from muse.dual_track_memory import DualTrackMemory
+from muse.genesis_dashboard_service import GenesisDashboardService
+from muse.improvement import ImprovementStore
+from muse.research_knowledge import ResearchKnowledgeStore
+from muse.review_gate import ReviewFinding, ReviewResult, ReviewStore
+from muse.task_queue import TaskQueue
+
+
+def _seed_state(state_dir: Path) -> str:
+    with ImprovementStore(state_dir / "improvements.sqlite3") as imp:
+        imp.create_proposal(
+            title="Fix warning",
+            problem="Invalid escape sequence in docstring",
+            hypothesis="Raw escape removes DeprecationWarning",
+            metadata={"signal_id": "sig-1", "target_files": ["src/muse/a.py"]},
+        )
+    with TaskQueue(state_dir / "tasks.sqlite3") as q:
+        task = q.enqueue(
+            "Apply escape fix",
+            {"kind": "code_change", "diff_sha256": "a" * 64, "candidate_fingerprint": "b" * 64, "score": 3.5},
+            require_approval=True,
+        )
+        task_id = task["id"]
+    with ReviewStore(state_dir / "reviews.sqlite3") as rs:
+        rs.record(
+            ReviewResult(
+                review_id="rev-mech-1",
+                artifact_id="art-1",
+                builder_id="builder:genesis",
+                reviewer_id="mechanical:rule_check",
+                approved=True,
+                findings=(),
+                summary="Mechanical check passed",
+                created_at="2026-12-10T00:00:00Z",
+            )
+        )
+        rs.record(
+            ReviewResult(
+                review_id="rev-ind-1",
+                artifact_id="art-1",
+                builder_id="builder:genesis",
+                reviewer_id="reviewer:independent_ctx",
+                approved=True,
+                findings=(ReviewFinding("info", "Clean", "Scoped diff"),),
+                summary="Independent review passed",
+                created_at="2026-12-10T00:01:00Z",
+            )
+        )
+    with ResearchKnowledgeStore(state_dir / "research_knowledge.sqlite3") as rk:
+        rk.upsert_node(
+            "claim",
+            "fast-anything v1.8.2 audit",
+            summary="MIT OR Apache-2.0, zero telemetry",
+            status="proposed",
+            metadata={"outcome": "verified"},
+        )
+        rk.upsert_node(
+            "failure",
+            "Failed micro-opt attempt",
+            summary="Did not beat noise floor",
+            status="active",
+            metadata={"outcome": "failed"},
+        )
+    with DualTrackMemory(state_dir / "dual_track_memory.sqlite3") as dtm:
+        dtm.record_agent_experience(
+            "Always run cProfile before porting",
+            source="genesis_evolution",
+        )
+        dtm.remember_user_statement(
+            "Private user preference never shown",
+            source="user_chat",
+        )
+    with CapabilityRegistry(state_dir / "capabilities.sqlite3") as reg:
+        reg.register(
+            capability_id="perf.fast_anything",
+            domain="performance",
+            name="fast-anything",
+            description="Local Rust profiler/porter",
+            status="ready",
+        )
+    return task_id
+
+
+def test_dashboard_snapshot_aggregates_real_stores_without_user_track_leak(tmp_path: Path) -> None:
+    task_id = _seed_state(tmp_path)
+    svc = GenesisDashboardService(tmp_path)
+    snap = svc.build_control_center_snapshot()
+
+    assert snap["control"]["status"] == "active"
+    assert snap["overview"]["signal_count"] == 1
+    assert snap["overview"]["proposal_count"] == 1
+    assert snap["overview"]["pending_approval_count"] == 1
+    assert snap["overview"]["review_count"] == 2
+    assert snap["overview"]["agent_memory_clean"] is True
+
+    assert snap["approval_center"]["self_approval_allowed"] is False
+    assert snap["approval_center"]["items"][0]["task_id"] == task_id
+
+    rev = snap["independent_review_center"]
+    assert rev["mechanical_count"] == 1
+    assert rev["independent_count"] == 1
+    mech = [r for r in rev["reviews"] if r["review_kind"] == "mechanical_rule_check"][0]
+    assert mech["sufficient_for_promotion"] is False
+
+    assert len(snap["failure_and_rollback_center"]["failure_lessons"]) == 1
+    assert snap["research_and_experience_graph"]["agent_memory"]["user_track_exposed"] is False
+    assert snap["research_and_experience_graph"]["agent_memory"]["agent_memory_count"] == 1
+    assert "Private user preference" not in str(snap)
+
+
+def test_dashboard_blocks_agent_self_approval_and_allows_human_control(tmp_path: Path) -> None:
+    task_id = _seed_state(tmp_path)
+    svc = GenesisDashboardService(tmp_path)
+
+    with pytest.raises(PermissionError):
+        svc.issue_human_approval(task_id=task_id, issuer="agent:evolution_loop", confirmation="APPROVE")
+
+    with pytest.raises(PermissionError):
+        svc.issue_human_approval(task_id=task_id, issuer="user:owner", confirmation="yes")
+
+    issued = svc.issue_human_approval(task_id=task_id, issuer="user:owner", confirmation="APPROVE")
+    assert issued["credential_issued"] is True
+    assert issued["approval_token"]
+
+    with pytest.raises(PermissionError):
+        svc.pause(actor="agent:loop", reason="no")
+
+    assert svc.pause(actor="user:owner", reason="maintenance")["status"] == "paused"
+    assert svc.resume(actor="user:owner")["status"] == "active"
+    assert svc.stop(actor="human:admin", reason="halt")["status"] == "stopped"

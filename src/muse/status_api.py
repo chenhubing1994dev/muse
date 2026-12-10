@@ -509,6 +509,13 @@ def create_status_server(
     plugin_path = Path(plugin_db) if plugin_db is not None else workspace_root / "data" / "plugins" / "registry.sqlite3"
     studio_db = workspace_root / "data" / "studio" / "render-jobs.sqlite3"
     studio_db.parent.mkdir(parents=True, exist_ok=True)
+    from muse.genesis_dashboard_service import (
+        DashboardControlState,
+        MAX_GENESIS_API_BODY_BYTES,
+        handle_genesis_dashboard,
+    )
+    genesis_control_state = DashboardControlState()
+    genesis_state_dir = resolved_task_path.parent
     from muse.daemon_control import MuseDaemonController, DaemonError
     from muse.pipeline_control import PipelineController, PipelineError
     DAEMON_SAFETY_ROUTES = frozenset({"/api/v1/daemon/stop", "/api/v1/daemon/pause"})
@@ -985,6 +992,12 @@ def create_status_server(
                 self._send(401, {"error": "unauthorized"})
                 return
             if self._dispatch_gemini_get(parsed.path):
+                return
+            if parsed.path == "/api/v1/genesis/control-center":
+                g_status, g_body = handle_genesis_dashboard(
+                    "GET", parsed.path, b"", genesis_state_dir, control_state=genesis_control_state,
+                )
+                self._send(g_status, g_body)
                 return
             try:
                 video_status_match = re.fullmatch(r"/api/video-produce/([a-zA-Z0-9_-]{4,64})", parsed.path)
@@ -2088,6 +2101,26 @@ def create_status_server(
                     self._send(409, {"error": str(exc)[:200]})
                 except Exception:
                     self._send(503, {"error": "Gemini approval operation unavailable"})
+                return
+            if parsed.path.startswith("/api/v1/genesis/"):
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                    self._send(415, {"error": "application/json required"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    length = -1
+                if not 1 <= length <= MAX_GENESIS_API_BODY_BYTES:
+                    self._send(413 if length > 0 else 400, {"error": "request body size not allowed"})
+                    return
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    self._send(400, {"error": "incomplete request body"})
+                    return
+                g_status, g_body = handle_genesis_dashboard(
+                    "POST", parsed.path, raw, genesis_state_dir, control_state=genesis_control_state,
+                )
+                self._send(g_status, g_body)
                 return
             if parsed.path.startswith("/api/v1/omega/"):
                 # P1/C10: every OMEGA_POST_ROUTES entry (10/10) is individually AST-audited by L4.12 (confirmation / HUMAN_APPROVAL_REQUIRED / submit_and_wait / STATELESS_ALLOWED).
