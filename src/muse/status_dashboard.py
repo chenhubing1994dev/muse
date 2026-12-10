@@ -216,7 +216,8 @@ _DASHBOARD_FILE_CACHE_LOCK = Lock()
 
 def _dashboard_file_inventory(workspace_root: Path, *, limit: int = 160) -> dict[str, Any]:
     """Return a bounded, allowlisted project file inventory; never read file contents."""
-    cache_key = (str(workspace_root.resolve()), limit)
+    ws_resolved = workspace_root.resolve()
+    cache_key = (str(ws_resolved), limit)
     with _DASHBOARD_FILE_CACHE_LOCK:
         cached = _DASHBOARD_FILE_CACHE.get(cache_key)
         if cached is not None and cached[0] > time.monotonic():
@@ -227,52 +228,87 @@ def _dashboard_file_inventory(workspace_root: Path, *, limit: int = 160) -> dict
         ".git", ".venv", "node_modules", "__pycache__", "data", "models",
         "third_party", "vault", "logs", "tmp", ".muse-backups",
     }
-    excluded_suffixes = {
+    excluded_suffixes = (
         ".sqlite", ".sqlite3", ".db", ".log", ".pem", ".p12", ".pfx",
         ".key", ".env", ".bak",
-    }
+    )
+    sensitive_markers = ("secret", "credential", "password", "token")
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
 
-    def add_file(candidate: Path) -> None:
-        try:
-            if candidate.is_symlink() or not candidate.is_file():
-                return
-            relative = candidate.relative_to(workspace_root).as_posix()
-            parts = Path(relative).parts
-            if any(part in excluded_parts or part.startswith(".") for part in parts):
-                return
-            lowered = candidate.name.casefold()
-            if lowered.endswith(tuple(excluded_suffixes)) or any(
-                marker in lowered for marker in ("secret", "credential", "password", "token")
-            ):
-                return
-            resolved = candidate.resolve(strict=True)
-            resolved.relative_to(workspace_root)
-            stat = candidate.stat()
-        except (OSError, ValueError):
-            return
+    def _is_reparse(st: os.stat_result) -> bool:
+        return bool(getattr(st, "st_file_attributes", 0) & 0x0400)
+
+    def _record(relative: str, st: os.stat_result) -> None:
         if relative in seen:
             return
         seen.add(relative)
         rows.append({
             "path": relative,
-            "size_bytes": stat.st_size,
-            "modified_at": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
+            "size_bytes": st.st_size,
+            "modified_at": datetime.fromtimestamp(st.st_mtime, timezone.utc).isoformat(),
         })
 
     for name in root_files:
-        add_file(workspace_root / name)
+        candidate = workspace_root / name
+        try:
+            if candidate.is_symlink() or not candidate.is_file():
+                continue
+            resolved = candidate.resolve(strict=True)
+            resolved.relative_to(ws_resolved)
+            st = candidate.stat()
+        except (OSError, ValueError):
+            continue
+        _record(name, st)
+
     for relative_root in allowed_roots:
         directory = workspace_root / relative_root
-        if directory.is_symlink() or not directory.is_dir():
-            continue
         try:
-            candidates = directory.rglob("*")
-            for candidate in candidates:
-                add_file(candidate)
-        except OSError:
+            if directory.is_symlink() or not directory.is_dir():
+                continue
+            dir_resolved = directory.resolve(strict=True)
+            dir_resolved.relative_to(ws_resolved)
+        except (OSError, ValueError):
             continue
+        if any(part in excluded_parts or part.startswith(".") for part in relative_root.split("/")):
+            continue
+
+        # Pruned os.scandir DFS avoids descending into excluded subtrees (e.g. node_modules, __pycache__)
+        # and reuses DirEntry stat metadata without redundant per-file resolve/stat syscalls.
+        stack: list[tuple[str, str]] = [(str(directory), relative_root)]
+        while stack:
+            cur_path, cur_rel = stack.pop()
+            try:
+                with os.scandir(cur_path) as it:
+                    for entry in it:
+                        name = entry.name
+                        if name in excluded_parts or name.startswith("."):
+                            continue
+                        try:
+                            if entry.is_symlink():
+                                continue
+                            if entry.is_dir(follow_symlinks=False):
+                                st = entry.stat(follow_symlinks=False)
+                                if _is_reparse(st):
+                                    Path(entry.path).resolve(strict=True).relative_to(ws_resolved)
+                                stack.append((entry.path, f"{cur_rel}/{name}"))
+                                continue
+                            if not entry.is_file(follow_symlinks=False):
+                                continue
+                            lowered = name.casefold()
+                            if lowered.endswith(excluded_suffixes) or any(
+                                marker in lowered for marker in sensitive_markers
+                            ):
+                                continue
+                            st = entry.stat(follow_symlinks=False)
+                            if _is_reparse(st):
+                                Path(entry.path).resolve(strict=True).relative_to(ws_resolved)
+                            _record(f"{cur_rel}/{name}", st)
+                        except (OSError, ValueError):
+                            continue
+            except OSError:
+                continue
+
     rows.sort(key=lambda item: item["path"].casefold())
     result = {
         "status": "available",

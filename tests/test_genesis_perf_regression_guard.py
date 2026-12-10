@@ -182,3 +182,36 @@ def test_memory_store_search_speed_and_parity_guard(tmp_path: Path) -> None:
         assert all(item["project"] == "video" for item in proj_hits)
         assert miss_hits == []
         assert elapsed_ms < 250.0, f"MemoryStore.search regressed: {elapsed_ms:.1f}ms"
+
+
+def test_dashboard_file_inventory_prunes_node_modules_and_speed_guard(tmp_path: Path) -> None:
+    """Guard R18: _dashboard_file_inventory must prune excluded subtrees (e.g. node_modules) and stay fast."""
+    import muse.status_dashboard as sd
+
+    # Valid files
+    (tmp_path / "README.md").write_text("# Muse\n", encoding="utf-8")
+    (tmp_path / "src" / "muse").mkdir(parents=True)
+    (tmp_path / "src" / "muse" / "sample.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "ui-prototype" / "src").mkdir(parents=True)
+    (tmp_path / "ui-prototype" / "src" / "App.tsx").write_text("export default 1;\n", encoding="utf-8")
+
+    # Sensitive / excluded files that must never appear
+    (tmp_path / "src" / "muse" / "my_secret_token.txt").write_text("nope", encoding="utf-8")
+    (tmp_path / "src" / "muse" / "local.env").write_text("K=V", encoding="utf-8")
+    nm = tmp_path / "ui-prototype" / "node_modules"
+    for pkg in range(20):
+        pkg_dir = nm / f"pkg_{pkg:02d}"
+        pkg_dir.mkdir(parents=True)
+        for fidx in range(40):
+            (pkg_dir / f"file_{fidx:02d}.js").write_text("// dummy", encoding="utf-8")
+
+    sd._DASHBOARD_FILE_CACHE.clear()
+    t0 = time.perf_counter()
+    res = sd._dashboard_file_inventory(tmp_path, limit=160)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+
+    paths = [item["path"] for item in res["items"]]
+    assert paths == ["README.md", "src/muse/sample.py", "ui-prototype/src/App.tsx"]
+    assert res["count"] == 3
+    assert res["truncated"] is False
+    assert elapsed_ms < 250.0, f"_dashboard_file_inventory regression: {elapsed_ms:.2f} ms"
