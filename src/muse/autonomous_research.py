@@ -339,16 +339,19 @@ class AutonomousResearchEngine:
                 if proposal["status"] != "researching":
                     return {"status": "not_researching", "proposal_status": proposal["status"]}
                 added = existing = 0
+                existing_urls = {
+                    str(r[0])
+                    for r in improvements.connection.execute(
+                        "SELECT url FROM improvement_sources WHERE proposal_id=?",
+                        (proposal_id,),
+                    ).fetchall()
+                }
                 for source in sources[:8]:
                     url = source.get("url")
                     title = source.get("title")
                     if not isinstance(url, str) or not url.startswith(("https://", "http://")):
                         continue
-                    prior = improvements.connection.execute(
-                        "SELECT id FROM improvement_sources WHERE proposal_id=? AND url=?",
-                        (proposal_id, url),
-                    ).fetchone()
-                    if prior is not None:
+                    if url in existing_urls:
                         existing += 1
                         continue
                     direction = "support_search_candidate" if source.get("query") == topic.get("support_query") else "counter_search_candidate" if source.get("query") == topic.get("counter_query") else "context_candidate"
@@ -362,6 +365,7 @@ class AutonomousResearchEngine:
                         proposal_id, title=str(title or "Research source")[:200], url=url,
                         license_status="unknown", security_status="needs_review", notes=notes,
                     )
+                    existing_urls.add(url)
                     added += 1
                 if complete:
                     updated = improvements.transition(
@@ -372,23 +376,33 @@ class AutonomousResearchEngine:
                 else:
                     proposal_status = "researching"
             with ResearchKnowledgeStore(self.knowledge_db) as knowledge:
-                for node_type in ("idea", "experiment", "claim"):
-                    for node in knowledge.list_nodes(node_type=node_type, limit=500):
-                        metadata = node.get("metadata", {})
-                        if metadata.get("improvement_proposal_id") != proposal_id:
-                            continue
-                        next_metadata = {
-                            **metadata,
-                            "feedback_research_state": "ready_for_review" if complete else "researching",
-                            "proposal_status": proposal_status,
-                            "research_source_review_required": True,
-                            "human_approval_required_before_code_changes": True,
-                        }
-                        knowledge.upsert_node(
-                            node_type, node["title"], summary=node["summary"],
-                            external_ref=node.get("external_ref"), metadata=next_metadata,
-                            provenance=tuple(node.get("provenance", [])), status=node.get("status", "proposed"),
-                        )
+                matched_rows = knowledge.connection.execute(
+                    "SELECT * FROM knowledge_nodes "
+                    "WHERE deleted_at IS NULL "
+                    "AND node_type IN ('idea', 'experiment', 'claim') "
+                    "AND json_extract(metadata_json, '$.improvement_proposal_id')=? "
+                    "ORDER BY updated_at DESC",
+                    (proposal_id,),
+                ).fetchall()
+                for row in matched_rows:
+                    node = knowledge._decode_node(row)
+                    if node is None:
+                        continue
+                    metadata = node.get("metadata", {})
+                    if metadata.get("improvement_proposal_id") != proposal_id:
+                        continue
+                    next_metadata = {
+                        **metadata,
+                        "feedback_research_state": "ready_for_review" if complete else "researching",
+                        "proposal_status": proposal_status,
+                        "research_source_review_required": True,
+                        "human_approval_required_before_code_changes": True,
+                    }
+                    knowledge.upsert_node(
+                        node["node_type"], node["title"], summary=node["summary"],
+                        external_ref=node.get("external_ref"), metadata=next_metadata,
+                        provenance=tuple(node.get("provenance", [])), status=node.get("status", "proposed"),
+                    )
             return {
                 "status": "ready_for_review" if complete else "evidence_incomplete",
                 "proposal_status": proposal_status, "sources_added": added,

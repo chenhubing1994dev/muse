@@ -194,6 +194,35 @@ class CandidateEnqueuer:
                 "SELECT id,title,status,metadata_json FROM knowledge_nodes "
                 "WHERE node_type='claim' ORDER BY created_at,id"
             ).fetchall()
+            preload_keys: list[str] = []
+            seen_preload_keys: set[str] = set()
+            for row in rows:
+                try:
+                    meta_preview = json.loads(row["metadata_json"])
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(meta_preview, dict):
+                    continue
+                sha_preview = meta_preview.get("content_sha256")
+                if not _valid_sha(sha_preview):
+                    continue
+                rv = meta_preview.get("research_round", 1)
+                if isinstance(rv, bool) or not isinstance(rv, int) or rv < 1:
+                    rv = 1
+                for ttype in ("evidence_search", "counter_evidence_search", "research_parent"):
+                    k = _task_key(sha_preview, ttype, rv)
+                    if k not in seen_preload_keys:
+                        seen_preload_keys.add(k)
+                        preload_keys.append(k)
+            preloaded_by_key: dict[str, dict[str, Any]] = {}
+            for start in range(0, len(preload_keys), 450):
+                chunk = preload_keys[start:start + 450]
+                placeholders = ",".join("?" for _ in chunk)
+                for item in tasks.execute(
+                    f"SELECT id,idempotency_key,status FROM tasks WHERE idempotency_key IN ({placeholders})",
+                    chunk,
+                ).fetchall():
+                    preloaded_by_key[item["idempotency_key"]] = dict(item)
             for row in rows:
                 if len(candidates) >= max_candidates:
                     break
@@ -260,11 +289,11 @@ class CandidateEnqueuer:
                     }
 
                 keys = keys_for(round_value)
-                existing_rows = tasks.execute(
-                    "SELECT id,idempotency_key,status FROM tasks WHERE idempotency_key IN (?,?,?)",
-                    (keys["evidence_search"], keys["counter_evidence_search"], keys["research_parent"]),
-                ).fetchall()
-                existing_by_key = {item["idempotency_key"]: dict(item) for item in existing_rows}
+                existing_by_key = {
+                    k: preloaded_by_key[k]
+                    for k in (keys["evidence_search"], keys["counter_evidence_search"], keys["research_parent"])
+                    if k in preloaded_by_key
+                }
                 has_failed = any(item["status"] in {"failed", "cancelled"} for item in existing_by_key.values())
                 if has_failed and not retry_failed:
                     skipped.append({"node_id": node_id, "reason": "failed_task_requires_retry_failed"})

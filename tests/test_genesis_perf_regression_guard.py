@@ -622,3 +622,122 @@ def test_research_wiki_gaps_and_memory_expiry_batched_guard(tmp_path: Path) -> N
         assert sweep_ms < 50.0, f"sweep_expired latency regression: {sweep_ms:.2f} ms"
     finally:
         mstore.close()
+
+
+def test_candidate_enqueuer_and_feedback_research_batched_guard(tmp_path: Path) -> None:
+    """Guard R27: CandidateEnqueuer.build_plan & _complete_feedback_proposal_research must stay batched."""
+    import hashlib
+    import sqlite3
+    from muse.autonomous_research import AutonomousResearchEngine
+    from muse.candidate_enqueuer import CandidateEnqueuer, _task_key
+    from muse.improvement import ImprovementStore
+    from muse.research_knowledge import ResearchKnowledgeStore
+    from muse.task_queue import TaskQueue
+
+    kdb = tmp_path / "knowledge.sqlite3"
+    tdb = tmp_path / "tasks.sqlite3"
+    with ResearchKnowledgeStore(kdb) as ks:
+        for i in range(60):
+            sha = hashlib.sha256(f"guard-claim-{i}".encode()).hexdigest()
+            ks.upsert_node(
+                "claim",
+                f"Guard hyp {i}",
+                summary="s",
+                external_ref=f"guard:hyp:{i}",
+                status="proposed",
+                metadata={
+                    "epistemic_status": "creator_inspired_hypothesis_only",
+                    "review_state": "not_researched",
+                    "allow_external_research": True,
+                    "research_status": "not_researched",
+                    "content_sha256": sha,
+                    "support_search_direction": f"sup {i}",
+                    "counter_search_direction": f"cnt {i}",
+                    "research_round": 1,
+                },
+            )
+    with TaskQueue(tdb) as tq:
+        for i in range(30):
+            sha = hashlib.sha256(f"guard-claim-{i}".encode()).hexdigest()
+            tq.enqueue(
+                title=f"Existing {i}",
+                payload={"kind": "research"},
+                idempotency_key=_task_key(sha, "evidence_search", 1),
+            )
+
+    enq = CandidateEnqueuer(
+        knowledge_db=kdb,
+        task_db=tdb,
+        handoff_dir=tmp_path / "handoff",
+        topic_resolver=lambda nid: {"support_query": f"sq {nid}", "counter_query": f"cq {nid}"},
+    )
+    orig_connect = sqlite3.connect
+    q_enq = [0]
+
+    def traced_connect(*args, **kwargs):
+        conn = orig_connect(*args, **kwargs)
+        conn.set_trace_callback(lambda _s: q_enq.__setitem__(0, q_enq[0] + 1))
+        return conn
+
+    sqlite3.connect = traced_connect
+    try:
+        t0 = time.perf_counter()
+        plan = enq.build_plan(max_candidates=60)
+        enq_ms = (time.perf_counter() - t0) * 1000.0
+    finally:
+        sqlite3.connect = orig_connect
+
+    assert len(plan.candidates) == 60
+    assert q_enq[0] <= 12, f"CandidateEnqueuer.build_plan N+1 regression: {q_enq[0]} SQL queries"
+    assert enq_ms < 50.0, f"CandidateEnqueuer.build_plan latency regression: {enq_ms:.2f} ms"
+
+    idb = tmp_path / "improvement.sqlite3"
+    with ImprovementStore(idb) as imp:
+        prop = imp.create_proposal(title="Guard proposal", problem="p", hypothesis="h")
+        pid = prop["id"]
+        imp.transition(pid, "researching", actor="guard", note="start")
+        for i in range(4):
+            imp.add_source(
+                pid,
+                title=f"Prior {i}",
+                url="https" + f"://s{i}.local.test/p",
+                license_status="unknown",
+                security_status="needs_review",
+                notes="{}",
+            )
+    with ResearchKnowledgeStore(kdb) as ks:
+        ks.upsert_node("idea", "Target idea", summary="t", external_ref="guard:target:idea", metadata={"improvement_proposal_id": pid})
+
+    class NoBrowser:
+        def probe_runtime(self):
+            return {"runtime_ready": False, "available": False}
+
+    agent = AutonomousResearchEngine(
+        evidence_db=tmp_path / "ev.sqlite3",
+        knowledge_db=kdb,
+        progress_db=tmp_path / "prog.sqlite3",
+        reminder_db=tmp_path / "rem.sqlite3",
+        search=object(),
+        reader=object(),
+        ego_browser=NoBrowser(),
+        workspace=tmp_path,
+        improvement_db=idb,
+        philosophy_db=tmp_path / "phil.sqlite3",
+    )
+    sources = [
+        {
+            "url": "https" + f"://s{i}.local.test/p",
+            "title": f"Src {i}",
+            "query": "sq" if i % 2 == 0 else "cq",
+            "sha256": hashlib.sha256(f"x{i}".encode()).hexdigest(),
+            "chars": 500,
+        }
+        for i in range(8)
+    ]
+    res = agent._complete_feedback_proposal_research(
+        {"improvement_proposal_id": pid, "support_query": "sq", "counter_query": "cq"},
+        {"read_source_count": 8, "sources": sources},
+    )
+    assert res["status"] == "ready_for_review"
+    assert res["sources_added"] == 4
+    assert res["sources_existing"] == 4
