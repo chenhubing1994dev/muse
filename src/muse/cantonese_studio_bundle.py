@@ -82,6 +82,8 @@ def compose_cantonese_dual_aspect_bundle(
     presets: Sequence[str] = ("landscape_720p", "portrait_720p"),
     filename_stem: str = "muse_cantonese",
     generate_contact_sheet: bool = True,
+    generate_covers: bool = True,
+    creative_pack: dict[str, Any] | None = None,
     composer_fn: Callable[..., dict[str, Any]] | None = None,
     **compose_kwargs: Any,
 ) -> dict[str, Any]:
@@ -184,6 +186,56 @@ def compose_cantonese_dual_aspect_bundle(
             for name, ev in variants.items()
         },
     }
+    covers_info: dict[str, dict[str, Any]] | None = None
+    if generate_covers:
+        from muse.creative_cover_studio import generate_dual_aspect_covers
+
+        land_mp4 = None
+        port_mp4 = None
+        for pname, info in manifest["variants"].items():
+            mp4_rel = info.get("mp4_file")
+            if not mp4_rel:
+                continue
+            full_mp4 = bundle_root / mp4_rel
+            if not full_mp4.is_file():
+                continue
+            if "portrait" in pname and port_mp4 is None:
+                port_mp4 = full_mp4
+            elif land_mp4 is None:
+                land_mp4 = full_mp4
+        cover_title = str(
+            base_kwargs.get("title_card")
+            or (creative_pack or {}).get("title_card")
+            or filename_stem.replace("_", " ")
+        )
+        cover_sub = str(base_kwargs.get("outro_card") or (creative_pack or {}).get("outro_card") or "粵語雙畫幅高清實戰版")
+        covers_info = generate_dual_aspect_covers(
+            title=cover_title,
+            output_dir=bundle_root,
+            brand_tag=str(base_kwargs.get("brand_tag") or "MUSE STUDIO"),
+            subtitle=cover_sub,
+            badge="720P 雙畫幅",
+            landscape_video=land_mp4,
+            portrait_video=port_mp4,
+        )
+        manifest["covers"] = covers_info
+
+    effective_pack = creative_pack
+    if effective_pack is None and (bundle_root / "creative_pack.json").is_file():
+        try:
+            effective_pack = json.loads((bundle_root / "creative_pack.json").read_text(encoding="utf-8"))
+        except Exception:
+            effective_pack = None
+    if effective_pack is not None or covers_info is not None:
+        from muse.creative_cover_studio import write_delivery_handoff_readme
+
+        manifest["delivery_readme"] = write_delivery_handoff_readme(
+            output_dir=bundle_root,
+            creative_pack=effective_pack,
+            bundle_manifest=manifest,
+            covers=covers_info,
+        )
+
     manifest_path = bundle_root / "delivery_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
 
@@ -194,6 +246,12 @@ def compose_cantonese_dual_aspect_bundle(
         sheet_rel = info.get("contact_sheet")
         if sheet_rel and (bundle_root / sheet_rel).is_file():
             bundle_sums.append(f"{_sha256_file(bundle_root / sheet_rel)}  {sheet_rel}")
+    if covers_info:
+        for cinfo in covers_info.values():
+            if cinfo.get("sha256") and cinfo.get("file"):
+                bundle_sums.append(f"{cinfo['sha256']}  {cinfo['file']}")
+    if manifest.get("delivery_readme") and manifest["delivery_readme"].get("sha256"):
+        bundle_sums.append(f"{manifest['delivery_readme']['sha256']}  {manifest['delivery_readme']['file']}")
     bundle_sums.append(f"{_sha256_file(manifest_path)}  {manifest_path.name}")
     (bundle_root / "SHA256SUMS.txt").write_text("\n".join(bundle_sums) + "\n", encoding="utf-8")
     return manifest

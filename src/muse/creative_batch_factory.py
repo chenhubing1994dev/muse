@@ -218,42 +218,142 @@ def run_batch_creative_factory(
     thinking_mode: str = "off",
     brand_tag: str = "MUSE STUDIO",
     llm_timeout_seconds: float = 60.0,
+    generate_covers: bool = False,
+    render_dual_aspect: bool = False,
+    shot_paths: Sequence[str | Path] = (),
+    resume: bool = False,
+    persona: dict[str, Any] | None = None,
+    bundle_fn: Any = None,
 ) -> dict[str, Any]:
-    """Run autonomous creative generation across a batch of topics and write BATCH_INDEX.md + manifest."""
+    """Run autonomous creative generation (plus optional covers & dual-aspect rendering) across a batch."""
     if not items:
         raise ValueError("items must not be empty")
+    if render_dual_aspect and not shot_paths:
+        raise ValueError("render_dual_aspect requires at least one shot path via --shot or --shots-dir")
+
+    from muse.creative_cover_studio import (
+        apply_persona_post_audit,
+        generate_dual_aspect_covers,
+        write_delivery_handoff_readme,
+    )
+
     out_root = Path(output_dir)
     out_root.mkdir(parents=True, exist_ok=True)
+    eff_brand = (persona or {}).get("brand_tag") or brand_tag
+    accent_hex = (persona or {}).get("accent_hex") or "#D4A359"
 
     records: list[dict[str, Any]] = []
     md_lines = [
         "# 批量自主创作总览索引 (BATCH_INDEX)",
         "",
         f"- **生成时间 (UTC)**：{datetime.now(timezone.utc).isoformat()}",
-        f"- **任务总数**：{len(items)}",
+        f"- **任务总数**：{len(items)}｜**自动封面**：{'开启' if (generate_covers or render_dual_aspect) else '关闭'}｜**批量双画幅成片**：{'开启' if render_dual_aspect else '仅文案'}",
         "",
-        "| 序号 | 主题 / 切入角 | 风格 | 片头主标题卡 | 预估时长 | 质检分 | 生成来源 | 完整文案包 |",
-        "|---|---|---|---|---|---|---|---|",
+        "| 序号 | 主题 / 切入角 | 风格 | 片头主标题卡 | 预估时长 | 质检分 | 生成来源 | 交付状态 | 入口 |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
 
     for idx, spec in enumerate(items, start=1):
         sub_name = _slugify(str(spec.get("angle_id") or spec.get("topic") or "topic"), idx)
         sub_dir = out_root / sub_name
+        existing_pack_path = sub_dir / "creative_pack.json"
+        existing_manifest_path = sub_dir / "delivery_manifest.json"
+
+        # Resume support: skip already-verified completed items cleanly
+        if resume and existing_pack_path.is_file():
+            try:
+                prev_pack = json.loads(existing_pack_path.read_text(encoding="utf-8"))
+                prev_bundle = (
+                    json.loads(existing_manifest_path.read_text(encoding="utf-8"))
+                    if existing_manifest_path.is_file()
+                    else None
+                )
+                can_skip = (not render_dual_aspect) or bool(prev_bundle and prev_bundle.get("all_qa_passed"))
+                if can_skip:
+                    audit = prev_pack.get("quality_audit") or {}
+                    gen = prev_pack.get("generation") or {}
+                    records.append({
+                        "index": idx,
+                        "directory": sub_name,
+                        "topic": prev_pack.get("topic"),
+                        "style": prev_pack.get("style"),
+                        "language": prev_pack.get("language"),
+                        "title_card": prev_pack.get("title_card"),
+                        "estimated_duration_seconds": audit.get("estimated_duration_seconds"),
+                        "quality_score": audit.get("score"),
+                        "quality_passed": audit.get("passed"),
+                        "generation_source": gen.get("source"),
+                        "backend_kind": gen.get("backend_kind"),
+                        "model_id": gen.get("model_id"),
+                        "resumed_skipped": True,
+                        "video_qa_passed": bool(prev_bundle.get("all_qa_passed")) if prev_bundle else None,
+                    })
+                    md_lines.append(
+                        f"| {idx} | {prev_pack.get('topic')} | `{prev_pack.get('style')}` | {prev_pack.get('title_card')} | {audit.get('estimated_duration_seconds')}s | {audit.get('score')}/100 | `resumed` | 已跳过(完成) | [{sub_name}/COPY_KIT.md]({sub_name}/COPY_KIT.md) |"
+                    )
+                    continue
+            except Exception:
+                pass
+
+        eff_audience = str(spec.get("audience") or (persona or {}).get("audience") or "創作者同埋自媒體人")
+        eff_lang = str(spec.get("language") or (persona or {}).get("language") or "zh-HK")
         pack = compose_autonomous_creative_pack(
             str(spec["topic"]),
-            audience=str(spec.get("audience") or "創作者同埋自媒體人"),
+            audience=eff_audience,
             style=str(spec.get("style") or "editorial"),
-            language=str(spec.get("language") or "zh-HK"),
+            language=eff_lang,
             key_points=spec.get("key_points") or (),
-            brand_tag=brand_tag,
+            brand_tag=eff_brand,
             target_seconds=int(spec.get("target_seconds") or 35),
             llm_endpoint=llm_endpoint,
             thinking_mode=thinking_mode,
             llm_timeout_seconds=llm_timeout_seconds,
         )
+        pack = apply_persona_post_audit(pack, persona)
         arts = write_creative_pack_artifacts(pack, sub_dir)
+
+        bundle_res: dict[str, Any] | None = None
+        covers_res: dict[str, dict[str, Any]] | None = None
+        if render_dual_aspect:
+            runner = bundle_fn
+            if runner is None:
+                from muse.cantonese_studio_bundle import compose_cantonese_dual_aspect_bundle
+
+                runner = compose_cantonese_dual_aspect_bundle
+            bundle_res = runner(
+                narration_text=str(pack["narration_script"]),
+                shot_paths=list(shot_paths),
+                output_dir=sub_dir,
+                filename_stem=sub_name,
+                title_card=pack.get("title_card"),
+                brand_tag=eff_brand,
+                outro_card=pack.get("outro_card"),
+                creative_pack=pack,
+                generate_covers=True,
+            )
+            covers_res = bundle_res.get("covers")
+        elif generate_covers:
+            covers_res = generate_dual_aspect_covers(
+                title=str(pack.get("title_card") or pack["topic"]),
+                output_dir=sub_dir,
+                brand_tag=eff_brand,
+                subtitle=str(pack.get("outro_card") or ""),
+                badge=(persona or {}).get("badge") or f"{pack.get('target_seconds', 35)}s 拆解",
+                accent_hex=accent_hex,
+            )
+            arts["delivery_readme"] = write_delivery_handoff_readme(
+                output_dir=sub_dir,
+                creative_pack=pack,
+                covers=covers_res,
+            )
+
         audit = pack.get("quality_audit") or {}
         gen = pack.get("generation") or {}
+        delivery_state = (
+            ("双画幅QA通过" if (bundle_res or {}).get("all_qa_passed") else "视频待核查")
+            if render_dual_aspect
+            else ("文案+双封面" if covers_res else "文案包")
+        )
         records.append({
             "index": idx,
             "directory": sub_name,
@@ -267,11 +367,15 @@ def run_batch_creative_factory(
             "generation_source": gen.get("source"),
             "backend_kind": gen.get("backend_kind"),
             "model_id": gen.get("model_id"),
+            "resumed_skipped": False,
+            "covers": covers_res,
+            "video_qa_passed": bool(bundle_res.get("all_qa_passed")) if bundle_res else None,
             "artifacts": arts,
         })
         src_label = f"`{gen.get('model_id')}`" if gen.get("model_id") else "`offline_topic_engine`"
+        entry_link = f"[{sub_name}/DELIVERY_README.md]({sub_name}/DELIVERY_README.md)" if (sub_dir / "DELIVERY_README.md").is_file() else f"[{sub_name}/COPY_KIT.md]({sub_name}/COPY_KIT.md)"
         md_lines.append(
-            f"| {idx} | {pack['topic']} | `{pack['style']}` | {pack['title_card']} | {audit.get('estimated_duration_seconds')}s | {audit.get('score')}/100 | {src_label} | [{sub_name}/COPY_KIT.md]({sub_name}/COPY_KIT.md) |"
+            f"| {idx} | {pack['topic']} | `{pack['style']}` | {pack['title_card']} | {audit.get('estimated_duration_seconds')}s | {audit.get('score')}/100 | {src_label} | {delivery_state} | {entry_link} |"
         )
 
     index_path = out_root / "BATCH_INDEX.md"
@@ -281,6 +385,12 @@ def run_batch_creative_factory(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "total_items": len(records),
         "all_quality_passed": all(bool(r.get("quality_passed")) for r in records),
+        "render_dual_aspect": bool(render_dual_aspect),
+        "all_videos_qa_passed": (
+            all(bool(r.get("video_qa_passed")) for r in records)
+            if render_dual_aspect
+            else None
+        ),
         "batch_index_md": {"file": index_path.name, "sha256": _sha256_file(index_path)},
         "items": records,
     }
@@ -293,8 +403,8 @@ def run_batch_creative_factory(
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI for multi-angle topic expansion (--angles) and batch topic-file (--topics-file) generation."""
     parser = argparse.ArgumentParser(
-        prog="muse creative-batch",
-        description="Expand one topic into multiple angles or generate batch creative packs from .txt/.csv/.json (Qwen4 ROCm :8080 first).",
+        prog="muse batch",
+        description="Expand one topic into multiple angles or run batch copy/cover/dual-aspect video generation (Qwen4 ROCm :8080 first).",
     )
     src_group = parser.add_mutually_exclusive_group(required=True)
     src_group.add_argument("--topic", help="Core topic to expand into multiple differentiated angles")
@@ -305,24 +415,42 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--target-seconds", type=int, default=35, help="Default target duration in seconds (default: 35)")
     parser.add_argument("--key-point", action="append", default=[], help="Key point (repeatable)")
     parser.add_argument("--brand-tag", default="MUSE STUDIO", help="Brand tag")
+    parser.add_argument("--persona-file", default=None, help="Optional creator persona JSON (brand_tag, audience, extra_risk_words, accent_hex)")
+    parser.add_argument("--generate-covers", action="store_true", help="Generate 16:9 and 9:16 editorial cover posters for every item")
+    parser.add_argument("--render-dual-aspect", action="store_true", help="Render 16:9 + 9:16 HD masters, covers, and contact sheets for every item")
+    parser.add_argument("--shot", action="append", default=[], help="Shot MP4 path for --render-dual-aspect (repeatable)")
+    parser.add_argument("--shots-dir", default=None, help="Directory containing shot *.mp4 files for --render-dual-aspect")
+    parser.add_argument("--resume", action="store_true", help="Skip items already completed in output-dir")
     parser.add_argument("--llm-endpoint", default="auto", help="Loopback endpoint or 'auto' (Qwen4 ROCm :8080 first)")
     parser.add_argument("--thinking", choices=("off", "on", "auto"), default="off", help="Qwen4 thinking mode toggle (default: off)")
     parser.add_argument("--output-dir", required=True, help="Output directory")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
+    persona = None
+    if args.persona_file:
+        from muse.creative_cover_studio import load_persona_profile
+
+        persona = load_persona_profile(args.persona_file)
+
+    shot_paths: list[Path] = []
+    if args.render_dual_aspect:
+        from muse.cantonese_wan21_composer import resolve_shot_paths
+
+        shot_paths = resolve_shot_paths(args.shot, args.shots_dir)
+
     if args.topics_file:
         items = load_topics_file(
             args.topics_file,
-            default_language=args.language,
-            default_audience=args.audience,
+            default_language=(persona or {}).get("language") or args.language,
+            default_audience=(persona or {}).get("audience") or args.audience,
             default_target_seconds=args.target_seconds,
         )
     else:
         items = expand_topic_angles(
             args.topic,
             count=int(args.angles),
-            language=args.language,
-            audience=args.audience,
+            language=(persona or {}).get("language") or args.language,
+            audience=(persona or {}).get("audience") or args.audience,
             key_points=args.key_point,
             target_seconds=args.target_seconds,
         )
@@ -332,6 +460,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         llm_endpoint=args.llm_endpoint,
         thinking_mode=args.thinking,
         brand_tag=args.brand_tag,
+        generate_covers=bool(args.generate_covers),
+        render_dual_aspect=bool(args.render_dual_aspect),
+        shot_paths=shot_paths,
+        resume=bool(args.resume),
+        persona=persona,
     )
     print(json.dumps(summary, ensure_ascii=True, indent=2))
     return 0

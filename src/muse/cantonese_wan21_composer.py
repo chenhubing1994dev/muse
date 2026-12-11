@@ -1135,6 +1135,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             avoid_adjacent_repeat=not args.allow_adjacent_repeat,
             enable_shot_variation=not args.no_shot_variation,
             cinema_finish=not args.no_cinema_finish,
+            creative_pack=creative_pack,
         )
     else:
         preset_cfg = DELIVERY_PRESETS.get(args.preset) if args.preset else None
