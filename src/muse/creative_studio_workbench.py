@@ -228,6 +228,10 @@ def create_workbench_server(
                 from muse.creative_glossary_guard import load_brand_glossary
                 self._send_json(load_brand_glossary(artifacts_root / "studio_memory" / "brand_glossary.json"))
                 return
+            if path == "/api/profiles":
+                from muse.creative_channel_profiles import load_channel_profiles
+                self._send_json(load_channel_profiles(artifacts_root / "studio_memory" / "channel_profiles.json"))
+                return
             if path == "/api/inspect":
                 qs = urllib.parse.parse_qs(parsed.query)
                 rel = (qs.get("rel_dir") or [""])[0]
@@ -794,6 +798,54 @@ def create_workbench_server(
                 base_rel = rel_dir if target.is_dir() else str(Path(rel_dir).parent.as_posix()).lstrip(".")
                 res["packaged_url"] = _files_url(base_rel, f"bumper_packaged/{res['output_video']}")
                 self._send_json(res)
+                return
+            if path == "/api/profiles":
+                from muse.creative_channel_profiles import save_channel_profile, set_active_channel_profile
+                reg_p = artifacts_root / "studio_memory" / "channel_profiles.json"
+                if body.get("activate_only") and body.get("profile_id"):
+                    try:
+                        self._send_json(set_active_channel_profile(str(body["profile_id"]), registry_path=reg_p))
+                    except KeyError as exc:
+                        self._send_json({"error": str(exc)}, status=HTTPStatus.NOT_FOUND)
+                    return
+                if not body.get("profile_id") or not body.get("display_name"):
+                    self._send_json({"error": "profile_id and display_name are required"}, status=HTTPStatus.BAD_REQUEST)
+                    return
+                res = save_channel_profile(
+                    str(body["profile_id"]),
+                    display_name=str(body["display_name"]),
+                    brand_tag=str(body.get("brand_tag") or "MUSE STUDIO"),
+                    language=str(body.get("language") or "zh-HK"),
+                    style=str(body.get("style") or "editorial"),
+                    theme=str(body.get("theme") or "obsidian_gold"),
+                    corner=str(body.get("corner") or "top_right"),
+                    bgm_mood=str(body.get("bgm_mood") or "editorial"),
+                    activate=bool(body.get("activate", False)),
+                    registry_path=reg_p,
+                )
+                self._send_json(res)
+                return
+            if path in {"/api/archive-export", "/api/archive-verify"}:
+                try:
+                    rel_dir = str(body.get("rel_dir") or "")
+                    target = _resolve_jailed_path(artifacts_root, rel_dir)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if path == "/api/archive-export":
+                    if not target.is_dir():
+                        self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                        return
+                    from muse.creative_archive_bundle import export_verified_archive
+                    res = export_verified_archive(target)
+                    res["archive_url"] = _files_url(rel_dir, f"verified_archive/{res['bundle_file']}")
+                    self._send_json(res)
+                    return
+                if not target.is_file():
+                    self._send_json({"error": "file_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_archive_bundle import verify_archive_bundle
+                self._send_json(verify_archive_bundle(target))
                 return
 
             if path == "/api/render-campaign":

@@ -183,6 +183,7 @@ def build_studio_ops_digest(
     bgm_mixes = len(list(root.rglob("bgm_mix_manifest.json")))
     glossary_audits = len(list(root.rglob("glossary_audit.json")))
     bumper_packages = len(list(root.rglob("bumper_manifest.json")))
+    verified_archives = len(list(root.rglob("archive_manifest.json")))
 
     backfill_covs = [float(p["real_coverage_pct"]) for p in packs_meta if p["real_coverage_pct"] is not None]
     total_bytes = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
@@ -222,6 +223,7 @@ def build_studio_ops_digest(
         "bgm_mixes": bgm_mixes,
         "glossary_audits": glossary_audits,
         "bumper_packages": bumper_packages,
+        "verified_archives": verified_archives,
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,
         "total_storage_mb": round(total_bytes / (1024 * 1024), 2),
     }

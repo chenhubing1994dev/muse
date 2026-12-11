@@ -175,6 +175,7 @@ async function loadRuns() {
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
         <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
+        <button class="sec" onclick="callOp('/api/archive-export', '${item.rel_dir}')">可验证归档包</button>
         <button class="sec" onclick="callOp('/api/zip', '${item.rel_dir}')">打包ZIP</button>
       </div>
     </div>
