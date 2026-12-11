@@ -261,6 +261,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         video_product_audio_mux,
         video_product_builder,
         video_product_media_probe,
+        video_product_package_finalize,
         video_product_package_verify,
         video_product_prompt_ops,
         video_product_source_ops,
@@ -268,6 +269,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         video_production_templates,
         video_task_worker,
         video_task_worker_admission,
+        video_task_worker_verify,
+        autonomous_research_lifecycle,
         web_portal,
         web_portal_cli,
     )
@@ -377,6 +380,14 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(task_queue_lifecycle_ops, "resume_task_impl")
     assert hasattr(task_queue_lifecycle_ops, "retry_task_impl")
     assert hasattr(one_click_video_audio, "produce_mixed_audio_track")
+    assert hasattr(video_task_worker_verify, "_verify_background_music_reference")
+    assert hasattr(video_task_worker_verify, "load_prebuilt_narration_script")
+    assert hasattr(video_task_worker_verify, "verify_video_package_artifacts")
+    assert hasattr(video_product_package_finalize, "finalize_packaged_clip_qa_and_storyboard")
+    assert hasattr(video_product_package_finalize, "run_video_product_builder_cli")
+    assert hasattr(autonomous_research_lifecycle, "refresh_browser_capabilities_impl")
+    assert hasattr(autonomous_research_lifecycle, "interrupted_cycle_checkpoint_impl")
+    assert hasattr(autonomous_research_lifecycle, "run_once_scoped_impl")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     wp_lines = len(Path(web_portal.__file__).read_text(encoding="utf-8").splitlines())
@@ -394,12 +405,12 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     vtw_lines = len(Path(video_task_worker.__file__).read_text(encoding="utf-8").splitlines())
     tq_lines = len(Path(task_queue.__file__).read_text(encoding="utf-8").splitlines())
     me_lines = len(Path(money_engine.__file__).read_text(encoding="utf-8").splitlines())
-    assert ar_lines < 1400, f"autonomous_research.py unexpectedly large: {ar_lines}"
+    assert ar_lines < 1300, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sc_lines < 1400, f"software_crafting.py unexpectedly large: {sc_lines}"
     assert ar_rt_lines < 1400, f"autonomous_runtime.py unexpectedly large: {ar_rt_lines}"
     assert sa_lines < 1300, f"status_api.py unexpectedly large: {sa_lines}"
     assert ca_lines < 1400, f"commercial_autonomy.py unexpectedly large: {ca_lines}"
-    assert vpb_lines < 1400, f"video_product_builder.py unexpectedly large: {vpb_lines}"
+    assert vpb_lines < 1300, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert me_lines < 1400, f"money_engine.py unexpectedly large: {me_lines}"
     assert ocv_lines < 1300, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1300, f"research_knowledge.py unexpectedly large: {rk_lines}"
@@ -409,7 +420,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert ur_lines < 1400, f"unified_runtime.py unexpectedly large: {ur_lines}"
     assert vpt_lines < 1400, f"video_production_templates.py unexpectedly large: {vpt_lines}"
     assert ie_lines < 1300, f"initiative_engine.py unexpectedly large: {ie_lines}"
-    assert vtw_lines < 1400, f"video_task_worker.py unexpectedly large: {vtw_lines}"
+    assert vtw_lines < 1300, f"video_task_worker.py unexpectedly large: {vtw_lines}"
     pkg_dir = Path(research_knowledge.__file__).parent
     oversized = [
         (p.name, len(p.read_text(encoding="utf-8").splitlines()))

@@ -1115,70 +1115,28 @@ class VideoProductBuilder:
                 )
             if _hash_file(source) != source_sha256:
                 raise VideoProductError("generated source MP4 changed during motion packaging")
-            qa_report = _inspect_product_video(
-                rendered, ffprobe_path=ffprobe, ffmpeg_path=ffmpeg,
-                expected_width=metadata.get("width"), expected_height=metadata.get("height"),
-                expected_fps=metadata.get("fps"),
-                require_audio=(narration is not None or metadata.get("has_audio") is True),
-                speech_windows=qa_speech_windows,
+            from muse.video_product_package_finalize import finalize_packaged_clip_qa_and_storyboard
+
+            (
+                qa_report, visual_quality, visual_quality_bytes,
+                visual_quality_summary, quality_gate, video_metadata, storyboard,
+            ) = finalize_packaged_clip_qa_and_storyboard(
+                rendered=rendered, ffprobe=ffprobe, ffmpeg=ffmpeg, metadata=metadata, motion=motion,
+                narration=narration, narration_script=narration_script, narration_fact=narration_fact,
+                narration_synthesis_fact=narration_synthesis_fact, narration_prosody=narration_prosody,
+                narration_timeline=narration_timeline, narration_evidence_contract=narration_evidence_contract,
+                subtitles=subtitles, subtitle_fact=subtitle_fact, asr_fact=asr_fact,
+                qa_speech_windows=qa_speech_windows, background_music=background_music,
+                background_music_fact=background_music_fact, background_music_member=background_music_member,
+                background_music_mix=background_music_mix, require_qa_pass=require_qa_pass,
+                title=title, production_mode=production_mode, ai_generation=ai_generation,
+                prompt=prompt, negative_prompt=negative_prompt, settings=settings,
+                source_sha256=source_sha256, normalized_scenes=normalized_scenes,
+                scene_asset_facts=scene_asset_facts, normalized_source_assets=normalized_source_assets,
+                inspect_product_video_fn=_inspect_product_video, require_mp4_qa_pass_fn=_require_mp4_qa_pass,
+                build_visual_quality_evidence_fn=_build_visual_quality_evidence,
+                quality_gate_summary_fn=_quality_gate_summary, finalize_video_metadata_fn=_finalize_video_metadata,
             )
-            qa_report["background_music"] = {
-                "status": "mixed" if background_music is not None else "not_provided",
-                "detail": ("背景音乐已按视频时长裁剪、淡出并在旁白期间侧链压低"
-                           if background_music is not None else "无背景音乐"),
-                "sha256": background_music_fact["sha256"] if background_music_fact else None,
-                "trimmed_to_video_duration": background_music is not None,
-                "sidechain_ducking_applied": background_music is not None,
-            }
-            if require_qa_pass:
-                _require_mp4_qa_pass(qa_report, context="one-click video")
-            visual_quality, visual_quality_bytes, visual_quality_summary = _build_visual_quality_evidence(rendered)
-            quality_gate = _quality_gate_summary(qa_report)
-            if narration_timeline is not None:
-                qa_report["narration_timeline"] = narration_timeline
-                qa_report.setdefault("checks", {})["narration_duration_coverage"] = {
-                    "passed": True,
-                    "detail": (f"narration={narration_timeline['narration_duration_seconds']:.3f}s; "
-                               f"video={narration_timeline['video_duration_seconds']:.3f}s; "
-                               f"tolerance={narration_timeline['tolerance_seconds']:.3f}s"),
-                }
-            qa_report["quality_gate"] = quality_gate
-            video_metadata = _finalize_video_metadata(metadata, qa_report, rendered, motion=motion)
-            storyboard = {
-                "schema_version": 1, "title": title.strip(),
-                "production_mode": production_mode, "ai_generation": ai_generation,
-                "final_output": {key: video_metadata[key] for key in (
-                    "duration_seconds", "frames", "width", "height", "fps", "has_audio", "bytes"
-                ) if key in video_metadata},
-                **({"model": metadata.get("model", "local AI video model")}
-                   if production_mode == "local_ai_text_to_video" else {}),
-                **({"renderer": metadata.get("model", "Remotion + FFmpeg local asset assembly")}
-                   if production_mode == "local_asset_assembly" else {}),
-                "prompt": prompt.strip(), "negative_prompt": negative_prompt,
-                "settings": settings, "source_video_sha256": source_sha256, "motion": motion,
-                "narration": ({
-                    "script": narration_script, "audio": narration_fact,
-                    "language": (narration_synthesis_fact.get("language") or "zh-HK") if narration_synthesis_fact else "zh-HK",
-                    **({"synthesis": narration_synthesis_fact} if narration_synthesis_fact is not None else {}),
-                    **({"prosody": narration_prosody} if narration_prosody is not None else {}),
-                    **({"timeline": narration_timeline} if narration_timeline is not None else {}),
-                    "loudness_normalization": {"method": "ffmpeg_loudnorm", "target_lufs": -16, "true_peak_db": -1.5, "lra": 11},
-                    **({"subtitles": subtitle_fact, "asr": asr_fact} if subtitles else {}),
-                } if narration else None),
-                **({"narration_evidence_contract": narration_evidence_contract}
-                   if narration_evidence_contract is not None else {}),
-                "background_music": ({
-                    **background_music_fact, "archive_path": background_music_member,
-                    "mix": {"method": "ffmpeg_sidechaincompress", "voice_gain": 2.0,
-                            "music_gain": 0.22, "threshold": 0.025, "ratio": 8,
-                            "attack_ms": 20, "release_ms": 450,
-                            "loudness_normalization": {"method": "ffmpeg_loudnorm_two_pass", "target_lufs": -16, "true_peak_db": -1.5, "lra": 11}},
-                } if background_music_fact else None),
-                **({"background_music_mix": background_music_mix} if background_music_mix else {}),
-                "scenes": normalized_scenes,
-                "scene_assets": scene_asset_facts,
-                "source_assets": normalized_source_assets,
-            }
             from muse.video_product_staging import write_packaged_clip_artifacts
 
             write_packaged_clip_artifacts(
@@ -1312,29 +1270,9 @@ class VideoProductBuilder:
         )
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build a Muse video product from local assets")
-    parser.add_argument("source", help="folder key under data/video_sources")
-    parser.add_argument("title")
-    parser.add_argument("--workspace", default=".")
-    parser.add_argument("--audio")
-    parser.add_argument("--audio-mode", choices=("music", "narration"), default="music")
-    parser.add_argument("--aspect-ratio", choices=("16:9", "9:16", "1:1"), default="16:9")
-    parser.add_argument("--fps", type=int, choices=(24, 25, 30, 50, 60), default=30)
-    parser.add_argument("--image-seconds", type=float, default=4.0)
-    parser.add_argument("--motion-profile", choices=("none", "brand_intro_outro"), default="none")
-    parser.add_argument("--encoder", choices=("auto", "amf", "software"), default="auto")
-    args = parser.parse_args(argv)
-    try:
-        result = VideoProductBuilder(args.workspace).build_from_source(
-            args.source, args.title, audio_name=args.audio, audio_mode=args.audio_mode,
-            aspect_ratio=args.aspect_ratio, fps=args.fps, image_seconds=args.image_seconds,
-            encoder=args.encoder, motion_profile=args.motion_profile,
-        )
-    except (OSError, ValueError, VideoProductError) as exc:
-        print(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False))
-        return 2
-    print(json.dumps({"status": "completed", **result}, ensure_ascii=False, indent=2))
-    return 0
+    from muse.video_product_package_finalize import run_video_product_builder_cli
+
+    return run_video_product_builder_cli(argv, builder_cls=VideoProductBuilder, error_cls=VideoProductError)
 
 
 if __name__ == "__main__":
