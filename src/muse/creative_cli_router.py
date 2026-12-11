@@ -375,4 +375,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "rights":
         from muse.creative_rights_clearance import main as fn
         return fn(rest)
+    if cmd == "client-portal":
+        from muse.creative_client_portal import main as fn
+        return fn(rest)
+    if cmd == "cockpit":
+        from muse.creative_studio_cockpit import main as fn
+        return fn(rest)
     return None

@@ -211,7 +211,17 @@ def evaluate_release_gate(
 
     # 3. Brand Glossary & Forbidden Term Guard (15 pts)
     gl_existing = _safe_json(root / "glossary_audit" / "glossary_audit.json")
-    gl_res = gl_existing if gl_existing else audit_and_fix_glossary(root, glossary_path=glossary_path, apply_fixes=False, output_dir=None)
+    gl_res = (
+        gl_existing
+        if gl_existing
+        else audit_and_fix_glossary(
+            root,
+            glossary_path=glossary_path,
+            apply_fixes=False,
+            output_dir=None,
+            write_report=write_files,
+        )
+    )
     forbidden_cnt = int(gl_res.get("forbidden_hits_count") or len(gl_res.get("forbidden_hits") or []))
     alias_cnt = int(gl_res.get("findings_count") or len(gl_res.get("findings") or []))
     if forbidden_cnt > 0:

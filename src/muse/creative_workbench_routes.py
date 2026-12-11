@@ -70,6 +70,10 @@ def handle_extended_get(
         from muse.creative_revenue_ledger import build_studio_revenue_ledger
         send_json(build_studio_revenue_ledger(artifacts_root), HTTPStatus.OK)
         return True
+    if path == "/api/cockpit":
+        from muse.creative_studio_cockpit import build_studio_cockpit
+        send_json(build_studio_cockpit(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -576,6 +580,34 @@ def handle_extended_post(
         )
         rc_rel = f"{rel_dir.strip('/')}/rights_clearance".lstrip("/")
         res["rights_url"] = files_url(rc_rel, "RIGHTS_CLEARANCE_PACK.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/cockpit":
+        from muse.creative_studio_cockpit import build_studio_cockpit
+        res = build_studio_cockpit(artifacts_root, output_dir=artifacts_root / "studio_cockpit")
+        res["cockpit_url"] = files_url("studio_cockpit", "STUDIO_COCKPIT.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/client-portal":
+        try:
+            rel_dir = str(body.get("rel_dir") or "")
+            target = resolve_jailed(artifacts_root, rel_dir)
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+            return True
+        if not target.is_dir():
+            send_json({"error": "directory_not_found"}, HTTPStatus.NOT_FOUND)
+            return True
+        from muse.creative_client_portal import build_client_handover_portal
+        res = build_client_handover_portal(
+            target,
+            client=str(body.get("client") or "Client Partner"),
+            issuer=str(body.get("issuer") or "Muse Creator Studio"),
+        )
+        cp_rel = f"{rel_dir.strip('/')}/client_portal".lstrip("/")
+        res["portal_url"] = files_url(cp_rel, "CLIENT_HANDOVER_PORTAL.html")
         send_json(res, HTTPStatus.OK)
         return True
 

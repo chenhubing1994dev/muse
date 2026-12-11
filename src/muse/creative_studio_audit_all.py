@@ -36,6 +36,8 @@ _SKIP_PARTS = {
     "sponsor_settlement",
     "studio_revenue",
     "rights_clearance",
+    "client_portal",
+    "studio_cockpit",
 }
 _VERDICT_ORDER = {"NO-GO": 0, "HOLD": 1, "GO": 2}
 

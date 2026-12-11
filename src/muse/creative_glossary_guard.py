@@ -250,6 +250,7 @@ def audit_and_fix_glossary(
     glossary_path: str | Path | None = None,
     apply_fixes: bool = False,
     output_dir: str | Path | None = None,
+    write_report: bool = True,
 ) -> dict[str, Any]:
     """Audit (and optionally fix in-place) brand/tech terminology & forbidden words across a delivery directory."""
     target = Path(target_path).resolve()
@@ -317,6 +318,9 @@ def audit_and_fix_glossary(
         "findings": findings[:100],
         "forbidden_hits": forbidden_hits[:50],
     }
+
+    if not write_report:
+        return payload
 
     out_root = Path(output_dir).resolve() if output_dir is not None else (base_root / "glossary_audit")
     out_root.mkdir(parents=True, exist_ok=True)
