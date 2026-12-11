@@ -1536,16 +1536,19 @@ def run_one_click_video_via_commander(
     progress_callback: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Execute the complete One-Click Video DAG through MuseCommander."""
-    ws = Path(workspace).resolve()
-    cmd_root = Path(commander_root).resolve() if commander_root is not None else (ws / "data" / "commander")
-    resolved_plan_id = plan_id.strip() if isinstance(plan_id, str) and plan_id.strip() else ("vid-" + uuid.uuid4().hex[:12])
-    plan_id = resolved_plan_id
+    from muse.one_click_video_commander import execute_one_click_video_via_commander
 
-    handlers = build_one_click_video_handlers(
-        ws,
-        products_dir=Path(products_dir) if products_dir is not None else None,
-        tts_packages_dir=Path(tts_packages_dir) if tts_packages_dir is not None else None,
-        tts_model_dir=Path(tts_model_dir) if tts_model_dir is not None else None,
+    return execute_one_click_video_via_commander(
+        workspace,
+        topic=topic,
+        platform=platform,
+        language=language,
+        template_id=template_id,
+        scenes=scenes,
+        commander_root=commander_root,
+        products_dir=products_dir,
+        tts_packages_dir=tts_packages_dir,
+        tts_model_dir=tts_model_dir,
         narration_synthesizer=narration_synthesizer,
         shot_source=shot_source,
         comfyui_endpoint=comfyui_endpoint,
@@ -1562,110 +1565,13 @@ def run_one_click_video_via_commander(
         max_scene_workers=max_scene_workers,
         enable_cache=enable_cache,
         cache_dir=cache_dir,
+        approved_by=approved_by,
+        plan_id=plan_id,
         progress_callback=progress_callback,
+        build_handlers_fn=build_one_click_video_handlers,
+        commander_cls=MuseCommander,
+        read_state_fn=_read_state,
     )
-
-    step_specs = [
-        {
-            "key": "plan_script",
-            "title": "规划选题与分镜",
-            "role": "researcher",
-            "objective": f"规划选题与分镜：{topic[:60]}",
-            "handler": "video_p0.plan_script",
-            "payload": {
-                "topic": topic,
-                "platform": platform,
-                "language": language,
-                **({"template_id": template_id} if template_id else {}),
-                **({"scenes": [dict(s) for s in scenes]} if scenes is not None else {}),
-            },
-        },
-        {
-            "key": "synthesize_narration",
-            "title": "本地粤语配音与时间轴字幕",
-            "role": "media",
-            "objective": "本地粤语/语音配音与时间轴字幕生成",
-            "handler": "video_p0.synthesize_narration",
-            "depends_on": ["plan_script"],
-        },
-        {
-            "key": "compose_video",
-            "title": "分镜渲染、混音均衡与合成",
-            "role": "media",
-            "objective": "渲染分镜素材、混音均衡与 FFmpeg 合成",
-            "handler": "video_p0.compose_video",
-            "depends_on": ["synthesize_narration"],
-        },
-        {
-            "key": "quality_gate",
-            "title": "自动技术质检",
-            "role": "reviewer",
-            "objective": "自动技术质检（ffprobe、全片解码、响度与黑帧检测）",
-            "handler": "video_p0.quality_gate",
-            "depends_on": ["compose_video"],
-        },
-        {
-            "key": "package_product",
-            "title": "打包 MP4 + ZIP + SHA-256 清单",
-            "role": "operator",
-            "objective": "生成 MP4 + 工程 ZIP + SHA-256 清单并通过校验",
-            "handler": "video_p0.package_product",
-            "depends_on": ["quality_gate"],
-        },
-        {
-            "key": "record_experience",
-            "title": "经验回流知识库",
-            "role": "researcher",
-            "objective": "将运行指标与经验回流知识库",
-            "handler": "video_p0.record_experience",
-            "depends_on": ["package_product"],
-        },
-    ]
-
-    with MuseCommander(cmd_root) as commander:
-        for name, fn in handlers.items():
-            commander.register_handler(name, fn)
-
-        plan = commander.submit_goal(topic, step_specs, plan_id=plan_id)
-        ticket_ids = {t["key"]: t["task_id"] for t in plan["tickets"]}
-        for t in plan["tickets"]:
-            row = commander.queue.get(t["task_id"])
-            if row is not None and row["status"] == "waiting_approval":
-                commander.approve(t["task_id"], approved_by=approved_by)
-        commander.drain_plan([t["task_id"] for t in plan["tickets"]], timeout_seconds=300)
-        statuses = {}
-        step_errors: dict[str, str] = {}
-        for t in plan["tickets"]:
-            row = commander.queue.get(t["task_id"])
-            st = row["status"] if row is not None else "unknown"
-            statuses[t["key"]] = st
-            if st != "succeeded" and row is not None and row.get("last_error"):
-                step_errors[t["key"]] = str(row["last_error"])[:500]
-        receipts = commander.verify_receipt_chain()
-
-    failed = [k for k, st in statuses.items() if st != "succeeded"]
-    if failed:
-        return {
-            "ok": False,
-            "plan_id": plan_id,
-            "failed_steps": failed,
-            "errors": step_errors,
-            "ticket_ids": ticket_ids,
-            "statuses": statuses,
-            "receipts": receipts,
-        }
-
-    run_dir = ws / "data" / "one_click_video" / plan_id
-    return {
-        "ok": True,
-        "plan_id": plan_id,
-        "ticket_ids": ticket_ids,
-        "statuses": statuses,
-        "receipts": receipts,
-        "qa": _read_state(run_dir, "quality_gate"),
-        "product": _read_state(run_dir, "package_product"),
-        "experience": _read_state(run_dir, "record_experience"),
-    }
 
 
 
