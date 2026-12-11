@@ -383,3 +383,88 @@ def test_cli_preset_portrait_720p_and_outro_card_forwarding(
     assert captured["layout_mode"] == "cinema_blur"
     assert captured["outro_card"] == "MUSE STUDIO · 100% 本地離線交付"
     capsys.readouterr()
+
+
+def test_dual_aspect_bundle_reuses_asr_and_audio_master_across_presets(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shot_a = tmp_path / "shot_a.mp4"
+    shot_a.write_bytes(b"mp4")
+    calls: list[dict[str, object]] = []
+
+    def _fake_compose(**kwargs: object) -> dict[str, object]:
+        calls.append(dict(kwargs))
+        out_dir = Path(str(kwargs["output_dir"]))
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "cantonese_narration_48k.wav").write_bytes(b"wav")
+        (out_dir / "subtitles_asr.srt").write_text("1\n00:00:00,000 --> 00:00:02,000\n測試\n", encoding="utf-8")
+        (out_dir / "mastered_audio_48k.wav").write_bytes(b"master")
+        mp4 = out_dir / str(kwargs["output_filename"])
+        mp4.write_bytes(b"mp4data")
+        sheet = out_dir / "contact_sheet.jpg"
+        sheet.write_bytes(b"jpgdata")
+        reused_asr = kwargs.get("precomputed_asr") is not None
+        reused_audio = kwargs.get("precomputed_mastered_wav") is not None
+        return {
+            "encode_elapsed_seconds": 3.2,
+            "asr_elapsed_seconds": 0.0 if reused_asr else 9.5,
+            "asr_summary": {"status": "passed", "cue_count": 1, "reused": reused_asr},
+            "audio_mix": {"enabled": True, "master_duration_seconds": 12.0, "reused_master": reused_audio},
+            "video_qa": {"passed": True, "warnings": []},
+            "final_mp4": {"file": mp4.name, "bytes": 7, "sha256": "a" * 64},
+            "contact_sheet": {"file": sheet.name, "bytes": 7, "sha256": "b" * 64},
+        }
+
+    monkeypatch.setattr(mod, "compose_cantonese_wan21_video", _fake_compose)
+    manifest = mod.compose_cantonese_dual_aspect_bundle(
+        narration_text="雙畫幅測試",
+        shot_paths=[shot_a],
+        output_dir=tmp_path / "bundle",
+        filename_stem="demo",
+    )
+    assert len(calls) == 2
+    assert calls[0]["width"] == 1280 and calls[0]["height"] == 720 and calls[0]["layout_mode"] == "fill"
+    assert calls[1]["width"] == 720 and calls[1]["height"] == 1280 and calls[1]["layout_mode"] == "cinema_blur"
+    assert calls[0].get("precomputed_asr") is None
+    assert calls[1].get("precomputed_asr") is not None
+    assert calls[1].get("precomputed_mastered_wav") is not None
+    assert manifest["all_qa_passed"] is True
+    assert manifest["shared_reuse"]["asr_calls"] == 1
+    assert manifest["variants"]["landscape_720p"]["asr_reused"] is False
+    assert manifest["variants"]["portrait_720p"]["asr_reused"] is True
+    assert manifest["variants"]["portrait_720p"]["audio_master_reused"] is True
+    assert (tmp_path / "bundle" / "delivery_manifest.json").is_file()
+    assert (tmp_path / "bundle" / "SHA256SUMS.txt").is_file()
+
+
+def test_cli_dual_aspect_flag_invokes_bundle_builder(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    shot_a = tmp_path / "shot_a.mp4"
+    shot_a.write_bytes(b"mp4")
+    captured: dict[str, object] = {}
+
+    def _fake_bundle(**kwargs: object) -> dict[str, object]:
+        captured.update(kwargs)
+        return {"mode": "dual_aspect_studio_bundle", "all_qa_passed": True}
+
+    monkeypatch.setattr(mod, "compose_cantonese_dual_aspect_bundle", _fake_bundle)
+    rc = mod.main([
+        "--text", "一鍵雙畫幅",
+        "--shot", str(shot_a),
+        "--output-dir", str(tmp_path / "bundle_out"),
+        "--output-filename", "showcase.mp4",
+        "--dual-aspect",
+        "--title-card", "MUSE",
+        "--outro-card", "DONE",
+    ])
+    assert rc == 0
+    assert captured["presets"] == ["landscape_720p", "portrait_720p"]
+    assert captured["filename_stem"] == "showcase"
+    assert captured["generate_contact_sheet"] is True
+    assert captured["title_card"] == "MUSE"
+    assert captured["outro_card"] == "DONE"
+    capsys.readouterr()

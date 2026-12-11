@@ -6,9 +6,10 @@
 - `真实社交平台 OAuth 发布与结算回执`：需外部平台凭据与账号授权，自主循环不执行。
 - `启用 WASM 插件真实执行`：涉及执行面放开，保持 `execution_enabled=false` fail-closed。
 - `历史 GitHub 明文令牌吊销（P2-04）`：需你在 GitHub 后台手动吊销曾出现在 `.git/config` 的旧令牌。
-- `GitHub 远程推送审阅`：本地提交已完成且预同步零泄露审计通过，请确认后由你手动执行 `git push` 或通过 GitHub Desktop 推送。
 
 ## 已在 2026-12-11 完成收敛与清债的事项
+
+- `GitHub 远程同步与历史输出瘦身`：已完成 `cd417a6` → `e606843` → `75b4f05` → `db07015` 远端同步至 `origin/main`（历史区间零泄露审计 PASS），并移除 `out/` 与 `outputs/` 下 416 个历史冗余追踪文件（保留 3 处极简静态测试夹具共 0.10 MiB），多轮清债累计释放约 **8.20 GiB** 磁盘空间。
 
 - `疑似敏感配置自查（I5：config/opencode.local.jsonc）`：已从 Git 索引移除并写入 `.gitignore`（本地文件原样保留、未读取内容，仍建议你本机自查是否含密钥）。
 - `两套 Tauri 壳取舍（RB-003/B2）`：已明确根目录 `src-tauri/` 为唯一正式发行壳，`README.md` 指向已统一，并在 `desktop/src-tauri/README.md` 标注开发参考用途（保留目录以兼容现有开发/快捷方式脚本）。

@@ -37,13 +37,12 @@ from muse.video_hyperfusion_engine import (
     measure_visual_units,
     split_cjk_balanced_lines,
 )
+from muse.cantonese_studio_bundle import (
+    DELIVERY_PRESETS,
+    compose_cantonese_dual_aspect_bundle,
+    generate_video_contact_sheet,
+)
 from muse.video_qa import inspect_video_file
-
-DELIVERY_PRESETS: dict[str, dict[str, Any]] = {
-    "landscape_480p": {"width": 832, "height": 480, "fps": 24, "layout_mode": "fill"},
-    "landscape_720p": {"width": 1280, "height": 720, "fps": 24, "layout_mode": "fill"},
-    "portrait_720p": {"width": 720, "height": 1280, "fps": 24, "layout_mode": "cinema_blur"},
-}
 
 _SRT_TIMESTAMP_RE = re.compile(
     r"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})"
@@ -656,6 +655,11 @@ def compose_cantonese_wan21_video(
     cinema_finish: bool = True,
     audio_tail_seconds: float = 0.45,
     workspace: str | Path | None = None,
+    precomputed_asr: dict[str, Any] | None = None,
+    precomputed_asr_srt_path: str | Path | None = None,
+    precomputed_mastered_wav: str | Path | None = None,
+    precomputed_audio_mix_info: dict[str, Any] | None = None,
+    generate_contact_sheet: bool = False,
 ) -> dict[str, Any]:
     """End-to-end offline Cantonese TTS + Whisper ASR word-timed subtitles + Wan 2.1 multi-shot composition."""
     out_dir = Path(output_dir)
@@ -695,16 +699,25 @@ def compose_cantonese_wan21_video(
 
     asr_srt_path = out_dir / "subtitles_asr.srt"
     srt_path = out_dir / "subtitles.srt"
-    t_asr = time.monotonic()
-    asr_result = _transcribe_cantonese_with_runtime(
-        wav_path,
-        model_dir=asr_model_dir,
-        packages_dir=tts_packages_dir,
-        output_srt=asr_srt_path,
-        reference_text=narration_text,
-        max_cer=max_cer,
-    )
-    asr_elapsed = round(time.monotonic() - t_asr, 2)
+    asr_reused = False
+    if precomputed_asr is not None:
+        asr_result = dict(precomputed_asr)
+        asr_elapsed = 0.0
+        asr_reused = True
+        if precomputed_asr_srt_path is not None and Path(precomputed_asr_srt_path).is_file():
+            if Path(precomputed_asr_srt_path).resolve() != asr_srt_path.resolve():
+                shutil.copy2(precomputed_asr_srt_path, asr_srt_path)
+    else:
+        t_asr = time.monotonic()
+        asr_result = _transcribe_cantonese_with_runtime(
+            wav_path,
+            model_dir=asr_model_dir,
+            packages_dir=tts_packages_dir,
+            output_srt=asr_srt_path,
+            reference_text=narration_text,
+            max_cer=max_cer,
+        )
+        asr_elapsed = round(time.monotonic() - t_asr, 2)
 
     asr_srt_text = asr_srt_path.read_text(encoding="utf-8") if asr_srt_path.is_file() else ""
     asr_cues = parse_srt_cues(asr_srt_text) if asr_srt_text else []
@@ -774,15 +787,25 @@ def compose_cantonese_wan21_video(
     # Broadcast audio mastering with warm cinema BGM + phrase-timed sidechain ducking + -16 LUFS loudnorm
     mastered_wav_path = out_dir / "mastered_audio_48k.wav"
     if enable_bgm_ducking:
-        mux_audio_path, audio_mix_info = _master_audio_with_bgm(
-            ffmpeg=ffmpeg,
-            voice_wav=wav_path,
-            out_wav=mastered_wav_path,
-            audio_duration=audio_duration,
-            speech_windows=speech_windows,
-            bgm_path=bgm_path,
-            tail_pad_seconds=effective_tail_pad,
-        )
+        if precomputed_mastered_wav is not None and Path(precomputed_mastered_wav).is_file():
+            if Path(precomputed_mastered_wav).resolve() != mastered_wav_path.resolve():
+                shutil.copy2(precomputed_mastered_wav, mastered_wav_path)
+            mux_audio_path = mastered_wav_path
+            audio_mix_info = {
+                **dict(precomputed_audio_mix_info or {}),
+                "enabled": True,
+                "reused_master": True,
+            }
+        else:
+            mux_audio_path, audio_mix_info = _master_audio_with_bgm(
+                ffmpeg=ffmpeg,
+                voice_wav=wav_path,
+                out_wav=mastered_wav_path,
+                audio_duration=audio_duration,
+                speech_windows=speech_windows,
+                bgm_path=bgm_path,
+                tail_pad_seconds=effective_tail_pad,
+            )
         target_duration = float(audio_mix_info.get("master_duration_seconds") or target_duration)
     else:
         mux_audio_path = wav_path
@@ -942,7 +965,8 @@ def compose_cantonese_wan21_video(
             "transcript": asr_result.get("transcript"),
             "comparison": asr_result.get("comparison"),
             "subtitle_timing": asr_result.get("subtitle_timing"),
-            "cue_count": (asr_result.get("subtitles") or {}).get("cue_count"),
+            "cue_count": (asr_result.get("subtitles") or {}).get("cue_count") or asr_result.get("cue_count"),
+            "reused": asr_reused,
         },
         "video_qa": {
             "status": qa_report.get("status"),
@@ -972,6 +996,16 @@ def compose_cantonese_wan21_video(
             ],
         },
     }
+    sheet_path: Path | None = None
+    if generate_contact_sheet:
+        sheet_path = out_dir / "contact_sheet.jpg"
+        evidence["contact_sheet"] = generate_video_contact_sheet(
+            final_mp4,
+            sheet_path,
+            ffmpeg_path=ffmpeg,
+            duration_seconds=target_duration,
+            tile_width=240 if int(height) > int(width) else 426,
+        )
     ev_path = out_dir / "evidence.json"
     ev_path.write_text(json.dumps(evidence, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
 
@@ -983,10 +1017,10 @@ def compose_cantonese_wan21_video(
         checksums.append(f"{_sha256_file(ass_path)}  {ass_path.name}")
     if mux_audio_path.resolve() != wav_path.resolve() and mux_audio_path.is_file():
         checksums.append(f"{_sha256_file(mux_audio_path)}  {mux_audio_path.name}")
-    checksums.extend([
-        f"{mp4_sha}  {final_mp4.name}",
-        f"{_sha256_file(ev_path)}  {ev_path.name}",
-    ])
+    checksums.append(f"{mp4_sha}  {final_mp4.name}")
+    if sheet_path is not None and sheet_path.is_file():
+        checksums.append(f"{_sha256_file(sheet_path)}  {sheet_path.name}")
+    checksums.append(f"{_sha256_file(ev_path)}  {ev_path.name}")
     (out_dir / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
     return evidence
 
@@ -1032,6 +1066,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tts-packages-dir", default=".muse-canto-tts-py314", help="Isolated Python 3.14 TTS packages directory")
     parser.add_argument("--asr-model-dir", default="data/models/whisper-small-cantonese", help="Local Cantonese Whisper ASR model directory")
     parser.add_argument("--preset", choices=tuple(DELIVERY_PRESETS.keys()), default=None, help="Delivery preset overriding width/height/fps/layout (landscape_480p, landscape_720p, portrait_720p)")
+    parser.add_argument("--dual-aspect", action="store_true", help="One-command studio delivery: render both landscape_720p and portrait_720p with single-pass TTS/ASR/audio mastering and contact sheets")
+    parser.add_argument("--presets", default=None, help="Comma-separated delivery presets for single-pass batch bundle (e.g. landscape_720p,portrait_720p)")
+    parser.add_argument("--contact-sheet", action="store_true", help="Generate a 3x2 visual QA contact_sheet.jpg alongside each output video")
+    parser.add_argument("--no-contact-sheet", action="store_true", help="Disable automatic contact_sheet.jpg generation in --dual-aspect / --presets mode")
     parser.add_argument("--width", type=int, default=832, help="Output video width (default: 832)")
     parser.add_argument("--height", type=int, default=480, help="Output video height (default: 480)")
     parser.add_argument("--fps", type=int, default=16, help="Output video FPS (default: 16)")
@@ -1064,6 +1102,41 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not narration_text:
         parser.error("Narration text must not be empty")
     shot_paths = resolve_shot_paths(args.shot, args.shots_dir)
+    if args.dual_aspect or args.presets:
+        if args.presets:
+            preset_names = [p.strip() for p in str(args.presets).split(",") if p.strip()]
+        else:
+            preset_names = ["landscape_720p", "portrait_720p"]
+        stem = Path(args.output_filename).stem or "muse_cantonese"
+        result = compose_cantonese_dual_aspect_bundle(
+            narration_text=narration_text,
+            shot_paths=shot_paths,
+            output_dir=args.output_dir,
+            presets=preset_names,
+            filename_stem=stem,
+            generate_contact_sheet=not args.no_contact_sheet,
+            tts_model_dir=args.tts_model_dir,
+            tts_packages_dir=args.tts_packages_dir,
+            asr_model_dir=args.asr_model_dir,
+            existing_wav=args.existing_wav,
+            max_cer=args.max_cer,
+            video_encoder=args.encoder,
+            color_grade=args.color_grade,
+            transition_seconds=args.transition_seconds,
+            subtitle_mode=args.subtitle_mode,
+            subtitle_style=args.subtitle_style,
+            caption_source=args.caption_source,
+            title_card=args.title_card,
+            brand_tag=args.brand_tag,
+            outro_card=args.outro_card,
+            enable_bgm_ducking=not args.no_bgm,
+            bgm_path=args.bgm,
+            avoid_adjacent_repeat=not args.allow_adjacent_repeat,
+            enable_shot_variation=not args.no_shot_variation,
+            cinema_finish=not args.no_cinema_finish,
+        )
+        print(json.dumps(result, ensure_ascii=True, indent=2))
+        return 0
     preset_cfg = DELIVERY_PRESETS.get(args.preset) if args.preset else None
     eff_w = int(preset_cfg["width"]) if preset_cfg else args.width
     eff_h = int(preset_cfg["height"]) if preset_cfg else args.height
@@ -1097,6 +1170,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         avoid_adjacent_repeat=not args.allow_adjacent_repeat,
         enable_shot_variation=not args.no_shot_variation,
         cinema_finish=not args.no_cinema_finish,
+        generate_contact_sheet=bool(args.contact_sheet),
     )
     print(json.dumps(result, ensure_ascii=True, indent=2))
     return 0
