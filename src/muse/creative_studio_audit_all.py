@@ -38,6 +38,8 @@ _SKIP_PARTS = {
     "rights_clearance",
     "client_portal",
     "studio_cockpit",
+    "closeout_report",
+    "studio_backups",
 }
 _VERDICT_ORDER = {"NO-GO": 0, "HOLD": 1, "GO": 2}
 

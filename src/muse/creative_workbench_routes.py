@@ -74,6 +74,10 @@ def handle_extended_get(
         from muse.creative_studio_cockpit import build_studio_cockpit
         send_json(build_studio_cockpit(artifacts_root), HTTPStatus.OK)
         return True
+    if path == "/api/studio-backups":
+        from muse.creative_studio_backup import list_studio_backups
+        send_json(list_studio_backups(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -608,6 +612,48 @@ def handle_extended_post(
         )
         cp_rel = f"{rel_dir.strip('/')}/client_portal".lstrip("/")
         res["portal_url"] = files_url(cp_rel, "CLIENT_HANDOVER_PORTAL.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/studio-backup-export":
+        from muse.creative_studio_backup import export_studio_backup
+        res = export_studio_backup(
+            artifacts_root,
+            output_dir=artifacts_root / "studio_backups",
+            include_ledgers=bool(body.get("include_ledgers", True)),
+            label=body.get("label"),
+        )
+        res["backup_url"] = files_url("studio_backups", res["backup_file"])
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/closeout":
+        try:
+            rel_dir = str(body.get("rel_dir") or "")
+            target = resolve_jailed(artifacts_root, rel_dir)
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+            return True
+        if not target.is_dir():
+            send_json({"error": "directory_not_found"}, HTTPStatus.NOT_FOUND)
+            return True
+        from muse.creative_delivery_closeout import run_delivery_closeout
+        res = run_delivery_closeout(
+            target,
+            client=str(body.get("client") or "Client Partner"),
+            issuer=str(body.get("issuer") or "Muse Creator Studio"),
+            glossary_path=artifacts_root / "studio_memory" / "brand_glossary.json",
+            sponsor_name=body.get("sponsor_name"),
+            base_fee=float(body["base_fee"]) if body.get("base_fee") is not None else None,
+            cpm_rate=float(body.get("cpm_rate") or 0.0),
+            currency=str(body.get("currency") or "CNY"),
+            tax_rate_pct=float(body.get("tax_rate_pct") or 0.0),
+            create_archive=bool(body.get("create_archive", False)),
+            strict=bool(body.get("strict", False)),
+            resume=not bool(body.get("force", False)),
+        )
+        co_rel = f"{rel_dir.strip('/')}/closeout_report".lstrip("/")
+        res["closeout_url"] = files_url(co_rel, "CLOSEOUT_SUMMARY.html")
         send_json(res, HTTPStatus.OK)
         return True
 

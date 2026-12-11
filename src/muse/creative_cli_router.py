@@ -381,4 +381,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "cockpit":
         from muse.creative_studio_cockpit import main as fn
         return fn(rest)
+    if cmd == "closeout":
+        from muse.creative_delivery_closeout import main as fn
+        return fn(rest)
+    if cmd == "studio-backup":
+        from muse.creative_studio_backup import main as fn
+        return fn(rest)
     return None
