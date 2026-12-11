@@ -1120,12 +1120,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         if cmd == "bgm":
             from muse.creative_bgm_library import main as bgm_main
             return bgm_main(rest)
+        if cmd == "glossary":
+            from muse.creative_glossary_guard import main as glossary_main
+            return glossary_main(rest)
+        if cmd == "bumper":
+            from muse.creative_intro_outro import main as bumper_main
+            return bumper_main(rest)
         if cmd == "digest":
             return _run_digest(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, brand-video, bgm, omni, compare, calendar, checklist, publish, verify, digest, storage, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, brand-video, bgm, bumper, glossary, omni, compare, calendar, checklist, publish, verify, digest, storage, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -1153,6 +1159,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main audio-master Broadcast EBU R128 loudness mastering, auto-ducked ambient bed & podcast MP3 export")
         print("  python -m muse.main brand-video  Non-destructive CJK corner watermark, lower-third & CTA banner (audio copied)")
         print("  python -m muse.main bgm ...      Local BGM asset library scanner & sidechain-ducked video BGM mixer (video copied)")
+        print("  python -m muse.main bumper ...   Synthesize Intro/Outro bumpers, concat `[intro][main][outro]` & shift SRT cues")
+        print("  python -m muse.main glossary ... Brand Glossary & Subtitle Terminology Guard (audit & safe in-place --fix)")
         print("  python -m muse.main omni ...     One-command Omnichannel Pipeline (6 formats + OMNI_HUB + Full Verify)")
         print("  python -m muse.main compare ...  Side-by-side quantitative A/B Delivery Comparator & Release Gate")
         print("  python -m muse.main calendar ... Staggered multi-platform Release Calendar (.ics, Notion/Excel CSV & offline HTML)")
