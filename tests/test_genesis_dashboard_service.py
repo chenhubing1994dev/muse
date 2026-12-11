@@ -223,6 +223,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         commercial_workflows_delivery,
         initiative_engine,
         initiative_performance,
+        initiative_video_checkpoints,
         initiative_video_grants,
         money_engine,
         money_engine_reporting,
@@ -231,6 +232,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         one_click_video_packaging,
         one_click_video_planning,
         research_knowledge,
+        research_knowledge_identity,
         research_knowledge_queries,
         status_admin_routes,
         status_api,
@@ -307,6 +309,12 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(money_engine_reporting, "build_financial_summary")
     assert hasattr(money_engine_reporting, "generate_marketing_pack_record")
     assert hasattr(money_engine_reporting, "build_money_center_snapshot")
+    assert hasattr(one_click_video_planning, "run_synthesize_narration_stage")
+    assert hasattr(initiative_video_checkpoints, "record_video_stage_checkpoint")
+    assert hasattr(initiative_video_checkpoints, "list_video_stage_checkpoints")
+    assert hasattr(research_knowledge_identity, "record_source_identity_candidate")
+    assert hasattr(research_knowledge_identity, "list_source_identity_candidates")
+    assert hasattr(research_knowledge_identity, "review_source_identity_candidate")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
@@ -319,19 +327,19 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     tq_lines = len(Path(task_queue.__file__).read_text(encoding="utf-8").splitlines())
     me_lines = len(Path(money_engine.__file__).read_text(encoding="utf-8").splitlines())
     assert ar_lines < 1500, f"autonomous_research.py unexpectedly large: {ar_lines}"
-    assert sa_lines < 1550, f"status_api.py unexpectedly large: {sa_lines}"
+    assert sa_lines < 1500, f"status_api.py unexpectedly large: {sa_lines}"
     assert vpb_lines < 1500, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert me_lines < 1450, f"money_engine.py unexpectedly large: {me_lines}"
-    assert ocv_lines < 1600, f"one_click_video.py unexpectedly large: {ocv_lines}"
-    assert rk_lines < 1600, f"research_knowledge.py unexpectedly large: {rk_lines}"
-    assert tq_lines < 1550, f"task_queue.py unexpectedly large: {tq_lines}"
-    assert cw_lines < 1600, f"commercial_workflows.py unexpectedly large: {cw_lines}"
-    assert ie_lines < 1600, f"initiative_engine.py unexpectedly large: {ie_lines}"
-    assert vtw_lines < 1550, f"video_task_worker.py unexpectedly large: {vtw_lines}"
+    assert ocv_lines < 1450, f"one_click_video.py unexpectedly large: {ocv_lines}"
+    assert rk_lines < 1450, f"research_knowledge.py unexpectedly large: {rk_lines}"
+    assert tq_lines < 1500, f"task_queue.py unexpectedly large: {tq_lines}"
+    assert cw_lines < 1500, f"commercial_workflows.py unexpectedly large: {cw_lines}"
+    assert ie_lines < 1450, f"initiative_engine.py unexpectedly large: {ie_lines}"
+    assert vtw_lines < 1500, f"video_task_worker.py unexpectedly large: {vtw_lines}"
     pkg_dir = Path(research_knowledge.__file__).parent
     oversized = [
         (p.name, len(p.read_text(encoding="utf-8").splitlines()))
         for p in pkg_dir.rglob("*.py")
-        if len(p.read_text(encoding="utf-8").splitlines()) >= 1600
+        if len(p.read_text(encoding="utf-8").splitlines()) >= 1500
     ]
-    assert not oversized, f"src/muse contains >=1600-line modules: {oversized}"
+    assert not oversized, f"src/muse contains >=1500-line modules: {oversized}"
