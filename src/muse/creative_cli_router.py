@@ -357,4 +357,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "sign":
         from muse.creative_delivery_signer import main as fn
         return fn(rest)
+    if cmd == "receipt":
+        from muse.creative_publish_receipt import main as fn
+        return fn(rest)
+    if cmd == "roi":
+        from muse.creative_studio_roi import main as fn
+        return fn(rest)
     return None

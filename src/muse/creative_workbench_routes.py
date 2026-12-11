@@ -54,6 +54,14 @@ def handle_extended_get(
         )
         send_json(res, HTTPStatus.OK)
         return True
+    if path == "/api/receipts":
+        from muse.creative_publish_receipt import list_publish_receipts
+        send_json(list_publish_receipts(artifacts_root), HTTPStatus.OK)
+        return True
+    if path == "/api/roi":
+        from muse.creative_studio_roi import build_studio_roi_report
+        send_json(build_studio_roi_report(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -422,6 +430,62 @@ def handle_extended_post(
         from muse.creative_delivery_signer import verify_delivery_certificate
         try:
             res = verify_delivery_certificate(target, secret_key=body.get("secret_key"))
+        except FileNotFoundError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+            return True
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/roi":
+        from muse.creative_studio_roi import build_studio_roi_report
+        res = build_studio_roi_report(
+            artifacts_root,
+            output_dir=artifacts_root / "studio_roi",
+            min_views_alert=int(body.get("min_views_alert") or 500),
+        )
+        res["roi_url"] = files_url("studio_roi", "STUDIO_ROI_REPORT.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path in {"/api/receipt-record", "/api/receipt-verify"}:
+        try:
+            rel_dir = str(body.get("rel_dir") or "")
+            target = resolve_jailed(artifacts_root, rel_dir)
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+            return True
+        if not target.is_dir():
+            send_json({"error": "directory_not_found"}, HTTPStatus.NOT_FOUND)
+            return True
+        if path == "/api/receipt-record":
+            from muse.creative_publish_receipt import record_publish_receipt
+            try:
+                res = record_publish_receipt(
+                    target,
+                    platform=str(body.get("platform") or "douyin"),
+                    post_url=str(body.get("post_url") or ""),
+                    published_at=body.get("published_at"),
+                    post_id=body.get("post_id"),
+                    views=int(body.get("views") or 0),
+                    likes=int(body.get("likes") or 0),
+                    comments=int(body.get("comments") or 0),
+                    shares=int(body.get("shares") or 0),
+                    saves=int(body.get("saves") or 0),
+                    avg_watch_sec=body.get("avg_watch_sec"),
+                    completion_rate_pct=body.get("completion_rate_pct"),
+                    channel_profile=body.get("channel_profile"),
+                    notes=body.get("notes"),
+                )
+            except ValueError as exc:
+                send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return True
+            rcpt_rel = f"{rel_dir.strip('/')}/publish_receipts".lstrip("/")
+            res["ledger_url"] = files_url(rcpt_rel, "PUBLISH_RECEIPT_LEDGER.html")
+            send_json(res, HTTPStatus.OK)
+            return True
+        from muse.creative_publish_receipt import verify_publish_receipts
+        try:
+            res = verify_publish_receipts(target, secret_key=body.get("secret_key"))
         except FileNotFoundError as exc:
             send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
             return True

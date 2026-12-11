@@ -56,6 +56,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="openTelemetry()">硬件吞吐遥测看板</button>
     <button class="sec" onclick="openPodcastRss()">生成播客 RSS 频道</button>
     <button class="sec" onclick="openAuditAll()">全库放行矩阵体检</button>
+    <button class="sec" onclick="openStudioRoi()">跨期内容 ROI 复盘</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
 </header>
@@ -179,6 +180,7 @@ async function loadRuns() {
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/review-pack', '${item.rel_dir}')">离线审片批注包</button>` : ''}
         <button class="sec" onclick="callOp('/api/gate', '${item.rel_dir}')">发布前总闸门</button>
         <button class="sec" onclick="callOp('/api/sign-issue', '${item.rel_dir}')">防篡改验收证书</button>
+        <button class="sec" onclick="recordReceipt('${item.rel_dir}')">登记发布回执</button>
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
@@ -381,6 +383,27 @@ async function openAuditAll() {
   const r = await fetch('/api/audit-all', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.matrix_url ? `<p><a href="${data.matrix_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开全库发布就绪矩阵 STUDIO_READINESS_MATRIX.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openStudioRoi() {
+  const r = await fetch('/api/roi', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.roi_url ? `<p><a href="${data.roi_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开跨期内容 ROI 复盘报告 STUDIO_ROI_REPORT.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function recordReceipt(relDir) {
+  const platform = prompt('发布平台 (douyin / xiaohongshu / bilibili / youtube / wechat_channels / podcast):', 'douyin');
+  if (!platform) return;
+  const post_url = prompt('已发布链接 URL:', 'https://example.com/post/' + encodeURIComponent(relDir));
+  if (!post_url) return;
+  const views = parseInt(prompt('当前播放量 (可选):', '1200') || '0', 10);
+  const likes = parseInt(prompt('当前点赞数 (可选):', '95') || '0', 10);
+  const r = await fetch('/api/receipt-record', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ rel_dir: relDir, platform, post_url, views, likes })
+  });
+  const data = await r.json();
+  const link = data.ledger_url ? `<p><a href="${data.ledger_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开发布回执账本 PUBLISH_RECEIPT_LEDGER.html</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function loadStorageAudit() {

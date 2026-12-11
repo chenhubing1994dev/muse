@@ -30,6 +30,8 @@ _SKIP_PARTS = {
     "podcast_rss",
     "studio_audit_all",
     "delivery_certificate",
+    "publish_receipts",
+    "studio_roi",
 }
 _VERDICT_ORDER = {"NO-GO": 0, "HOLD": 1, "GO": 2}
 
