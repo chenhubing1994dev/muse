@@ -86,7 +86,7 @@ ul {{ margin:6px 0 0; padding-left:20px; line-height:1.7; }}
   <div class="kpi"><div class="lbl">合规通过率</div><div class="val">{k['compliance_pass_rate_pct']}%</div><div class="bar"><i style="width:{min(100, k['compliance_pass_rate_pct'])}%"></i></div></div>
   <div class="kpi"><div class="lbl">双画幅视频成品</div><div class="val">{k['video_bundles']}</div><div class="sub">QA 通过率 {k['video_qa_pass_rate_pct']}%</div></div>
   <div class="kpi"><div class="lbl">实景回填覆盖均值</div><div class="val">{k['avg_real_shot_coverage_pct']}%</div><div class="bar"><i style="width:{min(100, k['avg_real_shot_coverage_pct'])}%"></i></div></div>
-  <div class="kpi"><div class="lbl">多语言 / 切片 / 滑卡 / 母带</div><div class="val">{k['localized_editions']} / {k['sliced_clips']} / {k['carousel_decks']} / {k['audio_masters']}</div><div class="sub">系列企划 {k['campaigns']} · 选题雷达 {k['topic_radars']}</div></div>
+  <div class="kpi"><div class="lbl">多语言 / 切片 / 滑卡 / 母带</div><div class="val">{k['localized_editions']} / {k['sliced_clips']} / {k['carousel_decks']} / {k['audio_masters']}</div><div class="sub">全渠道总控 {k['omni_hubs']} · 企划 {k['campaigns']} · 雷达 {k['topic_radars']}</div></div>
   <div class="kpi"><div class="lbl">发布复盘总播放</div><div class="val">{fb.get('total_views', 0):,}</div><div class="sub">胜出风格 {html.escape(str(fb.get('recommended_style', '-')))} · 封面 {html.escape(str(fb.get('recommended_cover_variant', '-')))}</div></div>
 </div>
 <div class="card">
@@ -176,6 +176,7 @@ def build_studio_ops_digest(
 
     carousel_decks = len(list(root.rglob("carousel_manifest.json")))
     audio_masters = len(list(root.rglob("audio_master_report.json")))
+    omni_hubs = len(list(root.rglob("omni_manifest.json")))
 
     backfill_covs = [float(p["real_coverage_pct"]) for p in packs_meta if p["real_coverage_pct"] is not None]
     total_bytes = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
@@ -208,6 +209,7 @@ def build_studio_ops_digest(
         "sliced_clips": sliced_clips,
         "carousel_decks": carousel_decks,
         "audio_masters": audio_masters,
+        "omni_hubs": omni_hubs,
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,
         "total_storage_mb": round(total_bytes / (1024 * 1024), 2),
     }

@@ -180,6 +180,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="loadDoctor()">刷新体检</button>
     <button class="sec" onclick="loadRuns()">刷新任务列表</button>
     <button class="sec" onclick="loadFeedback()">刷新复盘洞察</button>
+    <button class="sec" onclick="loadStorageAudit()">存储空间体检</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
 </header>
@@ -292,6 +293,7 @@ async function loadRuns() {
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/carousel', '${item.rel_dir}')">小红书图文滑卡</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/slice', '${item.rel_dir}')">高光切竖屏切片</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/audio-master', '${item.rel_dir}')">音频母带+播客</button>` : ''}
+        ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
         <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
@@ -464,6 +466,11 @@ async function openDigest() {
   const link = data.digest_url ? `<p><a href="${data.digest_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开离线运营周报 STUDIO_WEEKLY_DIGEST.html</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data.kpis || data, null, 2)) + '</pre>';
 }
+async function loadStorageAudit() {
+  const r = await fetch('/api/storage');
+  const data = await r.json();
+  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
 async function loadFeedback() {
   const r = await fetch('/api/feedback');
   const data = await r.json();
@@ -556,6 +563,11 @@ def create_workbench_server(
                 from muse.creative_ops_digest import build_studio_ops_digest
 
                 self._send_json(build_studio_ops_digest(artifacts_root, ledger_path=ledger_path))
+                return
+            if path == "/api/storage":
+                from muse.creative_storage_gc import audit_studio_storage
+
+                self._send_json(audit_studio_storage(artifacts_root, apply_temp_cleanup=False))
                 return
             if path == "/api/inspect":
                 qs = urllib.parse.parse_qs(parsed.query)
@@ -1019,6 +1031,32 @@ def create_workbench_server(
                     voice_clarity=bool(body.get("voice_clarity", True)),
                     export_podcast_mp3=bool(body.get("export_podcast_mp3", True)),
                 )
+                self._send_json(res)
+                return
+
+            if path == "/api/omni":
+                try:
+                    rel_dir = str(body.get("rel_dir") or "")
+                    target = _resolve_jailed_path(artifacts_root, rel_dir)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_omni_pipeline import run_omnichannel_pipeline
+
+                res = run_omnichannel_pipeline(
+                    target,
+                    preset=str(body.get("preset") or "video_social"),
+                    ambient_bed=body.get("ambient_bed", "warm_studio"),
+                    slice_count=int(body.get("slice_count") or 2),
+                    carousel_aspect=str(body.get("carousel_aspect") or "3:4"),
+                    theme=str(body.get("theme") or "obsidian_gold"),
+                    burn_localized_video=bool(body.get("burn_localized_video", False)),
+                    resume=bool(body.get("resume", True)),
+                )
+                res["hub_url"] = _files_url(rel_dir, "OMNI_HUB.html")
                 self._send_json(res)
                 return
 

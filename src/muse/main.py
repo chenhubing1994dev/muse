@@ -923,6 +923,69 @@ def _run_audio_master(argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_omni(argv: Sequence[str]) -> int:
+    from muse.creative_omni_pipeline import run_omnichannel_pipeline
+
+    parser = argparse.ArgumentParser(
+        prog="muse omni",
+        description="One-command Omnichannel Pipeline (Audio Master + Podcast MP3 + 9:16 Shorts + 3:4 Carousel + Localization + OMNI_HUB.html + Full Verify).",
+    )
+    parser.add_argument("delivery_dir", help="Target delivery directory")
+    parser.add_argument("--preset", choices=("video_social", "podcast", "broadcast_cn"), default="video_social", help="Audio loudness preset (default: video_social)")
+    parser.add_argument("--ambient-bed", choices=("none", "warm_studio", "lo_fi_pulse", "minimal_tech"), default="warm_studio", help="Procedural ambient music bed (default: warm_studio)")
+    parser.add_argument("--slice-count", type=int, default=2, help="Number of 9:16 highlight Shorts to slice (default: 2)")
+    parser.add_argument("--slice-max-sec", type=float, default=20.0, help="Max duration per Short slice in seconds (default: 20.0)")
+    parser.add_argument("--carousel-aspect", choices=("3:4", "1:1"), default="3:4", help="Carousel card aspect ratio (default: 3:4)")
+    parser.add_argument("--theme", choices=("obsidian_gold", "cinema_crimson", "emerald_tech", "ivory_minimal"), default="obsidian_gold", help="Unified cover & carousel visual theme")
+    parser.add_argument("--locales", default="zh-CN,en-US", help="Comma-separated localization targets (default: zh-CN,en-US)")
+    parser.add_argument("--burn-localized-video", action="store_true", help="Also burn bilingual hard-subtitled localized videos")
+    parser.add_argument("--force", action="store_true", help="Force re-run all stages instead of resuming completed checkpoints")
+    parser.add_argument("--dry-run", action="store_true", help="Inspect stage plan & checkpoint status without modifying files")
+    args = parser.parse_args(list(argv))
+
+    locs = [x.strip() for x in str(args.locales or "").split(",") if x.strip()]
+    res = run_omnichannel_pipeline(
+        args.delivery_dir,
+        preset=args.preset,
+        ambient_bed=None if args.ambient_bed == "none" else args.ambient_bed,
+        slice_count=args.slice_count,
+        slice_max_sec=args.slice_max_sec,
+        carousel_aspect=args.carousel_aspect,
+        theme=args.theme,
+        locales=locs,
+        burn_localized_video=bool(args.burn_localized_video),
+        resume=not bool(args.force),
+        dry_run=bool(args.dry_run),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_storage(argv: Sequence[str]) -> int:
+    from muse.creative_storage_gc import audit_studio_storage
+
+    parser = argparse.ArgumentParser(
+        prog="muse storage",
+        description="Read-only Studio Storage Auditor, SHA-256 Duplicate Finder & Safe Orphaned Temp Cleanup.",
+    )
+    parser.add_argument("--artifacts-dir", default="artifacts", help="Root artifacts directory to audit (default: artifacts)")
+    parser.add_argument("--min-dup-mb", type=float, default=1.0, help="Minimum file size in MB for SHA-256 duplicate scan (default: 1.0)")
+    parser.add_argument("--older-than-days", type=int, default=14, help="Flag top-level runs older than N days as archival candidates (default: 14)")
+    parser.add_argument("--apply-temp-cleanup", action="store_true", help="Safely delete ONLY non-protected orphaned temp files (._*, *.tmp, *.part)")
+    parser.add_argument("--output-dir", default=None, help="Optional directory to export STORAGE_AUDIT_REPORT.md & storage_audit.json")
+    args = parser.parse_args(list(argv))
+
+    res = audit_studio_storage(
+        args.artifacts_dir,
+        min_dup_bytes=max(1024, int(float(args.min_dup_mb) * 1024 * 1024)),
+        older_than_days=args.older_than_days,
+        apply_temp_cleanup=bool(args.apply_temp_cleanup),
+        output_dir=args.output_dir,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _run_backfill(argv: Sequence[str]) -> int:
     from muse.creative_shot_backfill import execute_shot_backfill
 
@@ -999,12 +1062,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_carousel(rest)
         if cmd == "audio-master":
             return _run_audio_master(rest)
+        if cmd == "omni":
+            return _run_omni(rest)
+        if cmd == "storage":
+            return _run_storage(rest)
         if cmd == "digest":
             return _run_digest(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, audio-master, publish, verify, digest, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, audio-master, omni, publish, verify, digest, storage, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -1029,9 +1096,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main slice ...    Auto-slice long-form video or compilation into 9:16 highlight Shorts + covers")
         print("  python -m muse.main carousel ... Generate multi-slide 3:4 / 1:1 Xiaohongshu / WeChat graphic carousel + contact sheet")
         print("  python -m muse.main audio-master Broadcast EBU R128 loudness mastering, auto-ducked ambient bed & podcast MP3 export")
+        print("  python -m muse.main omni ...     One-command Omnichannel Pipeline (Audio + Podcast + Shorts + Carousel + Localize + OMNI_HUB)")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
         print("  python -m muse.main digest ...   Offline Creator Studio Weekly KPI Dashboard (HTML, Markdown & JSON)")
+        print("  python -m muse.main storage ...  Safe Storage Auditor, SHA-256 duplicate finder & orphaned temp cleanup")
         print("  python -m muse.main bench ...    Benchmark Qwen4 (:8080) vs offline creative quality & latency")
         print("  python -m muse.main feedback ... Record published post metrics & compute A/B cover / style winning playbook")
         return 0
