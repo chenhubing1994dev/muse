@@ -68,6 +68,8 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="createProposal()">生成商单提案</button>
     <button class="sec" onclick="openSchedule()">排期甘特看板</button>
     <button class="sec" onclick="openReceivables()">应收回款台账</button>
+    <button class="sec" onclick="openProjectPnl()">单项目净利润</button>
+    <button class="sec" onclick="openTaxPack()">季度财税备查包</button>
     <button onclick="openCockpit()">工作室总控驾驶舱</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
@@ -516,6 +518,19 @@ async function openReceivables() {
   const r = await fetch('/api/receivables', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.receivables_url ? `<p><a href="${data.receivables_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开应收账款回款台账 RECEIVABLES_LEDGER.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openProjectPnl() {
+  const r = await fetch('/api/pnl', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.pnl_url ? `<p><a href="${data.pnl_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开单项目成本与净利润台账 PROJECT_PNL_REPORT.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openTaxPack() {
+  const quarter = prompt('输入财税季度 (如 2026-Q4，留空则汇总全周期):', 'all') || 'all';
+  const r = await fetch('/api/tax-pack', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ quarter }) });
+  const data = await r.json();
+  const link = data.tax_pack_url ? `<p><a href="${data.tax_pack_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开季度财税与发票备查包 QUARTERLY_TAX_PACK.html (${esc(data.quarter)})</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function saveTemplate(relDir) {

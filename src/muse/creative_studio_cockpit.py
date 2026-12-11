@@ -44,6 +44,8 @@ _DASHBOARD_LABELS = {
     "SPONSOR_PROPOSAL.html": "客户定制商单提案",
     "PRODUCTION_SCHEDULE.html": "商单排期甘特看板",
     "RECEIVABLES_LEDGER.html": "应收账款回款台账",
+    "PROJECT_PNL_REPORT.html": "单项目成本与净利润台账",
+    "QUARTERLY_TAX_PACK.html": "季度财税与发票备查包",
     "CLIENT_HANDOVER_PORTAL.html": "客户交付门户",
 }
 

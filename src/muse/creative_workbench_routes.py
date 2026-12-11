@@ -110,6 +110,14 @@ def handle_extended_get(
         from muse.creative_receivables_ledger import build_receivables_ledger
         send_json(build_receivables_ledger(artifacts_root), HTTPStatus.OK)
         return True
+    if path == "/api/pnl":
+        from muse.creative_project_pnl import build_project_pnl
+        send_json(build_project_pnl(artifacts_root), HTTPStatus.OK)
+        return True
+    if path == "/api/tax-pack":
+        from muse.creative_tax_pack import build_quarterly_tax_pack
+        send_json(build_quarterly_tax_pack(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -880,6 +888,53 @@ def handle_extended_post(
         except (ValueError, TypeError) as exc:
             send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
             return True
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/pnl":
+        from muse.creative_project_pnl import build_project_pnl
+        res = build_project_pnl(
+            artifacts_root,
+            client_filter=body.get("client_filter"),
+            compute_overhead_per_project=float(body.get("compute_overhead_per_project") or 0.0),
+            studio_name=str(body.get("studio_name") or "Muse Creator Studio"),
+            output_dir=artifacts_root / "studio_pnl",
+        )
+        res["pnl_url"] = files_url("studio_pnl", "PROJECT_PNL_REPORT.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/pnl-cost":
+        from muse.creative_project_pnl import record_project_cost
+        try:
+            res = record_project_cost(
+                artifacts_root,
+                ref_code=str(body.get("ref_code") or ""),
+                category=str(body.get("category") or ""),
+                amount=float(body.get("amount") or 0.0),
+                currency=str(body.get("currency") or "CNY"),
+                incurred_on=body.get("incurred_on"),
+                note=str(body.get("note") or ""),
+            )
+        except (ValueError, TypeError) as exc:
+            send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/tax-pack":
+        from muse.creative_tax_pack import build_quarterly_tax_pack
+        try:
+            res = build_quarterly_tax_pack(
+                artifacts_root,
+                quarter=str(body.get("quarter") or "all"),
+                studio_name=str(body.get("studio_name") or "Muse Creator Studio"),
+                output_dir=artifacts_root / "studio_tax_packs",
+            )
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
+        res["tax_pack_url"] = files_url("studio_tax_packs", "QUARTERLY_TAX_PACK.html")
         send_json(res, HTTPStatus.OK)
         return True
 

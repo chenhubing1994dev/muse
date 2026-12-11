@@ -417,4 +417,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "receivables":
         from muse.creative_receivables_ledger import main as fn
         return fn(rest)
+    if cmd == "pnl":
+        from muse.creative_project_pnl import main as fn
+        return fn(rest)
+    if cmd == "tax-pack":
+        from muse.creative_tax_pack import main as fn
+        return fn(rest)
     return None
