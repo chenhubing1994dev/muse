@@ -246,15 +246,18 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         software_crafting_rebuild,
         status_admin_routes,
         status_api,
+        status_api_support,
         status_domain_routes,
         status_gemini_routes,
         status_review_routes,
         status_video_studio_routes,
         task_queue,
+        task_queue_lifecycle_ops,
         task_queue_metrics,
         task_queue_signed_review,
         unified_runtime,
         unified_runtime_video_validation,
+        one_click_video_audio,
         video_product_audio_mux,
         video_product_builder,
         video_product_media_probe,
@@ -363,6 +366,17 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(initiative_video_attempts, "fail_video_attempt_impl")
     assert hasattr(web_portal_cli, "resolve_portal_data_paths")
     assert hasattr(web_portal_cli, "run_web_portal_cli")
+    assert hasattr(status_api_support, "build_agent_org_chart")
+    assert hasattr(status_api_support, "build_agents")
+    assert hasattr(status_api_support, "build_feedback")
+    assert hasattr(status_api_support, "build_improvements")
+    assert hasattr(status_api_support, "run_status_video_job")
+    assert hasattr(status_api_support, "run_status_api_cli")
+    assert hasattr(task_queue_lifecycle_ops, "cancel_task_impl")
+    assert hasattr(task_queue_lifecycle_ops, "pause_task_impl")
+    assert hasattr(task_queue_lifecycle_ops, "resume_task_impl")
+    assert hasattr(task_queue_lifecycle_ops, "retry_task_impl")
+    assert hasattr(one_click_video_audio, "produce_mixed_audio_track")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     wp_lines = len(Path(web_portal.__file__).read_text(encoding="utf-8").splitlines())
@@ -383,14 +397,14 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert ar_lines < 1400, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sc_lines < 1400, f"software_crafting.py unexpectedly large: {sc_lines}"
     assert ar_rt_lines < 1400, f"autonomous_runtime.py unexpectedly large: {ar_rt_lines}"
-    assert sa_lines < 1400, f"status_api.py unexpectedly large: {sa_lines}"
+    assert sa_lines < 1300, f"status_api.py unexpectedly large: {sa_lines}"
     assert ca_lines < 1400, f"commercial_autonomy.py unexpectedly large: {ca_lines}"
     assert vpb_lines < 1400, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert me_lines < 1400, f"money_engine.py unexpectedly large: {me_lines}"
-    assert ocv_lines < 1400, f"one_click_video.py unexpectedly large: {ocv_lines}"
+    assert ocv_lines < 1300, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1300, f"research_knowledge.py unexpectedly large: {rk_lines}"
     assert wp_lines < 1300, f"web_portal.py unexpectedly large: {wp_lines}"
-    assert tq_lines < 1400, f"task_queue.py unexpectedly large: {tq_lines}"
+    assert tq_lines < 1300, f"task_queue.py unexpectedly large: {tq_lines}"
     assert cw_lines < 1400, f"commercial_workflows.py unexpectedly large: {cw_lines}"
     assert ur_lines < 1400, f"unified_runtime.py unexpectedly large: {ur_lines}"
     assert vpt_lines < 1400, f"video_production_templates.py unexpectedly large: {vpt_lines}"

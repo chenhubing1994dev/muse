@@ -396,124 +396,23 @@ def build_one_click_video_handlers(
         )
 
         def _produce_mixed_audio(audio_threads: int) -> dict[str, Any]:
-            t0 = _time.perf_counter()
-            cached_audio = video_cache.get(
-                "audio_mix",
-                audio_cache_key,
-                mixed_audio,
-                primary_ext=".m4a",
-            )
-            if cached_audio is not None and mixed_audio.is_file() and mixed_audio.stat().st_size > 0:
-                return {
-                    "audio_mix_mode": str(cached_audio.get("audio_mix_mode", "subtitle_envelope+amix_loudnorm")),
-                    "sidechain_active": bool(cached_audio.get("sidechain_active", True)),
-                    "cache_hit": True,
-                    "seconds": round(_time.perf_counter() - t0, 3),
-                }
+            from muse.one_click_video_audio import produce_mixed_audio_track
 
-            local_ducking_mode = "constant_bed"
-            local_sidechain = False
-            local_vol_expr = "0.055"
-            try:
-                from muse.video_audio_mix import build_bgm_envelope_expression, parse_srt_speech_windows
-                speech_windows: list[tuple[float, float]] = []
-                if srt_file.is_file():
-                    speech_windows = parse_srt_speech_windows(srt_file.read_text(encoding="utf-8"), bgm_duration)
-                if not speech_windows:
-                    speech_windows = [
-                        (max(0.0, float(seg["start_seconds"])), min(bgm_duration, float(seg["end_seconds"])))
-                        for seg in segments
-                        if float(seg.get("end_seconds", 0.0)) > float(seg.get("start_seconds", 0.0))
-                    ]
-                if speech_windows:
-                    local_vol_expr = build_bgm_envelope_expression(
-                        speech_windows,
-                        bgm_duration,
-                        base_gain=0.14 if bgm_file is not None else 0.075,
-                        duck_gain=0.055 if bgm_file is not None else 0.028,
-                        attack_ms=80,
-                        release_ms=420,
-                        fade_out_seconds=min(0.8, bgm_duration * 0.25),
-                    )
-                    local_ducking_mode = "subtitle_envelope+amix_loudnorm"
-            except Exception:
-                local_vol_expr = "0.045"
-                local_ducking_mode = "constant_bed_fallback"
-
-            bgm_tone_filter = "highpass=f=80,lowpass=f=6000," if bgm_file is not None else "highpass=f=80,lowpass=f=950,"
-            bgm_input_args = (
-                ["-stream_loop", "-1", "-i", str(bgm_file)]
-                if bgm_file is not None
-                else ["-f", "lavfi", "-i", build_ambient_bgm_lavfi(bgm_duration)]
+            return produce_mixed_audio_track(
+                audio_threads=audio_threads,
+                video_cache=video_cache,
+                audio_cache_key=audio_cache_key,
+                mixed_audio=mixed_audio,
+                srt_file=srt_file,
+                segments=segments,
+                bgm_duration=bgm_duration,
+                bgm_file=bgm_file,
+                narration_wav=narration_wav,
+                ffmpeg_executable=ffmpeg_tool.executable,
+                run_ffmpeg_fn=_run_ffmpeg,
+                build_ambient_bgm_lavfi_fn=build_ambient_bgm_lavfi,
+                build_hybrid_ducking_audio_filter_fn=build_hybrid_ducking_audio_filter,
             )
-            audio_filter = build_hybrid_ducking_audio_filter(
-                bgm_tone_filter=bgm_tone_filter,
-                bgm_vol_expr=local_vol_expr,
-                enable_sidechain=True,
-            )
-            a_threads = str(max(1, int(audio_threads)))
-            audio_proc = _run_ffmpeg([
-                ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                "-threads", a_threads,
-                "-i", str(narration_wav),
-                *bgm_input_args,
-                "-filter_complex", audio_filter,
-                "-map", "[out]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-                str(mixed_audio),
-            ])
-            if audio_proc.returncode == 0 and mixed_audio.is_file():
-                local_sidechain = True
-            else:
-                # Tier-2 graceful fallback if custom FFmpeg build lacks sidechaincompress filter
-                fallback_filter = build_hybrid_ducking_audio_filter(
-                    bgm_tone_filter=bgm_tone_filter,
-                    bgm_vol_expr=local_vol_expr,
-                    enable_sidechain=False,
-                )
-                audio_proc = _run_ffmpeg([
-                    ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                    "-threads", a_threads,
-                    "-i", str(narration_wav),
-                    *bgm_input_args,
-                    "-filter_complex", fallback_filter,
-                    "-map", "[out]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-                    str(mixed_audio),
-                ])
-                if audio_proc.returncode != 0 or not mixed_audio.is_file():
-                    # Tier-3 deterministic baseline fallback: constant low BGM bed + loudnorm
-                    local_ducking_mode = "constant_bed_loudnorm_fallback"
-                    safe_audio_filter = build_hybrid_ducking_audio_filter(
-                        bgm_tone_filter="lowpass=f=950,",
-                        bgm_vol_expr="0.045",
-                        enable_sidechain=False,
-                    )
-                    audio_proc = _run_ffmpeg([
-                        ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                        "-threads", a_threads,
-                        "-i", str(narration_wav),
-                        *bgm_input_args,
-                        "-filter_complex", safe_audio_filter,
-                        "-map", "[out]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-                        str(mixed_audio),
-                    ])
-            if audio_proc.returncode != 0 or not mixed_audio.is_file():
-                raise RuntimeError(f"audio mix/loudnorm failed: {audio_proc.stderr[-800:]}")
-            video_cache.put(
-                "audio_mix",
-                audio_cache_key,
-                mixed_audio,
-                primary_ext=".m4a",
-                metadata={
-                    "audio_mix_mode": local_ducking_mode,
-                    "sidechain_active": local_sidechain,
-                },
-            )
-            return {
-                "audio_mix_mode": local_ducking_mode,
-                "sidechain_active": local_sidechain,
-                "cache_hit": False,
-                "seconds": round(_time.perf_counter() - t0, 3),
-            }
 
         # Prepare concurrent audio overlap (launched right before xfade+ass so scene encoding uses full 50% CPU budget)
         overlap_audio = cpu_thread_budget >= 2
