@@ -218,6 +218,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         autonomous_research_llm_ops,
         autonomous_research_persistence,
         autonomous_research_report_writer,
+        autonomous_research_topics,
         autonomous_runtime,
         autonomous_runtime_value_radar,
         commercial_autonomy,
@@ -239,6 +240,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         research_knowledge,
         research_knowledge_identity,
         research_knowledge_queries,
+        software_crafting,
+        software_crafting_rebuild,
         status_admin_routes,
         status_api,
         status_domain_routes,
@@ -345,8 +348,14 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(commercial_autonomy_live_feedback, "record_commercial_feedback")
     assert hasattr(video_product_audio_mux, "prepare_and_mux_narration_audio")
     assert hasattr(video_task_worker_admission, "finalize_approved_ticket_impl")
+    assert hasattr(autonomous_research_topics, "DYNAMIC_RESEARCH_GAPS")
+    assert hasattr(autonomous_research_topics, "RESEARCH_TOPICS")
+    assert hasattr(software_crafting_rebuild, "validate_static_artifacts_impl")
+    assert hasattr(software_crafting_rebuild, "execute_rebuild_impl")
+    assert hasattr(money_engine_reporting, "run_autopilot_cycle_impl")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
+    sc_lines = len(Path(software_crafting.__file__).read_text(encoding="utf-8").splitlines())
     ar_rt_lines = len(Path(autonomous_runtime.__file__).read_text(encoding="utf-8").splitlines())
     ca_lines = len(Path(commercial_autonomy.__file__).read_text(encoding="utf-8").splitlines())
     ur_lines = len(Path(unified_runtime.__file__).read_text(encoding="utf-8").splitlines())
@@ -360,24 +369,25 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     vtw_lines = len(Path(video_task_worker.__file__).read_text(encoding="utf-8").splitlines())
     tq_lines = len(Path(task_queue.__file__).read_text(encoding="utf-8").splitlines())
     me_lines = len(Path(money_engine.__file__).read_text(encoding="utf-8").splitlines())
-    assert ar_lines < 1500, f"autonomous_research.py unexpectedly large: {ar_lines}"
+    assert ar_lines < 1400, f"autonomous_research.py unexpectedly large: {ar_lines}"
+    assert sc_lines < 1400, f"software_crafting.py unexpectedly large: {sc_lines}"
     assert ar_rt_lines < 1400, f"autonomous_runtime.py unexpectedly large: {ar_rt_lines}"
     assert sa_lines < 1400, f"status_api.py unexpectedly large: {sa_lines}"
     assert ca_lines < 1400, f"commercial_autonomy.py unexpectedly large: {ca_lines}"
     assert vpb_lines < 1400, f"video_product_builder.py unexpectedly large: {vpb_lines}"
-    assert me_lines < 1450, f"money_engine.py unexpectedly large: {me_lines}"
-    assert ocv_lines < 1450, f"one_click_video.py unexpectedly large: {ocv_lines}"
-    assert rk_lines < 1450, f"research_knowledge.py unexpectedly large: {rk_lines}"
+    assert me_lines < 1400, f"money_engine.py unexpectedly large: {me_lines}"
+    assert ocv_lines < 1400, f"one_click_video.py unexpectedly large: {ocv_lines}"
+    assert rk_lines < 1400, f"research_knowledge.py unexpectedly large: {rk_lines}"
     assert tq_lines < 1400, f"task_queue.py unexpectedly large: {tq_lines}"
     assert cw_lines < 1400, f"commercial_workflows.py unexpectedly large: {cw_lines}"
     assert ur_lines < 1400, f"unified_runtime.py unexpectedly large: {ur_lines}"
     assert vpt_lines < 1400, f"video_production_templates.py unexpectedly large: {vpt_lines}"
-    assert ie_lines < 1450, f"initiative_engine.py unexpectedly large: {ie_lines}"
+    assert ie_lines < 1400, f"initiative_engine.py unexpectedly large: {ie_lines}"
     assert vtw_lines < 1400, f"video_task_worker.py unexpectedly large: {vtw_lines}"
     pkg_dir = Path(research_knowledge.__file__).parent
     oversized = [
         (p.name, len(p.read_text(encoding="utf-8").splitlines()))
         for p in pkg_dir.rglob("*.py")
-        if len(p.read_text(encoding="utf-8").splitlines()) >= 1500
+        if len(p.read_text(encoding="utf-8").splitlines()) >= 1400
     ]
-    assert not oversized, f"src/muse contains >=1500-line modules: {oversized}"
+    assert not oversized, f"src/muse contains >=1400-line modules: {oversized}"

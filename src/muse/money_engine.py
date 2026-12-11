@@ -1278,115 +1278,19 @@ class MoneyEngine:
         actor: str = "agent:ceo",
     ) -> dict[str, Any]:
         """Inspect real baseline metrics, detect bottlenecks, propose experiments to ImprovementStore (never auto-promoted)."""
-        data_origin = _require_origin(data_origin)
-        finance = self.get_financial_summary()["real" if data_origin == "real" else "simulation"]
-        products = self.list_products(data_origin=data_origin, limit=200)
-        customers = self.list_customers(data_origin=data_origin, limit=200)
-        orders = self.list_orders(data_origin=data_origin, limit=200)
+        from muse.money_engine_reporting import run_autopilot_cycle_impl
 
-        opp_count = 0
-        if self.opportunities_db.exists():
-            with BusinessOpportunityStore(self.opportunities_db) as opp_store:
-                opp_count = len(opp_store.list(limit=200))
-
-        baseline = {
-            "data_origin": data_origin,
-            "opportunities": opp_count,
-            "products": len(products),
-            "customers": len(customers),
-            "orders": len(orders),
-            "settled_revenue_minor": finance["settled_revenue_minor"],
-            "real_net_profit_minor": finance["real_net_profit_minor"],
-            "measured_cost_minor": finance["measured_production_cost_minor"],
-        }
-
-        bottlenecks: list[dict[str, Any]] = []
-        if opp_count == 0:
-            bottlenecks.append({
-                "stage": "opportunity_radar",
-                "issue": "机会池为空，尚未运行商机雷达发现真实需求",
-                "proposed_experiment": "运行 muse business autonomous --live-discover 采集至少 10 条带反面证据的候选机会",
-            })
-        if len(products) > 0 and len(orders) == 0:
-            bottlenecks.append({
-                "stage": "crm_conversion",
-                "issue": "已有产品交付物但尚未转化为订单",
-                "proposed_experiment": "为高分产品生成多档报价与营销草稿包，等待人工审批外发验证付费意愿",
-            })
-        if len(orders) > 0 and finance["settled_revenue_minor"] == 0:
-            bottlenecks.append({
-                "stage": "settlement_reconciliation",
-                "issue": "存在订单但已核验实收为 0",
-                "proposed_experiment": "核对交付回执与账单对账凭证，严禁将未结算订单计入实收",
-            })
-        if not bottlenecks:
-            bottlenecks.append({
-                "stage": "unit_economics_optimization",
-                "issue": "核心闭环已存在记录，进入单位成本与复购率优化阶段",
-                "proposed_experiment": "对比本地渲染缓存命中率与客户复购周期，提交单变量对比实验",
-            })
-
-        proposals_created: list[dict[str, Any]] = []
-        with ImprovementStore(self.improvements_db) as imp_store:
-            for bn in bottlenecks:
-                prop = imp_store.create_proposal(
-                    title=f"[MoneyAutopilot] 优化 {bn['stage']} 瓶颈",
-                    problem=f"{bn['issue']} (baseline={json.dumps(baseline, ensure_ascii=False)})",
-                    hypothesis=f"执行 {bn['proposed_experiment']} 可在保持风控边界的前提下提升真实闭环转化。",
-                    priority=60,
-                    metadata={
-                        "source": "MoneyEngine.run_autopilot_cycle",
-                        "data_origin": data_origin,
-                        "stage": bn["stage"],
-                        "auto_apply": False,
-                        "requires_independent_validation": True,
-                    },
-                )
-                proposals_created.append({
-                    "proposal_id": prop["id"],
-                    "stage": bn["stage"],
-                    "status": prop["status"],
-                    "requires_independent_validation": True,
-                })
-
-        with PhilosophyStore(self.philosophy_db) as phil:
-            phil.capture_experience(
-                "reflection",
-                f"Autopilot cycle ({data_origin}) baseline: orders={len(orders)}, settled={finance['settled_revenue_formatted']}, bottlenecks={len(bottlenecks)}",
-                source_ref=f"money_engine:autopilot:{data_origin}:{_utc_now()}",
-                epistemic_status="experience",
-                metadata={"baseline": baseline, "proposal_count": len(proposals_created)},
-            )
-
-        run_id = _new_id("auto")
-        now = _utc_now()
-        self.connection.execute(
-            "INSERT INTO autopilot_runs (id, baseline_json, bottlenecks_json, proposals_json, status, created_at) VALUES (?, ?, ?, ?, 'proposed_awaiting_review', ?)",
-            (
-                run_id,
-                json.dumps(baseline, ensure_ascii=False),
-                json.dumps(bottlenecks, ensure_ascii=False),
-                json.dumps(proposals_created, ensure_ascii=False),
-                now,
-            ),
-        )
-        self.connection.commit()
-        self._audit(
-            "autopilot.cycle_completed",
-            actor=actor,
-            entity_id=run_id,
+        return run_autopilot_cycle_impl(
+            self,
             data_origin=data_origin,
-            details={"proposal_count": len(proposals_created), "auto_promoted": False},
+            actor=actor,
+            require_origin_fn=_require_origin,
+            business_opp_store_cls=BusinessOpportunityStore,
+            improvement_store_cls=ImprovementStore,
+            philosophy_store_cls=PhilosophyStore,
+            new_id_fn=_new_id,
+            utc_now_fn=_utc_now,
         )
-        return {
-            "run_id": run_id,
-            "baseline": baseline,
-            "bottlenecks": bottlenecks,
-            "proposals": proposals_created,
-            "auto_promoted": False,
-            "status": "proposed_awaiting_review",
-            "created_at": now,
-        }
 
     # ------------------------------------------------------------------ Money Center 12-Module Snapshot
     def get_money_center_snapshot(self, *, currency: str = "USD") -> dict[str, Any]:

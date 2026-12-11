@@ -1,0 +1,98 @@
+"""Static research gap definitions and seed research topics for AutonomousResearchEngine."""
+from __future__ import annotations
+
+DYNAMIC_RESEARCH_GAPS = (
+    {
+        "key": "research-gap:repeated-failure",
+        "signal": "repeated_failure_groups",
+        "threshold": 1,
+        "title": "自主研究检索失败与恢复机制",
+        "question": "如何识别并减少自主研究流程中的重复检索失败，同时避免无效重试？",
+        "support_query": "autonomous research retrieval failure recovery bounded retries reliability patterns",
+        "counter_query": "research agent retry loops failure amplification retrieval timeout failure modes",
+        "symbolic_lens": "qimen",
+        "hypothesis": "以奇门的资源位置与阻碍作象征视角：先定位失败阶段和资源约束，再选择可逆恢复路径；这只是待验证的工程假设。",
+    },
+    {
+        "key": "research-gap:claim-review-backlog",
+        "signal": "proposed_claim_backlog",
+        "threshold": 5,
+        "title": "研究主张的独立审查与证据完整性",
+        "question": "怎样让研究主张及时进入独立审查，并确保每个结论都有可追溯证据？",
+        "support_query": "research claim verification independent review evidence provenance workflow",
+        "counter_query": "automated claim verification reviewer bias evidence provenance limitations",
+        "symbolic_lens": "ziwei",
+        "hypothesis": "以紫微的领域分工作象征视角：研究者与审查者职责分离，可能减少自我确认；这不是事实判断。",
+    },
+    {
+        "key": "research-gap:experiment-reproducibility",
+        "signal": "failed_experiments",
+        "threshold": 2,
+        "title": "研究实验的可复现性与失败证据利用",
+        "question": "怎样把失败实验转化为可复现、可审计的反证，而不是简单丢弃？",
+        "support_query": "reproducible research experiments negative results provenance audit trail",
+        "counter_query": "research reproducibility crisis failed experiment reporting bias limitations",
+        "symbolic_lens": "liu_ren",
+        "hypothesis": "以大六壬的先后依赖作象征视角：记录实验条件与失败环节，可能更容易区分因果与偶然；这只是研究假设。",
+    },
+    {
+        "key": "research-gap:symbolic-hypothesis-validation",
+        "signal": "unreviewed_symbolic_hypotheses",
+        "threshold": 1,
+        "title": "象征灵感候选的证据验证与证伪",
+        "question": "怎样把多体系象征视角转化为可证伪假设，并用独立来源和实验逐项核验？",
+        "support_query": "falsifiable hypothesis generation research design independent evidence testing methods",
+        "counter_query": "confirmation bias apophenia post hoc reasoning symbolic interpretation alternative explanations",
+        "symbolic_lens": "tarot",
+        "hypothesis": "以塔罗的多角色叙事作象征视角：同一问题应主动构造多个替代情境，再用独立证据和预先登记的指标筛选；故事本身不是证据。",
+    },
+)
+
+
+RESEARCH_TOPICS = (
+    {
+        "key": "agent-orchestration",
+        "title": "多智能体协作中的单一调度权与故障隔离",
+        "question": "如何在多智能体系统中保持单一调度权、可追踪任务状态与故障隔离？",
+        "support_query": "multi agent orchestration single scheduler task lifecycle fault isolation architecture",
+        "counter_query": "multi agent orchestration single scheduler limitations failure modes counterexamples",
+        "symbolic_lens": "iching",
+        "hypothesis": "以易经‘时位与变化’作象征视角：分阶段、带租约的调度可能比多个调度器同时决策更容易保持一致性。此为设计假设，不是术数结论。",
+    },
+    {
+        "key": "agent-memory",
+        "title": "智能体长期记忆的可追溯性与遗忘机制",
+        "question": "哪些记忆治理机制能兼顾长期积累、来源追溯、纠错与隐私边界？",
+        "support_query": "AI agent long term memory provenance auditability privacy forgetting mechanisms",
+        "counter_query": "AI agent memory systems risks stale memory privacy leakage failure evaluation",
+        "symbolic_lens": "ziwei",
+        "hypothesis": "以紫微斗数‘领域结构与资源配置’作象征视角：将事实、经验、偏好和待验证想法分层，可能降低记忆污染。此为可检验的架构假设，不是命理事实。",
+    },
+    {
+        "key": "autonomous-research",
+        "title": "自主研究系统的反证搜索与知识演化",
+        "question": "怎样让自主研究系统在积累知识时持续寻找反证，并避免重复研究？",
+        "support_query": "autonomous research agents evidence provenance counter evidence knowledge graph",
+        "counter_query": "autonomous research agents hallucination confirmation bias evidence retrieval limitations",
+        "symbolic_lens": "liu_ren",
+        "hypothesis": "以大六壬‘因果链与先后次序’作象征视角：先明确可观察环节，再逐步验证依赖，可能比直接接受整体结论更稳健。此为研究启发，不是预测。",
+    },
+    {
+        "key": "quantum-theory-frontier",
+        "title": "量子理论前沿与可验证的新假设",
+        "question": "近期量子信息、量子基础、测量问题与量子计算研究中，哪些新结果已经实验验证，哪些仍是预印本或开放猜想？",
+        "support_query": "site:arxiv.org/abs quantum information experimental quantum foundations measurement feedback 2026 recent preprint",
+        "counter_query": "quantum computing 2026 experimental reproducibility replication crisis limitations critical analysis research",
+        "symbolic_lens": "qimen",
+        "hypothesis": "把量子信息中的关联结构作为跨领域类比，探索它对复杂系统或智能体协作是否有可形式化的启发；不得把量子纠缠直接类比成未经证明的宏观因果。",
+    },
+    {
+        "key": "contemporary-conspiracy-claims",
+        "title": "近期流行阴谋叙事的原始证据链核查",
+        "question": "近期传播较广的阴谋叙事由何处起源，原始材料、时间线、独立核验与反证分别是什么？",
+        "support_query": "2026 trending conspiracy narratives viral claims original source documents chronology primary source investigation",
+        "counter_query": "site:factcheck.org/2026 conspiracy claim fact check",
+        "symbolic_lens": "tui_bei_tu",
+        "hypothesis": "争议叙事可能暴露信息不对称、信任缺口或真实制度问题；具体叙事是否属实必须逐条核验，传播热度不是证据。",
+    },
+)
