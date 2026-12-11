@@ -66,6 +66,8 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="openRatecard()">媒体刊例报价单</button>
     <button class="sec" onclick="openExecBrief()">管理层经营简报</button>
     <button class="sec" onclick="createProposal()">生成商单提案</button>
+    <button class="sec" onclick="openSchedule()">排期甘特看板</button>
+    <button class="sec" onclick="openReceivables()">应收回款台账</button>
     <button onclick="openCockpit()">工作室总控驾驶舱</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
@@ -502,6 +504,18 @@ async function createProposal() {
   });
   const data = await r.json();
   const link = data.proposal_url ? `<p><a href="${data.proposal_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开客户定制商单提案 SPONSOR_PROPOSAL.html (${esc(data.proposal_code)})</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openSchedule() {
+  const r = await fetch('/api/schedule', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ max_concurrent: 2 }) });
+  const data = await r.json();
+  const link = data.schedule_url ? `<p><a href="${data.schedule_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开商单排期甘特看板 PRODUCTION_SCHEDULE.html (${esc(data.summary && data.summary.schedule_health)})</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openReceivables() {
+  const r = await fetch('/api/receivables', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.receivables_url ? `<p><a href="${data.receivables_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开应收账款回款台账 RECEIVABLES_LEDGER.html</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function saveTemplate(relDir) {

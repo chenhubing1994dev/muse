@@ -213,6 +213,8 @@ def build_studio_ops_digest(
     exec_briefs = len(list(root.rglob("executive_brief.json")))
     sponsor_proposals = len(list(root.rglob("sponsor_proposal.json")))
     project_templates = len(list(root.rglob("template_manifest.json")))
+    production_schedules = len(list(root.rglob("production_schedule.json")))
+    receivables_ledgers = len(list(root.rglob("receivables_ledger.json")))
 
     from muse.creative_studio_telemetry import DEFAULT_TELEMETRY_PATH, summarize_studio_telemetry
 
@@ -285,6 +287,8 @@ def build_studio_ops_digest(
         "exec_briefs": exec_briefs,
         "sponsor_proposals": sponsor_proposals,
         "project_templates": project_templates,
+        "production_schedules": production_schedules,
+        "receivables_ledgers": receivables_ledgers,
         "telemetry_runs": tel_summary.get("total_runs", 0),
         "hw_accel_ratio_pct": tel_summary.get("hw_accel_ratio_pct", 100.0),
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,

@@ -47,6 +47,8 @@ _SKIP_PARTS = {
     "studio_ratecard",
     "studio_exec_brief",
     "studio_proposals",
+    "studio_schedules",
+    "studio_receivables",
     "templates",
 }
 _VERDICT_ORDER = {"NO-GO": 0, "HOLD": 1, "GO": 2}

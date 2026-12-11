@@ -804,7 +804,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, profile, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, brand-video, bgm, bumper, glossary, produce, matrix, review, rss, gate, audit-all, sign, receipt, roi, blueprint, sponsor, revenue, rights, client-portal, cockpit, closeout, studio-backup, diff-delivery, studio-watch, client-crm, retention, ratecard, exec-brief, proposal, template, omni, compare, calendar, checklist, archive, telemetry, publish, verify, digest, storage, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, profile, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, brand-video, bgm, bumper, glossary, produce, matrix, review, rss, gate, audit-all, sign, receipt, roi, blueprint, sponsor, revenue, rights, client-portal, cockpit, closeout, studio-backup, diff-delivery, studio-watch, client-crm, retention, ratecard, exec-brief, proposal, template, schedule, receivables, omni, compare, calendar, checklist, archive, telemetry, publish, verify, digest, storage, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -860,6 +860,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main exec-brief   Printable 1-page Periodic Studio Executive Management Brief")
         print("  python -m muse.main proposal ... Tailored Client Commercial Proposal & Statement of Work (SOW)")
         print("  python -m muse.main template ... Save, list & apply sanitized reusable project scaffold templates")
+        print("  python -m muse.main schedule ... Offline multi-project Gantt production schedule & capacity conflict detector")
+        print("  python -m muse.main receivables  Multi-currency accounts receivable, aging & payment reconciliation ledger")
         print("  python -m muse.main omni ...     One-command Omnichannel Pipeline (6 formats + OMNI_HUB + Full Verify)")
         print("  python -m muse.main compare ...  Side-by-side quantitative A/B Delivery Comparator & Release Gate")
         print("  python -m muse.main calendar ... Staggered multi-platform Release Calendar (.ics, Notion/Excel CSV & offline HTML)")

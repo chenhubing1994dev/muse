@@ -411,4 +411,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "template":
         from muse.creative_project_template import main as fn
         return fn(rest)
+    if cmd == "schedule":
+        from muse.creative_production_schedule import main as fn
+        return fn(rest)
+    if cmd == "receivables":
+        from muse.creative_receivables_ledger import main as fn
+        return fn(rest)
     return None

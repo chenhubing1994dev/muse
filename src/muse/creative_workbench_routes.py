@@ -102,6 +102,14 @@ def handle_extended_get(
         from muse.creative_project_template import list_project_templates
         send_json(list_project_templates(artifacts_root), HTTPStatus.OK)
         return True
+    if path == "/api/schedule":
+        from muse.creative_production_schedule import build_production_schedule
+        send_json(build_production_schedule(artifacts_root), HTTPStatus.OK)
+        return True
+    if path == "/api/receivables":
+        from muse.creative_receivables_ledger import build_receivables_ledger
+        send_json(build_receivables_ledger(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -824,6 +832,52 @@ def handle_extended_post(
                 force=bool(body.get("force", False)),
             )
         except (FileNotFoundError, FileExistsError, ValueError) as exc:
+            send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/schedule":
+        from muse.creative_production_schedule import build_production_schedule
+        res = build_production_schedule(
+            artifacts_root,
+            as_of=body.get("as_of"),
+            max_concurrent=int(body.get("max_concurrent") or 2),
+            window_days=int(body.get("window_days") or 45),
+            studio_name=str(body.get("studio_name") or "Muse Creator Studio"),
+            output_dir=artifacts_root / "studio_schedules",
+        )
+        res["schedule_url"] = files_url("studio_schedules", "PRODUCTION_SCHEDULE.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/receivables":
+        from muse.creative_receivables_ledger import build_receivables_ledger
+        res = build_receivables_ledger(
+            artifacts_root,
+            as_of=body.get("as_of"),
+            client_filter=body.get("client_filter"),
+            studio_name=str(body.get("studio_name") or "Muse Creator Studio"),
+            output_dir=artifacts_root / "studio_receivables",
+        )
+        res["receivables_url"] = files_url("studio_receivables", "RECEIVABLES_LEDGER.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/receivables-record":
+        from muse.creative_receivables_ledger import record_payment_event
+        try:
+            res = record_payment_event(
+                artifacts_root,
+                ref_code=str(body.get("ref_code") or ""),
+                client_name=str(body.get("client_name") or ""),
+                amount=float(body.get("amount") or 0.0),
+                currency=str(body.get("currency") or "CNY"),
+                kind=str(body.get("kind") or "deposit"),
+                paid_on=body.get("paid_on"),
+                note=str(body.get("note") or ""),
+            )
+        except (ValueError, TypeError) as exc:
             send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
             return True
         send_json(res, HTTPStatus.OK)
