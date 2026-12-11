@@ -62,6 +62,11 @@ from muse.status_video_studio_routes import (
     dispatch_fusion_and_studio_post,
     dispatch_video_get,
 )
+from muse.status_domain_routes import (
+    dispatch_domain_prefix_post,
+    dispatch_product_artifact_get,
+    handle_status_options,
+)
 from muse.status_review_routes import (
     dispatch_initiative_post,
     dispatch_product_review_post,
@@ -1098,56 +1103,21 @@ def create_status_server(
                     record_suppressed_error_fn=record_suppressed_error,
                 ):
                     return
-                elif parsed.path == "/api/v1/products":
-                    if products_path is None:
-                        self._send(503, {"error": "product store is not configured"})
-                        return
-                    limit = int(parse_qs(parsed.query).get("limit", ["50"])[0])
-                    products = build_products(products_path, limit=limit)
-                    self._send(200, {"api_version": 1, "count": len(products), "products": products})
-                elif parsed.path.startswith("/api/v1/products/"):
-                    handle_product_asset_get(
-                        self,
-                        parsed,
-                        products_path=products_path,
-                        products_workspace=products_workspace,
-                        workspace_root=workspace_root,
-                        enable_http_human_review_approve=enable_http_human_review_approve,
-                        verified_product_files=_verified_product_files,
-                        find_product_subtitle_review=_find_product_subtitle_review,
-                    )
-                elif parsed.path == "/api/v1/artifacts":
-                    if reports_path is None:
-                        self._send(503, {"error": "artifact store is not configured"})
-                        return
-                    limit = int(parse_qs(parsed.query).get("limit", ["50"])[0])
-                    artifacts = build_artifacts(reports_path, limit=limit)
-                    self._send(200, {"api_version": 1, "count": len(artifacts), "artifacts": artifacts})
-                elif parsed.path.startswith("/api/v1/artifacts/"):
-                    if reports_path is None:
-                        self._send(503, {"error": "artifact store is not configured"})
-                        return
-                    name = parsed.path.rsplit("/", 1)[-1]
-                    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,180}\.md", name):
-                        self._send(400, {"error": "invalid artifact name"})
-                        return
-                    root = reports_path.resolve()
-                    target = (root / name).resolve()
-                    if target.parent != root or not target.is_file() or target.is_symlink():
-                        self._send(404, {"error": "artifact not found"})
-                        return
-                    if target.stat().st_size > 10 * 1024 * 1024:
-                        self._send(413, {"error": "artifact exceeds 10 MiB"})
-                        return
-                    body = target.read_bytes()
-                    self.send_response(200)
-                    self.send_header("Content-Type", "text/markdown; charset=utf-8")
-                    self.send_header("Content-Length", str(len(body)))
-                    self.send_header("Content-Disposition", 'attachment; filename="' + name + '"')
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("X-Content-Type-Options", "nosniff")
-                    self.end_headers()
-                    self.wfile.write(body)
+                elif dispatch_product_artifact_get(
+                    self,
+                    parsed,
+                    products_path=products_path,
+                    products_workspace=products_workspace,
+                    reports_path=reports_path,
+                    workspace_root=workspace_root,
+                    enable_http_human_review_approve=enable_http_human_review_approve,
+                    build_products_fn=build_products,
+                    build_artifacts_fn=build_artifacts,
+                    handle_product_asset_get_fn=handle_product_asset_get,
+                    verified_product_files_fn=_verified_product_files,
+                    find_product_subtitle_review_fn=_find_product_subtitle_review,
+                ):
+                    return
                 else:
                     self._send(404, {"error": "not found"})
             except (ValueError, OSError) as exc:
@@ -1155,31 +1125,7 @@ def create_status_server(
             except Exception:
                 self._send(503, {"error": "status source unavailable"})
         def do_OPTIONS(self) -> None:
-            if not self.client_address or self.client_address[0] not in {"127.0.0.1", "::1"}:
-                self._send(403, {"error": "loopback clients only"})
-                return
-            origin = self.headers.get("Origin")
-            if not origin or not _allowed_origin(origin):
-                self._send(403, {"error": "origin not allowed"})
-                return
-            requested_method = self.headers.get("Access-Control-Request-Method", "").upper()
-            requested_headers = {
-                value.strip().lower()
-                for value in self.headers.get("Access-Control-Request-Headers", "").split(",")
-                if value.strip()
-            }
-            if requested_method not in {"GET", "POST"} or not requested_headers.issubset({"authorization", "accept", "content-type", "x-muse-human-review"}):
-                self._send(403, {"error": "preflight request not allowed"})
-                return
-            self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", origin)
-            self.send_header("Access-Control-Allow-Methods", "GET, POST")
-            self.send_header("Access-Control-Allow-Headers", "Authorization, Accept, Content-Type, X-Muse-Human-Review")
-            self.send_header("Access-Control-Max-Age", "300")
-            self.send_header("Vary", "Origin")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
+            handle_status_options(self, allowed_origin_fn=_allowed_origin)
 
         def do_POST(self) -> None:
             if not self.client_address or self.client_address[0] not in {"127.0.0.1", "::1"}:
@@ -1200,49 +1146,17 @@ def create_status_server(
             parsed = urlsplit(self.path)
             if dispatch_gemini_post_authed(self, parsed.path, gemini_csrf_token=gemini_csrf_token):
                 return
-            if parsed.path.startswith("/api/v1/genesis/"):
-                raw = read_bounded_json_bytes(self, MAX_GENESIS_API_BODY_BYTES)
-                if raw is None:
-                    return
-                g_status, g_body = handle_genesis_dashboard(
-                    "POST", parsed.path, raw, genesis_state_dir, control_state=genesis_control_state,
-                )
-                self._send(g_status, g_body)
-                return
-            if parsed.path.startswith("/api/v1/omega/"):
-                # P1/C10: every OMEGA_POST_ROUTES entry (10/10) is individually AST-audited by L4.12 (confirmation / HUMAN_APPROVAL_REQUIRED / submit_and_wait / STATELESS_ALLOWED).
-                from muse.omega_api import handle_omega, max_body_bytes
-                raw = read_bounded_json_bytes(self, max_body_bytes(parsed.path))
-                if raw is None:
-                    return
-                omega_status, omega_body = handle_omega("POST", parsed.path, parsed.query, raw, workspace_root)
-                self._send(omega_status, omega_body)
-                return
-            if parsed.path.startswith("/api/v1/money-center/"):
-                # CP024: Money Center POST routes execute strictly via commander_routes.submit_and_wait (route.money_center_action)
-                from muse.money_center_api import MAX_BODY as mc_max_body, handle_money_center
-                raw = read_bounded_json_bytes(self, mc_max_body)
-                if raw is None:
-                    return
-                mc_status, mc_body = handle_money_center("POST", parsed.path, parsed.query, raw, workspace_root)
-                self._send(mc_status, mc_body)
-                return
-            if parsed.path.startswith("/api/v1/commander/"):
-                from muse.commander_api import MAX_BODY as commander_max_body, handle_commander
-                raw = read_bounded_json_bytes(self, commander_max_body)
-                if raw is None:
-                    return
-                commander_status, commander_body = handle_commander("POST", parsed.path, raw, workspace_root)
-                self._send(commander_status, commander_body)
-                return
-            if parsed.path.startswith("/api/v1/control/"):
-                # C7: every CONTROL_POST_ROUTES entry is individually audited by L4.12 (confirmation / waiting_approval / submit_and_wait).
-                from muse.control_center_api import handle_control, max_body_bytes as control_max_body
-                raw = read_bounded_json_bytes(self, control_max_body(parsed.path))
-                if raw is None:
-                    return
-                control_status, control_body = handle_control("POST", parsed.path, parsed.query, raw, control_context)
-                self._send(control_status, control_body)
+            if dispatch_domain_prefix_post(
+                self,
+                parsed,
+                read_bounded_json_bytes_fn=read_bounded_json_bytes,
+                max_genesis_api_body_bytes=MAX_GENESIS_API_BODY_BYTES,
+                handle_genesis_dashboard_fn=handle_genesis_dashboard,
+                genesis_state_dir=genesis_state_dir,
+                genesis_control_state=genesis_control_state,
+                workspace_root=workspace_root,
+                control_context=control_context,
+            ):
                 return
             if dispatch_admin_post(
                 self, parsed,

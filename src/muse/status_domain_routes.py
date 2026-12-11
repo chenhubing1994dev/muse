@@ -1,0 +1,171 @@
+"""Product/artifact GET, CORS OPTIONS, and domain-prefix POST dispatchers for Muse status_api."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs
+
+
+def dispatch_product_artifact_get(
+    handler: Any,
+    parsed: Any,
+    *,
+    products_path: Path | None,
+    products_workspace: Path | None,
+    reports_path: Path | None,
+    workspace_root: Path,
+    enable_http_human_review_approve: bool,
+    build_products_fn: Any,
+    build_artifacts_fn: Any,
+    handle_product_asset_get_fn: Any,
+    verified_product_files_fn: Any,
+    find_product_subtitle_review_fn: Any,
+) -> bool:
+    """Handle /api/v1/products* and /api/v1/artifacts* GET routes; return True if handled."""
+    if parsed.path == "/api/v1/products":
+        if products_path is None:
+            handler._send(503, {"error": "product store is not configured"})
+            return True
+        limit = int(parse_qs(parsed.query).get("limit", ["50"])[0])
+        products = build_products_fn(products_path, limit=limit)
+        handler._send(200, {"api_version": 1, "count": len(products), "products": products})
+        return True
+    if parsed.path.startswith("/api/v1/products/"):
+        handle_product_asset_get_fn(
+            handler,
+            parsed,
+            products_path=products_path,
+            products_workspace=products_workspace,
+            workspace_root=workspace_root,
+            enable_http_human_review_approve=enable_http_human_review_approve,
+            verified_product_files=verified_product_files_fn,
+            find_product_subtitle_review=find_product_subtitle_review_fn,
+        )
+        return True
+    if parsed.path == "/api/v1/artifacts":
+        if reports_path is None:
+            handler._send(503, {"error": "artifact store is not configured"})
+            return True
+        limit = int(parse_qs(parsed.query).get("limit", ["50"])[0])
+        artifacts = build_artifacts_fn(reports_path, limit=limit)
+        handler._send(200, {"api_version": 1, "count": len(artifacts), "artifacts": artifacts})
+        return True
+    if parsed.path.startswith("/api/v1/artifacts/"):
+        if reports_path is None:
+            handler._send(503, {"error": "artifact store is not configured"})
+            return True
+        name = parsed.path.rsplit("/", 1)[-1]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,180}\.md", name):
+            handler._send(400, {"error": "invalid artifact name"})
+            return True
+        root = reports_path.resolve()
+        target = (root / name).resolve()
+        if target.parent != root or not target.is_file() or target.is_symlink():
+            handler._send(404, {"error": "artifact not found"})
+            return True
+        if target.stat().st_size > 10 * 1024 * 1024:
+            handler._send(413, {"error": "artifact exceeds 10 MiB"})
+            return True
+        body = target.read_bytes()
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/markdown; charset=utf-8")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.send_header("Content-Disposition", 'attachment; filename="' + name + '"')
+        handler.send_header("Cache-Control", "no-store")
+        handler.send_header("X-Content-Type-Options", "nosniff")
+        handler.end_headers()
+        handler.wfile.write(body)
+        return True
+    return False
+
+
+def handle_status_options(handler: Any, *, allowed_origin_fn: Any) -> None:
+    """Handle loopback-only CORS preflight OPTIONS requests."""
+    if not handler.client_address or handler.client_address[0] not in {"127.0.0.1", "::1"}:
+        handler._send(403, {"error": "loopback clients only"})
+        return
+    origin = handler.headers.get("Origin")
+    if not origin or not allowed_origin_fn(origin):
+        handler._send(403, {"error": "origin not allowed"})
+        return
+    requested_method = handler.headers.get("Access-Control-Request-Method", "").upper()
+    requested_headers = {
+        value.strip().lower()
+        for value in handler.headers.get("Access-Control-Request-Headers", "").split(",")
+        if value.strip()
+    }
+    if requested_method not in {"GET", "POST"} or not requested_headers.issubset(
+        {"authorization", "accept", "content-type", "x-muse-human-review"}
+    ):
+        handler._send(403, {"error": "preflight request not allowed"})
+        return
+    handler.send_response(204)
+    handler.send_header("Access-Control-Allow-Origin", origin)
+    handler.send_header("Access-Control-Allow-Methods", "GET, POST")
+    handler.send_header("Access-Control-Allow-Headers", "Authorization, Accept, Content-Type, X-Muse-Human-Review")
+    handler.send_header("Access-Control-Max-Age", "300")
+    handler.send_header("Vary", "Origin")
+    handler.send_header("Cache-Control", "no-store")
+    handler.send_header("Content-Length", "0")
+    handler.end_headers()
+
+
+def dispatch_domain_prefix_post(
+    handler: Any,
+    parsed: Any,
+    *,
+    read_bounded_json_bytes_fn: Any,
+    max_genesis_api_body_bytes: int,
+    handle_genesis_dashboard_fn: Any,
+    genesis_state_dir: Path,
+    genesis_control_state: Any,
+    workspace_root: Path,
+    control_context: Any,
+) -> bool:
+    """Dispatch /api/v1/{genesis,omega,money-center,commander,control}/* POST routes."""
+    if parsed.path.startswith("/api/v1/genesis/"):
+        raw = read_bounded_json_bytes_fn(handler, max_genesis_api_body_bytes)
+        if raw is None:
+            return True
+        g_status, g_body = handle_genesis_dashboard_fn(
+            "POST", parsed.path, raw, genesis_state_dir, control_state=genesis_control_state,
+        )
+        handler._send(g_status, g_body)
+        return True
+    if parsed.path.startswith("/api/v1/omega/"):
+        # P1/C10: every OMEGA_POST_ROUTES entry (10/10) is individually AST-audited by L4.12 (confirmation / HUMAN_APPROVAL_REQUIRED / submit_and_wait / STATELESS_ALLOWED).
+        from muse.omega_api import handle_omega, max_body_bytes
+        raw = read_bounded_json_bytes_fn(handler, max_body_bytes(parsed.path))
+        if raw is None:
+            return True
+        omega_status, omega_body = handle_omega("POST", parsed.path, parsed.query, raw, workspace_root)
+        handler._send(omega_status, omega_body)
+        return True
+    if parsed.path.startswith("/api/v1/money-center/"):
+        # CP024: Money Center POST routes execute strictly via commander_routes.submit_and_wait (route.money_center_action)
+        from muse.money_center_api import MAX_BODY as mc_max_body, handle_money_center
+        raw = read_bounded_json_bytes_fn(handler, mc_max_body)
+        if raw is None:
+            return True
+        mc_status, mc_body = handle_money_center("POST", parsed.path, parsed.query, raw, workspace_root)
+        handler._send(mc_status, mc_body)
+        return True
+    if parsed.path.startswith("/api/v1/commander/"):
+        from muse.commander_api import MAX_BODY as commander_max_body, handle_commander
+        raw = read_bounded_json_bytes_fn(handler, commander_max_body)
+        if raw is None:
+            return True
+        commander_status, commander_body = handle_commander("POST", parsed.path, raw, workspace_root)
+        handler._send(commander_status, commander_body)
+        return True
+    if parsed.path.startswith("/api/v1/control/"):
+        # C7: every CONTROL_POST_ROUTES entry is individually audited by L4.12 (confirmation / waiting_approval / submit_and_wait).
+        from muse.control_center_api import handle_control, max_body_bytes as control_max_body
+        raw = read_bounded_json_bytes_fn(handler, control_max_body(parsed.path))
+        if raw is None:
+            return True
+        control_status, control_body = handle_control("POST", parsed.path, parsed.query, raw, control_context)
+        handler._send(control_status, control_body)
+        return True
+    return False

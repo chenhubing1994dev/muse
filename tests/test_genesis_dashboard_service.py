@@ -218,6 +218,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         autonomous_research_llm_ops,
         autonomous_research_persistence,
         autonomous_research_report_writer,
+        autonomous_runtime,
+        autonomous_runtime_value_radar,
         commercial_workflows,
         commercial_workflows_cli,
         commercial_workflows_delivery,
@@ -236,11 +238,13 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         research_knowledge_queries,
         status_admin_routes,
         status_api,
+        status_domain_routes,
         status_gemini_routes,
         status_review_routes,
         status_video_studio_routes,
         task_queue,
         task_queue_metrics,
+        task_queue_signed_review,
         video_product_builder,
         video_product_media_probe,
         video_product_prompt_ops,
@@ -315,8 +319,17 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(research_knowledge_identity, "record_source_identity_candidate")
     assert hasattr(research_knowledge_identity, "list_source_identity_candidates")
     assert hasattr(research_knowledge_identity, "review_source_identity_candidate")
+    assert hasattr(task_queue_signed_review, "finish_pending_signed_review")
+    assert hasattr(task_queue_signed_review, "pending_signed_reviews")
+    assert hasattr(task_queue_signed_review, "complete_signed_review")
+    assert hasattr(autonomous_runtime_value_radar, "persist_value_radar_input")
+    assert hasattr(autonomous_runtime_value_radar, "load_value_radar_reports")
+    assert hasattr(status_domain_routes, "dispatch_product_artifact_get")
+    assert hasattr(status_domain_routes, "handle_status_options")
+    assert hasattr(status_domain_routes, "dispatch_domain_prefix_post")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
+    ar_rt_lines = len(Path(autonomous_runtime.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
     vpb_lines = len(Path(video_product_builder.__file__).read_text(encoding="utf-8").splitlines())
     ocv_lines = len(Path(one_click_video.__file__).read_text(encoding="utf-8").splitlines())
@@ -327,12 +340,13 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     tq_lines = len(Path(task_queue.__file__).read_text(encoding="utf-8").splitlines())
     me_lines = len(Path(money_engine.__file__).read_text(encoding="utf-8").splitlines())
     assert ar_lines < 1500, f"autonomous_research.py unexpectedly large: {ar_lines}"
-    assert sa_lines < 1500, f"status_api.py unexpectedly large: {sa_lines}"
+    assert ar_rt_lines < 1400, f"autonomous_runtime.py unexpectedly large: {ar_rt_lines}"
+    assert sa_lines < 1400, f"status_api.py unexpectedly large: {sa_lines}"
     assert vpb_lines < 1500, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert me_lines < 1450, f"money_engine.py unexpectedly large: {me_lines}"
     assert ocv_lines < 1450, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1450, f"research_knowledge.py unexpectedly large: {rk_lines}"
-    assert tq_lines < 1500, f"task_queue.py unexpectedly large: {tq_lines}"
+    assert tq_lines < 1400, f"task_queue.py unexpectedly large: {tq_lines}"
     assert cw_lines < 1500, f"commercial_workflows.py unexpectedly large: {cw_lines}"
     assert ie_lines < 1450, f"initiative_engine.py unexpectedly large: {ie_lines}"
     assert vtw_lines < 1500, f"video_task_worker.py unexpectedly large: {vtw_lines}"

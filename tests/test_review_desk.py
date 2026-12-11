@@ -154,7 +154,10 @@ class ReviewDeskContractTests(unittest.TestCase):
     def test_ui_ids_api_paths_and_csp_compatibility(self):
         html = (REPO / "ui-prototype" / "review-desk.html").read_text(encoding="utf-8")
         script = (REPO / "ui-prototype" / "review-desk.js").read_text(encoding="utf-8")
-        api = (REPO / "src" / "muse" / "status_api.py").read_text(encoding="utf-8")
+        api = "\n".join(
+            (REPO / "src" / "muse" / name).read_text(encoding="utf-8")
+            for name in ("status_api.py", "status_admin_routes.py")
+        )
         ids = set(re.findall(r'id="([^"]+)"', html))
         used = set(re.findall(r'\$\("([^"]+)"\)', script))
         self.assertFalse(used - ids, f"JS references missing element ids: {sorted(used - ids)}")
