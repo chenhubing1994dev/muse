@@ -399,4 +399,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "retention":
         from muse.creative_retention_policy import main as fn
         return fn(rest)
+    if cmd == "ratecard":
+        from muse.creative_media_ratecard import main as fn
+        return fn(rest)
+    if cmd == "exec-brief":
+        from muse.creative_exec_brief import main as fn
+        return fn(rest)
     return None

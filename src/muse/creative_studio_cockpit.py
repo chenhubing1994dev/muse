@@ -39,6 +39,8 @@ _DASHBOARD_LABELS = {
     "REVISION_DIFF.html": "改稿验收对比单",
     "CLIENT_CRM_HUB.html": "客户与赞助商 CRM 档案库",
     "RETENTION_AUDIT.html": "分层归档与瘦身审计",
+    "MEDIA_RATECARD.html": "对外媒体刊例与报价单",
+    "EXECUTIVE_BRIEF.html": "管理层经营简报",
     "CLIENT_HANDOVER_PORTAL.html": "客户交付门户",
 }
 

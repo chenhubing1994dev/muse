@@ -44,6 +44,8 @@ _SKIP_PARTS = {
     "studio_watch",
     "studio_crm",
     "studio_retention",
+    "studio_ratecard",
+    "studio_exec_brief",
 }
 _VERDICT_ORDER = {"NO-GO": 0, "HOLD": 1, "GO": 2}
 

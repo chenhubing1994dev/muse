@@ -63,6 +63,8 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="runStudioWatch()">巡检告警快照</button>
     <button class="sec" onclick="openClientCrm()">客户 CRM 档案</button>
     <button class="sec" onclick="runRetentionAudit()">归档瘦身演练</button>
+    <button class="sec" onclick="openRatecard()">媒体刊例报价单</button>
+    <button class="sec" onclick="openExecBrief()">管理层经营简报</button>
     <button onclick="openCockpit()">工作室总控驾驶舱</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
@@ -472,6 +474,18 @@ async function runRetentionAudit() {
   const r = await fetch('/api/retention', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ apply: false }) });
   const data = await r.json();
   const link = data.retention_url ? `<p><a href="${data.retention_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开分层归档与瘦身审计 RETENTION_AUDIT.html (Dry-Run)</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openRatecard() {
+  const r = await fetch('/api/ratecard', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.ratecard_url ? `<p><a href="${data.ratecard_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开对外媒体刊例与报价单 MEDIA_RATECARD.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openExecBrief() {
+  const r = await fetch('/api/exec-brief', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ period: 'all' }) });
+  const data = await r.json();
+  const link = data.brief_url ? `<p><a href="${data.brief_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开管理层经营简报 EXECUTIVE_BRIEF.html (评级 ${esc(data.scorecard && data.scorecard.health_grade)})</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function diffDelivery(revisedRelDir) {

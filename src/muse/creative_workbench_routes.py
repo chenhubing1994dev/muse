@@ -90,6 +90,14 @@ def handle_extended_get(
         from muse.creative_retention_policy import run_retention_policy
         send_json(run_retention_policy(artifacts_root, apply=False), HTTPStatus.OK)
         return True
+    if path == "/api/ratecard":
+        from muse.creative_media_ratecard import build_media_ratecard
+        send_json(build_media_ratecard(artifacts_root), HTTPStatus.OK)
+        return True
+    if path == "/api/exec-brief":
+        from muse.creative_exec_brief import build_executive_brief
+        send_json(build_executive_brief(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -726,6 +734,32 @@ def handle_extended_post(
             output_dir=artifacts_root / "studio_retention",
         )
         res["retention_url"] = files_url("studio_retention", "RETENTION_AUDIT.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/ratecard":
+        from muse.creative_media_ratecard import build_media_ratecard
+        res = build_media_ratecard(
+            artifacts_root,
+            studio_name=str(body.get("studio_name") or "Muse Creator Studio"),
+            currency=str(body.get("currency") or "CNY"),
+            base_ecpm=float(body["base_ecpm"]) if body.get("base_ecpm") is not None else None,
+            valid_days=int(body.get("valid_days") or 30),
+            output_dir=artifacts_root / "studio_ratecard",
+        )
+        res["ratecard_url"] = files_url("studio_ratecard", "MEDIA_RATECARD.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/exec-brief":
+        from muse.creative_exec_brief import build_executive_brief
+        res = build_executive_brief(
+            artifacts_root,
+            period=str(body.get("period") or "all"),
+            studio_name=str(body.get("studio_name") or "Muse Creator Studio"),
+            output_dir=artifacts_root / "studio_exec_brief",
+        )
+        res["brief_url"] = files_url("studio_exec_brief", "EXECUTIVE_BRIEF.html")
         send_json(res, HTTPStatus.OK)
         return True
 

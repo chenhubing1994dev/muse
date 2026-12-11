@@ -209,6 +209,8 @@ def build_studio_ops_digest(
     studio_watch_runs = len(list(root.rglob("studio_watch_latest.json")))
     client_crm_reports = len(list(root.rglob("client_crm.json")))
     retention_audits = len(list(root.rglob("retention_plan.json")))
+    media_ratecards = len(list(root.rglob("media_ratecard.json")))
+    exec_briefs = len(list(root.rglob("executive_brief.json")))
 
     from muse.creative_studio_telemetry import DEFAULT_TELEMETRY_PATH, summarize_studio_telemetry
 
@@ -277,6 +279,8 @@ def build_studio_ops_digest(
         "studio_watch_runs": studio_watch_runs,
         "client_crm_reports": client_crm_reports,
         "retention_audits": retention_audits,
+        "media_ratecards": media_ratecards,
+        "exec_briefs": exec_briefs,
         "telemetry_runs": tel_summary.get("total_runs", 0),
         "hw_accel_ratio_pct": tel_summary.get("hw_accel_ratio_pct", 100.0),
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,
