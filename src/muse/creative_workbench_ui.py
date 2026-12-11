@@ -58,6 +58,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="openAuditAll()">全库放行矩阵体检</button>
     <button class="sec" onclick="openStudioRoi()">跨期内容 ROI 复盘</button>
     <button class="sec" onclick="openBlueprint()">下期选题蓝图</button>
+    <button class="sec" onclick="openRevenue()">营收与回款台账</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
 </header>
@@ -183,6 +184,7 @@ async function loadRuns() {
         <button class="sec" onclick="callOp('/api/sign-issue', '${item.rel_dir}')">防篡改验收证书</button>
         <button class="sec" onclick="recordReceipt('${item.rel_dir}')">登记发布回执</button>
         <button class="sec" onclick="settleSponsor('${item.rel_dir}')">商单结算单</button>
+        <button class="sec" onclick="callOp('/api/rights-audit', '${item.rel_dir}')">版权合规清单</button>
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
@@ -426,6 +428,12 @@ async function settleSponsor(relDir) {
   });
   const data = await r.json();
   const link = data.settlement_url ? `<p><a href="${data.settlement_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开商单验收结算单 SPONSOR_SETTLEMENT.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openRevenue() {
+  const r = await fetch('/api/revenue', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.revenue_url ? `<p><a href="${data.revenue_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开营收与商单回款台账 STUDIO_REVENUE_LEDGER.html</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function loadStorageAudit() {

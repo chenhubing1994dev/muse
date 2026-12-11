@@ -369,4 +369,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "sponsor":
         from muse.creative_sponsor_settlement import main as fn
         return fn(rest)
+    if cmd == "revenue":
+        from muse.creative_revenue_ledger import main as fn
+        return fn(rest)
+    if cmd == "rights":
+        from muse.creative_rights_clearance import main as fn
+        return fn(rest)
     return None

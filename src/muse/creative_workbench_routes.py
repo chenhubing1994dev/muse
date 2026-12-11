@@ -66,6 +66,10 @@ def handle_extended_get(
         from muse.creative_sprint_blueprint import build_sprint_blueprint
         send_json(build_sprint_blueprint(artifacts_root), HTTPStatus.OK)
         return True
+    if path == "/api/revenue":
+        from muse.creative_revenue_ledger import build_studio_revenue_ledger
+        send_json(build_studio_revenue_ledger(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -542,6 +546,36 @@ def handle_extended_post(
             return True
         sp_rel = f"{rel_dir.strip('/')}/sponsor_settlement".lstrip("/")
         res["settlement_url"] = files_url(sp_rel, "SPONSOR_SETTLEMENT.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/revenue":
+        from muse.creative_revenue_ledger import build_studio_revenue_ledger
+        res = build_studio_revenue_ledger(artifacts_root, output_dir=artifacts_root / "studio_revenue")
+        res["revenue_url"] = files_url("studio_revenue", "STUDIO_REVENUE_LEDGER.html")
+        res["csv_url"] = files_url("studio_revenue", "studio_revenue_ledger.csv")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/rights-audit":
+        try:
+            rel_dir = str(body.get("rel_dir") or "")
+            target = resolve_jailed(artifacts_root, rel_dir)
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+            return True
+        if not target.is_dir():
+            send_json({"error": "directory_not_found"}, HTTPStatus.NOT_FOUND)
+            return True
+        from muse.creative_rights_clearance import audit_delivery_rights
+        res = audit_delivery_rights(
+            target,
+            rights_holder=str(body.get("rights_holder") or "Muse Creator Studio"),
+            territory=str(body.get("territory") or "Global / 全球全平台"),
+            license_term=str(body.get("license_term") or "Perpetual Commercial / 永久商用授权"),
+        )
+        rc_rel = f"{rel_dir.strip('/')}/rights_clearance".lstrip("/")
+        res["rights_url"] = files_url(rc_rel, "RIGHTS_CLEARANCE_PACK.html")
         send_json(res, HTTPStatus.OK)
         return True
 

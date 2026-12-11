@@ -199,6 +199,8 @@ def build_studio_ops_digest(
     roi_reports = len(list(root.rglob("studio_roi_report.json")))
     sprint_blueprints = len(list(root.rglob("sprint_blueprint.json")))
     sponsor_settlements = len(list(root.rglob("sponsor_settlement.json")))
+    revenue_ledgers = len(list(root.rglob("studio_revenue_ledger.json")))
+    rights_clearances = len(list(root.rglob("rights_clearance.json")))
 
     from muse.creative_studio_telemetry import DEFAULT_TELEMETRY_PATH, summarize_studio_telemetry
 
@@ -257,6 +259,8 @@ def build_studio_ops_digest(
         "roi_reports": roi_reports,
         "sprint_blueprints": sprint_blueprints,
         "sponsor_settlements": sponsor_settlements,
+        "revenue_ledgers": revenue_ledgers,
+        "rights_clearances": rights_clearances,
         "telemetry_runs": tel_summary.get("total_runs", 0),
         "hw_accel_ratio_pct": tel_summary.get("hw_accel_ratio_pct", 100.0),
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,
