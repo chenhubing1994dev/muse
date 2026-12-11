@@ -227,6 +227,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         one_click_video,
         one_click_video_commander,
         one_click_video_packaging,
+        one_click_video_planning,
         research_knowledge,
         research_knowledge_queries,
         status_admin_routes,
@@ -234,10 +235,13 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         status_gemini_routes,
         status_review_routes,
         status_video_studio_routes,
+        task_queue,
+        task_queue_metrics,
         video_product_builder,
         video_product_media_probe,
         video_product_prompt_ops,
         video_product_source_ops,
+        video_product_staging,
         video_task_worker,
         video_task_worker_admission,
     )
@@ -287,6 +291,15 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(status_video_studio_routes, "dispatch_fusion_and_studio_post")
     assert hasattr(autonomous_research_initiative_links, "plan_and_queue_creator_video_approval")
     assert hasattr(autonomous_research_initiative_links, "link_research_knowledge_and_build_product")
+    assert hasattr(one_click_video_planning, "diagnose_video_environment_impl")
+    assert hasattr(one_click_video_planning, "run_plan_script_stage")
+    assert hasattr(research_knowledge_queries, "source_lineage_snapshot")
+    assert hasattr(task_queue_metrics, "runtime_estimate_seconds")
+    assert hasattr(task_queue_metrics, "aggregate_attempt_metrics")
+    assert hasattr(task_queue_metrics, "aggregate_failure_metrics")
+    assert hasattr(video_product_staging, "apply_motion_profile")
+    assert hasattr(video_product_staging, "resolve_attempt_staging_directory")
+    assert hasattr(video_product_staging, "resolve_checkpoint_scene_artifact")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
@@ -296,11 +309,13 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     cw_lines = len(Path(commercial_workflows.__file__).read_text(encoding="utf-8").splitlines())
     ie_lines = len(Path(initiative_engine.__file__).read_text(encoding="utf-8").splitlines())
     vtw_lines = len(Path(video_task_worker.__file__).read_text(encoding="utf-8").splitlines())
+    tq_lines = len(Path(task_queue.__file__).read_text(encoding="utf-8").splitlines())
     assert ar_lines < 1600, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sa_lines < 1550, f"status_api.py unexpectedly large: {sa_lines}"
-    assert vpb_lines < 1700, f"video_product_builder.py unexpectedly large: {vpb_lines}"
-    assert ocv_lines < 1700, f"one_click_video.py unexpectedly large: {ocv_lines}"
-    assert rk_lines < 1700, f"research_knowledge.py unexpectedly large: {rk_lines}"
+    assert vpb_lines < 1600, f"video_product_builder.py unexpectedly large: {vpb_lines}"
+    assert ocv_lines < 1600, f"one_click_video.py unexpectedly large: {ocv_lines}"
+    assert rk_lines < 1600, f"research_knowledge.py unexpectedly large: {rk_lines}"
+    assert tq_lines < 1550, f"task_queue.py unexpectedly large: {tq_lines}"
     assert cw_lines < 1600, f"commercial_workflows.py unexpectedly large: {cw_lines}"
     assert ie_lines < 1600, f"initiative_engine.py unexpectedly large: {ie_lines}"
     assert vtw_lines < 1550, f"video_task_worker.py unexpectedly large: {vtw_lines}"
@@ -308,6 +323,6 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     oversized = [
         (p.name, len(p.read_text(encoding="utf-8").splitlines()))
         for p in pkg_dir.rglob("*.py")
-        if len(p.read_text(encoding="utf-8").splitlines()) >= 1700
+        if len(p.read_text(encoding="utf-8").splitlines()) >= 1600
     ]
-    assert not oversized, f"src/muse contains >=1700-line modules: {oversized}"
+    assert not oversized, f"src/muse contains >=1600-line modules: {oversized}"
