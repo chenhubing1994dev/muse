@@ -582,115 +582,18 @@ class VideoTaskWorker:
         completion: dict[str, Any],
     ) -> dict[str, Any]:
         """Commit the video Attempt only after Runtime verified and consumed the Reviewer nonce."""
-        if worker_id != self.worker_id or not isinstance(attempt_commit, dict) or set(attempt_commit) != {
-            "attempt_id", "lease_epoch", "initiative_id", "version_id",
-            "mp4_sha256", "package_sha256", "manifest_sha256",
-        }:
-            raise VideoAdmissionBlocked("Runtime finalization requires the exact Worker lease and commit receipt")
-        if (not isinstance(completion_evidence, dict)
-                or completion_evidence.get("execution_task_id") != execution_task_id
-                or completion_evidence.get("worker_id") != worker_id
-                or completion_evidence.get("attempt_id") != attempt_commit.get("attempt_id")
-                or completion_evidence.get("initiative_id") != attempt_commit.get("initiative_id")
-                or completion_evidence.get("manifest_sha256") != attempt_commit.get("manifest_sha256")
-                or not isinstance(completion, dict)
-                or completion.get("attempt_id") != attempt_commit.get("attempt_id")
-                or completion.get("review_event_id") != completion_evidence.get("review_event_id")
-                or completion.get("reviewer_id") != completion_evidence.get("reviewer_id")
-                or completion.get("reviewer_attestation_sha256") is None):
-            raise VideoAdmissionBlocked("Runtime-verified completion receipt does not match the pending Attempt")
-        attestation = completion_evidence.get("reviewer_attestation")
-        if not isinstance(attestation, dict) or not isinstance(attestation.get("nonce"), str):
-            raise VideoAdmissionBlocked("Runtime finalization is missing the signed Reviewer nonce")
-        attestation_sha256 = hashlib.sha256(json.dumps(
-            attestation, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
-        ).encode("utf-8")).hexdigest()
-        if attestation_sha256 != completion.get("reviewer_attestation_sha256"):
-            raise VideoAdmissionBlocked("Runtime finalization Reviewer attestation digest mismatch")
-        nonce_sha256 = hashlib.sha256(attestation["nonce"].encode("utf-8")).hexdigest()
-        connection = sqlite3.connect(self.task_database, timeout=10)
-        try:
-            row = connection.execute(
-                "SELECT task_id, attestation_sha256 FROM muse_video_reviewer_attestation_nonces WHERE nonce_sha256=?",
-                (nonce_sha256,),
-            ).fetchone()
-        except sqlite3.Error as exc:
-            raise VideoAdmissionBlocked("Runtime has not consumed the Reviewer nonce") from exc
-        finally:
-            connection.close()
-        if row is None or row[0] != execution_task_id or row[1] != attestation_sha256:
-            raise VideoAdmissionBlocked("Reviewer nonce was not consumed for this exact execution Ticket")
+        from muse.video_task_worker_admission import finalize_approved_ticket_impl
 
-        with TaskQueue(self.task_database) as queue:
-            ticket = queue.get(execution_task_id)
-            if not isinstance(ticket, dict) or ticket.get("status") != "running" or ticket.get("lease_owner") != worker_id:
-                raise VideoAdmissionBlocked("execution Ticket lease changed before final Attempt commit")
-            try:
-                ticket_expiry = datetime.fromisoformat(str(ticket.get("lease_expires_at", "")).replace("Z", "+00:00"))
-            except ValueError as exc:
-                raise VideoAdmissionBlocked("execution Ticket lease expiry is malformed at final commit") from exc
-            if ticket_expiry.tzinfo is None or ticket_expiry <= datetime.now(timezone.utc):
-                raise VideoAdmissionBlocked("execution Ticket lease expired before final Attempt commit")
-            ticket_payload = ticket.get("payload")
-            if (not isinstance(ticket_payload, dict)
-                    or ticket_payload.get("attempt_id") != attempt_commit["attempt_id"]
-                    or ticket_payload.get("initiative_id") != attempt_commit["initiative_id"]
-                    or ticket_payload.get("approval_task_id") != completion_evidence.get("approval_task_id")
-                    or ticket_payload.get("approval_event_id") != completion_evidence.get("approval_event_id")
-                    or ticket_payload.get("approved_by") != completion_evidence.get("approved_by")):
-                raise VideoAdmissionBlocked("final Attempt commit does not match the persisted execution Ticket")
-            approval_ticket = queue.get(ticket_payload["approval_task_id"])
-            decisions = [e for e in queue.events(ticket_payload["approval_task_id"], limit=500)
-                         if e.get("event_type") == "human.decision"]
-            if (approval_ticket is None or approval_ticket.get("status") != "queued"
-                    or not decisions or decisions[-1].get("event_id") != ticket_payload.get("approval_event_id")
-                    or decisions[-1].get("actor") != ticket_payload.get("approved_by")
-                    or decisions[-1].get("payload", {}).get("decision") != "approved"):
-                raise VideoAdmissionBlocked("human approval changed after Runtime signature verification")
-            review_events = [e for e in queue.events(execution_task_id, limit=500)
-                             if e.get("event_type") == "video_pipeline.review_approved"]
-            if (len(review_events) != 1 or review_events[0].get("event_id") != completion_evidence.get("review_event_id")
-                    or review_events[0].get("payload", {}).get("reviewer_attestation") != attestation
-                    or review_events[0].get("payload", {}).get("review_record_sha256") != attestation.get("review_record_sha256")):
-                raise VideoAdmissionBlocked("persisted Reviewer event changed before final Attempt commit")
-            artifact_events = [e for e in queue.events(execution_task_id, limit=500)
-                               if e.get("event_type") == "video_pipeline.artifacts_verified"]
-            if (len(artifact_events) != 1
-                    or artifact_events[0].get("event_id") != completion.get("artifact_event_id")
-                    or artifact_events[0].get("payload", {}).get("execution_task_id") != execution_task_id
-                    or artifact_events[0].get("payload", {}).get("attempt_id") != attempt_commit["attempt_id"]
-                    or artifact_events[0].get("payload", {}).get("initiative_id") != attempt_commit["initiative_id"]
-                    or artifact_events[0].get("payload", {}).get("version_id") != attempt_commit["version_id"]
-                    or artifact_events[0].get("payload", {}).get("manifest_sha256") != attempt_commit["manifest_sha256"]
-                    or artifact_events[0].get("payload", {}).get("mp4_sha256") != attempt_commit["mp4_sha256"]
-                    or artifact_events[0].get("payload", {}).get("package_sha256") != attempt_commit["package_sha256"]):
-                raise VideoAdmissionBlocked("exact artifact evidence is unavailable or changed at final Attempt commit")
-        with InitiativeStore(self.database) as store:
-            attempt = store.get_video_attempt(attempt_commit["attempt_id"])
-            if (not isinstance(attempt, dict) or attempt.get("status") != "running"
-                    or attempt.get("worker_id") != worker_id
-                    or int(attempt.get("attempt_count") or 0) != attempt_commit["lease_epoch"]):
-                raise VideoAdmissionBlocked("InitiativeStore Attempt lease changed before final commit")
-            completed = store.complete_video_attempt(
-                attempt_commit["attempt_id"], product_id=attempt_commit["initiative_id"],
-                version_id=attempt_commit["version_id"], mp4_sha256=attempt_commit["mp4_sha256"],
-                package_sha256=attempt_commit["package_sha256"], manifest_sha256=attempt_commit["manifest_sha256"],
-                worker_id=worker_id, lease_epoch=attempt_commit["lease_epoch"],
-            )
-            if completed.get("status") != "succeeded":
-                raise VideoAdmissionBlocked("InitiativeStore rejected the Runtime-verified Attempt commit")
-            try:
-                cleanup_video_attempt_staging_directory(self.workspace, attempt_commit["attempt_id"], store)
-            except Exception:
-                logging.getLogger(__name__).warning(
-                    "Could not clean committed video Attempt staging %s",
-                    attempt_commit["attempt_id"], exc_info=True,
-                )
-        trigger_publish_bundle_after_video(self.workspace, initiative_id=attempt_commit["initiative_id"],
-                                           package_sha256=attempt_commit["package_sha256"],
-                                           initiative_db=self.database)
-        return {"status": "succeeded", "attempt_id": completed["attempt_id"],
-                "product_id": completed["product_id"], "version_id": completed["version_id"]}
+        return finalize_approved_ticket_impl(
+            self,
+            execution_task_id=execution_task_id,
+            worker_id=worker_id,
+            attempt_commit=attempt_commit,
+            completion_evidence=completion_evidence,
+            completion=completion,
+            cleanup_staging_fn=cleanup_video_attempt_staging_directory,
+            trigger_publish_bundle_fn=trigger_publish_bundle_after_video,
+        )
 
     def abort_approved_ticket(
         self, *, attempt_commit: dict[str, Any], worker_id: str, reason: str = "runtime_validation_failed",

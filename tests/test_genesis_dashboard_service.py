@@ -220,6 +220,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         autonomous_research_report_writer,
         autonomous_runtime,
         autonomous_runtime_value_radar,
+        commercial_autonomy,
+        commercial_autonomy_live_feedback,
         commercial_workflows,
         commercial_workflows_cli,
         commercial_workflows_delivery,
@@ -248,6 +250,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         task_queue_signed_review,
         unified_runtime,
         unified_runtime_video_validation,
+        video_product_audio_mux,
         video_product_builder,
         video_product_media_probe,
         video_product_package_verify,
@@ -338,9 +341,14 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(commercial_workflows_export, "export_commercial_run")
     assert hasattr(commercial_workflows_export, "read_commercial_workflows_summary")
     assert hasattr(video_product_package_verify, "verify_video_product_package")
+    assert hasattr(commercial_autonomy_live_feedback, "fetch_live_market_candidates")
+    assert hasattr(commercial_autonomy_live_feedback, "record_commercial_feedback")
+    assert hasattr(video_product_audio_mux, "prepare_and_mux_narration_audio")
+    assert hasattr(video_task_worker_admission, "finalize_approved_ticket_impl")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     ar_rt_lines = len(Path(autonomous_runtime.__file__).read_text(encoding="utf-8").splitlines())
+    ca_lines = len(Path(commercial_autonomy.__file__).read_text(encoding="utf-8").splitlines())
     ur_lines = len(Path(unified_runtime.__file__).read_text(encoding="utf-8").splitlines())
     vpt_lines = len(Path(video_production_templates.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
@@ -355,7 +363,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert ar_lines < 1500, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert ar_rt_lines < 1400, f"autonomous_runtime.py unexpectedly large: {ar_rt_lines}"
     assert sa_lines < 1400, f"status_api.py unexpectedly large: {sa_lines}"
-    assert vpb_lines < 1500, f"video_product_builder.py unexpectedly large: {vpb_lines}"
+    assert ca_lines < 1400, f"commercial_autonomy.py unexpectedly large: {ca_lines}"
+    assert vpb_lines < 1400, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert me_lines < 1450, f"money_engine.py unexpectedly large: {me_lines}"
     assert ocv_lines < 1450, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1450, f"research_knowledge.py unexpectedly large: {rk_lines}"
@@ -364,7 +373,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert ur_lines < 1400, f"unified_runtime.py unexpectedly large: {ur_lines}"
     assert vpt_lines < 1400, f"video_production_templates.py unexpectedly large: {vpt_lines}"
     assert ie_lines < 1450, f"initiative_engine.py unexpectedly large: {ie_lines}"
-    assert vtw_lines < 1500, f"video_task_worker.py unexpectedly large: {vtw_lines}"
+    assert vtw_lines < 1400, f"video_task_worker.py unexpectedly large: {vtw_lines}"
     pkg_dir = Path(research_knowledge.__file__).parent
     oversized = [
         (p.name, len(p.read_text(encoding="utf-8").splitlines()))
