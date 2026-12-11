@@ -173,6 +173,8 @@ async function loadRuns() {
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/bumper', '${item.rel_dir}')">片头片尾封装</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/bgm-mix', '${item.rel_dir}')">智能闪避配乐</button>` : ''}
         ${item.has_video ? `<button onclick="callOp('/api/produce', '${item.rel_dir}')">按频道一键精制</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/matrix', '${item.rel_dir}')">多频道矩阵派生</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/review-pack', '${item.rel_dir}')">离线审片批注包</button>` : ''}
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>

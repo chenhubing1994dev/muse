@@ -339,4 +339,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "telemetry":
         from muse.creative_studio_telemetry import main as fn
         return fn(rest)
+    if cmd == "matrix":
+        from muse.creative_channel_matrix import main as fn
+        return fn(rest)
+    if cmd == "review":
+        from muse.creative_review_pack import main as fn
+        return fn(rest)
     return None

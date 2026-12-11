@@ -893,6 +893,73 @@ def create_workbench_server(
                         res["archive_url"] = _files_url(prod_rel, str(res["archive_bundle"]))
                 self._send_json(res)
                 return
+            if path == "/api/matrix":
+                try:
+                    rel_dir = str(body.get("rel_dir") or "")
+                    target = _resolve_jailed_path(artifacts_root, rel_dir)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_channel_matrix import run_channel_matrix_production
+                raw_pids = body.get("profiles")
+                pids = [str(x).strip() for x in raw_pids if str(x).strip()] if isinstance(raw_pids, list) else None
+                res = run_channel_matrix_production(
+                    target,
+                    profile_ids=pids,
+                    profiles_registry_path=artifacts_root / "studio_memory" / "channel_profiles.json",
+                    glossary_path=artifacts_root / "studio_memory" / "brand_glossary.json",
+                    bgm_library_dir=artifacts_root / "bgm_library",
+                    telemetry_ledger_path=artifacts_root / "studio_memory" / "telemetry_ledger.json",
+                    with_archive=bool(body.get("with_archive", False)),
+                    resume=not bool(body.get("force", False)),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+                if not res.get("dry_run"):
+                    mat_rel = f"{rel_dir.strip('/')}/channel_matrix".lstrip("/")
+                    res["matrix_url"] = _files_url(mat_rel, "CHANNEL_MATRIX_HUB.html")
+                self._send_json(res)
+                return
+            if path == "/api/review-pack":
+                try:
+                    rel_dir = str(body.get("rel_dir") or "")
+                    target = _resolve_jailed_path(artifacts_root, rel_dir)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_review_pack import build_review_pack
+                res = build_review_pack(target, reviewer=str(body.get("reviewer") or "Client Reviewer"))
+                rev_rel = f"{rel_dir.strip('/')}/review_pack".lstrip("/")
+                res["review_url"] = _files_url(rev_rel, "REVIEW_PLAYER.html")
+                self._send_json(res)
+                return
+            if path == "/api/review-import":
+                try:
+                    rel_dir = str(body.get("rel_dir") or "")
+                    target = _resolve_jailed_path(artifacts_root, rel_dir)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_review_pack import import_review_notes
+                notes_payload = {
+                    "title": str(body.get("title") or target.name),
+                    "fps": float(body.get("fps") or 24.0),
+                    "comments": body.get("comments") if isinstance(body.get("comments"), list) else [],
+                }
+                res = import_review_notes(notes_payload, output_dir=target / "review_pack")
+                rev_rel = f"{rel_dir.strip('/')}/review_pack".lstrip("/")
+                res["edl_url"] = _files_url(rev_rel, "review_markers.edl")
+                res["action_list_url"] = _files_url(rev_rel, "REVIEW_ACTION_LIST.md")
+                self._send_json(res)
+                return
 
             if path == "/api/render-campaign":
                 try:
