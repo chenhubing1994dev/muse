@@ -148,4 +148,15 @@ backups/
 # Local Genesis X tools and fast-anything recordings/ports (never commit binaries or .jsonl recordings)
 .tools/
 .fast/
+
+# Historical generated outputs (keep only minimal static test fixtures)
+/out/
+/outputs/*
+!/outputs/campaign_videos_20261124_v2/
+/outputs/campaign_videos_20261124_v2/*
+!/outputs/campaign_videos_20261124_v2/campaign-landing-preview.html
+!/outputs/digital_products/
+/outputs/digital_products/*
+!/outputs/digital_products/ai-fact-check-starter-kit-v1/
+!/outputs/site_launch_preview_20261125_v2/
 **/.fast/
