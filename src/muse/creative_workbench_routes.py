@@ -82,6 +82,14 @@ def handle_extended_get(
         from muse.creative_studio_watch import load_latest_studio_watch
         send_json(load_latest_studio_watch(artifacts_root), HTTPStatus.OK)
         return True
+    if path == "/api/client-crm":
+        from muse.creative_client_crm import build_client_crm
+        send_json(build_client_crm(artifacts_root), HTTPStatus.OK)
+        return True
+    if path == "/api/retention":
+        from muse.creative_retention_policy import run_retention_policy
+        send_json(run_retention_policy(artifacts_root, apply=False), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -695,6 +703,29 @@ def handle_extended_post(
         )
         dd_rel = f"{rev_rel.strip('/')}/delivery_diff".lstrip("/")
         res["diff_url"] = files_url(dd_rel, "REVISION_DIFF.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/client-crm":
+        from muse.creative_client_crm import build_client_crm
+        res = build_client_crm(
+            artifacts_root,
+            client_filter=body.get("client_filter"),
+            output_dir=artifacts_root / "studio_crm",
+        )
+        res["crm_url"] = files_url("studio_crm", "CLIENT_CRM_HUB.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/retention":
+        from muse.creative_retention_policy import run_retention_policy
+        res = run_retention_policy(
+            artifacts_root,
+            apply=bool(body.get("apply", False)),
+            keep_backups=int(body.get("keep_backups") or 5),
+            output_dir=artifacts_root / "studio_retention",
+        )
+        res["retention_url"] = files_url("studio_retention", "RETENTION_AUDIT.html")
         send_json(res, HTTPStatus.OK)
         return True
 

@@ -393,4 +393,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "studio-watch":
         from muse.creative_studio_watch import main as fn
         return fn(rest)
+    if cmd == "client-crm":
+        from muse.creative_client_crm import main as fn
+        return fn(rest)
+    if cmd == "retention":
+        from muse.creative_retention_policy import main as fn
+        return fn(rest)
     return None

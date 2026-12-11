@@ -26,7 +26,7 @@ from typing import Any, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
 
-_EXCLUDED_DIRS = {"delivery_certificate", "publish_receipts", "sponsor_settlement", "rights_clearance", "client_portal", "closeout_report", "delivery_diff", "studio_watch", "__pycache__"}
+_EXCLUDED_DIRS = {"delivery_certificate", "publish_receipts", "sponsor_settlement", "rights_clearance", "client_portal", "closeout_report", "delivery_diff", "studio_watch", "studio_crm", "studio_retention", "__pycache__"}
 
 
 def _canonical_root_fingerprint(entries: list[dict[str, Any]]) -> str:

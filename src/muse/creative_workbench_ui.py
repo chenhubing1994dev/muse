@@ -61,6 +61,8 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="openRevenue()">营收与回款台账</button>
     <button class="sec" onclick="runStudioBackup()">工作室记忆冷备</button>
     <button class="sec" onclick="runStudioWatch()">巡检告警快照</button>
+    <button class="sec" onclick="openClientCrm()">客户 CRM 档案</button>
+    <button class="sec" onclick="runRetentionAudit()">归档瘦身演练</button>
     <button onclick="openCockpit()">工作室总控驾驶舱</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
@@ -458,6 +460,18 @@ async function runStudioWatch() {
   const r = await fetch('/api/studio-watch', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.watch_url ? `<p><a href="${data.watch_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开巡检告警快照 STUDIO_WATCH_REPORT.html (${esc(data.watch_status)})</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openClientCrm() {
+  const r = await fetch('/api/client-crm', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.crm_url ? `<p><a href="${data.crm_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开客户与赞助商 CRM 档案库 CLIENT_CRM_HUB.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function runRetentionAudit() {
+  const r = await fetch('/api/retention', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ apply: false }) });
+  const data = await r.json();
+  const link = data.retention_url ? `<p><a href="${data.retention_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开分层归档与瘦身审计 RETENTION_AUDIT.html (Dry-Run)</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function diffDelivery(revisedRelDir) {

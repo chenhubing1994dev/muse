@@ -37,6 +37,8 @@ _DASHBOARD_LABELS = {
     "STUDIO_RELEASE_CALENDAR.html": "多平台发布排期日历",
     "STUDIO_WATCH_REPORT.html": "巡检与异常告警快照",
     "REVISION_DIFF.html": "改稿验收对比单",
+    "CLIENT_CRM_HUB.html": "客户与赞助商 CRM 档案库",
+    "RETENTION_AUDIT.html": "分层归档与瘦身审计",
     "CLIENT_HANDOVER_PORTAL.html": "客户交付门户",
 }
 
