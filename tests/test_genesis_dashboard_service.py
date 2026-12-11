@@ -291,6 +291,9 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         one_click_video_compose,
         status_readonly_routes,
         commercial_workflows_video,
+        autonomous_research_cycle,
+        video_isolated_process_tree,
+        commander_api_video_state,
     )
 
     assert hasattr(autonomous_research_report_writer, "persist_autonomous_research_report")
@@ -434,6 +437,12 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(one_click_video_compose, "run_compose_video_stage")
     assert hasattr(status_readonly_routes, "dispatch_readonly_get")
     assert hasattr(commercial_workflows_video, "run_cantonese_video_workflow_impl")
+    assert hasattr(autonomous_research_cycle, "run_once_with_cycle_impl")
+    assert hasattr(video_isolated_process_tree, "_terminate_process_tree")
+    assert hasattr(video_isolated_process_tree, "_windows_process_tree")
+    assert hasattr(commander_api_video_state, "iter_video_produce_sse_frames")
+    assert hasattr(commander_api_video_state, "complete_video_produce_task")
+    assert hasattr(commander_api_video_state, "register_video_produce_task")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     wp_lines = len(Path(web_portal.__file__).read_text(encoding="utf-8").splitlines())
@@ -453,28 +462,28 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     me_lines = len(Path(money_engine.__file__).read_text(encoding="utf-8").splitlines())
     cl_lines = len(Path(consciousness_loop.__file__).read_text(encoding="utf-8").splitlines())
     cc_lines = len(Path(cyber_cosmos.__file__).read_text(encoding="utf-8").splitlines())
-    assert ar_lines < 1300, f"autonomous_research.py unexpectedly large: {ar_lines}"
-    assert sc_lines < 1300, f"software_crafting.py unexpectedly large: {sc_lines}"
+    assert ar_lines < 1200, f"autonomous_research.py unexpectedly large: {ar_lines}"
+    assert sc_lines < 1200, f"software_crafting.py unexpectedly large: {sc_lines}"
     assert ar_rt_lines < 1200, f"autonomous_runtime.py unexpectedly large: {ar_rt_lines}"
     assert sa_lines < 1200, f"status_api.py unexpectedly large: {sa_lines}"
-    assert ca_lines < 1300, f"commercial_autonomy.py unexpectedly large: {ca_lines}"
+    assert ca_lines < 1200, f"commercial_autonomy.py unexpectedly large: {ca_lines}"
     assert vpb_lines < 1200, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert cl_lines < 1200, f"consciousness_loop.py unexpectedly large: {cl_lines}"
     assert cc_lines < 1200, f"cyber_cosmos.py unexpectedly large: {cc_lines}"
-    assert me_lines < 1300, f"money_engine.py unexpectedly large: {me_lines}"
+    assert me_lines < 1200, f"money_engine.py unexpectedly large: {me_lines}"
     assert ocv_lines < 1200, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1200, f"research_knowledge.py unexpectedly large: {rk_lines}"
     assert wp_lines < 1200, f"web_portal.py unexpectedly large: {wp_lines}"
     assert tq_lines < 1200, f"task_queue.py unexpectedly large: {tq_lines}"
     assert cw_lines < 1200, f"commercial_workflows.py unexpectedly large: {cw_lines}"
     assert ur_lines < 1200, f"unified_runtime.py unexpectedly large: {ur_lines}"
-    assert vpt_lines < 1300, f"video_production_templates.py unexpectedly large: {vpt_lines}"
+    assert vpt_lines < 1200, f"video_production_templates.py unexpectedly large: {vpt_lines}"
     assert ie_lines < 1200, f"initiative_engine.py unexpectedly large: {ie_lines}"
-    assert vtw_lines < 1300, f"video_task_worker.py unexpectedly large: {vtw_lines}"
+    assert vtw_lines < 1200, f"video_task_worker.py unexpectedly large: {vtw_lines}"
     pkg_dir = Path(research_knowledge.__file__).parent
     oversized = [
         (p.name, len(p.read_text(encoding="utf-8").splitlines()))
         for p in pkg_dir.rglob("*.py")
-        if len(p.read_text(encoding="utf-8").splitlines()) >= 1300
+        if len(p.read_text(encoding="utf-8").splitlines()) >= 1200
     ]
-    assert not oversized, f"src/muse contains >=1300-line modules: {oversized}"
+    assert not oversized, f"src/muse contains >=1200-line modules: {oversized}"
