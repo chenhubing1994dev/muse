@@ -120,6 +120,7 @@ def evaluate_release_gate(
     max_lufs_drift: float = 2.0,
     strict: bool = False,
     output_dir: str | Path | None = None,
+    write_files: bool = True,
 ) -> dict[str, Any]:
     """Run unified 6-point pre-release quality & sign-off gate on a delivery directory."""
     root = Path(delivery_dir).resolve()
@@ -401,6 +402,9 @@ def evaluate_release_gate(
         "strict_mode": bool(strict),
         "checks": checks,
     }
+
+    if not write_files:
+        return report
 
     out_root = Path(output_dir).resolve() if output_dir is not None else (root / "release_gate")
     out_root.mkdir(parents=True, exist_ok=True)

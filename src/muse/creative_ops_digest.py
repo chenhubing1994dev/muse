@@ -189,6 +189,8 @@ def build_studio_ops_digest(
     review_packs = len(list(root.rglob("review_pack_manifest.json")))
     podcast_feeds = len(list(root.rglob("podcast_rss_manifest.json")))
     release_gates = len(list(root.rglob("release_gate.json")))
+    readiness_audits = len(list(root.rglob("studio_readiness_matrix.json")))
+    signed_certificates = len(list(root.rglob("delivery_certificate.json")))
 
     from muse.creative_studio_telemetry import DEFAULT_TELEMETRY_PATH, summarize_studio_telemetry
 
@@ -241,6 +243,8 @@ def build_studio_ops_digest(
         "review_packs": review_packs,
         "podcast_feeds": podcast_feeds,
         "release_gates": release_gates,
+        "readiness_audits": readiness_audits,
+        "signed_certificates": signed_certificates,
         "telemetry_runs": tel_summary.get("total_runs", 0),
         "hw_accel_ratio_pct": tel_summary.get("hw_accel_ratio_pct", 100.0),
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,

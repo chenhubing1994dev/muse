@@ -46,6 +46,14 @@ def handle_extended_get(
         res = build_podcast_rss_feed(artifacts_root, output_dir=artifacts_root / "podcast_rss")
         send_json(res, HTTPStatus.OK)
         return True
+    if path == "/api/audit-all":
+        from muse.creative_studio_audit_all import audit_all_deliveries
+        res = audit_all_deliveries(
+            artifacts_root,
+            glossary_path=artifacts_root / "studio_memory" / "brand_glossary.json",
+        )
+        send_json(res, HTTPStatus.OK)
+        return True
     return False
 
 
@@ -373,6 +381,50 @@ def handle_extended_post(
         )
         gate_rel = f"{rel_dir.strip('/')}/release_gate".lstrip("/")
         res["gate_url"] = files_url(gate_rel, "RELEASE_GATE_REPORT.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/audit-all":
+        from muse.creative_studio_audit_all import audit_all_deliveries
+        res = audit_all_deliveries(
+            artifacts_root,
+            glossary_path=artifacts_root / "studio_memory" / "brand_glossary.json",
+            strict=bool(body.get("strict", False)),
+            output_dir=artifacts_root / "studio_audit_all",
+        )
+        res["matrix_url"] = files_url("studio_audit_all", "STUDIO_READINESS_MATRIX.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path in {"/api/sign-issue", "/api/sign-verify"}:
+        try:
+            rel_dir = str(body.get("rel_dir") or "")
+            target = resolve_jailed(artifacts_root, rel_dir)
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+            return True
+        if not target.is_dir():
+            send_json({"error": "directory_not_found"}, HTTPStatus.NOT_FOUND)
+            return True
+        if path == "/api/sign-issue":
+            from muse.creative_delivery_signer import issue_delivery_certificate
+            res = issue_delivery_certificate(
+                target,
+                issuer=str(body.get("issuer") or "Muse Creator Studio"),
+                client=str(body.get("client") or "Client Partner"),
+                project_code=body.get("project_code"),
+                secret_key=body.get("secret_key"),
+            )
+            cert_rel = f"{rel_dir.strip('/')}/delivery_certificate".lstrip("/")
+            res["certificate_url"] = files_url(cert_rel, "DELIVERY_CERTIFICATE.html")
+            send_json(res, HTTPStatus.OK)
+            return True
+        from muse.creative_delivery_signer import verify_delivery_certificate
+        try:
+            res = verify_delivery_certificate(target, secret_key=body.get("secret_key"))
+        except FileNotFoundError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+            return True
         send_json(res, HTTPStatus.OK)
         return True
 

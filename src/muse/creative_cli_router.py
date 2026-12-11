@@ -351,4 +351,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "gate":
         from muse.creative_release_gate import main as fn
         return fn(rest)
+    if cmd == "audit-all":
+        from muse.creative_studio_audit_all import main as fn
+        return fn(rest)
+    if cmd == "sign":
+        from muse.creative_delivery_signer import main as fn
+        return fn(rest)
     return None
