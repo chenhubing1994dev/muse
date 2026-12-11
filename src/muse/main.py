@@ -391,6 +391,76 @@ def _run_video_studio(argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_bench(argv: Sequence[str]) -> int:
+    from muse.creative_llm_bench import run_creative_benchmark
+
+    parser = argparse.ArgumentParser(
+        prog="muse bench",
+        description="Benchmark Qwen4 (:8080) / local LLM vs offline creative engine on Cantonese & Mandarin topics.",
+    )
+    parser.add_argument("--topic", action="append", default=[], help="Custom benchmark topic (repeatable; default uses 3 built-in topics)")
+    parser.add_argument("--language", choices=("zh-HK", "zh-CN"), default="zh-HK", help="Language for custom --topic")
+    parser.add_argument("--persona", default=None, help="Optional persona preset name or JSON file")
+    parser.add_argument("--llm-endpoint", default="auto", help="Loopback endpoint or 'auto' (Qwen4 :8080 first)")
+    parser.add_argument("--thinking-modes", default="off", help="Comma-separated thinking modes to compare (e.g. off,on)")
+    parser.add_argument("--output-dir", default=None, help="Optional directory to write BENCHMARK_REPORT.md & JSON")
+    args = parser.parse_args(list(argv))
+
+    persona = None
+    if args.persona:
+        from muse.creative_cover_studio import resolve_persona_profile
+
+        persona = resolve_persona_profile(args.persona)
+    custom_topics = [{"topic": t, "language": args.language} for t in args.topic] if args.topic else None
+    modes = [m.strip() for m in str(args.thinking_modes).split(",") if m.strip()] or ["off"]
+    res = run_creative_benchmark(
+        custom_topics,
+        llm_endpoint=args.llm_endpoint,
+        thinking_modes=modes,
+        persona=persona,
+        output_dir=args.output_dir,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_verify(argv: Sequence[str]) -> int:
+    from muse.creative_llm_bench import verify_delivery_directory
+
+    parser = argparse.ArgumentParser(
+        prog="muse verify",
+        description="Verify SHA-256 integrity, handoff assets, and 4-platform title/risk compliance of a delivery folder.",
+    )
+    parser.add_argument("target_dir", help="Single delivery or batch output directory to verify")
+    args = parser.parse_args(list(argv))
+    res = verify_delivery_directory(args.target_dir)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res["passed"] else 1
+
+
+def _run_studio(argv: Sequence[str]) -> int:
+    from muse.creative_studio_workbench import create_workbench_server
+
+    parser = argparse.ArgumentParser(
+        prog="muse studio",
+        description="Start the loopback-only (127.0.0.1) interactive Muse Local Studio Workbench in your browser.",
+    )
+    parser.add_argument("--host", default="127.0.0.1", help="Loopback bind host (127.0.0.1 or localhost)")
+    parser.add_argument("--port", type=int, default=8765, help="Port to listen on (default: 8765)")
+    parser.add_argument("--workspace-root", default=".", help="Workspace root containing artifacts/")
+    args = parser.parse_args(list(argv))
+    server = create_workbench_server(host=args.host, port=args.port, workspace_root=args.workspace_root)
+    bound_host, bound_port = server.server_address[:2]
+    print(f"Muse Local Studio Workbench listening at http://{bound_host}:{bound_port}/ (Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv:
@@ -416,10 +486,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_shots(rest)
         if cmd == "wan-queue":
             return _run_wan_queue(rest)
+        if cmd == "bench":
+            return _run_bench(rest)
+        if cmd == "verify":
+            return _run_verify(rest)
+        if cmd == "studio":
+            return _run_studio(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: doctor, llm-status, persona, shots, copy, batch, wan-queue, video, publish)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, wan-queue, video, publish, verify, bench)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -428,6 +504,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.check:
         parser.print_help()
         print("\nCreative & Video Subcommands:")
+        print("  python -m muse.main studio       Start loopback-only (127.0.0.1:8765) interactive Web Studio Workbench")
         print("  python -m muse.main doctor       Read-only full-stack readiness diagnostic (FFmpeg, voice models, LLM, ComfyUI)")
         print("  python -m muse.main llm-status   Check Qwen4 ROCm (:8080), LM Studio (:1234), Ollama & ComfyUI")
         print("  python -m muse.main persona      List or scaffold built-in creator persona presets (--list / --init)")
@@ -437,6 +514,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main wan-queue    12GB-VRAM Wan 2.1 ComfyUI workflow planner & live queue runner")
         print("  python -m muse.main video ...    End-to-end Cantonese dual-aspect HD video (+ --persona / --auto-shots-dir)")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
+        print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
+        print("  python -m muse.main bench ...    Benchmark Qwen4 (:8080) vs offline creative quality & latency")
         return 0
 
     config_path = Path(args.config)

@@ -1,0 +1,473 @@
+"""Loopback-only local Muse Web Studio Workbench (stdlib ThreadingHTTPServer, zero external CDN/deps).
+
+NEVER auto-started. Launch explicitly via `python -m muse.main studio` (strictly binds to 127.0.0.1/localhost).
+All file reads and generation outputs are strictly jailed inside `<workspace_root>/artifacts`.
+"""
+from __future__ import annotations
+
+import json
+import mimetypes
+import re
+import urllib.parse
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+_MAX_BODY_BYTES = 256 * 1024
+_SLUG_CLEAN_RE = re.compile(r"[^0-9A-Za-z\u4e00-\u9fff_-]+")
+
+
+def _safe_slug(text: str) -> str:
+    cleaned = _SLUG_CLEAN_RE.sub("_", str(text or "run").strip()).strip("_")
+    return (cleaned[:24] or "run").lower()
+
+
+def _files_url(rel_dir: str, filename: str) -> str:
+    encoded = urllib.parse.quote(f"{rel_dir}/{filename}", safe="/")
+    return f"/files/{encoded}"
+
+
+def _resolve_jailed_path(artifacts_root: Path, rel_path: str) -> Path:
+    """Resolve a relative path strictly inside artifacts_root; raises ValueError on any traversal."""
+    raw = urllib.parse.unquote(str(rel_path or "")).lstrip("/\\")
+    if not raw or ".." in Path(raw).parts:
+        raise ValueError("Invalid relative path")
+    root_resolved = artifacts_root.resolve()
+    candidate = (root_resolved / raw).resolve()
+    if not candidate.is_relative_to(root_resolved):
+        raise ValueError("Path escapes artifacts root")
+    return candidate
+
+
+def list_studio_runs(artifacts_root: Path, *, limit: int = 30) -> list[dict[str, Any]]:
+    """Discover existing single deliveries and batch runs inside artifacts_root, newest first."""
+    root = artifacts_root.resolve()
+    if not root.is_dir():
+        return []
+    seen_dirs: set[Path] = set()
+    runs: list[dict[str, Any]] = []
+
+    # 1. Batch directories first
+    for bm in root.rglob("batch_manifest.json"):
+        d = bm.parent.resolve()
+        if d in seen_dirs:
+            continue
+        seen_dirs.add(d)
+        try:
+            data = json.loads(bm.read_text(encoding="utf-8-sig"))
+        except Exception:
+            continue
+        rel_dir = d.relative_to(root).as_posix()
+        runs.append({
+            "kind": "batch",
+            "rel_dir": rel_dir,
+            "name": d.name,
+            "title": f"批量任务 ({data.get('total_items', 0)} 条)",
+            "updated_ts": bm.stat().st_mtime,
+            "quality_passed": data.get("all_quality_passed"),
+            "has_preview": (d / "studio_preview.html").is_file(),
+            "preview_url": _files_url(rel_dir, "studio_preview.html") if (d / "studio_preview.html").is_file() else None,
+            "cover_url": None,
+        })
+
+    # 2. Single deliveries (skip direct children of already-listed batch directories)
+    for cp in root.rglob("creative_pack.json"):
+        d = cp.parent.resolve()
+        if d in seen_dirs or d.parent in seen_dirs:
+            continue
+        seen_dirs.add(d)
+        try:
+            pack = json.loads(cp.read_text(encoding="utf-8-sig"))
+        except Exception:
+            continue
+        rel_dir = d.relative_to(root).as_posix()
+        audit = pack.get("quality_audit") or {}
+        c16 = d / "cover_16x9.jpg"
+        runs.append({
+            "kind": "single",
+            "rel_dir": rel_dir,
+            "name": d.name,
+            "title": str(pack.get("topic") or d.name),
+            "brand_tag": pack.get("brand_tag"),
+            "updated_ts": cp.stat().st_mtime,
+            "quality_score": audit.get("score"),
+            "quality_passed": audit.get("passed"),
+            "has_preview": (d / "studio_preview.html").is_file(),
+            "preview_url": _files_url(rel_dir, "studio_preview.html") if (d / "studio_preview.html").is_file() else None,
+            "cover_url": _files_url(rel_dir, "cover_16x9.jpg") if c16.is_file() else None,
+            "has_video": (d / "delivery_manifest.json").is_file(),
+        })
+
+    runs.sort(key=lambda r: float(r.get("updated_ts") or 0.0), reverse=True)
+    return runs[: max(1, int(limit))]
+
+
+_WORKBENCH_HTML = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muse Local Studio Workbench</title>
+<style>
+:root { --bg:#0c0f15; --card:#141924; --line:#252d3f; --text:#f3efe6; --muted:#97a3b7; --gold:#d4a359; --ok:#34d399; --warn:#f59e0b; }
+* { box-sizing:border-box; }
+body { margin:0; padding:24px; background:var(--bg); color:var(--text); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }
+.wrap { max-width:1280px; margin:0 auto; }
+header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--line); padding-bottom:14px; margin-bottom:20px; }
+header h1 { margin:0; font-size:22px; color:var(--gold); }
+.pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; margin-right:6px; border:1px solid var(--line); background:#10141e; }
+.pill.ok { color:var(--ok); border-color:rgba(52,211,153,.4); }
+.pill.off { color:var(--warn); border-color:rgba(245,158,11,.4); }
+.grid { display:grid; grid-template-columns:1.05fr 1fr; gap:20px; }
+@media (max-width:960px) { .grid { grid-template-columns:1fr; } }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+.card h2 { margin:0 0 14px; font-size:16px; color:var(--gold); }
+label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+input, select, textarea { width:100%; background:#0d111a; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:13px; }
+.row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.checks { display:flex; gap:16px; flex-wrap:wrap; margin:12px 0; font-size:13px; }
+.checks label { display:flex; align-items:center; gap:6px; margin:0; color:var(--text); cursor:pointer; }
+.checks input { width:auto; }
+button { background:var(--gold); color:#11141c; border:0; border-radius:8px; padding:9px 14px; font-weight:700; cursor:pointer; font-size:13px; }
+button.sec { background:#1d2434; color:var(--text); border:1px solid var(--line); }
+button:disabled { opacity:.55; cursor:wait; }
+.run-item { background:#0f131c; border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
+.run-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.run-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.run-actions a, .run-actions button { font-size:12px; padding:5px 10px; text-decoration:none; border-radius:6px; }
+.run-actions a { background:var(--gold); color:#11141c; font-weight:700; }
+.thumb { width:100%; max-height:140px; object-fit:cover; border-radius:8px; margin-top:8px; border:1px solid var(--line); }
+pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:12px; overflow:auto; max-height:240px; color:#cbd5e1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Muse Local Studio Workbench</h1>
+    <div id="statusBar" style="margin-top:6px;">加载本机环境状态中...</div>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <button class="sec" onclick="loadDoctor()">刷新体检</button>
+    <button class="sec" onclick="loadRuns()">刷新任务列表</button>
+  </div>
+</header>
+<div class="grid">
+  <section class="card">
+    <h2>一键自主创作与交付生成</h2>
+    <label>核心主题（粤语 / 普通话均可）</label>
+    <input id="topic" placeholder="例如：本地工作流點樣幫創作者雙倍提速" value="本地工作流點樣幫創作者雙倍提速">
+    <label>核心要点（每行一条，可选）</label>
+    <textarea id="points" rows="3" placeholder="Qwen4 自動寫稿&#10;橫豎雙畫幅成片&#10;離線響度同字幕覆核"></textarea>
+    <div class="row2">
+      <div><label>模式</label><select id="mode"><option value="single">单条精创（脚本+4平台+封面+看板）</option><option value="batch">多切角批量工厂（1-4视角）</option></select></div>
+      <div><label>创作者人设预设</label><select id="persona"><option value="">默认 Muse Studio</option></select></div>
+    </div>
+    <div class="row2">
+      <div><label>语言</label><select id="lang"><option value="zh-HK">粤语 (zh-HK)</option><option value="zh-CN">普通话 (zh-CN)</option></select></div>
+      <div><label>风格 / 视角数</label><select id="style"><option value="editorial">editorial（杂志拆解）</option><option value="contrarian">contrarian（反常识避坑）</option><option value="tutorial">tutorial（步骤实操）</option><option value="story">story（城市叙事）</option></select></div>
+    </div>
+    <div class="row2">
+      <div><label>封面视觉主题</label><select id="theme"><option value="obsidian_gold">暗金杂志 Obsidian Gold</option><option value="cinema_crimson">港风影院 Cinema Crimson</option><option value="emerald_tech">极客翡翠 Emerald Tech</option><option value="ivory_minimal">冷白专栏 Ivory Minimal</option></select></div>
+      <div><label>批量切角数（仅批量模式）</label><input id="angles" type="number" min="1" max="4" value="3"></div>
+    </div>
+    <div class="checks">
+      <label><input id="covers" type="checkbox" checked> 生成双画幅封面</label>
+      <label><input id="coverAb" type="checkbox" checked> 生成 A/B 对比卡</label>
+    </div>
+    <button id="genBtn" onclick="runGenerate()">立即生成交付包</button>
+    <div id="genResult" style="margin-top:12px;"></div>
+  </section>
+  <section class="card">
+    <h2>历史交付包与一键操作（artifacts/）</h2>
+    <div id="runsList">加载中...</div>
+  </section>
+</div>
+</div>
+<script>
+async function loadDoctor() {
+  const r = await fetch('/api/doctor');
+  const d = await r.json();
+  const c = d.checks || {};
+  const llm = d.active_llm ? (d.active_llm.service + ': ' + d.active_llm.model_id) : 'LLM离线(离线引擎就绪)';
+  document.getElementById('statusBar').innerHTML =
+    `<span class="pill ${c.ffmpeg_ready?'ok':'off'}">FFmpeg: ${c.ffmpeg_ready?'READY':'MISSING'}</span>` +
+    `<span class="pill ${c.cantonese_tts_ready?'ok':'off'}">粤语TTS/ASR: ${c.cantonese_tts_ready&&c.cantonese_asr_ready?'READY':'CHECK'}</span>` +
+    `<span class="pill ${c.live_llm_online?'ok':'off'}">${llm}</span>` +
+    `<span class="pill ${c.comfyui_online?'ok':'off'}">ComfyUI: ${c.comfyui_online?'ONLINE':'OFFLINE'}</span>` +
+    `<span class="pill ok">剩余磁盘 ${d.workspace.free_gb} GB</span>`;
+}
+async function loadPersonas() {
+  const r = await fetch('/api/personas');
+  const list = await r.json();
+  const sel = document.getElementById('persona');
+  list.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.preset_id;
+    opt.textContent = p.display_name + ' (' + p.language + ')';
+    sel.appendChild(opt);
+  });
+}
+async function loadRuns() {
+  const r = await fetch('/api/runs');
+  const list = await r.json();
+  const el = document.getElementById('runsList');
+  if (!list.length) { el.innerHTML = '<div style="color:#97a3b7;">暂无交付目录，点击左侧立即生成第一条。</div>'; return; }
+  el.innerHTML = list.map(item => `
+    <div class="run-item">
+      <div class="run-head">
+        <strong>${item.title}</strong>
+        <span class="pill ${item.quality_passed===false?'off':'ok'}">${item.kind}${item.quality_score!=null?' · '+item.quality_score+'/100':''}</span>
+      </div>
+      <div style="font-size:12px;color:#97a3b7;margin-top:3px;">${item.rel_dir}</div>
+      ${item.cover_url ? `<img class="thumb" src="${item.cover_url}" alt="cover">` : ''}
+      <div class="run-actions">
+        ${item.preview_url ? `<a href="${item.preview_url}" target="_blank">打开离线看板</a>` : ''}
+        <button class="sec" onclick="callOp('/api/publish', '${item.rel_dir}')">刷新看板/FCPXML</button>
+        <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
+        <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
+        <button class="sec" onclick="callOp('/api/zip', '${item.rel_dir}')">打包ZIP</button>
+      </div>
+    </div>
+  `).join('');
+}
+async function runGenerate() {
+  const btn = document.getElementById('genBtn');
+  btn.disabled = true; btn.textContent = '生成中...';
+  try {
+    const payload = {
+      topic: document.getElementById('topic').value.trim(),
+      key_points: document.getElementById('points').value.split(/\\r?\\n/).map(s=>s.trim()).filter(Boolean),
+      mode: document.getElementById('mode').value,
+      persona: document.getElementById('persona').value || null,
+      language: document.getElementById('lang').value,
+      style: document.getElementById('style').value,
+      cover_theme: document.getElementById('theme').value,
+      angles: parseInt(document.getElementById('angles').value || '3', 10),
+      generate_covers: document.getElementById('covers').checked,
+      cover_ab: document.getElementById('coverAb').checked,
+    };
+    const r = await fetch('/api/generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    const data = await r.json();
+    const link = data.preview_url ? `<p><a href="${data.preview_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开生成的 studio_preview.html</a></p>` : '';
+    document.getElementById('genResult').innerHTML = link + '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+    await loadRuns();
+  } finally {
+    btn.disabled = false; btn.textContent = '立即生成交付包';
+  }
+}
+async function callOp(endpoint, relDir) {
+  const r = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({rel_dir: relDir}) });
+  const data = await r.json();
+  document.getElementById('genResult').innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+  await loadRuns();
+}
+loadDoctor(); loadPersonas(); loadRuns();
+</script>
+</body>
+</html>
+"""
+
+
+def create_workbench_server(
+    *,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    workspace_root: str | Path = ".",
+) -> ThreadingHTTPServer:
+    """Create (without blocking) a loopback-only Muse Studio Workbench HTTP server."""
+    clean_host = str(host or "127.0.0.1").strip().lower()
+    if clean_host not in {"127.0.0.1", "localhost"}:
+        raise ValueError("Muse Studio Workbench must bind strictly to loopback 127.0.0.1 or localhost")
+
+    ws_root = Path(workspace_root).resolve()
+    artifacts_root = ws_root / "artifacts"
+    artifacts_root.mkdir(parents=True, exist_ok=True)
+
+    class _StudioHandler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+        def _send_json(self, payload: Any, status: int = HTTPStatus.OK) -> None:
+            raw = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _read_json_body(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length") or "0")
+            if length < 0 or length > _MAX_BODY_BYTES:
+                raise ValueError("Request body exceeds 256 KiB safety cap")
+            raw = self.rfile.read(length) if length else b"{}"
+            data = json.loads(raw.decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("JSON body must be an object")
+            return data
+
+        def do_GET(self) -> None:  # noqa: N802
+            parsed = urllib.parse.urlparse(self.path)
+            path = parsed.path
+            if path in {"/", "/index.html"}:
+                body = _WORKBENCH_HTML.encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if path == "/api/doctor":
+                from muse.creative_publish_studio import run_studio_doctor
+
+                self._send_json(run_studio_doctor(workspace_root=ws_root))
+                return
+            if path == "/api/personas":
+                from muse.creative_cover_studio import list_persona_presets
+
+                self._send_json(list_persona_presets())
+                return
+            if path == "/api/runs":
+                self._send_json(list_studio_runs(artifacts_root))
+                return
+            if path.startswith("/files/"):
+                rel = path[len("/files/") :]
+                try:
+                    target = _resolve_jailed_path(artifacts_root, rel)
+                except ValueError:
+                    self._send_json({"error": "forbidden_path"}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_file():
+                    self._send_json({"error": "not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                ctype, _ = mimetypes.guess_type(str(target))
+                data = target.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", ctype or "application/octet-stream")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            self._send_json({"error": "not_found"}, status=HTTPStatus.NOT_FOUND)
+
+        def do_POST(self) -> None:  # noqa: N802
+            parsed = urllib.parse.urlparse(self.path)
+            path = parsed.path
+            try:
+                body = self._read_json_body()
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/generate":
+                topic = str(body.get("topic") or "").strip()
+                if not topic:
+                    self._send_json({"error": "topic is required"}, status=HTTPStatus.BAD_REQUEST)
+                    return
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+                run_dir = artifacts_root / "studio_runs" / f"{stamp}_{_safe_slug(topic)}"
+                persona = None
+                if body.get("persona"):
+                    from muse.creative_cover_studio import resolve_persona_profile
+
+                    persona = resolve_persona_profile(str(body["persona"]))
+                mode = str(body.get("mode") or "single").strip().lower()
+                llm_ep = str(body.get("llm_endpoint") or "auto").strip()
+                kps = [str(x).strip() for x in (body.get("key_points") or []) if str(x).strip()]
+                lang = str(body.get("language") or (persona or {}).get("language") or "zh-HK")
+                theme = str(body.get("cover_theme") or (persona or {}).get("theme") or "obsidian_gold")
+
+                if mode == "batch":
+                    from muse.creative_batch_factory import expand_topic_angles, run_batch_creative_factory
+
+                    items = expand_topic_angles(topic, count=int(body.get("angles") or 3), language=lang, key_points=kps)
+                    res = run_batch_creative_factory(
+                        items,
+                        run_dir,
+                        llm_endpoint=llm_ep,
+                        generate_covers=bool(body.get("generate_covers", True)),
+                        cover_theme=theme,
+                        generate_cover_ab=bool(body.get("cover_ab", False)),
+                        persona=persona,
+                    )
+                else:
+                    from muse.cantonese_copy_director import compose_autonomous_creative_pack, write_creative_pack_artifacts
+                    from muse.creative_cover_studio import (
+                        apply_persona_post_audit,
+                        generate_dual_aspect_covers,
+                        write_delivery_handoff_readme,
+                    )
+                    from muse.creative_publish_studio import build_publish_kit
+
+                    pack = compose_autonomous_creative_pack(
+                        topic,
+                        audience=str((persona or {}).get("audience") or "創作者同埋自媒體人"),
+                        style=str(body.get("style") or "editorial"),
+                        language=lang,
+                        key_points=kps,
+                        brand_tag=str((persona or {}).get("brand_tag") or "MUSE STUDIO"),
+                        llm_endpoint=llm_ep,
+                    )
+                    pack = apply_persona_post_audit(pack, persona)
+                    arts = write_creative_pack_artifacts(pack, run_dir)
+                    covers = None
+                    if body.get("generate_covers", True) or body.get("cover_ab", False):
+                        covers = generate_dual_aspect_covers(
+                            title=str(pack.get("title_card") or topic),
+                            output_dir=run_dir,
+                            brand_tag=str(pack.get("brand_tag") or "MUSE STUDIO"),
+                            subtitle=str(pack.get("outro_card") or ""),
+                            badge=(persona or {}).get("badge") or "實戰拆解",
+                            accent_hex=(persona or {}).get("accent_hex"),
+                            theme=theme,
+                            generate_ab_sheet=bool(body.get("cover_ab", False)),
+                        )
+                        write_delivery_handoff_readme(output_dir=run_dir, creative_pack=pack, covers=covers)
+                    pub = build_publish_kit(run_dir)
+                    res = {"creative_pack": pack, "artifacts": arts, "covers": covers, "publish_kit": pub}
+
+                rel_dir = run_dir.relative_to(artifacts_root).as_posix()
+                self._send_json({
+                    "status": "ok",
+                    "rel_dir": rel_dir,
+                    "preview_url": _files_url(rel_dir, "studio_preview.html"),
+                    "result": res,
+                })
+                return
+
+            if path in {"/api/publish", "/api/zip", "/api/wan-queue", "/api/verify"}:
+                try:
+                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                if path == "/api/publish":
+                    from muse.creative_publish_studio import build_publish_kit
+
+                    self._send_json(build_publish_kit(target))
+                    return
+                if path == "/api/zip":
+                    from muse.creative_studio_ops import package_delivery_zip
+
+                    self._send_json(package_delivery_zip(target))
+                    return
+                if path == "/api/wan-queue":
+                    from muse.creative_studio_ops import execute_wan21_queue
+
+                    self._send_json(execute_wan21_queue(target, execute=False))
+                    return
+                if path == "/api/verify":
+                    from muse.creative_llm_bench import verify_delivery_directory
+
+                    self._send_json(verify_delivery_directory(target))
+                    return
+
+            self._send_json({"error": "not_found"}, status=HTTPStatus.NOT_FOUND)
+
+    return ThreadingHTTPServer((clean_host, int(port)), _StudioHandler)
