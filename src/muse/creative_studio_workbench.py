@@ -289,7 +289,9 @@ async function loadRuns() {
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/render-video', '${item.rel_dir}')">动效直出双画幅视频</button>` : ''}
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/backfill', '${item.rel_dir}')">检测实景镜头回填</button>` : ''}
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/localize', '${item.rel_dir}')">多语言衍生(普/英)</button>` : ''}
+        ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/carousel', '${item.rel_dir}')">小红书图文滑卡</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/slice', '${item.rel_dir}')">高光切竖屏切片</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/audio-master', '${item.rel_dir}')">音频母带+播客</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
         <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
@@ -974,6 +976,48 @@ def create_workbench_server(
                     aspect=str(body.get("aspect") or "9:16"),
                     generate_covers=bool(body.get("generate_covers", True)),
                     cover_theme=str(body.get("cover_theme") or "obsidian_gold"),
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/carousel":
+                try:
+                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.exists():
+                    self._send_json({"error": "target_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_carousel_studio import generate_social_carousel
+
+                res = generate_social_carousel(
+                    target,
+                    aspect=str(body.get("aspect") or "3:4"),
+                    theme=str(body.get("theme") or "obsidian_gold"),
+                    max_slides=int(body.get("max_slides") or 7),
+                    include_video_frames=bool(body.get("include_video_frames", True)),
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/audio-master":
+                try:
+                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.exists():
+                    self._send_json({"error": "target_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_audio_master import master_delivery_audio
+
+                res = master_delivery_audio(
+                    target,
+                    preset=str(body.get("preset") or "video_social"),
+                    ambient_bed=body.get("ambient_bed"),
+                    voice_clarity=bool(body.get("voice_clarity", True)),
+                    export_podcast_mp3=bool(body.get("export_podcast_mp3", True)),
                 )
                 self._send_json(res)
                 return

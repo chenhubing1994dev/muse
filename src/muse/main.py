@@ -867,6 +867,62 @@ def _run_digest(argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_carousel(argv: Sequence[str]) -> int:
+    from muse.creative_carousel_studio import generate_social_carousel
+
+    parser = argparse.ArgumentParser(
+        prog="muse carousel",
+        description="Generate multi-slide 3:4 / 1:1 Xiaohongshu / WeChat / Bilibili editorial graphic carousel + contact sheet.",
+    )
+    parser.add_argument("source_path", help="Delivery directory containing creative_pack.json, or direct path to creative_pack.json")
+    parser.add_argument("--output-dir", default=None, help="Output directory (default: <source_dir>/carousel_kit)")
+    parser.add_argument("--aspect", choices=("3:4", "1:1"), default="3:4", help="Carousel card aspect ratio (default: 3:4 1080x1440)")
+    parser.add_argument("--theme", choices=("obsidian_gold", "cinema_crimson", "emerald_tech", "ivory_minimal"), default="obsidian_gold", help="Visual theme")
+    parser.add_argument("--max-slides", type=int, default=7, help="Maximum slides in deck (3..10, default: 7)")
+    parser.add_argument("--no-video-frames", action="store_true", help="Render pure editorial typography cards without video frame insets")
+    args = parser.parse_args(list(argv))
+
+    res = generate_social_carousel(
+        args.source_path,
+        output_dir=args.output_dir,
+        aspect=args.aspect,
+        theme=args.theme,
+        max_slides=args.max_slides,
+        include_video_frames=not bool(args.no_video_frames),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_audio_master(argv: Sequence[str]) -> int:
+    from muse.creative_audio_master import master_delivery_audio
+
+    parser = argparse.ArgumentParser(
+        prog="muse audio-master",
+        description="Two-pass EBU R128 loudness mastering, voice clarity, optional auto-ducked ambient bed, lossless video remux & podcast MP3 export.",
+    )
+    parser.add_argument("target_path", help="Source MP4/WAV file or delivery directory")
+    parser.add_argument("--output-dir", default=None, help="Output directory (default: <target_dir>/audio_master)")
+    parser.add_argument("--preset", choices=("video_social", "podcast", "broadcast_cn"), default="video_social", help="Target LUFS preset (default: video_social -14 LUFS)")
+    parser.add_argument("--ambient-bed", choices=("none", "warm_studio", "lo_fi_pulse", "minimal_tech"), default="none", help="Optional copyright-free procedural ambient pad with speech auto-ducking")
+    parser.add_argument("--bed-volume-db", type=float, default=-22.0, help="Ambient bed level in dB before ducking (default: -22.0)")
+    parser.add_argument("--no-voice-clarity", action="store_true", help="Bypass vocal highpass/presence EQ/compression chain")
+    parser.add_argument("--no-podcast-mp3", action="store_true", help="Skip standalone 192kbps podcast_master.mp3 export")
+    args = parser.parse_args(list(argv))
+
+    res = master_delivery_audio(
+        args.target_path,
+        output_dir=args.output_dir,
+        preset=args.preset,
+        ambient_bed=None if args.ambient_bed == "none" else args.ambient_bed,
+        bed_volume_db=args.bed_volume_db,
+        voice_clarity=not bool(args.no_voice_clarity),
+        export_podcast_mp3=not bool(args.no_podcast_mp3),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _run_backfill(argv: Sequence[str]) -> int:
     from muse.creative_shot_backfill import execute_shot_backfill
 
@@ -939,12 +995,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_radar(rest)
         if cmd == "slice":
             return _run_slice(rest)
+        if cmd == "carousel":
+            return _run_carousel(rest)
+        if cmd == "audio-master":
+            return _run_audio_master(rest)
         if cmd == "digest":
             return _run_digest(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, publish, verify, digest, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, audio-master, publish, verify, digest, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -967,6 +1027,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main backfill ... Replace kinetic placeholders with real Wan 2.1 / local shots & fast WAV-reused recompose")
         print("  python -m muse.main localize ... Derive zh-CN Mandarin & en-US overseas copy packs, bilingual SRTs & covers")
         print("  python -m muse.main slice ...    Auto-slice long-form video or compilation into 9:16 highlight Shorts + covers")
+        print("  python -m muse.main carousel ... Generate multi-slide 3:4 / 1:1 Xiaohongshu / WeChat graphic carousel + contact sheet")
+        print("  python -m muse.main audio-master Broadcast EBU R128 loudness mastering, auto-ducked ambient bed & podcast MP3 export")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
         print("  python -m muse.main digest ...   Offline Creator Studio Weekly KPI Dashboard (HTML, Markdown & JSON)")
