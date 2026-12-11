@@ -288,6 +288,9 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         web_portal_sessions,
         task_queue_lease_ops,
         initiative_video_leases,
+        one_click_video_compose,
+        status_readonly_routes,
+        commercial_workflows_video,
     )
 
     assert hasattr(autonomous_research_report_writer, "persist_autonomous_research_report")
@@ -428,6 +431,9 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(initiative_video_leases, "release_video_attempt_impl")
     assert hasattr(initiative_video_leases, "cancel_video_attempt_impl")
     assert hasattr(initiative_video_leases, "retry_failed_video_attempt_impl")
+    assert hasattr(one_click_video_compose, "run_compose_video_stage")
+    assert hasattr(status_readonly_routes, "dispatch_readonly_get")
+    assert hasattr(commercial_workflows_video, "run_cantonese_video_workflow_impl")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     wp_lines = len(Path(web_portal.__file__).read_text(encoding="utf-8").splitlines())
@@ -450,17 +456,17 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert ar_lines < 1300, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sc_lines < 1300, f"software_crafting.py unexpectedly large: {sc_lines}"
     assert ar_rt_lines < 1200, f"autonomous_runtime.py unexpectedly large: {ar_rt_lines}"
-    assert sa_lines < 1300, f"status_api.py unexpectedly large: {sa_lines}"
+    assert sa_lines < 1200, f"status_api.py unexpectedly large: {sa_lines}"
     assert ca_lines < 1300, f"commercial_autonomy.py unexpectedly large: {ca_lines}"
     assert vpb_lines < 1200, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert cl_lines < 1200, f"consciousness_loop.py unexpectedly large: {cl_lines}"
     assert cc_lines < 1200, f"cyber_cosmos.py unexpectedly large: {cc_lines}"
     assert me_lines < 1300, f"money_engine.py unexpectedly large: {me_lines}"
-    assert ocv_lines < 1300, f"one_click_video.py unexpectedly large: {ocv_lines}"
+    assert ocv_lines < 1200, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1200, f"research_knowledge.py unexpectedly large: {rk_lines}"
     assert wp_lines < 1200, f"web_portal.py unexpectedly large: {wp_lines}"
     assert tq_lines < 1200, f"task_queue.py unexpectedly large: {tq_lines}"
-    assert cw_lines < 1300, f"commercial_workflows.py unexpectedly large: {cw_lines}"
+    assert cw_lines < 1200, f"commercial_workflows.py unexpectedly large: {cw_lines}"
     assert ur_lines < 1200, f"unified_runtime.py unexpectedly large: {ur_lines}"
     assert vpt_lines < 1300, f"video_production_templates.py unexpectedly large: {vpt_lines}"
     assert ie_lines < 1200, f"initiative_engine.py unexpectedly large: {ie_lines}"
