@@ -229,6 +229,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         commercial_workflows_export,
         initiative_engine,
         initiative_performance,
+        initiative_video_attempts,
         initiative_video_checkpoints,
         initiative_video_grants,
         money_engine,
@@ -238,6 +239,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         one_click_video_packaging,
         one_click_video_planning,
         research_knowledge,
+        research_knowledge_failure_ops,
         research_knowledge_identity,
         research_knowledge_queries,
         software_crafting,
@@ -263,6 +265,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         video_production_templates,
         video_task_worker,
         video_task_worker_admission,
+        web_portal,
+        web_portal_cli,
     )
 
     assert hasattr(autonomous_research_report_writer, "persist_autonomous_research_report")
@@ -353,8 +357,15 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(software_crafting_rebuild, "validate_static_artifacts_impl")
     assert hasattr(software_crafting_rebuild, "execute_rebuild_impl")
     assert hasattr(money_engine_reporting, "run_autopilot_cycle_impl")
+    assert hasattr(research_knowledge_failure_ops, "record_classified_failure_research_impl")
+    assert hasattr(research_knowledge_failure_ops, "record_classified_failure_experiment_impl")
+    assert hasattr(initiative_video_attempts, "complete_video_attempt_impl")
+    assert hasattr(initiative_video_attempts, "fail_video_attempt_impl")
+    assert hasattr(web_portal_cli, "resolve_portal_data_paths")
+    assert hasattr(web_portal_cli, "run_web_portal_cli")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
+    wp_lines = len(Path(web_portal.__file__).read_text(encoding="utf-8").splitlines())
     sc_lines = len(Path(software_crafting.__file__).read_text(encoding="utf-8").splitlines())
     ar_rt_lines = len(Path(autonomous_runtime.__file__).read_text(encoding="utf-8").splitlines())
     ca_lines = len(Path(commercial_autonomy.__file__).read_text(encoding="utf-8").splitlines())
@@ -377,12 +388,13 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert vpb_lines < 1400, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert me_lines < 1400, f"money_engine.py unexpectedly large: {me_lines}"
     assert ocv_lines < 1400, f"one_click_video.py unexpectedly large: {ocv_lines}"
-    assert rk_lines < 1400, f"research_knowledge.py unexpectedly large: {rk_lines}"
+    assert rk_lines < 1300, f"research_knowledge.py unexpectedly large: {rk_lines}"
+    assert wp_lines < 1300, f"web_portal.py unexpectedly large: {wp_lines}"
     assert tq_lines < 1400, f"task_queue.py unexpectedly large: {tq_lines}"
     assert cw_lines < 1400, f"commercial_workflows.py unexpectedly large: {cw_lines}"
     assert ur_lines < 1400, f"unified_runtime.py unexpectedly large: {ur_lines}"
     assert vpt_lines < 1400, f"video_production_templates.py unexpectedly large: {vpt_lines}"
-    assert ie_lines < 1400, f"initiative_engine.py unexpectedly large: {ie_lines}"
+    assert ie_lines < 1300, f"initiative_engine.py unexpectedly large: {ie_lines}"
     assert vtw_lines < 1400, f"video_task_worker.py unexpectedly large: {vtw_lines}"
     pkg_dir = Path(research_knowledge.__file__).parent
     oversized = [

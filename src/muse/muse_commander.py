@@ -763,27 +763,33 @@ def unified_queue_snapshot(
     if not unified_store:
         candidates.append(("runtime", rt_path))
 
+    def _read_store_counts(db_path: Path) -> tuple[bool, dict[str, int]]:
+        counts: dict[str, int] = {}
+        present = db_path.is_file()
+        if not present:
+            return present, counts
+        try:
+            con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=5)
+            try:
+                con.execute("PRAGMA query_only=ON")
+                has_tasks = con.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'"
+                ).fetchone()
+                if has_tasks:
+                    for status, cnt in con.execute("SELECT status, COUNT(*) FROM tasks GROUP BY status").fetchall():
+                        counts[str(status)] = int(cnt)
+            finally:
+                con.close()
+        except sqlite3.Error as exc:
+            record_suppressed_error("muse_commander.unified_queue_snapshot", exc)
+        return present, counts
+
     totals: dict[str, int] = {}
     stores: list[dict[str, Any]] = []
     for name, db_path in candidates:
-        counts: dict[str, int] = {}
-        present = db_path.is_file()
-        if present:
-            try:
-                con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=5)
-                try:
-                    con.execute("PRAGMA query_only=ON")
-                    has_tasks = con.execute(
-                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'"
-                    ).fetchone()
-                    if has_tasks:
-                        for status, cnt in con.execute("SELECT status, COUNT(*) FROM tasks GROUP BY status").fetchall():
-                            counts[str(status)] = int(cnt)
-                            totals[str(status)] = totals.get(str(status), 0) + int(cnt)
-                finally:
-                    con.close()
-            except sqlite3.Error as exc:
-                record_suppressed_error("muse_commander.unified_queue_snapshot", exc)
+        present, counts = _read_store_counts(db_path)
+        for status, cnt in counts.items():
+            totals[status] = totals.get(status, 0) + cnt
         stores.append({"name": name, "present": present, "counts": counts})
     return {
         "unified_store": unified_store,

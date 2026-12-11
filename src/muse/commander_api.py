@@ -462,9 +462,11 @@ def _pending_signed_reviews_summary(workspace_root: str | Path, *, commander_db:
 
     seen: set[str] = set()
     items: list[dict[str, Any]] = []
-    for store_name, db_path in dbs:
+    bounded_limit = max(1, min(200, int(limit)))
+
+    def _read_store_rows(db_path: Path) -> list[tuple[Any, ...]]:
         if not db_path.is_file():
-            continue
+            return []
         try:
             con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=5)
             try:
@@ -473,18 +475,21 @@ def _pending_signed_reviews_summary(workspace_root: str | Path, *, commander_db:
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks'"
                 ).fetchone()
                 if not has_tasks:
-                    continue
-                rows = con.execute(
+                    return []
+                return con.execute(
                     "SELECT id, title, payload_json, updated_at FROM tasks "
                     "WHERE status='waiting_approval' AND instr(payload_json, '\"_signed_review\"') > 0 "
                     "ORDER BY updated_at, id LIMIT ?",
-                    (max(1, min(200, int(limit))),),
+                    (bounded_limit,),
                 ).fetchall()
             finally:
                 con.close()
         except sqlite3.Error as exc:
             record_suppressed_error("commander_api.pending_signed_reviews", exc)
-            continue
+            return []
+
+    for store_name, db_path in dbs:
+        rows = _read_store_rows(db_path)
         for tid, title, payload_json, updated_at in rows:
             task_id = str(tid)
             if task_id in seen:
