@@ -715,6 +715,35 @@ def _run_campaign(argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_backfill(argv: Sequence[str]) -> int:
+    from muse.creative_shot_backfill import execute_shot_backfill
+
+    parser = argparse.ArgumentParser(
+        prog="muse backfill",
+        description="Inspect or progressively upgrade zero-footage kinetic placeholders with real Wan 2.1 or local MP4 shots.",
+    )
+    parser.add_argument("delivery_dir", help="Target delivery folder containing creative_pack.json")
+    parser.add_argument("--real-shots-dir", default=None, help="Optional extra folder of real B-roll MP4 clips")
+    parser.add_argument("--shot-pool", default=None, help="Optional local shot-pool directory for automatic topic matching")
+    parser.add_argument("--recompose", action="store_true", help="Re-render dual-aspect MP4s, covers, FCPXML & SHA256SUMS using upgraded shots")
+    parser.add_argument("--no-reuse-wav", action="store_true", help="Force fresh Cantonese TTS synthesis instead of reusing existing 48k WAV")
+    parser.add_argument("--cover-theme", default=None, help="Optional cover visual theme on recomposition")
+    parser.add_argument("--cover-ab", action="store_true", help="Generate A/B comparison covers on recomposition")
+    args = parser.parse_args(list(argv))
+
+    res = execute_shot_backfill(
+        args.delivery_dir,
+        real_shots_dir=args.real_shots_dir,
+        shot_pool_dir=args.shot_pool,
+        recompose=bool(args.recompose),
+        reuse_existing_wav=not bool(args.no_reuse_wav),
+        cover_theme=args.cover_theme,
+        cover_ab=bool(args.cover_ab),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv:
@@ -750,10 +779,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_feedback(rest)
         if cmd == "campaign":
             return _run_campaign(rest)
+        if cmd == "backfill":
+            return _run_backfill(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, campaign, wan-queue, video, publish, verify, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, campaign, wan-queue, video, backfill, publish, verify, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -772,6 +803,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main campaign ... Multi-episode series calendar, continuity CSV & optional full batch execution")
         print("  python -m muse.main wan-queue    12GB-VRAM Wan 2.1 ComfyUI workflow planner & live queue runner")
         print("  python -m muse.main video ...    End-to-end Cantonese dual-aspect HD video (+ --auto-shots-dir / --auto-kinetic-shots)")
+        print("  python -m muse.main backfill ... Replace kinetic placeholders with real Wan 2.1 / local shots & fast WAV-reused recompose")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
         print("  python -m muse.main bench ...    Benchmark Qwen4 (:8080) vs offline creative quality & latency")

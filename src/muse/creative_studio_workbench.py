@@ -51,7 +51,32 @@ def list_studio_runs(artifacts_root: Path, *, limit: int = 30) -> list[dict[str,
     seen_dirs: set[Path] = set()
     runs: list[dict[str, Any]] = []
 
-    # 1. Batch directories first
+    # 0. Multi-episode campaign directories first
+    for cm in root.rglob("campaign_plan.json"):
+        d = cm.parent.resolve()
+        if d in seen_dirs:
+            continue
+        seen_dirs.add(d)
+        try:
+            data = json.loads(cm.read_text(encoding="utf-8-sig"))
+        except Exception:
+            continue
+        rel_dir = d.relative_to(root).as_posix()
+        ep_count = int(data.get("episodes_count") or len(data.get("episodes") or []))
+        runs.append({
+            "kind": "campaign",
+            "rel_dir": rel_dir,
+            "name": d.name,
+            "title": f"系列企划：{data.get('series_theme') or d.name} ({ep_count} 集 · 每{data.get('cadence_days', 2)}天)",
+            "updated_ts": cm.stat().st_mtime,
+            "quality_passed": True,
+            "has_preview": (d / "studio_preview.html").is_file(),
+            "preview_url": _files_url(rel_dir, "studio_preview.html") if (d / "studio_preview.html").is_file() else None,
+            "calendar_url": _files_url(rel_dir, "CAMPAIGN_CALENDAR.md") if (d / "CAMPAIGN_CALENDAR.md").is_file() else None,
+            "cover_url": None,
+        })
+
+    # 1. Batch directories next
     for bm in root.rglob("batch_manifest.json"):
         d = bm.parent.resolve()
         if d in seen_dirs:
@@ -187,8 +212,27 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
   <section class="card">
     <h2>历史交付包与一键操作（artifacts/）</h2>
     <div id="runsList">加载中...</div>
+    <h2 style="margin-top:18px;">分镜与口播直编器（点击任务“编辑分镜/文案”载入）</h2>
+    <div id="editorBox" style="font-size:12px;color:#97a3b7;">未载入交付包。可从上方任务列表点击“编辑分镜/文案”直接修改口播稿、分镜提示词并查看实景镜头替换进度。</div>
+    <h2 style="margin-top:18px;">后台视频渲染任务队列</h2>
+    <div id="jobsBox" style="font-size:12px;color:#97a3b7;">暂无后台渲染任务。</div>
     <h2 style="margin-top:18px;">发布复盘与 A/B 学习洞察</h2>
     <div id="feedbackBox" style="font-size:12px;color:#cbd5e1;">加载复盘数据中...</div>
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);">
+      <div class="row2">
+        <input id="fbTopic" placeholder="复盘主题（必填）">
+        <select id="fbPlat"><option value="douyin">抖音</option><option value="xiaohongshu">小红书</option><option value="bilibili">B站</option><option value="youtube_shorts">YouTube Shorts</option></select>
+      </div>
+      <div class="row2" style="margin-top:6px;">
+        <input id="fbViews" type="number" min="0" value="5000" placeholder="播放量">
+        <input id="fbLikes" type="number" min="0" value="320" placeholder="点赞数">
+      </div>
+      <div class="row2" style="margin-top:6px;">
+        <select id="fbStyle"><option value="editorial">editorial</option><option value="contrarian">contrarian</option><option value="tutorial">tutorial</option><option value="story">story</option></select>
+        <select id="fbCover"><option value="A">封面 A 版</option><option value="B">封面 B 版</option></select>
+      </div>
+      <button class="sec" style="margin-top:8px;" onclick="submitFeedback()">录入发布数据并刷新洞察</button>
+    </div>
   </section>
 </div>
 </div>
@@ -231,8 +275,11 @@ async function loadRuns() {
       ${item.cover_url ? `<img class="thumb" src="${item.cover_url}" alt="cover">` : ''}
       <div class="run-actions">
         ${item.preview_url ? `<a href="${item.preview_url}" target="_blank">打开离线看板</a>` : ''}
+        ${item.calendar_url ? `<a href="${item.calendar_url}" target="_blank">查看系列排期</a>` : ''}
+        ${item.kind==='single' ? `<button class="sec" onclick="openEditor('${item.rel_dir}')">编辑分镜/文案</button>` : ''}
         <button class="sec" onclick="callOp('/api/publish', '${item.rel_dir}')">刷新看板/FCPXML</button>
-        <button class="sec" onclick="callOp('/api/render-video', '${item.rel_dir}')">动效直出双画幅视频</button>
+        ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/render-video', '${item.rel_dir}')">动效直出双画幅视频</button>` : ''}
+        ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/backfill', '${item.rel_dir}')">检测实景镜头回填</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
         <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
         <button class="sec" onclick="callOp('/api/zip', '${item.rel_dir}')">打包ZIP</button>
@@ -266,20 +313,117 @@ async function runGenerate() {
     btn.disabled = false; btn.textContent = '立即生成交付包';
   }
 }
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+let activeEditRelDir = null;
+async function openEditor(relDir) {
+  activeEditRelDir = relDir;
+  const r = await fetch('/api/inspect?rel_dir=' + encodeURIComponent(relDir));
+  const data = await r.json();
+  if (!data.creative_pack) {
+    document.getElementById('editorBox').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+    return;
+  }
+  const p = data.creative_pack;
+  const bf = data.shot_backfill || {};
+  const sb = p.visual_storyboard || [];
+  const rows = sb.map((s, i) => `
+    <div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px;background:#0d111a;">
+      <div class="row2">
+        <input class="sb-beat" data-idx="${i}" value="${esc(s.beat || '')}" placeholder="镜头节拍">
+        <input class="sb-dur" data-idx="${i}" type="number" step="0.5" min="2" max="30" value="${esc(s.duration_sec || 6)}" placeholder="时长(秒)">
+      </div>
+      <input class="sb-text" data-idx="${i}" style="margin-top:6px;" value="${esc(s.on_screen_text || s.visual_cue || '')}" placeholder="屏幕金句/字幕">
+      <textarea class="sb-prompt" data-idx="${i}" rows="2" style="margin-top:6px;" placeholder="Wan 2.1 画面描述">${esc(s.wan21_prompt || s.visual_prompt || s.visual_cue || '')}</textarea>
+    </div>
+  `).join('');
+  document.getElementById('editorBox').innerHTML = `
+    <div style="margin-bottom:8px;">
+      <span class="pill ok">目录：${esc(relDir)}</span>
+      <span class="pill ${bf.real_slots>0?'ok':'off'}">实景镜头：${bf.real_slots||0}/${bf.total_slots||0} (${bf.real_coverage_pct||0}%)</span>
+    </div>
+    <label>标题卡</label><input id="edTitle" value="${esc(p.title_card || '')}">
+    <label>尾屏收束</label><input id="edOutro" value="${esc(p.outro_card || '')}">
+    <label>口播脚本</label><textarea id="edScript" rows="4">${esc(p.narration_script || '')}</textarea>
+    <label>逐镜分镜（${sb.length} 镜）</label>${rows}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+      <button onclick="savePackEdits(false)">保存并同步队列/看板</button>
+      <button class="sec" onclick="savePackEdits(true)">保存并重绘双画幅封面</button>
+      <button class="sec" onclick="runBackfillRecompose()">用实景镜头重绘成片</button>
+    </div>
+  `;
+}
+async function savePackEdits(refreshCovers) {
+  if (!activeEditRelDir) return;
+  const beats = Array.from(document.querySelectorAll('.sb-beat'));
+  const storyboard = beats.map((el, i) => ({
+    beat: el.value.trim(),
+    duration_sec: parseFloat(document.querySelectorAll('.sb-dur')[i]?.value || '6'),
+    on_screen_text: (document.querySelectorAll('.sb-text')[i]?.value || '').trim(),
+    wan21_prompt: (document.querySelectorAll('.sb-prompt')[i]?.value || '').trim(),
+    visual_prompt: (document.querySelectorAll('.sb-prompt')[i]?.value || '').trim(),
+  }));
+  const payload = {
+    rel_dir: activeEditRelDir,
+    refresh_covers: !!refreshCovers,
+    patch: {
+      title_card: document.getElementById('edTitle').value.trim(),
+      outro_card: document.getElementById('edOutro').value.trim(),
+      narration_script: document.getElementById('edScript').value.trim(),
+      visual_storyboard: storyboard,
+    },
+  };
+  const r = await fetch('/api/save-pack', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+  const data = await r.json();
+  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  await loadRuns();
+}
+async function runBackfillRecompose() {
+  if (!activeEditRelDir) return;
+  const r = await fetch('/api/backfill', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({rel_dir: activeEditRelDir, recompose: true}) });
+  const data = await r.json();
+  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  await loadJobs();
+}
+async function loadJobs() {
+  const r = await fetch('/api/jobs');
+  const jobs = await r.json();
+  const box = document.getElementById('jobsBox');
+  if (!jobs.length) { box.innerHTML = '暂无后台渲染任务。'; return; }
+  box.innerHTML = jobs.slice(-6).reverse().map(j =>
+    `<div style="margin-bottom:4px;"><span class="pill ${j.status==='completed'?'ok':'off'}">${esc(j.status)}</span> <code>${esc(j.job_id)}</code> · ${esc(j.kind||'render')} · ${esc(j.rel_dir)} ${j.error?'('+esc(j.error)+')':''}</div>`
+  ).join('');
+}
+async function submitFeedback() {
+  const payload = {
+    topic: document.getElementById('fbTopic').value.trim(),
+    platform: document.getElementById('fbPlat').value,
+    views: parseInt(document.getElementById('fbViews').value || '0', 10),
+    likes: parseInt(document.getElementById('fbLikes').value || '0', 10),
+    style: document.getElementById('fbStyle').value,
+    cover_variant: document.getElementById('fbCover').value,
+  };
+  const r = await fetch('/api/feedback', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+  const data = await r.json();
+  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  await loadFeedback();
+}
 async function callOp(endpoint, relDir) {
   const r = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({rel_dir: relDir}) });
   const data = await r.json();
-  document.getElementById('genResult').innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
   await loadRuns();
+  await loadJobs();
 }
 async function loadFeedback() {
   const r = await fetch('/api/feedback');
   const data = await r.json();
-  const hints = (data.playbook_hints || []).map(h => '<li>' + h + '</li>').join('');
+  const hints = (data.playbook_hints || []).map(h => '<li>' + esc(h) + '</li>').join('');
   document.getElementById('feedbackBox').innerHTML =
-    `<div>已记录发布复盘：<b>${data.total_records || 0}</b> 条 · 推荐风格：<code>${data.recommended_style}</code> · 推荐封面：<code>${data.recommended_cover_variant}</code></div><ul style="margin:6px 0 0;padding-left:18px;">${hints}</ul>`;
+    `<div>已记录发布复盘：<b>${data.total_records || 0}</b> 条 · 推荐风格：<code>${esc(data.recommended_style)}</code> · 推荐封面：<code>${esc(data.recommended_cover_variant)}</code></div><ul style="margin:6px 0 0;padding-left:18px;">${hints}</ul>`;
 }
-loadDoctor(); loadPersonas(); loadRuns(); loadFeedback();
+loadDoctor(); loadPersonas(); loadRuns(); loadFeedback(); loadJobs();
 </script>
 </body>
 </html>
@@ -359,6 +503,21 @@ def create_workbench_server(
             if path == "/api/jobs":
                 with jobs_lock:
                     self._send_json(list(render_jobs.values()))
+                return
+            if path == "/api/inspect":
+                qs = urllib.parse.parse_qs(parsed.query)
+                rel = (qs.get("rel_dir") or [""])[0]
+                try:
+                    target = _resolve_jailed_path(artifacts_root, rel)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_studio_editor import inspect_delivery_pack
+
+                self._send_json(inspect_delivery_pack(target))
                 return
             if path.startswith("/files/"):
                 rel = path[len("/files/") :]
@@ -571,6 +730,87 @@ def create_workbench_server(
                             render_jobs[job_id]["error"] = str(exc)
 
                 threading.Thread(target=_worker, daemon=True).start()
+                self._send_json({"status": "accepted", "job_id": job_id, "poll_url": "/api/jobs"}, status=HTTPStatus.ACCEPTED)
+                return
+
+            if path == "/api/save-pack":
+                try:
+                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not (target / "creative_pack.json").is_file():
+                    self._send_json({"error": "creative_pack.json not found in rel_dir"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                patch = body.get("patch")
+                if not isinstance(patch, dict):
+                    self._send_json({"error": "patch must be a JSON object"}, status=HTTPStatus.BAD_REQUEST)
+                    return
+                from muse.creative_studio_editor import update_delivery_pack
+
+                res = update_delivery_pack(
+                    target,
+                    patch,
+                    refresh_covers=bool(body.get("refresh_covers", False)),
+                    cover_theme=body.get("cover_theme"),
+                    cover_ab=bool(body.get("cover_ab", False)),
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/backfill":
+                try:
+                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
+                    real_dir = (
+                        _resolve_jailed_path(artifacts_root, str(body["real_shots_dir"]))
+                        if body.get("real_shots_dir")
+                        else None
+                    )
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                if not body.get("recompose"):
+                    from muse.creative_shot_backfill import execute_shot_backfill
+
+                    self._send_json(execute_shot_backfill(target, real_shots_dir=real_dir, recompose=False))
+                    return
+                job_id = uuid.uuid4().hex[:10]
+                with jobs_lock:
+                    render_jobs[job_id] = {
+                        "job_id": job_id,
+                        "kind": "backfill_recompose",
+                        "rel_dir": str(body.get("rel_dir")),
+                        "status": "queued",
+                        "started_at": datetime.now(timezone.utc).isoformat(),
+                    }
+
+                def _backfill_worker() -> None:
+                    with jobs_lock:
+                        render_jobs[job_id]["status"] = "running"
+                    try:
+                        from muse.creative_shot_backfill import execute_shot_backfill
+
+                        res = execute_shot_backfill(
+                            target,
+                            real_shots_dir=real_dir,
+                            recompose=True,
+                            reuse_existing_wav=bool(body.get("reuse_existing_wav", True)),
+                            cover_theme=body.get("cover_theme"),
+                            cover_ab=bool(body.get("cover_ab", False)),
+                        )
+                        with jobs_lock:
+                            render_jobs[job_id]["status"] = "completed"
+                            render_jobs[job_id]["real_coverage_pct"] = res["plan"]["real_coverage_pct"]
+                            render_jobs[job_id]["wav_reused"] = res["wav_reused"]
+                    except Exception as exc:
+                        with jobs_lock:
+                            render_jobs[job_id]["status"] = "failed"
+                            render_jobs[job_id]["error"] = str(exc)
+
+                threading.Thread(target=_backfill_worker, daemon=True).start()
                 self._send_json({"status": "accepted", "job_id": job_id, "poll_url": "/api/jobs"}, status=HTTPStatus.ACCEPTED)
                 return
 
