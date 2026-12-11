@@ -223,6 +223,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         commercial_workflows,
         commercial_workflows_cli,
         commercial_workflows_delivery,
+        commercial_workflows_export,
         initiative_engine,
         initiative_performance,
         initiative_video_checkpoints,
@@ -245,11 +246,15 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         task_queue,
         task_queue_metrics,
         task_queue_signed_review,
+        unified_runtime,
+        unified_runtime_video_validation,
         video_product_builder,
         video_product_media_probe,
+        video_product_package_verify,
         video_product_prompt_ops,
         video_product_source_ops,
         video_product_staging,
+        video_production_templates,
         video_task_worker,
         video_task_worker_admission,
     )
@@ -327,9 +332,17 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(status_domain_routes, "dispatch_product_artifact_get")
     assert hasattr(status_domain_routes, "handle_status_options")
     assert hasattr(status_domain_routes, "dispatch_domain_prefix_post")
+    assert hasattr(unified_runtime_video_validation, "validate_video_pipeline_execution_ticket")
+    assert hasattr(unified_runtime_video_validation, "validate_video_pipeline_completion")
+    assert hasattr(commercial_workflows_export, "_write_atomic_zip")
+    assert hasattr(commercial_workflows_export, "export_commercial_run")
+    assert hasattr(commercial_workflows_export, "read_commercial_workflows_summary")
+    assert hasattr(video_product_package_verify, "verify_video_product_package")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     ar_rt_lines = len(Path(autonomous_runtime.__file__).read_text(encoding="utf-8").splitlines())
+    ur_lines = len(Path(unified_runtime.__file__).read_text(encoding="utf-8").splitlines())
+    vpt_lines = len(Path(video_production_templates.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
     vpb_lines = len(Path(video_product_builder.__file__).read_text(encoding="utf-8").splitlines())
     ocv_lines = len(Path(one_click_video.__file__).read_text(encoding="utf-8").splitlines())
@@ -347,7 +360,9 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert ocv_lines < 1450, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1450, f"research_knowledge.py unexpectedly large: {rk_lines}"
     assert tq_lines < 1400, f"task_queue.py unexpectedly large: {tq_lines}"
-    assert cw_lines < 1500, f"commercial_workflows.py unexpectedly large: {cw_lines}"
+    assert cw_lines < 1400, f"commercial_workflows.py unexpectedly large: {cw_lines}"
+    assert ur_lines < 1400, f"unified_runtime.py unexpectedly large: {ur_lines}"
+    assert vpt_lines < 1400, f"video_production_templates.py unexpectedly large: {vpt_lines}"
     assert ie_lines < 1450, f"initiative_engine.py unexpectedly large: {ie_lines}"
     assert vtw_lines < 1500, f"video_task_worker.py unexpectedly large: {vtw_lines}"
     pkg_dir = Path(research_knowledge.__file__).parent
