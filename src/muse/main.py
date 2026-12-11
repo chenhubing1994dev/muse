@@ -1108,12 +1108,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_compare(rest)
         if cmd == "storage":
             return _run_storage(rest)
+        if cmd == "brand-video":
+            from muse.creative_video_branding import main as brand_video_main
+            return brand_video_main(rest)
+        if cmd == "calendar":
+            from muse.creative_release_calendar import main as calendar_main
+            return calendar_main(rest)
         if cmd == "digest":
             return _run_digest(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, omni, compare, publish, verify, digest, storage, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, brand-video, omni, compare, calendar, publish, verify, digest, storage, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -1139,8 +1145,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main carousel ... Generate multi-slide 3:4 / 1:1 Xiaohongshu / WeChat graphic carousel + contact sheet")
         print("  python -m muse.main article ...  Generate illustrated WeChat MP HTML & Zhihu/Substack Markdown long-form article")
         print("  python -m muse.main audio-master Broadcast EBU R128 loudness mastering, auto-ducked ambient bed & podcast MP3 export")
+        print("  python -m muse.main brand-video  Non-destructive CJK corner watermark, lower-third & CTA banner (audio copied)")
         print("  python -m muse.main omni ...     One-command Omnichannel Pipeline (6 formats + OMNI_HUB + Full Verify)")
         print("  python -m muse.main compare ...  Side-by-side quantitative A/B Delivery Comparator & Release Gate")
+        print("  python -m muse.main calendar ... Staggered multi-platform Release Calendar (.ics, Notion/Excel CSV & offline HTML)")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
         print("  python -m muse.main digest ...   Offline Creator Studio Weekly KPI Dashboard (HTML, Markdown & JSON)")

@@ -181,6 +181,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="loadRuns()">刷新任务列表</button>
     <button class="sec" onclick="loadFeedback()">刷新复盘洞察</button>
     <button class="sec" onclick="loadStorageAudit()">存储空间体检</button>
+    <button class="sec" onclick="openCalendar()">生成发布排期日历</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
 </header>
@@ -294,6 +295,7 @@ async function loadRuns() {
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/article', '${item.rel_dir}')">公众号/知乎长文</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/slice', '${item.rel_dir}')">高光切竖屏切片</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/audio-master', '${item.rel_dir}')">音频母带+播客</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/brand-video', '${item.rel_dir}')">频道品牌包装</button>` : ''}
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
@@ -467,6 +469,12 @@ async function openDigest() {
   const link = data.digest_url ? `<p><a href="${data.digest_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开离线运营周报 STUDIO_WEEKLY_DIGEST.html</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data.kpis || data, null, 2)) + '</pre>';
 }
+async function openCalendar() {
+  const r = await fetch('/api/calendar', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.calendar_url ? `<p><a href="${data.calendar_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开发布排期日历 STUDIO_RELEASE_CALENDAR.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
 async function loadStorageAudit() {
   const r = await fetch('/api/storage');
   const data = await r.json();
@@ -567,8 +575,11 @@ def create_workbench_server(
                 return
             if path == "/api/storage":
                 from muse.creative_storage_gc import audit_studio_storage
-
                 self._send_json(audit_studio_storage(artifacts_root, apply_temp_cleanup=False))
+                return
+            if path == "/api/calendar":
+                from muse.creative_release_calendar import build_studio_release_calendar
+                self._send_json(build_studio_release_calendar(artifacts_root))
                 return
             if path == "/api/inspect":
                 qs = urllib.parse.parse_qs(parsed.query)
@@ -993,86 +1004,34 @@ def create_workbench_server(
                 self._send_json(res)
                 return
 
-            if path == "/api/carousel":
+            if path in {"/api/carousel", "/api/audio-master", "/api/omni", "/api/article"}:
+                rel_dir = str(body.get("rel_dir") or "")
                 try:
-                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
-                except ValueError as exc:
-                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
-                    return
-                if not target.exists():
-                    self._send_json({"error": "target_not_found"}, status=HTTPStatus.NOT_FOUND)
-                    return
-                from muse.creative_carousel_studio import generate_social_carousel
-
-                res = generate_social_carousel(
-                    target,
-                    aspect=str(body.get("aspect") or "3:4"),
-                    theme=str(body.get("theme") or "obsidian_gold"),
-                    max_slides=int(body.get("max_slides") or 7),
-                    include_video_frames=bool(body.get("include_video_frames", True)),
-                )
-                self._send_json(res)
-                return
-
-            if path == "/api/audio-master":
-                try:
-                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
-                except ValueError as exc:
-                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
-                    return
-                if not target.exists():
-                    self._send_json({"error": "target_not_found"}, status=HTTPStatus.NOT_FOUND)
-                    return
-                from muse.creative_audio_master import master_delivery_audio
-
-                res = master_delivery_audio(
-                    target,
-                    preset=str(body.get("preset") or "video_social"),
-                    ambient_bed=body.get("ambient_bed"),
-                    voice_clarity=bool(body.get("voice_clarity", True)),
-                    export_podcast_mp3=bool(body.get("export_podcast_mp3", True)),
-                )
-                self._send_json(res)
-                return
-
-            if path == "/api/omni":
-                try:
-                    rel_dir = str(body.get("rel_dir") or "")
                     target = _resolve_jailed_path(artifacts_root, rel_dir)
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
                     return
-                if not target.is_dir():
+                if path == "/api/omni" and not target.is_dir():
                     self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
                     return
-                from muse.creative_omni_pipeline import run_omnichannel_pipeline
-
-                res = run_omnichannel_pipeline(
-                    target,
-                    preset=str(body.get("preset") or "video_social"),
-                    ambient_bed=body.get("ambient_bed", "warm_studio"),
-                    slice_count=int(body.get("slice_count") or 2),
-                    carousel_aspect=str(body.get("carousel_aspect") or "3:4"),
-                    theme=str(body.get("theme") or "obsidian_gold"),
-                    burn_localized_video=bool(body.get("burn_localized_video", False)),
-                    resume=bool(body.get("resume", True)),
-                )
-                res["hub_url"] = _files_url(rel_dir, "OMNI_HUB.html")
-                self._send_json(res)
-                return
-
-            if path == "/api/article":
-                try:
-                    rel_dir = str(body.get("rel_dir") or "")
-                    target = _resolve_jailed_path(artifacts_root, rel_dir)
-                except ValueError as exc:
-                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
-                    return
                 if not target.exists():
                     self._send_json({"error": "target_not_found"}, status=HTTPStatus.NOT_FOUND)
                     return
+                if path == "/api/carousel":
+                    from muse.creative_carousel_studio import generate_social_carousel
+                    self._send_json(generate_social_carousel(target, aspect=str(body.get("aspect") or "3:4"), theme=str(body.get("theme") or "obsidian_gold"), max_slides=int(body.get("max_slides") or 7), include_video_frames=bool(body.get("include_video_frames", True))))
+                    return
+                if path == "/api/audio-master":
+                    from muse.creative_audio_master import master_delivery_audio
+                    self._send_json(master_delivery_audio(target, preset=str(body.get("preset") or "video_social"), ambient_bed=body.get("ambient_bed"), voice_clarity=bool(body.get("voice_clarity", True)), export_podcast_mp3=bool(body.get("export_podcast_mp3", True))))
+                    return
+                if path == "/api/omni":
+                    from muse.creative_omni_pipeline import run_omnichannel_pipeline
+                    res = run_omnichannel_pipeline(target, preset=str(body.get("preset") or "video_social"), ambient_bed=body.get("ambient_bed", "warm_studio"), slice_count=int(body.get("slice_count") or 2), carousel_aspect=str(body.get("carousel_aspect") or "3:4"), theme=str(body.get("theme") or "obsidian_gold"), burn_localized_video=bool(body.get("burn_localized_video", False)), resume=bool(body.get("resume", True)))
+                    res["hub_url"] = _files_url(rel_dir, "OMNI_HUB.html")
+                    self._send_json(res)
+                    return
                 from muse.creative_article_studio import generate_longform_article
-
                 res = generate_longform_article(target, include_video_stills=bool(body.get("include_video_stills", True)))
                 res["wechat_url"] = _files_url(rel_dir, "article_kit/ARTICLE_WECHAT.html")
                 self._send_json(res)
@@ -1095,6 +1054,28 @@ def create_workbench_server(
                 cmp_out = artifacts_root / "ab_compare"
                 res = compare_delivery_directories(target_a, target_b, output_dir=cmp_out)
                 res["compare_url"] = _files_url("ab_compare", "AB_COMPARE_REPORT.html")
+                self._send_json(res)
+                return
+            if path == "/api/calendar":
+                from muse.creative_release_calendar import build_studio_release_calendar
+                res = build_studio_release_calendar(artifacts_root, start_date=body.get("start_date"), cadence_days=int(body.get("cadence_days") or 2), output_dir=artifacts_root / "release_calendar")
+                res["calendar_url"] = _files_url("release_calendar", "STUDIO_RELEASE_CALENDAR.html")
+                self._send_json(res)
+                return
+            if path == "/api/brand-video":
+                try:
+                    rel_dir = str(body.get("rel_dir") or "")
+                    target = _resolve_jailed_path(artifacts_root, rel_dir)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.exists():
+                    self._send_json({"error": "target_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_video_branding import apply_video_branding
+                res = apply_video_branding(target, brand_tag=body.get("brand_tag"), theme=str(body.get("theme") or "obsidian_gold"), corner=str(body.get("corner") or "top_right"))
+                base_rel = rel_dir if target.is_dir() else str(Path(rel_dir).parent.as_posix()).lstrip(".")
+                res["branded_url"] = _files_url(base_rel, f"branded_video/{res['output_video']}")
                 self._send_json(res)
                 return
 
@@ -1155,22 +1136,18 @@ def create_workbench_server(
                     return
                 if path == "/api/publish":
                     from muse.creative_publish_studio import build_publish_kit
-
                     self._send_json(build_publish_kit(target))
                     return
                 if path == "/api/zip":
                     from muse.creative_studio_ops import package_delivery_zip
-
                     self._send_json(package_delivery_zip(target))
                     return
                 if path == "/api/wan-queue":
                     from muse.creative_studio_ops import execute_wan21_queue
-
                     self._send_json(execute_wan21_queue(target, execute=False))
                     return
                 if path == "/api/verify":
                     from muse.creative_llm_bench import verify_delivery_directory
-
                     self._send_json(verify_delivery_directory(target))
                     return
 
