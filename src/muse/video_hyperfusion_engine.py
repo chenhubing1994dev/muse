@@ -239,6 +239,24 @@ _KARAOKE_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?|\s+|.")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[。！？；!?;])")
 _CLAUSE_SPLIT_RE = re.compile(r"(?<=[，、,:：])")
 _ASS_BREATH_TAG = r"{\blur0.8\fad(110,120)\fscx97\fscy97\t(0,130,\fscx100\fscy100)}"
+_ASS_EDITORIAL_TAG = r"{\blur1.2\fad(140,120)}"
+_ASS_EDITORIAL_ACCENT_RE = re.compile(
+    r"(「[^」]{1,16}」|“[^”]{1,16}”|【[^】]{1,16}】|Muse|Wan\s*2\.1|OK|\d+(?:\.\d+)?(?:%|秒|分鐘|分钟|倍|kHz|LUFS|fps)?)"
+)
+
+
+def _format_editorial_line(line: str, accent_ass_bgr: str) -> str:
+    """Highlight key metrics, brand names, and quoted terms in restrained editorial gold."""
+    out: list[str] = []
+    pos = 0
+    for m in _ASS_EDITORIAL_ACCENT_RE.finditer(line):
+        if m.start() > pos:
+            out.append(_escape_ass_text(line[pos : m.start()]))
+        out.append(f"{{\\c{accent_ass_bgr}}}{_escape_ass_text(m.group(0))}{{\\r}}")
+        pos = m.end()
+    if pos < len(line):
+        out.append(_escape_ass_text(line[pos:]))
+    return "".join(out)
 
 
 def hex_to_ass_color(hex_rgb: str, *, alpha: int = 0) -> str:
@@ -334,37 +352,58 @@ def build_cinematic_ass_subtitles(
     highlight_hex: str = "#F5B95F",
     outline_hex: str = "#0B0E14",
     karaoke: bool = True,
+    subtitle_style: str = "karaoke",
+    title_card: str | None = None,
+    brand_tag: str = "MUSE STUDIO",
 ) -> str:
     """Compile timed segments into a resolution-locked Netflix/TikTok-grade ASS script.
 
     Combines:
     - VideoLingo's `golden_unit = min(width, height) / 288.0` proportional scaling.
     - Safe-zone bottom margin (`12%` on 9:16 portrait so platform UI buttons never cover captions;
-      `7.5%` on 16:9 landscape).
-    - Smooth `\\kf` karaoke highlight sweep (`SecondaryColour` -> `PrimaryColour`) + subtle `\\fad(90,90)`.
+      `7.5%`–`9.0%` on 16:9 landscape).
+    - `subtitle_style="karaoke"`: smooth `\\kf` sweep highlight.
+    - `subtitle_style="editorial"`: restrained documentary/cinema ivory captions with subtle gold
+      accent on key phrases/numbers, diffused soft shadow, and zero KTV scale bounce.
+    - Optional opening `title_card` overlay with brand eyebrow for finished short-film framing.
     """
     w = max(320, int(width))
     h = max(320, int(height))
     short_side = min(w, h)
     golden_unit = short_side / 288.0
     is_portrait = h > w
+    is_editorial = str(subtitle_style or "karaoke").strip().lower() == "editorial"
+    use_karaoke = bool(karaoke) and not is_editorial
 
-    font_size = max(22, int(round((14.5 if is_portrait else 17.5) * golden_unit)))
-    outline_px = round(max(2.0, 0.90 * golden_unit), 2)
-    shadow_px = round(max(1.2, 0.55 * golden_unit), 2)
-    spacing_px = round(0.42 * golden_unit, 2)
-    margin_v = int(round(h * (0.125 if is_portrait else 0.075)))
-    margin_h = int(round(w * 0.075))
-    max_units = 13.5 if is_portrait else 24.0
-    chunk_limit = max_units * 1.65
+    font_size = max(
+        20,
+        int(round((14.0 if is_portrait else (15.8 if is_editorial else 17.5)) * golden_unit)),
+    )
+    outline_px = round(max(1.4, (0.72 if is_editorial else 0.90) * golden_unit), 2)
+    shadow_px = round(max(1.2, (0.68 if is_editorial else 0.55) * golden_unit), 2)
+    spacing_px = round((0.65 if is_editorial else 0.42) * golden_unit, 2)
+    margin_v = int(round(h * (0.125 if is_portrait else (0.088 if is_editorial else 0.075))))
+    margin_h = int(round(w * (0.080 if is_editorial else 0.075)))
+    max_units = 13.5 if is_portrait else (20.0 if is_editorial else 24.0)
+    chunk_limit = max_units * (1.35 if is_editorial else 1.65)
 
     # In ASS \kf karaoke: SecondaryColour is shown BEFORE sweep, PrimaryColour AFTER sweep.
-    primary_ass = hex_to_ass_color(highlight_hex if karaoke else primary_hex, alpha=0)
-    secondary_ass = hex_to_ass_color(primary_hex, alpha=24 if karaoke else 0)
-    outline_ass = hex_to_ass_color(outline_hex, alpha=12)
-    back_ass = hex_to_ass_color("#05070C", alpha=96)
+    primary_ass = hex_to_ass_color(highlight_hex if use_karaoke else primary_hex, alpha=0)
+    secondary_ass = hex_to_ass_color(primary_hex, alpha=24 if use_karaoke else 0)
+    outline_ass = hex_to_ass_color(outline_hex, alpha=28 if is_editorial else 12)
+    back_ass = hex_to_ass_color("#04060B", alpha=76 if is_editorial else 96)
+    accent_raw = str(highlight_hex or "#F5C77A").strip().lstrip("#")
+    if not _HEX_COLOR_RE.fullmatch(accent_raw):
+        accent_raw = "F5C77A"
+    accent_ass_bgr = f"&H{accent_raw[4:6].upper()}{accent_raw[2:4].upper()}{accent_raw[0:2].upper()}&"
 
     safe_font = _SAFE_FONT_RE.sub("", str(font_family or "Microsoft YaHei")).strip() or "Arial"
+    title_font_size = max(24, int(round(20.0 * golden_unit)))
+    tag_font_size = max(13, int(round(9.5 * golden_unit)))
+    title_margin_v = int(round(h * 0.10))
+    tag_margin_v = int(round(h * 0.062))
+    title_margin_l = int(round(w * 0.055))
+    tag_ass = hex_to_ass_color(highlight_hex, alpha=16)
 
     lines_out = [
         "[Script Info]",
@@ -382,19 +421,36 @@ def build_cinematic_ass_subtitles(
         "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         f"Style: MuseMain,{safe_font},{font_size},{primary_ass},{secondary_ass},{outline_ass},{back_ass},"
         f"-1,0,0,0,100,100,{spacing_px},0,1,{outline_px},{shadow_px},2,{margin_h},{margin_h},{margin_v},1",
+        f"Style: MuseTitle,{safe_font},{title_font_size},{hex_to_ass_color(primary_hex, alpha=0)},{primary_ass},{outline_ass},{back_ass},"
+        f"-1,0,0,0,100,100,{round(0.9 * golden_unit, 2)},0,1,{round(max(1.2, 0.65 * golden_unit), 2)},{shadow_px},7,{title_margin_l},{margin_h},{title_margin_v},1",
+        f"Style: MuseTag,{safe_font},{tag_font_size},{tag_ass},{tag_ass},{outline_ass},{back_ass},"
+        f"-1,0,0,0,100,100,{round(1.6 * golden_unit, 2)},0,1,{round(max(1.0, 0.45 * golden_unit), 2)},{round(max(0.8, 0.4 * golden_unit), 2)},7,{title_margin_l},{margin_h},{tag_margin_v},1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
 
     append_event = lines_out.append
+    clean_title = str(title_card or "").strip()
+    if clean_title:
+        clean_brand = str(brand_tag or "MUSE STUDIO").strip()
+        if clean_brand:
+            append_event(
+                f"Dialogue: 1,0:00:00.20,0:00:02.60,MuseTag,,0,0,0,,"
+                f"{{\\blur0.6\\fad(280,380)}}{_escape_ass_text(clean_brand)}"
+            )
+        append_event(
+            f"Dialogue: 1,0:00:00.30,0:00:02.75,MuseTitle,,0,0,0,,"
+            f"{{\\blur0.7\\fad(320,420)}}{_escape_ass_text(clean_title)}"
+        )
+
     measure_fn = measure_visual_units
     split_lines_fn = split_cjk_balanced_lines
     fmt_ts = _format_ass_timestamp
     esc_fn = _escape_ass_text
     tok_fn = _tokenize_for_karaoke_cached
     alloc_fn = allocate_karaoke_centiseconds
-    breath_tag = _ASS_BREATH_TAG
+    breath_tag = _ASS_EDITORIAL_TAG if is_editorial else _ASS_BREATH_TAG
     prev_end = 0.0
 
     for seg in segments:
@@ -444,7 +500,7 @@ def build_cinematic_ass_subtitles(
             lines = split_lines_fn(chunk, max_units_per_line=max_units, max_lines=2)
             total_cs = max(8, int(round((sub_end - cursor) * 100)))
 
-            if karaoke:
+            if use_karaoke:
                 line_tokens = [tok_fn(ln) for ln in lines]
                 flat_tokens = [tok for group in line_tokens for tok in group]
                 # Reserve short breath lead-in and warm tail hold when cue has enough headroom
@@ -467,6 +523,8 @@ def build_cinematic_ass_subtitles(
                     rendered_lines.append("".join(parts))
                 lead_tag = f"{{\\k{lead_cs}}}" if lead_cs > 0 else ""
                 ass_body = breath_tag + lead_tag + r"\N".join(rendered_lines)
+            elif is_editorial:
+                ass_body = breath_tag + r"\N".join(_format_editorial_line(ln, accent_ass_bgr) for ln in lines)
             else:
                 ass_body = breath_tag + r"\N".join(esc_fn(ln) for ln in lines)
 

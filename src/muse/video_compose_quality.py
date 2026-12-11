@@ -62,6 +62,11 @@ XFADE_TRANSITIONS: tuple[str, ...] = (
     "smoothright",
 )
 
+CINEMA_XFADE_TRANSITIONS: tuple[str, ...] = (
+    "dissolve",
+    "fade",
+)
+
 BGM_AUDIO_EXTENSIONS = frozenset({".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"})
 
 
@@ -248,23 +253,34 @@ def build_hybrid_ducking_audio_filter(
     bgm_tone_filter: str,
     bgm_vol_expr: str,
     enable_sidechain: bool = True,
+    cinema_voice_polish: bool = False,
+    tail_pad_seconds: float = 0.0,
 ) -> str:
     """Build a broadcast-grade dual-stage voiceover + BGM mastering filter_complex.
 
     Combines:
     1. Voice restoration & presence chain: 48 kHz stereo -> 85 Hz rumble highpass -> FFT denoise ->
        broadcast vocal EQ (-1.8 dB @ 300 Hz de-mud, +2.2 dB @ 3.2 kHz presence, +1.4 dB @ 8.5 kHz air)
+       -> optional cinema chest warmth (+1.2 dB @ 180 Hz) & de-ess (-1.6 dB @ 6.6 kHz)
        -> gentle dynamics leveling -> EBU R128 pre-level.
     2. BGM spectral vocal-pocket carving (-3.5 dB @ 2.2 kHz, Q=0.9) + subtitle-timed gain envelope.
     3. Fast-onset, smooth-release real-time acoustic sidechain ducking (`sidechaincompress`) keyed
        off the voice waveform so first syllables stay crisp and BGM breathes without pumping.
     4. Final EBU R128 master normalization (`I=-16 LUFS, TP=-1.5 dBFS`).
     """
+    polish_eq = (
+        "equalizer=f=180:t=q:w=1.1:g=1.2,equalizer=f=6600:t=q:w=2.0:g=-1.6,"
+        if cinema_voice_polish
+        else ""
+    )
+    tail_pad = max(0.0, min(2.0, float(tail_pad_seconds)))
+    apad_expr = f",apad=pad_dur={tail_pad:.3f}" if tail_pad > 0.0 else ""
     vox_chain = (
         "[0:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=85,afftdn=nf=-25,"
+        f"{polish_eq}"
         "equalizer=f=300:t=q:w=1.2:g=-1.8,equalizer=f=3200:t=q:w=1.4:g=2.2,treble=g=1.4:f=8500,"
         "acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140:makeup=1.5,"
-        "loudnorm=I=-16:TP=-2.0:LRA=11"
+        f"loudnorm=I=-16:TP=-2.0:LRA=11{apad_expr}"
     )
     bgm_pocket = "equalizer=f=2200:t=q:w=0.9:g=-3.5,"
     if enable_sidechain:
@@ -352,6 +368,8 @@ def build_xfade_filter_complex(
             offset = max(0.0, round(timeline - t_dur, 3))
             if transition_style in XFADE_TRANSITIONS:
                 trans_name = transition_style
+            elif str(transition_style).strip().lower() == "cinema":
+                trans_name = CINEMA_XFADE_TRANSITIONS[(idx - 1) % len(CINEMA_XFADE_TRANSITIONS)]
             else:
                 trans_name = XFADE_TRANSITIONS[(idx - 1) % len(XFADE_TRANSITIONS)]
             out_label = f"xf{idx}"
@@ -399,11 +417,28 @@ def resolve_bgm_source(workspace: Path, bgm_path: str | Path | None = None) -> t
     return None, "warm_ambient_pad"
 
 
-def build_ambient_bgm_lavfi(duration_seconds: float) -> str:
+def build_ambient_bgm_lavfi(duration_seconds: float, *, style: str = "classic") -> str:
     """Synthesize a wide stereo, slow-breathing Aadd9 harmonic ambient pad around centered vocals."""
     dur = max(1.0, float(duration_seconds))
     if not math.isfinite(dur):
         dur = 5.0
+    if str(style or "classic").strip().lower() == "cinema_warm":
+        # Lush low-octave warm film bed (A1 sub foundation + Aadd9 evolving fifth/ninth swell)
+        left = (
+            "(0.14*sin(2*PI*55*t)+0.22*sin(2*PI*110*t)+0.17*sin(2*PI*164.81*t)"
+            "+0.12*sin(2*PI*220*t)*(0.65+0.35*sin(2*PI*0.07*t))"
+            "+0.08*sin(2*PI*246.94*t)*(0.55+0.45*cos(2*PI*0.09*t))"
+            "+0.05*sin(2*PI*329.63*t)*(0.50+0.50*sin(2*PI*0.05*t)))"
+            "*(0.80+0.20*sin(2*PI*0.11*t))"
+        )
+        right = (
+            "(0.14*sin(2*PI*55.08*t)+0.22*sin(2*PI*110.18*t)+0.17*sin(2*PI*165.11*t)"
+            "+0.12*sin(2*PI*220.28*t)*(0.65+0.35*cos(2*PI*0.07*t))"
+            "+0.08*sin(2*PI*247.24*t)*(0.55+0.45*sin(2*PI*0.09*t))"
+            "+0.05*sin(2*PI*329.96*t)*(0.50+0.50*cos(2*PI*0.05*t)))"
+            "*(0.80+0.20*cos(2*PI*0.11*t))"
+        )
+        return f"aevalsrc={left}|{right}:c=stereo:s=48000:d={dur:.2f}"
     left = (
         "(0.24*sin(2*PI*110*t)+0.19*sin(2*PI*164.81*t)+0.15*sin(2*PI*220*t)"
         "+0.10*sin(2*PI*246.94*t)+0.08*sin(2*PI*329.63*t))"

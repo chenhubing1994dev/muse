@@ -146,14 +146,14 @@ scripts\Muse-Desktop.ps1
 
 | 路径 | 说明 |
 |---|---|
-| `src/muse/` | 核心 Python 运行时（317 个模块）：Commander、TaskQueue、双轨记忆、Research Wiki、`consciousness_loop`、本地模型路由、视频工厂、商业运营引擎与 Status API |
+| `src/muse/` | 核心 Python 运行时（419 个模块，分级图谱见 [`docs/SOURCE_TIER_MAP.md`](docs/SOURCE_TIER_MAP.md)）：Commander、TaskQueue、双轨记忆、Research Wiki、`consciousness_loop`、本地模型路由、视频工厂、商业运营引擎与 Status API |
 | `crates/muse-skill-core/` | Rust 核心技能库（含视频 QA 分类等高性能确定性技能） |
 | `src-tauri/` | Tauri v2 + Rust **正式发行桌面壳**（内置 sidecar 引擎与 NSIS 安装器） |
 | `ui-prototype/` | 真实 API 驱动的前端控制台与十维意识星图（含 Mind 推理摘要与耗时视图） |
 | `web-portal/` | 本机浏览器控制台（状态、灵感、离线产品库、反馈导入） |
 | `tests/` | 自动化回归测试套件（3,583+ pytest/unittest 用例） |
 | `scripts/` | 冒烟测试、全量检查、ROCm 模型启动模板、桌面构建、预同步审计与视频脚本 |
-| `docs/` | 产品宪章、架构文档、CLI 指南、逐批进度与事实核验底稿（从 [`docs/PROGRESS.md`](docs/PROGRESS.md) 起步） |
+| `docs/` | 产品宪章、架构文档、CLI 指南、源码分级图谱与历史归档（从 [`docs/INDEX.md`](docs/INDEX.md) 与 [`docs/PROGRESS.md`](docs/PROGRESS.md) 起步） |
 | `ember-fire/` | 原创竖屏宣传短片《火种不灭》完整工程与 QA 报告 |
 | `config/` | 非敏感配置样例与本地 OpenCode 路由模板（私有配置受 `.gitignore` 保护） |
 | `.agents/skills/` | 集成的 DemoLab 项目级 Agent Skills（`deep-research`、`gemini-frontend-design`） |

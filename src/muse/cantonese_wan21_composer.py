@@ -32,12 +32,118 @@ from muse.video_compose_quality import (
     build_wan_enhance_vf,
     build_xfade_filter_complex,
 )
-from muse.video_hyperfusion_engine import build_cinematic_ass_subtitles
+from muse.video_hyperfusion_engine import (
+    build_cinematic_ass_subtitles,
+    measure_visual_units,
+)
 from muse.video_qa import inspect_video_file
 
 _SRT_TIMESTAMP_RE = re.compile(
     r"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})"
 )
+_CLAUSE_BREAK_RE = re.compile(r"(?<=[。！？；，、：!?;,:])")
+
+
+def _format_srt_timestamp(seconds: float) -> str:
+    ms_total = max(0, int(round(float(seconds) * 1000)))
+    hours, rem = divmod(ms_total, 3_600_000)
+    minutes, rem = divmod(rem, 60_000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{ms:03d}"
+
+
+def render_cues_to_srt(cues: Sequence[dict[str, Any]]) -> str:
+    """Serialize timed cue dicts back to standard UTF-8 SRT text."""
+    blocks: list[str] = []
+    for idx, cue in enumerate(cues, 1):
+        start_s = float(cue.get("start_seconds", 0.0))
+        end_s = max(start_s + 0.1, float(cue.get("end_seconds", start_s + 1.0)))
+        text = str(cue.get("text") or "").strip()
+        if not text:
+            continue
+        blocks.append(f"{idx}\n{_format_srt_timestamp(start_s)} --> {_format_srt_timestamp(end_s)}\n{text}")
+    return "\n\n".join(blocks) + ("\n" if blocks else "")
+
+
+def build_broadcast_caption_cues(
+    narration_text: str,
+    asr_cues: Sequence[dict[str, Any]],
+    audio_duration: float,
+    *,
+    max_units_per_cue: float = 15.0,
+    pause_gap_seconds: float = 0.14,
+) -> list[dict[str, Any]]:
+    """Build typo-free, rhythmically paced broadcast cues anchored to Whisper ASR speech bounds.
+
+    Eliminates two major "demo" defects:
+    1. Garbled ASR homophone typos burned onto screen (`narration_text` is ground-truth copy, while
+       ASR remains the objective acoustic CER gate).
+    2. Monolithic 20s+ single-cue subtitle blocks that also prevent BGM breathing pauses.
+    """
+    clean_text = " ".join(str(narration_text or "").split()).strip()
+    dur = max(0.5, float(audio_duration))
+    if not clean_text:
+        return list(asr_cues)
+
+    if asr_cues:
+        speech_start = max(0.0, min(dur - 0.3, float(asr_cues[0].get("start_seconds", 0.0))))
+        speech_end = max(speech_start + 0.3, min(dur, float(asr_cues[-1].get("end_seconds", dur))))
+    else:
+        speech_start = 0.0
+        speech_end = dur
+
+    raw_clauses = [c.strip() for c in _CLAUSE_BREAK_RE.split(clean_text) if c.strip()]
+    if not raw_clauses:
+        raw_clauses = [clean_text]
+
+    # Merge tiny orphan clauses (e.g. "大家好，") into natural readable phrases without exceeding max_units_per_cue
+    limit = max(6.0, float(max_units_per_cue))
+    phrases: list[str] = []
+    buf = ""
+    buf_u = 0.0
+    for cl in raw_clauses:
+        cu = measure_visual_units(cl)
+        if not buf:
+            buf, buf_u = cl, cu
+        elif buf_u < 5.5 or (buf_u + cu <= limit and not buf.endswith(("。", "！", "？", "!", "?"))):
+            buf += cl
+            buf_u = measure_visual_units(buf)
+        else:
+            phrases.append(buf.rstrip("，,、"))
+            buf, buf_u = cl, cu
+    if buf:
+        phrases.append(buf.rstrip("，,、"))
+
+    n = len(phrases)
+    if n == 1:
+        return [{"start_seconds": round(speech_start, 3), "end_seconds": round(speech_end, 3), "text": phrases[0]}]
+
+    span = max(0.4, speech_end - speech_start)
+    gap = min(max(0.0, float(pause_gap_seconds)), (span * 0.16) / max(1, n - 1))
+    speak_budget = max(0.3, span - gap * (n - 1))
+
+    weights: list[float] = []
+    for p in phrases:
+        u = max(1.0, measure_visual_units(p))
+        # Subtle weight bonus for sentence-ending prosodic cadence
+        bonus = 1.2 if p.endswith(("。", "！", "？", "!", "?")) else 0.0
+        weights.append(u + bonus)
+    w_sum = sum(weights)
+
+    cues: list[dict[str, Any]] = []
+    cursor = speech_start
+    for idx, (phrase, wt) in enumerate(zip(phrases, weights)):
+        seg_len = speak_budget * (wt / w_sum)
+        end_s = speech_end if idx == n - 1 else min(speech_end, cursor + seg_len)
+        if end_s <= cursor + 0.12:
+            end_s = min(speech_end, cursor + 0.12)
+        cues.append({
+            "start_seconds": round(cursor, 3),
+            "end_seconds": round(end_s, 3),
+            "text": phrase,
+        })
+        cursor = min(speech_end, end_s + gap)
+    return cues
 
 
 def _resolve_media_binaries() -> tuple[str, str]:
@@ -163,6 +269,44 @@ def _probe_duration_seconds(ffprobe: str, media_path: Path) -> float:
     return val
 
 
+def _build_shot_variation_prefix(width: int, height: int, occurrence: int) -> str:
+    """Return a subtle editorial reframing prefix for repeated shot occurrences to break loop monotony."""
+    occ = max(0, int(occurrence))
+    if occ == 0:
+        return ""
+    mode = occ % 4
+    if mode == 1:
+        # 1.10x punch-in medium close-up
+        zw = int(round(width * 1.10)) + (int(round(width * 1.10)) % 2)
+        zh = int(round(height * 1.10)) + (int(round(height * 1.10)) % 2)
+        return f"scale={zw}:{zh}:force_original_aspect_ratio=increase:flags=lanczos,crop={width}:{height},"
+    if mode == 2:
+        # 1.08x horizontal mirror reframing
+        zw = int(round(width * 1.08)) + (int(round(width * 1.08)) % 2)
+        zh = int(round(height * 1.08)) + (int(round(height * 1.08)) % 2)
+        return f"hflip,scale={zw}:{zh}:force_original_aspect_ratio=increase:flags=lanczos,crop={width}:{height},"
+    if mode == 3:
+        # 1.14x tight close-up with gentle upper-third framing lift
+        zw = int(round(width * 1.14)) + (int(round(width * 1.14)) % 2)
+        zh = int(round(height * 1.14)) + (int(round(height * 1.14)) % 2)
+        cy = max(0, int(round((zh - height) * 0.35)))
+        return f"scale={zw}:{zh}:force_original_aspect_ratio=increase:flags=lanczos,crop={width}:{height}:(iw-{width})/2:{cy},"
+    return ""
+
+
+def _build_cinema_finish_chain(height: int) -> str:
+    """Build subtle lower-third dark gradient scrim + optical vignette + organic micro film grain."""
+    h = max(64, int(height))
+    band_outer = max(32, int(round(h * 0.23)))
+    band_inner = max(20, int(round(h * 0.13)))
+    return (
+        f"drawbox=x=0:y=ih-{band_outer}:w=iw:h={band_outer}:color=black@0.18:t=fill,"
+        f"drawbox=x=0:y=ih-{band_inner}:w=iw:h={band_inner}:color=black@0.26:t=fill,"
+        "vignette=angle=PI/6.5:eval=init,"
+        "noise=alls=3:allf=t+u"
+    )
+
+
 def _build_video_filter_complex(
     *,
     clip_durations: Sequence[float],
@@ -172,18 +316,37 @@ def _build_video_filter_complex(
     color_grade: str | None,
     transition_seconds: float,
     subtitle_filter_expr: str,
+    shot_indices: Sequence[int] | None = None,
+    enable_shot_variation: bool = True,
+    cinema_finish: bool = True,
+    transition_style: str = "cinema",
 ) -> tuple[str, str]:
-    """Build video filter_complex with optional Wan filmic color grading, xfade transitions, and subtitle burn-in."""
+    """Build video filter_complex with Wan filmic grading, shot micro-variation, cinema xfade, scrim/grain, and subtitles."""
     n = len(clip_durations)
     w = max(64, int(width))
     h = max(64, int(height))
     rate = max(1, int(fps))
 
     use_grade = bool(color_grade and str(color_grade).strip().lower() not in {"none", "off", "false"})
-    per_clip_vf = (
+    base_clip_vf = (
         build_wan_enhance_vf(w, h, rate, color_grade=str(color_grade).strip())
         if use_grade
         else f"scale={w}:{h}:flags=lanczos,fps={rate},format=yuv420p"
+    )
+
+    per_clip_vfs: list[str] = []
+    seen_counts: dict[int, int] = {}
+    for i in range(n):
+        s_idx = int(shot_indices[i]) if (shot_indices is not None and i < len(shot_indices)) else i
+        occ = seen_counts.get(s_idx, 0)
+        seen_counts[s_idx] = occ + 1
+        var_prefix = _build_shot_variation_prefix(w, h, occ) if enable_shot_variation else ""
+        per_clip_vfs.append(f"{var_prefix}{base_clip_vf}")
+
+    post_grade_sub = (
+        f"{_build_cinema_finish_chain(h)},{subtitle_filter_expr}"
+        if cinema_finish
+        else subtitle_filter_expr
     )
 
     t_req = max(0.0, min(1.0, float(transition_seconds)))
@@ -193,26 +356,26 @@ def _build_video_filter_complex(
             clip_durations,
             boundary_transitions,
             fps=rate,
-            transition_style="auto",
-            fade_in_seconds=0.20,
-            fade_out_seconds=0.25,
-            ass_filter_expr=subtitle_filter_expr,
+            transition_style=transition_style,
+            fade_in_seconds=0.25,
+            fade_out_seconds=0.35,
+            ass_filter_expr=post_grade_sub,
         )
-        # Upgrade each input's normalization stage to include scaling, aspect/crop, and optional color grade.
+        # Upgrade each input's normalization stage to include scaling, shot variation, and color grade.
         parts = xf_fc.split(";")
         for i in range(n):
-            parts[i] = f"[{i}:v]{per_clip_vf},setsar=1,settb=AVTB[v{i}]"
+            parts[i] = f"[{i}:v]{per_clip_vfs[i]},setsar=1,settb=AVTB[v{i}]"
         return ";".join(parts), out_pad
 
     filter_parts: list[str] = []
     for i in range(n):
-        filter_parts.append(f"[{i}:v]{per_clip_vf},setsar=1[v{i}]")
+        filter_parts.append(f"[{i}:v]{per_clip_vfs[i]},setsar=1[v{i}]")
     if n == 1:
-        filter_parts.append(f"[v0]{subtitle_filter_expr},format=yuv420p[vsub]")
+        filter_parts.append(f"[v0]{post_grade_sub},format=yuv420p[vsub]")
     else:
         concat_inputs = "".join(f"[v{i}]" for i in range(n))
         filter_parts.append(f"{concat_inputs}concat=n={n}:v=1:a=0[vcat]")
-        filter_parts.append(f"[vcat]{subtitle_filter_expr},format=yuv420p[vsub]")
+        filter_parts.append(f"[vcat]{post_grade_sub},format=yuv420p[vsub]")
     return ";".join(filter_parts), "[vsub]"
 
 
@@ -224,31 +387,34 @@ def _master_audio_with_bgm(
     audio_duration: float,
     speech_windows: list[tuple[float, float]],
     bgm_path: str | Path | None = None,
+    tail_pad_seconds: float = 0.45,
 ) -> tuple[Path, dict[str, Any]]:
-    """Master 48 kHz narration with ambient/custom BGM, subtitle-timed envelope + sidechain ducking, and -16 LUFS loudnorm."""
+    """Master 48 kHz narration with warm cinema ambient/custom BGM, phrase-timed ducking, and -16 LUFS loudnorm."""
+    tail_pad = max(0.0, min(2.0, float(tail_pad_seconds)))
+    master_duration = round(float(audio_duration) + tail_pad, 3)
     bgm_vol_expr = build_bgm_envelope_expression(
         speech_windows,
-        audio_duration,
-        base_gain=0.20,
+        master_duration,
+        base_gain=0.22,
         duck_gain=0.075,
-        attack_ms=80,
-        release_ms=420,
-        fade_out_seconds=min(1.2, max(0.3, audio_duration * 0.12)),
+        attack_ms=70,
+        release_ms=340,
+        fade_out_seconds=min(1.4, max(0.45, master_duration * 0.10)),
     )
     resolved_bgm = Path(bgm_path) if bgm_path else None
     using_custom_bgm = bool(resolved_bgm and resolved_bgm.is_file())
     if using_custom_bgm:
         bgm_input_args = ["-stream_loop", "-1", "-i", str(resolved_bgm)]
         bgm_source = str(resolved_bgm)
-        bgm_tone = "lowpass=f=9000,highpass=f=60,"
+        bgm_tone = "lowpass=f=8500,highpass=f=55,"
     else:
-        bgm_input_args = ["-f", "lavfi", "-i", build_ambient_bgm_lavfi(audio_duration + 0.5)]
-        bgm_source = "warm_ambient_pad_aadd9"
-        bgm_tone = "lowpass=f=5500,highpass=f=80,"
+        bgm_input_args = ["-f", "lavfi", "-i", build_ambient_bgm_lavfi(master_duration + 0.5, style="cinema_warm")]
+        bgm_source = "cinema_warm_ambient_pad_aadd9"
+        bgm_tone = "lowpass=f=4200,highpass=f=50,"
 
     attempts: list[tuple[str, bool]] = [
-        ("hybrid_sidechain_loudnorm", True),
-        ("envelope_only_loudnorm", False),
+        ("hybrid_sidechain_loudnorm_cinema", True),
+        ("envelope_only_loudnorm_cinema", False),
     ]
     last_err = ""
     for mode_name, enable_sc in attempts:
@@ -256,6 +422,8 @@ def _master_audio_with_bgm(
             bgm_tone_filter=bgm_tone,
             bgm_vol_expr=bgm_vol_expr,
             enable_sidechain=enable_sc,
+            cinema_voice_polish=True,
+            tail_pad_seconds=tail_pad,
         )
         cmd = [
             ffmpeg, "-y",
@@ -264,7 +432,7 @@ def _master_audio_with_bgm(
             "-filter_complex", audio_fc,
             "-map", "[out]",
             "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le",
-            "-t", f"{audio_duration:.3f}",
+            "-t", f"{master_duration:.3f}",
             str(out_wav),
         ]
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
@@ -274,6 +442,8 @@ def _master_audio_with_bgm(
                 "mode": mode_name,
                 "bgm_source": bgm_source,
                 "speech_window_count": len(speech_windows),
+                "master_duration_seconds": master_duration,
+                "tail_pad_seconds": tail_pad,
                 "target_lufs": -16.0,
                 "sha256": _sha256_file(out_wav),
             }
@@ -388,9 +558,16 @@ def compose_cantonese_wan21_video(
     color_grade: str | None = "obsidian_gold",
     transition_seconds: float = 0.35,
     subtitle_mode: str = "ass",
+    subtitle_style: str = "editorial",
+    caption_source: str = "script_aligned",
+    title_card: str | None = None,
+    brand_tag: str = "MUSE STUDIO",
     enable_bgm_ducking: bool = True,
     bgm_path: str | Path | None = None,
     avoid_adjacent_repeat: bool = True,
+    enable_shot_variation: bool = True,
+    cinema_finish: bool = True,
+    audio_tail_seconds: float = 0.45,
     workspace: str | Path | None = None,
 ) -> dict[str, Any]:
     """End-to-end offline Cantonese TTS + Whisper ASR word-timed subtitles + Wan 2.1 multi-shot composition."""
@@ -429,37 +606,70 @@ def compose_cantonese_wan21_video(
         tts_elapsed = round(time.monotonic() - t0, 2)
         audio_duration = float(tts_result["duration_seconds"])
 
+    asr_srt_path = out_dir / "subtitles_asr.srt"
     srt_path = out_dir / "subtitles.srt"
     t_asr = time.monotonic()
     asr_result = _transcribe_cantonese_with_runtime(
         wav_path,
         model_dir=asr_model_dir,
         packages_dir=tts_packages_dir,
-        output_srt=srt_path,
+        output_srt=asr_srt_path,
         reference_text=narration_text,
         max_cer=max_cer,
     )
     asr_elapsed = round(time.monotonic() - t_asr, 2)
 
-    srt_text = srt_path.read_text(encoding="utf-8") if srt_path.is_file() else ""
-    speech_windows = parse_srt_speech_windows(srt_text, audio_duration) if srt_text else []
+    asr_srt_text = asr_srt_path.read_text(encoding="utf-8") if asr_srt_path.is_file() else ""
+    asr_cues = parse_srt_cues(asr_srt_text) if asr_srt_text else []
 
-    # Build cinematic ASS subtitles (Netflix/karaoke safe-zone typography) when requested and cues exist
+    effective_caption_source = str(caption_source or "script_aligned").strip().lower()
+    if effective_caption_source == "script_aligned" and narration_text.strip():
+        broadcast_cues = build_broadcast_caption_cues(
+            narration_text,
+            asr_cues,
+            audio_duration,
+            max_units_per_cue=15.0,
+            pause_gap_seconds=0.14,
+        )
+        srt_text = render_cues_to_srt(broadcast_cues)
+        srt_path.write_text(srt_text, encoding="utf-8")
+    else:
+        effective_caption_source = "asr_raw"
+        broadcast_cues = asr_cues
+        srt_text = asr_srt_text
+        if asr_srt_path.is_file():
+            shutil.copy2(asr_srt_path, srt_path)
+
+    effective_tail_pad = max(0.0, min(2.0, float(audio_tail_seconds))) if enable_bgm_ducking else 0.0
+    target_duration = round(audio_duration + effective_tail_pad, 3)
+
+    if broadcast_cues:
+        speech_windows = [
+            (float(c["start_seconds"]), min(target_duration, float(c["end_seconds"])))
+            for c in broadcast_cues
+            if float(c["end_seconds"]) > float(c["start_seconds"])
+        ]
+    else:
+        speech_windows = parse_srt_speech_windows(srt_text, target_duration) if srt_text else []
+
+    # Build cinematic ASS subtitles (editorial or karaoke typography) when requested and cues exist
     ass_path: Path | None = None
     effective_subtitle_mode = "srt"
+    effective_subtitle_style = str(subtitle_style or "editorial").strip().lower()
     requested_sub_mode = str(subtitle_mode or "ass").strip().lower()
-    if requested_sub_mode == "ass" and srt_text:
-        cues = parse_srt_cues(srt_text)
-        if cues:
-            ass_content = build_cinematic_ass_subtitles(
-                cues,
-                width=int(width),
-                height=int(height),
-                karaoke=True,
-            )
-            ass_path = out_dir / "subtitles.ass"
-            ass_path.write_text(ass_content, encoding="utf-8")
-            effective_subtitle_mode = "ass"
+    if requested_sub_mode == "ass" and broadcast_cues:
+        ass_content = build_cinematic_ass_subtitles(
+            broadcast_cues,
+            width=int(width),
+            height=int(height),
+            karaoke=(effective_subtitle_style == "karaoke"),
+            subtitle_style=effective_subtitle_style,
+            title_card=title_card,
+            brand_tag=brand_tag,
+        )
+        ass_path = out_dir / "subtitles.ass"
+        ass_path.write_text(ass_content, encoding="utf-8")
+        effective_subtitle_mode = "ass"
 
     if effective_subtitle_mode == "ass" and ass_path is not None:
         ass_escaped = escape_ffmpeg_subtitle_path(ass_path)
@@ -472,7 +682,7 @@ def compose_cantonese_wan21_video(
         )
         subtitle_filter_expr = f"subtitles='{srt_escaped}':force_style='{sub_style}'"
 
-    # Broadcast audio mastering with BGM + sidechain ducking + -16 LUFS loudnorm
+    # Broadcast audio mastering with warm cinema BGM + phrase-timed sidechain ducking + -16 LUFS loudnorm
     mastered_wav_path = out_dir / "mastered_audio_48k.wav"
     if enable_bgm_ducking:
         mux_audio_path, audio_mix_info = _master_audio_with_bgm(
@@ -482,7 +692,9 @@ def compose_cantonese_wan21_video(
             audio_duration=audio_duration,
             speech_windows=speech_windows,
             bgm_path=bgm_path,
+            tail_pad_seconds=effective_tail_pad,
         )
+        target_duration = float(audio_mix_info.get("master_duration_seconds") or target_duration)
     else:
         mux_audio_path = wav_path
         audio_mix_info = {
@@ -495,7 +707,7 @@ def compose_cantonese_wan21_video(
     shot_durations = [_probe_duration_seconds(ffprobe, p) for p in shots]
     seq_indices = plan_shot_sequence_for_duration(
         shot_durations,
-        audio_duration,
+        target_duration,
         avoid_adjacent_repeat=avoid_adjacent_repeat,
         transition_seconds=transition_seconds,
     )
@@ -509,6 +721,10 @@ def compose_cantonese_wan21_video(
         color_grade=color_grade,
         transition_seconds=transition_seconds,
         subtitle_filter_expr=subtitle_filter_expr,
+        shot_indices=seq_indices,
+        enable_shot_variation=enable_shot_variation,
+        cinema_finish=cinema_finish,
+        transition_style="cinema",
     )
 
     enc_spec = select_one_click_video_encoder(
@@ -535,7 +751,7 @@ def compose_cantonese_wan21_video(
             "-map", video_out_pad, "-map", f"{audio_input_idx}:a:0",
             *vcodec_args, "-pix_fmt", pix_fmt,
             "-c:a", "aac", "-ar", "48000", "-b:a", "192k",
-            "-t", f"{audio_duration:.3f}",
+            "-t", f"{target_duration:.3f}",
             "-movflags", "+faststart",
             str(final_mp4),
         ])
@@ -598,13 +814,21 @@ def compose_cantonese_wan21_video(
         "asr_elapsed_seconds": asr_elapsed,
         "encode_elapsed_seconds": encode_elapsed,
         "audio_duration_seconds": round(audio_duration, 3),
+        "target_duration_seconds": round(target_duration, 3),
         "shot_sequence_indices": seq_indices,
         "shot_sources": [str(p) for p in shots],
         "visual_craft": {
             "color_grade": color_grade,
             "transition_seconds": transition_seconds,
+            "transition_style": "cinema",
             "subtitle_mode": effective_subtitle_mode,
+            "subtitle_style": effective_subtitle_style,
+            "caption_source": effective_caption_source,
+            "broadcast_cue_count": len(broadcast_cues),
+            "title_card": title_card,
             "avoid_adjacent_repeat": avoid_adjacent_repeat,
+            "enable_shot_variation": enable_shot_variation,
+            "cinema_finish": cinema_finish,
         },
         "encoding": {
             "requested_encoder": str(video_encoder or "auto"),
@@ -723,9 +947,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--color-grade", default="obsidian_gold", help="Filmic color grade preset or 'none' (default: obsidian_gold)")
     parser.add_argument("--transition-seconds", type=float, default=0.35, help="Smooth xfade transition duration in seconds; 0 disables xfade (default: 0.35)")
     parser.add_argument("--subtitle-mode", choices=("ass", "srt"), default="ass", help="Burn-in subtitle mode (default: ass)")
+    parser.add_argument("--subtitle-style", choices=("editorial", "karaoke"), default="editorial", help="ASS subtitle style (default: editorial)")
+    parser.add_argument("--caption-source", choices=("script_aligned", "asr_raw"), default="script_aligned", help="Caption copy source (default: script_aligned)")
+    parser.add_argument("--title-card", default=None, help="Optional opening editorial title card text")
+    parser.add_argument("--brand-tag", default="MUSE STUDIO", help="Optional brand eyebrow tag above title card")
     parser.add_argument("--bgm", default=None, help="Optional custom BGM audio file path")
     parser.add_argument("--no-bgm", action="store_true", help="Disable ambient BGM + sidechain ducking mastering")
     parser.add_argument("--allow-adjacent-repeat", action="store_true", help="Allow consecutive identical shots when looping")
+    parser.add_argument("--no-shot-variation", action="store_true", help="Disable editorial punch-in/mirror reframing on repeated shots")
+    parser.add_argument("--no-cinema-finish", action="store_true", help="Disable lower-third gradient scrim, optical vignette, and micro film grain")
     return parser
 
 
@@ -756,9 +986,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         color_grade=args.color_grade,
         transition_seconds=args.transition_seconds,
         subtitle_mode=args.subtitle_mode,
+        subtitle_style=args.subtitle_style,
+        caption_source=args.caption_source,
+        title_card=args.title_card,
+        brand_tag=args.brand_tag,
         enable_bgm_ducking=not args.no_bgm,
         bgm_path=args.bgm,
         avoid_adjacent_repeat=not args.allow_adjacent_repeat,
+        enable_shot_variation=not args.no_shot_variation,
+        cinema_finish=not args.no_cinema_finish,
     )
     print(json.dumps(result, ensure_ascii=True, indent=2))
     return 0

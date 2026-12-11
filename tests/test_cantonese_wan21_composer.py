@@ -211,3 +211,89 @@ def test_cli_canto_video_forwards_quality_and_encoder_flags(
     assert captured["enable_bgm_ducking"] is False
     assert captured["avoid_adjacent_repeat"] is False
     capsys.readouterr()
+
+
+def test_broadcast_caption_cues_splits_clean_script_and_preserves_breath_gaps() -> None:
+    script = (
+        "大家好！今日同大家分享本地工作流點樣幫創作者省時又高質。"
+        "呢條片全程離線合成，用到粵語語音、卡拉OK字幕、電影級調色同埋平滑轉場。"
+        "硬件加速導出之後，自動通過響度同畫質檢測，即刻可以交付。"
+    )
+    asr_cues = [{"start_seconds": 0.1, "end_seconds": 23.4, "text": "garbled single block"}]
+    cues = mod.build_broadcast_caption_cues(script, asr_cues, 23.6, max_units_per_cue=15.0, pause_gap_seconds=0.14)
+    assert len(cues) >= 5
+    assert cues[0]["start_seconds"] == pytest.approx(0.1)
+    assert cues[-1]["end_seconds"] == pytest.approx(23.4)
+    joined = "".join(c["text"] for c in cues)
+    assert "離線合成" in joined
+    assert "即刻可以交付" in joined
+    assert "garbled" not in joined
+    # Verify monotonic timing with breath gaps between phrases
+    for prev, nxt in zip(cues, cues[1:]):
+        assert nxt["start_seconds"] >= prev["end_seconds"]
+
+
+def test_editorial_ass_subtitles_and_title_card() -> None:
+    from muse.video_hyperfusion_engine import build_cinematic_ass_subtitles
+
+    cues = [
+        {"start_seconds": 0.2, "end_seconds": 2.8, "text": "呢條片全程離線合成，Muse 48kHz 實測通過。"},
+    ]
+    ass = build_cinematic_ass_subtitles(
+        cues,
+        width=832,
+        height=480,
+        subtitle_style="editorial",
+        title_card="MUSE 本地創作流",
+        brand_tag="MUSE STUDIO",
+    )
+    assert "Style: MuseTitle," in ass
+    assert "Style: MuseTag," in ass
+    assert "MUSE 本地創作流" in ass
+    assert "MUSE STUDIO" in ass
+    assert r"\kf" not in ass
+    assert r"\fscx97" not in ass
+    assert r"{\c&H" in ass  # gold highlight on Muse / 48
+
+
+def test_cinema_video_filter_has_shot_variation_scrim_grain_and_no_ppt_wipes() -> None:
+    fc, pad = mod._build_video_filter_complex(
+        clip_durations=[2.0, 2.0, 2.0, 2.0],
+        width=832,
+        height=480,
+        fps=24,
+        color_grade="obsidian_gold",
+        transition_seconds=0.35,
+        subtitle_filter_expr="ass='out/subtitles.ass'",
+        shot_indices=[0, 1, 0, 0],
+        enable_shot_variation=True,
+        cinema_finish=True,
+        transition_style="cinema",
+    )
+    assert pad == "[vout]"
+    assert "smoothleft" not in fc
+    assert "smoothright" not in fc
+    assert "transition=dissolve" in fc
+    assert "hflip," in fc
+    assert "drawbox=" in fc
+    assert "vignette=" in fc
+    assert "noise=alls=3" in fc
+
+
+def test_cinema_warm_ambient_bgm_and_voice_polish_filter() -> None:
+    from muse.video_compose_quality import build_ambient_bgm_lavfi, build_hybrid_ducking_audio_filter
+
+    lavfi = build_ambient_bgm_lavfi(24.0, style="cinema_warm")
+    assert "55*t" in lavfi
+    assert "aevalsrc=" in lavfi
+
+    afc = build_hybrid_ducking_audio_filter(
+        bgm_tone_filter="lowpass=f=4200,highpass=f=50,",
+        bgm_vol_expr="0.15",
+        enable_sidechain=True,
+        cinema_voice_polish=True,
+        tail_pad_seconds=0.45,
+    )
+    assert "equalizer=f=180" in afc
+    assert "equalizer=f=6600" in afc
+    assert "apad=pad_dur=0.450" in afc
