@@ -275,6 +275,10 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         inspiration_video_blueprint,
         video_shot_consistency,
         money_engine_schema,
+        consciousness_loop,
+        consciousness_loop_cli,
+        autonomous_runtime_cli,
+        video_product_scenes_ops,
         web_portal,
         web_portal_cli,
     )
@@ -396,6 +400,11 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(video_shot_consistency, "evaluate_shot_consistency")
     assert hasattr(video_shot_consistency, "compare_shot_rework_consistency")
     assert hasattr(money_engine_schema, "init_money_engine_schema")
+    assert hasattr(consciousness_loop_cli, "read_mind_status")
+    assert hasattr(consciousness_loop_cli, "run_consciousness_loop_cli")
+    assert hasattr(autonomous_runtime_cli, "enqueue_local_workflow_impl")
+    assert hasattr(autonomous_runtime_cli, "run_autonomous_runtime_cli")
+    assert hasattr(video_product_scenes_ops, "build_video_product_from_scenes")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     wp_lines = len(Path(web_portal.__file__).read_text(encoding="utf-8").splitlines())
@@ -413,12 +422,14 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     vtw_lines = len(Path(video_task_worker.__file__).read_text(encoding="utf-8").splitlines())
     tq_lines = len(Path(task_queue.__file__).read_text(encoding="utf-8").splitlines())
     me_lines = len(Path(money_engine.__file__).read_text(encoding="utf-8").splitlines())
+    cl_lines = len(Path(consciousness_loop.__file__).read_text(encoding="utf-8").splitlines())
     assert ar_lines < 1300, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sc_lines < 1300, f"software_crafting.py unexpectedly large: {sc_lines}"
-    assert ar_rt_lines < 1300, f"autonomous_runtime.py unexpectedly large: {ar_rt_lines}"
+    assert ar_rt_lines < 1200, f"autonomous_runtime.py unexpectedly large: {ar_rt_lines}"
     assert sa_lines < 1300, f"status_api.py unexpectedly large: {sa_lines}"
     assert ca_lines < 1300, f"commercial_autonomy.py unexpectedly large: {ca_lines}"
-    assert vpb_lines < 1300, f"video_product_builder.py unexpectedly large: {vpb_lines}"
+    assert vpb_lines < 1200, f"video_product_builder.py unexpectedly large: {vpb_lines}"
+    assert cl_lines < 1200, f"consciousness_loop.py unexpectedly large: {cl_lines}"
     assert me_lines < 1300, f"money_engine.py unexpectedly large: {me_lines}"
     assert ocv_lines < 1300, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1300, f"research_knowledge.py unexpectedly large: {rk_lines}"
