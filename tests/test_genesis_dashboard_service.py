@@ -224,6 +224,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         initiative_engine,
         initiative_performance,
         initiative_video_grants,
+        money_engine,
+        money_engine_reporting,
         one_click_video,
         one_click_video_commander,
         one_click_video_packaging,
@@ -300,6 +302,11 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(video_product_staging, "apply_motion_profile")
     assert hasattr(video_product_staging, "resolve_attempt_staging_directory")
     assert hasattr(video_product_staging, "resolve_checkpoint_scene_artifact")
+    assert hasattr(video_product_staging, "write_packaged_clip_artifacts")
+    assert hasattr(autonomous_research_initiative_links, "propose_and_merge_creator_initiative")
+    assert hasattr(money_engine_reporting, "build_financial_summary")
+    assert hasattr(money_engine_reporting, "generate_marketing_pack_record")
+    assert hasattr(money_engine_reporting, "build_money_center_snapshot")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
@@ -310,9 +317,11 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     ie_lines = len(Path(initiative_engine.__file__).read_text(encoding="utf-8").splitlines())
     vtw_lines = len(Path(video_task_worker.__file__).read_text(encoding="utf-8").splitlines())
     tq_lines = len(Path(task_queue.__file__).read_text(encoding="utf-8").splitlines())
-    assert ar_lines < 1600, f"autonomous_research.py unexpectedly large: {ar_lines}"
+    me_lines = len(Path(money_engine.__file__).read_text(encoding="utf-8").splitlines())
+    assert ar_lines < 1500, f"autonomous_research.py unexpectedly large: {ar_lines}"
     assert sa_lines < 1550, f"status_api.py unexpectedly large: {sa_lines}"
-    assert vpb_lines < 1600, f"video_product_builder.py unexpectedly large: {vpb_lines}"
+    assert vpb_lines < 1500, f"video_product_builder.py unexpectedly large: {vpb_lines}"
+    assert me_lines < 1450, f"money_engine.py unexpectedly large: {me_lines}"
     assert ocv_lines < 1600, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1600, f"research_knowledge.py unexpectedly large: {rk_lines}"
     assert tq_lines < 1550, f"task_queue.py unexpectedly large: {tq_lines}"

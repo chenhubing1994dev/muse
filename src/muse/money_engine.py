@@ -1203,81 +1203,15 @@ class MoneyEngine:
 
     def get_financial_summary(self, *, currency: str = "USD") -> dict[str, Any]:
         """Compute strict REAL-only financials plus clearly segregated SIMULATION metrics."""
-        currency = _require_currency(currency)
+        from muse.money_engine_reporting import build_financial_summary
 
-        def _summarize(origin: str, ledger_path: Path) -> dict[str, Any]:
-            orders = self.list_orders(data_origin=origin, limit=500)
-            orders_cur = [o for o in orders if o["currency"] == currency]
-            order_total = sum(int(o["order_amount_minor"]) for o in orders_cur)
-            receivable = sum(max(0, int(o["order_amount_minor"]) - int(o["paid_amount_minor"])) for o in orders_cur if o["order_status"] not in ("cancelled", "refunded"))
-            measured_costs = sum(int(o["quote_snapshot"].get("measured_cost_minor", 0)) for o in orders_cur)
-            estimated_costs = sum(int(o["quote_snapshot"].get("estimated_cost_minor", 0)) for o in orders_cur)
-
-            settled_rev = 0
-            refunds = 0
-            fees = 0
-            ledger_costs = 0
-            ledger_chain_ok = True
-            if ledger_path.exists():
-                with RevenueLedger(ledger_path) as ledger:
-                    rep = ledger.summary(currency=currency)
-                    settled_rev = int(rep.get("settled_revenue_minor", 0))
-                    refunds = int(rep.get("refunds_minor", 0)) + int(rep.get("chargebacks_minor", 0))
-                    fees = int(rep.get("platform_and_payment_fees_minor", 0))
-                    ledger_costs = int(rep.get("measured_compute_and_tool_costs_minor", 0))
-                    ledger_chain_ok = bool(ledger.verify_chain())
-
-            total_measured_cost = measured_costs + ledger_costs
-            real_gross_profit = settled_rev - refunds - total_measured_cost
-            real_net_profit = settled_rev - refunds - fees - total_measured_cost
-
-            # Product & customer profit rankings (based on settled payments - measured cost)
-            prod_map: dict[str, dict[str, Any]] = {}
-            cust_map: dict[str, dict[str, Any]] = {}
-            for o in orders_cur:
-                pid = o["product_id"] or "unassigned"
-                cid = o["customer_id"]
-                net_o = int(o["paid_amount_minor"]) - int(o["refunded_amount_minor"]) - int(o["quote_snapshot"].get("measured_cost_minor", 0))
-                p_entry = prod_map.setdefault(pid, {"product_id": pid, "orders": 0, "paid_minor": 0, "profit_minor": 0})
-                p_entry["orders"] += 1
-                p_entry["paid_minor"] += int(o["paid_amount_minor"])
-                p_entry["profit_minor"] += net_o
-
-                c_entry = cust_map.setdefault(cid, {"customer_id": cid, "orders": 0, "paid_minor": 0, "profit_minor": 0})
-                c_entry["orders"] += 1
-                c_entry["paid_minor"] += int(o["paid_amount_minor"])
-                c_entry["profit_minor"] += net_o
-
-            return {
-                "data_origin": origin,
-                "is_simulation": origin == "simulation",
-                "currency": currency,
-                "order_count": len(orders_cur),
-                "order_amount_minor": order_total,
-                "receivable_minor": receivable,
-                "settled_revenue_minor": settled_rev,
-                "settled_revenue_formatted": format_money(settled_rev, currency),
-                "refunds_minor": refunds,
-                "platform_fees_minor": fees,
-                "measured_production_cost_minor": total_measured_cost,
-                "estimated_production_cost_minor": estimated_costs,
-                "real_gross_profit_minor": real_gross_profit,
-                "real_net_profit_minor": real_net_profit,
-                "real_net_profit_formatted": format_money(real_net_profit, currency),
-                "ledger_chain_ok": ledger_chain_ok,
-                "product_profit_ranking": sorted(prod_map.values(), key=lambda x: x["profit_minor"], reverse=True)[:10],
-                "customer_profit_ranking": sorted(cust_map.values(), key=lambda x: x["profit_minor"], reverse=True)[:10],
-            }
-
-        real_summary = _summarize("real", self.real_revenue_db)
-        sim_summary = _summarize("simulation", self.sim_revenue_db)
-        return {
-            "currency": currency,
-            "real": real_summary,
-            "simulation": sim_summary,
-            "isolation_verified": True,
-            "accounting_invariant": "Simulation data is strictly isolated in a separate ledger and excluded from real revenue totals.",
-        }
+        return build_financial_summary(
+            self,
+            currency=currency,
+            require_currency_fn=_require_currency,
+            revenue_ledger_cls=RevenueLedger,
+            format_money_fn=format_money,
+        )
 
     # ------------------------------------------------------------------ Marketing Engine (Draft-Only)
     def generate_marketing_pack(
@@ -1293,82 +1227,25 @@ class MoneyEngine:
         actor: str = "agent:marketing",
     ) -> dict[str, Any]:
         """Generate a multi-platform marketing asset pack. Strictly draft_only."""
-        title = _require_text(title, "title", limit=200)
-        target_customer = _require_text(target_customer, "target_customer", limit=300)
-        data_origin = _require_origin(data_origin)
-        benefits = [str(b).strip() for b in key_benefits if str(b).strip()][:10]
-        if not benefits:
-            raise MoneyEngineError("at least one key_benefit is required")
-        plats = [str(p).strip().lower() for p in platforms if str(p).strip()]
+        from muse.money_engine_reporting import generate_marketing_pack_record
 
-        pack = {
-            "title": title,
-            "target_icp": target_customer,
-            "value_propositions": benefits,
-            "landing_page_copy": {
-                "headline": f"{title} — 为 {target_customer} 打造的本地优先交付方案",
-                "subheadline": "；".join(benefits[:3]),
-                "cta": "查看交付清单与样本（人工确认后下单）",
-            },
-            "video_script_outline": [
-                {"beat": "hook_0_3s", "copy": f"为什么 {target_customer} 都在寻找 {title}？"},
-                {"beat": "proof_3_25s", "copy": "核心拆解：" + " / ".join(benefits[:3])},
-                {"beat": "cta_25_35s", "copy": "完整模板与校验脚本已整理完毕，欢迎查看详情。"},
-            ],
-            "short_titles": [
-                f"{title} 实战拆解：3 个最关键收益",
-                f"本地优先方案：{title} 完整交付清单",
-                f"{target_customer} 必看：{title} 避坑与落盘指南",
-            ],
-            "cover_copy": {
-                "main": title[:24],
-                "badge": "本地实测 · 可复现",
-            },
-            "platform_adaptations": {
-                p: {
-                    "platform": p,
-                    "mode": "draft_only",
-                    "caption": f"[{p}] {title} | {benefits[0]} #AI #本地优先 #效率工具",
-                    "external_publish_blocked": True,
-                }
-                for p in plats
-            },
-            "faq": [
-                {"q": "是否支持完全本地运行？", "a": "支持，默认零外部付费 API 调用，数据留在本地。"},
-                {"q": "交付物如何验收？", "a": "全部交付包附带清单、SHA-256 校验值与可运行测试记录。"},
-            ],
-            "seo_keywords": [title, target_customer, "本地 AI", "自动化工作流", "开源替代"],
-            "release_plan": [
-                {"step": 1, "action": "人工审核素材与事实标注", "gate": "human.decision"},
-                {"step": 2, "action": "人工导出并上传至目标平台", "gate": "L3_external_publish_approval"},
-                {"step": 3, "action": "回填真实平台反馈信号", "gate": "RevenueLedger.record_signal"},
-            ],
-        }
-        pack_sha = _sha256_json(pack)
-        pack_id = _new_id("mkt")
-        now = _utc_now()
-        self.connection.execute(
-            """
-            INSERT INTO marketing_packs (
-                id, product_id, opportunity_id, title, platforms_json,
-                publish_mode, approval_status, pack_json, pack_sha256, data_origin, created_at
-            ) VALUES (?, ?, ?, ?, ?, 'draft_only', 'waiting_approval', ?, ?, ?, ?)
-            """,
-            (
-                pack_id, product_id.strip(), opportunity_id.strip(), title,
-                json.dumps(plats), json.dumps(pack, ensure_ascii=False, sort_keys=True),
-                pack_sha, data_origin, now,
-            ),
-        )
-        self.connection.commit()
-        self._audit(
-            "marketing.pack_generated",
-            actor=actor,
-            entity_id=pack_id,
+        return generate_marketing_pack_record(
+            self,
+            product_id=product_id,
+            opportunity_id=opportunity_id,
+            title=title,
+            target_customer=target_customer,
+            key_benefits=key_benefits,
+            platforms=platforms,
             data_origin=data_origin,
-            details={"title": title, "platforms": plats, "publish_mode": "draft_only", "pack_sha256": pack_sha},
+            actor=actor,
+            require_text_fn=_require_text,
+            require_origin_fn=_require_origin,
+            sha256_json_fn=_sha256_json,
+            new_id_fn=_new_id,
+            utc_now_fn=_utc_now,
+            error_cls=MoneyEngineError,
         )
-        return self.get_marketing_pack(pack_id)
 
     def get_marketing_pack(self, pack_id: str) -> dict[str, Any]:
         row = self.connection.execute("SELECT * FROM marketing_packs WHERE id = ?", (pack_id,)).fetchone()
@@ -1514,76 +1391,13 @@ class MoneyEngine:
     # ------------------------------------------------------------------ Money Center 12-Module Snapshot
     def get_money_center_snapshot(self, *, currency: str = "USD") -> dict[str, Any]:
         """Return live, traceable snapshot for all 12 Muse Money Center Dashboard sections."""
-        finance = self.get_financial_summary(currency=currency)
-        opportunities: list[dict[str, Any]] = []
-        if self.opportunities_db.exists():
-            with BusinessOpportunityStore(self.opportunities_db) as opp_store:
-                opportunities = opp_store.list(limit=50)
+        from muse.money_engine_reporting import build_money_center_snapshot
 
-        experiments: list[dict[str, Any]] = []
-        if self.improvements_db.exists():
-            with ImprovementStore(self.improvements_db) as imp_store:
-                experiments = imp_store.list_proposals()[:30]
-
-        audit_status = {"ok": True, "count": 0, "tail": []}
-        if self.audit_log_path.exists():
-            check = verify_chained_file(self.audit_log_path)
-            lines = self.audit_log_path.read_text(encoding="utf-8").splitlines()
-            tail = [json.loads(l) for l in lines[-20:] if l.strip()]
-            audit_status = {"ok": bool(check.get("ok", True)), "count": len(lines), "tail": tail}
-
-        all_orders = self.list_orders(limit=100)
-        pending_approvals = [
-            {
-                "entity_type": "order",
-                "entity_id": o["id"],
-                "title": f"订单审批 · {o['id']} ({o['order_amount_formatted']})",
-                "status": o["approval_status"],
-                "data_origin": o["data_origin"],
-            }
-            for o in all_orders
-            if o["approval_status"] == "waiting_approval"
-        ]
-        all_marketing = self.list_marketing_packs(limit=50)
-        for m in all_marketing:
-            if m["approval_status"] == "waiting_approval":
-                pending_approvals.append({
-                    "entity_type": "marketing_pack",
-                    "entity_id": m["id"],
-                    "title": f"外发草稿审批 · {m['title']}",
-                    "status": m["approval_status"],
-                    "data_origin": m["data_origin"],
-                })
-
-        from muse.skill_registry import get_specialist_agent_profiles, build_default_skill_registry
-
-        registry = build_default_skill_registry(self.workspace_root)
-        return {
-            "generated_at": _utc_now(),
-            "overview": {
-                "opportunities_count": len(opportunities),
-                "products_real_count": len(self.list_products(data_origin="real", limit=500)),
-                "products_sim_count": len(self.list_products(data_origin="simulation", limit=500)),
-                "orders_real_count": finance["real"]["order_count"],
-                "orders_sim_count": finance["simulation"]["order_count"],
-                "real_settled_revenue_formatted": finance["real"]["settled_revenue_formatted"],
-                "real_net_profit_formatted": finance["real"]["real_net_profit_formatted"],
-                "pending_approvals_count": len(pending_approvals),
-                "audit_chain_ok": audit_status["ok"],
-            },
-            "opportunities": opportunities,
-            "products": self.list_products(limit=100),
-            "quotes": self.list_quotes(limit=100),
-            "customers": self.list_customers(mask_pii=True, limit=100),
-            "orders": all_orders,
-            "marketing_packs": all_marketing,
-            "finance": finance,
-            "agents": {
-                "commander": "MuseCommander (Single Scheduling Authority)",
-                "specialists": get_specialist_agent_profiles(),
-                "skills": registry.list_skills(),
-            },
-            "experiments": experiments,
-            "approvals": pending_approvals,
-            "audit": audit_status,
-        }
+        return build_money_center_snapshot(
+            self,
+            currency=currency,
+            business_opp_store_cls=BusinessOpportunityStore,
+            improvement_store_cls=ImprovementStore,
+            verify_chained_file_fn=verify_chained_file,
+            utc_now_fn=_utc_now,
+        )
