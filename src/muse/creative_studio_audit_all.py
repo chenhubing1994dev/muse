@@ -32,6 +32,8 @@ _SKIP_PARTS = {
     "delivery_certificate",
     "publish_receipts",
     "studio_roi",
+    "sprint_blueprint",
+    "sponsor_settlement",
 }
 _VERDICT_ORDER = {"NO-GO": 0, "HOLD": 1, "GO": 2}
 

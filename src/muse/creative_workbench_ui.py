@@ -57,6 +57,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="openPodcastRss()">生成播客 RSS 频道</button>
     <button class="sec" onclick="openAuditAll()">全库放行矩阵体检</button>
     <button class="sec" onclick="openStudioRoi()">跨期内容 ROI 复盘</button>
+    <button class="sec" onclick="openBlueprint()">下期选题蓝图</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
 </header>
@@ -181,6 +182,7 @@ async function loadRuns() {
         <button class="sec" onclick="callOp('/api/gate', '${item.rel_dir}')">发布前总闸门</button>
         <button class="sec" onclick="callOp('/api/sign-issue', '${item.rel_dir}')">防篡改验收证书</button>
         <button class="sec" onclick="recordReceipt('${item.rel_dir}')">登记发布回执</button>
+        <button class="sec" onclick="settleSponsor('${item.rel_dir}')">商单结算单</button>
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
@@ -404,6 +406,26 @@ async function recordReceipt(relDir) {
   });
   const data = await r.json();
   const link = data.ledger_url ? `<p><a href="${data.ledger_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开发布回执账本 PUBLISH_RECEIPT_LEDGER.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openBlueprint() {
+  const niche = document.getElementById('radarNiche')?.value?.trim() || '本地 AI 内容工作室提效实战';
+  const r = await fetch('/api/blueprint', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ niche, episodes: 4 }) });
+  const data = await r.json();
+  const link = data.blueprint_url ? `<p><a href="${data.blueprint_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开下期选题蓝图 SPRINT_BLUEPRINT.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function settleSponsor(relDir) {
+  const sponsor_name = prompt('品牌 / 客户名称:', 'Brand Partner Ltd.');
+  if (!sponsor_name) return;
+  const base_fee = parseFloat(prompt('基础制作费 (CNY):', '8000') || '0');
+  const cpm_rate = parseFloat(prompt('CPM 绩效激励 (每千次播放, 可填 0):', '20') || '0');
+  const r = await fetch('/api/sponsor-settle', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ rel_dir: relDir, sponsor_name, base_fee, cpm_rate })
+  });
+  const data = await r.json();
+  const link = data.settlement_url ? `<p><a href="${data.settlement_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开商单验收结算单 SPONSOR_SETTLEMENT.html</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function loadStorageAudit() {

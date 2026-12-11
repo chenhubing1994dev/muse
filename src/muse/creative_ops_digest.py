@@ -197,6 +197,8 @@ def build_studio_ops_digest(
         if pr and isinstance(pr.get("receipts"), list):
             publish_receipts += len(pr["receipts"])
     roi_reports = len(list(root.rglob("studio_roi_report.json")))
+    sprint_blueprints = len(list(root.rglob("sprint_blueprint.json")))
+    sponsor_settlements = len(list(root.rglob("sponsor_settlement.json")))
 
     from muse.creative_studio_telemetry import DEFAULT_TELEMETRY_PATH, summarize_studio_telemetry
 
@@ -253,6 +255,8 @@ def build_studio_ops_digest(
         "signed_certificates": signed_certificates,
         "publish_receipts": publish_receipts,
         "roi_reports": roi_reports,
+        "sprint_blueprints": sprint_blueprints,
+        "sponsor_settlements": sponsor_settlements,
         "telemetry_runs": tel_summary.get("total_runs", 0),
         "hw_accel_ratio_pct": tel_summary.get("hw_accel_ratio_pct", 100.0),
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,

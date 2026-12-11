@@ -62,6 +62,10 @@ def handle_extended_get(
         from muse.creative_studio_roi import build_studio_roi_report
         send_json(build_studio_roi_report(artifacts_root), HTTPStatus.OK)
         return True
+    if path == "/api/blueprint":
+        from muse.creative_sprint_blueprint import build_sprint_blueprint
+        send_json(build_sprint_blueprint(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -489,6 +493,55 @@ def handle_extended_post(
         except FileNotFoundError as exc:
             send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
             return True
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/blueprint":
+        from muse.creative_sprint_blueprint import build_sprint_blueprint
+        res = build_sprint_blueprint(
+            artifacts_root,
+            niche=str(body.get("niche") or "本地 AI 内容工作室提效实战"),
+            episodes=int(body.get("episodes") or 4),
+            start_date=body.get("start_date"),
+            cadence_days=int(body.get("cadence_days") or 2),
+            language=str(body.get("language") or "zh-HK"),
+            output_dir=artifacts_root / "sprint_blueprint",
+        )
+        res["blueprint_url"] = files_url("sprint_blueprint", "SPRINT_BLUEPRINT.html")
+        res["csv_url"] = files_url("sprint_blueprint", "sprint_batch_queue.csv")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/sponsor-settle":
+        try:
+            rel_dir = str(body.get("rel_dir") or "")
+            target = resolve_jailed(artifacts_root, rel_dir)
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+            return True
+        if not target.is_dir():
+            send_json({"error": "directory_not_found"}, HTTPStatus.NOT_FOUND)
+            return True
+        from muse.creative_sponsor_settlement import build_sponsor_settlement
+        try:
+            res = build_sponsor_settlement(
+                target,
+                sponsor_name=str(body.get("sponsor_name") or ""),
+                base_fee=float(body.get("base_fee") or 0.0),
+                cpm_rate=float(body.get("cpm_rate") or 0.0),
+                bonus_cap=float(body["bonus_cap"]) if body.get("bonus_cap") is not None else None,
+                currency=str(body.get("currency") or "CNY"),
+                tax_rate_pct=float(body.get("tax_rate_pct") or 0.0),
+                min_views_kpi=int(body["min_views_kpi"]) if body.get("min_views_kpi") is not None else None,
+                campaign_code=body.get("campaign_code"),
+                issuer=str(body.get("issuer") or "Muse Creator Studio"),
+                payment_terms=str(body.get("payment_terms") or "Net 15"),
+            )
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
+        sp_rel = f"{rel_dir.strip('/')}/sponsor_settlement".lstrip("/")
+        res["settlement_url"] = files_url(sp_rel, "SPONSOR_SETTLEMENT.html")
         send_json(res, HTTPStatus.OK)
         return True
 

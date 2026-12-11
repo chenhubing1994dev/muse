@@ -363,4 +363,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "roi":
         from muse.creative_studio_roi import main as fn
         return fn(rest)
+    if cmd == "blueprint":
+        from muse.creative_sprint_blueprint import main as fn
+        return fn(rest)
+    if cmd == "sponsor":
+        from muse.creative_sponsor_settlement import main as fn
+        return fn(rest)
     return None
