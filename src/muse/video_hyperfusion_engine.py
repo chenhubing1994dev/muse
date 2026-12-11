@@ -355,6 +355,8 @@ def build_cinematic_ass_subtitles(
     subtitle_style: str = "karaoke",
     title_card: str | None = None,
     brand_tag: str = "MUSE STUDIO",
+    outro_card: str | None = None,
+    total_duration_seconds: float | None = None,
 ) -> str:
     """Compile timed segments into a resolution-locked Netflix/TikTok-grade ASS script.
 
@@ -431,6 +433,7 @@ def build_cinematic_ass_subtitles(
     ]
 
     append_event = lines_out.append
+    fmt_ts = _format_ass_timestamp
     clean_title = str(title_card or "").strip()
     if clean_title:
         clean_brand = str(brand_tag or "MUSE STUDIO").strip()
@@ -444,9 +447,22 @@ def build_cinematic_ass_subtitles(
             f"{{\\blur0.7\\fad(320,420)}}{_escape_ass_text(clean_title)}"
         )
 
+    clean_outro = str(outro_card or "").strip()
+    if clean_outro:
+        inferred_end = max(
+            (float(s.get("end_seconds", 0.0)) for s in segments),
+            default=3.0,
+        )
+        end_total = max(inferred_end, float(total_duration_seconds or inferred_end))
+        outro_end = max(1.0, end_total - 0.10)
+        outro_start = max(0.2, outro_end - min(2.0, max(1.0, end_total * 0.14)))
+        append_event(
+            f"Dialogue: 1,{fmt_ts(outro_start)},{fmt_ts(outro_end)},MuseTag,,0,0,0,,"
+            f"{{\\an8\\blur0.6\\fad(260,340)}}{_escape_ass_text(clean_outro)}"
+        )
+
     measure_fn = measure_visual_units
     split_lines_fn = split_cjk_balanced_lines
-    fmt_ts = _format_ass_timestamp
     esc_fn = _escape_ass_text
     tok_fn = _tokenize_for_karaoke_cached
     alloc_fn = allocate_karaoke_centiseconds

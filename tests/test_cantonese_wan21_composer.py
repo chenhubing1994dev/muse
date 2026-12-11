@@ -297,3 +297,89 @@ def test_cinema_warm_ambient_bgm_and_voice_polish_filter() -> None:
     assert "equalizer=f=180" in afc
     assert "equalizer=f=6600" in afc
     assert "apad=pad_dur=0.450" in afc
+
+
+def test_broadcast_caption_cues_splits_long_opening_clause_crisply() -> None:
+    from muse.video_hyperfusion_engine import measure_visual_units
+
+    script = (
+        "大家好！今日同大家分享本地工作流點樣幫創作者省時又高質。"
+        "呢條片全程離線合成，用到粵語語音、卡拉OK字幕、電影級調色同埋平滑轉場。"
+        "硬件加速導出之後，自動通過響度同畫質檢測，即刻可以交付。"
+    )
+    asr_cues = [{"start_seconds": 0.1, "end_seconds": 23.4, "text": "raw"}]
+    cues = mod.build_broadcast_caption_cues(script, asr_cues, 23.6, max_units_per_cue=15.0, pause_gap_seconds=0.14)
+    assert len(cues) >= 7
+    assert max(measure_visual_units(c["text"]) for c in cues) <= 18.0
+    assert cues[0]["end_seconds"] - cues[0]["start_seconds"] < 4.5
+
+
+def test_editorial_ass_outro_card_emits_closing_tag() -> None:
+    from muse.video_hyperfusion_engine import build_cinematic_ass_subtitles
+
+    cues = [{"start_seconds": 0.2, "end_seconds": 22.0, "text": "硬件加速導出之後，即刻可以交付。"}]
+    ass = build_cinematic_ass_subtitles(
+        cues,
+        width=1280,
+        height=720,
+        subtitle_style="editorial",
+        title_card="MUSE 本地創作流",
+        brand_tag="MUSE STUDIO · CANTONESE",
+        outro_card="MUSE STUDIO · 100% 本地離線交付",
+        total_duration_seconds=24.0,
+    )
+    assert "MUSE STUDIO · 100% 本地離線交付" in ass
+    assert r"{\an8\blur0.6\fad(260,340)}MUSE STUDIO · 100% 本地離線交付" in ass
+
+
+def test_portrait_cinema_blur_filter_builds_bokeh_backdrop_and_gold_framed_hero() -> None:
+    fc, pad = mod._build_video_filter_complex(
+        clip_durations=[3.0, 3.0, 3.0],
+        width=720,
+        height=1280,
+        fps=24,
+        color_grade="obsidian_gold",
+        transition_seconds=0.35,
+        subtitle_filter_expr="ass='out/subtitles.ass'",
+        shot_indices=[0, 1, 0],
+        enable_shot_variation=True,
+        cinema_finish=True,
+        transition_style="cinema",
+        layout_mode="cinema_blur",
+    )
+    assert pad == "[vout]"
+    assert "split=2[pbg0][pfg0]" in fc
+    assert "gblur=sigma=24" in fc
+    assert "pad=iw:ih+4:0:2:color=0xC8A15A@0.55" in fc
+    assert "overlay=(W-w)/2:(H-h)*0.44" in fc
+    assert "crop=iw/1.08:ih/1.08," in fc
+
+
+def test_cli_preset_portrait_720p_and_outro_card_forwarding(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    shot_a = tmp_path / "shot_a.mp4"
+    shot_a.write_bytes(b"mp4")
+    captured: dict[str, object] = {}
+
+    def _fake_compose(**kwargs: object) -> dict[str, object]:
+        captured.update(kwargs)
+        return {"pipeline": "mock", "final_mp4": {"file": "shorts.mp4", "full_decode_ok": True}}
+
+    monkeypatch.setattr(mod, "compose_cantonese_wan21_video", _fake_compose)
+    rc = mod.main([
+        "--text", "測試豎屏交付",
+        "--shot", str(shot_a),
+        "--output-dir", str(tmp_path / "out_9x16"),
+        "--preset", "portrait_720p",
+        "--outro-card", "MUSE STUDIO · 100% 本地離線交付",
+    ])
+    assert rc == 0
+    assert captured["width"] == 720
+    assert captured["height"] == 1280
+    assert captured["fps"] == 24
+    assert captured["layout_mode"] == "cinema_blur"
+    assert captured["outro_card"] == "MUSE STUDIO · 100% 本地離線交付"
+    capsys.readouterr()

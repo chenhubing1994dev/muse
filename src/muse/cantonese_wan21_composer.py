@@ -35,8 +35,15 @@ from muse.video_compose_quality import (
 from muse.video_hyperfusion_engine import (
     build_cinematic_ass_subtitles,
     measure_visual_units,
+    split_cjk_balanced_lines,
 )
 from muse.video_qa import inspect_video_file
+
+DELIVERY_PRESETS: dict[str, dict[str, Any]] = {
+    "landscape_480p": {"width": 832, "height": 480, "fps": 24, "layout_mode": "fill"},
+    "landscape_720p": {"width": 1280, "height": 720, "fps": 24, "layout_mode": "fill"},
+    "portrait_720p": {"width": 720, "height": 1280, "fps": 24, "layout_mode": "cinema_blur"},
+}
 
 _SRT_TIMESTAMP_RE = re.compile(
     r"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})"
@@ -96,16 +103,28 @@ def build_broadcast_caption_cues(
     if not raw_clauses:
         raw_clauses = [clean_text]
 
-    # Merge tiny orphan clauses (e.g. "大家好，") into natural readable phrases without exceeding max_units_per_cue
+    # Split any overly long punctuation-free clause before phrase assembly so no cue lingers > ~3.5s
     limit = max(6.0, float(max_units_per_cue))
+    atomic_clauses: list[str] = []
+    for cl in raw_clauses:
+        if measure_visual_units(cl) > limit * 1.15:
+            parts = split_cjk_balanced_lines(cl, max_units_per_line=limit * 0.82, max_lines=4)
+            atomic_clauses.extend(p.strip() for p in parts if p.strip())
+        else:
+            atomic_clauses.append(cl)
+
+    # Merge tiny non-terminal orphan fragments only when the combined phrase still respects limit
     phrases: list[str] = []
     buf = ""
     buf_u = 0.0
-    for cl in raw_clauses:
+    for cl in atomic_clauses:
         cu = measure_visual_units(cl)
         if not buf:
             buf, buf_u = cl, cu
-        elif buf_u < 5.5 or (buf_u + cu <= limit and not buf.endswith(("。", "！", "？", "!", "?"))):
+        elif (
+            not buf.endswith(("。", "！", "？", "!", "?"))
+            and (buf_u + cu <= limit or (buf_u < 5.0 and buf_u + cu <= limit * 1.12))
+        ):
             buf += cl
             buf_u = measure_visual_units(buf)
         else:
@@ -307,6 +326,52 @@ def _build_cinema_finish_chain(height: int) -> str:
     )
 
 
+def _build_portrait_blur_pillar_clip_filter(
+    input_idx: int,
+    out_label: str,
+    *,
+    width: int,
+    height: int,
+    fps: int,
+    color_grade: str | None,
+    occurrence: int = 0,
+    enable_shot_variation: bool = True,
+    with_avtb: bool = True,
+) -> str:
+    """Build a cinema 9:16 portrait clip chain: atmospheric blurred backdrop + crisp center-framed Wan window."""
+    w = max(64, int(width))
+    h = max(64, int(height))
+    rate = max(1, int(fps))
+    use_grade = bool(color_grade and str(color_grade).strip().lower() not in {"none", "off", "false"})
+    # Subtle variation on repeated portrait occurrences (gentle mirror or rock-solid 1.08x punch-in inside same frame)
+    hero_var = ""
+    if enable_shot_variation and occurrence > 0:
+        m = occurrence % 3
+        if m == 1:
+            hero_var = "crop=iw/1.08:ih/1.08,"
+        elif m == 2:
+            hero_var = "hflip,"
+    fg_base = f"{hero_var}scale={w}:-2:flags=lanczos,unsharp=5:5:0.42:3:3:0.22"
+    if use_grade:
+        from muse.video_compose_quality import build_color_grade_vf
+        grade = build_color_grade_vf(str(color_grade).strip())
+        if grade:
+            fg_base = f"{fg_base},{grade}"
+    # Subtle warm-gold hairline top/bottom cinema border framing the landscape window inside portrait canvas
+    fg_chain = f"{fg_base},pad=iw:ih+4:0:2:color=0xC8A15A@0.55"
+    bg_chain = (
+        f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,"
+        f"crop={w}:{h},gblur=sigma=24,eq=brightness=-0.16:saturation=0.82"
+    )
+    tail = f"fps={rate},format=yuv420p,setsar=1,settb=AVTB" if with_avtb else f"fps={rate},format=yuv420p,setsar=1"
+    return (
+        f"[{input_idx}:v]split=2[pbg{input_idx}][pfg{input_idx}];"
+        f"[pbg{input_idx}]{bg_chain}[pbgf{input_idx}];"
+        f"[pfg{input_idx}]{fg_chain}[pfgf{input_idx}];"
+        f"[pbgf{input_idx}][pfgf{input_idx}]overlay=(W-w)/2:(H-h)*0.44,{tail}[{out_label}]"
+    )
+
+
 def _build_video_filter_complex(
     *,
     clip_durations: Sequence[float],
@@ -320,12 +385,18 @@ def _build_video_filter_complex(
     enable_shot_variation: bool = True,
     cinema_finish: bool = True,
     transition_style: str = "cinema",
+    layout_mode: str = "auto",
 ) -> tuple[str, str]:
-    """Build video filter_complex with Wan filmic grading, shot micro-variation, cinema xfade, scrim/grain, and subtitles."""
+    """Build video filter_complex with Wan filmic grading, shot micro-variation, portrait blur-pillar, cinema xfade, scrim/grain, and subtitles."""
     n = len(clip_durations)
     w = max(64, int(width))
     h = max(64, int(height))
     rate = max(1, int(fps))
+
+    resolved_layout = str(layout_mode or "auto").strip().lower()
+    if resolved_layout == "auto":
+        resolved_layout = "cinema_blur" if h > w else "fill"
+    use_blur_pillar = resolved_layout == "cinema_blur" and h > w
 
     use_grade = bool(color_grade and str(color_grade).strip().lower() not in {"none", "off", "false"})
     base_clip_vf = (
@@ -334,14 +405,32 @@ def _build_video_filter_complex(
         else f"scale={w}:{h}:flags=lanczos,fps={rate},format=yuv420p"
     )
 
-    per_clip_vfs: list[str] = []
+    per_clip_specs: list[str] = []
     seen_counts: dict[int, int] = {}
+    t_req = max(0.0, min(1.0, float(transition_seconds)))
+    use_xfade = n > 1 and t_req > 0.0
     for i in range(n):
         s_idx = int(shot_indices[i]) if (shot_indices is not None and i < len(shot_indices)) else i
         occ = seen_counts.get(s_idx, 0)
         seen_counts[s_idx] = occ + 1
-        var_prefix = _build_shot_variation_prefix(w, h, occ) if enable_shot_variation else ""
-        per_clip_vfs.append(f"{var_prefix}{base_clip_vf}")
+        if use_blur_pillar:
+            per_clip_specs.append(
+                _build_portrait_blur_pillar_clip_filter(
+                    i,
+                    f"v{i}",
+                    width=w,
+                    height=h,
+                    fps=rate,
+                    color_grade=color_grade,
+                    occurrence=occ,
+                    enable_shot_variation=enable_shot_variation,
+                    with_avtb=use_xfade,
+                )
+            )
+        else:
+            var_prefix = _build_shot_variation_prefix(w, h, occ) if enable_shot_variation else ""
+            tail = "setsar=1,settb=AVTB" if use_xfade else "setsar=1"
+            per_clip_specs.append(f"[{i}:v]{var_prefix}{base_clip_vf},{tail}[v{i}]")
 
     post_grade_sub = (
         f"{_build_cinema_finish_chain(h)},{subtitle_filter_expr}"
@@ -349,8 +438,7 @@ def _build_video_filter_complex(
         else subtitle_filter_expr
     )
 
-    t_req = max(0.0, min(1.0, float(transition_seconds)))
-    if n > 1 and t_req > 0.0:
+    if use_xfade:
         boundary_transitions = [t_req] * (n - 1)
         xf_fc, out_pad, _ = build_xfade_filter_complex(
             clip_durations,
@@ -361,15 +449,12 @@ def _build_video_filter_complex(
             fade_out_seconds=0.35,
             ass_filter_expr=post_grade_sub,
         )
-        # Upgrade each input's normalization stage to include scaling, shot variation, and color grade.
+        # Replace the n input normalization stages with our enhanced per-clip specs
         parts = xf_fc.split(";")
-        for i in range(n):
-            parts[i] = f"[{i}:v]{per_clip_vfs[i]},setsar=1,settb=AVTB[v{i}]"
-        return ";".join(parts), out_pad
+        tail_parts = parts[n:]
+        return ";".join([*per_clip_specs, *tail_parts]), out_pad
 
-    filter_parts: list[str] = []
-    for i in range(n):
-        filter_parts.append(f"[{i}:v]{per_clip_vfs[i]},setsar=1[v{i}]")
+    filter_parts: list[str] = list(per_clip_specs)
     if n == 1:
         filter_parts.append(f"[v0]{post_grade_sub},format=yuv420p[vsub]")
     else:
@@ -562,6 +647,8 @@ def compose_cantonese_wan21_video(
     caption_source: str = "script_aligned",
     title_card: str | None = None,
     brand_tag: str = "MUSE STUDIO",
+    outro_card: str | None = None,
+    layout_mode: str = "auto",
     enable_bgm_ducking: bool = True,
     bgm_path: str | Path | None = None,
     avoid_adjacent_repeat: bool = True,
@@ -666,6 +753,8 @@ def compose_cantonese_wan21_video(
             subtitle_style=effective_subtitle_style,
             title_card=title_card,
             brand_tag=brand_tag,
+            outro_card=outro_card,
+            total_duration_seconds=target_duration,
         )
         ass_path = out_dir / "subtitles.ass"
         ass_path.write_text(ass_content, encoding="utf-8")
@@ -725,6 +814,7 @@ def compose_cantonese_wan21_video(
         enable_shot_variation=enable_shot_variation,
         cinema_finish=cinema_finish,
         transition_style="cinema",
+        layout_mode=layout_mode,
     )
 
     enc_spec = select_one_click_video_encoder(
@@ -826,6 +916,8 @@ def compose_cantonese_wan21_video(
             "caption_source": effective_caption_source,
             "broadcast_cue_count": len(broadcast_cues),
             "title_card": title_card,
+            "outro_card": outro_card,
+            "layout_mode": layout_mode,
             "avoid_adjacent_repeat": avoid_adjacent_repeat,
             "enable_shot_variation": enable_shot_variation,
             "cinema_finish": cinema_finish,
@@ -939,9 +1031,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tts-model-dir", default="data/models/canto-tts-nano", help="Local Cantonese ONNX TTS model directory")
     parser.add_argument("--tts-packages-dir", default=".muse-canto-tts-py314", help="Isolated Python 3.14 TTS packages directory")
     parser.add_argument("--asr-model-dir", default="data/models/whisper-small-cantonese", help="Local Cantonese Whisper ASR model directory")
+    parser.add_argument("--preset", choices=tuple(DELIVERY_PRESETS.keys()), default=None, help="Delivery preset overriding width/height/fps/layout (landscape_480p, landscape_720p, portrait_720p)")
     parser.add_argument("--width", type=int, default=832, help="Output video width (default: 832)")
     parser.add_argument("--height", type=int, default=480, help="Output video height (default: 480)")
     parser.add_argument("--fps", type=int, default=16, help="Output video FPS (default: 16)")
+    parser.add_argument("--layout-mode", choices=("auto", "fill", "cinema_blur"), default="auto", help="Framing layout mode (default: auto)")
     parser.add_argument("--max-cer", type=float, default=0.25, help="Maximum allowed ASR CER threshold (default: 0.25)")
     parser.add_argument("--encoder", choices=("auto", "h264_amf", "libx264"), default="auto", help="Video encoder preference (default: auto)")
     parser.add_argument("--color-grade", default="obsidian_gold", help="Filmic color grade preset or 'none' (default: obsidian_gold)")
@@ -951,6 +1045,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--caption-source", choices=("script_aligned", "asr_raw"), default="script_aligned", help="Caption copy source (default: script_aligned)")
     parser.add_argument("--title-card", default=None, help="Optional opening editorial title card text")
     parser.add_argument("--brand-tag", default="MUSE STUDIO", help="Optional brand eyebrow tag above title card")
+    parser.add_argument("--outro-card", default=None, help="Optional closing editorial outro card text")
     parser.add_argument("--bgm", default=None, help="Optional custom BGM audio file path")
     parser.add_argument("--no-bgm", action="store_true", help="Disable ambient BGM + sidechain ducking mastering")
     parser.add_argument("--allow-adjacent-repeat", action="store_true", help="Allow consecutive identical shots when looping")
@@ -969,6 +1064,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not narration_text:
         parser.error("Narration text must not be empty")
     shot_paths = resolve_shot_paths(args.shot, args.shots_dir)
+    preset_cfg = DELIVERY_PRESETS.get(args.preset) if args.preset else None
+    eff_w = int(preset_cfg["width"]) if preset_cfg else args.width
+    eff_h = int(preset_cfg["height"]) if preset_cfg else args.height
+    eff_fps = int(preset_cfg["fps"]) if preset_cfg else args.fps
+    eff_layout = str(preset_cfg["layout_mode"]) if preset_cfg else args.layout_mode
     result = compose_cantonese_wan21_video(
         narration_text=narration_text,
         shot_paths=shot_paths,
@@ -978,9 +1078,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         tts_packages_dir=args.tts_packages_dir,
         asr_model_dir=args.asr_model_dir,
         existing_wav=args.existing_wav,
-        width=args.width,
-        height=args.height,
-        fps=args.fps,
+        width=eff_w,
+        height=eff_h,
+        fps=eff_fps,
         max_cer=args.max_cer,
         video_encoder=args.encoder,
         color_grade=args.color_grade,
@@ -990,6 +1090,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         caption_source=args.caption_source,
         title_card=args.title_card,
         brand_tag=args.brand_tag,
+        outro_card=args.outro_card,
+        layout_mode=eff_layout,
         enable_bgm_ducking=not args.no_bgm,
         bgm_path=args.bgm,
         avoid_adjacent_repeat=not args.allow_adjacent_repeat,
