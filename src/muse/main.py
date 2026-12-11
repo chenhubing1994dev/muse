@@ -804,7 +804,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, profile, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, brand-video, bgm, bumper, glossary, omni, compare, calendar, checklist, archive, publish, verify, digest, storage, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, profile, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, brand-video, bgm, bumper, glossary, produce, omni, compare, calendar, checklist, archive, telemetry, publish, verify, digest, storage, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -835,11 +835,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main bgm ...      Local BGM asset library scanner & sidechain-ducked video BGM mixer (video copied)")
         print("  python -m muse.main bumper ...   Synthesize Intro/Outro bumpers, concat `[intro][main][outro]` & shift SRT cues")
         print("  python -m muse.main glossary ... Brand Glossary & Subtitle Terminology Guard (audit & safe in-place --fix)")
+        print("  python -m muse.main produce ...  Channel-Profile-Driven Full-Stack Producer (Glossary+BGM+Bumper+Brand+Checklist)")
         print("  python -m muse.main omni ...     One-command Omnichannel Pipeline (6 formats + OMNI_HUB + Full Verify)")
         print("  python -m muse.main compare ...  Side-by-side quantitative A/B Delivery Comparator & Release Gate")
         print("  python -m muse.main calendar ... Staggered multi-platform Release Calendar (.ics, Notion/Excel CSV & offline HTML)")
         print("  python -m muse.main checklist    Interactive offline Multi-Platform Publish Checklist & Release Tracker")
         print("  python -m muse.main archive ...  Verified portable ZIP archive export, SHA-256 check & zip-slip-safe restore")
+        print("  python -m muse.main telemetry    Studio Hardware Throughput & Pipeline Telemetry Dashboard (HTML, MD & JSON)")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
         print("  python -m muse.main digest ...   Offline Creator Studio Weekly KPI Dashboard (HTML, Markdown & JSON)")

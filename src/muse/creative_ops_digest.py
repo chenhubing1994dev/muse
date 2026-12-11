@@ -184,6 +184,14 @@ def build_studio_ops_digest(
     glossary_audits = len(list(root.rglob("glossary_audit.json")))
     bumper_packages = len(list(root.rglob("bumper_manifest.json")))
     verified_archives = len(list(root.rglob("archive_manifest.json")))
+    channel_productions = len(list(root.rglob("production_manifest.json")))
+
+    from muse.creative_studio_telemetry import DEFAULT_TELEMETRY_PATH, summarize_studio_telemetry
+
+    eff_tel = root / "studio_memory" / "telemetry_ledger.json"
+    if not eff_tel.is_file() and DEFAULT_TELEMETRY_PATH.is_file():
+        eff_tel = DEFAULT_TELEMETRY_PATH
+    tel_summary = summarize_studio_telemetry(eff_tel)
 
     backfill_covs = [float(p["real_coverage_pct"]) for p in packs_meta if p["real_coverage_pct"] is not None]
     total_bytes = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
@@ -224,6 +232,9 @@ def build_studio_ops_digest(
         "glossary_audits": glossary_audits,
         "bumper_packages": bumper_packages,
         "verified_archives": verified_archives,
+        "channel_productions": channel_productions,
+        "telemetry_runs": tel_summary.get("total_runs", 0),
+        "hw_accel_ratio_pct": tel_summary.get("hw_accel_ratio_pct", 100.0),
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,
         "total_storage_mb": round(total_bytes / (1024 * 1024), 2),
     }
@@ -245,6 +256,12 @@ def build_studio_ops_digest(
         "artifacts_root": str(root),
         "kpis": kpis,
         "feedback_summary": fb_summary,
+        "telemetry_summary": {
+            "total_runs": tel_summary.get("total_runs", 0),
+            "hw_accel_ratio_pct": tel_summary.get("hw_accel_ratio_pct", 100.0),
+            "avg_speed_x": tel_summary.get("avg_speed_x", 0.0),
+            "total_output_mb": tel_summary.get("total_output_mb", 0.0),
+        },
         "next_actions": next_actions,
         "recent_deliveries": [{k2: v2 for k2, v2 in row.items() if k2 != "mtime"} for row in packs_meta[:25]],
     }

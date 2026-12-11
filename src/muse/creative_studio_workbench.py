@@ -232,6 +232,10 @@ def create_workbench_server(
                 from muse.creative_channel_profiles import load_channel_profiles
                 self._send_json(load_channel_profiles(artifacts_root / "studio_memory" / "channel_profiles.json"))
                 return
+            if path == "/api/telemetry":
+                from muse.creative_studio_telemetry import summarize_studio_telemetry
+                self._send_json(summarize_studio_telemetry(artifacts_root / "studio_memory" / "telemetry_ledger.json"))
+                return
             if path == "/api/inspect":
                 qs = urllib.parse.parse_qs(parsed.query)
                 rel = (qs.get("rel_dir") or [""])[0]
@@ -846,6 +850,48 @@ def create_workbench_server(
                     return
                 from muse.creative_archive_bundle import verify_archive_bundle
                 self._send_json(verify_archive_bundle(target))
+                return
+            if path == "/api/telemetry":
+                from muse.creative_studio_telemetry import export_studio_telemetry_report
+                out_dir = artifacts_root / "studio_telemetry"
+                res = export_studio_telemetry_report(
+                    out_dir,
+                    ledger_path=artifacts_root / "studio_memory" / "telemetry_ledger.json",
+                )
+                res["telemetry_url"] = _files_url("studio_telemetry", "STUDIO_TELEMETRY.html")
+                self._send_json(res)
+                return
+            if path == "/api/produce":
+                try:
+                    rel_dir = str(body.get("rel_dir") or "")
+                    target = _resolve_jailed_path(artifacts_root, rel_dir)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_channel_producer import run_channel_production
+                res = run_channel_production(
+                    target,
+                    profile_id=body.get("profile_id"),
+                    profiles_registry_path=artifacts_root / "studio_memory" / "channel_profiles.json",
+                    glossary_path=artifacts_root / "studio_memory" / "brand_glossary.json",
+                    bgm_library_dir=artifacts_root / "bgm_library",
+                    telemetry_ledger_path=artifacts_root / "studio_memory" / "telemetry_ledger.json",
+                    fix_glossary=bool(body.get("fix_glossary", False)),
+                    with_archive=bool(body.get("with_archive", False)),
+                    resume=not bool(body.get("force", False)),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+                if not res.get("dry_run"):
+                    prod_rel = f"{rel_dir.strip('/')}/channel_production_{res['profile_id']}".lstrip("/")
+                    res["receipt_url"] = _files_url(prod_rel, "PRODUCTION_RECEIPT.md")
+                    if res.get("checklist_html"):
+                        res["checklist_url"] = _files_url(prod_rel, str(res["checklist_html"]))
+                    if res.get("archive_bundle"):
+                        res["archive_url"] = _files_url(prod_rel, str(res["archive_bundle"]))
+                self._send_json(res)
                 return
 
             if path == "/api/render-campaign":

@@ -333,4 +333,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "archive":
         from muse.creative_archive_bundle import main as fn
         return fn(rest)
+    if cmd == "produce":
+        from muse.creative_channel_producer import main as fn
+        return fn(rest)
+    if cmd == "telemetry":
+        from muse.creative_studio_telemetry import main as fn
+        return fn(rest)
     return None
