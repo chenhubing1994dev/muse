@@ -214,6 +214,7 @@ def test_dashboard_surfaces_real_evolution_lab_and_dna_dependency_audit(tmp_path
 def test_r31_modularization_line_bounds_and_exports() -> None:
     from muse import (
         autonomous_research,
+        autonomous_research_initiative_links,
         autonomous_research_llm_ops,
         autonomous_research_persistence,
         autonomous_research_report_writer,
@@ -232,6 +233,7 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         status_api,
         status_gemini_routes,
         status_review_routes,
+        status_video_studio_routes,
         video_product_builder,
         video_product_media_probe,
         video_product_prompt_ops,
@@ -281,6 +283,10 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(one_click_video_commander, "execute_one_click_video_via_commander")
     assert hasattr(video_product_media_probe, "_probe_media_duration_seconds")
     assert hasattr(video_product_media_probe, "_inspect_product_video")
+    assert hasattr(status_video_studio_routes, "dispatch_video_get")
+    assert hasattr(status_video_studio_routes, "dispatch_fusion_and_studio_post")
+    assert hasattr(autonomous_research_initiative_links, "plan_and_queue_creator_video_approval")
+    assert hasattr(autonomous_research_initiative_links, "link_research_knowledge_and_build_product")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     sa_lines = len(Path(status_api.__file__).read_text(encoding="utf-8").splitlines())
@@ -290,8 +296,8 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     cw_lines = len(Path(commercial_workflows.__file__).read_text(encoding="utf-8").splitlines())
     ie_lines = len(Path(initiative_engine.__file__).read_text(encoding="utf-8").splitlines())
     vtw_lines = len(Path(video_task_worker.__file__).read_text(encoding="utf-8").splitlines())
-    assert ar_lines < 1700, f"autonomous_research.py unexpectedly large: {ar_lines}"
-    assert sa_lines < 1700, f"status_api.py unexpectedly large: {sa_lines}"
+    assert ar_lines < 1600, f"autonomous_research.py unexpectedly large: {ar_lines}"
+    assert sa_lines < 1550, f"status_api.py unexpectedly large: {sa_lines}"
     assert vpb_lines < 1700, f"video_product_builder.py unexpectedly large: {vpb_lines}"
     assert ocv_lines < 1700, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1700, f"research_knowledge.py unexpectedly large: {rk_lines}"
