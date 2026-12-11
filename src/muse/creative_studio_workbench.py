@@ -291,6 +291,7 @@ async function loadRuns() {
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/backfill', '${item.rel_dir}')">检测实景镜头回填</button>` : ''}
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/localize', '${item.rel_dir}')">多语言衍生(普/英)</button>` : ''}
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/carousel', '${item.rel_dir}')">小红书图文滑卡</button>` : ''}
+        ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/article', '${item.rel_dir}')">公众号/知乎长文</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/slice', '${item.rel_dir}')">高光切竖屏切片</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/audio-master', '${item.rel_dir}')">音频母带+播客</button>` : ''}
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
@@ -1057,6 +1058,43 @@ def create_workbench_server(
                     resume=bool(body.get("resume", True)),
                 )
                 res["hub_url"] = _files_url(rel_dir, "OMNI_HUB.html")
+                self._send_json(res)
+                return
+
+            if path == "/api/article":
+                try:
+                    rel_dir = str(body.get("rel_dir") or "")
+                    target = _resolve_jailed_path(artifacts_root, rel_dir)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.exists():
+                    self._send_json({"error": "target_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_article_studio import generate_longform_article
+
+                res = generate_longform_article(target, include_video_stills=bool(body.get("include_video_stills", True)))
+                res["wechat_url"] = _files_url(rel_dir, "article_kit/ARTICLE_WECHAT.html")
+                self._send_json(res)
+                return
+
+            if path == "/api/compare":
+                try:
+                    rel_a = str(body.get("rel_dir_a") or "")
+                    rel_b = str(body.get("rel_dir_b") or "")
+                    target_a = _resolve_jailed_path(artifacts_root, rel_a)
+                    target_b = _resolve_jailed_path(artifacts_root, rel_b)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target_a.is_dir() or not target_b.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_ab_compare import compare_delivery_directories
+
+                cmp_out = artifacts_root / "ab_compare"
+                res = compare_delivery_directories(target_a, target_b, output_dir=cmp_out)
+                res["compare_url"] = _files_url("ab_compare", "AB_COMPARE_REPORT.html")
                 self._send_json(res)
                 return
 

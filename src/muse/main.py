@@ -986,6 +986,44 @@ def _run_storage(argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_article(argv: Sequence[str]) -> int:
+    from muse.creative_article_studio import generate_longform_article
+
+    parser = argparse.ArgumentParser(
+        prog="muse article",
+        description="Generate illustrated WeChat MP HTML & Zhihu/Substack Markdown long-form article with video scene stills.",
+    )
+    parser.add_argument("source_path", help="Delivery directory or path to creative_pack.json")
+    parser.add_argument("--output-dir", default=None, help="Output directory (default: <source_dir>/article_kit)")
+    parser.add_argument("--no-video-stills", action="store_true", help="Skip extracting 16:9 scene stills from companion video")
+    args = parser.parse_args(list(argv))
+
+    res = generate_longform_article(
+        args.source_path,
+        output_dir=args.output_dir,
+        include_video_stills=not bool(args.no_video_stills),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_compare(argv: Sequence[str]) -> int:
+    from muse.creative_ab_compare import compare_delivery_directories
+
+    parser = argparse.ArgumentParser(
+        prog="muse compare",
+        description="Side-by-side quantitative A/B Delivery Comparator & Release Gate (HTML, Markdown & JSON).",
+    )
+    parser.add_argument("dir_a", help="Baseline delivery directory (Candidate A)")
+    parser.add_argument("dir_b", help="Challenger delivery directory (Candidate B)")
+    parser.add_argument("--output-dir", default=None, help="Optional output directory for AB_COMPARE_REPORT.html & reports")
+    args = parser.parse_args(list(argv))
+
+    res = compare_delivery_directories(args.dir_a, args.dir_b, output_dir=args.output_dir)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _run_backfill(argv: Sequence[str]) -> int:
     from muse.creative_shot_backfill import execute_shot_backfill
 
@@ -1064,6 +1102,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_audio_master(rest)
         if cmd == "omni":
             return _run_omni(rest)
+        if cmd == "article":
+            return _run_article(rest)
+        if cmd == "compare":
+            return _run_compare(rest)
         if cmd == "storage":
             return _run_storage(rest)
         if cmd == "digest":
@@ -1071,7 +1113,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, audio-master, omni, publish, verify, digest, storage, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, omni, compare, publish, verify, digest, storage, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -1095,8 +1137,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main localize ... Derive zh-CN Mandarin & en-US overseas copy packs, bilingual SRTs & covers")
         print("  python -m muse.main slice ...    Auto-slice long-form video or compilation into 9:16 highlight Shorts + covers")
         print("  python -m muse.main carousel ... Generate multi-slide 3:4 / 1:1 Xiaohongshu / WeChat graphic carousel + contact sheet")
+        print("  python -m muse.main article ...  Generate illustrated WeChat MP HTML & Zhihu/Substack Markdown long-form article")
         print("  python -m muse.main audio-master Broadcast EBU R128 loudness mastering, auto-ducked ambient bed & podcast MP3 export")
-        print("  python -m muse.main omni ...     One-command Omnichannel Pipeline (Audio + Podcast + Shorts + Carousel + Localize + OMNI_HUB)")
+        print("  python -m muse.main omni ...     One-command Omnichannel Pipeline (6 formats + OMNI_HUB + Full Verify)")
+        print("  python -m muse.main compare ...  Side-by-side quantitative A/B Delivery Comparator & Release Gate")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
         print("  python -m muse.main digest ...   Offline Creator Studio Weekly KPI Dashboard (HTML, Markdown & JSON)")

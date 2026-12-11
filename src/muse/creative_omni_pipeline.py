@@ -123,6 +123,17 @@ def _render_omni_hub_html(manifest: dict[str, Any], root: Path) -> str:
         )
         loc_block = f"<div class='card'><h2>多语言出海 / 普通话衍生版</h2><ul>{loc_items}</ul></div>"
 
+    art_block = ""
+    arm = _safe_json(root / "article_kit" / "article_manifest.json")
+    if arm:
+        art_block = (
+            f"<div class='card'><h2>公众号 / 知乎图文长文（约 {arm.get('reading_time_min', 1)} 分钟 · {arm.get('stills_generated', 0)} 张实景配图）</h2>"
+            "<div class='sub'>"
+            "<a href='article_kit/ARTICLE_WECHAT.html' target='_blank'>打开公众号一键粘贴排版 ARTICLE_WECHAT.html</a>"
+            " · <a href='article_kit/ARTICLE_MARKDOWN.md' target='_blank'>知乎 / Substack Markdown</a>"
+            "</div></div>"
+        )
+
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -170,6 +181,7 @@ a {{ color:var(--gold); text-decoration:none; }}
 {audio_block}
 {slices_block}
 {carousel_block}
+{art_block}
 {loc_block}
 </div>
 </body>
@@ -331,6 +343,24 @@ def run_omnichannel_pipeline(
             "detail": f"语种 {', '.join(loc_res.get('locales_generated') or [])}",
         }
 
+    # 4b. Long-form Illustrated Article (WeChat MP HTML + Zhihu/Substack Markdown)
+    s3b = time.perf_counter()
+    art_dir = root / "article_kit"
+    art_existing = _safe_json(art_dir / "article_manifest.json")
+    if pack is None:
+        stages["longform_article"] = {"status": "skipped_no_pack", "elapsed_sec": 0.0, "detail": "缺少 creative_pack.json"}
+    elif resume and art_existing:
+        stages["longform_article"] = {"status": "resumed", "elapsed_sec": 0.0, "detail": f"复用长文 ({art_existing.get('sections_count', 0)} 节)"}
+    else:
+        from muse.creative_article_studio import generate_longform_article
+
+        art_res = generate_longform_article(root, output_dir=art_dir, include_video_stills=master_vid is not None)
+        stages["longform_article"] = {
+            "status": "executed",
+            "elapsed_sec": round(time.perf_counter() - s3b, 2),
+            "detail": f"{art_res['sections_count']} 节长文 + {art_res['stills_generated']} 张实景配图",
+        }
+
     # 5. Refresh Publish Kit + sync root SHA256SUMS for regenerated publish_kit files + Full-Tree SHA-256 Verification
     s4 = time.perf_counter()
     from muse.creative_llm_bench import verify_delivery_directory
@@ -379,6 +409,7 @@ def run_omnichannel_pipeline(
             "highlight_shorts": (sl_dir / "slices_manifest.json").is_file(),
             "social_carousel": (car_dir / "carousel_manifest.json").is_file(),
             "localized_editions": loc_manifest_path.is_file(),
+            "longform_article": (art_dir / "article_manifest.json").is_file(),
         },
     }
 
