@@ -29,49 +29,19 @@ def _validate_loopback_endpoint(endpoint: str) -> str:
 
 
 def probe_loaded_local_chat_model(
-    endpoint: str = "http://127.0.0.1:1234/v1",
+    endpoint: str = "http://127.0.0.1:8080/v1",
     *,
     probe_timeout: float = 0.5,
 ) -> tuple[str | None, str]:
-    """Read-only 0.5s loopback probe for an already-loaded LM Studio chat model.
+    """Read-only 0.5s loopback probe for an already-loaded local LLM (Qwen4 ROCm :8080 / LM Studio :1234)."""
+    from muse.cantonese_copy_director import probe_local_chat_model
 
-    Never triggers model loading. Returns ``(model_id, status_reason)``.
-    """
-    try:
-        base_v1 = _validate_loopback_endpoint(endpoint)
-    except ValueError as exc:
-        return None, str(exc)
-
-    parsed = urllib.parse.urlparse(base_v1)
-    origin = f"{parsed.scheme}://{parsed.netloc}"
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-
-    # Prefer LM Studio /api/v0/models because it explicitly reports state=="loaded"
-    try:
-        with opener.open(f"{origin}/api/v0/models", timeout=probe_timeout) as resp:
-            payload = json.loads(resp.read(256 * 1024).decode("utf-8", errors="replace"))
-        models = payload.get("data") if isinstance(payload, dict) else None
-        if isinstance(models, list):
-            for item in models:
-                if not isinstance(item, dict):
-                    continue
-                if str(item.get("state") or "").lower() != "loaded":
-                    continue
-                mtype = str(item.get("type") or "llm").lower()
-                if mtype not in {"llm", "vlm", ""}:
-                    continue
-                model_id = str(item.get("id") or "").strip()
-                if model_id:
-                    return model_id, "loaded_v0"
-            return None, "no_loaded_chat_model"
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
-        pass
-
-    return None, "lm_studio_offline_or_unloaded"
+    return probe_local_chat_model(endpoint, probe_timeout=probe_timeout)
 
 
 def _extract_json_object(raw_text: str) -> dict[str, Any]:
-    text = str(raw_text or "").strip()
+    text = re.sub(r"<think>.*?</think>", "", str(raw_text or ""), flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<think>.*", "", text, flags=re.IGNORECASE | re.DOTALL).strip()
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
         text = re.sub(r"\s*```$", "", text)
@@ -187,25 +157,39 @@ def _request_llm_script(
         f"{lang_instruction}\n"
         "请直接输出严格符合要求的 JSON。"
     )
-    body = json.dumps({
+    payload: dict[str, Any] = {
         "model": model_id,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
         "temperature": 0.6,
-        "max_tokens": 1400,
-    }).encode("utf-8")
-
-    req = urllib.request.Request(
-        f"{base_v1}/chat/completions",
-        data=body,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+        "max_tokens": 1800,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(req, timeout=timeout_seconds) as resp:
-        raw = json.loads(resp.read(512 * 1024).decode("utf-8", errors="replace"))
+    try:
+        req = urllib.request.Request(
+            f"{base_v1}/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with opener.open(req, timeout=timeout_seconds) as resp:
+            raw = json.loads(resp.read(512 * 1024).decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as exc:
+        if exc.code in {400, 422}:
+            payload.pop("chat_template_kwargs", None)
+            req = urllib.request.Request(
+                f"{base_v1}/chat/completions",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with opener.open(req, timeout=timeout_seconds) as resp:
+                raw = json.loads(resp.read(512 * 1024).decode("utf-8", errors="replace"))
+        else:
+            raise
     choices = raw.get("choices") if isinstance(raw, dict) else None
     if not isinstance(choices, list) or not choices:
         raise ValueError("LLM chat completion returned empty choices")
@@ -220,8 +204,8 @@ def plan_dynamic_scenes(
     language: str,
     template_id: str | None = None,
     scene_count: int = 4,
-    endpoint: str = "http://127.0.0.1:1234/v1",
-    timeout_seconds: float = 30.0,
+    endpoint: str = "auto",
+    timeout_seconds: float = 45.0,
     fallback_builder: Callable[..., list[dict[str, Any]]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Plan structured video scenes via local LLM with guaranteed deterministic fallback."""
@@ -242,13 +226,27 @@ def plan_dynamic_scenes(
             "scene_count": len(scenes),
         }
 
-    model_id, probe_reason = probe_loaded_local_chat_model(endpoint, probe_timeout=0.5)
+    from muse.cantonese_copy_director import _resolve_candidate_endpoints
+
+    resolved_endpoint = endpoint
+    try:
+        candidates = _resolve_candidate_endpoints(endpoint)
+    except ValueError as exc:
+        return _fallback(str(exc))
+
+    model_id: str | None = None
+    probe_reason = "local_llm_offline"
+    for cand in candidates:
+        resolved_endpoint = cand
+        model_id, probe_reason = probe_loaded_local_chat_model(cand, probe_timeout=0.5)
+        if model_id:
+            break
     if not model_id:
         return _fallback(probe_reason)
 
     try:
         parsed = _request_llm_script(
-            endpoint=endpoint,
+            endpoint=resolved_endpoint,
             model_id=model_id,
             topic=topic,
             platform=platform,
@@ -261,7 +259,7 @@ def plan_dynamic_scenes(
         return scenes, {
             "source": "local_llm",
             "reason": "ok",
-            "endpoint": endpoint,
+            "endpoint": resolved_endpoint,
             "model_id": model_id,
             "scene_count": len(scenes),
         }

@@ -1,0 +1,341 @@
+"""Batch creative factory: single-topic multi-angle expansion and file-driven batch copy packs."""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Sequence
+
+from muse.cantonese_copy_director import (
+    CREATIVE_STYLES,
+    compose_autonomous_creative_pack,
+    write_creative_pack_artifacts,
+)
+from muse.hashing import sha256_file as _sha256_file
+
+_ANGLE_BLUEPRINTS_HK: tuple[dict[str, Any], ...] = (
+    {
+        "angle_id": "contrarian_pitfall",
+        "label": "反常識避坑",
+        "style": "contrarian",
+        "topic_suffix": "最易中伏嘅三個誤區",
+        "extra_points": ["拆穿常見低效做法", "換成可驗證嘅核心步驟"],
+    },
+    {
+        "angle_id": "tutorial_fasttrack",
+        "label": "三步速通實操",
+        "style": "tutorial",
+        "topic_suffix": "新手三步上手實操",
+        "extra_points": ["準備清單一次睇清", "跟住步驟零門檻落地"],
+    },
+    {
+        "angle_id": "editorial_efficiency",
+        "label": "效率對比拆解",
+        "style": "editorial",
+        "topic_suffix": "高效標準化流程拆解",
+        "extra_points": ["標準化減少重複返工", "輸出前自動質檢兜底"],
+    },
+    {
+        "angle_id": "story_review",
+        "label": "真實實測復盤",
+        "style": "story",
+        "topic_suffix": "實測前後效果對比復盤",
+        "extra_points": ["實測踩坑與關鍵轉折", "可直接套用嘅優化參數"],
+    },
+)
+
+_ANGLE_BLUEPRINTS_CN: tuple[dict[str, Any], ...] = (
+    {
+        "angle_id": "contrarian_pitfall",
+        "label": "反常识避坑",
+        "style": "contrarian",
+        "topic_suffix": "最容易踩坑的三个误区",
+        "extra_points": ["拆穿常见低效做法", "换成可验证的核心步骤"],
+    },
+    {
+        "angle_id": "tutorial_fasttrack",
+        "label": "三步速通实操",
+        "style": "tutorial",
+        "topic_suffix": "新手三步上手实操",
+        "extra_points": ["准备清单一次看清", "按步骤低门槛落地"],
+    },
+    {
+        "angle_id": "editorial_efficiency",
+        "label": "效率对比拆解",
+        "style": "editorial",
+        "topic_suffix": "高效标准化流程拆解",
+        "extra_points": ["标准化减少重复返工", "输出前自动质检兜底"],
+    },
+    {
+        "angle_id": "story_review",
+        "label": "真实实测复盘",
+        "style": "story",
+        "topic_suffix": "实测前后效果对比复盘",
+        "extra_points": ["实测踩坑与关键转折", "可直接复用的优化参数"],
+    },
+)
+
+
+def _slugify(text: str, index: int) -> str:
+    ascii_part = re.sub(r"[^A-Za-z0-9]+", "_", str(text or "")).strip("_").lower()[:24]
+    if ascii_part:
+        return f"{index:02d}_{ascii_part}"
+    cjk_part = re.sub(r"[^\u4e00-\u9fff0-9A-Za-z]+", "", str(text or ""))[:10]
+    return f"{index:02d}_{cjk_part or 'topic'}"
+
+
+def expand_topic_angles(
+    topic: str,
+    *,
+    count: int = 3,
+    language: str = "zh-HK",
+    audience: str = "創作者同埋自媒體人",
+    key_points: Sequence[str] = (),
+    target_seconds: int = 35,
+) -> list[dict[str, Any]]:
+    """Expand one core topic into 1..4 differentiated editorial angles."""
+    clean_topic = str(topic or "").strip()
+    if not clean_topic:
+        raise ValueError("topic must not be empty")
+    is_canto = str(language or "zh-HK").strip().lower() in {"zh-hk", "yue", "cantonese"}
+    blueprints = _ANGLE_BLUEPRINTS_HK if is_canto else _ANGLE_BLUEPRINTS_CN
+    n = max(1, min(len(blueprints), int(count or 3)))
+    base_points = [str(kp).strip() for kp in key_points if str(kp or "").strip()]
+    items: list[dict[str, Any]] = []
+    for bp in blueprints[:n]:
+        merged_points = list(base_points)
+        for ep in bp["extra_points"]:
+            if len(merged_points) >= 3:
+                break
+            if ep not in merged_points:
+                merged_points.append(ep)
+        items.append({
+            "topic": f"{clean_topic}：{bp['topic_suffix']}",
+            "angle_id": bp["angle_id"],
+            "angle_label": bp["label"],
+            "style": bp["style"],
+            "audience": audience,
+            "language": language,
+            "key_points": merged_points[:3],
+            "target_seconds": int(target_seconds),
+        })
+    return items
+
+
+def _split_points(raw: Any) -> list[str]:
+    if isinstance(raw, list):
+        return [str(x).strip() for x in raw if str(x or "").strip()]
+    text = str(raw or "").strip()
+    if not text:
+        return []
+    return [seg.strip() for seg in re.split(r"[;；|]+", text) if seg.strip()]
+
+
+def load_topics_file(
+    path: str | Path,
+    *,
+    default_language: str = "zh-HK",
+    default_audience: str = "創作者同埋自媒體人",
+    default_target_seconds: int = 35,
+) -> list[dict[str, Any]]:
+    """Load batch topic definitions from `.txt`, `.csv`, or `.json`."""
+    fp = Path(path)
+    if not fp.is_file():
+        raise FileNotFoundError(f"Topics file not found: {fp}")
+    suffix = fp.suffix.lower()
+    items: list[dict[str, Any]] = []
+
+    if suffix == ".json":
+        data = json.loads(fp.read_text(encoding="utf-8-sig"))
+        rows = data if isinstance(data, list) else (data.get("topics") if isinstance(data, dict) else [])
+        for row in rows:
+            if isinstance(row, str) and row.strip():
+                items.append({
+                    "topic": row.strip(),
+                    "style": "editorial",
+                    "audience": default_audience,
+                    "language": default_language,
+                    "key_points": [],
+                    "target_seconds": default_target_seconds,
+                })
+            elif isinstance(row, dict) and str(row.get("topic") or "").strip():
+                style = str(row.get("style") or "editorial").strip()
+                items.append({
+                    "topic": str(row["topic"]).strip(),
+                    "style": style if style in CREATIVE_STYLES else "editorial",
+                    "audience": str(row.get("audience") or default_audience).strip(),
+                    "language": str(row.get("language") or default_language).strip(),
+                    "key_points": _split_points(row.get("key_points")),
+                    "target_seconds": int(row.get("target_seconds") or default_target_seconds),
+                })
+    elif suffix == ".csv":
+        with fp.open("r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                topic = str((row or {}).get("topic") or "").strip()
+                if not topic:
+                    continue
+                style = str((row or {}).get("style") or "editorial").strip()
+                items.append({
+                    "topic": topic,
+                    "style": style if style in CREATIVE_STYLES else "editorial",
+                    "audience": str((row or {}).get("audience") or default_audience).strip(),
+                    "language": str((row or {}).get("language") or default_language).strip(),
+                    "key_points": _split_points((row or {}).get("key_points")),
+                    "target_seconds": int((row or {}).get("target_seconds") or default_target_seconds),
+                })
+    else:
+        for line in fp.read_text(encoding="utf-8-sig").splitlines():
+            clean = line.strip()
+            if not clean or clean.startswith("#"):
+                continue
+            parts = [p.strip() for p in clean.split("|")]
+            topic = parts[0]
+            kps = _split_points(parts[1]) if len(parts) >= 2 else []
+            style = parts[2] if len(parts) >= 3 and parts[2] in CREATIVE_STYLES else "editorial"
+            items.append({
+                "topic": topic,
+                "style": style,
+                "audience": default_audience,
+                "language": default_language,
+                "key_points": kps,
+                "target_seconds": default_target_seconds,
+            })
+
+    if not items:
+        raise ValueError(f"No valid topics found in {fp}")
+    return items
+
+
+def run_batch_creative_factory(
+    items: Sequence[dict[str, Any]],
+    output_dir: str | Path,
+    *,
+    llm_endpoint: str = "auto",
+    thinking_mode: str = "off",
+    brand_tag: str = "MUSE STUDIO",
+    llm_timeout_seconds: float = 60.0,
+) -> dict[str, Any]:
+    """Run autonomous creative generation across a batch of topics and write BATCH_INDEX.md + manifest."""
+    if not items:
+        raise ValueError("items must not be empty")
+    out_root = Path(output_dir)
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    records: list[dict[str, Any]] = []
+    md_lines = [
+        "# 批量自主创作总览索引 (BATCH_INDEX)",
+        "",
+        f"- **生成时间 (UTC)**：{datetime.now(timezone.utc).isoformat()}",
+        f"- **任务总数**：{len(items)}",
+        "",
+        "| 序号 | 主题 / 切入角 | 风格 | 片头主标题卡 | 预估时长 | 质检分 | 生成来源 | 完整文案包 |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+
+    for idx, spec in enumerate(items, start=1):
+        sub_name = _slugify(str(spec.get("angle_id") or spec.get("topic") or "topic"), idx)
+        sub_dir = out_root / sub_name
+        pack = compose_autonomous_creative_pack(
+            str(spec["topic"]),
+            audience=str(spec.get("audience") or "創作者同埋自媒體人"),
+            style=str(spec.get("style") or "editorial"),
+            language=str(spec.get("language") or "zh-HK"),
+            key_points=spec.get("key_points") or (),
+            brand_tag=brand_tag,
+            target_seconds=int(spec.get("target_seconds") or 35),
+            llm_endpoint=llm_endpoint,
+            thinking_mode=thinking_mode,
+            llm_timeout_seconds=llm_timeout_seconds,
+        )
+        arts = write_creative_pack_artifacts(pack, sub_dir)
+        audit = pack.get("quality_audit") or {}
+        gen = pack.get("generation") or {}
+        records.append({
+            "index": idx,
+            "directory": sub_name,
+            "topic": pack["topic"],
+            "style": pack["style"],
+            "language": pack["language"],
+            "title_card": pack["title_card"],
+            "estimated_duration_seconds": audit.get("estimated_duration_seconds"),
+            "quality_score": audit.get("score"),
+            "quality_passed": audit.get("passed"),
+            "generation_source": gen.get("source"),
+            "backend_kind": gen.get("backend_kind"),
+            "model_id": gen.get("model_id"),
+            "artifacts": arts,
+        })
+        src_label = f"`{gen.get('model_id')}`" if gen.get("model_id") else "`offline_topic_engine`"
+        md_lines.append(
+            f"| {idx} | {pack['topic']} | `{pack['style']}` | {pack['title_card']} | {audit.get('estimated_duration_seconds')}s | {audit.get('score')}/100 | {src_label} | [{sub_name}/COPY_KIT.md]({sub_name}/COPY_KIT.md) |"
+        )
+
+    index_path = out_root / "BATCH_INDEX.md"
+    index_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+
+    manifest = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "total_items": len(records),
+        "all_quality_passed": all(bool(r.get("quality_passed")) for r in records),
+        "batch_index_md": {"file": index_path.name, "sha256": _sha256_file(index_path)},
+        "items": records,
+    }
+    manifest_path = out_root / "batch_manifest.json"
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    manifest["batch_manifest_json"] = {"file": manifest_path.name, "sha256": _sha256_file(manifest_path)}
+    return manifest
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI for multi-angle topic expansion (--angles) and batch topic-file (--topics-file) generation."""
+    parser = argparse.ArgumentParser(
+        prog="muse creative-batch",
+        description="Expand one topic into multiple angles or generate batch creative packs from .txt/.csv/.json (Qwen4 ROCm :8080 first).",
+    )
+    src_group = parser.add_mutually_exclusive_group(required=True)
+    src_group.add_argument("--topic", help="Core topic to expand into multiple differentiated angles")
+    src_group.add_argument("--topics-file", help="Path to .txt / .csv / .json topic list")
+    parser.add_argument("--angles", type=int, default=3, help="Number of angles to generate for --topic (1..4, default: 3)")
+    parser.add_argument("--audience", default="創作者同埋自媒體人", help="Default target audience")
+    parser.add_argument("--language", choices=("zh-HK", "zh-CN"), default="zh-HK", help="Default language (default: zh-HK)")
+    parser.add_argument("--target-seconds", type=int, default=35, help="Default target duration in seconds (default: 35)")
+    parser.add_argument("--key-point", action="append", default=[], help="Key point (repeatable)")
+    parser.add_argument("--brand-tag", default="MUSE STUDIO", help="Brand tag")
+    parser.add_argument("--llm-endpoint", default="auto", help="Loopback endpoint or 'auto' (Qwen4 ROCm :8080 first)")
+    parser.add_argument("--thinking", choices=("off", "on", "auto"), default="off", help="Qwen4 thinking mode toggle (default: off)")
+    parser.add_argument("--output-dir", required=True, help="Output directory")
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
+    if args.topics_file:
+        items = load_topics_file(
+            args.topics_file,
+            default_language=args.language,
+            default_audience=args.audience,
+            default_target_seconds=args.target_seconds,
+        )
+    else:
+        items = expand_topic_angles(
+            args.topic,
+            count=int(args.angles),
+            language=args.language,
+            audience=args.audience,
+            key_points=args.key_point,
+            target_seconds=args.target_seconds,
+        )
+    summary = run_batch_creative_factory(
+        items,
+        args.output_dir,
+        llm_endpoint=args.llm_endpoint,
+        thinking_mode=args.thinking,
+        brand_tag=args.brand_tag,
+    )
+    print(json.dumps(summary, ensure_ascii=True, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
