@@ -182,6 +182,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="loadFeedback()">刷新复盘洞察</button>
     <button class="sec" onclick="loadStorageAudit()">存储空间体检</button>
     <button class="sec" onclick="openCalendar()">生成发布排期日历</button>
+    <button class="sec" onclick="openChecklist()">全库发布勾选清单</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
 </header>
@@ -295,7 +296,9 @@ async function loadRuns() {
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/article', '${item.rel_dir}')">公众号/知乎长文</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/slice', '${item.rel_dir}')">高光切竖屏切片</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/audio-master', '${item.rel_dir}')">音频母带+播客</button>` : ''}
+        ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/checklist', '${item.rel_dir}')">发布勾选清单</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/brand-video', '${item.rel_dir}')">频道品牌包装</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/bgm-mix', '${item.rel_dir}')">智能闪避配乐</button>` : ''}
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
@@ -475,6 +478,12 @@ async function openCalendar() {
   const link = data.calendar_url ? `<p><a href="${data.calendar_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开发布排期日历 STUDIO_RELEASE_CALENDAR.html</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
+async function openChecklist() {
+  const r = await fetch('/api/checklist', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.checklist_url ? `<p><a href="${data.checklist_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开多平台发布勾选清单 PUBLISH_CHECKLIST.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
 async function loadStorageAudit() {
   const r = await fetch('/api/storage');
   const data = await r.json();
@@ -580,6 +589,10 @@ def create_workbench_server(
             if path == "/api/calendar":
                 from muse.creative_release_calendar import build_studio_release_calendar
                 self._send_json(build_studio_release_calendar(artifacts_root))
+                return
+            if path == "/api/bgm":
+                from muse.creative_bgm_library import scan_bgm_library
+                self._send_json(scan_bgm_library(artifacts_root / "bgm_library", init_starters=True))
                 return
             if path == "/api/inspect":
                 qs = urllib.parse.parse_qs(parsed.query)
@@ -1076,6 +1089,37 @@ def create_workbench_server(
                 res = apply_video_branding(target, brand_tag=body.get("brand_tag"), theme=str(body.get("theme") or "obsidian_gold"), corner=str(body.get("corner") or "top_right"))
                 base_rel = rel_dir if target.is_dir() else str(Path(rel_dir).parent.as_posix()).lstrip(".")
                 res["branded_url"] = _files_url(base_rel, f"branded_video/{res['output_video']}")
+                self._send_json(res)
+                return
+            if path == "/api/checklist":
+                rel_dir = str(body.get("rel_dir") or "").strip()
+                try:
+                    target = _resolve_jailed_path(artifacts_root, rel_dir) if rel_dir else artifacts_root
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_publish_checklist import build_publish_checklist
+                res = build_publish_checklist(target)
+                res["checklist_url"] = _files_url(rel_dir, "publish_checklist/PUBLISH_CHECKLIST.html") if rel_dir else _files_url("publish_checklist", "PUBLISH_CHECKLIST.html")
+                self._send_json(res)
+                return
+            if path == "/api/bgm-mix":
+                try:
+                    rel_dir = str(body.get("rel_dir") or "")
+                    target = _resolve_jailed_path(artifacts_root, rel_dir)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.exists():
+                    self._send_json({"error": "target_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_bgm_library import mix_bgm_onto_video
+                res = mix_bgm_onto_video(target, library_dir=artifacts_root / "bgm_library", mood=body.get("mood"), bgm_gain_db=float(body.get("bgm_gain_db") or -18.0))
+                base_rel = rel_dir if target.is_dir() else str(Path(rel_dir).parent.as_posix()).lstrip(".")
+                res["mixed_url"] = _files_url(base_rel, f"bgm_mixed/{res['output_video']}")
                 self._send_json(res)
                 return
 
