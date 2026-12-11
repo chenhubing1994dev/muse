@@ -1054,9 +1054,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         prog="muse canto-video",
         description="Compose Wan 2.1 multi-shot clips with offline Cantonese TTS and Whisper ASR word-timed hard subtitles.",
     )
+    from muse.cantonese_copy_director import register_creative_cli_args
+
     text_group = parser.add_mutually_exclusive_group(required=True)
     text_group.add_argument("--text", help="Cantonese narration script text")
     text_group.add_argument("--text-file", help="Path to UTF-8 text file containing Cantonese narration script")
+    register_creative_cli_args(parser, text_group)
     parser.add_argument("--shot", action="append", default=[], help="Shot MP4 file path (repeatable)")
     parser.add_argument("--shots-dir", default=None, help="Directory containing shot *.mp4 files (sorted)")
     parser.add_argument("--output-dir", required=True, help="Output directory for WAV, SRT, ASS, MP4, evidence.json, and SHA256SUMS.txt")
@@ -1093,27 +1096,25 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    from muse.cantonese_copy_director import resolve_cli_creative_inputs
+
     parser = build_arg_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
-    if args.text_file:
-        narration_text = Path(args.text_file).read_text(encoding="utf-8").strip()
-    else:
-        narration_text = str(args.text).strip()
+    narration_text, eff_title_card, eff_outro_card, creative_pack, creative_artifacts = resolve_cli_creative_inputs(args)
+    if args.copy_only and creative_pack is not None:
+        print(json.dumps({"creative_pack": creative_pack, "artifacts": creative_artifacts}, ensure_ascii=True, indent=2))
+        return 0
     if not narration_text:
         parser.error("Narration text must not be empty")
     shot_paths = resolve_shot_paths(args.shot, args.shots_dir)
     if args.dual_aspect or args.presets:
-        if args.presets:
-            preset_names = [p.strip() for p in str(args.presets).split(",") if p.strip()]
-        else:
-            preset_names = ["landscape_720p", "portrait_720p"]
-        stem = Path(args.output_filename).stem or "muse_cantonese"
+        preset_names = [p.strip() for p in str(args.presets).split(",") if p.strip()] if args.presets else ["landscape_720p", "portrait_720p"]
         result = compose_cantonese_dual_aspect_bundle(
             narration_text=narration_text,
             shot_paths=shot_paths,
             output_dir=args.output_dir,
             presets=preset_names,
-            filename_stem=stem,
+            filename_stem=Path(args.output_filename).stem or "muse_cantonese",
             generate_contact_sheet=not args.no_contact_sheet,
             tts_model_dir=args.tts_model_dir,
             tts_packages_dir=args.tts_packages_dir,
@@ -1126,52 +1127,50 @@ def main(argv: Sequence[str] | None = None) -> int:
             subtitle_mode=args.subtitle_mode,
             subtitle_style=args.subtitle_style,
             caption_source=args.caption_source,
-            title_card=args.title_card,
+            title_card=eff_title_card,
             brand_tag=args.brand_tag,
-            outro_card=args.outro_card,
+            outro_card=eff_outro_card,
             enable_bgm_ducking=not args.no_bgm,
             bgm_path=args.bgm,
             avoid_adjacent_repeat=not args.allow_adjacent_repeat,
             enable_shot_variation=not args.no_shot_variation,
             cinema_finish=not args.no_cinema_finish,
         )
-        print(json.dumps(result, ensure_ascii=True, indent=2))
-        return 0
-    preset_cfg = DELIVERY_PRESETS.get(args.preset) if args.preset else None
-    eff_w = int(preset_cfg["width"]) if preset_cfg else args.width
-    eff_h = int(preset_cfg["height"]) if preset_cfg else args.height
-    eff_fps = int(preset_cfg["fps"]) if preset_cfg else args.fps
-    eff_layout = str(preset_cfg["layout_mode"]) if preset_cfg else args.layout_mode
-    result = compose_cantonese_wan21_video(
-        narration_text=narration_text,
-        shot_paths=shot_paths,
-        output_dir=args.output_dir,
-        output_filename=args.output_filename,
-        tts_model_dir=args.tts_model_dir,
-        tts_packages_dir=args.tts_packages_dir,
-        asr_model_dir=args.asr_model_dir,
-        existing_wav=args.existing_wav,
-        width=eff_w,
-        height=eff_h,
-        fps=eff_fps,
-        max_cer=args.max_cer,
-        video_encoder=args.encoder,
-        color_grade=args.color_grade,
-        transition_seconds=args.transition_seconds,
-        subtitle_mode=args.subtitle_mode,
-        subtitle_style=args.subtitle_style,
-        caption_source=args.caption_source,
-        title_card=args.title_card,
-        brand_tag=args.brand_tag,
-        outro_card=args.outro_card,
-        layout_mode=eff_layout,
-        enable_bgm_ducking=not args.no_bgm,
-        bgm_path=args.bgm,
-        avoid_adjacent_repeat=not args.allow_adjacent_repeat,
-        enable_shot_variation=not args.no_shot_variation,
-        cinema_finish=not args.no_cinema_finish,
-        generate_contact_sheet=bool(args.contact_sheet),
-    )
+    else:
+        preset_cfg = DELIVERY_PRESETS.get(args.preset) if args.preset else None
+        result = compose_cantonese_wan21_video(
+            narration_text=narration_text,
+            shot_paths=shot_paths,
+            output_dir=args.output_dir,
+            output_filename=args.output_filename,
+            tts_model_dir=args.tts_model_dir,
+            tts_packages_dir=args.tts_packages_dir,
+            asr_model_dir=args.asr_model_dir,
+            existing_wav=args.existing_wav,
+            width=int(preset_cfg["width"]) if preset_cfg else args.width,
+            height=int(preset_cfg["height"]) if preset_cfg else args.height,
+            fps=int(preset_cfg["fps"]) if preset_cfg else args.fps,
+            max_cer=args.max_cer,
+            video_encoder=args.encoder,
+            color_grade=args.color_grade,
+            transition_seconds=args.transition_seconds,
+            subtitle_mode=args.subtitle_mode,
+            subtitle_style=args.subtitle_style,
+            caption_source=args.caption_source,
+            title_card=eff_title_card,
+            brand_tag=args.brand_tag,
+            outro_card=eff_outro_card,
+            layout_mode=str(preset_cfg["layout_mode"]) if preset_cfg else args.layout_mode,
+            enable_bgm_ducking=not args.no_bgm,
+            bgm_path=args.bgm,
+            avoid_adjacent_repeat=not args.allow_adjacent_repeat,
+            enable_shot_variation=not args.no_shot_variation,
+            cinema_finish=not args.no_cinema_finish,
+            generate_contact_sheet=bool(args.contact_sheet),
+        )
+    if creative_artifacts is not None:
+        result["creative_artifacts"] = creative_artifacts
+        result["creative_generation"] = (creative_pack or {}).get("generation")
     print(json.dumps(result, ensure_ascii=True, indent=2))
     return 0
 
