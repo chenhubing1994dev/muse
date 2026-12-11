@@ -7,7 +7,10 @@ localized dual-aspect covers without mutating the master delivery's SHA-256 file
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
@@ -376,14 +379,172 @@ def _write_copy_markdown(loc_pack: dict[str, Any], out_path: Path) -> None:
     out_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
 
 
+def _resolve_ffmpeg_bin(name: str) -> str | None:
+    found = shutil.which(name)
+    if found:
+        return found
+    for base in (r"D:\ffmpeg\bin", r"C:\ffmpeg\bin"):
+        cand = os.path.join(base, f"{name}.exe")
+        if os.path.isfile(cand):
+            return cand
+    return None
+
+
+def _srt_ts_to_ass(ts: str) -> str:
+    # Convert "HH:MM:SS,mmm" -> "H:MM:SS.cc"
+    clean = ts.strip().replace(",", ".")
+    parts = clean.split(":")
+    if len(parts) != 3:
+        return "0:00:00.00"
+    hh = int(parts[0])
+    mm = int(parts[1])
+    sec_parts = parts[2].split(".")
+    ss = int(sec_parts[0])
+    cc = int((sec_parts[1] + "00")[:2]) if len(sec_parts) > 1 else 0
+    return f"{hh}:{mm:02d}:{ss:02d}.{cc:02d}"
+
+
+def _write_styled_localized_ass(
+    blocks: list[dict[str, str]],
+    out_ass: Path,
+    *,
+    width: int,
+    height: int,
+    layout: str = "bilingual",
+) -> Path:
+    """Write a crisp, high-legibility ASS subtitle track for localized hard-sub video burn-in."""
+    is_portrait = height > width
+    font_size = 28 if is_portrait else 30
+    # Bilingual mode places translation in upper safe ribbon so it never collides with master bottom subs
+    alignment = 8 if layout == "bilingual" else 2
+    margin_v = (90 if is_portrait else 34) if layout == "bilingual" else (110 if is_portrait else 34)
+    header = [
+        "[Script Info]",
+        "ScriptType: v4.00+",
+        f"PlayResX: {width}",
+        f"PlayResY: {height}",
+        "WrapStyle: 1",
+        "ScaledBorderAndShadow: yes",
+        "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        f"Style: LocMain,Microsoft YaHei,{font_size},&H00F8F4EC,&H00D4A359,&H000C0F16,&HB80C0F16,-1,0,0,0,100,100,0,0,3,6,0,{alignment},36,36,{margin_v},1",
+        "",
+        "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ]
+    for blk in blocks:
+        if "-->" not in blk["timing"]:
+            continue
+        start_s, end_s = [p.strip() for p in blk["timing"].split("-->", 1)]
+        ass_start = _srt_ts_to_ass(start_s)
+        ass_end = _srt_ts_to_ass(end_s)
+        text = blk["text"].replace("\r", "").replace("\n", r"\N").replace("{", "(").replace("}", ")")
+        header.append(f"Dialogue: 0,{ass_start},{ass_end},LocMain,,0,0,0,,{text}")
+    out_ass.write_text("\n".join(header) + "\n", encoding="utf-8-sig")
+    return out_ass
+
+
+def _discover_master_videos(root: Path) -> list[tuple[str, Path, int, int]]:
+    found: list[tuple[str, Path, int, int]] = []
+    dman_path = root / "delivery_manifest.json"
+    if dman_path.is_file():
+        try:
+            dman = json.loads(dman_path.read_text(encoding="utf-8-sig"))
+            for key, info in (dman.get("variants") or {}).items():
+                if not isinstance(info, dict) or not info.get("mp4_file"):
+                    continue
+                mp4 = root / str(info["mp4_file"])
+                if mp4.is_file() and mp4.stat().st_size > 4096:
+                    is_port = "portrait" in key.lower()
+                    found.append(("9x16" if is_port else "16x9", mp4, 720 if is_port else 1280, 1280 if is_port else 720))
+        except Exception:
+            pass
+    if not found:
+        for label, rel, w, h in (
+            ("16x9", "landscape_720p", 1280, 720),
+            ("9x16", "portrait_720p", 720, 1280),
+        ):
+            sub = root / rel
+            if sub.is_dir():
+                mp4s = sorted([p for p in sub.glob("*.mp4") if p.is_file() and p.stat().st_size > 4096])
+                if mp4s:
+                    found.append((label, mp4s[0], w, h))
+    return found
+
+
+def _burn_localized_videos(
+    root: Path,
+    out_dir: Path,
+    locale: str,
+    blocks: list[dict[str, str]],
+    *,
+    layout: str = "bilingual",
+) -> list[dict[str, Any]]:
+    ffmpeg = _resolve_ffmpeg_bin("ffmpeg")
+    if not ffmpeg or not blocks:
+        return []
+    masters = _discover_master_videos(root)
+    burned: list[dict[str, Any]] = []
+    for aspect_tag, src_mp4, w, h in masters:
+        ass_path = out_dir / f"subtitles_{aspect_tag}_{locale}.ass"
+        _write_styled_localized_ass(blocks, ass_path, width=w, height=h, layout=layout)
+        out_mp4 = out_dir / f"video_{aspect_tag}_{locale}.mp4"
+        escaped_ass = ass_path.resolve().as_posix().replace(":", r"\:").replace("'", r"\'")
+        vf_expr = f"ass='{escaped_ass}'"
+
+        used_encoder = "h264_amf"
+        amf_cmd = [
+            ffmpeg, "-y", "-i", str(src_mp4),
+            "-vf", vf_expr,
+            "-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp", "-qp_i", "22", "-qp_p", "24",
+            "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart",
+            str(out_mp4),
+        ]
+        res = subprocess.run(amf_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+        if res.returncode != 0 or not out_mp4.is_file() or out_mp4.stat().st_size < 4096:
+            used_encoder = "libx264"
+            x264_cmd = [
+                ffmpeg, "-y", "-i", str(src_mp4),
+                "-vf", vf_expr,
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+                "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart",
+                str(out_mp4),
+            ]
+            subprocess.run(x264_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+
+        dec = subprocess.run(
+            [ffmpeg, "-v", "error", "-i", str(out_mp4), "-f", "null", "-"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        burned.append({
+            "aspect": aspect_tag,
+            "file": out_mp4.relative_to(root).as_posix(),
+            "ass_file": ass_path.relative_to(root).as_posix(),
+            "bytes": out_mp4.stat().st_size,
+            "sha256": _sha256_file(out_mp4),
+            "used_encoder": used_encoder,
+            "subtitle_layout": layout,
+            "full_decode_ok": dec.returncode == 0 and not dec.stderr.strip(),
+        })
+    return burned
+
+
 def localize_delivery_directory(
     delivery_dir: str | Path,
     *,
     locales: Sequence[str] = ("zh-CN", "en-US"),
     generate_covers: bool = False,
     cover_theme: str = "obsidian_gold",
+    burn_video: bool = False,
+    subtitle_layout: str = "bilingual",
 ) -> dict[str, Any]:
-    """Derive localized copy packs, timestamp-preserved mono & bilingual SRTs, and optional covers."""
+    """Derive localized copy packs, timestamp-preserved mono & bilingual SRTs, optional covers & hard-sub videos."""
     root = Path(delivery_dir).resolve()
     pack_path = root / "creative_pack.json"
     if not pack_path.is_file():
@@ -400,6 +561,7 @@ def localize_delivery_directory(
     loc_root = root / "localized"
     loc_root.mkdir(parents=True, exist_ok=True)
     outputs: dict[str, dict[str, Any]] = {}
+    eff_layout = "mono" if str(subtitle_layout or "").strip().lower() == "mono" else "bilingual"
 
     for loc in clean_locales:
         out_dir = loc_root / loc
@@ -412,9 +574,9 @@ def localize_delivery_directory(
         _write_copy_markdown(loc_pack, md_out)
 
         srt_files: dict[str, Any] = {}
+        mono_blocks: list[dict[str, str]] = []
+        bi_blocks: list[dict[str, str]] = []
         if srt_blocks:
-            mono_blocks: list[dict[str, str]] = []
-            bi_blocks: list[dict[str, str]] = []
             en_sentences = [
                 s.strip()
                 for s in re.split(r"(?<=[.!?])\s+", str(loc_pack.get("narration_script") or ""))
@@ -425,7 +587,6 @@ def localize_delivery_directory(
                 if loc == "zh-CN":
                     trans = convert_hk_to_zh_cn(orig)
                 else:
-                    # Pair concise English caption beats alongside original cues cleanly
                     trans = en_sentences[idx % len(en_sentences)] if en_sentences else str(loc_pack["title_card"])
                 mono_blocks.append({"index": blk["index"], "timing": blk["timing"], "text": trans})
                 bi_blocks.append({"index": blk["index"], "timing": blk["timing"], "text": f"{orig}\n{trans}"})
@@ -453,6 +614,16 @@ def localize_delivery_directory(
                 generate_ab_sheet=False,
             )
 
+        burned_videos: list[dict[str, Any]] = []
+        if burn_video and mono_blocks:
+            burned_videos = _burn_localized_videos(
+                root,
+                out_dir,
+                loc,
+                mono_blocks,
+                layout=eff_layout,
+            )
+
         outputs[loc] = {
             "locale": loc,
             "pack_file": pack_out.relative_to(root).as_posix(),
@@ -460,6 +631,7 @@ def localize_delivery_directory(
             "copy_markdown": md_out.relative_to(root).as_posix(),
             "subtitles": srt_files,
             "covers": covers_info,
+            "burned_videos": burned_videos,
         }
 
     manifest = {
@@ -469,6 +641,8 @@ def localize_delivery_directory(
         "master_srt_found": master_srt is not None,
         "master_srt_cues": len(srt_blocks),
         "locales_generated": clean_locales,
+        "burn_video": bool(burn_video),
+        "subtitle_layout": eff_layout,
         "outputs": outputs,
     }
     man_path = loc_root / "localization_manifest.json"

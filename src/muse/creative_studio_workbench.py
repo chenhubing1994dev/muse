@@ -208,6 +208,13 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     </div>
     <button id="genBtn" onclick="runGenerate()">立即生成交付包</button>
     <div id="genResult" style="margin-top:12px;"></div>
+    <h2 style="margin-top:20px;">选题机会雷达 & 标题结构诊断</h2>
+    <label>赛道/细分方向</label>
+    <input id="radarNiche" placeholder="例如：本地AI剪片工作流" value="本地AI剪片工作流">
+    <label>竞品/备选参考标题（每行一条，自动拆解钩子分与风险词）</label>
+    <textarea id="radarRefs" rows="2" placeholder="90%新手剪片都踩過嘅3個坑&#10;3步搞掂本地雙畫幅成片"></textarea>
+    <button class="sec" style="margin-top:8px;" onclick="runRadar()">生成选题雷达并诊断标题</button>
+    <div id="radarBox" style="margin-top:10px;font-size:12px;"></div>
   </section>
   <section class="card">
     <h2>历史交付包与一键操作（artifacts/）</h2>
@@ -417,6 +424,35 @@ async function callOp(endpoint, relDir) {
   document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
   await loadRuns();
   await loadJobs();
+}
+function applyRadarTopic(topicText, styleName) {
+  document.getElementById('topic').value = topicText;
+  if (styleName) document.getElementById('style').value = styleName;
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+async function runRadar() {
+  const payload = {
+    niche: document.getElementById('radarNiche').value.trim(),
+    reference_titles: document.getElementById('radarRefs').value.split(/\\r?\\n/).map(s=>s.trim()).filter(Boolean),
+    language: document.getElementById('lang').value,
+    persona: document.getElementById('persona').value || null,
+    use_feedback: document.getElementById('useFeedback').checked,
+  };
+  const r = await fetch('/api/radar', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+  const data = await r.json();
+  const rows = (data.proposals || []).map(p => `
+    <div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px;background:#0d111a;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div>
+        <span class="pill ok">${p.opportunity_score}分</span> <strong>${esc(p.recommended_title)}</strong>
+        <div style="color:var(--muted);margin-top:2px;">${esc(p.angle_type)} · <code>${esc(p.style)}</code> · ${esc(p.hook_formula)}</div>
+      </div>
+      <button class="sec" onclick="applyRadarTopic('${esc(p.recommended_title).replace(/'/g, '&#39;')}', '${esc(p.style)}')">一键选用</button>
+    </div>
+  `).join('');
+  const diag = (data.title_diagnostics || []).map(d =>
+    `<li><b>${esc(d.title)}</b> — 钩子分 <code>${d.hook_score}</code> · ${d.compliant?'合规':'<span style="color:#f59e0b">含风险词</span>'} · ${esc(d.formula)}</li>`
+  ).join('');
+  document.getElementById('radarBox').innerHTML = (diag ? '<ul style="margin:0 0 8px;padding-left:18px;">' + diag + '</ul>' : '') + rows;
 }
 async function loadFeedback() {
   const r = await fetch('/api/feedback');
@@ -837,6 +873,39 @@ def create_workbench_server(
                     locales=locales,
                     generate_covers=bool(body.get("generate_covers", False)),
                     cover_theme=str(body.get("cover_theme") or "obsidian_gold"),
+                    burn_video=bool(body.get("burn_video", False)),
+                    subtitle_layout=str(body.get("subtitle_layout") or "bilingual"),
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/radar":
+                from muse.creative_topic_radar import generate_topic_radar
+
+                niche = str(body.get("niche") or "").strip()
+                if not niche:
+                    self._send_json({"error": "niche is required"}, status=HTTPStatus.BAD_REQUEST)
+                    return
+                persona = None
+                if body.get("persona"):
+                    from muse.creative_cover_studio import resolve_persona_profile
+
+                    persona = resolve_persona_profile(str(body["persona"]))
+                fb_defaults = None
+                if body.get("use_feedback"):
+                    from muse.creative_performance_loop import resolve_feedback_defaults
+
+                    fb_defaults = resolve_feedback_defaults(ledger_path)
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+                radar_dir = artifacts_root / "studio_runs" / f"{stamp}_radar_{_safe_slug(niche)}"
+                res = generate_topic_radar(
+                    niche,
+                    output_dir=radar_dir,
+                    reference_titles=body.get("reference_titles") or (),
+                    count=int(body.get("count") or 6),
+                    language=str(body.get("language") or "zh-HK"),
+                    persona=persona,
+                    feedback_defaults=fb_defaults,
                 )
                 self._send_json(res)
                 return

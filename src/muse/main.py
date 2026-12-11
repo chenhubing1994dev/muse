@@ -742,6 +742,8 @@ def _run_localize(argv: Sequence[str]) -> int:
     parser.add_argument("--locales", default="zh-CN,en-US", help="Comma-separated target locales (zh-CN,en-US)")
     parser.add_argument("--generate-covers", action="store_true", help="Also generate localized dual-aspect covers")
     parser.add_argument("--cover-theme", choices=("obsidian_gold", "cinema_crimson", "emerald_tech", "ivory_minimal"), default="obsidian_gold", help="Cover visual theme")
+    parser.add_argument("--burn-video", action="store_true", help="Burn styled localized hard subtitles onto master 16:9 / 9:16 MP4s")
+    parser.add_argument("--subtitle-layout", choices=("bilingual", "mono"), default="bilingual", help="Hard-subtitle layout on burned videos (default: bilingual)")
     args = parser.parse_args(list(argv))
 
     locales = [x.strip() for x in str(args.locales).split(",") if x.strip()]
@@ -750,6 +752,58 @@ def _run_localize(argv: Sequence[str]) -> int:
         locales=locales,
         generate_covers=bool(args.generate_covers),
         cover_theme=args.cover_theme,
+        burn_video=bool(args.burn_video),
+        subtitle_layout=args.subtitle_layout,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_radar(argv: Sequence[str]) -> int:
+    from muse.creative_topic_radar import generate_topic_radar
+
+    parser = argparse.ArgumentParser(
+        prog="muse radar",
+        description="Local Topic Opportunity Radar & Viral Title Structure Analyzer (exports TOPIC_RADAR_REPORT.md & batch-ready CSV).",
+    )
+    parser.add_argument("--niche", required=True, help="Core content niche or topic domain")
+    parser.add_argument("--ref-title", action="append", default=[], help="Reference or competitor title to diagnose (repeatable)")
+    parser.add_argument("--titles-file", default=None, help="Optional UTF-8 text file of reference titles (one per line)")
+    parser.add_argument("--count", type=int, default=6, help="Number of ranked topic proposals (default: 6)")
+    parser.add_argument("--language", choices=("zh-HK", "zh-CN"), default="zh-HK", help="Target language (default: zh-HK)")
+    parser.add_argument("--audience", default="創作者同埋自媒體人", help="Target audience")
+    parser.add_argument("--persona", default=None, help="Built-in persona preset name or persona JSON path")
+    parser.add_argument("--use-feedback", action="store_true", help="Boost topic styles matching historical winning feedback ledger")
+    parser.add_argument("--feedback-ledger", default=None, help="Optional custom feedback ledger path")
+    parser.add_argument("--output-dir", default=None, help="Optional output directory for TOPIC_RADAR_REPORT.md & topics_radar.csv")
+    args = parser.parse_args(list(argv))
+
+    refs = list(args.ref_title or [])
+    if args.titles_file:
+        tf = Path(args.titles_file)
+        if tf.is_file():
+            refs.extend([ln.strip() for ln in tf.read_text(encoding="utf-8-sig").splitlines() if ln.strip()])
+
+    persona = None
+    if args.persona:
+        from muse.creative_cover_studio import resolve_persona_profile
+
+        persona = resolve_persona_profile(args.persona)
+    fb_defaults = None
+    if args.use_feedback or args.feedback_ledger:
+        from muse.creative_performance_loop import DEFAULT_LEDGER_PATH, resolve_feedback_defaults
+
+        fb_defaults = resolve_feedback_defaults(args.feedback_ledger or DEFAULT_LEDGER_PATH)
+
+    res = generate_topic_radar(
+        args.niche,
+        output_dir=args.output_dir,
+        reference_titles=refs,
+        count=args.count,
+        language=args.language,
+        audience=args.audience,
+        persona=persona,
+        feedback_defaults=fb_defaults,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0
@@ -823,10 +877,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_backfill(rest)
         if cmd == "localize":
             return _run_localize(rest)
+        if cmd == "radar":
+            return _run_radar(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, campaign, wan-queue, video, backfill, localize, publish, verify, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, publish, verify, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -839,6 +895,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main doctor       Read-only full-stack readiness diagnostic (FFmpeg, voice models, LLM, ComfyUI)")
         print("  python -m muse.main llm-status   Check Qwen4 ROCm (:8080), LM Studio (:1234), Ollama & ComfyUI")
         print("  python -m muse.main persona      List or scaffold built-in creator persona presets (--list / --init)")
+        print("  python -m muse.main radar ...    Topic opportunity radar & viral title/hook structure analyzer (+ batch CSV)")
         print("  python -m muse.main shots ...    Scan local MP4 footage pool & auto-match clips by topic")
         print("  python -m muse.main copy ...     Generate script, 4-platform copy, Wan 2.1 storyboard (+ --persona / --use-feedback)")
         print("  python -m muse.main batch ...    Multi-angle / CSV batch copy, A/B covers & dual-aspect video factory")
