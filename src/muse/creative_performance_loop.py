@@ -165,3 +165,16 @@ def summarize_creative_insights(ledger: dict[str, Any]) -> dict[str, Any]:
         "top_performing_topics": top_topics,
         "playbook_hints": hints,
     }
+
+
+def resolve_feedback_defaults(ledger_path: str | Path = DEFAULT_LEDGER_PATH) -> dict[str, Any]:
+    """Return learned winning defaults (style, cover_variant, has_history) from the local feedback ledger."""
+    insights = summarize_creative_insights(load_performance_ledger(ledger_path))
+    has_history = int(insights.get("total_records") or 0) > 0
+    return {
+        "has_history": has_history,
+        "total_records": int(insights.get("total_records") or 0),
+        "recommended_style": str(insights.get("recommended_style") or "editorial"),
+        "recommended_cover_variant": str(insights.get("recommended_cover_variant") or "A"),
+        "recommended_theme": "cinema_crimson" if insights.get("recommended_cover_variant") == "B" else "obsidian_gold",
+    }

@@ -165,7 +165,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <label>核心要点（每行一条，可选）</label>
     <textarea id="points" rows="3" placeholder="Qwen4 自動寫稿&#10;橫豎雙畫幅成片&#10;離線響度同字幕覆核"></textarea>
     <div class="row2">
-      <div><label>模式</label><select id="mode"><option value="single">单条精创（脚本+4平台+封面+看板）</option><option value="batch">多切角批量工厂（1-4视角）</option></select></div>
+      <div><label>模式</label><select id="mode"><option value="single">单条精创（脚本+4平台+封面+看板）</option><option value="batch">多切角批量工厂（1-4视角）</option><option value="campaign">系列周更策划并生成（1-5集）</option></select></div>
       <div><label>创作者人设预设</label><select id="persona"><option value="">默认 Muse Studio</option></select></div>
     </div>
     <div class="row2">
@@ -179,6 +179,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <div class="checks">
       <label><input id="covers" type="checkbox" checked> 生成双画幅封面</label>
       <label><input id="coverAb" type="checkbox" checked> 生成 A/B 对比卡</label>
+      <label><input id="useFeedback" type="checkbox"> 自动套用复盘胜出风格</label>
     </div>
     <button id="genBtn" onclick="runGenerate()">立即生成交付包</button>
     <div id="genResult" style="margin-top:12px;"></div>
@@ -254,6 +255,7 @@ async function runGenerate() {
       angles: parseInt(document.getElementById('angles').value || '3', 10),
       generate_covers: document.getElementById('covers').checked,
       cover_ab: document.getElementById('coverAb').checked,
+      use_feedback: document.getElementById('useFeedback').checked,
     };
     const r = await fetch('/api/generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     const data = await r.json();
@@ -403,9 +405,35 @@ def create_workbench_server(
                 llm_ep = str(body.get("llm_endpoint") or "auto").strip()
                 kps = [str(x).strip() for x in (body.get("key_points") or []) if str(x).strip()]
                 lang = str(body.get("language") or (persona or {}).get("language") or "zh-HK")
+                eff_style = str(body.get("style") or "editorial")
                 theme = str(body.get("cover_theme") or (persona or {}).get("theme") or "obsidian_gold")
+                if body.get("use_feedback"):
+                    from muse.creative_performance_loop import resolve_feedback_defaults
 
-                if mode == "batch":
+                    fb = resolve_feedback_defaults(ledger_path)
+                    if fb["has_history"]:
+                        eff_style = fb["recommended_style"]
+                        if not body.get("cover_theme"):
+                            theme = fb["recommended_theme"]
+
+                if mode == "campaign":
+                    from muse.creative_campaign_planner import plan_content_campaign
+
+                    res = plan_content_campaign(
+                        topic,
+                        output_dir=run_dir,
+                        episodes=int(body.get("angles") or 3),
+                        language=lang,
+                        persona=persona,
+                        preferred_style=eff_style if body.get("use_feedback") else None,
+                        key_points=kps,
+                        execute=True,
+                        generate_covers=bool(body.get("generate_covers", True)),
+                        cover_ab=bool(body.get("cover_ab", False)),
+                        cover_theme=theme,
+                        llm_endpoint=llm_ep,
+                    )
+                elif mode == "batch":
                     from muse.creative_batch_factory import expand_topic_angles, run_batch_creative_factory
 
                     items = expand_topic_angles(topic, count=int(body.get("angles") or 3), language=lang, key_points=kps)
@@ -430,7 +458,7 @@ def create_workbench_server(
                     pack = compose_autonomous_creative_pack(
                         topic,
                         audience=str((persona or {}).get("audience") or "創作者同埋自媒體人"),
-                        style=str(body.get("style") or "editorial"),
+                        style=eff_style,
                         language=lang,
                         key_points=kps,
                         brand_tag=str((persona or {}).get("brand_tag") or "MUSE STUDIO"),

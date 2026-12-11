@@ -229,6 +229,8 @@ def _peel_studio_flags(argv: Sequence[str]) -> tuple[dict[str, Any], list[str]]:
         "auto_shots_dir": None,
         "auto_shots_count": 3,
         "auto_kinetic_shots": False,
+        "use_feedback": False,
+        "feedback_ledger": None,
     }
     rest: list[str] = []
     i = 0
@@ -260,6 +262,13 @@ def _peel_studio_flags(argv: Sequence[str]) -> tuple[dict[str, Any], list[str]]:
         elif tok == "--auto-kinetic-shots":
             studio["auto_kinetic_shots"] = True
             i += 1
+        elif tok == "--use-feedback":
+            studio["use_feedback"] = True
+            i += 1
+        elif tok == "--feedback-ledger" and i + 1 < len(raw):
+            studio["feedback_ledger"] = raw[i + 1]
+            studio["use_feedback"] = True
+            i += 2
         else:
             rest.append(tok)
             i += 1
@@ -290,6 +299,16 @@ def _run_copy_studio(argv: Sequence[str]) -> int:
             forwarded.extend(["--audience", str(persona["audience"])])
         if persona.get("language") and not _extract_flag_value(forwarded, "--language"):
             forwarded.extend(["--language", str(persona["language"])])
+
+    if studio["use_feedback"]:
+        from muse.creative_performance_loop import DEFAULT_LEDGER_PATH, resolve_feedback_defaults
+
+        fb = resolve_feedback_defaults(studio["feedback_ledger"] or DEFAULT_LEDGER_PATH)
+        if fb["has_history"]:
+            if not _extract_flag_value(forwarded, "--creative-style"):
+                forwarded.extend(["--creative-style", fb["recommended_style"]])
+            if not studio["cover_theme"]:
+                studio["cover_theme"] = fb["recommended_theme"]
 
     rc = copy_main(forwarded)
     if rc != 0:
@@ -361,14 +380,69 @@ def _run_video_studio(argv: Sequence[str]) -> int:
         from muse.creative_motion_shots import synthesize_kinetic_motion_shots
 
         out_dir_str = _extract_flag_value(forwarded, "--output-dir") or "artifacts/kinetic_video"
-        topic = _extract_flag_value(forwarded, "--topic") or "Muse 專題實戰"
+        out_root = Path(out_dir_str)
+        topic = _extract_flag_value(forwarded, "--topic")
         kps = [forwarded[i + 1] for i, t in enumerate(forwarded[:-1]) if t == "--key-point"]
         eff_theme = str(studio["cover_theme"] or (persona or {}).get("theme") or "obsidian_gold")
+        eff_brand = str(_extract_flag_value(forwarded, "--brand-tag") or (persona or {}).get("brand_tag") or "MUSE STUDIO")
+        storyboard: list[dict[str, Any]] = []
+
+        # Pre-generate creative_pack once when --topic is used so kinetic shots match actual storyboard beats
+        if topic:
+            from muse.cantonese_copy_director import compose_autonomous_creative_pack, write_creative_pack_artifacts
+            from muse.creative_cover_studio import apply_persona_post_audit
+
+            eff_style = _extract_flag_value(forwarded, "--creative-style") or "editorial"
+            if studio["use_feedback"] and not _extract_flag_value(forwarded, "--creative-style"):
+                from muse.creative_performance_loop import DEFAULT_LEDGER_PATH, resolve_feedback_defaults
+
+                fb = resolve_feedback_defaults(studio["feedback_ledger"] or DEFAULT_LEDGER_PATH)
+                if fb["has_history"]:
+                    eff_style = fb["recommended_style"]
+
+            pack = compose_autonomous_creative_pack(
+                topic,
+                audience=str(_extract_flag_value(forwarded, "--audience") or (persona or {}).get("audience") or "創作者同埋自媒體人"),
+                style=eff_style,
+                language=str(_extract_flag_value(forwarded, "--language") or (persona or {}).get("language") or "zh-HK"),
+                key_points=kps,
+                brand_tag=eff_brand,
+                target_seconds=int(_extract_flag_value(forwarded, "--target-seconds") or 35),
+                llm_endpoint=_extract_flag_value(forwarded, "--llm-endpoint") or "auto",
+                thinking_mode=_extract_flag_value(forwarded, "--thinking") or "off",
+            )
+            pack = apply_persona_post_audit(pack, persona)
+            write_creative_pack_artifacts(pack, out_root)
+            kps = list(pack.get("key_points") or kps)
+            storyboard = list(pack.get("visual_storyboard") or [])
+            narr_path = out_root / "narration_script.txt"
+            narr_path.write_text(str(pack.get("narration_script") or "").strip() + "\n", encoding="utf-8")
+            # Replace --topic (and creative-only flags) with --text-file so composer doesn't re-run LLM
+            rebuilt: list[str] = []
+            idx = 0
+            while idx < len(forwarded):
+                t = forwarded[idx]
+                if t == "--topic":
+                    idx += 2
+                    continue
+                if t.startswith("--topic="):
+                    idx += 1
+                    continue
+                rebuilt.append(t)
+                idx += 1
+            rebuilt.extend(["--text-file", str(narr_path)])
+            if pack.get("title_card") and not _extract_flag_value(rebuilt, "--title-card"):
+                rebuilt.extend(["--title-card", str(pack["title_card"])])
+            if pack.get("outro_card") and not _extract_flag_value(rebuilt, "--outro-card"):
+                rebuilt.extend(["--outro-card", str(pack["outro_card"])])
+            forwarded = rebuilt
+
         k_res = synthesize_kinetic_motion_shots(
-            topic=topic,
-            output_dir=Path(out_dir_str) / "kinetic_shots",
+            topic=topic or "Muse 專題實戰",
+            output_dir=out_root / "kinetic_shots",
             key_points=kps,
-            brand_tag=str(_extract_flag_value(forwarded, "--brand-tag") or (persona or {}).get("brand_tag") or "MUSE STUDIO"),
+            visual_storyboard=storyboard,
+            brand_tag=eff_brand,
             theme=eff_theme,
             accent_hex=(persona or {}).get("accent_hex"),
         )
@@ -396,7 +470,7 @@ def _run_video_studio(argv: Sequence[str]) -> int:
             dman = json.loads(dman_path.read_text(encoding="utf-8-sig")) if dman_path.is_file() else {}
             land_mp4 = next((out_dir / v["mp4_file"] for k, v in (dman.get("variants") or {}).items() if "portrait" not in k and v.get("mp4_file")), None)
             port_mp4 = next((out_dir / v["mp4_file"] for k, v in (dman.get("variants") or {}).items() if "portrait" in k and v.get("mp4_file")), None)
-            generate_dual_aspect_covers(
+            new_covers = generate_dual_aspect_covers(
                 title=str(pack.get("title_card") or pack.get("topic") or out_dir.name),
                 output_dir=out_dir,
                 brand_tag=str(pack.get("brand_tag") or (persona or {}).get("brand_tag") or "MUSE STUDIO"),
@@ -407,8 +481,44 @@ def _run_video_studio(argv: Sequence[str]) -> int:
                 accent_hex=(persona or {}).get("accent_hex"),
                 generate_ab_sheet=bool(studio["cover_ab"]),
             )
-            if pack or dman:
-                build_publish_kit(out_dir)
+            new_pub = build_publish_kit(out_dir) if (pack or dman) else None
+            if dman_path.is_file() and isinstance(dman, dict):
+                dman["covers"] = new_covers
+                if new_pub is not None:
+                    dman["publish_kit"] = new_pub
+                dman_path.write_text(json.dumps(dman, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        else:
+            new_covers = {}
+
+        sums_path = out_dir / "SHA256SUMS.txt"
+        if sums_path.is_file():
+            import hashlib
+
+            ordered_rels: list[str] = []
+            seen_rels: set[str] = set()
+            for raw_line in sums_path.read_text(encoding="utf-8-sig").splitlines():
+                parts = raw_line.strip().split(None, 1)
+                if len(parts) == 2 and parts[1].strip() not in seen_rels:
+                    rel = parts[1].strip()
+                    ordered_rels.append(rel)
+                    seen_rels.add(rel)
+            for cov_info in (new_covers or {}).values():
+                if isinstance(cov_info, dict) and cov_info.get("file"):
+                    rel = str(cov_info["file"]).strip()
+                    if rel and rel not in seen_rels:
+                        ordered_rels.append(rel)
+                        seen_rels.add(rel)
+            refreshed_lines: list[str] = []
+            for rel in ordered_rels:
+                fp = out_dir / rel
+                if fp.is_file():
+                    h = hashlib.sha256()
+                    with fp.open("rb") as fh:
+                        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                            h.update(chunk)
+                    refreshed_lines.append(f"{h.hexdigest()}  {rel}")
+            if refreshed_lines:
+                sums_path.write_text("\n".join(refreshed_lines) + "\n", encoding="utf-8")
     return 0
 
 
@@ -541,6 +651,70 @@ def _run_feedback(argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_campaign(argv: Sequence[str]) -> int:
+    from muse.creative_campaign_planner import plan_content_campaign
+
+    parser = argparse.ArgumentParser(
+        prog="muse campaign",
+        description="Plan a cohesive multi-episode content series (calendar, Excel-safe CSV, continuity & optional batch execution).",
+    )
+    parser.add_argument("--series", required=True, help="Overarching series theme")
+    parser.add_argument("--episodes", type=int, default=4, help="Number of episodes (1..5, default: 4)")
+    parser.add_argument("--start-date", default=None, help="Series premiere date (YYYY-MM-DD, default: today)")
+    parser.add_argument("--cadence-days", type=int, default=2, help="Days between episodes (default: 2)")
+    parser.add_argument("--language", choices=("zh-HK", "zh-CN"), default="zh-HK", help="Series language (default: zh-HK)")
+    parser.add_argument("--audience", default="創作者同埋自媒體人", help="Target audience")
+    parser.add_argument("--target-seconds", type=int, default=35, help="Target voiceover seconds per episode (default: 35)")
+    parser.add_argument("--key-point", action="append", default=[], help="Optional recurring series key point (repeatable)")
+    parser.add_argument("--persona", default=None, help="Built-in persona preset name or persona JSON path")
+    parser.add_argument("--use-feedback", action="store_true", help="Apply learned winning style/theme from feedback ledger")
+    parser.add_argument("--feedback-ledger", default=None, help="Optional custom feedback ledger path")
+    parser.add_argument("--execute", action="store_true", help="Immediately batch-generate all episode scripts, covers & publish kit")
+    parser.add_argument("--cover-ab", action="store_true", help="Generate A/B covers when --execute is set")
+    parser.add_argument("--cover-theme", choices=("obsidian_gold", "cinema_crimson", "emerald_tech", "ivory_minimal"), default=None, help="Cover theme preset")
+    parser.add_argument("--llm-endpoint", default="auto", help="Loopback endpoint or 'auto' (Qwen4 :8080 first)")
+    parser.add_argument("--thinking", choices=("off", "on", "auto"), default="off", help="Qwen4 thinking mode toggle")
+    parser.add_argument("--output-dir", required=True, help="Output directory for campaign calendar, CSV & optional episodes")
+    args = parser.parse_args(list(argv))
+
+    persona = None
+    if args.persona:
+        from muse.creative_cover_studio import resolve_persona_profile
+
+        persona = resolve_persona_profile(args.persona)
+    pref_style = None
+    eff_theme = args.cover_theme
+    if args.use_feedback or args.feedback_ledger:
+        from muse.creative_performance_loop import DEFAULT_LEDGER_PATH, resolve_feedback_defaults
+
+        fb = resolve_feedback_defaults(args.feedback_ledger or DEFAULT_LEDGER_PATH)
+        if fb["has_history"]:
+            pref_style = fb["recommended_style"]
+            if not eff_theme:
+                eff_theme = fb["recommended_theme"]
+
+    res = plan_content_campaign(
+        args.series,
+        output_dir=args.output_dir,
+        episodes=args.episodes,
+        start_date=args.start_date,
+        cadence_days=args.cadence_days,
+        language=args.language,
+        audience=args.audience,
+        target_seconds=args.target_seconds,
+        persona=persona,
+        preferred_style=pref_style,
+        key_points=args.key_point,
+        execute=bool(args.execute),
+        cover_ab=bool(args.cover_ab),
+        cover_theme=eff_theme,
+        llm_endpoint=args.llm_endpoint,
+        thinking_mode=args.thinking,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv:
@@ -574,10 +748,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_studio(rest)
         if cmd == "feedback":
             return _run_feedback(rest)
+        if cmd == "campaign":
+            return _run_campaign(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, wan-queue, video, publish, verify, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, campaign, wan-queue, video, publish, verify, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -591,8 +767,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main llm-status   Check Qwen4 ROCm (:8080), LM Studio (:1234), Ollama & ComfyUI")
         print("  python -m muse.main persona      List or scaffold built-in creator persona presets (--list / --init)")
         print("  python -m muse.main shots ...    Scan local MP4 footage pool & auto-match clips by topic")
-        print("  python -m muse.main copy ...     Generate script, 4-platform copy, Wan 2.1 storyboard (+ --persona / --cover-ab)")
+        print("  python -m muse.main copy ...     Generate script, 4-platform copy, Wan 2.1 storyboard (+ --persona / --use-feedback)")
         print("  python -m muse.main batch ...    Multi-angle / CSV batch copy, A/B covers & dual-aspect video factory")
+        print("  python -m muse.main campaign ... Multi-episode series calendar, continuity CSV & optional full batch execution")
         print("  python -m muse.main wan-queue    12GB-VRAM Wan 2.1 ComfyUI workflow planner & live queue runner")
         print("  python -m muse.main video ...    End-to-end Cantonese dual-aspect HD video (+ --auto-shots-dir / --auto-kinetic-shots)")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
