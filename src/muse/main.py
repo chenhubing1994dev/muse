@@ -137,17 +137,257 @@ def _run_persona(argv: Sequence[str]) -> int:
 
 def _run_publish(argv: Sequence[str]) -> int:
     from muse.creative_publish_studio import build_publish_kit
+    from muse.creative_studio_ops import package_delivery_zip
 
     parser = argparse.ArgumentParser(
         prog="muse publish",
-        description="Build offline studio_preview.html, Excel-safe publish_calendar.csv, copy cards, and Wan 2.1 shot queue.",
+        description="Build offline studio_preview.html, Excel-safe CSV schedule, FCPXML timeline, chapters, Wan 2.1 queue & optional ZIP.",
     )
     parser.add_argument("target_dir", help="Single delivery directory or batch output directory")
     parser.add_argument("--start-date", default=None, help="Schedule start date (YYYY-MM-DD, default: today)")
     parser.add_argument("--interval-days", type=int, default=1, help="Days between batch items (default: 1)")
+    parser.add_argument("--zip", action="store_true", dest="make_zip", help="Also package a SHA-256 verified portable delivery .zip")
+    parser.add_argument("--zip-output", default=None, help="Optional custom output .zip path")
+    parser.add_argument("--include-intermediates", action="store_true", help="Include raw WAV/SRT/ASS intermediates in --zip")
     args = parser.parse_args(list(argv))
     summary = build_publish_kit(args.target_dir, start_date=args.start_date, interval_days=args.interval_days)
+    if args.make_zip:
+        summary["portable_zip"] = package_delivery_zip(
+            args.target_dir,
+            output_zip=args.zip_output,
+            include_intermediates=bool(args.include_intermediates),
+        )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_shots(argv: Sequence[str]) -> int:
+    from muse.creative_studio_ops import scan_shot_library, select_shots_for_topic
+
+    parser = argparse.ArgumentParser(
+        prog="muse shots",
+        description="Read-only local MP4 footage library scanner and topic-aware shot selector.",
+    )
+    parser.add_argument("--scan", action="append", required=True, help="Directory (or MP4) to scan (repeatable)")
+    parser.add_argument("--topic", default=None, help="Optional topic for ranked shot selection")
+    parser.add_argument("--pick", type=int, default=3, help="Number of top shots to pick when --topic is set (default: 3)")
+    parser.add_argument("--aspect", choices=("any", "landscape", "portrait", "square"), default="any", help="Preferred aspect ratio")
+    parser.add_argument("--min-duration", type=float, default=1.5, help="Minimum clip duration in seconds (default: 1.5)")
+    parser.add_argument("--no-recursive", action="store_true", help="Scan only top-level directory")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+    args = parser.parse_args(list(argv))
+    catalog = scan_shot_library(args.scan, recursive=not args.no_recursive, min_duration=args.min_duration)
+    selected = select_shots_for_topic(catalog, args.topic, count=args.pick, prefer_aspect=args.aspect, min_duration=args.min_duration) if args.topic else []
+    payload = {**catalog, "selected": selected} if args.topic else catalog
+    if args.as_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+    print(f"Shot Library: {catalog['total_clips']} unique clips (skipped/duplicate: {catalog['skipped_or_duplicate']})")
+    rows = selected if args.topic else catalog["clips"][:10]
+    for c in rows:
+        extra = f" | match={c['match_score']}" if "match_score" in c else ""
+        print(f"  - {c['name']} ({c['width']}x{c['height']} {c['aspect']}, {c['duration']}s, Q={c['quality_score']}{extra}) -> {c['path']}")
+    return 0
+
+
+def _run_wan_queue(argv: Sequence[str]) -> int:
+    from muse.creative_studio_ops import execute_wan21_queue
+
+    parser = argparse.ArgumentParser(
+        prog="muse wan-queue",
+        description="Validate 12GB-VRAM Wan 2.1 shot queues, export ComfyUI workflows, and optionally submit to local ComfyUI (:8188).",
+    )
+    parser.add_argument("source", help="Delivery directory or path to publish_kit/wan21_shots_queue.json")
+    parser.add_argument("--aspect", choices=("16:9", "9:16"), default="16:9", help="Target generation aspect (default: 16:9)")
+    parser.add_argument("--output-dir", default=None, help="Optional output directory for workflows and rendered shots")
+    parser.add_argument("--comfy-endpoint", default="http://127.0.0.1:8188", help="Loopback ComfyUI endpoint")
+    parser.add_argument("--execute", action="store_true", help="Submit pending shots to already-running ComfyUI (:8188)")
+    parser.add_argument("--no-resume", action="store_true", help="Do not skip already-rendered shots")
+    parser.add_argument("--auto-compose", action="store_true", help="Auto-compose dual-aspect Cantonese video after shots render")
+    args = parser.parse_args(list(argv))
+    res = execute_wan21_queue(
+        args.source,
+        aspect=args.aspect,
+        output_dir=args.output_dir,
+        comfy_endpoint=args.comfy_endpoint,
+        resume=not args.no_resume,
+        execute=bool(args.execute),
+        auto_compose=bool(args.auto_compose),
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _peel_studio_flags(argv: Sequence[str]) -> tuple[dict[str, Any], list[str]]:
+    """Extract optional V5 studio flags (--persona, --cover-theme, --cover-ab, --generate-covers, --publish-kit, --auto-shots-dir)."""
+    studio: dict[str, Any] = {
+        "persona_spec": None,
+        "cover_theme": None,
+        "cover_ab": False,
+        "generate_covers": False,
+        "publish_kit": False,
+        "auto_shots_dir": None,
+        "auto_shots_count": 3,
+    }
+    rest: list[str] = []
+    i = 0
+    raw = list(argv)
+    while i < len(raw):
+        tok = raw[i]
+        if tok in {"--persona", "--persona-file"} and i + 1 < len(raw):
+            studio["persona_spec"] = raw[i + 1]
+            i += 2
+        elif tok == "--cover-theme" and i + 1 < len(raw):
+            studio["cover_theme"] = raw[i + 1]
+            i += 2
+        elif tok == "--auto-shots-dir" and i + 1 < len(raw):
+            studio["auto_shots_dir"] = raw[i + 1]
+            i += 2
+        elif tok == "--auto-shots-count" and i + 1 < len(raw):
+            studio["auto_shots_count"] = int(raw[i + 1])
+            i += 2
+        elif tok == "--cover-ab":
+            studio["cover_ab"] = True
+            studio["generate_covers"] = True
+            i += 1
+        elif tok == "--generate-covers":
+            studio["generate_covers"] = True
+            i += 1
+        elif tok == "--publish-kit":
+            studio["publish_kit"] = True
+            i += 1
+        else:
+            rest.append(tok)
+            i += 1
+    return studio, rest
+
+
+def _extract_flag_value(argv: Sequence[str], flag: str) -> str | None:
+    for idx, tok in enumerate(argv):
+        if tok == flag and idx + 1 < len(argv):
+            return argv[idx + 1]
+        if tok.startswith(flag + "="):
+            return tok.split("=", 1)[1]
+    return None
+
+
+def _run_copy_studio(argv: Sequence[str]) -> int:
+    from muse.cantonese_copy_director import main as copy_main
+
+    studio, forwarded = _peel_studio_flags(argv)
+    persona = None
+    if studio["persona_spec"]:
+        from muse.creative_cover_studio import resolve_persona_profile
+
+        persona = resolve_persona_profile(studio["persona_spec"])
+        if persona.get("brand_tag") and not _extract_flag_value(forwarded, "--brand-tag"):
+            forwarded.extend(["--brand-tag", str(persona["brand_tag"])])
+        if persona.get("audience") and not _extract_flag_value(forwarded, "--audience"):
+            forwarded.extend(["--audience", str(persona["audience"])])
+        if persona.get("language") and not _extract_flag_value(forwarded, "--language"):
+            forwarded.extend(["--language", str(persona["language"])])
+
+    rc = copy_main(forwarded)
+    if rc != 0:
+        return rc
+    out_dir_str = _extract_flag_value(forwarded, "--output-dir")
+    if not out_dir_str or not any([persona, studio["generate_covers"], studio["cover_ab"], studio["publish_kit"], studio["cover_theme"]]):
+        return 0
+    out_dir = Path(out_dir_str)
+    pack_path = out_dir / "creative_pack.json"
+    if not pack_path.is_file():
+        return 0
+    pack = json.loads(pack_path.read_text(encoding="utf-8-sig"))
+    if persona:
+        from muse.creative_cover_studio import apply_persona_post_audit
+
+        pack = apply_persona_post_audit(pack, persona)
+        pack_path.write_text(json.dumps(pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    covers = None
+    if studio["generate_covers"] or studio["cover_ab"] or studio["cover_theme"]:
+        from muse.creative_cover_studio import generate_dual_aspect_covers, write_delivery_handoff_readme
+
+        eff_theme = str(studio["cover_theme"] or (persona or {}).get("theme") or "obsidian_gold")
+        bili_cands = ((pack.get("platforms") or {}).get("bilibili") or {}).get("title_candidates") or []
+        alt_title = str(bili_cands[1])[:18] if len(bili_cands) >= 2 else None
+        covers = generate_dual_aspect_covers(
+            title=str(pack.get("title_card") or pack.get("topic") or "Muse 專題"),
+            output_dir=out_dir,
+            brand_tag=str(pack.get("brand_tag") or "MUSE STUDIO"),
+            subtitle=str(pack.get("outro_card") or ""),
+            badge=(persona or {}).get("badge") or f"{pack.get('target_seconds', 35)}s 實戰",
+            accent_hex=(persona or {}).get("accent_hex"),
+            theme=eff_theme,
+            alt_title=alt_title,
+            generate_ab_sheet=bool(studio["cover_ab"]),
+        )
+        write_delivery_handoff_readme(output_dir=out_dir, creative_pack=pack, covers=covers)
+    if studio["publish_kit"] or covers is not None:
+        from muse.creative_publish_studio import build_publish_kit
+
+        build_publish_kit(out_dir)
+    return 0
+
+
+def _run_video_studio(argv: Sequence[str]) -> int:
+    from muse.cantonese_wan21_composer import main as video_main
+
+    studio, forwarded = _peel_studio_flags(argv)
+    persona = None
+    if studio["persona_spec"]:
+        from muse.creative_cover_studio import resolve_persona_profile
+
+        persona = resolve_persona_profile(studio["persona_spec"])
+        if persona.get("brand_tag") and not _extract_flag_value(forwarded, "--brand-tag"):
+            forwarded.extend(["--brand-tag", str(persona["brand_tag"])])
+        if persona.get("audience") and not _extract_flag_value(forwarded, "--audience"):
+            forwarded.extend(["--audience", str(persona["audience"])])
+        if persona.get("language") and not _extract_flag_value(forwarded, "--language"):
+            forwarded.extend(["--language", str(persona["language"])])
+
+    if studio["auto_shots_dir"] and not _extract_flag_value(forwarded, "--shot") and not _extract_flag_value(forwarded, "--shots-dir"):
+        from muse.creative_studio_ops import scan_shot_library, select_shots_for_topic
+
+        topic = _extract_flag_value(forwarded, "--topic") or ""
+        catalog = scan_shot_library([studio["auto_shots_dir"]])
+        picks = select_shots_for_topic(catalog, topic, count=int(studio["auto_shots_count"]))
+        for clip in picks:
+            forwarded.extend(["--shot", clip["path"]])
+
+    rc = video_main(forwarded)
+    if rc != 0:
+        return rc
+    out_dir_str = _extract_flag_value(forwarded, "--output-dir")
+    if out_dir_str and (studio["cover_ab"] or studio["cover_theme"] or persona):
+        out_dir = Path(out_dir_str)
+        pack_path = out_dir / "creative_pack.json"
+        pack = json.loads(pack_path.read_text(encoding="utf-8-sig")) if pack_path.is_file() else {}
+        if persona and pack:
+            from muse.creative_cover_studio import apply_persona_post_audit
+
+            pack = apply_persona_post_audit(pack, persona)
+            pack_path.write_text(json.dumps(pack, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if studio["cover_ab"] or studio["cover_theme"]:
+            from muse.creative_cover_studio import generate_dual_aspect_covers
+            from muse.creative_publish_studio import build_publish_kit
+
+            dman_path = out_dir / "delivery_manifest.json"
+            dman = json.loads(dman_path.read_text(encoding="utf-8-sig")) if dman_path.is_file() else {}
+            land_mp4 = next((out_dir / v["mp4_file"] for k, v in (dman.get("variants") or {}).items() if "portrait" not in k and v.get("mp4_file")), None)
+            port_mp4 = next((out_dir / v["mp4_file"] for k, v in (dman.get("variants") or {}).items() if "portrait" in k and v.get("mp4_file")), None)
+            generate_dual_aspect_covers(
+                title=str(pack.get("title_card") or pack.get("topic") or out_dir.name),
+                output_dir=out_dir,
+                brand_tag=str(pack.get("brand_tag") or (persona or {}).get("brand_tag") or "MUSE STUDIO"),
+                subtitle=str(pack.get("outro_card") or ""),
+                landscape_video=land_mp4,
+                portrait_video=port_mp4,
+                theme=str(studio["cover_theme"] or (persona or {}).get("theme") or "obsidian_gold"),
+                accent_hex=(persona or {}).get("accent_hex"),
+                generate_ab_sheet=bool(studio["cover_ab"]),
+            )
+            if pack or dman:
+                build_publish_kit(out_dir)
     return 0
 
 
@@ -157,17 +397,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         cmd = raw_argv[0]
         rest = raw_argv[1:]
         if cmd == "copy":
-            from muse.cantonese_copy_director import main as copy_main
-
-            return copy_main(rest)
+            return _run_copy_studio(rest)
         if cmd == "batch":
             from muse.creative_batch_factory import main as batch_main
 
             return batch_main(rest)
         if cmd == "video":
-            from muse.cantonese_wan21_composer import main as video_main
-
-            return video_main(rest)
+            return _run_video_studio(rest)
         if cmd == "llm-status":
             return _run_llm_status(rest)
         if cmd == "doctor":
@@ -176,10 +412,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_persona(rest)
         if cmd == "publish":
             return _run_publish(rest)
+        if cmd == "shots":
+            return _run_shots(rest)
+        if cmd == "wan-queue":
+            return _run_wan_queue(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: doctor, llm-status, persona, copy, batch, video, publish)",
+        description="Muse personal AI companion (subcommands: doctor, llm-status, persona, shots, copy, batch, wan-queue, video, publish)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -188,13 +428,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.check:
         parser.print_help()
         print("\nCreative & Video Subcommands:")
-        print("  python -m muse.main doctor      Read-only full-stack readiness diagnostic (FFmpeg, fonts, LLM, ComfyUI)")
-        print("  python -m muse.main llm-status  Check Qwen4 ROCm (:8080), LM Studio (:1234), Ollama & ComfyUI")
-        print("  python -m muse.main persona     List or scaffold built-in creator persona presets (--list / --init)")
-        print("  python -m muse.main copy ...    Generate autonomous script, 4-platform copy & Wan 2.1 storyboard")
-        print("  python -m muse.main batch ...   Multi-angle expansion / CSV batch copy, A/B covers & dual-aspect video factory")
-        print("  python -m muse.main video ...   End-to-end Cantonese dual-aspect HD video + covers + contact sheets")
-        print("  python -m muse.main publish ... Build offline studio_preview.html, Excel CSV schedule & Wan 2.1 shot queue")
+        print("  python -m muse.main doctor       Read-only full-stack readiness diagnostic (FFmpeg, voice models, LLM, ComfyUI)")
+        print("  python -m muse.main llm-status   Check Qwen4 ROCm (:8080), LM Studio (:1234), Ollama & ComfyUI")
+        print("  python -m muse.main persona      List or scaffold built-in creator persona presets (--list / --init)")
+        print("  python -m muse.main shots ...    Scan local MP4 footage pool & auto-match clips by topic")
+        print("  python -m muse.main copy ...     Generate script, 4-platform copy, Wan 2.1 storyboard (+ --persona / --cover-ab)")
+        print("  python -m muse.main batch ...    Multi-angle / CSV batch copy, A/B covers & dual-aspect video factory")
+        print("  python -m muse.main wan-queue    12GB-VRAM Wan 2.1 ComfyUI workflow planner & live queue runner")
+        print("  python -m muse.main video ...    End-to-end Cantonese dual-aspect HD video (+ --persona / --auto-shots-dir)")
+        print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         return 0
 
     config_path = Path(args.config)

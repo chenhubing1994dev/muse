@@ -149,6 +149,98 @@ def _find_media_assets(root: Path, item_dir: Path, dman: dict[str, Any]) -> dict
     return assets
 
 
+def _format_chapter_ts(seconds: float) -> str:
+    sec = max(0, int(round(seconds)))
+    mins, rem = divmod(sec, 60)
+    return f"{mins:02d}:{rem:02d}"
+
+
+def _write_chapters_and_fcpxml(
+    root: Path,
+    kit_dir: Path,
+    enriched_items: list[dict[str, Any]],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Export YouTube/Bilibili chapter markers (`chapters.txt`) and DaVinci/FCP/Premiere `timeline_edit.fcpxml`."""
+    chapter_lines: list[str] = []
+    xml_resources: list[str] = ['    <format id="r1" name="FFVideoFormat720p24" frameDuration="100/2400s" width="1280" height="720"/>']
+    xml_spine: list[str] = []
+    esc = html.escape
+    res_idx = 2
+    cursor_sec = 0.0
+
+    for item in enriched_items:
+        pack = item["pack"]
+        assets = item["assets"]
+        topic = str(pack.get("topic") or item["id"])
+        shots = item["wan_shots"] or []
+        if len(enriched_items) > 1:
+            chapter_lines.append(f"=== {item['id']} · {topic} ===")
+
+        item_cursor = 0.0
+        beat_markers: list[tuple[float, str]] = []
+        for s_idx, shot in enumerate(shots, start=1):
+            beat_name = str(shot.get("beat") or f"段落{s_idx}")
+            dur = max(2.0, float(shot.get("duration_sec") or 6.0))
+            chapter_lines.append(f"{_format_chapter_ts(item_cursor)} {beat_name}")
+            beat_markers.append((item_cursor, beat_name))
+            item_cursor += dur
+        if len(enriched_items) > 1:
+            chapter_lines.append("")
+
+        total_dur = max(6.0, item_cursor)
+        total_frames = int(round(total_dur * 24))
+        offset_frames = int(round(cursor_sec * 24))
+        media_rel = assets.get("video_16x9") or assets.get("video_9x16") or f"{item['id']}.mp4"
+        media_abs = (root / media_rel).resolve().as_uri()
+        rid = f"r{res_idx}"
+        res_idx += 1
+        xml_resources.append(
+            f'    <asset id="{rid}" name="{esc(topic)}" start="0s" duration="{total_frames * 100}/2400s" hasVideo="1" hasAudio="1">'
+            f'<media-rep kind="original-media" src="{esc(media_abs)}"/></asset>'
+        )
+        markers_xml = "".join(
+            f'\n        <chapter-marker start="{int(round(m_sec * 24)) * 100}/2400s" duration="100/2400s" value="{esc(m_lbl)}"/>'
+            for m_sec, m_lbl in beat_markers
+        )
+        xml_spine.append(
+            f'      <asset-clip name="{esc(topic)}" ref="{rid}" offset="{offset_frames * 100}/2400s" '
+            f'duration="{total_frames * 100}/2400s" start="0s">{markers_xml}\n      </asset-clip>'
+        )
+        cursor_sec += total_dur
+
+    chapters_path = kit_dir / "chapters.txt"
+    chapters_path.write_text("\n".join(chapter_lines).rstrip() + "\n", encoding="utf-8")
+
+    fcpxml_path = kit_dir / "timeline_edit.fcpxml"
+    total_seq_frames = max(24, int(round(cursor_sec * 24)))
+    fcpxml_text = "\n".join([
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<!DOCTYPE fcpxml>',
+        '<fcpxml version="1.10">',
+        '  <resources>',
+        *xml_resources,
+        '  </resources>',
+        '  <library>',
+        f'    <event name="{esc(root.name)}">',
+        f'      <project name="Muse_{esc(root.name)}">',
+        f'        <sequence format="r1" duration="{total_seq_frames * 100}/2400s" tcStart="0s" tcFormat="NDF">',
+        '          <spine>',
+        *xml_spine,
+        '          </spine>',
+        '        </sequence>',
+        '      </project>',
+        '    </event>',
+        '  </library>',
+        '</fcpxml>',
+        '',
+    ])
+    fcpxml_path.write_text(fcpxml_text, encoding="utf-8")
+    return (
+        {"file": "publish_kit/chapters.txt", "sha256": _sha256_file(chapters_path)},
+        {"file": "publish_kit/timeline_edit.fcpxml", "sha256": _sha256_file(fcpxml_path)},
+    )
+
+
 def _render_studio_preview_html(
     *,
     mode: str,
@@ -156,6 +248,8 @@ def _render_studio_preview_html(
     enriched_items: list[dict[str, Any]],
     calendar_rel: str,
     wan_rel: str,
+    chapters_rel: str = "publish_kit/chapters.txt",
+    fcpxml_rel: str = "publish_kit/timeline_edit.fcpxml",
 ) -> str:
     esc = html.escape
     page_title = f"Muse Studio 交付预览看板 · {root.name}"
@@ -295,6 +389,8 @@ header h1 {{ margin:0; font-size:24px; letter-spacing:0.4px; }}
   <div class="quick-links">
     <a href="{esc(calendar_rel)}">排期表 CSV (Excel)</a>
     <a href="{esc(wan_rel)}">Wan 2.1 分镜队列 JSON</a>
+    <a href="{esc(chapters_rel)}">章节时间戳 TXT</a>
+    <a href="{esc(fcpxml_rel)}">剪辑工程 FCPXML</a>
   </div>
 </header>
 {"".join(blocks)}
@@ -435,6 +531,8 @@ def build_publish_kit(
     }
     wan_path.write_text(json.dumps(wan_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
+    chapters_info, fcpxml_info = _write_chapters_and_fcpxml(root, kit_dir, enriched_items)
+
     preview_path = root / "studio_preview.html"
     preview_html = _render_studio_preview_html(
         mode=mode,
@@ -442,6 +540,8 @@ def build_publish_kit(
         enriched_items=enriched_items,
         calendar_rel="publish_kit/publish_calendar.csv",
         wan_rel="publish_kit/wan21_shots_queue.json",
+        chapters_rel=chapters_info["file"],
+        fcpxml_rel=fcpxml_info["file"],
     )
     preview_path.write_text(preview_html, encoding="utf-8")
 
@@ -453,6 +553,8 @@ def build_publish_kit(
         "studio_preview_html": {"file": preview_path.name, "sha256": _sha256_file(preview_path)},
         "publish_calendar_csv": {"file": "publish_kit/publish_calendar.csv", "sha256": _sha256_file(csv_path)},
         "wan21_shots_queue_json": {"file": "publish_kit/wan21_shots_queue.json", "sha256": _sha256_file(wan_path)},
+        "chapters_txt": chapters_info,
+        "timeline_edit_fcpxml": fcpxml_info,
         "copy_cards_count": len(copy_cards),
     }
 
