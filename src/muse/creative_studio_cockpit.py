@@ -35,6 +35,8 @@ _DASHBOARD_LABELS = {
     "SPRINT_BLUEPRINT.html": "下期选题蓝图",
     "STUDIO_REVENUE_LEDGER.html": "营收与回款台账",
     "STUDIO_RELEASE_CALENDAR.html": "多平台发布排期日历",
+    "STUDIO_WATCH_REPORT.html": "巡检与异常告警快照",
+    "REVISION_DIFF.html": "改稿验收对比单",
     "CLIENT_HANDOVER_PORTAL.html": "客户交付门户",
 }
 

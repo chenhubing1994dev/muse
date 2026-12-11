@@ -387,4 +387,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "studio-backup":
         from muse.creative_studio_backup import main as fn
         return fn(rest)
+    if cmd == "diff-delivery":
+        from muse.creative_delivery_diff import main as fn
+        return fn(rest)
+    if cmd == "studio-watch":
+        from muse.creative_studio_watch import main as fn
+        return fn(rest)
     return None

@@ -78,6 +78,10 @@ def handle_extended_get(
         from muse.creative_studio_backup import list_studio_backups
         send_json(list_studio_backups(artifacts_root), HTTPStatus.OK)
         return True
+    if path == "/api/studio-watch":
+        from muse.creative_studio_watch import load_latest_studio_watch
+        send_json(load_latest_studio_watch(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -654,6 +658,43 @@ def handle_extended_post(
         )
         co_rel = f"{rel_dir.strip('/')}/closeout_report".lstrip("/")
         res["closeout_url"] = files_url(co_rel, "CLOSEOUT_SUMMARY.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/studio-watch":
+        from muse.creative_studio_watch import run_studio_watch
+        res = run_studio_watch(
+            artifacts_root,
+            output_dir=artifacts_root / "studio_watch",
+            max_backup_age_hours=float(body.get("max_backup_age_hours") or 168.0),
+        )
+        res["watch_url"] = files_url("studio_watch", "STUDIO_WATCH_REPORT.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/diff-delivery":
+        try:
+            base_rel = str(body.get("base_dir") or "")
+            rev_rel = str(body.get("revised_dir") or "")
+            base_target = resolve_jailed(artifacts_root, base_rel)
+            rev_target = resolve_jailed(artifacts_root, rev_rel)
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+            return True
+        if not base_target.is_dir() or not rev_target.is_dir():
+            send_json({"error": "directory_not_found"}, HTTPStatus.NOT_FOUND)
+            return True
+        from muse.creative_delivery_diff import compare_deliveries
+        res = compare_deliveries(
+            base_target,
+            rev_target,
+            glossary_path=artifacts_root / "studio_memory" / "brand_glossary.json",
+            label_base=str(body.get("label_base") or base_target.name),
+            label_revised=str(body.get("label_revised") or rev_target.name),
+            output_dir=rev_target / "delivery_diff",
+        )
+        dd_rel = f"{rev_rel.strip('/')}/delivery_diff".lstrip("/")
+        res["diff_url"] = files_url(dd_rel, "REVISION_DIFF.html")
         send_json(res, HTTPStatus.OK)
         return True
 

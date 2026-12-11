@@ -804,7 +804,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, profile, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, brand-video, bgm, bumper, glossary, produce, matrix, review, rss, gate, audit-all, sign, receipt, roi, blueprint, sponsor, revenue, rights, client-portal, cockpit, closeout, studio-backup, omni, compare, calendar, checklist, archive, telemetry, publish, verify, digest, storage, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, profile, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, carousel, article, audio-master, brand-video, bgm, bumper, glossary, produce, matrix, review, rss, gate, audit-all, sign, receipt, roi, blueprint, sponsor, revenue, rights, client-portal, cockpit, closeout, studio-backup, diff-delivery, studio-watch, omni, compare, calendar, checklist, archive, telemetry, publish, verify, digest, storage, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -852,6 +852,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main cockpit ...  Unified offline Studio Executive Cockpit (Ops+Gate+Telemetry+ROI+Revenue)")
         print("  python -m muse.main closeout ... Turnkey idempotent Commercial Closeout (Gate+Rights+Sign+Sponsor+Portal+ZIP)")
         print("  python -m muse.main studio-backup Cold backup, SHA-256 verify & zip-slip-safe restore of studio memory/ledgers")
+        print("  python -m muse.main diff-delivery Commercial v1 vs v2 Delivery Revision Diff & Client Change-Order Report")
+        print("  python -m muse.main studio-watch Studio Health Watchdog, cross-run regression tracker & SLA alert snapshot")
         print("  python -m muse.main omni ...     One-command Omnichannel Pipeline (6 formats + OMNI_HUB + Full Verify)")
         print("  python -m muse.main compare ...  Side-by-side quantitative A/B Delivery Comparator & Release Gate")
         print("  python -m muse.main calendar ... Staggered multi-platform Release Calendar (.ics, Notion/Excel CSV & offline HTML)")

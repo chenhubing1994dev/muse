@@ -205,6 +205,8 @@ def build_studio_ops_digest(
     studio_cockpits = len(list(root.rglob("studio_cockpit.json")))
     closeout_runs = len(list(root.rglob("closeout_manifest.json")))
     studio_backups = len(list(root.rglob("studio_backup_manifest.json")))
+    delivery_diffs = len(list(root.rglob("delivery_diff.json")))
+    studio_watch_runs = len(list(root.rglob("studio_watch_latest.json")))
 
     from muse.creative_studio_telemetry import DEFAULT_TELEMETRY_PATH, summarize_studio_telemetry
 
@@ -269,6 +271,8 @@ def build_studio_ops_digest(
         "studio_cockpits": studio_cockpits,
         "closeout_runs": closeout_runs,
         "studio_backups": studio_backups,
+        "delivery_diffs": delivery_diffs,
+        "studio_watch_runs": studio_watch_runs,
         "telemetry_runs": tel_summary.get("total_runs", 0),
         "hw_accel_ratio_pct": tel_summary.get("hw_accel_ratio_pct", 100.0),
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,

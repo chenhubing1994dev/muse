@@ -40,6 +40,8 @@ _SKIP_PARTS = {
     "studio_cockpit",
     "closeout_report",
     "studio_backups",
+    "delivery_diff",
+    "studio_watch",
 }
 _VERDICT_ORDER = {"NO-GO": 0, "HOLD": 1, "GO": 2}
 

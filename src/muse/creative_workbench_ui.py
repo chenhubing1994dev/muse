@@ -60,6 +60,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="openBlueprint()">下期选题蓝图</button>
     <button class="sec" onclick="openRevenue()">营收与回款台账</button>
     <button class="sec" onclick="runStudioBackup()">工作室记忆冷备</button>
+    <button class="sec" onclick="runStudioWatch()">巡检告警快照</button>
     <button onclick="openCockpit()">工作室总控驾驶舱</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
@@ -189,6 +190,7 @@ async function loadRuns() {
         <button class="sec" onclick="callOp('/api/rights-audit', '${item.rel_dir}')">版权合规清单</button>
         <button onclick="callOp('/api/client-portal', '${item.rel_dir}')">客户交付门户</button>
         <button onclick="callOp('/api/closeout', '${item.rel_dir}')">一键商业收官</button>
+        <button class="sec" onclick="diffDelivery('${item.rel_dir}')">改稿版本对比</button>
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
@@ -450,6 +452,23 @@ async function runStudioBackup() {
   const r = await fetch('/api/studio-backup-export', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.backup_url ? `<p><a href="${data.backup_url}" target="_blank" style="color:#d4a359;font-weight:700;">下载工作室冷备包 ${esc(data.backup_file)}</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function runStudioWatch() {
+  const r = await fetch('/api/studio-watch', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.watch_url ? `<p><a href="${data.watch_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开巡检告警快照 STUDIO_WATCH_REPORT.html (${esc(data.watch_status)})</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function diffDelivery(revisedRelDir) {
+  const base_dir = prompt('请输入基准版本目录（相对 artifacts/ 路径，例如 v1_dir）:', revisedRelDir);
+  if (!base_dir) return;
+  const r = await fetch('/api/diff-delivery', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ base_dir, revised_dir: revisedRelDir })
+  });
+  const data = await r.json();
+  const link = data.diff_url ? `<p><a href="${data.diff_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开改稿验收对比单 REVISION_DIFF.html (${esc(data.revision_verdict)})</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function loadStorageAudit() {
