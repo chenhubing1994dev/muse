@@ -54,6 +54,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="openCalendar()">生成发布排期日历</button>
     <button class="sec" onclick="openChecklist()">全库发布勾选清单</button>
     <button class="sec" onclick="openTelemetry()">硬件吞吐遥测看板</button>
+    <button class="sec" onclick="openPodcastRss()">生成播客 RSS 频道</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
 </header>
@@ -175,6 +176,7 @@ async function loadRuns() {
         ${item.has_video ? `<button onclick="callOp('/api/produce', '${item.rel_dir}')">按频道一键精制</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/matrix', '${item.rel_dir}')">多频道矩阵派生</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/review-pack', '${item.rel_dir}')">离线审片批注包</button>` : ''}
+        <button class="sec" onclick="callOp('/api/gate', '${item.rel_dir}')">发布前总闸门</button>
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
@@ -365,6 +367,12 @@ async function openTelemetry() {
   const r = await fetch('/api/telemetry', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.telemetry_url ? `<p><a href="${data.telemetry_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开硬件吞吐遥测看板 STUDIO_TELEMETRY.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function openPodcastRss() {
+  const r = await fetch('/api/rss', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.hub_url ? `<p><a href="${data.hub_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开播客试听与 RSS 中心 PODCAST_HUB.html</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function loadStorageAudit() {

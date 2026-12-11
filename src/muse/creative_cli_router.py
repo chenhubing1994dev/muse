@@ -345,4 +345,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "review":
         from muse.creative_review_pack import main as fn
         return fn(rest)
+    if cmd == "rss":
+        from muse.creative_podcast_rss import main as fn
+        return fn(rest)
+    if cmd == "gate":
+        from muse.creative_release_gate import main as fn
+        return fn(rest)
     return None
