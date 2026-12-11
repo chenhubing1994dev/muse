@@ -285,6 +285,9 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
         research_knowledge_improvement_ops,
         web_portal,
         web_portal_cli,
+        web_portal_sessions,
+        task_queue_lease_ops,
+        initiative_video_leases,
     )
 
     assert hasattr(autonomous_research_report_writer, "persist_autonomous_research_report")
@@ -415,6 +418,16 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert hasattr(research_knowledge_improvement_ops, "record_commander_outcome_impl")
     assert hasattr(research_knowledge_improvement_ops, "aggregate_improvement_signals_impl")
     assert hasattr(research_knowledge_improvement_ops, "sync_improvement_proposal_state_impl")
+    assert hasattr(web_portal_sessions, "PortalError")
+    assert hasattr(web_portal_sessions, "PortalSessionStore")
+    assert hasattr(task_queue_lease_ops, "claim_next_task_impl")
+    assert hasattr(task_queue_lease_ops, "heartbeat_task_impl")
+    assert hasattr(task_queue_lease_ops, "finish_task_impl")
+    assert hasattr(initiative_video_leases, "claim_next_video_attempt_impl")
+    assert hasattr(initiative_video_leases, "renew_video_attempt_lease_impl")
+    assert hasattr(initiative_video_leases, "release_video_attempt_impl")
+    assert hasattr(initiative_video_leases, "cancel_video_attempt_impl")
+    assert hasattr(initiative_video_leases, "retry_failed_video_attempt_impl")
 
     ar_lines = len(Path(autonomous_research.__file__).read_text(encoding="utf-8").splitlines())
     wp_lines = len(Path(web_portal.__file__).read_text(encoding="utf-8").splitlines())
@@ -445,12 +458,12 @@ def test_r31_modularization_line_bounds_and_exports() -> None:
     assert me_lines < 1300, f"money_engine.py unexpectedly large: {me_lines}"
     assert ocv_lines < 1300, f"one_click_video.py unexpectedly large: {ocv_lines}"
     assert rk_lines < 1200, f"research_knowledge.py unexpectedly large: {rk_lines}"
-    assert wp_lines < 1300, f"web_portal.py unexpectedly large: {wp_lines}"
-    assert tq_lines < 1300, f"task_queue.py unexpectedly large: {tq_lines}"
+    assert wp_lines < 1200, f"web_portal.py unexpectedly large: {wp_lines}"
+    assert tq_lines < 1200, f"task_queue.py unexpectedly large: {tq_lines}"
     assert cw_lines < 1300, f"commercial_workflows.py unexpectedly large: {cw_lines}"
     assert ur_lines < 1200, f"unified_runtime.py unexpectedly large: {ur_lines}"
     assert vpt_lines < 1300, f"video_production_templates.py unexpectedly large: {vpt_lines}"
-    assert ie_lines < 1300, f"initiative_engine.py unexpectedly large: {ie_lines}"
+    assert ie_lines < 1200, f"initiative_engine.py unexpectedly large: {ie_lines}"
     assert vtw_lines < 1300, f"video_task_worker.py unexpectedly large: {vtw_lines}"
     pkg_dir = Path(research_knowledge.__file__).parent
     oversized = [
