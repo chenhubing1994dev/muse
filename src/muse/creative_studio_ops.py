@@ -25,6 +25,8 @@ _ALLOWED_DELIVERY_NAMES = {
     "topics_campaign.csv",
     "campaign_plan.json",
     "shot_backfill_plan.json",
+    "SERIES_CHAPTERS.txt",
+    "series_render_manifest.json",
     "delivery_manifest.json",
     "batch_manifest.json",
     "creative_pack.json",
@@ -498,7 +500,7 @@ def _should_include_in_zip(rel: Path, *, include_intermediates: bool) -> bool:
     name = rel.name
     if name.startswith("._") or name.startswith(".") or name.lower().endswith(".zip") or name.lower().endswith(".sha256"):
         return False
-    if "publish_kit" in rel.parts or "wan21_workflows" in rel.parts:
+    if "publish_kit" in rel.parts or "wan21_workflows" in rel.parts or "localized" in rel.parts:
         return True
     if name in _ALLOWED_DELIVERY_NAMES:
         return True

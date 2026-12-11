@@ -670,6 +670,10 @@ def _run_campaign(argv: Sequence[str]) -> int:
     parser.add_argument("--use-feedback", action="store_true", help="Apply learned winning style/theme from feedback ledger")
     parser.add_argument("--feedback-ledger", default=None, help="Optional custom feedback ledger path")
     parser.add_argument("--execute", action="store_true", help="Immediately batch-generate all episode scripts, covers & publish kit")
+    parser.add_argument("--render-videos", action="store_true", help="Resumably render dual-aspect HD videos for all episodes & stitch compilation")
+    parser.add_argument("--shot-pool", default=None, help="Optional local shot-pool directory for automatic per-episode video rendering")
+    parser.add_argument("--no-compilation", action="store_true", help="Skip stitching full-season series_compilation_16x9.mp4")
+    parser.add_argument("--no-resume", action="store_true", help="Force re-rendering already completed campaign episodes")
     parser.add_argument("--cover-ab", action="store_true", help="Generate A/B covers when --execute is set")
     parser.add_argument("--cover-theme", choices=("obsidian_gold", "cinema_crimson", "emerald_tech", "ivory_minimal"), default=None, help="Cover theme preset")
     parser.add_argument("--llm-endpoint", default="auto", help="Loopback endpoint or 'auto' (Qwen4 :8080 first)")
@@ -705,11 +709,47 @@ def _run_campaign(argv: Sequence[str]) -> int:
         persona=persona,
         preferred_style=pref_style,
         key_points=args.key_point,
-        execute=bool(args.execute),
+        execute=bool(args.execute or args.render_videos),
         cover_ab=bool(args.cover_ab),
         cover_theme=eff_theme,
         llm_endpoint=args.llm_endpoint,
         thinking_mode=args.thinking,
+    )
+    if args.render_videos:
+        from muse.creative_campaign_planner import render_campaign_series
+
+        res["series_render"] = render_campaign_series(
+            args.output_dir,
+            auto_kinetic=True,
+            shot_pool_dir=args.shot_pool,
+            resume=not bool(args.no_resume),
+            cover_ab=bool(args.cover_ab),
+            cover_theme=eff_theme,
+            build_compilation=not bool(args.no_compilation),
+        )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_localize(argv: Sequence[str]) -> int:
+    from muse.creative_localization import localize_delivery_directory
+
+    parser = argparse.ArgumentParser(
+        prog="muse localize",
+        description="Derive Simplified Mandarin (zh-CN) & English overseas (en-US) copy packs, bilingual SRTs & covers from a master delivery.",
+    )
+    parser.add_argument("delivery_dir", help="Master delivery directory containing creative_pack.json")
+    parser.add_argument("--locales", default="zh-CN,en-US", help="Comma-separated target locales (zh-CN,en-US)")
+    parser.add_argument("--generate-covers", action="store_true", help="Also generate localized dual-aspect covers")
+    parser.add_argument("--cover-theme", choices=("obsidian_gold", "cinema_crimson", "emerald_tech", "ivory_minimal"), default="obsidian_gold", help="Cover visual theme")
+    args = parser.parse_args(list(argv))
+
+    locales = [x.strip() for x in str(args.locales).split(",") if x.strip()]
+    res = localize_delivery_directory(
+        args.delivery_dir,
+        locales=locales,
+        generate_covers=bool(args.generate_covers),
+        cover_theme=args.cover_theme,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0
@@ -781,10 +821,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_campaign(rest)
         if cmd == "backfill":
             return _run_backfill(rest)
+        if cmd == "localize":
+            return _run_localize(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, campaign, wan-queue, video, backfill, publish, verify, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, campaign, wan-queue, video, backfill, localize, publish, verify, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -804,6 +846,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main wan-queue    12GB-VRAM Wan 2.1 ComfyUI workflow planner & live queue runner")
         print("  python -m muse.main video ...    End-to-end Cantonese dual-aspect HD video (+ --auto-shots-dir / --auto-kinetic-shots)")
         print("  python -m muse.main backfill ... Replace kinetic placeholders with real Wan 2.1 / local shots & fast WAV-reused recompose")
+        print("  python -m muse.main localize ... Derive zh-CN Mandarin & en-US overseas copy packs, bilingual SRTs & covers")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
         print("  python -m muse.main bench ...    Benchmark Qwen4 (:8080) vs offline creative quality & latency")

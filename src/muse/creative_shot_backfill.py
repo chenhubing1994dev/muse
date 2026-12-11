@@ -70,18 +70,18 @@ def plan_shot_backfill(
     if shot_pool_dir:
         pool_path = Path(shot_pool_dir)
         if pool_path.is_dir():
-            from muse.creative_studio_ops import match_shots_for_topic
+            from muse.creative_studio_ops import scan_shot_library, select_shots_for_topic
 
             topic_text = str(pack.get("topic") or root.name)
             kps = [str(k) for k in (pack.get("key_points") or []) if str(k).strip()]
-            matched = match_shots_for_topic(
-                pool_path,
-                topic=topic_text,
-                key_points=kps,
+            catalog = scan_shot_library([pool_path])
+            picks = select_shots_for_topic(
+                catalog,
+                " ".join([topic_text, *kps]),
+                count=max(4, len(storyboard) or 4),
                 prefer_aspect=prefer_aspect,
-                max_shots=max(4, len(storyboard) or 4),
             )
-            pool_mp4s = [Path(p) for p in (matched.get("selected_paths") or []) if Path(p).is_file()]
+            pool_mp4s = [Path(row["path"]) for row in picks if row.get("path") and Path(row["path"]).is_file()]
 
     # Index Wan 2.1 & custom real shots by explicit slot number (shot_01_*, shot_02_*, ...)
     wan_by_slot: dict[int, Path] = {}

@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import csv
 import json
+import os
+import shutil
+import subprocess
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
 
@@ -201,3 +204,255 @@ def plan_content_campaign(
     plan_json.write_text(json.dumps(plan_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     plan_payload["campaign_plan_json"] = {"file": plan_json.name, "sha256": _sha256_file(plan_json)}
     return plan_payload
+
+
+def _resolve_ffmpeg_bin(name: str) -> str | None:
+    found = shutil.which(name)
+    if found:
+        return found
+    for base in (r"D:\ffmpeg\bin", r"C:\ffmpeg\bin"):
+        cand = os.path.join(base, f"{name}.exe")
+        if os.path.isfile(cand):
+            return cand
+    return None
+
+
+def _probe_video_duration_sec(mp4_path: Path, ffprobe: str | None) -> float:
+    if not ffprobe or not mp4_path.is_file():
+        return 0.0
+    res = subprocess.run(
+        [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(mp4_path)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        return 0.0
+    try:
+        return max(0.0, float((res.stdout or "0").strip()))
+    except ValueError:
+        return 0.0
+
+
+def _fmt_chapter_ts(seconds: float) -> str:
+    total = max(0, int(round(seconds)))
+    mins, secs = divmod(total, 60)
+    hrs, mins = divmod(mins, 60)
+    return f"{hrs:02d}:{mins:02d}:{secs:02d}" if hrs else f"{mins:02d}:{secs:02d}"
+
+
+def _discover_campaign_episode_dirs(campaign_root: Path) -> list[Path]:
+    ep_dirs: list[Path] = []
+    bm_path = campaign_root / "batch_manifest.json"
+    if bm_path.is_file():
+        try:
+            bm = json.loads(bm_path.read_text(encoding="utf-8-sig"))
+            for item in (bm.get("items") or []):
+                if not isinstance(item, dict):
+                    continue
+                rel = item.get("output_dir") or item.get("item_dir") or item.get("slug")
+                if rel:
+                    cand = Path(str(rel))
+                    if not cand.is_absolute():
+                        cand = campaign_root / cand
+                    if (cand / "creative_pack.json").is_file() and cand not in ep_dirs:
+                        ep_dirs.append(cand)
+        except Exception:
+            pass
+    if not ep_dirs:
+        for cp in sorted(campaign_root.glob("*/creative_pack.json")):
+            if cp.parent not in ep_dirs:
+                ep_dirs.append(cp.parent)
+    return ep_dirs
+
+
+def stitch_series_compilation(
+    episode_entries: Sequence[dict[str, Any]],
+    output_dir: str | Path,
+) -> dict[str, Any]:
+    """Stitch rendered landscape episode MP4s into a full-season 16:9 compilation with chapter timestamps."""
+    root = Path(output_dir).resolve()
+    ffprobe = _resolve_ffmpeg_bin("ffprobe")
+    ffmpeg = _resolve_ffmpeg_bin("ffmpeg")
+
+    valid_clips: list[tuple[Path, str, float]] = []
+    for idx, entry in enumerate(episode_entries, start=1):
+        mp4 = Path(str(entry.get("landscape_mp4") or ""))
+        if mp4.is_file() and mp4.stat().st_size > 1024:
+            dur = _probe_video_duration_sec(mp4, ffprobe) or float(entry.get("duration_sec") or 35.0)
+            title = str(entry.get("topic") or f"EP{idx:02d}")
+            valid_clips.append((mp4, title, dur))
+
+    chapters: list[str] = []
+    cursor = 0.0
+    for idx, (_, title, dur) in enumerate(valid_clips, start=1):
+        chapters.append(f"{_fmt_chapter_ts(cursor)} EP{idx:02d} {title}")
+        cursor += dur
+    chapters_path = root / "SERIES_CHAPTERS.txt"
+    chapters_path.write_text("\n".join(chapters) + ("\n" if chapters else ""), encoding="utf-8")
+
+    compilation_info: dict[str, Any] = {
+        "chapters_file": chapters_path.name,
+        "chapters_count": len(chapters),
+        "total_duration_seconds": round(cursor, 2),
+        "stitched": False,
+        "compilation_mp4": None,
+    }
+    if len(valid_clips) < 2 or not ffmpeg:
+        return compilation_info
+
+    concat_list = root / "._series_concat_list.txt"
+    out_mp4 = root / "series_compilation_16x9.mp4"
+    try:
+        lines = []
+        for mp4, _, _ in valid_clips:
+            escaped = mp4.resolve().as_posix().replace("'", "'\\''")
+            lines.append(f"file '{escaped}'")
+        concat_list.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        # Attempt lossless stream-copy first; fallback to normalized H.264/AAC transcode if streams differ
+        copy_cmd = [
+            ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
+            "-c", "copy", "-movflags", "+faststart", str(out_mp4),
+        ]
+        res = subprocess.run(copy_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+        mode = "stream_copy"
+        if res.returncode != 0 or not out_mp4.is_file() or out_mp4.stat().st_size < 4096:
+            re_cmd = [
+                ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out_mp4),
+            ]
+            subprocess.run(re_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+            mode = "transcode_h264"
+        compilation_info.update({
+            "stitched": True,
+            "stitch_mode": mode,
+            "compilation_mp4": out_mp4.name,
+            "bytes": out_mp4.stat().st_size,
+            "sha256": _sha256_file(out_mp4),
+        })
+    finally:
+        concat_list.unlink(missing_ok=True)
+    return compilation_info
+
+
+def render_campaign_series(
+    campaign_dir: str | Path,
+    *,
+    auto_kinetic: bool = True,
+    shot_pool_dir: str | Path | None = None,
+    resume: bool = True,
+    cover_ab: bool = False,
+    cover_theme: str | None = None,
+    build_compilation: bool = True,
+    bundle_fn: Callable[..., dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Resumably render dual-aspect HD videos for every episode in a campaign and stitch a full-season compilation."""
+    root = Path(campaign_dir).resolve()
+    if not root.is_dir():
+        raise FileNotFoundError(f"Campaign directory not found: {root}")
+
+    ep_dirs = _discover_campaign_episode_dirs(root)
+    if not ep_dirs:
+        raise ValueError(f"No episode creative_pack.json directories found under {root} (run campaign with --execute first)")
+
+    composer = bundle_fn
+    if composer is None:
+        from muse.cantonese_studio_bundle import compose_cantonese_dual_aspect_bundle
+
+        composer = compose_cantonese_dual_aspect_bundle
+
+    results: list[dict[str, Any]] = []
+    rendered_count = 0
+    skipped_count = 0
+    eff_theme = str(cover_theme or "obsidian_gold").strip() or "obsidian_gold"
+
+    for idx, ep_dir in enumerate(ep_dirs, start=1):
+        pack = json.loads((ep_dir / "creative_pack.json").read_text(encoding="utf-8-sig"))
+        dman_path = ep_dir / "delivery_manifest.json"
+        if resume and dman_path.is_file():
+            try:
+                existing = json.loads(dman_path.read_text(encoding="utf-8-sig"))
+                if existing.get("all_qa_passed") is True:
+                    land_rel = ((existing.get("variants") or {}).get("landscape_720p") or {}).get("mp4_file")
+                    land_abs = str((ep_dir / land_rel).resolve()) if land_rel and (ep_dir / land_rel).is_file() else None
+                    skipped_count += 1
+                    results.append({
+                        "episode": idx,
+                        "dir": ep_dir.relative_to(root).as_posix(),
+                        "topic": pack.get("topic"),
+                        "status": "skipped_completed",
+                        "all_qa_passed": True,
+                        "landscape_mp4": land_abs,
+                    })
+                    continue
+            except Exception:
+                pass
+
+        shot_paths: list[Path] = []
+        if shot_pool_dir and Path(shot_pool_dir).is_dir():
+            from muse.creative_studio_ops import scan_shot_library, select_shots_for_topic
+
+            catalog = scan_shot_library([shot_pool_dir])
+            query = " ".join([str(pack.get("topic") or ep_dir.name), *[str(k) for k in (pack.get("key_points") or ())]])
+            picks = select_shots_for_topic(catalog, query, count=4, prefer_aspect="landscape")
+            shot_paths = [Path(row["path"]) for row in picks if row.get("path") and Path(row["path"]).is_file()]
+
+        if not shot_paths and auto_kinetic:
+            from muse.creative_motion_shots import synthesize_kinetic_motion_shots
+
+            k_res = synthesize_kinetic_motion_shots(
+                topic=str(pack.get("topic") or ep_dir.name),
+                output_dir=ep_dir / "kinetic_shots",
+                key_points=pack.get("key_points") or (),
+                visual_storyboard=pack.get("visual_storyboard") or (),
+                brand_tag=str(pack.get("brand_tag") or "MUSE STUDIO"),
+                theme=eff_theme,
+            )
+            shot_paths = [Path(p) for p in k_res["shot_paths"]]
+
+        if not shot_paths:
+            raise ValueError(f"No shot clips available for episode {ep_dir.name}")
+
+        bundle = composer(
+            narration_text=str(pack.get("narration_script") or ""),
+            shot_paths=shot_paths,
+            output_dir=ep_dir,
+            title_card=pack.get("title_card"),
+            brand_tag=str(pack.get("brand_tag") or "MUSE STUDIO"),
+            outro_card=pack.get("outro_card"),
+            creative_pack=pack,
+            generate_covers=True,
+            cover_theme=eff_theme,
+            generate_cover_ab=bool(cover_ab),
+            generate_publish_kit=True,
+        )
+        rendered_count += 1
+        land_rel = ((bundle.get("variants") or {}).get("landscape_720p") or {}).get("mp4_file")
+        land_abs = str((ep_dir / land_rel).resolve()) if land_rel and (ep_dir / land_rel).is_file() else None
+        results.append({
+            "episode": idx,
+            "dir": ep_dir.relative_to(root).as_posix(),
+            "topic": pack.get("topic"),
+            "status": "rendered",
+            "all_qa_passed": bool(bundle.get("all_qa_passed")),
+            "landscape_mp4": land_abs,
+        })
+
+    compilation = stitch_series_compilation(results, root) if build_compilation else None
+    manifest = {
+        "rendered_at": datetime.now(timezone.utc).isoformat(),
+        "campaign_dir": str(root),
+        "total_episodes": len(results),
+        "rendered_episodes": rendered_count,
+        "skipped_episodes": skipped_count,
+        "all_episodes_passed": all(bool(r.get("all_qa_passed")) for r in results),
+        "episodes": results,
+        "compilation": compilation,
+    }
+    man_path = root / "series_render_manifest.json"
+    man_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    manifest["manifest_file"] = {"file": man_path.name, "sha256": _sha256_file(man_path)}
+    return manifest

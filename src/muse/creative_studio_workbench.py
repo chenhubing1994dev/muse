@@ -280,6 +280,8 @@ async function loadRuns() {
         <button class="sec" onclick="callOp('/api/publish', '${item.rel_dir}')">刷新看板/FCPXML</button>
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/render-video', '${item.rel_dir}')">动效直出双画幅视频</button>` : ''}
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/backfill', '${item.rel_dir}')">检测实景镜头回填</button>` : ''}
+        ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/localize', '${item.rel_dir}')">多语言衍生(普/英)</button>` : ''}
+        ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
         <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
         <button class="sec" onclick="callOp('/api/zip', '${item.rel_dir}')">打包ZIP</button>
@@ -811,6 +813,77 @@ def create_workbench_server(
                             render_jobs[job_id]["error"] = str(exc)
 
                 threading.Thread(target=_backfill_worker, daemon=True).start()
+                self._send_json({"status": "accepted", "job_id": job_id, "poll_url": "/api/jobs"}, status=HTTPStatus.ACCEPTED)
+                return
+
+            if path == "/api/localize":
+                try:
+                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not (target / "creative_pack.json").is_file():
+                    self._send_json({"error": "creative_pack.json not found in rel_dir"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                from muse.creative_localization import localize_delivery_directory
+
+                raw_locales = body.get("locales") or ["zh-CN", "en-US"]
+                if isinstance(raw_locales, str):
+                    locales = [x.strip() for x in raw_locales.split(",") if x.strip()]
+                else:
+                    locales = [str(x).strip() for x in raw_locales if str(x).strip()]
+                res = localize_delivery_directory(
+                    target,
+                    locales=locales,
+                    generate_covers=bool(body.get("generate_covers", False)),
+                    cover_theme=str(body.get("cover_theme") or "obsidian_gold"),
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/render-campaign":
+                try:
+                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.is_dir():
+                    self._send_json({"error": "directory_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                job_id = uuid.uuid4().hex[:10]
+                with jobs_lock:
+                    render_jobs[job_id] = {
+                        "job_id": job_id,
+                        "kind": "campaign_render",
+                        "rel_dir": str(body.get("rel_dir")),
+                        "status": "queued",
+                        "started_at": datetime.now(timezone.utc).isoformat(),
+                    }
+
+                def _camp_worker() -> None:
+                    with jobs_lock:
+                        render_jobs[job_id]["status"] = "running"
+                    try:
+                        from muse.creative_campaign_planner import render_campaign_series
+
+                        res = render_campaign_series(
+                            target,
+                            auto_kinetic=True,
+                            resume=bool(body.get("resume", True)),
+                            cover_ab=bool(body.get("cover_ab", False)),
+                            cover_theme=body.get("cover_theme"),
+                            build_compilation=bool(body.get("build_compilation", True)),
+                        )
+                        with jobs_lock:
+                            render_jobs[job_id]["status"] = "completed"
+                            render_jobs[job_id]["total_episodes"] = res.get("total_episodes")
+                            render_jobs[job_id]["all_episodes_passed"] = res.get("all_episodes_passed")
+                    except Exception as exc:
+                        with jobs_lock:
+                            render_jobs[job_id]["status"] = "failed"
+                            render_jobs[job_id]["error"] = str(exc)
+
+                threading.Thread(target=_camp_worker, daemon=True).start()
                 self._send_json({"status": "accepted", "job_id": job_id, "poll_url": "/api/jobs"}, status=HTTPStatus.ACCEPTED)
                 return
 
