@@ -176,10 +176,11 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <h1>Muse Local Studio Workbench</h1>
     <div id="statusBar" style="margin-top:6px;">加载本机环境状态中...</div>
   </div>
-  <div style="display:flex;gap:8px;">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
     <button class="sec" onclick="loadDoctor()">刷新体检</button>
     <button class="sec" onclick="loadRuns()">刷新任务列表</button>
     <button class="sec" onclick="loadFeedback()">刷新复盘洞察</button>
+    <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
 </header>
 <div class="grid">
@@ -288,6 +289,7 @@ async function loadRuns() {
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/render-video', '${item.rel_dir}')">动效直出双画幅视频</button>` : ''}
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/backfill', '${item.rel_dir}')">检测实景镜头回填</button>` : ''}
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/localize', '${item.rel_dir}')">多语言衍生(普/英)</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/slice', '${item.rel_dir}')">高光切竖屏切片</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
         <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
@@ -454,6 +456,12 @@ async function runRadar() {
   ).join('');
   document.getElementById('radarBox').innerHTML = (diag ? '<ul style="margin:0 0 8px;padding-left:18px;">' + diag + '</ul>' : '') + rows;
 }
+async function openDigest() {
+  const r = await fetch('/api/digest', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  const data = await r.json();
+  const link = data.digest_url ? `<p><a href="${data.digest_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开离线运营周报 STUDIO_WEEKLY_DIGEST.html</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data.kpis || data, null, 2)) + '</pre>';
+}
 async function loadFeedback() {
   const r = await fetch('/api/feedback');
   const data = await r.json();
@@ -541,6 +549,11 @@ def create_workbench_server(
             if path == "/api/jobs":
                 with jobs_lock:
                     self._send_json(list(render_jobs.values()))
+                return
+            if path == "/api/digest":
+                from muse.creative_ops_digest import build_studio_ops_digest
+
+                self._send_json(build_studio_ops_digest(artifacts_root, ledger_path=ledger_path))
                 return
             if path == "/api/inspect":
                 qs = urllib.parse.parse_qs(parsed.query)
@@ -906,6 +919,61 @@ def create_workbench_server(
                     language=str(body.get("language") or "zh-HK"),
                     persona=persona,
                     feedback_defaults=fb_defaults,
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/digest":
+                from muse.creative_ops_digest import build_studio_ops_digest
+
+                out_dir = artifacts_root / "studio_digest"
+                res = build_studio_ops_digest(artifacts_root, ledger_path=ledger_path, output_dir=out_dir)
+                res["digest_url"] = _files_url("studio_digest", "STUDIO_WEEKLY_DIGEST.html")
+                self._send_json(res)
+                return
+
+            if path == "/api/slice":
+                try:
+                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                if not target.exists():
+                    self._send_json({"error": "target_not_found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                # Resolve source MP4 from either a direct MP4 path or a delivery/campaign directory
+                if target.is_file() and target.suffix.lower() == ".mp4":
+                    src_mp4 = target
+                    out_dir = target.parent / "highlight_slices"
+                    srt_cand = target.parent / "subtitles.srt"
+                    chap_cand = target.parent / "SERIES_CHAPTERS.txt"
+                else:
+                    src_mp4 = None
+                    for cand in (
+                        target / "series_compilation_16x9.mp4",
+                        *(sorted((target / "landscape_720p").glob("*.mp4")) if (target / "landscape_720p").is_dir() else []),
+                        *sorted(target.glob("*.mp4")),
+                    ):
+                        if cand.is_file() and cand.stat().st_size > 4096:
+                            src_mp4 = cand
+                            break
+                    if src_mp4 is None:
+                        self._send_json({"error": "no_video_mp4_found"}, status=HTTPStatus.NOT_FOUND)
+                        return
+                    out_dir = target / "highlight_slices"
+                    srt_cand = target / "landscape_720p" / "subtitles.srt"
+                    chap_cand = target / "SERIES_CHAPTERS.txt"
+                from muse.creative_clip_slicer import slice_video_into_shorts
+
+                res = slice_video_into_shorts(
+                    src_mp4,
+                    out_dir,
+                    srt_path=srt_cand if srt_cand.is_file() else None,
+                    chapters_path=chap_cand if chap_cand.is_file() else None,
+                    count=int(body.get("count") or 3),
+                    aspect=str(body.get("aspect") or "9:16"),
+                    generate_covers=bool(body.get("generate_covers", True)),
+                    cover_theme=str(body.get("cover_theme") or "obsidian_gold"),
                 )
                 self._send_json(res)
                 return

@@ -809,6 +809,64 @@ def _run_radar(argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_slice(argv: Sequence[str]) -> int:
+    from muse.creative_clip_slicer import slice_video_into_shorts
+
+    parser = argparse.ArgumentParser(
+        prog="muse slice",
+        description="Auto-slice a long-form video or series compilation into vertical 9:16 Shorts/Reels clips with covers & SHA256SUMS.",
+    )
+    parser.add_argument("video_path", help="Source MP4 video file to slice")
+    parser.add_argument("--output-dir", required=True, help="Output directory for sliced clips, SRTs, covers & manifest")
+    parser.add_argument("--srt-file", default=None, help="Optional master SRT file for hook-density window selection & shifted clip SRTs")
+    parser.add_argument("--chapters-file", default=None, help="Optional chapters file (e.g. SERIES_CHAPTERS.txt) for chapter-aligned slicing")
+    parser.add_argument("--count", type=int, default=3, help="Number of highlight clips to slice (1..10, default: 3)")
+    parser.add_argument("--aspect", choices=("9:16", "16:9"), default="9:16", help="Target slice aspect ratio (default: 9:16)")
+    parser.add_argument("--min-sec", type=float, default=8.0, help="Minimum clip duration in seconds (default: 8.0)")
+    parser.add_argument("--max-sec", type=float, default=30.0, help="Maximum clip duration in seconds (default: 30.0)")
+    parser.add_argument("--generate-covers", action="store_true", help="Render hero-frame editorial cover per slice")
+    parser.add_argument("--cover-theme", choices=("obsidian_gold", "cinema_crimson", "emerald_tech", "ivory_minimal"), default="obsidian_gold", help="Cover visual theme")
+    parser.add_argument("--brand-tag", default="MUSE STUDIO", help="Brand eyebrow tag on slice covers")
+    args = parser.parse_args(list(argv))
+
+    res = slice_video_into_shorts(
+        args.video_path,
+        args.output_dir,
+        srt_path=args.srt_file,
+        chapters_path=args.chapters_file,
+        count=args.count,
+        aspect=args.aspect,
+        min_sec=args.min_sec,
+        max_sec=args.max_sec,
+        generate_covers=bool(args.generate_covers),
+        cover_theme=args.cover_theme,
+        brand_tag=args.brand_tag,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_digest(argv: Sequence[str]) -> int:
+    from muse.creative_ops_digest import build_studio_ops_digest
+
+    parser = argparse.ArgumentParser(
+        prog="muse digest",
+        description="Build an offline Creator Studio Operations Weekly KPI Digest (HTML dashboard, Markdown & JSON).",
+    )
+    parser.add_argument("--artifacts-dir", default="artifacts", help="Root artifacts directory to aggregate (default: artifacts)")
+    parser.add_argument("--feedback-ledger", default=None, help="Optional custom feedback ledger path")
+    parser.add_argument("--output-dir", default="artifacts/studio_digest", help="Output directory for STUDIO_WEEKLY_DIGEST.html & reports")
+    args = parser.parse_args(list(argv))
+
+    res = build_studio_ops_digest(
+        args.artifacts_dir,
+        ledger_path=args.feedback_ledger,
+        output_dir=args.output_dir,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _run_backfill(argv: Sequence[str]) -> int:
     from muse.creative_shot_backfill import execute_shot_backfill
 
@@ -879,10 +937,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_localize(rest)
         if cmd == "radar":
             return _run_radar(rest)
+        if cmd == "slice":
+            return _run_slice(rest)
+        if cmd == "digest":
+            return _run_digest(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, publish, verify, bench, feedback)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, radar, shots, copy, batch, campaign, wan-queue, video, backfill, localize, slice, publish, verify, digest, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -904,8 +966,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main video ...    End-to-end Cantonese dual-aspect HD video (+ --auto-shots-dir / --auto-kinetic-shots)")
         print("  python -m muse.main backfill ... Replace kinetic placeholders with real Wan 2.1 / local shots & fast WAV-reused recompose")
         print("  python -m muse.main localize ... Derive zh-CN Mandarin & en-US overseas copy packs, bilingual SRTs & covers")
+        print("  python -m muse.main slice ...    Auto-slice long-form video or compilation into 9:16 highlight Shorts + covers")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
+        print("  python -m muse.main digest ...   Offline Creator Studio Weekly KPI Dashboard (HTML, Markdown & JSON)")
         print("  python -m muse.main bench ...    Benchmark Qwen4 (:8080) vs offline creative quality & latency")
         print("  python -m muse.main feedback ... Record published post metrics & compute A/B cover / style winning playbook")
         return 0
