@@ -83,6 +83,10 @@ def compose_cantonese_dual_aspect_bundle(
     filename_stem: str = "muse_cantonese",
     generate_contact_sheet: bool = True,
     generate_covers: bool = True,
+    cover_theme: str = "obsidian_gold",
+    accent_hex: str | None = None,
+    generate_cover_ab: bool = False,
+    generate_publish_kit: bool = True,
     creative_pack: dict[str, Any] | None = None,
     composer_fn: Callable[..., dict[str, Any]] | None = None,
     **compose_kwargs: Any,
@@ -209,6 +213,12 @@ def compose_cantonese_dual_aspect_bundle(
             or filename_stem.replace("_", " ")
         )
         cover_sub = str(base_kwargs.get("outro_card") or (creative_pack or {}).get("outro_card") or "粵語雙畫幅高清實戰版")
+        alt_title = None
+        if isinstance(creative_pack, dict):
+            bili = ((creative_pack.get("platforms") or {}).get("bilibili") or {})
+            cands = bili.get("title_candidates") or []
+            if len(cands) >= 2:
+                alt_title = str(cands[1])[:18]
         covers_info = generate_dual_aspect_covers(
             title=cover_title,
             output_dir=bundle_root,
@@ -217,6 +227,10 @@ def compose_cantonese_dual_aspect_bundle(
             badge="720P 雙畫幅",
             landscape_video=land_mp4,
             portrait_video=port_mp4,
+            accent_hex=accent_hex,
+            theme=cover_theme,
+            alt_title=alt_title,
+            generate_ab_sheet=generate_cover_ab,
         )
         manifest["covers"] = covers_info
 
@@ -239,6 +253,14 @@ def compose_cantonese_dual_aspect_bundle(
     manifest_path = bundle_root / "delivery_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
 
+    publish_kit_info: dict[str, Any] | None = None
+    if generate_publish_kit and (effective_pack is not None or manifest.get("variants")):
+        from muse.creative_publish_studio import build_publish_kit
+
+        publish_kit_info = build_publish_kit(bundle_root)
+        manifest["publish_kit"] = publish_kit_info
+        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+
     bundle_sums: list[str] = []
     for name, info in manifest["variants"].items():
         if info.get("mp4_sha256") and info.get("mp4_file"):
@@ -252,6 +274,11 @@ def compose_cantonese_dual_aspect_bundle(
                 bundle_sums.append(f"{cinfo['sha256']}  {cinfo['file']}")
     if manifest.get("delivery_readme") and manifest["delivery_readme"].get("sha256"):
         bundle_sums.append(f"{manifest['delivery_readme']['sha256']}  {manifest['delivery_readme']['file']}")
+    if publish_kit_info:
+        for key in ("studio_preview_html", "publish_calendar_csv", "wan21_shots_queue_json"):
+            item_info = publish_kit_info.get(key)
+            if isinstance(item_info, dict) and item_info.get("sha256") and item_info.get("file"):
+                bundle_sums.append(f"{item_info['sha256']}  {item_info['file']}")
     bundle_sums.append(f"{_sha256_file(manifest_path)}  {manifest_path.name}")
     (bundle_root / "SHA256SUMS.txt").write_text("\n".join(bundle_sums) + "\n", encoding="utf-8")
     return manifest

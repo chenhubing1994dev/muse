@@ -82,6 +82,75 @@ def _run_llm_status(argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_doctor(argv: Sequence[str]) -> int:
+    from muse.creative_publish_studio import run_studio_doctor
+
+    parser = argparse.ArgumentParser(prog="muse doctor", description="Read-only full-stack studio readiness diagnostic.")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+    args = parser.parse_args(list(argv))
+    report = run_studio_doctor()
+    if args.as_json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    checks = report["checks"]
+    print(f"Muse Studio Doctor | Python {report['python']['version']} | Free Disk: {report['workspace']['free_gb']} GB")
+    print(f"  - FFmpeg:       {'READY' if checks['ffmpeg_ready'] else 'MISSING'} (encoders: {', '.join(report['ffmpeg']['encoders']) or 'none'})")
+    print(f"  - Cover Studio: {'READY' if checks['cover_studio_ready'] else 'MISSING'} (Pillow {report['dependencies']['pillow']}, {report['fonts']['cjk_available_count']} CJK fonts)")
+    print(f"  - Local Voice:  canto-tts-nano={'READY' if checks['cantonese_tts_ready'] else 'MISSING'}, whisper-small-cantonese={'READY' if checks['cantonese_asr_ready'] else 'MISSING'}")
+    active = report.get("active_llm")
+    print(f"  - Local LLM:    {active['service'] + ' -> ' + str(active['model_id']) if active else 'OFFLINE (offline creative engine ready)'}")
+    print(f"  - ComfyUI:      {'ONLINE' if checks['comfyui_online'] else 'OFFLINE'} ({report['comfyui']['endpoint']})")
+    for hint in report.get("hints") or []:
+        print(f"  * {hint}")
+    return 0
+
+
+def _run_persona(argv: Sequence[str]) -> int:
+    from muse.creative_cover_studio import list_persona_presets, resolve_persona_profile, scaffold_persona_file
+
+    parser = argparse.ArgumentParser(prog="muse persona", description="Inspect or scaffold built-in creator persona presets.")
+    parser.add_argument("--list", action="store_true", dest="do_list", help="List built-in persona presets")
+    parser.add_argument("--show", default=None, help="Show details of a built-in preset or JSON file")
+    parser.add_argument("--init", dest="init_preset", default=None, help="Scaffold a customizable JSON file from a built-in preset")
+    parser.add_argument("--output", default=None, help="Destination JSON path for --init")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+    args = parser.parse_args(list(argv))
+
+    if args.init_preset:
+        out_path = args.output or f"persona_{args.init_preset}.json"
+        written = scaffold_persona_file(args.init_preset, out_path)
+        payload = {"preset": args.init_preset, "written": str(written)}
+        print(json.dumps(payload, ensure_ascii=False, indent=2) if args.as_json else f"Scaffolded persona preset '{args.init_preset}' -> {written}")
+        return 0
+    if args.show:
+        prof = resolve_persona_profile(args.show)
+        print(json.dumps(prof, ensure_ascii=False, indent=2))
+        return 0
+    presets = list_persona_presets()
+    if args.as_json:
+        print(json.dumps(presets, ensure_ascii=False, indent=2))
+        return 0
+    for p in presets:
+        print(f"  - {p['preset_id']:22s} {p['display_name']} | {p['language']} | theme={p['theme']} | brand={p['brand_tag']}")
+    return 0
+
+
+def _run_publish(argv: Sequence[str]) -> int:
+    from muse.creative_publish_studio import build_publish_kit
+
+    parser = argparse.ArgumentParser(
+        prog="muse publish",
+        description="Build offline studio_preview.html, Excel-safe publish_calendar.csv, copy cards, and Wan 2.1 shot queue.",
+    )
+    parser.add_argument("target_dir", help="Single delivery directory or batch output directory")
+    parser.add_argument("--start-date", default=None, help="Schedule start date (YYYY-MM-DD, default: today)")
+    parser.add_argument("--interval-days", type=int, default=1, help="Days between batch items (default: 1)")
+    args = parser.parse_args(list(argv))
+    summary = build_publish_kit(args.target_dir, start_date=args.start_date, interval_days=args.interval_days)
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv:
@@ -101,10 +170,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return video_main(rest)
         if cmd == "llm-status":
             return _run_llm_status(rest)
+        if cmd == "doctor":
+            return _run_doctor(rest)
+        if cmd == "persona":
+            return _run_persona(rest)
+        if cmd == "publish":
+            return _run_publish(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: copy, batch, video, llm-status)",
+        description="Muse personal AI companion (subcommands: doctor, llm-status, persona, copy, batch, video, publish)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -113,10 +188,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.check:
         parser.print_help()
         print("\nCreative & Video Subcommands:")
+        print("  python -m muse.main doctor      Read-only full-stack readiness diagnostic (FFmpeg, fonts, LLM, ComfyUI)")
         print("  python -m muse.main llm-status  Check Qwen4 ROCm (:8080), LM Studio (:1234), Ollama & ComfyUI")
+        print("  python -m muse.main persona     List or scaffold built-in creator persona presets (--list / --init)")
         print("  python -m muse.main copy ...    Generate autonomous script, 4-platform copy & Wan 2.1 storyboard")
-        print("  python -m muse.main batch ...   Multi-angle expansion / CSV batch copy, covers & dual-aspect video factory")
+        print("  python -m muse.main batch ...   Multi-angle expansion / CSV batch copy, A/B covers & dual-aspect video factory")
         print("  python -m muse.main video ...   End-to-end Cantonese dual-aspect HD video + covers + contact sheets")
+        print("  python -m muse.main publish ... Build offline studio_preview.html, Excel CSV schedule & Wan 2.1 shot queue")
         return 0
 
     config_path = Path(args.config)

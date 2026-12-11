@@ -219,13 +219,16 @@ def run_batch_creative_factory(
     brand_tag: str = "MUSE STUDIO",
     llm_timeout_seconds: float = 60.0,
     generate_covers: bool = False,
+    cover_theme: str | None = None,
+    generate_cover_ab: bool = False,
+    generate_publish_kit: bool = True,
     render_dual_aspect: bool = False,
     shot_paths: Sequence[str | Path] = (),
     resume: bool = False,
     persona: dict[str, Any] | None = None,
     bundle_fn: Any = None,
 ) -> dict[str, Any]:
-    """Run autonomous creative generation (plus optional covers & dual-aspect rendering) across a batch."""
+    """Run autonomous creative generation (plus optional covers, A/B sheets, publish kit & dual-aspect rendering) across a batch."""
     if not items:
         raise ValueError("items must not be empty")
     if render_dual_aspect and not shot_paths:
@@ -240,14 +243,16 @@ def run_batch_creative_factory(
     out_root = Path(output_dir)
     out_root.mkdir(parents=True, exist_ok=True)
     eff_brand = (persona or {}).get("brand_tag") or brand_tag
-    accent_hex = (persona or {}).get("accent_hex") or "#D4A359"
+    eff_theme = str(cover_theme or (persona or {}).get("theme") or "obsidian_gold").strip().lower()
+    accent_hex = (persona or {}).get("accent_hex")
 
     records: list[dict[str, Any]] = []
     md_lines = [
         "# 批量自主创作总览索引 (BATCH_INDEX)",
         "",
         f"- **生成时间 (UTC)**：{datetime.now(timezone.utc).isoformat()}",
-        f"- **任务总数**：{len(items)}｜**自动封面**：{'开启' if (generate_covers or render_dual_aspect) else '关闭'}｜**批量双画幅成片**：{'开启' if render_dual_aspect else '仅文案'}",
+        f"- **任务总数**：{len(items)}｜**自动封面**：{'开启' if (generate_covers or render_dual_aspect) else '关闭'}｜**封面主题**：`{eff_theme}`｜**批量双画幅成片**：{'开启' if render_dual_aspect else '仅文案'}",
+        "- **离线交付预览看板**：[studio_preview.html](studio_preview.html)｜**Excel 排期表**：[publish_kit/publish_calendar.csv](publish_kit/publish_calendar.csv)｜**Wan 2.1 分镜队列**：[publish_kit/wan21_shots_queue.json](publish_kit/wan21_shots_queue.json)",
         "",
         "| 序号 | 主题 / 切入角 | 风格 | 片头主标题卡 | 预估时长 | 质检分 | 生成来源 | 交付状态 | 入口 |",
         "|---|---|---|---|---|---|---|---|---|",
@@ -330,9 +335,14 @@ def run_batch_creative_factory(
                 outro_card=pack.get("outro_card"),
                 creative_pack=pack,
                 generate_covers=True,
+                cover_theme=eff_theme,
+                accent_hex=accent_hex,
+                generate_cover_ab=generate_cover_ab,
             )
             covers_res = bundle_res.get("covers")
         elif generate_covers:
+            bili_cands = ((pack.get("platforms") or {}).get("bilibili") or {}).get("title_candidates") or []
+            alt_title = str(bili_cands[1])[:18] if len(bili_cands) >= 2 else None
             covers_res = generate_dual_aspect_covers(
                 title=str(pack.get("title_card") or pack["topic"]),
                 output_dir=sub_dir,
@@ -340,6 +350,9 @@ def run_batch_creative_factory(
                 subtitle=str(pack.get("outro_card") or ""),
                 badge=(persona or {}).get("badge") or f"{pack.get('target_seconds', 35)}s 拆解",
                 accent_hex=accent_hex,
+                theme=eff_theme,
+                alt_title=alt_title,
+                generate_ab_sheet=generate_cover_ab,
             )
             arts["delivery_readme"] = write_delivery_handoff_readme(
                 output_dir=sub_dir,
@@ -396,6 +409,11 @@ def run_batch_creative_factory(
     }
     manifest_path = out_root / "batch_manifest.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if generate_publish_kit:
+        from muse.creative_publish_studio import build_publish_kit
+
+        manifest["publish_kit"] = build_publish_kit(out_root)
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     manifest["batch_manifest_json"] = {"file": manifest_path.name, "sha256": _sha256_file(manifest_path)}
     return manifest
 
@@ -415,8 +433,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--target-seconds", type=int, default=35, help="Default target duration in seconds (default: 35)")
     parser.add_argument("--key-point", action="append", default=[], help="Key point (repeatable)")
     parser.add_argument("--brand-tag", default="MUSE STUDIO", help="Brand tag")
-    parser.add_argument("--persona-file", default=None, help="Optional creator persona JSON (brand_tag, audience, extra_risk_words, accent_hex)")
+    parser.add_argument("--persona", "--persona-file", dest="persona_spec", default=None, help="Built-in persona preset name or path to persona JSON")
     parser.add_argument("--generate-covers", action="store_true", help="Generate 16:9 and 9:16 editorial cover posters for every item")
+    parser.add_argument("--cover-theme", choices=("obsidian_gold", "cinema_crimson", "emerald_tech", "ivory_minimal"), default=None, help="Editorial cover visual theme preset")
+    parser.add_argument("--cover-ab", action="store_true", help="Also generate Variant B covers and side-by-side cover_ab_sheet.jpg")
     parser.add_argument("--render-dual-aspect", action="store_true", help="Render 16:9 + 9:16 HD masters, covers, and contact sheets for every item")
     parser.add_argument("--shot", action="append", default=[], help="Shot MP4 path for --render-dual-aspect (repeatable)")
     parser.add_argument("--shots-dir", default=None, help="Directory containing shot *.mp4 files for --render-dual-aspect")
@@ -427,10 +447,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     persona = None
-    if args.persona_file:
-        from muse.creative_cover_studio import load_persona_profile
+    if args.persona_spec:
+        from muse.creative_cover_studio import resolve_persona_profile
 
-        persona = load_persona_profile(args.persona_file)
+        persona = resolve_persona_profile(args.persona_spec)
 
     shot_paths: list[Path] = []
     if args.render_dual_aspect:
@@ -460,7 +480,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         llm_endpoint=args.llm_endpoint,
         thinking_mode=args.thinking,
         brand_tag=args.brand_tag,
-        generate_covers=bool(args.generate_covers),
+        generate_covers=bool(args.generate_covers or args.cover_ab),
+        cover_theme=args.cover_theme,
+        generate_cover_ab=bool(args.cover_ab),
         render_dual_aspect=bool(args.render_dual_aspect),
         shot_paths=shot_paths,
         resume=bool(args.resume),

@@ -14,9 +14,91 @@ import subprocess
 from pathlib import Path
 from typing import Any, Sequence
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
 
 from muse.hashing import sha256_file as _sha256_file
+
+COVER_THEMES: dict[str, dict[str, Any]] = {
+    "obsidian_gold": {
+        "display_name": "暗金杂志 Obsidian Gold",
+        "accent_hex": "#D4A359",
+        "bg_base": (14, 16, 22),
+        "bg_lift": (14, 13, 18),
+        "pill_fg": (14, 16, 22),
+    },
+    "cinema_crimson": {
+        "display_name": "港风影院 Cinema Crimson",
+        "accent_hex": "#E05A47",
+        "bg_base": (18, 12, 16),
+        "bg_lift": (20, 10, 14),
+        "pill_fg": (252, 248, 245),
+    },
+    "emerald_tech": {
+        "display_name": "极客翡翠 Emerald Tech",
+        "accent_hex": "#34D399",
+        "bg_base": (10, 18, 20),
+        "bg_lift": (10, 18, 16),
+        "pill_fg": (10, 18, 20),
+    },
+    "ivory_minimal": {
+        "display_name": "冷白专栏 Ivory Minimal",
+        "accent_hex": "#CBD5E1",
+        "bg_base": (17, 20, 26),
+        "bg_lift": (14, 16, 20),
+        "pill_fg": (15, 18, 24),
+    },
+}
+
+PERSONA_PRESETS: dict[str, dict[str, Any]] = {
+    "cantonese_tech_lab": {
+        "preset_id": "cantonese_tech_lab",
+        "display_name": "粤语硬核科技实测派",
+        "brand_tag": "MUSE TECH LAB",
+        "audience": "追求高效本地工作流嘅粵語創作者同科技玩家",
+        "language": "zh-HK",
+        "default_cta": "留言「清單」或者收藏低，下期直接拆實測參數。",
+        "theme": "obsidian_gold",
+        "accent_hex": "#D4A359",
+        "badge": "實測拆解",
+        "extra_risk_words": ["零门槛暴富", "躺赚", "绝对吊打"],
+    },
+    "cantonese_city_story": {
+        "preset_id": "cantonese_city_story",
+        "display_name": "港味城市烟火叙事派",
+        "brand_tag": "CITY FRAMES HK",
+        "audience": "鍾意地道港味生活同城市細節嘅觀眾",
+        "language": "zh-HK",
+        "default_cta": "你心目中最有煙火氣嘅角落喺邊度？評論區話我知。",
+        "theme": "cinema_crimson",
+        "accent_hex": "#E05A47",
+        "badge": "城市紀實",
+        "extra_risk_words": ["最强打卡", "不去后悔一辈子"],
+    },
+    "mandarin_efficiency": {
+        "preset_id": "mandarin_efficiency",
+        "display_name": "高效生产力干货派",
+        "brand_tag": "MUSE WORKFLOW",
+        "audience": "注重效率与可复用方法论的创作者与职场人",
+        "language": "zh-CN",
+        "default_cta": "先收藏备用，评论区告诉我你卡在哪一步。",
+        "theme": "emerald_tech",
+        "accent_hex": "#34D399",
+        "badge": "效率指南",
+        "extra_risk_words": ["月入十万", "保证起号", "包教包会"],
+    },
+    "minimal_editorial": {
+        "preset_id": "minimal_editorial",
+        "display_name": "深度冷静专栏派",
+        "brand_tag": "MUSE EDITORIAL",
+        "audience": "偏好理性拆解与长期价值的深度内容读者",
+        "language": "zh-CN",
+        "default_cta": "欢迎在评论区补充你的观察视角。",
+        "theme": "ivory_minimal",
+        "accent_hex": "#CBD5E1",
+        "badge": "深度专栏",
+        "extra_risk_words": ["震惊全网", "彻底颠覆", "速看删前"],
+    },
+}
 
 _FONT_CANDIDATES: tuple[str, ...] = (
     r"C:\Windows\Fonts\msyhbd.ttc",
@@ -86,14 +168,164 @@ def _resolve_ffmpeg(ffmpeg_path: str | None = None) -> str | None:
     return None
 
 
+def _resolve_ffprobe(ffmpeg_path: str | None = None) -> str | None:
+    if ffmpeg_path:
+        cand = Path(ffmpeg_path).with_name("ffprobe.exe" if str(ffmpeg_path).lower().endswith(".exe") else "ffprobe")
+        if cand.is_file():
+            return str(cand)
+    found = shutil.which("ffprobe")
+    if found:
+        return found
+    for cand in (r"D:\ffmpeg\bin\ffprobe.exe", r"C:\ffmpeg\bin\ffprobe.exe"):
+        if os.path.isfile(cand):
+            return cand
+    return None
+
+
+def _probe_video_duration(video_path: Path, ffmpeg_path: str | None = None) -> float | None:
+    ffprobe = _resolve_ffprobe(ffmpeg_path)
+    if not ffprobe or not video_path.is_file():
+        return None
+    res = subprocess.run(
+        [
+            ffprobe,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(video_path),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        return None
+    try:
+        dur = float((res.stdout or "").strip())
+        return dur if dur > 0.2 else None
+    except ValueError:
+        return None
+
+
+def score_hero_frame_image(image_path: str | Path) -> dict[str, float]:
+    """Score a candidate cover frame for edge sharpness, exposure balance, and contrast."""
+    with Image.open(image_path) as raw:
+        small = raw.convert("RGB").resize((320, 180), Image.Resampling.BILINEAR)
+        gray = small.convert("L")
+        edges = gray.filter(ImageFilter.FIND_EDGES)
+        edge_stat = ImageStat.Stat(edges)
+        gray_stat = ImageStat.Stat(gray)
+        hsv_stat = ImageStat.Stat(small.convert("HSV"))
+
+    sharpness = float(edge_stat.stddev[0]) if edge_stat.stddev else 0.0
+    luma_mean = float(gray_stat.mean[0]) if gray_stat.mean else 0.0
+    contrast = float(gray_stat.stddev[0]) if gray_stat.stddev else 0.0
+    saturation = float(hsv_stat.mean[1]) if len(hsv_stat.mean) > 1 else 0.0
+
+    # Reward well-exposed frames (luma near 90..175); penalize crushed black or blown white frames
+    if 80.0 <= luma_mean <= 180.0:
+        exposure_score = 30.0
+    elif luma_mean < 80.0:
+        exposure_score = max(0.0, 30.0 * (luma_mean / 80.0))
+    else:
+        exposure_score = max(0.0, 30.0 * ((255.0 - luma_mean) / 75.0))
+
+    total = round(min(40.0, sharpness * 1.1) + exposure_score + min(20.0, contrast * 0.35) + min(10.0, saturation * 0.12), 2)
+    return {
+        "score": total,
+        "sharpness": round(sharpness, 2),
+        "luma_mean": round(luma_mean, 2),
+        "contrast": round(contrast, 2),
+        "saturation": round(saturation, 2),
+    }
+
+
+def select_best_hero_frame(
+    video_path: str | Path,
+    output_image: str | Path,
+    *,
+    ffmpeg_path: str | None = None,
+    candidate_count: int = 5,
+) -> tuple[Path | None, dict[str, Any]]:
+    """Sample candidate frames across the main video body and select the sharpest, best-lit hero frame."""
+    vid = Path(video_path)
+    if not vid.is_file():
+        return None, {"selected": False, "reason": "video_not_found"}
+    ffmpeg = _resolve_ffmpeg(ffmpeg_path)
+    if not ffmpeg:
+        return None, {"selected": False, "reason": "ffmpeg_unavailable"}
+
+    out = Path(output_image)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    duration = _probe_video_duration(vid, ffmpeg)
+    n_cand = max(1, min(7, int(candidate_count)))
+    if duration and duration >= 4.0:
+        # Avoid opening title card (first ~15%) and closing outro (last ~15%)
+        lo, hi = max(1.2, duration * 0.18), max(1.6, duration * 0.80)
+        if n_cand == 1:
+            timestamps = [(lo + hi) / 2.0]
+        else:
+            step = (hi - lo) / (n_cand - 1)
+            timestamps = [round(lo + i * step, 2) for i in range(n_cand)]
+    elif duration:
+        timestamps = [round(max(0.2, duration * r), 2) for r in (0.35, 0.55, 0.75)[:n_cand]]
+    else:
+        timestamps = [2.0, 4.2, 7.5, 11.0][:n_cand]
+
+    best_tmp: Path | None = None
+    best_meta: dict[str, Any] = {}
+    tmp_files: list[Path] = []
+    evaluated: list[dict[str, Any]] = []
+    try:
+        for idx, ts in enumerate(timestamps):
+            cand_path = out.parent / f"._muse_hero_cand_{out.stem}_{idx}.jpg"
+            tmp_files.append(cand_path)
+            res = subprocess.run(
+                [ffmpeg, "-y", "-ss", f"{ts:.2f}", "-i", str(vid), "-frames:v", "1", "-q:v", "2", str(cand_path)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            if res.returncode == 0 and cand_path.is_file() and cand_path.stat().st_size > 1024:
+                metrics = score_hero_frame_image(cand_path)
+                entry = {"timestamp_seconds": ts, **metrics}
+                evaluated.append(entry)
+                if not best_meta or entry["score"] > best_meta["score"]:
+                    best_tmp = cand_path
+                    best_meta = entry
+        if best_tmp is None:
+            return None, {"selected": False, "reason": "no_frame_extracted", "candidates_evaluated": 0}
+        shutil.copyfile(best_tmp, out)
+        return out, {
+            "selected": True,
+            "chosen_timestamp_seconds": best_meta["timestamp_seconds"],
+            "hero_score": best_meta["score"],
+            "sharpness": best_meta["sharpness"],
+            "luma_mean": best_meta["luma_mean"],
+            "candidates_evaluated": len(evaluated),
+            "duration_seconds": round(duration, 2) if duration else None,
+        }
+    finally:
+        for fp in tmp_files:
+            fp.unlink(missing_ok=True)
+
+
 def extract_hero_frame(
     video_path: str | Path,
     output_image: str | Path,
     *,
     ffmpeg_path: str | None = None,
-    timestamp_seconds: float = 4.2,
+    timestamp_seconds: float | None = None,
 ) -> Path | None:
-    """Extract a crisp hero frame from a rendered MP4 using FFmpeg; returns Path or None if unavailable."""
+    """Extract a crisp hero frame from a rendered MP4 using smart multi-frame scoring or fixed offset."""
+    if timestamp_seconds is None:
+        best_path, _ = select_best_hero_frame(video_path, output_image, ffmpeg_path=ffmpeg_path)
+        if best_path is not None:
+            return best_path
     vid = Path(video_path)
     if not vid.is_file():
         return None
@@ -102,7 +334,8 @@ def extract_hero_frame(
         return None
     out = Path(output_image)
     out.parent.mkdir(parents=True, exist_ok=True)
-    for ts in (max(0.5, float(timestamp_seconds)), 1.5, 0.2):
+    seed_ts = 4.2 if timestamp_seconds is None else max(0.5, float(timestamp_seconds))
+    for ts in (seed_ts, 1.5, 0.2):
         res = subprocess.run(
             [ffmpeg, "-y", "-ss", f"{ts:.2f}", "-i", str(vid), "-frames:v", "1", "-q:v", "2", str(out)],
             stdout=subprocess.PIPE,
@@ -114,7 +347,14 @@ def extract_hero_frame(
     return None
 
 
-def _build_cover_canvas(width: int, height: int, *, background_image: str | Path | None, accent_rgb: tuple[int, int, int]) -> Image.Image:
+def _build_cover_canvas(
+    width: int,
+    height: int,
+    *,
+    background_image: str | Path | None,
+    accent_rgb: tuple[int, int, int],
+    theme_cfg: dict[str, Any] | None = None,
+) -> Image.Image:
     if background_image and Path(background_image).is_file():
         src = Image.open(background_image).convert("RGB")
         sw, sh = src.size
@@ -140,19 +380,20 @@ def _build_cover_canvas(width: int, height: int, *, background_image: str | Path
             odraw.line([(0, y), (width, y)], fill=(12, 14, 20, min(230, alpha)))
         return Image.alpha_composite(base.convert("RGBA"), overlay).convert("RGB")
 
-    # Studio Obsidian & Gold editorial backdrop when no video hero frame is supplied
-    canvas = Image.new("RGB", (width, height), (14, 16, 22))
+    # Studio themed editorial backdrop when no video hero frame is supplied
+    cfg = theme_cfg or COVER_THEMES["obsidian_gold"]
+    br, bg, bb = cfg["bg_base"]
+    lr, lg, lb = cfg["bg_lift"]
+    canvas = Image.new("RGB", (width, height), (br, bg, bb))
     draw = ImageDraw.Draw(canvas)
     for y in range(height):
         t = y / max(1, height - 1)
-        r = int(14 + 14 * (1.0 - abs(t - 0.35)))
-        g = int(16 + 13 * (1.0 - abs(t - 0.35)))
-        b = int(22 + 18 * (1.0 - abs(t - 0.35)))
-        draw.line([(0, y), (width, y)], fill=(r, g, b))
-    # Subtle architectural gold framing lines
+        w = 1.0 - abs(t - 0.35)
+        draw.line([(0, y), (width, y)], fill=(int(br + lr * w), int(bg + lg * w), int(bb + lb * w)))
+    # Subtle architectural accent framing lines
     margin = int(min(width, height) * 0.045)
-    dim_gold = (accent_rgb[0] // 2, accent_rgb[1] // 2, accent_rgb[2] // 2)
-    draw.rectangle([margin, margin, width - margin, height - margin], outline=dim_gold, width=2)
+    dim_accent = (accent_rgb[0] // 2, accent_rgb[1] // 2, accent_rgb[2] // 2)
+    draw.rectangle([margin, margin, width - margin, height - margin], outline=dim_accent, width=2)
     return canvas
 
 
@@ -165,13 +406,17 @@ def render_editorial_cover(
     subtitle: str | None = None,
     badge: str | None = None,
     background_image: str | Path | None = None,
-    accent_hex: str = "#D4A359",
+    accent_hex: str | None = None,
+    theme: str = "obsidian_gold",
 ) -> dict[str, Any]:
-    """Render a studio-grade Obsidian & Gold cover JPEG (16:9 1280x720 or 9:16 720x1280)."""
+    """Render a studio-grade themed cover JPEG (16:9 1280x720 or 9:16 720x1280)."""
     is_portrait = str(aspect).strip() in {"9:16", "portrait", "vertical"}
     width, height = (720, 1280) if is_portrait else (1280, 720)
-    accent = _parse_hex_rgb(accent_hex)
-    img = _build_cover_canvas(width, height, background_image=background_image, accent_rgb=accent)
+    theme_key = str(theme or "obsidian_gold").strip().lower()
+    theme_cfg = COVER_THEMES.get(theme_key, COVER_THEMES["obsidian_gold"])
+    resolved_hex = str(accent_hex or theme_cfg["accent_hex"]).strip()
+    accent = _parse_hex_rgb(resolved_hex)
+    img = _build_cover_canvas(width, height, background_image=background_image, accent_rgb=accent, theme_cfg=theme_cfg)
     draw = ImageDraw.Draw(img)
 
     pad_x = int(width * 0.075)
@@ -184,13 +429,13 @@ def render_editorial_cover(
     font_sub = _find_cjk_font(28 if is_portrait else 32)
     font_badge = _find_cjk_font(24 if is_portrait else 26)
 
-    # 1. Gold eyebrow pill (brand_tag)
+    # 1. Accent eyebrow pill (brand_tag)
     tag_text = str(brand_tag or "MUSE STUDIO").strip().upper()[:22]
     tb = draw.textbbox((0, 0), tag_text, font=font_tag)
     tw, th = tb[2] - tb[0], tb[3] - tb[1]
     pill_box = [pad_x, eyebrow_y, pad_x + tw + 34, eyebrow_y + th + 20]
     draw.rounded_rectangle(pill_box, radius=8, fill=accent)
-    draw.text((pad_x + 17, eyebrow_y + 8), tag_text, font=font_tag, fill=(14, 16, 22))
+    draw.text((pad_x + 17, eyebrow_y + 8), tag_text, font=font_tag, fill=theme_cfg["pill_fg"])
 
     # Optional top-right metric/format badge
     if badge:
@@ -231,6 +476,8 @@ def render_editorial_cover(
         "aspect": "9:16" if is_portrait else "16:9",
         "width": width,
         "height": height,
+        "theme": theme_key if theme_key in COVER_THEMES else "obsidian_gold",
+        "accent_hex": resolved_hex,
         "bytes": out.stat().st_size,
         "sha256": _sha256_file(out),
         "backed_by_video_frame": bool(background_image and Path(background_image).is_file()),
@@ -247,16 +494,19 @@ def generate_dual_aspect_covers(
     landscape_video: str | Path | None = None,
     portrait_video: str | Path | None = None,
     ffmpeg_path: str | None = None,
-    accent_hex: str = "#D4A359",
+    accent_hex: str | None = None,
+    theme: str = "obsidian_gold",
+    alt_title: str | None = None,
+    generate_ab_sheet: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Generate both `cover_16x9.jpg` and `cover_9x16.jpg` inside `output_dir`."""
+    """Generate `cover_16x9.jpg` and `cover_9x16.jpg` (plus optional A/B cover variants & comparison sheet)."""
     out_root = Path(output_dir)
     out_root.mkdir(parents=True, exist_ok=True)
     tmp_16 = out_root / "._hero_16x9.jpg"
     tmp_9 = out_root / "._hero_9x16.jpg"
     try:
-        bg_16 = extract_hero_frame(landscape_video, tmp_16, ffmpeg_path=ffmpeg_path) if landscape_video else None
-        bg_9 = extract_hero_frame(portrait_video or landscape_video, tmp_9, ffmpeg_path=ffmpeg_path) if (portrait_video or landscape_video) else None
+        bg_16, meta_16 = select_best_hero_frame(landscape_video, tmp_16, ffmpeg_path=ffmpeg_path) if landscape_video else (None, {})
+        bg_9, meta_9 = select_best_hero_frame(portrait_video or landscape_video, tmp_9, ffmpeg_path=ffmpeg_path) if (portrait_video or landscape_video) else (None, {})
         c16 = render_editorial_cover(
             title=title,
             output_path=out_root / "cover_16x9.jpg",
@@ -266,7 +516,10 @@ def generate_dual_aspect_covers(
             badge=badge,
             background_image=bg_16,
             accent_hex=accent_hex,
+            theme=theme,
         )
+        if meta_16.get("selected"):
+            c16["hero_frame"] = meta_16
         c9 = render_editorial_cover(
             title=title,
             output_path=out_root / "cover_9x16.jpg",
@@ -276,11 +529,105 @@ def generate_dual_aspect_covers(
             badge=badge,
             background_image=bg_9,
             accent_hex=accent_hex,
+            theme=theme,
         )
-        return {"cover_16x9": c16, "cover_9x16": c9}
+        if meta_9.get("selected"):
+            c9["hero_frame"] = meta_9
+        result: dict[str, dict[str, Any]] = {"cover_16x9": c16, "cover_9x16": c9}
+
+        if generate_ab_sheet:
+            b_title = str(alt_title or "").strip() or f"避坑實測：{title}"
+            alt_theme = "cinema_crimson" if theme == "obsidian_gold" else "obsidian_gold"
+            c16_b = render_editorial_cover(
+                title=b_title,
+                output_path=out_root / "cover_16x9_b.jpg",
+                aspect="16:9",
+                brand_tag=brand_tag,
+                subtitle=subtitle,
+                badge="B 版測試",
+                background_image=bg_16,
+                accent_hex=None,
+                theme=alt_theme,
+            )
+            c9_b = render_editorial_cover(
+                title=b_title,
+                output_path=out_root / "cover_9x16_b.jpg",
+                aspect="9:16",
+                brand_tag=brand_tag,
+                subtitle=subtitle,
+                badge="B 版測試",
+                background_image=bg_9,
+                accent_hex=None,
+                theme=alt_theme,
+            )
+            sheet_info = _render_cover_ab_sheet(
+                out_root / "cover_16x9.jpg",
+                out_root / "cover_16x9_b.jpg",
+                out_root / "cover_ab_sheet.jpg",
+            )
+            result["cover_16x9_b"] = c16_b
+            result["cover_9x16_b"] = c9_b
+            result["cover_ab_sheet"] = sheet_info
+        return result
     finally:
         tmp_16.unlink(missing_ok=True)
         tmp_9.unlink(missing_ok=True)
+
+
+def _render_cover_ab_sheet(cover_a: Path, cover_b: Path, output_path: Path) -> dict[str, Any]:
+    """Stitch Variant A and Variant B 16:9 covers side-by-side into a crisp A/B CTR review card."""
+    tile_w, tile_h = 640, 360
+    pad, header_h = 24, 52
+    sheet_w = tile_w * 2 + pad * 3
+    sheet_h = tile_h + header_h + pad * 2
+    sheet = Image.new("RGB", (sheet_w, sheet_h), (12, 14, 19))
+    draw = ImageDraw.Draw(sheet)
+    font = _find_cjk_font(24)
+
+    with Image.open(cover_a) as img_a, Image.open(cover_b) as img_b:
+        ra = img_a.convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+        rb = img_b.convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+        sheet.paste(ra, (pad, header_h))
+        sheet.paste(rb, (pad * 2 + tile_w, header_h))
+
+    draw.text((pad, 14), "VARIANT A  主推首選封面", font=font, fill=(212, 163, 89))
+    draw.text((pad * 2 + tile_w, 14), "VARIANT B  對照測試封面", font=font, fill=(224, 90, 71))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(output_path, format="JPEG", quality=92, optimize=True)
+    return {
+        "file": output_path.name,
+        "aspect": "ab_sheet",
+        "width": sheet_w,
+        "height": sheet_h,
+        "bytes": output_path.stat().st_size,
+        "sha256": _sha256_file(output_path),
+        "backed_by_video_frame": False,
+    }
+
+
+def list_persona_presets() -> list[dict[str, Any]]:
+    """Return metadata for all built-in creator persona presets."""
+    return [dict(v) for v in PERSONA_PRESETS.values()]
+
+
+def scaffold_persona_file(preset_name: str, output_path: str | Path) -> Path:
+    """Write a customizable creator persona JSON file initialized from a built-in preset."""
+    key = str(preset_name or "").strip().lower()
+    if key not in PERSONA_PRESETS:
+        available = ", ".join(sorted(PERSONA_PRESETS))
+        raise ValueError(f"Unknown persona preset '{preset_name}'. Available presets: {available}")
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(PERSONA_PRESETS[key], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return out
+
+
+def resolve_persona_profile(spec: str | Path) -> dict[str, Any]:
+    """Resolve a persona from either a built-in preset name or a custom JSON file path."""
+    raw_spec = str(spec or "").strip()
+    if raw_spec.lower() in PERSONA_PRESETS:
+        return dict(PERSONA_PRESETS[raw_spec.lower()])
+    return load_persona_profile(raw_spec)
 
 
 def load_persona_profile(path: str | Path) -> dict[str, Any]:
@@ -293,12 +640,17 @@ def load_persona_profile(path: str | Path) -> dict[str, Any]:
         raise ValueError("Persona JSON root must be an object")
     extra_risk = raw.get("extra_risk_words")
     risk_list = [str(w).strip() for w in extra_risk if str(w or "").strip()] if isinstance(extra_risk, list) else []
+    theme = str(raw.get("theme") or "obsidian_gold").strip().lower()
+    if theme not in COVER_THEMES:
+        theme = "obsidian_gold"
     return {
+        "preset_id": str(raw.get("preset_id") or "").strip() or None,
         "brand_tag": str(raw.get("brand_tag") or "").strip() or None,
         "audience": str(raw.get("audience") or "").strip() or None,
         "language": str(raw.get("language") or "").strip() or None,
         "default_cta": str(raw.get("default_cta") or "").strip() or None,
-        "accent_hex": str(raw.get("accent_hex") or "#D4A359").strip(),
+        "theme": theme,
+        "accent_hex": str(raw.get("accent_hex") or COVER_THEMES[theme]["accent_hex"]).strip(),
         "badge": str(raw.get("badge") or "").strip() or None,
         "extra_risk_words": risk_list,
     }

@@ -155,3 +155,87 @@ def test_muse_main_unified_cli_subcommands(
     assert (batch_dir / "01_contrarian_pitfall" / "cover_16x9.jpg").is_file()
     assert (batch_dir / "01_contrarian_pitfall" / "cover_9x16.jpg").is_file()
     assert (batch_dir / "01_contrarian_pitfall" / "DELIVERY_README.md").is_file()
+    assert (batch_dir / "studio_preview.html").is_file()
+    assert (batch_dir / "publish_kit" / "publish_calendar.csv").is_file()
+    assert (batch_dir / "publish_kit" / "wan21_shots_queue.json").is_file()
+
+
+def test_cover_ab_themes_persona_presets_and_publish_doctor(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # 1. Cover A/B variants + side-by-side comparison sheet + non-default theme
+    ab_covers = ccs.generate_dual_aspect_covers(
+        title="本地AI剪片三步提速",
+        alt_title="別再手動切字幕了",
+        output_dir=tmp_path / "ab",
+        brand_tag="MUSE TECH LAB",
+        subtitle="實戰對比測試",
+        theme="emerald_tech",
+        generate_ab_sheet=True,
+    )
+    assert (tmp_path / "ab" / "cover_16x9_b.jpg").is_file()
+    assert (tmp_path / "ab" / "cover_9x16_b.jpg").is_file()
+    sheet_path = tmp_path / "ab" / ab_covers["cover_ab_sheet"]["file"]
+    assert sheet_path.is_file()
+    with Image.open(sheet_path) as im_sheet:
+        assert im_sheet.size == (1352, 460)
+    assert ab_covers["cover_16x9"]["theme"] == "emerald_tech"
+
+    # 2. Hero frame scoring distinguishes sharp textured frame from flat dark frame
+    dark_img = tmp_path / "dark.jpg"
+    sharp_img = tmp_path / "sharp.jpg"
+    Image.new("RGB", (320, 180), (5, 5, 5)).save(dark_img, format="JPEG")
+    bright = Image.new("RGB", (320, 180), (130, 125, 118))
+    px = bright.load()
+    for y in range(20, 160, 8):
+        for x in range(20, 300):
+            px[x, y] = (230, 185, 90)
+    bright.save(sharp_img, format="JPEG")
+    assert ccs.score_hero_frame_image(sharp_img)["score"] > ccs.score_hero_frame_image(dark_img)["score"]
+
+    # 3. Built-in persona presets + CLI scaffold + resolve_persona_profile
+    rc_list = muse_main.main(["persona", "--list", "--json"])
+    assert rc_list == 0
+    presets = json.loads(capsys.readouterr().out)
+    assert len(presets) == 4
+    scaffold_path = tmp_path / "my_persona.json"
+    rc_init = muse_main.main(["persona", "--init", "cantonese_tech_lab", "--output", str(scaffold_path), "--json"])
+    assert rc_init == 0
+    capsys.readouterr()
+    assert scaffold_path.is_file()
+    assert ccs.resolve_persona_profile("cantonese_tech_lab")["brand_tag"] == "MUSE TECH LAB"
+    assert ccs.resolve_persona_profile(scaffold_path)["theme"] == "obsidian_gold"
+
+    # 4. Batch with built-in persona + --cover-ab + standalone `muse publish` refresh
+    batch_dir = tmp_path / "batch_v4"
+    rc_b = muse_main.main([
+        "batch",
+        "--topic", "本地工作流實測",
+        "--angles", "2",
+        "--persona", "cantonese_city_story",
+        "--cover-ab",
+        "--llm-endpoint", "http://127.0.0.1:19999/v1",
+        "--output-dir", str(batch_dir),
+    ])
+    assert rc_b == 0
+    capsys.readouterr()
+    assert (batch_dir / "01_contrarian_pitfall" / "cover_ab_sheet.jpg").is_file()
+    rc_pub = muse_main.main(["publish", str(batch_dir), "--start-date", "2026-12-12", "--interval-days", "2"])
+    assert rc_pub == 0
+    pub_json = json.loads(capsys.readouterr().out)
+    assert pub_json["mode"] == "batch"
+    assert pub_json["calendar_rows"] == 8  # 2 items x 4 platforms
+    assert pub_json["wan21_shots_count"] >= 4
+    csv_raw = (batch_dir / "publish_kit" / "publish_calendar.csv").read_bytes()
+    assert csv_raw.startswith(b"\xef\xbb\xbf")  # UTF-8-SIG BOM for Windows Excel
+    html_text = (batch_dir / "studio_preview.html").read_text(encoding="utf-8")
+    assert "copyField(" in html_text and "Muse Studio 离线交付预览看板" in html_text
+
+    # 5. Full-stack read-only doctor CLI
+    rc_doc = muse_main.main(["doctor", "--json"])
+    assert rc_doc == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["checks"]["offline_creative_engine_ready"] is True
+    assert doc["checks"]["cover_studio_ready"] is True
+    assert doc["workspace"]["free_gb"] > 0
