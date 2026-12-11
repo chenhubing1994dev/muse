@@ -8,7 +8,9 @@ from __future__ import annotations
 import json
 import mimetypes
 import re
+import threading
 import urllib.parse
+import uuid
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -152,6 +154,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
   <div style="display:flex;gap:8px;">
     <button class="sec" onclick="loadDoctor()">刷新体检</button>
     <button class="sec" onclick="loadRuns()">刷新任务列表</button>
+    <button class="sec" onclick="loadFeedback()">刷新复盘洞察</button>
   </div>
 </header>
 <div class="grid">
@@ -183,6 +186,8 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
   <section class="card">
     <h2>历史交付包与一键操作（artifacts/）</h2>
     <div id="runsList">加载中...</div>
+    <h2 style="margin-top:18px;">发布复盘与 A/B 学习洞察</h2>
+    <div id="feedbackBox" style="font-size:12px;color:#cbd5e1;">加载复盘数据中...</div>
   </section>
 </div>
 </div>
@@ -226,6 +231,7 @@ async function loadRuns() {
       <div class="run-actions">
         ${item.preview_url ? `<a href="${item.preview_url}" target="_blank">打开离线看板</a>` : ''}
         <button class="sec" onclick="callOp('/api/publish', '${item.rel_dir}')">刷新看板/FCPXML</button>
+        <button class="sec" onclick="callOp('/api/render-video', '${item.rel_dir}')">动效直出双画幅视频</button>
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
         <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
         <button class="sec" onclick="callOp('/api/zip', '${item.rel_dir}')">打包ZIP</button>
@@ -264,7 +270,14 @@ async function callOp(endpoint, relDir) {
   document.getElementById('genResult').innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
   await loadRuns();
 }
-loadDoctor(); loadPersonas(); loadRuns();
+async function loadFeedback() {
+  const r = await fetch('/api/feedback');
+  const data = await r.json();
+  const hints = (data.playbook_hints || []).map(h => '<li>' + h + '</li>').join('');
+  document.getElementById('feedbackBox').innerHTML =
+    `<div>已记录发布复盘：<b>${data.total_records || 0}</b> 条 · 推荐风格：<code>${data.recommended_style}</code> · 推荐封面：<code>${data.recommended_cover_variant}</code></div><ul style="margin:6px 0 0;padding-left:18px;">${hints}</ul>`;
+}
+loadDoctor(); loadPersonas(); loadRuns(); loadFeedback();
 </script>
 </body>
 </html>
@@ -285,6 +298,9 @@ def create_workbench_server(
     ws_root = Path(workspace_root).resolve()
     artifacts_root = ws_root / "artifacts"
     artifacts_root.mkdir(parents=True, exist_ok=True)
+    ledger_path = artifacts_root / "studio_memory" / "performance_ledger.json"
+    render_jobs: dict[str, dict[str, Any]] = {}
+    jobs_lock = threading.Lock()
 
     class _StudioHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
@@ -332,6 +348,15 @@ def create_workbench_server(
                 return
             if path == "/api/runs":
                 self._send_json(list_studio_runs(artifacts_root))
+                return
+            if path == "/api/feedback":
+                from muse.creative_performance_loop import load_performance_ledger, summarize_creative_insights
+
+                self._send_json(summarize_creative_insights(load_performance_ledger(ledger_path)))
+                return
+            if path == "/api/jobs":
+                with jobs_lock:
+                    self._send_json(list(render_jobs.values()))
                 return
             if path.startswith("/files/"):
                 rel = path[len("/files/") :]
@@ -436,6 +461,89 @@ def create_workbench_server(
                     "preview_url": _files_url(rel_dir, "studio_preview.html"),
                     "result": res,
                 })
+                return
+
+            if path == "/api/feedback":
+                from muse.creative_performance_loop import record_publish_metrics
+
+                topic = str(body.get("topic") or "").strip()
+                platform = str(body.get("platform") or "").strip()
+                if not topic or not platform:
+                    self._send_json({"error": "topic and platform are required"}, status=HTTPStatus.BAD_REQUEST)
+                    return
+                res = record_publish_metrics(
+                    topic=topic,
+                    platform=platform,
+                    views=int(body.get("views") or 0),
+                    likes=int(body.get("likes") or 0),
+                    saves=int(body.get("saves") or 0),
+                    comments=int(body.get("comments") or 0),
+                    avg_watch_pct=float(body.get("avg_watch_pct") or 0.0),
+                    style=str(body.get("style") or "editorial"),
+                    language=str(body.get("language") or "zh-HK"),
+                    cover_variant=str(body.get("cover_variant") or "A"),
+                    persona=body.get("persona"),
+                    title_used=body.get("title_used"),
+                    rel_dir=body.get("rel_dir"),
+                    ledger_path=ledger_path,
+                )
+                self._send_json(res)
+                return
+
+            if path == "/api/render-video":
+                try:
+                    target = _resolve_jailed_path(artifacts_root, str(body.get("rel_dir") or ""))
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=HTTPStatus.FORBIDDEN)
+                    return
+                pack_path = target / "creative_pack.json"
+                if not pack_path.is_file():
+                    self._send_json({"error": "creative_pack.json not found in rel_dir"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                job_id = uuid.uuid4().hex[:10]
+                with jobs_lock:
+                    render_jobs[job_id] = {
+                        "job_id": job_id,
+                        "rel_dir": str(body.get("rel_dir")),
+                        "status": "queued",
+                        "started_at": datetime.now(timezone.utc).isoformat(),
+                    }
+
+                def _worker() -> None:
+                    with jobs_lock:
+                        render_jobs[job_id]["status"] = "running"
+                    try:
+                        from muse.cantonese_studio_bundle import compose_cantonese_dual_aspect_bundle
+                        from muse.creative_motion_shots import synthesize_kinetic_motion_shots
+
+                        pack = json.loads(pack_path.read_text(encoding="utf-8-sig"))
+                        k_res = synthesize_kinetic_motion_shots(
+                            topic=str(pack.get("topic") or target.name),
+                            output_dir=target / "kinetic_shots",
+                            key_points=pack.get("key_points") or (),
+                            visual_storyboard=pack.get("visual_storyboard") or (),
+                            brand_tag=str(pack.get("brand_tag") or "MUSE STUDIO"),
+                        )
+                        bundle = compose_cantonese_dual_aspect_bundle(
+                            narration_text=str(pack.get("narration_script") or ""),
+                            shot_paths=[Path(p) for p in k_res["shot_paths"]],
+                            output_dir=target,
+                            title_card=pack.get("title_card"),
+                            brand_tag=str(pack.get("brand_tag") or "MUSE STUDIO"),
+                            outro_card=pack.get("outro_card"),
+                            creative_pack=pack,
+                            generate_covers=True,
+                        )
+                        with jobs_lock:
+                            render_jobs[job_id]["status"] = "completed"
+                            render_jobs[job_id]["all_qa_passed"] = bundle.get("all_qa_passed")
+                    except Exception as exc:
+                        with jobs_lock:
+                            render_jobs[job_id]["status"] = "failed"
+                            render_jobs[job_id]["error"] = str(exc)
+
+                threading.Thread(target=_worker, daemon=True).start()
+                self._send_json({"status": "accepted", "job_id": job_id, "poll_url": "/api/jobs"}, status=HTTPStatus.ACCEPTED)
                 return
 
             if path in {"/api/publish", "/api/zip", "/api/wan-queue", "/api/verify"}:

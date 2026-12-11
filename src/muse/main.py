@@ -228,6 +228,7 @@ def _peel_studio_flags(argv: Sequence[str]) -> tuple[dict[str, Any], list[str]]:
         "publish_kit": False,
         "auto_shots_dir": None,
         "auto_shots_count": 3,
+        "auto_kinetic_shots": False,
     }
     rest: list[str] = []
     i = 0
@@ -255,6 +256,9 @@ def _peel_studio_flags(argv: Sequence[str]) -> tuple[dict[str, Any], list[str]]:
             i += 1
         elif tok == "--publish-kit":
             studio["publish_kit"] = True
+            i += 1
+        elif tok == "--auto-kinetic-shots":
+            studio["auto_kinetic_shots"] = True
             i += 1
         else:
             rest.append(tok)
@@ -353,6 +357,23 @@ def _run_video_studio(argv: Sequence[str]) -> int:
         picks = select_shots_for_topic(catalog, topic, count=int(studio["auto_shots_count"]))
         for clip in picks:
             forwarded.extend(["--shot", clip["path"]])
+    elif studio["auto_kinetic_shots"] and not _extract_flag_value(forwarded, "--shot") and not _extract_flag_value(forwarded, "--shots-dir"):
+        from muse.creative_motion_shots import synthesize_kinetic_motion_shots
+
+        out_dir_str = _extract_flag_value(forwarded, "--output-dir") or "artifacts/kinetic_video"
+        topic = _extract_flag_value(forwarded, "--topic") or "Muse 專題實戰"
+        kps = [forwarded[i + 1] for i, t in enumerate(forwarded[:-1]) if t == "--key-point"]
+        eff_theme = str(studio["cover_theme"] or (persona or {}).get("theme") or "obsidian_gold")
+        k_res = synthesize_kinetic_motion_shots(
+            topic=topic,
+            output_dir=Path(out_dir_str) / "kinetic_shots",
+            key_points=kps,
+            brand_tag=str(_extract_flag_value(forwarded, "--brand-tag") or (persona or {}).get("brand_tag") or "MUSE STUDIO"),
+            theme=eff_theme,
+            accent_hex=(persona or {}).get("accent_hex"),
+        )
+        for sp in k_res["shot_paths"]:
+            forwarded.extend(["--shot", sp])
 
     rc = video_main(forwarded)
     if rc != 0:
@@ -461,6 +482,65 @@ def _run_studio(argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_feedback(argv: Sequence[str]) -> int:
+    from muse.creative_performance_loop import (
+        DEFAULT_LEDGER_PATH,
+        load_performance_ledger,
+        record_publish_metrics,
+        summarize_creative_insights,
+    )
+
+    parser = argparse.ArgumentParser(
+        prog="muse feedback",
+        description="Record real published video metrics and generate A/B cover & creative style insights.",
+    )
+    parser.add_argument("--ledger", default=str(DEFAULT_LEDGER_PATH), help="Path to local performance ledger JSON")
+    parser.add_argument("--add", action="store_true", help="Record a published post metric entry")
+    parser.add_argument("--topic", default=None, help="Topic name (required with --add)")
+    parser.add_argument("--platform", default=None, help="Platform key, e.g. douyin, xiaohongshu, bilibili, youtube_shorts")
+    parser.add_argument("--views", type=int, default=0, help="Total views")
+    parser.add_argument("--likes", type=int, default=0, help="Total likes")
+    parser.add_argument("--saves", type=int, default=0, help="Total saves/bookmarks")
+    parser.add_argument("--comments", type=int, default=0, help="Total comments")
+    parser.add_argument("--watch-pct", type=float, default=0.0, help="Average completion percentage (0..100)")
+    parser.add_argument("--style", default="editorial", help="Creative style used")
+    parser.add_argument("--language", default="zh-HK", help="Language used")
+    parser.add_argument("--cover-variant", default="A", help="Cover variant tested (A or B)")
+    parser.add_argument("--persona", default=None, help="Persona preset used")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+    args = parser.parse_args(list(argv))
+
+    if args.add:
+        if not args.topic or not args.platform:
+            parser.error("--add requires --topic and --platform")
+        res = record_publish_metrics(
+            topic=args.topic,
+            platform=args.platform,
+            views=args.views,
+            likes=args.likes,
+            saves=args.saves,
+            comments=args.comments,
+            avg_watch_pct=args.watch_pct,
+            style=args.style,
+            language=args.language,
+            cover_variant=args.cover_variant,
+            persona=args.persona,
+            ledger_path=args.ledger,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    insights = summarize_creative_insights(load_performance_ledger(args.ledger))
+    if args.as_json:
+        print(json.dumps(insights, ensure_ascii=False, indent=2))
+        return 0
+    print(f"Muse Creative Feedback Ledger ({insights['total_records']} records)")
+    print(f"  - Recommended style: {insights['recommended_style']} | Recommended cover: {insights['recommended_cover_variant']}")
+    for hint in insights.get("playbook_hints") or []:
+        print(f"  * {hint}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv:
@@ -492,10 +572,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_verify(rest)
         if cmd == "studio":
             return _run_studio(rest)
+        if cmd == "feedback":
+            return _run_feedback(rest)
 
     parser = argparse.ArgumentParser(
         prog="muse",
-        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, wan-queue, video, publish, verify, bench)",
+        description="Muse personal AI companion (subcommands: studio, doctor, llm-status, persona, shots, copy, batch, wan-queue, video, publish, verify, bench, feedback)",
     )
     parser.add_argument("--check", action="store_true", help="validate local configuration and paths")
     parser.add_argument("--config", default="config/muse.toml", help="configuration TOML path")
@@ -512,10 +594,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("  python -m muse.main copy ...     Generate script, 4-platform copy, Wan 2.1 storyboard (+ --persona / --cover-ab)")
         print("  python -m muse.main batch ...    Multi-angle / CSV batch copy, A/B covers & dual-aspect video factory")
         print("  python -m muse.main wan-queue    12GB-VRAM Wan 2.1 ComfyUI workflow planner & live queue runner")
-        print("  python -m muse.main video ...    End-to-end Cantonese dual-aspect HD video (+ --persona / --auto-shots-dir)")
+        print("  python -m muse.main video ...    End-to-end Cantonese dual-aspect HD video (+ --auto-shots-dir / --auto-kinetic-shots)")
         print("  python -m muse.main publish ...  Offline studio_preview.html, Excel CSV, FCPXML, chapters & portable --zip")
         print("  python -m muse.main verify ...   Verify SHA-256 checksums, handoff completeness & 4-platform compliance")
         print("  python -m muse.main bench ...    Benchmark Qwen4 (:8080) vs offline creative quality & latency")
+        print("  python -m muse.main feedback ... Record published post metrics & compute A/B cover / style winning playbook")
         return 0
 
     config_path = Path(args.config)
