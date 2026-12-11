@@ -211,6 +211,8 @@ def build_studio_ops_digest(
     retention_audits = len(list(root.rglob("retention_plan.json")))
     media_ratecards = len(list(root.rglob("media_ratecard.json")))
     exec_briefs = len(list(root.rglob("executive_brief.json")))
+    sponsor_proposals = len(list(root.rglob("sponsor_proposal.json")))
+    project_templates = len(list(root.rglob("template_manifest.json")))
 
     from muse.creative_studio_telemetry import DEFAULT_TELEMETRY_PATH, summarize_studio_telemetry
 
@@ -281,6 +283,8 @@ def build_studio_ops_digest(
         "retention_audits": retention_audits,
         "media_ratecards": media_ratecards,
         "exec_briefs": exec_briefs,
+        "sponsor_proposals": sponsor_proposals,
+        "project_templates": project_templates,
         "telemetry_runs": tel_summary.get("total_runs", 0),
         "hw_accel_ratio_pct": tel_summary.get("hw_accel_ratio_pct", 100.0),
         "avg_real_shot_coverage_pct": round(sum(backfill_covs) / max(1, len(backfill_covs)), 1) if backfill_covs else 0.0,

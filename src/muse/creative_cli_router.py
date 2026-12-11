@@ -405,4 +405,10 @@ def dispatch_extended_cli(cmd: str, rest: list[str]) -> int | None:
     if cmd == "exec-brief":
         from muse.creative_exec_brief import main as fn
         return fn(rest)
+    if cmd == "proposal":
+        from muse.creative_sponsor_proposal import main as fn
+        return fn(rest)
+    if cmd == "template":
+        from muse.creative_project_template import main as fn
+        return fn(rest)
     return None

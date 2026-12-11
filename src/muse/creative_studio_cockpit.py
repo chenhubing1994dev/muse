@@ -41,6 +41,7 @@ _DASHBOARD_LABELS = {
     "RETENTION_AUDIT.html": "分层归档与瘦身审计",
     "MEDIA_RATECARD.html": "对外媒体刊例与报价单",
     "EXECUTIVE_BRIEF.html": "管理层经营简报",
+    "SPONSOR_PROPOSAL.html": "客户定制商单提案",
     "CLIENT_HANDOVER_PORTAL.html": "客户交付门户",
 }
 

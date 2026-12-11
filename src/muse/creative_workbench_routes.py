@@ -98,6 +98,10 @@ def handle_extended_get(
         from muse.creative_exec_brief import build_executive_brief
         send_json(build_executive_brief(artifacts_root), HTTPStatus.OK)
         return True
+    if path == "/api/templates":
+        from muse.creative_project_template import list_project_templates
+        send_json(list_project_templates(artifacts_root), HTTPStatus.OK)
+        return True
     return False
 
 
@@ -760,6 +764,68 @@ def handle_extended_post(
             output_dir=artifacts_root / "studio_exec_brief",
         )
         res["brief_url"] = files_url("studio_exec_brief", "EXECUTIVE_BRIEF.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/proposal":
+        from muse.creative_sponsor_proposal import _slugify, build_sponsor_proposal
+        cname = str(body.get("client_name") or "").strip()
+        if not cname:
+            send_json({"error": "client_name_required"}, HTTPStatus.BAD_REQUEST)
+            return True
+        prop_sub = f"prop_{_slugify(cname)}"
+        res = build_sponsor_proposal(
+            artifacts_root,
+            client_name=cname,
+            campaign_title=str(body.get("campaign_title") or "定制商业内容合作项目"),
+            tier=str(body.get("tier") or "tier3_flagship_dual"),
+            addons=body.get("addons") if isinstance(body.get("addons"), list) else [],
+            episodes=int(body.get("episodes") or 1),
+            discount_pct=float(body.get("discount_pct") or 0.0),
+            tax_rate_pct=float(body.get("tax_rate_pct") if body.get("tax_rate_pct") is not None else 6.0),
+            currency=str(body.get("currency") or "CNY"),
+            output_dir=artifacts_root / "studio_proposals" / prop_sub,
+        )
+        res["proposal_url"] = files_url(f"studio_proposals/{prop_sub}", "SPONSOR_PROPOSAL.html")
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/template-save":
+        try:
+            rel_dir = str(body.get("rel_dir") or "")
+            target = resolve_jailed(artifacts_root, rel_dir)
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+            return True
+        if not target.is_dir():
+            send_json({"error": "directory_not_found"}, HTTPStatus.NOT_FOUND)
+            return True
+        from muse.creative_project_template import save_project_template
+        tname = str(body.get("template_name") or target.name)
+        res = save_project_template(target, template_name=tname, artifacts_root=artifacts_root)
+        send_json(res, HTTPStatus.OK)
+        return True
+
+    if path == "/api/template-apply":
+        try:
+            target_rel = str(body.get("target_rel_dir") or "")
+            target = resolve_jailed(artifacts_root, target_rel)
+        except ValueError as exc:
+            send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
+            return True
+        from muse.creative_project_template import apply_project_template
+        try:
+            res = apply_project_template(
+                str(body.get("template_id") or ""),
+                target,
+                topic=str(body.get("topic") or "新模板项目"),
+                artifacts_root=artifacts_root,
+                client=body.get("client"),
+                force=bool(body.get("force", False)),
+            )
+        except (FileNotFoundError, FileExistsError, ValueError) as exc:
+            send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            return True
         send_json(res, HTTPStatus.OK)
         return True
 

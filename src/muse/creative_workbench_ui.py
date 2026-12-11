@@ -65,6 +65,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <button class="sec" onclick="runRetentionAudit()">归档瘦身演练</button>
     <button class="sec" onclick="openRatecard()">媒体刊例报价单</button>
     <button class="sec" onclick="openExecBrief()">管理层经营简报</button>
+    <button class="sec" onclick="createProposal()">生成商单提案</button>
     <button onclick="openCockpit()">工作室总控驾驶舱</button>
     <button onclick="openDigest()">生成运营周报仪表盘</button>
   </div>
@@ -195,6 +196,7 @@ async function loadRuns() {
         <button onclick="callOp('/api/client-portal', '${item.rel_dir}')">客户交付门户</button>
         <button onclick="callOp('/api/closeout', '${item.rel_dir}')">一键商业收官</button>
         <button class="sec" onclick="diffDelivery('${item.rel_dir}')">改稿版本对比</button>
+        <button class="sec" onclick="saveTemplate('${item.rel_dir}')">存为复用模板</button>
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
@@ -487,6 +489,30 @@ async function openExecBrief() {
   const data = await r.json();
   const link = data.brief_url ? `<p><a href="${data.brief_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开管理层经营简报 EXECUTIVE_BRIEF.html (评级 ${esc(data.scorecard && data.scorecard.health_grade)})</a></p>` : '';
   document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function createProposal() {
+  const client_name = prompt('目标客户 / 赞助商名称:', 'Brand Partner Ltd.');
+  if (!client_name) return;
+  const campaign_title = prompt('合作主题:', '年度深度评测商业合作') || '定制商业内容合作项目';
+  const tier = prompt('套餐档位 (tier1 / tier2 / tier3 / tier4):', 'tier3') || 'tier3';
+  const episodes = parseInt(prompt('合作期数:', '2') || '1', 10);
+  const r = await fetch('/api/proposal', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ client_name, campaign_title, tier, episodes })
+  });
+  const data = await r.json();
+  const link = data.proposal_url ? `<p><a href="${data.proposal_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开客户定制商单提案 SPONSOR_PROPOSAL.html (${esc(data.proposal_code)})</a></p>` : '';
+  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+}
+async function saveTemplate(relDir) {
+  const template_name = prompt('输入复用模板 ID（字母/数字/下划线）:', relDir.replace(/[^a-zA-Z0-9_-]/g, '_'));
+  if (!template_name) return;
+  const r = await fetch('/api/template-save', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ rel_dir: relDir, template_name })
+  });
+  const data = await r.json();
+  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
 }
 async function diffDelivery(revisedRelDir) {
   const base_dir = prompt('请输入基准版本目录（相对 artifacts/ 路径，例如 v1_dir）:', revisedRelDir);
