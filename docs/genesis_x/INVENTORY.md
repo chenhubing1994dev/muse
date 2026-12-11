@@ -1,7 +1,7 @@
 # Muse Genesis Evolution X — Phase 0 能力盘点（INVENTORY）
 
 - 盘点日期：2026-12-10
-- 工作区：`D:\AI AGENT\Muse-genesis`（分支 `genesis-x`，基线 `HEAD = 8cc331b7df35772cdadfa3e5d5c320027b2ad226`）
+- 工作区：`<workspace>/Muse-genesis`（分支 `genesis-x`，基线 `HEAD = 8cc331b7df35772cdadfa3e5d5c320027b2ad226`）
 - 原则：仅依据当前源码与本轮隔离实测结果记录；文档规划不计入已实现。
 
 ## 1. 核心进化与治理能力矩阵
@@ -29,7 +29,7 @@
 
 ## 2. 历史文档口径核对
 - `AUTONOMY_STATE.md` 最后更新于 `2026-12-05`，其中的 `3,357 passed` 为历史基线，不作为当前验收依据。
-- 主目录 `D:\AI AGENT\Muse` 工作区存在 2 项未提交新增文件：`docs/PROGRESS_2026-12-10_FAST_ANYTHING_EVOLUTION.md` 与 `docs/genesis_x/MASTER.md`，均原样保留未改动。
+- 主目录 `<workspace>/Muse` 工作区存在 2 项未提交新增文件：`docs/PROGRESS_2026-12-10_FAST_ANYTHING_EVOLUTION.md` 与 `docs/genesis_x/MASTER.md`，均原样保留未改动。
 
 ## 3. Phase 1 优先缺口（最小进化闭环）
 1. **区分规则检查与独立审查**：在 `review_gate.py` / `autoresearch_runner.py` 明确标注审查类型（`rule_check` vs `independent_review`），禁止 `_deterministic_independent_reviewer` 单独满足升级门禁；缺独立审查时返回 `waiting_independent_review` 而非升级。

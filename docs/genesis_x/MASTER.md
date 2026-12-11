@@ -4,7 +4,7 @@ Claude 整理 · 2026-12-10
 
 ## 怎么用
 
-1. 把「主提示词」一节存为 `D:\AI AGENT\Muse\docs\genesis_x\MASTER.md`（导出 Markdown 后截取，格式最完整）。
+1. 把「主提示词」一节存为 `<workspace>/Muse/docs/genesis_x/MASTER.md`（导出 Markdown 后截取，格式最完整）。
 2. 让能在本机读写文件、运行命令的编程 Agent（如 Codex、Claude Code）读取并执行它。
 3. 换新会话时只发「附 A」。每次合入主干前，另开全新会话（最好换模型）发「附 B」做独立审查。
 
@@ -23,7 +23,7 @@ Claude 整理 · 2026-12-10
 
 ### 1 · 起点（先核实，一切以当前源码为准）
 
-路径 `D:\AI AGENT\Muse`（含空格，命令里加引号），分支 `main`。此前观测 HEAD `8cc331b7df35772cdadfa3e5d5c320027b2ad226`，工作区 clean。
+路径 `<workspace>/Muse`（若含空格，命令里加引号），分支 `main`。此前观测 HEAD `8cc331b7df35772cdadfa3e5d5c320027b2ad226`，工作区 clean。
 
 | 现有模块 | 已观察到的能力 |
 | --- | --- |
@@ -50,7 +50,7 @@ Claude 整理 · 2026-12-10
 
 - `main` 是唯一权威主干。禁止 reset、clean、强制 checkout、覆盖未提交文件。
 - 禁止删除备份、数据库、实验记录、任务记录、知识库；禁止改动凭证、API Key、环境变量；禁止启停 ComfyUI、PSMUX、模型服务等常驻服务；禁止升级 WebCodex Server/Runner；禁止全局安装依赖；禁止推送、发布、部署。付费云 API 默认关闭，不向外传数据。
-- 开发只在主目录之外的 git worktree 进行（`D:\AI AGENT\Muse-genesis`，分支 `genesis-x`）。
+- 开发只在主目录之外的 git worktree 进行（`<workspace>/Muse-genesis`，分支 `genesis-x`）。
 - worktree 只隔离代码，不隔离执行：运行候选代码时，在子进程里移除凭证类环境变量，用临时数据目录和临时数据库，不连正式服务。
 - 跑测试前打印 `muse.__file__`，确认导入的是 worktree 里的代码（editable 安装会让测试悄悄跑主目录旧代码）。
 
@@ -192,7 +192,7 @@ Claude 整理 · 2026-12-10
 
 ```
 继续 Muse Genesis Evolution X。
-读取 D:\AI AGENT\Muse-genesis\docs\genesis_x\ 下的 MASTER.md 和 PROGRESS.md。
+读取 <workspace>/Muse-genesis/docs/genesis_x/ 下的 MASTER.md 和 PROGRESS.md。
 用 git status、git log 核对记录与实际（以实际为准并修正记录），
 然后从“下一步”继续。已有证据的工作不要重做。
 ```
@@ -201,7 +201,7 @@ Claude 整理 · 2026-12-10
 
 ```
 你是独立审查者，没有参与实现。只审查，不修改任何源码。
-目录：D:\AI AGENT\Muse-genesis
+目录：<workspace>/Muse-genesis
 对象：Ticket <ID>，git diff <基线提交>..<候选提交>
 依据：docs/genesis_x/MASTER.md 的铁律和该 Ticket 的验收条件。
 不要相信实现者的总结，自己读代码，按铁律的隔离要求自己跑关键测试。重点查：

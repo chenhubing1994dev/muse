@@ -148,3 +148,77 @@ def test_muse_self_improve_sql_scanner_ignores_iter_only_queries(tmp_path: Path)
     assert res["filtered_iter_queries"] == 1
     assert res["actionable_count"] == 1
     assert res["top_hotspots"][0]["function"] == "bad_body"
+
+
+def test_muse_self_improve_outcome_signals_drive_evolution_candidates(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    scripts_dir = str(repo / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import muse_self_improve
+
+    art_video = tmp_path / "artifacts" / "demo_video"
+    art_video.mkdir(parents=True)
+    (art_video / "evidence.json").write_text(
+        json.dumps({
+            "asr_summary": {"comparison": {"cer": 0.24}},
+            "video_qa": {"passed": False, "warnings": [{"code": "sustained_black"}]},
+            "encoding": {"selected_encoder": "h264_amf", "used_encoder": "libx264", "fallback_used": True},
+        }),
+        encoding="utf-8",
+    )
+    art_res = tmp_path / "artifacts" / "demo_research"
+    art_res.mkdir(parents=True)
+    (art_res / "research_discovery.json").write_text(
+        json.dumps({"candidate_seed_count": 3, "selected_count": 0}),
+        encoding="utf-8",
+    )
+
+    sig = muse_self_improve.scan_outcome_signals(tmp_path)
+    assert sig["read_only"] is True
+    assert sig["scanned_evidence_files"] == 1
+    assert sig["scanned_research_files"] == 1
+    assert sig["summary"]["asr_cer_drift"] == 1
+    assert sig["summary"]["video_qa_issues"] == 1
+    assert sig["summary"]["encoder_fallbacks"] == 1
+    assert sig["summary"]["discovery_gaps"] == 1
+
+    cands = muse_self_improve._build_evolution_candidates(
+        ma=None, bench=None, sql_scan=None, outcome_signals=sig, max_candidates=4
+    )
+    assert len(cands) >= 3
+    assert all(c.source == "muse_self_improve:outcome_signals" for c in cands)
+    assert any("asr-cer-drift" in c.candidate_id for c in cands)
+
+
+def test_muse_self_improve_audit_rounds_detects_gaps_and_requires_human_signoff(tmp_path: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    # 1. Real repo audit-rounds CLI check
+    payload = _run_cli(repo, tmp_path / "audit_state", "audit-rounds")
+    assert payload["mode"] == "audit-rounds"
+    audit = payload["round_audit"]
+    assert audit["self_approval_prohibited"] is True
+    assert audit["human_signoff_required"] is True
+    assert audit["live_guard"]["passed"] is True
+    assert audit["rounds_found"] >= 1
+
+    # 2. Synthetic workspace missing R2
+    syn_ws = tmp_path / "syn_ws"
+    gx = syn_ws / "artifacts" / "genesis_x"
+    gx.mkdir(parents=True)
+    (gx / "main_self_improve_r1_evidence.json").write_text(json.dumps({"ok": True, "focus": "r1"}), encoding="utf-8")
+    (gx / "main_self_improve_r3_evidence.json").write_text(json.dumps({"ok": True, "focus": "r3"}), encoding="utf-8")
+
+    scripts_dir = str(repo / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import muse_self_improve
+
+    syn_audit = muse_self_improve.audit_evolution_rounds(
+        ws=syn_ws, st=tmp_path / "syn_state", max_module_lines=1200, fast_cap_status="ready"
+    )
+    assert syn_audit["rounds_found"] == 2
+    assert syn_audit["missing_rounds"] == [2]
+    assert syn_audit["continuity_ok"] is False
+    assert syn_audit["all_present_rounds_ok"] is True
+    assert syn_audit["human_signoff_required"] is True

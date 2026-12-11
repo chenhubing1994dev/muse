@@ -251,7 +251,7 @@ def select_one_click_video_encoder(
             if not gpu_busy:
                 return {
                     "encoder": "h264_amf",
-                    "vcodec_args": ["-c:v", "h264_amf"],
+                    "vcodec_args": ["-c:v", "h264_amf", "-rc", "cqp", "-qp_i", "22", "-qp_p", "24", "-quality", "quality"],
                     "pix_fmt": "nv12",
                     "hardware_accelerated": True,
                 }

@@ -224,19 +224,212 @@ def scan_sql_n_plus_one_hotspots(
     }
 
 
+def scan_outcome_signals(
+    ws: Path,
+    *,
+    cer_threshold: float = 0.18,
+    max_files: int = 200,
+) -> dict[str, Any]:
+    """Read-only scan of real artifact outcomes (video QA, ASR CER drift, encoder fallbacks, research discovery)."""
+    artifacts_dir = ws / "artifacts"
+    signals: list[dict[str, Any]] = []
+    scanned_evidence = 0
+    scanned_research = 0
+    counts = {
+        "asr_cer_drift": 0,
+        "video_qa_issues": 0,
+        "encoder_fallbacks": 0,
+        "discovery_gaps": 0,
+    }
+    if not artifacts_dir.is_dir():
+        return {
+            "read_only": True,
+            "scanned_evidence_files": 0,
+            "scanned_research_files": 0,
+            "signal_count": 0,
+            "signals": [],
+            "summary": counts,
+        }
+
+    # 1. Scan video/pipeline evidence.json files
+    ev_files = sorted(artifacts_dir.rglob("evidence.json"))[:max_files]
+    for path in ev_files:
+        scanned_evidence += 1
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        try:
+            rel = path.relative_to(ws).as_posix()
+        except ValueError:
+            rel = str(path)
+
+        # ASR CER drift
+        asr_cmp = ((data.get("asr_summary") or {}).get("comparison")) or {}
+        cer_val = asr_cmp.get("cer")
+        if isinstance(cer_val, (int, float)) and float(cer_val) > cer_threshold:
+            counts["asr_cer_drift"] += 1
+            signals.append(
+                {
+                    "kind": "asr_cer_drift",
+                    "severity": "high" if float(cer_val) >= 0.25 else "medium",
+                    "artifact": rel,
+                    "metric": round(float(cer_val), 4),
+                    "threshold": cer_threshold,
+                    "target_scope": "src/muse/cantonese_wan21_composer.py",
+                    "detail": f"ASR CER={float(cer_val):.3f} exceeds threshold {cer_threshold:.2f} in {rel}",
+                }
+            )
+
+        # Video QA failures or warnings
+        vqa = data.get("video_qa") or {}
+        if isinstance(vqa, dict):
+            if vqa.get("passed") is False:
+                counts["video_qa_issues"] += 1
+                signals.append(
+                    {
+                        "kind": "video_qa_failed",
+                        "severity": "high",
+                        "artifact": rel,
+                        "target_scope": "src/muse/cantonese_wan21_composer.py",
+                        "detail": f"Video QA gate failed in {rel}",
+                    }
+                )
+            else:
+                warns = vqa.get("warnings") or []
+                if isinstance(warns, list) and warns:
+                    counts["video_qa_issues"] += 1
+                    codes = sorted({str(w.get("code") or "warning") for w in warns if isinstance(w, dict)})
+                    signals.append(
+                        {
+                            "kind": "video_qa_warnings",
+                            "severity": "medium",
+                            "artifact": rel,
+                            "warning_codes": codes,
+                            "target_scope": "src/muse/video_compose_quality.py",
+                            "detail": f"Video QA warnings {codes} detected in {rel}",
+                        }
+                    )
+
+        # Hardware encoder fallback
+        enc = data.get("encoding") or {}
+        if isinstance(enc, dict) and enc.get("fallback_used") is True:
+            counts["encoder_fallbacks"] += 1
+            signals.append(
+                {
+                    "kind": "hardware_encoder_fallback",
+                    "severity": "medium",
+                    "artifact": rel,
+                    "selected_encoder": enc.get("selected_encoder"),
+                    "used_encoder": enc.get("used_encoder"),
+                    "target_scope": "src/muse/one_click_video_helpers.py",
+                    "detail": (
+                        f"Hardware encoder {enc.get('selected_encoder')} fell back to "
+                        f"{enc.get('used_encoder')} in {rel}"
+                    ),
+                }
+            )
+
+    # 2. Scan commercial research_discovery.json files
+    res_files = sorted(artifacts_dir.rglob("research_discovery.json"))[:max_files]
+    for path in res_files:
+        scanned_research += 1
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        try:
+            rel = path.relative_to(ws).as_posix()
+        except ValueError:
+            rel = str(path)
+
+        seed_cnt = int(data.get("candidate_seed_count") or 0)
+        sel_cnt = int(data.get("selected_count") or 0)
+        if seed_cnt < 10 or sel_cnt == 0:
+            counts["discovery_gaps"] += 1
+            signals.append(
+                {
+                    "kind": "discovery_yield_gap",
+                    "severity": "medium",
+                    "artifact": rel,
+                    "candidate_seed_count": seed_cnt,
+                    "selected_count": sel_cnt,
+                    "target_scope": "src/muse/commercial_autonomy.py",
+                    "detail": f"Commercial discovery yield low (seeds={seed_cnt}, selected={sel_cnt}) in {rel}",
+                }
+            )
+
+    return {
+        "read_only": True,
+        "scanned_evidence_files": scanned_evidence,
+        "scanned_research_files": scanned_research,
+        "signal_count": len(signals),
+        "signals": signals[:30],
+        "summary": counts,
+    }
+
+
 def _build_evolution_candidates(
     *,
     ma: dict[str, Any] | None,
     bench: dict[str, Any] | None,
     sql_scan: dict[str, Any] | None = None,
+    outcome_signals: dict[str, Any] | None = None,
     max_candidates: int = 3,
 ) -> list[DiscoveryCandidate]:
-    """Synthesize governed, non-protected improvement candidates from scan & benchmark data."""
+    """Synthesize governed, non-protected improvement candidates from outcome signals, scan & benchmark data."""
     protected_patterns = _protected_patterns_lower()
 
     def _is_protected(rel_p: str) -> bool:
         return _is_protected_rel_path(rel_p, protected_patterns)
     candidates: list[DiscoveryCandidate] = []
+    seen_ids: set[str] = set()
+
+    # Priority 1: Real product/outcome signals (video QA, ASR CER drift, encoder fallback, discovery yield)
+    if outcome_signals is not None:
+        for sig in outcome_signals.get("signals", []):
+            rel_scope = str(sig.get("target_scope") or "")
+            if not rel_scope or _is_protected(rel_scope):
+                continue
+            kind = str(sig.get("kind") or "outcome")
+            cid = f"outcome-{kind.replace('_', '-')}"
+            if cid in seen_ids:
+                continue
+            seen_ids.add(cid)
+            candidates.append(
+                DiscoveryCandidate(
+                    candidate_id=cid,
+                    title=f"Remediate observed outcome signal: {kind}",
+                    why_needed=str(sig.get("detail") or f"Observed {kind} in {sig.get('artifact')}"),
+                    problem=f"Real-world pipeline artifact ({sig.get('artifact')}) surfaced an outcome quality regression ({kind}).",
+                    gap="Outcome telemetry should automatically drive targeted quality fixes rather than only static code lint.",
+                    plan=f"Inspect {sig.get('artifact')}, tune parameters/fallbacks in {rel_scope}, and re-verify on isolated E2E artifacts.",
+                    evidence=f"scan_outcome_signals: {sig.get('detail')}",
+                    source="muse_self_improve:outcome_signals",
+                    impact_scope=rel_scope,
+                    acceptance_criteria="Re-run isolated E2E pipeline and confirm outcome signal clears with zero regressions.",
+                    recovery_plan="Revert single commit via git revert.",
+                    factors=CandidateScoreFactors(
+                        user_value=5,
+                        reliability=5,
+                        performance=4,
+                        business_value=5,
+                        cost=2,
+                        risk=1,
+                        dependencies=1,
+                        test_difficulty=2,
+                        resource_usage=1,
+                    ),
+                    risk_level="low",
+                    expected_benefit="Directly improves real delivered video/research output quality.",
+                )
+            )
+            if len(candidates) >= max_candidates:
+                break
 
     if bench is not None:
         candidates.append(
@@ -422,6 +615,90 @@ def _collect_evolution_report(
     }
 
 
+def audit_evolution_rounds(
+    *,
+    ws: Path,
+    st: Path,
+    max_module_lines: int,
+    fast_cap_status: str,
+) -> dict[str, Any]:
+    """Independent deterministic audit of Genesis X R1..Rn evidence continuity & integrity (never self-approves)."""
+    report = _collect_evolution_report(
+        ws=ws,
+        st=st,
+        max_module_lines=max_module_lines,
+        fast_cap_status=fast_cap_status,
+    )
+    evidence_dir = Path(report["evidence_dir"])
+    rounds = list(report.get("rounds") or [])
+    round_nums = [int(r["round"]) for r in rounds if isinstance(r.get("round"), int)]
+    min_round = min(round_nums) if round_nums else 0
+    max_round = max(round_nums) if round_nums else 0
+    expected_set = set(range(1, max_round + 1)) if max_round >= 1 else set()
+    present_set = set(round_nums)
+    missing_rounds = sorted(expected_set - present_set)
+
+    unreadable_rounds: list[int] = []
+    failed_rounds: list[int] = []
+    schema_warnings: list[dict[str, Any]] = []
+    checksums: dict[str, str] = {}
+    for item in rounds:
+        rnum = int(item["round"])
+        fname = str(item["file"])
+        fpath = evidence_dir / fname
+        if fpath.is_file():
+            checksums[fname] = hashlib.sha256(fpath.read_bytes()).hexdigest()[:16]
+        if item.get("error") == "unreadable_json":
+            unreadable_rounds.append(rnum)
+        elif not item.get("ok", False):
+            failed_rounds.append(rnum)
+        elif not item.get("focus"):
+            schema_warnings.append({"round": rnum, "file": fname, "warning": "missing_focus_or_summary"})
+
+    live_guard = report.get("live_guard") or {}
+    return {
+        "audit_scope": "independent_deterministic_artifact_audit",
+        "evidence_dir": str(evidence_dir),
+        "rounds_found": len(rounds),
+        "min_round": min_round,
+        "max_round": max_round,
+        "missing_rounds": missing_rounds,
+        "continuity_ok": len(missing_rounds) == 0,
+        "unreadable_rounds": unreadable_rounds,
+        "failed_rounds": failed_rounds,
+        "all_present_rounds_ok": len(unreadable_rounds) == 0 and len(failed_rounds) == 0,
+        "schema_warning_count": len(schema_warnings),
+        "schema_warnings": schema_warnings[:25],
+        "live_guard": live_guard,
+        "sample_checksums": dict(list(checksums.items())[-5:]),
+        "total_checksummed_files": len(checksums),
+        "self_approval_prohibited": True,
+        "human_signoff_required": True,
+        "ready_for_human_review": bool(
+            live_guard.get("passed") and not unreadable_rounds and not failed_rounds
+        ),
+    }
+
+
+def render_round_audit_markdown(payload: dict[str, Any]) -> str:
+    """Render a concise Markdown independent audit summary for `--mode audit-rounds`."""
+    audit = payload.get("round_audit") or {}
+    live = audit.get("live_guard") or {}
+    missing = audit.get("missing_rounds") or []
+    lines = [
+        "# Muse Genesis Evolution X — Independent Round Continuity Audit",
+        "",
+        f"- **Workspace**: `{payload.get('workspace', '')}`",
+        f"- **Rounds Found**: `{audit.get('rounds_found', 0)}` (range `R{audit.get('min_round', 0)}..R{audit.get('max_round', 0)}`)",
+        f"- **Missing Rounds**: `{missing if missing else 'None'}` (continuity_ok=`{audit.get('continuity_ok', False)}`)",
+        f"- **Failed / Unreadable Rounds**: `{len(audit.get('failed_rounds', []))}` / `{len(audit.get('unreadable_rounds', []))}`",
+        f"- **Schema Warnings (missing focus/summary)**: `{audit.get('schema_warning_count', 0)}`",
+        f"- **Live Guard**: `{'PASS' if live.get('passed') else 'FAIL'}`",
+        f"- **Human Sign-off Required**: `{audit.get('human_signoff_required', True)}` (self-approval prohibited)",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def run_self_improve_cycle(
     *,
     workspace: str | Path,
@@ -444,6 +721,15 @@ def run_self_improve_cycle(
         "mode": mode,
         "fast_anything_status": fast_cap["status"],
     }
+
+    if mode == "audit-rounds":
+        result["round_audit"] = audit_evolution_rounds(
+            ws=ws,
+            st=st,
+            max_module_lines=max_module_lines,
+            fast_cap_status=fast_cap["status"],
+        )
+        return result
 
     if mode == "report":
         result["report"] = _collect_evolution_report(
@@ -478,9 +764,12 @@ def run_self_improve_cycle(
         return result
 
     planner: GenesisAutonomousPlanner | None = None
+    outcome_signals: dict[str, Any] | None = None
     if mode in {"radar", "evolve", "all"}:
         planner = GenesisAutonomousPlanner(ws, state_root=st)
         result["health_radar"] = planner.observe_health_radar()
+        outcome_signals = scan_outcome_signals(ws)
+        result["outcome_signals"] = outcome_signals
 
     ma_full: dict[str, Any] | None = None
     sql_scan: dict[str, Any] | None = None
@@ -505,7 +794,13 @@ def run_self_improve_cycle(
 
     if mode == "evolve" and planner is not None:
         resource_decision = planner.check_resource_decision()
-        candidates = _build_evolution_candidates(ma=ma_full, bench=bench, sql_scan=sql_scan, max_candidates=max_tickets)
+        candidates = _build_evolution_candidates(
+            ma=ma_full,
+            bench=bench,
+            sql_scan=sql_scan,
+            outcome_signals=outcome_signals,
+            max_candidates=max_tickets,
+        )
         scheduled = planner.schedule_candidates(candidates, max_tickets=max_tickets)
         with ResearchKnowledgeStore(st / "research_knowledge.sqlite3") as ks:
             snapshot_node = ks.upsert_node(
@@ -610,13 +905,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=("radar", "architect", "benchmark", "dna", "evolve", "guard", "report", "dashboard", "all"),
+        choices=("radar", "architect", "benchmark", "dna", "evolve", "guard", "report", "audit-rounds", "dashboard", "all"),
         default="all",
     )
     parser.add_argument("--max-module-lines", type=int, default=1200)
     parser.add_argument("--max-tickets", type=int, default=3)
     parser.add_argument("--json", action="store_true", help="Print compact JSON output")
-    parser.add_argument("--markdown", action="store_true", help="Render Markdown summary (with --mode report)")
+    parser.add_argument("--markdown", action="store_true", help="Render Markdown summary (with --mode report or audit-rounds)")
     args = parser.parse_args(argv)
 
     out = run_self_improve_cycle(
@@ -628,6 +923,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.markdown and args.mode == "report":
         print(render_evolution_report_markdown(out), end="")
+    elif args.markdown and args.mode == "audit-rounds":
+        print(render_round_audit_markdown(out), end="")
     elif args.json:
         print(json.dumps(out, ensure_ascii=False))
     else:

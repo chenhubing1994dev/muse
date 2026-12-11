@@ -26,7 +26,7 @@
 1. **禁止 `go` 与 `--agent`（高风险）**：`src/agent.rs` 会直接通过 `Command::new` 拉起 `claude` 或 `codex exec --sandbox workspace-write -`，绕过 `MuseCommander` / `TaskQueue` / `ReviewGate` 并可能产生付费云端调用。Muse Adapter 必须在入口硬拒绝 `go` 与 `--agent`，Rust 候选代码只由 Muse Builder 按 `TASK.md` 编写。
 2. **`.fast/` 录制文件按敏感数据隔离**：`port` 录制的真实调用（`*.jsonl`）禁止入库、禁止外传、禁止手工修改；`scan`/`port`/`bench` 必须使用无副作用、全脱敏的合成负载脚本。
 3. **`enable` 属 L3 源码改动**：会向目标模块追加标记块，必须经过 `enforce_protected_surfaces` 检查（严禁作用于任何 `PROTECTED_SURFACES`）并持有有效人类审批凭证；启用后必须实测编译产物缺失及 `FAST_ANYTHING_DISABLE=1` 时可安全回退。
-4. **供应链防护**：官方域名仅为 `fastanything.com`，上游 README 明确警示带连字符的 `fast-anything[.]com` 为仿冒站，严禁访问或下载。安装必须固定 commit SHA `27cb75353acedd90265336cb78297d2052f60275`（`v1.8.2`）并限定本地目录 `D:\AI AGENT\Muse-genesis\.tools\fast-anything\`（禁止 `-g`）。
+4. **供应链防护**：官方域名仅为 `fastanything.com`，上游 README 明确警示带连字符的 `fast-anything[.]com` 为仿冒站，严禁访问或下载。安装必须固定 commit SHA `27cb75353acedd90265336cb78297d2052f60275`（`v1.8.2`）并限定本地目录 `<workspace>/Muse-genesis/.tools/fast-anything/`（禁止 `-g`）。
 
 ## 4. 与 Muse 兼容性及能力分流结论
 - **不搬运上游源码**：以固定版本本地安装 + 薄 Adapter（`src/muse/fast_anything_adapter.py`）接入，并登记到现有 `CapabilityRegistry`（`capability_id = "perf.fast_anything"`）。
@@ -36,6 +36,6 @@
 ## 5. 待批准本地安装命令（`PERM-02`）
 任选其一（均限定在 worktree 本地目录，不使用 `-g`）：
 - 方式 A（Rust 源码固定 SHA 本地编译安装，推荐，零 npm 二进制信任面）：
-  `cargo install --git https://github.com/EL4CTEO/fast-anything --rev 27cb75353acedd90265336cb78297d2052f60275 --locked --root "D:\AI AGENT\Muse-genesis\.tools\fast-anything"`
+  `cargo install --git https://github.com/EL4CTEO/fast-anything --rev 27cb75353acedd90265336cb78297d2052f60275 --locked --root "<workspace>/Muse-genesis/.tools/fast-anything"`
 - 方式 B（npm 本地锁定版本安装）：
-  `npm --prefix "D:\AI AGENT\Muse-genesis\.tools\fast-anything" install --no-save @el4cteo/fast-anything@1.8.2`
+  `npm --prefix "<workspace>/Muse-genesis/.tools/fast-anything" install --no-save @el4cteo/fast-anything@1.8.2`

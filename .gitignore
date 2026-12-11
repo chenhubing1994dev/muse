@@ -2,6 +2,7 @@
 config/muse.toml
 config/model-runtime.json
 config/magpie-fallback.json
+config/opencode.local.jsonc
 .env
 .env.*
 !.env.example

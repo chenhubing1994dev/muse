@@ -116,6 +116,8 @@ def test_select_one_click_video_encoder_respects_active_gpu_lease(
     monkeypatch.setitem(ocv._ENCODER_PROBE_CACHE, ("fake_ffmpeg", "fake_ffprobe"), True)
     idle = ocv.select_one_click_video_encoder("fake_ffmpeg", "fake_ffprobe", workspace=tmp_path)
     assert idle["encoder"] == "h264_amf"
+    assert "-rc" in idle["vcodec_args"] and "cqp" in idle["vcodec_args"]
+    assert "-qp_i" in idle["vcodec_args"] and "-qp_p" in idle["vcodec_args"]
     assert "probe_gpu_busy" not in capsys.readouterr().err
 
     coord = GpuResourceCoordinator(tmp_path / "data" / "gpu-resources.sqlite3")
