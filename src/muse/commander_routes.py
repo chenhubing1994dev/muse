@@ -42,6 +42,8 @@ HANDLER_OMEGA_RESEARCH_INVESTIGATE = "route.omega_research_investigate"
 HANDLER_OMEGA_FILM_RETENTION = "route.omega_film_retention"
 HANDLER_STUDIO_ACTION = "route.studio_action"
 HANDLER_MONEY_CENTER = "route.money_center_action"
+HANDLER_CREATIVE_STUDIO = "route.creative_studio_action"
+HANDLER_SOUL_ENGINE = "route.soul_engine_action"
 
 
 from muse.commander_gate import BypassCommanderError  # single shared exception type (T2 + T6)
@@ -817,6 +819,26 @@ def build_route_handlers(workspace_root: str | Path) -> dict[str, Any]:
         )
         return _result(out, role="operator", checks=[f"money_center_{args['action']}", "commander_ticket"])
 
+    def creative_studio_action(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = creative_studio_bridge_core(
+            ws,
+            action=str(args["action"]),
+            payload=dict(args["payload"]),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="operator", checks=[f"creative_studio_{args['action']}", "commander_ticket"])
+
+    def soul_engine_action(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = soul_engine_action_core(
+            ws,
+            action=str(args["action"]),
+            payload=dict(args["payload"]),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="researcher", checks=[f"soul_engine_{args['action']}", "commander_ticket"])
+
     return {HANDLER_CAPTURE: capture, HANDLER_EVOLVE: evolve, HANDLER_XUANSHU: xuanshu, HANDLER_DAEMON: daemon_control,
             HANDLER_RADAR: radar_scan, HANDLER_ROLLBACK: evolution_rollback,
             HANDLER_FEEDBACK: structured_feedback, HANDLER_ROUTE_PREVIEW: galaxy_route_preview,
@@ -830,6 +852,8 @@ def build_route_handlers(workspace_root: str | Path) -> dict[str, Any]:
             HANDLER_OMEGA_FILM_RETENTION: omega_film_retention,
             HANDLER_STUDIO_ACTION: studio_action,
             HANDLER_MONEY_CENTER: money_center_action,
+            HANDLER_CREATIVE_STUDIO: creative_studio_action,
+            HANDLER_SOUL_ENGINE: soul_engine_action,
             "route.external_invoke": external_invoke}
 
 
@@ -848,6 +872,40 @@ def money_center_action_core(
     )
     from muse.money_center_api import dispatch_money_center_action
     return dispatch_money_center_action(workspace_root, action, payload)
+
+
+def creative_studio_bridge_core(
+    workspace_root: str | Path,
+    *,
+    action: str,
+    payload: dict[str, Any],
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_CREATIVE_STUDIO,
+        function="creative_studio_bridge_core",
+        workspace_root=workspace_root,
+    )
+    from muse.creative_commander_bridge import dispatch_creative_studio_action
+    return dispatch_creative_studio_action(workspace_root, action, payload)
+
+
+def soul_engine_action_core(
+    workspace_root: str | Path,
+    *,
+    action: str,
+    payload: dict[str, Any],
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_SOUL_ENGINE,
+        function="soul_engine_action_core",
+        workspace_root=workspace_root,
+    )
+    from muse.soul_spark_engine import dispatch_soul_engine_action
+    return dispatch_soul_engine_action(workspace_root, action, payload)
 
 
 # ------------------------------------------------------------------------------- submit & wait

@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _TEMP_SUFFIXES = {".tmp", ".part", ".bak"}
 _SCRATCH_DIR_NAMES = {"intermediates", "render_cache", "frames", "tmp", "cache"}
@@ -62,7 +63,8 @@ def _safe_json(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_retention_policy._safe_json", exc)
         return {}
 
 

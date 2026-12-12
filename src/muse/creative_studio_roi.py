@@ -1,15 +1,16 @@
-"""Studio-Wide Cross-Campaign Content ROI & Attribution Retrospective (`muse roi`).
+"""Studio-Wide Cross-Campaign Content ROI & Attribution Retrospective (`muse roi`) — [DEPRECATED LEGACY REPORT].
 
-Scans an artifacts root read-only for all `publish_receipts.json` ledgers, attributes real-world
-reach, engagement rate, completion rate, and V23 certificate hygiene across platforms, styles,
-personas, and projects, computes a transparent 0-100 Composite ROI Score, generates actionable
-next-sprint recommendations, and exports:
-  - `STUDIO_ROI_REPORT.html` (zero-CDN executive retrospective dashboard with visual bar charts)
-  - `STUDIO_ROI_REPORT.md`
-  - `studio_roi_report.json`
-  - `SHA256SUMS.txt`
+DEPRECATED (Phase 10 Convergence): Replaced by Muse's live Autonomous Soul Grand Theater
+Telemetry & Compounding Velocity cockpit (`src/muse/soul_autonomous_theater.py`,
+`/api/v1/soul/theater`, `ui-prototype/src/lib/SoulStudioHubView.svelte`). Retained solely
+for backward-compatible offline HTML export.
 """
 from __future__ import annotations
+
+DEPRECATED_LEGACY_ROI_NOTICE = (
+    "creative_studio_roi.py is deprecated as of Phase 10; use /api/v1/soul/theater "
+    "and SoulStudioHubView.svelte live compounding telemetry instead."
+)
 
 import argparse
 import html

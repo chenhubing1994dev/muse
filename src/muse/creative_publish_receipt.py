@@ -25,6 +25,7 @@ from typing import Any, Sequence
 
 from muse.creative_delivery_signer import verify_delivery_certificate
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _PLATFORM_ALIASES = {
     "dy": "douyin",
@@ -66,7 +67,8 @@ def _safe_load_json(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else None
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_publish_receipt._safe_load_json", exc)
         return None
 
 

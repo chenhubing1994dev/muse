@@ -26,6 +26,7 @@ from typing import Any, Sequence
 from muse.creative_project_pnl import list_project_costs
 from muse.creative_receivables_ledger import list_payment_events
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _QUARTER_RE = re.compile(r"^(\d{4})-Q([1-4])$", re.IGNORECASE)
 _SKIP_DIRS = {
@@ -57,7 +58,8 @@ def _safe_json(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_tax_pack._safe_json", exc)
         return {}
 
 

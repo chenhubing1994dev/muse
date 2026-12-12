@@ -1,11 +1,16 @@
-"""Studio Telemetry & Hardware Throughput Ledger (offline-first, zero external CDN).
+"""Studio Telemetry & Hardware Throughput Ledger — [DEPRECATED LEGACY REPORT].
 
-Records per-stage execution duration, hardware/software encoder usage (`h264_amf`, `libx264`,
-`copy`, `cpu_non_video`), media duration, output bytes, and real-time speed multiplier
-(`media_duration_sec / elapsed_sec`) into a bounded local JSON ledger, and exports
-`STUDIO_TELEMETRY.html`, `STUDIO_TELEMETRY.md`, `studio_telemetry.json`, and `SHA256SUMS.txt`.
+DEPRECATED (Phase 10 Convergence): Replaced by Muse's live Autonomous Soul Grand Theater
+Telemetry (`src/muse/soul_autonomous_theater.py`, `/api/v1/soul/theater`) and 3-thread
+concurrent 12GB VRAM telemetry (`src/muse/vram_pipeline_orchestrator.py`). Retained solely
+for backward-compatible ledger reads.
 """
 from __future__ import annotations
+
+DEPRECATED_LEGACY_TELEMETRY_NOTICE = (
+    "creative_studio_telemetry.py is deprecated as of Phase 10; use /api/v1/soul/theater "
+    "and vram_pipeline_orchestrator.py live telemetry instead."
+)
 
 import argparse
 import html
@@ -15,6 +20,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 DEFAULT_TELEMETRY_PATH = Path("artifacts/studio_memory/telemetry_ledger.json")
 MAX_LEDGER_ENTRIES = 500
@@ -28,8 +34,8 @@ def _load_raw_ledger(ledger_path: str | Path | None = None) -> tuple[Path, list[
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         if isinstance(data, dict) and isinstance(data.get("entries"), list):
             return path, [e for e in data["entries"] if isinstance(e, dict)]
-    except Exception:
-        pass
+    except Exception as exc:
+        record_suppressed_error("creative_studio_telemetry._load_raw_ledger", exc)
     return path, []
 
 

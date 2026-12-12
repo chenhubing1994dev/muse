@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 
 def _safe_json(path: Path) -> dict[str, Any] | None:
@@ -24,7 +25,8 @@ def _safe_json(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else None
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_publish_checklist._safe_json", exc)
         return None
 
 

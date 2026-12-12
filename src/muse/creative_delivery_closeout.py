@@ -28,6 +28,7 @@ from muse.creative_release_gate import evaluate_release_gate
 from muse.creative_rights_clearance import audit_delivery_rights
 from muse.creative_sponsor_settlement import build_sponsor_settlement
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 
 def _safe_load_json(path: Path) -> dict[str, Any] | None:
@@ -36,7 +37,8 @@ def _safe_load_json(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else None
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_delivery_closeout._safe_load_json", exc)
         return None
 
 

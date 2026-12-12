@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _EPISODE_ARC_TEMPLATES: tuple[dict[str, Any], ...] = (
     {
@@ -258,8 +259,8 @@ def _discover_campaign_episode_dirs(campaign_root: Path) -> list[Path]:
                         cand = campaign_root / cand
                     if (cand / "creative_pack.json").is_file() and cand not in ep_dirs:
                         ep_dirs.append(cand)
-        except Exception:
-            pass
+        except Exception as exc:
+            record_suppressed_error("creative_campaign_planner._discover_campaign_episode_dirs", exc)
     if not ep_dirs:
         for cp in sorted(campaign_root.glob("*/creative_pack.json")):
             if cp.parent not in ep_dirs:
@@ -388,8 +389,8 @@ def render_campaign_series(
                         "landscape_mp4": land_abs,
                     })
                     continue
-            except Exception:
-                pass
+            except Exception as exc:
+                record_suppressed_error("creative_campaign_planner.render_campaign_series", exc)
 
         shot_paths: list[Path] = []
         if shot_pool_dir and Path(shot_pool_dir).is_dir():

@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw
 
 from muse.creative_cover_studio import COVER_THEMES, _find_cjk_font, _parse_hex_rgb
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _SRT_CUE_RE = re.compile(
     r"(\d{2}):(\d{2}):(\d{2}),(\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2}),(\d{3})"
@@ -82,7 +83,8 @@ def _resolve_source_and_srt(target: Path) -> tuple[Path, Path | None, Path, dict
             if cp.is_file():
                 try:
                     pack = json.loads(cp.read_text(encoding="utf-8-sig"))
-                except Exception:
+                except Exception as exc:
+                    record_suppressed_error("creative_intro_outro._resolve_source_and_srt", exc)
                     pack = {}
                 break
         srt = target.parent / "subtitles.srt"
@@ -93,7 +95,8 @@ def _resolve_source_and_srt(target: Path) -> tuple[Path, Path | None, Path, dict
     if (target / "creative_pack.json").is_file():
         try:
             pack = json.loads((target / "creative_pack.json").read_text(encoding="utf-8-sig"))
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_intro_outro._resolve_source_and_srt", exc)
             pack = {}
 
     src_mp4 = None

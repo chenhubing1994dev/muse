@@ -25,6 +25,7 @@ from typing import Any, Sequence
 
 from muse.creative_studio_roi import build_studio_roi_report
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _STYLE_ANGLES: dict[str, list[tuple[str, str, str]]] = {
     "editorial": [
@@ -56,7 +57,8 @@ def _collect_existing_topics(root: Path) -> set[str]:
     for cp in root.rglob("creative_pack.json"):
         try:
             data = json.loads(cp.read_text(encoding="utf-8-sig"))
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_sprint_blueprint._collect_existing_topics", exc)
             continue
         if isinstance(data, dict):
             t = str(data.get("topic") or "").strip()

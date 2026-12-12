@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 DEFAULT_PLATFORMS: tuple[str, ...] = ("douyin", "xiaohongshu", "bilibili", "youtube_shorts")
 CREATIVE_STYLES: tuple[str, ...] = ("editorial", "contrarian", "tutorial", "story")
@@ -1000,8 +1001,8 @@ def compose_autonomous_creative_pack(
                 if (validated_v2.get("quality_audit") or {}).get("score", 0) >= audit.get("score", 0):
                     validated = validated_v2
                     rewrite_improved = True
-            except Exception:
-                pass
+            except Exception as exc:
+                record_suppressed_error("cantonese_copy_director.compose_autonomous_creative_pack", exc)
 
         return {
             **validated,

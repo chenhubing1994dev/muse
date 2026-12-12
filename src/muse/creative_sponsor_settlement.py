@@ -20,6 +20,7 @@ from typing import Any, Sequence
 from muse.creative_delivery_signer import verify_delivery_certificate
 from muse.creative_publish_receipt import verify_publish_receipts
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 
 def _safe_load_json(path: Path) -> dict[str, Any] | None:
@@ -28,7 +29,8 @@ def _safe_load_json(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else None
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_sponsor_settlement._safe_load_json", exc)
         return None
 
 

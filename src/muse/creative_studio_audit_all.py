@@ -1,14 +1,15 @@
-"""Studio-Wide Batch Pre-Release Gate & Readiness Matrix (`muse audit-all`).
+"""Studio-Wide Batch Pre-Release Gate & Readiness Matrix (`muse audit-all`) — [DEPRECATED LEGACY MATRIX].
 
-Scans an artifacts root read-only for all delivery projects (`creative_pack.json`), evaluates each
-through the 6-point `evaluate_release_gate(..., write_files=False)` engine without mutating project
-folders, ranks projects by blocker priority (`NO-GO` -> `HOLD` -> `GO`), and exports:
-  - `STUDIO_READINESS_MATRIX.html` (zero-CDN executive traffic-light dashboard)
-  - `STUDIO_READINESS_MATRIX.md`
-  - `studio_readiness_matrix.json`
-  - `SHA256SUMS.txt`
+DEPRECATED (Phase 11 Convergence): Replaced by Muse's live Multimodal Autonomous Aesthetic
+Self-Critic & Ops Hub (`src/muse/soul_aesthetic_podcast.py`, `/api/v1/soul/aesthetic-hub`,
+`ui-prototype/src/lib/SoulStudioHubView.svelte`). Retained solely for backward-compatible offline exports.
 """
 from __future__ import annotations
+
+DEPRECATED_LEGACY_AUDIT_NOTICE = (
+    "creative_studio_audit_all.py is deprecated as of Phase 11; use /api/v1/soul/aesthetic-hub "
+    "and SoulStudioHubView.svelte multimodal self-critic instead."
+)
 
 import argparse
 import html

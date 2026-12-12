@@ -18,6 +18,7 @@
   import EvolutionView from "./lib/EvolutionView.svelte";
   import ContextualReviewsView from "./lib/ContextualReviewsView.svelte";
   import StudioView from "./lib/StudioView.svelte";
+  import SoulStudioHubView from "./lib/SoulStudioHubView.svelte";
   import OverviewView from "./lib/OverviewView.svelte";
   import MemoryView from "./lib/MemoryView.svelte";
   import KnowledgeView from "./lib/KnowledgeView.svelte";
@@ -131,9 +132,10 @@
   let presetLowerBits = "";
   let reducedFx = false;
 
-  type ViewKey = "overview" | "money" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
+  type ViewKey = "overview" | "soul" | "money" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
   const VIEWS: Array<{ key: ViewKey; label: string; icon: string; hint: string }> = [
     { key: "overview", label: "总览", icon: "core", hint: "调度阵、健康度与实时指标" },
+    { key: "soul", label: "灵枢灵魂", icon: "flame", hint: "自主意识脉搏、灵机妙想火花、12GB 显存接力与自主进化中枢" },
     { key: "money", label: "商业中枢", icon: "core", hint: "Money Center：商机、产品、报价、CRM、订单与真实账本" },
     { key: "fusion", label: "超融合", icon: "knowledge", hint: "一键导入源码，提取能力并连接 Muse 工作流" },
     { key: "system", label: "万象中枢", icon: "core", hint: "系统文件、工作区、技能与服务连接" },
@@ -151,6 +153,7 @@
   const ANCHOR_VIEW: Record<string, ViewKey> = {
 
     "#overview": "overview",
+    "#soul-hub": "soul",
     "#celestial-lab": "knowledge",
     "#knowledge-starmap": "knowledge",
     "#agents": "agents",
@@ -723,6 +726,15 @@
       />
     {/if}
 
+    {#if view === "soul"}
+      <SoulStudioHubView
+        baseUrl={connectionBaseUrl}
+        token={connectionToken}
+        {connected}
+        onRefresh={refresh}
+      />
+    {/if}
+
     {#if view === "studio"}
       <StudioView
         {client}
@@ -969,6 +981,9 @@
   </div>
   <button type="button" class="dock-item" onclick={() => setView("knowledge")}>
     <Icon name="knowledge" size={18} /><span>知识</span>
+  </button>
+  <button type="button" class="dock-item" onclick={() => setView("soul")}>
+    <Icon name="flame" size={18} /><span>灵魂</span>
   </button>
   <button type="button" class="dock-item" onclick={() => setView("studio")}>
     <Icon name="studio" size={18} /><span>创作</span>

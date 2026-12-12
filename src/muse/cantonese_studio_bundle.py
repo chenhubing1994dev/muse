@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 DELIVERY_PRESETS: dict[str, dict[str, Any]] = {
     "landscape_480p": {"width": 832, "height": 480, "fps": 24, "layout_mode": "fill"},
@@ -238,7 +239,8 @@ def compose_cantonese_dual_aspect_bundle(
     if effective_pack is None and (bundle_root / "creative_pack.json").is_file():
         try:
             effective_pack = json.loads((bundle_root / "creative_pack.json").read_text(encoding="utf-8"))
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("cantonese_studio_bundle.compose_cantonese_dual_aspect_bundle", exc)
             effective_pack = None
     if effective_pack is not None or covers_info is not None:
         from muse.creative_cover_studio import write_delivery_handoff_readme

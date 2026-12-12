@@ -30,6 +30,7 @@ from muse.genesis_advanced_capabilities import CapabilityDNARegistry
 from muse.resource_governor import ResourcePolicy, probe_host_resources
 from muse.review_gate import ReviewStore
 from muse.task_queue import TaskQueue
+from muse.error_journal import record_suppressed_error
 
 HUMAN_ISSUER_PREFIXES = ("user:", "human:")
 
@@ -331,7 +332,8 @@ class GenesisDashboardService:
             return []
         try:
             return CapabilityDNARegistry(db).list_dna()
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("genesis_dashboard_service._read_capability_dna", exc)
             return []
 
     def _read_dna_dependency_audit(self) -> dict[str, Any]:

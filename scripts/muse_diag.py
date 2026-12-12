@@ -1105,14 +1105,93 @@ def l4_entrypoint_audit(ctx: Ctx):
     import re as _re
     from muse import entrypoint_registry as reg
     text = (SRC / "muse" / "status_api.py").read_text(encoding="utf-8")
-    body = text[text.find("        def do_POST"):]
-    lines = body.splitlines()
-    opener = _re.compile(r"^ {12}if .*(parsed\.path|_match\b|_match:)")
-    starts = [i for i, line in enumerate(lines) if opener.match(line)]
-    blocks: dict[str, list[str]] = {}
-    for n, start in enumerate(starts):
-        end = starts[n + 1] if n + 1 < len(starts) else len(lines)
-        blocks.setdefault(lines[start].strip(), []).append("\n".join(lines[start:end]))
+    status_tree = ast.parse(text)
+    do_post_fn = next(
+        n for n in ast.walk(status_tree)
+        if isinstance(n, ast.FunctionDef) and n.name == "do_POST"
+    )
+    # Build import map for extracted muse.status_* POST route helpers (module-level + local inside do_POST)
+    import_map: dict[str, str] = {}
+    for node in list(status_tree.body) + list(ast.walk(do_post_fn)):
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("muse.status_"):
+            mod_file = node.module.split(".", 1)[1] + ".py"
+            for alias in node.names:
+                import_map[alias.asname or alias.name] = mod_file
+
+    delegated_calls: list[tuple[str, str]] = []
+    seen_delegates: set[tuple[str, str]] = set()
+    delegated_names: set[str] = set()
+    for node in ast.walk(do_post_fn):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in import_map:
+            fn_name = node.func.id
+            if fn_name.startswith(("dispatch_", "handle_")) and "post" in fn_name.lower():
+                pair = (import_map[fn_name], fn_name)
+                delegated_names.add(fn_name)
+                if pair not in seen_delegates:
+                    seen_delegates.add(pair)
+                    delegated_calls.append(pair)
+
+    def _extract_post_blocks(src_text: str, target_fn: str, *, skip_delegates: set[str]) -> dict[str, list[str]]:
+        src_lines = src_text.splitlines()
+        mod_tree = ast.parse(src_text)
+        fn_node = next(
+            n for n in ast.walk(mod_tree)
+            if isinstance(n, ast.FunctionDef) and n.name == target_fn
+        )
+        route_stmts: list[tuple[int, str]] = []
+        for stmt in fn_node.body:
+            if not isinstance(stmt, ast.If):
+                continue
+            first_line = src_lines[stmt.lineno - 1].strip()
+            # Skip pure delegation wrappers into extracted route helpers
+            if any(first_line.startswith(f"if {dname}(") for dname in skip_delegates):
+                continue
+            if not _re.search(r"(parsed\.path|parsed_path|_match\b|_match:|DAEMON_)", first_line):
+                continue
+            if first_line.endswith((":", "{")):
+                header = first_line
+            else:
+                parts = [first_line]
+                cur_ln = stmt.lineno
+                while cur_ln < (stmt.end_lineno or stmt.lineno):
+                    nxt = src_lines[cur_ln].strip()
+                    parts.append(nxt)
+                    cur_ln += 1
+                    if nxt.endswith(":"):
+                        break
+                header = _re.sub(r"\s+", " ", " ".join(parts)).replace("( ", "(").replace(" )", ")")
+            route_stmts.append((stmt.lineno, header))
+        extracted: dict[str, list[str]] = {}
+        fn_end = fn_node.end_lineno or len(src_lines)
+        for idx_r, (start_ln, header) in enumerate(route_stmts):
+            end_ln = (route_stmts[idx_r + 1][0] - 1) if idx_r + 1 < len(route_stmts) else fn_end
+            extracted.setdefault(header, []).append("\n".join(src_lines[start_ln - 1:end_ln]))
+        return extracted
+
+    blocks: dict[str, list[str]] = _extract_post_blocks(text, "do_POST", skip_delegates=delegated_names)
+    for mod_file, fn_name in delegated_calls:
+        mod_src = (SRC / "muse" / mod_file).read_text(encoding="utf-8")
+        for key, segs in _extract_post_blocks(mod_src, fn_name, skip_delegates=set()).items():
+            blocks.setdefault(key, []).extend(segs)
+    # Enrich /api/v1/genesis/ with the actual handle_genesis_dashboard implementation for honest evidence auditing
+    genesis_key = 'if parsed.path.startswith("/api/v1/genesis/"):'
+    if genesis_key in blocks:
+        g_src = (SRC / "muse" / "genesis_dashboard_service.py").read_text(encoding="utf-8")
+        g_pos = g_src.find("def handle_genesis_dashboard(")
+        if g_pos >= 0:
+            blocks[genesis_key] = [seg + "\n" + g_src[g_pos:] for seg in blocks[genesis_key]]
+    studio_bridge_key = 'if parsed.path.startswith("/api/v1/studio/workbench/"):'
+    if studio_bridge_key in blocks:
+        sb_src = (SRC / "muse" / "creative_commander_bridge.py").read_text(encoding="utf-8")
+        sb_pos = sb_src.find("def handle_creative_workbench_bridge(")
+        if sb_pos >= 0:
+            blocks[studio_bridge_key] = [seg + "\n" + sb_src[sb_pos:] for seg in blocks[studio_bridge_key]]
+    soul_key = 'if parsed.path.startswith("/api/v1/soul/"):'
+    if soul_key in blocks:
+        soul_src = (SRC / "muse" / "soul_spark_engine.py").read_text(encoding="utf-8")
+        soul_pos = soul_src.find("def handle_soul_api(")
+        if soul_pos >= 0:
+            blocks[soul_key] = [seg + "\n" + soul_src[soul_pos:] for seg in blocks[soul_key]]
     commander_ev = _re.compile(r"\b(submit_goal|submit_and_wait|MuseCommander|handle_commander|require_commander_ticket|on_video_completed)\b")
     approval_ev = _re.compile(r"(confirmation|_confirm\(|require_approval=True|approved_by|\.approve\(|waiting_approval|SIGN-REVIEW|APPROVE|decide\()")
     problems: list[str] = []

@@ -1,5 +1,16 @@
-"""Studio operational toolkit: smart local shot-pool indexing, 12GB-VRAM Wan 2.1 queue planner/runner, and portable ZIP packager."""
+"""Studio operational toolkit — [DEPRECATED LEGACY OPS SHELL].
+
+DEPRECATED (Phase 11 Convergence): Replaced by Muse's 12GB VRAM Pipeline Orchestrator
+(`vram_pipeline_orchestrator.py`), 6-Act Autonomous Soul Grand Theater (`soul_autonomous_theater.py`),
+and Dual-Persona Roundtable Podcast WAV Studio (`soul_aesthetic_podcast.py`). Retained solely for
+backward-compatible helper imports.
+"""
 from __future__ import annotations
+
+DEPRECATED_LEGACY_OPS_NOTICE = (
+    "creative_studio_ops.py is deprecated as of Phase 11; use soul_autonomous_theater.py "
+    "and soul_aesthetic_podcast.py instead."
+)
 
 import json
 import os

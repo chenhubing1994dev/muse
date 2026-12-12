@@ -25,6 +25,7 @@ from typing import Any, Callable, Sequence
 
 from muse.capabilities import CapabilityRegistry
 from muse.research_knowledge import ResearchKnowledgeStore
+from muse.error_journal import record_suppressed_error
 
 
 def _utc_now() -> str:
@@ -145,7 +146,8 @@ class MetaArchitectScanner:
         try:
             raw = json.loads(self.cache_path.read_text(encoding="utf-8"))
             return raw if isinstance(raw, dict) else {}
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("genesis_advanced_capabilities._load_disk_cache", exc)
             return {}
 
     def _save_disk_cache(self, payload: dict[str, list[Any]]) -> None:
@@ -156,8 +158,8 @@ class MetaArchitectScanner:
             tmp = self.cache_path.with_suffix(self.cache_path.suffix + ".tmp")
             tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             tmp.replace(self.cache_path)
-        except Exception:
-            pass
+        except Exception as exc:
+            record_suppressed_error("genesis_advanced_capabilities._save_disk_cache", exc)
 
     def scan(self) -> dict[str, Any]:
         pkg_name = self.package_dir.name

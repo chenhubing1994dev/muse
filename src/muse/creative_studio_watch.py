@@ -1,5 +1,10 @@
 """Studio Health Watchdog, Drift & SLA Alert Snapshot (`muse studio-watch`).
 
+.. deprecated:: Phase 8
+   Static standalone HTML watch snapshots are superseded for live operations by Muse's unified
+   Soul Pulse, Legacy Replacement Radar, and Autonomous Serendipity Cruise (`muse soul-parliament cruise`
+   & `ui-prototype/src/lib/SoulStudioHubView.svelte`). Preserved for backward artifact audit compatibility.
+
 Aggregates live read-only telemetry across an artifacts workspace:
   - V23 Studio-wide Release Gate audit matrix (`audit_all_deliveries`)
   - V26 Multi-sponsor Revenue & Settlement reconciliation (`build_studio_revenue_ledger`)
@@ -12,6 +17,11 @@ and stale cold backups. Exports `STUDIO_WATCH_REPORT.html`, `STUDIO_WATCH_REPORT
 `studio_watch_latest.json`, `studio_watch_history.json`, and `SHA256SUMS.txt`.
 """
 from __future__ import annotations
+
+DEPRECATED_LEGACY_WATCH_NOTICE = (
+    "muse.creative_studio_watch standalone HTML monitor is deprecated since Phase 8; "
+    "use SoulStudioHubView live Soul Pulse & `muse soul-parliament cruise`."
+)
 
 import argparse
 import html
@@ -26,6 +36,7 @@ from muse.creative_revenue_ledger import build_studio_revenue_ledger
 from muse.creative_studio_audit_all import audit_all_deliveries
 from muse.creative_studio_backup import list_studio_backups
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _VERDICT_RANK = {"NO-GO": 0, "HOLD": 1, "GO": 2}
 _SKIP_RECEIPT_PARTS = {"studio_backups", "studio_watch", "verified_archive", "delivery_diff"}
@@ -36,7 +47,8 @@ def _safe_load_json(path: Path) -> Any:
         return None
     try:
         return json.loads(path.read_text(encoding="utf-8-sig"))
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_studio_watch._safe_load_json", exc)
         return None
 
 
@@ -56,7 +68,8 @@ def _check_receipt_drift(root: Path) -> list[dict[str, Any]]:
         seen_proj.add(proj_res)
         try:
             ver = verify_publish_receipts(proj_res, ledger_path=ledger)
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_studio_watch._check_receipt_drift", exc)
             continue
         if not ver.get("all_verified"):
             drifted.append(

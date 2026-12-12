@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 DEFAULT_LEDGER_PATH = Path("artifacts/studio_memory/performance_ledger.json")
 _WORD_RE = re.compile(r"[0-9A-Za-z]{2,}|[\u4e00-\u9fff]{2,6}")
@@ -27,8 +28,8 @@ def load_performance_ledger(ledger_path: str | Path = DEFAULT_LEDGER_PATH) -> di
         data = json.loads(fp.read_text(encoding="utf-8-sig"))
         if isinstance(data, dict) and isinstance(data.get("entries"), list):
             return data
-    except Exception:
-        pass
+    except Exception as exc:
+        record_suppressed_error("creative_performance_loop.load_performance_ledger", exc)
     return {"schema_version": 1, "updated_at": None, "entries": []}
 
 

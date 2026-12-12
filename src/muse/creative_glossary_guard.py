@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 DEFAULT_GLOSSARY_PATH = Path("artifacts/studio_memory/brand_glossary.json")
 _SRT_TIMECODE_RE = re.compile(r"^\s*\d{2}:\d{2}:\d{2}[,\.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,\.]\d{3}")
@@ -57,8 +58,8 @@ def load_brand_glossary(glossary_path: str | Path | None = None) -> dict[str, An
                     "forbidden_terms": list(data.get("forbidden_terms") or []),
                     "glossary_file": str(path.resolve()),
                 }
-        except Exception:
-            pass
+        except Exception as exc:
+            record_suppressed_error("creative_glossary_guard.load_brand_glossary", exc)
     return {
         "version": DEFAULT_GLOSSARY["version"],
         "terms": [dict(t) for t in DEFAULT_GLOSSARY["terms"]],
@@ -283,7 +284,8 @@ def audit_and_fix_glossary(
         if fp.suffix.lower() == ".json":
             try:
                 data = json.loads(fp.read_text(encoding="utf-8-sig"))
-            except Exception:
+            except Exception as exc:
+                record_suppressed_error("creative_glossary_guard.audit_and_fix_glossary", exc)
                 continue
             updated, cnt = _walk_json_strings(data, rel, patterns, forbidden, findings, forbidden_hits)
             total_replacements += cnt

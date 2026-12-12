@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 DEFAULT_PROFILES_PATH = Path("artifacts/studio_memory/channel_profiles.json")
 _SLUG_RE = re.compile(r"[^a-zA-Z0-9_-]+")
@@ -80,8 +81,8 @@ def load_channel_profiles(registry_path: str | Path | None = None) -> dict[str, 
                             profiles[str(pid)] = dict(cfg)
                 if data.get("active_profile_id") in profiles:
                     active_id = str(data["active_profile_id"])
-        except Exception:
-            pass
+        except Exception as exc:
+            record_suppressed_error("creative_channel_profiles.load_channel_profiles", exc)
     return {
         "active_profile_id": active_id,
         "profiles_count": len(profiles),

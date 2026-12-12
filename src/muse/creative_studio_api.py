@@ -1,5 +1,12 @@
 """Creative Studio API backing functions for the Muse video studio.
 
+.. deprecated:: Phase 7
+   Superseded for interactive studio & soul workflows by Muse's unified Commander-gated
+   ``/api/v1/studio/workbench/*`` (`muse.creative_commander_bridge`) and ``/api/v1/soul/*``
+   (`muse.soul_spark_engine`, `muse.soul_dream_incubator`, `muse.soul_evolution_studio`)
+   rendered in ``ui-prototype/src/lib/SoulStudioHubView.svelte``. Preserved strictly as a
+   backward-compatible preset/data backing library.
+
 Design contract (docs/VISION.md + muse-video-studio-plan.md):
 - All work is local and bounded. No paid API, no model download, no shell.
 - The API only validates, plans and records; heavy synthesis/rendering is done by
@@ -8,6 +15,11 @@ Design contract (docs/VISION.md + muse-video-studio-plan.md):
 - Render jobs are persisted in SQLite and exposed as display-safe summaries.
 """
 from __future__ import annotations
+
+DEPRECATED_LEGACY_API_NOTICE = (
+    "muse.creative_studio_api standalone endpoints are deprecated since Phase 7; "
+    "use /api/v1/soul/* and /api/v1/studio/workbench/* via Muse status_api + Svelte 5 SoulStudioHubView."
+)
 
 import json
 import sqlite3

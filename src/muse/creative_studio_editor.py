@@ -1,5 +1,16 @@
-"""Interactive delivery pack inspector and in-place storyboard/script editor with automatic handoff sync."""
+"""Interactive delivery pack inspector and in-place storyboard/script editor with automatic handoff sync.
+
+.. deprecated:: Phase 12
+    Superseded by ``muse.soul_dna_director`` (Cross-Film Aesthetic DNA Genetics &
+    Autonomous Critic-Driven Director's Cut Re-Render via ``/api/v1/soul/director-recut``
+    and ``muse soul-dna``). Retained only for backward compatibility with legacy pack tools.
+"""
 from __future__ import annotations
+
+DEPRECATED_LEGACY_EDITOR_NOTICE = (
+    "creative_studio_editor.py is deprecated since Phase 12; use muse.soul_dna_director "
+    "(/api/v1/soul/dna-breed, /api/v1/soul/director-recut, or `muse soul-dna`)."
+)
 
 import json
 from pathlib import Path

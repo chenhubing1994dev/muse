@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _TEMP_SUFFIXES = {".tmp", ".part", ".bak"}
 
@@ -28,7 +29,8 @@ def _collect_protected_paths(root: Path) -> set[Path]:
                 parts = line.strip().split(None, 1)
                 if len(parts) == 2:
                     protected.add((sums_file.parent / parts[1].strip()).resolve())
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_storage_gc._collect_protected_paths", exc)
             continue
     return protected
 

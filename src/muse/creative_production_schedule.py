@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _SKIP_DIRS = {
     "studio_backups",
@@ -50,7 +51,8 @@ def _safe_json(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_production_schedule._safe_json", exc)
         return {}
 
 

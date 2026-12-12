@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _PLATFORM_SLOTS: dict[str, tuple[str, str]] = {
     "douyin": ("18:30", "cover_9x16.jpg"),
@@ -43,7 +44,8 @@ def _load_json_if_exists(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else None
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_publish_studio._load_json_if_exists", exc)
         return None
 
 
@@ -592,7 +594,8 @@ def run_studio_doctor(*, probe_timeout: float = 0.45, workspace_root: str | Path
         import PIL
 
         pillow_ver = getattr(PIL, "__version__", "installed")
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_publish_studio.run_studio_doctor", exc)
         pillow_ver = None
 
     cjk_fonts = [
@@ -629,7 +632,8 @@ def run_studio_doctor(*, probe_timeout: float = 0.45, workspace_root: str | Path
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             with opener.open("http://127.0.0.1:8188/system_stats", timeout=0.6) as resp:
                 comfy_online = resp.status == 200
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_publish_studio.run_studio_doctor", exc)
         comfy_online = False
     finally:
         sock.close()

@@ -1472,6 +1472,67 @@ export async function fetchMoneyCenterTimeline(
   return data;
 }
 
+export interface SpiritMaterialMixReceipt {
+  schema_version?: string;
+  mix_id: string;
+  audio_id: string;
+  title: string;
+  style: "vitality_chord" | "tide_ripple" | "astral_drone" | string;
+  created_at: string;
+  material_codes: string[];
+  material_names: string[];
+  elements_balance: Record<string, number>;
+  synergy_score: number;
+  total_aura_power: number;
+  frequencies_hz: number[];
+  wav_rel_path: string;
+  audio: { channels: number; sample_rate: number; duration_sec: number; bytes: number; sha256: string };
+  waveform_svg: string;
+  fingerprint: string;
+  mix_sha256: string;
+}
+
+export interface FourPlatformSignoffLedgerRow {
+  pack_id: string;
+  topic: string;
+  language: string;
+  status: string;
+  approved: boolean;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  created_at: string;
+  publish_mode: string;
+  publish_allowed: boolean;
+  platforms_count: number;
+  platforms: string[];
+  bundle_file: string;
+  checklist_sha256: string;
+}
+
+export interface FourPlatformSignoffLedger {
+  schema_version: string;
+  generated_at: string;
+  total_packs: number;
+  approved_count: number;
+  awaiting_count: number;
+  auto_publish_count: number;
+  publish_mode: string;
+  entries: FourPlatformSignoffLedgerRow[];
+}
+
+export async function fetchSoul72SignoffLedger(
+  baseUrl: string,
+  token: string,
+  limit = 20,
+): Promise<{ ok: boolean; ledger: FourPlatformSignoffLedger }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-signoff-ledger?limit=${limit}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
 export async function postMoneyCenterAction(
   baseUrl: string,
   token: string,
@@ -1631,4 +1692,3409 @@ export interface GenesisControlCenterSnapshot {
     [key: string]: unknown;
   };
   evolution_lab_center?: EvolutionLabCenter;
+}
+
+export interface SoulSparkItem {
+  spark_id: string;
+  created_at: string;
+  seed_topic: string;
+  language: string;
+  epistemic_tag: string;
+  symbolic_lens: string;
+  philosophy_anchor: string;
+  recommended_style: string;
+  recommended_wan21_tier: string;
+  novelty_score: number;
+  title: string;
+  contrarian_thesis: string;
+  soul_resonance: string;
+  cantonese_hook: string;
+  wan21_visual_motif: string;
+  monetization_angle: string;
+  synthesis_source: string;
+}
+
+export interface VramEcosystemSnapshot {
+  schema_version: string;
+  probed_at: string;
+  gpu_budget_gib: number;
+  safe_peak_gib: number;
+  relay_mode: string;
+  gpu_device: string;
+  vram_total_gib: number | null;
+  vram_used_gib: number | null;
+  vram_free_gib: number | null;
+  vram_utilization_pct: number | null;
+  services: {
+    rocm_qwen4: { online: boolean; active_model: string | null; latency_ms: number; endpoint: string };
+    lmstudio: { online: boolean; active_model: string | null; latency_ms: number; endpoint: string };
+    comfyui: {
+      online: boolean;
+      ready_for_diffusion: boolean;
+      pipeline_mode: string | null;
+      model_status: string | null;
+      queue_running: number;
+      queue_pending: number;
+      diffusion_models_count: number;
+      vaes_count: number;
+    };
+  };
+  gpu_lease: {
+    db_present: boolean;
+    leased: boolean;
+    lease: { lease_id: string; owner_kind: string; owner_id: string; remaining_seconds: number } | null;
+    supervisor_action: string | null;
+  };
+  adaptive_wan21: {
+    recommended_tier: string;
+    shot_source: string;
+    cpu_vae_required: boolean;
+    needs_vram_handoff: boolean;
+    estimated_peak_gib: number;
+    reason: string;
+    tier_spec: Record<string, unknown> | null;
+  };
+}
+
+export interface SoulPulseSnapshot {
+  schema_version: string;
+  generated_at: string;
+  soul_signature: string;
+  sovereignty_badge: string;
+  affect: {
+    code: string;
+    label: string;
+    voice: string;
+    vitality_index: number;
+    creative_resonance: number;
+    mind_loop_cycles: number;
+    mind_inner_state: Record<string, unknown>;
+  };
+  core_axioms: Array<{
+    key: string;
+    title: string;
+    description: string;
+    practice: string;
+    confidence: number;
+    source: string;
+  }>;
+  curiosity_frontier: Array<{
+    id: string;
+    node_type: string;
+    title: string;
+    summary: string;
+    status: string;
+  }>;
+  memory_ecology: {
+    user_track_count: number;
+    agent_track_count: number;
+    contamination_guard: string;
+    recent_agent_reflections: Array<{ id: number; kind: string; content: string; created_at: string }>;
+  };
+  evolution_pulse: {
+    total_proposals: number;
+    open_proposals: number;
+    by_status: Record<string, number>;
+    protected_surfaces_invariant: string;
+    latest_proposals: Array<{
+      id: string;
+      title: string;
+      problem: string;
+      hypothesis: string;
+      status: string;
+      priority: number;
+      created_at: string;
+    }>;
+  };
+  creative_playbook: {
+    recommended_style: string;
+    recommended_cover_variant: string;
+    total_feedback_records: number;
+    studio_bridge: {
+      runs_count: number;
+      control_plane?: string;
+      ledger_settled_display?: string;
+      ledger_net_display?: string;
+      ledger_signals?: number;
+    };
+  };
+  vram_ecosystem: VramEcosystemSnapshot;
+  recent_sparks: SoulSparkItem[];
+}
+
+export interface VramRelayStage {
+  stage_id: string;
+  title: string;
+  compute_owner: string;
+  estimated_vram_gib: number;
+  actions: string[];
+}
+
+export interface VramRelayPlan {
+  topic: string;
+  language: string;
+  resolved_tier: string;
+  shot_source: string;
+  peak_estimated_vram_gib: number;
+  within_12gb_guardrail: boolean;
+  relay_mode: string;
+  cli_command: string;
+  plan_file?: string;
+  stages: VramRelayStage[];
+}
+
+export async function fetchSoulPulse(
+  baseUrl: string,
+  token: string,
+): Promise<{ api_version: 1; ok: boolean; pulse: SoulPulseSnapshot }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/pulse`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function postSoulAction<T = Record<string, unknown>>(
+  baseUrl: string,
+  token: string,
+  path: string,
+  payload: Record<string, unknown>,
+): Promise<{ api_version: 1; ok: boolean; ticket_id: string; receipt_sha256?: string; result: T }> {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchStudioWorkbenchSnapshot(
+  baseUrl: string,
+  token: string,
+  currency = "USD",
+): Promise<{ api_version: 1; ok: boolean; snapshot: Record<string, unknown> }> {
+  const res = await fetch(`${baseUrl}/api/v1/studio/workbench/snapshot?currency=${encodeURIComponent(currency)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function postStudioWorkbenchAction<T = Record<string, unknown>>(
+  baseUrl: string,
+  token: string,
+  path: string,
+  payload: Record<string, unknown>,
+): Promise<{ api_version: 1; ok: boolean; ticket_id: string; receipt_sha256?: string; result: T }> {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export interface SoulModeInfo {
+  key: string;
+  label: string;
+  tagline: string;
+}
+
+export interface SoulDialogueTurn {
+  turn_id: string;
+  created_at: string;
+  mode: string;
+  mode_label: string;
+  language: string;
+  user_message: string;
+  reply: string;
+  brain_provider: string;
+  brain_model: string;
+  used_local_llm: boolean;
+  voice_mode: string;
+  speech_lang: string;
+  spark_seed: string;
+  evolution_seed: string;
+}
+
+export interface SoulVoicePayload {
+  voice_mode: string;
+  speech_lang: string;
+  spoken_text: string;
+  audio_mime?: string | null;
+  audio_file?: string | null;
+  audio_base64?: string | null;
+}
+
+export interface PlatformPublishCopy {
+  platform: string;
+  title: string;
+  hook_3s: string;
+  description: string;
+  hashtags: string[];
+  cover_ab: { variant_A: string; variant_B: string };
+  pinned_comment: string;
+}
+
+export interface FourPlatformPublishPack {
+  pack_id: string;
+  created_at: string;
+  topic: string;
+  language: string;
+  status: string;
+  publish_allowed: boolean;
+  publish_mode: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  rel_dir: string;
+  checklist_file: string;
+  bundle_file?: string;
+  bundle_sha256?: string;
+  platforms: Record<string, PlatformPublishCopy>;
+}
+
+export async function fetchSoulDialogueState(
+  baseUrl: string,
+  token: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  modes: SoulModeInfo[];
+  brain: { online: boolean; provider: string; model_id: string; latency_ms: number };
+  history: SoulDialogueTurn[];
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/dialogue`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchPublishPacks(
+  baseUrl: string,
+  token: string,
+): Promise<{ api_version: 1; ok: boolean; packs: FourPlatformPublishPack[] }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/publish-packs`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export interface SoulConstellationNode {
+  id: string;
+  kind: string;
+  label: string;
+  detail: string;
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  action_seed: string;
+}
+
+export interface SoulConstellationEdge {
+  source: string;
+  target: string;
+  kind: string;
+}
+
+export interface PhilosophyProposalItem {
+  id: string;
+  title: string;
+  rationale: string;
+  suggested_practice: string;
+  status: string;
+  created_at: string;
+}
+
+export interface SoulConstellationSnapshot {
+  schema_version: string;
+  generated_at: string;
+  viewport: { width: number; height: number };
+  counts: {
+    nodes: number;
+    edges: number;
+    axioms: number;
+    sparks: number;
+    dreams?: number;
+    knowledge: number;
+    agent_memories: number;
+    evolution_proposals: number;
+    philosophy_proposals: number;
+  };
+  nodes: SoulConstellationNode[];
+  edges: SoulConstellationEdge[];
+  philosophy_proposals: PhilosophyProposalItem[];
+}
+
+export async function fetchSoulConstellation(
+  baseUrl: string,
+  token: string,
+): Promise<{ api_version: 1; ok: boolean; constellation: SoulConstellationSnapshot }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/constellation`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export interface SoulDreamItem {
+  dream_id: string;
+  created_at: string;
+  language: string;
+  dream_title: string;
+  surreal_metaphor: string;
+  cantonese_poetic_hook: string;
+  mutation_thesis: string;
+  sensory_palette: { name: string; colors: string[]; mood: string; camera: string };
+  one_click_film_prompt: string;
+  resonance_score: number;
+  synthesis_engine: string;
+  source_stars: Array<{ kind: string; id: string; label: string }>;
+}
+
+export interface SoulFilmManifest {
+  film_id: string;
+  created_at: string;
+  title: string;
+  language: string;
+  rel_dir: string;
+  resolved_vram_tier: string;
+  palette_name: string;
+  shots_count: number;
+  audio?: { file: string; engine: string; duration_sec: number; bytes: number; sha256: string } | null;
+  storyboard_pngs?: Array<{ shot: number; file: string; width: number; height: number; bytes: number }>;
+  teaser_mp4?: { file: string; codec: string; resolution: string; bytes: number; sha256: string } | null;
+  publish_pack_id?: string | null;
+  publish_pack_rel_dir?: string | null;
+  manifest_sha256?: string;
+}
+
+export async function fetchSoulDreams(
+  baseUrl: string,
+  token: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  dreams: SoulDreamItem[];
+  films: SoulFilmManifest[];
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/dreams`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export interface EvolutionWorkshopSnapshot {
+  schema_version: string;
+  generated_at: string;
+  protected_surfaces_locked: boolean;
+  human_sovereignty_required: boolean;
+  counts: {
+    evolution_total: number;
+    evolution_open: number;
+    evolution_approved: number;
+    philosophy_pending: number;
+    philosophy_accepted: number;
+    active_principles: number;
+    evolved_principles: number;
+  };
+  evolution_proposals: Array<{
+    id: string;
+    title: string;
+    problem: string;
+    hypothesis: string;
+    status: string;
+    priority: number;
+    created_at: string;
+    updated_at: string;
+  }>;
+  philosophy_proposals: PhilosophyProposalItem[];
+  legacy_radar: {
+    total_tracked: number;
+    replaced_count: number;
+    convergence_pct: number;
+    items: Array<{
+      legacy_module: string;
+      legacy_role: string;
+      replacement: string;
+      status: string;
+      phase: string;
+      present_on_disk: boolean;
+    }>;
+  };
+}
+
+export interface Wan21DispatchResult {
+  ok: boolean;
+  title: string;
+  tier: string;
+  resolution: string;
+  frames: number;
+  steps: number;
+  comfyui_online: boolean;
+  dispatched: boolean;
+  dispatch_mode: string;
+  dispatch_detail: string;
+  prompt_id: string | null;
+  workflow_file: string;
+  workflow_sha256: string;
+}
+
+export async function fetchEvolutionWorkshop(
+  baseUrl: string,
+  token: string,
+): Promise<{ api_version: 1; ok: boolean; workshop: EvolutionWorkshopSnapshot }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/evolution-workshop`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function streamSoulTalk(
+  baseUrl: string,
+  token: string,
+  payload: Record<string, unknown>,
+  onDelta: (chunk: string) => void,
+): Promise<{
+  turn: SoulDialogueTurn;
+  voice: SoulVoicePayload;
+  brain: { online: boolean; provider: string; model_id: string; latency_ms: number };
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/talk-stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let finalResult: {
+    turn: SoulDialogueTurn;
+    voice: SoulVoicePayload;
+    brain: { online: boolean; provider: string; model_id: string; latency_ms: number };
+  } | null = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() || "";
+    for (const frame of frames) {
+      let evName = "message";
+      let dataStr = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) evName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+      }
+      if (!dataStr) continue;
+      const obj = JSON.parse(dataStr) as Record<string, unknown>;
+      if (evName === "delta" && typeof obj.chunk === "string") {
+        onDelta(obj.chunk);
+      } else if (evName === "done") {
+        finalResult = {
+          turn: obj.turn as SoulDialogueTurn,
+          voice: obj.voice as SoulVoicePayload,
+          brain: obj.brain as { online: boolean; provider: string; model_id: string; latency_ms: number },
+        };
+      } else if (evName === "error") {
+        throw new Error(String(obj.error || "soul stream failed"));
+      }
+    }
+  }
+  if (!finalResult) {
+    throw new Error("soul stream closed before completion");
+  }
+  return finalResult;
+}
+
+export interface ParliamentVoice {
+  id: string;
+  name: string;
+  archetype: string;
+  color: string;
+  stance: string;
+  argument: string;
+  challenge: string;
+}
+
+export interface ParliamentSession {
+  session_id: string;
+  created_at: string;
+  topic: string;
+  language: string;
+  anchor_axiom: string;
+  synthesis_engine: string;
+  tension_index: number;
+  voices: ParliamentVoice[];
+  verdict: {
+    breakthrough_thesis: string;
+    dissenting_spark: string;
+    cantonese_manifesto: string;
+    next_72h_action: string;
+  };
+}
+
+export interface SerendipityCruiseBriefing {
+  cruise_id: string;
+  created_at: string;
+  focus: string;
+  stages_completed: string[];
+  dream_id: string;
+  dream_title: string;
+  dream_resonance_score: number;
+  parliament_session_id: string;
+  parliament_verdict: string;
+  cantonese_manifesto: string;
+  experiences_captured: number;
+  principles_linked: number;
+  new_philosophy_proposals: number;
+  knowledge_nodes_grown: number;
+}
+
+export async function fetchSoulParliament(
+  baseUrl: string,
+  token: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  sessions: ParliamentSession[];
+  cruises: SerendipityCruiseBriefing[];
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/parliament`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function streamSoulParliament(
+  baseUrl: string,
+  token: string,
+  payload: Record<string, unknown>,
+  onVoice: (voice: ParliamentVoice) => void,
+): Promise<ParliamentSession> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/parliament-stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let finalSession: ParliamentSession | null = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() || "";
+    for (const frame of frames) {
+      let evName = "message";
+      let dataStr = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) evName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+      }
+      if (!dataStr) continue;
+      const obj = JSON.parse(dataStr) as Record<string, unknown>;
+      if (evName === "voice" && obj.voice) {
+        onVoice(obj.voice as ParliamentVoice);
+      } else if (evName === "done" && obj.session) {
+        finalSession = obj.session as ParliamentSession;
+      } else if (evName === "error") {
+        throw new Error(String(obj.error || "parliament stream failed"));
+      }
+    }
+  }
+  if (!finalSession) {
+    throw new Error("parliament stream closed before completion");
+  }
+  return finalSession;
+}
+
+// ── Phase 9: Soul Chronicle (Persona Evolution) & Series Worldview Continuity Bible ──
+export interface SoulFingerprintAxis {
+  axis: string;
+  label: string;
+  score: number;
+}
+
+export interface SoulChronicleChapter {
+  chapter_id: string;
+  chapter_number: number;
+  created_at: string;
+  title: string;
+  epoch: { code: string; title: string; tagline: string };
+  composite_index: number;
+  fingerprint: SoulFingerprintAxis[];
+  reflection: string;
+  manifesto: string;
+  chapter_sha256: string;
+}
+
+export interface SoulChronicleSnapshot {
+  schema_version: string;
+  generated_at: string;
+  epoch: { code: string; title: string; tagline: string };
+  composite_index: number;
+  fingerprint: SoulFingerprintAxis[];
+  manifesto: string;
+  metrics: Record<string, number>;
+  sealed_chapters: SoulChronicleChapter[];
+  milestones: Array<{
+    id: string;
+    kind: string;
+    timestamp: string;
+    title: string;
+    detail: string;
+    epoch: string;
+  }>;
+}
+
+export interface WorldviewEpisode {
+  episode_id: string;
+  episode_number: number;
+  episode_code: string;
+  created_at: string;
+  bible_id: string;
+  bible_title: string;
+  episode_title: string;
+  topic: string;
+  featured_motif: string;
+  cantonese_hook_3s: string;
+  continuity_callback: string;
+  core_story_beat: string;
+  wan21_visual_prompt: string;
+  cliffhanger_seed: string;
+  continuity_score: number;
+  one_click_film_payload: {
+    title: string;
+    hook: string;
+    thesis: string;
+    visual_motif: string;
+    sensory_palette: { name: string; colors: string[]; lighting?: string; sound?: string };
+    source_id: string;
+  };
+}
+
+export interface WorldviewBible {
+  bible_id: string;
+  created_at: string;
+  updated_at: string;
+  title: string;
+  language: string;
+  anchor_axiom: string;
+  core_myth: string;
+  signature_catchphrase: string;
+  visual_grammar: string;
+  sensory_palette: { name: string; colors: string[]; lighting?: string; sound?: string };
+  aesthetic_laws: string[];
+  recurring_characters: Array<{ name: string; role: string }>;
+  recurring_motifs: string[];
+  continuity_lock: string;
+  episodes: WorldviewEpisode[];
+}
+
+export async function fetchSoulChronicle(
+  baseUrl: string,
+  token: string,
+): Promise<{ api_version: 1; ok: boolean; chronicle: SoulChronicleSnapshot }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/chronicle`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchWorldviewBibles(
+  baseUrl: string,
+  token: string,
+): Promise<{ api_version: 1; ok: boolean; bibles: WorldviewBible[] }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/worldviews`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+// ── Phase 10: Autonomous Soul Grand Theater (6-Act SSE Symphony) & Live Creative Telemetry ──
+export interface SymphonyActPlan {
+  id: string;
+  numeral: string;
+  label: string;
+  role: string;
+}
+
+export interface SymphonyActReceipt {
+  id: string;
+  numeral: string;
+  label: string;
+  status: string;
+  elapsed_ms: number;
+  summary: string;
+  ref_id: string;
+  film_dir?: string;
+  wan21_workflow?: string;
+  chapter_sha256?: string;
+}
+
+export interface SoulSymphonyRun {
+  symphony_id: string;
+  created_at: string;
+  topic: string;
+  language: string;
+  elapsed_seconds: number;
+  acts_completed: number;
+  acts: SymphonyActReceipt[];
+  parliament_session_id: string;
+  cantonese_manifesto: string;
+  bible_id: string;
+  bible_title: string;
+  episode_code: string;
+  episode_title: string;
+  continuity_score: number;
+  film_id: string;
+  film_dir: string;
+  publish_pack_id: string;
+  wan21_workflow: string;
+  chronicle_chapter_id: string;
+  chronicle_composite_index: number;
+  soul_epoch: string;
+  symphony_sha256: string;
+}
+
+export interface LiveSoulTelemetry {
+  compounding_velocity_score: number;
+  soul_epoch: { code: string; title: string; tagline: string };
+  soul_composite_index: number;
+  throughput: {
+    symphonies_completed: number;
+    avg_symphony_seconds: number;
+    local_films_rendered: number;
+    film_artifacts_mb: number;
+    series_worldviews: number;
+    canon_episodes: number;
+    parliament_debates: number;
+    serendipity_cruises: number;
+    chronicle_chapters: number;
+    creative_assets_total: number;
+  };
+  hardware_headroom: {
+    recommended_wan21_tier: string;
+    vram_limit_gib: number;
+    vram_utilization_pct: number | null;
+    comfyui_online: boolean;
+    local_llm_online: boolean;
+  };
+  honest_revenue_policy: string;
+}
+
+export async function fetchSoulTheater(
+  baseUrl: string,
+  token: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  acts_plan: SymphonyActPlan[];
+  telemetry: LiveSoulTelemetry;
+  symphonies: SoulSymphonyRun[];
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/theater`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function streamSoulSymphony(
+  baseUrl: string,
+  token: string,
+  payload: Record<string, unknown>,
+  onAct: (act: SymphonyActReceipt) => void,
+): Promise<{ symphony: SoulSymphonyRun; telemetry?: LiveSoulTelemetry }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/symphony-stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let finalResult: { symphony: SoulSymphonyRun; telemetry?: LiveSoulTelemetry } | null = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() || "";
+    for (const frame of frames) {
+      let evName = "message";
+      let dataStr = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) evName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+      }
+      if (!dataStr) continue;
+      const obj = JSON.parse(dataStr) as Record<string, unknown>;
+      if (evName === "act" && obj.act) {
+        onAct(obj.act as SymphonyActReceipt);
+      } else if (evName === "done" && obj.symphony) {
+        finalResult = {
+          symphony: obj.symphony as SoulSymphonyRun,
+          telemetry: obj.telemetry as LiveSoulTelemetry | undefined,
+        };
+      } else if (evName === "error") {
+        throw new Error(String(obj.error || "grand symphony stream failed"));
+      }
+    }
+  }
+  if (!finalResult) {
+    throw new Error("grand symphony stream closed before completion");
+  }
+  return finalResult;
+}
+
+export interface AestheticCritique {
+  schema_version: string;
+  critique_id: string;
+  created_at: string;
+  film_id: string;
+  film_title: string;
+  film_dir: string | null;
+  grade: string;
+  overall_score: number;
+  scores: {
+    visual_tension: number;
+    pacing_density: number;
+    acoustic_presence: number;
+    soul_signature: number;
+  };
+  physical_metrics: {
+    visual: {
+      frames_analyzed: number;
+      avg_luminance: number;
+      avg_contrast: number;
+      color_richness: number;
+      resolutions: string[];
+    };
+    acoustic: {
+      present: boolean;
+      duration_sec: number;
+      sample_rate: number;
+      channels?: number;
+      rms_db: number;
+      bytes: number;
+    };
+    mp4_present: boolean;
+    mp4_bytes: number;
+    sec_per_shot: number;
+  };
+  next_cut_mutations: string[];
+  evolution_proposal_id: string;
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface PodcastHostMeta {
+  name: string;
+  pitch_hz: number;
+  rate: number;
+  color: string;
+}
+
+export interface PodcastPairOption {
+  key: string;
+  label: string;
+  tagline: string;
+  host_a: PodcastHostMeta;
+  host_b: PodcastHostMeta;
+}
+
+export interface PodcastTurn {
+  turn: number;
+  speaker: string;
+  side: "A" | "B" | string;
+  emotion: string;
+  text: string;
+}
+
+export interface SoulPodcastEpisode {
+  schema_version: string;
+  podcast_id: string;
+  created_at: string;
+  topic: string;
+  language: string;
+  pair_key: string;
+  pair_label: string;
+  hosts: PodcastHostMeta[];
+  used_local_llm: boolean;
+  rel_dir: string;
+  wav_rel_path: string;
+  audio: {
+    file: string;
+    bytes: number;
+    duration_sec: number;
+    sample_rate: number;
+    channels: number;
+    sha256: string;
+  };
+  turns: PodcastTurn[];
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface AestheticHubSnapshot {
+  schema_version: string;
+  generated_at: string;
+  replaces_legacy: string[];
+  pairs: PodcastPairOption[];
+  summary: {
+    films_ready: number;
+    critiques_count: number;
+    avg_aesthetic_score: number;
+    podcasts_count: number;
+  };
+  critiques: AestheticCritique[];
+  podcasts: SoulPodcastEpisode[];
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export async function fetchSoulAestheticHub(
+  baseUrl: string,
+  token: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  hub: AestheticHubSnapshot;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/aesthetic-hub`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoulPodcastAudio(
+  baseUrl: string,
+  token: string,
+  podcastId: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  podcast_id: string;
+  bytes: number;
+  mime: string;
+  data_url: string;
+}> {
+  const res = await fetch(
+    `${baseUrl}/api/v1/soul/podcast-audio?podcast_id=${encodeURIComponent(podcastId)}`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export interface AestheticDnaGenome {
+  schema_version: string;
+  dna_id: string;
+  created_at: string;
+  name: string;
+  archetype_key: string;
+  mutation_seed: string;
+  lineage_parents: Array<{
+    film_id: string;
+    title: string;
+    grade: string;
+    overall_score: number | null;
+  }>;
+  sensory_palette: {
+    name: string;
+    colors: string[];
+    camera: string;
+    mood: string;
+  };
+  target_metrics: {
+    target_contrast_stddev: number;
+    opening_cut_sec: number;
+    target_loudness_db: number;
+    sonic_signature: string;
+  };
+  dna_fingerprint: string;
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface DirectorRecutReceipt {
+  schema_version: string;
+  recut_id: string;
+  created_at: string;
+  source_film_id: string;
+  source_title: string;
+  new_film_id: string;
+  new_title: string;
+  new_rel_dir: string | null;
+  dna_id: string;
+  dna_name: string;
+  applied_mutations: string[];
+  comparison: {
+    before_grade: string | null;
+    after_grade: string | null;
+    before_score: number;
+    after_score: number;
+    score_delta: number;
+    before_contrast: number;
+    after_contrast: number;
+    contrast_delta: number;
+  };
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface SovereignSoulArchive {
+  schema_version: string;
+  archive_id: string;
+  label: string;
+  created_at: string;
+  zip_rel_path: string;
+  bytes: number;
+  file_count: number;
+  sha256: string;
+  secrets_excluded: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface LocalTtsProbe {
+  active_engine: string;
+  cantonese_onnx_ready: boolean;
+  cantonese_model_dir: string | null;
+  piper_onnx_ready: boolean;
+  piper_models_count: number;
+  piper_first_model: string | null;
+  browser_web_speech_available: boolean;
+  offline_zero_network: boolean;
+}
+
+export interface DnaDirectorVaultSnapshot {
+  schema_version: string;
+  generated_at: string;
+  replaces_legacy: string[];
+  local_tts: LocalTtsProbe;
+  summary: {
+    genomes_count: number;
+    recuts_count: number;
+    archives_count: number;
+    active_tts_engine: string;
+  };
+  genomes: AestheticDnaGenome[];
+  recuts: DirectorRecutReceipt[];
+  archives: SovereignSoulArchive[];
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export async function fetchSoulDnaVault(
+  baseUrl: string,
+  token: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  vault: DnaDirectorVaultSnapshot;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/dna-vault`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export interface TransformationRealm {
+  key: string;
+  name: string;
+  accent: string;
+  desc: string;
+}
+
+export interface TransformationSkill {
+  code: string;
+  number: number;
+  name: string;
+  realm: string;
+  realm_name: string;
+  element: string;
+  motif_hz: number;
+  tagline: string;
+  engine_binding: string;
+  prompt_lens: string;
+  casts: number;
+  xp: number;
+  level: number;
+}
+
+export interface TransformationCombo {
+  schema_version: string;
+  combo_id: string;
+  created_at: string;
+  name: string;
+  source_codes: string[];
+  source_names: string[];
+  realms: string[];
+  elements: string[];
+  motif_hz_chord: number[];
+  intent: string;
+  synergy_lens: string;
+  fingerprint: string;
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface TransformationCastReceipt {
+  schema_version: string;
+  cast_id: string;
+  created_at: string;
+  code: string;
+  name: string;
+  is_combo: boolean;
+  realm_name: string;
+  element: string;
+  intent: string;
+  elapsed_ms: number;
+  mastery: { casts: number; xp: number; level: number; last_cast_at?: string };
+  outcome: Record<string, unknown> & {
+    engine?: string;
+    summary?: string;
+    wav_rel_path?: string;
+    audio_id?: string;
+    swarm_id?: string;
+  };
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface CreativeSwarmAgent {
+  role_id: string;
+  role_name: string;
+  accent: string;
+  headline: string;
+  contribution: string;
+  deliverable_tag: string;
+}
+
+export interface CreativeSwarmRun {
+  schema_version: string;
+  swarm_id: string;
+  created_at: string;
+  topic: string;
+  language: string;
+  skill_codes: string[];
+  skill_names: string[];
+  dna_hint: string;
+  agents: CreativeSwarmAgent[];
+  blueprint_rel_path: string;
+  wav_rel_path: string | null;
+  audio: {
+    channels: number;
+    sample_rate: number;
+    duration_sec: number;
+    bytes: number;
+    sha256: string;
+  } | null;
+  elapsed_ms: number;
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface SkillChainPreset {
+  key: string;
+  name: string;
+  tagline: string;
+  codes: string[];
+  default_goal: string;
+}
+
+export interface SkillChainPlanStep {
+  step_index: number;
+  code: string;
+  name: string;
+  realm: string;
+  realm_name: string;
+  element: string;
+  engine_binding: string;
+  tagline: string;
+  reason: string;
+}
+
+export interface SkillChainTemplate {
+  schema_version: string;
+  template_id: string;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  codes: string[];
+  skill_names: string[];
+  default_goal: string;
+  language: string;
+  auto_wan21_stage: boolean;
+  run_count: number;
+  last_run_at: string | null;
+  fingerprint: string;
+}
+
+export interface RealmMasteryRadarItem {
+  key: string;
+  name: string;
+  accent: string;
+  total: number;
+  awakened: number;
+  coverage_pct: number;
+  total_xp: number;
+}
+
+export interface Skill72EvolutionRadar {
+  schema_version: string;
+  generated_at: string;
+  awakened_skills: number;
+  total_skills: number;
+  awakening_pct: number;
+  total_xp: number;
+  combos_count: number;
+  chains_count: number;
+  realm_radar: RealmMasteryRadarItem[];
+  weakest_realm: { key: string; name: string };
+  recommendations: {
+    next_skill: { code: string; name: string; realm_name: string; tagline: string; reason: string };
+    next_combo: { codes: string[]; names: string[]; suggested_name: string; reason: string };
+    next_chain: { preset_key: string; name: string; codes: string[]; tagline: string; reason: string };
+  };
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface SkillChainPlan {
+  schema_version: string;
+  goal: string;
+  preset_used: string | null;
+  template_used?: { template_id: string; name: string } | null;
+  max_steps: number;
+  step_count: number;
+  steps: SkillChainPlanStep[];
+  available_presets: SkillChainPreset[];
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface SkillChainStepReceipt {
+  step_index: number;
+  code: string;
+  name: string;
+  realm_name: string;
+  engine: string;
+  reason: string;
+  cast_id: string;
+  elapsed_ms: number;
+  mastery_level: number;
+  summary: string;
+  wav_rel_path?: string | null;
+  audio_id?: string | null;
+  film_id?: string | null;
+}
+
+export interface SkillChainRun {
+  schema_version: string;
+  chain_id: string;
+  created_at: string;
+  goal: string;
+  preset_used: string | null;
+  template_used?: { template_id: string; name: string } | null;
+  language: string;
+  step_count: number;
+  skill_codes: string[];
+  skill_names: string[];
+  steps: SkillChainStepReceipt[];
+  carried_film_id?: string | null;
+  primary_audio_id?: string | null;
+  primary_wav_rel_path?: string | null;
+  gpu_stage_receipt?: {
+    auto_wan21_stage: boolean;
+    recommended_tier: string;
+    carried_film_id: string | null;
+    wan21_workflow_file: string | null;
+    primary_wav_rel_path: string | null;
+    wan21_ready: boolean;
+  } | null;
+  report_rel_path: string;
+  manifest_rel_path?: string;
+  manifest_sha256: string;
+  elapsed_ms: number;
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface SkillArenaArmSummary {
+  label: string;
+  chain_id: string;
+  skill_codes: string[];
+  skill_names: string[];
+  elapsed_ms: number;
+  primary_audio_id?: string | null;
+  primary_wav_rel_path?: string | null;
+  report_rel_path: string;
+  score: {
+    total_score: number;
+    dimensions: {
+      asset_completeness: number;
+      realm_diversity: number;
+      execution_efficiency: number;
+      sovereign_integrity: number;
+    };
+    distinct_realms: number;
+    distinct_engines: number;
+    has_wav: boolean;
+    has_film: boolean;
+  };
+}
+
+export interface SkillChainArenaRun {
+  schema_version: string;
+  arena_id: string;
+  created_at: string;
+  goal: string;
+  language: string;
+  winner_arm: "A" | "B";
+  score_delta: number;
+  winning_codes: string[];
+  winning_names: string[];
+  arm_a: SkillArenaArmSummary;
+  arm_b: SkillArenaArmSummary;
+  verdict_rel_path: string;
+  manifest_rel_path?: string;
+  arena_sha256: string;
+  elapsed_ms: number;
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export interface Skill72PortablePack {
+  schema_version: string;
+  pack_id: string;
+  label: string;
+  created_at: string;
+  combos_count: number;
+  templates_count: number;
+  custom_materials_count?: number;
+  elixirs_count?: number;
+  mixes_count?: number;
+  json_rel_path: string;
+  zip_rel_path: string;
+  zip_bytes: number;
+  pack_sha256: string;
+  zip_sha256: string;
+  secrets_excluded: boolean;
+  user_track_excluded: boolean;
+}
+
+export interface Skill72GrimoireReceipt {
+  schema_version: string;
+  grimoire_id: string;
+  title: string;
+  created_at: string;
+  html_rel_path: string;
+  latest_rel_path: string;
+  html_bytes: number;
+  html_sha256: string;
+  skills_count: number;
+  combos_count: number;
+  templates_count: number;
+  arenas_count: number;
+  chains_count: number;
+  offline_zero_cdn: boolean;
+  secrets_excluded: boolean;
+}
+
+export interface SpiritMaterialItem {
+  code: string;
+  name: string;
+  grade: string;
+  element: string;
+  realm_key: string;
+  aura_power: number;
+  sonic_freq_hz: number;
+  visual_palette: string;
+  vitality_note: string;
+  creative_hook: string;
+  unlocked?: boolean;
+  custom?: boolean;
+  material_sha256?: string;
+}
+
+export interface SpiritTideReceipt {
+  tide_id: string;
+  created_at: string;
+  tide_name: string;
+  spirit_tide_index: number;
+  material_code: string;
+  material_name: string;
+  material_grade: string;
+  material_element: string;
+  aura_power: number;
+  vitality_note: string;
+  visual_palette: string;
+  creative_hook: string;
+  focus: string;
+  resonant_skill_code: string;
+  resonant_skill_name: string;
+  audio_id: string;
+  wav_rel_path: string;
+  brief_rel_path: string;
+  manifest_sha256: string;
+  audio?: { channels: number; sample_rate: number; duration_sec: number; bytes: number; sha256: string };
+}
+
+export interface Series72EpisodeItem {
+  episode: number;
+  arc_label: string;
+  material_code: string;
+  material_name: string;
+  material_grade: string;
+  visual_palette: string;
+  vitality_note: string;
+  skill_codes: string[];
+  steps: Array<{ code: string; name: string; summary: string }>;
+  continuity_bridge: string;
+}
+
+export interface Series72ScheduleRun {
+  series_id: string;
+  title: string;
+  created_at: string;
+  episodes_count: number;
+  total_skill_casts: number;
+  bible_rel_path: string;
+  manifest_sha256: string;
+  elapsed_ms: number;
+  episodes: Series72EpisodeItem[];
+}
+
+export interface SpiritElixirReceipt {
+  elixir_id: string;
+  fingerprint: string;
+  name: string;
+  grade: string;
+  created_at: string;
+  material_codes: string[];
+  material_names: string[];
+  elements: string[];
+  elixir_power: number;
+  skill_code: string;
+  skill_name: string;
+  blended_palette: string;
+  vitality_thesis: string;
+  intent: string;
+  audio_id: string;
+  wav_rel_path: string;
+  formula_rel_path: string;
+  manifest_sha256: string;
+  elapsed_ms: number;
+  film?: {
+    film_id?: string;
+    title?: string;
+    rel_dir?: string;
+    resolved_vram_tier?: string;
+    storyboard_count?: number;
+    has_mp4?: boolean;
+  } | null;
+}
+
+export interface SpiritElixirWan21Receipt {
+  dispatch_id: string;
+  created_at: string;
+  elixir_id: string;
+  elixir_name: string;
+  elixir_grade: string;
+  material_codes: string[];
+  material_names: string[];
+  skill_code: string;
+  skill_name: string;
+  resolved_tier: string;
+  recommended_tier: string;
+  execute_live: boolean;
+  comfyui_status: string;
+  submitted: boolean;
+  workflow_file: string;
+  linked_film_id?: string | null;
+  wan_prompt: string;
+  brief_rel_path: string;
+  manifest_sha256: string;
+  elapsed_ms: number;
+}
+
+export interface SpiritMilestoneItem {
+  code: string;
+  name: string;
+  tier: string;
+  icon: string;
+  description: string;
+  metric: string;
+  current_value: number;
+  target_value: number;
+  progress_pct: number;
+  reward_spirit_power: number;
+  unlocked: boolean;
+}
+
+export interface SpiritMilestonesSnapshot {
+  schema_version: string;
+  generated_at: string;
+  unlocked_count: number;
+  total_count: number;
+  completion_pct: number;
+  bonus_spirit_power: number;
+  wan21_dispatches_count: number;
+  next_milestone: SpiritMilestoneItem | null;
+  items: SpiritMilestoneItem[];
+  recent_wan21_dispatches: SpiritElixirWan21Receipt[];
+}
+
+export interface SpiritOracleCard {
+  oracle_id?: string;
+  oracle_date: string;
+  drawn_at?: string;
+  seed: string;
+  omen: string;
+  active_tide_name: string;
+  primary_material: SpiritMaterialItem;
+  triad_material_codes: string[];
+  triad_material_names: string[];
+  skill_codes: string[];
+  skills: Array<{ code: string; name: string; realm: string; tagline: string }>;
+  creative_lens: string;
+  blended_palette: string;
+  suggested_topic: string;
+}
+
+export interface NinePalaceSymphonyStage {
+  stage: number;
+  name: string;
+  status: string;
+  detail: string;
+}
+
+export interface NinePalaceSymphonyReceipt {
+  symphony_id: string;
+  created_at: string;
+  topic: string;
+  omen: string;
+  material_codes: string[];
+  skill_codes: string[];
+  combo_name?: string;
+  tide_audio_id?: string;
+  elixir_id?: string;
+  elixir_name?: string;
+  elixir_grade?: string;
+  elixir_audio_id?: string;
+  film?: { film_id?: string; rel_dir?: string; storyboard_count?: number; has_mp4?: boolean } | null;
+  wan21_tier?: string;
+  wan21_status?: string;
+  wan21_workflow_file?: string;
+  publish_pack?: {
+    pack_id?: string;
+    status?: string;
+    platforms_count?: number;
+    rel_dir?: string;
+    manifest_sha256?: string;
+    auto_published?: boolean;
+  } | null;
+  grimoire_rel_path?: string;
+  grimoire_sha256?: string;
+  report_rel_path: string;
+  stages: NinePalaceSymphonyStage[];
+  manifest_sha256: string;
+  elapsed_ms: number;
+}
+
+export interface Soul72ReleaseZipReceipt {
+  zip_id: string;
+  created_at: string;
+  source_kind: string;
+  source_id: string;
+  label: string;
+  filename: string;
+  rel_path: string;
+  size_bytes: number;
+  files_count: number;
+  zip_sha256: string;
+  secret_free?: boolean;
+  user_track_excluded?: boolean;
+  elapsed_ms?: number;
+}
+
+export interface SeriesNinePalaceEpisodeReceipt {
+  episode: number;
+  topic: string;
+  material_codes: string[];
+  material_names: string[];
+  skill_codes: string[];
+  combo_name?: string;
+  tide_audio_id?: string;
+  elixir_id?: string;
+  elixir_name?: string;
+  elixir_grade?: string;
+  elixir_audio_id?: string;
+  film?: { film_id?: string; rel_dir?: string; storyboard_count?: number; has_mp4?: boolean } | null;
+  wan21_tier?: string;
+  wan21_workflow_file?: string;
+  publish_pack?: {
+    pack_id?: string;
+    status?: string;
+    platforms_count?: number;
+    rel_dir?: string;
+    manifest_sha256?: string;
+    auto_published?: boolean;
+  } | null;
+  continuity_from: string;
+  continuity_to: string;
+}
+
+export interface SeriesNinePalaceBatchReceipt {
+  batch_id: string;
+  created_at: string;
+  series_title: string;
+  episodes_count: number;
+  episodes: SeriesNinePalaceEpisodeReceipt[];
+  bible_rel_path: string;
+  grimoire_rel_path?: string;
+  release_zip?: Soul72ReleaseZipReceipt | null;
+  all_publish_packs_manual_only?: boolean;
+  manifest_sha256: string;
+  elapsed_ms: number;
+}
+
+export interface MixFilmBridgeReceipt {
+  schema_version?: string;
+  bridge_id: string;
+  created_at: string;
+  title: string;
+  mix_id: string;
+  mix_title: string;
+  material_codes: string[];
+  material_names: string[];
+  synergy_score: number;
+  skill_code: string;
+  skill_name: string;
+  source_wav_rel_path: string;
+  film: {
+    film_id?: string;
+    title?: string;
+    rel_dir?: string;
+    resolved_vram_tier?: string;
+    storyboard_count?: number;
+    has_mp4?: boolean;
+  };
+  brief_rel_path: string;
+  bridge_sha256: string;
+}
+
+export interface SeriesBranchEpisodeReceipt {
+  episode: number;
+  topic: string;
+  material_codes: string[];
+  material_names: string[];
+  skill_codes: string[];
+  combo_name?: string;
+  mix_id?: string;
+  mix_synergy?: number;
+  mix_audio_id?: string;
+  publish_pack?: {
+    pack_id?: string;
+    status?: string;
+    platforms_count?: number;
+    rel_dir?: string;
+    manifest_sha256?: string;
+    auto_published?: boolean;
+  } | null;
+  continuity_from?: string;
+  cliffhanger_hook?: string;
+}
+
+export interface SeriesBranchReceipt {
+  schema_version?: string;
+  branch_id: string;
+  parent_batch_id: string;
+  parent_title: string;
+  created_at: string;
+  branch_title: string;
+  branch_twist: string;
+  inherited_hook: string;
+  episodes_count: number;
+  episodes: SeriesBranchEpisodeReceipt[];
+  bible_rel_path: string;
+  release_zip?: Soul72ReleaseZipReceipt | null;
+  all_publish_packs_manual_only?: boolean;
+  elapsed_ms: number;
+  branch_sha256: string;
+}
+
+export interface BranchWan21WorkflowItem {
+  episode: number;
+  topic: string;
+  material_codes: string[];
+  skill_codes: string[];
+  workflow_file: string;
+  bytes: number;
+  sha256: string;
+}
+
+export interface BranchWan21BatchReceipt {
+  schema_version?: string;
+  batch_id: string;
+  created_at: string;
+  branch_id: string;
+  branch_title: string;
+  parent_batch_id: string;
+  resolved_tier: string;
+  resolution: string;
+  frames: number;
+  workflows_count: number;
+  workflows: BranchWan21WorkflowItem[];
+  brief_rel_path: string;
+  offline_export_only: boolean;
+  elapsed_ms: number;
+  manifest_sha256: string;
+}
+
+export interface GenealogyNodeSummary {
+  node_id: string;
+  node_kind: "series" | "branch" | "wan21" | string;
+  parent_id: string;
+  title: string;
+  label: string;
+  meta: string;
+  sha256_prefix?: string;
+}
+
+export interface SeriesOmnibusZipReceipt {
+  schema_version?: string;
+  omnibus_id: string;
+  zip_id: string;
+  filename: string;
+  zip_rel_path: string;
+  label: string;
+  parent_batch_id: string;
+  parent_title: string;
+  created_at: string;
+  branches_count: number;
+  wan21_batches_count: number;
+  wan21_workflows_count: number;
+  files_count: number;
+  size_bytes: number;
+  zip_sha256: string;
+  include_audio: boolean;
+  secret_free: boolean;
+  verified_all_entries: boolean;
+  publish_mode: string;
+  offline_export_only: boolean;
+  elapsed_ms: number;
+}
+
+export interface GenealogyNodeInspection {
+  api_version?: 1;
+  ok: boolean;
+  node_id: string;
+  node_kind: "series" | "branch" | "wan21" | string;
+  kind_label: string;
+  title: string;
+  created_at: string;
+  parent_id: string;
+  parent_title: string;
+  root_series_id: string;
+  summary: string;
+  sha256: string;
+  brief_rel_path: string;
+  offline_export_only: boolean;
+  human_publish_gate: string;
+  material_codes?: string[];
+  skill_codes?: string[];
+  release_zip?: Soul72ReleaseZipReceipt | null;
+  episodes: Array<{
+    episode: number;
+    topic: string;
+    material_codes: string[];
+    skill_codes: string[];
+    audio_id?: string;
+    publish_pack_id?: string;
+    publish_mode?: string;
+  }>;
+  workflows: BranchWan21WorkflowItem[];
+  children: Array<{ node_id: string; node_kind: string; label: string }>;
+  related_omnibus: SeriesOmnibusZipReceipt[];
+}
+
+export interface FiveElementPrescription {
+  api_version?: 1;
+  ok: boolean;
+  generated_at: string;
+  root_element: string;
+  goal: string;
+  active_tide_name: string;
+  synergy_score: number;
+  total_aura_power: number;
+  elements_sequence: string[];
+  element_cycle_narrative: string;
+  recommended_mix_style: "vitality_chord" | "tide_ripple" | "astral_drone" | string;
+  material_codes: string[];
+  material_names: string[];
+  materials: Array<{
+    code: string;
+    name: string;
+    element: string;
+    grade: string;
+    aura_power: number;
+    sonic_freq_hz: number;
+    custom: boolean;
+  }>;
+  skill_codes: string[];
+  skill_names: string[];
+  harmonic_freqs_hz: number[];
+  blended_palette: string;
+  elixir_name_suggestion: string;
+  mix_title_suggestion: string;
+}
+
+export interface AppliedPrescriptionReceipt {
+  prescription_id: string;
+  created_at: string;
+  root_element: string;
+  goal: string;
+  synergy_score: number;
+  element_cycle_narrative: string;
+  material_codes: string[];
+  material_names: string[];
+  skill_codes: string[];
+  skill_names: string[];
+  recommended_mix_style: string;
+  mix_id: string;
+  audio_id: string;
+  wav_rel_path: string;
+  mix_sha256: string;
+  elapsed_ms: number;
+}
+
+export interface OmnibusImportReceipt {
+  import_id: string;
+  imported_at: string;
+  filename: string;
+  size_bytes: number;
+  zip_sha256: string;
+  restore_rel_dir: string;
+  verified_entries_count: number;
+  secret_free: boolean;
+  verified_all_entries: boolean;
+  restored_series_count: number;
+  restored_branches_count: number;
+  restored_wan21_count: number;
+  skipped_duplicates_count: number;
+  publish_mode: string;
+  offline_export_only: boolean;
+  elapsed_ms: number;
+}
+
+export interface PrescriptionDualBridgeReceipt {
+  bridge_id: string;
+  created_at: string;
+  title: string;
+  prescription_id: string;
+  mix_id: string;
+  root_element: string;
+  synergy_score: number;
+  element_cycle_narrative: string;
+  material_codes: string[];
+  material_names: string[];
+  skill_codes: string[];
+  skill_names: string[];
+  blended_palette: string;
+  film_bridge_id: string;
+  film_id: string;
+  film_rel_path: string;
+  wan21_workflow_rel_path: string;
+  wan21_workflow_sha256: string;
+  wan21_tier: string;
+  manifest_rel_path: string;
+  manifest_sha256: string;
+  markdown_rel_path: string;
+  offline_export_only: boolean;
+  publish_mode: string;
+  elapsed_ms: number;
+}
+
+export interface OmnibusDiffAudit {
+  ok: boolean;
+  audited_at: string;
+  read_only: boolean;
+  filename: string;
+  size_bytes: number;
+  zip_sha256: string;
+  safe_to_import: boolean;
+  secret_free: boolean;
+  verified_all_entries: boolean;
+  verified_entries_count: number;
+  rejected_entries: string[];
+  new_series: Array<{ id: string; title: string }>;
+  duplicate_series: Array<{ id: string; title: string }>;
+  new_branches: Array<{ id: string; title: string }>;
+  duplicate_branches: Array<{ id: string; title: string }>;
+  new_wan21_batches: Array<{ id: string; title: string }>;
+  duplicate_wan21_batches: Array<{ id: string; title: string }>;
+  would_restore_total: number;
+  would_skip_total: number;
+  publish_mode: string;
+  offline_export_only: boolean;
+  elapsed_ms: number;
+}
+
+export interface PrescriptionBridgeZipReceipt {
+  zip_id: string;
+  created_at: string;
+  bridge_id: string;
+  prescription_id: string;
+  title: string;
+  label: string;
+  element_cycle_narrative: string;
+  material_codes: string[];
+  skill_codes: string[];
+  filename: string;
+  zip_rel_path: string;
+  size_bytes: number;
+  files_count: number;
+  included_audio: boolean;
+  zip_sha256: string;
+  secret_free: boolean;
+  offline_export_only: boolean;
+  publish_mode: string;
+  elapsed_ms: number;
+}
+
+export interface SpiritStarMapElement {
+  element: string;
+  label: string;
+  color: string;
+  x: number;
+  y: number;
+  materials_count: number;
+  custom_materials_count: number;
+  prescriptions_count: number;
+  bridges_count: number;
+  mix_hits: number;
+  energy: number;
+  is_active_tide: boolean;
+}
+
+export interface SpiritStarMapResponse {
+  ok: boolean;
+  realm_name: string;
+  spirit_power: number;
+  awakened_skills: number;
+  active_tide_element: string;
+  active_tide_name: string;
+  total_materials: number;
+  total_bridges: number;
+  total_bridge_zips: number;
+  elements: SpiritStarMapElement[];
+  svg: string;
+  zero_cdn: boolean;
+}
+
+export interface BridgeZipDiffAudit {
+  ok: boolean;
+  audited_at: string;
+  read_only: boolean;
+  filename: string;
+  size_bytes: number;
+  zip_sha256: string;
+  safe_to_import: boolean;
+  secret_free: boolean;
+  verified_all_entries: boolean;
+  verified_entries_count: number;
+  rejected_entries: string[];
+  new_bridges: Array<{ id: string; title: string }>;
+  duplicate_bridges: Array<{ id: string; title: string }>;
+  new_prescriptions: Array<{ id: string; title: string }>;
+  duplicate_prescriptions: Array<{ id: string; title: string }>;
+  new_films: Array<{ id: string; title: string }>;
+  duplicate_films: Array<{ id: string; title: string }>;
+  would_restore_total: number;
+  would_skip_total: number;
+  publish_mode: string;
+  offline_export_only: boolean;
+  elapsed_ms: number;
+}
+
+export interface BridgeZipImportReceipt {
+  import_id: string;
+  imported_at: string;
+  filename: string;
+  size_bytes: number;
+  zip_sha256: string;
+  restore_rel_dir: string;
+  verified_entries_count: number;
+  secret_free: boolean;
+  verified_all_entries: boolean;
+  restored_bridges_count: number;
+  restored_prescriptions_count: number;
+  restored_films_count: number;
+  skipped_duplicates_count: number;
+  publish_mode: string;
+  offline_export_only: boolean;
+  elapsed_ms: number;
+}
+
+export interface SpiritAlmanacReceipt {
+  almanac_id: string;
+  created_at: string;
+  title: string;
+  realm_name: string;
+  spirit_power_snapshot: number;
+  awakened_skills: number;
+  materials_count: number;
+  custom_materials_count: number;
+  bridges_count: number;
+  bridge_zips_count: number;
+  omnibus_zips_count: number;
+  markdown_rel_path: string;
+  markdown_sha256: string;
+  markdown_bytes: number;
+  manifest_rel_path: string;
+  manifest_sha256: string;
+  secret_free: boolean;
+  offline_export_only: boolean;
+  publish_mode: string;
+  elapsed_ms: number;
+}
+
+export interface StarMapSnapshotItem {
+  snapshot_id: string;
+  created_at: string;
+  label: string;
+  realm_name: string;
+  spirit_power: number;
+  awakened_skills: number;
+  active_tide_element: string;
+  dominant_element: string;
+  energies: Record<string, number>;
+  elapsed_ms?: number;
+}
+
+export interface StarMapElementDelta {
+  element: string;
+  label: string;
+  color: string;
+  current: number;
+  previous: number;
+  delta: number;
+}
+
+export interface StarMapEvolutionPayload {
+  ok: boolean;
+  zero_cdn: boolean;
+  snapshots_count: number;
+  snapshots: StarMapSnapshotItem[];
+  deltas: StarMapElementDelta[];
+  top_rising_element: StarMapElementDelta;
+  spirit_power_delta: number;
+  svg: string;
+  svg_bytes: number;
+}
+
+export interface AlmanacHtmlEditionReceipt {
+  edition_id: string;
+  created_at: string;
+  title: string;
+  realm_name: string;
+  spirit_power_snapshot: number;
+  html_rel_path: string;
+  html_sha256: string;
+  html_bytes: number;
+  manifest_rel_path: string;
+  manifest_sha256: string;
+  zip_id: string;
+  zip_rel_path: string;
+  zip_sha256: string;
+  zip_size_bytes: number;
+  zip_files_count: number;
+  zero_cdn: boolean;
+  printable: boolean;
+  secret_free: boolean;
+  offline_export_only: boolean;
+  publish_mode: string;
+  elapsed_ms: number;
+}
+
+export interface Wan21RenderQcReceipt {
+  qc_id: string;
+  item_id: string;
+  created_at: string;
+  sharpness: number;
+  motion_stability: number;
+  elemental_resonance: number;
+  composite_score: number;
+  verdict: string;
+  notes: string;
+  publish_mode: string;
+  offline_export_only: boolean;
+}
+
+export interface Wan21QueueItem {
+  item_id: string;
+  source_kind: string;
+  title: string;
+  created_at: string;
+  priority: "high" | "normal" | "low";
+  priority_note: string;
+  resolution: string;
+  quantization: string;
+  workflow_rel_path: string;
+  vram_fit_score: number;
+  qc_score: number | null;
+  qc_verdict: string;
+  offline_export_only: boolean;
+}
+
+export interface Wan21PriorityQueuePayload {
+  ok: boolean;
+  gpu_budget_gb: number;
+  gpu_target: string;
+  offline_export_only: boolean;
+  auto_start_comfyui: boolean;
+  total_items: number;
+  high_count: number;
+  qc_passed_count: number;
+  items: Wan21QueueItem[];
+  recent_qc: Wan21RenderQcReceipt[];
+}
+
+export interface Wan21QcPublishPromotionReceipt {
+  promotion_id: string;
+  created_at: string;
+  item_id: string;
+  title: string;
+  qc_score: number;
+  qc_verdict: string;
+  publish_pack_id: string;
+  publish_status: string;
+  publish_mode: string;
+  markdown_rel_path: string;
+  markdown_sha256: string;
+  zip_id: string;
+  zip_rel_path: string;
+  zip_sha256: string;
+  zip_size_bytes: number;
+  zip_files_count: number;
+  secret_free: boolean;
+  offline_export_only: boolean;
+  elapsed_ms: number;
+}
+
+export interface ComboBenchmarkRankRow {
+  rank: number;
+  combo_id: string;
+  name: string;
+  source_codes: string[];
+  realms: string[];
+  elements: string[];
+  fingerprint: string;
+  realm_diversity: number;
+  elemental_vitality_synergy: number;
+  mastery_resonance: number;
+  production_readiness: number;
+  total_score: number;
+}
+
+export interface ComboBenchmarkReceipt {
+  benchmark_id: string;
+  created_at: string;
+  goal: string;
+  active_tide_element: string;
+  contenders_count: number;
+  winner_combo_id: string;
+  winner_name: string;
+  winner_score: number;
+  rankings: ComboBenchmarkRankRow[];
+  elapsed_ms: number;
+}
+
+export interface ComboPackReceipt {
+  pack_id?: string;
+  import_id?: string;
+  direction: "export" | "import";
+  created_at: string;
+  label: string;
+  combos_count?: number;
+  imported_count?: number;
+  skipped_duplicates_count?: number;
+  pack_sha256?: string;
+  secret_free: boolean;
+}
+
+export interface PublishWaveSlot {
+  slot_id: string;
+  wave_label: string;
+  platform: string;
+  platform_label: string;
+  pack_id: string;
+  topic: string;
+  origin: string;
+  qc_badge: string;
+  day_offset: number;
+  target_date: string;
+  recommended_window: string;
+  vitality_motif: string;
+  status: string;
+  publish_mode: string;
+  human_reviewer?: string;
+}
+
+export interface PublishWaveReceipt {
+  wave_id: string;
+  created_at: string;
+  title: string;
+  cadence_days: number;
+  active_tide_name: string;
+  active_tide_element: string;
+  sources_count: number;
+  slots_count: number;
+  signed_ready_count: number;
+  pending_count: number;
+  slots: PublishWaveSlot[];
+  calendar_md_rel_path: string;
+  timeline_svg_rel_path: string;
+  zip_id: string;
+  zip_rel_path: string;
+  zip_sha256: string;
+  publish_mode: string;
+  auto_post_enabled: boolean;
+  secret_free: boolean;
+}
+
+export interface PublishWaveCalendarPayload {
+  ok: boolean;
+  waves_count: number;
+  latest_wave: PublishWaveReceipt | null;
+  waves: PublishWaveReceipt[];
+  timeline_svg: string;
+  publish_mode: string;
+  auto_post_enabled: boolean;
+}
+
+export interface UnifiedMigrationBundleReceipt {
+  bundle_id: string;
+  source_bundle_id?: string;
+  direction: "export" | "import";
+  created_at: string;
+  label: string;
+  custom_materials_count?: number;
+  custom_combos_count?: number;
+  chain_templates_count?: number;
+  total_added?: number;
+  total_skipped?: number;
+  bundle_sha256?: string;
+  zip_id?: string;
+  secret_free: boolean;
+}
+
+export interface UnifiedMigrationDiffPayload {
+  ok: boolean;
+  read_only: boolean;
+  source_bundle_id: string;
+  label: string;
+  sha256_verified: boolean;
+  secret_free: boolean;
+  new_materials: string[];
+  duplicate_materials: string[];
+  new_combos: string[];
+  duplicate_combos: string[];
+  new_templates: string[];
+  duplicate_templates: string[];
+  total_will_add: number;
+  total_will_skip: number;
+}
+
+export interface WaveReleaseSheetReceipt {
+  sheet_id: string;
+  wave_id: string;
+  title: string;
+  created_at: string;
+  slots_count: number;
+  signed_ready_count: number;
+  pending_count: number;
+  html_rel_path: string;
+  html_bytes: number;
+  html_sha256: string;
+  zip_id?: string;
+  zip_rel_path?: string;
+  zip_sha256?: string;
+  zip_size_bytes?: number;
+  zip_files_count?: number;
+  zero_cdn: boolean;
+  printable: boolean;
+  publish_mode: string;
+  auto_post_enabled: boolean;
+  secret_free: boolean;
+}
+
+export interface SovereignZipAuditEntry {
+  zip_id: string;
+  zip_rel_path: string;
+  size_bytes: number;
+  entries_count: number;
+  manifest_present: boolean;
+  manifest_verified: boolean;
+  zip_slip_safe: boolean;
+  secret_free: boolean;
+  issues: string[];
+}
+
+export interface SovereignHealthAuditReceipt {
+  audit_id: string;
+  created_at: string;
+  health_score: number;
+  grade: string;
+  pillars: {
+    zip_sha256: number;
+    zero_cdn: number;
+    secret_free: number;
+    ledger_integrity: number;
+  };
+  zips_scanned_count: number;
+  zips_verified_count: number;
+  zips_secret_clean_count: number;
+  html_scanned_count: number;
+  html_zero_cdn_ok_count: number;
+  ledgers_scanned_count: number;
+  ledgers_clean_count: number;
+  zip_audits: SovereignZipAuditEntry[];
+  html_audits: Array<{
+    label: string;
+    rel_path: string;
+    bytes: number;
+    zero_cdn: boolean;
+    non_svg_urls_count: number;
+    secret_free: boolean;
+  }>;
+  issues: string[];
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+  secret_free: boolean;
+}
+
+export interface SovereignHealthPayload {
+  ok: boolean;
+  audits_count: number;
+  latest_audit: SovereignHealthAuditReceipt | null;
+  audits: SovereignHealthAuditReceipt[];
+  health_svg: string;
+}
+
+export interface SpiritAlbumTrackReceipt {
+  track_no: number;
+  filename: string;
+  material_code: string;
+  material_name: string;
+  material_element: string;
+  custom_material: boolean;
+  swatch: string;
+  skill_code: string;
+  skill_name: string;
+  base_freq_hz: number;
+  duration_secs: number;
+  rms_dbfs: number;
+  peak_amplitude: number;
+  wav_bytes: number;
+  wav_sha256: string;
+}
+
+export interface SpiritSoundscapeAlbumReceipt {
+  album_id: string;
+  created_at: string;
+  title: string;
+  style: string;
+  style_label: string;
+  tracks_count: number;
+  tracks: SpiritAlbumTrackReceipt[];
+  total_duration_secs: number;
+  master_wav_rel_path: string;
+  master_wav_bytes: number;
+  master_wav_sha256: string;
+  exhibition_html_rel_path: string;
+  exhibition_html_bytes: number;
+  zip_id?: string;
+  zip_sha256?: string;
+  zero_cdn: boolean;
+  secret_free: boolean;
+}
+
+export interface RealmGrowthCheckpointReceipt {
+  checkpoint_id: string;
+  created_at: string;
+  note: string;
+  realm_name: string;
+  realm_stage: number;
+  spirit_power: number;
+  spirit_power_delta: number;
+  awakened_skills: number;
+  awakened_delta: number;
+  total_xp: number;
+  custom_materials_count: number;
+  spirit_albums_count: number;
+}
+
+export interface RealmCheckpointHubPayload {
+  ok: boolean;
+  checkpoints_count: number;
+  latest_checkpoint: RealmGrowthCheckpointReceipt | null;
+  checkpoints: RealmGrowthCheckpointReceipt[];
+  delta_svg: string;
+}
+
+export interface CultivationRealmState {
+  schema_version: string;
+  generated_at: string;
+  spirit_power: number;
+  total_xp: number;
+  awakened_skills: number;
+  current_realm: { stage: number; name: string; min_power: number; aura_color: string; motto: string };
+  next_realm: { stage: number; name: string; min_power: number; aura_color: string; motto: string } | null;
+  progress_pct: number;
+  power_to_next: number;
+  active_tide: {
+    key: string;
+    name: string;
+    element: string;
+    boost_material: string;
+    vitality_phrase: string;
+    spirit_tide_index: number;
+  };
+  unlocked_materials_count: number;
+  total_materials_count: number;
+  custom_materials_count?: number;
+  materials: SpiritMaterialItem[];
+  recent_tides: SpiritTideReceipt[];
+  recent_series: Series72ScheduleRun[];
+  recent_elixirs?: SpiritElixirReceipt[];
+  recent_wan21_dispatches?: SpiritElixirWan21Receipt[];
+  wan21_dispatches_count?: number;
+  recent_grand_symphonies?: NinePalaceSymphonyReceipt[];
+  grand_symphonies_count?: number;
+  recent_release_zips?: Soul72ReleaseZipReceipt[];
+  release_zips_count?: number;
+  recent_series_symphonies?: SeriesNinePalaceBatchReceipt[];
+  series_symphonies_count?: number;
+  recent_spirit_mixes?: SpiritMaterialMixReceipt[];
+  spirit_mixes_count?: number;
+  recent_mix_films?: MixFilmBridgeReceipt[];
+  mix_films_count?: number;
+  recent_series_branches?: SeriesBranchReceipt[];
+  series_branches_count?: number;
+  recent_branch_wan21_batches?: BranchWan21BatchReceipt[];
+  branch_wan21_batches_count?: number;
+  recent_omnibus_zips?: SeriesOmnibusZipReceipt[];
+  omnibus_zips_count?: number;
+  recent_prescriptions?: AppliedPrescriptionReceipt[];
+  prescriptions_count?: number;
+  recent_omnibus_imports?: OmnibusImportReceipt[];
+  omnibus_imports_count?: number;
+  recent_prescription_bridges?: PrescriptionDualBridgeReceipt[];
+  prescription_bridges_count?: number;
+  recent_bridge_zips?: PrescriptionBridgeZipReceipt[];
+  bridge_zips_count?: number;
+  recent_bridge_zip_imports?: BridgeZipImportReceipt[];
+  bridge_zip_imports_count?: number;
+  recent_almanacs?: SpiritAlmanacReceipt[];
+  almanacs_count?: number;
+  recent_starmap_snapshots?: StarMapSnapshotItem[];
+  starmap_snapshots_count?: number;
+  recent_almanac_html_editions?: AlmanacHtmlEditionReceipt[];
+  almanac_html_editions_count?: number;
+  recent_wan21_qc?: Wan21RenderQcReceipt[];
+  wan21_qc_count?: number;
+  recent_qc_promotions?: Wan21QcPublishPromotionReceipt[];
+  qc_promotions_count?: number;
+  recent_combo_benchmarks?: ComboBenchmarkReceipt[];
+  combo_benchmarks_count?: number;
+  recent_combo_packs?: ComboPackReceipt[];
+  combo_packs_count?: number;
+  recent_publish_waves?: PublishWaveReceipt[];
+  publish_waves_count?: number;
+  recent_migration_bundles?: UnifiedMigrationBundleReceipt[];
+  migration_bundles_count?: number;
+  recent_wave_sheets?: WaveReleaseSheetReceipt[];
+  wave_sheets_count?: number;
+  recent_health_audits?: SovereignHealthAuditReceipt[];
+  health_audits_count?: number;
+  recent_spirit_albums?: SpiritSoundscapeAlbumReceipt[];
+  spirit_albums_count?: number;
+  recent_realm_checkpoints?: RealmGrowthCheckpointReceipt[];
+  realm_checkpoints_count?: number;
+}
+
+export interface Soul72SkillsSnapshot {
+  schema_version: string;
+  generated_at: string;
+  total_transformations: number;
+  realms: TransformationRealm[];
+  swarm_roles: Array<{ id: string; name: string; accent: string; duty: string }>;
+  chain_presets?: SkillChainPreset[];
+  chain_templates?: SkillChainTemplate[];
+  recent_arenas?: SkillChainArenaRun[];
+  recent_packs?: Skill72PortablePack[];
+  latest_grimoire?: Skill72GrimoireReceipt | null;
+  evolution_radar?: Skill72EvolutionRadar;
+  cultivation_realm?: CultivationRealmState;
+  milestones?: SpiritMilestonesSnapshot;
+  daily_oracle?: SpiritOracleCard;
+  recent_tides?: SpiritTideReceipt[];
+  recent_series?: Series72ScheduleRun[];
+  recent_elixirs?: SpiritElixirReceipt[];
+  recent_wan21_dispatches?: SpiritElixirWan21Receipt[];
+  recent_grand_symphonies?: NinePalaceSymphonyReceipt[];
+  recent_release_zips?: Soul72ReleaseZipReceipt[];
+  recent_series_symphonies?: SeriesNinePalaceBatchReceipt[];
+  recent_spirit_mixes?: SpiritMaterialMixReceipt[];
+  recent_mix_films?: MixFilmBridgeReceipt[];
+  recent_series_branches?: SeriesBranchReceipt[];
+  recent_branch_wan21_batches?: BranchWan21BatchReceipt[];
+  recent_omnibus_zips?: SeriesOmnibusZipReceipt[];
+  recent_prescriptions?: AppliedPrescriptionReceipt[];
+  recent_omnibus_imports?: OmnibusImportReceipt[];
+  recent_prescription_bridges?: PrescriptionDualBridgeReceipt[];
+  recent_bridge_zips?: PrescriptionBridgeZipReceipt[];
+  recent_bridge_zip_imports?: BridgeZipImportReceipt[];
+  recent_almanacs?: SpiritAlmanacReceipt[];
+  recent_starmap_snapshots?: StarMapSnapshotItem[];
+  starmap_evolution_svg?: string;
+  starmap_deltas?: StarMapElementDelta[];
+  recent_almanac_html_editions?: AlmanacHtmlEditionReceipt[];
+  recent_qc_promotions?: Wan21QcPublishPromotionReceipt[];
+  recent_combo_benchmarks?: ComboBenchmarkReceipt[];
+  recent_combo_packs?: ComboPackReceipt[];
+  publish_wave_calendar?: PublishWaveCalendarPayload;
+  recent_publish_waves?: PublishWaveReceipt[];
+  recent_migration_bundles?: UnifiedMigrationBundleReceipt[];
+  recent_wave_sheets?: WaveReleaseSheetReceipt[];
+  sovereign_health?: SovereignHealthPayload;
+  recent_spirit_albums?: SpiritSoundscapeAlbumReceipt[];
+  realm_checkpoint_hub?: RealmCheckpointHubPayload;
+  wan21_priority_queue?: Wan21PriorityQueuePayload;
+  starmap_svg?: string;
+  starmap_elements?: SpiritStarMapElement[];
+  element_prescription?: FiveElementPrescription;
+  genealogy_svg?: string;
+  genealogy_nodes?: GenealogyNodeSummary[];
+  signoff_ledger?: FourPlatformSignoffLedger;
+  summary: {
+    total_skills: number;
+    realms_count: number;
+    awakened_skills: number;
+    total_xp: number;
+    custom_combos_count: number;
+    recent_casts_count: number;
+    swarms_count: number;
+    chains_count?: number;
+    templates_count?: number;
+    arenas_count?: number;
+    packs_count?: number;
+    grimoires_count?: number;
+    spirit_power?: number;
+    cultivation_realm_name?: string;
+    tides_count?: number;
+    series_count?: number;
+    elixirs_count?: number;
+    wan21_dispatches_count?: number;
+    grand_symphonies_count?: number;
+    release_zips_count?: number;
+    series_symphonies_count?: number;
+    spirit_mixes_count?: number;
+    mix_films_count?: number;
+    series_branches_count?: number;
+    branch_wan21_batches_count?: number;
+    milestones_unlocked?: number;
+    milestones_total?: number;
+  };
+  skills: TransformationSkill[];
+  combos: TransformationCombo[];
+  recent_casts: TransformationCastReceipt[];
+  recent_swarms: CreativeSwarmRun[];
+  recent_chains?: SkillChainRun[];
+  protected_surfaces_locked: boolean;
+  user_track_mutated: boolean;
+}
+
+export async function fetchSoul72Skills(
+  baseUrl: string,
+  token: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  skills72: Soul72SkillsSnapshot;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-skills`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72Audio(
+  baseUrl: string,
+  token: string,
+  audioId: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  audio_id: string;
+  bytes: number;
+  mime: string;
+  data_url: string;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-audio?audio_id=${encodeURIComponent(audioId)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function streamSoul72Swarm(
+  baseUrl: string,
+  token: string,
+  payload: { topic?: string; skill_codes?: string[]; language?: string; auto_produce_audio?: boolean },
+  onAgent: (agent: CreativeSwarmAgent) => void,
+): Promise<{ swarm: CreativeSwarmRun }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-swarm-stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let donePayload: { swarm: CreativeSwarmRun } | null = null;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      let evName = "";
+      let dataLine = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) evName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+      }
+      if (!dataLine) continue;
+      const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+      if (evName === "agent" && parsed.agent) {
+        onAgent(parsed.agent as CreativeSwarmAgent);
+      } else if (evName === "done" && parsed.swarm) {
+        donePayload = { swarm: parsed.swarm as CreativeSwarmRun };
+      } else if (evName === "error") {
+        throw new Error(String(parsed.error || "72-swarm stream error"));
+      }
+    }
+  }
+  if (!donePayload) throw new Error("72-swarm stream ended without done event");
+  return donePayload;
+}
+
+export async function fetchSoul72ChainPlan(
+  baseUrl: string,
+  token: string,
+  params: { goal?: string; preset?: string; template_id?: string; codes?: string[]; max_steps?: number },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  plan: SkillChainPlan;
+}> {
+  const qs = new URLSearchParams();
+  if (params.goal) qs.set("goal", params.goal);
+  if (params.preset) qs.set("preset", params.preset);
+  if (params.template_id) qs.set("template_id", params.template_id);
+  if (params.codes?.length) qs.set("codes", params.codes.join(","));
+  if (params.max_steps) qs.set("max_steps", String(params.max_steps));
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-chain-plan?${qs.toString()}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function streamSoul72Chain(
+  baseUrl: string,
+  token: string,
+  payload: {
+    goal?: string;
+    preset?: string;
+    template_id?: string;
+    codes?: string[];
+    max_steps?: number;
+    language?: string;
+    auto_wan21_stage?: boolean;
+  },
+  callbacks: {
+    onPlan?: (plan: SkillChainPlan) => void;
+    onStep?: (step: SkillChainStepReceipt) => void;
+  },
+): Promise<{ chain: SkillChainRun }> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-chain-stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let donePayload: { chain: SkillChainRun } | null = null;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      let evName = "";
+      let dataLine = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) evName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+      }
+      if (!dataLine) continue;
+      const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+      if (evName === "plan" && parsed.plan) {
+        callbacks.onPlan?.(parsed.plan as SkillChainPlan);
+      } else if (evName === "step" && parsed.step) {
+        callbacks.onStep?.(parsed.step as SkillChainStepReceipt);
+      } else if (evName === "done" && parsed.chain) {
+        donePayload = { chain: parsed.chain as SkillChainRun };
+      } else if (evName === "error") {
+        throw new Error(String(parsed.error || "72-chain stream error"));
+      }
+    }
+  }
+  if (!donePayload) throw new Error("72-chain stream ended without done event");
+  return donePayload;
+}
+
+export async function fetchSoul72GrimoireHtml(
+  baseUrl: string,
+  token: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  exists: boolean;
+  html: string;
+  html_bytes?: number;
+  grimoire?: Skill72GrimoireReceipt | null;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-grimoire-html`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function streamSoul72GrandSymphony(
+  baseUrl: string,
+  token: string,
+  payload: {
+    topic?: string;
+    material_codes?: string[];
+    skill_codes?: string[];
+    auto_render_film?: boolean;
+    execute_live_wan21?: boolean;
+    language?: string;
+  },
+  callbacks: {
+    onStage?: (stage: NinePalaceSymphonyStage) => void;
+  },
+): Promise<{
+  symphony: NinePalaceSymphonyReceipt;
+  cultivation_realm?: CultivationRealmState;
+  milestones?: SpiritMilestonesSnapshot;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-grand-symphony-stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let donePayload: {
+    symphony: NinePalaceSymphonyReceipt;
+    cultivation_realm?: CultivationRealmState;
+    milestones?: SpiritMilestonesSnapshot;
+  } | null = null;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      let evName = "";
+      let dataLine = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) evName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+      }
+      if (!dataLine) continue;
+      const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+      if (evName === "stage" && parsed.stage) {
+        callbacks.onStage?.(parsed.stage as NinePalaceSymphonyStage);
+      } else if (evName === "done" && parsed.symphony) {
+        donePayload = {
+          symphony: parsed.symphony as NinePalaceSymphonyReceipt,
+          cultivation_realm: parsed.cultivation_realm as CultivationRealmState | undefined,
+          milestones: parsed.milestones as SpiritMilestonesSnapshot | undefined,
+        };
+      } else if (evName === "error") {
+        throw new Error(String(parsed.error || "72-grand-symphony stream error"));
+      }
+    }
+  }
+  if (!donePayload) throw new Error("72-grand-symphony stream ended without done event");
+  return donePayload;
+}
+
+export async function fetchSoul72ReleaseZipDownload(
+  baseUrl: string,
+  token: string,
+  zipId: string,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  zip_id: string;
+  filename: string;
+  size_bytes: number;
+  sha256: string;
+  mime: string;
+  data_url: string;
+}> {
+  const q = encodeURIComponent(zipId);
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-release-zip?zip_id=${q}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function streamSoul72SeriesSymphony(
+  baseUrl: string,
+  token: string,
+  payload: {
+    series_title?: string;
+    episodes?: number;
+    auto_render_film?: boolean;
+    auto_package_zip?: boolean;
+    language?: string;
+  },
+  callbacks: {
+    onEpisode?: (episode: SeriesNinePalaceEpisodeReceipt) => void;
+  },
+): Promise<{
+  series_batch: SeriesNinePalaceBatchReceipt;
+  release_zip?: Soul72ReleaseZipReceipt | null;
+  cultivation_realm?: CultivationRealmState;
+  milestones?: SpiritMilestonesSnapshot;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-series-symphony-stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let donePayload: {
+    series_batch: SeriesNinePalaceBatchReceipt;
+    release_zip?: Soul72ReleaseZipReceipt | null;
+    cultivation_realm?: CultivationRealmState;
+    milestones?: SpiritMilestonesSnapshot;
+  } | null = null;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      let evName = "";
+      let dataLine = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) evName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+      }
+      if (!dataLine) continue;
+      const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+      if (evName === "episode" && parsed.episode) {
+        callbacks.onEpisode?.(parsed.episode as SeriesNinePalaceEpisodeReceipt);
+      } else if (evName === "done" && parsed.series_batch) {
+        donePayload = {
+          series_batch: parsed.series_batch as SeriesNinePalaceBatchReceipt,
+          release_zip: parsed.release_zip as Soul72ReleaseZipReceipt | null | undefined,
+          cultivation_realm: parsed.cultivation_realm as CultivationRealmState | undefined,
+          milestones: parsed.milestones as SpiritMilestonesSnapshot | undefined,
+        };
+      } else if (evName === "error") {
+        throw new Error(String(parsed.error || "72-series-symphony stream error"));
+      }
+    }
+  }
+  if (!donePayload) throw new Error("72-series-symphony stream ended without done event");
+  return donePayload;
+}
+
+export interface ReleaseZipManifestEntry {
+  arcname: string;
+  size_bytes: number;
+  compressed_bytes: number;
+  sha256: string;
+  manifest_verified: boolean;
+}
+
+export interface ReleaseZipManifestInspection {
+  api_version?: 1;
+  ok: boolean;
+  zip_id: string;
+  filename: string;
+  size_bytes: number;
+  zip_sha256: string;
+  secret_free: boolean;
+  verified_all_entries: boolean;
+  entries_count: number;
+  manifest_meta?: {
+    source_kind?: string;
+    source_id?: string;
+    label?: string;
+    created_at?: string;
+    publish_mode?: string;
+    user_track_excluded?: boolean;
+  };
+  entries: ReleaseZipManifestEntry[];
+}
+
+export interface MaterialSoundscapePreview {
+  api_version?: 1;
+  ok: boolean;
+  material: SpiritMaterialItem;
+  audio_id: string;
+  wav_rel_path: string;
+  audio: { channels: number; sample_rate: number; duration_sec: number; bytes: number; sha256: string };
+  mime: string;
+  data_url: string;
+}
+
+export async function fetchSoul72ReleaseZipManifest(
+  baseUrl: string,
+  token: string,
+  zipId: string,
+): Promise<ReleaseZipManifestInspection> {
+  const q = encodeURIComponent(zipId);
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-release-zip-manifest?zip_id=${q}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72MaterialPreview(
+  baseUrl: string,
+  token: string,
+  code: string,
+): Promise<MaterialSoundscapePreview> {
+  const q = encodeURIComponent(code);
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-material-preview?code=${q}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72GenealogySvg(
+  baseUrl: string,
+  token: string,
+): Promise<{
+  api_version?: 1;
+  ok: boolean;
+  parents_count: number;
+  branches_count: number;
+  wan21_batches_count: number;
+  omnibus_zips_count?: number;
+  nodes?: GenealogyNodeSummary[];
+  svg: string;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-genealogy-svg`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72GenealogyNode(
+  baseUrl: string,
+  token: string,
+  nodeId: string,
+  nodeKind = "",
+): Promise<GenealogyNodeInspection> {
+  const qs = new URLSearchParams({ node_id: nodeId });
+  if (nodeKind) qs.set("node_kind", nodeKind);
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-genealogy-node?${qs.toString()}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72ElementPrescription(
+  baseUrl: string,
+  token: string,
+  params?: { goal?: string; element?: string; count?: number },
+): Promise<FiveElementPrescription> {
+  const qs = new URLSearchParams();
+  if (params?.goal) qs.set("goal", params.goal);
+  if (params?.element) qs.set("element", params.element);
+  if (params?.count) qs.set("count", String(params.count));
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-element-prescription?${qs.toString()}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72StarmapSvg(
+  baseUrl: string,
+  token: string,
+): Promise<SpiritStarMapResponse> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-starmap-svg`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function streamSoul72SeriesBranch(
+  baseUrl: string,
+  token: string,
+  payload: {
+    parent_batch_id?: string;
+    branch_title?: string;
+    branch_twist?: string;
+    episodes?: number;
+    auto_package_zip?: boolean;
+    language?: string;
+  },
+  callbacks: {
+    onEpisode?: (ep: SeriesBranchEpisodeReceipt) => void;
+  },
+): Promise<{
+  series_branch: SeriesBranchReceipt;
+  release_zip?: Soul72ReleaseZipReceipt | null;
+  cultivation_realm?: CultivationRealmState;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-series-branch-stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok || !res.body) {
+    const errText = await res.text().catch(() => `HTTP ${res.status}`);
+    throw new Error(errText || `HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let donePayload: {
+    series_branch: SeriesBranchReceipt;
+    release_zip?: Soul72ReleaseZipReceipt | null;
+    cultivation_realm?: CultivationRealmState;
+  } | null = null;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx = buffer.indexOf("\n\n");
+    while (idx !== -1) {
+      const frame = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      idx = buffer.indexOf("\n\n");
+      let evName = "message";
+      const dataLines: string[] = [];
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) evName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+      }
+      if (!dataLines.length) continue;
+      const parsed = JSON.parse(dataLines.join("\n"));
+      if (evName === "episode" && parsed.episode) {
+        callbacks.onEpisode?.(parsed.episode as SeriesBranchEpisodeReceipt);
+      } else if (evName === "done") {
+        donePayload = {
+          series_branch: parsed.series_branch as SeriesBranchReceipt,
+          release_zip: (parsed.release_zip ?? null) as Soul72ReleaseZipReceipt | null,
+          cultivation_realm: parsed.cultivation_realm as CultivationRealmState | undefined,
+        };
+      } else if (evName === "error") {
+        throw new Error(String(parsed.error || "72-series-branch stream error"));
+      }
+    }
+  }
+  if (!donePayload) throw new Error("72-series-branch stream ended without done event");
+  return donePayload;
+}
+
+export async function fetchSoul72StarmapHistory(
+  baseUrl: string,
+  token: string,
+  limit = 12,
+): Promise<{ api_version: 1 } & StarMapEvolutionPayload> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-starmap-history?limit=${limit}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72AlmanacHtmlPreview(
+  baseUrl: string,
+  token: string,
+  editionId = "",
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  edition_id: string;
+  title: string;
+  html: string;
+  html_sha256: string;
+  html_bytes: number;
+  zip_id: string;
+  zero_cdn: boolean;
+  printable: boolean;
+}> {
+  const q = editionId ? `?edition_id=${encodeURIComponent(editionId)}` : "";
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-almanac-html-preview${q}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72Wan21Queue(
+  baseUrl: string,
+  token: string,
+  limit = 24,
+): Promise<{ api_version: 1 } & Wan21PriorityQueuePayload> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-wan21-queue?limit=${limit}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72PublishWaves(
+  baseUrl: string,
+  token: string,
+  limit = 8,
+): Promise<{ api_version: 1 } & PublishWaveCalendarPayload> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-publish-waves?limit=${limit}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72MigrationBundles(
+  baseUrl: string,
+  token: string,
+  limit = 12,
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  migration_bundles: UnifiedMigrationBundleReceipt[];
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-migration-bundles?limit=${limit}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72WaveSheetPreview(
+  baseUrl: string,
+  token: string,
+  sheetId = "",
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  sheet: WaveReleaseSheetReceipt | null;
+  html: string;
+  zero_cdn: boolean;
+  printable: boolean;
+}> {
+  const q = sheetId ? `?sheet_id=${encodeURIComponent(sheetId)}` : "";
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-wave-sheet-preview${q}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72SovereignHealth(
+  baseUrl: string,
+  token: string,
+  limit = 8,
+): Promise<{ api_version: 1 } & SovereignHealthPayload> {
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-sovereign-health?limit=${limit}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72AlbumPreview(
+  baseUrl: string,
+  token: string,
+  albumId = "",
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  album: SpiritSoundscapeAlbumReceipt | null;
+  html: string;
+  zero_cdn: boolean;
+  printable: boolean;
+}> {
+  const q = albumId ? `?album_id=${encodeURIComponent(albumId)}` : "";
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-album-preview${q}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchSoul72AlbumAudio(
+  baseUrl: string,
+  token: string,
+  albumId = "",
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  album_id: string;
+  title: string;
+  duration_secs: number;
+  sha256: string;
+  bytes: number;
+  data_url: string;
+}> {
+  const q = albumId ? `?album_id=${encodeURIComponent(albumId)}` : "";
+  const res = await fetch(`${baseUrl}/api/v1/soul/72-album-audio${q}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
 }

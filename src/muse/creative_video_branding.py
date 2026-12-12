@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw
 
 from muse.creative_cover_studio import COVER_THEMES, _find_cjk_font, _parse_hex_rgb
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 
 def _resolve_bin(name: str) -> str | None:
@@ -69,7 +70,8 @@ def _resolve_source_video(target: Path) -> tuple[Path, Path, dict[str, Any]]:
         if cand_pack.is_file():
             try:
                 pack = json.loads(cand_pack.read_text(encoding="utf-8-sig"))
-            except Exception:
+            except Exception as exc:
+                record_suppressed_error("creative_video_branding._resolve_source_video", exc)
                 pack = {}
         return target, target.parent / "branded_video", pack
 
@@ -78,7 +80,8 @@ def _resolve_source_video(target: Path) -> tuple[Path, Path, dict[str, Any]]:
     if (target / "creative_pack.json").is_file():
         try:
             pack = json.loads((target / "creative_pack.json").read_text(encoding="utf-8-sig"))
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_video_branding._resolve_source_video", exc)
             pack = {}
 
     for cand in (

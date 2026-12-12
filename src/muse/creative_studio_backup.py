@@ -1,5 +1,11 @@
 """Studio Memory & Configuration Cold Backup / Disaster-Recovery Pack (`muse studio-backup`).
 
+.. deprecated:: Phase 12
+    Superseded by ``muse.soul_dna_director.export_sovereign_soul_archive``
+    (Commander-governed, secret-free SHA-256 Sovereign Soul Archive via
+    ``/api/v1/soul/soul-archive`` and ``muse soul-dna export``). Retained only for
+    backward compatibility.
+
 Exports, SHA-256 verifies, and zip-slip-safely restores ONLY safe, non-secret studio operational
 knowledge under `artifacts_root`:
   - `studio_memory/**` (channel profiles, brand glossary, performance & telemetry ledgers, personas)
@@ -7,6 +13,11 @@ knowledge under `artifacts_root`:
 NEVER reads or packages `.env`, `config/muse.toml`, API keys, or credentials.
 """
 from __future__ import annotations
+
+DEPRECATED_LEGACY_BACKUP_NOTICE = (
+    "creative_studio_backup.py is deprecated since Phase 12; use muse.soul_dna_director "
+    "(/api/v1/soul/soul-archive or `muse soul-dna export`)."
+)
 
 import argparse
 import hashlib

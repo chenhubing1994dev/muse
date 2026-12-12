@@ -1,16 +1,16 @@
-"""Unified Offline Studio Executive Cockpit (`muse cockpit`).
+"""Unified Offline Studio Executive Cockpit (`muse cockpit`) — [DEPRECATED LEGACY PORTAL].
 
-Read-only single-pane command center unifying all Muse Creator Studio operational, quality,
-hardware telemetry, ROI attribution, and financial revenue signals into one offline portal:
-  - Production & Compliance Ops Digest
-  - Studio-Wide Release Readiness Matrix (`muse audit-all`)
-  - Hardware & Pipeline Telemetry (`muse telemetry`)
-  - Cross-Campaign Content ROI (`muse roi`)
-  - Multi-Currency Revenue Ledger (`muse revenue`)
-  - Deep-links to every generated offline HTML dashboard & Client Handover Portal under `artifacts_root`
-  - Exports `STUDIO_COCKPIT.html`, `STUDIO_COCKPIT.md`, `studio_cockpit.json`, and `SHA256SUMS.txt`.
+DEPRECATED (Phase 9 Convergence): Replaced by Muse's live Svelte 5 Soul Studio Hub
+(`ui-prototype/src/lib/SoulStudioHubView.svelte`), Soul Chronicle Persona Almanac
+(`/api/v1/soul/chronicle`), and Series Worldview Continuity Engine (`/api/v1/soul/worldviews`).
+Retained solely for backward-compatible offline HTML export.
 """
 from __future__ import annotations
+
+DEPRECATED_LEGACY_COCKPIT_NOTICE = (
+    "creative_studio_cockpit.py is deprecated as of Phase 9; use SoulStudioHubView.svelte "
+    "and /api/v1/soul/chronicle + /api/v1/soul/worldviews instead."
+)
 
 import argparse
 import html

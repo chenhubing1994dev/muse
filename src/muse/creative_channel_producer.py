@@ -24,6 +24,7 @@ from typing import Any, Sequence
 from muse.creative_channel_profiles import resolve_active_channel_profile
 from muse.creative_studio_telemetry import record_telemetry_event
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 
 def _safe_json(path: Path) -> dict[str, Any]:
@@ -32,7 +33,8 @@ def _safe_json(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_channel_producer._safe_json", exc)
         return {}
 
 

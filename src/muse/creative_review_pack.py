@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _SRT_BLOCK_RE = re.compile(
     r"(\d+)\s*\r?\n"
@@ -91,8 +92,8 @@ def _probe_video_info(mp4: Path) -> dict[str, Any]:
         dur = (data.get("format") or {}).get("duration")
         if dur is not None:
             info["duration_sec"] = round(float(dur), 2)
-    except Exception:
-        pass
+    except Exception as exc:
+        record_suppressed_error("creative_review_pack._probe_video_info", exc)
     return info
 
 
@@ -375,7 +376,8 @@ def build_review_pack(
     if pack_p.is_file():
         try:
             pack = json.loads(pack_p.read_text(encoding="utf-8-sig"))
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_review_pack.build_review_pack", exc)
             pack = {}
 
     title = str(pack.get("title_card") or pack.get("topic") or src_dir.name).strip()

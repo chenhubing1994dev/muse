@@ -151,6 +151,62 @@ def dispatch_domain_prefix_post(
         mc_status, mc_body = handle_money_center("POST", parsed.path, parsed.query, raw, workspace_root)
         handler._send(mc_status, mc_body)
         return True
+    if parsed.path.startswith("/api/v1/studio/workbench/"):
+        # Phase 1: Creative Studio workbench POST routes execute strictly via commander_routes.submit_and_wait (route.creative_studio_action)
+        from muse.creative_commander_bridge import (
+            MAX_BODY as studio_bridge_max_body,
+            handle_creative_workbench_bridge,
+        )
+        raw = read_bounded_json_bytes_fn(handler, studio_bridge_max_body)
+        if raw is None:
+            return True
+        sb_status, sb_body = handle_creative_workbench_bridge("POST", parsed.path, parsed.query, raw, workspace_root)
+        handler._send(sb_status, sb_body)
+        return True
+    if parsed.path.startswith("/api/v1/soul/"):
+        # Phase 2–7: Soul, Serendipity Spark, Streaming Dialogue (SSE), Dream, Wan 2.1 Push & Evolution routes execute via commander_routes.submit_and_wait (route.soul_engine_action)
+        from muse.soul_spark_engine import (
+            MAX_BODY as soul_max_body,
+            handle_soul_api,
+        )
+        raw = read_bounded_json_bytes_fn(handler, soul_max_body)
+        if raw is None:
+            return True
+        if parsed.path.rstrip("/") == "/api/v1/soul/talk-stream":
+            from muse.soul_evolution_studio import stream_soul_talk_sse
+            stream_soul_talk_sse(handler, raw, workspace_root)
+            return True
+        if parsed.path.rstrip("/") == "/api/v1/soul/parliament-stream":
+            from muse.soul_inner_parliament import stream_parliament_sse
+            stream_parliament_sse(handler, raw, workspace_root)
+            return True
+        if parsed.path.rstrip("/") == "/api/v1/soul/symphony-stream":
+            from muse.soul_autonomous_theater import stream_symphony_sse
+            stream_symphony_sse(handler, raw, workspace_root)
+            return True
+        if parsed.path.rstrip("/") == "/api/v1/soul/72-swarm-stream":
+            from muse.soul_72_transformations import stream_72_swarm_sse
+            stream_72_swarm_sse(handler, raw, workspace_root)
+            return True
+        if parsed.path.rstrip("/") == "/api/v1/soul/72-chain-stream":
+            from muse.soul_72_transformations import stream_72_chain_sse
+            stream_72_chain_sse(handler, raw, workspace_root)
+            return True
+        if parsed.path.rstrip("/") == "/api/v1/soul/72-grand-symphony-stream":
+            from muse.soul_72_transformations import stream_nine_palace_symphony_sse
+            stream_nine_palace_symphony_sse(handler, raw, workspace_root)
+            return True
+        if parsed.path.rstrip("/") == "/api/v1/soul/72-series-symphony-stream":
+            from muse.soul_72_transformations import stream_series_nine_palace_sse
+            stream_series_nine_palace_sse(handler, raw, workspace_root)
+            return True
+        if parsed.path.rstrip("/") == "/api/v1/soul/72-series-branch-stream":
+            from muse.soul_72_phase28_studio import stream_series_branch_sse
+            stream_series_branch_sse(handler, raw, workspace_root)
+            return True
+        soul_status, soul_body = handle_soul_api("POST", parsed.path, parsed.query, raw, workspace_root)
+        handler._send(soul_status, soul_body)
+        return True
     if parsed.path.startswith("/api/v1/commander/"):
         from muse.commander_api import MAX_BODY as commander_max_body, handle_commander
         raw = read_bounded_json_bytes_fn(handler, commander_max_body)

@@ -15,6 +15,7 @@ from muse.cantonese_copy_director import (
     write_creative_pack_artifacts,
 )
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _ANGLE_BLUEPRINTS_HK: tuple[dict[str, Any], ...] = (
     {
@@ -297,8 +298,8 @@ def run_batch_creative_factory(
                         f"| {idx} | {prev_pack.get('topic')} | `{prev_pack.get('style')}` | {prev_pack.get('title_card')} | {audit.get('estimated_duration_seconds')}s | {audit.get('score')}/100 | `resumed` | 已跳过(完成) | [{sub_name}/COPY_KIT.md]({sub_name}/COPY_KIT.md) |"
                     )
                     continue
-            except Exception:
-                pass
+            except Exception as exc:
+                record_suppressed_error("creative_batch_factory.run_batch_creative_factory", exc)
 
         eff_audience = str(spec.get("audience") or (persona or {}).get("audience") or "創作者同埋自媒體人")
         eff_lang = str(spec.get("language") or (persona or {}).get("language") or "zh-HK")

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 _AUDIO_EXTS = {".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac"}
 _MOOD_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -230,7 +231,8 @@ def _resolve_target_video(target: Path) -> tuple[Path, Path, dict[str, Any]]:
             if cand_pack.is_file():
                 try:
                     pack = json.loads(cand_pack.read_text(encoding="utf-8-sig"))
-                except Exception:
+                except Exception as exc:
+                    record_suppressed_error("creative_bgm_library._resolve_target_video", exc)
                     pack = {}
                 break
         return target, target.parent / "bgm_mixed", pack
@@ -240,7 +242,8 @@ def _resolve_target_video(target: Path) -> tuple[Path, Path, dict[str, Any]]:
     if (target / "creative_pack.json").is_file():
         try:
             pack = json.loads((target / "creative_pack.json").read_text(encoding="utf-8-sig"))
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_bgm_library._resolve_target_video", exc)
             pack = {}
     for cand in (
         *(sorted((target / "branded_video").glob("*_branded.mp4")) if (target / "branded_video").is_dir() else []),

@@ -1,7 +1,9 @@
-"""Loopback-only local Muse Web Studio Workbench (stdlib ThreadingHTTPServer, zero external CDN/deps).
+"""Loopback-only legacy Muse Web Studio Workbench (DEPRECATED standalone UI; superseded by unified Svelte 5 Soul & Studio Hub).
 
-NEVER auto-started. Launch explicitly via `python -m muse.main studio` (strictly binds to 127.0.0.1/localhost).
-All file reads and generation outputs are strictly jailed inside `<workspace_root>/artifacts`.
+Use Muse's single unified control console (`ui-prototype` -> `#soul-hub` / `/api/v1/studio/workbench/*`
+on `status_api.py`) for all new workflows. Kept strictly for backward-compatible library functions
+(`list_studio_runs`, `_resolve_jailed_path`, etc.) and read-only bridge inspection.
+NEVER auto-started. All file reads and generation outputs remain strictly jailed inside `<workspace_root>/artifacts`.
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from muse.error_journal import record_suppressed_error
 
 _MAX_BODY_BYTES = 256 * 1024
 _SLUG_CLEAN_RE = re.compile(r"[^0-9A-Za-z\u4e00-\u9fff_-]+")
@@ -59,7 +62,8 @@ def list_studio_runs(artifacts_root: Path, *, limit: int = 30) -> list[dict[str,
         seen_dirs.add(d)
         try:
             data = json.loads(cm.read_text(encoding="utf-8-sig"))
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_studio_workbench.list_studio_runs", exc)
             continue
         rel_dir = d.relative_to(root).as_posix()
         ep_count = int(data.get("episodes_count") or len(data.get("episodes") or []))
@@ -84,7 +88,8 @@ def list_studio_runs(artifacts_root: Path, *, limit: int = 30) -> list[dict[str,
         seen_dirs.add(d)
         try:
             data = json.loads(bm.read_text(encoding="utf-8-sig"))
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_studio_workbench.list_studio_runs", exc)
             continue
         rel_dir = d.relative_to(root).as_posix()
         runs.append({
@@ -107,7 +112,8 @@ def list_studio_runs(artifacts_root: Path, *, limit: int = 30) -> list[dict[str,
         seen_dirs.add(d)
         try:
             pack = json.loads(cp.read_text(encoding="utf-8-sig"))
-        except Exception:
+        except Exception as exc:
+            record_suppressed_error("creative_studio_workbench.list_studio_runs", exc)
             continue
         rel_dir = d.relative_to(root).as_posix()
         audit = pack.get("quality_audit") or {}
@@ -189,6 +195,11 @@ def create_workbench_server(
                 from muse.creative_publish_studio import run_studio_doctor
 
                 self._send_json(run_studio_doctor(workspace_root=ws_root))
+                return
+            if path == "/api/bridge-status":
+                from muse.creative_commander_bridge import build_convergence_snapshot
+
+                self._send_json(build_convergence_snapshot(ws_root, artifacts_root=artifacts_root))
                 return
             if path == "/api/personas":
                 from muse.creative_cover_studio import list_persona_presets

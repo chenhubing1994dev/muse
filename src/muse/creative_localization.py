@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 SUPPORTED_LOCALES: tuple[str, ...] = ("zh-CN", "en-US")
 
@@ -458,8 +459,8 @@ def _discover_master_videos(root: Path) -> list[tuple[str, Path, int, int]]:
                 if mp4.is_file() and mp4.stat().st_size > 4096:
                     is_port = "portrait" in key.lower()
                     found.append(("9x16" if is_port else "16x9", mp4, 720 if is_port else 1280, 1280 if is_port else 720))
-        except Exception:
-            pass
+        except Exception as exc:
+            record_suppressed_error("creative_localization._discover_master_videos", exc)
     if not found:
         for label, rel, w, h in (
             ("16x9", "landscape_720p", 1280, 720),

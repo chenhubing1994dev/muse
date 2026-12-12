@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from muse.hashing import sha256_file as _sha256_file
+from muse.error_journal import record_suppressed_error
 
 ITUNES_NS = "http://www.itunes.com/dtds/podcast-1.0.dtd"
 
@@ -62,7 +63,8 @@ def _probe_audio_duration(mp3_path: Path) -> float:
         )
         val = (proc.stdout or "").strip()
         return round(float(val), 2) if val else 0.0
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_podcast_rss._probe_audio_duration", exc)
         return 0.0
 
 
@@ -79,7 +81,8 @@ def _safe_json(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as exc:
+        record_suppressed_error("creative_podcast_rss._safe_json", exc)
         return {}
 
 

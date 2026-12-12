@@ -660,6 +660,18 @@ def create_status_server(
                     self._send(200, build_system_dashboard(workspace_root, capability_path))
                 elif parsed.path == "/api/v1/mempalace/status":
                     self._send(200, build_mempalace_status(workspace_root, memory_path))
+                elif parsed.path.startswith("/api/v1/studio/workbench/"):
+                    from muse.creative_commander_bridge import handle_creative_workbench_bridge
+                    bridge_status, bridge_body = handle_creative_workbench_bridge(
+                        "GET", parsed.path, parsed.query, b"", workspace_root
+                    )
+                    self._send(bridge_status, bridge_body)
+                elif parsed.path.startswith("/api/v1/soul/"):
+                    from muse.soul_spark_engine import handle_soul_api
+                    soul_status, soul_body = handle_soul_api(
+                        "GET", parsed.path, parsed.query, b"", workspace_root
+                    )
+                    self._send(soul_status, soul_body)
                 elif parsed.path == "/api/v1/studio/styles":
                     from muse.creative_studio_api import list_styles
                     self._send(200, list_styles())
