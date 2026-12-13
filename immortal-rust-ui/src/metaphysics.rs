@@ -46,6 +46,9 @@ pub struct MetaphysicsProfile {
     pub synastry_a: String,
     #[serde(skip)]
     pub synastry_b: String,
+    /// UI 临时状态：随手吐槽变卦转灵感输入
+    #[serde(skip)]
+    pub vent_input: String,
 }
 
 impl MetaphysicsProfile {
@@ -1462,11 +1465,83 @@ pub fn deduce_synastry_fusion(
     }
 }
 
+pub fn recommended_ambient(element: WuXing) -> crate::audio::AmbientScene {
+    match element {
+        WuXing::Wood => crate::audio::AmbientScene::NightBreeze,
+        WuXing::Fire => crate::audio::AmbientScene::BambooRain,
+        WuXing::Earth => crate::audio::AmbientScene::Silent,
+        WuXing::Metal => crate::audio::AmbientScene::TempleDrone,
+        WuXing::Water => crate::audio::AmbientScene::MountainStream,
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct VentFlipResult {
+    pub hexagram_flip: String,
+    pub playful_reframe: String,
+    pub turned_spark: String,
+}
+
+/// 零压力「吐槽变卦转灵感」：按用户真实本卦动爻 + 奇门吉门，把当下卡点/吐槽确定性反转为俏皮灵感
+pub fn deduce_vent_flip(vent_text: &str, reading: &MetaphysicsReading) -> VentFlipResult {
+    let clean = vent_text.trim();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let h = stable_hash(&format!(
+        "{clean}|{hex_short}|{}|{gate_short}",
+        reading.iching.changing_line
+    )) as usize;
+
+    let frames = [
+        "反向借力局：吐槽越真实，越说明这里藏着大家都在忍的共鸣痛点！",
+        "化煞为权局：别硬扛，把这段槽点直接写成「反面教材小剧场」，观众最爱看。",
+        "动爻转机局：卡壳不是你不行，是旧套路该换玩法了——反着来试 3 分钟。",
+        "轻舟过山局：把烦心事缩小成 1 个俏皮比喻，笑出声的那一刻局就破了。",
+        "奇门借风局：此刻正好借这股不爽劲儿，做个「专治这种烦心事」的极简小点子。",
+    ];
+    let sparks = [
+        format!(
+            "【吐槽变卦灵感】把「{clean}」改写成 3 句自嘲段子 + 1 个懒人解法（借{gate_short}轻巧破局）"
+        ),
+        format!(
+            "【反套路小作品】针对「{clean}」列一份「绝对别这么干」避坑清单，顺手发给同好乐一乐"
+        ),
+        format!(
+            "【3分钟玩梗卡片】把「{clean}」画成/写成一张「当代修仙渡劫实录」对比图，配一句潇洒金句"
+        ),
+        format!(
+            "【轻松微实验】围绕「{clean}」只做最省力的一步（5 分钟封顶），完事立刻奖励自己歇会儿"
+        ),
+    ];
+
+    VentFlipResult {
+        hexagram_flip: format!(
+            "{}（第 {} 爻动 · {}转机）",
+            hex_short, reading.iching.changing_line, gate_short
+        ),
+        playful_reframe: frames[h % frames.len()].to_string(),
+        turned_spark: sparks[(h / 7) % sparks.len()].clone(),
+    }
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
     pub ask_llm_prompt: Option<String>,
     pub send_to_creator: Option<(String, String, String)>,
+    pub set_ambient: Option<crate::audio::AmbientScene>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1486,6 +1561,7 @@ pub fn render_metaphysics_tab(
         saved_spark: None,
         ask_llm_prompt: None,
         send_to_creator: None,
+        set_ambient: None,
     };
 
     let reading = deduce_personal_reading(snap, insp, market, fun, zen, meta_profile);
@@ -1618,6 +1694,23 @@ pub fn render_metaphysics_tab(
                 .size(12.0)
                 .color(TEXT_PARCHMENT),
         );
+        let rec_scene = recommended_ambient(reading.five_elements.lacking);
+        ui.add_space(6.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(format!(
+                    "🎵 补缺调候声景推荐：{}（滋养{}行）",
+                    rec_scene.label(),
+                    reading.five_elements.lacking.name()
+                ))
+                .size(11.5)
+                .color(AZURE),
+            );
+            if ui.small_button("🎵 一键播放补缺调候声景").clicked() {
+                out.set_ambient = Some(rec_scene);
+                out.celebrate = true;
+            }
+        });
     });
 
     ui.add_space(10.0);
@@ -2116,6 +2209,72 @@ pub fn render_metaphysics_tab(
         });
     });
 
+    ui.add_space(10.0);
+
+    // 7. Zero-pressure Vent-to-Spark Hexagram Flip Toy
+    theme::xianxia_card(ui, GOLD, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(theme::kai_text(
+                "🌀 随手吐槽 → 动爻变卦转俏皮灵感（零压力小玩具）",
+                14.5,
+                GOLD_BRIGHT,
+            ));
+            theme::pill(
+                ui,
+                &format!("借第 {} 爻动化煞为趣", reading.iching.changing_line),
+                GOLD_SOFT,
+                GOLD_BRIGHT,
+            );
+        });
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("此刻想吐槽：").size(12.0).color(TEXT_MUTED));
+            ui.add(
+                egui::TextEdit::singleline(&mut meta_profile.vent_input)
+                    .hint_text("随便写句卡壳/烦心事，立刻按你的本卦变出俏皮反转灵感...")
+                    .desired_width(340.0),
+            );
+            for preset in ["今天完全不想开工", "脑子卡壳没灵感", "改需求改到怀疑人生"] {
+                if ui.small_button(preset).clicked() {
+                    meta_profile.vent_input = preset.to_string();
+                }
+            }
+        });
+        if !meta_profile.vent_input.trim().is_empty() {
+            let flip = deduce_vent_flip(&meta_profile.vent_input, &reading);
+            ui.add_space(6.0);
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .rounding(Rounding::same(8.0))
+                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                .inner_margin(egui::Margin::symmetric(10.0, 8.0))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(format!("☯ 变卦解局：{}", flip.hexagram_flip))
+                            .size(12.0)
+                            .color(GOLD_BRIGHT)
+                            .strong(),
+                    );
+                    ui.label(
+                        RichText::new(&flip.playful_reframe)
+                            .size(12.0)
+                            .color(TEXT_MAIN),
+                    );
+                    ui.label(
+                        RichText::new(&flip.turned_spark)
+                            .size(12.0)
+                            .color(JADE),
+                    );
+                    ui.add_space(4.0);
+                    if ui.small_button("⚡ 把反转灵感收入灵光匣").clicked() {
+                        let _ = insp.add_spark(&flip.turned_spark, "吐槽变卦");
+                        *status_banner = "🌀 已把吐槽反转灵感收入灵光匣，化烦为趣！".into();
+                        out.celebrate = true;
+                    }
+                });
+        }
+    });
+
     out
 }
 
@@ -2283,5 +2442,15 @@ mod tests {
         assert!(syn.spark_title.contains("茶艺比喻"));
         assert!(syn.spark_title.contains("Rust工具开发"));
         assert!(!syn.collab_idea.is_empty());
+
+        // 4. Five-elements ambient mapping & deterministic Vent-to-Spark flip
+        assert_eq!(recommended_ambient(WuXing::Wood), crate::audio::AmbientScene::NightBreeze);
+        assert_eq!(recommended_ambient(WuXing::Water), crate::audio::AmbientScene::MountainStream);
+        assert_eq!(recommended_ambient(WuXing::Metal), crate::audio::AmbientScene::TempleDrone);
+        let flip1 = deduce_vent_flip("今天完全不想开工", &reading);
+        let flip2 = deduce_vent_flip("今天完全不想开工", &reading);
+        assert_eq!(flip1.turned_spark, flip2.turned_spark);
+        assert!(flip1.turned_spark.contains("今天完全不想开工"));
+        assert!(flip1.hexagram_flip.contains("爻动"));
     }
 }

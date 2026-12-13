@@ -1279,6 +1279,12 @@ impl ImmortalApp {
                 self.gameplay.trigger_celebration();
                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
             }
+            if let Some(scene) = m_out.set_ambient {
+                self.zen_fusion.state.ambient_scene = scene;
+                self.zen_fusion.state.save();
+                audio::set_ambient_scene(scene, self.sound_enabled);
+                self.status_banner = format!("🎵 已按五行补缺切换调候声景：{}", scene.label());
+            }
             if let Some((title, pitch, body)) = m_out.send_to_creator {
                 self.market.creator.prefill_from_draft(&title, &pitch, &body);
                 self.market.active_tab = crate::market::MarketTab::CreatorStudio;

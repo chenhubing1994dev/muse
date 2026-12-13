@@ -384,6 +384,17 @@ pub fn build_weekly_ritual(
             zen.completed_expeditions
         ));
     }
+    let meta_profile = crate::metaphysics::MetaphysicsProfile::load();
+    if let Some(insight) = crate::metaphysics::analyze_oracle_patterns(&meta_profile.history) {
+        highlights.push(format!(
+            "☯ 本周命盘共振（{} 盘 · {} 盘应验）：高频吉门「{}」· 高频卦象「{}」· 黄金时辰「{}」",
+            insight.total_entries,
+            insight.resonated_count,
+            insight.top_gate,
+            insight.top_hexagram,
+            insight.top_shichen
+        ));
+    }
     if highlights.is_empty() {
         highlights.push("🌱 一切刚刚好：零压力起步，先记下今天最让你开心的一条小灵感。".into());
     }
@@ -1509,6 +1520,7 @@ pub fn export_universe_portal_html(
       <div>
         <button class="copy-btn" onclick="copyPortalBio()">📋 一键复制个人主页简介文案</button>
         <button class="copy-btn" onclick="togglePortalTheme()">🌓 墨夜 / 宣纸护眼模式</button>
+        <button class="copy-btn" onclick="strollRandomPage()">🎲 随便逛一页</button>
         {rss_badge}
         <span class="copy-tip" id="portal-copy-tip"></span>
       </div>
@@ -1585,6 +1597,12 @@ function filterPortalCards() {{
 function togglePortalTheme() {{
   const isPaper = document.body.classList.toggle('paper');
   try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+function strollRandomPage() {{
+  const cards = Array.from(document.querySelectorAll('#portal-grid .nav-card')).filter(c => c.getAttribute('href'));
+  if (cards.length === 0) return;
+  const pick = cards[Math.floor(Math.random() * cards.length)];
+  window.location.href = pick.getAttribute('href');
 }}
 try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
 </script>
@@ -1927,8 +1945,11 @@ pub fn publish_full_universe_suite(
         .map_err(|e| format!("写入 404 页面失败: {e}"))?;
     generated.push("404.html".into());
 
-    std::fs::write(out_dir.join("robots.txt"), "User-agent: *\nAllow: /\n")
-        .map_err(|e| format!("写入 robots.txt 失败: {e}"))?;
+    std::fs::write(
+        out_dir.join("robots.txt"),
+        "User-agent: *\nAllow: /\nSitemap: ./sitemap.xml\n",
+    )
+    .map_err(|e| format!("写入 robots.txt 失败: {e}"))?;
     generated.push("robots.txt".into());
 
     let mut sitemap = String::from(
@@ -2455,12 +2476,15 @@ mod tests {
         let sitemap_raw = std::fs::read_to_string(shop_dir.join("sitemap.xml")).unwrap();
         assert!(sitemap_raw.contains("PORTAL.html"));
         assert!(sitemap_raw.contains("index.html"));
+        assert!(sitemap_raw.contains("ORACLE_CARD.html"));
         assert!(sitemap_raw.contains("VAULT_INDEX.html"));
         assert!(sitemap_raw.contains("SERVICES_CARD.html"));
         assert!(sitemap_raw.contains("SKILL_TREE.html"));
         assert!(sitemap_raw.contains("ABOUT.html"));
         assert!(sitemap_raw.contains("SECT_CARD.html"));
         assert!(!sitemap_raw.contains("404.html"));
+        let robots_raw = std::fs::read_to_string(shop_dir.join("robots.txt")).unwrap();
+        assert!(robots_raw.contains("Sitemap: ./sitemap.xml"));
 
         let feed_raw = std::fs::read_to_string(shop_dir.join("feed.xml")).unwrap();
         assert!(feed_raw.contains("<rss version=\"2.0\">"));
@@ -2494,6 +2518,7 @@ mod tests {
         assert!(portal_search_check.contains("setPortalCategory"));
         assert!(portal_search_check.contains("data-cat=\"creator\""));
         assert!(portal_search_check.contains("togglePortalTheme"));
+        assert!(portal_search_check.contains("strollRandomPage"));
         assert!(portal_search_check.contains("og:title"));
         assert!(portal_search_check.contains("data:image/svg+xml"));
         assert!(portal_search_check.contains("VAULT_INDEX.html"));
