@@ -574,6 +574,7 @@ class ImmortalStore:
                 "label": str(spirit_root.get("label") or f"{primary}{secondary}双灵根")[:48],
                 "source": source,
                 "hypothesis_note": str(spirit_root.get("hypothesis_note") or "灵根仅为兴趣与成长倾向叙事，可随时修改")[:200],
+                "hidden": bool(spirit_root.get("hidden", False)),
                 "updated_at": _now_iso(),
             }
 
@@ -643,6 +644,7 @@ class ImmortalStore:
             "label": "初启灵根（待探索）",
             "source": "ai_suggestion",
             "hypothesis_note": "初始灵根仅为视觉假设，用户可随时修改并确认",
+            "hidden": False,
             "updated_at": now,
         }
         default_heart = normalized_heart or {

@@ -6,6 +6,7 @@ export interface SpiritRoot {
   label: string;
   source: "user_confirmed" | "ai_suggestion";
   hypothesis_note?: string;
+  hidden?: boolean;
   updated_at?: string;
 }
 

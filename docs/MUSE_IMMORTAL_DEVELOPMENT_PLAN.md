@@ -1,8 +1,8 @@
 # MUSE IMMORTAL · 万道纪元
 # 个人 AI 成长与现实执行生态开发计划
 
-版本：0.1 · 建立日期：2026-12-13
-状态：**产品方向已获用户批准；全部 Immortal 专属功能暂列 planned，不能视为已实现。**
+版本：0.2 · 更新日期：2026-12-13
+状态：**本机单用户 M0-B / M1 / M2 / M3-M5 核心闭环已实现并推送至 `main`（含六维成长账本、十二大道、灵根探索与显隐、AI 师尊自定义模型与持久化多轮问道、心魔试炼、Commander 唯一调度与审批、数字分身 7 态真实映射、藏经阁/功法进化/天道模拟器、本地 Git 与作品文件实证采集、渡劫成就卡与 Video Factory 审批交接）；M6/M7（多用户 SaaS、兴趣宗门社群、万宝阁真实支付）按规划保留为后期阶段。**
 上位文件：docs/VISION.md、docs/MUSE_CONSTITUTION.md、docs/MUSE_GENESIS_DEVELOPMENT_PLAN.md
 相关路线：docs/MUSE_PRODUCT_EXPERIENCE_ROADMAP.md、docs/MASTER_ROADMAP.md
 

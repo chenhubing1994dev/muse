@@ -699,5 +699,226 @@ def confirm_external_evidence_candidate(
         evidence_ref=cand["evidence_ref"] or clean_eid,
         authorization_ref=f"user_confirmed_candidate:{clean_eid}",
         verification_status="external_verified",
-        reason=f"用户确认外部实证：{cand['reason'].replace('Git 提交候选实证：', '')}",
+        reason=(
+            "用户确认外部实证："
+            + cand["reason"].replace("Git 提交候选实证：", "").replace("本地作品候选实证：", "")
+        ),
     )
+
+
+# ------------------------------------------------------------------ 非 Git 本地作品文件实证扫描 & 渡劫成就报告
+
+_ARTIFACT_ALLOWED_EXTS = {
+    ".md", ".txt", ".py", ".ts", ".js", ".svelte", ".html", ".css",
+    ".json", ".yaml", ".yml", ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".mp4",
+}
+_ARTIFACT_SKIP_DIRS = {
+    ".git", "node_modules", ".venv", "venv", "__pycache__", ".mypy_cache",
+    ".pytest_cache", "dist", "build", ".svelte-kit", "immortal_chronicles", "immortal_reports",
+}
+
+
+def scan_local_artifact_candidates(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    subdir: str = "docs",
+    max_files: int = 6,
+    dimension: str = "linggan",
+) -> dict[str, Any]:
+    """Read-only scan of recently modified local work files inside workspace_root (path-traversal guarded).
+
+    Records each file as `agent_observed_candidate` (`candidate_unverified`, score_delta=0) with real SHA-256
+    so non-coding paths (writing, notes, images, designs) also have verifiable evidence after user confirmation.
+    """
+    store.require_active_profile(profile_id)
+    limit = max(1, min(12, int(max_files)))
+    if dimension not in {d["key"] for d in DIMENSIONS}:
+        dimension = "linggan"
+
+    ws_root = store.workspace_root.resolve()
+    clean_sub = str(subdir or "").strip().lstrip("/\\")
+    target_dir = (ws_root / clean_sub).resolve() if clean_sub else ws_root
+    try:
+        target_dir.relative_to(ws_root)
+    except ValueError as exc:
+        raise ImmortalStoreError("subdir must stay strictly within workspace_root") from exc
+
+    if not target_dir.exists() or not target_dir.is_dir():
+        return {
+            "available": False,
+            "subdir": clean_sub or ".",
+            "scanned_count": 0,
+            "candidates": [],
+            "honesty_note": f"目录 {clean_sub or '.'} 不存在，未扫描到作品文件。",
+        }
+
+    found_files: list[tuple[float, Path]] = []
+    for item in target_dir.rglob("*"):
+        if len(found_files) >= 200:
+            break
+        if any(part in _ARTIFACT_SKIP_DIRS for part in item.parts):
+            continue
+        if not item.is_file():
+            continue
+        if item.suffix.lower() not in _ARTIFACT_ALLOWED_EXTS:
+            continue
+        try:
+            st = item.stat()
+            if st.st_size <= 0 or st.st_size > 20 * 1024 * 1024:
+                continue
+            found_files.append((st.st_mtime, item))
+        except OSError:
+            continue
+
+    found_files.sort(key=lambda pair: pair[0], reverse=True)
+    recorded: list[dict[str, Any]] = []
+    for _mtime, fpath in found_files[:limit]:
+        try:
+            raw = fpath.read_bytes()
+        except OSError:
+            continue
+        sha = hashlib.sha256(raw).hexdigest()
+        rel = fpath.resolve().relative_to(ws_root).as_posix()
+        idem_key = f"artifact-candidate:{profile_id}:{sha[:16]}"
+        res = store.record_growth_event(
+            profile_id=profile_id,
+            idempotency_key=idem_key,
+            actor_kind="agent",
+            event_type="agent_observed_candidate",
+            source_type="external_tool",
+            source_ref=f"file:{rel}",
+            dimension=dimension,
+            evidence_ref=f"sha256:{sha[:16]}:{rel}",
+            authorization_ref=f"artifact_scan:{profile_id}",
+            verification_status="candidate_unverified",
+            reason=f"本地作品候选实证：{rel} ({len(raw)} bytes)",
+        )
+        recorded.append(
+            {
+                "relative_path": rel,
+                "size_bytes": len(raw),
+                "sha256": sha,
+                "deduplicated": res["deduplicated"],
+                "event": res["event"],
+            }
+        )
+
+    return {
+        "available": True,
+        "subdir": clean_sub or ".",
+        "scanned_count": len(recorded),
+        "candidates": recorded,
+        "honesty_note": "本地作品文件已计算真实 SHA-256 并以未核验候选（0 分）入库，需用户主动确认属于本人成果后才计入正式成长值。",
+    }
+
+
+def generate_growth_portfolio_report(
+    store: ImmortalStore,
+    profile_id: str,
+) -> dict[str, Any]:
+    """Generate an honest Breakthrough Achievement Card & Markdown Growth Portfolio Report (渡劫成就卡与成长报告).
+
+    Separates verified real growth from unverified candidates and simulations; never fabricates metrics.
+    """
+    profile = store.require_active_profile(profile_id)
+    growth = store.recompute_growth(profile_id)
+    weekly = store.build_weekly_summary(profile_id)
+    goals = store.list_goals(profile_id)
+    events = store.list_growth_events(profile_id, limit=100, include_revoked=False)
+
+    verified_events = [
+        e for e in events
+        if e["verification_status"] in {"user_self_report", "external_verified"} and e["score_delta"] > 0
+    ]
+    unverified_candidates = [e for e in events if e["verification_status"] == "candidate_unverified"]
+    sim_events = [e for e in events if e["source_type"] == "ai_simulation"]
+    active_goals = [g for g in goals if g["status"] == "active"]
+    completed_goals = [g for g in goals if g["status"] == "completed"]
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    ts_slug = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    realm_title = growth["realm"]["name"]
+    total_score = int(growth["total_score"])
+
+    md_lines = [
+        "# 万道纪元 · 渡劫成就卡与成长报告",
+        "",
+        f"- **道号**：{profile['nickname']}",
+        f"- **当前境界**：{realm_title}（真实核验总修为 {total_score}）",
+        f"- **生成时间**：{now_iso}",
+        f"- **规则版本**：{growth['rule_version']}",
+        "",
+        "## 一、六维基础成长（仅计真实核验事件）",
+        "",
+        "| 维度 | 现实映射 | 当前修为 | 近7日增量 | 核验事件数 |",
+        "|---|---|---:|---:|---:|",
+    ]
+    for dim in growth["dimensions"]:
+        w_delta = int(weekly["dimension_deltas"].get(dim["key"], 0))
+        md_lines.append(
+            f"| {dim['name']} | {dim['theme']} | {dim['score']} | +{w_delta} | {dim['event_count']} |"
+        )
+
+    md_lines.extend([
+        "",
+        "## 二、道心与目标进展",
+        "",
+        f"- **进行中目标**：{len(active_goals)} 项",
+        f"- **已完成目标**：{len(completed_goals)} 项",
+        f"- **近 7 日核验完成**：{weekly['completed_count']} 项（休整/延期 {weekly['rest_or_decline_count']} 次，零扣分）",
+        f"- **下一境界提示**：{weekly['next_breakthrough']}",
+        "",
+        "## 三、近期真实可核验成果（最多列出 10 条）",
+        "",
+    ])
+    if verified_events:
+        for ev in verified_events[:10]:
+            md_lines.append(
+                f"- `+{ev['score_delta']}` [{ev['verification_status']}] {ev['reason']} "
+                f"（证据：`{ev['evidence_ref'] or ev['source_ref']}`）"
+            )
+    else:
+        md_lines.append("- 暂无已核验成果记录，完成首个每日天命或确认外部实证后将自动收录。")
+
+    md_lines.extend([
+        "",
+        "## 四、诚实边界说明",
+        "",
+        f"- 未核验候选事件（0 分，未计入境界）：{len(unverified_candidates)} 条",
+        f"- 天道模拟推演记录（0 分，与真实成长严格隔离）：{len(sim_events)} 条",
+        "- 本报告仅基于本地 SQLite 成长账本实时重算生成，不虚构任何指标或视频交付。",
+        "",
+    ])
+
+    markdown = "\n".join(md_lines)
+    out_dir = store.workspace_root / "immortal_reports"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_file = out_dir / f"{profile_id}_growth_report_{ts_slug}.md"
+    raw = markdown.encode("utf-8")
+    report_file.write_bytes(raw)
+    sha256 = hashlib.sha256(raw).hexdigest()
+    rel_path = report_file.relative_to(store.workspace_root).as_posix()
+
+    return {
+        "card": {
+            "nickname": profile["nickname"],
+            "realm_title": realm_title,
+            "total_score": total_score,
+            "weekly_score_delta": int(weekly["weekly_score_delta"]),
+            "verified_events_count": len(verified_events),
+            "active_goals_count": len(active_goals),
+            "completed_goals_count": len(completed_goals),
+            "unverified_candidates_count": len(unverified_candidates),
+            "simulation_events_count": len(sim_events),
+            "next_breakthrough": weekly["next_breakthrough"],
+            "generated_at": now_iso,
+            "dimensions": [
+                {"key": d["key"], "name": d["name"], "score": d["score"]}
+                for d in growth["dimensions"]
+            ],
+        },
+        "report_path": rel_path,
+        "report_sha256": sha256,
+        "markdown": markdown,
+    }

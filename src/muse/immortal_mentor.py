@@ -1120,3 +1120,125 @@ def inspect_digital_avatars(workspace_root: str | Path) -> dict[str, Any]:
         "registry_db_present": paths["agents_db"].is_file(),
         "honesty_note": "仅当分身在 AgentRegistry 已登记、启用、绑定真实执行器且 Provider 实测可用时，才标记为「当前可执行」。",
     }
+
+
+HEART_DEMON_CARDS: dict[str, dict[str, Any]] = {
+    "procrastination": {
+        "key": "procrastination",
+        "title": "拖延卡顿 · 启动阻力大",
+        "structural_cause": "任务第一步不够具体或启动门槛偏高，大脑在回避模糊感，不是意志力问题。",
+        "micro_action_title": "5分钟破冰微步：只打开工具并写下3行草稿",
+        "micro_action_step": "不追求完成，只计时5分钟打开当前任务文件，写下3条粗糙要点后即可停下。",
+        "dimension": "xinjing",
+        "planned_minutes": 5,
+    },
+    "too_many_goals": {
+        "key": "too_many_goals",
+        "title": "目标过多 · 注意力分散",
+        "structural_cause": "同时并行多个目标会消耗大量切换成本，适合先聚焦唯一主线，其余安心暂存。",
+        "micro_action_title": "5分钟减法梳理：只圈定本周1个核心目标",
+        "micro_action_step": "检视当前进行中的目标，选出1个最在意的保留，其余标为暂停，不扣任何已有修为。",
+        "dimension": "xinjing",
+        "planned_minutes": 5,
+    },
+    "overloaded_plan": {
+        "key": "overloaded_plan",
+        "title": "计划过重 · 步子太大",
+        "structural_cause": "原计划单次耗时或难度超出了当前可用带宽，需要把大里程碑切成极小可交付块。",
+        "micro_action_title": "5分钟降维拆解：把当前任务缩减到最小可完成版本",
+        "micro_action_step": "将今天最重的一项任务砍半再砍半，只保留能在10分钟内独立收尾的最小动作。",
+        "dimension": "lingli",
+        "planned_minutes": 5,
+    },
+    "missing_feedback": {
+        "key": "missing_feedback",
+        "title": "缺少反馈 · 看不到进展",
+        "structural_cause": "长期投入但缺少阶段性可见产物，容易产生空转感，需要立刻产出一个可核验的小成果。",
+        "micro_action_title": "5分钟成果留痕：整理1条可见输出并入库",
+        "micro_action_step": "从近期做过的工作中挑1个小片段（笔记/代码/截图），记录为可见成果并沉淀1句心得。",
+        "dimension": "linggan",
+        "planned_minutes": 5,
+    },
+    "low_energy": {
+        "key": "low_energy",
+        "title": "精力不足 · 需要休整",
+        "structural_cause": "当下精力带宽见底时硬撑反而效率更低，主动休整也是长期修炼的节律组成部分。",
+        "micro_action_title": "5分钟安心休整：离开屏幕喝水与轻度拉伸",
+        "micro_action_step": "放下任务清单，喝一杯水、远眺或轻度拉伸5分钟；今日可随时选择休整，绝不扣分。",
+        "dimension": "yangqi",
+        "planned_minutes": 5,
+    },
+}
+
+
+def resolve_heart_demon_trial(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    obstacle_kind: str = "procrastination",
+    context_note: str = "",
+    create_micro_action: bool = True,
+    choose_rest: bool = False,
+) -> dict[str, Any]:
+    """Gentle, non-shaming, non-diagnostic Heart Demon Trial (心魔试炼).
+
+    - Never shames the user, never diagnoses medical/mental health conditions,
+      and never deducts existing growth points or breaks streaks.
+    - Identifies structural friction and offers a 5-minute micro-step or guilt-free rest.
+    - Persists the exchange in `immortal_mentor_messages`.
+    """
+    profile = store.require_active_profile(profile_id)
+    persona = MENTOR_PERSONAS.get(profile["mentor_persona"], MENTOR_PERSONAS["xiaoyao"])
+    card = HEART_DEMON_CARDS.get(obstacle_kind, HEART_DEMON_CARDS["procrastination"])
+    clean_note = str(context_note or "").strip()[:300]
+
+    user_prompt = f"【心魔试炼 · {card['title']}】" + (f" {clean_note}" if clean_note else "")
+    store.append_mentor_message(
+        profile_id,
+        role="user",
+        content=user_prompt,
+        model_id="heart_demon_trial",
+    )
+
+    created_action: dict[str, Any] | None = None
+    if choose_rest:
+        guidance = (
+            f"{persona['name']}轻声道：「察觉到『{card['title']}』本身就是极好的自我觉察。"
+            "今日不妨安心休整，不扣任何修为、不设连续签到惩罚；等精力恢复再轻装起步。」"
+        )
+    else:
+        guidance = (
+            f"{persona['name']}分析道：「你遇到的『{card['title']}』属于常见结构性阻力：{card['structural_cause']}"
+            f" 无需苛责自己，也无需一口气做完。建议先用 {card['planned_minutes']} 分钟完成这一最小微步：{card['micro_action_step']}」"
+        )
+        if create_micro_action:
+            active_goals = [g for g in store.list_goals(profile_id) if g["status"] == "active"]
+            goal_id = active_goals[0]["goal_id"] if active_goals else None
+            created_action = store.upsert_daily_action(
+                profile_id,
+                goal_id=goal_id,
+                title=card["micro_action_title"],
+                concrete_step=card["micro_action_step"],
+                verification_hint="完成5分钟破冰微步后手动确认即可",
+                reason=f"心魔试炼（{card['title']}）生成的5分钟低阻力微步",
+                dimension=card["dimension"],
+                estimated_minutes=card["planned_minutes"],
+                slot="alt_2",
+                risk_level="low",
+            )
+
+    store.append_mentor_message(
+        profile_id,
+        role="mentor",
+        content=guidance,
+        model_id="heart_demon_resolution",
+    )
+
+    return {
+        "obstacle": card,
+        "persona": persona,
+        "guidance": guidance,
+        "choose_rest": bool(choose_rest),
+        "created_action": created_action,
+        "non_diagnostic_notice": "心魔试炼仅用于温和拆解任务与时间阻力，不构成医疗或心理诊断，也不扣除任何已有成长值。",
+    }

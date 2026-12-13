@@ -27,7 +27,9 @@ from muse.immortal_ecosystem import (
     confirm_external_evidence_candidate,
     execute_chronicle_video_handoff,
     generate_breakthrough_chronicle,
+    generate_growth_portfolio_report,
     propose_method_improvement,
+    scan_local_artifact_candidates,
     scan_local_git_evidence_candidates,
     simulate_tiandao_paths,
     sync_real_money_milestone,
@@ -40,6 +42,7 @@ from muse.immortal_mentor import (
     inspect_digital_avatars,
     mentor_weekly_review,
     plan_with_mentor,
+    resolve_heart_demon_trial,
 )
 from muse.immortal_store import (
     CONFIRM_DEACTIVATE_PHRASE,
@@ -61,6 +64,7 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/mentor/plan": "mentor_plan",
     "/api/v1/immortal/mentor/ask": "mentor_ask",
     "/api/v1/immortal/mentor/review": "mentor_review",
+    "/api/v1/immortal/mentor/obstacle": "mentor_obstacle",
     "/api/v1/immortal/actions/respond": "respond_action",
     "/api/v1/immortal/actions/dispatch": "dispatch_action_ticket",
     "/api/v1/immortal/actions/execute_worker": "execute_action_worker",
@@ -78,7 +82,9 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/simulator/run": "run_tiandao_simulator",
     "/api/v1/immortal/chronicle/generate": "generate_chronicle",
     "/api/v1/immortal/chronicle/execute": "execute_chronicle",
+    "/api/v1/immortal/chronicle/report": "generate_growth_report",
     "/api/v1/immortal/evidence/scan_local": "scan_local_evidence",
+    "/api/v1/immortal/evidence/scan_artifacts": "scan_local_artifacts",
     "/api/v1/immortal/evidence/confirm": "confirm_local_evidence",
 }
 
@@ -617,6 +623,31 @@ def dispatch_immortal_action(
                 str(payload.get("profile_id") or ""),
                 candidate_event_id=str(payload.get("candidate_event_id") or ""),
                 dimension=payload.get("dimension"),
+            )
+
+        if action == "mentor_obstacle":
+            return resolve_heart_demon_trial(
+                store,
+                str(payload.get("profile_id") or ""),
+                obstacle_kind=str(payload.get("obstacle_kind") or "procrastination"),
+                context_note=str(payload.get("context_note") or ""),
+                create_micro_action=bool(payload.get("create_micro_action", True)),
+                choose_rest=bool(payload.get("choose_rest", False)),
+            )
+
+        if action == "scan_local_artifacts":
+            return scan_local_artifact_candidates(
+                store,
+                str(payload.get("profile_id") or ""),
+                subdir=str(payload.get("subdir") or "docs"),
+                max_files=int(payload.get("max_files") or 6),
+                dimension=str(payload.get("dimension") or "linggan"),
+            )
+
+        if action == "generate_growth_report":
+            return generate_growth_portfolio_report(
+                store,
+                str(payload.get("profile_id") or ""),
             )
 
     raise ImmortalStoreError(f"unsupported immortal action: {action}")

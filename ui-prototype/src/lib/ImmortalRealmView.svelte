@@ -86,6 +86,43 @@
     "帮我分析当前境界和六维短板",
   ] as const;
 
+  // 心魔试炼 (Heart Demon Trials — zero-typing obstacle cards)
+  const HEART_DEMON_PRESETS = [
+    { key: "procrastination", label: "拖延卡顿 · 启动阻力大" },
+    { key: "too_many_goals", label: "目标过多 · 注意力分散" },
+    { key: "overloaded_plan", label: "计划过重 · 步子太大" },
+    { key: "missing_feedback", label: "缺少反馈 · 看不到进展" },
+    { key: "low_energy", label: "精力不足 · 需要休整" },
+  ] as const;
+  let heartDemonReply = "";
+  let heartDemonNotice = "";
+
+  // 灵根探索面板
+  let showRootEditor = false;
+  const FIVE_ELEMENTS = ["金", "木", "水", "火", "土"] as const;
+
+  // 渡劫成就卡与成长报告
+  let growthReport: {
+    card: {
+      nickname: string;
+      realm_title: string;
+      total_score: number;
+      weekly_score_delta: number;
+      verified_events_count: number;
+      active_goals_count: number;
+      completed_goals_count: number;
+      unverified_candidates_count: number;
+      simulation_events_count: number;
+      next_breakthrough: string;
+      generated_at: string;
+      dimensions: Array<{ key: string; name: string; score: number }>;
+    };
+    report_path: string;
+    report_sha256: string;
+    markdown: string;
+  } | null = null;
+  let artifactSubdir = "docs";
+
   const AVATAR_STYLES = [
     { key: "star_robe", label: "星袍行者（天道观星）" },
     { key: "sword_scholar", label: "剑心书生（知行合一）" },
@@ -759,6 +796,83 @@
     );
   }
 
+  async function scanLocalArtifactEvidence(subdirOverride?: string): Promise<void> {
+    if (!profile) return;
+    const target = (subdirOverride ?? artifactSubdir).trim() || "docs";
+    artifactSubdir = target;
+    await runAction(
+      "/api/v1/immortal/evidence/scan_artifacts",
+      { profile_id: profile.profile_id, subdir: target, max_files: 6, dimension: "linggan" },
+      `已扫描本地目录 ${target} 近期作品并计算 SHA-256（0 分候选，待确认入账）`,
+    );
+  }
+
+  async function runHeartDemonTrial(obstacleKind: string, chooseRest: boolean): Promise<void> {
+    if (!profile) return;
+    const res = await runAction(
+      "/api/v1/immortal/mentor/obstacle",
+      {
+        profile_id: profile.profile_id,
+        obstacle_kind: obstacleKind,
+        create_micro_action: !chooseRest,
+        choose_rest: chooseRest,
+      },
+      chooseRest
+        ? "已记录安心休整，不扣任何修为"
+        : "心魔试炼已拆解出5分钟破冰微步并加入今日天命",
+    );
+    if (res) {
+      heartDemonReply = String(res.guidance ?? "");
+      heartDemonNotice = String(res.non_diagnostic_notice ?? "");
+    }
+  }
+
+  async function updateSpiritRoot(primary: string, secondary: string, hidden: boolean): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/profile",
+      {
+        profile_id: profile.profile_id,
+        nickname: profile.nickname,
+        avatar_style: profile.avatar_style,
+        mentor_persona: profile.mentor_persona,
+        spirit_root: {
+          primary,
+          secondary,
+          label: `${primary}${secondary}双灵根`,
+          source: "user_confirmed",
+          hypothesis_note: "用户已主动探索确认（随时可重测或隐藏，不构成固定诊断）",
+          hidden,
+        },
+      },
+      hidden ? "已隐藏灵根展示（数据仍保留，可随时恢复）" : `已确认灵根为「${primary}${secondary}双灵根」`,
+    );
+    showRootEditor = false;
+  }
+
+  async function generateGrowthReport(): Promise<void> {
+    if (!profile) return;
+    const res = await runAction(
+      "/api/v1/immortal/chronicle/report",
+      { profile_id: profile.profile_id },
+      "已生成渡劫成就卡与 Markdown 成长报告（SHA-256 可校验）",
+    );
+    if (res && res.card) {
+      growthReport = res as typeof growthReport;
+    }
+  }
+
+  function downloadGrowthReportMarkdown(): void {
+    if (!growthReport?.markdown) return;
+    const blob = new Blob([growthReport.markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `muse_immortal_growth_report_${profile?.profile_id ?? "profile"}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function confirmEvidenceCandidate(eventId: string): Promise<void> {
     if (!profile) return;
     await runAction(
@@ -919,14 +1033,78 @@
           </div>
 
           <div class="spirit-row">
-            <div>
-              <strong>灵根：</strong>
-              <span>{profile.spirit_root?.label || "待探索"}</span>
-              <span class={`badge ${profile.spirit_root?.source === "user_confirmed" ? "is-jade" : "is-amber"}`}>
-                {profile.spirit_root?.source === "user_confirmed" ? "用户已确认" : "AI 建议（可修改）"}
-              </span>
+            <div class="section-head">
+              <div>
+                <strong>灵根：</strong>
+                {#if profile.spirit_root?.hidden}
+                  <span class="muted">已按你的偏好隐藏</span>
+                {:else}
+                  <span>{profile.spirit_root?.label || "待探索"}</span>
+                  <span class={`badge ${profile.spirit_root?.source === "user_confirmed" ? "is-jade" : "is-amber"}`}>
+                    {profile.spirit_root?.source === "user_confirmed" ? "用户已确认" : "AI 建议（可修改）"}
+                  </span>
+                {/if}
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn-ghost" onclick={() => (showRootEditor = !showRootEditor)} disabled={busy}>
+                  {showRootEditor ? "收起" : "重测/修改灵根"}
+                </button>
+                <button
+                  type="button"
+                  class="btn-ghost"
+                  onclick={() =>
+                    updateSpiritRoot(
+                      profile.spirit_root?.primary || "木",
+                      profile.spirit_root?.secondary || "水",
+                      !Boolean(profile.spirit_root?.hidden),
+                    )}
+                  disabled={busy}
+                >
+                  {profile.spirit_root?.hidden ? "恢复显示" : "隐藏灵根"}
+                </button>
+              </div>
             </div>
-            <div class="muted small">{profile.spirit_root?.hypothesis_note || "灵根非固定诊断，可随时在洞府中调整"}</div>
+            {#if !profile.spirit_root?.hidden}
+              <div class="muted small">{profile.spirit_root?.hypothesis_note || "灵根非固定诊断，可随时探索重测或隐藏"}</div>
+            {/if}
+            {#if showRootEditor}
+              <div class="provenance-drawer">
+                <div class="btn-row">
+                  <span class="muted small">主灵根：</span>
+                  {#each FIVE_ELEMENTS as el}
+                    <button
+                      type="button"
+                      class={rootPrimary === el ? "btn-astral" : "btn-ghost"}
+                      onclick={() => (rootPrimary = el)}
+                    >
+                      {el}
+                    </button>
+                  {/each}
+                </div>
+                <div class="btn-row">
+                  <span class="muted small">辅灵根：</span>
+                  {#each FIVE_ELEMENTS as el}
+                    <button
+                      type="button"
+                      class={rootSecondary === el ? "btn-astral" : "btn-ghost"}
+                      onclick={() => (rootSecondary = el)}
+                    >
+                      {el}
+                    </button>
+                  {/each}
+                </div>
+                <div class="actions-row">
+                  <button
+                    type="button"
+                    class="btn-gold"
+                    onclick={() => updateSpiritRoot(rootPrimary, rootSecondary, false)}
+                    disabled={busy}
+                  >
+                    确认保存为「{rootPrimary}{rootSecondary}双灵根」
+                  </button>
+                </div>
+              </div>
+            {/if}
           </div>
 
           <div class="spirit-row">
@@ -1361,6 +1539,36 @@
                 {/each}
               {/if}
             </div>
+
+            <div class="provenance-drawer">
+              <strong>心魔试炼 · 温和识别阻力（零羞辱 · 不扣修为 · 一键拆5分钟微步）</strong>
+              <div class="btn-row">
+                {#each HEART_DEMON_PRESETS as card (card.key)}
+                  <button
+                    type="button"
+                    class="btn-ghost"
+                    onclick={() => runHeartDemonTrial(card.key, false)}
+                    disabled={busy}
+                  >
+                    {card.label}
+                  </button>
+                {/each}
+                <button
+                  type="button"
+                  class="btn-astral"
+                  onclick={() => runHeartDemonTrial("low_energy", true)}
+                  disabled={busy}
+                >
+                  今日安心休整（不扣修为）
+                </button>
+              </div>
+              {#if heartDemonReply}
+                <div class="mentor-quote">{heartDemonReply}</div>
+              {/if}
+              {#if heartDemonNotice}
+                <p class="muted small">{heartDemonNotice}</p>
+              {/if}
+            </div>
           </div>
         </article>
 
@@ -1489,10 +1697,59 @@
 
       <article class="card">
         <div class="section-head">
+          <h3>渡劫成就卡与可核验成长报告</h3>
+          <div class="btn-row">
+            <button type="button" class="btn-gold" onclick={generateGrowthReport} disabled={busy}>
+              一键生成渡劫成就卡与成长报告
+            </button>
+            {#if growthReport}
+              <button type="button" class="btn-astral" onclick={downloadGrowthReportMarkdown}>
+                下载 Markdown 报告
+              </button>
+            {/if}
+          </div>
+        </div>
+        {#if growthReport}
+          <div class="provenance-drawer">
+            <div class="tl-head">
+              <span class="pill-gold">{growthReport.card.realm_title}</span>
+              <strong>{growthReport.card.nickname} · 真实核验总修为 {growthReport.card.total_score}</strong>
+              <span class="badge is-jade">近7日 +{growthReport.card.weekly_score_delta}</span>
+            </div>
+            <div class="btn-row">
+              {#each growthReport.card.dimensions as d}
+                <span class="badge is-dim">{d.name}: {d.score}</span>
+              {/each}
+            </div>
+            <p class="muted small">
+              已核验成果：{growthReport.card.verified_events_count} 笔 · 进行中目标：{growthReport.card.active_goals_count} 项 ·
+              未核验候选（0分）：{growthReport.card.unverified_candidates_count} · 模拟隔离（0分）：{growthReport.card.simulation_events_count}
+            </p>
+            <p class="muted small">
+              报告路径：<code>{growthReport.report_path}</code> · SHA-256：<code>{growthReport.report_sha256.slice(0, 16)}</code>
+            </p>
+          </div>
+        {:else}
+          <p class="muted small">
+            基于本地 SQLite 成长账本实时重算，生成可归档的渡劫成就卡与 Markdown 报告（严格区分真实成果与候选/模拟）。
+          </p>
+        {/if}
+      </article>
+
+      <article class="card">
+        <div class="section-head">
           <h3>成长事件账本时间线（追加式 · 幂等 · 可追溯证据）</h3>
-          <button type="button" class="btn-astral" onclick={scanLocalGitEvidence} disabled={busy}>
-            一键扫描本地 Git 真实提交（生成候选实证）
-          </button>
+          <div class="btn-row">
+            <button type="button" class="btn-astral" onclick={scanLocalGitEvidence} disabled={busy}>
+              扫描本地 Git 提交实证
+            </button>
+            <button type="button" class="btn-ghost" onclick={() => scanLocalArtifactEvidence("docs")} disabled={busy}>
+              扫描 docs 作品文件
+            </button>
+            <button type="button" class="btn-ghost" onclick={() => scanLocalArtifactEvidence("src")} disabled={busy}>
+              扫描 src 代码产物
+            </button>
+          </div>
         </div>
         {#if timeline.length === 0}
           <p class="muted">暂无成长事件记录。</p>
