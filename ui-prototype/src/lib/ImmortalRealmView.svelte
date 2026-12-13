@@ -50,6 +50,12 @@
   let mentorModelsInfo: MentorModelsDiscovery | null = null;
   let probingModels = false;
   let mentorLastReply = "";
+  let mentorReview: {
+    summary: string;
+    findings: string[];
+    recommended_breakthrough_wish: string;
+    weakest_dimension_name: string;
+  } | null = null;
   let mentorPlannerMeta: { mode: string; model_id?: string; fallback_reason?: string } | null = null;
   let mentorObstacles: Array<{ kind: string; title: string; advice: string }> = [];
   let dispatchRiskByAction: Record<string, "low" | "medium" | "high"> = {};
@@ -610,6 +616,77 @@
     }
   }
 
+  async function toggleDaoPath(pathKey: string): Promise<void> {
+    if (!profile) return;
+    const current = profile.selected_paths ?? [];
+    const exists = current.includes(pathKey);
+    const nextPaths = exists ? current.filter((p) => p !== pathKey) : [...current, pathKey];
+    if (nextPaths.length === 0) {
+      errorMsg = "请至少保留 1 条主修大道";
+      return;
+    }
+    await runAction(
+      "/api/v1/immortal/profile",
+      {
+        profile_id: profile.profile_id,
+        nickname: profile.nickname,
+        mentor_persona: profile.mentor_persona,
+        dao_heart: profile.dao_heart,
+        selected_paths: nextPaths,
+      },
+      exists ? "已从主修星图移除该大道" : "已点亮该大道至主修星图",
+    );
+  }
+
+  async function requestMentorReview(): Promise<void> {
+    if (!profile) return;
+    const res = await runAction(
+      "/api/v1/immortal/mentor/review",
+      { profile_id: profile.profile_id },
+      "AI 师尊已完成本周修行复盘与破境诊断",
+    );
+    if (res) {
+      mentorReview = res as typeof mentorReview;
+    }
+  }
+
+  async function distillEventToPhilosophy(eventId: string, reasonText: string): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/philosophy/distill",
+      {
+        profile_id: profile.profile_id,
+        event_id: eventId,
+        reflection: `经实证沉淀：${reasonText.slice(0, 120)}`,
+        user_authorized: true,
+      },
+      "已授权沉淀该笔成长实证至 PhilosophyStore",
+    );
+  }
+
+  async function planForWishDirect(wishText: string, createGoal = false): Promise<void> {
+    if (!profile || !wishText.trim()) return;
+    mentorWish = wishText.trim();
+    const planPayload: Record<string, unknown> = {
+      profile_id: profile.profile_id,
+      wish: mentorWish,
+      create_goal: createGoal,
+      propose_interest_memory: false,
+    };
+    if (mentorModel.trim()) planPayload.local_llm_model = mentorModel.trim();
+    if (mentorBaseUrl.trim()) planPayload.local_llm_base_url = mentorBaseUrl.trim();
+    const res = await runAction("/api/v1/immortal/mentor/plan", planPayload, "AI 师尊已生成今日破境天命");
+    if (res) {
+      mentorLastReply = String(res.mentor_message ?? "");
+      mentorPlannerMeta =
+        res.planner_meta && typeof res.planner_meta === "object"
+          ? (res.planner_meta as { mode: string; model_id?: string; fallback_reason?: string })
+          : null;
+      mentorWish = "";
+      activeTab = "realm";
+    }
+  }
+
   async function triggerChronicle(dispatchVideo: boolean): Promise<void> {
     if (!profile) return;
     const res = await runAction(
@@ -749,6 +826,24 @@
             </div>
             <div class="muted small">{profile.spirit_root?.hypothesis_note || "灵根非固定诊断，可随时在洞府中调整"}</div>
           </div>
+
+          <div class="spirit-row">
+            <strong>万道星图 · 十二大道主修（点击点亮/收起）</strong>
+            <div class="btn-row">
+              {#each snapshot?.dao_paths ?? [] as dp (dp.key)}
+                {@const isSelected = (profile.selected_paths ?? []).includes(dp.key)}
+                {@const goalCount = goals.filter((g) => g.dao_path === dp.key && g.status === "active").length}
+                <button
+                  type="button"
+                  class={isSelected ? "btn-astral" : "btn-ghost"}
+                  onclick={() => toggleDaoPath(dp.key)}
+                  disabled={busy}
+                >
+                  {dp.name}{goalCount > 0 ? ` (${goalCount})` : ""}
+                </button>
+              {/each}
+            </div>
+          </div>
         </article>
 
         <article class="card destiny-card">
@@ -770,7 +865,14 @@
           {/if}
 
           {#if actions.length === 0}
-            <p class="muted">暂无今日行动。前往「师尊道场」写下你的一个愿望，AI 师尊会拆出 1 个主行动和最多 2 个轻量备选。</p>
+            <p class="muted">暂无今日行动。可直接点选下方快捷方向一键生成今日天命，或前往「师尊道场」自定义愿望：</p>
+            <div class="btn-row">
+              {#each QUICK_STARTS as qs}
+                <button type="button" class="btn-gold" onclick={() => planForWishDirect(qs.wish, true)} disabled={busy}>
+                  一键开启：{qs.label}
+                </button>
+              {/each}
+            </div>
           {:else}
             <div class="action-list">
               {#each actions.slice(0, 5) as act (act.action_id)}
@@ -1134,6 +1236,14 @@
                   {#if g.status === "active"}
                     <button
                       type="button"
+                      class="btn-gold"
+                      onclick={() => planForWishDirect(g.title, false)}
+                      disabled={busy}
+                    >
+                      一键拆出今日行动
+                    </button>
+                    <button
+                      type="button"
                       class="btn-ghost"
                       onclick={() =>
                         runAction("/api/v1/immortal/goals", { profile_id: profile.profile_id, goal_id: g.goal_id, status: "paused" }, "目标已暂停")}
@@ -1169,6 +1279,29 @@
             <div><span class="kpi-val">{weekly.rest_or_decline_count}</span><span class="kpi-lbl">休整/调整（不扣分）</span></div>
           </div>
           <p class="muted">{weekly.next_breakthrough}</p>
+          <div class="actions-row">
+            <button type="button" class="btn-gold" onclick={requestMentorReview} disabled={busy}>
+              请 AI 师尊复盘本周修行并给出破境建议
+            </button>
+          </div>
+          {#if mentorReview}
+            <div class="provenance-drawer">
+              <p><strong>{mentorReview.summary}</strong></p>
+              <ul class="small">
+                {#each mentorReview.findings as f}<li>{f}</li>{/each}
+              </ul>
+              <div class="actions-row">
+                <button
+                  type="button"
+                  class="btn-astral"
+                  onclick={() => planForWishDirect(mentorReview?.recommended_breakthrough_wish ?? "", false)}
+                  disabled={busy}
+                >
+                  一键按师尊建议生成今日破境天命（补强：{mentorReview.weakest_dimension_name}）
+                </button>
+              </div>
+            </div>
+          {/if}
         </article>
       {/if}
 
@@ -1193,6 +1326,14 @@
                 </div>
                 {#if !ev.revoked_at && ev.score_delta > 0}
                   <div class="btn-row">
+                    <button
+                      type="button"
+                      class="btn-astral"
+                      onclick={() => distillEventToPhilosophy(ev.event_id, ev.reason || ev.source_ref)}
+                      disabled={busy}
+                    >
+                      沉淀为道韵经验（PhilosophyStore）
+                    </button>
                     <button type="button" class="btn-ghost" onclick={() => revokeEvent(ev.event_id)} disabled={busy}>
                       撤销此笔错误积分
                     </button>

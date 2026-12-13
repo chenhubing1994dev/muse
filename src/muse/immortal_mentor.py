@@ -759,6 +759,59 @@ def plan_with_mentor(
     }
 
 
+def mentor_weekly_review(
+    store: ImmortalStore,
+    profile_id: str,
+) -> dict[str, Any]:
+    """Generate a grounded weekly cultivation review & next breakthrough suggestion
+    from verified ledger facts (never invents metrics or health/financial guarantees).
+    """
+    profile = store.require_active_profile(profile_id)
+    persona = MENTOR_PERSONAS.get(profile["mentor_persona"], MENTOR_PERSONAS["xiaoyao"])
+    growth = store.recompute_growth(profile_id)
+    weekly = store.build_weekly_summary(profile_id)
+    active_goals = [g for g in store.list_goals(profile_id) if g["status"] == "active"]
+    dims = growth.get("dimensions") or []
+    weakest = min(dims, key=lambda d: (d.get("score", 0), d.get("event_count", 0))) if dims else None
+    strongest = max(dims, key=lambda d: (d.get("score", 0), d.get("event_count", 0))) if dims else None
+    realm = growth["realm"]
+
+    findings: list[str] = [
+        f"近 7 日核验成长 +{weekly['weekly_score_delta']} 分，完成 {weekly['completed_count']} 项真实行动，当前处于「{realm['name']}」（累计 {growth['total_score']} 分）。",
+    ]
+    if strongest and strongest["score"] > 0:
+        findings.append(f"优势维度为「{strongest['name']}」（{strongest['score']} 分），已形成良好正反馈。")
+    if weakest:
+        findings.append(f"当前可补强维度为「{weakest['name']}」（{weakest['score']} 分，主题：{weakest['theme']}）。")
+    if len(active_goals) >= 3:
+        findings.append(f"当前并行目标偏多（{len(active_goals)} 个），建议先聚焦 1 个主目标，暂停次要目标以降低启动摩擦。")
+    if weekly["rest_or_decline_count"] > 0:
+        findings.append(f"本周记录 {weekly['rest_or_decline_count']} 次休整/调整（零扣分），节律调节合理。")
+
+    if active_goals:
+        recommended_wish = f"围绕「{active_goals[0]['title']}」推进今日最小可核验破境行动"
+    elif weakest:
+        recommended_wish = f"围绕「{weakest['name']}（{weakest['theme']}）」完成 1 个 15 分钟可验证微行动"
+    else:
+        recommended_wish = f"围绕「{profile.get('dao_heart', {}).get('vision') or '建立现实微行动节律'}」迈出第一步"
+
+    summary_text = (
+        f"【{persona['name']} · 周度修行复盘】"
+        + " ".join(findings[:3])
+        + (f" 下一重突破：{weekly['next_breakthrough']}" if weekly.get("next_breakthrough") else "")
+    )
+    return {
+        "persona": persona,
+        "summary": summary_text,
+        "findings": findings,
+        "weakest_dimension": weakest["key"] if weakest else "lingli",
+        "weakest_dimension_name": weakest["name"] if weakest else "灵力",
+        "recommended_breakthrough_wish": recommended_wish,
+        "weekly_summary": weekly,
+        "realm": realm,
+    }
+
+
 def distill_growth_to_philosophy(
     store: ImmortalStore,
     profile_id: str,

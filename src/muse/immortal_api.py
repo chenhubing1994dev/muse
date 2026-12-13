@@ -34,6 +34,7 @@ from muse.immortal_mentor import (
     discover_local_mentor_models,
     distill_growth_to_philosophy,
     inspect_digital_avatars,
+    mentor_weekly_review,
     plan_with_mentor,
 )
 from muse.immortal_store import (
@@ -54,6 +55,7 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/profile": "upsert_profile",
     "/api/v1/immortal/goals": "upsert_goal",
     "/api/v1/immortal/mentor/plan": "mentor_plan",
+    "/api/v1/immortal/mentor/review": "mentor_review",
     "/api/v1/immortal/actions/respond": "respond_action",
     "/api/v1/immortal/actions/dispatch": "dispatch_action_ticket",
     "/api/v1/immortal/actions/execute_worker": "execute_action_worker",
@@ -189,6 +191,10 @@ def dispatch_immortal_action(
                 local_llm_base_url=payload.get("local_llm_base_url"),
                 local_llm_model=str(payload.get("local_llm_model") or ""),
             )
+
+        if action == "mentor_review":
+            profile_id = str(payload.get("profile_id") or "")
+            return mentor_weekly_review(store, profile_id)
 
         if action == "respond_action":
             profile_id = str(payload.get("profile_id") or "")
