@@ -687,7 +687,11 @@ pub fn export_universe_portal_html(
   .copy-btn:hover {{ background:rgba(226,184,87,0.22); }}
   .copy-tip {{ display:block; margin-top:6px; font-size:12px; color:#6ee7b7; min-height:16px; }}
   #portal-copy-src {{ display:none; }}
-  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; margin-top:22px; }}
+  .search-wrap {{ margin-top:20px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }}
+  .search-input {{ flex:1; min-width:220px; padding:10px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.14); background:#131823; color:#f3ede0; font-size:13.5px; outline:none; }}
+  .search-input:focus {{ border-color:rgba(226,184,87,0.65); }}
+  .count-pill {{ font-size:12px; color:#b8c4d4; padding:6px 12px; border-radius:999px; background:rgba(255,255,255,0.05); }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; margin-top:14px; }}
   .nav-card {{ display:block; text-decoration:none; padding:18px; border-radius:14px; background:#151a24; border:1px solid rgba(255,255,255,0.09); color:inherit; transition:transform 0.15s, border-color 0.15s; }}
   .nav-card:hover {{ transform:translateY(-2px); border-color:rgba(226,184,87,0.6); }}
   .nav-card h3 {{ margin:0 0 6px; color:#f7df9c; font-size:16.5px; }}
@@ -715,7 +719,11 @@ pub fn export_universe_portal_html(
       <pre id="portal-copy-src">✨ {shop_name}｜{shop_bio}
 🌿 时令：{term_name} · 🤝 {shop_contact}</pre>
     </header>
-    <main class="grid">
+    <div class="search-wrap">
+      <input id="portal-search" class="search-input" type="search" placeholder="🔍 输入关键词筛选页面（如：小店 / 攻略 / 食疗 / 回音 / 灵宠）..." oninput="filterPortalCards()" />
+      <span id="portal-count" class="count-pill">共 {page_count} 个公开页面</span>
+    </div>
+    <main class="grid" id="portal-grid">
       {cards_html}
     </main>
     <footer class="foot">由万道纪元一键串联生成 · 拖入 Cloudflare Pages / Netlify Drop 即可拥有专属个人网站</footer>
@@ -730,6 +738,17 @@ function copyPortalBio() {{
     tip.textContent = '请手动复制上方简介文案';
   }}
 }}
+function filterPortalCards() {{
+  const q = (document.getElementById('portal-search').value || '').trim().toLowerCase();
+  const cards = document.querySelectorAll('#portal-grid .nav-card');
+  let shown = 0;
+  cards.forEach(c => {{
+    const hit = !q || c.textContent.toLowerCase().includes(q);
+    c.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  }});
+  document.getElementById('portal-count').textContent = q ? ('匹配 ' + shown + ' / ' + cards.length + ' 个页面') : ('共 ' + cards.length + ' 个公开页面');
+}}
 </script>
 </body>
 </html>
@@ -740,6 +759,7 @@ function copyPortalBio() {{
         total = total_nodes,
         shop_bio = html_escape(shop_bio),
         shop_contact = html_escape(shop_contact),
+        page_count = links.len(),
         cards_html = cards_html,
     );
 
@@ -889,6 +909,49 @@ pub fn publish_full_universe_suite(
     let readme_path = out_dir.join("PORTAL_README.md");
     std::fs::write(&readme_path, readme).map_err(|e| format!("写入门户说明失败: {e}"))?;
     generated.push("PORTAL_README.md".into());
+
+    let shop_title = if creator.shop_name.trim().is_empty() {
+        "我的万道创作者主页"
+    } else {
+        creator.shop_name.trim()
+    };
+    let not_found_html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>云雾迷途 · {title}</title>
+<style>
+  body {{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+          background:radial-gradient(circle at top,#1c2438 0%,#0b0e14 70%); color:#f3ede0;
+          font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; text-align:center; }}
+  .box {{ max-width:460px; background:#151a24; border:1px solid rgba(226,184,87,0.38); border-radius:20px; padding:36px 28px; }}
+  h1 {{ margin:0 0 10px; font-size:44px; color:#f7df9c; }}
+  p {{ color:#b8c4d4; line-height:1.7; font-size:14.5px; margin:0 0 22px; }}
+  a {{ display:inline-block; padding:10px 20px; border-radius:999px; background:#e2b857; color:#11151d;
+       text-decoration:none; font-weight:700; font-size:14px; margin:4px; }}
+  a.alt {{ background:rgba(110,231,183,0.14); color:#6ee7b7; border:1px solid rgba(110,231,183,0.38); }}
+</style>
+</head>
+<body>
+  <div class="box">
+    <h1>404</h1>
+    <p>误入山间云雾啦，这一页似乎已迁往别处。<br>不妨回到门户或作品小店继续逛逛～</p>
+    <a href="PORTAL.html">🌌 返回个人门户</a>
+    <a class="alt" href="index.html">🏮 前往作品小店</a>
+  </div>
+</body>
+</html>"#,
+        title = html_escape(shop_title)
+    );
+    std::fs::write(out_dir.join("404.html"), not_found_html)
+        .map_err(|e| format!("写入 404 页面失败: {e}"))?;
+    generated.push("404.html".into());
+
+    std::fs::write(out_dir.join("robots.txt"), "User-agent: *\nAllow: /\n")
+        .map_err(|e| format!("写入 robots.txt 失败: {e}"))?;
+    generated.push("robots.txt".into());
 
     Ok(UniversePublishReport {
         portal_path,
@@ -1339,7 +1402,13 @@ mod tests {
         assert!(shop_dir.join("TESTIMONIAL_WALL.html").exists());
         assert!(shop_dir.join("SITE_MANIFEST.json").exists());
         assert!(shop_dir.join("PORTAL_README.md").exists());
-        assert!(rep.generated_files.len() >= 14);
+        assert!(shop_dir.join("404.html").exists());
+        assert!(shop_dir.join("robots.txt").exists());
+        assert!(rep.generated_files.len() >= 16);
+
+        let portal_search_check = std::fs::read_to_string(&rep.portal_path).unwrap();
+        assert!(portal_search_check.contains("portal-search"));
+        assert!(portal_search_check.contains("filterPortalCards"));
 
         let wall_raw = std::fs::read_to_string(shop_dir.join("TESTIMONIAL_WALL.html")).unwrap();
         assert!(wall_raw.contains("太好用了！"));
