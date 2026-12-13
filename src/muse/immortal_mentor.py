@@ -13,6 +13,7 @@ Design invariants:
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import time
@@ -337,31 +338,57 @@ def _synthesize_mentor_plan_local(
     from muse.local_llm_advisor import select_chat_model
     from muse.ruflo_adapter import resolve_default_local_model_route
 
-    resolved_url = base_url
     default_model = ""
-    if resolved_url is None:
-        resolved_url, cfg_model = resolve_default_local_model_route(workspace_root, strip_v1=True)
+    candidates: list[str] = []
+    if base_url is not None:
+        candidates.append(str(base_url).rstrip("/"))
+    else:
+        for env_key in ("MUSE_IMMORTAL_LLM_URL", "MUSE_LOCAL_LLM_URL"):
+            env_val = str(os.environ.get(env_key) or "").strip().rstrip("/")
+            if env_val:
+                candidates.append(env_val)
+        cfg_url, cfg_model = resolve_default_local_model_route(workspace_root, strip_v1=True)
         default_model = cfg_model or ""
-    resolved_url = str(resolved_url or "http://127.0.0.1:8080").rstrip("/")
+        if cfg_url:
+            candidates.append(str(cfg_url).rstrip("/"))
+        for fallback_url in ("http://127.0.0.1:1234", "http://127.0.0.1:8081", "http://127.0.0.1:11434"):
+            candidates.append(fallback_url)
 
-    probe = probe_local_lm_studio(base_url=resolved_url, timeout=min(2.0, timeout))
-    if not probe.get("online"):
-        return None, {
-            "mode": "deterministic_fallback",
-            "model_id": "",
-            "base_url": resolved_url,
-            "fallback_reason": f"local_llm_offline:{probe.get('error', 'unreachable')}",
-            "local_only": True,
-            "latency_ms": 0,
-        }
+    # Deduplicate and enforce loopback-only SSRF guard on all candidate URLs
+    deduped_urls: list[str] = []
+    for cand in candidates:
+        clean = cand.rstrip("/")
+        if not clean or clean in deduped_urls:
+            continue
+        parsed = urllib.parse.urlparse(clean)
+        if parsed.scheme in ("http", "https") and parsed.hostname in _LOCAL_ALLOWED_HOSTS:
+            deduped_urls.append(clean)
+    if not deduped_urls:
+        deduped_urls = ["http://127.0.0.1:8080"]
 
-    chosen_model = select_chat_model(probe.get("models") or [], preferred=(model or default_model))
+    resolved_url = deduped_urls[0]
+    chosen_model = ""
+    last_error = "unreachable"
+    probe_timeout = min(0.8 if len(deduped_urls) > 1 else 2.0, timeout)
+    for cand_url in deduped_urls:
+        probe = probe_local_lm_studio(base_url=cand_url, timeout=probe_timeout)
+        if probe.get("online"):
+            candidate_model = select_chat_model(probe.get("models") or [], preferred=(model or default_model))
+            if candidate_model:
+                resolved_url = cand_url
+                chosen_model = candidate_model
+                break
+            last_error = "no_local_chat_models_loaded"
+        else:
+            last_error = str(probe.get("error") or "unreachable")
+
     if not chosen_model:
         return None, {
             "mode": "deterministic_fallback",
             "model_id": "",
             "base_url": resolved_url,
-            "fallback_reason": "no_local_chat_models_loaded",
+            "probed_urls": deduped_urls,
+            "fallback_reason": f"local_llm_offline:{last_error}",
             "local_only": True,
             "latency_ms": 0,
         }

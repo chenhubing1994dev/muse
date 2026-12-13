@@ -112,7 +112,7 @@
     storyboard_path: string;
     storyboard_sha256: string;
     scenes_count: number;
-    video_ticket?: { ticket_id: string; status: string } | null;
+    video_ticket?: { ticket_id: string; status: string; requires_approval?: boolean } | null;
     honesty_note: string;
   } | null = null;
 
@@ -504,6 +504,74 @@
       );
       mentorWish = "";
       activeTab = "realm";
+    }
+  }
+
+  const QUICK_IMPROVEMENTS = [
+    {
+      label: "缩小起步粒度（15分钟）",
+      title: "将每日主修炼任务拆分为 15 分钟零阻力微步",
+      problem: "单次行动超过 30 分钟时启动摩擦高，容易延期或中断",
+      hypothesis: "把第一步压缩到 15 分钟可交付微产物后，连续 7 日完成率将明显提升",
+    },
+    {
+      label: "并行目标减负（≤3个）",
+      title: "收束同时推进的修炼目标至 3 个以内",
+      problem: "并行目标过多导致精力分散，难以形成可核验作品闭环",
+      hypothesis: "聚焦 1 个主大道 + 最多 2 个辅目标后，作品产出密度更高且无焦虑",
+    },
+    {
+      label: "晚间轻量复盘锚点",
+      title: "为每日天命增加 1 键晚间复盘与道韵沉淀",
+      problem: "完成行动后缺少快速复盘入口，经验难沉淀为可复用方法",
+      hypothesis: "通过一键证据芯片完成复盘，可持续积累个人 PhilosophyStore 经验",
+    },
+  ] as const;
+
+  async function quickCaptureLatestKnowledge(): Promise<void> {
+    if (!profile) return;
+    const latest = timeline.find((e) => e.score_delta > 0 && !e.revoked_at);
+    const visionText = profile.dao_heart?.vision || profile.nickname;
+    knowTitle = latest
+      ? `修炼实证：${latest.reason.slice(0, 32)}`
+      : `道心方向：${visionText.slice(0, 32)}`;
+    knowSummary = latest
+      ? `在「${latest.dimension}」维度完成可核验现实行动（+${latest.score_delta}），来源 ${latest.source_ref}。`
+      : `当前围绕「${visionText}」建立现实可验证修炼路径。`;
+    knowEvidence = latest ? latest.evidence_ref || latest.event_id : `profile:${profile.profile_id}`;
+    knowType = "idea";
+    await submitKnowledgeNode();
+  }
+
+  async function quickSubmitImprovement(preset: (typeof QUICK_IMPROVEMENTS)[number]): Promise<void> {
+    impTitle = preset.title;
+    impProblem = preset.problem;
+    impHypothesis = preset.hypothesis;
+    await submitImprovementProposal();
+  }
+
+  async function approveChronicleTicket(): Promise<void> {
+    if (!chronicleResult?.video_ticket?.ticket_id) return;
+    busy = true;
+    errorMsg = "";
+    noticeMsg = "";
+    try {
+      const ticketId = chronicleResult.video_ticket.ticket_id;
+      await decideControlApproval(baseUrl, token, ticketId, "approve", "用户在万道仙界一键审批放行渡劫纪录片 Video Factory 工单");
+      chronicleResult = {
+        ...chronicleResult,
+        video_ticket: {
+          ...chronicleResult.video_ticket,
+          status: "queued",
+          requires_approval: false,
+        },
+      };
+      noticeMsg = "已审批放行 Video Factory 渡劫纪录片工单（queued，等待实际渲染与 MP4 验收）";
+      await loadSnapshot();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = false;
     }
   }
 
@@ -1114,6 +1182,21 @@
         <p class="muted small">
           比较保守 / 基准 / 冲刺三种投入路径的时间成本、风险与未知项；不预测命运，不承诺健康或收入结果。
         </p>
+        <div class="btn-row">
+          {#each QUICK_STARTS as qs}
+            <button
+              type="button"
+              class="btn-ghost"
+              onclick={() => {
+                simWish = qs.wish;
+                void runSimulator();
+              }}
+              disabled={busy}
+            >
+              一键推演：{qs.label}
+            </button>
+          {/each}
+        </div>
         <div class="form-grid">
           <label class="full">
             <span>想要推演的目标或愿望</span>
@@ -1171,6 +1254,11 @@
       <div class="two-col">
         <article class="card">
           <h3>藏经阁（对接 ResearchKnowledgeStore）</h3>
+          <div class="btn-row">
+            <button type="button" class="btn-gold" onclick={quickCaptureLatestKnowledge} disabled={busy}>
+              一键收录最近核验成长记录
+            </button>
+          </div>
           <div class="form-stack">
             <label>
               <span>知识卡标题</span>
@@ -1207,6 +1295,13 @@
         <article class="card">
           <h3>功法进化（对接 ImprovementStore）</h3>
           <p class="muted small">提案者与 AI 均不可自批升级功法，所有提案保持 proposed 等待人工评审与对照验证。</p>
+          <div class="btn-row">
+            {#each QUICK_IMPROVEMENTS as qi}
+              <button type="button" class="btn-ghost" onclick={() => quickSubmitImprovement(qi)} disabled={busy}>
+                一键提案：{qi.label}
+              </button>
+            {/each}
+          </div>
           <div class="form-stack">
             <label>
               <span>改良提案标题</span>
@@ -1287,6 +1382,18 @@
                 · Video Ticket：<code>{chronicleResult.video_ticket.ticket_id.slice(0, 12)}</code>（{chronicleResult.video_ticket.status}）
               {/if}
             </small>
+            {#if chronicleResult.video_ticket}
+              <div class="actions-row">
+                {#if chronicleResult.video_ticket.requires_approval}
+                  <button type="button" class="btn-gold" onclick={approveChronicleTicket} disabled={busy}>
+                    一键审批放行 Video Factory 工单
+                  </button>
+                {/if}
+                <a class="btn-astral" href="/video-factory.html" target="_blank" rel="noreferrer">
+                  打开 Video Factory 查看渲染队列
+                </a>
+              </div>
+            {/if}
           </div>
         {/if}
       </article>
