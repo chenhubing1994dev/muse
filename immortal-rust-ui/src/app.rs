@@ -544,6 +544,14 @@ impl ImmortalApp {
                         if ui.button("🪟 迷你挂件").clicked() {
                             self.enter_mini_widget(ctx);
                         }
+                        let th_lbl = self.zen_fusion.state.realm_theme.short_label();
+                        if ui
+                            .button(RichText::new(th_lbl).color(VIOLET))
+                            .on_hover_text("一键切换万象意境主题（玄墨鎏金 / 青翠竹海 / 丹霞落日 / 星海太虚）")
+                            .clicked()
+                        {
+                            self.cycle_realm_theme();
+                        }
                         let amb_lbl = self.zen_fusion.state.ambient_scene.short_label();
                         if ui
                             .button(RichText::new(amb_lbl).color(JADE))
@@ -2321,6 +2329,18 @@ impl ImmortalApp {
             }
         }
     }
+    fn cycle_realm_theme(&mut self) {
+        let all = zen_fusion::RealmTheme::all();
+        let cur = all
+            .iter()
+            .position(|t| *t == self.zen_fusion.state.realm_theme)
+            .unwrap_or(0);
+        let next = all[(cur + 1) % all.len()];
+        self.zen_fusion.state.realm_theme = next;
+        self.zen_fusion.state.save();
+        self.status_banner = format!("🎨 万象意境主题已切换：{}", next.label());
+    }
+
     fn cycle_ambient_scene(&mut self) {
         let all = audio::AmbientScene::all();
         let cur = all
@@ -2413,6 +2433,7 @@ impl ImmortalApp {
                 }
             }
             PaletteAction::CycleAmbient => self.cycle_ambient_scene(),
+            PaletteAction::CycleTheme => self.cycle_realm_theme(),
             PaletteAction::RestDay => {
                 if let Some(pid) = self.current_profile_id() {
                     self.trigger_post(
@@ -2470,6 +2491,10 @@ impl ImmortalApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if theme::gold_button(ui, "展开完整九殿").clicked() {
                             self.exit_mini_widget(ctx);
+                        }
+                        let amb_short = self.zen_fusion.state.ambient_scene.short_label();
+                        if ui.small_button(amb_short).clicked() {
+                            self.cycle_ambient_scene();
                         }
                     });
                 });
@@ -2614,6 +2639,11 @@ impl eframe::App for ImmortalApp {
             .show(ctx, |ui| {
                 let panel_rect = ui.max_rect().expand(16.0);
                 theme::paint_xianxia_backdrop(ui, panel_rect, &self.textures, self.reduce_motion);
+                zen_fusion::paint_realm_theme_overlay(
+                    ui,
+                    panel_rect,
+                    self.zen_fusion.state.realm_theme,
+                );
                 zen_fusion::paint_ambient_particles(
                     ui,
                     panel_rect,

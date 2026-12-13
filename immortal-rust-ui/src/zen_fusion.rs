@@ -58,10 +58,132 @@ pub struct ActiveExpedition {
     pub postcard_prompt: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum RealmTheme {
+    #[default]
+    InkGold,
+    BambooJade,
+    SunsetCinnabar,
+    StarryVoid,
+}
+
+impl RealmTheme {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::InkGold => "🌑 玄墨鎏金",
+            Self::BambooJade => "🎋 青翠竹海",
+            Self::SunsetCinnabar => "🌅 丹霞落日",
+            Self::StarryVoid => "🌌 星海太虚",
+        }
+    }
+
+    pub fn short_label(self) -> &'static str {
+        match self {
+            Self::InkGold => "🌑 玄墨",
+            Self::BambooJade => "🎋 竹海",
+            Self::SunsetCinnabar => "🌅 丹霞",
+            Self::StarryVoid => "🌌 太虚",
+        }
+    }
+
+    pub fn all() -> [Self; 4] {
+        [
+            Self::InkGold,
+            Self::BambooJade,
+            Self::SunsetCinnabar,
+            Self::StarryVoid,
+        ]
+    }
+}
+
+pub fn paint_realm_theme_overlay(ui: &egui::Ui, rect: Rect, theme: RealmTheme) {
+    let painter = ui.painter().with_clip_rect(rect);
+    match theme {
+        RealmTheme::InkGold => {}
+        RealmTheme::BambooJade => {
+            painter.rect_filled(
+                rect,
+                Rounding::ZERO,
+                Color32::from_rgba_unmultiplied(12, 48, 38, 42),
+            );
+            painter.circle_filled(
+                Pos2::new(rect.right() - 80.0, rect.top() + 80.0),
+                220.0,
+                Color32::from_rgba_unmultiplied(56, 224, 198, 16),
+            );
+        }
+        RealmTheme::SunsetCinnabar => {
+            painter.rect_filled(
+                rect,
+                Rounding::ZERO,
+                Color32::from_rgba_unmultiplied(58, 22, 18, 44),
+            );
+            painter.circle_filled(
+                Pos2::new(rect.right() - 90.0, rect.top() + 70.0),
+                240.0,
+                Color32::from_rgba_unmultiplied(245, 148, 86, 18),
+            );
+        }
+        RealmTheme::StarryVoid => {
+            painter.rect_filled(
+                rect,
+                Rounding::ZERO,
+                Color32::from_rgba_unmultiplied(26, 18, 56, 48),
+            );
+            painter.circle_filled(
+                Pos2::new(rect.left() + 140.0, rect.top() + 90.0),
+                240.0,
+                Color32::from_rgba_unmultiplied(156, 118, 250, 18),
+            );
+        }
+    }
+}
+
+pub struct RevenuePlan {
+    pub net_per_sale: f64,
+    pub sales_per_month: u32,
+    pub sales_per_week: f64,
+}
+
+pub fn compute_revenue_plan(price_rmb: f64, monthly_target_rmb: f64, fee_pct: f64) -> RevenuePlan {
+    let clean_price = price_rmb.max(1.0);
+    let clean_fee = fee_pct.clamp(0.0, 50.0);
+    let net = (clean_price * (1.0 - clean_fee / 100.0)).max(0.5);
+    let monthly = (monthly_target_rmb.max(1.0) / net).ceil() as u32;
+    let weekly = (monthly as f64) / 4.3;
+    RevenuePlan {
+        net_per_sale: net,
+        sales_per_month: monthly.max(1),
+        sales_per_week: weekly,
+    }
+}
+
+pub fn generate_hook_titles(topic: &str) -> [String; 3] {
+    let t = if topic.trim().is_empty() {
+        "轻量数字作品"
+    } else {
+        topic.trim()
+    };
+    [
+        format!("把「{}」整理成开箱即用小包后，帮我省下了每周 3 小时！", t),
+        format!("不卷不焦虑：我用 10 分钟做的「{}」，居然收到了同好的第一笔赞赏", t),
+        format!("新手避坑实录｜关于「{}」，这 3 个小技巧早知道真的轻松太多", t),
+    ]
+}
+
+pub const WARMUP_MICRO_STEPS: &[&str] = &[
+    "☕ 先喝两口温水，只在灵光匣写下 3 个你脑海里飘过的关键词，写完就算赢！",
+    "📸 拍下眼前让你觉得顺眼的一样小物件，给它起一个仙侠风的外号。",
+    "📝 打开造物坊，只填一个作品标题和一句话卖点，剩下的明天再说。",
+    "🎵 开启「竹林夜雨」听 30 秒，跟着呼吸灵球做 2 次深呼吸，放松肩膀。",
+    "💌 给一位好久没聊的朋友发个表情包，顺手收获一点人间烟火气。",
+];
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ZenFusionState {
     pub ambient_scene: AmbientScene,
+    pub realm_theme: RealmTheme,
     pub active_expedition: Option<ActiveExpedition>,
     pub completed_expeditions: u32,
     pub collected_postcards: Vec<String>,
@@ -131,6 +253,12 @@ pub struct ZenFusionRuntime {
     pub breath_active: bool,
     pub selected_node_label: String,
     pub toast: String,
+    // Artifact Forge interactive state
+    pub calc_price_rmb: f64,
+    pub calc_monthly_target: f64,
+    pub calc_fee_pct: f64,
+    pub hook_topic_input: String,
+    pub warmup_idx: usize,
 }
 
 impl ZenFusionRuntime {
@@ -140,6 +268,11 @@ impl ZenFusionRuntime {
             breath_active: true,
             selected_node_label: String::new(),
             toast: String::new(),
+            calc_price_rmb: 19.9,
+            calc_monthly_target: 1000.0,
+            calc_fee_pct: 5.0,
+            hook_topic_input: String::new(),
+            warmup_idx: 0,
         }
     }
 }
@@ -539,6 +672,152 @@ pub fn render_zen_fusion_tab(
         }
     });
 
+    ui.add_space(10.0);
+
+    // Row 3: Artifact Forge (本命法宝阁 — 4 real-utility creator & joy artifacts)
+    ui.columns(2, |cols| {
+        theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+            ui.label(
+                RichText::new("🧭 本命法宝 · 聚宝罗盘（定价与月收拆解器）")
+                    .size(14.5)
+                    .color(GOLD_BRIGHT)
+                    .strong(),
+            );
+            ui.label(
+                RichText::new("把赚钱目标拆解成轻松可及的小数字：看看每周帮到几位同好就能达成目标。")
+                    .size(11.5)
+                    .color(TEXT_MUTED),
+            );
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label("作品单价 ¥：");
+                ui.add(
+                    egui::DragValue::new(&mut rt.calc_price_rmb)
+                        .speed(1.0)
+                        .range(1.0..=1999.0)
+                        .fixed_decimals(1),
+                );
+                ui.label("月度目标 ¥：");
+                ui.add(
+                    egui::DragValue::new(&mut rt.calc_monthly_target)
+                        .speed(50.0)
+                        .range(50.0..=50000.0)
+                        .fixed_decimals(0),
+                );
+                ui.label("平台费率 %：");
+                ui.add(
+                    egui::DragValue::new(&mut rt.calc_fee_pct)
+                        .speed(0.5)
+                        .range(0.0..=30.0)
+                        .fixed_decimals(1),
+                );
+            });
+            ui.add_space(6.0);
+            let plan = compute_revenue_plan(
+                rt.calc_price_rmb,
+                rt.calc_monthly_target,
+                rt.calc_fee_pct,
+            );
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.0_f32, GOLD))
+                .rounding(Rounding::same(8.0))
+                .inner_margin(egui::Margin::same(10.0))
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        theme::pill(
+                            ui,
+                            &format!("净到手 ¥{:.2}/单", plan.net_per_sale),
+                            JADE_SOFT,
+                            JADE,
+                        );
+                        theme::pill(
+                            ui,
+                            &format!("每月仅需 {} 单", plan.sales_per_month),
+                            GOLD_SOFT,
+                            GOLD_BRIGHT,
+                        );
+                        theme::pill(
+                            ui,
+                            &format!("每周约 {:.1} 位同好", plan.sales_per_week),
+                            GOLD_SOFT,
+                            AZURE,
+                        );
+                    });
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "☀ 拆解后是不是轻松多了？每周真诚帮到 {:.1} 位同好解决一个小痛点，就能稳稳实现 ¥{:.0}/月！",
+                            plan.sales_per_week, rt.calc_monthly_target
+                        ))
+                        .size(11.5)
+                        .color(TEXT_PARCHMENT),
+                    );
+                });
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("🎨 万象换肤印：").size(12.0).color(GOLD));
+                for th in RealmTheme::all() {
+                    let sel = rt.state.realm_theme == th;
+                    if ui.selectable_label(sel, th.label()).clicked() {
+                        rt.state.realm_theme = th;
+                        rt.state.save();
+                        rt.toast = format!("已切换万象意境主题：{}", th.label());
+                    }
+                }
+            });
+        });
+
+        theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
+            ui.label(
+                RichText::new("🪄 本命法宝 · 乾坤锦囊（爆款非油腻标题 + 2分钟无痛微步）")
+                    .size(14.5)
+                    .color(VIOLET)
+                    .strong(),
+            );
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut rt.hook_topic_input)
+                        .hint_text("输入你的作品或灵光主题（如：养生甜水 / 效率脚本）")
+                        .desired_width(f32::INFINITY),
+                );
+                if !insp.sparks.is_empty() && ui.small_button("⚡ 取首条灵光").clicked() {
+                    rt.hook_topic_input = insp.sparks[0].text.clone();
+                }
+            });
+            ui.add_space(4.0);
+            let titles = generate_hook_titles(&rt.hook_topic_input);
+            for (idx, t) in titles.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    if ui.small_button("📋 复制").clicked() {
+                        ui.ctx().copy_text(t.clone());
+                        rt.toast = format!("已复制第 {} 条推荐标题到剪贴板！", idx + 1);
+                    }
+                    ui.label(RichText::new(t).size(11.5).color(TEXT_MAIN));
+                });
+            }
+            ui.add_space(8.0);
+            let step = WARMUP_MICRO_STEPS[rt.warmup_idx % WARMUP_MICRO_STEPS.len()];
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.0_f32, JADE))
+                .rounding(Rounding::same(8.0))
+                .inner_margin(egui::Margin::same(8.0))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("🍵 清心茶盏 · 2分钟无痛微步").size(12.0).color(JADE).strong());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.small_button("🎲 换一个").clicked() {
+                                rt.warmup_idx = (rt.warmup_idx + 1) % WARMUP_MICRO_STEPS.len();
+                            }
+                        });
+                    });
+                    ui.label(RichText::new(step).size(11.5).color(TEXT_PARCHMENT));
+                });
+        });
+    });
+
     celebrate
 }
 
@@ -561,6 +840,7 @@ pub enum PaletteAction {
     ExportJoyReport,
     ToggleMiniWidget,
     CycleAmbient,
+    CycleTheme,
     RestDay,
 }
 
@@ -578,6 +858,7 @@ pub const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem { title: "🏮 一键生成并预览个人小店聚合页 (SHOP_HOME.html)", keywords: "shop html store 小店 主页 导出", hint: "即刻执行", action: PaletteAction::ExportShopHome },
     PaletteItem { title: "🎉 一键生成快乐与生财喜报卡 (JOY_REPORT.html)", keywords: "joy poster report 喜报 海报 正能量", hint: "即刻执行", action: PaletteAction::ExportJoyReport },
     PaletteItem { title: "🎵 切换下一首山海氛围声景（竹雨/清溪/禅鸣/松风/静谧）", keywords: "music ambient sound 声音 静音 白噪音", hint: "即刻执行", action: PaletteAction::CycleAmbient },
+    PaletteItem { title: "🎨 切换万象意境主题（玄墨鎏金/青翠竹海/丹霞落日/星海太虚）", keywords: "theme skin color 主题 换肤 皮肤", hint: "即刻执行", action: PaletteAction::CycleTheme },
     PaletteItem { title: "🍲 药王灵厨 · 药食同源与打坐灵签", keywords: "alchemy food cook 丹房 美食 食疗 打坐", hint: "Ctrl+2", action: PaletteAction::GoAlchemy },
     PaletteItem { title: "🏮 下山市集 · 摆摊淘货", keywords: "market stall 市集 摆摊", hint: "Ctrl+3", action: PaletteAction::GoMarket },
     PaletteItem { title: "📚 藏经阁 · 私家珍藏库", keywords: "vault book 藏经阁 资料", hint: "Ctrl+3", action: PaletteAction::GoVault },
@@ -748,5 +1029,22 @@ mod tests {
         assert!(m2.iter().any(|i| i.action == PaletteAction::GoZenFusion));
         let all = filter_palette_items("");
         assert_eq!(all.len(), PALETTE_ITEMS.len());
+    }
+
+    #[test]
+    fn revenue_compass_computes_net_and_weekly_sales() {
+        let plan = compute_revenue_plan(20.0, 1000.0, 5.0);
+        assert!((plan.net_per_sale - 19.0).abs() < 0.01);
+        assert_eq!(plan.sales_per_month, 53);
+        assert!(plan.sales_per_week > 12.0 && plan.sales_per_week < 13.0);
+    }
+
+    #[test]
+    fn hook_titles_generate_three_distinct_angles() {
+        let titles = generate_hook_titles("药食同源茶饮");
+        assert_eq!(titles.len(), 3);
+        assert!(titles.iter().all(|t| t.contains("药食同源茶饮")));
+        assert_ne!(titles[0], titles[1]);
+        assert_ne!(titles[1], titles[2]);
     }
 }
