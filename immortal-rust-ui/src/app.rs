@@ -1,5 +1,6 @@
 use crate::api::ImmortalClient;
 use crate::backend::ManagedBackend;
+use crate::gameplay::{self, GameplayRuntime, FORTUNE_SLIPS};
 use crate::models::{ImmortalSnapshot, MentorModelsDiscovery};
 use crate::theme::{
     self, XianxiaTextures, AZURE, AZURE_SOFT, BG_CARD_ALT, BG_SIDEBAR, BORDER_SUBTLE, CRIMSON,
@@ -14,6 +15,7 @@ use std::thread;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Hall {
     Hub,
+    Gameplay,
     Mentor,
     Goals,
     Sects,
@@ -39,6 +41,7 @@ pub struct ImmortalApp {
     reduce_motion: bool,
     textures: XianxiaTextures,
     _managed_backend: Option<ManagedBackend>,
+    gameplay: GameplayRuntime,
 
     snapshot: Option<ImmortalSnapshot>,
     mentor_models: Option<MentorModelsDiscovery>,
@@ -114,6 +117,7 @@ impl ImmortalApp {
             reduce_motion: false,
             textures,
             _managed_backend: managed_backend,
+            gameplay: GameplayRuntime::new(),
             snapshot: None,
             mentor_models: None,
             busy: false,
@@ -304,6 +308,7 @@ impl ImmortalApp {
                     match result {
                         Ok(val) => {
                             self.status_banner = format!("✓ {label} 已完成");
+                            self.gameplay.trigger_celebration();
                             if let Some(pretty) = serde_json::to_string_pretty(&val).ok() {
                                 self.last_action_output =
                                     pretty.chars().take(1200).collect::<String>();
@@ -387,7 +392,17 @@ impl ImmortalApp {
                         }
                         if let (Some(p), Some(g)) = (&snap.profile, &snap.growth_summary) {
                             theme::xianxia_card(ui, GOLD, |ui| {
-                                ui.label(RichText::new(&p.nickname).size(15.0).color(TEXT_MAIN).strong());
+                                let title_suffix = if self.gameplay.fun.equipped_title.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(" 【{}】", self.gameplay.fun.equipped_title)
+                                };
+                                ui.label(
+                                    RichText::new(format!("{}{}", p.nickname, title_suffix))
+                                        .size(14.5)
+                                        .color(GOLD_BRIGHT)
+                                        .strong(),
+                                );
                                 ui.horizontal(|ui| {
                                     theme::pill(
                                         ui,
@@ -416,6 +431,7 @@ impl ImmortalApp {
                     ui.add_space(12.0);
                     let nav_items = [
                         (Hall::Hub, "问道中枢 · 每日功课"),
+                        (Hall::Gameplay, "仙途奇遇 · 丹房打坐"),
                         (Hall::Mentor, "师尊问道 · 本地模型"),
                         (Hall::Goals, "大道志向 · 证据连接"),
                         (Hall::Sects, "万道宗门 · 开宗招徒"),
@@ -476,7 +492,7 @@ impl ImmortalApp {
                         if ui.button("连接配置").clicked() {
                             self.active_hall = Hall::Settings;
                         }
-                        ui.label(RichText::new("F5 刷新 · Ctrl+1~6 切殿").size(10.5).color(TEXT_MUTED));
+                        ui.label(RichText::new("F5 刷新 · Ctrl+1~7 切殿").size(10.5).color(TEXT_MUTED));
                         ui.label(RichText::new(&self.api_url).size(11.5).color(TEXT_MUTED));
                     });
                 });
@@ -866,6 +882,263 @@ impl ImmortalApp {
                             true,
                         );
                     }
+                }
+            });
+        });
+    }
+
+    fn render_gameplay(&mut self, ui: &mut egui::Ui, snap: &ImmortalSnapshot) {
+        let Some(profile) = &snap.profile else {
+            self.render_onboarding(ui);
+            return;
+        };
+        let pid = profile.profile_id.clone();
+
+        theme::draw_banner_header(
+            ui,
+            self.textures.sect_banner.as_ref(),
+            "丹",
+            "仙途奇遇 · 聚灵打坐与药王丹房",
+            "摇签问天机 · 呼吸吐纳聚灵专注 · 采真实修为之草开炉炼丹 · 佩戴仙途称号",
+            124.0,
+        );
+        ui.add_space(10.0);
+
+        // Row 1: Daily Fortune Tube + Immersive Meditation Focus Timer
+        ui.columns(2, |cols| {
+            theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(theme::kai_text("天机灵签 · 每日奇遇", 19.0, GOLD_BRIGHT));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if theme::gold_button(ui, "🎋 摇签问天机").clicked() {
+                            self.gameplay.fun.fortune_draws_count += 1;
+                            let idx = gameplay::pick_fortune_index(self.gameplay.fun.fortune_draws_count);
+                            self.gameplay.fun.last_fortune_idx = Some(idx);
+                            self.gameplay.fun.save();
+                            self.gameplay.trigger_celebration();
+                        }
+                    });
+                });
+                ui.add_space(6.0);
+                if let Some(idx) = self.gameplay.fun.last_fortune_idx {
+                    let slip = &FORTUNE_SLIPS[idx % FORTUNE_SLIPS.len()];
+                    ui.horizontal(|ui| {
+                        theme::pill(ui, slip.rank, GOLD_SOFT, GOLD_BRIGHT);
+                        ui.label(theme::kai_text(slip.title, 17.0, GOLD));
+                    });
+                    ui.label(RichText::new(format!("「{}」", slip.poem)).size(13.0).color(TEXT_PARCHMENT));
+                    ui.label(RichText::new(format!("今日吉道：{}", slip.lucky_dao)).size(11.5).color(JADE));
+                    ui.add_space(6.0);
+                    egui::Frame::none()
+                        .fill(BG_CARD_ALT)
+                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                        .rounding(Rounding::same(8.0_f32))
+                        .inner_margin(egui::Margin::same(10.0_f32))
+                        .show(ui, |ui| {
+                            ui.label(RichText::new(slip.quest_title).color(TEXT_MAIN).strong());
+                            ui.label(RichText::new(slip.quest_step).size(11.5).color(TEXT_MUTED));
+                            ui.add_space(4.0);
+                            if theme::jade_button(ui, "✓ 我已完成此奇遇微步 (+12)").clicked() {
+                                self.trigger_post(
+                                    slip.quest_title,
+                                    "/api/v1/immortal/events/record",
+                                    json!({
+                                        "profile_id": pid,
+                                        "event_type": "user_confirmed",
+                                        "dimension": slip.dimension,
+                                        "reason": format!("天机奇遇完成：{} — {}", slip.title, slip.quest_title)
+                                    }),
+                                    true,
+                                );
+                            }
+                        });
+                } else {
+                    ui.label(
+                        RichText::new("点击右上角「摇签问天机」，抽取今日仙途灵签与 5 分钟零压力奇遇微步。")
+                            .color(TEXT_MUTED),
+                    );
+                }
+            });
+
+            theme::xianxia_card(&mut cols[1], JADE, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(theme::kai_text("聚灵打坐 · 沉浸专注", 19.0, JADE));
+                    ui.label(
+                        RichText::new(format!("累计圆满 {} 次", self.gameplay.fun.meditation_sessions_completed))
+                            .size(11.5)
+                            .color(TEXT_MUTED),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.vertical_centered(|ui| {
+                        let prog = (self.gameplay.med_elapsed_secs / self.gameplay.med_target_secs.max(1.0)) as f32;
+                        let rem = (self.gameplay.med_target_secs - self.gameplay.med_elapsed_secs).max(0.0);
+                        gameplay::draw_meditation_vortex(
+                            ui,
+                            prog,
+                            rem,
+                            self.gameplay.med_running,
+                            self.reduce_motion,
+                        );
+                    });
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("选择周天时长：").size(12.0).color(TEXT_MUTED));
+                        ui.horizontal_wrapped(|ui| {
+                            for (mins, lbl) in [(5.0, "5分破冰"), (15.0, "15分小周天"), (25.0, "25分大周天")] {
+                                if ui
+                                    .add_enabled(
+                                        !self.gameplay.med_running,
+                                        egui::Button::new(lbl),
+                                    )
+                                    .clicked()
+                                {
+                                    self.gameplay.med_target_secs = mins * 60.0;
+                                    self.gameplay.med_elapsed_secs = 0.0;
+                                    self.gameplay.med_completed_banner = false;
+                                }
+                            }
+                        });
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            if !self.gameplay.med_running {
+                                if theme::jade_button(ui, "▶ 开始入定").clicked() {
+                                    if self.gameplay.med_elapsed_secs >= self.gameplay.med_target_secs {
+                                        self.gameplay.med_elapsed_secs = 0.0;
+                                    }
+                                    self.gameplay.med_completed_banner = false;
+                                    self.gameplay.med_running = true;
+                                }
+                            } else if ui.button("⏸ 暂歇收功").clicked() {
+                                self.gameplay.med_running = false;
+                            }
+                            if ui.button("↺ 重置").clicked() {
+                                self.gameplay.med_running = false;
+                                self.gameplay.med_elapsed_secs = 0.0;
+                                self.gameplay.med_completed_banner = false;
+                            }
+                        });
+                        if self.gameplay.med_completed_banner {
+                            ui.add_space(6.0);
+                            ui.label(RichText::new("✦ 周天圆满！灵气归元").color(GOLD_BRIGHT).strong());
+                            if theme::gold_button(ui, "记入真实专注道果 (+15)").clicked() {
+                                self.gameplay.med_completed_banner = false;
+                                let mins = (self.gameplay.med_target_secs / 60.0).round() as i64;
+                                self.trigger_post(
+                                    "聚灵打坐圆满记道果",
+                                    "/api/v1/immortal/events/record",
+                                    json!({
+                                        "profile_id": pid,
+                                        "event_type": "user_completed",
+                                        "dimension": "xinjing",
+                                        "reason": format!("完成 {mins} 分钟沉浸式聚灵打坐专注")
+                                    }),
+                                    true,
+                                );
+                            }
+                        }
+                    });
+                });
+            });
+        });
+
+        ui.add_space(10.0);
+
+        // Row 2: Interactive Alchemy Furnace (药王丹房) + Collectible Titles
+        ui.columns(2, |cols| {
+            theme::xianxia_card(&mut cols[0], VIOLET, |ui| {
+                ui.label(theme::kai_text("药王丹房 · 本草开炉炼丹", 19.0, GOLD_BRIGHT));
+                ui.label(
+                    RichText::new("六维真实修为自动凝聚灵草，任选 2~3 味投入丹炉，炼制趣味纪念灵丹（不虚增正式道果）：")
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                );
+                ui.add_space(6.0);
+                let herbs = gameplay::derive_herbs_from_snapshot(snap);
+                ui.horizontal(|ui| {
+                    gameplay::draw_alchemy_furnace(
+                        ui,
+                        self.gameplay.alchemy_brewing_secs,
+                        self.gameplay.selected_herbs.len(),
+                        self.reduce_motion,
+                    );
+                    ui.vertical(|ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            for h in &herbs {
+                                let sel = self.gameplay.selected_herbs.iter().any(|k| k == h.dim_key);
+                                let txt = format!("{} ×{}", h.herb_name, h.count);
+                                if ui.selectable_label(sel, txt).on_hover_text(h.flavor).clicked() {
+                                    if sel {
+                                        self.gameplay.selected_herbs.retain(|k| k != h.dim_key);
+                                    } else if self.gameplay.selected_herbs.len() < 3 {
+                                        self.gameplay.selected_herbs.push(h.dim_key.to_string());
+                                    }
+                                }
+                            }
+                        });
+                        ui.add_space(6.0);
+                        let can_brew = self.gameplay.alchemy_brewing_secs <= 0.0
+                            && !self.gameplay.selected_herbs.is_empty();
+                        if ui
+                            .add_enabled(can_brew, egui::Button::new(RichText::new("🔥 开炉炼丹").color(theme::BG_DEEP).strong()).fill(GOLD))
+                            .clicked()
+                        {
+                            self.gameplay.alchemy_brewing_secs = 2.0;
+                        }
+                        if !self.gameplay.last_refined_toast.is_empty() {
+                            ui.label(RichText::new(&self.gameplay.last_refined_toast).size(11.5).color(JADE));
+                        }
+                    });
+                });
+                if !self.gameplay.fun.refined_pills.is_empty() {
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("我的丹药图鉴：").size(11.5).color(GOLD));
+                    ui.horizontal_wrapped(|ui| {
+                        for pill in &self.gameplay.fun.refined_pills {
+                            theme::pill(
+                                ui,
+                                &format!("{} ×{} ({})", pill.name, pill.count, pill.grade),
+                                GOLD_SOFT,
+                                GOLD_BRIGHT,
+                            );
+                        }
+                    });
+                }
+            });
+
+            theme::xianxia_card(&mut cols[1], AZURE, |ui| {
+                ui.label(theme::kai_text("仙途称号 · 成就勋章墙", 19.0, AZURE));
+                ui.label(
+                    RichText::new("全部称号均由真实修炼里程碑解锁，点击已解锁称号即可佩戴在道号旁：")
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                );
+                ui.add_space(6.0);
+                let badges = gameplay::compute_titles(snap, &self.gameplay.fun);
+                for b in badges {
+                    ui.horizontal(|ui| {
+                        if b.unlocked {
+                            let eq = self.gameplay.fun.equipped_title == b.title;
+                            theme::pill(
+                                ui,
+                                &format!("【{}】", b.title),
+                                if eq { GOLD_SOFT } else { JADE_SOFT },
+                                if eq { GOLD_BRIGHT } else { JADE },
+                            );
+                            ui.label(RichText::new(b.desc).size(11.5).color(TEXT_MAIN));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if eq {
+                                    ui.label(RichText::new("佩戴中").size(11.0).color(GOLD));
+                                } else if ui.small_button("佩戴").clicked() {
+                                    self.gameplay.fun.equipped_title = b.title.to_string();
+                                    self.gameplay.fun.save();
+                                    self.gameplay.trigger_celebration();
+                                }
+                            });
+                        } else {
+                            theme::pill(ui, &format!("未解锁 · {}", b.title), BG_CARD_ALT, TEXT_MUTED);
+                            ui.label(RichText::new(b.desc).size(11.0).color(TEXT_MUTED));
+                        }
+                    });
                 }
             });
         });
@@ -1766,24 +2039,27 @@ impl ImmortalApp {
 impl eframe::App for ImmortalApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_worker();
-        if self.busy {
-            ctx.request_repaint_after(std::time::Duration::from_millis(60));
-        } else if !self.reduce_motion {
+        let (now_time, dt) = ctx.input(|i| (i.time, i.stable_dt.min(0.1)));
+        self.gameplay.tick(now_time, dt);
+        if self.busy || self.gameplay.med_running || self.gameplay.alchemy_brewing_secs > 0.0 || self.gameplay.celebration_secs > 0.0 {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        } else if !self.reduce_motion {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
 
-        // Global keyboard shortcuts: F5 refresh, Ctrl+1..6 switch halls
+        // Global keyboard shortcuts: F5 refresh, Ctrl+1..7 switch halls
         if ctx.input(|i| i.key_pressed(egui::Key::F5)) {
             self.trigger_refresh();
         }
         ctx.input(|i| {
             if i.modifiers.ctrl {
                 if i.key_pressed(egui::Key::Num1) { self.active_hall = Hall::Hub; }
-                if i.key_pressed(egui::Key::Num2) { self.active_hall = Hall::Mentor; }
-                if i.key_pressed(egui::Key::Num3) { self.active_hall = Hall::Goals; }
-                if i.key_pressed(egui::Key::Num4) { self.active_hall = Hall::Sects; }
-                if i.key_pressed(egui::Key::Num5) { self.active_hall = Hall::Chronicle; }
-                if i.key_pressed(egui::Key::Num6) { self.active_hall = Hall::Settings; }
+                if i.key_pressed(egui::Key::Num2) { self.active_hall = Hall::Gameplay; }
+                if i.key_pressed(egui::Key::Num3) { self.active_hall = Hall::Mentor; }
+                if i.key_pressed(egui::Key::Num4) { self.active_hall = Hall::Goals; }
+                if i.key_pressed(egui::Key::Num5) { self.active_hall = Hall::Sects; }
+                if i.key_pressed(egui::Key::Num6) { self.active_hall = Hall::Chronicle; }
+                if i.key_pressed(egui::Key::Num7) { self.active_hall = Hall::Settings; }
             }
         });
 
@@ -1799,6 +2075,7 @@ impl eframe::App for ImmortalApp {
             .show(ctx, |ui| {
                 let panel_rect = ui.max_rect().expand(16.0);
                 theme::paint_xianxia_backdrop(ui, panel_rect, &self.textures, self.reduce_motion);
+                gameplay::draw_celebration_burst(ui, panel_rect, self.gameplay.celebration_secs, self.reduce_motion);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     let snap_clone = self.snapshot.clone();
                     match self.active_hall {
@@ -1807,6 +2084,7 @@ impl eframe::App for ImmortalApp {
                             Some(s) if s.needs_onboarding => self.render_onboarding(ui),
                             Some(s) => match self.active_hall {
                                 Hall::Hub => self.render_hub(ui, s),
+                                Hall::Gameplay => self.render_gameplay(ui, s),
                                 Hall::Mentor => self.render_mentor(ui, s),
                                 Hall::Goals => self.render_goals(ui, s),
                                 Hall::Sects => self.render_sects(ui, s),

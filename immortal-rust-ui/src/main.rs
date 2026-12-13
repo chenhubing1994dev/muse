@@ -3,6 +3,7 @@
 mod api;
 mod app;
 mod backend;
+mod gameplay;
 mod models;
 mod theme;
 

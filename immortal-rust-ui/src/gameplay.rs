@@ -1,0 +1,528 @@
+use crate::models::ImmortalSnapshot;
+use crate::theme::{
+    self, AZURE, AZURE_SOFT, BG_CARD_ALT, BORDER_SUBTLE, CRIMSON, GOLD, GOLD_BRIGHT, GOLD_SOFT,
+    JADE, JADE_SOFT, TEXT_MAIN, TEXT_PARCHMENT, VIOLET,
+};
+use eframe::egui::{self, Color32, FontId, Pos2, Rect, Rounding, Stroke, Vec2};
+use serde::{Deserialize, Serialize};
+use std::f32::consts::{PI, TAU};
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RefinedPill {
+    pub name: String,
+    pub grade: String,
+    pub effect_note: String,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct FunState {
+    pub equipped_title: String,
+    pub meditation_sessions_completed: u32,
+    pub fortune_draws_count: u32,
+    pub last_fortune_idx: Option<usize>,
+    pub refined_pills: Vec<RefinedPill>,
+}
+
+impl FunState {
+    pub fn storage_path() -> PathBuf {
+        let dir = std::env::var("MUSE_IMMORTAL_DATA_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from(r"D:\muse-immortal-rust\test-data"));
+        dir.join("immortal_fun_state.json")
+    }
+
+    pub fn load() -> Self {
+        let p = Self::storage_path();
+        std::fs::read_to_string(p)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self) {
+        let p = Self::storage_path();
+        if let Some(parent) = p.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(text) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(p, text);
+        }
+    }
+
+    pub fn record_pill(&mut self, name: &str, grade: &str, effect_note: &str) {
+        if let Some(existing) = self.refined_pills.iter_mut().find(|p| p.name == name) {
+            existing.count += 1;
+        } else {
+            self.refined_pills.push(RefinedPill {
+                name: name.to_string(),
+                grade: grade.to_string(),
+                effect_note: effect_note.to_string(),
+                count: 1,
+            });
+        }
+        self.save();
+    }
+}
+
+pub struct FortuneSlip {
+    pub rank: &'static str,
+    pub title: &'static str,
+    pub poem: &'static str,
+    pub lucky_dao: &'static str,
+    pub dimension: &'static str,
+    pub quest_title: &'static str,
+    pub quest_step: &'static str,
+}
+
+pub const FORTUNE_SLIPS: &[FortuneSlip] = &[
+    FortuneSlip {
+        rank: "上上签",
+        title: "紫气东来 · 灵感破晓",
+        poem: "云开雾散见昆仑，一念清明万象新。",
+        lucky_dao: "创作道 / 灵感道",
+        dimension: "linggan",
+        quest_title: "奇遇微步：记录 3 条今日灵感火花",
+        quest_step: "花 5 分钟写下脑海中浮现的 3 个创意或想做的小作品点子。",
+    },
+    FortuneSlip {
+        rank: "上吉签",
+        title: "青囊采露 · 元气归春",
+        poem: "深山幽谷本草香，调息养气寿绵长。",
+        lucky_dao: "养生道 / 体魄道",
+        dimension: "yangqi",
+        quest_title: "奇遇微步：本草温水与舒展调息",
+        quest_step: "起身倒一杯温水或热茶，远眺窗外并轻度拉伸肩颈 5 分钟。",
+    },
+    FortuneSlip {
+        rank: "中上签",
+        title: "剑鸣霜刃 · 技艺精进",
+        poem: "十年磨剑非虚度，今日一锋破寒烟。",
+        lucky_dao: "技艺道 / 智慧道",
+        dimension: "lingli",
+        quest_title: "奇遇微步：攻克 1 个具体小难题",
+        quest_step: "挑选当下最想推进的 1 个小技术点或阅读片段，专注推进 10 分钟。",
+    },
+    FortuneSlip {
+        rank: "上吉签",
+        title: "静水垂纶 · 道心澄明",
+        poem: "风定波平照孤月，不急不躁自生慧。",
+        lucky_dao: "心境道 / 悟道",
+        dimension: "xinjing",
+        quest_title: "奇遇微步：静心复盘今日最重要的一件事",
+        quest_step: "写下今天最值得做成的一件小事，其余琐事安心暂缓。",
+    },
+    FortuneSlip {
+        rank: "中吉签",
+        title: "玄铁铸器 · 实干生金",
+        poem: "空谈误道难成器，落地一砖胜千言。",
+        lucky_dao: "财富道 / 自律道",
+        dimension: "liliang",
+        quest_title: "奇遇微步：整理 1 份可交付成果",
+        quest_step: "把近期做完的一小段成果整理干净并存档或提交一次 Git。",
+    },
+    FortuneSlip {
+        rank: "安泰签",
+        title: "松下听泉 · 无咎休整",
+        poem: "张弛有度天行健，留白方能纳百川。",
+        lucky_dao: "体魄道 / 心境道",
+        dimension: "tipo",
+        quest_title: "奇遇微步：散步回血或早睡约定",
+        quest_step: "离开屏幕走动 5 分钟，或为今晚定下温柔的放下手机时间。",
+    },
+];
+
+pub struct HerbInfo {
+    pub dim_key: &'static str,
+    pub herb_name: &'static str,
+    pub flavor: &'static str,
+    pub count: u32,
+}
+
+pub fn derive_herbs_from_snapshot(snap: &ImmortalSnapshot) -> Vec<HerbInfo> {
+    let mapping = [
+        ("lingli", "宁神星莲", "由「灵力」修为凝聚"),
+        ("yangqi", "晨露灵芝", "由「阳气」作息凝聚"),
+        ("liliang", "玄铁赤参", "由「力量」实干凝聚"),
+        ("tipo", "青龙活骨草", "由「体魄」运动凝聚"),
+        ("linggan", "碧落流光花", "由「灵感」创作凝聚"),
+        ("xinjing", "太和清心竹", "由「心境」静修凝聚"),
+    ];
+    let dims = snap
+        .growth_summary
+        .as_ref()
+        .map(|g| g.dimensions.as_slice())
+        .unwrap_or(&[]);
+
+    mapping
+        .iter()
+        .map(|(k, name, flavor)| {
+            let score = dims
+                .iter()
+                .find(|d| d.key == *k)
+                .map(|d| d.score.max(0) as u32)
+                .unwrap_or(0);
+            // Every 10 real points yields 1 spirit herb (+1 starter herb so users can try alchemy immediately)
+            let count = 1 + score / 10;
+            HerbInfo {
+                dim_key: k,
+                herb_name: name,
+                flavor,
+                count,
+            }
+        })
+        .collect()
+}
+
+pub fn match_alchemy_recipe(selected_dims: &[String]) -> (&'static str, &'static str, &'static str) {
+    let has = |k: &str| selected_dims.iter().any(|s| s == k);
+    if selected_dims.len() >= 3 {
+        ("万道合元丹", "天品 · 融通", "三脉灵草同炉相济，象征多维成长和谐共振。")
+    } else if has("yangqi") && has("xinjing") {
+        ("太和清心丹", "玄品 · 养神", "调和作息与心神，烦躁退散、稳守道心。")
+    } else if has("lingli") && has("linggan") {
+        ("天机破境丹", "地品 · 启智", "灵感与深度思考交融，最宜攻克创作与研发瓶颈。")
+    } else if has("liliang") && has("tipo") {
+        ("龙虎精元丹", "玄品 · 锻体", "强健执行力与体魄续航，步履沉稳不内耗。")
+    } else if has("yangqi") || has("tipo") {
+        ("青囊回春散", "灵品 · 温养", "药王丹宗基础本草方，提醒今日劳逸结合。")
+    } else {
+        ("聚气凝露丸", "灵品 · 启灵", "初阶凝神丹药，纪念一次踏实的现实修炼。")
+    }
+}
+
+pub struct TitleBadge {
+    pub title: &'static str,
+    pub desc: &'static str,
+    pub unlocked: bool,
+}
+
+pub fn compute_titles(snap: &ImmortalSnapshot, fun: &FunState) -> Vec<TitleBadge> {
+    let score = snap.growth_summary.as_ref().map(|g| g.total_score).unwrap_or(0);
+    let official_cnt = snap
+        .growth_summary
+        .as_ref()
+        .map(|g| g.counts.official_events)
+        .unwrap_or(0);
+    let has_sect = !snap.custom_sects.is_empty();
+    let total_disciples: usize = snap.custom_sects.iter().map(|s| s.disciples.len()).sum();
+
+    vec![
+        TitleBadge {
+            title: "初踏仙途",
+            desc: "完成灵根启灵建档",
+            unlocked: snap.profile.is_some(),
+        },
+        TitleBadge {
+            title: "勤修道友",
+            desc: "累计完成 ≥ 3 条正式现实修炼记录",
+            unlocked: official_cnt >= 3,
+        },
+        TitleBadge {
+            title: "筑基真人",
+            desc: "道果积分达到 120（筑基凝元）",
+            unlocked: score >= 120,
+        },
+        TitleBadge {
+            title: "一宗之主",
+            desc: "成功自创个人宗门",
+            unlocked: has_sect,
+        },
+        TitleBadge {
+            title: "桃李满门",
+            desc: "自创宗门招收 ≥ 1 名弟子",
+            unlocked: total_disciples >= 1,
+        },
+        TitleBadge {
+            title: "百草丹师",
+            desc: "在药王丹房成功炼成 ≥ 1 炉灵丹",
+            unlocked: !fun.refined_pills.is_empty(),
+        },
+        TitleBadge {
+            title: "周天行者",
+            desc: "完成 ≥ 1 次沉浸式聚灵打坐",
+            unlocked: fun.meditation_sessions_completed >= 1,
+        },
+        TitleBadge {
+            title: "问天机客",
+            desc: "摇签问天机 ≥ 1 次",
+            unlocked: fun.fortune_draws_count >= 1,
+        },
+    ]
+}
+
+pub fn pick_fortune_index(seed_bump: u32) -> usize {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(42);
+    ((secs as usize) ^ ((seed_bump as usize) * 131)) % FORTUNE_SLIPS.len()
+}
+
+pub struct GameplayRuntime {
+    pub fun: FunState,
+    // Meditation timer
+    pub med_target_secs: f64,
+    pub med_elapsed_secs: f64,
+    pub med_running: bool,
+    pub med_last_frame_time: Option<f64>,
+    pub med_completed_banner: bool,
+    // Alchemy furnace
+    pub selected_herbs: Vec<String>,
+    pub alchemy_brewing_secs: f32, // > 0 means currently brewing (counts down from 2.2s)
+    pub last_refined_toast: String,
+    // Celebration burst timer (seconds remaining)
+    pub celebration_secs: f32,
+}
+
+impl GameplayRuntime {
+    pub fn new() -> Self {
+        Self {
+            fun: FunState::load(),
+            med_target_secs: 300.0, // default 5 min
+            med_elapsed_secs: 0.0,
+            med_running: false,
+            med_last_frame_time: None,
+            med_completed_banner: false,
+            selected_herbs: vec!["yangqi".to_string(), "xinjing".to_string()],
+            alchemy_brewing_secs: 0.0,
+            last_refined_toast: String::new(),
+            celebration_secs: 0.0,
+        }
+    }
+
+    pub fn trigger_celebration(&mut self) {
+        self.celebration_secs = 2.4;
+    }
+
+    pub fn tick(&mut self, now_time: f64, dt: f32) {
+        if self.celebration_secs > 0.0 {
+            self.celebration_secs = (self.celebration_secs - dt).max(0.0);
+        }
+
+        if self.med_running {
+            if let Some(prev) = self.med_last_frame_time {
+                let delta = (now_time - prev).clamp(0.0, 2.0);
+                self.med_elapsed_secs += delta;
+                if self.med_elapsed_secs >= self.med_target_secs {
+                    self.med_elapsed_secs = self.med_target_secs;
+                    self.med_running = false;
+                    self.med_completed_banner = true;
+                    self.fun.meditation_sessions_completed += 1;
+                    self.fun.save();
+                    self.trigger_celebration();
+                }
+            }
+            self.med_last_frame_time = Some(now_time);
+        } else {
+            self.med_last_frame_time = None;
+        }
+
+        if self.alchemy_brewing_secs > 0.0 {
+            self.alchemy_brewing_secs -= dt;
+            if self.alchemy_brewing_secs <= 0.0 {
+                self.alchemy_brewing_secs = 0.0;
+                let (name, grade, note) = match_alchemy_recipe(&self.selected_herbs);
+                self.fun.record_pill(name, grade, note);
+                self.last_refined_toast = format!("丹成出炉！【{name}】（{grade}）— {note}");
+                self.trigger_celebration();
+            }
+        }
+    }
+}
+
+pub fn draw_celebration_burst(ui: &egui::Ui, rect: Rect, remaining_secs: f32, reduce_motion: bool) {
+    if remaining_secs <= 0.0 || reduce_motion {
+        return;
+    }
+    let painter = ui.painter_at(rect);
+    let progress = 1.0 - (remaining_secs / 2.4).clamp(0.0, 1.0);
+    let alpha = ((1.0 - progress) * 210.0) as u8;
+    let center = rect.center();
+
+    // Expanding golden-jade breakthrough wave
+    let ring_r = 40.0 + progress * 340.0;
+    painter.circle_stroke(
+        center,
+        ring_r,
+        Stroke::new(3.0_f32, Color32::from_rgba_unmultiplied(255, 226, 138, alpha / 2)),
+    );
+    for i in 0..24 {
+        let fi = i as f32;
+        let a = (fi / 24.0) * TAU + progress * 1.4;
+        let dist = 30.0 + progress * (180.0 + (i % 5) as f32 * 45.0);
+        let pos = Pos2::new(center.x + dist * a.cos(), center.y + dist * a.sin());
+        let col = if i % 2 == 0 {
+            Color32::from_rgba_unmultiplied(255, 224, 128, alpha)
+        } else {
+            Color32::from_rgba_unmultiplied(56, 224, 198, alpha)
+        };
+        painter.circle_filled(pos, 3.5_f32 * (1.0 - progress * 0.5), col);
+    }
+}
+
+pub fn draw_meditation_vortex(
+    ui: &mut egui::Ui,
+    progress: f32,
+    remaining_secs: f64,
+    running: bool,
+    reduce_motion: bool,
+) {
+    let size = Vec2::new(190.0, 190.0);
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let p = ui.painter_at(rect);
+    let c = rect.center();
+    let t = if reduce_motion {
+        0.0_f32
+    } else {
+        ui.input(|i| i.time) as f32
+    };
+
+    // 4-second inhale / 4-second exhale breathing cycle
+    let breath = if running && !reduce_motion {
+        0.5 + 0.5 * (t * PI / 4.0).sin()
+    } else {
+        0.4
+    };
+    let outer_r = 66.0 + breath * 14.0;
+    p.circle_filled(
+        c,
+        outer_r,
+        Color32::from_rgba_unmultiplied(56, 224, 198, (28.0 + breath * 32.0) as u8),
+    );
+    p.circle_filled(c, 58.0_f32, Color32::from_rgba_unmultiplied(10, 18, 30, 240));
+    p.circle_stroke(c, 58.0_f32, Stroke::new(4.0_f32, BORDER_SUBTLE));
+
+    // Progress arc
+    let frac = progress.clamp(0.0, 1.0);
+    if frac > 0.005 {
+        let segs = ((frac * 60.0).round() as usize).max(1);
+        let mut pts = Vec::with_capacity(segs + 1);
+        for i in 0..=segs {
+            let a = -PI / 2.0 + (i as f32 / segs as f32) * frac * TAU;
+            pts.push(Pos2::new(c.x + 58.0 * a.cos(), c.y + 58.0 * a.sin()));
+        }
+        p.add(egui::Shape::line(pts, Stroke::new(5.0_f32, JADE)));
+    }
+
+    let mins = (remaining_secs.ceil() as u64) / 60;
+    let secs = (remaining_secs.ceil() as u64) % 60;
+    let phase_txt = if !running {
+        "静候入定"
+    } else if (t * PI / 4.0).cos() >= 0.0 {
+        "吸气 · 纳灵"
+    } else {
+        "呼气 · 归元"
+    };
+    p.text(
+        Pos2::new(c.x, c.y - 16.0),
+        egui::Align2::CENTER_CENTER,
+        phase_txt,
+        theme::kai_font(14.5),
+        GOLD_BRIGHT,
+    );
+    p.text(
+        Pos2::new(c.x, c.y + 12.0),
+        egui::Align2::CENTER_CENTER,
+        format!("{mins:02}:{secs:02}"),
+        FontId::monospace(22.0),
+        TEXT_MAIN,
+    );
+}
+
+pub fn draw_alchemy_furnace(
+    ui: &mut egui::Ui,
+    brewing_secs: f32,
+    herbs_count: usize,
+    reduce_motion: bool,
+) {
+    let size = Vec2::new(150.0, 140.0);
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let p = ui.painter_at(rect);
+    let c = rect.center();
+    let t = if reduce_motion {
+        0.0_f32
+    } else {
+        ui.input(|i| i.time) as f32
+    };
+    let active = brewing_secs > 0.0;
+
+    // Furnace flame glow beneath cauldron
+    let glow_alpha = if active {
+        (110.0 + 70.0 * (t * 10.0).sin().abs()) as u8
+    } else {
+        42
+    };
+    p.circle_filled(
+        Pos2::new(c.x, c.y + 30.0),
+        if active { 42.0_f32 } else { 28.0_f32 },
+        Color32::from_rgba_unmultiplied(242, 165, 52, glow_alpha),
+    );
+    // Cauldron body (bronze-gold Xianxia tripod)
+    p.circle_filled(Pos2::new(c.x, c.y + 6.0), 34.0_f32, Color32::from_rgb(44, 36, 24));
+    p.circle_stroke(Pos2::new(c.x, c.y + 6.0), 34.0_f32, Stroke::new(2.2_f32, GOLD));
+    // Rim & lid
+    p.rect_filled(
+        Rect::from_center_size(Pos2::new(c.x, c.y - 24.0), Vec2::new(56.0, 10.0)),
+        Rounding::same(4.0_f32),
+        GOLD,
+    );
+    // Spirit rune in center of cauldron
+    p.text(
+        Pos2::new(c.x, c.y + 6.0),
+        egui::Align2::CENTER_CENTER,
+        if active { "炼" } else { "丹" },
+        theme::kai_font(26.0),
+        if active { GOLD_BRIGHT } else { JADE },
+    );
+    let status = if active {
+        format!("文火凝丹 {:.1}s", brewing_secs)
+    } else {
+        format!("已投灵草 {} 味", herbs_count)
+    };
+    p.text(
+        Pos2::new(c.x, c.y + 54.0),
+        egui::Align2::CENTER_CENTER,
+        status,
+        FontId::proportional(11.5),
+        TEXT_PARCHMENT,
+    );
+}
+
+#[allow(dead_code)]
+pub fn _palette_ref() -> (Color32, Color32, Color32, Color32, Color32, Color32, Color32) {
+    (AZURE, AZURE_SOFT, BG_CARD_ALT, CRIMSON, GOLD_SOFT, JADE_SOFT, VIOLET)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{GrowthDimension, GrowthSummary};
+
+    #[test]
+    fn alchemy_recipes_match_selected_herbs() {
+        let (name, _, _) = match_alchemy_recipe(&["yangqi".into(), "xinjing".into()]);
+        assert_eq!(name, "太和清心丹");
+        let (name3, _, _) = match_alchemy_recipe(&["lingli".into(), "tipo".into(), "liliang".into()]);
+        assert_eq!(name3, "万道合元丹");
+    }
+
+    #[test]
+    fn herbs_derive_from_real_growth_dimensions() {
+        let mut snap = ImmortalSnapshot::default();
+        snap.growth_summary = Some(GrowthSummary {
+            dimensions: vec![GrowthDimension {
+                key: "lingli".into(),
+                score: 35,
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let herbs = derive_herbs_from_snapshot(&snap);
+        let lingli = herbs.iter().find(|h| h.dim_key == "lingli").unwrap();
+        assert_eq!(lingli.count, 4); // 1 starter + 35/10
+    }
+}
