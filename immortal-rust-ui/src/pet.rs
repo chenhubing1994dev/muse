@@ -111,7 +111,146 @@ fn now_epoch() -> u64 {
         .unwrap_or(1_700_000_000)
 }
 
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
 impl PetState {
+    /// Exports a shareable Spirit Pet Companion Card (`creator_shop/PET_CARD.html`)
+    /// with 1-click copy for positive-energy daily greetings.
+    pub fn export_pet_card_html(
+        &self,
+        snap: &ImmortalSnapshot,
+        base_dir: &std::path::Path,
+    ) -> Result<PathBuf, String> {
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建灵宠名片目录失败: {e}"))?;
+        let species = Self::derive_species(snap);
+        let stage = self.evolution_stage(snap);
+        let owner = snap
+            .profile
+            .as_ref()
+            .map(|p| p.nickname.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("万道修仙者");
+        let pet_name = if self.pet_name.trim().is_empty() {
+            "青墨"
+        } else {
+            self.pet_name.trim()
+        };
+        let cheer_line = if self.mood_line.trim().is_empty() {
+            "今天也在稳步发光，零压力前行就很棒！"
+        } else {
+            self.mood_line.trim()
+        };
+        let copy_plain = format!(
+            "🐾 【万道伴生灵宠 · {}（{} · {}）】\n主人：{}\n灵脉：{}\n今日正能量签：{}\n#万道纪元 #正能量早晚安 #治愈灵宠",
+            pet_name,
+            species.name(),
+            stage.title,
+            owner,
+            species.aura_title(),
+            cheer_line
+        );
+        let html = format!(
+            r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{pet_name} · 万道伴生灵宠图鉴名片</title>
+<style>
+  :root {{ --bg:#0c0f17; --card:#161b29; --gold:#e8c470; --violet:#b894ff; --jade:#5fd4a7; --text:#f0f3f9; --muted:#9aa8be; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+          background:radial-gradient(circle at top,#221c38 0%,var(--bg) 72%); color:var(--text);
+          font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }}
+  .card {{ max-width:560px; width:100%; background:linear-gradient(155deg,#1b2033,#111622);
+           border:1px solid rgba(184,148,255,0.38); border-radius:22px; padding:32px;
+           box-shadow:0 24px 60px rgba(0,0,0,0.48); }}
+  .badges {{ display:flex; gap:8px; flex-wrap:wrap; }}
+  .badge {{ padding:4px 12px; border-radius:999px; font-size:12px; font-weight:600;
+            background:rgba(184,148,255,0.16); color:var(--violet); border:1px solid rgba(184,148,255,0.35); }}
+  .badge.gold {{ background:rgba(232,196,112,0.14); color:var(--gold); border-color:rgba(232,196,112,0.35); }}
+  h1 {{ margin:14px 0 6px; font-size:30px; color:var(--gold); letter-spacing:1px; }}
+  .aura {{ color:var(--muted); font-size:13.5px; margin:0 0 18px; }}
+  .stats {{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:16px 0 20px; }}
+  .stat {{ background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08);
+           border-radius:12px; padding:10px 8px; text-align:center; }}
+  .stat b {{ display:block; font-size:18px; color:var(--gold); }}
+  .stat span {{ font-size:11.5px; color:var(--muted); }}
+  .quote {{ background:rgba(95,212,167,0.08); border-left:3px solid var(--jade); padding:14px 16px;
+            border-radius:10px; line-height:1.75; font-size:15px; color:#eaf6f1; }}
+  .actions {{ margin-top:22px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }}
+  button {{ cursor:pointer; border:none; border-radius:10px; padding:10px 18px; font-weight:700;
+            background:linear-gradient(135deg,#e8c470,#cfa042); color:#141923; font-size:14px; }}
+  button:hover {{ filter:brightness(1.06); }}
+  .tip {{ font-size:12px; color:var(--jade); }}
+  .foot {{ margin-top:24px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);
+           font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }}
+  #pet-copy-src {{ display:none; }}
+</style>
+</head>
+<body>
+  <article class="card">
+    <div class="badges">
+      <span class="badge">🐾 {species}</span>
+      <span class="badge gold">✨ Lv.{level} · {stage}</span>
+    </div>
+    <h1>{pet_name}</h1>
+    <p class="aura">守护道友：{owner} ｜ {aura}</p>
+    <div class="stats">
+      <div class="stat"><b>{bond}</b><span>羁绊灵智</span></div>
+      <div class="stat"><b>{pills}</b><span>投喂灵膳</span></div>
+      <div class="stat"><b>{patrols}</b><span>巡阁寻宝</span></div>
+      <div class="stat"><b>{cheers}</b><span>正能量夸夸</span></div>
+    </div>
+    <div class="quote">“{cheer}”</div>
+    <pre id="pet-copy-src">{copy_plain}</pre>
+    <div class="actions">
+      <button onclick="copyCheer()">📋 复制灵宠正能量早晚安签</button>
+      <span class="tip" id="copy-tip"></span>
+    </div>
+    <div class="foot">
+      <span>零内耗陪伴 · 伴你创造真实价值</span>
+      <span>万道纪元 · Muse Immortal</span>
+    </div>
+  </article>
+<script>
+function copyCheer() {{
+  const text = document.getElementById('pet-copy-src').textContent;
+  const tip = document.getElementById('copy-tip');
+  if (navigator.clipboard && navigator.clipboard.writeText) {{
+    navigator.clipboard.writeText(text).then(() => {{ tip.textContent = '已复制灵宠正能量签，快去分享好心情吧！'; }});
+  }} else {{
+    tip.textContent = '请手动复制上方文案';
+  }}
+}}
+</script>
+</body>
+</html>"#,
+            pet_name = html_escape(pet_name),
+            species = html_escape(species.name()),
+            level = stage.level,
+            stage = html_escape(stage.title),
+            owner = html_escape(owner),
+            aura = html_escape(species.aura_title()),
+            bond = self.bond_xp,
+            pills = self.pills_fed,
+            patrols = self.patrols_done,
+            cheers = self.cheers_received,
+            cheer = html_escape(cheer_line),
+            copy_plain = html_escape(&copy_plain),
+        );
+        let out_path = out_dir.join("PET_CARD.html");
+        std::fs::write(&out_path, html).map_err(|e| format!("写入灵宠名片失败: {e}"))?;
+        Ok(out_path)
+    }
+
     pub fn receive_positive_cheer(&mut self) -> &'static str {
         let idx = (self.cheers_received as usize) % PET_CHEER_CARDS.len();
         let msg = PET_CHEER_CARDS[idx];
@@ -836,6 +975,20 @@ pub fn render_pet_hall(
                     pet_rt.set_ok(format!("{}：{}", pet_rt.state.pet_name, cheer));
                     outcome.celebrate = true;
                 }
+                if ui.button("🌐 导出灵宠图鉴名片 (PET_CARD.html)").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    match pet_rt.state.export_pet_card_html(snap, &base) {
+                        Ok(path) => {
+                            crate::cosmos::open_path_in_os(&path.display().to_string());
+                            pet_rt.set_ok(format!(
+                                "灵宠图鉴名片已生成并在浏览器打开（门户将自动收录）：{}",
+                                path.display()
+                            ));
+                            outcome.celebrate = true;
+                        }
+                        Err(e) => pet_rt.set_err(e),
+                    }
+                }
             });
             ui.add_space(10.0);
             ui.separator();
@@ -1081,5 +1234,22 @@ mod tests {
         assert_eq!(pet.cheers_received, 2);
         assert_eq!(pet.bond_xp, before + 10);
         assert_eq!(pet.mood_line, c2);
+    }
+
+    #[test]
+    fn export_pet_card_html_writes_species_stage_and_cheer() {
+        let mut pet = PetState::default();
+        pet.pet_name = "星尘小狐".into();
+        let cheer = pet.receive_positive_cheer();
+        let snap = ImmortalSnapshot::default();
+        let tmp = std::env::temp_dir().join("muse_pet_card_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let path = pet.export_pet_card_html(&snap, &tmp).expect("pet card exported");
+        assert!(path.exists());
+        let html = std::fs::read_to_string(&path).unwrap();
+        assert!(html.contains("星尘小狐"));
+        assert!(html.contains("白泽瑞兽"));
+        assert!(html.contains(cheer));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

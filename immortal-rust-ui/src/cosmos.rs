@@ -614,6 +614,13 @@ pub fn export_universe_portal_html(
             "RECIPE_CARD.html".into(),
         ));
     }
+    if out_dir.join("PET_CARD.html").is_file() {
+        links.push((
+            "🐾 我的伴生灵宠图鉴名片".into(),
+            "查看灵宠形态、羁绊成长与一键复制正能量早晚安签".into(),
+            "PET_CARD.html".into(),
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -724,6 +731,7 @@ pub fn publish_full_universe_suite(
     adv: &AdventureState,
     fel: &FellowshipState,
     zen: &ZenFusionState,
+    pet: &crate::pet::PetState,
     base_dir: &std::path::Path,
 ) -> Result<UniversePublishReport, String> {
     let mut generated = Vec::new();
@@ -776,6 +784,9 @@ pub fn publish_full_universe_suite(
             generated.push("RECIPE_CARD.html".into());
         }
     }
+
+    let _ = pet.export_pet_card_html(snap, base_dir)?;
+    generated.push("PET_CARD.html".into());
 
     let portal_path = export_universe_portal_html(creator, term, unlocked, nodes.len(), base_dir)?;
     generated.push("PORTAL.html".into());
@@ -1140,6 +1151,7 @@ mod tests {
         std::fs::write(shop_dir.join("FELLOWSHIP_CARD.html"), "<html>fellow</html>").unwrap();
         std::fs::write(shop_dir.join("ADVENTURE_demo.html"), "<html>adv</html>").unwrap();
         std::fs::write(shop_dir.join("RECIPE_CARD.html"), "<html>recipe</html>").unwrap();
+        std::fs::write(shop_dir.join("PET_CARD.html"), "<html>pet</html>").unwrap();
 
         let term = current_solar_term();
         let portal = export_universe_portal_html(&creator, term, 5, 9, &tmp)
@@ -1151,6 +1163,8 @@ mod tests {
         assert!(html.contains("ADVENTURE_demo.html"));
         assert!(html.contains("RECIPE_CARD.html"));
         assert!(html.contains("药食同源食疗茶饮卡"));
+        assert!(html.contains("PET_CARD.html"));
+        assert!(html.contains("我的伴生灵宠图鉴名片"));
         assert!(!html.contains("888.88"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
@@ -1200,10 +1214,11 @@ mod tests {
         .unwrap();
         let fel = FellowshipState::default();
         let zen = ZenFusionState::default();
+        let pet = crate::pet::PetState::default();
 
         let tmp = std::env::temp_dir().join("muse_full_suite_test");
         let _ = std::fs::remove_dir_all(&tmp);
-        let rep = publish_full_universe_suite(&snap, &insp, &creator, &fun, &adv, &fel, &zen, &tmp)
+        let rep = publish_full_universe_suite(&snap, &insp, &creator, &fun, &adv, &fel, &zen, &pet, &tmp)
             .expect("full suite published");
 
         let shop_dir = tmp.join("creator_shop");
@@ -1217,7 +1232,8 @@ mod tests {
         assert!(shop_dir.join("INSPIRATION_BOOK.md").exists());
         assert!(shop_dir.join("CREATOR_INCOME_LEDGER.csv").exists());
         assert!(shop_dir.join("RECIPE_CARD.html").exists());
-        assert!(rep.generated_files.len() >= 9);
+        assert!(shop_dir.join("PET_CARD.html").exists());
+        assert!(rep.generated_files.len() >= 10);
 
         let portal_html = std::fs::read_to_string(&rep.portal_path).unwrap();
         assert!(portal_html.contains("万道星辰铺"));
@@ -1225,6 +1241,7 @@ mod tests {
         assert!(portal_html.contains("WEEKLY_DAO_SCROLL.html"));
         assert!(portal_html.contains("FELLOWSHIP_CARD.html"));
         assert!(portal_html.contains("RECIPE_CARD.html"));
+        assert!(portal_html.contains("PET_CARD.html"));
         assert!(!portal_html.contains("39.90"));
         let _ = std::fs::remove_dir_all(&tmp);
     }

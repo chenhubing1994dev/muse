@@ -2403,6 +2403,7 @@ impl ImmortalApp {
             &self.market.adventure.state,
             &self.market.fellowship.state,
             &self.zen_fusion.state,
+            &self.pet.state,
             &base,
         ) {
             Ok(rep) => {
