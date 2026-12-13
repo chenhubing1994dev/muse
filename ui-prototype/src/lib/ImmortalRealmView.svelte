@@ -1,0 +1,1830 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import {
+    decideControlApproval,
+    fetchImmortalExport,
+    fetchImmortalSnapshot,
+    postImmortalAction,
+    type DailyAction,
+    type GrowthDimension,
+    type ImmortalSnapshot,
+  } from "./immortalApi";
+
+  export let baseUrl = "";
+  export let token = "";
+  export let connected = false;
+
+  type TabKey = "realm" | "mentor" | "timeline" | "avatars" | "ecosystem" | "vault";
+  const TABS: Array<{ key: TabKey; label: string }> = [
+    { key: "realm", label: "仙界总览" },
+    { key: "mentor", label: "师尊道场" },
+    { key: "timeline", label: "成长纪事" },
+    { key: "avatars", label: "数字分身" },
+    { key: "ecosystem", label: "藏经与万道" },
+    { key: "vault", label: "洞府与数据" },
+  ];
+
+  let activeTab: TabKey = "realm";
+  let loading = false;
+  let busy = false;
+  let errorMsg = "";
+  let noticeMsg = "";
+  let snapshot: ImmortalSnapshot | null = null;
+  let selectedProfileId = "";
+
+  // Onboarding / Profile form
+  let obNickname = "";
+  let obMentor = "xiaoyao";
+  let obVision = "";
+  let obInterests = "编程, 摄影";
+  let obWeeklyHours = 5;
+  let rootPrimary = "木";
+  let rootSecondary = "水";
+
+  // Mentor wish & goal form
+  let mentorWish = "";
+  let mentorLastReply = "";
+  let mentorPlannerMeta: { mode: string; model_id?: string; fallback_reason?: string } | null = null;
+  let mentorObstacles: Array<{ kind: string; title: string; advice: string }> = [];
+  let dispatchRiskByAction: Record<string, "low" | "medium" | "high"> = {};
+  let newGoalTitle = "";
+  let newGoalDesc = "";
+  let newGoalDim = "lingli";
+  let newGoalPath = "zhihui_dao";
+
+  // Completion modal/inline state
+  let completingActionId = "";
+  let completionEvidence = "";
+  let completionReflection = "";
+  let completionDistill = true;
+
+  // Dimension provenance drawer
+  let inspectedDimension: GrowthDimension | null = null;
+
+  // Data deletion confirmation
+  let deleteMode: "deactivate" | "hard_delete" = "deactivate";
+  let deleteConfirmText = "";
+
+  // M2 Ecosystem (藏经阁 / 功法进化 / 天道模拟器)
+  let knowTitle = "";
+  let knowSummary = "";
+  let knowType: "idea" | "claim" | "source" = "idea";
+  let knowEvidence = "";
+  let impTitle = "";
+  let impProblem = "";
+  let impHypothesis = "";
+  let simWish = "";
+  let simHours = 5;
+  let simWeeks = 4;
+  let simResult: {
+    wish: string;
+    disclaimer: string;
+    low_cost_validation_step: string;
+    assumptions: string[];
+    unknowns: string[];
+    scenarios: Array<{
+      key: string;
+      label: string;
+      weekly_hours: number;
+      total_hours: number;
+      difficulty: string;
+      expected_milestones: string[];
+      risks: string[];
+      suitable_when: string;
+    }>;
+  } | null = null;
+
+  // Quick zero-typing presets ("非必要不输入")
+  const QUICK_STARTS = [
+    { label: "💻 编程筑基", nickname: "代码行者", mentor: "taixu", wish: "用 Python 写出日常效率小工具", interests: "编程, 自动化" },
+    { label: "📷 光影摄影", nickname: "光影居士", mentor: "xiaoyao", wish: "拍出更有故事感的日常光影作品", interests: "摄影, 构图" },
+    { label: "🏃 轻量体魄", nickname: "行健道友", mentor: "dandao", wish: "建立不焦虑的日常轻量运动节律", interests: "体魄, 拉伸" },
+    { label: "💰 商业创造", nickname: "百工真人", mentor: "jiutian", wish: "把技能做成最小可交付产品验证收入", interests: "产品, 商业" },
+    { label: "✨ 灵感创作", nickname: "灵犀散人", mentor: "tianji", wish: "每天积累灵感并完成微型内容创作", interests: "写作, 创作" },
+  ];
+  const QUICK_EVIDENCE_CHIPS = [
+    "已完成今日核心练习并留存本地学习笔记",
+    "已运行实操练习并记录 3 条可复用心得",
+    "已完成自选轻量训练并确认当下体感良好",
+  ];
+  let chronicleResult: {
+    topic: string;
+    storyboard_path: string;
+    storyboard_sha256: string;
+    scenes_count: number;
+    video_ticket?: { ticket_id: string; status: string } | null;
+    honesty_note: string;
+  } | null = null;
+
+  $: profile = snapshot?.profile ?? null;
+  $: ecosystem = snapshot?.ecosystem ?? null;
+  $: growth = snapshot?.growth_summary ?? null;
+  $: goals = snapshot?.goals ?? [];
+  $: actions = snapshot?.daily_actions ?? [];
+  $: timeline = snapshot?.timeline ?? [];
+  $: weekly = snapshot?.weekly_summary ?? null;
+  $: avatarsReport = snapshot?.avatars_report ?? null;
+
+  async function loadSnapshot(profileId = selectedProfileId): Promise<void> {
+    if (!baseUrl) return;
+    loading = true;
+    errorMsg = "";
+    try {
+      const data = await fetchImmortalSnapshot(baseUrl, token, profileId || undefined);
+      snapshot = data;
+      if (data.profile) {
+        selectedProfileId = data.profile.profile_id;
+        obNickname = data.profile.nickname;
+        obMentor = data.profile.mentor_persona;
+        obVision = data.profile.dao_heart?.vision ?? "";
+        obInterests = (data.profile.dao_heart?.interests ?? []).join(", ");
+        obWeeklyHours = data.profile.dao_heart?.weekly_hours ?? 5;
+        rootPrimary = data.profile.spirit_root?.primary ?? "木";
+        rootSecondary = data.profile.spirit_root?.secondary ?? "水";
+      }
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "加载万道仙界数据失败";
+    } finally {
+      loading = false;
+    }
+  }
+
+  onMount(() => {
+    void loadSnapshot();
+  });
+
+  $: if (connected && baseUrl && !snapshot && !loading) {
+    void loadSnapshot();
+  }
+
+  async function runAction(
+    endpoint: string,
+    payload: Record<string, unknown>,
+    successText: string,
+  ): Promise<Record<string, unknown> | null> {
+    if (!baseUrl) {
+      errorMsg = "尚未连接 Muse 本地 API";
+      return null;
+    }
+    busy = true;
+    errorMsg = "";
+    noticeMsg = "";
+    try {
+      const res = await postImmortalAction(baseUrl, token, endpoint, payload);
+      noticeMsg = `${successText}${res.ticket_id ? `（Commander Ticket: ${res.ticket_id.slice(0, 10)}）` : ""}`;
+      await loadSnapshot();
+      return res.result;
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "操作失败";
+      return null;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function submitProfile(confirmSpiritRoot = false): Promise<void> {
+    const interests = obInterests
+      .split(/[,，、]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const payload: Record<string, unknown> = {
+      nickname: obNickname.trim() || "问道行者",
+      mentor_persona: obMentor,
+      dao_heart: {
+        vision: obVision.trim(),
+        interests,
+        weekly_hours: Number(obWeeklyHours) || 5,
+        boundaries: "不强制打卡，允许休息与调整",
+      },
+    };
+    if (profile) {
+      payload.profile_id = profile.profile_id;
+    }
+    if (confirmSpiritRoot) {
+      payload.spirit_root = {
+        primary: rootPrimary,
+        secondary: rootSecondary,
+        label: `${rootPrimary}${rootSecondary}灵根`,
+        source: "user_confirmed",
+        hypothesis_note: "由用户主动确认的灵根叙事，可随时修改",
+      };
+    }
+    const res = await runAction(
+      "/api/v1/immortal/profile",
+      payload,
+      profile ? "洞府档案已更新" : "修仙角色已创建",
+    );
+    if (res && typeof res === "object" && "profile" in res) {
+      const p = res.profile as { profile_id?: string };
+      if (p?.profile_id) {
+        selectedProfileId = p.profile_id;
+        await loadSnapshot(selectedProfileId);
+      }
+    }
+  }
+
+  async function submitMentorPlan(): Promise<void> {
+    if (!profile || !mentorWish.trim()) return;
+    const res = await runAction(
+      "/api/v1/immortal/mentor/plan",
+      {
+        profile_id: profile.profile_id,
+        wish: mentorWish.trim(),
+        create_goal: true,
+        propose_interest_memory: true,
+      },
+      "AI 师尊已拆解目标并生成今日天命",
+    );
+    if (res) {
+      mentorLastReply = String(res.mentor_message ?? "");
+      mentorPlannerMeta =
+        res.planner_meta && typeof res.planner_meta === "object"
+          ? (res.planner_meta as { mode: string; model_id?: string; fallback_reason?: string })
+          : null;
+      mentorObstacles = Array.isArray(res.obstacles)
+        ? (res.obstacles as Array<{ kind: string; title: string; advice: string }>)
+        : [];
+      mentorWish = "";
+      activeTab = "realm";
+    }
+  }
+
+  async function submitNewGoal(): Promise<void> {
+    if (!profile || !newGoalTitle.trim()) return;
+    await runAction(
+      "/api/v1/immortal/goals",
+      {
+        profile_id: profile.profile_id,
+        title: newGoalTitle.trim(),
+        description: newGoalDesc.trim(),
+        dimension: newGoalDim,
+        dao_path: newGoalPath,
+        target_days: 7,
+      },
+      "修炼目标已建立",
+    );
+    newGoalTitle = "";
+    newGoalDesc = "";
+  }
+
+  async function respondAction(action: DailyAction, decision: "accept" | "reject" | "defer" | "rest"): Promise<void> {
+    if (!profile) return;
+    const labelMap = {
+      accept: "已接下今日行动",
+      reject: "已温和拒绝（不扣除任何成长值）",
+      defer: "已延期（不扣除任何成长值）",
+      rest: "已进入休整状态（不扣除任何成长值）",
+    };
+    await runAction(
+      "/api/v1/immortal/actions/respond",
+      { profile_id: profile.profile_id, action_id: action.action_id, decision },
+      labelMap[decision],
+    );
+  }
+
+  async function dispatchToCommander(action: DailyAction): Promise<void> {
+    if (!profile) return;
+    const chosenRisk = dispatchRiskByAction[action.action_id] || action.risk_level || "low";
+    await runAction(
+      "/api/v1/immortal/actions/dispatch",
+      {
+        profile_id: profile.profile_id,
+        action_id: action.action_id,
+        risk_level: chosenRisk,
+      },
+      chosenRisk === "low"
+        ? "已提交至 Muse Commander 任务队列"
+        : "已提交至 Muse Commander（中高风险，已进入待人工审批队列）",
+    );
+  }
+
+  async function decideTicketApproval(ticketId: string, decision: "approve" | "reject"): Promise<void> {
+    if (!baseUrl || !ticketId) return;
+    busy = true;
+    errorMsg = "";
+    noticeMsg = "";
+    try {
+      await decideControlApproval(baseUrl, token, ticketId, decision);
+      noticeMsg =
+        decision === "approve"
+          ? `已通过 /api/v1/control/approvals 放行 Ticket ${ticketId.slice(0, 10)}，现在可运行绑定执行器`
+          : `已驳回 Ticket ${ticketId.slice(0, 10)}`;
+      await loadSnapshot();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "审批操作失败";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function executeBoundWorker(action: DailyAction): Promise<void> {
+    if (!profile) return;
+    const res = await runAction(
+      "/api/v1/immortal/actions/execute_worker",
+      {
+        profile_id: profile.profile_id,
+        action_id: action.action_id,
+        work_notes: completionEvidence.trim() || `由绑定本地执行器落地行动「${action.title}」`,
+      },
+      "绑定本地执行器已完成产出并生成 SHA-256 证据，请核对后确认入账",
+    );
+    if (res && typeof res === "object" && "evidence_ref" in res && res.evidence_ref) {
+      completingActionId = action.action_id;
+      completionEvidence = String(res.evidence_ref);
+    }
+  }
+
+  async function submitCompletion(action: DailyAction): Promise<void> {
+    if (!profile || !completionEvidence.trim()) {
+      errorMsg = "请填写具体完成证据（例如代码路径、笔记摘要或实测结果）";
+      return;
+    }
+    const res = await runAction(
+      "/api/v1/immortal/actions/complete",
+      {
+        profile_id: profile.profile_id,
+        action_id: action.action_id,
+        idempotency_key: `ui-complete:${profile.profile_id}:${action.action_id}`,
+        evidence_ref: completionEvidence.trim(),
+        distill_to_philosophy: completionDistill && Boolean(completionReflection.trim()),
+        reflection: completionReflection.trim(),
+      },
+      "已完成确认并幂等入账个人成长账本",
+    );
+    if (res) {
+      completingActionId = "";
+      completionEvidence = "";
+      completionReflection = "";
+    }
+  }
+
+  async function revokeEvent(eventId: string): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/events/revoke",
+      { profile_id: profile.profile_id, event_id: eventId, reason: "用户在成长纪事中主动撤销纠偏" },
+      "已撤销该笔成长记录并重算总分",
+    );
+  }
+
+  async function confirmMemoryCandidate(candidateId: number): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/memory/confirm",
+      { profile_id: profile.profile_id, candidate_id: candidateId },
+      "已确认晋升至 User Track 个人记忆",
+    );
+  }
+
+  async function retractMemory(memoryId: number): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/memory/retract",
+      { profile_id: profile.profile_id, memory_id: memoryId },
+      "已撤回该条 User Track 记忆",
+    );
+  }
+
+  async function downloadExport(): Promise<void> {
+    if (!profile || !baseUrl) return;
+    busy = true;
+    errorMsg = "";
+    try {
+      const exported = await fetchImmortalExport(baseUrl, token, profile.profile_id);
+      const blob = new Blob([JSON.stringify(exported, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `muse-immortal-export-${profile.profile_id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      noticeMsg = `个人数据导出包已生成（SHA256: ${exported.bundle_sha256.slice(0, 14)}...）`;
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "导出个人数据失败";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function submitDeleteProfile(): Promise<void> {
+    if (!profile) return;
+    const res = await runAction(
+      "/api/v1/immortal/data/delete",
+      {
+        profile_id: profile.profile_id,
+        mode: deleteMode,
+        confirmation_phrase: deleteConfirmText.trim(),
+      },
+      deleteMode === "hard_delete" ? "个人档案与关联数据已清理" : "个人档案已停用",
+    );
+    if (res) {
+      deleteConfirmText = "";
+      selectedProfileId = "";
+      await loadSnapshot("");
+    }
+  }
+
+  async function submitKnowledgeNode(): Promise<void> {
+    if (!profile || !knowTitle.trim()) return;
+    const res = await runAction(
+      "/api/v1/immortal/knowledge/capture",
+      {
+        profile_id: profile.profile_id,
+        title: knowTitle.trim(),
+        summary: knowSummary.trim(),
+        node_type: knowType,
+        evidence_ref: knowEvidence.trim(),
+      },
+      "已收录至 Muse ResearchKnowledgeStore 藏经阁",
+    );
+    if (res) {
+      knowTitle = "";
+      knowSummary = "";
+      knowEvidence = "";
+    }
+  }
+
+  async function submitImprovementProposal(): Promise<void> {
+    if (!profile || !impTitle.trim() || !impProblem.trim() || !impHypothesis.trim()) return;
+    const res = await runAction(
+      "/api/v1/immortal/improvements/propose",
+      {
+        profile_id: profile.profile_id,
+        title: impTitle.trim(),
+        problem: impProblem.trim(),
+        hypothesis: impHypothesis.trim(),
+      },
+      "已提交功法改良提案至 ImprovementStore（待人工评审，AI 不可自批）",
+    );
+    if (res) {
+      impTitle = "";
+      impProblem = "";
+      impHypothesis = "";
+    }
+  }
+
+  async function runSimulator(): Promise<void> {
+    if (!profile || !simWish.trim()) return;
+    const res = await runAction(
+      "/api/v1/immortal/simulator/run",
+      {
+        profile_id: profile.profile_id,
+        wish: simWish.trim(),
+        weekly_hours: Number(simHours) || 5,
+        horizon_weeks: Number(simWeeks) || 4,
+      },
+      "天道模拟器多路径推演完成（仅模拟参考，计 0 正式成长值）",
+    );
+    if (res) {
+      simResult = res as typeof simResult;
+    }
+  }
+
+  async function syncMoneyMilestone(orderId: string): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/money/sync_milestone",
+      { profile_id: profile.profile_id, order_id: orderId, dimension: "liliang" },
+      "已将真实交付订单幂等计入财富道成长里程碑",
+    );
+  }
+
+  async function quickStartProfile(preset: (typeof QUICK_STARTS)[number]): Promise<void> {
+    obNickname = preset.nickname;
+    obMentor = preset.mentor;
+    obVision = preset.wish;
+    obInterests = preset.interests;
+    await submitProfile(false);
+    if (selectedProfileId) {
+      mentorWish = preset.wish;
+      await runAction(
+        "/api/v1/immortal/mentor/plan",
+        { profile_id: selectedProfileId, wish: preset.wish, create_goal: true, propose_interest_memory: true },
+        "已一键建档并由 AI 师尊生成今日天命",
+      );
+      mentorWish = "";
+      activeTab = "realm";
+    }
+  }
+
+  async function triggerChronicle(dispatchVideo: boolean): Promise<void> {
+    if (!profile) return;
+    const res = await runAction(
+      "/api/v1/immortal/chronicle/generate",
+      { profile_id: profile.profile_id, dispatch_video_factory: dispatchVideo },
+      dispatchVideo
+        ? "已生成成长纪录片分镜包（SHA-256）并提交 Video Factory 待审批队列"
+        : "已生成成长纪录片分镜包（SHA-256 可校验）",
+    );
+    if (res) {
+      chronicleResult = res as typeof chronicleResult;
+    }
+  }
+</script>
+
+<section class="immortal-shell">
+  <header class="immortal-hero">
+    <div class="hero-left">
+      <div class="eyebrow">MUSE IMMORTAL · 万道纪元 · 天道中枢</div>
+      <h1>现实修行 · 数字成仙</h1>
+      <p class="subtitle">
+        修仙是入口，成长是核心，创造是能力，改变现实是最终目的。所有成长值源自可核验真实行动账本，拒绝虚假打卡与惩罚焦虑。
+      </p>
+    </div>
+    <div class="hero-right">
+      <button class="btn-astral" type="button" onclick={() => loadSnapshot()} disabled={loading || busy}>
+        {loading ? "推演星图中…" : "刷新仙界状态"}
+      </button>
+    </div>
+  </header>
+
+  {#if errorMsg}
+    <div class="banner is-error" role="alert">{errorMsg}</div>
+  {/if}
+  {#if noticeMsg}
+    <div class="banner is-ok" role="status">{noticeMsg}</div>
+  {/if}
+
+  {#if !snapshot && loading}
+    <div class="card empty-card">正在连接天道中枢与个人成长账本…</div>
+  {:else if snapshot?.needs_onboarding}
+    <div class="card onboarding-card">
+      <h2>一键开启你的修仙成长档案（免输入快速入道）</h2>
+      <p class="muted">
+        直接点选一个当前最感兴趣的方向即可一键建档并生成今日天命；也可以在下方自定义道号与道心。
+      </p>
+      <div class="btn-row">
+        {#each QUICK_STARTS as qs}
+          <button type="button" class="btn-gold" onclick={() => quickStartProfile(qs)} disabled={busy}>
+            {qs.label}
+          </button>
+        {/each}
+      </div>
+      <div class="form-grid">
+        <label>
+          <span>道号 / 昵称</span>
+          <input type="text" bind:value={obNickname} placeholder="例如：清风道友" />
+        </label>
+        <label>
+          <span>选择 AI 师尊人格（只改表达风格，不改权限）</span>
+          <select bind:value={obMentor}>
+            {#each snapshot.mentor_personas as persona}
+              <option value={persona.key}>{persona.name} — {persona.title}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="full">
+          <span>此刻最想实现的一个愿望或现实目标（道心）</span>
+          <input type="text" bind:value={obVision} placeholder="例如：学会 Python 写出实用工具 / 提升体能 / 拍出好照片" />
+        </label>
+        <label>
+          <span>兴趣关键词（逗号分隔）</span>
+          <input type="text" bind:value={obInterests} placeholder="编程, 摄影, 运动, 创作" />
+        </label>
+        <label>
+          <span>每周可投入时长（小时）</span>
+          <input type="number" min="1" max="60" bind:value={obWeeklyHours} />
+        </label>
+      </div>
+      <div class="actions-row">
+        <button class="btn-gold" type="button" onclick={() => submitProfile(false)} disabled={busy}>
+          {busy ? "正在凝结道心…" : "创建修仙角色并进入仙界"}
+        </button>
+      </div>
+    </div>
+  {:else if profile && growth}
+    <nav class="subnav" aria-label="万道仙界导航">
+      {#each TABS as t}
+        <button
+          type="button"
+          class:active={activeTab === t.key}
+          onclick={() => (activeTab = t.key)}
+        >
+          {t.label}
+        </button>
+      {/each}
+    </nav>
+
+    {#if activeTab === "realm"}
+      <div class="realm-grid">
+        <article class="card realm-card">
+          <div class="realm-head">
+            <div>
+              <span class="pill-gold">第 {growth.realm.level} 重境界</span>
+              <h2>{profile.nickname} · {growth.realm.name}</h2>
+              <p class="muted">{growth.realm.tagline}</p>
+            </div>
+            <div class="score-box">
+              <div class="score-num">{growth.total_score}</div>
+              <div class="score-label">账本重算成长值 ({growth.rule_version})</div>
+            </div>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-bar">
+              <div class="progress-fill" style={`width: ${growth.realm.progress_pct}%`}></div>
+            </div>
+            <div class="progress-meta">
+              <span>已核验真实事件：{growth.counts.official_events} 笔</span>
+              <span>
+                {#if growth.realm.next_realm_name}
+                  距【{growth.realm.next_realm_name}】还需 {growth.realm.points_to_next} 点
+                {:else}
+                  已达当前纪元最高境界
+                {/if}
+              </span>
+            </div>
+          </div>
+
+          <div class="spirit-row">
+            <div>
+              <strong>灵根：</strong>
+              <span>{profile.spirit_root?.label || "待探索"}</span>
+              <span class={`badge ${profile.spirit_root?.source === "user_confirmed" ? "is-jade" : "is-amber"}`}>
+                {profile.spirit_root?.source === "user_confirmed" ? "用户已确认" : "AI 建议（可修改）"}
+              </span>
+            </div>
+            <div class="muted small">{profile.spirit_root?.hypothesis_note || "灵根非固定诊断，可随时在洞府中调整"}</div>
+          </div>
+        </article>
+
+        <article class="card destiny-card">
+          <div class="section-head">
+            <h3>每日天命 · 今日最值得做的行动</h3>
+            <button class="btn-ghost" type="button" onclick={() => (activeTab = "mentor")}>
+              让师尊重新拆解
+            </button>
+          </div>
+          {#if mentorLastReply}
+            <div class="mentor-quote">{mentorLastReply}</div>
+          {/if}
+          {#if mentorObstacles.length > 0}
+            {#each mentorObstacles as obs}
+              <div class="obstacle-tip">
+                <strong>{obs.title}</strong>：{obs.advice}
+              </div>
+            {/each}
+          {/if}
+
+          {#if actions.length === 0}
+            <p class="muted">暂无今日行动。前往「师尊道场」写下你的一个愿望，AI 师尊会拆出 1 个主行动和最多 2 个轻量备选。</p>
+          {:else}
+            <div class="action-list">
+              {#each actions.slice(0, 5) as act (act.action_id)}
+                <div class={`action-item slot-${act.slot} status-${act.status}`}>
+                  <div class="action-top">
+                    <span class="badge">{act.slot === "primary" ? "今日主行动" : "轻量备选"}</span>
+                    <span class="badge is-dim">{act.dimension} · 约 {act.estimated_minutes} 分钟</span>
+                    <span class="status-tag">{act.status}</span>
+                  </div>
+                  <h4>{act.title}</h4>
+                  <p class="step-text">{act.concrete_step}</p>
+                  {#if act.reason}
+                    <p class="muted small">推荐原因：{act.reason}</p>
+                  {/if}
+                  {#if act.commander_ticket_id}
+                    <p class="ticket-meta">
+                      Commander Ticket: <code>{act.commander_ticket_id.slice(0, 12)}</code>
+                      {#if act.commander_ticket}
+                        · 队列权威状态：<strong>{act.commander_ticket.status}</strong>
+                        {#if act.commander_ticket.approved_by}
+                          · 审批放行：<code>{act.commander_ticket.approved_by}</code>
+                        {/if}
+                        {#if act.commander_ticket.artifact_sha256}
+                          · 产物 SHA-256：<code>{act.commander_ticket.artifact_sha256.slice(0, 16)}</code>
+                        {/if}
+                      {/if}
+                    </p>
+                  {/if}
+
+                  {#if act.status !== "completed"}
+                    <div class="btn-row">
+                      {#if act.status === "recommended"}
+                        <button type="button" class="btn-astral" onclick={() => respondAction(act, "accept")} disabled={busy}>接受</button>
+                      {/if}
+                      {#if !act.commander_ticket_id}
+                        <select
+                          aria-label="任务风险等级"
+                          value={dispatchRiskByAction[act.action_id] || act.risk_level || "low"}
+                          onchange={(e) => {
+                            const val = (e.currentTarget as HTMLSelectElement).value as "low" | "medium" | "high";
+                            dispatchRiskByAction = { ...dispatchRiskByAction, [act.action_id]: val };
+                          }}
+                          disabled={busy}
+                        >
+                          <option value="low">低风险（直接入队）</option>
+                          <option value="medium">中风险（需人工审批）</option>
+                          <option value="high">高风险（强审批门禁）</option>
+                        </select>
+                        <button type="button" class="btn-astral" onclick={() => dispatchToCommander(act)} disabled={busy}>
+                          派发 Commander 任务
+                        </button>
+                      {/if}
+                      {#if act.commander_ticket?.status === "waiting_approval"}
+                        <button
+                          type="button"
+                          class="btn-gold"
+                          onclick={() => decideTicketApproval(act.commander_ticket!.ticket_id, "approve")}
+                          disabled={busy}
+                        >
+                          批准放行（APPROVE-TICKET）
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-ghost"
+                          onclick={() => decideTicketApproval(act.commander_ticket!.ticket_id, "reject")}
+                          disabled={busy}
+                        >
+                          驳回任务
+                        </button>
+                      {/if}
+                      {#if act.commander_ticket?.status === "queued"}
+                        <button
+                          type="button"
+                          class="btn-astral"
+                          onclick={() => executeBoundWorker(act)}
+                          disabled={busy}
+                        >
+                          运行绑定 Worker（生成 SHA-256 产物）
+                        </button>
+                      {/if}
+                      <button
+                        type="button"
+                        class="btn-gold"
+                        onclick={() => {
+                          completingActionId = completingActionId === act.action_id ? "" : act.action_id;
+                          if (!completionEvidence && act.commander_ticket?.evidence_ref) {
+                            completionEvidence = act.commander_ticket.evidence_ref;
+                          }
+                        }}
+                        disabled={busy || act.commander_ticket?.status === "waiting_approval"}
+                      >
+                        提交证据并完成
+                      </button>
+                      <button type="button" class="btn-ghost" onclick={() => respondAction(act, "defer")} disabled={busy}>延期</button>
+                      <button type="button" class="btn-ghost" onclick={() => respondAction(act, "rest")} disabled={busy}>休息</button>
+                      <button type="button" class="btn-ghost" onclick={() => respondAction(act, "reject")} disabled={busy}>拒绝</button>
+                    </div>
+                  {:else}
+                    <p class="evidence-done">已完成证据：{act.evidence_summary}</p>
+                  {/if}
+
+                  {#if completingActionId === act.action_id}
+                    <div class="complete-box">
+                      <div class="btn-row">
+                        {#each QUICK_EVIDENCE_CHIPS as chip}
+                          <button
+                            type="button"
+                            class="btn-ghost"
+                            onclick={() => {
+                              completionEvidence = chip;
+                              if (!completionReflection) completionReflection = `执行「${act.title}」顺利收尾，保持低阻力节奏有效。`;
+                            }}
+                          >
+                            一键填入：{chip.slice(0, 14)}…
+                          </button>
+                        {/each}
+                      </div>
+                      <label>
+                        <span>完成证据（必填，例如文件路径、代码/笔记摘要或实测结果）</span>
+                        <input
+                          type="text"
+                          bind:value={completionEvidence}
+                          placeholder={act.verification_hint || "写下你真实完成的结果或产物路径"}
+                        />
+                      </label>
+                      <label>
+                        <span>修行心得（可选，勾选下方授权后沉淀至 PhilosophyStore）</span>
+                        <input
+                          type="text"
+                          bind:value={completionReflection}
+                          placeholder="这次行动中什么方法最有效？下次可以复用什么？"
+                        />
+                      </label>
+                      <label class="check-row">
+                        <input type="checkbox" bind:checked={completionDistill} />
+                        <span>我明确授权将本条心得沉淀至 PhilosophyStore 经验库</span>
+                      </label>
+                      <button type="button" class="btn-gold" onclick={() => submitCompletion(act)} disabled={busy}>
+                        确认入账成长事件
+                      </button>
+                    </div>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </article>
+      </div>
+
+      <article class="card dims-card">
+        <div class="section-head">
+          <h3>六大成长维度（点击卡片查看积分来源，非医学/心理诊断）</h3>
+          <span class="muted small">已隔离模拟事件：{growth.counts.simulation_events_excluded} · 未核验候选：{growth.counts.candidate_events_excluded}</span>
+        </div>
+        <div class="dims-grid">
+          {#each growth.dimensions as dim (dim.key)}
+            <button
+              type="button"
+              class="dim-tile"
+              class:selected={inspectedDimension?.key === dim.key}
+              onclick={() => (inspectedDimension = inspectedDimension?.key === dim.key ? null : dim)}
+            >
+              <div class="dim-top">
+                <span class="dim-name">{dim.name}</span>
+                <span class="dim-score">{dim.score}</span>
+              </div>
+              <div class="dim-theme">{dim.theme}</div>
+              <div class="dim-meta">{dim.event_count} 笔核验来源 · {dim.boundary}</div>
+            </button>
+          {/each}
+        </div>
+        {#if inspectedDimension}
+          <div class="provenance-drawer">
+            <h4>【{inspectedDimension.name}】积分来源追溯</h4>
+            {#if inspectedDimension.recent_sources.length === 0}
+              <p class="muted">该维度尚无已核验成长事件。</p>
+            {:else}
+              <ul>
+                {#each inspectedDimension.recent_sources as src}
+                  <li>
+                    <strong>+{src.score_delta}</strong> · {src.reason}
+                    <span class="muted">（证据：{src.evidence_ref} · 来源：{src.source_ref}）</span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+        {/if}
+      </article>
+    {/if}
+
+    {#if activeTab === "mentor"}
+      <div class="two-col">
+        <article class="card">
+          <h3>AI 师尊 · 愿望拆解与今日天命</h3>
+          <p class="muted">
+            当前师尊：<strong>{snapshot?.mentor_personas.find((m) => m.key === profile.mentor_persona)?.name ?? profile.mentor_persona}</strong>
+            （师尊基于 Super Agent 契约工作，只提供规划与建议，绝不未经授权直接改写 User Track 或执行高风险操作）
+          </p>
+          <div class="form-stack">
+            <div class="btn-row">
+              {#each QUICK_STARTS as qs}
+                <button
+                  type="button"
+                  class="btn-ghost"
+                  onclick={() => {
+                    mentorWish = qs.wish;
+                    void submitMentorPlan();
+                  }}
+                  disabled={busy}
+                >
+                  一键拆解：{qs.label}
+                </button>
+              {/each}
+            </div>
+            <label>
+              <span>告诉我你此刻想推进的愿望、兴趣或技能</span>
+              <textarea
+                rows="3"
+                bind:value={mentorWish}
+                placeholder="例如：我想学 Python 编程写出日常小工具 / 我喜欢摄影想拍出有故事感的光影 / 我想建立适合自己的体能节律"
+              ></textarea>
+            </label>
+            <button type="button" class="btn-gold" onclick={submitMentorPlan} disabled={busy || !mentorWish.trim()}>
+              {busy ? "师尊推演中…" : "请师尊拆解目标并生成今日天命"}
+            </button>
+            {#if mentorPlannerMeta}
+              <p class="muted small">
+                最近推演引擎：{mentorPlannerMeta.mode === "local_llm"
+                  ? `本地模型 ${mentorPlannerMeta.model_id || "Qwen4 ROCm"}`
+                  : `确定性规则引擎兜底（${mentorPlannerMeta.fallback_reason || "本地模型未启动"}）`}
+              </p>
+            {/if}
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>手动创建修炼目标</h3>
+          <div class="form-stack">
+            <label>
+              <span>目标名称</span>
+              <input type="text" bind:value={newGoalTitle} placeholder="例如：7 天完成 3 个 Python 实用脚本" />
+            </label>
+            <label>
+              <span>目标说明</span>
+              <input type="text" bind:value={newGoalDesc} placeholder="明确完成后能拿出什么可验证成果" />
+            </label>
+            <div class="form-grid">
+              <label>
+                <span>关联维度</span>
+                <select bind:value={newGoalDim}>
+                  {#each snapshot?.dimensions_meta ?? [] as d}
+                    <option value={d.key}>{d.name}（{d.theme}）</option>
+                  {/each}
+                </select>
+              </label>
+              <label>
+                <span>所属大道</span>
+                <select bind:value={newGoalPath}>
+                  {#each snapshot?.dao_paths ?? [] as dp}
+                    <option value={dp.key}>{dp.name}</option>
+                  {/each}
+                </select>
+              </label>
+            </div>
+            <button type="button" class="btn-astral" onclick={submitNewGoal} disabled={busy || !newGoalTitle.trim()}>
+              创建目标
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <h3>当前道场目标（{goals.length}）</h3>
+        {#if goals.length === 0}
+          <p class="muted">尚未建立目标。</p>
+        {:else}
+          <div class="goal-list">
+            {#each goals as g (g.goal_id)}
+              <div class="goal-row">
+                <div>
+                  <strong>{g.title}</strong>
+                  <span class="badge is-dim">{g.dimension}</span>
+                  <span class="badge">{g.status}</span>
+                  <p class="muted small">{g.description || g.mentor_notes}</p>
+                </div>
+                <div class="btn-row">
+                  {#if g.status === "active"}
+                    <button
+                      type="button"
+                      class="btn-ghost"
+                      onclick={() =>
+                        runAction("/api/v1/immortal/goals", { profile_id: profile.profile_id, goal_id: g.goal_id, status: "paused" }, "目标已暂停")}
+                    >
+                      暂停
+                    </button>
+                  {:else}
+                    <button
+                      type="button"
+                      class="btn-astral"
+                      onclick={() =>
+                        runAction("/api/v1/immortal/goals", { profile_id: profile.profile_id, goal_id: g.goal_id, status: "active" }, "目标已恢复")}
+                    >
+                      恢复
+                    </button>
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </article>
+    {/if}
+
+    {#if activeTab === "timeline"}
+      {#if weekly}
+        <article class="card weekly-card">
+          <h3>近 7 日成长周报</h3>
+          <div class="kpi-row">
+            <div><span class="kpi-val">+{weekly.weekly_score_delta}</span><span class="kpi-lbl">本周核验成长</span></div>
+            <div><span class="kpi-val">{weekly.completed_count}</span><span class="kpi-lbl">完成真实行动</span></div>
+            <div><span class="kpi-val">{weekly.active_goals_count}</span><span class="kpi-lbl">推进中目标</span></div>
+            <div><span class="kpi-val">{weekly.rest_or_decline_count}</span><span class="kpi-lbl">休整/调整（不扣分）</span></div>
+          </div>
+          <p class="muted">{weekly.next_breakthrough}</p>
+        </article>
+      {/if}
+
+      <article class="card">
+        <h3>成长事件账本时间线（追加式 · 幂等 · 可追溯证据）</h3>
+        {#if timeline.length === 0}
+          <p class="muted">暂无成长事件记录。</p>
+        {:else}
+          <div class="timeline-list">
+            {#each timeline as ev (ev.event_id)}
+              <div class={`timeline-item ${ev.revoked_at ? "is-revoked" : ""}`}>
+                <div class="tl-head">
+                  <span class="badge">{ev.event_type}</span>
+                  <span class="badge is-dim">{ev.dimension}</span>
+                  <span class="badge">{ev.verification_status}</span>
+                  <strong>{ev.score_delta > 0 ? `+${ev.score_delta}` : "0"}</strong>
+                  <span class="muted small">{ev.created_at.slice(0, 19).replace("T", " ")}</span>
+                </div>
+                <p>{ev.reason || ev.source_ref}</p>
+                <div class="muted small">
+                  证据：{ev.evidence_ref || "无"} · 来源：{ev.source_ref} · 规则：{ev.rule_version} · 幂等键：<code>{ev.idempotency_key}</code>
+                </div>
+                {#if !ev.revoked_at && ev.score_delta > 0}
+                  <div class="btn-row">
+                    <button type="button" class="btn-ghost" onclick={() => revokeEvent(ev.event_id)} disabled={busy}>
+                      撤销此笔错误积分
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </article>
+
+      <article class="card">
+        <h3>PhilosophyStore 已授权沉淀经验（{snapshot?.philosophy_experiences?.length ?? 0}）</h3>
+        {#if !snapshot?.philosophy_experiences?.length}
+          <p class="muted">暂无沉淀经验。完成行动时填写心得并勾选授权，即可写入 PhilosophyStore。</p>
+        {:else}
+          <ul class="phil-list">
+            {#each snapshot.philosophy_experiences as exp}
+              <li>
+                <strong>[{exp.kind}]</strong> {exp.summary}
+                <span class="muted small">（来源：{exp.source_ref}）</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </article>
+    {/if}
+
+    {#if activeTab === "avatars"}
+      <article class="card">
+        <h3>数字分身真实状态矩阵（直连 AgentRegistry + AdapterHub）</h3>
+        <p class="muted">{avatarsReport?.honesty_note}</p>
+        <div class="kpi-row">
+          <div><span class="kpi-val">{avatarsReport?.registered_count ?? 0}</span><span class="kpi-lbl">已登记分身</span></div>
+          <div><span class="kpi-val">{avatarsReport?.executable_count ?? 0}</span><span class="kpi-lbl">当前真实可执行</span></div>
+          <div><span class="kpi-val">{avatarsReport?.adapters.length ?? 0}</span><span class="kpi-lbl">宿主 Adapter 探针</span></div>
+        </div>
+
+        {#if !avatarsReport?.avatars.length}
+          <p class="muted">当前 AgentRegistry 中暂无已登记分身（系统不会伪造在线分身）。</p>
+        {:else}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>分身</th>
+                  <th>已登记</th>
+                  <th>已配置能力</th>
+                  <th>执行器已绑定</th>
+                  <th>Provider 可用</th>
+                  <th>当前可执行</th>
+                  <th>成功 / 失败</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each avatarsReport.avatars as av (av.agent_id)}
+                  <tr>
+                    <td><strong>{av.display_name}</strong><br /><small class="muted">{av.agent_id}</small></td>
+                    <td>{av.registered ? "是" : "否"}</td>
+                    <td>{av.capabilities_configured ? av.capabilities.join(", ") : "无"}</td>
+                    <td>{av.executor_bound ? av.matched_adapters.join(", ") : "未绑定"}</td>
+                    <td>{av.provider_available ? "可用" : av.provider_states.join(", ")}</td>
+                    <td>
+                      <span class={`badge ${av.executable_now ? "is-jade" : "is-amber"}`}>
+                        {av.status_label}
+                      </span>
+                    </td>
+                    <td>{av.recent_success_count} / {av.recent_failure_count}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+
+        <h4>宿主 Adapter 真实探测</h4>
+        <div class="adapter-grid">
+          {#each avatarsReport?.adapters ?? [] as ad}
+            <div class="adapter-tile">
+              <div class="dim-top">
+                <strong>{ad.adapter}</strong>
+                <span class={`badge ${ad.executable_now ? "is-jade" : "is-dim"}`}>{ad.state}</span>
+              </div>
+              <div class="muted small">{ad.framework} · 风险：{ad.risk}</div>
+              <div class="muted small">{ad.detail}</div>
+            </div>
+          {/each}
+        </div>
+      </article>
+    {/if}
+
+    {#if activeTab === "ecosystem"}
+      <article class="card">
+        <h3>天道模拟器 · 多路径情景推演（仅推演参考，计 0 正式成长值）</h3>
+        <p class="muted small">
+          比较保守 / 基准 / 冲刺三种投入路径的时间成本、风险与未知项；不预测命运，不承诺健康或收入结果。
+        </p>
+        <div class="form-grid">
+          <label class="full">
+            <span>想要推演的目标或愿望</span>
+            <input type="text" bind:value={simWish} placeholder="例如：4 周内做出一个开源效率工具并发布" />
+          </label>
+          <label>
+            <span>每周预计投入（小时）</span>
+            <input type="number" min="1" max="60" bind:value={simHours} />
+          </label>
+          <label>
+            <span>推演周期（周）</span>
+            <input type="number" min="1" max="52" bind:value={simWeeks} />
+          </label>
+        </div>
+        <div class="actions-row">
+          <button type="button" class="btn-gold" onclick={runSimulator} disabled={busy || !simWish.trim()}>
+            启动天道推演（ai_simulation）
+          </button>
+        </div>
+        {#if simResult}
+          <p class="muted small">{simResult.disclaimer}</p>
+          <div class="adapter-grid">
+            {#each simResult.scenarios as sc (sc.key)}
+              <div class="adapter-tile">
+                <div class="dim-top">
+                  <strong>{sc.label}</strong>
+                  <span class="badge is-dim">难度：{sc.difficulty}</span>
+                </div>
+                <div class="muted small">每周 {sc.weekly_hours}h · 共约 {sc.total_hours}h</div>
+                <ul class="small">
+                  {#each sc.expected_milestones as m}<li>{m}</li>{/each}
+                </ul>
+                <div class="muted small">风险：{sc.risks.join("；")}</div>
+              </div>
+            {/each}
+          </div>
+          <div class="provenance-drawer">
+            <strong>低成本现实校验步：</strong>{simResult.low_cost_validation_step}
+            <div class="actions-row">
+              <button
+                type="button"
+                class="btn-astral"
+                onclick={() => {
+                  mentorWish = simResult?.wish ?? "";
+                  activeTab = "mentor";
+                }}
+              >
+                交给 AI 师尊拆入今日天命
+              </button>
+            </div>
+          </div>
+        {/if}
+      </article>
+
+      <div class="two-col">
+        <article class="card">
+          <h3>藏经阁（对接 ResearchKnowledgeStore）</h3>
+          <div class="form-stack">
+            <label>
+              <span>知识卡标题</span>
+              <input type="text" bind:value={knowTitle} placeholder="例如：Python pathlib 跨平台文件处理要点" />
+            </label>
+            <label>
+              <span>节点类型</span>
+              <select bind:value={knowType}>
+                <option value="idea">idea（灵感/方法卡）</option>
+                <option value="claim">claim（待核验论断，默认 proposed）</option>
+                <option value="source">source（外部资料索引）</option>
+              </select>
+            </label>
+            <label>
+              <span>摘要</span>
+              <input type="text" bind:value={knowSummary} placeholder="提炼核心结论，不复制整段原文" />
+            </label>
+            <label>
+              <span>证据/来源引用</span>
+              <input type="text" bind:value={knowEvidence} placeholder="文件路径、事件 ID 或实测记录" />
+            </label>
+            <button type="button" class="btn-astral" onclick={submitKnowledgeNode} disabled={busy || !knowTitle.trim()}>
+              收录至藏经阁
+            </button>
+          </div>
+          <h4>已收录知识节点（{ecosystem?.knowledge_nodes.length ?? 0}）</h4>
+          {#each ecosystem?.knowledge_nodes ?? [] as kn (kn.id)}
+            <div class="mem-row">
+              <span><strong>[{kn.node_type}/{kn.status}]</strong> {kn.title} — <small class="muted">{kn.summary}</small></span>
+            </div>
+          {/each}
+        </article>
+
+        <article class="card">
+          <h3>功法进化（对接 ImprovementStore）</h3>
+          <p class="muted small">提案者与 AI 均不可自批升级功法，所有提案保持 proposed 等待人工评审与对照验证。</p>
+          <div class="form-stack">
+            <label>
+              <span>改良提案标题</span>
+              <input type="text" bind:value={impTitle} placeholder="例如：把每日编程练习拆成 15 分钟微步" />
+            </label>
+            <label>
+              <span>当前阻碍 / 问题</span>
+              <input type="text" bind:value={impProblem} placeholder="例如：45 分钟任务启动阻力太大，经常延期" />
+            </label>
+            <label>
+              <span>改进假设</span>
+              <input type="text" bind:value={impHypothesis} placeholder="例如：缩小起步粒度后，7 日完成率可明显提升" />
+            </label>
+            <button
+              type="button"
+              class="btn-astral"
+              onclick={submitImprovementProposal}
+              disabled={busy || !impTitle.trim() || !impProblem.trim() || !impHypothesis.trim()}
+            >
+              提交功法改良提案
+            </button>
+          </div>
+          <h4>功法提案记录（{ecosystem?.improvement_proposals.length ?? 0}）</h4>
+          {#each ecosystem?.improvement_proposals ?? [] as pr (pr.id)}
+            <div class="mem-row">
+              <span><strong>[{pr.status}]</strong> {pr.title} — <small class="muted">{pr.hypothesis}</small></span>
+            </div>
+          {/each}
+        </article>
+      </div>
+
+      <article class="card">
+        <h3>财富道 · MoneyEngine 真实商业成果桥</h3>
+        <p class="muted small">{ecosystem?.money_bridge.honesty_note}</p>
+        <p class="small">
+          真实订单（real）：<strong>{ecosystem?.money_bridge.real_orders_count ?? 0}</strong> ·
+          已隔离模拟订单（simulation）：<strong>{ecosystem?.money_bridge.simulation_orders_isolated_count ?? 0}</strong>
+        </p>
+        {#if !(ecosystem?.money_bridge.real_orders.length)}
+          <p class="muted small">当前 MoneyEngine 尚无 real 订单记录。</p>
+        {:else}
+          {#each ecosystem.money_bridge.real_orders as ord (ord.order_id)}
+            <div class="mem-row">
+              <span>
+                <strong>{ord.title}</strong>（状态：{ord.status} · 来源：{ord.data_origin}）
+              </span>
+              {#if ord.qualifies_for_milestone}
+                <button type="button" class="btn-gold" onclick={() => syncMoneyMilestone(ord.order_id)} disabled={busy}>
+                  同步至财富道里程碑（+35）
+                </button>
+              {:else}
+                <span class="badge is-dim">未交付验收（不可入账）</span>
+              {/if}
+            </div>
+          {/each}
+        {/if}
+      </article>
+
+      <article class="card">
+        <h3>渡劫成长纪录片 · Video Factory 桥接（免输入一键生成）</h3>
+        <p class="muted small">
+          基于已核验成长账本自动生成带 SHA-256 校验的分镜包；派发 Video Factory 渲染仍需人工审批，绝不以分镜冒充成片。
+        </p>
+        <div class="btn-row">
+          <button type="button" class="btn-astral" onclick={() => triggerChronicle(false)} disabled={busy}>
+            一键生成分镜包（SHA-256）
+          </button>
+          <button type="button" class="btn-gold" onclick={() => triggerChronicle(true)} disabled={busy}>
+            一键生成并派发 Video Factory（待审批）
+          </button>
+        </div>
+        {#if chronicleResult}
+          <div class="provenance-drawer">
+            <strong>{chronicleResult.topic}</strong> · 分镜数：{chronicleResult.scenes_count}<br />
+            <small class="muted">
+              路径：<code>{chronicleResult.storyboard_path}</code> · SHA-256：<code>{chronicleResult.storyboard_sha256.slice(0, 16)}</code>
+              {#if chronicleResult.video_ticket}
+                · Video Ticket：<code>{chronicleResult.video_ticket.ticket_id.slice(0, 12)}</code>（{chronicleResult.video_ticket.status}）
+              {/if}
+            </small>
+          </div>
+        {/if}
+      </article>
+    {/if}
+
+    {#if activeTab === "vault"}
+      <div class="two-col">
+        <article class="card">
+          <h3>洞府资料与灵根确认</h3>
+          <div class="form-stack">
+            <label>
+              <span>道号</span>
+              <input type="text" bind:value={obNickname} />
+            </label>
+            <label>
+              <span>AI 师尊人格</span>
+              <select bind:value={obMentor}>
+                {#each snapshot?.mentor_personas ?? [] as persona}
+                  <option value={persona.key}>{persona.name} — {persona.title}</option>
+                {/each}
+              </select>
+            </label>
+            <div class="form-grid">
+              <label>
+                <span>主灵根（五行叙事）</span>
+                <select bind:value={rootPrimary}>
+                  {#each ["金", "木", "水", "火", "土"] as el}<option value={el}>{el}</option>{/each}
+                </select>
+              </label>
+              <label>
+                <span>辅灵根</span>
+                <select bind:value={rootSecondary}>
+                  {#each ["金", "木", "水", "火", "土"] as el}<option value={el}>{el}</option>{/each}
+                </select>
+              </label>
+            </div>
+            <label>
+              <span>道心愿景</span>
+              <input type="text" bind:value={obVision} />
+            </label>
+            <button type="button" class="btn-gold" onclick={() => submitProfile(true)} disabled={busy}>
+              保存资料并确认我的灵根
+            </button>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>双轨记忆治理（User Track 严格隔离）</h3>
+          <h4>待用户确认的 AI 推断候选（{snapshot?.memory_candidates?.filter((c) => c.status === "pending").length ?? 0}）</h4>
+          {#if !(snapshot?.memory_candidates?.filter((c) => c.status === "pending").length)}
+            <p class="muted small">暂无待确认候选。</p>
+          {:else}
+            {#each snapshot.memory_candidates.filter((c) => c.status === "pending") as cand}
+              <div class="mem-row">
+                <span>{cand.content}</span>
+                <button type="button" class="btn-astral" onclick={() => confirmMemoryCandidate(cand.id)} disabled={busy}>
+                  确认写入 User Track
+                </button>
+              </div>
+            {/each}
+          {/if}
+
+          <h4>已确认 User Track 记忆（{snapshot?.user_memories?.length ?? 0}）</h4>
+          {#if !snapshot?.user_memories?.length}
+            <p class="muted small">暂无已确认个人记忆。</p>
+          {:else}
+            {#each snapshot.user_memories as m}
+              <div class="mem-row">
+                <span>{m.content}</span>
+                <button type="button" class="btn-ghost" onclick={() => retractMemory(m.id)} disabled={busy}>
+                  撤回删除
+                </button>
+              </div>
+            {/each}
+          {/if}
+        </article>
+      </div>
+
+      <article class="card">
+        <h3>个人数据清单、导出与停用/删除</h3>
+        <div class="btn-row">
+          <button type="button" class="btn-astral" onclick={downloadExport} disabled={busy}>
+            导出完整个人数据 JSON（含档案/目标/事件/记忆/经验/审计）
+          </button>
+        </div>
+
+        {#if snapshot?.data_inventory}
+          <div class="inv-list">
+            {#each snapshot.data_inventory.stores as st}
+              <div class="inv-row">
+                <strong>{st.store}</strong>
+                <div class="muted small">删除语义：{st.hard_delete_semantics}</div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+
+        <div class="danger-box">
+          <h4>停用或彻底删除个人档案</h4>
+          <div class="form-grid">
+            <label>
+              <span>操作模式</span>
+              <select bind:value={deleteMode}>
+                <option value="deactivate">停用档案（保留历史数据）</option>
+                <option value="hard_delete">级联删除档案与关联记录</option>
+              </select>
+            </label>
+            <label>
+              <span>
+                请输入确认短语：
+                <code>
+                  {deleteMode === "hard_delete"
+                    ? snapshot?.confirmation_phrases.hard_delete
+                    : snapshot?.confirmation_phrases.deactivate}
+                </code>
+              </span>
+              <input type="text" bind:value={deleteConfirmText} placeholder="严格输入上方确认短语" />
+            </label>
+          </div>
+          <button type="button" class="btn-danger" onclick={submitDeleteProfile} disabled={busy || !deleteConfirmText.trim()}>
+            执行{deleteMode === "hard_delete" ? "彻底删除" : "停用"}
+          </button>
+        </div>
+      </article>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .immortal-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    color: #e9ecf8;
+  }
+  .immortal-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    border-radius: 16px;
+    background: radial-gradient(circle at 18% 15%, rgba(212, 175, 55, 0.16), transparent 45%),
+      radial-gradient(circle at 86% 20%, rgba(56, 189, 248, 0.16), transparent 48%),
+      linear-gradient(135deg, rgba(11, 16, 36, 0.94), rgba(16, 23, 48, 0.92));
+    border: 1px solid rgba(212, 175, 55, 0.28);
+  }
+  .eyebrow {
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    color: #e6c66e;
+    margin-bottom: 0.25rem;
+  }
+  .immortal-hero h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff8e6;
+  }
+  .subtitle {
+    margin: 0.4rem 0 0;
+    color: #b7c2e2;
+    font-size: 0.9rem;
+    max-width: 62ch;
+  }
+  .subnav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .subnav button {
+    padding: 0.5rem 0.95rem;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.65);
+    color: #cbd5f5;
+    cursor: pointer;
+    font-size: 0.88rem;
+  }
+  .subnav button.active {
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.28), rgba(56, 189, 248, 0.2));
+    border-color: rgba(230, 198, 110, 0.7);
+    color: #fff9e6;
+    font-weight: 600;
+  }
+  .card {
+    background: rgba(12, 18, 38, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 14px;
+    padding: 1.15rem 1.25rem;
+  }
+  .realm-grid,
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1rem;
+  }
+  .realm-head,
+  .section-head,
+  .dim-top,
+  .tl-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .score-box {
+    text-align: right;
+  }
+  .score-num {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #f3d27a;
+    line-height: 1;
+  }
+  .score-label,
+  .muted {
+    color: #9ba8cc;
+  }
+  .small {
+    font-size: 0.82rem;
+  }
+  .progress-wrap {
+    margin: 0.9rem 0;
+  }
+  .progress-bar {
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.16);
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #38bdf8, #e6c66e);
+    transition: width 0.3s ease;
+  }
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    color: #b7c2e2;
+    margin-top: 0.35rem;
+  }
+  .spirit-row {
+    margin-top: 0.8rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+  }
+  .dims-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+  .dim-tile {
+    text-align: left;
+    background: rgba(20, 29, 58, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 12px;
+    padding: 0.85rem;
+    color: inherit;
+    cursor: pointer;
+  }
+  .dim-tile.selected {
+    border-color: #e6c66e;
+    background: rgba(212, 175, 55, 0.12);
+  }
+  .dim-name {
+    font-weight: 700;
+    font-size: 1rem;
+    color: #fff6dc;
+  }
+  .dim-score {
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: #5eead4;
+  }
+  .dim-theme {
+    font-size: 0.84rem;
+    margin-top: 0.3rem;
+    color: #d6def5;
+  }
+  .dim-meta {
+    font-size: 0.74rem;
+    color: #94a3b8;
+    margin-top: 0.35rem;
+  }
+  .provenance-drawer {
+    margin-top: 0.9rem;
+    padding: 0.85rem;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(230, 198, 110, 0.35);
+  }
+  .action-list,
+  .timeline-list,
+  .goal-list,
+  .inv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+  .action-item,
+  .timeline-item,
+  .goal-row,
+  .inv-row,
+  .adapter-tile {
+    padding: 0.85rem;
+    border-radius: 10px;
+    background: rgba(20, 28, 54, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .action-item.slot-primary {
+    border-color: rgba(230, 198, 110, 0.45);
+  }
+  .timeline-item.is-revoked {
+    opacity: 0.6;
+  }
+  .action-top {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 0.35rem;
+  }
+  .action-item h4 {
+    margin: 0.15rem 0 0.3rem;
+  }
+  .step-text {
+    margin: 0.2rem 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .ticket-meta {
+    font-size: 0.8rem;
+    color: #93c5fd;
+    margin: 0.3rem 0;
+  }
+  .evidence-done {
+    font-size: 0.84rem;
+    color: #5eead4;
+    margin: 0.4rem 0 0;
+  }
+  .complete-box {
+    margin-top: 0.65rem;
+    padding: 0.75rem;
+    border-radius: 10px;
+    background: rgba(10, 15, 32, 0.88);
+    border: 1px solid rgba(94, 234, 212, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .btn-row,
+  .actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.6rem;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, #d4af37, #f0cf72);
+    color: #131626;
+    border: none;
+    border-radius: 8px;
+    padding: 0.48rem 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-astral {
+    background: rgba(56, 189, 248, 0.18);
+    color: #e0f2fe;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    padding: 0.45rem 0.85rem;
+    cursor: pointer;
+  }
+  .btn-ghost {
+    background: transparent;
+    color: #cbd5f5;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 8px;
+    padding: 0.42rem 0.75rem;
+    cursor: pointer;
+  }
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.22);
+    color: #fecaca;
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    border-radius: 8px;
+    padding: 0.48rem 0.9rem;
+    cursor: pointer;
+  }
+  .pill-gold,
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    background: rgba(212, 175, 55, 0.18);
+    color: #f3d27a;
+  }
+  .badge.is-jade {
+    background: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+  }
+  .badge.is-amber {
+    background: rgba(245, 158, 11, 0.2);
+    color: #fcd34d;
+  }
+  .badge.is-dim {
+    background: rgba(148, 163, 184, 0.18);
+    color: #cbd5e1;
+  }
+  .status-tag {
+    margin-left: auto;
+    font-size: 0.78rem;
+    color: #93c5fd;
+  }
+  .banner {
+    padding: 0.7rem 1rem;
+    border-radius: 10px;
+    font-size: 0.88rem;
+  }
+  .banner.is-ok {
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #a7f3d0;
+  }
+  .banner.is-error {
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fecaca;
+  }
+  .mentor-quote,
+  .obstacle-tip {
+    padding: 0.65rem 0.85rem;
+    border-radius: 8px;
+    margin-top: 0.5rem;
+    font-size: 0.86rem;
+    background: rgba(56, 189, 248, 0.12);
+    border-left: 3px solid #38bdf8;
+  }
+  .obstacle-tip {
+    background: rgba(245, 158, 11, 0.12);
+    border-left-color: #f59e0b;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+  .form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    margin-top: 0.65rem;
+  }
+  .full {
+    grid-column: 1 / -1;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.84rem;
+    color: #cbd5f5;
+  }
+  .check-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  input,
+  select,
+  textarea {
+    background: rgba(8, 13, 28, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 8px;
+    padding: 0.5rem 0.65rem;
+    color: #f1f5f9;
+    font-size: 0.88rem;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 0.75rem;
+    margin: 0.75rem 0;
+  }
+  .kpi-val {
+    display: block;
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #f3d27a;
+  }
+  .kpi-lbl {
+    font-size: 0.78rem;
+    color: #9ba8cc;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    margin-top: 0.75rem;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 0.55rem 0.65rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  }
+  .adapter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.65rem;
+    margin-top: 0.6rem;
+  }
+  .mem-row,
+  .goal-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 8px;
+    background: rgba(20, 28, 54, 0.6);
+    margin-top: 0.45rem;
+  }
+  .danger-box {
+    margin-top: 1rem;
+    padding: 0.9rem;
+    border-radius: 10px;
+    border: 1px solid rgba(239, 68, 68, 0.38);
+    background: rgba(127, 29, 29, 0.16);
+  }
+</style>

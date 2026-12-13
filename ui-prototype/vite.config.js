@@ -19,6 +19,10 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
+    // Modern Tauri WebView2 / Chromium supports ESNext natively; skipping esbuild
+    // chunk transpile/minify avoids Windows temp-file delete locks (`esbuild-* Access is denied`).
+    target: "esnext",
+    minify: false,
     rollupOptions: {
       input: {
         main: "index.html",

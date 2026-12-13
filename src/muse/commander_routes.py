@@ -44,6 +44,7 @@ HANDLER_STUDIO_ACTION = "route.studio_action"
 HANDLER_MONEY_CENTER = "route.money_center_action"
 HANDLER_CREATIVE_STUDIO = "route.creative_studio_action"
 HANDLER_SOUL_ENGINE = "route.soul_engine_action"
+HANDLER_IMMORTAL = "route.immortal_action"
 
 
 from muse.commander_gate import BypassCommanderError  # single shared exception type (T2 + T6)
@@ -839,6 +840,16 @@ def build_route_handlers(workspace_root: str | Path) -> dict[str, Any]:
         )
         return _result(out, role="researcher", checks=[f"soul_engine_{args['action']}", "commander_ticket"])
 
+    def immortal_action(ctx: dict[str, Any]) -> dict[str, Any]:
+        args = ctx["payload"]["route_args"]
+        out = immortal_action_core(
+            ws,
+            action=str(args["action"]),
+            payload=dict(args["payload"]),
+            commander_ctx=ctx,
+        )
+        return _result(out, role="operator", checks=[f"immortal_{args['action']}", "commander_ticket"])
+
     return {HANDLER_CAPTURE: capture, HANDLER_EVOLVE: evolve, HANDLER_XUANSHU: xuanshu, HANDLER_DAEMON: daemon_control,
             HANDLER_RADAR: radar_scan, HANDLER_ROLLBACK: evolution_rollback,
             HANDLER_FEEDBACK: structured_feedback, HANDLER_ROUTE_PREVIEW: galaxy_route_preview,
@@ -854,6 +865,7 @@ def build_route_handlers(workspace_root: str | Path) -> dict[str, Any]:
             HANDLER_MONEY_CENTER: money_center_action,
             HANDLER_CREATIVE_STUDIO: creative_studio_action,
             HANDLER_SOUL_ENGINE: soul_engine_action,
+            HANDLER_IMMORTAL: immortal_action,
             "route.external_invoke": external_invoke}
 
 
@@ -906,6 +918,28 @@ def soul_engine_action_core(
     )
     from muse.soul_spark_engine import dispatch_soul_engine_action
     return dispatch_soul_engine_action(workspace_root, action, payload)
+
+
+def immortal_action_core(
+    workspace_root: str | Path,
+    *,
+    action: str,
+    payload: dict[str, Any],
+    commander_ctx: Any,
+) -> dict[str, Any]:
+    require_commander_ticket(
+        commander_ctx,
+        handler=HANDLER_IMMORTAL,
+        function="immortal_action_core",
+        workspace_root=workspace_root,
+    )
+    from muse.immortal_api import dispatch_immortal_action
+    return dispatch_immortal_action(
+        workspace_root,
+        action,
+        payload,
+        commander_ticket_id=str(commander_ctx.get("task_id") or "") or None,
+    )
 
 
 # ------------------------------------------------------------------------------- submit & wait

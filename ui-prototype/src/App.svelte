@@ -12,6 +12,7 @@
   import MobileCompanionPanel from "./lib/MobileCompanionPanel.svelte";
   import SkillFusionView from "./lib/SkillFusionView.svelte";
   import MoneyCenterView from "./lib/MoneyCenterView.svelte";
+  import CantoCastView from "./lib/CantoCastView.svelte";
   import SystemDashboardView from "./lib/SystemDashboardView.svelte";
   import AutonomousRuntimeView from "./lib/AutonomousRuntimeView.svelte";
   import TasksCenterView from "./lib/TasksCenterView.svelte";
@@ -19,6 +20,7 @@
   import ContextualReviewsView from "./lib/ContextualReviewsView.svelte";
   import StudioView from "./lib/StudioView.svelte";
   import SoulStudioHubView from "./lib/SoulStudioHubView.svelte";
+  import ImmortalRealmView from "./lib/ImmortalRealmView.svelte";
   import OverviewView from "./lib/OverviewView.svelte";
   import MemoryView from "./lib/MemoryView.svelte";
   import KnowledgeView from "./lib/KnowledgeView.svelte";
@@ -132,11 +134,13 @@
   let presetLowerBits = "";
   let reducedFx = false;
 
-  type ViewKey = "overview" | "soul" | "money" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
+  type ViewKey = "overview" | "immortal" | "soul" | "money" | "cantocast" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
   const VIEWS: Array<{ key: ViewKey; label: string; icon: string; hint: string }> = [
     { key: "overview", label: "总览", icon: "core", hint: "调度阵、健康度与实时指标" },
+    { key: "immortal", label: "万道仙界", icon: "flame", hint: "Muse Immortal：现实修行、AI 师尊、六维成长账本与每日天命" },
     { key: "soul", label: "灵枢灵魂", icon: "flame", hint: "自主意识脉搏、灵机妙想火花、12GB 显存接力与自主进化中枢" },
     { key: "money", label: "商业中枢", icon: "core", hint: "Money Center：商机、产品、报价、CRM、订单与真实账本" },
+    { key: "cantocast", label: "CantoCast", icon: "studio", hint: "粤语播客内容增长与短视频交付工作台" },
     { key: "fusion", label: "超融合", icon: "knowledge", hint: "一键导入源码，提取能力并连接 Muse 工作流" },
     { key: "system", label: "万象中枢", icon: "core", hint: "系统文件、工作区、技能与服务连接" },
     { key: "companion", label: "设备安全", icon: "shield", hint: "Host 配对挑战、设备凭据与安全审计" },
@@ -153,6 +157,7 @@
   const ANCHOR_VIEW: Record<string, ViewKey> = {
 
     "#overview": "overview",
+    "#immortal": "immortal",
     "#soul-hub": "soul",
     "#celestial-lab": "knowledge",
     "#knowledge-starmap": "knowledge",
@@ -726,6 +731,14 @@
       />
     {/if}
 
+    {#if view === "immortal"}
+      <ImmortalRealmView
+        baseUrl={connectionBaseUrl}
+        token={connectionToken}
+        {connected}
+      />
+    {/if}
+
     {#if view === "soul"}
       <SoulStudioHubView
         baseUrl={connectionBaseUrl}
@@ -754,6 +767,10 @@
         token={connectionToken}
         {connected}
       />
+    {/if}
+
+    {#if view === "cantocast"}
+      <CantoCastView />
     {/if}
 
     {#if view === "fusion"}

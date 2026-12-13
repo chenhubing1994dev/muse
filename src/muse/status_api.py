@@ -615,6 +615,12 @@ def create_status_server(
                     from muse.money_center_api import handle_money_center  # CP024 Money Center API
                     mc_status, mc_body = handle_money_center("GET", parsed.path, parsed.query, b"", workspace_root)
                     self._send(mc_status, mc_body)
+                elif parsed.path.startswith("/api/v1/immortal/"):
+                    from muse.immortal_api import handle_immortal  # Muse Immortal M0-B/M1 API
+                    imm_status, imm_body = handle_immortal(
+                        "GET", parsed.path, parsed.query, b"", workspace_root, task_db=control_context.task_path
+                    )
+                    self._send(imm_status, imm_body)
                 elif parsed.path.startswith("/api/v1/control/"):
                     from muse.control_center_api import handle_control  # B391 P1 control plane
                     control_status, control_body = handle_control("GET", parsed.path, parsed.query, b"", control_context)

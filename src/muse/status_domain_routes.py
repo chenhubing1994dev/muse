@@ -151,6 +151,17 @@ def dispatch_domain_prefix_post(
         mc_status, mc_body = handle_money_center("POST", parsed.path, parsed.query, raw, workspace_root)
         handler._send(mc_status, mc_body)
         return True
+    if parsed.path.startswith("/api/v1/immortal/"):
+        # Muse Immortal M0-B/M1 POST routes execute strictly via commander_routes.submit_and_wait (route.immortal_action)
+        from muse.immortal_api import MAX_BODY as imm_max_body, handle_immortal
+        raw = read_bounded_json_bytes_fn(handler, imm_max_body)
+        if raw is None:
+            return True
+        imm_status, imm_body = handle_immortal(
+            "POST", parsed.path, parsed.query, raw, workspace_root, task_db=control_context.task_path
+        )
+        handler._send(imm_status, imm_body)
+        return True
     if parsed.path.startswith("/api/v1/studio/workbench/"):
         # Phase 1: Creative Studio workbench POST routes execute strictly via commander_routes.submit_and_wait (route.creative_studio_action)
         from muse.creative_commander_bridge import (

@@ -1,0 +1,496 @@
+"""Muse Immortal M2 Ecosystem Hyper-Fusion Bridge.
+
+Connects Muse Immortal cleanly into Muse's authoritative stores WITHOUT duplicating
+any knowledge graph, proposal ledger, or commercial accounting system:
+- ResearchKnowledgeStore (`data/research/knowledge.sqlite3`) -> 藏经阁
+- ImprovementStore (`data/improvements/improvements.sqlite3`) -> 功法进化
+- MoneyEngine (`data/money_engine/...`) -> 财富道 (real vs simulation strictly isolated)
+- Tiandao Simulator -> multi-path scenario comparison (marked `ai_simulation`, 0 official score)
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from muse.immortal_store import (
+    DIMENSIONS,
+    ImmortalStore,
+    ImmortalStoreError,
+)
+from muse.improvement import ImprovementStore
+from muse.money_engine import MoneyEngine
+from muse.research_knowledge import NODE_TYPES, ResearchKnowledgeStore
+
+_QUALIFYING_ORDER_STATUSES = frozenset({"delivered", "accepted", "paid", "settled", "completed"})
+
+
+def resolve_ecosystem_paths(workspace_root: str | Path) -> dict[str, Path]:
+    ws = Path(workspace_root).resolve()
+    return {
+        "knowledge_db": ws / "data" / "research" / "knowledge.sqlite3",
+        "improvements_db": ws / "data" / "improvements" / "improvements.sqlite3",
+    }
+
+
+# ------------------------------------------------------------------ 藏经阁 (ResearchKnowledgeStore)
+
+
+def capture_immortal_knowledge(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    title: str,
+    summary: str = "",
+    node_type: str = "idea",
+    event_id: str | None = None,
+    evidence_ref: str = "",
+) -> dict[str, Any]:
+    """Store a profile-scoped knowledge card in Muse's authoritative ResearchKnowledgeStore."""
+    store.require_active_profile(profile_id)
+    clean_title = str(title or "").strip()
+    if not clean_title or len(clean_title) > 200:
+        raise ImmortalStoreError("title must contain 1-200 characters")
+    clean_summary = str(summary or "").strip()[:1800]
+    clean_type = str(node_type or "idea").strip()
+    if clean_type not in NODE_TYPES:
+        raise ImmortalStoreError(f"unsupported node_type: {clean_type}")
+
+    provenance: list[str] = []
+    if event_id:
+        events = store.list_growth_events(profile_id, limit=500, include_revoked=False)
+        matched = next((e for e in events if e["event_id"] == event_id), None)
+        if matched is None:
+            raise LookupError(f"active growth event not found: {event_id}")
+        if matched["evidence_ref"]:
+            provenance.append(matched["evidence_ref"])
+        provenance.append(f"immortal_event:{event_id}")
+    if evidence_ref and str(evidence_ref).strip():
+        provenance.append(str(evidence_ref).strip()[:500])
+
+    paths = resolve_ecosystem_paths(store.workspace_root)
+    ext_ref = f"immortal:{profile_id}:{event_id}" if event_id else f"immortal:{profile_id}:{uuid.uuid4().hex[:12]}"
+    with ResearchKnowledgeStore(paths["knowledge_db"]) as rk:
+        node = rk.upsert_node(
+            clean_type,
+            clean_title,
+            summary=clean_summary,
+            external_ref=ext_ref,
+            provenance=provenance,
+            metadata={
+                "profile_id": profile_id,
+                "source": "muse_immortal",
+                "growth_event_id": event_id,
+            },
+        )
+    return {"node": node}
+
+
+def list_immortal_knowledge(workspace_root: str | Path, profile_id: str, *, limit: int = 30) -> list[dict[str, Any]]:
+    paths = resolve_ecosystem_paths(workspace_root)
+    if not paths["knowledge_db"].is_file():
+        return []
+    try:
+        with ResearchKnowledgeStore(paths["knowledge_db"]) as rk:
+            all_nodes = rk.list_nodes(limit=200)
+        return [
+            n
+            for n in all_nodes
+            if isinstance(n.get("metadata"), dict) and n["metadata"].get("profile_id") == profile_id
+        ][:limit]
+    except Exception:
+        return []
+
+
+# ------------------------------------------------------------------ 功法进化 (ImprovementStore)
+
+
+def propose_method_improvement(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    title: str,
+    problem: str,
+    hypothesis: str,
+    baseline_metric: str = "",
+    target_metric: str = "",
+    priority: int = 60,
+) -> dict[str, Any]:
+    """Create a human-approval-gated cultivation method proposal in ImprovementStore.
+
+    Proposer / AI NEVER self-approves or upgrades methods.
+    """
+    store.require_active_profile(profile_id)
+    clean_title = str(title or "").strip()[:180]
+    clean_problem = str(problem or "").strip()[:600]
+    clean_hyp = str(hypothesis or "").strip()[:600]
+    if not clean_title or not clean_problem or not clean_hyp:
+        raise ImmortalStoreError("title, problem, and hypothesis are required")
+    safe_prio = max(0, min(100, int(priority)))
+
+    paths = resolve_ecosystem_paths(store.workspace_root)
+    with ImprovementStore(paths["improvements_db"]) as imp:
+        proposal = imp.create_proposal(
+            clean_title,
+            clean_problem,
+            clean_hyp,
+            priority=safe_prio,
+            metadata={
+                "profile_id": profile_id,
+                "source": "muse_immortal",
+                "baseline_metric": str(baseline_metric or "").strip()[:160],
+                "target_metric": str(target_metric or "").strip()[:160],
+                "proposer_cannot_self_approve": True,
+            },
+        )
+    return {"proposal": proposal}
+
+
+def list_immortal_improvements(workspace_root: str | Path, profile_id: str, *, limit: int = 30) -> list[dict[str, Any]]:
+    paths = resolve_ecosystem_paths(workspace_root)
+    if not paths["improvements_db"].is_file():
+        return []
+    try:
+        with ImprovementStore(paths["improvements_db"]) as imp:
+            all_props = imp.list_proposals()
+        return [
+            p
+            for p in all_props
+            if isinstance(p.get("metadata"), dict) and p["metadata"].get("profile_id") == profile_id
+        ][:limit]
+    except Exception:
+        return []
+
+
+# ------------------------------------------------------------------ 财富道 (MoneyEngine real-only bridge)
+
+
+def inspect_money_bridge(workspace_root: str | Path, *, currency: str = "USD") -> dict[str, Any]:
+    """Read real-only commercial status from MoneyEngine (strictly segregated from simulation)."""
+    try:
+        with MoneyEngine(workspace_root) as engine:
+            summary = engine.get_financial_summary(currency=currency)
+            real_orders = engine.list_orders(data_origin="real", limit=20)
+            sim_orders = engine.list_orders(data_origin="simulation", limit=20)
+        qualifying = [
+            {
+                "order_id": o["id"],
+                "title": o.get("title") or o.get("product_name") or o["id"],
+                "status": o.get("order_status") or o.get("status"),
+                "data_origin": o.get("data_origin"),
+                "total_minor": o.get("quoted_price_minor") or o.get("total_minor") or 0,
+                "currency": o.get("currency", currency),
+                "qualifies_for_milestone": str(o.get("order_status") or o.get("status") or "").lower()
+                in _QUALIFYING_ORDER_STATUSES,
+            }
+            for o in real_orders
+            if o is not None
+        ]
+        return {
+            "available": True,
+            "currency": currency,
+            "real_orders_count": len(qualifying),
+            "simulation_orders_isolated_count": len([o for o in sim_orders if o is not None]),
+            "real_orders": qualifying,
+            "financial_summary": summary,
+            "honesty_note": "仅 real 且已交付/验收的真实商业订单可计入财富道里程碑；simulation 数据严格隔离，Quote ≠ Order、Order ≠ Paid。",
+        }
+    except Exception as exc:
+        return {
+            "available": False,
+            "currency": currency,
+            "real_orders_count": 0,
+            "simulation_orders_isolated_count": 0,
+            "real_orders": [],
+            "financial_summary": None,
+            "honesty_note": f"MoneyEngine 暂未初始化或不可用（{type(exc).__name__}）",
+        }
+
+
+def sync_real_money_milestone(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    order_id: str,
+    dimension: str = "liliang",
+) -> dict[str, Any]:
+    """Idempotently credit a verified REAL delivered/accepted MoneyEngine order into Immortal ledger."""
+    store.require_active_profile(profile_id)
+    clean_order_id = str(order_id or "").strip()
+    if not clean_order_id:
+        raise ImmortalStoreError("order_id is required")
+    if dimension not in {d["key"] for d in DIMENSIONS}:
+        raise ImmortalStoreError(f"unsupported dimension: {dimension}")
+
+    with MoneyEngine(store.workspace_root) as engine:
+        order = engine.get_order(clean_order_id)
+    if order is None:
+        raise LookupError(f"MoneyEngine order not found: {clean_order_id}")
+    if order.get("data_origin") != "real":
+        raise ImmortalStoreError("simulation orders cannot be credited to real growth ledger")
+    status = str(order.get("order_status") or order.get("status") or "").lower()
+    if status not in _QUALIFYING_ORDER_STATUSES:
+        raise ImmortalStoreError(
+            f"order {clean_order_id} has status '{status}'; only delivered/accepted/settled real orders qualify"
+        )
+
+    evidence = f"money_engine:real_order:{clean_order_id}:status={status}"
+    ledger = store.record_growth_event(
+        profile_id=profile_id,
+        idempotency_key=f"money_order:{profile_id}:{clean_order_id}",
+        actor_kind="external_tool",
+        event_type="project_milestone",
+        source_type="project_milestone",
+        source_ref=f"money_order:{clean_order_id}",
+        dimension=dimension,
+        evidence_ref=evidence,
+        authorization_ref=f"money_engine:verified:{clean_order_id}",
+        verification_status="external_verified",
+        reason=f"完成真实商业订单交付里程碑「{order.get('title') or clean_order_id}」",
+    )
+    return {"order_id": clean_order_id, "order_status": status, **ledger}
+
+
+# ------------------------------------------------------------------ 天道模拟器 (Multi-path Scenario Simulator)
+
+
+def simulate_tiandao_paths(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    wish: str,
+    weekly_hours: int = 5,
+    horizon_weeks: int = 4,
+    dimension: str = "lingli",
+    record_simulation_event: bool = True,
+) -> dict[str, Any]:
+    """Compare Conservative / Baseline / Optimistic execution paths honestly.
+
+    All outputs are explicitly labeled `ai_simulation` (0 official growth score).
+    NEVER predicts fate or guarantees health/income outcomes.
+    """
+    store.require_active_profile(profile_id)
+    clean_wish = str(wish or "").strip()
+    if not clean_wish or len(clean_wish) > 300:
+        raise ImmortalStoreError("wish must contain 1-300 characters")
+    hrs = max(1, min(60, int(weekly_hours)))
+    weeks = max(1, min(52, int(horizon_weeks)))
+    if dimension not in {d["key"] for d in DIMENSIONS}:
+        dimension = "lingli"
+
+    total_hours = hrs * weeks
+    scenarios = [
+        {
+            "key": "conservative",
+            "label": "保守路径（低阻力稳态）",
+            "weekly_hours": max(1, round(hrs * 0.6)),
+            "total_hours": max(1, round(total_hours * 0.6)),
+            "difficulty": "低",
+            "expected_milestones": [
+                f"第 1 周：完成围绕「{clean_wish[:24]}」的 2 次 15 分钟微练习",
+                f"第 {weeks} 周：沉淀 1 份个人可复用笔记或基础样品",
+            ],
+            "risks": ["节奏偏慢，外部可见产出周期拉长"],
+            "suitable_when": "近期工作/生活负荷较重，需要零焦虑保持连贯性",
+        },
+        {
+            "key": "baseline",
+            "label": "基准路径（现实可持续）",
+            "weekly_hours": hrs,
+            "total_hours": total_hours,
+            "difficulty": "中",
+            "expected_milestones": [
+                f"第 1 周：确立 1 个可核验小目标并完成 3 次真实行动",
+                f"第 {max(2, weeks // 2)} 周：产出 1 份可展示的中期产物并记录复盘",
+                f"第 {weeks} 周：完成首个阶段里程碑并沉淀经验到 PhilosophyStore",
+            ],
+            "risks": ["若并行目标超过 3 个，容易在中途出现启动摩擦"],
+            "suitable_when": "每周能稳定留出固定专注时段",
+        },
+        {
+            "key": "optimistic",
+            "label": "冲刺路径（高投入高产出）",
+            "weekly_hours": min(60, round(hrs * 1.4)),
+            "total_hours": round(total_hours * 1.4),
+            "difficulty": "高",
+            "expected_milestones": [
+                f"第 1 周：快速完成最小可用原型并获取 1 次真实外部反馈",
+                f"第 {weeks} 周：形成完整可交付作品集或可核算商业/技能成果",
+            ],
+            "risks": ["透支风险高，一旦中断易产生挫败感；需主动安排休整日"],
+            "suitable_when": "短期有明确窗口期且其他干扰项已清理",
+        },
+    ]
+
+    low_cost_validation = (
+        f"明天花 20 分钟完成 1 个与「{clean_wish[:28]}」直接相关的最小可验证动作，并记录真实耗时与体感，"
+        "再用实测数据决定选择保守还是基准路径。"
+    )
+
+    sim_event = None
+    if record_simulation_event:
+        sim_event = store.record_growth_event(
+            profile_id=profile_id,
+            idempotency_key=f"tiandao-sim:{profile_id}:{uuid.uuid4().hex[:12]}",
+            actor_kind="agent",
+            event_type="ai_simulation",
+            source_type="simulation",
+            source_ref="tiandao_simulator:v1",
+            dimension=dimension,
+            evidence_ref=f"simulation:wish={clean_wish[:60]}:hours={hrs}x{weeks}w",
+            authorization_ref=f"profile:{profile_id}:simulator",
+            verification_status="simulation_only",
+            reason=f"天道模拟器推演「{clean_wish[:36]}」（仅推演参考，不计入正式成长值）",
+        )["event"]
+
+    return {
+        "wish": clean_wish,
+        "inputs": {"weekly_hours": hrs, "horizon_weeks": weeks, "dimension": dimension},
+        "epistemic_status": "ESTIMATED",
+        "assumptions": [
+            f"假设每周可稳定投入约 {hrs} 小时，持续 {weeks} 周（共约 {total_hours} 小时）",
+            "假设每次行动均以可核验现实产物收尾，而非纯被动阅读",
+        ],
+        "unknowns": [
+            "未纳入突发生活/工作事件对时间预算的占用",
+            "不同领域从练习到外部反馈的真实转化周期存在显著个体差异",
+        ],
+        "scenarios": scenarios,
+        "low_cost_validation_step": low_cost_validation,
+        "disclaimer": "天道模拟器基于输入参数进行情景推演，不预测命运，不保证健康或收入结果；模拟记录严格隔离，计 0 正式成长值。",
+        "simulation_event": sim_event,
+    }
+
+
+def build_ecosystem_snapshot(workspace_root: str | Path, profile_id: str) -> dict[str, Any]:
+    """Aggregate read-only M2 ecosystem state for a profile."""
+    return {
+        "knowledge_nodes": list_immortal_knowledge(workspace_root, profile_id, limit=25),
+        "improvement_proposals": list_immortal_improvements(workspace_root, profile_id, limit=25),
+        "money_bridge": inspect_money_bridge(workspace_root),
+    }
+
+
+# ------------------------------------------------------------------ 渡劫纪录片 (Video Factory Bridge)
+
+
+def generate_breakthrough_chronicle(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    topic: str = "",
+    platform: str = "douyin",
+    language: str = "zh-CN",
+    dispatch_video_factory: bool = False,
+    task_db: str | Path | None = None,
+) -> dict[str, Any]:
+    """Build a real evidence-backed growth chronicle storyboard for Video Factory.
+
+    Strict honesty invariant:
+    - Never fakes an MP4 video; produces a real SHA-256 verified storyboard JSON artifact
+      from verified growth events and optionally enqueues an approval-gated Video Factory
+      Commander ticket (`waiting_approval`).
+    """
+    profile = store.require_active_profile(profile_id)
+    summary = store.recompute_growth(profile_id)
+    events = [
+        e
+        for e in store.list_growth_events(profile_id, limit=20, include_revoked=False)
+        if e["score_delta"] > 0
+    ]
+    realm = summary["realm"]
+    clean_topic = str(topic or "").strip()[:120] or f"{profile['nickname']}的现实修行纪实：{realm['name']}"
+
+    scenes = [
+        {
+            "scene_index": 1,
+            "title": "道心启程",
+            "narration": f"道号{profile['nickname']}，当前境界{realm['name']}，累计真实成长值 {summary['total_score']} 分。",
+            "visual_cue": "东方星图天道中枢与灵根微光",
+        },
+        {
+            "scene_index": 2,
+            "title": "现实履历",
+            "narration": (
+                "最近已核验行动："
+                + "；".join(f"{e['reason'][:36]}（+{e['score_delta']}）" for e in events[:3])
+                if events
+                else "当前正处于初入道途阶段，即将完成第一笔可核验现实行动。"
+            ),
+            "visual_cue": "真实产物证据卡片与成长时间线",
+        },
+        {
+            "scene_index": 3,
+            "title": "下一重突破",
+            "narration": (
+                f"距离下一境界「{realm['next_realm_name']}」还差 {realm['points_to_next']} 分真实成长。"
+                if realm.get("next_realm_name")
+                else "已达当前最高展示境界，持续在现实中创造可核验作品。"
+            ),
+            "visual_cue": "星环破境与下一阶段行动卡",
+        },
+    ]
+
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    artifact_dir = store.workspace_root / "data" / "immortal" / "artifacts" / profile_id
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    storyboard_path = artifact_dir / f"chronicle_{ts}.json"
+    package = {
+        "schema": "muse_immortal_video_chronicle_v1",
+        "profile_id": profile_id,
+        "topic": clean_topic,
+        "platform": platform,
+        "language": language,
+        "realm": realm["name"],
+        "total_score": summary["total_score"],
+        "verified_event_ids": [e["event_id"] for e in events[:10]],
+        "scenes": scenes,
+        "video_rendered": False,
+        "honesty_note": "本产物为真实成长分镜包（SHA-256 可校验），需经 Video Factory 实际渲染并通过 MP4/QA 验收后才算视频成片。",
+    }
+    raw_bytes = (json.dumps(package, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    storyboard_path.write_bytes(raw_bytes)
+    sha256_hex = hashlib.sha256(raw_bytes).hexdigest()
+    rel_path = storyboard_path.relative_to(store.workspace_root).as_posix()
+
+    video_ticket = None
+    if dispatch_video_factory:
+        from muse.commander_routes import commander_root_for
+        from muse.task_queue import TaskQueue
+
+        resolved_db = Path(task_db) if task_db else (commander_root_for(store.workspace_root) / "tasks.sqlite3")
+        with TaskQueue(resolved_db) as queue:
+            t = queue.enqueue(
+                f"Immortal Video Factory 渡劫纪录片: {clean_topic[:48]}",
+                {
+                    "kind": "immortal_video_chronicle",
+                    "profile_id": profile_id,
+                    "storyboard_path": rel_path,
+                    "storyboard_sha256": sha256_hex,
+                    "platform": platform,
+                    "language": language,
+                    "pipeline": "one_click_video_commander",
+                },
+                priority=55,
+                workload_class="media",
+                recovery_policy="retry",
+                require_approval=True,
+            )
+            video_ticket = {
+                "ticket_id": t["id"],
+                "status": t["status"],
+                "requires_approval": t["status"] == "waiting_approval",
+            }
+
+    return {
+        "topic": clean_topic,
+        "storyboard_path": rel_path,
+        "storyboard_sha256": sha256_hex,
+        "scenes_count": len(scenes),
+        "video_rendered": False,
+        "video_ticket": video_ticket,
+        "honesty_note": package["honesty_note"],
+    }
