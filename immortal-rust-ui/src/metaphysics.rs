@@ -1,4 +1,5 @@
 use crate::cosmos;
+use crate::fellowship::FellowshipState;
 use crate::gameplay::FunState;
 use crate::inspiration::InspirationState;
 use crate::market::MarketState;
@@ -14,6 +15,18 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OracleHistoryEntry {
+    pub id: u64,
+    pub day_ganzhi: String,
+    pub shichen_short: String,
+    pub hexagram_name: String,
+    pub gate_name: String,
+    pub lacking_element: String,
+    pub anchor: String,
+    pub resonated: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct MetaphysicsProfile {
@@ -23,9 +36,73 @@ pub struct MetaphysicsProfile {
     pub focus_question: String,
     /// 累计起盘推演次数
     pub readings_count: u32,
+    /// 天机历谱：历史起盘与应验记录（用于反推个人灵感规律）
+    pub history: Vec<OracleHistoryEntry>,
+    /// UI 临时状态：今日十二时辰选中查看项
+    #[serde(skip)]
+    pub selected_shichen: Option<usize>,
+    /// UI 临时状态：跨界双盘合参主体 A / B
+    #[serde(skip)]
+    pub synastry_a: String,
+    #[serde(skip)]
+    pub synastry_b: String,
 }
 
 impl MetaphysicsProfile {
+    pub fn record_reading(&mut self, reading: &MetaphysicsReading) {
+        let now_id = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or((self.history.len() as u64) + 1);
+        let shichen_short = reading
+            .ganzhi
+            .shichen_name
+            .split(' ')
+            .next()
+            .unwrap_or("此时")
+            .to_string();
+        let hex_short = reading
+            .iching
+            .name
+            .split('·')
+            .next()
+            .unwrap_or(reading.iching.name)
+            .trim()
+            .to_string();
+        let gate_short = reading
+            .qimen
+            .gate_name
+            .split('·')
+            .next()
+            .unwrap_or(reading.qimen.gate_name)
+            .trim()
+            .to_string();
+        self.history.insert(
+            0,
+            OracleHistoryEntry {
+                id: now_id,
+                day_ganzhi: reading.ganzhi.day_ganzhi.clone(),
+                shichen_short,
+                hexagram_name: hex_short,
+                gate_name: gate_short,
+                lacking_element: reading.five_elements.lacking.name().to_string(),
+                anchor: reading.personal_anchor.clone(),
+                resonated: false,
+            },
+        );
+        self.history.truncate(40);
+        self.save();
+    }
+
+    pub fn toggle_resonated(&mut self, id: u64) -> bool {
+        if let Some(entry) = self.history.iter_mut().find(|e| e.id == id) {
+            entry.resonated = !entry.resonated;
+            let val = entry.resonated;
+            self.save();
+            return val;
+        }
+        false
+    }
     pub fn storage_path() -> PathBuf {
         let dir = std::env::var("MUSE_IMMORTAL_DATA_DIR")
             .map(PathBuf::from)
@@ -1133,18 +1210,272 @@ try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.
     Ok(out_path)
 }
 
+#[derive(Debug, Clone)]
+pub struct ShichenSlot {
+    pub index: usize,
+    pub short_name: &'static str,
+    pub label: &'static str,
+    pub element: WuXing,
+    pub gate_name: &'static str,
+    pub synergy: u8,
+    pub best_for: &'static str,
+    pub mini_prompt: String,
+    pub is_current: bool,
+}
+
+/// Classical Earthly Branch -> WuXing mapping for the 12 Shichen (子..亥).
+fn shichen_element(shichen_index: usize) -> WuXing {
+    match shichen_index % 12 {
+        0 | 11 => WuXing::Water,      // 子、亥属水
+        2 | 3 => WuXing::Wood,        // 寅、卯属木
+        5 | 6 => WuXing::Fire,        // 巳、午属火
+        8 | 9 => WuXing::Metal,       // 申、酉属金
+        _ => WuXing::Earth,           // 丑、辰、未、戌属土
+    }
+}
+
+/// Builds today's 12-Shichen personalized inspiration rhythm timeline (zero randomness).
+pub fn build_daily_shichen_rhythm(reading: &MetaphysicsReading) -> Vec<ShichenSlot> {
+    let lacking = reading.five_elements.lacking;
+    let bridge = reading.five_elements.bridge;
+    let dominant = reading.five_elements.dominant;
+    let anchor_seed = (stable_hash(&reading.personal_anchor) as usize) % 8;
+
+    (0..12)
+        .map(|idx| {
+            let (full_label, vibe) = SHICHEN_TABLE[idx];
+            let short_name = full_label.split(' ').next().unwrap_or("此时");
+            let elem = shichen_element(idx);
+            let qm = &QIMEN_GATES[(idx + lacking.index() * 2 + anchor_seed) % QIMEN_GATES.len()];
+            let synergy: u8 = if elem == lacking {
+                5 // 直接补足命盘最需滋养之行：黄金灵感窗
+            } else if elem == bridge {
+                4 // 五行相生通关：顺势流畅窗
+            } else if elem == dominant {
+                3 // 顺势放大强项：高频输出窗
+            } else {
+                2 // 舒缓蓄力窗：适合发呆与轻整理
+            };
+            let mini_prompt = format!(
+                "{}（{}气 · {}）：{} —— 围绕「{}」，{}",
+                short_name,
+                elem.name(),
+                qm.gate_name.split('·').next().unwrap_or(qm.gate_name).trim(),
+                vibe,
+                reading.personal_anchor,
+                qm.playful_tip
+            );
+            ShichenSlot {
+                index: idx,
+                short_name,
+                label: full_label,
+                element: elem,
+                gate_name: qm.gate_name,
+                synergy,
+                best_for: qm.best_for,
+                mini_prompt,
+                is_current: idx == reading.ganzhi.shichen_index,
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone)]
+pub struct OraclePatternInsight {
+    pub total_entries: usize,
+    pub resonated_count: usize,
+    pub top_gate: String,
+    pub top_hexagram: String,
+    pub top_shichen: String,
+    pub summary: String,
+}
+
+fn top_key(counts: &std::collections::HashMap<String, usize>) -> String {
+    counts
+        .iter()
+        .max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))
+        .map(|(k, _)| k.clone())
+        .unwrap_or_else(|| "待积累".to_string())
+}
+
+/// Analyzes the user's Oracle History to reverse-deduce their personal metaphysical inspiration patterns.
+pub fn analyze_oracle_patterns(history: &[OracleHistoryEntry]) -> Option<OraclePatternInsight> {
+    if history.is_empty() {
+        return None;
+    }
+    let resonated: Vec<&OracleHistoryEntry> = history.iter().filter(|e| e.resonated).collect();
+    let sample: Vec<&OracleHistoryEntry> = if resonated.is_empty() {
+        history.iter().collect()
+    } else {
+        resonated.clone()
+    };
+
+    let mut gate_counts = std::collections::HashMap::new();
+    let mut hex_counts = std::collections::HashMap::new();
+    let mut shi_counts = std::collections::HashMap::new();
+    for e in &sample {
+        *gate_counts.entry(e.gate_name.clone()).or_insert(0) += 1;
+        *hex_counts.entry(e.hexagram_name.clone()).or_insert(0) += 1;
+        *shi_counts.entry(e.shichen_short.clone()).or_insert(0) += 1;
+    }
+    let top_gate = top_key(&gate_counts);
+    let top_hexagram = top_key(&hex_counts);
+    let top_shichen = top_key(&shi_counts);
+
+    let summary = if resonated.is_empty() {
+        format!(
+            "历谱已收录 {} 次推演，目前高频落点在「{} × {}（{}）」。给带感的记录点亮「✨ 真有启发」，系统会越反推越准！",
+            history.len(),
+            top_gate,
+            top_hexagram,
+            top_shichen
+        )
+    } else {
+        format!(
+            "根据你点亮的 {} 条应验启发：你在【{}】与【{}】最容易冒出神来之笔，高频共振卦象是【{}】——下次逢此时空直接开写最顺手！",
+            resonated.len(),
+            top_gate,
+            top_shichen,
+            top_hexagram
+        )
+    };
+
+    Some(OraclePatternInsight {
+        total_entries: history.len(),
+        resonated_count: resonated.len(),
+        top_gate,
+        top_hexagram,
+        top_shichen,
+        summary,
+    })
+}
+
+#[derive(Debug, Clone)]
+pub struct SynastryResult {
+    pub elem_a: WuXing,
+    pub elem_b: WuXing,
+    pub relation_label: &'static str,
+    pub hexagram_name: &'static str,
+    pub spark_title: String,
+    pub chemistry_reading: String,
+    pub collab_idea: String,
+}
+
+fn infer_subject_element(text: &str, fallback: WuXing) -> WuXing {
+    let t = text.trim();
+    if t.is_empty() {
+        return fallback;
+    }
+    if t.contains("木") || t.contains("画") || t.contains("诗") || t.contains("创意") || t.contains("风") {
+        return WuXing::Wood;
+    }
+    if t.contains("火") || t.contains("视频") || t.contains("播客") || t.contains("表达") || t.contains("故事") {
+        return WuXing::Fire;
+    }
+    if t.contains("土") || t.contains("书") || t.contains("笔记") || t.contains("整理") || t.contains("食") {
+        return WuXing::Earth;
+    }
+    if t.contains("金") || t.contains("代码") || t.contains("工具") || t.contains("产品") || t.contains("钱") {
+        return WuXing::Metal;
+    }
+    if t.contains("水") || t.contains("静") || t.contains("茶") || t.contains("玄学") || t.contains("梦") {
+        return WuXing::Water;
+    }
+    WuXing::ALL[(stable_hash(t) as usize) % 5]
+}
+
+/// Cross-domain Synastry / 合盘推演: combines two materials or a companion with the user's personal chart.
+pub fn deduce_synastry_fusion(
+    raw_a: &str,
+    raw_b: &str,
+    reading: &MetaphysicsReading,
+) -> SynastryResult {
+    let subject_a = if raw_a.trim().is_empty() {
+        reading.personal_anchor.clone()
+    } else {
+        raw_a.trim().to_string()
+    };
+    let subject_b = if raw_b.trim().is_empty() {
+        format!("{}时令奇遇", reading.ganzhi.solar_term_name)
+    } else {
+        raw_b.trim().to_string()
+    };
+
+    let elem_a = infer_subject_element(&subject_a, reading.five_elements.dominant);
+    let elem_b = infer_subject_element(&subject_b, reading.five_elements.lacking);
+
+    let (relation_label, chemistry_template, angle_template) = if elem_a == elem_b {
+        (
+            "比和共振 · 双倍放大",
+            "同属一气、磁场高度叠加，合在一起能把原本轻飘飘的想法瞬间聚焦成极有辨识度的招牌风格。",
+            "把两者的共同亮点提炼成「3 条核心金句 + 1 张对比图卡」，一眼就让人记住。",
+        )
+    } else if elem_b.generated_by() == elem_a || elem_a.generated_by() == elem_b {
+        (
+            "五行相生 · 顺水推舟",
+            "一者生发、一者承接，天然形成「素材 → 成品」的零摩擦流水线，做起来特别丝滑。",
+            "用前者做开头故事/情绪钩子，用后者做落地锦囊/实操收尾，轻松合出一篇高完成度小作品。",
+        )
+    } else {
+        (
+            "相克碰撞 · 反差出奇",
+            "看似风马牛不相及，但正是这股反差张力最容易炸出别人想不到的跨界神脑洞！",
+            "直接用「当 A 撞上 B 会发生什么」的趣味反差结构做一期轻科普、段子或互动小工具。",
+        )
+    };
+
+    let combined_hash = stable_hash(&format!("{}|{}|{}", subject_a, subject_b, reading.ganzhi.day_ganzhi));
+    let hex = &HEXAGRAMS[(combined_hash as usize) % HEXAGRAMS.len()];
+    let hex_short = hex.name.split('·').next().unwrap_or(hex.name).trim();
+
+    let spark_title = format!(
+        "【合盘 · {} × {}】「{}」×「{}」",
+        relation_label.split('·').next().unwrap_or(relation_label).trim(),
+        hex_short,
+        subject_a.chars().take(16).collect::<String>(),
+        subject_b.chars().take(16).collect::<String>()
+    );
+    let chemistry_reading = format!(
+        "「{}」（{}）×「{}」（{}）→ {} · 合卦「{}」：{}",
+        subject_a,
+        elem_a.name(),
+        subject_b,
+        elem_b.name(),
+        relation_label,
+        hex.name,
+        chemistry_template
+    );
+    let collab_idea = format!(
+        "跨界整活起手式：{}（顺手借今日「{}」的顺风气场，10 分钟就能玩出初稿）",
+        angle_template,
+        reading.qimen.gate_name.split('·').next().unwrap_or(reading.qimen.gate_name).trim()
+    );
+
+    SynastryResult {
+        elem_a,
+        elem_b,
+        relation_label,
+        hexagram_name: hex.name,
+        spark_title,
+        chemistry_reading,
+        collab_idea,
+    }
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
     pub ask_llm_prompt: Option<String>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn render_metaphysics_tab(
     ui: &mut egui::Ui,
     meta_profile: &mut MetaphysicsProfile,
     snap: &ImmortalSnapshot,
     insp: &mut InspirationState,
     market: &MarketState,
+    fellowship: &FellowshipState,
     fun: &FunState,
     zen: &ZenFusionState,
     status_banner: &mut String,
@@ -1466,7 +1797,274 @@ pub fn render_metaphysics_tab(
                         Err(e) => *status_banner = e,
                     }
                 }
+                if ui.button("📜 记入天机历谱").clicked() {
+                    meta_profile.record_reading(&reading);
+                    *status_banner = format!(
+                        "已将今日「{} × {}」记入天机历谱（共 {} 条）！",
+                        reading.iching.name,
+                        reading.qimen.gate_name,
+                        meta_profile.history.len()
+                    );
+                    out.celebrate = true;
+                }
             });
+        });
+    });
+
+    ui.add_space(10.0);
+
+    // Card 5: Today's 12-Shichen Inspiration Rhythm Timeline
+    let rhythm = build_daily_shichen_rhythm(&reading);
+    let selected_idx = meta_profile
+        .selected_shichen
+        .unwrap_or(reading.ganzhi.shichen_index)
+        .min(11);
+    theme::xianxia_card(ui, AZURE, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(theme::kai_text(
+                "⑤ 今日十二时辰灵感节律图（点击任意时辰预览灵感窗）",
+                17.5,
+                AZURE,
+            ));
+            theme::pill(
+                ui,
+                &format!("当前：{}", reading.ganzhi.shichen_name),
+                GOLD_SOFT,
+                GOLD_BRIGHT,
+            );
+            theme::pill(ui, "★5=补缺黄金窗 · ★4=相生流畅窗", JADE_SOFT, JADE);
+        });
+        ui.add_space(6.0);
+        ui.horizontal_wrapped(|ui| {
+            for slot in &rhythm {
+                let is_sel = slot.index == selected_idx;
+                let stars = "★".repeat(slot.synergy as usize);
+                let btn_label = if slot.is_current {
+                    format!("●{}({}) {}", slot.short_name, slot.element.name(), stars)
+                } else {
+                    format!("{}({}) {}", slot.short_name, slot.element.name(), stars)
+                };
+                let fill = if is_sel {
+                    GOLD_SOFT
+                } else if slot.synergy >= 5 {
+                    JADE_SOFT
+                } else {
+                    BG_CARD_ALT
+                };
+                let stroke_c = if is_sel {
+                    GOLD_BRIGHT
+                } else if slot.is_current {
+                    AZURE
+                } else {
+                    BORDER_SUBTLE
+                };
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new(btn_label)
+                                .size(11.5)
+                                .color(if is_sel { GOLD_BRIGHT } else { slot.element.color() }),
+                        )
+                        .fill(fill)
+                        .stroke(Stroke::new(1.0_f32, stroke_c))
+                        .rounding(Rounding::same(6.0)),
+                    )
+                    .clicked()
+                {
+                    meta_profile.selected_shichen = Some(slot.index);
+                }
+            }
+        });
+        if let Some(slot) = rhythm.get(selected_idx) {
+            ui.add_space(6.0);
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                .rounding(Rounding::same(8.0_f32))
+                .inner_margin(egui::Margin::same(9.0_f32))
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(format!("⏱ {} · {}", slot.label, slot.gate_name))
+                                .size(12.5)
+                                .color(GOLD_BRIGHT)
+                                .strong(),
+                        );
+                        theme::pill(
+                            ui,
+                            &format!("顺手：{}", slot.best_for),
+                            AZURE_SOFT,
+                            AZURE,
+                        );
+                    });
+                    ui.label(RichText::new(&slot.mini_prompt).size(12.0).color(TEXT_PARCHMENT));
+                    ui.add_space(4.0);
+                    if ui.small_button("⚡ 将此时辰灵感收入灵光匣").clicked() {
+                        let _ = insp.add_spark(&slot.mini_prompt, "时辰节律灵感");
+                        *status_banner = format!("已将「{}」灵感收入灵光匣！", slot.short_name);
+                        out.celebrate = true;
+                    }
+                });
+        }
+    });
+
+    ui.add_space(10.0);
+
+    // Row: Oracle History Pattern Reverse-Deduction + Cross-Domain Synastry Fusion
+    ui.columns(2, |cols| {
+        // Left: 天机历谱 · 个人灵感规律反推
+        theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(theme::kai_text("⑥ 天机历谱 · 灵感规律反推", 17.0, GOLD_BRIGHT));
+                theme::pill(
+                    ui,
+                    &format!("已录 {} 条", meta_profile.history.len()),
+                    GOLD_SOFT,
+                    GOLD,
+                );
+            });
+            ui.add_space(4.0);
+            if let Some(insight) = analyze_oracle_patterns(&meta_profile.history) {
+                egui::Frame::none()
+                    .fill(JADE_SOFT)
+                    .stroke(Stroke::new(1.0_f32, JADE.gamma_multiply(0.5)))
+                    .rounding(Rounding::same(8.0_f32))
+                    .inner_margin(egui::Margin::same(8.0_f32))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(&insight.summary).size(12.0).color(TEXT_MAIN));
+                        ui.horizontal_wrapped(|ui| {
+                            theme::pill(ui, &format!("高频吉门：{}", insight.top_gate), GOLD_SOFT, GOLD_BRIGHT);
+                            theme::pill(ui, &format!("高频卦象：{}", insight.top_hexagram), AZURE_SOFT, AZURE);
+                            theme::pill(ui, &format!("黄金时辰：{}", insight.top_shichen), CRIMSON_SOFT, VIOLET);
+                        });
+                    });
+                ui.add_space(6.0);
+                let mut toggle_id: Option<u64> = None;
+                for entry in meta_profile.history.iter().take(6) {
+                    ui.horizontal_wrapped(|ui| {
+                        let star_btn = if entry.resonated {
+                            "✨ 已应验启发"
+                        } else {
+                            "☆ 点亮启发"
+                        };
+                        if ui.small_button(star_btn).clicked() {
+                            toggle_id = Some(entry.id);
+                        }
+                        ui.label(
+                            RichText::new(format!(
+                                "{} {} · {}×{} · 「{}」",
+                                entry.day_ganzhi,
+                                entry.shichen_short,
+                                entry.hexagram_name,
+                                entry.gate_name,
+                                entry.anchor.chars().take(16).collect::<String>()
+                            ))
+                            .size(11.5)
+                            .color(if entry.resonated { GOLD_BRIGHT } else { TEXT_PARCHMENT }),
+                        );
+                    });
+                }
+                if let Some(id) = toggle_id {
+                    let now_on = meta_profile.toggle_resonated(id);
+                    *status_banner = if now_on {
+                        "✨ 已点亮该条应验启发，个人玄学规律模型已更新！".to_string()
+                    } else {
+                        "已取消点亮该条历谱记录。".to_string()
+                    };
+                    if now_on {
+                        out.celebrate = true;
+                    }
+                }
+            } else {
+                ui.label(
+                    RichText::new("点击上方「📜 记入天机历谱」，把今天觉得带感的推演存下来；回头点亮「✨ 应验启发」，系统会自动反推你最出活的卦象与时辰规律！")
+                        .size(12.0)
+                        .color(TEXT_MUTED),
+                );
+            }
+        });
+
+        // Right: 跨界双盘合参（素材合盘 / 道友合盘）
+        theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
+            ui.label(theme::kai_text("⑦ 跨界双盘合参 · 素材 / 道友火花推演", 17.0, VIOLET));
+            ui.label(
+                RichText::new("选两样素材（或一位寻缘阁道友），用五行生克 + 合卦算出它们撞在一起最妙的化学反应：")
+                    .size(11.5)
+                    .color(TEXT_MUTED),
+            );
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("主体 A:").size(11.5).color(GOLD));
+                ui.add(
+                    egui::TextEdit::singleline(&mut meta_profile.synastry_a)
+                        .desired_width(220.0)
+                        .hint_text("留空则取你当前锚点"),
+                );
+            });
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("主体 B:").size(11.5).color(JADE));
+                ui.add(
+                    egui::TextEdit::singleline(&mut meta_profile.synastry_b)
+                        .desired_width(220.0)
+                        .hint_text("可填另一条灵感/藏经阁/道友"),
+                );
+            });
+            // Quick-fill chips from real user Sparks, Vault items, and Fellowship companions
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("快捷填入B:").size(11.0).color(TEXT_MUTED));
+                for item in market.vault.iter().take(2) {
+                    let short: String = item.title.chars().take(10).collect();
+                    if ui.small_button(format!("📚 {short}")).clicked() {
+                        meta_profile.synastry_b = item.title.clone();
+                    }
+                }
+                for sp in insp.sparks.iter().skip(1).take(2) {
+                    let short: String = sp.text.chars().take(10).collect();
+                    if ui.small_button(format!("⚡ {short}")).clicked() {
+                        meta_profile.synastry_b = sp.text.clone();
+                    }
+                }
+                for comp in fellowship.companions.iter().take(2) {
+                    if ui.small_button(format!("🤝 {}", comp.card.nickname)).clicked() {
+                        meta_profile.synastry_b = format!(
+                            "道友{}（{}）",
+                            comp.card.nickname, comp.card.spirit_root
+                        );
+                    }
+                }
+            });
+            ui.add_space(6.0);
+            let syn = deduce_synastry_fusion(
+                &meta_profile.synastry_a,
+                &meta_profile.synastry_b,
+                &reading,
+            );
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.0_f32, VIOLET.gamma_multiply(0.5)))
+                .rounding(Rounding::same(8.0_f32))
+                .inner_margin(egui::Margin::same(9.0_f32))
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(&syn.spark_title).size(12.5).color(GOLD_BRIGHT).strong());
+                        theme::pill(ui, syn.relation_label, CRIMSON_SOFT, VIOLET);
+                        theme::pill(
+                            ui,
+                            &format!("{}×{} · {}", syn.elem_a.name(), syn.elem_b.name(), syn.hexagram_name),
+                            GOLD_SOFT,
+                            GOLD,
+                        );
+                    });
+                    ui.label(RichText::new(&syn.chemistry_reading).size(11.5).color(TEXT_MAIN));
+                    ui.label(RichText::new(&syn.collab_idea).size(11.5).color(JADE));
+                    ui.add_space(4.0);
+                    if ui.small_button("⚡ 把合盘火花收入灵光匣").clicked() {
+                        let text = format!("{} — {} | {}", syn.spark_title, syn.chemistry_reading, syn.collab_idea);
+                        let _ = insp.add_spark(&text, "双盘合参");
+                        *status_banner = format!("已将合盘火花「{}」收入灵光匣！", syn.spark_title);
+                        out.celebrate = true;
+                    }
+                });
         });
     });
 
@@ -1521,6 +2119,7 @@ mod tests {
             birth_signature: "1995-08-12 卯时".into(),
             focus_question: String::new(),
             readings_count: 0,
+            ..Default::default()
         };
 
         let r1 = deduce_personal_reading_at(&snap_a, &insp, &market, &fun, &zen, &profile, 1_797_158_400);
@@ -1570,5 +2169,71 @@ mod tests {
         assert!(raw.contains(reading.iching.name));
         assert!(raw.contains("武侠秘籍"));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn shichen_rhythm_oracle_history_patterns_and_synastry_work_deterministically() {
+        let snap = sample_snapshot("青云道友", "青木灵根", 80, 10);
+        let mut insp = InspirationState::default();
+        insp.add_spark("用茶艺比喻写代码重构", "灵感").unwrap();
+        let market = MarketState::default();
+        let fun = FunState::default();
+        let zen = ZenFusionState::default();
+        let profile = MetaphysicsProfile::default();
+
+        let reading = deduce_personal_reading_at(&snap, &insp, &market, &fun, &zen, &profile, 1_797_158_400);
+
+        // 1. 12-Shichen rhythm
+        let rhythm = build_daily_shichen_rhythm(&reading);
+        assert_eq!(rhythm.len(), 12);
+        assert_eq!(rhythm.iter().filter(|s| s.is_current).count(), 1);
+        assert!(rhythm.iter().all(|s| (1..=5).contains(&s.synergy)));
+        assert!(rhythm.iter().any(|s| s.synergy == 5));
+
+        // 2. Oracle History pattern reverse-deduction
+        let history = vec![
+            OracleHistoryEntry {
+                id: 1,
+                day_ganzhi: "甲子日".into(),
+                shichen_short: "午时".into(),
+                hexagram_name: "水火既济".into(),
+                gate_name: "景门".into(),
+                lacking_element: "水".into(),
+                anchor: "写故事".into(),
+                resonated: true,
+            },
+            OracleHistoryEntry {
+                id: 2,
+                day_ganzhi: "乙丑日".into(),
+                shichen_short: "午时".into(),
+                hexagram_name: "水火既济".into(),
+                gate_name: "景门".into(),
+                lacking_element: "水".into(),
+                anchor: "做视频".into(),
+                resonated: true,
+            },
+            OracleHistoryEntry {
+                id: 3,
+                day_ganzhi: "丙寅日".into(),
+                shichen_short: "子时".into(),
+                hexagram_name: "地天泰".into(),
+                gate_name: "休门".into(),
+                lacking_element: "金".into(),
+                anchor: "复盘".into(),
+                resonated: false,
+            },
+        ];
+        let insight = analyze_oracle_patterns(&history).unwrap();
+        assert_eq!(insight.total_entries, 3);
+        assert_eq!(insight.resonated_count, 2);
+        assert_eq!(insight.top_gate, "景门");
+        assert_eq!(insight.top_hexagram, "水火既济");
+        assert_eq!(insight.top_shichen, "午时");
+
+        // 3. Cross-domain Synastry fusion
+        let syn = deduce_synastry_fusion("茶艺比喻", "Rust工具开发", &reading);
+        assert!(syn.spark_title.contains("茶艺比喻"));
+        assert!(syn.spark_title.contains("Rust工具开发"));
+        assert!(!syn.collab_idea.is_empty());
     }
 }

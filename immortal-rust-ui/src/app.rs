@@ -1216,6 +1216,7 @@ impl ImmortalApp {
                 snap,
                 &mut self.inspiration.state,
                 &self.market.state,
+                &self.market.fellowship.state,
                 &self.gameplay.fun,
                 &self.zen_fusion.state,
                 &mut self.status_banner,
