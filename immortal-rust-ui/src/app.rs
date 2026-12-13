@@ -456,7 +456,7 @@ impl ImmortalApp {
                     let nav_items = [
                         (Hall::Hub, "问道中枢 · 每日功课"),
                         (Hall::Gameplay, "仙途奇遇 · 丹房打坐"),
-                        (Hall::Market, "下山坊市 · 藏经攻略"),
+                        (Hall::Market, "下山坊市 · 攻略寻缘"),
                         (Hall::Pet, "伴生灵宠 · 灵感书童"),
                         (Hall::Mentor, "师尊问道 · 本地模型"),
                         (Hall::Goals, "大道志向 · 证据连接"),
@@ -2051,6 +2051,7 @@ impl ImmortalApp {
                                 "fun_state": self.gameplay.fun,
                                 "market_state": self.market.state,
                                 "adventure_state": self.market.adventure.state,
+                                "fellowship_state": self.market.fellowship.state,
                                 "pet_state": self.pet.state,
                             });
                             if let Ok(pretty) = serde_json::to_string_pretty(&bundle) {

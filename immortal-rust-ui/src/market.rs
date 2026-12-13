@@ -1,4 +1,5 @@
 use crate::adventure::{self, AdventureRuntime};
+use crate::fellowship::{self, FellowshipRuntime};
 use crate::models::ImmortalSnapshot;
 use crate::theme::{
     self, AZURE, AZURE_SOFT, BG_CARD_ALT, BORDER_SUBTLE, CRIMSON, CRIMSON_SOFT, GOLD, GOLD_BRIGHT,
@@ -551,11 +552,13 @@ pub enum MarketTab {
     ScriptureVault,
     DownMountainMarket,
     AdventureHub,
+    FellowshipHall,
 }
 
 pub struct MarketRuntime {
     pub state: MarketState,
     pub adventure: AdventureRuntime,
+    pub fellowship: FellowshipRuntime,
     pub active_tab: MarketTab,
     pub filter_category: Option<AssetCategory>,
     // Vault form
@@ -593,6 +596,7 @@ impl MarketRuntime {
         Self {
             state,
             adventure: AdventureRuntime::new(),
+            fellowship: FellowshipRuntime::new(),
             active_tab: MarketTab::DownMountainMarket,
             filter_category: None,
             new_vault_title: String::new(),
@@ -638,10 +642,10 @@ impl MarketRuntime {
             ui.horizontal(|ui| {
                 theme::draw_cinnabar_seal(ui, "市", 34.0);
                 ui.vertical(|ui| {
-                    ui.label(theme::kai_text("藏经阁 · 下山坊市与历练茶馆", 21.0, GOLD_BRIGHT));
+                    ui.label(theme::kai_text("下山坊市 · 藏经 · 历练 · 寻缘阁", 21.0, GOLD_BRIGHT));
                     ui.label(
                         RichText::new(
-                            "内修藏经、下山摆摊与历练分享：藏经阁沉淀书籍/文档/代码，坊市开摊流通，茶馆交流游玩探店与避坑攻略。",
+                            "内修藏经、下山赶集、历练分享与寻缘同修：摆摊流通、沉淀典籍、交流游玩攻略、结识道友道侣同修。",
                         )
                         .size(11.5)
                         .color(TEXT_PARCHMENT),
@@ -724,8 +728,8 @@ impl MarketRuntime {
                 if ui
                     .add(
                         egui::Button::new(
-                            RichText::new("🗺 下山历练 · 攻略茶馆")
-                                .size(13.5)
+                            RichText::new("🗺 历练攻略茶馆")
+                                .size(13.0)
                                 .color(if is_adv { AZURE } else { TEXT_MAIN }),
                         )
                         .fill(if is_adv { AZURE_SOFT } else { BG_CARD_ALT })
@@ -734,11 +738,31 @@ impl MarketRuntime {
                             if is_adv { AZURE } else { BORDER_SUBTLE },
                         ))
                         .rounding(Rounding::same(7.0))
-                        .min_size(Vec2::new(175.0, 32.0)),
+                        .min_size(Vec2::new(148.0, 32.0)),
                     )
                     .clicked()
                 {
                     self.active_tab = MarketTab::AdventureHub;
+                }
+                let is_fel = self.active_tab == MarketTab::FellowshipHall;
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new("🤝 寻缘 · 道友道侣")
+                                .size(13.0)
+                                .color(if is_fel { VIOLET } else { TEXT_MAIN }),
+                        )
+                        .fill(if is_fel { GOLD_SOFT } else { BG_CARD_ALT })
+                        .stroke(Stroke::new(
+                            1.0_f32,
+                            if is_fel { VIOLET } else { BORDER_SUBTLE },
+                        ))
+                        .rounding(Rounding::same(7.0))
+                        .min_size(Vec2::new(152.0, 32.0)),
+                    )
+                    .clicked()
+                {
+                    self.active_tab = MarketTab::FellowshipHall;
                 }
                 ui.add_space(12.0);
                 ui.label(
@@ -791,6 +815,11 @@ impl MarketRuntime {
                     .map(|p| p.nickname.as_str())
                     .unwrap_or("青云散修");
                 if adventure::render_adventure_tab(ui, &mut self.adventure, &mut self.state, author) {
+                    celebrate = true;
+                }
+            }
+            MarketTab::FellowshipHall => {
+                if fellowship::render_fellowship_tab(ui, &mut self.fellowship, snap) {
                     celebrate = true;
                 }
             }

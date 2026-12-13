@@ -5,6 +5,7 @@ mod api;
 mod app;
 mod audio;
 mod backend;
+mod fellowship;
 mod gameplay;
 mod market;
 mod models;
