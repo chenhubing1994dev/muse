@@ -310,3 +310,145 @@ def audit_and_import_method_pack(
         "findings": [],
         "goals": created,
     }
+
+
+# ------------------------------------------------------------------ 本地授权日历/活动导出文件导入与撤权
+
+def _parse_ics_events(raw_text: str, max_items: int = 10) -> list[dict[str, str]]:
+    """Minimal, dependency-free iCalendar (.ics) VEVENT parser."""
+    entries: list[dict[str, str]] = []
+    in_event = False
+    summary = ""
+    dtstart = ""
+    uid = ""
+    for raw_line in raw_text.splitlines():
+        line = raw_line.strip()
+        if line == "BEGIN:VEVENT":
+            in_event = True
+            summary = ""
+            dtstart = ""
+            uid = ""
+        elif line == "END:VEVENT" and in_event:
+            in_event = False
+            if summary:
+                entries.append({"title": summary[:120], "when": dtstart[:32], "uid": uid[:64]})
+                if len(entries) >= max_items:
+                    break
+        elif in_event:
+            if line.startswith("SUMMARY:"):
+                summary = line[len("SUMMARY:"):].strip()
+            elif line.startswith("DTSTART"):
+                parts = line.split(":", 1)
+                if len(parts) == 2:
+                    dtstart = parts[1].strip()
+            elif line.startswith("UID:"):
+                uid = line[len("UID:"):].strip()
+    return entries
+
+
+def _parse_activity_csv(raw_text: str, max_items: int = 10) -> list[dict[str, str]]:
+    """Minimal CSV parser for local activity/focus logs (date,title,minutes)."""
+    import csv
+    import io
+
+    entries: list[dict[str, str]] = []
+    reader = csv.reader(io.StringIO(raw_text.strip()))
+    for idx, row in enumerate(reader):
+        if not row or len(row) < 2:
+            continue
+        if idx == 0 and row[0].strip().lower() in {"date", "日期", "time"}:
+            continue
+        when = row[0].strip()[:32]
+        title = row[1].strip()[:120]
+        minutes = row[2].strip()[:16] if len(row) >= 3 else ""
+        if not title:
+            continue
+        entries.append({"title": title, "when": when, "minutes": minutes})
+        if len(entries) >= max_items:
+            break
+    return entries
+
+
+def import_local_connector_data(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    connector_type: str,
+    raw_content: str,
+    consent_granted: bool,
+    scope: str = "minimal_read_only",
+    dimension: str = "",
+) -> dict[str, Any]:
+    """Import local .ics calendar or .csv activity records with explicit consent & zero auto-crediting.
+
+    Strict privacy & anti-diagnostic invariants:
+    - Requires explicit `consent_granted=True`.
+    - Records parsed items ONLY as `candidate_unverified` (0 score) until user manually confirms.
+    - Never performs medical/health diagnosis.
+    """
+    store.require_active_profile(profile_id)
+    if not consent_granted:
+        raise ImmortalStoreError("explicit user consent (consent_granted=true) is required before importing external data")
+    if connector_type not in {"local_ics_calendar", "local_activity_csv"}:
+        raise ImmortalStoreError(f"unsupported connector_type: {connector_type}")
+    text = str(raw_content or "").strip()
+    if not text or len(text.encode("utf-8")) > 64 * 1024:
+        raise ImmortalStoreError("raw_content must be non-empty and under 64KB")
+
+    if connector_type == "local_ics_calendar":
+        parsed = _parse_ics_events(text, max_items=10)
+        default_dim = "lingli"
+        label = "本地日历片段"
+    else:
+        parsed = _parse_activity_csv(text, max_items=10)
+        default_dim = "tipo"
+        label = "本地活动记录"
+
+    target_dim = dimension if dimension in DIMENSION_KEYS else default_dim
+    recorded: list[dict[str, Any]] = []
+    for item in parsed:
+        sig = hashlib.sha256(f"{connector_type}|{item['when']}|{item['title']}".encode("utf-8")).hexdigest()[:16]
+        idem_key = f"conn-cand:{profile_id}:{connector_type}:{sig}"
+        suffix = f" ({item['when']})" if item.get("when") else ""
+        res = store.record_growth_event(
+            profile_id=profile_id,
+            idempotency_key=idem_key,
+            actor_kind="external_tool",
+            event_type="agent_observed_candidate",
+            source_type="external_tool",
+            source_ref=f"{connector_type}:{sig}",
+            dimension=target_dim,
+            evidence_ref=f"{connector_type}:{sig}",
+            authorization_ref=f"consent:{connector_type}:{scope}",
+            verification_status="candidate_unverified",
+            reason=f"{label}候选：{item['title']}{suffix}",
+        )
+        recorded.append({"title": item["title"], "when": item.get("when", ""), "deduplicated": res["deduplicated"], "event": res["event"]})
+
+    conn = store.upsert_connector_sync(
+        profile_id,
+        connector_type=connector_type,
+        scope=scope or "minimal_read_only",
+        imported_count=len(recorded),
+    )
+    return {
+        "connector": conn,
+        "imported_count": len(recorded),
+        "candidates": recorded,
+        "honesty_note": "已按最小范围授权导入为未核验候选（0 分），不作健康/医学诊断；需用户手动确认后才计入正式成长值，且随时可一键撤权。",
+    }
+
+
+def revoke_local_connector(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    connector_id: str,
+    revoke_unverified_candidates: bool = True,
+) -> dict[str, Any]:
+    """Revoke a local connector authorization and optionally clean up its unverified candidates."""
+    return store.revoke_connector(
+        profile_id,
+        str(connector_id or "").strip(),
+        revoke_unverified_candidates=bool(revoke_unverified_candidates),
+    )

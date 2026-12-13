@@ -424,6 +424,19 @@ class ImmortalStore:
             );
             CREATE INDEX IF NOT EXISTS idx_immortal_mentor_messages_profile
                 ON immortal_mentor_messages(profile_id, created_at DESC);
+            CREATE TABLE IF NOT EXISTS immortal_connectors (
+                connector_id TEXT PRIMARY KEY,
+                profile_id TEXT NOT NULL REFERENCES immortal_profiles(profile_id) ON DELETE CASCADE,
+                connector_type TEXT NOT NULL CHECK(connector_type IN ('local_ics_calendar', 'local_activity_csv')),
+                scope TEXT NOT NULL,
+                consent_status TEXT NOT NULL CHECK(consent_status IN ('granted', 'revoked')),
+                imported_count INTEGER NOT NULL DEFAULT 0,
+                last_synced_at TEXT NOT NULL,
+                revoked_at TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_immortal_connectors_profile
+                ON immortal_connectors(profile_id, last_synced_at DESC);
             """
         )
         self._conn.execute(
@@ -471,6 +484,97 @@ class ImmortalStore:
         items = [dict(r) for r in rows]
         items.reverse()
         return items
+
+    def upsert_connector_sync(
+        self,
+        profile_id: str,
+        *,
+        connector_type: str,
+        scope: str,
+        imported_count: int,
+    ) -> dict[str, Any]:
+        self.require_active_profile(profile_id)
+        if connector_type not in {"local_ics_calendar", "local_activity_csv"}:
+            raise ImmortalStoreError(f"unsupported connector_type: {connector_type}")
+        now = _now_iso()
+        existing = self._conn.execute(
+            "SELECT * FROM immortal_connectors WHERE profile_id = ? AND connector_type = ?",
+            (profile_id, connector_type),
+        ).fetchone()
+        if existing is not None:
+            cid = str(existing["connector_id"])
+            total = int(existing["imported_count"]) + max(0, int(imported_count))
+            self._conn.execute(
+                """UPDATE immortal_connectors
+                   SET scope = ?, consent_status = 'granted', imported_count = ?,
+                       last_synced_at = ?, revoked_at = NULL
+                   WHERE connector_id = ?""",
+                (str(scope)[:80], total, now, cid),
+            )
+            self._audit(profile_id, "connector_synced", "user", {"connector_id": cid, "connector_type": connector_type, "imported_count": imported_count})
+            self._conn.commit()
+            row = self._conn.execute("SELECT * FROM immortal_connectors WHERE connector_id = ?", (cid,)).fetchone()
+            return dict(row)
+        cid = f"conn_{uuid.uuid4().hex[:14]}"
+        self._conn.execute(
+            """INSERT INTO immortal_connectors
+               (connector_id, profile_id, connector_type, scope, consent_status, imported_count, last_synced_at, revoked_at, created_at)
+               VALUES (?, ?, ?, ?, 'granted', ?, ?, NULL, ?)""",
+            (cid, profile_id, connector_type, str(scope)[:80], max(0, int(imported_count)), now, now),
+        )
+        self._audit(profile_id, "connector_granted", "user", {"connector_id": cid, "connector_type": connector_type, "scope": scope})
+        self._conn.commit()
+        row = self._conn.execute("SELECT * FROM immortal_connectors WHERE connector_id = ?", (cid,)).fetchone()
+        return dict(row)
+
+    def list_connectors(self, profile_id: str) -> list[dict[str, Any]]:
+        rows = self._conn.execute(
+            "SELECT * FROM immortal_connectors WHERE profile_id = ? ORDER BY last_synced_at DESC",
+            (profile_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def revoke_connector(
+        self,
+        profile_id: str,
+        connector_id: str,
+        *,
+        revoke_unverified_candidates: bool = True,
+    ) -> dict[str, Any]:
+        self.require_active_profile(profile_id)
+        row = self._conn.execute(
+            "SELECT * FROM immortal_connectors WHERE connector_id = ? AND profile_id = ?",
+            (connector_id, profile_id),
+        ).fetchone()
+        if row is None:
+            raise ImmortalAccessError(f"connector {connector_id} not accessible for profile {profile_id}")
+        now = _now_iso()
+        self._conn.execute(
+            "UPDATE immortal_connectors SET consent_status = 'revoked', revoked_at = ? WHERE connector_id = ?",
+            (now, connector_id),
+        )
+        revoked_candidates = 0
+        if revoke_unverified_candidates:
+            ctype = str(row["connector_type"])
+            cur = self._conn.execute(
+                """UPDATE immortal_growth_events
+                   SET revoked_at = ?, revoked_reason = ?
+                   WHERE profile_id = ?
+                     AND verification_status = 'candidate_unverified'
+                     AND revoked_at IS NULL
+                     AND source_ref LIKE ?""",
+                (now, f"connector_revoked:{connector_id}", profile_id, f"{ctype}:%"),
+            )
+            revoked_candidates = int(cur.rowcount or 0)
+        self._audit(
+            profile_id,
+            "connector_revoked",
+            "user",
+            {"connector_id": connector_id, "revoked_candidates": revoked_candidates},
+        )
+        self._conn.commit()
+        updated = self._conn.execute("SELECT * FROM immortal_connectors WHERE connector_id = ?", (connector_id,)).fetchone()
+        return {"connector": dict(updated), "revoked_candidates": revoked_candidates}
 
     def _audit(self, profile_id: str, action: str, actor: str, details: dict[str, Any] | None = None) -> str:
         audit_id = f"aud_{uuid.uuid4().hex[:16]}"

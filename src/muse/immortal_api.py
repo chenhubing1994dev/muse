@@ -48,7 +48,9 @@ from muse.immortal_sect import (
     audit_and_import_method_pack,
     export_method_pack,
     get_sect_catalog,
+    import_local_connector_data,
     join_sect_challenge,
+    revoke_local_connector,
 )
 from muse.immortal_store import (
     CONFIRM_DEACTIVATE_PHRASE,
@@ -95,6 +97,8 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/sect/join_challenge": "join_sect_challenge",
     "/api/v1/immortal/sect/export_pack": "export_method_pack",
     "/api/v1/immortal/sect/import_pack": "import_method_pack",
+    "/api/v1/immortal/connectors/import_local": "import_local_connector",
+    "/api/v1/immortal/connectors/revoke": "revoke_local_connector",
 }
 
 
@@ -681,6 +685,25 @@ def dispatch_immortal_action(
                 dry_run=bool(payload.get("dry_run", False)),
             )
 
+        if action == "import_local_connector":
+            return import_local_connector_data(
+                store,
+                str(payload.get("profile_id") or ""),
+                connector_type=str(payload.get("connector_type") or "local_ics_calendar"),
+                raw_content=str(payload.get("raw_content") or ""),
+                consent_granted=bool(payload.get("consent_granted", False)),
+                scope=str(payload.get("scope") or "minimal_read_only"),
+                dimension=str(payload.get("dimension") or ""),
+            )
+
+        if action == "revoke_local_connector":
+            return revoke_local_connector(
+                store,
+                str(payload.get("profile_id") or ""),
+                connector_id=str(payload.get("connector_id") or ""),
+                revoke_unverified_candidates=bool(payload.get("revoke_unverified_candidates", True)),
+            )
+
     raise ImmortalStoreError(f"unsupported immortal action: {action}")
 
 
@@ -778,6 +801,7 @@ def handle_immortal(
                         "user_memories": mem["user_track"],
                         "memory_candidates": mem["pending_candidates"],
                         "mentor_messages": store.list_mentor_messages(pid, limit=20),
+                        "connectors": store.list_connectors(pid),
                         "philosophy_experiences": phil,
                         "ecosystem": build_ecosystem_snapshot(workspace_root, pid),
                         "data_inventory": store.get_data_inventory(pid),

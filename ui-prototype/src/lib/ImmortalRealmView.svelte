@@ -138,6 +138,13 @@
   let importPackText = "";
   let importAuditFindings: string[] = [];
 
+  // 本地日历/活动记录授权导入与撤权 (Spec §9)
+  let connectorConsent = false;
+  let connectorType: "local_ics_calendar" | "local_activity_csv" = "local_ics_calendar";
+  let connectorRawText = "";
+  const SAMPLE_ICS = `BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:muse-focus-1\nDTSTART:20261213T090000Z\nSUMMARY:深度专注编程 45 分钟\nEND:VEVENT\nEND:VCALENDAR`;
+  const SAMPLE_CSV = `date,title,minutes\n2026-12-13,户外轻步行与拉伸,20`;
+
   const AVATAR_STYLES = [
     { key: "star_robe", label: "星袍行者（天道观星）" },
     { key: "sword_scholar", label: "剑心书生（知行合一）" },
@@ -1027,6 +1034,45 @@
       noticeMsg = "";
       errorMsg = "模板包未通过安全审计，已拦截导入";
     }
+  }
+
+  async function importLocalConnector(
+    typeOverride?: "local_ics_calendar" | "local_activity_csv",
+    contentOverride?: string,
+  ): Promise<void> {
+    if (!profile) return;
+    const cType = typeOverride ?? connectorType;
+    const content = (contentOverride ?? connectorRawText).trim();
+    if (!content) return;
+    await runAction(
+      "/api/v1/immortal/connectors/import_local",
+      {
+        profile_id: profile.profile_id,
+        connector_type: cType,
+        raw_content: content,
+        consent_granted: true,
+        scope: cType === "local_ics_calendar" ? "calendar_focus_read_only" : "activity_log_read_only",
+      },
+      "已按最小范围授权导入为候选实证（0 分，可前往成长纪事手动确认或随时撤权）",
+    );
+  }
+
+  async function handleConnectorFileUpload(e: Event): Promise<void> {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    connectorRawText = await file.text();
+    connectorType = file.name.toLowerCase().endsWith(".csv") ? "local_activity_csv" : "local_ics_calendar";
+    connectorConsent = true;
+  }
+
+  async function revokeLocalConnector(connectorId: string): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/connectors/revoke",
+      { profile_id: profile.profile_id, connector_id: connectorId, revoke_unverified_candidates: true },
+      "已撤销该数据源授权并清理未核验候选（已确认历史成果不受影响）",
+    );
   }
 </script>
 
@@ -2405,6 +2451,75 @@
             {/each}
           </div>
         {/if}
+
+        <div class="provenance-drawer">
+          <strong>本地日历 (.ics) 与活动记录 (.csv) 授权导入（最小范围 · 展示最后同步时间 · 一键撤权）</strong>
+          <p class="muted small">
+            所有导入记录仅生成未核验候选（0 分），绝不作健康/医学诊断，也绝不自动加分。
+          </p>
+          <div class="btn-row">
+            <button
+              type="button"
+              class="btn-ghost"
+              onclick={() => importLocalConnector("local_ics_calendar", SAMPLE_ICS)}
+              disabled={busy}
+            >
+              一键体验导入日历专注片段 (.ics)
+            </button>
+            <button
+              type="button"
+              class="btn-ghost"
+              onclick={() => importLocalConnector("local_activity_csv", SAMPLE_CSV)}
+              disabled={busy}
+            >
+              一键体验导入轻量活动记录 (.csv)
+            </button>
+            <input type="file" accept=".ics,.csv,.txt" onchange={handleConnectorFileUpload} />
+          </div>
+          {#if connectorRawText}
+            <div class="form-stack">
+              <label>
+                <span>待导入内容预览（{connectorType === "local_ics_calendar" ? "iCalendar .ics" : "活动日志 .csv"}）</span>
+                <textarea rows="3" bind:value={connectorRawText}></textarea>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" bind:checked={connectorConsent} />
+                <span>我明确授权以只读最小范围解析此本地文件，仅生成待确认候选</span>
+              </label>
+              <button
+                type="button"
+                class="btn-astral"
+                onclick={() => importLocalConnector()}
+                disabled={busy || !connectorConsent}
+              >
+                授权导入为候选实证
+              </button>
+            </div>
+          {/if}
+          {#if snapshot?.connectors?.length}
+            <h4>已授权本地数据源记录（{snapshot.connectors.length}）</h4>
+            {#each snapshot.connectors as cn (cn.connector_id)}
+              <div class="mem-row">
+                <span>
+                  <strong>{cn.connector_type === "local_ics_calendar" ? "本地日历 (.ics)" : "本地活动日志 (.csv)"}</strong>
+                  · 范围：<code>{cn.scope}</code> · 状态：
+                  <span class={`badge ${cn.consent_status === "granted" ? "is-jade" : "is-amber"}`}>{cn.consent_status}</span>
+                  · 累计导入 {cn.imported_count} 条 · 最后同步：{cn.last_synced_at.slice(0, 19).replace("T", " ")}
+                </span>
+                {#if cn.consent_status === "granted"}
+                  <button
+                    type="button"
+                    class="btn-ghost"
+                    onclick={() => revokeLocalConnector(cn.connector_id)}
+                    disabled={busy}
+                  >
+                    一键撤权
+                  </button>
+                {/if}
+              </div>
+            {/each}
+          {/if}
+        </div>
 
         <div class="danger-box">
           <h4>停用或彻底删除个人档案</h4>

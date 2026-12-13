@@ -924,3 +924,57 @@ def test_p4_immortal_sect_challenges_and_audited_packs(tmp_path: Path) -> None:
         {"profile_id": pid, "pack": pack},
     )
     assert st == 200 and ok_imp["result"]["audit_passed"] is True and ok_imp["result"]["imported_count"] == 1
+
+
+def test_p5_immortal_connectors_consent_and_revocation(tmp_path: Path) -> None:
+    """Verify explicit consent enforcement, local .ics/.csv candidate import (0 score),
+    last_synced_at visibility, and 1-click revocation without losing confirmed history.
+    """
+    st, prof_res = _post(tmp_path, "/api/v1/immortal/profile", {"nickname": "撤权测试"})
+    assert st == 200
+    pid = prof_res["result"]["profile"]["profile_id"]
+
+    sample_ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:e1\nDTSTART:20261213T090000Z\nSUMMARY:深度阅读 30 分钟\nEND:VEVENT\nEND:VCALENDAR"
+
+    # Must reject when consent_granted is False
+    st_no_consent, _ = _post(
+        tmp_path,
+        "/api/v1/immortal/connectors/import_local",
+        {
+            "profile_id": pid,
+            "connector_type": "local_ics_calendar",
+            "raw_content": sample_ics,
+            "consent_granted": False,
+        },
+    )
+    assert st_no_consent == 400
+
+    # Import with explicit consent -> candidate_unverified (0 score) + connector synced
+    st, imp_res = _post(
+        tmp_path,
+        "/api/v1/immortal/connectors/import_local",
+        {
+            "profile_id": pid,
+            "connector_type": "local_ics_calendar",
+            "raw_content": sample_ics,
+            "consent_granted": True,
+            "scope": "calendar_focus_read_only",
+        },
+    )
+    assert st == 200 and imp_res["result"]["imported_count"] == 1
+    assert imp_res["result"]["candidates"][0]["event"]["score_delta"] == 0
+    conn_id = imp_res["result"]["connector"]["connector_id"]
+
+    # Snapshot exposes connector with last_synced_at
+    st, snap = _get(tmp_path, "/api/v1/immortal/snapshot", f"profile_id={pid}")
+    assert st == 200 and len(snap["connectors"]) == 1 and snap["connectors"][0]["last_synced_at"]
+
+    # 1-click revoke marks connector revoked and cleans up unverified candidates
+    st, rev_res = _post(
+        tmp_path,
+        "/api/v1/immortal/connectors/revoke",
+        {"profile_id": pid, "connector_id": conn_id, "revoke_unverified_candidates": True},
+    )
+    assert st == 200
+    assert rev_res["result"]["connector"]["consent_status"] == "revoked"
+    assert rev_res["result"]["revoked_candidates"] == 1

@@ -260,6 +260,15 @@ export interface ImmortalSnapshot {
   user_memories?: Array<{ id: number; content: string; kind: string; source: string; updated_at: string }>;
   memory_candidates?: Array<{ id: number; content: string; kind: string; status: string; source: string; created_at: string }>;
   mentor_messages?: Array<{ msg_id: string; role: "user" | "mentor"; content: string; model_id: string; created_at: string }>;
+  connectors?: Array<{
+    connector_id: string;
+    connector_type: "local_ics_calendar" | "local_activity_csv";
+    scope: string;
+    consent_status: "granted" | "revoked";
+    imported_count: number;
+    last_synced_at: string;
+    revoked_at?: string | null;
+  }>;
   philosophy_experiences?: Array<{ id: string; kind: string; summary: string; source_ref: string; created_at: string }>;
   ecosystem?: EcosystemSnapshot;
   data_inventory?: {
