@@ -1400,6 +1400,22 @@ pub fn export_universe_portal_html(
             "life",
         ));
     }
+    if out_dir.join("ORACLE_JOURNAL.html").is_file() {
+        links.push((
+            "📓 万道玄学历谱手账".into(),
+            "沉淀近期每日卦象、应验星标与个人黄金创作时辰的灵感手账".into(),
+            "ORACLE_JOURNAL.html".into(),
+            "life",
+        ));
+    }
+    if out_dir.join("SYNASTRY_CARD.html").is_file() {
+        links.push((
+            "💌 跨界双盘联名海报".into(),
+            "五行合盘与合卦推演出的跨界灵感化学反应与道友共创邀请帖".into(),
+            "SYNASTRY_CARD.html".into(),
+            "knowledge",
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -1813,11 +1829,14 @@ pub fn publish_full_universe_suite(
     let _ = export_sect_card_html(snap, creator, term, base_dir)?;
     generated.push("SECT_CARD.html".into());
 
-    let oracle_profile = crate::metaphysics::MetaphysicsProfile::default();
+    let oracle_profile = crate::metaphysics::MetaphysicsProfile::load();
     let oracle_reading =
         crate::metaphysics::deduce_personal_reading(snap, insp, market, fun, zen, &oracle_profile);
     let _ = crate::metaphysics::export_oracle_card_html(&oracle_reading, base_dir)?;
     generated.push("ORACLE_CARD.html".into());
+    let _ =
+        crate::metaphysics::export_oracle_journal_html(&oracle_profile, &oracle_reading, base_dir)?;
+    generated.push("ORACLE_JOURNAL.html".into());
 
     let _ = export_search_index_json(snap, insp, creator, adv, market, &nodes, base_dir)?;
     generated.push("SEARCH_INDEX.json".into());
@@ -2477,6 +2496,7 @@ mod tests {
         assert!(sitemap_raw.contains("PORTAL.html"));
         assert!(sitemap_raw.contains("index.html"));
         assert!(sitemap_raw.contains("ORACLE_CARD.html"));
+        assert!(sitemap_raw.contains("ORACLE_JOURNAL.html"));
         assert!(sitemap_raw.contains("VAULT_INDEX.html"));
         assert!(sitemap_raw.contains("SERVICES_CARD.html"));
         assert!(sitemap_raw.contains("SKILL_TREE.html"));
@@ -2526,6 +2546,7 @@ mod tests {
         assert!(portal_search_check.contains("ABOUT.html"));
         assert!(portal_search_check.contains("SECT_CARD.html"));
         assert!(portal_search_check.contains("ORACLE_CARD.html"));
+        assert!(portal_search_check.contains("ORACLE_JOURNAL.html"));
         assert!(portal_search_check.contains("portal-deep-index"));
         assert!(portal_search_check.contains("《万道效率手札》"));
         assert!(portal_search_check.contains("feed.xml"));

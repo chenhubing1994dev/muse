@@ -1354,10 +1354,19 @@ impl ImmortalApp {
         }
 
         if self.gameplay_tab == GameplaySubTab::Inspiration {
+            let insp_reading = crate::metaphysics::deduce_personal_reading(
+                snap,
+                &self.inspiration.state,
+                &self.market.state,
+                &self.gameplay.fun,
+                &self.zen_fusion.state,
+                &self.meta_profile,
+            );
             let out = inspiration::render_inspiration_tab(
                 ui,
                 &mut self.inspiration,
                 &mut self.market.state,
+                &insp_reading,
             );
             if out.celebrate {
                 self.gameplay.trigger_celebration();

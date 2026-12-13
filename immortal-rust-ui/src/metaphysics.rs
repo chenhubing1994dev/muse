@@ -1536,6 +1536,344 @@ pub fn deduce_vent_flip(vent_text: &str, reading: &MetaphysicsReading) -> VentFl
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct DestinedSerendipity {
+    pub badge: String,
+    pub title: String,
+    pub collision_source: String,
+    pub prompt: String,
+    pub fun_nudge: String,
+}
+
+/// 命盘定向撞灵感：结合当下时辰奇门 + 五行补缺 + 用户真实的藏经阁/灵光匣素材，确定性碰撞专属跨界点子
+pub fn deduce_destined_serendipity(
+    reading: &MetaphysicsReading,
+    insp: &InspirationState,
+    market: &MarketState,
+    step: usize,
+) -> DestinedSerendipity {
+    let mut pool: Vec<(String, &'static str)> = Vec::new();
+    for item in &market.vault {
+        if !item.title.trim().is_empty() {
+            pool.push((item.title.trim().to_string(), "藏经阁私藏"));
+        }
+    }
+    for sp in &insp.sparks {
+        if !sp.text.trim().is_empty() {
+            pool.push((sp.text.trim().to_string(), "灵光匣笔记"));
+        }
+    }
+    if pool.is_empty() {
+        pool.push((reading.personal_anchor.clone(), "当下真实锚点"));
+    }
+
+    let idx = (step + reading.ganzhi.shichen_index + reading.iching.changing_line) % pool.len();
+    let (picked_asset, source_kind) = &pool[idx];
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let shichen_short = reading
+        .ganzhi
+        .shichen_name
+        .split(' ')
+        .next()
+        .unwrap_or(reading.ganzhi.shichen_name);
+
+    let angles = [
+        format!("把「{picked_asset}」拆成一张 3 格趣味对比图，趁{shichen_short}·{gate_short}的轻快气场随手发个短帖"),
+        format!("用「{hex_short}」的节奏给「{picked_asset}」加一个反差感标题，写成 5 分钟能看完的小手札"),
+        format!("围绕「{picked_asset}」补足你此刻待润的「{}行」能量：挑 1 个最让你发笑的小细节展开聊聊", reading.five_elements.lacking.name()),
+        format!("把「{picked_asset}」打包成一个零门槛微体验（清单/模板/故事），顺手送给同好测试反馈"),
+    ];
+    let h = stable_hash(&format!("{picked_asset}|{gate_short}|{hex_short}|{step}")) as usize;
+
+    DestinedSerendipity {
+        badge: format!("☯ {shichen_short} · {gate_short} × {source_kind}"),
+        title: format!("【命盘定向撞灵感】{picked_asset} × {hex_short}"),
+        collision_source: format!(
+            "来源：{source_kind}「{picked_asset}」＋ 补{}行（{}）",
+            reading.five_elements.lacking.name(),
+            reading.qimen.palace_direction
+        ),
+        prompt: angles[h % angles.len()].clone(),
+        fun_nudge: format!(
+            "🎈 趣味加料：{}（不求完美，好玩就赢！）",
+            reading.qimen.playful_tip
+        ),
+    }
+}
+
+/// 导出零 CDN、双主题的「玄学历谱手账卡」(`creator_shop/ORACLE_JOURNAL.html`)，100% 公开安全（隐藏私密生辰与收入）
+pub fn export_oracle_journal_html(
+    profile: &MetaphysicsProfile,
+    reading: &MetaphysicsReading,
+    base_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建历谱手账目录失败: {e}"))?;
+
+    let meta_tags = cosmos::social_meta_head_tags(
+        &format!("万道玄学历谱手账 · {}", reading.ganzhi.solar_term_name),
+        "按个人五行、周易卦象与奇门时辰沉淀的专属灵感历谱手账",
+    );
+
+    let insight_html = if let Some(ins) = analyze_oracle_patterns(&profile.history) {
+        format!(
+            "<div class=\"insight\"><strong>✨ 个人灵感规律反推（共 {} 盘 · {} 盘应验）</strong><p>{}</p><div class=\"pills\"><span class=\"pill\">高频吉门：{}</span><span class=\"pill\">高频卦象：{}</span><span class=\"pill\">黄金时辰：{}</span></div></div>",
+            ins.total_entries,
+            ins.resonated_count,
+            html_escape(&ins.summary),
+            html_escape(&ins.top_gate),
+            html_escape(&ins.top_hexagram),
+            html_escape(&ins.top_shichen),
+        )
+    } else {
+        format!(
+            "<div class=\"insight\"><strong>🌱 历谱初启 · 今日第一页</strong><p>今日{} · {} · {}，正适合轻松记下第一条让你会心一笑的灵光。</p></div>",
+            html_escape(reading.ganzhi.solar_term_name),
+            html_escape(&reading.ganzhi.day_ganzhi),
+            html_escape(reading.iching.name),
+        )
+    };
+
+    let mut rows_html = String::new();
+    if profile.history.is_empty() {
+        rows_html.push_str(&format!(
+            "<div class=\"entry\"><div class=\"e-head\"><span class=\"e-date\">{} · {}</span><span class=\"e-tag\">今日实盘</span></div><div class=\"e-title\">{} × {}（补{}行）</div><div class=\"e-anchor\">锚点：{}</div></div>",
+            html_escape(&reading.ganzhi.day_ganzhi),
+            html_escape(reading.ganzhi.shichen_name.split(' ').next().unwrap_or("此时")),
+            html_escape(reading.iching.name),
+            html_escape(reading.qimen.gate_name),
+            html_escape(reading.five_elements.lacking.name()),
+            html_escape(&reading.personal_anchor),
+        ));
+    } else {
+        for entry in profile.history.iter().take(30) {
+            let star = if entry.resonated {
+                "<span class=\"e-star\">✨ 已应验</span>"
+            } else {
+                "<span class=\"e-tag\">已收录</span>"
+            };
+            rows_html.push_str(&format!(
+                "<div class=\"entry\"><div class=\"e-head\"><span class=\"e-date\">{} · {}</span>{}</div><div class=\"e-title\">{} × {}（补{}行）</div><div class=\"e-anchor\">锚点：{}</div></div>",
+                html_escape(&entry.day_ganzhi),
+                html_escape(&entry.shichen_short),
+                star,
+                html_escape(&entry.hexagram_name),
+                html_escape(&entry.gate_name),
+                html_escape(&entry.lacking_element),
+                html_escape(&entry.anchor),
+            ));
+        }
+    }
+
+    let copy_summary = format!(
+        "【万道玄学历谱手账】{} · 共记录 {} 盘（今日：{} × {}）",
+        reading.ganzhi.solar_term_name,
+        profile.history.len().max(1),
+        reading.iching.name,
+        reading.qimen.gate_name
+    );
+
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>万道玄学历谱手账 · {term}</title>
+{meta_tags}
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e16; color:#f3ede0; padding:24px; line-height:1.7; transition:background 0.2s,color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .wrap {{ background:linear-gradient(160deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); }}
+  body.paper h1 {{ color:#8c5e14; }}
+  body.paper .entry, body.paper .insight {{ background:rgba(140,94,20,0.06); border-color:rgba(140,94,20,0.22); }}
+  body.paper .btn {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
+  .wrap {{ max-width:780px; margin:16px auto; background:radial-gradient(circle at top right,#211b2d,#121622 68%); border:1.5px solid rgba(226,184,87,0.5); border-radius:22px; padding:28px; box-shadow:0 24px 60px rgba(0,0,0,0.55); }}
+  h1 {{ margin:6px 0 4px; font-size:26px; color:#f7df9c; }}
+  .sub {{ margin:0 0 14px; font-size:13px; color:#9adbc2; }}
+  .actions {{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }}
+  .btn {{ cursor:pointer; text-decoration:none; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
+  .insight {{ padding:14px 16px; border-radius:14px; background:rgba(52,211,153,0.09); border:1px solid rgba(52,211,153,0.3); margin-bottom:16px; font-size:13.5px; }}
+  .insight p {{ margin:6px 0; }}
+  .pills {{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }}
+  .pill {{ padding:3px 10px; border-radius:999px; background:rgba(226,184,87,0.16); border:1px solid rgba(226,184,87,0.35); font-size:12px; }}
+  .timeline {{ display:grid; gap:10px; }}
+  .entry {{ padding:12px 14px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.09); }}
+  .e-head {{ display:flex; justify-content:space-between; align-items:center; font-size:12px; opacity:0.85; }}
+  .e-title {{ font-size:15px; font-weight:700; color:#f2cf7e; margin:4px 0 2px; }}
+  body.paper .e-title {{ color:#8c5e14; }}
+  .e-anchor {{ font-size:12.5px; opacity:0.9; }}
+  .e-star {{ color:#34d399; font-weight:700; }}
+  .e-tag {{ opacity:0.75; }}
+  .foot {{ margin-top:20px; text-align:center; font-size:12px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>📓 万道玄学历谱手账</h1>
+    <p class="sub">时令：{term} · {day_gz} · 个人灵感与应验规律沉淀（不含私密生辰与财务数据）</p>
+    <div class="actions">
+      <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
+      <a class="btn" href="ORACLE_CARD.html">☯ 查看今日万象签</a>
+      <button class="btn" onclick="copyJournalSummary()">📋 复制手账摘要</button>
+      <button class="btn" onclick="toggleJournalTheme()">🌓 墨夜 / 宣纸护眼模式</button>
+    </div>
+    {insight_html}
+    <div class="timeline">
+      {rows_html}
+    </div>
+    <div class="foot">零压力、重灵感与趣味 · 由万道纪元天机历谱自动生成</div>
+  </div>
+<script>
+const JOURNAL_COPY = "{copy_js}";
+function copyJournalSummary() {{
+  if (navigator.clipboard) {{
+    navigator.clipboard.writeText(JOURNAL_COPY).then(() => alert('历谱手账摘要已复制！'));
+  }}
+}}
+function toggleJournalTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
+</script>
+</body>
+</html>
+"#,
+        term = html_escape(reading.ganzhi.solar_term_name),
+        meta_tags = meta_tags,
+        day_gz = html_escape(&reading.ganzhi.day_ganzhi),
+        insight_html = insight_html,
+        rows_html = rows_html,
+        copy_js = copy_summary.replace('\\', "\\\\").replace('"', "\\\""),
+    );
+
+    let out_path = out_dir.join("ORACLE_JOURNAL.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入玄学历谱手账失败: {e}"))?;
+    Ok(out_path)
+}
+
+/// 导出「跨界双盘合参联名海报」(`creator_shop/SYNASTRY_CARD.html`)，方便直接发给道友约一次共创
+pub fn export_synastry_card_html(
+    syn: &SynastryResult,
+    reading: &MetaphysicsReading,
+    base_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建联名海报目录失败: {e}"))?;
+
+    let meta_tags = cosmos::social_meta_head_tags(
+        &syn.spark_title,
+        &format!("{}｜{}", syn.relation_label, syn.collab_idea),
+    );
+    let invite_copy = format!(
+        "【万道双盘合参共创帖】{}（{}）\\n五行碰撞：{}行 × {}行 · 合卦：{}\\n化学反应：{}\\n一起玩个轻巧起手式：{}",
+        syn.spark_title,
+        syn.relation_label,
+        syn.elem_a.name(),
+        syn.elem_b.name(),
+        syn.hexagram_name,
+        syn.chemistry_reading,
+        syn.collab_idea
+    );
+
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{title}</title>
+{meta_tags}
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e16; color:#f3ede0; padding:24px; line-height:1.7; transition:background 0.2s,color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .poster {{ background:linear-gradient(155deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); }}
+  body.paper h1 {{ color:#8c5e14; }}
+  body.paper .box {{ background:rgba(140,94,20,0.06); border-color:rgba(140,94,20,0.22); }}
+  body.paper .btn {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
+  .poster {{ max-width:700px; margin:18px auto; background:radial-gradient(circle at top left,#281c3a,#121622 68%); border:1.5px solid rgba(196,155,255,0.52); border-radius:24px; padding:30px; box-shadow:0 24px 60px rgba(0,0,0,0.58); }}
+  .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(196,155,255,0.16); color:#e2c6ff; border:1px solid rgba(196,155,255,0.4); font-size:12px; margin:0 6px 8px 0; }}
+  body.paper .badge {{ color:#6d3fa0; background:rgba(139,92,246,0.12); }}
+  h1 {{ margin:6px 0 10px; font-size:24px; color:#f7df9c; }}
+  .actions {{ display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }}
+  .btn {{ cursor:pointer; text-decoration:none; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
+  .box {{ padding:16px; border-radius:14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); margin-top:12px; font-size:14px; }}
+  .collab {{ margin-top:14px; padding:16px; border-radius:14px; background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.34); color:#a7f3d0; font-size:14px; }}
+  body.paper .collab {{ color:#157a55; background:rgba(21,122,85,0.08); }}
+  .foot {{ margin-top:20px; text-align:center; font-size:12px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="poster">
+    <div>
+      <span class="badge">💌 万道双盘合参 · 联名灵感海报</span>
+      <span class="badge">{term} · {day_gz}</span>
+      <span class="badge">{relation}</span>
+    </div>
+    <h1>{title}</h1>
+    <div class="actions">
+      <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
+      <button class="btn" onclick="copySynastryInvite()">📋 复制约共创邀请文案</button>
+      <button class="btn" onclick="toggleSynastryTheme()">🌓 墨夜 / 宣纸护眼模式</button>
+    </div>
+    <div class="box">
+      <div><strong>☯ 五行合盘：</strong>{elem_a}行 × {elem_b}行 ｜ <strong>合卦：</strong>{hex_name}</div>
+      <p style="margin:8px 0 0;">{chemistry}</p>
+    </div>
+    <div class="collab">
+      <strong>✨ 零压力共创起手式</strong>
+      <p style="margin:6px 0 0;">{collab}</p>
+    </div>
+    <div class="foot">由万道纪元跨界双盘合参推演生成 · 转发给同好一起玩出新花样</div>
+  </div>
+<script>
+const SYNASTRY_COPY = "{invite_js}";
+function copySynastryInvite() {{
+  if (navigator.clipboard) {{
+    navigator.clipboard.writeText(SYNASTRY_COPY).then(() => alert('双盘共创邀请文案已复制，快发给道友吧！'));
+  }}
+}}
+function toggleSynastryTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
+</script>
+</body>
+</html>
+"#,
+        title = html_escape(&syn.spark_title),
+        meta_tags = meta_tags,
+        term = html_escape(reading.ganzhi.solar_term_name),
+        day_gz = html_escape(&reading.ganzhi.day_ganzhi),
+        relation = html_escape(&syn.relation_label),
+        elem_a = html_escape(syn.elem_a.name()),
+        elem_b = html_escape(syn.elem_b.name()),
+        hex_name = html_escape(syn.hexagram_name),
+        chemistry = html_escape(&syn.chemistry_reading),
+        collab = html_escape(&syn.collab_idea),
+        invite_js = invite_copy.replace('\\', "\\\\").replace('"', "\\\""),
+    );
+
+    let out_path = out_dir.join("SYNASTRY_CARD.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入双盘联名海报失败: {e}"))?;
+    Ok(out_path)
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -2038,6 +2376,18 @@ pub fn render_metaphysics_tab(
                     GOLD_SOFT,
                     GOLD,
                 );
+                if ui.small_button("📓 导出历谱手账").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    match export_oracle_journal_html(meta_profile, &reading, &base) {
+                        Ok(path) => {
+                            cosmos::open_path_in_os(&path.display().to_string());
+                            *status_banner =
+                                format!("📓 玄学历谱手账已导出并打开：{}", path.display());
+                            out.celebrate = true;
+                        }
+                        Err(e) => *status_banner = e,
+                    }
+                }
             });
             ui.add_space(4.0);
             if let Some(insight) = analyze_oracle_patterns(&meta_profile.history) {
@@ -2203,6 +2553,20 @@ pub fn render_metaphysics_tab(
                                 body,
                             ));
                             out.celebrate = true;
+                        }
+                        if ui.small_button("💌 导出联名合参海报").clicked() {
+                            let base = crate::creator::CreatorState::storage_dir();
+                            match export_synastry_card_html(&syn, &reading, &base) {
+                                Ok(path) => {
+                                    cosmos::open_path_in_os(&path.display().to_string());
+                                    *status_banner = format!(
+                                        "💌 双盘联名合参海报已导出并打开：{}",
+                                        path.display()
+                                    );
+                                    out.celebrate = true;
+                                }
+                                Err(e) => *status_banner = e,
+                            }
                         }
                     });
                 });
@@ -2452,5 +2816,31 @@ mod tests {
         assert_eq!(flip1.turned_spark, flip2.turned_spark);
         assert!(flip1.turned_spark.contains("今天完全不想开工"));
         assert!(flip1.hexagram_flip.contains("爻动"));
+
+        // 5. Destined Serendipity + ORACLE_JOURNAL.html + SYNASTRY_CARD.html exports
+        let ser1 = deduce_destined_serendipity(&reading, &insp, &market, 0);
+        let ser2 = deduce_destined_serendipity(&reading, &insp, &market, 0);
+        assert_eq!(ser1.title, ser2.title);
+        assert!(ser1.title.contains("命盘定向撞灵感"));
+
+        let mut prof_with_hist = MetaphysicsProfile {
+            birth_signature: "SECRET-BIRTH-1999".into(),
+            history,
+            ..Default::default()
+        };
+        prof_with_hist.readings_count = 3;
+        let tmp = std::env::temp_dir().join("muse_oracle_journal_synastry_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let j_path = export_oracle_journal_html(&prof_with_hist, &reading, &tmp).expect("journal html");
+        let j_html = std::fs::read_to_string(&j_path).unwrap();
+        assert!(j_html.contains("万道玄学历谱手账"));
+        assert!(j_html.contains("水火既济"));
+        assert!(!j_html.contains("SECRET-BIRTH-1999"));
+
+        let s_path = export_synastry_card_html(&syn, &reading, &tmp).expect("synastry html");
+        let s_html = std::fs::read_to_string(&s_path).unwrap();
+        assert!(s_html.contains("茶艺比喻"));
+        assert!(s_html.contains("copySynastryInvite"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

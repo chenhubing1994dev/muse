@@ -456,6 +456,7 @@ pub fn render_inspiration_tab(
     ui: &mut egui::Ui,
     rt: &mut InspirationRuntime,
     market: &mut MarketState,
+    reading: &crate::metaphysics::MetaphysicsReading,
 ) -> InspirationOutcome {
     let mut out = InspirationOutcome {
         celebrate: false,
@@ -730,9 +731,15 @@ pub fn render_inspiration_tab(
 
         theme::xianxia_card(&mut cols[1], AZURE, |ui| {
             let card = &SERENDIPITY_CARDS[rt.state.current_serendipity_idx % SERENDIPITY_CARDS.len()];
+            let destined = crate::metaphysics::deduce_destined_serendipity(
+                reading,
+                &rt.state,
+                market,
+                rt.state.current_serendipity_idx,
+            );
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("🎁 山海奇遇盲盒 · 零压力快乐彩蛋")
+                    RichText::new("☯ 命盘定向撞灵感 · 山海奇遇彩蛋")
                         .size(14.5)
                         .color(AZURE)
                         .strong(),
@@ -747,10 +754,55 @@ pub fn render_inspiration_tab(
                 });
             });
             ui.label(
-                RichText::new("完全不设限、不打卡催促；不喜欢就随便换一张，遇到戳中你的就去现实里玩一玩！")
+                RichText::new("不再纯随机抽签：结合当下时辰奇门吉门与你的真实藏经阁/灵光素材，撞出此刻最顺手的跨界点子！")
                     .size(11.5)
                     .color(TEXT_MUTED),
             );
+            ui.add_space(6.0);
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.2_f32, JADE))
+                .rounding(Rounding::same(10.0))
+                .inner_margin(egui::Margin::same(10.0))
+                .show(ui, |ui| {
+                    theme::pill(ui, &destined.badge, JADE_SOFT, JADE);
+                    ui.add_space(3.0);
+                    ui.label(
+                        RichText::new(&destined.title)
+                            .size(14.0)
+                            .color(GOLD_BRIGHT)
+                            .strong(),
+                    );
+                    ui.label(
+                        RichText::new(&destined.collision_source)
+                            .size(11.0)
+                            .color(AZURE),
+                    );
+                    ui.add_space(3.0);
+                    ui.label(
+                        RichText::new(&destined.prompt)
+                            .size(12.2)
+                            .color(TEXT_MAIN),
+                    );
+                    ui.label(
+                        RichText::new(&destined.fun_nudge)
+                            .size(11.5)
+                            .color(TEXT_PARCHMENT),
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.small_button("⚡ 把定向奇遇收入灵光匣").clicked() {
+                            let text = format!("{} — {}", destined.title, destined.prompt);
+                            let _ = rt.state.add_spark(&text, "命盘奇遇");
+                            rt.set_ok("☯ 已将命盘定向撞出的灵光收入灵光匣！".to_string());
+                            out.celebrate = true;
+                        }
+                        if ui.small_button("☯ 换一撞个人奇遇").clicked() {
+                            let _ = rt.state.next_serendipity();
+                            rt.set_ok("已按时辰吉门与你的真实素材换出新一撞灵光！".to_string());
+                        }
+                    });
+                });
             ui.add_space(8.0);
             egui::Frame::none()
                 .fill(BG_CARD_ALT)
