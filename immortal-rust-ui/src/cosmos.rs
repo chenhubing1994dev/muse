@@ -1136,6 +1136,86 @@ try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.
     Ok(out_path)
 }
 
+/// Exports a zero-CDN, public-safe cross-page search index (`creator_shop/SEARCH_INDEX.json`)
+/// covering Creator Packs, Scripture Vault, Inspiration Ideas/Sparks, Adventure Guides,
+/// Skill Tree nodes, and Custom Sects. Never includes private RMB revenue totals or local paths.
+#[allow(clippy::too_many_arguments)]
+pub fn export_search_index_json(
+    snap: &crate::models::ImmortalSnapshot,
+    insp: &InspirationState,
+    creator: &CreatorState,
+    adv: &AdventureState,
+    market: &crate::market::MarketState,
+    nodes: &[DaoSkillNode],
+    base_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建搜索索引目录失败: {e}"))?;
+
+    let mut entries: Vec<serde_json::Value> = Vec::new();
+    for pack in &creator.packs {
+        entries.push(serde_json::json!({
+            "kind": "💎 作品包",
+            "title": pack.title,
+            "summary": format!("{} · {}", pack.format.label(), pack.audience),
+            "href": "index.html",
+        }));
+    }
+    for v in &market.vault {
+        entries.push(serde_json::json!({
+            "kind": format!("📚 藏经阁 · {}", v.category.label()),
+            "title": v.title,
+            "summary": v.summary,
+            "href": "VAULT_INDEX.html",
+        }));
+    }
+    for idea in insp.fused_ideas.iter().take(20) {
+        entries.push(serde_json::json!({
+            "kind": "⚡ 跨界构想",
+            "title": idea.title,
+            "summary": format!("{} × {}（{}）", idea.ingredient_a, idea.ingredient_b, idea.twist_card),
+            "href": "INSPIRATION_GALLERY.html",
+        }));
+    }
+    for spark in insp.sparks.iter().take(20) {
+        entries.push(serde_json::json!({
+            "kind": "✨ 灵感火花",
+            "title": spark.text,
+            "summary": spark.tag,
+            "href": "INSPIRATION_GALLERY.html",
+        }));
+    }
+    for post in adv.user_posts.iter().take(12) {
+        entries.push(serde_json::json!({
+            "kind": "🗺 历练攻略",
+            "title": post.title,
+            "summary": format!("{} · {}", post.location, post.highlights),
+            "href": "PORTAL.html",
+        }));
+    }
+    for node in nodes {
+        entries.push(serde_json::json!({
+            "kind": if node.unlocked { "🌳 技能树 · 已点亮" } else { "🌳 技能树 · 待探索" },
+            "title": node.name,
+            "summary": format!("{}（{}）", node.mastery_tip, node.progress_text),
+            "href": "SKILL_TREE.html",
+        }));
+    }
+    for sect in &snap.custom_sects {
+        entries.push(serde_json::json!({
+            "kind": "🏯 自创宗门",
+            "title": sect.name,
+            "summary": format!("{} · 拜师令 {}", sect.creed, sect.invite_code),
+            "href": "SECT_CARD.html",
+        }));
+    }
+
+    let out_path = out_dir.join("SEARCH_INDEX.json");
+    let json_text = serde_json::to_string_pretty(&entries).unwrap_or_else(|_| "[]".into());
+    std::fs::write(&out_path, json_text).map_err(|e| format!("写入全站搜索索引失败: {e}"))?;
+    Ok(out_path)
+}
+
 pub fn export_universe_portal_html(
     creator: &CreatorState,
     term: &SolarTermInfo,
@@ -1307,6 +1387,9 @@ pub fn export_universe_portal_html(
     } else {
         ""
     };
+    let deep_index_json = std::fs::read_to_string(out_dir.join("SEARCH_INDEX.json"))
+        .unwrap_or_else(|_| "[]".into())
+        .replace("</", "<\\/");
 
     let portal_title = format!("{shop_name} · 万道个人数字门户");
     let portal_meta = social_meta_head_tags(&portal_title, shop_bio);
@@ -1355,6 +1438,17 @@ pub fn export_universe_portal_html(
   .nav-card h3 {{ margin:0 0 6px; color:#f7df9c; font-size:16.5px; }}
   .nav-card p {{ margin:0 0 10px; color:#b8c4d4; font-size:13px; }}
   .nav-card span {{ color:#6ee7b7; font-size:12.5px; font-weight:700; }}
+  .deep-box {{ display:none; margin-top:12px; padding:14px 16px; border-radius:14px; background:#141a26; border:1px solid rgba(110,231,183,0.35); }}
+  body.paper .deep-box {{ background:#fffdf7; border-color:rgba(21,122,85,0.35); }}
+  .deep-title {{ font-size:12.5px; color:#6ee7b7; font-weight:700; margin-bottom:8px; }}
+  body.paper .deep-title {{ color:#157a55; }}
+  .deep-list {{ display:flex; flex-direction:column; gap:6px; }}
+  .deep-hit {{ display:block; text-decoration:none; padding:8px 10px; border-radius:9px; background:rgba(255,255,255,0.03); color:inherit; border:1px solid rgba(255,255,255,0.06); }}
+  .deep-hit:hover {{ border-color:rgba(226,184,87,0.55); }}
+  .deep-hit b {{ color:#f7df9c; font-size:13.5px; }}
+  body.paper .deep-hit b {{ color:#8c5e14; }}
+  .deep-hit small {{ display:block; color:#9aa6b5; font-size:12px; margin-top:2px; }}
+  body.paper .deep-hit small {{ color:#574d3d; }}
   .empty {{ text-align:center; color:#9aa6b5; grid-column:1/-1; }}
   .foot {{ margin-top:26px; text-align:center; font-size:12px; color:#8b95a5; }}
 </style>
@@ -1389,13 +1483,21 @@ pub fn export_universe_portal_html(
       <button class="cat-btn" data-filter="knowledge" onclick="setPortalCategory('knowledge', this)">📚 灵感与知识</button>
       <button class="cat-btn" data-filter="life" onclick="setPortalCategory('life', this)">🌿 生活与陪伴</button>
     </div>
+    <section id="portal-deep-box" class="deep-box" aria-live="polite">
+      <div id="portal-deep-title" class="deep-title"></div>
+      <div id="portal-deep-list" class="deep-list"></div>
+    </section>
     <main class="grid" id="portal-grid">
       {cards_html}
     </main>
     <footer class="foot">由万道纪元一键串联生成 · 拖入 Cloudflare Pages / Netlify Drop 即可拥有专属个人网站</footer>
   </div>
+<script id="portal-deep-index" type="application/json">{deep_index_json}</script>
 <script>
 let activePortalCat = 'all';
+let portalDeepEntries = [];
+try {{ portalDeepEntries = JSON.parse(document.getElementById('portal-deep-index').textContent || '[]'); }} catch (e) {{ portalDeepEntries = []; }}
+function escHtml(s) {{ return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }}
 function copyPortalBio() {{
   const text = document.getElementById('portal-copy-src').textContent;
   const tip = document.getElementById('portal-copy-tip');
@@ -1422,6 +1524,21 @@ function filterPortalCards() {{
     if (hit) shown++;
   }});
   document.getElementById('portal-count').textContent = (q || activePortalCat !== 'all') ? ('匹配 ' + shown + ' / ' + cards.length + ' 个页面') : ('共 ' + cards.length + ' 个公开页面');
+  const deepBox = document.getElementById('portal-deep-box');
+  const deepList = document.getElementById('portal-deep-list');
+  const deepTitle = document.getElementById('portal-deep-title');
+  if (q && portalDeepEntries.length > 0) {{
+    const hits = portalDeepEntries.filter(it => ((it.title || '') + ' ' + (it.summary || '') + ' ' + (it.kind || '')).toLowerCase().includes(q)).slice(0, 8);
+    if (hits.length > 0) {{
+      deepTitle.textContent = '🔍 跨页深度内容命中（' + hits.length + ' 条）';
+      deepList.innerHTML = hits.map(it => '<a class="deep-hit" href="' + escHtml(it.href) + '"><b>' + escHtml(it.kind) + ' · ' + escHtml(it.title) + '</b><small>' + escHtml(it.summary) + '</small></a>').join('');
+      deepBox.style.display = 'block';
+    }} else {{
+      deepBox.style.display = 'none';
+    }}
+  }} else {{
+    deepBox.style.display = 'none';
+  }}
 }}
 function togglePortalTheme() {{
   const isPaper = document.body.classList.toggle('paper');
@@ -1442,6 +1559,7 @@ try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.
         rss_badge = rss_badge,
         page_count = links.len(),
         cards_html = cards_html,
+        deep_index_json = deep_index_json,
     );
 
     let out_path = out_dir.join("PORTAL.html");
@@ -1558,6 +1676,9 @@ pub fn publish_full_universe_suite(
 
     let _ = export_sect_card_html(snap, creator, term, base_dir)?;
     generated.push("SECT_CARD.html".into());
+
+    let _ = export_search_index_json(snap, insp, creator, adv, market, &nodes, base_dir)?;
+    generated.push("SEARCH_INDEX.json".into());
 
     let out_dir = base_dir.join("creator_shop");
     let feed_title = if creator.shop_name.trim().is_empty() {
@@ -2184,13 +2305,20 @@ mod tests {
         assert!(shop_dir.join("SKILL_TREE.html").exists());
         assert!(shop_dir.join("ABOUT.html").exists());
         assert!(shop_dir.join("SECT_CARD.html").exists());
+        assert!(shop_dir.join("SEARCH_INDEX.json").exists());
         assert!(shop_dir.join("feed.xml").exists());
         assert!(shop_dir.join("SITE_MANIFEST.json").exists());
         assert!(shop_dir.join("PORTAL_README.md").exists());
         assert!(shop_dir.join("404.html").exists());
         assert!(shop_dir.join("robots.txt").exists());
         assert!(shop_dir.join("sitemap.xml").exists());
-        assert!(rep.generated_files.len() >= 23);
+        assert!(rep.generated_files.len() >= 24);
+
+        let search_idx_raw = std::fs::read_to_string(shop_dir.join("SEARCH_INDEX.json")).unwrap();
+        assert!(search_idx_raw.contains("做个治愈小工具"));
+        assert!(search_idx_raw.contains("《万道效率手札》"));
+        assert!(search_idx_raw.contains("VAULT_INDEX.html"));
+        assert!(!search_idx_raw.contains("39.90"));
 
         let sitemap_raw = std::fs::read_to_string(shop_dir.join("sitemap.xml")).unwrap();
         assert!(sitemap_raw.contains("PORTAL.html"));
@@ -2239,6 +2367,9 @@ mod tests {
         assert!(portal_search_check.contains("VAULT_INDEX.html"));
         assert!(portal_search_check.contains("SKILL_TREE.html"));
         assert!(portal_search_check.contains("ABOUT.html"));
+        assert!(portal_search_check.contains("SECT_CARD.html"));
+        assert!(portal_search_check.contains("portal-deep-index"));
+        assert!(portal_search_check.contains("《万道效率手札》"));
         assert!(portal_search_check.contains("feed.xml"));
 
         let wall_raw = std::fs::read_to_string(shop_dir.join("TESTIMONIAL_WALL.html")).unwrap();

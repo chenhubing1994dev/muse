@@ -1782,6 +1782,26 @@ impl ImmortalApp {
                                     if !msg.model_id.is_empty() {
                                         theme::pill(ui, &msg.model_id, GOLD_SOFT, GOLD);
                                     }
+                                    if !is_user {
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                if ui.small_button("⚡ 收入灵光匣").clicked() {
+                                                    let snippet: String = msg.content.chars().take(180).collect();
+                                                    let _ = self.inspiration.state.add_spark(
+                                                        &format!("【师尊传功】{snippet}"),
+                                                        "师尊悟道",
+                                                    );
+                                                    self.status_banner = "已将师尊答复收入灵光匣！".into();
+                                                    self.gameplay.trigger_celebration();
+                                                }
+                                                if ui.small_button("📋 复制").clicked() {
+                                                    ui.output_mut(|o| o.copied_text = msg.content.clone());
+                                                    self.status_banner = "已复制师尊答复到剪贴板".into();
+                                                }
+                                            },
+                                        );
+                                    }
                                 });
                                 ui.label(RichText::new(&msg.content).color(TEXT_MAIN));
                             });
@@ -1795,6 +1815,9 @@ impl ImmortalApp {
                     "我今天只有20分钟，该先做哪件最关键的事？",
                     "帮我拆解当前最大目标的第一小步",
                     "如何平衡技艺精进与身心休养？",
+                    "结合我当前藏经阁与技能树，推荐一个本周最顺手的小作品",
+                    "帮我为自创宗门写一段真诚不油腻的 7 日招贤宣言",
+                    "给我一个 15 分钟就能完成的无痛破冰微步",
                 ] {
                     if ui.small_button(q).clicked() {
                         self.mentor_question = q.to_string();
@@ -1839,6 +1862,22 @@ impl ImmortalApp {
 
         theme::xianxia_card(ui, GOLD, |ui| {
             ui.label(RichText::new("大道志向与渡劫里程碑").size(16.0).color(GOLD).strong());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("零输入道志预设：").size(11.5).color(TEXT_MUTED));
+                for (title, path, days) in [
+                    ("7日打磨并上架1份轻量作品包", "chuangzuo_dao", 7_i64),
+                    ("14日整理藏经阁10篇精选笔记", "zhihui_dao", 14_i64),
+                    ("7日温润早睡与本草茶饮节律", "yangsheng_dao", 7_i64),
+                    ("21日每天25分钟专注剑心块", "zilv_dao", 21_i64),
+                ] {
+                    if ui.small_button(title).clicked() {
+                        self.new_goal_title = title.to_string();
+                        self.new_goal_path = path.to_string();
+                        self.new_goal_days = days;
+                    }
+                }
+            });
+            ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.new_goal_title)
@@ -1904,6 +1943,13 @@ impl ImmortalApp {
                                             }),
                                             true,
                                         );
+                                    }
+                                    if ui.small_button("🧠 请师尊拆解").clicked() {
+                                        self.mentor_question = format!(
+                                            "请帮我把「{}」（{}天）拆解成今天 15 分钟就能开始的无痛第一步。",
+                                            g.title, g.target_days
+                                        );
+                                        self.active_hall = Hall::Mentor;
                                     }
                                 }
                             });
