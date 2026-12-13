@@ -1466,6 +1466,7 @@ pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
     pub ask_llm_prompt: Option<String>,
+    pub send_to_creator: Option<(String, String, String)>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1484,6 +1485,7 @@ pub fn render_metaphysics_tab(
         celebrate: false,
         saved_spark: None,
         ask_llm_prompt: None,
+        send_to_creator: None,
     };
 
     let reading = deduce_personal_reading(snap, insp, market, fun, zen, meta_profile);
@@ -1807,6 +1809,27 @@ pub fn render_metaphysics_tab(
                     );
                     out.celebrate = true;
                 }
+                if ui.button("💎 送去造物坊成器").clicked() {
+                    let body = format!(
+                        "### 万象推演脉络\n- 真实锚点：{}\n- 卦象与奇门：{} × {}（{}）\n- 东西合参：{} × {}\n\n### 核心灵感切口\n{}\n\n### 3 步轻盈成品大纲\n1. 开场钩子：{}\n2. 核心干货：围绕「{}」写 3 条你最顺手的真实经验\n3. 趣味彩蛋：{}\n",
+                        reading.personal_anchor,
+                        reading.iching.name,
+                        reading.qimen.gate_name,
+                        reading.qimen.palace_direction,
+                        reading.east_west.ziwei_star,
+                        reading.east_west.tarot_arcana,
+                        reading.iching.creative_angle,
+                        reading.fun_micro_ritual,
+                        reading.personal_anchor,
+                        reading.qimen.playful_tip,
+                    );
+                    out.send_to_creator = Some((
+                        reading.deduced_inspiration_title.clone(),
+                        format!("{}｜{}", reading.iching.creative_angle, reading.qimen.best_for),
+                        body,
+                    ));
+                    out.celebrate = true;
+                }
             });
         });
     });
@@ -1933,6 +1956,12 @@ pub fn render_metaphysics_tab(
                     .show(ui, |ui| {
                         ui.label(RichText::new(&insight.summary).size(12.0).color(TEXT_MAIN));
                         ui.horizontal_wrapped(|ui| {
+                            theme::pill(
+                                ui,
+                                &format!("已应验 {} / {} 条", insight.resonated_count, insight.total_entries),
+                                JADE_SOFT,
+                                JADE,
+                            );
                             theme::pill(ui, &format!("高频吉门：{}", insight.top_gate), GOLD_SOFT, GOLD_BRIGHT);
                             theme::pill(ui, &format!("高频卦象：{}", insight.top_hexagram), AZURE_SOFT, AZURE);
                             theme::pill(ui, &format!("黄金时辰：{}", insight.top_shichen), CRIMSON_SOFT, VIOLET);
@@ -2058,12 +2087,31 @@ pub fn render_metaphysics_tab(
                     ui.label(RichText::new(&syn.chemistry_reading).size(11.5).color(TEXT_MAIN));
                     ui.label(RichText::new(&syn.collab_idea).size(11.5).color(JADE));
                     ui.add_space(4.0);
-                    if ui.small_button("⚡ 把合盘火花收入灵光匣").clicked() {
-                        let text = format!("{} — {} | {}", syn.spark_title, syn.chemistry_reading, syn.collab_idea);
-                        let _ = insp.add_spark(&text, "双盘合参");
-                        *status_banner = format!("已将合盘火花「{}」收入灵光匣！", syn.spark_title);
-                        out.celebrate = true;
-                    }
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.small_button("⚡ 把合盘火花收入灵光匣").clicked() {
+                            let text = format!("{} — {} | {}", syn.spark_title, syn.chemistry_reading, syn.collab_idea);
+                            let _ = insp.add_spark(&text, "双盘合参");
+                            *status_banner = format!("已将合盘火花「{}」收入灵光匣！", syn.spark_title);
+                            out.celebrate = true;
+                        }
+                        if ui.small_button("💎 合盘送造物坊").clicked() {
+                            let body = format!(
+                                "### 跨界合盘化学反应\n- 五行关系：{}（{} × {}）\n- 合卦：{}\n- 解读：{}\n\n### 跨界成品起手式\n{}\n",
+                                syn.relation_label,
+                                syn.elem_a.name(),
+                                syn.elem_b.name(),
+                                syn.hexagram_name,
+                                syn.chemistry_reading,
+                                syn.collab_idea,
+                            );
+                            out.send_to_creator = Some((
+                                syn.spark_title.clone(),
+                                syn.chemistry_reading.clone(),
+                                body,
+                            ));
+                            out.celebrate = true;
+                        }
+                    });
                 });
         });
     });

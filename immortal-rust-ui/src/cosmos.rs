@@ -1795,6 +1795,12 @@ pub fn publish_full_universe_suite(
     let _ = export_sect_card_html(snap, creator, term, base_dir)?;
     generated.push("SECT_CARD.html".into());
 
+    let oracle_profile = crate::metaphysics::MetaphysicsProfile::default();
+    let oracle_reading =
+        crate::metaphysics::deduce_personal_reading(snap, insp, market, fun, zen, &oracle_profile);
+    let _ = crate::metaphysics::export_oracle_card_html(&oracle_reading, base_dir)?;
+    generated.push("ORACLE_CARD.html".into());
+
     let _ = export_search_index_json(snap, insp, creator, adv, market, &nodes, base_dir)?;
     generated.push("SEARCH_INDEX.json".into());
 
@@ -2494,6 +2500,7 @@ mod tests {
         assert!(portal_search_check.contains("SKILL_TREE.html"));
         assert!(portal_search_check.contains("ABOUT.html"));
         assert!(portal_search_check.contains("SECT_CARD.html"));
+        assert!(portal_search_check.contains("ORACLE_CARD.html"));
         assert!(portal_search_check.contains("portal-deep-index"));
         assert!(portal_search_check.contains("《万道效率手札》"));
         assert!(portal_search_check.contains("feed.xml"));

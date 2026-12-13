@@ -697,6 +697,60 @@ impl ImmortalApp {
         );
         ui.add_space(12.0);
 
+        // Quick Metaphysics Shichen Inspiration Strip on Hub
+        let hub_reading = crate::metaphysics::deduce_personal_reading(
+            snap,
+            &self.inspiration.state,
+            &self.market.state,
+            &self.gameplay.fun,
+            &self.zen_fusion.state,
+            &self.meta_profile,
+        );
+        theme::xianxia_card(ui, VIOLET, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                theme::pill(
+                    ui,
+                    &format!(
+                        "☯ {} · {}",
+                        hub_reading.ganzhi.day_ganzhi,
+                        hub_reading.ganzhi.shichen_name.split(' ').next().unwrap_or("此时")
+                    ),
+                    CRIMSON_SOFT,
+                    VIOLET,
+                );
+                theme::pill(ui, hub_reading.iching.name, GOLD_SOFT, GOLD_BRIGHT);
+                theme::pill(ui, hub_reading.qimen.gate_name, AZURE_SOFT, AZURE);
+                ui.label(
+                    RichText::new(format!(
+                        "借{}生{} · {}",
+                        hub_reading.five_elements.bridge.name(),
+                        hub_reading.five_elements.lacking.name(),
+                        hub_reading.iching.creative_angle
+                    ))
+                    .size(12.0)
+                    .color(TEXT_PARCHMENT),
+                );
+                if ui.small_button("⚡ 顺手收灵感").clicked() {
+                    let _ = self.inspiration.state.add_spark(
+                        &format!(
+                            "{} — {}",
+                            hub_reading.deduced_inspiration_title,
+                            hub_reading.iching.creative_angle
+                        ),
+                        "首页时辰灵感",
+                    );
+                    self.status_banner = "已将此刻时辰灵感收入灵光匣！".to_string();
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+                if ui.small_button("☯ 打开万象盘").clicked() {
+                    self.gameplay_tab = GameplaySubTab::Metaphysics;
+                    self.active_hall = Hall::Gameplay;
+                }
+            });
+        });
+        ui.add_space(8.0);
+
         // Top Overview Row: Realm Orb + 6-Axis Radar + Spirit Root Seal
         ui.columns(3, |cols| {
             theme::xianxia_card(&mut cols[0], GOLD, |ui| {
@@ -1224,6 +1278,13 @@ impl ImmortalApp {
             if m_out.celebrate {
                 self.gameplay.trigger_celebration();
                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+            }
+            if let Some((title, pitch, body)) = m_out.send_to_creator {
+                self.market.creator.prefill_from_draft(&title, &pitch, &body);
+                self.market.active_tab = crate::market::MarketTab::CreatorStudio;
+                self.active_hall = Hall::Market;
+                self.status_banner = format!("💎 已将「{}」送入造物坊草稿！", title);
+                return;
             }
             if let Some(prompt) = m_out.ask_llm_prompt {
                 self.trigger_post(
@@ -2614,6 +2675,7 @@ impl ImmortalApp {
         self.pet.state = pet::PetState::load();
         self.gameplay.fun = gameplay::FunState::load();
         self.zen_fusion.state = zen_fusion::ZenFusionState::load();
+        self.meta_profile = crate::metaphysics::MetaphysicsProfile::load();
     }
 
     fn run_publish_full_universe(&mut self) {
@@ -2810,6 +2872,7 @@ impl ImmortalApp {
                                 "adventure_state": self.market.adventure.state,
                                 "fellowship_state": self.market.fellowship.state,
                                 "pet_state": self.pet.state,
+                                "metaphysics_profile": self.meta_profile,
                             });
                             if let Ok(pretty) = serde_json::to_string_pretty(&bundle) {
                                 let out_dir = crate::market::MarketState::storage_dir();
@@ -3220,6 +3283,60 @@ impl ImmortalApp {
                         );
                     }
                     theme::pill(ui, &format!("💎 {} 灵石", stones), AZURE_SOFT, AZURE);
+                });
+
+                ui.add_space(6.0);
+                let mini_reading = crate::metaphysics::deduce_personal_reading(
+                    &snap,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.gameplay.fun,
+                    &self.zen_fusion.state,
+                    &self.meta_profile,
+                );
+                theme::xianxia_card(ui, VIOLET, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(format!(
+                                "☯ {} · {}",
+                                mini_reading.ganzhi.shichen_name.split(' ').next().unwrap_or("此时"),
+                                mini_reading.iching.name.split('·').next().unwrap_or(mini_reading.iching.name).trim()
+                            ))
+                            .size(12.5)
+                            .color(GOLD_BRIGHT)
+                            .strong(),
+                        );
+                        theme::pill(
+                            ui,
+                            mini_reading.qimen.gate_name.split('·').next().unwrap_or(mini_reading.qimen.gate_name).trim(),
+                            AZURE_SOFT,
+                            AZURE,
+                        );
+                    });
+                    ui.label(
+                        RichText::new(mini_reading.iching.creative_angle)
+                            .size(11.0)
+                            .color(TEXT_PARCHMENT),
+                    );
+                    ui.horizontal(|ui| {
+                        if ui.small_button("⚡ 收灵感").clicked() {
+                            let _ = self.inspiration.state.add_spark(
+                                &format!(
+                                    "{} — {}",
+                                    mini_reading.deduced_inspiration_title,
+                                    mini_reading.iching.creative_angle
+                                ),
+                                "迷你挂件灵感",
+                            );
+                            self.gameplay.trigger_celebration();
+                            audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                        }
+                        if ui.small_button("☯ 万象盘").clicked() {
+                            self.gameplay_tab = GameplaySubTab::Metaphysics;
+                            self.active_hall = Hall::Gameplay;
+                            self.exit_mini_widget(ctx);
+                        }
+                    });
                 });
 
                 ui.add_space(6.0);

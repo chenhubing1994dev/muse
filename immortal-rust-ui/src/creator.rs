@@ -1423,6 +1423,24 @@ impl CreatorRuntime {
         ));
     }
 
+    pub fn prefill_from_draft(&mut self, title: &str, pitch: &str, body: &str) {
+        self.title_input = title.to_string();
+        self.format_input = if title.contains("工具") || body.contains("工具") {
+            ProductFormat::CodeTool
+        } else if title.contains("故事") || body.contains("故事") {
+            ProductFormat::StoryZine
+        } else {
+            ProductFormat::TemplateKit
+        };
+        self.pitch_input = pitch.to_string();
+        self.body_input = body.to_string();
+        self.inc_title_input = title.to_string();
+        self.set_ok(format!(
+            "已从万象玄学盘载入「{}」，微调后即可一键打包导出！",
+            title
+        ));
+    }
+
     fn set_ok(&mut self, msg: String) {
         self.toast = msg;
         self.toast_err = false;
