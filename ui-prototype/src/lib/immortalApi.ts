@@ -14,6 +14,18 @@ export interface DaoHeart {
   interests: string[];
   weekly_hours: number;
   boundaries: string;
+  mentor_model?: string;
+  mentor_base_url?: string;
+}
+
+export interface MentorModelsDiscovery {
+  ok: boolean;
+  default_base_url: string;
+  default_model: string;
+  endpoints: Array<{ base_url: string; online: boolean; models: string[]; error: string }>;
+  available_models: Array<{ model_id: string; base_url: string; source: string }>;
+  preset_models: Array<{ model_id: string; base_url: string; label: string }>;
+  local_only_guard: boolean;
 }
 
 export interface ImmortalProfile {
@@ -307,6 +319,19 @@ export async function fetchImmortalSnapshot(
     headers: buildHeaders(token),
   });
   return parseResponse<ImmortalSnapshot>(res);
+}
+
+export async function fetchMentorModels(
+  baseUrl: string,
+  token: string,
+  customBaseUrl?: string,
+): Promise<MentorModelsDiscovery> {
+  const qs = customBaseUrl?.trim() ? `?base_url=${encodeURIComponent(customBaseUrl.trim())}` : "";
+  const res = await fetch(`${baseUrl}/api/v1/immortal/mentor/models${qs}`, {
+    method: "GET",
+    headers: buildHeaders(token),
+  });
+  return parseResponse<MentorModelsDiscovery>(res);
 }
 
 export async function fetchImmortalExport(

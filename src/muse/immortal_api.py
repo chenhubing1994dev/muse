@@ -31,6 +31,7 @@ from muse.immortal_ecosystem import (
 )
 from muse.immortal_mentor import (
     MENTOR_PERSONAS,
+    discover_local_mentor_models,
     distill_growth_to_philosophy,
     inspect_digital_avatars,
     plan_with_mentor,
@@ -601,6 +602,14 @@ def handle_immortal(
                         "api_version": 1,
                         "ok": True,
                         "avatars_report": inspect_digital_avatars(workspace_root),
+                    }
+
+                if path == "/api/v1/immortal/mentor/models":
+                    custom_base = (qs.get("base_url", [None])[0] or "").strip() or None
+                    return 200, {
+                        "api_version": 1,
+                        "ok": True,
+                        **discover_local_mentor_models(workspace_root, custom_base_url=custom_base),
                     }
 
                 # Resolve target profile (explicit profile_id or first active local owner profile)

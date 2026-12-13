@@ -373,7 +373,11 @@ def _synthesize_mentor_plan_local(
     for cand_url in deduped_urls:
         probe = probe_local_lm_studio(base_url=cand_url, timeout=probe_timeout)
         if probe.get("online"):
-            candidate_model = select_chat_model(probe.get("models") or [], preferred=(model or default_model))
+            preferred_model = (model or default_model).strip()
+            candidate_model = select_chat_model(probe.get("models") or [], preferred=preferred_model)
+            if not candidate_model and model.strip():
+                # Allow user-typed custom model ID (e.g. Ollama lazy-loaded model or custom alias)
+                candidate_model = model.strip()
             if candidate_model:
                 resolved_url = cand_url
                 chosen_model = candidate_model
@@ -510,6 +514,76 @@ def _synthesize_mentor_plan_local(
     )
 
 
+def discover_local_mentor_models(
+    workspace_root: str | Path,
+    *,
+    custom_base_url: str | None = None,
+    timeout: float = 0.6,
+) -> dict[str, Any]:
+    """Probe local loopback OpenAI-compatible endpoints and return live models + curated presets."""
+    from muse.live_market_research import probe_local_lm_studio
+    from muse.ruflo_adapter import resolve_default_local_model_route
+
+    root = Path(workspace_root)
+    candidates: list[str] = []
+    if custom_base_url and str(custom_base_url).strip():
+        candidates.append(str(custom_base_url).strip().rstrip("/"))
+    for env_key in ("MUSE_IMMORTAL_LLM_URL", "MUSE_LOCAL_LLM_URL"):
+        env_val = str(os.environ.get(env_key) or "").strip().rstrip("/")
+        if env_val:
+            candidates.append(env_val)
+    cfg_url, cfg_model = resolve_default_local_model_route(root, strip_v1=True)
+    if cfg_url:
+        candidates.append(str(cfg_url).rstrip("/"))
+    for fallback_url in ("http://127.0.0.1:1234", "http://127.0.0.1:8081", "http://127.0.0.1:11434"):
+        candidates.append(fallback_url)
+
+    deduped_urls: list[str] = []
+    for cand in candidates:
+        clean = cand.rstrip("/")
+        if not clean or clean in deduped_urls:
+            continue
+        parsed = urllib.parse.urlparse(clean)
+        if parsed.scheme in ("http", "https") and parsed.hostname in _LOCAL_ALLOWED_HOSTS:
+            deduped_urls.append(clean)
+
+    endpoints: list[dict[str, Any]] = []
+    available_models: list[dict[str, str]] = []
+    seen_pairs: set[tuple[str, str]] = set()
+    for url in deduped_urls:
+        probe = probe_local_lm_studio(base_url=url, timeout=timeout)
+        models = [str(m) for m in (probe.get("models") or []) if str(m).strip()]
+        endpoints.append(
+            {
+                "base_url": url,
+                "online": bool(probe.get("online")),
+                "models": models,
+                "error": str(probe.get("error") or ""),
+            }
+        )
+        if probe.get("online"):
+            for m in models:
+                if (m, url) not in seen_pairs:
+                    seen_pairs.add((m, url))
+                    available_models.append({"model_id": m, "base_url": url, "source": "live_probe"})
+
+    preset_models = [
+        {"model_id": cfg_model or "Qwen4-35B-A3B", "base_url": cfg_url or "http://127.0.0.1:8080", "label": "Muse 默认本地模型"},
+        {"model_id": "qwen2.5:14b", "base_url": "http://127.0.0.1:11434", "label": "Ollama Qwen2.5 14B"},
+        {"model_id": "qwen3:14b", "base_url": "http://127.0.0.1:11434", "label": "Ollama Qwen3 14B"},
+        {"model_id": "deepseek-r1:14b", "base_url": "http://127.0.0.1:11434", "label": "Ollama DeepSeek-R1 14B"},
+        {"model_id": "gemma3:12b", "base_url": "http://127.0.0.1:1234", "label": "LM Studio Gemma3 12B"},
+    ]
+    return {
+        "default_base_url": cfg_url or "http://127.0.0.1:8080",
+        "default_model": cfg_model or "",
+        "endpoints": endpoints,
+        "available_models": available_models,
+        "preset_models": preset_models,
+        "local_only_guard": True,
+    }
+
+
 def plan_with_mentor(
     store: ImmortalStore,
     profile_id: str,
@@ -564,6 +638,14 @@ def plan_with_mentor(
         for m in mem_snapshot["user_track"][:5]
     ]
 
+    dao_heart = profile.get("dao_heart") if isinstance(profile.get("dao_heart"), dict) else {}
+    effective_base_url = (
+        local_llm_base_url
+        if local_llm_base_url is not None and str(local_llm_base_url).strip()
+        else (str(dao_heart.get("mentor_base_url") or "").strip() or None)
+    )
+    effective_model = str(local_llm_model or "").strip() or str(dao_heart.get("mentor_model") or "").strip()
+
     llm_plan: dict[str, Any] | None = None
     if use_local_llm:
         llm_plan, planner_meta = _synthesize_mentor_plan_local(
@@ -573,8 +655,8 @@ def plan_with_mentor(
             referenced_memories=referenced_memories,
             obstacles=obstacles,
             fallback_tpl=tpl,
-            base_url=local_llm_base_url,
-            model=local_llm_model,
+            base_url=effective_base_url,
+            model=effective_model,
             timeout=local_llm_timeout,
         )
     else:

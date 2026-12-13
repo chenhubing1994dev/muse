@@ -531,11 +531,25 @@ class ImmortalStore:
             if not isinstance(interests_raw, list):
                 raise ImmortalStoreError("dao_heart.interests must be a list")
             interests = [str(x).strip()[:40] for x in interests_raw if str(x).strip()][:12]
+            mentor_model = str(dao_heart.get("mentor_model") or "").strip()[:120]
+            mentor_base_url = str(dao_heart.get("mentor_base_url") or "").strip().rstrip("/")[:200]
+            if mentor_base_url:
+                from urllib.parse import urlparse
+
+                parsed_url = urlparse(mentor_base_url)
+                if parsed_url.scheme not in ("http", "https") or parsed_url.hostname not in {
+                    "127.0.0.1",
+                    "localhost",
+                    "::1",
+                }:
+                    raise ImmortalStoreError("dao_heart.mentor_base_url must be a local loopback http(s) URL")
             normalized_heart = {
                 "vision": str(dao_heart.get("vision") or "").strip()[:300],
                 "interests": interests,
                 "weekly_hours": max(1, min(60, int(dao_heart.get("weekly_hours") or 5))),
                 "boundaries": str(dao_heart.get("boundaries") or "不强制打卡，允许休息与调整").strip()[:200],
+                "mentor_model": mentor_model,
+                "mentor_base_url": mentor_base_url,
             }
 
         now = _now_iso()

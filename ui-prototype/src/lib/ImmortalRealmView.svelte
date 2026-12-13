@@ -4,10 +4,12 @@
     decideControlApproval,
     fetchImmortalExport,
     fetchImmortalSnapshot,
+    fetchMentorModels,
     postImmortalAction,
     type DailyAction,
     type GrowthDimension,
     type ImmortalSnapshot,
+    type MentorModelsDiscovery,
   } from "./immortalApi";
 
   export let baseUrl = "";
@@ -43,6 +45,10 @@
 
   // Mentor wish & goal form
   let mentorWish = "";
+  let mentorModel = "";
+  let mentorBaseUrl = "";
+  let mentorModelsInfo: MentorModelsDiscovery | null = null;
+  let probingModels = false;
   let mentorLastReply = "";
   let mentorPlannerMeta: { mode: string; model_id?: string; fallback_reason?: string } | null = null;
   let mentorObstacles: Array<{ kind: string; title: string; advice: string }> = [];
@@ -139,6 +145,8 @@
         obVision = data.profile.dao_heart?.vision ?? "";
         obInterests = (data.profile.dao_heart?.interests ?? []).join(", ");
         obWeeklyHours = data.profile.dao_heart?.weekly_hours ?? 5;
+        mentorModel = data.profile.dao_heart?.mentor_model ?? "";
+        mentorBaseUrl = data.profile.dao_heart?.mentor_base_url ?? "";
         rootPrimary = data.profile.spirit_root?.primary ?? "木";
         rootSecondary = data.profile.spirit_root?.secondary ?? "水";
       }
@@ -195,6 +203,8 @@
         interests,
         weekly_hours: Number(obWeeklyHours) || 5,
         boundaries: "不强制打卡，允许休息与调整",
+        mentor_model: mentorModel.trim(),
+        mentor_base_url: mentorBaseUrl.trim(),
       },
     };
     if (profile) {
@@ -223,16 +233,41 @@
     }
   }
 
+  async function probeMentorModels(): Promise<void> {
+    if (!baseUrl) return;
+    probingModels = true;
+    errorMsg = "";
+    try {
+      mentorModelsInfo = await fetchMentorModels(baseUrl, token, mentorBaseUrl);
+      const onlineCount = mentorModelsInfo.available_models.length;
+      noticeMsg =
+        onlineCount > 0
+          ? `探测到 ${onlineCount} 个在线本地模型，可直接点选或手动填写`
+          : "未探测到在线本地模型，可手动填写模型名/端口或使用规则引擎兜底";
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "探测本地模型失败";
+    } finally {
+      probingModels = false;
+    }
+  }
+
   async function submitMentorPlan(): Promise<void> {
     if (!profile || !mentorWish.trim()) return;
+    const planPayload: Record<string, unknown> = {
+      profile_id: profile.profile_id,
+      wish: mentorWish.trim(),
+      create_goal: true,
+      propose_interest_memory: true,
+    };
+    if (mentorModel.trim()) {
+      planPayload.local_llm_model = mentorModel.trim();
+    }
+    if (mentorBaseUrl.trim()) {
+      planPayload.local_llm_base_url = mentorBaseUrl.trim();
+    }
     const res = await runAction(
       "/api/v1/immortal/mentor/plan",
-      {
-        profile_id: profile.profile_id,
-        wish: mentorWish.trim(),
-        create_goal: true,
-        propose_interest_memory: true,
-      },
+      planPayload,
       "AI 师尊已拆解目标并生成今日天命",
     );
     if (res) {
@@ -950,6 +985,79 @@
                   一键拆解：{qs.label}
                 </button>
               {/each}
+            </div>
+            <div class="provenance-drawer">
+              <div class="dim-top">
+                <strong>师尊推理模型（可选预设 / 实时探测 / 自由填写）</strong>
+                <button type="button" class="btn-ghost" onclick={probeMentorModels} disabled={probingModels || busy}>
+                  {probingModels ? "探测中…" : "探测本地模型"}
+                </button>
+              </div>
+              <div class="btn-row">
+                <button
+                  type="button"
+                  class="btn-ghost"
+                  onclick={() => {
+                    mentorModel = "";
+                    mentorBaseUrl = "";
+                  }}
+                >
+                  自动选择
+                </button>
+                {#each mentorModelsInfo?.available_models ?? [] as lm (`${lm.base_url}:${lm.model_id}`)}
+                  <button
+                    type="button"
+                    class="btn-astral"
+                    onclick={() => {
+                      mentorModel = lm.model_id;
+                      mentorBaseUrl = lm.base_url;
+                    }}
+                  >
+                    在线：{lm.model_id}
+                  </button>
+                {/each}
+                {#each mentorModelsInfo?.preset_models ?? [
+                  { model_id: "Qwen4-35B-A3B", base_url: "http://127.0.0.1:8080", label: "Qwen4-35B" },
+                  { model_id: "qwen2.5:14b", base_url: "http://127.0.0.1:11434", label: "Qwen2.5 14B" },
+                  { model_id: "qwen3:14b", base_url: "http://127.0.0.1:11434", label: "Qwen3 14B" },
+                  { model_id: "deepseek-r1:14b", base_url: "http://127.0.0.1:11434", label: "DeepSeek-R1 14B" },
+                  { model_id: "gemma3:12b", base_url: "http://127.0.0.1:1234", label: "Gemma3 12B" },
+                ] as pm (`preset:${pm.model_id}`)}
+                  <button
+                    type="button"
+                    class="btn-ghost"
+                    onclick={() => {
+                      mentorModel = pm.model_id;
+                      mentorBaseUrl = pm.base_url;
+                    }}
+                  >
+                    {pm.label}
+                  </button>
+                {/each}
+              </div>
+              <div class="form-grid">
+                <label>
+                  <span>自定义师尊模型名称（留空则自动选择）</span>
+                  <input
+                    type="text"
+                    bind:value={mentorModel}
+                    placeholder="例如：Qwen4-35B-A3B / qwen2.5:14b / deepseek-r1:14b"
+                  />
+                </label>
+                <label>
+                  <span>本地模型端点（仅本机回环地址，留空自动探测）</span>
+                  <input
+                    type="text"
+                    bind:value={mentorBaseUrl}
+                    placeholder="例如：http://127.0.0.1:1234 或 http://127.0.0.1:11434"
+                  />
+                </label>
+              </div>
+              <div class="actions-row">
+                <button type="button" class="btn-astral" onclick={() => submitProfile(false)} disabled={busy}>
+                  保存为默认师尊模型
+                </button>
+              </div>
             </div>
             <label>
               <span>告诉我你此刻想推进的愿望、兴趣或技能</span>
