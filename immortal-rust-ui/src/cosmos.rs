@@ -635,6 +635,13 @@ pub fn export_universe_portal_html(
             "TESTIMONIAL_WALL.html".into(),
         ));
     }
+    if out_dir.join("VAULT_INDEX.html").is_file() {
+        links.push((
+            "📚 我的藏经阁数字书架".into(),
+            "浏览公开沉淀的笔记、模板、脚本与知识资产目录".into(),
+            "VAULT_INDEX.html".into(),
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -952,6 +959,23 @@ pub fn publish_full_universe_suite(
     std::fs::write(out_dir.join("robots.txt"), "User-agent: *\nAllow: /\n")
         .map_err(|e| format!("写入 robots.txt 失败: {e}"))?;
     generated.push("robots.txt".into());
+
+    let mut sitemap = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    let mut html_pages: Vec<String> = vec!["index.html".into(), "PORTAL.html".into()];
+    for f in &generated {
+        if f.ends_with(".html") && f != "404.html" && !html_pages.iter().any(|p| p == f) {
+            html_pages.push(f.clone());
+        }
+    }
+    for page in &html_pages {
+        sitemap.push_str(&format!("  <url><loc>./{}</loc></url>\n", html_escape(page)));
+    }
+    sitemap.push_str("</urlset>\n");
+    std::fs::write(out_dir.join("sitemap.xml"), sitemap)
+        .map_err(|e| format!("写入 sitemap.xml 失败: {e}"))?;
+    generated.push("sitemap.xml".into());
 
     Ok(UniversePublishReport {
         portal_path,
@@ -1404,7 +1428,13 @@ mod tests {
         assert!(shop_dir.join("PORTAL_README.md").exists());
         assert!(shop_dir.join("404.html").exists());
         assert!(shop_dir.join("robots.txt").exists());
-        assert!(rep.generated_files.len() >= 16);
+        assert!(shop_dir.join("sitemap.xml").exists());
+        assert!(rep.generated_files.len() >= 17);
+
+        let sitemap_raw = std::fs::read_to_string(shop_dir.join("sitemap.xml")).unwrap();
+        assert!(sitemap_raw.contains("PORTAL.html"));
+        assert!(sitemap_raw.contains("index.html"));
+        assert!(!sitemap_raw.contains("404.html"));
 
         let portal_search_check = std::fs::read_to_string(&rep.portal_path).unwrap();
         assert!(portal_search_check.contains("portal-search"));

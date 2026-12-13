@@ -505,6 +505,120 @@ impl MarketState {
         ))
     }
 
+    /// Exports a public-safe browsable HTML Scripture Vault Bookshelf (`creator_shop/VAULT_INDEX.html`)
+    /// with live keyword filtering, hiding local filesystem paths for privacy.
+    pub fn export_vault_index_html(
+        &self,
+        base_dir: &std::path::Path,
+    ) -> Result<PathBuf, String> {
+        let esc = |s: &str| {
+            s.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('"', "&quot;")
+                .replace('\'', "&#39;")
+        };
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建藏经阁目录失败: {e}"))?;
+        let cards_html = if self.vault.is_empty() {
+            "<p class=\"empty\">藏经阁书架尚空，收录你的第一份笔记、模板或工具后即可一键生成公开书架！</p>".to_string()
+        } else {
+            self.vault
+                .iter()
+                .map(|v| {
+                    let safe_link = if v.resource_ref.starts_with("https://")
+                        || v.resource_ref.starts_with("http://")
+                    {
+                        format!(
+                            "<a class=\"ext\" href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">🔗 查看公开链接</a>",
+                            esc(&v.resource_ref)
+                        )
+                    } else {
+                        String::new()
+                    };
+                    let tags_html = if v.tags.trim().is_empty() {
+                        String::new()
+                    } else {
+                        format!("<span class=\"tags\">🏷 {}</span>", esc(v.tags.trim()))
+                    };
+                    format!(
+                        "<article class=\"item\"><div class=\"top\"><span class=\"cat\">{}</span>{}</div><h3>{}</h3><p>{}</p>{}</article>",
+                        esc(v.category.label()),
+                        tags_html,
+                        esc(&v.title),
+                        esc(&v.summary),
+                        safe_link,
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n      ")
+        };
+        let html = format!(
+            r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>万道藏经阁 · 公开数字资产书架</title>
+<style>
+  :root {{ --bg:#0c0f16; --card:#151b26; --gold:#e8c470; --jade:#5cd1a4; --text:#f0f3f9; --muted:#9aa8be; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; padding:32px 20px 56px; background:radial-gradient(circle at top,#1a2436 0%,var(--bg) 68%);
+          color:var(--text); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }}
+  .wrap {{ max-width:920px; margin:0 auto; }}
+  header {{ text-align:center; margin-bottom:24px; }}
+  .badge {{ display:inline-block; padding:4px 14px; border-radius:999px; font-size:12px;
+            background:rgba(232,196,112,0.14); color:var(--gold); border:1px solid rgba(232,196,112,0.35); }}
+  h1 {{ margin:12px 0 8px; font-size:30px; color:var(--gold); }}
+  .sub {{ color:var(--muted); font-size:14px; margin:0; }}
+  .search {{ width:100%; max-width:460px; margin:18px auto 0; display:block; padding:10px 14px; border-radius:12px;
+             border:1px solid rgba(255,255,255,0.14); background:#131823; color:var(--text); font-size:13.5px; outline:none; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px; margin-top:22px; }}
+  .item {{ background:var(--card); border:1px solid rgba(232,196,112,0.24); border-radius:14px; padding:18px; }}
+  .top {{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }}
+  .cat {{ font-size:11.5px; padding:2px 8px; border-radius:999px; background:rgba(92,209,164,0.14); color:var(--jade); }}
+  .tags {{ font-size:11.5px; color:var(--muted); }}
+  .item h3 {{ margin:0 0 8px; font-size:16px; color:var(--gold); }}
+  .item p {{ margin:0 0 10px; font-size:13.5px; line-height:1.65; color:#dce4f0; }}
+  .ext {{ font-size:12.5px; color:var(--jade); text-decoration:none; font-weight:600; }}
+  .empty {{ text-align:center; color:var(--muted); grid-column:1/-1; padding:24px 0; }}
+  footer {{ margin-top:36px; text-align:center; font-size:12px; color:var(--muted); }}
+  footer a {{ color:var(--gold); text-decoration:none; margin:0 6px; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="badge">📚 藏经阁 · 知识资产归档（共 {count} 件）</span>
+      <h1>我的藏经阁数字书架</h1>
+      <p class="sub">沉淀真实可复用的笔记、代码工具、模板与灵感珍藏（自动隐藏本机私密路径）</p>
+      <input id="vault-q" class="search" type="search" placeholder="🔍 检索藏经阁标题、分类或标签..." oninput="filterVault()" />
+    </header>
+    <main class="grid" id="vault-grid">
+      {cards_html}
+    </main>
+    <footer>
+      <a href="PORTAL.html">🌌 返回个人数字门户</a> ｜ <a href="index.html">🏮 前往作品小店</a>
+    </footer>
+  </div>
+<script>
+function filterVault() {{
+  const q = (document.getElementById('vault-q').value || '').trim().toLowerCase();
+  document.querySelectorAll('#vault-grid .item').forEach(el => {{
+    el.style.display = (!q || el.textContent.toLowerCase().includes(q)) ? '' : 'none';
+  }});
+}}
+</script>
+</body>
+</html>"#,
+            count = self.vault.len(),
+            cards_html = cards_html,
+        );
+        let out_path = out_dir.join("VAULT_INDEX.html");
+        std::fs::write(&out_path, html).map_err(|e| format!("写入藏经阁书架失败: {e}"))?;
+        Ok(out_path)
+    }
+
     pub fn export_user_stall_pack(&self) -> Result<(String, PathBuf), String> {
         let Some(stall) = &self.user_stall else {
             return Err("请先开立个人摊位后再导出坊市玉简包".into());
@@ -966,6 +1080,21 @@ impl MarketRuntime {
                         .range(1..=9999)
                         .suffix(" 灵石"),
                 );
+                ui.add_space(12.0);
+                if ui.small_button("🌐 导出藏经阁书架 (VAULT_INDEX.html)").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    match self.state.export_vault_index_html(&base) {
+                        Ok(path) => {
+                            crate::cosmos::open_path_in_os(&path.display().to_string());
+                            self.set_ok(format!(
+                                "藏经阁数字书架已生成并在浏览器打开（门户将自动收录）：{}",
+                                path.display()
+                            ));
+                            celebrate = true;
+                        }
+                        Err(e) => self.set_err(e),
+                    }
+                }
             });
             ui.add_space(6.0);
 
@@ -1449,5 +1578,28 @@ mod tests {
         assert_eq!(imported, 1);
         assert_eq!(buyer.imported_listings[0].title, "《阵法源码》");
         assert!(!buyer.imported_listings[0].is_user_listing);
+    }
+
+    #[test]
+    fn export_vault_index_html_lists_items_and_hides_local_paths() {
+        let mut st = MarketState::default();
+        st.add_vault_item(
+            "《Rust 极速脚本集》",
+            AssetCategory::Code,
+            "自动化效率脚本合集",
+            r"C:\Users\secret\local.rs",
+            "Rust,效率",
+            "自创",
+        )
+        .unwrap();
+        let tmp = std::env::temp_dir().join("muse_vault_index_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let path = st.export_vault_index_html(&tmp).expect("vault html exported");
+        assert!(path.exists());
+        let html = std::fs::read_to_string(&path).unwrap();
+        assert!(html.contains("《Rust 极速脚本集》"));
+        assert!(html.contains("自动化效率脚本合集"));
+        assert!(!html.contains("Users\\secret"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
