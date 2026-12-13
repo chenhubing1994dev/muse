@@ -2,6 +2,7 @@
 
 mod api;
 mod app;
+mod audio;
 mod backend;
 mod gameplay;
 mod market;

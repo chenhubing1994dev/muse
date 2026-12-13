@@ -1,4 +1,5 @@
 use crate::api::ImmortalClient;
+use crate::audio::{self, SfxKind};
 use crate::backend::ManagedBackend;
 use crate::gameplay::{self, GameplayRuntime, FORTUNE_SLIPS};
 use crate::market::MarketRuntime;
@@ -43,6 +44,8 @@ pub struct ImmortalApp {
     token: String,
     active_hall: Hall,
     reduce_motion: bool,
+    sound_enabled: bool,
+    mini_widget_mode: bool,
     textures: XianxiaTextures,
     _managed_backend: Option<ManagedBackend>,
     gameplay: GameplayRuntime,
@@ -121,6 +124,8 @@ impl ImmortalApp {
             token,
             active_hall: Hall::Hub,
             reduce_motion: false,
+            sound_enabled: true,
+            mini_widget_mode: false,
             textures,
             _managed_backend: managed_backend,
             gameplay: GameplayRuntime::new(),
@@ -317,6 +322,13 @@ impl ImmortalApp {
                         Ok(val) => {
                             self.status_banner = format!("✓ {label} 已完成");
                             self.gameplay.trigger_celebration();
+                            audio::play_sfx(SfxKind::BreakthroughGong, self.sound_enabled);
+                            if label.starts_with("灵宠本地AI") {
+                                if let Some(ans) = val.get("answer").and_then(|v| v.as_str()) {
+                                    self.pet.state.mood_line = ans.chars().take(260).collect();
+                                    self.pet.state.save();
+                                }
+                            }
                             if let Some(pretty) = serde_json::to_string_pretty(&val).ok() {
                                 self.last_action_output =
                                     pretty.chars().take(1200).collect::<String>();
@@ -471,13 +483,19 @@ impl ImmortalApp {
                         }
                     }
 
-                    ui.add_space(14.0);
+                    ui.add_space(10.0);
                     ui.separator();
                     ui.add_space(6.0);
+                    ui.checkbox(&mut self.sound_enabled, "🔔 国风仙音音效");
                     ui.checkbox(&mut self.reduce_motion, "低功耗静心模式");
-                    if ui.button("↻ 同步灵脉快照").clicked() {
-                        self.trigger_refresh();
-                    }
+                    ui.horizontal(|ui| {
+                        if ui.small_button("↻ 同步灵脉").clicked() {
+                            self.trigger_refresh();
+                        }
+                        if ui.small_button("🪟 迷你挂件").clicked() {
+                            self.enter_mini_widget(ctx);
+                        }
+                    });
                     ui.add_space(6.0);
                     ui.label(
                         RichText::new("本地优先 · 全程 D 盘缓存\n不伪造修为 / 不编造在线玩家")
@@ -506,7 +524,10 @@ impl ImmortalApp {
                         if ui.button("连接配置").clicked() {
                             self.active_hall = Hall::Settings;
                         }
-                        ui.label(RichText::new("F5 刷新 · Ctrl+1~7 切殿").size(10.5).color(TEXT_MUTED));
+                        if ui.button("🪟 迷你挂件").clicked() {
+                            self.enter_mini_widget(ctx);
+                        }
+                        ui.label(RichText::new("F5 刷新 · Ctrl+1~9 切殿").size(10.5).color(TEXT_MUTED));
                         ui.label(RichText::new(&self.api_url).size(11.5).color(TEXT_MUTED));
                     });
                 });
@@ -930,6 +951,7 @@ impl ImmortalApp {
                             self.gameplay.fun.last_fortune_idx = Some(idx);
                             self.gameplay.fun.save();
                             self.gameplay.trigger_celebration();
+                            audio::play_sfx(SfxKind::FortuneRattle, self.sound_enabled);
                         }
                     });
                 });
@@ -1996,9 +2018,29 @@ impl ImmortalApp {
                         }
                         ui.add_space(6.0);
                     }
-                    if ui.button("📤 导出我的全部修仙数据 (JSON)").clicked() {
-                        self.trigger_export();
-                    }
+                    ui.horizontal(|ui| {
+                        if ui.button("📤 导出后端修仙主档 (JSON)").clicked() {
+                            self.trigger_export();
+                        }
+                        if theme::gold_button(ui, "📦 导出全量合集（主档+丹房+市集+灵宠）").clicked() {
+                            let bundle = json!({
+                                "format": "muse_immortal_full_backup_v1",
+                                "snapshot": s,
+                                "fun_state": self.gameplay.fun,
+                                "market_state": self.market.state,
+                                "pet_state": self.pet.state,
+                            });
+                            if let Ok(pretty) = serde_json::to_string_pretty(&bundle) {
+                                let out_dir = crate::market::MarketState::storage_dir();
+                                let _ = std::fs::create_dir_all(&out_dir);
+                                let out_path = out_dir.join("muse_immortal_full_backup.json");
+                                let _ = std::fs::write(&out_path, &pretty);
+                                self.exported_json_preview = pretty.chars().take(4000).collect();
+                                self.status_banner = format!("✓ 全量档案已备份至 {}", out_path.display());
+                                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                            }
+                        }
+                    });
                     if !self.exported_json_preview.is_empty() {
                         egui::ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
                             ui.monospace(&self.exported_json_preview);
@@ -2048,6 +2090,119 @@ impl ImmortalApp {
             }
         }
     }
+    fn enter_mini_widget(&mut self, ctx: &egui::Context) {
+        self.mini_widget_mode = true;
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(340.0, 460.0)));
+        ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+            egui::WindowLevel::AlwaysOnTop,
+        ));
+        audio::play_sfx(SfxKind::WoodenFish, self.sound_enabled);
+    }
+
+    fn exit_mini_widget(&mut self, ctx: &egui::Context) {
+        self.mini_widget_mode = false;
+        ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+            egui::WindowLevel::Normal,
+        ));
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(1360.0, 860.0)));
+        audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+    }
+
+    fn render_mini_widget(&mut self, ctx: &egui::Context) {
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::none()
+                    .fill(theme::BG_DEEP)
+                    .inner_margin(egui::Margin::same(12.0_f32)),
+            )
+            .show(ctx, |ui| {
+                let snap = self.snapshot.clone().unwrap_or_default();
+                let species = pet::PetState::derive_species(&snap);
+                let stage = self.pet.state.evolution_stage(&snap);
+                let stones = self
+                    .market
+                    .state
+                    .available_stones(&snap, self.gameplay.fun.meditation_sessions_completed);
+
+                ui.horizontal(|ui| {
+                    ui.label(theme::kai_text("万道伴修挂件", 17.0, GOLD_BRIGHT));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if theme::gold_button(ui, "展开完整九殿").clicked() {
+                            self.exit_mini_widget(ctx);
+                        }
+                    });
+                });
+                ui.add_space(6.0);
+
+                ui.vertical_centered(|ui| {
+                    pet::draw_pet_canvas(
+                        ui,
+                        species,
+                        stage,
+                        &self.pet.state.pet_name,
+                        self.reduce_motion,
+                    );
+                });
+                ui.add_space(6.0);
+
+                ui.horizontal_wrapped(|ui| {
+                    if let Some(ref g) = snap.growth_summary {
+                        theme::pill(
+                            ui,
+                            &format!("Lv.{} {}", g.realm.level, g.realm.name),
+                            GOLD_SOFT,
+                            GOLD,
+                        );
+                    }
+                    theme::pill(ui, &format!("💎 {} 灵石", stones), AZURE_SOFT, AZURE);
+                });
+
+                ui.add_space(6.0);
+                theme::xianxia_card(ui, JADE, |ui| {
+                    let rem = (self.gameplay.med_target_secs - self.gameplay.med_elapsed_secs)
+                        .max(0.0) as u64;
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!(
+                                "🧘 聚灵打坐 {:02}:{:02}",
+                                rem / 60,
+                                rem % 60
+                            ))
+                            .size(14.0)
+                            .color(JADE)
+                            .strong(),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if self.gameplay.med_running {
+                                if ui.small_button("暂停").clicked() {
+                                    self.gameplay.med_running = false;
+                                    self.gameplay.med_last_frame_time = None;
+                                }
+                            } else if theme::jade_button(ui, "起修").clicked() {
+                                self.gameplay.med_running = true;
+                                self.gameplay.med_last_frame_time = None;
+                                audio::play_sfx(SfxKind::WoodenFish, self.sound_enabled);
+                            }
+                            if ui.small_button("重置").clicked() {
+                                self.gameplay.med_running = false;
+                                self.gameplay.med_elapsed_secs = 0.0;
+                                self.gameplay.med_last_frame_time = None;
+                            }
+                        });
+                    });
+                });
+
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(format!(
+                        "💭 {}：{}",
+                        self.pet.state.pet_name, self.pet.state.mood_line
+                    ))
+                    .size(11.0)
+                    .color(TEXT_PARCHMENT),
+                );
+            });
+    }
 }
 
 impl eframe::App for ImmortalApp {
@@ -2079,6 +2234,11 @@ impl eframe::App for ImmortalApp {
             }
         });
 
+        if self.mini_widget_mode {
+            self.render_mini_widget(ctx);
+            return;
+        }
+
         self.render_sidebar(ctx);
         self.render_top_bar(ctx);
 
@@ -2105,6 +2265,7 @@ impl eframe::App for ImmortalApp {
                                     let med_cnt = self.gameplay.fun.meditation_sessions_completed;
                                     if self.market.render_hall(ui, s, med_cnt) {
                                         self.gameplay.trigger_celebration();
+                                        audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                                     }
                                 }
                                 Hall::Pet => {
@@ -2118,8 +2279,10 @@ impl eframe::App for ImmortalApp {
                                     );
                                     if outcome.celebrate {
                                         self.gameplay.trigger_celebration();
+                                        audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                                     }
                                     if let Some((title, body)) = outcome.confirm_micro_step {
+                                        audio::play_sfx(SfxKind::WoodenFish, self.sound_enabled);
                                         if let Some(pid) = self.current_profile_id() {
                                             self.trigger_post(
                                                 &title,
@@ -2131,6 +2294,19 @@ impl eframe::App for ImmortalApp {
                                                     "reason": format!("灵宠伴修微步完成：{} — {}", title, body)
                                                 }),
                                                 true,
+                                            );
+                                        }
+                                    }
+                                    if let Some(prompt) = outcome.ask_local_llm {
+                                        if let Some(pid) = self.current_profile_id() {
+                                            self.trigger_post(
+                                                "灵宠本地AI读藏经阁回话",
+                                                "/api/v1/immortal/mentor/ask",
+                                                json!({
+                                                    "profile_id": pid,
+                                                    "question": prompt
+                                                }),
+                                                false,
                                             );
                                         }
                                     }

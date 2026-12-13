@@ -369,6 +369,47 @@ impl PetState {
         self.save();
         s
     }
+
+    /// Builds a grounded prompt for the user's local LLM, reading a bounded excerpt
+    /// from the newest local file in Scripture Vault if available on disk.
+    pub fn build_vault_llm_prompt(
+        &self,
+        species: PetSpecies,
+        market: &MarketState,
+        user_msg: &str,
+    ) -> String {
+        let mut vault_ctx = String::new();
+        for item in market.vault.iter().take(3) {
+            vault_ctx.push_str(&format!(
+                "- [{}] {}：{}\n",
+                item.category.label(),
+                item.title,
+                item.summary
+            ));
+            let r = item.resource_ref.trim();
+            if !r.is_empty() && !r.contains("://") {
+                let p = std::path::Path::new(r);
+                if p.is_file() {
+                    if let Ok(text) = std::fs::read_to_string(p) {
+                        let snippet: String = text.chars().take(400).collect();
+                        if !snippet.trim().is_empty() {
+                            vault_ctx.push_str(&format!("  摘录：{}\n", snippet.replace('\n', " ")));
+                        }
+                    }
+                }
+            }
+        }
+        if vault_ctx.is_empty() {
+            vault_ctx.push_str("（藏经阁暂未收录本地文档）\n");
+        }
+        format!(
+            "请扮演用户的伴生灵宠「{}」（{}），用温暖、俏皮、不説教的简短口吻回复，并在最后给出 1 件 3 分钟内就能完成的小事。\n【藏经阁近期藏品】\n{}\n【道友刚说的话】\n{}",
+            self.pet_name,
+            species.name(),
+            vault_ctx,
+            user_msg
+        )
+    }
 }
 
 pub struct PetRuntime {
@@ -572,10 +613,11 @@ pub fn draw_pet_canvas(
     );
 }
 
-/// Actions returned from Pet Hall so `app.rs` can trigger backend growth confirm or celebration.
+/// Actions returned from Pet Hall so `app.rs` can trigger backend growth confirm, local LLM, or celebration.
 pub struct PetHallOutcome {
     pub celebrate: bool,
     pub confirm_micro_step: Option<(String, String)>,
+    pub ask_local_llm: Option<String>,
 }
 
 pub fn render_pet_hall(
@@ -589,6 +631,7 @@ pub fn render_pet_hall(
     let mut outcome = PetHallOutcome {
         celebrate: false,
         confirm_micro_step: None,
+        ask_local_llm: None,
     };
 
     let species = PetState::derive_species(snap);
@@ -849,8 +892,8 @@ pub fn render_pet_hall(
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut pet_rt.mood_input)
-                        .desired_width(280.0)
-                        .hint_text("例：今天写代码卡住了有点烦 / 好累不想动..."),
+                        .desired_width(240.0)
+                        .hint_text("例：今天写代码卡住了有点烦 / 帮我从藏经阁找点灵感..."),
                 );
                 if theme::jade_button(ui, "跟灵宠聊聊").clicked() && !pet_rt.mood_input.trim().is_empty() {
                     let msg = pet_rt.mood_input.trim().to_string();
@@ -858,6 +901,18 @@ pub fn render_pet_hall(
                     let (_reply, stitle, _sbody) = pet_rt.state.respond_to_mood(&msg);
                     pet_rt.set_ok(format!("灵宠为你生成了「{}」", stitle));
                     outcome.celebrate = true;
+                }
+                if theme::gold_button(ui, "🧠 本地AI读阁回话").clicked() {
+                    let msg = if pet_rt.mood_input.trim().is_empty() {
+                        "结合我藏经阁里的内容，给我今天一个 3 分钟就能起步的灵感吧".to_string()
+                    } else {
+                        let m = pet_rt.mood_input.trim().to_string();
+                        pet_rt.mood_input.clear();
+                        m
+                    };
+                    let prompt = pet_rt.state.build_vault_llm_prompt(species, market, &msg);
+                    pet_rt.set_ok("已唤醒本地大模型结合藏经阁内容为灵宠生成回话...".into());
+                    outcome.ask_local_llm = Some(prompt);
                 }
             });
 
