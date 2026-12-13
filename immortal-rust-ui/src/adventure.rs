@@ -70,6 +70,136 @@ pub struct AdventureState {
     pub comments_by_post: HashMap<String, Vec<GuideComment>>,
 }
 
+fn html_escape(raw: &str) -> String {
+    raw.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+fn open_path_in_os(path: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", path])
+            .spawn();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
+    }
+}
+
+pub fn build_adventure_social_copy(post: &AdventurePost) -> String {
+    let stars = "★".repeat(post.rating as usize);
+    format!(
+        "🗺 {}（{}）\n\n📍 地点：{}\n⭐ 推荐指数：{}\n✨ 亲测亮点：{}\n🧭 避坑贴士：{}\n\n来自万道纪元 · 下山历练茶馆（作者：{}），祝你周末逛得开心吃得舒心！\n#周末去哪儿 #探店攻略 #城市漫步 #{} #真实体验",
+        post.title,
+        post.category.label(),
+        post.location,
+        stars,
+        post.highlights,
+        post.pitfall_tips,
+        post.author_name,
+        post.category.label()
+    )
+}
+
+pub fn export_adventure_guide_html(
+    post: &AdventurePost,
+    base_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建攻略导出目录失败: {e}"))?;
+    let safe_id: String = post
+        .post_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .take(36)
+        .collect();
+    let file_name = if safe_id.is_empty() {
+        "ADVENTURE_GUIDE.html".to_string()
+    } else {
+        format!("ADVENTURE_{safe_id}.html")
+    };
+    let stars = "★".repeat(post.rating as usize);
+    let social_copy = build_adventure_social_copy(post);
+    let social_copy_js = serde_json::to_string(&social_copy).unwrap_or_else(|_| "\"\"".into());
+
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{title} · 万道历练攻略图鉴</title>
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0d1117; color:#f1ebe0; padding:24px; line-height:1.75; }}
+  .zine {{ max-width:680px; margin:16px auto; background:linear-gradient(155deg,#1b2230,#121620); border:1.5px solid rgba(226,184,87,0.48); border-radius:20px; padding:30px; box-shadow:0 22px 54px rgba(0,0,0,0.5); }}
+  .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(56,189,248,0.14); color:#7dd3fc; font-size:12.5px; border:1px solid rgba(56,189,248,0.38); margin-right:6px; }}
+  .stars {{ color:#fbbf24; font-size:15px; letter-spacing:2px; }}
+  h1 {{ margin:14px 0 8px; font-size:26px; color:#f7df9c; }}
+  .meta {{ color:#a5b4c7; font-size:13.5px; margin-bottom:18px; }}
+  .sec {{ margin-top:16px; padding:16px; border-radius:12px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); }}
+  .sec h2 {{ margin:0 0 6px; font-size:15.5px; color:#6ee7b7; }}
+  .sec.tip h2 {{ color:#f7df9c; }}
+  button {{ width:100%; margin-top:20px; padding:11px 16px; border:none; border-radius:10px; background:#e2b857; color:#11151d; font-weight:700; cursor:pointer; font-size:14px; }}
+  button:hover {{ filter:brightness(1.08); }}
+  .foot {{ margin-top:18px; text-align:center; font-size:12px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="zine">
+    <div>
+      <span class="badge">🗺 {category}</span>
+      <span class="badge">{source_badge}</span>
+      <span class="stars">{stars}</span>
+    </div>
+    <h1>{title}</h1>
+    <div class="meta">📍 地点：{location} ｜ ✍ 执笔：{author}</div>
+    <div class="sec">
+      <h2>✨ 玩法与寻味亮点</h2>
+      <p style="margin:0;">{highlights}</p>
+    </div>
+    <div class="sec tip">
+      <h2>🧭 真实避坑贴士</h2>
+      <p style="margin:0;">{pitfall_tips}</p>
+    </div>
+    <button id="copyBtn" onclick="copyNote()">📋 一键复制小红书 / 朋友圈探店攻略文案</button>
+    <div class="foot">由万道纪元 · 下山历练茶馆生成 · 愿你在山河烟火里收获好心情</div>
+  </div>
+  <script>
+    const noteText = {social_copy_js};
+    function copyNote() {{
+      if (navigator.clipboard) {{
+        navigator.clipboard.writeText(noteText).then(() => {{
+          document.getElementById('copyBtn').textContent = '✓ 已复制攻略文案，去分享给同好吧！';
+        }});
+      }} else {{
+        alert(noteText);
+      }}
+    }}
+  </script>
+</body>
+</html>
+"#,
+        title = html_escape(&post.title),
+        category = html_escape(post.category.label()),
+        source_badge = html_escape(&post.source_badge),
+        stars = stars,
+        location = html_escape(&post.location),
+        author = html_escape(&post.author_name),
+        highlights = html_escape(&post.highlights),
+        pitfall_tips = html_escape(&post.pitfall_tips),
+        social_copy_js = social_copy_js,
+    );
+
+    let out_path = out_dir.join(file_name);
+    std::fs::write(&out_path, html).map_err(|e| format!("写入攻略网页失败: {e}"))?;
+    Ok(out_path)
+}
+
 fn now_epoch() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -540,7 +670,7 @@ pub fn render_adventure_tab(
                             .color(TEXT_PARCHMENT),
                     );
                     ui.add_space(6.0);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         let like_lbl = if liked {
                             format!("👍 已共鸣 ({like_total})")
                         } else {
@@ -548,6 +678,26 @@ pub fn render_adventure_tab(
                         };
                         if ui.small_button(like_lbl).clicked() {
                             adv.state.toggle_like(&post.post_id);
+                        }
+                        if ui.small_button("🌐 导出攻略网页 (HTML)").clicked() {
+                            let base = crate::creator::CreatorState::storage_dir();
+                            match export_adventure_guide_html(post, &base) {
+                                Ok(path) => {
+                                    open_path_in_os(&path.display().to_string());
+                                    adv.set_ok(format!(
+                                        "攻略网页已生成并在浏览器打开：{}",
+                                        path.display()
+                                    ));
+                                    celebrate = true;
+                                }
+                                Err(e) => adv.set_err(e),
+                            }
+                        }
+                        if ui.small_button("📋 复制小红书探店文案").clicked() {
+                            let copy = build_adventure_social_copy(post);
+                            ui.ctx().copy_text(copy);
+                            adv.set_ok(format!("已复制「{}」的小红书/朋友圈攻略文案！", post.title));
+                            celebrate = true;
                         }
                         if ui.small_button("📥 收藏入藏经阁").clicked() {
                             let summary = format!("{}｜避坑：{}", post.highlights, post.pitfall_tips);
@@ -652,5 +802,20 @@ mod tests {
         let imported = receiver.import_pack(&json).unwrap();
         assert_eq!(imported, 1);
         assert_eq!(receiver.imported_posts[0].title, "巷子糖水铺");
+    }
+
+    #[test]
+    fn adventure_html_guide_and_social_copy_export_cleanly() {
+        let post = builtin_starter_guides()[0].clone();
+        let copy = build_adventure_social_copy(&post);
+        assert!(copy.contains(&post.title));
+        assert!(copy.contains("#探店攻略"));
+
+        let tmp = std::env::temp_dir().join(format!("muse_adv_html_{}", now_epoch()));
+        let path = export_adventure_guide_html(&post, &tmp).expect("html exported");
+        let html = std::fs::read_to_string(&path).unwrap();
+        assert!(html.contains(&post.title));
+        assert!(html.contains("copyNote()"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

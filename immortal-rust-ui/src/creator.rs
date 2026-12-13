@@ -129,6 +129,14 @@ fn sanitize_slug(raw: &str) -> String {
     }
 }
 
+fn csv_escape(raw: &str) -> String {
+    if raw.contains(',') || raw.contains('"') || raw.contains('\n') || raw.contains('\r') {
+        format!("\"{}\"", raw.replace('"', "\"\""))
+    } else {
+        raw.to_string()
+    }
+}
+
 fn html_escape(raw: &str) -> String {
     raw.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -549,6 +557,26 @@ impl CreatorState {
         self.income_records.insert(0, rec.clone());
         self.save();
         Ok(rec)
+    }
+
+    pub fn export_income_csv(&self, base_dir: &Path) -> Result<PathBuf, String> {
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建账本目录失败: {e}"))?;
+        let mut out = String::from("\u{FEFF}记录ID,成交作品,成交渠道,实收金额_RMB,买家好评与正能量,记录时间戳\n");
+        for rec in &self.income_records {
+            out.push_str(&format!(
+                "{},{},{},{:.2},{},{}\n",
+                csv_escape(&rec.id),
+                csv_escape(&rec.product_title),
+                csv_escape(&rec.channel),
+                rec.amount_rmb,
+                csv_escape(&rec.joy_note),
+                rec.recorded_at_epoch
+            ));
+        }
+        let path = out_dir.join("CREATOR_INCOME_LEDGER.csv");
+        std::fs::write(&path, out).map_err(|e| format!("写入收益 CSV 账本失败: {e}"))?;
+        Ok(path)
     }
 
     /// Exports a Linktree + Gumroad style standalone storefront HTML page (`SHOP_HOME.html`).
@@ -1380,24 +1408,40 @@ pub fn render_creator_tab(
                 );
             });
             ui.add_space(4.0);
-            if ui.button("✨ 记一笔真实收益与好评").clicked() {
-                match rt.state.record_income(
-                    &rt.inc_title_input,
-                    &rt.inc_channel_input,
-                    rt.inc_amount_input,
-                    &rt.inc_joy_input,
-                ) {
-                    Ok(rec) => {
-                        rt.inc_joy_input.clear();
-                        rt.set_ok(format!(
-                            "已记录「{}」真实实收 ¥{:.2}！继续稳步生财！",
-                            rec.product_title, rec.amount_rmb
-                        ));
-                        out.celebrate = true;
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("✨ 记一笔真实收益与好评").clicked() {
+                    match rt.state.record_income(
+                        &rt.inc_title_input,
+                        &rt.inc_channel_input,
+                        rt.inc_amount_input,
+                        &rt.inc_joy_input,
+                    ) {
+                        Ok(rec) => {
+                            rt.inc_joy_input.clear();
+                            rt.set_ok(format!(
+                                "已记录「{}」真实实收 ¥{:.2}！继续稳步生财！",
+                                rec.product_title, rec.amount_rmb
+                            ));
+                            out.celebrate = true;
+                        }
+                        Err(e) => rt.set_err(e),
                     }
-                    Err(e) => rt.set_err(e),
                 }
-            }
+                if ui.small_button("📊 导出收益账本 (CSV/Excel)").clicked() {
+                    let base = CreatorState::storage_dir();
+                    match rt.state.export_income_csv(&base) {
+                        Ok(path) => {
+                            open_path_in_os(&path.display().to_string());
+                            rt.set_ok(format!(
+                                "已导出 UTF-8 Excel 兼容收益账本：{}",
+                                path.display()
+                            ));
+                            out.celebrate = true;
+                        }
+                        Err(e) => rt.set_err(e),
+                    }
+                }
+            });
             ui.add_space(8.0);
             if rt.state.income_records.is_empty() {
                 ui.label(
@@ -1778,5 +1822,20 @@ mod tests {
         assert_eq!(bd[1].0, "小红书");
         assert!((bd[1].1 - 49.8).abs() < 0.01);
         assert_eq!(bd[1].2, 2);
+    }
+
+    #[test]
+    fn export_income_csv_writes_bom_and_escaped_rows() {
+        let mut st = CreatorState::default();
+        st.record_income("攻略,精华版", "小红书", 29.9, "买家说\"太实用了\"")
+            .unwrap();
+        let tmp = std::env::temp_dir().join(format!("muse_csv_test_{}", now_epoch()));
+        let path = st.export_income_csv(&tmp).expect("csv exported");
+        let raw = std::fs::read_to_string(&path).unwrap();
+        assert!(raw.starts_with('\u{FEFF}'));
+        assert!(raw.contains("\"攻略,精华版\""));
+        assert!(raw.contains("\"买家说\"\"太实用了\"\"\""));
+        assert!(raw.contains("29.90"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
