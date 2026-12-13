@@ -147,6 +147,7 @@
     storyboard_path: string;
     storyboard_sha256: string;
     scenes_count: number;
+    video_rendered?: boolean;
     video_ticket?: { ticket_id: string; status: string; requires_approval?: boolean } | null;
     honesty_note: string;
   } | null = null;
@@ -749,6 +750,45 @@
     }
   }
 
+  async function scanLocalGitEvidence(): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/evidence/scan_local",
+      { profile_id: profile.profile_id, max_commits: 5, dimension: "lingli" },
+      "已扫描最近本地 Git 提交并生成待确认候选实证（0 分，需确认后入账）",
+    );
+  }
+
+  async function confirmEvidenceCandidate(eventId: string): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/evidence/confirm",
+      { profile_id: profile.profile_id, candidate_event_id: eventId },
+      "已核验外部实证并幂等计入成长账本（+25）",
+    );
+  }
+
+  async function executeChronicleHandoff(): Promise<void> {
+    if (!profile || !chronicleResult?.video_ticket?.ticket_id) return;
+    const res = await runAction(
+      "/api/v1/immortal/chronicle/execute",
+      { profile_id: profile.profile_id, ticket_id: chronicleResult.video_ticket.ticket_id },
+      "已完成 Video Factory 审批交接与成片状态核验",
+    );
+    if (res) {
+      chronicleResult = {
+        ...chronicleResult,
+        video_rendered: Boolean(res.video_rendered),
+        honesty_note: String(res.honesty_note ?? chronicleResult.honesty_note),
+        video_ticket: {
+          ...chronicleResult.video_ticket,
+          status: String(res.status ?? "succeeded"),
+          requires_approval: false,
+        },
+      };
+    }
+  }
+
   async function triggerChronicle(dispatchVideo: boolean): Promise<void> {
     if (!profile) return;
     const res = await runAction(
@@ -1300,6 +1340,26 @@
               {#if mentorAskAnswer}
                 <div class="mentor-quote">{mentorAskAnswer}</div>
               {/if}
+              {#if snapshot?.mentor_messages?.length}
+                <h4>近期问道记录（持久化多轮上下文 · 最近 {snapshot.mentor_messages.length} 条）</h4>
+                {#each snapshot.mentor_messages.slice(-6) as mm (mm.msg_id)}
+                  <div class="mem-row">
+                    <span>
+                      <strong>{mm.role === "mentor" ? "师尊" : "弟子"}：</strong>{mm.content}
+                    </span>
+                    {#if mm.role === "mentor"}
+                      <button
+                        type="button"
+                        class="btn-ghost"
+                        onclick={() => planForWishDirect(mm.content.slice(0, 60), false)}
+                        disabled={busy}
+                      >
+                        拆入今日天命
+                      </button>
+                    {/if}
+                  </div>
+                {/each}
+              {/if}
             </div>
           </div>
         </article>
@@ -1428,7 +1488,12 @@
       {/if}
 
       <article class="card">
-        <h3>成长事件账本时间线（追加式 · 幂等 · 可追溯证据）</h3>
+        <div class="section-head">
+          <h3>成长事件账本时间线（追加式 · 幂等 · 可追溯证据）</h3>
+          <button type="button" class="btn-astral" onclick={scanLocalGitEvidence} disabled={busy}>
+            一键扫描本地 Git 真实提交（生成候选实证）
+          </button>
+        </div>
         {#if timeline.length === 0}
           <p class="muted">暂无成长事件记录。</p>
         {:else}
@@ -1446,6 +1511,18 @@
                 <div class="muted small">
                   证据：{ev.evidence_ref || "无"} · 来源：{ev.source_ref} · 规则：{ev.rule_version} · 幂等键：<code>{ev.idempotency_key}</code>
                 </div>
+                {#if !ev.revoked_at && ev.verification_status === "candidate_unverified"}
+                  <div class="btn-row">
+                    <button
+                      type="button"
+                      class="btn-gold"
+                      onclick={() => confirmEvidenceCandidate(ev.event_id)}
+                      disabled={busy}
+                    >
+                      确认本人实证并入账（+25 external_verified）
+                    </button>
+                  </div>
+                {/if}
                 {#if !ev.revoked_at && ev.score_delta > 0}
                   <div class="btn-row">
                     <button
@@ -1759,11 +1836,16 @@
                   <button type="button" class="btn-gold" onclick={approveChronicleTicket} disabled={busy}>
                     一键审批放行 Video Factory 工单
                   </button>
+                {:else if chronicleResult.video_ticket.status === "queued"}
+                  <button type="button" class="btn-gold" onclick={executeChronicleHandoff} disabled={busy}>
+                    执行 Video Factory 渲染交接与成片核验
+                  </button>
                 {/if}
                 <a class="btn-astral" href="/video-factory.html" target="_blank" rel="noreferrer">
                   打开 Video Factory 查看渲染队列
                 </a>
               </div>
+              <p class="muted small">{chronicleResult.honesty_note}</p>
             {/if}
           </div>
         {/if}

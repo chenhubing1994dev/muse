@@ -412,11 +412,65 @@ class ImmortalStore:
                 ON immortal_audit_log(profile_id, created_at DESC);
             """
         )
+        self._conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS immortal_mentor_messages (
+                msg_id TEXT PRIMARY KEY,
+                profile_id TEXT NOT NULL REFERENCES immortal_profiles(profile_id) ON DELETE CASCADE,
+                role TEXT NOT NULL CHECK(role IN ('user', 'mentor')),
+                content TEXT NOT NULL,
+                model_id TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_immortal_mentor_messages_profile
+                ON immortal_mentor_messages(profile_id, created_at DESC);
+            """
+        )
         self._conn.execute(
             "INSERT OR IGNORE INTO immortal_schema_meta(key, value) VALUES('schema_version', ?)",
             (str(SCHEMA_VERSION),),
         )
         self._conn.commit()
+
+    def append_mentor_message(
+        self,
+        profile_id: str,
+        *,
+        role: str,
+        content: str,
+        model_id: str = "",
+    ) -> dict[str, Any]:
+        self.require_active_profile(profile_id)
+        if role not in {"user", "mentor"}:
+            raise ImmortalStoreError("role must be user or mentor")
+        clean = str(content or "").strip()[:2000]
+        if not clean:
+            raise ImmortalStoreError("message content cannot be empty")
+        msg_id = f"mmsg_{uuid.uuid4().hex[:16]}"
+        now = _now_iso()
+        self._conn.execute(
+            "INSERT INTO immortal_mentor_messages(msg_id, profile_id, role, content, model_id, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (msg_id, profile_id, role, clean, str(model_id or "")[:120], now),
+        )
+        self._conn.commit()
+        return {
+            "msg_id": msg_id,
+            "profile_id": profile_id,
+            "role": role,
+            "content": clean,
+            "model_id": str(model_id or "")[:120],
+            "created_at": now,
+        }
+
+    def list_mentor_messages(self, profile_id: str, *, limit: int = 20) -> list[dict[str, Any]]:
+        rows = self._conn.execute(
+            "SELECT * FROM immortal_mentor_messages WHERE profile_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (profile_id, max(1, min(100, int(limit)))),
+        ).fetchall()
+        items = [dict(r) for r in rows]
+        items.reverse()
+        return items
 
     def _audit(self, profile_id: str, action: str, actor: str, details: dict[str, Any] | None = None) -> str:
         audit_id = f"aud_{uuid.uuid4().hex[:16]}"
@@ -1308,6 +1362,7 @@ class ImmortalStore:
             "growth_events": self.list_growth_events(profile_id, limit=2000, include_revoked=True),
             "user_memories": mem["user_track"],
             "memory_candidates": mem["pending_candidates"],
+            "mentor_messages": self.list_mentor_messages(profile_id, limit=100),
             "philosophy_experiences": phil,
             "audit_log": [dict(r) for r in audit_rows],
             "inventory": self.get_data_inventory(profile_id),

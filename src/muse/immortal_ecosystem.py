@@ -494,3 +494,210 @@ def generate_breakthrough_chronicle(
         "video_ticket": video_ticket,
         "honesty_note": package["honesty_note"],
     }
+
+
+def execute_chronicle_video_handoff(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    ticket_id: str,
+    task_db: str | Path | None = None,
+) -> dict[str, Any]:
+    """Claim an approved (`queued`) Video Factory chronicle ticket, generate a SHA-256
+    render handoff manifest, and honestly report whether a real MP4 exists.
+
+    NEVER fabricates a rendered MP4 when Video Factory/ComfyUI has not produced one.
+    """
+    from muse.commander_routes import commander_root_for
+    from muse.immortal_store import ImmortalAccessError
+    from muse.task_queue import TaskQueue
+
+    store.require_active_profile(profile_id)
+    clean_tid = str(ticket_id or "").strip()
+    if not clean_tid:
+        raise ImmortalStoreError("ticket_id is required")
+
+    resolved_db = Path(task_db) if task_db else (commander_root_for(store.workspace_root) / "tasks.sqlite3")
+    if not resolved_db.is_file():
+        raise ImmortalStoreError("Commander TaskQueue database not found")
+
+    worker_id = "immortal_video_handoff_worker"
+    with TaskQueue(resolved_db) as queue:
+        ticket = queue.get(clean_tid)
+        if ticket is None:
+            raise LookupError(f"chronicle ticket not found: {clean_tid}")
+        payload = ticket.get("payload") if isinstance(ticket.get("payload"), dict) else {}
+        if payload.get("profile_id") != profile_id or payload.get("kind") != "immortal_video_chronicle":
+            raise ImmortalAccessError(f"ticket {clean_tid} is not an accessible chronicle ticket for {profile_id}")
+        if ticket["status"] == "waiting_approval":
+            raise ImmortalAccessError(
+                f"ticket {clean_tid} is waiting_approval; approve via /api/v1/control/approvals/{clean_tid}/decide first"
+            )
+        if ticket["status"] == "succeeded":
+            existing_res = ticket.get("result") if isinstance(ticket.get("result"), dict) else {}
+            return {
+                "ticket_id": clean_tid,
+                "status": "succeeded",
+                "already_handed_off": True,
+                **existing_res,
+            }
+        claimed = queue.claim_next(worker_id=worker_id, task_id=clean_tid)
+        if claimed is None:
+            raise ImmortalStoreError(f"ticket {clean_tid} cannot be claimed (status={ticket['status']})")
+
+        sb_rel = str(payload.get("storyboard_path") or "")
+        sb_sha = str(payload.get("storyboard_sha256") or "")
+        artifact_dir = store.workspace_root / "data" / "immortal" / "artifacts" / profile_id
+        artifact_dir.mkdir(parents=True, exist_ok=True)
+        handoff_file = artifact_dir / f"video_handoff_{clean_tid[:12]}.json"
+        expected_mp4 = artifact_dir / f"chronicle_{clean_tid[:12]}.mp4"
+        video_rendered = expected_mp4.is_file() and expected_mp4.stat().st_size > 0
+        mp4_sha256 = hashlib.sha256(expected_mp4.read_bytes()).hexdigest() if video_rendered else ""
+
+        manifest = {
+            "schema": "muse_immortal_video_handoff_v1",
+            "ticket_id": clean_tid,
+            "profile_id": profile_id,
+            "pipeline": "one_click_video_commander",
+            "storyboard_path": sb_rel,
+            "storyboard_sha256": sb_sha,
+            "expected_mp4_path": expected_mp4.relative_to(store.workspace_root).as_posix(),
+            "video_rendered": video_rendered,
+            "mp4_sha256": mp4_sha256,
+            "handed_off_at": datetime.now(timezone.utc).isoformat(),
+            "honesty_note": (
+                "已检测到真实 MP4 成片并通过 SHA-256 校验。"
+                if video_rendered
+                else "已完成 Video Factory 审批交接清单（SHA-256），尚未检测到实际渲染的 MP4 成片；请前往 Video Factory 触发音画合成后再验收。"
+            ),
+        }
+        raw = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        handoff_file.write_bytes(raw)
+        handoff_sha = hashlib.sha256(raw).hexdigest()
+        handoff_rel = handoff_file.relative_to(store.workspace_root).as_posix()
+        result_payload = {
+            "handoff_path": handoff_rel,
+            "handoff_sha256": handoff_sha,
+            "storyboard_path": sb_rel,
+            "video_rendered": video_rendered,
+            "mp4_sha256": mp4_sha256,
+            "honesty_note": manifest["honesty_note"],
+        }
+        queue.finish(clean_tid, status="succeeded", worker_id=worker_id, result=result_payload)
+        return {"ticket_id": clean_tid, "status": "succeeded", "already_handed_off": False, **result_payload}
+
+
+# ------------------------------------------------------------------ 外部真实成果采集桥 (Local Git Evidence)
+
+
+def scan_local_git_evidence_candidates(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    max_commits: int = 5,
+    dimension: str = "lingli",
+) -> dict[str, Any]:
+    """Read recent local Git commits in workspace_root and record them honestly as
+    unverified candidates (`agent_observed_candidate`, score_delta=0) awaiting user confirmation.
+    """
+    import subprocess
+
+    store.require_active_profile(profile_id)
+    limit = max(1, min(10, int(max_commits)))
+    if dimension not in {d["key"] for d in DIMENSIONS}:
+        dimension = "lingli"
+
+    try:
+        proc = subprocess.run(
+            ["git", "log", f"-n{limit}", "--pretty=format:%H|%s|%aI"],
+            cwd=str(store.workspace_root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3,
+            check=False,
+        )
+    except Exception as exc:
+        return {
+            "available": False,
+            "scanned_count": 0,
+            "candidates": [],
+            "honesty_note": f"本地 Git 扫描不可用：{type(exc).__name__}",
+        }
+
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return {
+            "available": False,
+            "scanned_count": 0,
+            "candidates": [],
+            "honesty_note": "当前目录未检测到可用 Git 提交历史。",
+        }
+
+    recorded: list[dict[str, Any]] = []
+    for line in proc.stdout.strip().splitlines():
+        parts = line.split("|", 2)
+        if len(parts) < 2:
+            continue
+        sha = parts[0].strip()
+        subject = parts[1].strip()[:120]
+        if not sha or not subject:
+            continue
+        idem_key = f"git-candidate:{profile_id}:{sha[:16]}"
+        res = store.record_growth_event(
+            profile_id=profile_id,
+            idempotency_key=idem_key,
+            actor_kind="agent",
+            event_type="agent_observed_candidate",
+            source_type="external_tool",
+            source_ref=f"git:commit:{sha[:12]}",
+            dimension=dimension,
+            evidence_ref=f"git:{sha}",
+            authorization_ref=f"candidate_scan:{profile_id}",
+            verification_status="candidate_unverified",
+            reason=f"Git 提交候选实证：{subject}",
+        )
+        recorded.append({"commit_sha": sha, "subject": subject, "deduplicated": res["deduplicated"], "event": res["event"]})
+
+    return {
+        "available": True,
+        "scanned_count": len(recorded),
+        "candidates": recorded,
+        "honesty_note": "Git 提交已作为未核验候选（0 分）入库，需用户主动确认属于本人真实成果后才计入正式成长值。",
+    }
+
+
+def confirm_external_evidence_candidate(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    candidate_event_id: str,
+    dimension: str | None = None,
+) -> dict[str, Any]:
+    """Promote a profile-owned `candidate_unverified` event into an idempotent `external_verified` (+25) growth event."""
+    from muse.immortal_store import ImmortalAccessError
+
+    store.require_active_profile(profile_id)
+    clean_eid = str(candidate_event_id or "").strip()
+    events = store.list_growth_events(profile_id, limit=200, include_revoked=False)
+    cand = next((e for e in events if e["event_id"] == clean_eid), None)
+    if cand is None:
+        raise ImmortalAccessError(f"candidate event {clean_eid} not accessible for profile {profile_id}")
+    if cand["verification_status"] != "candidate_unverified":
+        raise ImmortalStoreError(f"event {clean_eid} is not a candidate_unverified event")
+
+    target_dim = dimension if (dimension and dimension in {d["key"] for d in DIMENSIONS}) else cand["dimension"]
+    idem_key = f"external-confirmed:{profile_id}:{cand['evidence_ref'] or clean_eid}"
+    return store.record_growth_event(
+        profile_id=profile_id,
+        idempotency_key=idem_key,
+        actor_kind="user",
+        event_type="external_verified",
+        source_type="external_tool",
+        source_ref=cand["source_ref"],
+        dimension=target_dim,
+        evidence_ref=cand["evidence_ref"] or clean_eid,
+        authorization_ref=f"user_confirmed_candidate:{clean_eid}",
+        verification_status="external_verified",
+        reason=f"用户确认外部实证：{cand['reason'].replace('Git 提交候选实证：', '')}",
+    )

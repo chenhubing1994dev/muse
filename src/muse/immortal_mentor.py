@@ -828,14 +828,21 @@ def ask_mentor_guidance(
                         "active_goals": [g["title"] for g in active_goals[:3]],
                         "confirmed_memories": confirmed_mems,
                     }
+                    history_msgs = store.list_mentor_messages(profile_id, limit=6)
+                    llm_messages = [{"role": "system", "content": sys_prompt}]
+                    for h in history_msgs:
+                        llm_messages.append(
+                            {
+                                "role": "assistant" if h["role"] == "mentor" else "user",
+                                "content": str(h["content"])[:500],
+                            }
+                        )
+                    llm_messages.append({"role": "user", "content": json.dumps(ctx, ensure_ascii=False)})
                     resp = _safe_local_post_json(
                         f"{online_ep['base_url'].rstrip('/')}/v1/chat/completions",
                         {
                             "model": chosen,
-                            "messages": [
-                                {"role": "system", "content": sys_prompt},
-                                {"role": "user", "content": json.dumps(ctx, ensure_ascii=False)},
-                            ],
+                            "messages": llm_messages,
                             "temperature": 0.4,
                             "max_tokens": 420,
                         },
@@ -892,9 +899,17 @@ def ask_mentor_guidance(
             )
         answer = f"【{persona['name']} · 问道解惑】{advice}"
 
+    store.append_mentor_message(profile_id, role="user", content=clean_q)
+    saved_reply = store.append_mentor_message(
+        profile_id,
+        role="mentor",
+        content=answer,
+        model_id=str(meta.get("model_id") or meta.get("mode") or ""),
+    )
     return {
         "question": clean_q,
         "answer": answer,
+        "message": saved_reply,
         "persona": persona,
         "planner_meta": meta,
         "referenced_memories_count": len(confirmed_mems),

@@ -24,8 +24,11 @@ from muse.dual_track_memory import DualTrackMemory
 from muse.immortal_ecosystem import (
     build_ecosystem_snapshot,
     capture_immortal_knowledge,
+    confirm_external_evidence_candidate,
+    execute_chronicle_video_handoff,
     generate_breakthrough_chronicle,
     propose_method_improvement,
+    scan_local_git_evidence_candidates,
     simulate_tiandao_paths,
     sync_real_money_milestone,
 )
@@ -74,6 +77,9 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/money/sync_milestone": "sync_money_milestone",
     "/api/v1/immortal/simulator/run": "run_tiandao_simulator",
     "/api/v1/immortal/chronicle/generate": "generate_chronicle",
+    "/api/v1/immortal/chronicle/execute": "execute_chronicle",
+    "/api/v1/immortal/evidence/scan_local": "scan_local_evidence",
+    "/api/v1/immortal/evidence/confirm": "confirm_local_evidence",
 }
 
 
@@ -589,6 +595,30 @@ def dispatch_immortal_action(
                 task_db=payload.get("_task_db"),
             )
 
+        if action == "execute_chronicle":
+            return execute_chronicle_video_handoff(
+                store,
+                str(payload.get("profile_id") or ""),
+                ticket_id=str(payload.get("ticket_id") or ""),
+                task_db=payload.get("_task_db"),
+            )
+
+        if action == "scan_local_evidence":
+            return scan_local_git_evidence_candidates(
+                store,
+                str(payload.get("profile_id") or ""),
+                max_commits=int(payload.get("max_commits") or 5),
+                dimension=str(payload.get("dimension") or "lingli"),
+            )
+
+        if action == "confirm_local_evidence":
+            return confirm_external_evidence_candidate(
+                store,
+                str(payload.get("profile_id") or ""),
+                candidate_event_id=str(payload.get("candidate_event_id") or ""),
+                dimension=payload.get("dimension"),
+            )
+
     raise ImmortalStoreError(f"unsupported immortal action: {action}")
 
 
@@ -678,6 +708,7 @@ def handle_immortal(
                         "weekly_summary": store.build_weekly_summary(pid),
                         "user_memories": mem["user_track"],
                         "memory_candidates": mem["pending_candidates"],
+                        "mentor_messages": store.list_mentor_messages(pid, limit=20),
                         "philosophy_experiences": phil,
                         "ecosystem": build_ecosystem_snapshot(workspace_root, pid),
                         "data_inventory": store.get_data_inventory(pid),
