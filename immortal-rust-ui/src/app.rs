@@ -2404,6 +2404,7 @@ impl ImmortalApp {
             &self.market.fellowship.state,
             &self.zen_fusion.state,
             &self.pet.state,
+            &self.market.state,
             &base,
         ) {
             Ok(rep) => {
@@ -2765,6 +2766,24 @@ impl ImmortalApp {
             }
             PaletteAction::PublishFullUniverse => {
                 self.run_publish_full_universe();
+            }
+            PaletteAction::ExportTestimonialWall => {
+                let base = crate::creator::CreatorState::storage_dir();
+                if let Ok(path) = self.market.creator.state.export_testimonial_wall_html(&base) {
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner = format!("🌟 真实买家回音墙已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
+            PaletteAction::ExportVaultIndex => {
+                let base = crate::creator::CreatorState::storage_dir();
+                if let Ok(path) = self.market.state.export_vault_index_html(&base) {
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner = format!("📚 藏经阁公开数字书架已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
             }
             PaletteAction::BackupNow => {
                 self.run_full_backup();

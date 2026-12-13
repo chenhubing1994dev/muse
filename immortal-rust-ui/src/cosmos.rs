@@ -683,7 +683,15 @@ pub fn export_universe_portal_html(
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>{shop_name} · 万道个人数字门户</title>
 <style>
-  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; padding:24px; line-height:1.65; }}
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; padding:24px; line-height:1.65; transition:background 0.2s, color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .hero {{ background:linear-gradient(160deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); box-shadow:0 16px 40px rgba(74,56,22,0.12); }}
+  body.paper h1, body.paper .nav-card h3 {{ color:#8c5e14; }}
+  body.paper .bio, body.paper .nav-card p, body.paper .count-pill, body.paper .foot {{ color:#574d3d; }}
+  body.paper .nav-card {{ background:#fffdf7; border-color:rgba(140,94,20,0.22); }}
+  body.paper .nav-card span {{ color:#157a55; }}
+  body.paper .search-input {{ background:#fffdf7; color:#2b261d; border-color:rgba(140,94,20,0.28); }}
+  body.paper .copy-btn {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
   .wrap {{ max-width:780px; margin:18px auto; }}
   .hero {{ text-align:center; padding:32px 24px; border-radius:20px; background:radial-gradient(circle at top right,#262018,#141822 70%); border:1.5px solid rgba(226,184,87,0.52); box-shadow:0 22px 54px rgba(0,0,0,0.5); }}
   .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(226,184,87,0.16); color:#f7df9c; font-size:12px; border:1px solid rgba(226,184,87,0.4); margin:3px; }}
@@ -721,6 +729,7 @@ pub fn export_universe_portal_html(
       <div class="contact">🤝 {shop_contact}</div>
       <div>
         <button class="copy-btn" onclick="copyPortalBio()">📋 一键复制个人主页简介文案</button>
+        <button class="copy-btn" onclick="togglePortalTheme()">🌓 墨夜 / 宣纸护眼模式</button>
         <span class="copy-tip" id="portal-copy-tip"></span>
       </div>
       <pre id="portal-copy-src">✨ {shop_name}｜{shop_bio}
@@ -756,6 +765,11 @@ function filterPortalCards() {{
   }});
   document.getElementById('portal-count').textContent = q ? ('匹配 ' + shown + ' / ' + cards.length + ' 个页面') : ('共 ' + cards.length + ' 个公开页面');
 }}
+function togglePortalTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
 </script>
 </body>
 </html>
@@ -794,6 +808,7 @@ pub fn publish_full_universe_suite(
     fel: &FellowshipState,
     zen: &ZenFusionState,
     pet: &crate::pet::PetState,
+    market: &crate::market::MarketState,
     base_dir: &std::path::Path,
 ) -> Result<UniversePublishReport, String> {
     let mut generated = Vec::new();
@@ -868,6 +883,9 @@ pub fn publish_full_universe_suite(
 
     let _ = pet.export_pet_card_html(snap, base_dir)?;
     generated.push("PET_CARD.html".into());
+
+    let _ = market.export_vault_index_html(base_dir)?;
+    generated.push("VAULT_INDEX.html".into());
 
     let portal_path = export_universe_portal_html(creator, term, unlocked, nodes.len(), base_dir)?;
     generated.push("PORTAL.html".into());
@@ -1404,10 +1422,23 @@ mod tests {
         let fel = FellowshipState::default();
         let zen = ZenFusionState::default();
         let pet = crate::pet::PetState::default();
+        let mut market = crate::market::MarketState::default();
+        market
+            .add_vault_item(
+                "《万道效率手札》",
+                crate::market::AssetCategory::Code,
+                "公开笔记归档",
+                "https://example.com/notes",
+                "效率",
+                "自创",
+            )
+            .unwrap();
 
         let tmp = std::env::temp_dir().join("muse_full_suite_test");
         let _ = std::fs::remove_dir_all(&tmp);
-        let rep = publish_full_universe_suite(&snap, &insp, &creator, &fun, &adv, &fel, &zen, &pet, &tmp)
+        let rep = publish_full_universe_suite(
+            &snap, &insp, &creator, &fun, &adv, &fel, &zen, &pet, &market, &tmp,
+        )
             .expect("full suite published");
 
         let shop_dir = tmp.join("creator_shop");
@@ -1423,22 +1454,26 @@ mod tests {
         assert!(shop_dir.join("CREATOR_INCOME_LEDGER.csv").exists());
         assert!(shop_dir.join("RECIPE_CARD.html").exists());
         assert!(shop_dir.join("PET_CARD.html").exists());
+        assert!(shop_dir.join("VAULT_INDEX.html").exists());
         assert!(shop_dir.join("TESTIMONIAL_WALL.html").exists());
         assert!(shop_dir.join("SITE_MANIFEST.json").exists());
         assert!(shop_dir.join("PORTAL_README.md").exists());
         assert!(shop_dir.join("404.html").exists());
         assert!(shop_dir.join("robots.txt").exists());
         assert!(shop_dir.join("sitemap.xml").exists());
-        assert!(rep.generated_files.len() >= 17);
+        assert!(rep.generated_files.len() >= 18);
 
         let sitemap_raw = std::fs::read_to_string(shop_dir.join("sitemap.xml")).unwrap();
         assert!(sitemap_raw.contains("PORTAL.html"));
         assert!(sitemap_raw.contains("index.html"));
+        assert!(sitemap_raw.contains("VAULT_INDEX.html"));
         assert!(!sitemap_raw.contains("404.html"));
 
         let portal_search_check = std::fs::read_to_string(&rep.portal_path).unwrap();
         assert!(portal_search_check.contains("portal-search"));
         assert!(portal_search_check.contains("filterPortalCards"));
+        assert!(portal_search_check.contains("togglePortalTheme"));
+        assert!(portal_search_check.contains("VAULT_INDEX.html"));
 
         let wall_raw = std::fs::read_to_string(shop_dir.join("TESTIMONIAL_WALL.html")).unwrap();
         assert!(wall_raw.contains("太好用了！"));
