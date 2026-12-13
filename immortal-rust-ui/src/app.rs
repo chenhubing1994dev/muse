@@ -1,8 +1,10 @@
 use crate::api::ImmortalClient;
+use crate::backend::ManagedBackend;
 use crate::models::{ImmortalSnapshot, MentorModelsDiscovery};
 use crate::theme::{
-    self, AZURE, AZURE_SOFT, BG_CARD_ALT, BG_SIDEBAR, BORDER_SUBTLE, CRIMSON, CRIMSON_SOFT, GOLD,
-    GOLD_SOFT, JADE, JADE_SOFT, TEXT_MAIN, TEXT_MUTED, VIOLET,
+    self, XianxiaTextures, AZURE, AZURE_SOFT, BG_CARD_ALT, BG_SIDEBAR, BORDER_SUBTLE, CRIMSON,
+    CRIMSON_SOFT, GOLD, GOLD_BRIGHT, GOLD_SOFT, JADE, JADE_SOFT, TEXT_MAIN, TEXT_MUTED,
+    TEXT_PARCHMENT, VIOLET,
 };
 use eframe::egui::{self, RichText, Rounding, Stroke, Vec2};
 use serde_json::{json, Value};
@@ -35,6 +37,8 @@ pub struct ImmortalApp {
     token: String,
     active_hall: Hall,
     reduce_motion: bool,
+    textures: XianxiaTextures,
+    _managed_backend: Option<ManagedBackend>,
 
     snapshot: Option<ImmortalSnapshot>,
     mentor_models: Option<MentorModelsDiscovery>,
@@ -89,18 +93,32 @@ pub struct ImmortalApp {
 }
 
 impl ImmortalApp {
-    pub fn new(api_url: String, token: String) -> Self {
+    pub fn new(
+        ctx: &egui::Context,
+        api_url: String,
+        token: String,
+        managed_backend: Option<ManagedBackend>,
+        startup_err: Option<String>,
+    ) -> Self {
         let (tx, rx) = mpsc::channel();
+        let textures = XianxiaTextures::load(ctx);
+        let init_banner = if let Some(ref mb) = managed_backend {
+            format!("灵脉已自动贯通 · 本地数据 {}", mb.data_dir.display())
+        } else {
+            "正在感应本地万道灵脉...".to_string()
+        };
         let mut app = Self {
             api_url,
             token,
             active_hall: Hall::Hub,
             reduce_motion: false,
+            textures,
+            _managed_backend: managed_backend,
             snapshot: None,
             mentor_models: None,
             busy: false,
-            status_banner: "正在感应本地万道灵脉...".to_string(),
-            error_banner: None,
+            status_banner: init_banner,
+            error_banner: startup_err,
             last_action_output: String::new(),
             tx,
             rx,
@@ -326,12 +344,17 @@ impl ImmortalApp {
             )
             .show(ctx, |ui| {
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("万道纪元").size(22.0).color(GOLD).strong());
-                    ui.label(
-                        RichText::new("Muse Immortal · Rust Native")
-                            .size(11.0)
-                            .color(TEXT_MUTED),
-                    );
+                    ui.horizontal(|ui| {
+                        theme::draw_cinnabar_seal(ui, "道", 36.0);
+                        ui.vertical(|ui| {
+                            ui.label(theme::kai_text("万道纪元", 24.0, GOLD_BRIGHT));
+                            ui.label(
+                                RichText::new("Muse Immortal · 国风原生版")
+                                    .size(10.5)
+                                    .color(TEXT_PARCHMENT),
+                            );
+                        });
+                    });
                     ui.add_space(10.0);
 
                     let mut switch_to: Option<String> = None;
@@ -477,16 +500,15 @@ impl ImmortalApp {
     }
 
     fn render_onboarding(&mut self, ui: &mut egui::Ui) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(24.0);
-            ui.label(RichText::new("初入万道仙途 · 灵根启灵").size(26.0).color(GOLD).strong());
-            ui.label(
-                RichText::new("非必要不输入：点选道途与师尊风格，一键开启本地真实成长修炼")
-                    .size(13.0)
-                    .color(TEXT_MUTED),
-            );
-            ui.add_space(16.0);
-        });
+        theme::draw_banner_header(
+            ui,
+            self.textures.hero_banner.as_ref(),
+            "启",
+            "初入万道仙途 · 灵根启灵",
+            "水墨观心，以现实微行动证道 · 非必要不输入，点选道途即刻开修",
+            148.0,
+        );
+        ui.add_space(12.0);
 
         theme::xianxia_card(ui, GOLD, |ui| {
             ui.horizontal(|ui| {
@@ -558,6 +580,26 @@ impl ImmortalApp {
             return;
         };
         let pid = profile.profile_id.clone();
+
+        let hero_sub = snap
+            .growth_summary
+            .as_ref()
+            .map(|g| {
+                format!(
+                    "{} · 第{}境「{}」 · 道果 {} · {}",
+                    profile.nickname, g.realm.level, g.realm.name, g.total_score, g.realm.tagline
+                )
+            })
+            .unwrap_or_else(|| format!("{} · 灵脉贯通，大道可期", profile.nickname));
+        theme::draw_banner_header(
+            ui,
+            self.textures.hero_banner.as_ref(),
+            "灵",
+            "万道仙山 · 问道中枢",
+            &hero_sub,
+            132.0,
+        );
+        ui.add_space(12.0);
 
         // Top Overview Row: Realm Orb + 6-Axis Radar + Spirit Root Seal
         ui.columns(3, |cols| {
@@ -1204,6 +1246,16 @@ impl ImmortalApp {
         };
         let pid = profile.profile_id.clone();
 
+        theme::draw_banner_header(
+            ui,
+            self.textures.sect_banner.as_ref(),
+            "宗",
+            "万道宗门 · 丹鼎问道与开宗立派",
+            "十二大道兴趣宗门（含药王丹宗）· 筑基凝元解锁自创宗门与招收弟子",
+            124.0,
+        );
+        ui.add_space(10.0);
+
         // Custom Sect Founding & Disciple Recruitment
         theme::xianxia_card(ui, GOLD, |ui| {
             ui.horizontal(|ui| {
@@ -1715,7 +1767,9 @@ impl eframe::App for ImmortalApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_worker();
         if self.busy {
-            ctx.request_repaint_after(std::time::Duration::from_millis(80));
+            ctx.request_repaint_after(std::time::Duration::from_millis(60));
+        } else if !self.reduce_motion {
+            ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
 
         // Global keyboard shortcuts: F5 refresh, Ctrl+1..6 switch halls
@@ -1740,9 +1794,11 @@ impl eframe::App for ImmortalApp {
             .frame(
                 egui::Frame::none()
                     .fill(theme::BG_DEEP)
-                    .inner_margin(egui::Margin::same(16.0)),
+                    .inner_margin(egui::Margin::same(16.0_f32)),
             )
             .show(ctx, |ui| {
+                let panel_rect = ui.max_rect().expand(16.0);
+                theme::paint_xianxia_backdrop(ui, panel_rect, &self.textures, self.reduce_motion);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     let snap_clone = self.snapshot.clone();
                     match self.active_hall {

@@ -1,5 +1,8 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod api;
 mod app;
+mod backend;
 mod models;
 mod theme;
 
@@ -68,31 +71,56 @@ fn run_smoke_test(api_url: &str, token: &str) -> Result<(), String> {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    let api_url = parse_arg(&args, "--api-url")
-        .or_else(|| std::env::var("MUSE_IMMORTAL_API_URL").ok())
-        .unwrap_or_else(|| "http://127.0.0.1:8765".to_string());
-    let token = parse_arg(&args, "--token")
+    let explicit_url = parse_arg(&args, "--api-url")
+        .or_else(|| std::env::var("MUSE_IMMORTAL_API_URL").ok());
+    let explicit_token = parse_arg(&args, "--token")
         .or_else(|| std::env::var("MUSE_IMMORTAL_TOKEN").ok())
         .unwrap_or_default();
 
+    // Auto-start embedded local D-drive Muse backend when user double-clicks the EXE directly!
+    let mut managed_backend = None;
+    let mut startup_err: Option<String> = None;
+    let (api_url, token) = if let Some(u) = explicit_url {
+        (u, explicit_token)
+    } else {
+        match backend::start_local_d_drive_backend() {
+            Ok(mb) => {
+                let u = mb.api_url.clone();
+                let t = mb.token.clone();
+                managed_backend = Some(mb);
+                (u, t)
+            }
+            Err(e) => {
+                startup_err = Some(e);
+                ("http://127.0.0.1:8765".to_string(), explicit_token)
+            }
+        }
+    };
+
     if args.iter().any(|a| a == "--smoke-test") {
-        match run_smoke_test(&api_url, &token) {
+        if let Some(err) = startup_err {
+            eprintln!("[SMOKE] FAIL (auto-backend): {err}");
+            std::process::exit(1);
+        }
+        let code = match run_smoke_test(&api_url, &token) {
             Ok(()) => {
                 println!("[SMOKE] PASS");
-                std::process::exit(0);
+                0
             }
             Err(e) => {
                 eprintln!("[SMOKE] FAIL: {e}");
-                std::process::exit(1);
+                1
             }
-        }
+        };
+        drop(managed_backend);
+        std::process::exit(code);
     }
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("万道纪元 · Muse Immortal (Rust Native)")
-            .with_inner_size([1320.0, 840.0])
-            .with_min_inner_size([960.0, 640.0]),
+            .with_title("万道纪元 · Muse Immortal")
+            .with_inner_size([1360.0, 860.0])
+            .with_min_inner_size([980.0, 660.0]),
         ..Default::default()
     };
 
@@ -102,7 +130,13 @@ fn main() -> eframe::Result<()> {
         Box::new(move |cc| {
             theme::install_cjk_fonts(&cc.egui_ctx);
             theme::apply_xianxia_theme(&cc.egui_ctx);
-            Ok(Box::new(ImmortalApp::new(api_url, token)))
+            Ok(Box::new(ImmortalApp::new(
+                &cc.egui_ctx,
+                api_url,
+                token,
+                managed_backend,
+                startup_err,
+            )))
         }),
     )
 }
