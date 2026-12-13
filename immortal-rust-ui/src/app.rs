@@ -3,6 +3,7 @@ use crate::backend::ManagedBackend;
 use crate::gameplay::{self, GameplayRuntime, FORTUNE_SLIPS};
 use crate::market::MarketRuntime;
 use crate::models::{ImmortalSnapshot, MentorModelsDiscovery};
+use crate::pet::{self, PetRuntime};
 use crate::theme::{
     self, XianxiaTextures, AZURE, AZURE_SOFT, BG_CARD_ALT, BG_SIDEBAR, BORDER_SUBTLE, CRIMSON,
     CRIMSON_SOFT, GOLD, GOLD_BRIGHT, GOLD_SOFT, JADE, JADE_SOFT, TEXT_MAIN, TEXT_MUTED,
@@ -18,6 +19,7 @@ enum Hall {
     Hub,
     Gameplay,
     Market,
+    Pet,
     Mentor,
     Goals,
     Sects,
@@ -45,6 +47,7 @@ pub struct ImmortalApp {
     _managed_backend: Option<ManagedBackend>,
     gameplay: GameplayRuntime,
     market: MarketRuntime,
+    pet: PetRuntime,
 
     snapshot: Option<ImmortalSnapshot>,
     mentor_models: Option<MentorModelsDiscovery>,
@@ -122,6 +125,7 @@ impl ImmortalApp {
             _managed_backend: managed_backend,
             gameplay: GameplayRuntime::new(),
             market: MarketRuntime::new(),
+            pet: PetRuntime::new(),
             snapshot: None,
             mentor_models: None,
             busy: false,
@@ -441,6 +445,7 @@ impl ImmortalApp {
                         (Hall::Hub, "问道中枢 · 每日功课"),
                         (Hall::Gameplay, "仙途奇遇 · 丹房打坐"),
                         (Hall::Market, "藏经阁 · 下山市集"),
+                        (Hall::Pet, "伴生灵宠 · 灵感书童"),
                         (Hall::Mentor, "师尊问道 · 本地模型"),
                         (Hall::Goals, "大道志向 · 证据连接"),
                         (Hall::Sects, "万道宗门 · 开宗招徒"),
@@ -2056,7 +2061,7 @@ impl eframe::App for ImmortalApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
 
-        // Global keyboard shortcuts: F5 refresh, Ctrl+1..8 switch halls
+        // Global keyboard shortcuts: F5 refresh, Ctrl+1..9 switch halls
         if ctx.input(|i| i.key_pressed(egui::Key::F5)) {
             self.trigger_refresh();
         }
@@ -2065,11 +2070,12 @@ impl eframe::App for ImmortalApp {
                 if i.key_pressed(egui::Key::Num1) { self.active_hall = Hall::Hub; }
                 if i.key_pressed(egui::Key::Num2) { self.active_hall = Hall::Gameplay; }
                 if i.key_pressed(egui::Key::Num3) { self.active_hall = Hall::Market; }
-                if i.key_pressed(egui::Key::Num4) { self.active_hall = Hall::Mentor; }
-                if i.key_pressed(egui::Key::Num5) { self.active_hall = Hall::Goals; }
-                if i.key_pressed(egui::Key::Num6) { self.active_hall = Hall::Sects; }
-                if i.key_pressed(egui::Key::Num7) { self.active_hall = Hall::Chronicle; }
-                if i.key_pressed(egui::Key::Num8) { self.active_hall = Hall::Settings; }
+                if i.key_pressed(egui::Key::Num4) { self.active_hall = Hall::Pet; }
+                if i.key_pressed(egui::Key::Num5) { self.active_hall = Hall::Mentor; }
+                if i.key_pressed(egui::Key::Num6) { self.active_hall = Hall::Goals; }
+                if i.key_pressed(egui::Key::Num7) { self.active_hall = Hall::Sects; }
+                if i.key_pressed(egui::Key::Num8) { self.active_hall = Hall::Chronicle; }
+                if i.key_pressed(egui::Key::Num9) { self.active_hall = Hall::Settings; }
             }
         });
 
@@ -2099,6 +2105,34 @@ impl eframe::App for ImmortalApp {
                                     let med_cnt = self.gameplay.fun.meditation_sessions_completed;
                                     if self.market.render_hall(ui, s, med_cnt) {
                                         self.gameplay.trigger_celebration();
+                                    }
+                                }
+                                Hall::Pet => {
+                                    let outcome = pet::render_pet_hall(
+                                        ui,
+                                        &mut self.pet,
+                                        &mut self.gameplay.fun,
+                                        &mut self.market.state,
+                                        s,
+                                        self.reduce_motion,
+                                    );
+                                    if outcome.celebrate {
+                                        self.gameplay.trigger_celebration();
+                                    }
+                                    if let Some((title, body)) = outcome.confirm_micro_step {
+                                        if let Some(pid) = self.current_profile_id() {
+                                            self.trigger_post(
+                                                &title,
+                                                "/api/v1/immortal/events/record",
+                                                json!({
+                                                    "profile_id": pid,
+                                                    "event_type": "user_confirmed",
+                                                    "dimension": "xinjing",
+                                                    "reason": format!("灵宠伴修微步完成：{} — {}", title, body)
+                                                }),
+                                                true,
+                                            );
+                                        }
                                     }
                                 }
                                 Hall::Mentor => self.render_mentor(ui, s),

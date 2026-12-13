@@ -66,6 +66,16 @@ impl FunState {
         }
         self.save();
     }
+
+    pub fn consume_pill(&mut self, name: &str) -> bool {
+        if let Some(existing) = self.refined_pills.iter_mut().find(|p| p.name == name && p.count > 0) {
+            existing.count -= 1;
+            self.save();
+            true
+        } else {
+            false
+        }
+    }
 }
 
 pub struct FortuneSlip {

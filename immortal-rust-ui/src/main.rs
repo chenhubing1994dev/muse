@@ -6,6 +6,7 @@ mod backend;
 mod gameplay;
 mod market;
 mod models;
+mod pet;
 mod theme;
 
 use api::ImmortalClient;

@@ -1,0 +1,970 @@
+use crate::gameplay::FunState;
+use crate::market::MarketState;
+use crate::models::ImmortalSnapshot;
+use crate::theme::{
+    self, AZURE, AZURE_SOFT, BG_CARD_ALT, BORDER_SUBTLE, CRIMSON_SOFT, GOLD, GOLD_BRIGHT,
+    GOLD_SOFT, JADE, JADE_SOFT, TEXT_MAIN, TEXT_MUTED, TEXT_PARCHMENT, VIOLET,
+};
+use eframe::egui::{self, Color32, FontId, Pos2, Rect, RichText, Rounding, Stroke, Vec2};
+use serde::{Deserialize, Serialize};
+use std::f32::consts::TAU;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PetSpecies {
+    InkFox,      // 墨尾灵狐 (linggan / lingli)
+    AzureCrane,  // 青鸾仙鹤 (yangqi / xinjing)
+    JadeTortoise,// 玄岳灵龟 (tipo / liliang)
+    BaiZe,       // 白泽瑞兽 (balanced)
+}
+
+impl PetSpecies {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::InkFox => "墨尾灵狐",
+            Self::AzureCrane => "青鸾仙鹤",
+            Self::JadeTortoise => "玄岳灵龟",
+            Self::BaiZe => "白泽瑞兽",
+        }
+    }
+
+    pub fn aura_title(self) -> &'static str {
+        match self {
+            Self::InkFox => "灵感与灵力脉 · 善衔创作奇思",
+            Self::AzureCrane => "养气与心境脉 · 善守清静作息",
+            Self::JadeTortoise => "体魄与力量脉 · 善助稳步执行",
+            Self::BaiZe => "万道融通脉 · 善察全局因果",
+        }
+    }
+
+    pub fn accent(self) -> Color32 {
+        match self {
+            Self::InkFox => VIOLET,
+            Self::AzureCrane => JADE,
+            Self::JadeTortoise => AZURE,
+            Self::BaiZe => GOLD_BRIGHT,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EvolutionStage {
+    pub level: u8,
+    pub title: &'static str,
+    pub next_threshold: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InspirationSlip {
+    pub title: String,
+    pub prompt: String,
+    pub source_note: String,
+    pub created_at_epoch: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PetState {
+    pub pet_name: String,
+    pub bond_xp: u32,
+    pub pills_fed: u32,
+    pub patrols_done: u32,
+    pub mood_line: String,
+    pub inspirations: Vec<InspirationSlip>,
+    pub last_micro_step_title: String,
+    pub last_micro_step_body: String,
+}
+
+impl Default for PetState {
+    fn default() -> Self {
+        Self {
+            pet_name: "青墨".to_string(),
+            bond_xp: 10,
+            pills_fed: 0,
+            patrols_done: 0,
+            mood_line: "蜷在藏经阁案头打了个小盹，正等你一起修仙呢。".to_string(),
+            inspirations: Vec::new(),
+            last_micro_step_title: String::new(),
+            last_micro_step_body: String::new(),
+        }
+    }
+}
+
+fn now_epoch() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(1_700_000_000)
+}
+
+impl PetState {
+    pub fn storage_path() -> PathBuf {
+        let dir = std::env::var("MUSE_IMMORTAL_DATA_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from(r"D:\muse-immortal-rust\test-data"));
+        dir.join("immortal_pet_state.json")
+    }
+
+    pub fn load() -> Self {
+        let p = Self::storage_path();
+        std::fs::read_to_string(p)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self) {
+        let p = Self::storage_path();
+        if let Some(parent) = p.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(text) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(p, text);
+        }
+    }
+
+    /// Derives species branch naturally from the cultivator's real 6-dimension scores.
+    pub fn derive_species(snap: &ImmortalSnapshot) -> PetSpecies {
+        let Some(gs) = &snap.growth_summary else {
+            return PetSpecies::BaiZe;
+        };
+        let score_of = |k: &str| -> i64 {
+            gs.dimensions
+                .iter()
+                .find(|d| d.key == k)
+                .map(|d| d.score.max(0))
+                .unwrap_or(0)
+        };
+        let fox = score_of("linggan") + score_of("lingli");
+        let crane = score_of("yangqi") + score_of("xinjing");
+        let tortoise = score_of("tipo") + score_of("liliang");
+        let max_v = fox.max(crane).max(tortoise);
+        let min_v = fox.min(crane).min(tortoise);
+        if max_v == 0 || (max_v - min_v) <= 5 {
+            PetSpecies::BaiZe
+        } else if fox >= crane && fox >= tortoise {
+            PetSpecies::InkFox
+        } else if crane >= fox && crane >= tortoise {
+            PetSpecies::AzureCrane
+        } else {
+            PetSpecies::JadeTortoise
+        }
+    }
+
+    /// Computes evolution stage from bond_xp + real cultivation resonance.
+    pub fn evolution_stage(&self, snap: &ImmortalSnapshot) -> EvolutionStage {
+        let real_resonance = snap
+            .growth_summary
+            .as_ref()
+            .map(|g| (g.total_score.max(0) as u32) / 3)
+            .unwrap_or(0);
+        let power = self.bond_xp + real_resonance;
+        if power >= 220 {
+            EvolutionStage {
+                level: 3,
+                title: "化形护法",
+                next_threshold: None,
+            }
+        } else if power >= 110 {
+            EvolutionStage {
+                level: 2,
+                title: "伴生灵兽",
+                next_threshold: Some(220),
+            }
+        } else if power >= 40 {
+            EvolutionStage {
+                level: 1,
+                title: "初生幼灵",
+                next_threshold: Some(110),
+            }
+        } else {
+            EvolutionStage {
+                level: 0,
+                title: "太初灵蛋",
+                next_threshold: Some(40),
+            }
+        }
+    }
+
+    pub fn feed_pill(&mut self, fun: &mut FunState, pill_name: &str) -> Result<String, String> {
+        if !fun.consume_pill(pill_name) {
+            return Err(format!("丹囊中没有「{pill_name}」，可先去「仙途奇遇 · 药王丹房」开炉炼丹"));
+        }
+        let xp_gain = match pill_name {
+            "万道合元丹" => 35,
+            "天机破境丹" => 28,
+            "太和清心丹" | "龙虎精元丹" => 22,
+            _ => 16,
+        };
+        self.bond_xp += xp_gain;
+        self.pills_fed += 1;
+        self.mood_line = format!(
+            "嗷呜一口吞下「{}」，周身灵光大盛！（亲密灵智 +{}）",
+            pill_name, xp_gain
+        );
+        self.save();
+        Ok(format!(
+            "已投喂「{}」，{} 亲密灵智 +{}（累计投喂 {} 枚灵丹）",
+            pill_name, self.pet_name, xp_gain, self.pills_fed
+        ))
+    }
+
+    pub fn patrol_for_inspiration(
+        &mut self,
+        snap: &ImmortalSnapshot,
+        market: &MarketState,
+    ) -> InspirationSlip {
+        self.patrols_done += 1;
+        self.bond_xp += 6;
+        let species = Self::derive_species(snap);
+
+        // Pick a real item from the user's Scripture Vault if available
+        let vault_item = if !market.vault.is_empty() {
+            let idx = (self.patrols_done as usize - 1) % market.vault.len();
+            Some(&market.vault[idx])
+        } else {
+            None
+        };
+
+        let (title, prompt, source_note) = if let Some(v) = vault_item {
+            let templates = [
+                (
+                    format!("跨界微思 · 重读《{}》", v.title),
+                    format!(
+                        "从你的藏经阁衔回《{}》（{}）：如果只用 5 分钟把其中最核心的一条做成明天就能用的小清单，你会留下哪 3 步？",
+                        v.title,
+                        v.category.label()
+                    ),
+                ),
+                (
+                    format!("坊市灵感 · 给《{}》写一句金句", v.title),
+                    format!(
+                        "假设要把《{}》摆上下山市集，试着用一句话向陌生道友说清它能解决什么痛点——写完后它本身就是极好的复盘笔记。",
+                        v.title
+                    ),
+                ),
+                (
+                    format!("最小实践 · 激活《{}》", v.title),
+                    format!(
+                        "别让《{}》在藏经阁落灰啦！挑里面最小的一个概念或代码片段，花 5 分钟在手头项目里亲手试跑一遍。",
+                        v.title
+                    ),
+                ),
+            ];
+            let (t, p) = &templates[(self.patrols_done as usize) % templates.len()];
+            (
+                t.clone(),
+                p.clone(),
+                format!("{} 巡游藏经阁衔回", species.name()),
+            )
+        } else {
+            let general = [
+                (
+                    "破冰微挑战 · 记下第一件珍藏",
+                    "藏经阁现在还很空旷，花 2 分钟把你最近常看的一本书、一份文档或一段代码收入藏经阁，让我下次巡山有得可衔！",
+                ),
+                (
+                    "跨界奇思 · 技术与养生的交点",
+                    "把今天最让你头疼的一个难题写成 3 行话，然后站起来拉伸 60 秒再回头看它——换个姿势常常直接冒出新解法。",
+                ),
+                (
+                    "减法修心 · 砍掉一件伪待办",
+                    "挑出今天清单里最不想做、其实也不急的一件事，果断划掉或推后，把省下的精力留给唯一重要的那一步。",
+                ),
+                (
+                    "道友视角 · 写一段 50 字微分享",
+                    "回想这周你踩过的一个小坑或学到的一个小技巧，写成 50 字短札记存进藏经阁，未来甚至能摆上青云坊市换灵石。",
+                ),
+            ];
+            let (t, p) = general[(self.patrols_done as usize) % general.len()];
+            (
+                t.to_string(),
+                p.to_string(),
+                format!("{} 巡山衔回灵感玉简", species.name()),
+            )
+        };
+
+        let slip = InspirationSlip {
+            title,
+            prompt,
+            source_note,
+            created_at_epoch: now_epoch(),
+        };
+        self.mood_line = format!("扑棱着灵气从山外飞回来，给你衔了一枚「{}」！", slip.title);
+        self.inspirations.insert(0, slip.clone());
+        self.inspirations.truncate(12);
+        self.save();
+        slip
+    }
+
+    pub fn respond_to_mood(&mut self, user_text: &str) -> (String, String, String) {
+        let lower = user_text.to_lowercase();
+        let (reply, step_title, step_body) = if lower.contains("累")
+            || lower.contains("困")
+            || lower.contains("倦")
+            || lower.contains("疲")
+        {
+            (
+                format!(
+                    "{} 蹭了蹭你的手背：累了就别硬撑啦，修仙讲究一张一弛，先缓三分钟再说。",
+                    self.pet_name
+                ),
+                "灵宠护心 · 3 分钟回神小憩".to_string(),
+                "离开屏幕喝半杯温水、闭眼慢呼吸 10 次，不带任何负罪感地放空 3 分钟。".to_string(),
+            )
+        } else if lower.contains("卡")
+            || lower.contains("难")
+            || lower.contains("bug")
+            || lower.contains("代码")
+            || lower.contains("写不出")
+        {
+            (
+                format!(
+                    "{} 歪着头摇摇尾巴：大问题看着吓人，咱们先只啃掉最边上的一小块碎屑好不好？",
+                    self.pet_name
+                ),
+                "灵宠破局 · 3 分钟最小切口".to_string(),
+                "新建一块草稿，只写出「现在卡在哪一步 + 1 个最小复现/验证动作」，只做这 1 步。".to_string(),
+            )
+        } else if lower.contains("烦")
+            || lower.contains("焦虑")
+            || lower.contains("拖延")
+            || lower.contains("不想")
+        {
+            (
+                format!(
+                    "{} 轻轻拍拍案头：不想动很正常呀，我也不惩罚你！咱定个超低门槛，做完 3 分钟就允许收工。",
+                    self.pet_name
+                ),
+                "灵宠轻启动 · 3 分钟零压力起步".to_string(),
+                "只打开要处理的文档或工程，写下第一行标题或清理 1 个小细节，满 3 分钟即可随时停下。".to_string(),
+            )
+        } else {
+            (
+                format!(
+                    "{} 竖起耳朵认真记下啦：道友念头通达最重要，我把刚才的想法收束成一件 3 分钟能落地的轻功课！",
+                    self.pet_name
+                ),
+                "灵宠拾遗 · 3 分钟轻行动".to_string(),
+                format!("围绕「{}」，花 3 分钟写下 1 条最想推进的下一步，保持轻松节奏。", user_text.chars().take(24).collect::<String>()),
+            )
+        };
+
+        self.bond_xp += 4;
+        self.mood_line = reply.clone();
+        self.last_micro_step_title = step_title.clone();
+        self.last_micro_step_body = step_body.clone();
+        self.save();
+        (reply, step_title, step_body)
+    }
+
+    pub fn craft_stall_slogan(&mut self, species: PetSpecies) -> String {
+        let slogans = [
+            format!("【{}坐镇看摊】真材实料私家珍藏，道友路过不妨翻两页！", species.name()),
+            format!("【{}衔宝特荐】藏经阁精选文档与阵法源码，童叟无欺以道会友！", self.pet_name),
+            format!("【{}守摊吆喝】修炼路上少踩坑，进来淘一件顺手秘籍吧！", species.name()),
+        ];
+        let s = slogans[(self.patrols_done as usize + self.pills_fed as usize) % slogans.len()].clone();
+        self.mood_line = format!("我帮你蹲在摊位前吆喝啦：「{}」", s);
+        self.save();
+        s
+    }
+}
+
+pub struct PetRuntime {
+    pub state: PetState,
+    pub rename_input: String,
+    pub mood_input: String,
+    pub toast_msg: String,
+    pub toast_is_err: bool,
+}
+
+impl PetRuntime {
+    pub fn new() -> Self {
+        let state = PetState::load();
+        let rename_input = state.pet_name.clone();
+        Self {
+            state,
+            rename_input,
+            mood_input: String::new(),
+            toast_msg: String::new(),
+            toast_is_err: false,
+        }
+    }
+
+    fn set_ok(&mut self, msg: String) {
+        self.toast_msg = msg;
+        self.toast_is_err = false;
+    }
+
+    fn set_err(&mut self, msg: String) {
+        self.toast_msg = msg;
+        self.toast_is_err = true;
+    }
+}
+
+/// Custom GuoFeng animated pet portrait rendered on egui Painter.
+pub fn draw_pet_canvas(
+    ui: &mut egui::Ui,
+    species: PetSpecies,
+    stage: EvolutionStage,
+    pet_name: &str,
+    reduce_motion: bool,
+) {
+    let desired = Vec2::new(260.0, 220.0);
+    let (rect, _) = ui.allocate_exact_size(desired, egui::Sense::hover());
+    let painter = ui.painter_at(rect);
+    let t = if reduce_motion {
+        0.0_f32
+    } else {
+        ui.input(|i| i.time as f32)
+    };
+    let accent = species.accent();
+    let center = Pos2::new(rect.center().x, rect.center().y - 6.0);
+
+    // Spirit mirror background
+    painter.rect(
+        rect,
+        Rounding::same(12.0),
+        Color32::from_rgb(15, 22, 27),
+        Stroke::new(1.5_f32, Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 140)),
+    );
+
+    // Outer lotus/moon halo
+    let halo_r = 74.0 + (t * 1.6).sin() * 3.0;
+    painter.circle_filled(
+        center,
+        halo_r,
+        Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 20),
+    );
+    painter.circle_stroke(
+        center,
+        halo_r,
+        Stroke::new(
+            1.2_f32,
+            Color32::from_rgba_unmultiplied(GOLD.r(), GOLD.g(), GOLD.b(), 110),
+        ),
+    );
+
+    // Orbiting spirit motes for stage >= 1
+    let orb_count = match stage.level {
+        0 => 2,
+        1 => 4,
+        2 => 6,
+        _ => 8,
+    };
+    for i in 0..orb_count {
+        let ang = t * 0.9 + (i as f32) * (TAU / orb_count as f32);
+        let p = Pos2::new(center.x + ang.cos() * 64.0, center.y + ang.sin() * 52.0);
+        painter.circle_filled(
+            p,
+            if i % 2 == 0 { 3.5 } else { 2.3 },
+            Color32::from_rgba_unmultiplied(GOLD_BRIGHT.r(), GOLD_BRIGHT.g(), GOLD_BRIGHT.b(), 180),
+        );
+    }
+
+    // Bobbing motion
+    let bob = (t * 2.2).sin() * 5.0;
+    let body_c = Pos2::new(center.x, center.y + bob);
+
+    if stage.level == 0 {
+        // Primordial Spirit Egg
+        painter.circle_filled(body_c, 34.0, Color32::from_rgb(235, 226, 206));
+        painter.circle_stroke(body_c, 34.0, Stroke::new(2.0_f32, accent));
+        // Glowing rune zigzag across egg
+        let pts = [
+            Pos2::new(body_c.x - 18.0, body_c.y - 4.0),
+            Pos2::new(body_c.x - 6.0, body_c.y + 5.0),
+            Pos2::new(body_c.x + 6.0, body_c.y - 6.0),
+            Pos2::new(body_c.x + 18.0, body_c.y + 3.0),
+        ];
+        painter.add(egui::Shape::line(pts.to_vec(), Stroke::new(2.0_f32, accent)));
+    } else {
+        // Evolved spirit creature silhouette
+        // Stage 3 transcendent halo
+        if stage.level >= 3 {
+            painter.circle_stroke(
+                Pos2::new(body_c.x, body_c.y - 4.0),
+                48.0,
+                Stroke::new(2.0_f32, GOLD_BRIGHT),
+            );
+        }
+        // Species-specific silhouette accents (ears / wings / shell / horns)
+        match species {
+            PetSpecies::InkFox => {
+                // Fox ears
+                let left_ear = vec![
+                    Pos2::new(body_c.x - 24.0, body_c.y - 16.0),
+                    Pos2::new(body_c.x - 18.0, body_c.y - 44.0),
+                    Pos2::new(body_c.x - 4.0, body_c.y - 24.0),
+                ];
+                let right_ear = vec![
+                    Pos2::new(body_c.x + 24.0, body_c.y - 16.0),
+                    Pos2::new(body_c.x + 18.0, body_c.y - 44.0),
+                    Pos2::new(body_c.x + 4.0, body_c.y - 24.0),
+                ];
+                painter.add(egui::Shape::convex_polygon(left_ear, accent, Stroke::new(1.2_f32, GOLD)));
+                painter.add(egui::Shape::convex_polygon(right_ear, accent, Stroke::new(1.2_f32, GOLD)));
+                // Swaying ink tail
+                let tail_tip = Pos2::new(body_c.x + 42.0, body_c.y + 10.0 + (t * 3.0).sin() * 8.0);
+                painter.line_segment([Pos2::new(body_c.x + 18.0, body_c.y + 16.0), tail_tip], Stroke::new(6.0_f32, accent));
+                painter.circle_filled(tail_tip, 6.0, GOLD_BRIGHT);
+            }
+            PetSpecies::AzureCrane => {
+                let wing_flap = (t * 2.8).sin() * 8.0;
+                let lw = vec![
+                    Pos2::new(body_c.x - 16.0, body_c.y),
+                    Pos2::new(body_c.x - 56.0, body_c.y - 18.0 + wing_flap),
+                    Pos2::new(body_c.x - 30.0, body_c.y + 16.0),
+                ];
+                let rw = vec![
+                    Pos2::new(body_c.x + 16.0, body_c.y),
+                    Pos2::new(body_c.x + 56.0, body_c.y - 18.0 + wing_flap),
+                    Pos2::new(body_c.x + 30.0, body_c.y + 16.0),
+                ];
+                painter.add(egui::Shape::convex_polygon(lw, accent, Stroke::new(1.2_f32, GOLD_BRIGHT)));
+                painter.add(egui::Shape::convex_polygon(rw, accent, Stroke::new(1.2_f32, GOLD_BRIGHT)));
+            }
+            PetSpecies::JadeTortoise => {
+                // Jade hexagonal shell behind body
+                painter.circle_filled(Pos2::new(body_c.x, body_c.y + 8.0), 34.0, Color32::from_rgb(28, 72, 68));
+                painter.circle_stroke(Pos2::new(body_c.x, body_c.y + 8.0), 34.0, Stroke::new(2.0_f32, GOLD));
+            }
+            PetSpecies::BaiZe => {
+                // Auspicious golden horns
+                painter.line_segment(
+                    [Pos2::new(body_c.x - 10.0, body_c.y - 24.0), Pos2::new(body_c.x - 24.0, body_c.y - 46.0)],
+                    Stroke::new(3.0_f32, GOLD_BRIGHT),
+                );
+                painter.line_segment(
+                    [Pos2::new(body_c.x + 10.0, body_c.y - 24.0), Pos2::new(body_c.x + 24.0, body_c.y - 46.0)],
+                    Stroke::new(3.0_f32, GOLD_BRIGHT),
+                );
+            }
+        }
+
+        // Core spirit face/body
+        painter.circle_filled(body_c, 28.0, Color32::from_rgb(240, 234, 218));
+        painter.circle_stroke(body_c, 28.0, Stroke::new(2.0_f32, accent));
+        // Expressive calm eyes
+        painter.circle_filled(Pos2::new(body_c.x - 9.0, body_c.y - 2.0), 3.2, Color32::from_rgb(28, 32, 40));
+        painter.circle_filled(Pos2::new(body_c.x + 9.0, body_c.y - 2.0), 3.2, Color32::from_rgb(28, 32, 40));
+        // Gentle smile & cinnabar forehead mark
+        painter.circle_filled(Pos2::new(body_c.x, body_c.y - 14.0), 2.5, Color32::from_rgb(198, 62, 54));
+        painter.line_segment(
+            [Pos2::new(body_c.x - 5.0, body_c.y + 8.0), Pos2::new(body_c.x + 5.0, body_c.y + 8.0)],
+            Stroke::new(1.6_f32, Color32::from_rgb(90, 62, 50)),
+        );
+    }
+
+    // Bottom nameplate inside mirror
+    let label_rect = Rect::from_min_max(
+        Pos2::new(rect.left() + 10.0, rect.bottom() - 28.0),
+        Pos2::new(rect.right() - 10.0, rect.bottom() - 6.0),
+    );
+    painter.rect_filled(label_rect, Rounding::same(6.0), Color32::from_rgba_unmultiplied(10, 14, 18, 210));
+    painter.text(
+        label_rect.center(),
+        egui::Align2::CENTER_CENTER,
+        format!("{} · {}（{}）", pet_name, species.name(), stage.title),
+        FontId::proportional(11.5),
+        GOLD_BRIGHT,
+    );
+}
+
+/// Actions returned from Pet Hall so `app.rs` can trigger backend growth confirm or celebration.
+pub struct PetHallOutcome {
+    pub celebrate: bool,
+    pub confirm_micro_step: Option<(String, String)>,
+}
+
+pub fn render_pet_hall(
+    ui: &mut egui::Ui,
+    pet_rt: &mut PetRuntime,
+    fun: &mut FunState,
+    market: &mut MarketState,
+    snap: &ImmortalSnapshot,
+    reduce_motion: bool,
+) -> PetHallOutcome {
+    let mut outcome = PetHallOutcome {
+        celebrate: false,
+        confirm_micro_step: None,
+    };
+
+    let species = PetState::derive_species(snap);
+    let stage = pet_rt.state.evolution_stage(snap);
+
+    // Header Banner
+    theme::xianxia_card(ui, species.accent(), |ui| {
+        ui.horizontal(|ui| {
+            theme::draw_cinnabar_seal(ui, "灵", 34.0);
+            ui.vertical(|ui| {
+                ui.label(theme::kai_text("伴生灵宠 · 随身灵感书童", 21.0, GOLD_BRIGHT));
+                ui.label(
+                    RichText::new(
+                        "随你的六维真实修为自然化形，吃丹药长灵智、巡藏经阁衔灵感、接住你的小情绪；忙时只打盹等你，永不饿死、绝不惩罚。",
+                    )
+                    .size(11.5)
+                    .color(TEXT_PARCHMENT),
+                );
+            });
+        });
+        if !pet_rt.toast_msg.is_empty() {
+            ui.add_space(6.0);
+            let (bg, fg) = if pet_rt.toast_is_err {
+                (CRIMSON_SOFT, GOLD)
+            } else {
+                (JADE_SOFT, JADE)
+            };
+            theme::pill(ui, &pet_rt.toast_msg, bg, fg);
+        }
+    });
+
+    ui.add_space(10.0);
+
+    // Row 1: Pet Live Canvas + Evolution/Feeding Panel
+    ui.columns(2, |cols| {
+        theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+            ui.horizontal(|ui| {
+                draw_pet_canvas(
+                    ui,
+                    species,
+                    stage,
+                    &pet_rt.state.pet_name,
+                    reduce_motion,
+                );
+                ui.add_space(8.0);
+                ui.vertical(|ui| {
+                    theme::pill(ui, species.name(), GOLD_SOFT, GOLD_BRIGHT);
+                    ui.label(
+                        RichText::new(species.aura_title())
+                            .size(11.5)
+                            .color(TEXT_MUTED),
+                    );
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "当前阶段：{} (Lv.{})",
+                            stage.title, stage.level
+                        ))
+                        .size(13.0)
+                        .color(JADE)
+                        .strong(),
+                    );
+                    ui.label(
+                        RichText::new(format!(
+                            "亲密灵智：{} · 已喂灵丹 {} · 巡山 {} 次",
+                            pet_rt.state.bond_xp, pet_rt.state.pills_fed, pet_rt.state.patrols_done
+                        ))
+                        .size(11.5)
+                        .color(TEXT_MAIN),
+                    );
+                    if let Some(next_th) = stage.next_threshold {
+                        ui.label(
+                            RichText::new(format!("下一化形门槛：综合灵智 {next_th}"))
+                                .size(11.0)
+                                .color(TEXT_MUTED),
+                        );
+                    } else {
+                        theme::pill(ui, "✨ 已达高阶化形护法", JADE_SOFT, JADE);
+                    }
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut pet_rt.rename_input)
+                                .desired_width(110.0)
+                                .hint_text("灵宠名"),
+                        );
+                        if ui.small_button("改名").clicked() && !pet_rt.rename_input.trim().is_empty() {
+                            pet_rt.state.pet_name = pet_rt.rename_input.trim().to_string();
+                            pet_rt.state.save();
+                            pet_rt.set_ok(format!("已为灵宠赐名「{}」", pet_rt.state.pet_name));
+                        }
+                    });
+                });
+            });
+            ui.add_space(8.0);
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                .rounding(Rounding::same(8.0))
+                .inner_margin(egui::Margin::same(8.0))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(format!("💭 {} 说：{}", pet_rt.state.pet_name, pet_rt.state.mood_line))
+                            .size(12.0)
+                            .color(TEXT_PARCHMENT),
+                    );
+                });
+        });
+
+        theme::xianxia_card(&mut cols[1], JADE, |ui| {
+            ui.label(
+                RichText::new("🧪 丹药投喂（消耗药王丹房实炼丹药）")
+                    .size(14.5)
+                    .color(JADE)
+                    .strong(),
+            );
+            let available_pills: Vec<(String, String, u32)> = fun
+                .refined_pills
+                .iter()
+                .filter(|p| p.count > 0)
+                .map(|p| (p.name.clone(), p.grade.clone(), p.count))
+                .collect();
+
+            if available_pills.is_empty() {
+                ui.label(
+                    RichText::new(
+                        "丹囊空空如也！先按 Ctrl+2 前往「仙途奇遇 · 药王丹房」开炉炼制丹药，即可回来投喂灵宠助其进化。",
+                    )
+                    .size(12.0)
+                    .color(TEXT_MUTED),
+                );
+            } else {
+                let mut feed_target: Option<String> = None;
+                for (name, grade, cnt) in &available_pills {
+                    ui.horizontal(|ui| {
+                        theme::pill(ui, grade, GOLD_SOFT, GOLD);
+                        ui.label(
+                            RichText::new(format!("{} × {}", name, cnt))
+                                .size(12.5)
+                                .color(TEXT_MAIN),
+                        );
+                        if theme::jade_button(ui, "投喂 1 枚").clicked() {
+                            feed_target = Some(name.clone());
+                        }
+                    });
+                }
+                if let Some(pname) = feed_target {
+                    match pet_rt.state.feed_pill(fun, &pname) {
+                        Ok(msg) => {
+                            pet_rt.set_ok(msg);
+                            outcome.celebrate = true;
+                        }
+                        Err(e) => pet_rt.set_err(e),
+                    }
+                }
+            }
+
+            ui.add_space(10.0);
+            ui.separator();
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("🏮 灵宠帮看摊（联动下山市集）")
+                    .size(13.5)
+                    .color(GOLD_BRIGHT)
+                    .strong(),
+            );
+            if let Some(ref mut stall) = market.user_stall {
+                ui.label(
+                    RichText::new(format!("当前摊位「{}」吆喝语：{}", stall.name, stall.slogan))
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                );
+                if ui.small_button("📣 让灵宠换一句仙气吆喝语").clicked() {
+                    let new_slogan = pet_rt.state.craft_stall_slogan(species);
+                    stall.slogan = new_slogan.clone();
+                    market.save();
+                    pet_rt.set_ok(format!("灵宠已帮你更新摊位招牌吆喝语：{}", new_slogan));
+                    outcome.celebrate = true;
+                }
+            } else {
+                ui.label(
+                    RichText::new("按 Ctrl+3 在「下山市集」开立个人摊位后，灵宠即可帮你看摊吆喝。")
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                );
+            }
+        });
+    });
+
+    ui.add_space(10.0);
+
+    // Row 2: Daily Inspiration Courier (Linked to Scripture Vault) + Mood Treehole
+    ui.columns(2, |cols| {
+        theme::xianxia_card(&mut cols[0], VIOLET, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("🕊 巡山衔灵感（联动藏经阁）")
+                        .size(14.5)
+                        .color(VIOLET)
+                        .strong(),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if theme::gold_button(ui, "✨ 派灵宠衔回灵感玉简").clicked() {
+                        let slip = pet_rt.state.patrol_for_inspiration(snap, market);
+                        pet_rt.set_ok(format!("灵宠衔回新灵感：「{}」", slip.title));
+                        outcome.celebrate = true;
+                    }
+                });
+            });
+            ui.add_space(6.0);
+            if pet_rt.state.inspirations.is_empty() {
+                ui.label(
+                    RichText::new("点击右上角按钮，灵宠会结合你藏经阁里的书籍/文档/代码衔回一枚跨界微灵感。")
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                );
+            } else {
+                for slip in pet_rt.state.inspirations.iter().take(4) {
+                    egui::Frame::none()
+                        .fill(BG_CARD_ALT)
+                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                        .rounding(Rounding::same(8.0))
+                        .inner_margin(egui::Margin::same(8.0))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                theme::pill(ui, &slip.source_note, AZURE_SOFT, AZURE);
+                                ui.label(
+                                    RichText::new(&slip.title)
+                                        .size(12.5)
+                                        .color(GOLD_BRIGHT)
+                                        .strong(),
+                                );
+                            });
+                            ui.label(
+                                RichText::new(&slip.prompt)
+                                    .size(11.5)
+                                    .color(TEXT_PARCHMENT),
+                            );
+                        });
+                    ui.add_space(5.0);
+                }
+            }
+        });
+
+        theme::xianxia_card(&mut cols[1], AZURE, |ui| {
+            ui.label(
+                RichText::new("💬 轻情绪树洞 · 3 分钟破冰小事")
+                    .size(14.5)
+                    .color(AZURE)
+                    .strong(),
+            );
+            ui.label(
+                RichText::new("卡壳、拖延、心烦或累了？随手吐槽一句，灵宠帮你拆成一件 3 分钟能做完的小事。")
+                    .size(11.5)
+                    .color(TEXT_MUTED),
+            );
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut pet_rt.mood_input)
+                        .desired_width(280.0)
+                        .hint_text("例：今天写代码卡住了有点烦 / 好累不想动..."),
+                );
+                if theme::jade_button(ui, "跟灵宠聊聊").clicked() && !pet_rt.mood_input.trim().is_empty() {
+                    let msg = pet_rt.mood_input.trim().to_string();
+                    pet_rt.mood_input.clear();
+                    let (_reply, stitle, _sbody) = pet_rt.state.respond_to_mood(&msg);
+                    pet_rt.set_ok(format!("灵宠为你生成了「{}」", stitle));
+                    outcome.celebrate = true;
+                }
+            });
+
+            if !pet_rt.state.last_micro_step_title.is_empty() {
+                ui.add_space(8.0);
+                egui::Frame::none()
+                    .fill(BG_CARD_ALT)
+                    .stroke(Stroke::new(1.0_f32, JADE))
+                    .rounding(Rounding::same(8.0))
+                    .inner_margin(egui::Margin::same(10.0))
+                    .show(ui, |ui| {
+                        ui.label(
+                            RichText::new(&pet_rt.state.last_micro_step_title)
+                                .size(13.0)
+                                .color(GOLD_BRIGHT)
+                                .strong(),
+                        );
+                        ui.label(
+                            RichText::new(&pet_rt.state.last_micro_step_body)
+                                .size(12.0)
+                                .color(TEXT_PARCHMENT),
+                        );
+                        ui.add_space(6.0);
+                        if theme::gold_button(ui, "✓ 我已实际完成这 3 分钟小事（+8 心境）").clicked() {
+                            outcome.confirm_micro_step = Some((
+                                pet_rt.state.last_micro_step_title.clone(),
+                                pet_rt.state.last_micro_step_body.clone(),
+                            ));
+                            outcome.celebrate = true;
+                        }
+                    });
+            }
+        });
+    });
+
+    outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::market::AssetCategory;
+    use crate::models::{GrowthDimension, GrowthSummary};
+
+    fn snap_with_dims(dims: &[(&str, i64)], total: i64) -> ImmortalSnapshot {
+        let mut s = ImmortalSnapshot::default();
+        s.growth_summary = Some(GrowthSummary {
+            total_score: total,
+            dimensions: dims
+                .iter()
+                .map(|(k, sc)| GrowthDimension {
+                    key: (*k).into(),
+                    score: *sc,
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        });
+        s
+    }
+
+    #[test]
+    fn species_derives_from_dominant_real_dimensions() {
+        let fox_snap = snap_with_dims(&[("linggan", 40), ("lingli", 30), ("tipo", 5)], 75);
+        assert_eq!(PetState::derive_species(&fox_snap), PetSpecies::InkFox);
+
+        let crane_snap = snap_with_dims(&[("yangqi", 50), ("xinjing", 35), ("liliang", 10)], 95);
+        assert_eq!(PetState::derive_species(&crane_snap), PetSpecies::AzureCrane);
+
+        let bal_snap = snap_with_dims(&[("linggan", 20), ("yangqi", 20), ("tipo", 20)], 60);
+        assert_eq!(PetState::derive_species(&bal_snap), PetSpecies::BaiZe);
+    }
+
+    #[test]
+    fn evolution_stages_scale_with_bond_and_cultivation() {
+        let mut pet = PetState::default(); // bond_xp = 10
+        let s0 = snap_with_dims(&[], 0);
+        assert_eq!(pet.evolution_stage(&s0).level, 0);
+        pet.bond_xp = 50;
+        assert_eq!(pet.evolution_stage(&s0).level, 1);
+        let s_high = snap_with_dims(&[], 600); // +200 resonance
+        assert_eq!(pet.evolution_stage(&s_high).level, 3);
+    }
+
+    #[test]
+    fn feed_pill_consumes_alchemy_pouch_and_boosts_bond() {
+        let mut fun = FunState::default();
+        fun.record_pill("万道合元丹", "天品 · 融通", "测试");
+        let mut pet = PetState::default();
+        let before = pet.bond_xp;
+        assert!(pet.feed_pill(&mut fun, "万道合元丹").is_ok());
+        assert_eq!(pet.bond_xp, before + 35);
+        assert_eq!(pet.pills_fed, 1);
+        // Second feed should fail since pouch now has 0
+        assert!(pet.feed_pill(&mut fun, "万道合元丹").is_err());
+    }
+
+    #[test]
+    fn patrol_uses_real_scripture_vault_items() {
+        let snap = snap_with_dims(&[("linggan", 30)], 30);
+        let mut market = MarketState::default();
+        market
+            .add_vault_item("《Rust 异步实战》", AssetCategory::Code, "测试", "", "", "自创")
+            .unwrap();
+        let mut pet = PetState::default();
+        let slip = pet.patrol_for_inspiration(&snap, &market);
+        assert!(slip.title.contains("Rust 异步实战"));
+        assert_eq!(pet.inspirations.len(), 1);
+    }
+}
