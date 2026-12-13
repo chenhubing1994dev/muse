@@ -1019,6 +1019,95 @@ pub fn build_social_post_copy(
     )
 }
 
+/// Builds a 4-channel authentic, zero-hype Markdown Launch Kit (小红书 / 朋友圈 / 知乎·B站 / 闲鱼·爱发电)
+/// so creators can publish and monetize their digital product without writing spammy ads.
+pub fn build_multi_platform_launch_kit(
+    pack: &DigitalProductPack,
+    shop_contact: &str,
+    pay_url: &str,
+) -> String {
+    let price_label = if pack.price_rmb <= 0.0 {
+        "免费结缘 / 随喜打赏".to_string()
+    } else {
+        format!("¥{:.1}", pack.price_rmb)
+    };
+    let contact = if !pack.contact_or_pay_note.trim().is_empty() {
+        pack.contact_or_pay_note.trim()
+    } else if !shop_contact.trim().is_empty() {
+        shop_contact.trim()
+    } else {
+        "私信获取完整交付包"
+    };
+    let pay_line = sanitize_http_url(pay_url)
+        .map(|u| format!("\n- 直达链接：{u}"))
+        .unwrap_or_default();
+    let short_pitch = pack.pitch.trim();
+    format!(
+        "# 📣 全平台真诚发售宣发包 · 《{title}》\n\n\
+> 零套路、不制造焦虑，讲清「帮人省了什么麻烦」就是最好的转化。\n\n\
+## ① 小红书图文笔记版\n\
+**封面主标题**：花了一个周末整理的《{title}》，直接拿去用！\n\
+**封面副标题**：适合{audience} · 亲测省时省心\n\n\
+**正文**：\n\
+一直想找一份真正顺手、不废话的方案，索性自己把实战经验整理成了《{title}》✨\n\n\
+💡 **核心亮点**：\n{pitch}\n\n\
+📦 **里面包含**：\n{deliverables}\n\n\
+🏷 **随喜/支持价**：{price}（一杯奶茶钱，换来省心好几天）\n\
+🤝 **怎么拿**：{contact}{pay_line}\n\n\
+💬 评论区告诉我你目前最卡壳的一步，我顺手帮你看～\n\
+#数字作品 #效率工具 #真诚分享 #副业灵感\n\n\
+## ② 微信朋友圈 / 同好社群版（自然聊天风）\n\
+最近顺手把平时积累的经验打包成了《{title}》，主要是为了帮「{audience}」少走弯路。\n\
+一句话介绍：{pitch}\n\
+定价 {price}，感兴趣的朋友直接戳我或看简介链接就行，随时欢迎提建议！{pay_line}\n\n\
+## ③ 知乎 / B站简介 / 公众号干货引流版\n\
+如果你也是「{audience}」，建议先从这 3 件事入手：\n\
+1. 先跑通最小闭环，不要一上来追求完美；\n\
+2. 把高频重复步骤沉淀成固定模板或清单；\n\
+3. 每次实践后记下 1 条真实踩坑点，持续迭代。\n\n\
+我把完整的实操清单与成品文件打包成了《{title}》（含：{deliverables_inline}），有需要可以直接自取（{price}）：{contact}{pay_line}\n\n\
+## ④ 闲鱼 / 爱发电 / 轻商品详情页版\n\
+- **商品名称**：【原创数字交付】{title}\n\
+- **适用人群**：{audience}\n\
+- **交付清单**：\n{deliverables}\n\
+- **支持价格**：{price}\n\
+- **交付与售后**：拍下后按「{contact}」获取完整包，支持合理使用疑问答疑，零套路、不夸大。{pay_line}\n",
+        title = pack.title,
+        audience = pack.audience,
+        pitch = short_pitch,
+        deliverables = pack.deliverables,
+        deliverables_inline = pack.deliverables.replace('\n', " / "),
+        price = price_label,
+        contact = contact,
+        pay_line = pay_line,
+    )
+}
+
+/// Exports the 4-channel Markdown Launch Kit to `creator_shop/LAUNCH_KIT_<id>.md`.
+pub fn export_launch_kit_md(
+    pack: &DigitalProductPack,
+    shop_contact: &str,
+    pay_url: &str,
+    base_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建宣发包目录失败: {e}"))?;
+    let safe_id: String = pack
+        .id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    let fname = if safe_id.is_empty() {
+        "LAUNCH_KIT.md".to_string()
+    } else {
+        format!("LAUNCH_KIT_{safe_id}.md")
+    };
+    let content = build_multi_platform_launch_kit(pack, shop_contact, pay_url);
+    let out_path = out_dir.join(fname);
+    std::fs::write(&out_path, &content).map_err(|e| format!("写入宣发包失败: {e}"))?;
+    Ok(out_path)
+}
+
 impl CreatorRuntime {
     pub fn apply_starter_template(&mut self, fmt: ProductFormat) {
         self.format_input = fmt;
@@ -1693,6 +1782,25 @@ pub fn render_creator_tab(
                                 ));
                                 out.celebrate = true;
                             }
+                            if ui.small_button("📣 导出4平台宣发包 (LAUNCH_KIT.md)").clicked() {
+                                let base = CreatorState::storage_dir();
+                                match export_launch_kit_md(
+                                    pack,
+                                    &rt.state.shop_contact,
+                                    &rt.state.shop_pay_url,
+                                    &base,
+                                ) {
+                                    Ok(path) => {
+                                        open_path_in_os(&path.display().to_string());
+                                        rt.set_ok(format!(
+                                            "4 平台发售宣发包（小红书/朋友圈/知乎B站/闲鱼爱发电）已生成：{}",
+                                            path.display()
+                                        ));
+                                        out.celebrate = true;
+                                    }
+                                    Err(e) => rt.set_err(e),
+                                }
+                            }
                             if ui.small_button("🏮 收入藏经阁并准备上架坊市").clicked() {
                                 let res_ref = pack
                                     .exported_dir
@@ -1934,5 +2042,36 @@ mod tests {
         assert!((bundle.price_rmb - 45.0).abs() < 0.01);
         assert!(bundle.deliverables.contains("作品A"));
         assert!(bundle.deliverables.contains("作品B"));
+    }
+
+    #[test]
+    fn multi_platform_launch_kit_covers_four_channels_and_exports_md() {
+        let mut st = CreatorState::default();
+        st.shop_contact = "微信号 muse_demo".into();
+        st.shop_pay_url = "https://afdian.com/a/muse_demo".into();
+        let pack = st
+            .create_pack(
+                "30天极简副业启动清单",
+                ProductFormat::TemplateKit,
+                "想利用下班时间做轻资产产品的上班族",
+                19.9,
+                30,
+                "不熬夜不内卷，每天 20 分钟跑通第一单",
+                "1. 选题模板\n2. 交付SOP",
+                "正文详情",
+                "爱发电直拍",
+            )
+            .unwrap();
+        let tmp = std::env::temp_dir().join(format!("muse_launch_kit_{}", now_epoch()));
+        let path = export_launch_kit_md(&pack, &st.shop_contact, &st.shop_pay_url, &tmp)
+            .expect("launch kit exported");
+        assert!(path.exists());
+        let md = std::fs::read_to_string(&path).unwrap();
+        assert!(md.contains("小红书图文笔记版"));
+        assert!(md.contains("微信朋友圈"));
+        assert!(md.contains("知乎 / B站简介"));
+        assert!(md.contains("闲鱼 / 爱发电"));
+        assert!(md.contains("https://afdian.com/a/muse_demo"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

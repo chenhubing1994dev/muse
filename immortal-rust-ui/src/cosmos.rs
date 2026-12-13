@@ -763,6 +763,20 @@ pub fn publish_full_universe_suite(
     let _ = export_weekly_dao_scroll_html(&weekly, term, unlocked, nodes.len(), base_dir)?;
     generated.push("WEEKLY_DAO_SCROLL.html".into());
 
+    if let Some(last_pill) = fun.refined_pills.last() {
+        if crate::gameplay::export_recipe_card_html(
+            &last_pill.name,
+            &last_pill.grade,
+            &last_pill.effect_note,
+            &["当季六维灵材".to_string()],
+            base_dir,
+        )
+        .is_ok()
+        {
+            generated.push("RECIPE_CARD.html".into());
+        }
+    }
+
     let portal_path = export_universe_portal_html(creator, term, unlocked, nodes.len(), base_dir)?;
     generated.push("PORTAL.html".into());
 
@@ -1171,7 +1185,8 @@ mod tests {
         let mut creator = CreatorState::default();
         creator.shop_name = "万道星辰铺".into();
         creator.record_income("测试作品", "小红书", 39.9, "太好用了！").unwrap();
-        let fun = FunState::default();
+        let mut fun = FunState::default();
+        fun.record_pill("桂花莲子清心羹", "玄品 · 养神甜汤", "晚间温热一小碗，甜润舒缓。");
         let mut adv = AdventureState::default();
         adv.publish_post(
             "西湖慢走",
@@ -1201,13 +1216,15 @@ mod tests {
         assert!(shop_dir.join("FELLOWSHIP_CARD.html").exists());
         assert!(shop_dir.join("INSPIRATION_BOOK.md").exists());
         assert!(shop_dir.join("CREATOR_INCOME_LEDGER.csv").exists());
-        assert!(rep.generated_files.len() >= 8);
+        assert!(shop_dir.join("RECIPE_CARD.html").exists());
+        assert!(rep.generated_files.len() >= 9);
 
         let portal_html = std::fs::read_to_string(&rep.portal_path).unwrap();
         assert!(portal_html.contains("万道星辰铺"));
         assert!(portal_html.contains("index.html"));
         assert!(portal_html.contains("WEEKLY_DAO_SCROLL.html"));
         assert!(portal_html.contains("FELLOWSHIP_CARD.html"));
+        assert!(portal_html.contains("RECIPE_CARD.html"));
         assert!(!portal_html.contains("39.90"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
