@@ -447,4 +447,26 @@ $("vf-rw-submit").addEventListener("click", () => guarded($("vf-rw-submit"), asy
   await loadFilmStatus();
 }));
 
+(function applyImmortalDeepLink() {
+  try {
+    const params = new URLSearchParams(window.location.search || "");
+    const topic = (params.get("immortal_topic") || "").trim();
+    const storyboard = (params.get("immortal_storyboard") || "").trim();
+    if (topic) {
+      const topicInput = $("vf-topic");
+      if (topicInput) topicInput.value = topic;
+      const ocTopicInput = document.getElementById("vf-oc-topic");
+      if (ocTopicInput) ocTopicInput.value = topic;
+      toast(
+        storyboard
+          ? `已从万道纪元自动载入渡劫主题（分镜：${storyboard}）`
+          : "已从万道纪元自动载入渡劫纪录片主题",
+        "ok",
+      );
+    }
+  } catch {
+    // ignore URL parsing errors
+  }
+})();
+
 loadFilmStatus().catch(() => {});

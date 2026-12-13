@@ -829,10 +829,10 @@ def generate_growth_portfolio_report(
 
     verified_events = [
         e for e in events
-        if e["verification_status"] in {"user_self_report", "external_verified"} and e["score_delta"] > 0
+        if e["verification_status"] in {"user_confirmed", "external_verified"} and e["score_delta"] > 0
     ]
     unverified_candidates = [e for e in events if e["verification_status"] == "candidate_unverified"]
-    sim_events = [e for e in events if e["source_type"] == "ai_simulation"]
+    sim_events = [e for e in events if e["source_type"] == "simulation"]
     active_goals = [g for g in goals if g["status"] == "active"]
     completed_goals = [g for g in goals if g["status"] == "completed"]
 

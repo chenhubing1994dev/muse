@@ -27,6 +27,7 @@
   ];
 
   let activeTab: TabKey = "realm";
+  let reduceMotion = typeof localStorage !== "undefined" && localStorage.getItem("muse_immortal_reduce_motion") === "1";
   let loading = false;
   let busy = false;
   let errorMsg = "";
@@ -873,12 +874,48 @@
     URL.revokeObjectURL(url);
   }
 
+  function toggleReduceMotion(): void {
+    reduceMotion = !reduceMotion;
+    try {
+      localStorage.setItem("muse_immortal_reduce_motion", reduceMotion ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  async function completeGoalMilestone(goal: { goal_id: string; title: string; dimension: string }): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/goals",
+      { profile_id: profile.profile_id, goal_id: goal.goal_id, status: "completed" },
+      `目标「${goal.title}」已标记完成`,
+    );
+    await runAction(
+      "/api/v1/immortal/events/record",
+      {
+        profile_id: profile.profile_id,
+        idempotency_key: `goal-milestone:${profile.profile_id}:${goal.goal_id}`,
+        actor_kind: "user",
+        event_type: "project_milestone",
+        source_type: "project_milestone",
+        source_ref: `goal:${goal.goal_id}`,
+        goal_id: goal.goal_id,
+        dimension: goal.dimension || "lingli",
+        evidence_ref: `goal_completed:${goal.goal_id}`,
+        authorization_ref: `user_milestone:${profile.profile_id}`,
+        verification_status: "user_confirmed",
+        reason: `渡劫里程碑达成：${goal.title}`,
+      },
+      `渡劫达成！目标「${goal.title}」已幂等入账 +35 里程碑修为`,
+    );
+  }
+
   async function confirmEvidenceCandidate(eventId: string): Promise<void> {
     if (!profile) return;
     await runAction(
       "/api/v1/immortal/evidence/confirm",
       { profile_id: profile.profile_id, candidate_event_id: eventId },
-      "已核验外部实证并幂等计入成长账本（+25）",
+      "已核验外部实证并幂等计入成长账本（+20）",
     );
   }
 
@@ -918,7 +955,7 @@
   }
 </script>
 
-<section class="immortal-shell">
+<section class={`immortal-shell ${reduceMotion ? "reduce-motion" : ""}`}>
   <header class="immortal-hero">
     <div class="hero-left">
       <div class="eyebrow">MUSE IMMORTAL · 万道纪元 · 天道中枢</div>
@@ -928,6 +965,9 @@
       </p>
     </div>
     <div class="hero-right">
+      <button class="btn-ghost" type="button" onclick={toggleReduceMotion}>
+        {reduceMotion ? "已开启省电/低动态" : "减少动态效果"}
+      </button>
       <button class="btn-astral" type="button" onclick={() => loadSnapshot()} disabled={loading || busy}>
         {loading ? "推演星图中…" : "刷新仙界状态"}
       </button>
@@ -1634,6 +1674,14 @@
                     </button>
                     <button
                       type="button"
+                      class="btn-astral"
+                      onclick={() => completeGoalMilestone(g)}
+                      disabled={busy}
+                    >
+                      渡劫达成（+35）
+                    </button>
+                    <button
+                      type="button"
                       class="btn-ghost"
                       onclick={() =>
                         runAction("/api/v1/immortal/goals", { profile_id: profile.profile_id, goal_id: g.goal_id, status: "paused" }, "目标已暂停")}
@@ -1776,7 +1824,7 @@
                       onclick={() => confirmEvidenceCandidate(ev.event_id)}
                       disabled={busy}
                     >
-                      确认本人实证并入账（+25 external_verified）
+                      确认本人实证并入账（+20 external_verified）
                     </button>
                   </div>
                 {/if}
@@ -2098,8 +2146,13 @@
                     执行 Video Factory 渲染交接与成片核验
                   </button>
                 {/if}
-                <a class="btn-astral" href="/video-factory.html" target="_blank" rel="noreferrer">
-                  打开 Video Factory 查看渲染队列
+                <a
+                  class="btn-astral"
+                  href={`/video-factory.html?immortal_topic=${encodeURIComponent(chronicleResult.topic)}&immortal_storyboard=${encodeURIComponent(chronicleResult.storyboard_path)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  打开 Video Factory 自动载入分镜
                 </a>
               </div>
               <p class="muted small">{chronicleResult.honesty_note}</p>
@@ -2651,5 +2704,12 @@
     border-radius: 10px;
     border: 1px solid rgba(239, 68, 68, 0.38);
     background: rgba(127, 29, 29, 0.16);
+  }
+  .immortal-shell.reduce-motion *,
+  .immortal-shell.reduce-motion *::before,
+  .immortal-shell.reduce-motion *::after {
+    animation: none !important;
+    transition: none !important;
+    backdrop-filter: none !important;
   }
 </style>

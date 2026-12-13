@@ -732,3 +732,145 @@ def test_p1_m2_ecosystem_knowledge_improvement_money_and_tiandao_simulator(tmp_p
     assert len(eco["improvement_proposals"]) == 1
     assert eco["money_bridge"]["real_orders_count"] == 1
     assert eco["money_bridge"]["simulation_orders_isolated_count"] == 1
+
+
+def test_p3_immortal_advanced_loops_and_guards(tmp_path: Path) -> None:
+    """Regression coverage for mentor models/SSRF guard, multi-turn Q&A, weekly review,
+    heart demon trials, local artifact evidence scanner + traversal guard, video handoff,
+    breakthrough portfolio report, and spirit_root.hidden persistence.
+    """
+    from muse.task_queue import TaskQueue
+
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "cultivation_note.md").write_text("# Note\nReal work artifact\n", encoding="utf-8")
+
+    # 1. Profile with spirit_root.hidden + custom loopback mentor model; reject non-loopback SSRF
+    st_bad, _ = _post(
+        tmp_path,
+        "/api/v1/immortal/profile",
+        {
+            "nickname": "玄机子",
+            "dao_heart": {"mentor_base_url": "http://169.254.169.254/latest"},
+        },
+    )
+    assert st_bad == 400
+
+    st, prof_res = _post(
+        tmp_path,
+        "/api/v1/immortal/profile",
+        {
+            "nickname": "玄机子",
+            "mentor_persona": "taixu",
+            "spirit_root": {
+                "primary": "木",
+                "secondary": "水",
+                "label": "木水双灵根",
+                "source": "user_confirmed",
+                "hidden": True,
+            },
+            "dao_heart": {
+                "vision": "打通完整修仙闭环",
+                "mentor_model": "qwen2.5:14b",
+                "mentor_base_url": "http://127.0.0.1:11434",
+            },
+        },
+    )
+    assert st == 200
+    prof = prof_res["result"]["profile"]
+    pid = prof["profile_id"]
+    assert prof["spirit_root"]["hidden"] is True
+    assert prof["dao_heart"]["mentor_model"] == "qwen2.5:14b"
+
+    # 2. Discover local mentor models endpoint
+    st, models_res = _get(tmp_path, "/api/v1/immortal/mentor/models")
+    assert st == 200 and models_res["local_only_guard"] is True and len(models_res["preset_models"]) >= 3
+
+    # 3. Multi-turn Mentor Q&A + Weekly Review
+    st, ask_res = _post(
+        tmp_path,
+        "/api/v1/immortal/mentor/ask",
+        {"profile_id": pid, "question": "如何降低启动阻力？", "use_local_llm": False},
+    )
+    assert st == 200 and ask_res["result"]["answer"]
+
+    st, rev_res = _post(tmp_path, "/api/v1/immortal/mentor/review", {"profile_id": pid})
+    assert st == 200 and rev_res["result"]["summary"]
+
+    # 4. Heart Demon Trials (5-min micro-action + guilt-free rest)
+    st, hd_res = _post(
+        tmp_path,
+        "/api/v1/immortal/mentor/obstacle",
+        {"profile_id": pid, "obstacle_kind": "procrastination", "create_micro_action": True},
+    )
+    assert st == 200 and hd_res["result"]["created_action"]["estimated_minutes"] == 5
+
+    st, rest_res = _post(
+        tmp_path,
+        "/api/v1/immortal/mentor/obstacle",
+        {"profile_id": pid, "obstacle_kind": "low_energy", "choose_rest": True},
+    )
+    assert st == 200 and rest_res["result"]["choose_rest"] is True and rest_res["result"]["created_action"] is None
+
+    # 5. Local artifact evidence scanner + path traversal guard + idempotent confirm (+20)
+    st_trav, _ = _post(
+        tmp_path,
+        "/api/v1/immortal/evidence/scan_artifacts",
+        {"profile_id": pid, "subdir": "../outside"},
+    )
+    assert st_trav == 400
+
+    st, scan_res = _post(
+        tmp_path,
+        "/api/v1/immortal/evidence/scan_artifacts",
+        {"profile_id": pid, "subdir": "docs", "max_files": 5},
+    )
+    assert st == 200 and scan_res["result"]["scanned_count"] == 1
+    cand_eid = scan_res["result"]["candidates"][0]["event"]["event_id"]
+
+    st, conf_res = _post(
+        tmp_path,
+        "/api/v1/immortal/evidence/confirm",
+        {"profile_id": pid, "candidate_event_id": cand_eid},
+    )
+    assert st == 200 and conf_res["result"]["event"]["score_delta"] == 20
+
+    # 6. Chronicle storyboard + approval-gated Video Factory handoff + growth portfolio report
+    st, ch_res = _post(
+        tmp_path,
+        "/api/v1/immortal/chronicle/generate",
+        {"profile_id": pid, "dispatch_video_factory": True},
+    )
+    assert st == 200
+    v_tid = ch_res["result"]["video_ticket"]["ticket_id"]
+
+    # Unapproved execute must fail with 403
+    st_unapproved, _ = _post(
+        tmp_path,
+        "/api/v1/immortal/chronicle/execute",
+        {"profile_id": pid, "ticket_id": v_tid},
+    )
+    assert st_unapproved == 403
+
+    # Approve ticket in authoritative TaskQueue, then execute handoff honestly
+    from muse.commander_routes import commander_root_for
+    with TaskQueue(commander_root_for(tmp_path) / "tasks.sqlite3") as q:
+        q.approve(v_tid, approved_by="tester")
+
+    st, ex_res = _post(
+        tmp_path,
+        "/api/v1/immortal/chronicle/execute",
+        {"profile_id": pid, "ticket_id": v_tid},
+    )
+    assert st == 200 and ex_res["result"]["video_rendered"] is False
+    assert (tmp_path / ex_res["result"]["handoff_path"]).is_file()
+
+    # Growth portfolio report with verified count & Markdown file
+    st, rep_res = _post(tmp_path, "/api/v1/immortal/chronicle/report", {"profile_id": pid})
+    assert st == 200
+    assert rep_res["result"]["card"]["total_score"] == 20
+    assert rep_res["result"]["card"]["verified_events_count"] == 1
+    assert (tmp_path / rep_res["result"]["report_path"]).is_file()
+
+    # Persistent mentor messages captured Q&A + heart demon trials
+    st, snap = _get(tmp_path, "/api/v1/immortal/snapshot", f"profile_id={pid}")
+    assert st == 200 and len(snap["mentor_messages"]) >= 6
