@@ -82,6 +82,8 @@ pub struct CreatorState {
     pub shop_name: String,
     pub shop_bio: String,
     pub shop_contact: String,
+    pub shop_pay_url: String,
+    pub shop_qr_image_path: String,
 }
 
 impl Default for CreatorState {
@@ -92,6 +94,8 @@ impl Default for CreatorState {
             shop_name: "我的万道灵感小店".into(),
             shop_bio: "分享真诚实用的攻略、效率工具与治愈手札，愿每一份作品都带来快乐与价值。".into(),
             shop_contact: "私信小红书 / 小报童 / 爱发电 / 微信获取完整作品包".into(),
+            shop_pay_url: String::new(),
+            shop_qr_image_path: String::new(),
         }
     }
 }
@@ -133,7 +137,42 @@ fn html_escape(raw: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-pub fn render_landing_page_html(pack: &DigitalProductPack) -> String {
+fn sanitize_http_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.starts_with("https://") || trimmed.starts_with("http://") {
+        Some(trimmed.to_string())
+    } else {
+        None
+    }
+}
+
+fn copy_qr_asset(src_path: &str, out_dir: &Path) -> Option<String> {
+    let trimmed = src_path.trim().trim_matches('"');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let src = Path::new(trimmed);
+    if !src.is_file() {
+        return None;
+    }
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())?;
+    if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg") {
+        return None;
+    }
+    let filename = format!("creator_qr.{ext}");
+    let dst = out_dir.join(&filename);
+    std::fs::copy(src, &dst).ok()?;
+    Some(filename)
+}
+
+pub fn render_landing_page_html(
+    pack: &DigitalProductPack,
+    pay_url: Option<&str>,
+    qr_rel_path: Option<&str>,
+) -> String {
     let price_label = if pack.price_rmb <= 0.0 {
         "免费结缘 / 随喜打赏".to_string()
     } else {
@@ -162,6 +201,23 @@ pub fn render_landing_page_html(pack: &DigitalProductPack) -> String {
         pack.title, pack.pitch, pack.audience, price_label, contact
     );
     let share_copy_js = serde_json::to_string(&share_copy).unwrap_or_else(|_| "\"\"".into());
+    let pay_btn_html = pay_url
+        .and_then(sanitize_http_url)
+        .map(|u| {
+            format!(
+                "<a class=\"pay-btn\" href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">💳 直达下单 / 打赏支持</a>",
+                html_escape(&u)
+            )
+        })
+        .unwrap_or_default();
+    let qr_card_html = qr_rel_path
+        .map(|qr| {
+            format!(
+                "<div class=\"qr-box\"><img src=\"{}\" alt=\"扫码支持或联系作者\" /><span>微信 / 支付宝扫码支持或联系作者</span></div>",
+                html_escape(qr)
+            )
+        })
+        .unwrap_or_default();
 
     format!(
         r#"<!DOCTYPE html>
@@ -185,8 +241,13 @@ pub fn render_landing_page_html(pack: &DigitalProductPack) -> String {
   ul {{ padding-left:20px; margin:8px 0; }}
   li {{ margin:6px 0; }}
   .cta {{ margin-top:24px; padding:18px; border-radius:12px; background:rgba(110,231,183,0.08); border:1px solid rgba(110,231,183,0.35); }}
-  button {{ margin-top:12px; padding:10px 18px; border:none; border-radius:8px; background:#e2b857; color:#11151d; font-weight:700; cursor:pointer; font-size:14px; }}
-  button:hover {{ filter:brightness(1.08); }}
+  .cta-actions {{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }}
+  button, .pay-btn {{ padding:10px 18px; border:none; border-radius:8px; font-weight:700; cursor:pointer; font-size:14px; text-decoration:none; display:inline-block; }}
+  button {{ background:#e2b857; color:#11151d; }}
+  .pay-btn {{ background:#34d399; color:#0c1712; }}
+  button:hover, .pay-btn:hover {{ filter:brightness(1.08); }}
+  .qr-box {{ margin-top:16px; display:inline-flex; flex-direction:column; align-items:center; gap:6px; padding:12px; border-radius:12px; background:#ffffff; color:#1f2937; font-size:12px; font-weight:600; }}
+  .qr-box img {{ width:168px; height:168px; object-fit:contain; border-radius:6px; }}
   .foot {{ margin-top:22px; font-size:12px; color:#8b95a5; text-align:center; }}
 </style>
 </head>
@@ -214,7 +275,11 @@ pub fn render_landing_page_html(pack: &DigitalProductPack) -> String {
       <div class="cta">
         <strong>🤝 获取与支持方式</strong>
         <p style="margin:6px 0 0;">{contact}</p>
-        <button id="copyBtn" onclick="copyShare()">📋 一键复制小红书 / 朋友圈推荐文案</button>
+        <div class="cta-actions">
+          {pay_btn_html}
+          <button id="copyBtn" onclick="copyShare()">📋 一键复制小红书 / 朋友圈推荐文案</button>
+        </div>
+        {qr_card_html}
       </div>
       <div class="foot">由万道纪元 · 造物坊生成 · 愿好作品带来真实价值与好心情</div>
     </div>
@@ -243,6 +308,8 @@ pub fn render_landing_page_html(pack: &DigitalProductPack) -> String {
         deliverables_html = deliverables_html,
         body_preview = body_preview,
         contact = html_escape(&contact),
+        pay_btn_html = pay_btn_html,
+        qr_card_html = qr_card_html,
         share_copy_js = share_copy_js,
     )
 }
@@ -411,7 +478,12 @@ impl CreatorState {
         let manifest_json =
             serde_json::to_string_pretty(&pack).map_err(|e| format!("序列化清单失败: {e}"))?;
 
-        let landing_html = render_landing_page_html(&pack);
+        let qr_rel = copy_qr_asset(&self.shop_qr_image_path, &out_dir);
+        let landing_html = render_landing_page_html(
+            &pack,
+            Some(self.shop_pay_url.as_str()),
+            qr_rel.as_deref(),
+        );
 
         std::fs::write(out_dir.join("DELIVERABLE.md"), deliverable_md)
             .map_err(|e| format!("写入交付正文失败: {e}"))?;
@@ -544,6 +616,25 @@ impl CreatorState {
             ));
         }
 
+        let qr_rel = copy_qr_asset(&self.shop_qr_image_path, &out_dir);
+        let hero_pay_btn = sanitize_http_url(&self.shop_pay_url)
+            .map(|u| {
+                format!(
+                    "<a class=\"pay-link\" href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">💳 直达下单 / 打赏支持</a>",
+                    html_escape(&u)
+                )
+            })
+            .unwrap_or_default();
+        let hero_qr_html = qr_rel
+            .as_deref()
+            .map(|qr| {
+                format!(
+                    "<div class=\"qr-card\"><img src=\"{}\" alt=\"创作者收款或联系二维码\" /><span>扫码支持或直接联系作者</span></div>",
+                    html_escape(qr)
+                )
+            })
+            .unwrap_or_default();
+
         let feedback_section = if feedback_html.is_empty() {
             String::new()
         } else {
@@ -566,7 +657,12 @@ impl CreatorState {
   .hero {{ background:linear-gradient(145deg,#1a1f2b,#121620); border:1px solid rgba(212,175,95,0.42); border-radius:18px; padding:28px; text-align:center; box-shadow:0 18px 46px rgba(0,0,0,0.45); }}
   .hero h1 {{ margin:6px 0 8px; font-size:30px; color:#f7df9c; }}
   .hero p {{ margin:6px auto; max-width:680px; color:#d5dde7; }}
-  .contact {{ display:inline-block; margin-top:12px; padding:8px 16px; border-radius:999px; background:rgba(110,231,183,0.12); border:1px solid rgba(110,231,183,0.4); color:#6ee7b7; font-size:13.5px; }}
+  .hero-actions {{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; margin-top:12px; }}
+  .contact {{ display:inline-block; padding:8px 16px; border-radius:999px; background:rgba(110,231,183,0.12); border:1px solid rgba(110,231,183,0.4); color:#6ee7b7; font-size:13.5px; }}
+  .pay-link {{ display:inline-block; padding:8px 18px; border-radius:999px; background:#34d399; color:#0b1712; font-weight:700; text-decoration:none; font-size:13.5px; }}
+  .pay-link:hover {{ filter:brightness(1.08); }}
+  .qr-card {{ margin:14px auto 0; display:inline-flex; flex-direction:column; align-items:center; gap:6px; padding:10px 14px; border-radius:12px; background:#ffffff; color:#1f2937; font-size:12px; font-weight:600; }}
+  .qr-card img {{ width:148px; height:148px; object-fit:contain; border-radius:6px; }}
   .tabs {{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:22px 0; }}
   .tab {{ padding:7px 14px; border-radius:999px; border:1px solid rgba(212,175,95,0.3); background:#171c26; color:#d9e2ec; cursor:pointer; font-size:13px; }}
   .tab.active {{ background:#e2b857; color:#11151d; font-weight:700; border-color:#e2b857; }}
@@ -597,7 +693,11 @@ impl CreatorState {
       <div class="badge">万道纪元 · 造物坊认证小店</div>
       <h1>{shop_title}</h1>
       <p>{shop_bio}</p>
-      <div class="contact">🤝 {shop_contact}</div>
+      <div class="hero-actions">
+        <div class="contact">🤝 {shop_contact}</div>
+        {hero_pay_btn}
+      </div>
+      {hero_qr_html}
     </header>
     <div class="tabs">
       <button class="tab active" onclick="filterCat('all', this)">全部作品</button>
@@ -636,6 +736,8 @@ impl CreatorState {
             shop_title = html_escape(shop_title),
             shop_bio = html_escape(shop_bio),
             shop_contact = html_escape(shop_contact),
+            hero_pay_btn = hero_pay_btn,
+            hero_qr_html = hero_qr_html,
             cards_html = cards_html,
             feedback_section = feedback_section,
         );
@@ -913,6 +1015,24 @@ pub fn render_creator_tab(
                 egui::TextEdit::singleline(&mut rt.state.shop_contact).desired_width(190.0),
             );
             if r1.lost_focus() || r2.lost_focus() || r3.lost_focus() {
+                rt.state.save();
+            }
+        });
+        ui.add_space(3.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("直达下单/打赏链接：").size(11.5).color(TEXT_MUTED));
+            let r4 = ui.add(
+                egui::TextEdit::singleline(&mut rt.state.shop_pay_url)
+                    .hint_text("https://afdian.com/... 或小报童/闲鱼/Gumroad 链接")
+                    .desired_width(240.0),
+            );
+            ui.label(RichText::new("收款/联系二维码图片：").size(11.5).color(TEXT_MUTED));
+            let r5 = ui.add(
+                egui::TextEdit::singleline(&mut rt.state.shop_qr_image_path)
+                    .hint_text("可选本地 .png/.jpg 路径，导出时自动打包嵌入小店与落地页")
+                    .desired_width(240.0),
+            );
+            if r4.lost_focus() || r5.lost_focus() {
                 rt.state.save();
             }
         });
@@ -1431,6 +1551,48 @@ mod tests {
         let joy_html = std::fs::read_to_string(&joy_path).unwrap();
         assert!(joy_html.contains("奶茶自由"));
         assert!(joy_html.contains("照着逛太治愈了！"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn storefront_and_landing_page_embed_safe_pay_url_and_qr_image() {
+        let tmp = std::env::temp_dir().join(format!("muse_qr_pay_test_{}", now_epoch()));
+        let _ = std::fs::create_dir_all(&tmp);
+        let qr_src = tmp.join("my_wechat_qr.png");
+        // Write minimal valid PNG header bytes for copy test
+        std::fs::write(&qr_src, b"\x89PNG\r\n\x1a\nfakeqr").expect("qr written");
+
+        let mut st = CreatorState::default();
+        st.shop_pay_url = "https://afdian.com/a/muse_creator".into();
+        st.shop_qr_image_path = qr_src.display().to_string();
+        let pack = st
+            .create_pack(
+                "AI 极简效率脚本包",
+                ProductFormat::CodeTool,
+                "想省时间的创作者",
+                29.9,
+                40,
+                "一键自动整理素材",
+                "1. 脚本源码\n2. 使用说明",
+                "双击即可运行",
+                "微信直联",
+            )
+            .expect("pack created");
+
+        let pack_dir = st.export_pack_to_dir(&pack.id, &tmp).expect("pack exported");
+        assert!(pack_dir.join("creator_qr.png").exists());
+        let landing_html = std::fs::read_to_string(pack_dir.join("LANDING_PAGE.html")).unwrap();
+        assert!(landing_html.contains("https://afdian.com/a/muse_creator"));
+        assert!(landing_html.contains("creator_qr.png"));
+
+        let shop_path = st.export_shop_home_html(&tmp).expect("shop exported");
+        assert!(tmp.join("creator_shop").join("creator_qr.png").exists());
+        let shop_html = std::fs::read_to_string(&shop_path).unwrap();
+        assert!(shop_html.contains("https://afdian.com/a/muse_creator"));
+        assert!(shop_html.contains("creator_qr.png"));
+
+        // Verify unsafe URL schemes are rejected
+        assert!(sanitize_http_url("javascript:alert(1)").is_none());
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

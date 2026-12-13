@@ -1135,7 +1135,7 @@ impl ImmortalApp {
         ui.add_space(10.0);
 
         if self.gameplay_tab == GameplaySubTab::Cosmos {
-            if cosmos::render_cosmos_tab(
+            let c_out = cosmos::render_cosmos_tab(
                 ui,
                 &mut self.inspiration.state,
                 &self.market.creator.state,
@@ -1144,9 +1144,23 @@ impl ImmortalApp {
                 &self.market.fellowship.state,
                 &self.zen_fusion.state,
                 &mut self.status_banner,
-            ) {
+            );
+            if c_out.celebrate {
                 self.gameplay.trigger_celebration();
                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+            }
+            if let Some(prompt) = c_out.ask_llm_prompt {
+                if let Some(pid) = self.current_profile_id() {
+                    self.trigger_post(
+                        "天机周报 · 本地AI定制下周方案",
+                        "/api/v1/immortal/mentor/ask",
+                        json!({
+                            "profile_id": pid,
+                            "question": prompt
+                        }),
+                        false,
+                    );
+                }
             }
             return;
         }

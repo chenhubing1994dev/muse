@@ -231,6 +231,254 @@ pub fn evaluate_skill_tree(
     ]
 }
 
+pub struct CosmosOutcome {
+    pub celebrate: bool,
+    pub ask_llm_prompt: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct WeeklyRitualPlan {
+    pub headline: String,
+    pub positive_highlights: Vec<String>,
+    pub next_project_title: String,
+    pub next_project_steps: [String; 3],
+    pub joy_affirmation: String,
+}
+
+fn html_escape(raw: &str) -> String {
+    raw.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+fn open_path_in_os(path: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", path])
+            .spawn();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
+    }
+}
+
+pub fn build_weekly_ritual(
+    insp: &InspirationState,
+    creator: &CreatorState,
+    fun: &FunState,
+    adv: &AdventureState,
+    fel: &FellowshipState,
+    zen: &ZenFusionState,
+    term: &SolarTermInfo,
+) -> WeeklyRitualPlan {
+    let mut highlights = Vec::new();
+    if !insp.sparks.is_empty() {
+        highlights.push(format!(
+            "⚡ 累计捕获 {} 条真实灵光，发酵 {} 个跨界好点子",
+            insp.sparks.len(),
+            insp.fused_ideas.len()
+        ));
+    }
+    if !creator.packs.is_empty() {
+        highlights.push(format!(
+            "📦 造物坊已打包 {} 件可售数字作品包",
+            creator.packs.len()
+        ));
+    }
+    let total_rmb = creator.total_rmb();
+    if total_rmb > 0.0 {
+        highlights.push(format!(
+            "💰 已记录 {} 笔真实成交，累计实收 ¥{:.2}",
+            creator.income_records.len(),
+            total_rmb
+        ));
+    }
+    if !fun.refined_pills.is_empty() || fun.meditation_sessions_completed > 0 {
+        highlights.push(format!(
+            "🍵 认真照顾身心：炼丹 {} 炉 · 静心调息 {} 次",
+            fun.refined_pills.len(),
+            fun.meditation_sessions_completed
+        ));
+    }
+    if !adv.user_posts.is_empty() || !fel.companions.is_empty() || zen.completed_expeditions > 0 {
+        highlights.push(format!(
+            "🗺 山海探索：攻略 {} 篇 · 道友 {} 位 · 云游 {} 次",
+            adv.user_posts.len(),
+            fel.companions.len(),
+            zen.completed_expeditions
+        ));
+    }
+    if highlights.is_empty() {
+        highlights.push("🌱 一切刚刚好：零压力起步，先记下今天最让你开心的一条小灵感。".into());
+    }
+
+    let (headline, next_project_title, next_project_steps) =
+        if let Some(idea) = insp.fused_ideas.first() {
+        if creator.packs.is_empty() {
+            (
+                "灵光已发酵 · 顺手做成第一件可售作品".to_string(),
+                format!("把「{}」打包成 19.9 元轻量作品包", idea.title),
+                [
+                    "15 分钟：把你最拿手的 3 个实操步骤写进「造物坊」正文".to_string(),
+                    "5 分钟：填好收款链接或二维码，一键导出 LANDING_PAGE + 个人小店".to_string(),
+                    "5 分钟：把小店部署上线并分享给 1 个同好群或小红书笔记".to_string(),
+                ],
+            )
+        } else if total_rmb <= 0.0 {
+            let p_title = creator
+                .packs
+                .first()
+                .map(|p| p.title.as_str())
+                .unwrap_or("你的数字作品包");
+            (
+                "作品已就位 · 轻松完成破冰第一单".to_string(),
+                format!("为「{}」发布 1 篇真诚体验贴并挂出小店链接", p_title),
+                [
+                    "10 分钟：用「灵器工坊」生成 3 条不油腻的钩子标题，挑最顺眼的一条".to_string(),
+                    "5 分钟：把 creator_shop 文件夹拖进 Netlify Drop / Cloudflare Pages 免费上线".to_string(),
+                    "5 分钟：配一张真实使用截图发帖，讲清它帮你省了什么麻烦".to_string(),
+                ],
+            )
+        } else {
+            (
+                "正循环已开启 · 顺势放大复利收益".to_string(),
+                format!("结合【{}】时令风口，推出轻量续作或组合包", term.name),
+                [
+                    format!("15 分钟：围绕「{}」整理一份 1 页速查清单", term.creator_trend),
+                    "10 分钟：把过往买家好评同步到个人小店回音墙，提升信任感".to_string(),
+                    "5 分钟：导出新版个人小店并更新免费托管网址".to_string(),
+                ],
+            )
+        }
+    } else if let Some(spark) = insp.sparks.first() {
+        let short: String = spark.text.chars().take(24).collect();
+        (
+            "灵光初现 · 一键跨界发酵成产品雏形".to_string(),
+            format!("以「{}」为核心，在天机灵感炉完成第一次跨界融合", short),
+            [
+                "5 分钟：在「天机灵感炉」选 2 条灵感点击跨界发酵".to_string(),
+                "10 分钟：把发酵结果一键送入「造物坊」，补全 3 条交付亮点".to_string(),
+                "5 分钟：导出落地页预览，先自己欣赏这份创造的成就感".to_string(),
+            ],
+        )
+    } else {
+        (
+            format!("顺时而创 · 借【{}】节气东风轻盈起步", term.name),
+            format!("【{}】微型变现尝试：{}", term.name, term.creator_trend),
+            [
+                "3 分钟：点击上方「⚡ 收入灵光匣」把当季顺风选题存下来".to_string(),
+                "10 分钟：按自己的真实经验写 5 条实用小贴士".to_string(),
+                "5 分钟：在「造物坊」一键打包成 9.9~19.9 元轻量作品试试水".to_string(),
+            ],
+        )
+    };
+
+    let joy_affirmation = if let Some(rec) = creator.income_records.first() {
+        format!("回味一句真实正能量：「{}」（来自《{}》）", rec.joy_note, rec.product_title)
+    } else {
+        format!("本周快乐小事：{}", term.joy_prompt)
+    };
+
+    WeeklyRitualPlan {
+        headline,
+        positive_highlights: highlights,
+        next_project_title,
+        next_project_steps,
+        joy_affirmation,
+    }
+}
+
+pub fn export_weekly_dao_scroll_html(
+    plan: &WeeklyRitualPlan,
+    term: &SolarTermInfo,
+    unlocked_count: usize,
+    total_nodes: usize,
+    base_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建周报目录失败: {e}"))?;
+    let highlights_html: String = plan
+        .positive_highlights
+        .iter()
+        .map(|h| format!("<li>{}</li>", html_escape(h)))
+        .collect::<Vec<_>>()
+        .join("\n        ");
+    let steps_html: String = plan
+        .next_project_steps
+        .iter()
+        .map(|s| format!("<li>{}</li>", html_escape(s)))
+        .collect::<Vec<_>>()
+        .join("\n        ");
+
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>天机周报 · 万道纪元每周正能量与生财复盘</title>
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; padding:24px; line-height:1.7; }}
+  .scroll {{ max-width:680px; margin:16px auto; background:radial-gradient(circle at top right,#262018,#141822 68%); border:1.5px solid rgba(226,184,87,0.55); border-radius:20px; padding:30px; box-shadow:0 24px 60px rgba(0,0,0,0.55); }}
+  .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(226,184,87,0.16); color:#f7df9c; font-size:12.5px; border:1px solid rgba(226,184,87,0.4); margin-right:6px; }}
+  h1 {{ margin:14px 0 6px; font-size:26px; color:#f7df9c; }}
+  .sub {{ margin:0 0 18px; font-size:14px; color:#9adbc2; }}
+  .sec {{ margin-top:18px; padding:16px; border-radius:12px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); }}
+  .sec h2 {{ margin:0 0 8px; font-size:16px; color:#f2cf7e; }}
+  .sec.next {{ background:rgba(110,231,183,0.07); border-color:rgba(110,231,183,0.32); }}
+  .sec.next h2 {{ color:#6ee7b7; }}
+  ul {{ margin:6px 0 0; padding-left:20px; }}
+  li {{ margin:6px 0; }}
+  .joy {{ margin-top:16px; padding:12px 16px; border-radius:10px; background:rgba(56,189,248,0.09); border:1px solid rgba(56,189,248,0.3); color:#bae6fd; font-size:13.5px; }}
+  .foot {{ margin-top:20px; text-align:center; font-size:12px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="scroll">
+    <div>
+      <span class="badge">📜 万道纪元 · 天机周报</span>
+      <span class="badge">时令：{term_name}</span>
+      <span class="badge">道果节点：{unlocked}/{total}</span>
+    </div>
+    <h1>{headline}</h1>
+    <p class="sub">零限制、不内耗：只看真实进步，挑一件最顺手的小事继续生财与开心</p>
+    <div class="sec">
+      <h2>✨ 本周真实积累与高光</h2>
+      <ul>
+        {highlights_html}
+      </ul>
+    </div>
+    <div class="sec next">
+      <h2>🎯 下周最顺手的一个生财小项目：{next_title}</h2>
+      <ul>
+        {steps_html}
+      </ul>
+    </div>
+    <div class="joy">☀ {joy_affirmation}</div>
+    <div class="foot">由万道纪元 · 节气洞天生成 · 愿你下周轻盈、富足、有光</div>
+  </div>
+</body>
+</html>
+"#,
+        term_name = html_escape(term.name),
+        unlocked = unlocked_count,
+        total = total_nodes,
+        headline = html_escape(&plan.headline),
+        highlights_html = highlights_html,
+        next_title = html_escape(&plan.next_project_title),
+        steps_html = steps_html,
+        joy_affirmation = html_escape(&plan.joy_affirmation),
+    );
+
+    let out_path = out_dir.join("WEEKLY_DAO_SCROLL.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入天机周报卷轴失败: {e}"))?;
+    Ok(out_path)
+}
+
 pub fn render_cosmos_tab(
     ui: &mut egui::Ui,
     insp: &mut InspirationState,
@@ -240,11 +488,15 @@ pub fn render_cosmos_tab(
     fel: &FellowshipState,
     zen: &ZenFusionState,
     toast_out: &mut String,
-) -> bool {
-    let mut celebrate = false;
+) -> CosmosOutcome {
+    let mut out = CosmosOutcome {
+        celebrate: false,
+        ask_llm_prompt: None,
+    };
     let term = current_solar_term();
     let nodes = evaluate_skill_tree(insp, creator, fun, adv, fel, zen);
     let unlocked_count = nodes.iter().filter(|n| n.unlocked).count();
+    let weekly = build_weekly_ritual(insp, creator, fun, adv, fel, zen, term);
 
     // Row 1: Current 24 Solar Term Seasonal Wellness & Monetization Trend Card
     theme::xianxia_card(ui, GOLD, |ui| {
@@ -284,7 +536,7 @@ pub fn render_cosmos_tab(
                         "节气生财灵光",
                     );
                     *toast_out = format!("已将「{}」顺风选题收入灵光匣！", term.name);
-                    celebrate = true;
+                    out.celebrate = true;
                 }
             });
             theme::xianxia_card(&mut cols[2], AZURE, |ui| {
@@ -292,6 +544,94 @@ pub fn render_cosmos_tab(
                 ui.add_space(4.0);
                 ui.label(RichText::new(term.joy_prompt).size(12.0).color(TEXT_MAIN));
             });
+        });
+    });
+
+    ui.add_space(10.0);
+
+    // Row 1.5: Weekly Positive Energy & Next-Week Money-Making Micro-Project Ritual (天机周报)
+    theme::xianxia_card(ui, JADE, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new("📜 天机周报 · 每周正能量复盘与下周最顺手生财小项目")
+                    .size(15.5)
+                    .color(JADE)
+                    .strong(),
+            );
+            theme::pill(ui, &weekly.headline, JADE_SOFT, JADE);
+        });
+        ui.add_space(6.0);
+        ui.columns(2, |cols| {
+            theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+                ui.label(
+                    RichText::new("✨ 你的真实积累与正能量高光")
+                        .size(13.0)
+                        .color(GOLD_BRIGHT)
+                        .strong(),
+                );
+                ui.add_space(4.0);
+                for h in &weekly.positive_highlights {
+                    ui.label(RichText::new(h).size(12.0).color(TEXT_MAIN));
+                }
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(&weekly.joy_affirmation)
+                        .size(11.5)
+                        .color(AZURE),
+                );
+            });
+            theme::xianxia_card(&mut cols[1], JADE, |ui| {
+                ui.label(
+                    RichText::new(format!("🎯 下周最顺手小项目：{}", weekly.next_project_title))
+                        .size(13.0)
+                        .color(JADE)
+                        .strong(),
+                );
+                ui.add_space(4.0);
+                for step in &weekly.next_project_steps {
+                    ui.label(RichText::new(step).size(11.8).color(TEXT_PARCHMENT));
+                }
+            });
+        });
+        ui.add_space(8.0);
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("⚡ 把下周小项目收入灵光匣").clicked() {
+                let _ = insp.add_spark(
+                    &format!("【天机周报】{}", weekly.next_project_title),
+                    "下周生财小项目",
+                );
+                *toast_out = format!("已将「{}」收入灵光匣！", weekly.next_project_title);
+                out.celebrate = true;
+            }
+            if ui
+                .button("📜 导出并预览天机周报卷轴 (WEEKLY_DAO_SCROLL.html)")
+                .clicked()
+            {
+                let base = CreatorState::storage_dir();
+                match export_weekly_dao_scroll_html(
+                    &weekly,
+                    term,
+                    unlocked_count,
+                    nodes.len(),
+                    &base,
+                ) {
+                    Ok(path) => {
+                        open_path_in_os(&path.display().to_string());
+                        *toast_out = format!("天机周报卷轴已生成并在浏览器打开：{}", path.display());
+                        out.celebrate = true;
+                    }
+                    Err(e) => *toast_out = e,
+                }
+            }
+            if ui.button("🧠 唤本地AI定制下周变现细化方案").clicked() {
+                out.ask_llm_prompt = Some(format!(
+                    "请以温和、务实、零说教的风格，结合我的真实进展，帮我细化下周最顺手的一个轻量化赚钱小项目（给出具体定位、建议定价、30分钟启动清单与一条不油腻的发布文案）：\n当前节气：{}\n真实积累：{}\n推荐小项目：{}",
+                    term.name,
+                    weekly.positive_highlights.join("；"),
+                    weekly.next_project_title
+                ));
+                *toast_out = "已唤醒本地大模型为你定制下周变现细化方案...".into();
+            }
         });
     });
 
@@ -377,7 +717,7 @@ pub fn render_cosmos_tab(
         }
     });
 
-    celebrate
+    out
 }
 
 #[cfg(test)]
@@ -414,5 +754,35 @@ mod tests {
         assert_eq!(after.iter().filter(|n| n.unlocked).count(), 2);
         assert!(after.iter().any(|n| n.name == "灵光捕手" && n.unlocked));
         assert!(after.iter().any(|n| n.name == "破冰掌柜" && n.unlocked));
+    }
+
+    #[test]
+    fn weekly_ritual_adapts_honestly_and_exports_scroll_html() {
+        let mut insp = InspirationState::default();
+        let creator = CreatorState::default();
+        let fun = FunState::default();
+        let adv = AdventureState::default();
+        let fel = FellowshipState::default();
+        let zen = ZenFusionState::default();
+        let term = current_solar_term();
+
+        // Fresh user falls back to current solar term monetization trend
+        let fresh_plan = build_weekly_ritual(&insp, &creator, &fun, &adv, &fel, &zen, term);
+        assert!(fresh_plan.next_project_title.contains(term.name));
+
+        // User with a fused idea gets a concrete packaging recommendation
+        let _ = insp.add_spark("周末手冲咖啡路线", "生活");
+        let _ = insp.add_spark("极简手账排版", "效率");
+        let _ = insp.fuse_idea("周末手冲咖啡路线", "极简手账排版");
+        let active_plan = build_weekly_ritual(&insp, &creator, &fun, &adv, &fel, &zen, term);
+        assert!(active_plan.next_project_title.contains("打包成 19.9 元轻量作品包"));
+
+        let tmp = std::env::temp_dir().join("muse_weekly_scroll_test");
+        let scroll = export_weekly_dao_scroll_html(&active_plan, term, 2, 9, &tmp)
+            .expect("scroll exported");
+        let html = std::fs::read_to_string(&scroll).unwrap();
+        assert!(html.contains("天机周报"));
+        assert!(html.contains(&active_plan.next_project_title));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
