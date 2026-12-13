@@ -312,6 +312,60 @@ pub struct ConfirmationPhrases {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
+pub struct KnowledgeNode {
+    pub id: String,
+    pub node_type: String,
+    pub title: String,
+    pub summary: String,
+    pub status: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ImprovementProposal {
+    pub id: String,
+    pub title: String,
+    pub problem: String,
+    pub hypothesis: String,
+    pub status: String,
+    pub priority: i64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RealOrder {
+    pub order_id: String,
+    pub title: String,
+    pub status: String,
+    pub data_origin: String,
+    pub total_minor: i64,
+    pub currency: String,
+    pub qualifies_for_milestone: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MoneyBridge {
+    pub available: bool,
+    pub currency: String,
+    pub real_orders_count: i64,
+    pub simulation_orders_isolated_count: i64,
+    pub real_orders: Vec<RealOrder>,
+    pub honesty_note: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct EcosystemSnapshot {
+    pub knowledge_nodes: Vec<KnowledgeNode>,
+    pub improvement_proposals: Vec<ImprovementProposal>,
+    pub money_bridge: MoneyBridge,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ImmortalSnapshot {
     pub api_version: i64,
     pub ok: bool,
@@ -331,6 +385,7 @@ pub struct ImmortalSnapshot {
     pub custom_sects: Vec<CustomSect>,
     pub sect_founding_status: Option<SectFoundingStatus>,
     pub philosophy_experiences: Vec<PhilosophyExperience>,
+    pub ecosystem: Option<EcosystemSnapshot>,
     pub avatars_report: AvatarsReport,
     pub dao_paths: Vec<DaoPathMeta>,
     pub mentor_personas: Vec<MentorPersona>,

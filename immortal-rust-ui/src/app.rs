@@ -62,8 +62,8 @@ pub struct ImmortalApp {
     new_goal_title: String,
     new_goal_path: String,
     new_goal_days: i64,
-    git_repo_path: String,
-    artifact_dir_path: String,
+    git_max_commits: i64,
+    artifact_subdir: String,
     connector_type: String,
     connector_file_path: String,
 
@@ -79,9 +79,12 @@ pub struct ImmortalApp {
 
     // Chronicle & Simulator
     sim_goal_text: String,
+    knowledge_title: String,
+    knowledge_summary: String,
     exported_json_preview: String,
 
     // Sovereignty
+    selected_profile_id: Option<String>,
     danger_phrase: String,
 }
 
@@ -112,8 +115,8 @@ impl ImmortalApp {
             new_goal_title: String::new(),
             new_goal_path: "chuangzuo_dao".to_string(),
             new_goal_days: 14,
-            git_repo_path: r"D:\AI AGENT\Muse".to_string(),
-            artifact_dir_path: r"D:\muse-immortal-rust\test-data".to_string(),
+            git_max_commits: 5,
+            artifact_subdir: "docs".to_string(),
             connector_type: "local_ics_calendar".to_string(),
             connector_file_path: String::new(),
             custom_sect_name: String::new(),
@@ -125,7 +128,10 @@ impl ImmortalApp {
             disciple_role: "亲传弟子".to_string(),
             import_pack_json: String::new(),
             sim_goal_text: "未来30天稳步完成一项核心个人作品".to_string(),
+            knowledge_title: String::new(),
+            knowledge_summary: String::new(),
             exported_json_preview: String::new(),
+            selected_profile_id: None,
             danger_phrase: String::new(),
         };
         app.trigger_refresh();
@@ -138,10 +144,41 @@ impl ImmortalApp {
     }
 
     fn current_profile_id(&self) -> Option<String> {
-        self.snapshot
-            .as_ref()
-            .and_then(|s| s.profile.as_ref())
-            .map(|p| p.profile_id.clone())
+        self.selected_profile_id.clone().or_else(|| {
+            self.snapshot
+                .as_ref()
+                .and_then(|s| s.profile.as_ref())
+                .map(|p| p.profile_id.clone())
+        })
+    }
+
+    fn trigger_approval(&mut self, ticket_id: &str, decision: &str) {
+        self.busy = true;
+        self.error_banner = None;
+        let label = if decision == "approve" {
+            "审批放行 Commander 工单"
+        } else {
+            "驳回 Commander 工单"
+        };
+        self.status_banner = format!("正在执行：{label}...");
+        let client = self.client();
+        let tid = ticket_id.to_string();
+        let dec = decision.to_string();
+        let lbl = label.to_string();
+        let tx = self.tx.clone();
+        thread::spawn(move || {
+            let reason = if dec == "approve" {
+                "用户在 Rust 万道客户端审批放行修炼任务"
+            } else {
+                "用户在 Rust 万道客户端驳回修炼任务"
+            };
+            let res = client.decide_control_approval(&tid, &dec, reason);
+            let _ = tx.send(WorkerMsg::ActionDone {
+                label: lbl,
+                result: res,
+                refresh: true,
+            });
+        });
     }
 
     fn trigger_refresh(&mut self) {
@@ -284,8 +321,8 @@ impl ImmortalApp {
             .frame(
                 egui::Frame::none()
                     .fill(BG_SIDEBAR)
-                    .stroke(Stroke::new(1.0, BORDER_SUBTLE))
-                    .inner_margin(egui::Margin::same(14.0)),
+                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                    .inner_margin(egui::Margin::same(14.0_f32)),
             )
             .show(ctx, |ui| {
                 ui.vertical(|ui| {
@@ -297,7 +334,34 @@ impl ImmortalApp {
                     );
                     ui.add_space(10.0);
 
+                    let mut switch_to: Option<String> = None;
                     if let Some(snap) = &self.snapshot {
+                        if snap.profiles.len() > 1 {
+                            let active_id = snap
+                                .profile
+                                .as_ref()
+                                .map(|p| p.profile_id.clone())
+                                .unwrap_or_default();
+                            egui::ComboBox::from_id_salt("profile_switcher")
+                                .selected_text(
+                                    snap.profile
+                                        .as_ref()
+                                        .map(|p| format!("道号: {}", p.nickname))
+                                        .unwrap_or_else(|| "切换档案".to_string()),
+                                )
+                                .width(194.0)
+                                .show_ui(ui, |ui| {
+                                    for p in &snap.profiles {
+                                        if ui
+                                            .selectable_label(p.profile_id == active_id, &p.nickname)
+                                            .clicked()
+                                        {
+                                            switch_to = Some(p.profile_id.clone());
+                                        }
+                                    }
+                                });
+                            ui.add_space(6.0);
+                        }
                         if let (Some(p), Some(g)) = (&snap.profile, &snap.growth_summary) {
                             theme::xianxia_card(ui, GOLD, |ui| {
                                 ui.label(RichText::new(&p.nickname).size(15.0).color(TEXT_MAIN).strong());
@@ -321,6 +385,10 @@ impl ImmortalApp {
                             });
                         }
                     }
+                    if let Some(new_pid) = switch_to {
+                        self.selected_profile_id = Some(new_pid);
+                        self.trigger_refresh();
+                    }
 
                     ui.add_space(12.0);
                     let nav_items = [
@@ -340,7 +408,7 @@ impl ImmortalApp {
                         )
                         .fill(if selected { GOLD_SOFT } else { BG_SIDEBAR })
                         .stroke(Stroke::new(
-                            1.0,
+                            1.0_f32,
                             if selected { GOLD } else { BORDER_SUBTLE },
                         ))
                         .min_size(Vec2::new(194.0, 34.0))
@@ -372,8 +440,8 @@ impl ImmortalApp {
             .frame(
                 egui::Frame::none()
                     .fill(BG_SIDEBAR)
-                    .stroke(Stroke::new(1.0, BORDER_SUBTLE))
-                    .inner_margin(egui::Margin::symmetric(16.0, 8.0)),
+                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                    .inner_margin(egui::Margin::symmetric(16.0_f32, 8.0_f32)),
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
@@ -385,6 +453,7 @@ impl ImmortalApp {
                         if ui.button("连接配置").clicked() {
                             self.active_hall = Hall::Settings;
                         }
+                        ui.label(RichText::new("F5 刷新 · Ctrl+1~6 切殿").size(10.5).color(TEXT_MUTED));
                         ui.label(RichText::new(&self.api_url).size(11.5).color(TEXT_MUTED));
                     });
                 });
@@ -392,7 +461,7 @@ impl ImmortalApp {
                     ui.add_space(4.0);
                     egui::Frame::none()
                         .fill(CRIMSON_SOFT)
-                        .stroke(Stroke::new(1.0, CRIMSON))
+                        .stroke(Stroke::new(1.0_f32, CRIMSON))
                         .rounding(Rounding::same(6.0))
                         .inner_margin(egui::Margin::symmetric(10.0, 5.0))
                         .show(ui, |ui| {
@@ -619,21 +688,29 @@ impl ImmortalApp {
                 for act in &snap.daily_actions {
                     egui::Frame::none()
                         .fill(BG_CARD_ALT)
-                        .stroke(Stroke::new(1.0, BORDER_SUBTLE))
-                        .rounding(Rounding::same(8.0))
-                        .inner_margin(egui::Margin::same(10.0))
+                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                        .rounding(Rounding::same(8.0_f32))
+                        .inner_margin(egui::Margin::same(10.0_f32))
                         .show(ui, |ui| {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 theme::pill(ui, &act.slot, GOLD_SOFT, GOLD);
                                 theme::pill(ui, &act.status, JADE_SOFT, JADE);
                                 theme::pill(ui, &format!("{} 分钟", act.estimated_minutes), AZURE_SOFT, AZURE);
+                                if let Some(tk) = &act.commander_ticket {
+                                    let (bg, fg) = if tk.status == "waiting_approval" {
+                                        (CRIMSON_SOFT, CRIMSON)
+                                    } else {
+                                        (GOLD_SOFT, GOLD)
+                                    };
+                                    theme::pill(ui, &format!("工单: {}", tk.status), bg, fg);
+                                }
                                 ui.label(RichText::new(&act.title).size(14.5).color(TEXT_MAIN).strong());
                             });
                             ui.label(RichText::new(&act.concrete_step).size(12.5).color(TEXT_MAIN));
                             if !act.reason.is_empty() {
                                 ui.label(RichText::new(format!("师尊点拨：{}", act.reason)).size(11.5).color(TEXT_MUTED));
                             }
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 if act.status == "recommended" {
                                     if ui.button("接令").clicked() {
                                         self.trigger_post(
@@ -646,6 +723,28 @@ impl ImmortalApp {
                                             }),
                                             true,
                                         );
+                                    }
+                                }
+                                if let Some(tk) = &act.commander_ticket {
+                                    if tk.status == "waiting_approval" {
+                                        if theme::gold_button(ui, "✓ 审批放行").clicked() {
+                                            self.trigger_approval(&tk.ticket_id, "approve");
+                                        }
+                                        if ui.button("✗ 驳回工单").clicked() {
+                                            self.trigger_approval(&tk.ticket_id, "reject");
+                                        }
+                                    } else if tk.status == "queued" || tk.status == "approved" {
+                                        if ui.button("⚡ 护法分身执行").clicked() {
+                                            self.trigger_post(
+                                                "护法分身执行工单",
+                                                "/api/v1/immortal/actions/execute_worker",
+                                                json!({
+                                                    "profile_id": pid,
+                                                    "action_id": act.action_id
+                                                }),
+                                                true,
+                                            );
+                                        }
                                     }
                                 }
                                 if act.status != "completed" && act.status != "resting" {
@@ -661,7 +760,7 @@ impl ImmortalApp {
                                             true,
                                         );
                                     }
-                                    if ui.button("派发 Commander 工单").clicked() {
+                                    if act.commander_ticket_id.is_none() && ui.button("派发 Commander 工单").clicked() {
                                         self.trigger_post(
                                             "派发 Commander 工单",
                                             "/api/v1/immortal/actions/dispatch",
@@ -705,11 +804,11 @@ impl ImmortalApp {
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 let obstacles = [
-                    ("overwhelmed", "任务太大无从下手"),
-                    ("tired", "精力枯竭需要回血"),
-                    ("distracted", "心神涣散容易分心"),
-                    ("self_doubt", "自我怀疑怕做不好"),
-                    ("stuck_technical", "卡在具体难题上"),
+                    ("procrastination", "拖延卡顿 · 启动阻力大"),
+                    ("too_many_goals", "目标过多 · 注意力分散"),
+                    ("overloaded_plan", "计划过重 · 步子太大"),
+                    ("missing_feedback", "缺少反馈 · 看不到进展"),
+                    ("low_energy", "精力不足 · 需要休整"),
                 ];
                 for (key, label) in obstacles {
                     if ui.button(label).clicked() {
@@ -718,7 +817,9 @@ impl ImmortalApp {
                             "/api/v1/immortal/mentor/obstacle",
                             json!({
                                 "profile_id": pid,
-                                "obstacle_type": key
+                                "obstacle_kind": key,
+                                "create_micro_action": true,
+                                "choose_rest": key == "low_energy"
                             }),
                             true,
                         );
@@ -873,12 +974,16 @@ impl ImmortalApp {
                 }
             });
             ui.horizontal(|ui| {
-                ui.add(
+                let resp = ui.add(
                     egui::TextEdit::singleline(&mut self.mentor_question)
                         .desired_width(540.0)
-                        .hint_text("向师尊请教修炼或现实目标问题..."),
+                        .hint_text("向师尊请教修炼或现实目标问题（按 Enter 发送）..."),
                 );
-                if theme::gold_button(ui, "传音问师尊").clicked() && !self.mentor_question.trim().is_empty() {
+                let enter_pressed =
+                    resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if (theme::gold_button(ui, "传音问师尊").clicked() || enter_pressed)
+                    && !self.mentor_question.trim().is_empty()
+                {
                     let q = self.mentor_question.trim().to_string();
                     self.mentor_question.clear();
                     self.trigger_post(
@@ -906,12 +1011,26 @@ impl ImmortalApp {
 
         theme::xianxia_card(ui, GOLD, |ui| {
             ui.label(RichText::new("大道志向与渡劫里程碑").size(16.0).color(GOLD).strong());
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.new_goal_title)
-                        .desired_width(300.0)
+                        .desired_width(260.0)
                         .hint_text("输入新的阶段目标..."),
                 );
+                let selected_path_name = snap
+                    .dao_paths
+                    .iter()
+                    .find(|d| d.key == self.new_goal_path)
+                    .map(|d| d.name.as_str())
+                    .unwrap_or(&self.new_goal_path);
+                egui::ComboBox::from_id_salt("goal_dao_path_cb")
+                    .selected_text(selected_path_name)
+                    .width(110.0)
+                    .show_ui(ui, |ui| {
+                        for dp in &snap.dao_paths {
+                            ui.selectable_value(&mut self.new_goal_path, dp.key.clone(), &dp.name);
+                        }
+                    });
                 ui.add(egui::DragValue::new(&mut self.new_goal_days).range(3..=365).suffix(" 天"));
                 if theme::gold_button(ui, "+ 立下道志").clicked() && !self.new_goal_title.trim().is_empty() {
                     let title = self.new_goal_title.trim().to_string();
@@ -933,7 +1052,7 @@ impl ImmortalApp {
             for g in &snap.goals {
                 egui::Frame::none()
                     .fill(BG_CARD_ALT)
-                    .stroke(Stroke::new(1.0, BORDER_SUBTLE))
+                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
                     .rounding(Rounding::same(8.0))
                     .inner_margin(egui::Margin::same(10.0))
                     .show(ui, |ui| {
@@ -971,26 +1090,71 @@ impl ImmortalApp {
         ui.columns(2, |cols| {
             theme::xianxia_card(&mut cols[0], JADE, |ui| {
                 ui.label(RichText::new("本地现实证据采集").size(15.0).color(JADE).strong());
-                ui.label("Git 仓库路径：");
-                ui.text_edit_singleline(&mut self.git_repo_path);
-                if ui.button("扫描最近 Git 提交为候选证据").clicked() {
-                    self.trigger_post(
-                        "扫描本地 Git 证据",
-                        "/api/v1/immortal/evidence/scan_local",
-                        json!({ "profile_id": pid, "repo_path": self.git_repo_path.trim(), "days": 7 }),
-                        true,
-                    );
-                }
+                ui.horizontal(|ui| {
+                    ui.label("扫描最近 Git 提交数：");
+                    ui.add(egui::DragValue::new(&mut self.git_max_commits).range(1..=20));
+                    if ui.button("扫描 Git 候选证据").clicked() {
+                        self.trigger_post(
+                            "扫描本地 Git 证据",
+                            "/api/v1/immortal/evidence/scan_local",
+                            json!({
+                                "profile_id": pid,
+                                "max_commits": self.git_max_commits,
+                                "dimension": "lingli"
+                            }),
+                            true,
+                        );
+                    }
+                });
                 ui.add_space(6.0);
-                ui.label("本地作品目录（文档/代码/音视频）：");
-                ui.text_edit_singleline(&mut self.artifact_dir_path);
-                if ui.button("扫描本地作品目录").clicked() {
-                    self.trigger_post(
-                        "扫描本地作品文件",
-                        "/api/v1/immortal/evidence/scan_artifacts",
-                        json!({ "profile_id": pid, "target_dir": self.artifact_dir_path.trim() }),
-                        true,
+                ui.horizontal(|ui| {
+                    ui.label("工作区子目录：");
+                    ui.add(egui::TextEdit::singleline(&mut self.artifact_subdir).desired_width(140.0));
+                    if ui.button("扫描作品文件").clicked() {
+                        self.trigger_post(
+                            "扫描本地作品文件",
+                            "/api/v1/immortal/evidence/scan_artifacts",
+                            json!({
+                                "profile_id": pid,
+                                "subdir": self.artifact_subdir.trim(),
+                                "max_files": 6,
+                                "dimension": "linggan"
+                            }),
+                            true,
+                        );
+                    }
+                });
+
+                let candidates: Vec<_> = snap
+                    .timeline
+                    .iter()
+                    .filter(|ev| ev.verification_status == "candidate_unverified" && ev.revoked_at.is_none())
+                    .take(6)
+                    .collect();
+                if !candidates.is_empty() {
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(format!("待确认候选证据（{} 条，确认后计入 +20 道果）：", candidates.len()))
+                            .size(11.5)
+                            .color(GOLD),
                     );
+                    for ev in candidates {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(&ev.reason).size(11.5).color(TEXT_MAIN));
+                            if theme::jade_button(ui, "✓ 确认计入修为").clicked() {
+                                self.trigger_post(
+                                    "确认候选证据",
+                                    "/api/v1/immortal/evidence/confirm",
+                                    json!({
+                                        "profile_id": pid,
+                                        "candidate_event_id": ev.event_id,
+                                        "dimension": ev.dimension
+                                    }),
+                                    true,
+                                );
+                            }
+                        });
+                    }
                 }
             });
 
@@ -1113,7 +1277,7 @@ impl ImmortalApp {
                 for sect in &snap.custom_sects {
                     egui::Frame::none()
                         .fill(BG_CARD_ALT)
-                        .stroke(Stroke::new(1.0, GOLD.gamma_multiply(0.5)))
+                        .stroke(Stroke::new(1.0_f32, GOLD.gamma_multiply(0.5)))
                         .rounding(Rounding::same(8.0))
                         .inner_margin(egui::Margin::same(10.0))
                         .show(ui, |ui| {
@@ -1213,7 +1377,7 @@ impl ImmortalApp {
                     for (idx, sect) in snap.sect_catalog.iter().enumerate() {
                         egui::Frame::none()
                             .fill(BG_CARD_ALT)
-                            .stroke(Stroke::new(1.0, BORDER_SUBTLE))
+                            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
                             .rounding(Rounding::same(8.0))
                             .inner_margin(egui::Margin::same(10.0))
                             .show(ui, |ui| {
@@ -1276,7 +1440,12 @@ impl ImmortalApp {
                     self.trigger_post(
                         "天道路径推演",
                         "/api/v1/immortal/simulator/run",
-                        json!({ "profile_id": pid, "scenario": self.sim_goal_text.trim() }),
+                        json!({
+                            "profile_id": pid,
+                            "wish": self.sim_goal_text.trim(),
+                            "weekly_hours": 6,
+                            "horizon_weeks": 4
+                        }),
                         true,
                     );
                 }
@@ -1321,6 +1490,84 @@ impl ImmortalApp {
                         );
                         ui.label(RichText::new(format!("{} · {}", av.display_name, av.title)).size(12.0));
                     });
+                }
+            });
+        });
+
+        ui.add_space(10.0);
+        ui.columns(2, |cols| {
+            theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+                ui.label(RichText::new("周度复盘与悟道心法墙").color(GOLD).strong());
+                if let Some(ws) = &snap.weekly_summary {
+                    ui.label(
+                        RichText::new(format!(
+                            "近 {} 天道果 {:+} · 完成 {} 次 · 休养 {} 次 · 进行中目标 {}",
+                            ws.window_days,
+                            ws.weekly_score_delta,
+                            ws.completed_count,
+                            ws.rest_or_decline_count,
+                            ws.active_goals_count
+                        ))
+                        .size(12.0)
+                        .color(JADE),
+                    );
+                    if !ws.next_breakthrough.is_empty() {
+                        ui.label(RichText::new(&ws.next_breakthrough).size(11.5).color(TEXT_MUTED));
+                    }
+                }
+                ui.add_space(6.0);
+                if snap.philosophy_experiences.is_empty() {
+                    ui.label(RichText::new("尚未沉淀悟道心法，可在「师尊问道」点击悟道沉淀。").size(11.5).color(TEXT_MUTED));
+                } else {
+                    for ph in snap.philosophy_experiences.iter().take(5) {
+                        ui.label(RichText::new(format!("• [{}] {}", ph.kind, ph.summary)).size(11.5).color(TEXT_MAIN));
+                    }
+                }
+            });
+
+            theme::xianxia_card(&mut cols[1], JADE, |ui| {
+                ui.label(RichText::new("生态知识沉淀与真金桥").color(JADE).strong());
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.knowledge_title).desired_width(140.0).hint_text("知识标题"));
+                    ui.add(egui::TextEdit::singleline(&mut self.knowledge_summary).desired_width(180.0).hint_text("一句话摘要"));
+                    if ui.small_button("沉淀节点").clicked() && !self.knowledge_title.trim().is_empty() {
+                        let t = self.knowledge_title.trim().to_string();
+                        let s = self.knowledge_summary.trim().to_string();
+                        self.knowledge_title.clear();
+                        self.knowledge_summary.clear();
+                        self.trigger_post(
+                            "沉淀修仙知识节点",
+                            "/api/v1/immortal/knowledge/capture",
+                            json!({ "profile_id": pid, "title": t, "summary": s, "node_type": "method" }),
+                            true,
+                        );
+                    }
+                });
+                if let Some(eco) = &snap.ecosystem {
+                    ui.label(
+                        RichText::new(format!(
+                            "知识节点 {} · 改进提案 {} · 真实订单 {}（沙盘隔离 {}）",
+                            eco.knowledge_nodes.len(),
+                            eco.improvement_proposals.len(),
+                            eco.money_bridge.real_orders_count,
+                            eco.money_bridge.simulation_orders_isolated_count
+                        ))
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                    );
+                    for ord in eco.money_bridge.real_orders.iter().filter(|o| o.qualifies_for_milestone).take(3) {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(format!("{} ({})", ord.title, ord.status)).size(11.5));
+                            if ui.small_button("同步真实里程碑").clicked() {
+                                self.trigger_post(
+                                    "同步真实成交里程碑",
+                                    "/api/v1/immortal/money/sync_milestone",
+                                    json!({ "profile_id": pid, "order_id": ord.order_id, "dimension": "liliang" }),
+                                    true,
+                                );
+                            }
+                        });
+                    }
                 }
             });
         });
@@ -1371,6 +1618,45 @@ impl ImmortalApp {
                 ui.add_space(10.0);
                 theme::xianxia_card(ui, JADE, |ui| {
                     ui.label(RichText::new("数据导出与记忆主权").size(15.0).color(JADE).strong());
+                    if !s.memory_candidates.is_empty() {
+                        ui.label(
+                            RichText::new(format!("待审阅记忆候选（{} 条，未经确认不写入长期记忆）：", s.memory_candidates.len()))
+                                .size(12.0)
+                                .color(GOLD),
+                        );
+                        for mc in &s.memory_candidates {
+                            ui.horizontal_wrapped(|ui| {
+                                theme::pill(ui, &mc.kind, GOLD_SOFT, GOLD);
+                                ui.label(RichText::new(&mc.content).size(12.0));
+                                if theme::jade_button(ui, "确认记住").clicked() {
+                                    self.trigger_post(
+                                        "确认长期记忆",
+                                        "/api/v1/immortal/memory/confirm",
+                                        json!({ "profile_id": pid, "candidate_id": mc.id }),
+                                        true,
+                                    );
+                                }
+                            });
+                        }
+                        ui.add_space(6.0);
+                    }
+                    if !s.user_memories.is_empty() {
+                        ui.label(RichText::new(format!("已确认记忆（{} 条，可随时遗忘）：", s.user_memories.len())).size(12.0).color(AZURE));
+                        for mem in s.user_memories.iter().take(6) {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(RichText::new(format!("• {}", mem.content)).size(11.5));
+                                if ui.small_button("撤回遗忘").clicked() {
+                                    self.trigger_post(
+                                        "撤回个人记忆",
+                                        "/api/v1/immortal/memory/retract",
+                                        json!({ "profile_id": pid, "memory_id": mem.id }),
+                                        true,
+                                    );
+                                }
+                            });
+                        }
+                        ui.add_space(6.0);
+                    }
                     if ui.button("📤 导出我的全部修仙数据 (JSON)").clicked() {
                         self.trigger_export();
                     }
@@ -1431,6 +1717,21 @@ impl eframe::App for ImmortalApp {
         if self.busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(80));
         }
+
+        // Global keyboard shortcuts: F5 refresh, Ctrl+1..6 switch halls
+        if ctx.input(|i| i.key_pressed(egui::Key::F5)) {
+            self.trigger_refresh();
+        }
+        ctx.input(|i| {
+            if i.modifiers.ctrl {
+                if i.key_pressed(egui::Key::Num1) { self.active_hall = Hall::Hub; }
+                if i.key_pressed(egui::Key::Num2) { self.active_hall = Hall::Mentor; }
+                if i.key_pressed(egui::Key::Num3) { self.active_hall = Hall::Goals; }
+                if i.key_pressed(egui::Key::Num4) { self.active_hall = Hall::Sects; }
+                if i.key_pressed(egui::Key::Num5) { self.active_hall = Hall::Chronicle; }
+                if i.key_pressed(egui::Key::Num6) { self.active_hall = Hall::Settings; }
+            }
+        });
 
         self.render_sidebar(ctx);
         self.render_top_bar(ctx);

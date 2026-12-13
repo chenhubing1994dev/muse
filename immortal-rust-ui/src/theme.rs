@@ -52,22 +52,22 @@ pub fn apply_xianxia_theme(ctx: &egui::Context) {
     visuals.extreme_bg_color = Color32::from_rgb(7, 10, 15);
     visuals.faint_bg_color = BG_CARD_ALT;
     visuals.selection.bg_fill = GOLD_SOFT;
-    visuals.selection.stroke = Stroke::new(1.0, GOLD);
+    visuals.selection.stroke = Stroke::new(1.0_f32, GOLD);
     visuals.widgets.noninteractive.bg_fill = BG_CARD;
-    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, TEXT_MAIN);
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER_SUBTLE);
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, TEXT_MAIN);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
     visuals.widgets.inactive.bg_fill = BG_CARD_ALT;
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT_MAIN);
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, BORDER_SUBTLE);
-    visuals.widgets.inactive.rounding = Rounding::same(6.0);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, TEXT_MAIN);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
+    visuals.widgets.inactive.rounding = Rounding::same(6.0_f32);
     visuals.widgets.hovered.bg_fill = Color32::from_rgb(33, 47, 72);
-    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, GOLD);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, GOLD);
-    visuals.widgets.hovered.rounding = Rounding::same(6.0);
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, GOLD);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, GOLD);
+    visuals.widgets.hovered.rounding = Rounding::same(6.0_f32);
     visuals.widgets.active.bg_fill = GOLD_SOFT;
-    visuals.widgets.active.fg_stroke = Stroke::new(1.2, GOLD);
-    visuals.widgets.active.bg_stroke = Stroke::new(1.2, GOLD);
-    visuals.widgets.active.rounding = Rounding::same(6.0);
+    visuals.widgets.active.fg_stroke = Stroke::new(1.2_f32, GOLD);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.2_f32, GOLD);
+    visuals.widgets.active.rounding = Rounding::same(6.0_f32);
     ctx.set_visuals(visuals);
 
     let mut style = (*ctx.style()).clone();
@@ -83,9 +83,9 @@ pub fn xianxia_card<R>(
 ) -> R {
     egui::Frame::none()
         .fill(BG_CARD)
-        .stroke(Stroke::new(1.0, accent.gamma_multiply(0.45)))
-        .rounding(Rounding::same(10.0))
-        .inner_margin(egui::Margin::same(14.0))
+        .stroke(Stroke::new(1.0_f32, accent.gamma_multiply(0.45)))
+        .rounding(Rounding::same(10.0_f32))
+        .inner_margin(egui::Margin::same(14.0_f32))
         .show(ui, add_contents)
         .inner
 }
@@ -93,8 +93,8 @@ pub fn xianxia_card<R>(
 pub fn pill(ui: &mut egui::Ui, text: &str, bg: Color32, fg: Color32) {
     egui::Frame::none()
         .fill(bg)
-        .stroke(Stroke::new(1.0, fg.gamma_multiply(0.5)))
-        .rounding(Rounding::same(12.0))
+        .stroke(Stroke::new(1.0_f32, fg.gamma_multiply(0.5)))
+        .rounding(Rounding::same(12.0_f32))
         .inner_margin(egui::Margin::symmetric(8.0, 2.0))
         .show(ui, |ui| {
             ui.label(egui::RichText::new(text).size(11.5).color(fg));
@@ -145,7 +145,7 @@ pub fn draw_realm_orb(
         Color32::from_rgba_unmultiplied(234, 179, 8, (18.0 * pulse) as u8),
     );
     painter.circle_filled(center, radius, BG_CARD_ALT);
-    painter.circle_stroke(center, radius, Stroke::new(5.0, BORDER_SUBTLE));
+    painter.circle_stroke(center, radius, Stroke::new(5.0_f32, BORDER_SUBTLE));
 
     // Progress arc
     let frac = (progress_pct / 100.0).clamp(0.0, 1.0) as f32;
@@ -156,14 +156,14 @@ pub fn draw_realm_orb(
             let a = -PI / 2.0 + (i as f32 / segments as f32) * frac * TAU;
             pts.push(Pos2::new(center.x + radius * a.cos(), center.y + radius * a.sin()));
         }
-        painter.add(egui::Shape::line(pts, Stroke::new(6.0, GOLD)));
+        painter.add(egui::Shape::line(pts, Stroke::new(6.0_f32, GOLD)));
     }
 
     // Inner rune ring
     painter.circle_stroke(
         center,
         radius - 11.0,
-        Stroke::new(1.0, JADE.gamma_multiply(0.35)),
+        Stroke::new(1.0_f32, JADE.gamma_multiply(0.35)),
     );
 
     // Center typography
@@ -223,7 +223,7 @@ pub fn draw_dimension_radar(ui: &mut egui::Ui, dimensions: &[GrowthDimension]) {
         }
         painter.add(egui::Shape::closed_line(
             ring_pts,
-            Stroke::new(1.0, BORDER_SUBTLE),
+            Stroke::new(1.0_f32, BORDER_SUBTLE),
         ));
     }
 
@@ -232,7 +232,7 @@ pub fn draw_dimension_radar(ui: &mut egui::Ui, dimensions: &[GrowthDimension]) {
     for (i, dim) in dimensions.iter().enumerate() {
         let a = -PI / 2.0 + (i as f32 / count as f32) * TAU;
         let outer = Pos2::new(center.x + max_r * a.cos(), center.y + max_r * a.sin());
-        painter.line_segment([center, outer], Stroke::new(1.0, BORDER_SUBTLE));
+        painter.line_segment([center, outer], Stroke::new(1.0_f32, BORDER_SUBTLE));
 
         let ratio = ((dim.score as f32) / max_score).clamp(0.12, 1.0);
         let p = Pos2::new(
@@ -258,7 +258,7 @@ pub fn draw_dimension_radar(ui: &mut egui::Ui, dimensions: &[GrowthDimension]) {
         painter.add(egui::Shape::convex_polygon(
             data_pts.clone(),
             Color32::from_rgba_unmultiplied(45, 212, 191, 48),
-            Stroke::new(2.0, JADE),
+            Stroke::new(2.0_f32, JADE),
         ));
         for pt in data_pts {
             painter.circle_filled(pt, 3.2, GOLD);
