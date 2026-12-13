@@ -253,6 +253,150 @@ pub fn match_culinary_recipe(selected_dims: &[String]) -> (&'static str, &'stati
     }
 }
 
+pub struct SeasonalSecretRecipe {
+    pub season_label: &'static str,
+    pub required_dims: [&'static str; 3],
+    pub pill_name: &'static str,
+    pub pill_grade: &'static str,
+    pub pill_note: &'static str,
+    pub dish_name: &'static str,
+    pub dish_grade: &'static str,
+    pub dish_note: &'static str,
+}
+
+const SEASONAL_SECRETS: &[SeasonalSecretRecipe] = &[
+    SeasonalSecretRecipe {
+        season_label: "春季限定（立春 ~ 谷雨）",
+        required_dims: ["yangqi", "linggan", "xinjing"],
+        pill_name: "青帝生春丹",
+        pill_grade: "仙品 · 春季限定",
+        pill_note: "立春至谷雨时令秘方：生发灵感与元气，助你轻装开启新局。",
+        dish_name: "明前春茶青团露",
+        dish_grade: "仙品 · 春季御膳",
+        dish_note: "明前绿茶配清香艾草青团：春困一扫而空，满口山野清气。",
+    },
+    SeasonalSecretRecipe {
+        season_label: "夏季限定（立夏 ~ 大暑）",
+        required_dims: ["yangqi", "tipo", "xinjing"],
+        pill_name: "碧落清暑丹",
+        pill_grade: "仙品 · 夏季限定",
+        pill_note: "立夏至大暑时令秘方：清心降火、稳住盛夏专注与体魄续航。",
+        dish_name: "薄荷杨梅冰玉盏",
+        dish_grade: "仙品 · 夏季御膳",
+        dish_note: "冰镇杨梅佐青梅薄荷：午后一杯透心舒爽，远离燥热内耗。",
+    },
+    SeasonalSecretRecipe {
+        season_label: "秋季限定（立秋 ~ 霜降）",
+        required_dims: ["lingli", "linggan", "xinjing"],
+        pill_name: "金桂凝神丹",
+        pill_grade: "仙品 · 秋季限定",
+        pill_note: "立秋至霜降时令秘方：澄澈秋思、沉淀硕果，最宜著书立说。",
+        dish_name: "金桂秋梨玉露羹",
+        dish_grade: "仙品 · 秋季御膳",
+        dish_note: "温润秋梨慢炖银耳佐干桂花：秋燥退散，夜读创作更从容。",
+    },
+    SeasonalSecretRecipe {
+        season_label: "冬季限定（立冬 ~ 大寒）",
+        required_dims: ["yangqi", "liliang", "tipo"],
+        pill_name: "玄冬温阳丹",
+        pill_grade: "仙品 · 冬季限定",
+        pill_note: "立冬至大寒时令秘方：藏暖蓄力、固本培元，岁寒亦有生光。",
+        dish_name: "围炉陈皮姜枣暖煲",
+        dish_grade: "仙品 · 冬季御膳",
+        dish_note: "老姜红枣陈皮慢煨温补暖汤：冬夜围炉一碗，手脚回暖心更安。",
+    },
+];
+
+pub fn seasonal_secret_for_month(month: usize) -> &'static SeasonalSecretRecipe {
+    match month {
+        2..=4 => &SEASONAL_SECRETS[0],
+        5..=7 => &SEASONAL_SECRETS[1],
+        8..=10 => &SEASONAL_SECRETS[2],
+        _ => &SEASONAL_SECRETS[3],
+    }
+}
+
+pub fn current_seasonal_secret() -> &'static SeasonalSecretRecipe {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(1_797_158_400);
+    let month = crate::cosmos::current_month_from_epoch(secs);
+    seasonal_secret_for_month(month)
+}
+
+fn has_exact_trio(selected_dims: &[String], trio: [&str; 3]) -> bool {
+    selected_dims.len() == 3 && trio.iter().all(|req| selected_dims.iter().any(|s| s == req))
+}
+
+/// Resolves alchemy recipe with seasonal limited secret recipes and all-season rare secret recipes.
+/// Returns `(name, grade, note, is_secret)`.
+pub fn match_alchemy_recipe_with_month(
+    selected_dims: &[String],
+    month: usize,
+) -> (&'static str, &'static str, &'static str, bool) {
+    let seasonal = seasonal_secret_for_month(month);
+    if has_exact_trio(selected_dims, seasonal.required_dims) {
+        return (seasonal.pill_name, seasonal.pill_grade, seasonal.pill_note, true);
+    }
+    if has_exact_trio(selected_dims, ["lingli", "liliang", "linggan"]) {
+        return (
+            "九霄剑心造物丹",
+            "绝品 · 稀有秘方",
+            "灵力、实干与灵感三绝合一：破除拖延心魔，一剑铸成代表作。",
+            true,
+        );
+    }
+    if has_exact_trio(selected_dims, ["lingli", "yangqi", "tipo"]) {
+        return (
+            "太虚长生玉液丹",
+            "绝品 · 稀有秘方",
+            "智、气、体三脉同源：长久精进而不透支，细水长流见真章。",
+            true,
+        );
+    }
+    let (n, g, e) = match_alchemy_recipe(selected_dims);
+    (n, g, e, false)
+}
+
+/// Resolves culinary recipe with seasonal limited royal dishes and all-season rare dishes.
+/// Returns `(name, grade, note, is_secret)`.
+pub fn match_culinary_recipe_with_month(
+    selected_dims: &[String],
+    month: usize,
+) -> (&'static str, &'static str, &'static str, bool) {
+    let seasonal = seasonal_secret_for_month(month);
+    if has_exact_trio(selected_dims, seasonal.required_dims) {
+        return (seasonal.dish_name, seasonal.dish_grade, seasonal.dish_note, true);
+    }
+    if has_exact_trio(selected_dims, ["lingli", "liliang", "linggan"]) {
+        return (
+            "星河松风提神宴",
+            "绝品 · 稀有灵膳",
+            "手冲陈皮热饮配坚果山药糕：深度创作冲刺的温和能量补给。",
+            true,
+        );
+    }
+    if has_exact_trio(selected_dims, ["lingli", "yangqi", "tipo"]) {
+        return (
+            "五福灵芝菌菇养生锅",
+            "绝品 · 稀有灵膳",
+            "菌菇虫草配时蔬慢煮清汤：一周辛劳后的温和回血仪式。",
+            true,
+        );
+    }
+    let (n, g, e) = match_culinary_recipe(selected_dims);
+    (n, g, e, false)
+}
+
+pub fn current_month_now() -> usize {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(1_797_158_400);
+    crate::cosmos::current_month_from_epoch(secs)
+}
+
 pub struct TitleBadge {
     pub title: &'static str,
     pub desc: &'static str,
@@ -299,6 +443,14 @@ pub fn compute_titles(snap: &ImmortalSnapshot, fun: &FunState) -> Vec<TitleBadge
             title: "百草丹师",
             desc: "在药王丹房成功炼成 ≥ 1 炉灵丹",
             unlocked: !fun.refined_pills.is_empty(),
+        },
+        TitleBadge {
+            title: "丹道秘宗",
+            desc: "触发并炼成 ≥ 1 炉仙品节气限定或绝品稀有秘方",
+            unlocked: fun
+                .refined_pills
+                .iter()
+                .any(|p| p.grade.contains("仙品") || p.grade.contains("绝品")),
         },
         TitleBadge {
             title: "周天行者",
@@ -386,16 +538,27 @@ impl GameplayRuntime {
             self.alchemy_brewing_secs -= dt;
             if self.alchemy_brewing_secs <= 0.0 {
                 self.alchemy_brewing_secs = 0.0;
-                let (name, grade, note) = match self.furnace_mode {
-                    FurnaceMode::CulinaryCuisine => match_culinary_recipe(&self.selected_herbs),
-                    FurnaceMode::AlchemyPill => match_alchemy_recipe(&self.selected_herbs),
-                };
-                self.fun.record_pill(name, grade, note);
-                self.last_refined_toast = match self.furnace_mode {
+                let month = current_month_now();
+                let (name, grade, note, is_secret) = match self.furnace_mode {
                     FurnaceMode::CulinaryCuisine => {
-                        format!("灵膳出锅！【{name}】（{grade}）— {note}")
+                        match_culinary_recipe_with_month(&self.selected_herbs, month)
                     }
                     FurnaceMode::AlchemyPill => {
+                        match_alchemy_recipe_with_month(&self.selected_herbs, month)
+                    }
+                };
+                self.fun.record_pill(name, grade, note);
+                self.last_refined_toast = match (self.furnace_mode, is_secret) {
+                    (FurnaceMode::CulinaryCuisine, true) => {
+                        format!("✨ 触发隐藏秘方！灵膳出锅【{name}】（{grade}）— {note}")
+                    }
+                    (FurnaceMode::AlchemyPill, true) => {
+                        format!("✨ 触发隐藏秘方！丹成出炉【{name}】（{grade}）— {note}")
+                    }
+                    (FurnaceMode::CulinaryCuisine, false) => {
+                        format!("灵膳出锅！【{name}】（{grade}）— {note}")
+                    }
+                    (FurnaceMode::AlchemyPill, false) => {
                         format!("丹成出炉！【{name}】（{grade}）— {note}")
                     }
                 };
@@ -717,6 +880,46 @@ mod tests {
         let herbs = derive_herbs_from_snapshot(&snap);
         let lingli = herbs.iter().find(|h| h.dim_key == "lingli").unwrap();
         assert_eq!(lingli.count, 4); // 1 starter + 35/10
+    }
+
+    #[test]
+    fn seasonal_and_rare_secret_recipes_trigger_accurately() {
+        // Winter seasonal secret (Dec): yangqi + liliang + tipo
+        let (winter_pill, w_grade, _, w_secret) =
+            match_alchemy_recipe_with_month(&["yangqi".into(), "liliang".into(), "tipo".into()], 12);
+        assert!(w_secret);
+        assert_eq!(winter_pill, "玄冬温阳丹");
+        assert!(w_grade.contains("仙品"));
+
+        let (spring_dish, s_grade, _, s_secret) =
+            match_culinary_recipe_with_month(&["yangqi".into(), "linggan".into(), "xinjing".into()], 3);
+        assert!(s_secret);
+        assert_eq!(spring_dish, "明前春茶青团露");
+        assert!(s_grade.contains("仙品"));
+
+        // All-season rare secret: lingli + liliang + linggan
+        let (rare_pill, r_grade, _, r_secret) =
+            match_alchemy_recipe_with_month(&["lingli".into(), "liliang".into(), "linggan".into()], 6);
+        assert!(r_secret);
+        assert_eq!(rare_pill, "九霄剑心造物丹");
+        assert!(r_grade.contains("绝品"));
+
+        // Non-secret fallback keeps standard recipe
+        let (std_pill, _, _, is_sec) =
+            match_alchemy_recipe_with_month(&["yangqi".into(), "xinjing".into()], 12);
+        assert!(!is_sec);
+        assert_eq!(std_pill, "太和清心丹");
+
+        // Secret pill unlocks 丹道秘宗 title
+        let mut fun = FunState::default();
+        fun.refined_pills.push(RefinedPill {
+            name: winter_pill.into(),
+            grade: w_grade.into(),
+            effect_note: "test".into(),
+            count: 1,
+        });
+        let titles = compute_titles(&ImmortalSnapshot::default(), &fun);
+        assert!(titles.iter().any(|t| t.title == "丹道秘宗" && t.unlocked));
     }
 
     #[test]

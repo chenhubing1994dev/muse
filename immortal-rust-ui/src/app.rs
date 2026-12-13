@@ -1434,6 +1434,46 @@ impl ImmortalApp {
                 );
                 ui.add_space(6.0);
                 let herbs = gameplay::derive_herbs_from_snapshot(snap);
+                let seasonal_secret = gameplay::current_seasonal_secret();
+                let secret_req_labels: Vec<&str> = seasonal_secret
+                    .required_dims
+                    .iter()
+                    .filter_map(|req| {
+                        herbs.iter().find(|h| h.dim_key == *req).map(|h| {
+                            if is_food { h.food_name } else { h.herb_name }
+                        })
+                    })
+                    .collect();
+                let secret_title = if is_food {
+                    seasonal_secret.dish_name
+                } else {
+                    seasonal_secret.pill_name
+                };
+                ui.horizontal_wrapped(|ui| {
+                    theme::pill(
+                        ui,
+                        &format!("✨ {}", seasonal_secret.season_label),
+                        GOLD_SOFT,
+                        GOLD_BRIGHT,
+                    );
+                    ui.label(
+                        RichText::new(format!(
+                            "当季秘方「{}」配伍：{}",
+                            secret_title,
+                            secret_req_labels.join(" + ")
+                        ))
+                        .size(11.5)
+                        .color(TEXT_PARCHMENT),
+                    );
+                    if ui.small_button("✨ 一键配齐当季秘方").clicked() {
+                        self.gameplay.selected_herbs = seasonal_secret
+                            .required_dims
+                            .iter()
+                            .map(|s| (*s).to_string())
+                            .collect();
+                    }
+                });
+                ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     gameplay::draw_alchemy_furnace(
                         ui,
@@ -1479,10 +1519,17 @@ impl ImmortalApp {
                             {
                                 let (r_name, r_grade, r_note, r_ings): (String, String, String, Vec<String>) =
                                     if !self.gameplay.selected_herbs.is_empty() {
-                                        let (n, g, e) = if is_food {
-                                            gameplay::match_culinary_recipe(&self.gameplay.selected_herbs)
+                                        let month = gameplay::current_month_now();
+                                        let (n, g, e, _) = if is_food {
+                                            gameplay::match_culinary_recipe_with_month(
+                                                &self.gameplay.selected_herbs,
+                                                month,
+                                            )
                                         } else {
-                                            gameplay::match_alchemy_recipe(&self.gameplay.selected_herbs)
+                                            gameplay::match_alchemy_recipe_with_month(
+                                                &self.gameplay.selected_herbs,
+                                                month,
+                                            )
                                         };
                                         let ings = self
                                             .gameplay
@@ -1523,10 +1570,17 @@ impl ImmortalApp {
                                 .clicked()
                             {
                                 let (r_name, r_grade, r_note) = if !self.gameplay.selected_herbs.is_empty() {
-                                    let (n, g, e) = if is_food {
-                                        gameplay::match_culinary_recipe(&self.gameplay.selected_herbs)
+                                    let month = gameplay::current_month_now();
+                                    let (n, g, e, _) = if is_food {
+                                        gameplay::match_culinary_recipe_with_month(
+                                            &self.gameplay.selected_herbs,
+                                            month,
+                                        )
                                     } else {
-                                        gameplay::match_alchemy_recipe(&self.gameplay.selected_herbs)
+                                        gameplay::match_alchemy_recipe_with_month(
+                                            &self.gameplay.selected_herbs,
+                                            month,
+                                        )
                                     };
                                     (n.to_string(), g.to_string(), e.to_string())
                                 } else {
@@ -2007,6 +2061,24 @@ impl ImmortalApp {
                             CRIMSON_SOFT,
                             CRIMSON,
                         );
+                    }
+                }
+                if ui
+                    .small_button("🏯 导出宗门公开招生页 (SECT_CARD.html)")
+                    .clicked()
+                {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    let term = cosmos::current_solar_term();
+                    match cosmos::export_sect_card_html(snap, &self.market.creator.state, term, &base)
+                    {
+                        Ok(path) => {
+                            cosmos::open_path_in_os(&path.display().to_string());
+                            self.status_banner =
+                                format!("🏯 宗门公开招生页已生成并打开：{}", path.display());
+                            self.gameplay.trigger_celebration();
+                            audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                        }
+                        Err(e) => self.error_banner = Some(e),
                     }
                 }
             });
@@ -2840,6 +2912,23 @@ impl ImmortalApp {
                 ) {
                     cosmos::open_path_in_os(&path.display().to_string());
                     self.status_banner = format!("🪪 创作者自述与近况页已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
+            PaletteAction::ExportSectCard => {
+                let base = crate::creator::CreatorState::storage_dir();
+                let term = cosmos::current_solar_term();
+                let snap_fallback = ImmortalSnapshot::default();
+                let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);
+                if let Ok(path) = cosmos::export_sect_card_html(
+                    snap_ref,
+                    &self.market.creator.state,
+                    term,
+                    &base,
+                ) {
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner = format!("🏯 宗门公开招生页已生成：{}", path.display());
                     self.gameplay.trigger_celebration();
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }

@@ -882,6 +882,260 @@ try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.
     Ok(out_path)
 }
 
+/// Exports a zero-CDN, public-safe Sect Recruitment & Charter page (`creator_shop/SECT_CARD.html`).
+/// Never leaks private RMB revenue totals or internal profile/sect IDs.
+pub fn export_sect_card_html(
+    snap: &crate::models::ImmortalSnapshot,
+    creator: &CreatorState,
+    term: &SolarTermInfo,
+    base_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建宗门招生页目录失败: {e}"))?;
+
+    let host_name = if creator.shop_name.trim().is_empty() {
+        "万道宗门招贤榜"
+    } else {
+        creator.shop_name.trim()
+    };
+    let host_contact = if creator.shop_contact.trim().is_empty() {
+        "欢迎通过个人门户或拜师令结缘同修"
+    } else {
+        creator.shop_contact.trim()
+    };
+
+    let (sects_html, pitch_summary) = if !snap.custom_sects.is_empty() {
+        let mut cards = String::new();
+        let mut pitch_lines = Vec::new();
+        for sect in &snap.custom_sects {
+            let creed = if sect.creed.trim().is_empty() {
+                "以真实日常行动证道，重实践、轻焦虑、守本心。"
+            } else {
+                sect.creed.trim()
+            };
+            let challenge = if sect.challenge_title.trim().is_empty() {
+                "7 日轻量同行微步挑战（自愿参与，随时可调）"
+            } else {
+                sect.challenge_title.trim()
+            };
+            let disciples_html = if sect.disciples.is_empty() {
+                "<span class=\"chip muted\">虚位以待 · 欢迎首位同修道友</span>".to_string()
+            } else {
+                sect.disciples
+                    .iter()
+                    .map(|d| {
+                        let kind_tag = match d.disciple_kind.as_str() {
+                            "ai_avatar" => "护法分身",
+                            "invited_peer" => "受邀道友",
+                            _ => "亲传同修",
+                        };
+                        format!(
+                            "<span class=\"chip\">✦ {name} · {role}（{kind}）</span>",
+                            name = html_escape(&d.disciple_name),
+                            role = html_escape(if d.role_title.trim().is_empty() {
+                                "记名弟子"
+                            } else {
+                                d.role_title.trim()
+                            }),
+                            kind = kind_tag,
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n        ")
+            };
+            let invite_escaped = html_escape(&sect.invite_code);
+            cards.push_str(&format!(
+                r#"<article class="sect-card">
+      <div class="sect-head">
+        <h2>🏯 {name}</h2>
+        <span class="pill">门下弟子 {d_cnt} 人</span>
+      </div>
+      <p class="creed">「{creed}」</p>
+      <div class="meta-row">
+        <span>🌿 所属大道：{dao}</span>
+        <span>🎯 入门试炼：{challenge}</span>
+      </div>
+      <div class="invite-box">
+        <span>🔑 线下拜师令：<strong>{invite}</strong></span>
+        <button class="btn-sm" onclick="copyInvite('{invite_js}')">📋 复制拜师令</button>
+      </div>
+      <div class="roster">
+        <div class="roster-title">门墙名录</div>
+        <div class="chips">{disciples}</div>
+      </div>
+    </article>
+"#,
+                name = html_escape(&sect.name),
+                d_cnt = sect.disciples.len(),
+                creed = html_escape(creed),
+                dao = html_escape(&sect.dao_path),
+                challenge = html_escape(challenge),
+                invite = invite_escaped,
+                invite_js = sect.invite_code.replace('\\', "\\\\").replace('\'', "\\'"),
+                disciples = disciples_html,
+            ));
+            pitch_lines.push(format!(
+                "🏯 {}｜「{}」｜拜师令：{}",
+                sect.name, creed, sect.invite_code
+            ));
+        }
+        (cards, pitch_lines.join("\n"))
+    } else {
+        let progress_line = if let Some(st) = &snap.sect_founding_status {
+            if st.eligible {
+                format!(
+                    "已达「{}」开宗境界（弟子上限 {} 人），宗门筹建中，敬请期待开山大典！",
+                    st.current_realm, st.max_disciples
+                )
+            } else {
+                format!(
+                    "当前境界「{}」，距离「{}」开宗立派还差 {} 点真实道果，正在踏实修持中。",
+                    st.current_realm, st.required_realm, st.points_needed
+                )
+            }
+        } else {
+            "个人宗门正在筹备中：达到「筑基凝元」境界即可自创宗门并签发线下拜师令。".to_string()
+        };
+        let catalog_chips = if snap.sect_catalog.is_empty() {
+            "<span class=\"chip\">药王丹宗</span><span class=\"chip\">器道宗</span><span class=\"chip\">光影宗</span><span class=\"chip\">行健宗</span><span class=\"chip\">丹青宗</span><span class=\"chip\">百工宗</span><span class=\"chip\">游方宗</span><span class=\"chip\">琴韵宗</span><span class=\"chip\">清心宗</span><span class=\"chip\">弈道宗</span><span class=\"chip\">剑道宗</span><span class=\"chip\">天机阁</span>".to_string()
+        } else {
+            snap.sect_catalog
+                .iter()
+                .map(|s| format!("<span class=\"chip\">{}</span>", html_escape(&s.name)))
+                .collect::<Vec<_>>()
+                .join("\n        ")
+        };
+        let card = format!(
+            r#"<article class="sect-card">
+      <div class="sect-head">
+        <h2>🏯 宗门筹备中 · 万道问道录</h2>
+        <span class="pill">蓄力开宗</span>
+      </div>
+      <p class="creed">{progress}</p>
+      <div class="roster">
+        <div class="roster-title">十二大道兴趣宗门图谱</div>
+        <div class="chips">{chips}</div>
+      </div>
+    </article>"#,
+            progress = html_escape(&progress_line),
+            chips = catalog_chips,
+        );
+        (card, format!("🏯 {}｜{}", host_name, progress_line))
+    };
+
+    let sect_title = format!("{host_name} · 万道宗门公开招生帖");
+    let sect_desc = format!(
+        "{host_name} 的自创宗门信条、7 日入门挑战与线下拜师令（时令 {}）。",
+        term.name
+    );
+    let sect_meta = social_meta_head_tags(&sect_title, &sect_desc);
+    let copy_pitch = format!(
+        "✨ {host_name} · 万道宗门招贤榜\n{pitch_summary}\n🌿 时令：{term_name} · 🤝 {host_contact}",
+        host_name = host_name,
+        pitch_summary = pitch_summary,
+        term_name = term.name,
+        host_contact = host_contact,
+    );
+
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{host_name} · 万道宗门公开招生帖</title>
+{sect_meta}
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; padding:24px; line-height:1.65; transition:background 0.2s, color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .hero {{ background:linear-gradient(160deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); box-shadow:0 16px 40px rgba(74,56,22,0.12); }}
+  body.paper h1, body.paper h2 {{ color:#8c5e14; }}
+  body.paper .sect-card {{ background:#fffdf7; border-color:rgba(140,94,20,0.28); }}
+  body.paper .creed, body.paper .sub, body.paper .meta-row, body.paper .foot {{ color:#574d3d; }}
+  body.paper .invite-box {{ background:rgba(226,184,87,0.12); border-color:rgba(140,94,20,0.35); color:#2b261d; }}
+  body.paper .btn, body.paper .btn-sm {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
+  body.paper .chip {{ background:rgba(140,94,20,0.08); color:#5c3d0c; border-color:rgba(140,94,20,0.25); }}
+  .wrap {{ max-width:820px; margin:16px auto; }}
+  .hero {{ text-align:center; padding:28px 22px; border-radius:20px; background:radial-gradient(circle at top right,#292018,#141822 72%); border:1.5px solid rgba(226,184,87,0.52); box-shadow:0 20px 50px rgba(0,0,0,0.45); }}
+  .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(226,184,87,0.16); color:#f7df9c; font-size:12px; border:1px solid rgba(226,184,87,0.38); margin:3px; }}
+  h1 {{ margin:12px 0 6px; font-size:28px; color:#f7df9c; }}
+  .sub {{ max-width:580px; margin:0 auto 14px; color:#c8d3e0; font-size:13.5px; }}
+  .actions {{ display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:10px; }}
+  .btn, .btn-sm {{ cursor:pointer; text-decoration:none; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
+  .btn-sm {{ padding:4px 11px; font-size:12px; }}
+  .tip {{ display:block; margin-top:8px; font-size:12px; color:#6ee7b7; min-height:16px; }}
+  .sect-card {{ margin-top:18px; padding:22px; border-radius:16px; background:#151a24; border:1px solid rgba(226,184,87,0.35); }}
+  .sect-head {{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }}
+  .sect-head h2 {{ margin:0; font-size:20px; color:#f7df9c; }}
+  .pill {{ font-size:12px; padding:3px 10px; border-radius:999px; background:rgba(110,231,183,0.14); color:#6ee7b7; font-weight:700; }}
+  .creed {{ margin:10px 0 12px; font-size:14.5px; color:#e6edf7; }}
+  .meta-row {{ display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:#b8c4d4; margin-bottom:12px; }}
+  .invite-box {{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 14px; border-radius:12px; background:rgba(226,184,87,0.08); border:1px dashed rgba(226,184,87,0.42); margin-bottom:14px; font-size:13px; }}
+  .roster-title {{ font-size:12px; color:#9aa6b5; margin-bottom:8px; }}
+  .chips {{ display:flex; flex-wrap:wrap; gap:8px; }}
+  .chip {{ padding:4px 11px; border-radius:999px; font-size:12px; background:rgba(255,255,255,0.06); color:#f3ede0; border:1px solid rgba(255,255,255,0.12); }}
+  .chip.muted {{ color:#9aa6b5; }}
+  #sect-pitch-src {{ display:none; }}
+  .foot {{ margin-top:26px; text-align:center; font-size:12px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <span class="badge">🏯 万道宗门 · 公开招贤榜</span>
+        <span class="badge">🌿 时令：{term_name}</span>
+      </div>
+      <h1>{host_name}</h1>
+      <p class="sub">诚实本地修持、无虚构排行榜、无焦虑惩罚——志同道合即可结缘同行。</p>
+      <div class="actions">
+        <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
+        <button class="btn" onclick="copySectPitch()">📋 一键复制招生帖文案</button>
+        <button class="btn" onclick="toggleSectTheme()">🌓 墨夜 / 宣纸护眼模式</button>
+      </div>
+      <span class="tip" id="sect-tip"></span>
+      <pre id="sect-pitch-src">{copy_pitch}</pre>
+    </header>
+    {sects_html}
+    <footer class="foot">🤝 {host_contact} · 由万道纪元生成 · 零外链纯静态页面</footer>
+  </div>
+<script>
+function setTip(msg) {{ document.getElementById('sect-tip').textContent = msg; }}
+function copyText(txt, okMsg) {{
+  if (navigator.clipboard && navigator.clipboard.writeText) {{
+    navigator.clipboard.writeText(txt).then(() => setTip(okMsg));
+  }} else {{
+    setTip('请手动复制：' + txt);
+  }}
+}}
+function copySectPitch() {{
+  copyText(document.getElementById('sect-pitch-src').textContent, '已复制宗门招生帖文案，可直接发给同修好友！');
+}}
+function copyInvite(code) {{
+  copyText(code, '已复制拜师令：' + code);
+}}
+function toggleSectTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
+</script>
+</body>
+</html>
+"#,
+        host_name = html_escape(host_name),
+        sect_meta = sect_meta,
+        term_name = html_escape(term.name),
+        copy_pitch = html_escape(&copy_pitch),
+        sects_html = sects_html,
+        host_contact = html_escape(host_contact),
+    );
+
+    let out_path = out_dir.join("SECT_CARD.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入宗门公开招生页失败: {e}"))?;
+    Ok(out_path)
+}
+
 pub fn export_universe_portal_html(
     creator: &CreatorState,
     term: &SolarTermInfo,
@@ -1002,6 +1256,14 @@ pub fn export_universe_portal_html(
             "🪪 关于我 · 创作者自述与近况".into(),
             "了解创作者简介、当季节奏、真实足迹与一键复制自我介绍".into(),
             "ABOUT.html".into(),
+            "life",
+        ));
+    }
+    if out_dir.join("SECT_CARD.html").is_file() {
+        links.push((
+            "🏯 万道宗门公开招生帖".into(),
+            "查看自创宗门信条、入门挑战、门墙名录与一键复制拜师令".into(),
+            "SECT_CARD.html".into(),
             "life",
         ));
     }
@@ -1293,6 +1555,9 @@ pub fn publish_full_universe_suite(
 
     let _ = export_about_page_html(creator, insp, adv, fel, zen, &nodes, term, base_dir)?;
     generated.push("ABOUT.html".into());
+
+    let _ = export_sect_card_html(snap, creator, term, base_dir)?;
+    generated.push("SECT_CARD.html".into());
 
     let out_dir = base_dir.join("creator_shop");
     let feed_title = if creator.shop_name.trim().is_empty() {
@@ -1918,13 +2183,14 @@ mod tests {
         assert!(shop_dir.join("SERVICES_CARD.html").exists());
         assert!(shop_dir.join("SKILL_TREE.html").exists());
         assert!(shop_dir.join("ABOUT.html").exists());
+        assert!(shop_dir.join("SECT_CARD.html").exists());
         assert!(shop_dir.join("feed.xml").exists());
         assert!(shop_dir.join("SITE_MANIFEST.json").exists());
         assert!(shop_dir.join("PORTAL_README.md").exists());
         assert!(shop_dir.join("404.html").exists());
         assert!(shop_dir.join("robots.txt").exists());
         assert!(shop_dir.join("sitemap.xml").exists());
-        assert!(rep.generated_files.len() >= 22);
+        assert!(rep.generated_files.len() >= 23);
 
         let sitemap_raw = std::fs::read_to_string(shop_dir.join("sitemap.xml")).unwrap();
         assert!(sitemap_raw.contains("PORTAL.html"));
@@ -1933,6 +2199,7 @@ mod tests {
         assert!(sitemap_raw.contains("SERVICES_CARD.html"));
         assert!(sitemap_raw.contains("SKILL_TREE.html"));
         assert!(sitemap_raw.contains("ABOUT.html"));
+        assert!(sitemap_raw.contains("SECT_CARD.html"));
         assert!(!sitemap_raw.contains("404.html"));
 
         let feed_raw = std::fs::read_to_string(shop_dir.join("feed.xml")).unwrap();
@@ -1940,6 +2207,7 @@ mod tests {
         assert!(feed_raw.contains("PORTAL.html"));
         assert!(feed_raw.contains("SKILL_TREE.html"));
         assert!(feed_raw.contains("ABOUT.html"));
+        assert!(feed_raw.contains("SECT_CARD.html"));
         assert!(feed_raw.contains("SERVICES_CARD.html"));
         assert!(!feed_raw.contains("404.html"));
         assert!(!feed_raw.contains("39.90"));
@@ -2062,6 +2330,53 @@ mod tests {
         assert!(raw.contains("灵光捕手"));
         assert!(raw.contains("PORTAL.html"));
         assert!(!raw.contains("123.45"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn export_sect_card_html_renders_custom_sects_invite_copy_and_hides_rmb() {
+        let mut snap = crate::models::ImmortalSnapshot::default();
+        snap.custom_sects.push(crate::models::CustomSect {
+            sect_id: "sect_secret_id".into(),
+            name: "青云炼丹阁".into(),
+            dao_path: "yangsheng_dao".into(),
+            dimension: "yangqi".into(),
+            creed: "采本草精华，稳守作息与心神。".into(),
+            challenge_title: "7 日温润早睡挑战".into(),
+            invite_code: "QY-DAN-2026".into(),
+            created_at: "2026-12-13".into(),
+            disciples: vec![crate::models::SectDisciple {
+                disciple_id: "d1".into(),
+                sect_id: "sect_secret_id".into(),
+                disciple_name: "青囊护法".into(),
+                disciple_kind: "ai_avatar".into(),
+                role_title: "护法长老".into(),
+                bound_agent_id: "".into(),
+                note: "".into(),
+                joined_at: "2026-12-13".into(),
+            }],
+        });
+        let mut creator = CreatorState {
+            shop_name: "青云山房".into(),
+            shop_contact: "微信号 qingyun_dao".into(),
+            ..Default::default()
+        };
+        creator
+            .record_income("秘传笔记", "私域", 666.66, "超赞")
+            .unwrap();
+        let term = current_solar_term();
+        let tmp = std::env::temp_dir().join("muse_sect_card_html_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let path = export_sect_card_html(&snap, &creator, term, &tmp).unwrap();
+        let raw = std::fs::read_to_string(&path).unwrap();
+        assert!(raw.contains("青云炼丹阁"));
+        assert!(raw.contains("QY-DAN-2026"));
+        assert!(raw.contains("青囊护法"));
+        assert!(raw.contains("护法长老"));
+        assert!(raw.contains("copySectPitch"));
+        assert!(raw.contains("og:title"));
+        assert!(raw.contains("PORTAL.html"));
+        assert!(!raw.contains("666.66"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
