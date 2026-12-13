@@ -839,6 +839,7 @@ pub enum PaletteAction {
     GoSettings,
     ExportShopHome,
     ExportJoyReport,
+    BackupNow,
     ToggleMiniWidget,
     CycleAmbient,
     CycleTheme,
@@ -871,6 +872,7 @@ pub const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem { title: "🏠 修仙总览 · 今日灵感与生财罗盘", keywords: "hub home 首页 总览 罗盘", hint: "Ctrl+1", action: PaletteAction::GoHub },
     PaletteItem { title: "🪟 切换桌面置顶迷你挂件（3秒记灵光）", keywords: "mini widget 挂件 置顶", hint: "即刻执行", action: PaletteAction::ToggleMiniWidget },
     PaletteItem { title: "🌿 休养一日（无负罪感调息）", keywords: "rest 休养 休息 放松", hint: "即刻执行", action: PaletteAction::RestDay },
+    PaletteItem { title: "📦 万道乾坤袋 · 一键全量备份本地资产", keywords: "backup export save 备份 乾坤袋 迁移", hint: "即刻执行", action: PaletteAction::BackupNow },
     PaletteItem { title: "⚙ 设置与全量数据备份", keywords: "settings backup 设置 备份", hint: "Ctrl+9", action: PaletteAction::GoSettings },
 ];
 

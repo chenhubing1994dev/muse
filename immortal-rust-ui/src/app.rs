@@ -2302,7 +2302,88 @@ impl ImmortalApp {
         });
     }
 
+    fn reload_all_local_states(&mut self) {
+        self.inspiration.state = inspiration::InspirationState::load();
+        self.market.creator.state = crate::creator::CreatorState::load();
+        self.market.state = crate::market::MarketState::load();
+        self.market.adventure.state = crate::adventure::AdventureState::load();
+        self.market.fellowship.state = crate::fellowship::FellowshipState::load();
+        self.pet.state = pet::PetState::load();
+        self.gameplay.fun = gameplay::FunState::load();
+        self.zen_fusion.state = zen_fusion::ZenFusionState::load();
+    }
+
+    fn run_full_backup(&mut self) {
+        self.inspiration.state.save();
+        self.market.creator.state.save();
+        self.market.state.save();
+        self.market.adventure.state.save();
+        self.market.fellowship.state.save();
+        self.pet.state.save();
+        self.gameplay.fun.save();
+        self.zen_fusion.state.save();
+        let dir = crate::backup::data_dir();
+        match crate::backup::export_full_backup(&dir) {
+            Ok((path, count)) => {
+                self.status_banner = format!(
+                    "乾坤袋全量备份成功（{} 份资产）：{}",
+                    count,
+                    path.display()
+                );
+                self.gameplay.trigger_celebration();
+                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+            }
+            Err(e) => {
+                self.status_banner = e;
+            }
+        }
+    }
+
     fn render_settings(&mut self, ui: &mut egui::Ui, snap: Option<&ImmortalSnapshot>) {
+        // One-Click Local Sovereign Asset Backup & Restore (万道乾坤袋)
+        theme::xianxia_card(ui, GOLD, |ui| {
+            ui.label(
+                RichText::new("📦 万道乾坤袋 · 全量本地资产一键备份与跨机恢复")
+                    .size(16.0)
+                    .color(GOLD_BRIGHT)
+                    .strong(),
+            );
+            ui.label(
+                RichText::new(
+                    "把你的灵光匣、创意发酵、数字作品包、真实收益账本、同修名片、灵宠羁绊与山海声景打包成单个 JSON 乾坤袋，随时安心迁移。",
+                )
+                .size(12.0)
+                .color(TEXT_PARCHMENT),
+            );
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                if theme::gold_button(ui, "📦 一键打包全量备份").clicked() {
+                    self.run_full_backup();
+                }
+                if ui.button("♻ 从最新乾坤袋恢复并热重载").clicked() {
+                    let dir = crate::backup::data_dir();
+                    match crate::backup::restore_latest_backup(&dir) {
+                        Ok(count) => {
+                            self.reload_all_local_states();
+                            self.status_banner = format!(
+                                "已从最新乾坤袋恢复 {} 份本地资产并完成热重载！",
+                                count
+                            );
+                            self.gameplay.trigger_celebration();
+                            audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                        }
+                        Err(e) => {
+                            self.status_banner = e;
+                        }
+                    }
+                }
+                if ui.button("📂 打开备份目录").clicked() {
+                    crate::backup::open_backups_dir(&crate::backup::data_dir());
+                }
+            });
+        });
+        ui.add_space(10.0);
+
         theme::xianxia_card(ui, AZURE, |ui| {
             ui.label(RichText::new("本地后端灵脉连接").size(16.0).color(AZURE).strong());
             ui.horizontal(|ui| {
@@ -2539,6 +2620,9 @@ impl ImmortalApp {
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }
             }
+            PaletteAction::BackupNow => {
+                self.run_full_backup();
+            }
             PaletteAction::ToggleMiniWidget => {
                 if self.mini_widget_mode {
                     self.exit_mini_widget(ctx);
@@ -2711,6 +2795,25 @@ impl ImmortalApp {
                             self.exit_mini_widget(ctx);
                             self.gameplay_tab = GameplaySubTab::Cosmos;
                             self.active_hall = Hall::Gameplay;
+                        }
+                        if ui.small_button("🧠 问灵宠AI").clicked() {
+                            self.exit_mini_widget(ctx);
+                            self.active_hall = Hall::Mentor;
+                            if let Some(pid) = self.current_profile_id() {
+                                let prompt = format!(
+                                    "请以温暖可爱的伴生灵宠「{}」的口吻，结合当前【{}】节气与今天这条顺风灵签「{}」，给我一句鼓励和 1 个 10 分钟内就能轻松动手的小行动建议！",
+                                    self.pet.state.pet_name, mini_term.name, daily_prompt
+                                );
+                                self.trigger_post(
+                                    "灵宠挂件 · 本地AI暖心灵感",
+                                    "/api/v1/immortal/mentor/ask",
+                                    json!({
+                                        "profile_id": pid,
+                                        "question": prompt
+                                    }),
+                                    false,
+                                );
+                            }
                         }
                     });
                 });

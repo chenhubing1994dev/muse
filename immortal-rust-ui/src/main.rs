@@ -5,6 +5,7 @@ mod api;
 mod app;
 mod audio;
 mod backend;
+mod backup;
 mod cosmos;
 mod creator;
 mod fellowship;
