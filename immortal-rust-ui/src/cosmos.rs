@@ -693,6 +693,72 @@ pub fn export_universe_portal_html(
     Ok(out_path)
 }
 
+#[derive(Debug, Clone)]
+pub struct UniversePublishReport {
+    pub portal_path: std::path::PathBuf,
+    pub generated_files: Vec<String>,
+}
+
+/// One-click full-site generator: exports Storefront, Joy Poster, Weekly Dao Scroll,
+/// Fellowship Card, Inspiration Markdown Book, Income CSV Ledger, user Adventure HTML guides,
+/// and the interlinked `PORTAL.html` Personal Creator Website in a single pass.
+#[allow(clippy::too_many_arguments)]
+pub fn publish_full_universe_suite(
+    snap: &crate::models::ImmortalSnapshot,
+    insp: &InspirationState,
+    creator: &CreatorState,
+    fun: &FunState,
+    adv: &AdventureState,
+    fel: &FellowshipState,
+    zen: &ZenFusionState,
+    base_dir: &std::path::Path,
+) -> Result<UniversePublishReport, String> {
+    let mut generated = Vec::new();
+
+    let _ = creator.export_shop_home_html(base_dir)?;
+    generated.push("index.html + SHOP_HOME.html + DEPLOY_GUIDE.txt".into());
+
+    let _ = creator.export_joy_report_html(
+        base_dir,
+        insp.sparks.len(),
+        insp.fused_ideas.len(),
+        insp.serendipity_stamps,
+    )?;
+    generated.push("JOY_REPORT.html".into());
+
+    let _ = creator.export_income_csv(base_dir)?;
+    generated.push("CREATOR_INCOME_LEDGER.csv".into());
+
+    let _ = insp.export_inspiration_markdown(base_dir)?;
+    generated.push("INSPIRATION_BOOK.md".into());
+
+    let _ = crate::fellowship::FellowshipRuntime::export_fellowship_card_html(fel, snap, base_dir)?;
+    generated.push("FELLOWSHIP_CARD.html".into());
+
+    for post in adv.user_posts.iter().take(3) {
+        if let Ok(p) = crate::adventure::export_adventure_guide_html(post, base_dir) {
+            if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
+                generated.push(name.to_string());
+            }
+        }
+    }
+
+    let term = current_solar_term();
+    let nodes = evaluate_skill_tree(insp, creator, fun, adv, fel, zen);
+    let unlocked = nodes.iter().filter(|n| n.unlocked).count();
+    let weekly = build_weekly_ritual(insp, creator, fun, adv, fel, zen, term);
+    let _ = export_weekly_dao_scroll_html(&weekly, term, unlocked, nodes.len(), base_dir)?;
+    generated.push("WEEKLY_DAO_SCROLL.html".into());
+
+    let portal_path = export_universe_portal_html(creator, term, unlocked, nodes.len(), base_dir)?;
+    generated.push("PORTAL.html".into());
+
+    Ok(UniversePublishReport {
+        portal_path,
+        generated_files: generated,
+    })
+}
+
 pub fn render_cosmos_tab(
     ui: &mut egui::Ui,
     insp: &mut InspirationState,
@@ -1056,6 +1122,55 @@ mod tests {
         assert!(html.contains("FELLOWSHIP_CARD.html"));
         assert!(html.contains("ADVENTURE_demo.html"));
         assert!(!html.contains("888.88"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn publish_full_universe_suite_generates_complete_interlinked_site() {
+        let snap = crate::models::ImmortalSnapshot::default();
+        let mut insp = InspirationState::default();
+        insp.add_spark("做个治愈小工具", "产品").unwrap();
+        let mut creator = CreatorState::default();
+        creator.shop_name = "万道星辰铺".into();
+        creator.record_income("测试作品", "小红书", 39.9, "太好用了！").unwrap();
+        let fun = FunState::default();
+        let mut adv = AdventureState::default();
+        adv.publish_post(
+            "西湖慢走",
+            crate::adventure::GuideCategory::Travel,
+            "杭州",
+            "清晨很美",
+            "早起",
+            5,
+            "青云",
+        )
+        .unwrap();
+        let fel = FellowshipState::default();
+        let zen = ZenFusionState::default();
+
+        let tmp = std::env::temp_dir().join("muse_full_suite_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let rep = publish_full_universe_suite(&snap, &insp, &creator, &fun, &adv, &fel, &zen, &tmp)
+            .expect("full suite published");
+
+        let shop_dir = tmp.join("creator_shop");
+        assert!(rep.portal_path.exists());
+        assert!(shop_dir.join("index.html").exists());
+        assert!(shop_dir.join("SHOP_HOME.html").exists());
+        assert!(shop_dir.join("DEPLOY_GUIDE.txt").exists());
+        assert!(shop_dir.join("JOY_REPORT.html").exists());
+        assert!(shop_dir.join("WEEKLY_DAO_SCROLL.html").exists());
+        assert!(shop_dir.join("FELLOWSHIP_CARD.html").exists());
+        assert!(shop_dir.join("INSPIRATION_BOOK.md").exists());
+        assert!(shop_dir.join("CREATOR_INCOME_LEDGER.csv").exists());
+        assert!(rep.generated_files.len() >= 8);
+
+        let portal_html = std::fs::read_to_string(&rep.portal_path).unwrap();
+        assert!(portal_html.contains("万道星辰铺"));
+        assert!(portal_html.contains("index.html"));
+        assert!(portal_html.contains("WEEKLY_DAO_SCROLL.html"));
+        assert!(portal_html.contains("FELLOWSHIP_CARD.html"));
+        assert!(!portal_html.contains("39.90"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

@@ -920,6 +920,9 @@ impl ImmortalApp {
                     self.gameplay_tab = GameplaySubTab::Inspiration;
                     self.active_hall = Hall::Gameplay;
                 }
+                if ui.small_button("🚀 一键构建全站个人宇宙").clicked() {
+                    self.run_publish_full_universe();
+                }
             });
         });
 
@@ -2313,6 +2316,39 @@ impl ImmortalApp {
         self.zen_fusion.state = zen_fusion::ZenFusionState::load();
     }
 
+    fn run_publish_full_universe(&mut self) {
+        let snap = self.snapshot.clone().unwrap_or_default();
+        let base = crate::creator::CreatorState::storage_dir();
+        match cosmos::publish_full_universe_suite(
+            &snap,
+            &self.inspiration.state,
+            &self.market.creator.state,
+            &self.gameplay.fun,
+            &self.market.adventure.state,
+            &self.market.fellowship.state,
+            &self.zen_fusion.state,
+            &base,
+        ) {
+            Ok(rep) => {
+                #[cfg(target_os = "windows")]
+                {
+                    let _ = std::process::Command::new("cmd")
+                        .args(["/C", "start", "", &rep.portal_path.display().to_string()])
+                        .spawn();
+                }
+                self.status_banner = format!(
+                    "🚀 已一键构建全站个人数字宇宙（{} 项文件已同步至 creator_shop/）并打开门户！",
+                    rep.generated_files.len()
+                );
+                self.gameplay.trigger_celebration();
+                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+            }
+            Err(e) => {
+                self.status_banner = e;
+            }
+        }
+    }
+
     fn run_full_backup(&mut self) {
         self.inspiration.state.save();
         self.market.creator.state.save();
@@ -2649,6 +2685,9 @@ impl ImmortalApp {
                     self.gameplay.trigger_celebration();
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }
+            }
+            PaletteAction::PublishFullUniverse => {
+                self.run_publish_full_universe();
             }
             PaletteAction::BackupNow => {
                 self.run_full_backup();
