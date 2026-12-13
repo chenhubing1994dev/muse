@@ -2,6 +2,7 @@ use crate::api::ImmortalClient;
 use crate::audio::{self, SfxKind};
 use crate::backend::ManagedBackend;
 use crate::gameplay::{self, GameplayRuntime, FORTUNE_SLIPS};
+use crate::inspiration::{self, InspirationRuntime};
 use crate::market::MarketRuntime;
 use crate::models::{ImmortalSnapshot, MentorModelsDiscovery};
 use crate::pet::{self, PetRuntime};
@@ -49,6 +50,8 @@ pub struct ImmortalApp {
     textures: XianxiaTextures,
     _managed_backend: Option<ManagedBackend>,
     gameplay: GameplayRuntime,
+    inspiration: InspirationRuntime,
+    gameplay_show_inspiration: bool,
     market: MarketRuntime,
     pet: PetRuntime,
 
@@ -129,6 +132,8 @@ impl ImmortalApp {
             textures,
             _managed_backend: managed_backend,
             gameplay: GameplayRuntime::new(),
+            inspiration: InspirationRuntime::new(),
+            gameplay_show_inspiration: true,
             market: MarketRuntime::new(),
             pet: PetRuntime::new(),
             snapshot: None,
@@ -455,7 +460,7 @@ impl ImmortalApp {
                     ui.add_space(12.0);
                     let nav_items = [
                         (Hall::Hub, "问道中枢 · 每日功课"),
-                        (Hall::Gameplay, "仙途奇遇 · 丹房打坐"),
+                        (Hall::Gameplay, "灵感奇遇 · 灵厨打坐"),
                         (Hall::Market, "下山坊市 · 攻略寻缘"),
                         (Hall::Pet, "伴生灵宠 · 灵感书童"),
                         (Hall::Mentor, "师尊问道 · 本地模型"),
@@ -932,12 +937,78 @@ impl ImmortalApp {
         theme::draw_banner_header(
             ui,
             self.textures.sect_banner.as_ref(),
-            "丹",
-            "仙途奇遇 · 聚灵打坐与药王丹房",
-            "摇签问天机 · 呼吸吐纳聚灵专注 · 采真实修为之草开炉炼丹 · 佩戴仙途称号",
+            "灵",
+            "天机灵感炉 · 奇遇灵厨与打坐",
+            "零束缚激发灵感与生财切口 · 灵光发酵 · 山海奇遇盲盒 · 药食同源灵厨与沉浸打坐",
             124.0,
         );
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            let show_insp = self.gameplay_show_inspiration;
+            if ui
+                .add(
+                    egui::Button::new(
+                        RichText::new("✨ 天机灵感炉 · 灵光生财与奇遇盲盒")
+                            .size(13.5)
+                            .color(if show_insp { GOLD_BRIGHT } else { TEXT_MAIN }),
+                    )
+                    .fill(if show_insp { GOLD_SOFT } else { BG_CARD_ALT })
+                    .stroke(Stroke::new(
+                        1.0_f32,
+                        if show_insp { GOLD } else { BORDER_SUBTLE },
+                    ))
+                    .rounding(Rounding::same(7.0))
+                    .min_size(Vec2::new(260.0, 32.0)),
+                )
+                .clicked()
+            {
+                self.gameplay_show_inspiration = true;
+            }
+            if ui
+                .add(
+                    egui::Button::new(
+                        RichText::new("🍲 药王灵厨 · 聚灵打坐与灵签称号")
+                            .size(13.5)
+                            .color(if !show_insp { JADE } else { TEXT_MAIN }),
+                    )
+                    .fill(if !show_insp { JADE_SOFT } else { BG_CARD_ALT })
+                    .stroke(Stroke::new(
+                        1.0_f32,
+                        if !show_insp { JADE } else { BORDER_SUBTLE },
+                    ))
+                    .rounding(Rounding::same(7.0))
+                    .min_size(Vec2::new(250.0, 32.0)),
+                )
+                .clicked()
+            {
+                self.gameplay_show_inspiration = false;
+            }
+        });
         ui.add_space(10.0);
+
+        if self.gameplay_show_inspiration {
+            let out = inspiration::render_inspiration_tab(
+                ui,
+                &mut self.inspiration,
+                &mut self.market.state,
+            );
+            if out.celebrate {
+                self.gameplay.trigger_celebration();
+                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+            }
+            if let Some(prompt) = out.ask_llm_prompt {
+                self.trigger_post(
+                    "天机灵感炉 · 本地AI生财展开",
+                    "/api/v1/immortal/mentor/ask",
+                    json!({
+                        "profile_id": pid,
+                        "question": prompt
+                    }),
+                    false,
+                );
+            }
+            return;
+        }
 
         // Row 1: Daily Fortune Tube + Immersive Meditation Focus Timer
         ui.columns(2, |cols| {
@@ -2049,6 +2120,7 @@ impl ImmortalApp {
                                 "format": "muse_immortal_full_backup_v1",
                                 "snapshot": s,
                                 "fun_state": self.gameplay.fun,
+                                "inspiration_state": self.inspiration.state,
                                 "market_state": self.market.state,
                                 "adventure_state": self.market.adventure.state,
                                 "fellowship_state": self.market.fellowship.state,
@@ -2216,6 +2288,24 @@ impl ImmortalApp {
                     });
                 });
 
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.inspiration.spark_input)
+                            .desired_width(220.0)
+                            .hint_text("⚡ 3秒记一闪灵光..."),
+                    );
+                    if ui.small_button("收入匣").clicked()
+                        && !self.inspiration.spark_input.trim().is_empty()
+                    {
+                        let txt = self.inspiration.spark_input.clone();
+                        if self.inspiration.state.add_spark(&txt, "挂件灵光").is_ok() {
+                            self.inspiration.spark_input.clear();
+                            self.pet.state.mood_line = format!("帮主子把「{}」收进灵光匣啦！", txt.chars().take(18).collect::<String>());
+                            audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                        }
+                    }
+                });
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(format!(

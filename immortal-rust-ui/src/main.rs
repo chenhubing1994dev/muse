@@ -7,6 +7,7 @@ mod audio;
 mod backend;
 mod fellowship;
 mod gameplay;
+mod inspiration;
 mod market;
 mod models;
 mod pet;
