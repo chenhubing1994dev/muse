@@ -553,7 +553,7 @@ pub fn export_weekly_dao_scroll_html(
 
 /// Exports a unified Personal Creator & Explorer Link-in-Bio Portal (`PORTAL.html`)
 /// linking all exported HTML pages in `creator_shop/` without leaking private RMB revenue totals.
-fn social_meta_head_tags(title: &str, description: &str) -> String {
+pub(crate) fn social_meta_head_tags(title: &str, description: &str) -> String {
     let t = html_escape(title);
     let d = html_escape(description);
     format!(

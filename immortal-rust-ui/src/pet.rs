@@ -71,6 +71,7 @@ pub struct PetState {
     pub pills_fed: u32,
     pub patrols_done: u32,
     pub cheers_received: u32,
+    pub pets_count: u32,
     pub mood_line: String,
     pub inspirations: Vec<InspirationSlip>,
     pub last_micro_step_title: String,
@@ -85,6 +86,7 @@ impl Default for PetState {
             pills_fed: 0,
             patrols_done: 0,
             cheers_received: 0,
+            pets_count: 0,
             mood_line: "蜷在藏经阁案头打了个小盹，正等你一起修仙呢。".to_string(),
             inspirations: Vec::new(),
             last_micro_step_title: String::new(),
@@ -156,6 +158,15 @@ impl PetState {
             species.aura_title(),
             cheer_line
         );
+        let pet_meta = crate::cosmos::social_meta_head_tags(
+            &format!("{pet_name} · 万道伴生灵宠图鉴名片"),
+            &format!(
+                "{owner} 的伴生灵宠 {pet_name}（{} · {}），羁绊灵智 {}。",
+                species.name(),
+                stage.title,
+                self.bond_xp
+            ),
+        );
         let html = format!(
             r#"<!DOCTYPE html>
 <html lang="zh-CN">
@@ -163,13 +174,21 @@ impl PetState {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{pet_name} · 万道伴生灵宠图鉴名片</title>
+{pet_meta}
 <style>
   :root {{ --bg:#0c0f17; --card:#161b29; --gold:#e8c470; --violet:#b894ff; --jade:#5fd4a7; --text:#f0f3f9; --muted:#9aa8be; }}
   * {{ box-sizing:border-box; }}
   body {{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
           background:radial-gradient(circle at top,#221c38 0%,var(--bg) 72%); color:var(--text);
-          font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }}
-  .card {{ max-width:560px; width:100%; background:linear-gradient(155deg,#1b2033,#111622);
+          font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; transition:background 0.2s, color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .card {{ background:linear-gradient(155deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); box-shadow:0 18px 44px rgba(74,56,22,0.12); }}
+  body.paper h1, body.paper .stat b {{ color:#8c5e14; }}
+  body.paper .aura, body.paper .stat span, body.paper .foot {{ color:#574d3d; }}
+  body.paper .stat {{ background:rgba(140,94,20,0.06); border-color:rgba(140,94,20,0.2); }}
+  body.paper .quote {{ background:rgba(21,122,85,0.08); color:#2b261d; }}
+  body.paper .btn-ghost {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
+  .card {{ max-width:580px; width:100%; background:linear-gradient(155deg,#1b2033,#111622);
            border:1px solid rgba(184,148,255,0.38); border-radius:22px; padding:32px;
            box-shadow:0 24px 60px rgba(0,0,0,0.48); }}
   .badges {{ display:flex; gap:8px; flex-wrap:wrap; }}
@@ -185,11 +204,12 @@ impl PetState {
   .stat span {{ font-size:11.5px; color:var(--muted); }}
   .quote {{ background:rgba(95,212,167,0.08); border-left:3px solid var(--jade); padding:14px 16px;
             border-radius:10px; line-height:1.75; font-size:15px; color:#eaf6f1; }}
-  .actions {{ margin-top:22px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }}
-  button {{ cursor:pointer; border:none; border-radius:10px; padding:10px 18px; font-weight:700;
-            background:linear-gradient(135deg,#e8c470,#cfa042); color:#141923; font-size:14px; }}
-  button:hover {{ filter:brightness(1.06); }}
-  .tip {{ font-size:12px; color:var(--jade); }}
+  .actions {{ margin-top:22px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }}
+  button, .btn-ghost {{ cursor:pointer; border:none; border-radius:10px; padding:9px 15px; font-weight:700;
+            background:linear-gradient(135deg,#e8c470,#cfa042); color:#141923; font-size:13px; text-decoration:none; }}
+  .btn-ghost {{ background:rgba(232,196,112,0.12); color:var(--gold); border:1px solid rgba(232,196,112,0.42); }}
+  button:hover, .btn-ghost:hover {{ filter:brightness(1.06); }}
+  .tip {{ font-size:12px; color:var(--jade); width:100%; }}
   .foot {{ margin-top:24px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);
            font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }}
   #pet-copy-src {{ display:none; }}
@@ -207,12 +227,14 @@ impl PetState {
       <div class="stat"><b>{bond}</b><span>羁绊灵智</span></div>
       <div class="stat"><b>{pills}</b><span>投喂灵膳</span></div>
       <div class="stat"><b>{patrols}</b><span>巡阁寻宝</span></div>
-      <div class="stat"><b>{cheers}</b><span>正能量夸夸</span></div>
+      <div class="stat"><b>{cheers}</b><span>夸夸与抚摸</span></div>
     </div>
     <div class="quote">“{cheer}”</div>
     <pre id="pet-copy-src">{copy_plain}</pre>
     <div class="actions">
-      <button onclick="copyCheer()">📋 复制灵宠正能量早晚安签</button>
+      <button onclick="copyCheer()">📋 复制正能量早晚安签</button>
+      <button class="btn-ghost" onclick="togglePetTheme()">🌓 墨夜 / 宣纸</button>
+      <a class="btn-ghost" href="PORTAL.html">← 返回门户</a>
       <span class="tip" id="copy-tip"></span>
     </div>
     <div class="foot">
@@ -230,10 +252,16 @@ function copyCheer() {{
     tip.textContent = '请手动复制上方文案';
   }}
 }}
+function togglePetTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
 </script>
 </body>
 </html>"#,
             pet_name = html_escape(pet_name),
+            pet_meta = pet_meta,
             species = html_escape(species.name()),
             level = stage.level,
             stage = html_escape(stage.title),
@@ -242,7 +270,7 @@ function copyCheer() {{
             bond = self.bond_xp,
             pills = self.pills_fed,
             patrols = self.patrols_done,
-            cheers = self.cheers_received,
+            cheers = self.cheers_received + self.pets_count,
             cheer = html_escape(cheer_line),
             copy_plain = html_escape(&copy_plain),
         );
@@ -259,6 +287,20 @@ function copyCheer() {{
         self.mood_line = msg.to_string();
         self.save();
         msg
+    }
+
+    pub fn pet_companion(&mut self, species: PetSpecies) -> String {
+        self.pets_count += 1;
+        self.bond_xp += 3;
+        let reaction = match species {
+            PetSpecies::InkFox => "蓬松的墨尾轻轻扫过你的手背，眯起眼睛发出一声软糯的呼噜~",
+            PetSpecies::AzureCrane => "清脆轻啼一声，收起青羽把小脑袋乖巧地蹭在你掌心~",
+            PetSpecies::JadeTortoise => "从玄玉甲里探出小脑袋，慢悠悠吐出一串闪闪发光的小灵泡~",
+            PetSpecies::BaiZe => "眉心祥瑞微光一闪，温顺地蹭了蹭你的指尖，仿佛说今天一定顺遂~",
+        };
+        self.mood_line = reaction.to_string();
+        self.save();
+        format!("抚摸了{}：{}（亲密灵智 +3）", self.pet_name, reaction)
     }
 
     pub fn storage_path() -> PathBuf {
@@ -353,17 +395,34 @@ function copyCheer() {{
         if !fun.consume_pill(pill_name) {
             return Err(format!("丹囊中没有「{pill_name}」，可先去「仙途奇遇 · 药王丹房」开炉炼丹"));
         }
-        let xp_gain = match pill_name {
-            "万道合元丹" | "八宝灵韵佛跳墙" => 35,
-            "天机破境丹" | "陈皮山药醒神茶" => 28,
-            "太和清心丹" | "龙虎精元丹" | "桂花莲子清心羹" | "菌菇虫草花老火暖汤" => 22,
-            _ => 16,
+        let (xp_gain, aura_msg) = match pill_name {
+            "九霄剑心造物丹" | "太虚长生玉液丹" | "星河松风提神宴" | "五福灵芝菌菇养生锅" => (
+                58,
+                "周身金玉瑞光暴涨！绝品秘方令灵智瞬间贯通！",
+            ),
+            "青帝生春丹"
+            | "碧落清暑丹"
+            | "金桂凝神丹"
+            | "玄冬温阳丹"
+            | "明前春茶青团露"
+            | "薄荷杨梅冰玉盏"
+            | "金桂秋梨玉露羹"
+            | "围炉陈皮姜枣暖煲" => (
+                48,
+                "感应到当季天地节气共鸣，双眼亮晶晶地转了个圈！",
+            ),
+            "万道合元丹" | "八宝灵韵佛跳墙" => (35, "周身灵光大盛！"),
+            "天机破境丹" | "陈皮山药醒神茶" => (28, "灵台一片清明！"),
+            "太和清心丹" | "龙虎精元丹" | "桂花莲子清心羹" | "菌菇虫草花老火暖汤" => {
+                (22, "元气满满地晃了晃尾巴！")
+            }
+            _ => (16, "开心地舔了舔嘴角！"),
         };
         self.bond_xp += xp_gain;
         self.pills_fed += 1;
         self.mood_line = format!(
-            "嗷呜一口吞下「{}」，周身灵光大盛！（亲密灵智 +{}）",
-            pill_name, xp_gain
+            "嗷呜一口吞下「{}」，{}（亲密灵智 +{}）",
+            pill_name, aura_msg, xp_gain
         );
         self.save();
         Ok(format!(
@@ -975,6 +1034,11 @@ pub fn render_pet_hall(
                     pet_rt.set_ok(format!("{}：{}", pet_rt.state.pet_name, cheer));
                     outcome.celebrate = true;
                 }
+                if ui.button("🖐 摸摸头安抚 (+3 羁绊)").clicked() {
+                    let msg = pet_rt.state.pet_companion(species);
+                    pet_rt.set_ok(msg);
+                    outcome.celebrate = true;
+                }
                 if ui.button("🌐 导出灵宠图鉴名片 (PET_CARD.html)").clicked() {
                     let base = crate::creator::CreatorState::storage_dir();
                     match pet_rt.state.export_pet_card_html(snap, &base) {
@@ -1250,6 +1314,30 @@ mod tests {
         assert!(html.contains("星尘小狐"));
         assert!(html.contains("白泽瑞兽"));
         assert!(html.contains(cheer));
+        assert!(html.contains("og:title"));
+        assert!(html.contains("togglePetTheme"));
+        assert!(html.contains("PORTAL.html"));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn pet_secret_pill_bonus_and_petting_interaction_work() {
+        let mut pet = PetState::default();
+        let mut fun = FunState::default();
+        fun.record_pill("九霄剑心造物丹", "绝品 · 稀有秘方", "三绝合一");
+        fun.record_pill("玄冬温阳丹", "仙品 · 冬季限定", "岁寒生光");
+
+        let before = pet.bond_xp;
+        let msg_rare = pet.feed_pill(&mut fun, "九霄剑心造物丹").unwrap();
+        assert!(msg_rare.contains("+58"));
+        assert_eq!(pet.bond_xp, before + 58);
+
+        let msg_season = pet.feed_pill(&mut fun, "玄冬温阳丹").unwrap();
+        assert!(msg_season.contains("+48"));
+        assert_eq!(pet.bond_xp, before + 58 + 48);
+
+        let pet_msg = pet.pet_companion(PetSpecies::InkFox);
+        assert!(pet_msg.contains("+3"));
+        assert_eq!(pet.pets_count, 1);
     }
 }

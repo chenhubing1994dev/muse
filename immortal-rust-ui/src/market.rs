@@ -97,6 +97,8 @@ pub struct VaultItem {
     pub tags: String,
     pub source_label: String,
     pub acquired_at_epoch: u64,
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -320,6 +322,7 @@ impl MarketState {
             tags: tags.trim().to_string(),
             source_label: source_label.to_string(),
             acquired_at_epoch: now_epoch(),
+            pinned: false,
         };
         self.vault.insert(0, item.clone());
         self.save();
@@ -496,6 +499,7 @@ impl MarketState {
                 tags: format!("市集购入,{}", listing.category.label()),
                 source_label: format!("市集购入 · {}", listing.stall_name),
                 acquired_at_epoch: now_epoch(),
+                pinned: false,
             },
         );
         self.save();
@@ -505,8 +509,24 @@ impl MarketState {
         ))
     }
 
+    pub fn toggle_vault_pin(&mut self, item_id: &str) -> Option<bool> {
+        let item = self.vault.iter_mut().find(|v| v.id == item_id)?;
+        item.pinned = !item.pinned;
+        let state = item.pinned;
+        self.save();
+        Some(state)
+    }
+
+    pub fn draw_random_vault_item(&self, seed: usize) -> Option<&VaultItem> {
+        if self.vault.is_empty() {
+            return None;
+        }
+        Some(&self.vault[seed % self.vault.len()])
+    }
+
     /// Exports a public-safe browsable HTML Scripture Vault Bookshelf (`creator_shop/VAULT_INDEX.html`)
-    /// with live keyword filtering, hiding local filesystem paths for privacy.
+    /// with category pills, live keyword filtering, dark/paper theme sync, and OpenGraph meta,
+    /// hiding local filesystem paths for privacy.
     pub fn export_vault_index_html(
         &self,
         base_dir: &std::path::Path,
@@ -520,12 +540,25 @@ impl MarketState {
         };
         let out_dir = base_dir.join("creator_shop");
         std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建藏经阁目录失败: {e}"))?;
-        let cards_html = if self.vault.is_empty() {
+        let mut ordered: Vec<&VaultItem> = self.vault.iter().collect();
+        ordered.sort_by_key(|v| !v.pinned);
+        let cards_html = if ordered.is_empty() {
             "<p class=\"empty\">藏经阁书架尚空，收录你的第一份笔记、模板或工具后即可一键生成公开书架！</p>".to_string()
         } else {
-            self.vault
+            ordered
                 .iter()
                 .map(|v| {
+                    let cat_key = match v.category {
+                        AssetCategory::Book => "book",
+                        AssetCategory::Doc => "doc",
+                        AssetCategory::Code => "code",
+                        AssetCategory::Treasure => "treasure",
+                    };
+                    let pin_badge = if v.pinned {
+                        "<span class=\"pin\">★ 镇阁推荐</span>"
+                    } else {
+                        ""
+                    };
                     let safe_link = if v.resource_ref.starts_with("https://")
                         || v.resource_ref.starts_with("http://")
                     {
@@ -542,17 +575,24 @@ impl MarketState {
                         format!("<span class=\"tags\">🏷 {}</span>", esc(v.tags.trim()))
                     };
                     format!(
-                        "<article class=\"item\"><div class=\"top\"><span class=\"cat\">{}</span>{}</div><h3>{}</h3><p>{}</p>{}</article>",
-                        esc(v.category.label()),
-                        tags_html,
-                        esc(&v.title),
-                        esc(&v.summary),
-                        safe_link,
+                        "<article class=\"item{pin_cls}\" data-cat=\"{cat_key}\"><div class=\"top\">{pin_badge}<span class=\"cat\">{cat}</span>{tags}</div><h3>{title}</h3><p>{summary}</p>{link}</article>",
+                        pin_cls = if v.pinned { " pinned" } else { "" },
+                        cat_key = cat_key,
+                        pin_badge = pin_badge,
+                        cat = esc(v.category.label()),
+                        tags = tags_html,
+                        title = esc(&v.title),
+                        summary = esc(&v.summary),
+                        link = safe_link,
                     )
                 })
                 .collect::<Vec<_>>()
                 .join("\n      ")
         };
+        let vault_meta = crate::cosmos::social_meta_head_tags(
+            "万道藏经阁 · 公开数字资产书架",
+            &format!("收录 {} 件真实可复用的笔记、代码工具、模板与灵感珍藏。", self.vault.len()),
+        );
         let html = format!(
             r#"<!DOCTYPE html>
 <html lang="zh-CN">
@@ -560,22 +600,35 @@ impl MarketState {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>万道藏经阁 · 公开数字资产书架</title>
+{vault_meta}
 <style>
   :root {{ --bg:#0c0f16; --card:#151b26; --gold:#e8c470; --jade:#5cd1a4; --text:#f0f3f9; --muted:#9aa8be; }}
   * {{ box-sizing:border-box; }}
   body {{ margin:0; padding:32px 20px 56px; background:radial-gradient(circle at top,#1a2436 0%,var(--bg) 68%);
-          color:var(--text); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }}
+          color:var(--text); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; transition:background 0.2s, color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper h1, body.paper .item h3 {{ color:#8c5e14; }}
+  body.paper .sub, body.paper .tags, body.paper footer {{ color:#574d3d; }}
+  body.paper .item {{ background:#fffdf7; border-color:rgba(140,94,20,0.24); }}
+  body.paper .item p {{ color:#3b3326; }}
+  body.paper .search, body.paper .cat-btn {{ background:#fffdf7; color:#2b261d; border-color:rgba(140,94,20,0.28); }}
+  body.paper .cat-btn.active {{ background:#8c5e14; color:#fffaf0; border-color:#8c5e14; }}
   .wrap {{ max-width:920px; margin:0 auto; }}
   header {{ text-align:center; margin-bottom:24px; }}
   .badge {{ display:inline-block; padding:4px 14px; border-radius:999px; font-size:12px;
             background:rgba(232,196,112,0.14); color:var(--gold); border:1px solid rgba(232,196,112,0.35); }}
   h1 {{ margin:12px 0 8px; font-size:30px; color:var(--gold); }}
   .sub {{ color:var(--muted); font-size:14px; margin:0; }}
-  .search {{ width:100%; max-width:460px; margin:18px auto 0; display:block; padding:10px 14px; border-radius:12px;
+  .toolbar {{ margin-top:16px; display:flex; justify-content:center; gap:8px; flex-wrap:wrap; }}
+  .cat-btn {{ cursor:pointer; padding:5px 13px; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:#131823; color:#b8c4d4; font-size:12.5px; font-weight:600; }}
+  .cat-btn.active {{ background:rgba(232,196,112,0.22); color:var(--gold); border-color:rgba(232,196,112,0.62); }}
+  .search {{ width:100%; max-width:460px; margin:16px auto 0; display:block; padding:10px 14px; border-radius:12px;
              border:1px solid rgba(255,255,255,0.14); background:#131823; color:var(--text); font-size:13.5px; outline:none; }}
   .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px; margin-top:22px; }}
   .item {{ background:var(--card); border:1px solid rgba(232,196,112,0.24); border-radius:14px; padding:18px; }}
+  .item.pinned {{ border-color:rgba(232,196,112,0.7); box-shadow:0 8px 24px rgba(232,196,112,0.1); }}
   .top {{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }}
+  .pin {{ font-size:11.5px; padding:2px 8px; border-radius:999px; background:rgba(232,196,112,0.2); color:var(--gold); font-weight:700; }}
   .cat {{ font-size:11.5px; padding:2px 8px; border-radius:999px; background:rgba(92,209,164,0.14); color:var(--jade); }}
   .tags {{ font-size:11.5px; color:var(--muted); }}
   .item h3 {{ margin:0 0 8px; font-size:16px; color:var(--gold); }}
@@ -593,6 +646,14 @@ impl MarketState {
       <h1>我的藏经阁数字书架</h1>
       <p class="sub">沉淀真实可复用的笔记、代码工具、模板与灵感珍藏（自动隐藏本机私密路径）</p>
       <input id="vault-q" class="search" type="search" placeholder="🔍 检索藏经阁标题、分类或标签..." oninput="filterVault()" />
+      <div class="toolbar">
+        <button class="cat-btn active" onclick="setVaultCat('all', this)">📚 全部</button>
+        <button class="cat-btn" onclick="setVaultCat('book', this)">📖 书籍</button>
+        <button class="cat-btn" onclick="setVaultCat('doc', this)">📄 文档</button>
+        <button class="cat-btn" onclick="setVaultCat('code', this)">💻 代码</button>
+        <button class="cat-btn" onclick="setVaultCat('treasure', this)">💎 珍藏</button>
+        <button class="cat-btn" onclick="toggleVaultTheme()">🌓 墨夜 / 宣纸</button>
+      </div>
     </header>
     <main class="grid" id="vault-grid">
       {cards_html}
@@ -602,15 +663,33 @@ impl MarketState {
     </footer>
   </div>
 <script>
+let activeVaultCat = 'all';
+function setVaultCat(cat, btn) {{
+  activeVaultCat = cat || 'all';
+  document.querySelectorAll('.toolbar .cat-btn').forEach(b => {{
+    if (b.getAttribute('onclick') && b.getAttribute('onclick').startsWith('setVaultCat')) {{
+      b.classList.toggle('active', b === btn);
+    }}
+  }});
+  filterVault();
+}}
 function filterVault() {{
   const q = (document.getElementById('vault-q').value || '').trim().toLowerCase();
   document.querySelectorAll('#vault-grid .item').forEach(el => {{
-    el.style.display = (!q || el.textContent.toLowerCase().includes(q)) ? '' : 'none';
+    const catOk = activeVaultCat === 'all' || el.getAttribute('data-cat') === activeVaultCat;
+    const textOk = !q || el.textContent.toLowerCase().includes(q);
+    el.style.display = (catOk && textOk) ? '' : 'none';
   }});
 }}
+function toggleVaultTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
 </script>
 </body>
 </html>"#,
+            vault_meta = vault_meta,
             count = self.vault.len(),
             cards_html = cards_html,
         );
@@ -1081,6 +1160,20 @@ impl MarketRuntime {
                         .suffix(" 灵石"),
                 );
                 ui.add_space(12.0);
+                if ui.small_button("🎲 随机抽典温故").clicked() {
+                    if let Some(drawn) = self.state.draw_random_vault_item(now_epoch() as usize) {
+                        let msg = format!(
+                            "🎲 今日温故抽典：《{}》（{}）— {} ｜ 花 5 分钟翻看一次或打包成轻量笔记吧！",
+                            drawn.title,
+                            drawn.category.label(),
+                            drawn.summary
+                        );
+                        self.set_ok(msg);
+                        celebrate = true;
+                    } else {
+                        self.set_err("藏经阁尚空，先收入第一件典籍后再抽典温故吧！".into());
+                    }
+                }
                 if ui.small_button("🌐 导出藏经阁书架 (VAULT_INDEX.html)").clicked() {
                     let base = crate::creator::CreatorState::storage_dir();
                     match self.state.export_vault_index_html(&base) {
@@ -1098,13 +1191,14 @@ impl MarketRuntime {
             });
             ui.add_space(6.0);
 
-            let filtered: Vec<VaultItem> = self
+            let mut filtered: Vec<VaultItem> = self
                 .state
                 .vault
                 .iter()
                 .filter(|v| self.filter_category.map(|c| c == v.category).unwrap_or(true))
                 .cloned()
                 .collect();
+            filtered.sort_by_key(|v| !v.pinned);
 
             if filtered.is_empty() {
                 ui.label(
@@ -1116,14 +1210,21 @@ impl MarketRuntime {
                 );
             } else {
                 let mut publish_id: Option<String> = None;
+                let mut toggle_pin_id: Option<String> = None;
                 for item in &filtered {
                     egui::Frame::none()
                         .fill(BG_CARD_ALT)
-                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                        .stroke(Stroke::new(
+                            1.0_f32,
+                            if item.pinned { GOLD } else { BORDER_SUBTLE },
+                        ))
                         .rounding(Rounding::same(8.0))
                         .inner_margin(egui::Margin::same(10.0))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
+                                if item.pinned {
+                                    theme::pill(ui, "★ 镇阁", GOLD_SOFT, GOLD_BRIGHT);
+                                }
                                 theme::pill(ui, item.category.label(), AZURE_SOFT, AZURE);
                                 theme::pill(ui, &item.source_label, GOLD_SOFT, GOLD);
                                 ui.label(
@@ -1137,6 +1238,10 @@ impl MarketRuntime {
                                     |ui| {
                                         if theme::gold_button(ui, "🏮 一键下山摆摊").clicked() {
                                             publish_id = Some(item.id.clone());
+                                        }
+                                        let pin_label = if item.pinned { "取消置顶" } else { "★ 置顶" };
+                                        if ui.small_button(pin_label).clicked() {
+                                            toggle_pin_id = Some(item.id.clone());
                                         }
                                     },
                                 );
@@ -1155,6 +1260,15 @@ impl MarketRuntime {
                             }
                         });
                     ui.add_space(6.0);
+                }
+                if let Some(pid) = toggle_pin_id {
+                    if let Some(is_pinned) = self.state.toggle_vault_pin(&pid) {
+                        self.set_ok(if is_pinned {
+                            "已将典籍设为★镇阁推荐（置顶展示并同步至公开书架）".into()
+                        } else {
+                            "已取消典籍置顶状态".into()
+                        });
+                    }
                 }
                 if let Some(vid) = publish_id {
                     match self
@@ -1583,15 +1697,18 @@ mod tests {
     #[test]
     fn export_vault_index_html_lists_items_and_hides_local_paths() {
         let mut st = MarketState::default();
-        st.add_vault_item(
-            "《Rust 极速脚本集》",
-            AssetCategory::Code,
-            "自动化效率脚本合集",
-            r"C:\Users\secret\local.rs",
-            "Rust,效率",
-            "自创",
-        )
-        .unwrap();
+        let item = st
+            .add_vault_item(
+                "《Rust 极速脚本集》",
+                AssetCategory::Code,
+                "自动化效率脚本合集",
+                r"C:\Users\secret\local.rs",
+                "Rust,效率",
+                "自创",
+            )
+            .unwrap();
+        assert_eq!(st.toggle_vault_pin(&item.id), Some(true));
+        assert!(st.draw_random_vault_item(0).is_some());
         let tmp = std::env::temp_dir().join("muse_vault_index_test");
         let _ = std::fs::remove_dir_all(&tmp);
         let path = st.export_vault_index_html(&tmp).expect("vault html exported");
@@ -1599,6 +1716,10 @@ mod tests {
         let html = std::fs::read_to_string(&path).unwrap();
         assert!(html.contains("《Rust 极速脚本集》"));
         assert!(html.contains("自动化效率脚本合集"));
+        assert!(html.contains("★ 镇阁推荐"));
+        assert!(html.contains("setVaultCat"));
+        assert!(html.contains("toggleVaultTheme"));
+        assert!(html.contains("og:title"));
         assert!(!html.contains("Users\\secret"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
