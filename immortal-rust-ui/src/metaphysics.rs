@@ -1,0 +1,1349 @@
+use crate::cosmos;
+use crate::gameplay::FunState;
+use crate::inspiration::InspirationState;
+use crate::market::MarketState;
+use crate::models::ImmortalSnapshot;
+use crate::pet::PetSpecies;
+use crate::theme::{
+    self, AZURE, AZURE_SOFT, BG_CARD_ALT, BORDER_SUBTLE, CRIMSON_SOFT, GOLD, GOLD_BRIGHT,
+    GOLD_SOFT, JADE, JADE_SOFT, TEXT_MAIN, TEXT_MUTED, TEXT_PARCHMENT, VIOLET,
+};
+use crate::zen_fusion::ZenFusionState;
+use eframe::egui::{self, Color32, RichText, Rounding, Stroke, Vec2};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct MetaphysicsProfile {
+    /// 可选个人生辰/星座/偏好印记（例如 "1995-08-12 卯时" 或 "双子座·夜猫子"）
+    pub birth_signature: String,
+    /// 可选当下想琢磨的主题或念头
+    pub focus_question: String,
+    /// 累计起盘推演次数
+    pub readings_count: u32,
+}
+
+impl MetaphysicsProfile {
+    pub fn storage_path() -> PathBuf {
+        let dir = std::env::var("MUSE_IMMORTAL_DATA_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from(r"D:\muse-immortal-rust\test-data"));
+        dir.join("immortal_metaphysics_profile.json")
+    }
+
+    pub fn load() -> Self {
+        let p = Self::storage_path();
+        std::fs::read_to_string(p)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self) {
+        let p = Self::storage_path();
+        if let Some(parent) = p.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(text) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(p, text);
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WuXing {
+    Wood,  // 木：创意生发、学习探索
+    Fire,  // 火：表达显化、心流输出
+    Earth, // 土：藏经沉淀、体系化积累
+    Metal, // 金：造物打磨、作品变现
+    Water, // 水：静心洞察、复盘蓄力
+}
+
+impl WuXing {
+    pub const ALL: [WuXing; 5] = [
+        WuXing::Wood,
+        WuXing::Fire,
+        WuXing::Earth,
+        WuXing::Metal,
+        WuXing::Water,
+    ];
+
+    pub fn index(self) -> usize {
+        match self {
+            Self::Wood => 0,
+            Self::Fire => 1,
+            Self::Earth => 2,
+            Self::Metal => 3,
+            Self::Water => 4,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Wood => "木",
+            Self::Fire => "火",
+            Self::Earth => "土",
+            Self::Metal => "金",
+            Self::Water => "水",
+        }
+    }
+
+    pub fn domain_label(self) -> &'static str {
+        match self {
+            Self::Wood => "木 · 创意生发",
+            Self::Fire => "火 · 表达显化",
+            Self::Earth => "土 · 藏经沉淀",
+            Self::Metal => "金 · 造物成器",
+            Self::Water => "水 · 静心洞察",
+        }
+    }
+
+    pub fn color(self) -> Color32 {
+        match self {
+            Self::Wood => JADE,
+            Self::Fire => Color32::from_rgb(235, 118, 92),
+            Self::Earth => GOLD,
+            Self::Metal => Color32::from_rgb(228, 224, 210),
+            Self::Water => AZURE,
+        }
+    }
+
+    /// 五行相生：生我者（滋养源头）
+    pub fn generated_by(self) -> WuXing {
+        match self {
+            Self::Wood => Self::Water,
+            Self::Fire => Self::Wood,
+            Self::Earth => Self::Fire,
+            Self::Metal => Self::Earth,
+            Self::Water => Self::Metal,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FiveElementsChart {
+    pub scores: [u32; 5],
+    pub dominant: WuXing,
+    pub lacking: WuXing,
+    pub bridge: WuXing,
+    pub diagnosis: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct GanZhiTime {
+    pub day_ganzhi: String,
+    pub shichen_name: &'static str,
+    pub shichen_vibe: &'static str,
+    pub shichen_index: usize,
+    pub day_index: usize,
+    pub solar_term_name: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct IChingReading {
+    pub symbol: &'static str,
+    pub name: &'static str,
+    pub upper_trigram: &'static str,
+    pub lower_trigram: &'static str,
+    pub changing_line: usize,
+    pub verdict: &'static str,
+    pub creative_angle: &'static str,
+    pub transformed_hint: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct QiMenReading {
+    pub gate_name: &'static str,
+    pub palace_direction: &'static str,
+    pub best_for: &'static str,
+    pub playful_tip: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct EastWestSynthesis {
+    pub ziwei_star: &'static str,
+    pub ziwei_trait: &'static str,
+    pub tarot_arcana: &'static str,
+    pub tarot_mirror: &'static str,
+    pub synthesis_line: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct MetaphysicsReading {
+    pub personal_anchor: String,
+    pub anchor_source: String,
+    pub five_elements: FiveElementsChart,
+    pub ganzhi: GanZhiTime,
+    pub iching: IChingReading,
+    pub qimen: QiMenReading,
+    pub east_west: EastWestSynthesis,
+    pub deduced_inspiration_title: String,
+    pub deduced_inspiration_body: String,
+    pub fun_micro_ritual: String,
+    pub mentor_deep_prompt: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct DeducedAlchemyPill {
+    pub name: String,
+    pub grade: String,
+    pub effect_note: String,
+    pub inspiration_hook: String,
+    pub target_element: WuXing,
+}
+
+#[derive(Debug, Clone)]
+pub struct PetOracleNote {
+    pub title: String,
+    pub tag: String,
+    pub body: String,
+    pub spark_text: String,
+}
+
+const HEAVENLY_STEMS: [&str; 10] = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
+const EARTHLY_BRANCHES: [&str; 12] = [
+    "子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥",
+];
+
+const SHICHEN_TABLE: [(&str, &str); 12] = [
+    ("子时 (23:00-01:00)", "水旺藏神 · 深夜直觉最敏锐，适合记下一闪而过的奇思"),
+    ("丑时 (01:00-03:00)", "土水交融 · 万物静默归根，轻放执念最养灵台"),
+    ("寅时 (03:00-05:00)", "木气初萌 · 破晓前的一线青光，新念头最易发芽"),
+    ("卯时 (05:00-07:00)", "纯木生发 · 晨光清透，适合开新题或勾勒框架"),
+    ("辰时 (07:00-09:00)", "湿土育木 · 思路舒展，适合把零散想法串成线"),
+    ("巳时 (09:00-11:00)", "初火渐明 · 表达欲升温，最适合动手写一段痛快的话"),
+    ("午时 (11:00-13:00)", "阳火极盛 · 适合展示成果、晒出卡片或聊个热乎话题"),
+    ("未时 (13:00-15:00)", "燥土纳火 · 慢火烘焙灵感，最适合打磨细节与小憩"),
+    ("申时 (15:00-17:00)", "金气清肃 · 逻辑与剪裁力上线，适合提炼金句与成品"),
+    ("酉时 (17:00-19:00)", "纯金收敛 · 一日收获入库，适合归档藏经阁与收尾"),
+    ("戌时 (19:00-21:00)", "暖土护火 · 烟火与人情最浓，适合轻松讲故事或会道友"),
+    ("亥时 (21:00-23:00)", "纯水归元 · 褪去白日喧嚣，适合复盘、玩梗与温柔收心"),
+];
+
+const TRIGRAMS: [&str; 8] = [
+    "乾·天", "兑·泽", "离·火", "震·雷", "巽·风", "坎·水", "艮·山", "坤·地",
+];
+
+struct HexagramSpec {
+    symbol: &'static str,
+    name: &'static str,
+    verdict: &'static str,
+    creative_angle: &'static str,
+    transformed_hint: &'static str,
+}
+
+const HEXAGRAMS: [HexagramSpec; 16] = [
+    HexagramSpec {
+        symbol: "䷀",
+        name: "乾为天 · 龙潜初跃",
+        verdict: "天行健而势未竭，你的内在驱动力正足，不必等万事俱备，先亮出第一笔锋芒。",
+        creative_angle: "把你最顺手的一个观点写成「三条反常识宣言」，痛快利落不拖泥带水。",
+        transformed_hint: "动爻化巽风：刚劲里添一分轻盈幽默，传播力立刻翻倍。",
+    },
+    HexagramSpec {
+        symbol: "䷊",
+        name: "地天泰 · 阴阳交畅",
+        verdict: "天地交而万物通，当下输入与输出正处最舒服的平衡点，顺手就能做出好东西。",
+        creative_angle: "把两件看似无关的日常小事拼在一起，讲出一个「原来它们是同一回事」的妙趣洞察。",
+        transformed_hint: "动爻化升：把今天的小点子顺手存成可复用模板，越积越省力。",
+    },
+    HexagramSpec {
+        symbol: "䷎",
+        name: "地山谦 · 藏锋含玉",
+        verdict: "山藏于地而不显其高，越是举重若轻、用大白话讲真东西，越能打动同频的人。",
+        creative_angle: "挑一个你本来觉得很普通的经验，用「给朋友发微信」的口吻写 5 句话，真诚最杀。",
+        transformed_hint: "动爻化明夷：避开宏大叙事，专挑一个小切口讲透反而光芒四射。",
+    },
+    HexagramSpec {
+        symbol: "䷏",
+        name: "雷地豫 · 顺心起乐",
+        verdict: "雷出地奋，豫者乐也。此刻最忌硬逼自己严肃，顺着「好玩」走反而灵感泉涌。",
+        creative_angle: "把当前主题改成一个带点俏皮吐槽的小剧场或清单，先把自己逗乐再说。",
+        transformed_hint: "动爻化晋：玩着玩着就能长出一个值得展示的小成品。",
+    },
+    HexagramSpec {
+        symbol: "䷢",
+        name: "火地晋 · 旭日初升",
+        verdict: "明出地上，渐进显耀。你之前的积累已经够厚，现在只需要给它换一件亮眼的包装。",
+        creative_angle: "从旧灵光或藏经阁里翻出一条半成品，起一个吸睛的新标题，瞬间焕然一新。",
+        transformed_hint: "动爻化旅：换个新场景或新媒介（图卡/语音/短文）讲同一个故事。",
+    },
+    HexagramSpec {
+        symbol: "䷤",
+        name: "风火家人 · 烟火暖心",
+        verdict: "风自火出，近处生辉。最动人的灵感不在远方，就在你此刻的桌面、茶杯与生活细节里。",
+        creative_angle: "围绕今天让你舒坦的一个生活小习惯，写一段「为什么它能救命」的实用安利。",
+        transformed_hint: "动爻化益：分享自己的真实小确幸，最容易引来同好共鸣。",
+    },
+    HexagramSpec {
+        symbol: "䷩",
+        name: "风雷益 · 顺风加力",
+        verdict: "风雷相助，损上益下。此刻做「帮别人省 10 分钟」的小工具或小笔记，反馈最快。",
+        creative_angle: "把你最近踩过的一个小坑，浓缩成一张「三步避坑速查卡」。",
+        transformed_hint: "动爻化中孚：真诚交付一个小便利，信任和灵感会一起回来。",
+    },
+    HexagramSpec {
+        symbol: "䷱",
+        name: "火风鼎 · 烹旧出新",
+        verdict: "木上有火，鼎器烹新。你的素材锅里已经有料了，现在缺的只是把两味旧料炖出一锅新香。",
+        creative_angle: "从你的灵光匣与藏经阁各取一味，做一个「跨界混炖」新标题与 3 条提纲。",
+        transformed_hint: "动爻化大有：旧素材重组后的新作品，往往比从零苦想更惊艳。",
+    },
+    HexagramSpec {
+        symbol: "䷰",
+        name: "泽火革 · 破壳焕新",
+        verdict: "水火相息，去故取新。如果你对旧套路有点腻了，卦象正鼓励你理直气壮地换个玩法。",
+        creative_angle: "把原本正经的表达反转过来——试试用「反着说 / 唱反调」切入同一个话题。",
+        transformed_hint: "动爻化随：不必一次推翻全部，改掉最无聊的那 20% 就够爽了。",
+    },
+    HexagramSpec {
+        symbol: "䷲",
+        name: "震为雷 · 一念惊蛰",
+        verdict: "洊雷震而笑言哑哑。一个突然冒出来的古怪念头不是走神，而是灵台在给你敲醒钟。",
+        creative_angle: "立刻抓住脑海里最跳脱的那个词，用 2 分钟连写 3 个「如果……会怎样」的假设。",
+        transformed_hint: "动爻化丰：奇思落地一小步，就是别人想不到的独特视角。",
+    },
+    HexagramSpec {
+        symbol: "䷴",
+        name: "风山渐 · 鸿渐于磐",
+        verdict: "山上有木，渐进不躁。今天不求爆发，顺着呼吸慢慢往前推一寸，稳稳当当最舒服。",
+        creative_angle: "把大目标拆成一个「只需 5 分钟、绝无压力」的微型草稿，写完就算赢。",
+        transformed_hint: "动爻化观：退后半步看全局，会发现自己其实已经走得很远。",
+    },
+    HexagramSpec {
+        symbol: "䷶",
+        name: "雷火丰 · 光华正盛",
+        verdict: "明以动，故丰。你眼下灵感与行动力双双在线，适合趁热打铁把一个创意变成看得见的样貌。",
+        creative_angle: "趁兴致正好，把当前最想聊的点做成一页静态卡片或一份轻量作品包草稿。",
+        transformed_hint: "动爻化离：把最亮的那 1 个亮点放大到极致，其余留白。",
+    },
+    HexagramSpec {
+        symbol: "䷾",
+        name: "水火既济 · 恰到好处",
+        verdict: "水在火上，调和济事。你的感性直觉与理性结构刚好对齐，此刻产出的内容既有趣又靠谱。",
+        creative_angle: "用「一个好玩的比喻 + 三个硬核步骤」的结构，把你懂的事讲给外行听。",
+        transformed_hint: "动爻化家人：趁状态顺滑，把这套表达结构记成你的拿手好戏。",
+    },
+    HexagramSpec {
+        symbol: "䷿",
+        name: "火水未济 · 留白待续",
+        verdict: "物不可穷，未济即无限可能。事情还没定型不是缺点，恰恰说明你还有最大自由度去玩。",
+        creative_angle: "别急着给结论，把你正在琢磨的困惑写成「3 个开放式好玩问题」抛出来。",
+        transformed_hint: "动爻化蒙：保持初学者般的好奇心，答案会自己浮出水面。",
+    },
+    HexagramSpec {
+        symbol: "䷺",
+        name: "风水涣 · 乘风破郁",
+        verdict: "风行水上，涣然冰释。如果最近有一点点卡壳或沉闷，换个角度、吹吹风，疙瘩立刻就散。",
+        creative_angle: "把严肃问题丢进「童话 / 武侠 / 科幻」任意一种滤镜里重新讲一遍，卡点立马松动。",
+        transformed_hint: "动爻化观：轻松跳出局外看一眼，灵感就藏在笑声里。",
+    },
+    HexagramSpec {
+        symbol: "䷁",
+        name: "坤为地 · 厚载生花",
+        verdict: "至哉坤元，万物资生。今天最适合温柔承接自己，收集让你眼前一亮的小碎片，静待发芽。",
+        creative_angle: "打开藏经阁或笔记，挑 3 句曾打动过你的话，写一句「现在的我怎么看」。",
+        transformed_hint: "动爻化复：安静积蓄之后，下一波灵感会来得格外自然。",
+    },
+];
+
+struct QiMenSpec {
+    gate_name: &'static str,
+    palace_direction: &'static str,
+    best_for: &'static str,
+    playful_tip: &'static str,
+}
+
+const QIMEN_GATES: [QiMenSpec; 8] = [
+    QiMenSpec {
+        gate_name: "开门 · 豁然通达",
+        palace_direction: "西北 · 乾宫",
+        best_for: "公开展示、发布卡片、发出一条真诚分享",
+        playful_tip: "把藏在草稿箱里那个 80 分的小东西直接亮出来，比闷头改到 100 分开心多了。",
+    },
+    QiMenSpec {
+        gate_name: "休门 · 悠然蓄能",
+        palace_direction: "正北 · 坎宫",
+        best_for: "泡杯热茶、听会声景、随手翻旧灵光",
+        playful_tip: "允许自己理直气壮地放空 10 分钟，最好的点子往往在你不刻意想它时溜进来。",
+    },
+    QiMenSpec {
+        gate_name: "生门 · 造物生财",
+        palace_direction: "东北 · 艮宫",
+        best_for: "把一条灵光打包成小工具/小指南/新作品",
+        playful_tip: "挑一个你本来就会的小本事，把它做成别人拿来就能用的「懒人锦囊」。",
+    },
+    QiMenSpec {
+        gate_name: "伤门 · 锐意破局",
+        palace_direction: "正东 · 震宫",
+        best_for: "犀利吐槽、打破陈规、写一条反常识观点",
+        playful_tip: "找一个你早就想吐槽的行业怪现象，用幽默不伤人的口吻拆穿它，极易共鸣。",
+    },
+    QiMenSpec {
+        gate_name: "杜门 · 闭关藏锋",
+        palace_direction: "东南 · 巽宫",
+        best_for: "不被打扰地深挖一个好玩的小兴趣",
+        playful_tip: "关掉多余弹窗，钻进一个只为了取悦自己的小坑里研究 15 分钟。",
+    },
+    QiMenSpec {
+        gate_name: "景门 · 文采飞扬",
+        palace_direction: "正南 · 离宫",
+        best_for: "讲故事、起神仙标题、做视觉排版与海报",
+        playful_tip: "景门主光影与表达——给你的想法配一个画面感极强的比喻，瞬间高级起来。",
+    },
+    QiMenSpec {
+        gate_name: "断舍离门 · 轻装化吉",
+        palace_direction: "西南 · 坤宫",
+        best_for: "删掉没兴致的旧待办、给思绪腾出清爽空位",
+        playful_tip: "古称死门，在零压力修仙里化为「断舍离吉门」：划掉一件不想干的杂事，爽感拉满。",
+    },
+    QiMenSpec {
+        gate_name: "破圈门 · 惊喜破冰",
+        palace_direction: "正西 · 兑宫",
+        best_for: "跨界整活、聊天碰撞、尝试从未试过的体裁",
+        playful_tip: "古称惊门，化为「惊喜破圈门」：做一件稍微出乎自己意料的小尝试，乐趣翻倍。",
+    },
+];
+
+struct ZiWeiSpec {
+    star: &'static str,
+    trait_desc: &'static str,
+}
+
+const ZIWEI_STARS: [ZiWeiSpec; 12] = [
+    ZiWeiSpec { star: "紫微星 · 居中掌舵", trait_desc: "自带全局观与体面感，适合把零散素材收拢成一套拿得出手的代表作。" },
+    ZiWeiSpec { star: "天机星 · 灵动多谋", trait_desc: "脑洞转得飞快，善把两个毫不相干的领域架起妙趣桥梁。" },
+    ZiWeiSpec { star: "太阳星 · 温暖照人", trait_desc: "越分享越有能量，你随口点亮别人的一句话，反过来最滋养自己。" },
+    ZiWeiSpec { star: "武曲星 · 干脆成器", trait_desc: "不爱空谈爱实物，把想法变成具体可点、可用的小成品最有成就感。" },
+    ZiWeiSpec { star: "天同星 · 享乐知趣", trait_desc: "福德之星，最懂松弛生慧——玩得开心时，你的创造力才真正全开。" },
+    ZiWeiSpec { star: "廉贞星 · 独特审美", trait_desc: "骨子里有自己的酷劲与格调，别迎合大众，做你自己觉得帅的东西。" },
+    ZiWeiSpec { star: "天府星 · 丰盈宝库", trait_desc: "天生聚宝盆，翻翻自己已有的藏经阁与旧笔记，遍地都是现成金矿。" },
+    ZiWeiSpec { star: "太阴星 · 细腻入微", trait_desc: "对氛围、情绪和微小细节有超强感知，写温柔走心的文字无人能替。" },
+    ZiWeiSpec { star: "贪狼星 · 跨界玩家", trait_desc: "好奇心拉满的多面手，把游戏感、趣味感揉进正经事里是你的绝活。" },
+    ZiWeiSpec { star: "巨门星 · 洞见发声", trait_desc: "一眼看穿表象背后的门道，最适合写「拆解真相 / 说透本质」的好内容。" },
+    ZiWeiSpec { star: "天相星 · 优雅平衡", trait_desc: "审美与分寸感极佳，擅长把复杂凌乱的信息整理成赏心悦目的卡片。" },
+    ZiWeiSpec { star: "天梁星 · 温厚点拨", trait_desc: "自带老友般的安心感，分享你的踩坑经验与温暖建议最圈粉。" },
+];
+
+struct TarotSpec {
+    arcana: &'static str,
+    mirror: &'static str,
+}
+
+const TAROT_ARCANAS: [TarotSpec; 12] = [
+    TarotSpec { arcana: "0 · 愚者 (The Fool)", mirror: "轻装出发、不怕试错——把接下来要做的事当成一场纯粹好玩的新鲜实验。" },
+    TarotSpec { arcana: "I · 魔术师 (The Magician)", mirror: "你桌面上已有的工具与经验已经够用，现在缺的只是潇洒挥出第一下。" },
+    TarotSpec { arcana: "II · 女祭司 (High Priestess)", mirror: "先信你的第一直觉，那个让你心里微微一动的念头藏着真正的宝藏。" },
+    TarotSpec { arcana: "III · 女皇 (The Empress)", mirror: "丰饶与美感正在滋长，给自己一点舒适氛围，灵感会像花一样自己开。" },
+    TarotSpec { arcana: "IV · 皇帝 (The Emperor)", mirror: "给飘在空中的点子搭一个极简的三步骨架，它立刻就能稳稳站住。" },
+    TarotSpec { arcana: "VII · 战车 (The Chariot)", mirror: "收拢注意力对准一个小目标冲 15 分钟，你会爱上那种风驰电掣的爽感。" },
+    TarotSpec { arcana: "IX · 隐者 (The Hermit)", mirror: "安静独处一会儿，提着自己的小灯笼向内照，能捡到别人抄不走的原创见解。" },
+    TarotSpec { arcana: "X · 命运之轮 (Wheel of Fortune)", mirror: "节奏正在悄悄转弯，顺着当下冒出来的新契机转个身，会有意外之喜。" },
+    TarotSpec { arcana: "XVII · 星星 (The Star)", mirror: "清澈、希望与长久的光芒——不必急着讨好今天，做一件未来的你会感谢的事。" },
+    TarotSpec { arcana: "XVIII · 月亮 (The Moon)", mirror: "朦胧与想象力最迷人，把梦境、直觉或说不清的感觉写成故事最动人。" },
+    TarotSpec { arcana: "XIX · 太阳 (The Sun)", mirror: "坦荡、明朗、纯粹的快乐——选一件让你嘴角上扬的小事直接开始。" },
+    TarotSpec { arcana: "XXI · 世界 (The World)", mirror: "一个阶段正在优雅闭环，顺手总结几句收获，就是下一程最棒的起点。" },
+];
+
+/// Deterministic FNV-1a hash so every reading is 100% grounded in personal info & time (zero RNG).
+fn stable_hash(input: &str) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in input.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+fn dim_score(snap: &ImmortalSnapshot, key: &str) -> u32 {
+    snap.growth_summary
+        .as_ref()
+        .and_then(|g| g.dimensions.iter().find(|d| d.key == key))
+        .map(|d| d.score.max(0) as u32)
+        .unwrap_or(0)
+}
+
+fn compute_ganzhi_time(epoch_secs: u64) -> GanZhiTime {
+    // Convert UTC epoch to China Standard Time (UTC+8) for authentic 干支时辰
+    let cst_secs = epoch_secs.saturating_add(8 * 3600);
+    let days_since_epoch = (cst_secs / 86_400) as usize;
+    let hour = ((cst_secs % 86_400) / 3600) as usize;
+    // 1970-01-01 was 辛巳日 (index 17 in 60-jiazi cycle)
+    let day_index = (days_since_epoch + 17) % 60;
+    let stem = HEAVENLY_STEMS[day_index % 10];
+    let branch = EARTHLY_BRANCHES[day_index % 12];
+    let shichen_index = ((hour + 1) % 24) / 2;
+    let (shichen_name, shichen_vibe) = SHICHEN_TABLE[shichen_index];
+    let solar_term = cosmos::current_solar_term();
+
+    GanZhiTime {
+        day_ganzhi: format!("{stem}{branch}日"),
+        shichen_name,
+        shichen_vibe,
+        shichen_index,
+        day_index,
+        solar_term_name: solar_term.name,
+    }
+}
+
+fn root_element_bonus(root_label: &str) -> [u32; 5] {
+    let mut b = [0u32; 5];
+    if root_label.contains("木") || root_label.contains("风") || root_label.contains("青") {
+        b[0] += 18;
+    }
+    if root_label.contains("火") || root_label.contains("雷") || root_label.contains("炎") {
+        b[1] += 18;
+    }
+    if root_label.contains("土") || root_label.contains("山") || root_label.contains("岳") {
+        b[2] += 18;
+    }
+    if root_label.contains("金") || root_label.contains("剑") || root_label.contains("庚") {
+        b[3] += 18;
+    }
+    if root_label.contains("水") || root_label.contains("冰") || root_label.contains("墨") {
+        b[4] += 18;
+    }
+    b
+}
+
+fn extract_personal_anchor(
+    snap: &ImmortalSnapshot,
+    insp: &InspirationState,
+    market: &MarketState,
+    profile: &MetaphysicsProfile,
+) -> (String, String) {
+    if !profile.focus_question.trim().is_empty() {
+        return (
+            profile.focus_question.trim().to_string(),
+            "你此刻写下的念头".to_string(),
+        );
+    }
+    if let Some(spark) = insp.sparks.first() {
+        let preview: String = spark.text.chars().take(28).collect();
+        return (preview, "灵光匣最新捕获".to_string());
+    }
+    if let Some(item) = market.vault.iter().find(|v| v.pinned).or_else(|| market.vault.first()) {
+        return (item.title.clone(), "藏经阁置顶/收藏".to_string());
+    }
+    if let Some(goal) = snap.goals.first() {
+        return (goal.title.clone(), "当前仙途目标".to_string());
+    }
+    if let Some(p) = &snap.profile {
+        if !p.dao_heart.vision.trim().is_empty() {
+            let preview: String = p.dao_heart.vision.chars().take(28).collect();
+            return (preview, "个人道心愿景".to_string());
+        }
+    }
+    (
+        "把日常里最让你开心的一件小事变成好玩的作品".to_string(),
+        "当下时令初阶起盘".to_string(),
+    )
+}
+
+/// Core deterministic metaphysical deduction engine (zero randomness).
+pub fn deduce_personal_reading_at(
+    snap: &ImmortalSnapshot,
+    insp: &InspirationState,
+    market: &MarketState,
+    fun: &FunState,
+    zen: &ZenFusionState,
+    meta_profile: &MetaphysicsProfile,
+    epoch_secs: u64,
+) -> MetaphysicsReading {
+    let ganzhi = compute_ganzhi_time(epoch_secs);
+    let (personal_anchor, anchor_source) = extract_personal_anchor(snap, insp, market, meta_profile);
+
+    let root_text = snap
+        .profile
+        .as_ref()
+        .map(|p| format!("{} {} {}", p.spirit_root.primary, p.spirit_root.secondary, p.spirit_root.label))
+        .unwrap_or_default();
+    let root_bonus = root_element_bonus(&root_text);
+
+    // Optional birth signature subtly shifts personal natal element weight deterministically
+    let mut natal_bonus = [0u32; 5];
+    if !meta_profile.birth_signature.trim().is_empty() {
+        let bh = stable_hash(meta_profile.birth_signature.trim());
+        natal_bonus[(bh % 5) as usize] += 15;
+        natal_bonus[((bh / 7) % 5) as usize] += 8;
+    }
+
+    let interests_len = snap
+        .profile
+        .as_ref()
+        .map(|p| p.dao_heart.interests.len() as u32)
+        .unwrap_or(0);
+    let paths_len = snap
+        .profile
+        .as_ref()
+        .map(|p| p.selected_paths.len() as u32)
+        .unwrap_or(0);
+
+    // 1. Five Elements Chart from real user data
+    let wood = 12
+        + dim_score(snap, "linggan")
+        + (insp.sparks.len() as u32) * 8
+        + interests_len * 6
+        + root_bonus[0]
+        + natal_bonus[0];
+    let fire = 12
+        + dim_score(snap, "lingli")
+        + (insp.fused_ideas.len() as u32) * 12
+        + (zen.flow_sprints_completed as u32) * 10
+        + root_bonus[1]
+        + natal_bonus[1];
+    let earth = 12
+        + dim_score(snap, "tipo")
+        + (market.vault.len() as u32) * 10
+        + paths_len * 6
+        + root_bonus[2]
+        + natal_bonus[2];
+    let metal = 12
+        + dim_score(snap, "liliang")
+        + (snap.goals.len() as u32) * 8
+        + (fun.refined_pills.len() as u32) * 6
+        + root_bonus[3]
+        + natal_bonus[3];
+    let water = 12
+        + dim_score(snap, "yangqi")
+        + dim_score(snap, "xinjing")
+        + fun.meditation_sessions_completed * 10
+        + root_bonus[4]
+        + natal_bonus[4];
+
+    let scores = [wood, fire, earth, metal, water];
+    let mut dom_idx = 0usize;
+    let mut lack_idx = 0usize;
+    for i in 1..5 {
+        if scores[i] > scores[dom_idx] {
+            dom_idx = i;
+        }
+        if scores[i] < scores[lack_idx] {
+            lack_idx = i;
+        }
+    }
+    if dom_idx == lack_idx {
+        // When completely balanced, use current shichen element to pick a gentle growth direction
+        lack_idx = (ganzhi.shichen_index + 2) % 5;
+    }
+    let dominant = WuXing::ALL[dom_idx];
+    let lacking = WuXing::ALL[lack_idx];
+    let bridge = lacking.generated_by();
+
+    let diagnosis = format!(
+        "你当前命盘「{}」最旺（{}分），「{}」最宜温柔滋养（{}分）。按五行相生，最顺手的通关之法不是硬补，而是借「{}」生「{}」——顺着兴致自然引流，灵感最轻松。",
+        dominant.domain_label(),
+        scores[dom_idx],
+        lacking.domain_label(),
+        scores[lack_idx],
+        bridge.name(),
+        lacking.name()
+    );
+
+    let five_elements = FiveElementsChart {
+        scores,
+        dominant,
+        lacking,
+        bridge,
+        diagnosis,
+    };
+
+    // 2. I-Ching Hexagram deduced from personal context + dominant/lacking + time
+    let nick = snap
+        .profile
+        .as_ref()
+        .map(|p| p.nickname.as_str())
+        .unwrap_or("道友");
+    let upper_seed = stable_hash(&format!("{nick}|{root_text}|{}|{}", dominant.name(), meta_profile.birth_signature));
+    let lower_seed = stable_hash(&format!("{personal_anchor}|{}|{}", lacking.name(), ganzhi.solar_term_name));
+    let upper_idx = (upper_seed as usize) % 8;
+    let lower_idx = (lower_seed as usize) % 8;
+    let hex_idx = (upper_idx * 3 + lower_idx * 5 + ganzhi.shichen_index) % HEXAGRAMS.len();
+    let total_score = snap
+        .growth_summary
+        .as_ref()
+        .map(|g| g.total_score.max(0) as usize)
+        .unwrap_or(0);
+    let changing_line = ((ganzhi.day_index + ganzhi.shichen_index + total_score) % 6) + 1;
+    let hex = &HEXAGRAMS[hex_idx];
+
+    let iching = IChingReading {
+        symbol: hex.symbol,
+        name: hex.name,
+        upper_trigram: TRIGRAMS[upper_idx],
+        lower_trigram: TRIGRAMS[lower_idx],
+        changing_line,
+        verdict: hex.verdict,
+        creative_angle: hex.creative_angle,
+        transformed_hint: hex.transformed_hint,
+    };
+
+    // 3. QiMen 8 Gates deduced from shichen + lacking element + personal anchor
+    let qimen_idx = (ganzhi.shichen_index + lacking.index() * 2 + (lower_seed as usize % 8)) % QIMEN_GATES.len();
+    let qm = &QIMEN_GATES[qimen_idx];
+    let qimen = QiMenReading {
+        gate_name: qm.gate_name,
+        palace_direction: qm.palace_direction,
+        best_for: qm.best_for,
+        playful_tip: qm.playful_tip,
+    };
+
+    // 4. ZiWei Main Star × Tarot Major Arcana (East-West synthesis)
+    let ziwei_idx = ((upper_seed as usize) + dom_idx * 3 + ganzhi.day_index) % ZIWEI_STARS.len();
+    let tarot_idx = ((lower_seed as usize) + lack_idx * 5 + ganzhi.shichen_index) % TAROT_ARCANAS.len();
+    let zw = &ZIWEI_STARS[ziwei_idx];
+    let tr = &TAROT_ARCANAS[tarot_idx];
+    let synthesis_line = format!(
+        "东方「{}」照见你的底色，西方「{}」点亮此刻心境——两者合参：趁着{}的{}气场，用轻松玩味的方式切入「{}」，既不费劲又有神来之笔。",
+        zw.star,
+        tr.arcana,
+        ganzhi.solar_term_name,
+        qm.gate_name,
+        personal_anchor
+    );
+    let east_west = EastWestSynthesis {
+        ziwei_star: zw.star,
+        ziwei_trait: zw.trait_desc,
+        tarot_arcana: tr.arcana,
+        tarot_mirror: tr.mirror,
+        synthesis_line,
+    };
+
+    // 5. Synthesized personalized inspiration (non-random, actionable, fun)
+    let deduced_inspiration_title = format!(
+        "【{} × {}】围绕「{}」的专属灵感切口",
+        hex.name.split('·').next().unwrap_or(hex.name).trim(),
+        qm.gate_name.split('·').next().unwrap_or(qm.gate_name).trim(),
+        personal_anchor
+    );
+    let deduced_inspiration_body = format!(
+        "推演依据：{anchor_source}「{personal_anchor}」＋ 五行{}旺{}待润 ＋ {}{}。\n灵感落点：{}\n趣味加持：{}",
+        dominant.name(),
+        lacking.name(),
+        ganzhi.day_ganzhi,
+        ganzhi.shichen_name,
+        hex.creative_angle,
+        qm.playful_tip
+    );
+    let fun_micro_ritual = format!(
+        "3 分钟轻松起手式：面向{}，先按「{}」的思路，把「{}」随手写成 3 句带点趣味的话（不求完美，好玩就赢）。",
+        qm.palace_direction,
+        tr.arcana,
+        personal_anchor
+    );
+    let mentor_deep_prompt = format!(
+        "请师尊结合我刚刚起出的个人万象玄学盘，给我 3 个既好玩又能立刻上手的创作/生活灵感（不要说教、不要压力）：\n\
+         - 我的真实锚点（{}）：{}\n\
+         - 个人生辰/印记：{}\n\
+         - 五行盘：{}最旺，{}最需滋养，通关之行：{}\n\
+         - 周易卦象：{}（上{}下{}，第{}爻动）\n\
+         - 奇门与时辰：{} · {} · {}（{}）\n\
+         - 东西合参：{} × {}",
+        anchor_source,
+        personal_anchor,
+        if meta_profile.birth_signature.trim().is_empty() {
+            "未填（按当下实况起盘）"
+        } else {
+            meta_profile.birth_signature.trim()
+        },
+        dominant.domain_label(),
+        lacking.domain_label(),
+        bridge.domain_label(),
+        hex.name,
+        iching.upper_trigram,
+        iching.lower_trigram,
+        changing_line,
+        qm.gate_name,
+        qm.palace_direction,
+        ganzhi.day_ganzhi,
+        ganzhi.shichen_name,
+        zw.star,
+        tr.arcana,
+    );
+
+    MetaphysicsReading {
+        personal_anchor,
+        anchor_source,
+        five_elements,
+        ganzhi,
+        iching,
+        qimen,
+        east_west,
+        deduced_inspiration_title,
+        deduced_inspiration_body,
+        fun_micro_ritual,
+        mentor_deep_prompt,
+    }
+}
+
+pub fn deduce_personal_reading(
+    snap: &ImmortalSnapshot,
+    insp: &InspirationState,
+    market: &MarketState,
+    fun: &FunState,
+    zen: &ZenFusionState,
+    meta_profile: &MetaphysicsProfile,
+) -> MetaphysicsReading {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(1_797_158_400);
+    deduce_personal_reading_at(snap, insp, market, fun, zen, meta_profile, now)
+}
+
+/// 辨证炼丹：根据用户此刻的五行缺口、卦象与奇门落宫，推演一枚专属对症奇丹（零失败、趣味 + 灵感双收）
+pub fn deduce_alchemy_pill(
+    reading: &MetaphysicsReading,
+    selected_herbs: &[String],
+) -> DeducedAlchemyPill {
+    let target = reading.five_elements.lacking;
+    let bridge = reading.five_elements.bridge;
+    let herbs_note = if selected_herbs.is_empty() {
+        "以当下心境入炉".to_string()
+    } else {
+        format!("合入 {} 味灵材", selected_herbs.len())
+    };
+    let (pill_name, humor_note) = match target {
+        WuXing::Wood => (
+            "破土灵光芽丹".to_string(),
+            "专治脑子发闷、灵感卡壳：借水生木，一口下去满脑子都是古灵精怪的新切口。",
+        ),
+        WuXing::Fire => (
+            "乘风显化笑言丹".to_string(),
+            "专治想得多发得少：借木生火，把藏在心里的好点子痛快说出来，自带松弛感。",
+        ),
+        WuXing::Earth => (
+            "山海藏珍定心丹".to_string(),
+            "专治思绪飘散：借火生土，把漫天飞舞的灵感稳稳收进你的藏经阁宝库。",
+        ),
+        WuXing::Metal => (
+            "点石成器轻盈丹".to_string(),
+            "专治完美主义拖延：借土生金，三下五除二把半成品裁成亮晶晶的小成品。",
+        ),
+        WuXing::Water => (
+            "清泉润台忘忧丹".to_string(),
+            "专治用力过猛与内耗：借金生水，喝口凉茶歇一歇，松弛下来反而灵光自来。",
+        ),
+    };
+
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+
+    let effect_note = format!(
+        "【{}辨证 · 补{}通{}】{}，逢「{} × {}」成丹：{}",
+        reading.ganzhi.shichen_name.split(' ').next().unwrap_or("此时"),
+        target.name(),
+        bridge.name(),
+        herbs_note,
+        hex_short,
+        gate_short,
+        humor_note
+    );
+
+    let inspiration_hook = format!(
+        "【辨证丹评 · {}】针对「{}」：{}（{}）",
+        pill_name, reading.personal_anchor, reading.iching.creative_angle, reading.qimen.playful_tip
+    );
+
+    DeducedAlchemyPill {
+        name: pill_name,
+        grade: format!("玄学辨证 · 补{}奇丹", target.name()),
+        effect_note,
+        inspiration_hook,
+        target_element: target,
+    }
+}
+
+/// 灵宠观象衔笺：灵宠读取你此刻的万象玄学盘，用自己的俏皮口吻递来一张专属天机纸条
+pub fn deduce_pet_oracle_note(
+    species: PetSpecies,
+    pet_name: &str,
+    reading: &MetaphysicsReading,
+) -> PetOracleNote {
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let star_short = reading
+        .east_west
+        .ziwei_star
+        .split('·')
+        .next()
+        .unwrap_or(reading.east_west.ziwei_star)
+        .trim();
+
+    let voice_opener = match species {
+        PetSpecies::InkFox => format!("{}摇着沾墨的大尾巴凑过来，把一张带松烟香的小纸条拍在你手背上：", pet_name),
+        PetSpecies::AzureCrane => format!("{}收拢青羽轻点案头，从云间衔回一页清风竹笺：", pet_name),
+        PetSpecies::JadeTortoise => format!("{}慢悠悠探出脑袋，壳上隐约浮出一行古朴卜辞：", pet_name),
+        PetSpecies::BaiZe => format!("{}金眸一亮，笑眯眯把刚推演好的万象天机纸条推给你：", pet_name),
+    };
+
+    let title = format!("{}衔来「{} × {}」天机笺", pet_name, hex_short, gate_short);
+    let tag = format!(
+        "补{} · {} · {}",
+        reading.five_elements.lacking.name(),
+        star_short,
+        reading.east_west.tarot_arcana
+    );
+    let body = format!(
+        "{}\n「主人！我刚替你看了眼盘，今天{}最旺、{}正好适合借{}滋养。关于『{}』，{}\n顺手玩个小彩蛋：{}」",
+        voice_opener,
+        reading.five_elements.dominant.name(),
+        reading.five_elements.lacking.name(),
+        reading.five_elements.bridge.name(),
+        reading.personal_anchor,
+        reading.iching.creative_angle,
+        reading.qimen.playful_tip
+    );
+    let spark_text = format!(
+        "【{}观象笺 · {}×{}】关于「{}」：{}",
+        pet_name, hex_short, gate_short, reading.personal_anchor, reading.iching.creative_angle
+    );
+
+    PetOracleNote {
+        title,
+        tag,
+        body,
+        spark_text,
+    }
+}
+
+pub struct MetaphysicsTabOutcome {
+    pub celebrate: bool,
+    pub saved_spark: Option<String>,
+    pub ask_llm_prompt: Option<String>,
+}
+
+pub fn render_metaphysics_tab(
+    ui: &mut egui::Ui,
+    meta_profile: &mut MetaphysicsProfile,
+    snap: &ImmortalSnapshot,
+    insp: &mut InspirationState,
+    market: &MarketState,
+    fun: &FunState,
+    zen: &ZenFusionState,
+    status_banner: &mut String,
+) -> MetaphysicsTabOutcome {
+    let mut out = MetaphysicsTabOutcome {
+        celebrate: false,
+        saved_spark: None,
+        ask_llm_prompt: None,
+    };
+
+    let reading = deduce_personal_reading(snap, insp, market, fun, zen, meta_profile);
+
+    // Top Header + Optional Personal Input Bar
+    theme::xianxia_card(ui, VIOLET, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            theme::draw_cinnabar_seal(ui, "易", 32.0);
+            ui.vertical(|ui| {
+                ui.label(theme::kai_text(
+                    "万象玄学推演盘 · 以我为盘，合参取灵感",
+                    20.0,
+                    GOLD_BRIGHT,
+                ));
+                ui.label(
+                    RichText::new(
+                        "拒绝无意义随机抽卡：基于你的真实灵根、五维修为、藏经阁、灵光匣与当下节气干支时辰，合参五行生克、周易卦象、奇门八门、紫微主星与塔罗原型，为你推演专属灵感与趣味起手式。",
+                    )
+                    .size(11.5)
+                    .color(TEXT_PARCHMENT),
+                );
+            });
+        });
+        ui.add_space(8.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("生辰/星座印记(选填):").size(11.5).color(TEXT_MUTED));
+            let b_resp = ui.add(
+                egui::TextEdit::singleline(&mut meta_profile.birth_signature)
+                    .desired_width(175.0)
+                    .hint_text("如 1995-08-12 卯时 / 双子"),
+            );
+            ui.label(RichText::new("当下想琢磨的事(选填):").size(11.5).color(TEXT_MUTED));
+            let f_resp = ui.add(
+                egui::TextEdit::singleline(&mut meta_profile.focus_question)
+                    .desired_width(235.0)
+                    .hint_text("留空则自动读取你的最新灵光/藏经阁"),
+            );
+            if b_resp.changed() || f_resp.changed() {
+                meta_profile.save();
+            }
+            if theme::gold_button(ui, "☯ 刷新推演印记").clicked() {
+                meta_profile.readings_count += 1;
+                meta_profile.save();
+                *status_banner = format!(
+                    "已结合你的实况与{}{}起盘：{} · {}",
+                    reading.ganzhi.day_ganzhi,
+                    reading.ganzhi.shichen_name,
+                    reading.iching.name,
+                    reading.qimen.gate_name
+                );
+                out.celebrate = true;
+            }
+        });
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            theme::pill(
+                ui,
+                &format!("推演锚点（{}）：{}", reading.anchor_source, reading.personal_anchor),
+                GOLD_SOFT,
+                GOLD_BRIGHT,
+            );
+            theme::pill(
+                ui,
+                &format!(
+                    "{} · {} · {}",
+                    reading.ganzhi.solar_term_name,
+                    reading.ganzhi.day_ganzhi,
+                    reading.ganzhi.shichen_name
+                ),
+                AZURE_SOFT,
+                AZURE,
+            );
+        });
+    });
+
+    ui.add_space(10.0);
+
+    // Five Elements Visual Energy Bar Card
+    theme::xianxia_card(ui, GOLD, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(theme::kai_text("① 五行生克能量盘（取自你的真实状态）", 17.5, GOLD_BRIGHT));
+            theme::pill(
+                ui,
+                &format!("最旺：{}", reading.five_elements.dominant.domain_label()),
+                JADE_SOFT,
+                JADE,
+            );
+            theme::pill(
+                ui,
+                &format!("宜润：{}", reading.five_elements.lacking.domain_label()),
+                CRIMSON_SOFT,
+                VIOLET,
+            );
+            theme::pill(
+                ui,
+                &format!("通关相生：借{}生{}", reading.five_elements.bridge.name(), reading.five_elements.lacking.name()),
+                GOLD_SOFT,
+                GOLD_BRIGHT,
+            );
+        });
+        ui.add_space(6.0);
+        let max_score = reading
+            .five_elements
+            .scores
+            .iter()
+            .copied()
+            .max()
+            .unwrap_or(1)
+            .max(1) as f32;
+        ui.columns(5, |cols| {
+            for (i, elem) in WuXing::ALL.iter().enumerate() {
+                let sc = reading.five_elements.scores[i];
+                let pct = (sc as f32 / max_score).clamp(0.08, 1.0);
+                cols[i].vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(elem.domain_label()).size(11.5).color(elem.color()).strong());
+                        ui.label(RichText::new(format!("{sc}")).size(11.0).color(TEXT_MUTED));
+                    });
+                    ui.add(
+                        egui::ProgressBar::new(pct)
+                            .fill(elem.color())
+                            .desired_height(8.0),
+                    );
+                });
+            }
+        });
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new(&reading.five_elements.diagnosis)
+                .size(12.0)
+                .color(TEXT_PARCHMENT),
+        );
+    });
+
+    ui.add_space(10.0);
+
+    // 2x2 Metaphysical Synthesis Grid
+    ui.columns(2, |cols| {
+        // Left Column: I-Ching + QiMen
+        theme::xianxia_card(&mut cols[0], JADE, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(reading.iching.symbol)
+                        .size(28.0)
+                        .color(GOLD_BRIGHT),
+                );
+                ui.vertical(|ui| {
+                    ui.label(theme::kai_text(
+                        &format!("② 周易本卦 · {}", reading.iching.name),
+                        17.0,
+                        JADE,
+                    ));
+                    ui.label(
+                        RichText::new(format!(
+                            "上{} · 下{} · 第 {} 爻动",
+                            reading.iching.upper_trigram,
+                            reading.iching.lower_trigram,
+                            reading.iching.changing_line
+                        ))
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                    );
+                });
+            });
+            ui.add_space(6.0);
+            ui.label(RichText::new(reading.iching.verdict).size(12.5).color(TEXT_MAIN));
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(format!("✨ 破局灵感切口：{}", reading.iching.creative_angle))
+                    .size(12.0)
+                    .color(GOLD_BRIGHT),
+            );
+            ui.label(
+                RichText::new(format!("🌀 变卦提示：{}", reading.iching.transformed_hint))
+                    .size(11.5)
+                    .color(TEXT_PARCHMENT),
+            );
+        });
+
+        cols[0].add_space(10.0);
+
+        theme::xianxia_card(&mut cols[0], AZURE, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(theme::kai_text(
+                    &format!("③ 奇门落宫 · {}", reading.qimen.gate_name),
+                    17.0,
+                    AZURE,
+                ));
+                theme::pill(ui, reading.qimen.palace_direction, AZURE_SOFT, AZURE);
+            });
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(format!("⏱ 时辰气场：{}", reading.ganzhi.shichen_vibe))
+                    .size(11.5)
+                    .color(TEXT_MUTED),
+            );
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(format!("🎯 此刻最顺手：{}", reading.qimen.best_for))
+                    .size(12.5)
+                    .color(TEXT_MAIN)
+                    .strong(),
+            );
+            ui.label(
+                RichText::new(format!("🎈 趣味锦囊：{}", reading.qimen.playful_tip))
+                    .size(12.0)
+                    .color(TEXT_PARCHMENT),
+            );
+        });
+
+        // Right Column: ZiWei x Tarot + Synthesized Deduced Inspiration Action Card
+        theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
+            ui.label(theme::kai_text("④ 紫微主星 × 塔罗原型（东西合参）", 17.0, VIOLET));
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                theme::pill(ui, reading.east_west.ziwei_star, GOLD_SOFT, GOLD_BRIGHT);
+                theme::pill(ui, reading.east_west.tarot_arcana, CRIMSON_SOFT, VIOLET);
+            });
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(format!("🌟 紫微照见：{}", reading.east_west.ziwei_trait))
+                    .size(12.0)
+                    .color(TEXT_MAIN),
+            );
+            ui.label(
+                RichText::new(format!("🃏 塔罗映心：{}", reading.east_west.tarot_mirror))
+                    .size(12.0)
+                    .color(TEXT_PARCHMENT),
+            );
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(&reading.east_west.synthesis_line)
+                    .size(11.5)
+                    .color(JADE),
+            );
+        });
+
+        cols[1].add_space(10.0);
+
+        theme::xianxia_card(&mut cols[1], GOLD_BRIGHT, |ui| {
+            ui.label(theme::kai_text("✨ 合参推演 · 专属灵感结论", 17.5, GOLD_BRIGHT));
+            ui.add_space(4.0);
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                .rounding(Rounding::same(8.0_f32))
+                .inner_margin(egui::Margin::same(10.0_f32))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(&reading.deduced_inspiration_title)
+                            .size(13.5)
+                            .color(GOLD_BRIGHT)
+                            .strong(),
+                    );
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(&reading.deduced_inspiration_body)
+                            .size(12.0)
+                            .color(TEXT_MAIN),
+                    );
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(&reading.fun_micro_ritual)
+                            .size(12.0)
+                            .color(JADE),
+                    );
+                });
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                if theme::jade_button(ui, "⚡ 一键收入灵光匣").clicked() {
+                    let spark_txt = format!(
+                        "{} — {} | {}",
+                        reading.deduced_inspiration_title,
+                        reading.iching.creative_angle,
+                        reading.qimen.playful_tip
+                    );
+                    let _ = insp.add_spark(&spark_txt, "万象玄学推演");
+                    *status_banner = format!(
+                        "已将专属推演灵感「{}」收入灵光匣！",
+                        reading.deduced_inspiration_title
+                    );
+                    out.saved_spark = Some(spark_txt);
+                    out.celebrate = true;
+                }
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new("🧙 请师尊深度解盘")
+                                .size(12.5)
+                                .color(GOLD_BRIGHT),
+                        )
+                        .fill(GOLD_SOFT)
+                        .stroke(Stroke::new(1.0_f32, GOLD))
+                        .min_size(Vec2::new(140.0, 30.0)),
+                    )
+                    .clicked()
+                {
+                    out.ask_llm_prompt = Some(reading.mentor_deep_prompt.clone());
+                }
+            });
+        });
+    });
+
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{DaoHeart, GrowthDimension, GrowthSummary, ImmortalProfile, SpiritRoot};
+
+    fn sample_snapshot(nick: &str, root: &str, linggan: i64, yangqi: i64) -> ImmortalSnapshot {
+        let mut snap = ImmortalSnapshot::default();
+        snap.profile = Some(ImmortalProfile {
+            nickname: nick.into(),
+            spirit_root: SpiritRoot {
+                primary: root.into(),
+                label: root.into(),
+                ..Default::default()
+            },
+            dao_heart: DaoHeart {
+                vision: "做有趣又能给人灵感的本地创作工具".into(),
+                interests: vec!["玄学".into(), "创作".into()],
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        snap.growth_summary = Some(GrowthSummary {
+            total_score: linggan + 25 + 18 + 20 + yangqi + 10,
+            dimensions: vec![
+                GrowthDimension { key: "linggan".into(), score: linggan, ..Default::default() },
+                GrowthDimension { key: "lingli".into(), score: 25, ..Default::default() },
+                GrowthDimension { key: "tipo".into(), score: 18, ..Default::default() },
+                GrowthDimension { key: "liliang".into(), score: 20, ..Default::default() },
+                GrowthDimension { key: "yangqi".into(), score: yangqi, ..Default::default() },
+                GrowthDimension { key: "xinjing".into(), score: 10, ..Default::default() },
+            ],
+            ..Default::default()
+        });
+        snap
+    }
+
+    #[test]
+    fn personal_metaphysics_reading_is_deterministic_and_responds_to_personal_state() {
+        let snap_a = sample_snapshot("青云道友", "青木灵根", 90, 5);
+        let mut insp = InspirationState::default();
+        insp.add_spark("用周易讲清产品节奏", "创作").unwrap();
+        let market = MarketState::default();
+        let fun = FunState::default();
+        let zen = ZenFusionState::default();
+        let profile = MetaphysicsProfile {
+            birth_signature: "1995-08-12 卯时".into(),
+            focus_question: String::new(),
+            readings_count: 0,
+        };
+
+        let r1 = deduce_personal_reading_at(&snap_a, &insp, &market, &fun, &zen, &profile, 1_797_158_400);
+        let r2 = deduce_personal_reading_at(&snap_a, &insp, &market, &fun, &zen, &profile, 1_797_158_400);
+        // Zero randomness: identical personal inputs + timestamp => identical deduction
+        assert_eq!(r1.iching.name, r2.iching.name);
+        assert_eq!(r1.qimen.gate_name, r2.qimen.gate_name);
+        assert_eq!(r1.east_west.ziwei_star, r2.east_west.ziwei_star);
+        assert_eq!(r1.five_elements.dominant, WuXing::Wood);
+        assert!(r1.personal_anchor.contains("周易"));
+
+        // Changing personal profile & dominant dimension shifts Five Elements & Alchemy Pill
+        let snap_b = sample_snapshot("玄冰道友", "玄水灵根", 5, 110);
+        let r3 = deduce_personal_reading_at(&snap_b, &insp, &market, &fun, &zen, &profile, 1_797_158_400);
+        assert_eq!(r3.five_elements.dominant, WuXing::Water);
+        assert_ne!(r1.five_elements.dominant, r3.five_elements.dominant);
+    }
+
+    #[test]
+    fn deduced_alchemy_pill_and_pet_oracle_note_align_with_personal_reading() {
+        let snap = sample_snapshot("灵狐道友", "离火灵根", 20, 10);
+        let mut insp = InspirationState::default();
+        insp.add_spark("把枯燥科普写成武侠秘籍", "灵光").unwrap();
+        let market = MarketState::default();
+        let fun = FunState::default();
+        let zen = ZenFusionState::default();
+        let profile = MetaphysicsProfile::default();
+
+        let reading = deduce_personal_reading_at(&snap, &insp, &market, &fun, &zen, &profile, 1_797_158_400);
+        let pill = deduce_alchemy_pill(&reading, &["linggan".into(), "lingli".into()]);
+        assert_eq!(pill.target_element, reading.five_elements.lacking);
+        assert!(pill.grade.contains(reading.five_elements.lacking.name()));
+        assert!(pill.inspiration_hook.contains("武侠秘籍"));
+
+        let note = deduce_pet_oracle_note(PetSpecies::InkFox, "青墨", &reading);
+        assert!(note.title.contains("青墨"));
+        assert!(note.body.contains("武侠秘籍"));
+        assert!(note.spark_text.contains("观象笺"));
+    }
+}

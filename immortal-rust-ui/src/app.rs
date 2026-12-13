@@ -45,6 +45,7 @@ enum WorkerMsg {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GameplaySubTab {
     Inspiration,
+    Metaphysics,
     ZenFusion,
     Cosmos,
     Alchemy,
@@ -61,6 +62,7 @@ pub struct ImmortalApp {
     _managed_backend: Option<ManagedBackend>,
     gameplay: GameplayRuntime,
     inspiration: InspirationRuntime,
+    meta_profile: crate::metaphysics::MetaphysicsProfile,
     zen_fusion: ZenFusionRuntime,
     palette: CommandPaletteState,
     gameplay_tab: GameplaySubTab,
@@ -145,6 +147,7 @@ impl ImmortalApp {
             _managed_backend: managed_backend,
             gameplay: GameplayRuntime::new(),
             inspiration: InspirationRuntime::new(),
+            meta_profile: crate::metaphysics::MetaphysicsProfile::load(),
             zen_fusion: ZenFusionRuntime::new(),
             palette: CommandPaletteState::default(),
             gameplay_tab: GameplaySubTab::Inspiration,
@@ -1117,11 +1120,31 @@ impl ImmortalApp {
                         if is_insp { GOLD } else { BORDER_SUBTLE },
                     ))
                     .rounding(Rounding::same(7.0))
-                    .min_size(Vec2::new(235.0, 32.0)),
+                    .min_size(Vec2::new(225.0, 32.0)),
                 )
                 .clicked()
             {
                 self.gameplay_tab = GameplaySubTab::Inspiration;
+            }
+            let is_meta = self.gameplay_tab == GameplaySubTab::Metaphysics;
+            if ui
+                .add(
+                    egui::Button::new(
+                        RichText::new("☯ 万象玄学推演 · 五行·周易·奇门·紫微")
+                            .size(13.0)
+                            .color(if is_meta { GOLD_BRIGHT } else { TEXT_MAIN }),
+                    )
+                    .fill(if is_meta { CRIMSON_SOFT } else { BG_CARD_ALT })
+                    .stroke(Stroke::new(
+                        1.0_f32,
+                        if is_meta { VIOLET } else { BORDER_SUBTLE },
+                    ))
+                    .rounding(Rounding::same(7.0))
+                    .min_size(Vec2::new(260.0, 32.0)),
+                )
+                .clicked()
+            {
+                self.gameplay_tab = GameplaySubTab::Metaphysics;
             }
             let is_zen = self.gameplay_tab == GameplaySubTab::ZenFusion;
             if ui
@@ -1185,6 +1208,35 @@ impl ImmortalApp {
             }
         });
         ui.add_space(10.0);
+
+        if self.gameplay_tab == GameplaySubTab::Metaphysics {
+            let m_out = crate::metaphysics::render_metaphysics_tab(
+                ui,
+                &mut self.meta_profile,
+                snap,
+                &mut self.inspiration.state,
+                &self.market.state,
+                &self.gameplay.fun,
+                &self.zen_fusion.state,
+                &mut self.status_banner,
+            );
+            if m_out.celebrate {
+                self.gameplay.trigger_celebration();
+                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+            }
+            if let Some(prompt) = m_out.ask_llm_prompt {
+                self.trigger_post(
+                    "万象玄学盘 · 师尊深度解盘",
+                    "/api/v1/immortal/mentor/ask",
+                    json!({
+                        "profile_id": pid,
+                        "question": prompt
+                    }),
+                    false,
+                );
+            }
+            return;
+        }
 
         if self.gameplay_tab == GameplaySubTab::Cosmos {
             let c_out = cosmos::render_cosmos_tab(
@@ -1516,6 +1568,46 @@ impl ImmortalApp {
                                 .clicked()
                             {
                                 self.gameplay.alchemy_brewing_secs = 2.0;
+                                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                            }
+                            if ui
+                                .add(
+                                    egui::Button::new(
+                                        RichText::new("☯ 按我命盘辨证开炉（零失败奇丹）")
+                                            .color(GOLD_BRIGHT)
+                                            .strong(),
+                                    )
+                                    .fill(CRIMSON_SOFT)
+                                    .stroke(Stroke::new(1.0_f32, VIOLET)),
+                                )
+                                .clicked()
+                            {
+                                let reading = crate::metaphysics::deduce_personal_reading(
+                                    snap,
+                                    &self.inspiration.state,
+                                    &self.market.state,
+                                    &self.gameplay.fun,
+                                    &self.zen_fusion.state,
+                                    &self.meta_profile,
+                                );
+                                let deduced = crate::metaphysics::deduce_alchemy_pill(
+                                    &reading,
+                                    &self.gameplay.selected_herbs,
+                                );
+                                self.gameplay.fun.record_pill(
+                                    &deduced.name,
+                                    &deduced.grade,
+                                    &deduced.effect_note,
+                                );
+                                let _ = self.inspiration.state.add_spark(
+                                    &deduced.inspiration_hook,
+                                    "辨证炼丹",
+                                );
+                                self.gameplay.last_refined_toast = format!(
+                                    "☯ 辨证成丹「{}」（{}）！{} — 专属丹评灵感已自动收入灵光匣！",
+                                    deduced.name, deduced.grade, deduced.effect_note
+                                );
+                                self.gameplay.trigger_celebration();
                                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                             }
                             let has_recipe_source = !self.gameplay.selected_herbs.is_empty()
@@ -3330,17 +3422,30 @@ impl eframe::App for ImmortalApp {
                                     }
                                 }
                                 Hall::Pet => {
+                                    let oracle_reading = crate::metaphysics::deduce_personal_reading(
+                                        s,
+                                        &self.inspiration.state,
+                                        &self.market.state,
+                                        &self.gameplay.fun,
+                                        &self.zen_fusion.state,
+                                        &self.meta_profile,
+                                    );
                                     let outcome = pet::render_pet_hall(
                                         ui,
                                         &mut self.pet,
                                         &mut self.gameplay.fun,
                                         &mut self.market.state,
                                         s,
+                                        &oracle_reading,
                                         self.reduce_motion,
                                     );
                                     if outcome.celebrate {
                                         self.gameplay.trigger_celebration();
                                         audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                                    }
+                                    if let Some((spark_text, tag)) = outcome.save_spark {
+                                        let _ = self.inspiration.state.add_spark(&spark_text, &tag);
+                                        self.status_banner = "已将灵宠观象天机笺收入灵光匣！".to_string();
                                     }
                                     if let Some((title, body)) = outcome.confirm_micro_step {
                                         audio::play_sfx(SfxKind::WoodenFish, self.sound_enabled);

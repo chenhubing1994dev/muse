@@ -640,6 +640,7 @@ pub struct PetRuntime {
     pub mood_input: String,
     pub toast_msg: String,
     pub toast_is_err: bool,
+    pub last_oracle_note: Option<crate::metaphysics::PetOracleNote>,
 }
 
 impl PetRuntime {
@@ -652,6 +653,7 @@ impl PetRuntime {
             mood_input: String::new(),
             toast_msg: String::new(),
             toast_is_err: false,
+            last_oracle_note: None,
         }
     }
 
@@ -840,6 +842,7 @@ pub struct PetHallOutcome {
     pub celebrate: bool,
     pub confirm_micro_step: Option<(String, String)>,
     pub ask_local_llm: Option<String>,
+    pub save_spark: Option<(String, String)>,
 }
 
 pub fn render_pet_hall(
@@ -848,12 +851,14 @@ pub fn render_pet_hall(
     fun: &mut FunState,
     market: &mut MarketState,
     snap: &ImmortalSnapshot,
+    oracle_reading: &crate::metaphysics::MetaphysicsReading,
     reduce_motion: bool,
 ) -> PetHallOutcome {
     let mut outcome = PetHallOutcome {
         celebrate: false,
         confirm_micro_step: None,
         ask_local_llm: None,
+        save_spark: None,
     };
 
     let species = PetState::derive_species(snap);
@@ -1039,6 +1044,19 @@ pub fn render_pet_hall(
                     pet_rt.set_ok(msg);
                     outcome.celebrate = true;
                 }
+                if ui.button("🔮 观象衔笺 (+3 羁绊)").clicked() {
+                    let note = crate::metaphysics::deduce_pet_oracle_note(
+                        species,
+                        &pet_rt.state.pet_name,
+                        oracle_reading,
+                    );
+                    pet_rt.state.bond_xp += 3;
+                    pet_rt.state.mood_line = format!("观你今日命盘，特意衔来「{}」！", note.title);
+                    pet_rt.state.save();
+                    pet_rt.set_ok(format!("{}已为你推演并衔回专属天机笺！", pet_rt.state.pet_name));
+                    pet_rt.last_oracle_note = Some(note);
+                    outcome.celebrate = true;
+                }
                 if ui.button("🌐 导出灵宠图鉴名片 (PET_CARD.html)").clicked() {
                     let base = crate::creator::CreatorState::storage_dir();
                     match pet_rt.state.export_pet_card_html(snap, &base) {
@@ -1054,6 +1072,27 @@ pub fn render_pet_hall(
                     }
                 }
             });
+            if let Some(note) = pet_rt.last_oracle_note.clone() {
+                ui.add_space(6.0);
+                egui::Frame::none()
+                    .fill(BG_CARD_ALT)
+                    .stroke(Stroke::new(1.0_f32, VIOLET.gamma_multiply(0.55)))
+                    .rounding(Rounding::same(8.0_f32))
+                    .inner_margin(egui::Margin::same(9.0_f32))
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(&note.title).size(12.5).color(GOLD_BRIGHT).strong());
+                            theme::pill(ui, &note.tag, GOLD_SOFT, GOLD);
+                        });
+                        ui.label(RichText::new(&note.body).size(11.5).color(TEXT_PARCHMENT));
+                        ui.add_space(4.0);
+                        if ui.small_button("⚡ 将天机笺收入灵光匣").clicked() {
+                            outcome.save_spark = Some((note.spark_text.clone(), "灵宠观象笺".to_string()));
+                            pet_rt.set_ok(format!("已将「{}」收入灵光匣！", note.title));
+                            outcome.celebrate = true;
+                        }
+                    });
+            }
             ui.add_space(10.0);
             ui.separator();
             ui.add_space(6.0);

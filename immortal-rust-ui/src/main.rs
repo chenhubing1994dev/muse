@@ -12,6 +12,7 @@ mod fellowship;
 mod gameplay;
 mod inspiration;
 mod market;
+mod metaphysics;
 mod models;
 mod pet;
 mod theme;
