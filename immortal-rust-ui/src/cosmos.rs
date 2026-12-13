@@ -1381,6 +1381,14 @@ pub fn export_universe_portal_html(
             "life",
         ));
     }
+    if out_dir.join("ORACLE_CARD.html").is_file() {
+        links.push((
+            "☯ 万象玄学灵感签".into(),
+            "五行生克、周易卦象、奇门八门与紫微塔罗合参推演出的专属灵感签卡".into(),
+            "ORACLE_CARD.html".into(),
+            "life",
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()

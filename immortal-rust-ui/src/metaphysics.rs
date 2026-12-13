@@ -933,6 +933,206 @@ pub fn deduce_pet_oracle_note(
     }
 }
 
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+/// Exports a zero-CDN, public-safe Personal Metaphysics Oracle Card (`creator_shop/ORACLE_CARD.html`).
+/// Never leaks private RMB totals, raw birth signatures, or local filesystem paths.
+pub fn export_oracle_card_html(
+    reading: &MetaphysicsReading,
+    base_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建签卡目录失败: {e}"))?;
+
+    let max_score = reading
+        .five_elements
+        .scores
+        .iter()
+        .copied()
+        .max()
+        .unwrap_or(1)
+        .max(1) as f32;
+
+    let mut wuxing_bars = String::new();
+    let bar_colors = ["#34d399", "#f97316", "#eab308", "#e2e8f0", "#38bdf8"];
+    for (i, elem) in WuXing::ALL.iter().enumerate() {
+        let sc = reading.five_elements.scores[i];
+        let pct = ((sc as f32 / max_score) * 100.0).clamp(10.0, 100.0) as u32;
+        wuxing_bars.push_str(&format!(
+            "<div class=\"wx-row\"><div class=\"wx-head\"><span>{}</span><span>{}</span></div><div class=\"wx-track\"><div class=\"wx-fill\" style=\"width:{}%;background:{}\"></div></div></div>\n",
+            html_escape(elem.domain_label()),
+            sc,
+            pct,
+            bar_colors[i]
+        ));
+    }
+
+    let meta_tags = cosmos::social_meta_head_tags(
+        &format!("万象玄学灵感签 · {}", reading.iching.name),
+        &format!(
+            "{} · {} · {} — {}",
+            reading.ganzhi.solar_term_name,
+            reading.qimen.gate_name,
+            reading.east_west.ziwei_star,
+            reading.deduced_inspiration_title
+        ),
+    );
+
+    let share_copy = format!(
+        "【万象玄学灵感签】{} {}（{}）\\n卦象：{}（上{}下{}·第{}爻动）\\n奇门：{}（{}）\\n东西合参：{} × {}\\n专属灵感：{} — {}\\n3分钟起手式：{}",
+        reading.ganzhi.solar_term_name,
+        reading.ganzhi.day_ganzhi,
+        reading.ganzhi.shichen_name,
+        reading.iching.name,
+        reading.iching.upper_trigram,
+        reading.iching.lower_trigram,
+        reading.iching.changing_line,
+        reading.qimen.gate_name,
+        reading.qimen.palace_direction,
+        reading.east_west.ziwei_star,
+        reading.east_west.tarot_arcana,
+        reading.deduced_inspiration_title,
+        reading.iching.creative_angle,
+        reading.fun_micro_ritual
+    );
+
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>万象玄学灵感签 · {hex_name}</title>
+{meta_tags}
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e16; color:#f3ede0; padding:24px; line-height:1.7; transition:background 0.2s,color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .card {{ background:linear-gradient(160deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); box-shadow:0 18px 44px rgba(74,56,22,0.12); }}
+  body.paper h1, body.paper h2 {{ color:#8c5e14; }}
+  body.paper .sec {{ background:rgba(140,94,20,0.05); border-color:rgba(140,94,20,0.2); }}
+  body.paper .btn {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
+  body.paper .wx-track {{ background:rgba(140,94,20,0.14); }}
+  body.paper .ritual {{ background:rgba(21,122,85,0.09); color:#157a55; }}
+  .card {{ max-width:740px; margin:16px auto; background:radial-gradient(circle at top right,#231c2e,#121622 68%); border:1.5px solid rgba(226,184,87,0.55); border-radius:22px; padding:30px; box-shadow:0 24px 60px rgba(0,0,0,0.58); }}
+  .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(226,184,87,0.16); color:#f7df9c; font-size:12px; border:1px solid rgba(226,184,87,0.4); margin:0 6px 6px 0; }}
+  .hex-hero {{ display:flex; align-items:center; gap:16px; margin:12px 0; }}
+  .hex-sym {{ font-size:52px; line-height:1; color:#f7df9c; }}
+  h1 {{ margin:0; font-size:25px; color:#f7df9c; }}
+  .sub {{ margin:4px 0 0; font-size:13.5px; color:#9adbc2; }}
+  .actions {{ display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }}
+  .btn {{ cursor:pointer; text-decoration:none; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; margin-top:14px; }}
+  .sec {{ padding:16px; border-radius:14px; background:rgba(255,255,255,0.038); border:1px solid rgba(255,255,255,0.09); }}
+  .sec h2 {{ margin:0 0 8px; font-size:15.5px; color:#f2cf7e; }}
+  .wx-row {{ margin:7px 0; }}
+  .wx-head {{ display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px; }}
+  .wx-track {{ height:8px; border-radius:999px; background:rgba(255,255,255,0.1); overflow:hidden; }}
+  .wx-fill {{ height:100%; border-radius:999px; }}
+  .ritual {{ margin-top:14px; padding:14px 16px; border-radius:12px; background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.32); color:#a7f3d0; font-size:13.5px; }}
+  .foot {{ margin-top:20px; text-align:center; font-size:12px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div>
+      <span class="badge">☯ 万道纪元 · 万象玄学灵感签</span>
+      <span class="badge">{solar_term} · {day_ganzhi} · {shichen}</span>
+      <span class="badge">{palace} · {gate_name}</span>
+    </div>
+    <div class="hex-hero">
+      <div class="hex-sym">{hex_sym}</div>
+      <div>
+        <h1>{hex_name}</h1>
+        <p class="sub">上{upper} · 下{lower} · 第 {line} 爻动 · 锚点：{anchor}</p>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
+      <button class="btn" onclick="copyOracleText()">📋 复制玄学灵感签文</button>
+      <button class="btn" onclick="toggleOracleTheme()">🌓 墨夜 / 宣纸护眼模式</button>
+    </div>
+    <div class="sec">
+      <h2>① 五行生克能量盘（借{bridge}生{lacking}）</h2>
+      {wuxing_bars}
+      <p style="margin:8px 0 0;font-size:13px;">{wx_diag}</p>
+    </div>
+    <div class="grid">
+      <div class="sec">
+        <h2>② 周易断语与破局切口</h2>
+        <p style="margin:0 0 8px;font-size:13px;">{verdict}</p>
+        <p style="margin:0 0 6px;font-size:13px;"><strong>✨ 灵感切口：</strong>{angle}</p>
+        <p style="margin:0;font-size:12.5px;opacity:0.85;">🌀 {transformed}</p>
+      </div>
+      <div class="sec">
+        <h2>③ 奇门落宫 × 东西合参</h2>
+        <p style="margin:0 0 6px;font-size:13px;"><strong>🎯 此刻顺手：</strong>{best_for}</p>
+        <p style="margin:0 0 6px;font-size:13px;"><strong>🎈 趣味锦囊：</strong>{playful}</p>
+        <p style="margin:0 0 6px;font-size:12.5px;">🌟 {ziwei} · 🃏 {tarot}</p>
+        <p style="margin:0;font-size:12.5px;opacity:0.9;">{synth}</p>
+      </div>
+    </div>
+    <div class="ritual">
+      <div><strong>{insp_title}</strong></div>
+      <div style="margin-top:6px;">{micro_ritual}</div>
+    </div>
+    <div class="foot">零压力、重灵感与趣味 · 由万道纪元万象玄学推演盘生成</div>
+  </div>
+<script>
+const SHARE_TEXT = "{share_js}";
+function copyOracleText() {{
+  if (navigator.clipboard) {{
+    navigator.clipboard.writeText(SHARE_TEXT).then(() => alert('玄学灵感签文已复制，去分享给同好吧！'));
+  }}
+}}
+function toggleOracleTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
+</script>
+</body>
+</html>
+"#,
+        hex_name = html_escape(reading.iching.name),
+        meta_tags = meta_tags,
+        solar_term = html_escape(reading.ganzhi.solar_term_name),
+        day_ganzhi = html_escape(&reading.ganzhi.day_ganzhi),
+        shichen = html_escape(reading.ganzhi.shichen_name),
+        palace = html_escape(reading.qimen.palace_direction),
+        gate_name = html_escape(reading.qimen.gate_name),
+        hex_sym = html_escape(reading.iching.symbol),
+        upper = html_escape(reading.iching.upper_trigram),
+        lower = html_escape(reading.iching.lower_trigram),
+        line = reading.iching.changing_line,
+        anchor = html_escape(&reading.personal_anchor),
+        bridge = html_escape(reading.five_elements.bridge.name()),
+        lacking = html_escape(reading.five_elements.lacking.name()),
+        wuxing_bars = wuxing_bars,
+        wx_diag = html_escape(&reading.five_elements.diagnosis),
+        verdict = html_escape(reading.iching.verdict),
+        angle = html_escape(reading.iching.creative_angle),
+        transformed = html_escape(reading.iching.transformed_hint),
+        best_for = html_escape(reading.qimen.best_for),
+        playful = html_escape(reading.qimen.playful_tip),
+        ziwei = html_escape(reading.east_west.ziwei_star),
+        tarot = html_escape(reading.east_west.tarot_arcana),
+        synth = html_escape(&reading.east_west.synthesis_line),
+        insp_title = html_escape(&reading.deduced_inspiration_title),
+        micro_ritual = html_escape(&reading.fun_micro_ritual),
+        share_js = share_copy.replace('\\', "\\\\").replace('"', "\\\""),
+    );
+
+    let out_path = out_dir.join("ORACLE_CARD.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入玄学灵感签卡失败: {e}"))?;
+    Ok(out_path)
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -1252,6 +1452,20 @@ pub fn render_metaphysics_tab(
                 {
                     out.ask_llm_prompt = Some(reading.mentor_deep_prompt.clone());
                 }
+                if ui.button("🌐 导出玄学签卡 (ORACLE_CARD.html)").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    match export_oracle_card_html(&reading, &base) {
+                        Ok(path) => {
+                            cosmos::open_path_in_os(&path.display().to_string());
+                            *status_banner = format!(
+                                "☯ 万象玄学灵感签卡已生成并在浏览器打开（门户将自动收录）：{}",
+                                path.display()
+                            );
+                            out.celebrate = true;
+                        }
+                        Err(e) => *status_banner = e,
+                    }
+                }
             });
         });
     });
@@ -1345,5 +1559,16 @@ mod tests {
         assert!(note.title.contains("青墨"));
         assert!(note.body.contains("武侠秘籍"));
         assert!(note.spark_text.contains("观象笺"));
+
+        let tmp = std::env::temp_dir().join("muse_oracle_card_html_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let card_path = export_oracle_card_html(&reading, &tmp).unwrap();
+        let raw = std::fs::read_to_string(&card_path).unwrap();
+        assert!(raw.contains("og:title"));
+        assert!(raw.contains("muse_portal_theme"));
+        assert!(raw.contains("PORTAL.html"));
+        assert!(raw.contains(reading.iching.name));
+        assert!(raw.contains("武侠秘籍"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

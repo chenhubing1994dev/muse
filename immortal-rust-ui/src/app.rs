@@ -1604,8 +1604,11 @@ impl ImmortalApp {
                                     "辨证炼丹",
                                 );
                                 self.gameplay.last_refined_toast = format!(
-                                    "☯ 辨证成丹「{}」（{}）！{} — 专属丹评灵感已自动收入灵光匣！",
-                                    deduced.name, deduced.grade, deduced.effect_note
+                                    "☯ 辨证补{}成丹「{}」（{}）！{} — 专属丹评灵感已自动收入灵光匣！",
+                                    deduced.target_element.name(),
+                                    deduced.name,
+                                    deduced.grade,
+                                    deduced.effect_note
                                 );
                                 self.gameplay.trigger_celebration();
                                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
@@ -2899,6 +2902,10 @@ impl ImmortalApp {
                 self.gameplay_tab = GameplaySubTab::Inspiration;
                 self.active_hall = Hall::Gameplay;
             }
+            PaletteAction::GoMetaphysics => {
+                self.gameplay_tab = GameplaySubTab::Metaphysics;
+                self.active_hall = Hall::Gameplay;
+            }
             PaletteAction::GoZenFusion => {
                 self.gameplay_tab = GameplaySubTab::ZenFusion;
                 self.active_hall = Hall::Gameplay;
@@ -3090,6 +3097,25 @@ impl ImmortalApp {
                 ) {
                     cosmos::open_path_in_os(&path.display().to_string());
                     self.status_banner = format!("🏯 宗门公开招生页已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
+            PaletteAction::ExportOracleCard => {
+                let base = crate::creator::CreatorState::storage_dir();
+                let snap_fallback = ImmortalSnapshot::default();
+                let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);
+                let reading = crate::metaphysics::deduce_personal_reading(
+                    snap_ref,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.gameplay.fun,
+                    &self.zen_fusion.state,
+                    &self.meta_profile,
+                );
+                if let Ok(path) = crate::metaphysics::export_oracle_card_html(&reading, &base) {
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner = format!("☯ 万象玄学灵感签卡已生成：{}", path.display());
                     self.gameplay.trigger_celebration();
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }

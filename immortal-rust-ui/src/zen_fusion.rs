@@ -929,6 +929,7 @@ pub fn render_zen_fusion_tab(
 pub enum PaletteAction {
     GoHub,
     GoInspiration,
+    GoMetaphysics,
     GoZenFusion,
     GoCosmos,
     GoAlchemy,
@@ -949,6 +950,7 @@ pub enum PaletteAction {
     ExportSkillTree,
     ExportAboutPage,
     ExportSectCard,
+    ExportOracleCard,
     PublishFullUniverse,
     BackupNow,
     ToggleMiniWidget,
@@ -966,6 +968,7 @@ pub struct PaletteItem {
 
 pub const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem { title: "⚡ 天机灵感炉 · 3秒记灵光与生财碰撞", keywords: "linggan spark idea 灵感 生财", hint: "Ctrl+2", action: PaletteAction::GoInspiration },
+    PaletteItem { title: "☯ 万象玄学推演盘 · 五行/周易/奇门/紫微/塔罗合参", keywords: "metaphysics iching qimen ziwei tarot wuxing 玄学 推演 易经 奇门 紫微 塔罗 五行 卦象", hint: "Ctrl+2", action: PaletteAction::GoMetaphysics },
     PaletteItem { title: "🎋 山海意境工坊 · 声景白噪音 / 呼吸 / 离线派遣 / 星图", keywords: "zen audio rain 声景 白噪音 呼吸 派遣 星图", hint: "Ctrl+2", action: PaletteAction::GoZenFusion },
     PaletteItem { title: "🌿 二十四节气洞天与万道现实技能树", keywords: "cosmos solar skill tree 节气 技能树 食疗", hint: "Ctrl+2", action: PaletteAction::GoCosmos },
     PaletteItem { title: "💎 造物坊 · 打包可售数字作品与收益看板", keywords: "creator shop money 造物 变现 赚钱 打包", hint: "Ctrl+3", action: PaletteAction::GoCreatorStudio },
@@ -979,6 +982,7 @@ pub const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem { title: "🌳 一键导出万道现实技能树图鉴 (SKILL_TREE.html)", keywords: "skill tree dao 技能树 道果 图谱 导出", hint: "即刻执行", action: PaletteAction::ExportSkillTree },
     PaletteItem { title: "🪪 一键导出创作者自述与近况页 (ABOUT.html)", keywords: "about now bio profile 关于我 自述 简介 近况 导出", hint: "即刻执行", action: PaletteAction::ExportAboutPage },
     PaletteItem { title: "🏯 一键导出宗门公开招生页 (SECT_CARD.html)", keywords: "sect recruit invite 宗门 招生 拜师令 门派 导出", hint: "即刻执行", action: PaletteAction::ExportSectCard },
+    PaletteItem { title: "☯ 一键导出个人万象玄学灵感签卡 (ORACLE_CARD.html)", keywords: "oracle card metaphysics html 玄学 签卡 卦象 灵感 海报 导出", hint: "即刻执行", action: PaletteAction::ExportOracleCard },
     PaletteItem { title: "🎵 切换下一首山海氛围声景（竹雨/清溪/禅鸣/松风/静谧）", keywords: "music ambient sound 声音 静音 白噪音", hint: "即刻执行", action: PaletteAction::CycleAmbient },
     PaletteItem { title: "🎨 切换万象意境主题（玄墨鎏金/青翠竹海/丹霞落日/星海太虚）", keywords: "theme skin color 主题 换肤 皮肤", hint: "即刻执行", action: PaletteAction::CycleTheme },
     PaletteItem { title: "🍲 药王灵厨 · 药食同源与打坐灵签", keywords: "alchemy food cook 丹房 美食 食疗 打坐", hint: "Ctrl+2", action: PaletteAction::GoAlchemy },
@@ -1150,6 +1154,10 @@ mod tests {
         assert!(m1.iter().any(|i| i.action == PaletteAction::ExportShopHome));
         let m2 = filter_palette_items("声景");
         assert!(m2.iter().any(|i| i.action == PaletteAction::GoZenFusion));
+        let m3 = filter_palette_items("玄学");
+        assert!(m3.iter().any(|i| i.action == PaletteAction::GoMetaphysics));
+        let m4 = filter_palette_items("签卡");
+        assert!(m4.iter().any(|i| i.action == PaletteAction::ExportOracleCard));
         let all = filter_palette_items("");
         assert_eq!(all.len(), PALETTE_ITEMS.len());
     }
