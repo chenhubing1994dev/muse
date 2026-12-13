@@ -881,7 +881,8 @@ def test_p4_immortal_sect_challenges_and_audited_packs(tmp_path: Path) -> None:
     and untrusted Method Pack safety audit rejection & valid import.
     """
     st, cat = _get(tmp_path, "/api/v1/immortal/sect/catalog")
-    assert st == 200 and cat["count"] == 6 and cat["governance_mode"] == "local_first_audited"
+    assert st == 200 and cat["count"] == 12 and cat["governance_mode"] == "local_first_audited"
+    assert any(s["sect_id"] == "yaowang_sect" for s in cat["sects"])
 
     st, prof_res = _post(tmp_path, "/api/v1/immortal/profile", {"nickname": "宗门测试者"})
     assert st == 200

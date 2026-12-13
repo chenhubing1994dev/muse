@@ -124,14 +124,20 @@
   } | null = null;
   let artifactSubdir = "docs";
 
-  // 本地兴趣宗门与可审核功法模板阁 (M6 local-first foundation)
-  const LOCAL_SECTS = [
-    { sect_id: "qidao_sect", name: "器道宗 · 编程与造物", desc: "7日打造1个日常效率小工具（保留Git实证）" },
-    { sect_id: "guangying_sect", name: "光影宗 · 摄影与视觉", desc: "7日完成1组主题光影摄影作品" },
-    { sect_id: "xingjian_sect", name: "行健宗 · 轻量体魄", desc: "7日建立无焦虑微运动与恢复节律" },
-    { sect_id: "danqing_sect", name: "丹青宗 · 写作与沉淀", desc: "7日沉淀3篇结构化思考笔记" },
-    { sect_id: "baigong_sect", name: "百工宗 · 商业与创造", desc: "7日验证1个最小价值交付方案" },
-    { sect_id: "youfang_sect", name: "游方宗 · 生活探索与手工", desc: "7日完成1件愉悦的生活小创作" },
+  // 本地兴趣宗门与可审核功法模板阁 (M6 local-first foundation — 12 宗门对应十二大道)
+  const FALLBACK_SECTS = [
+    { sect_id: "yaowang_sect", name: "药王丹宗 · 草药炼丹与本草养生", tagline: "草本茶饮、节气食疗与日常作息调养（非医疗诊断）" },
+    { sect_id: "qidao_sect", name: "器道宗 · 编程与造物", tagline: "7日打造1个日常效率小工具（保留Git实证）" },
+    { sect_id: "guangying_sect", name: "光影宗 · 摄影与视觉", tagline: "7日完成1组主题光影摄影作品" },
+    { sect_id: "xingjian_sect", name: "行健宗 · 轻量体魄", tagline: "7日建立无焦虑微运动与恢复节律" },
+    { sect_id: "danqing_sect", name: "丹青宗 · 写作与典籍", tagline: "7日沉淀3篇结构化思考笔记" },
+    { sect_id: "baigong_sect", name: "百工宗 · 商业与创造", tagline: "7日验证1个最小价值交付方案" },
+    { sect_id: "youfang_sect", name: "游方宗 · 探索与手工", tagline: "7日完成1件愉悦的生活小创作" },
+    { sect_id: "qinyun_sect", name: "琴韵宗 · 音律与灵感", tagline: "乐器练习、声音采集与跨界灵感" },
+    { sect_id: "qingxin_sect", name: "清心宗 · 禅修与心境", tagline: "呼吸静观与自我觉察（非心理诊断）" },
+    { sect_id: "yidao_sect", name: "弈道宗 · 表达与结缘", tagline: "真诚沟通、表达分享与同行协作" },
+    { sect_id: "jiandao_sect", name: "剑道宗 · 专注与自律", tagline: "每日25分钟单任务无干扰专注" },
+    { sect_id: "tianji_sect", name: "天机阁 · 复盘与悟道", tagline: "提炼个人原则并沉淀至 PhilosophyStore" },
   ] as const;
   let exportedPackJson = "";
   let exportedPackMeta: { pack_path: string; sha256: string; goals_exported: number; privacy_note: string } | null = null;
@@ -2288,11 +2294,11 @@
           当前为本机单用户离线宗门与功法模板阁：一键加入挑战会写入真实道场目标与今日天命，不虚构在线人数或排行榜。
         </p>
         <div class="btn-row">
-          {#each LOCAL_SECTS as s (s.sect_id)}
+          {#each snapshot?.sect_catalog?.length ? snapshot.sect_catalog : FALLBACK_SECTS as s (s.sect_id)}
             <button
               type="button"
               class="btn-ghost"
-              title={s.desc}
+              title={s.tagline}
               onclick={() => joinSectChallenge(s.sect_id, s.name)}
               disabled={busy}
             >

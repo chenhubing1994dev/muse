@@ -802,6 +802,7 @@ def handle_immortal(
                         "memory_candidates": mem["pending_candidates"],
                         "mentor_messages": store.list_mentor_messages(pid, limit=20),
                         "connectors": store.list_connectors(pid),
+                        "sect_catalog": get_sect_catalog()["sects"],
                         "philosophy_experiences": phil,
                         "ecosystem": build_ecosystem_snapshot(workspace_root, pid),
                         "data_inventory": store.get_data_inventory(pid),

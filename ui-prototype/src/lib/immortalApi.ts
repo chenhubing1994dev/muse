@@ -269,6 +269,14 @@ export interface ImmortalSnapshot {
     last_synced_at: string;
     revoked_at?: string | null;
   }>;
+  sect_catalog?: Array<{
+    sect_id: string;
+    name: string;
+    dao_path: string;
+    dimension: string;
+    tagline: string;
+    challenge_title: string;
+  }>;
   philosophy_experiences?: Array<{ id: string; kind: string; summary: string; source_ref: string; created_at: string }>;
   ecosystem?: EcosystemSnapshot;
   data_inventory?: {
