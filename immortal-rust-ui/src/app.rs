@@ -996,6 +996,13 @@ impl ImmortalApp {
                 self.gameplay.trigger_celebration();
                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
             }
+            if let Some(idea) = out.send_to_creator {
+                self.market.creator.prefill_from_idea(&idea);
+                self.market.active_tab = crate::market::MarketTab::CreatorStudio;
+                self.active_hall = Hall::Market;
+                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                return;
+            }
             if let Some(prompt) = out.ask_llm_prompt {
                 self.trigger_post(
                     "天机灵感炉 · 本地AI生财展开",
@@ -2121,6 +2128,7 @@ impl ImmortalApp {
                                 "snapshot": s,
                                 "fun_state": self.gameplay.fun,
                                 "inspiration_state": self.inspiration.state,
+                                "creator_state": self.market.creator.state,
                                 "market_state": self.market.state,
                                 "adventure_state": self.market.adventure.state,
                                 "fellowship_state": self.market.fellowship.state,

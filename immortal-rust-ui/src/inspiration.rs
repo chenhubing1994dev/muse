@@ -279,6 +279,7 @@ impl InspirationRuntime {
 pub struct InspirationOutcome {
     pub celebrate: bool,
     pub ask_llm_prompt: Option<String>,
+    pub send_to_creator: Option<FusedIdea>,
 }
 
 pub fn render_inspiration_tab(
@@ -289,6 +290,7 @@ pub fn render_inspiration_tab(
     let mut out = InspirationOutcome {
         celebrate: false,
         ask_llm_prompt: None,
+        send_to_creator: None,
     };
 
     if !rt.toast_msg.is_empty() {
@@ -458,8 +460,12 @@ pub fn render_inspiration_tab(
                                     .color(TEXT_PARCHMENT),
                             );
                             ui.add_space(5.0);
-                            ui.horizontal(|ui| {
-                                if ui.small_button("📥 收入藏经阁（可摆摊变现）").clicked() {
+                            ui.horizontal_wrapped(|ui| {
+                                if ui.small_button("📦 一键送入造物坊打包变现").clicked() {
+                                    out.send_to_creator = Some(idea.clone());
+                                    out.celebrate = true;
+                                }
+                                if ui.small_button("📥 收入藏经阁").clicked() {
                                     let sum = format!("{}｜变现思路：{}", idea.spark_summary, idea.value_path);
                                     if market
                                         .add_vault_item(
@@ -476,7 +482,7 @@ pub fn render_inspiration_tab(
                                         out.celebrate = true;
                                     }
                                 }
-                                if ui.small_button("🧠 唤本地AI展开执行与定价方案").clicked() {
+                                if ui.small_button("🧠 本地AI展开方案").clicked() {
                                     out.ask_llm_prompt = Some(format!(
                                         "请帮我把这个跨界灵感展开成一个轻松好玩、能在现实中创造真实价值甚至赚到第一笔钱的 3 步小方案（包含最小成品形态、定价/变现建议和一句鼓励的话）：\n{}\n{}\n{}",
                                         idea.title, idea.spark_summary, idea.value_path

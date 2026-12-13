@@ -1,4 +1,5 @@
 use crate::adventure::{self, AdventureRuntime};
+use crate::creator::{self, CreatorRuntime};
 use crate::fellowship::{self, FellowshipRuntime};
 use crate::models::ImmortalSnapshot;
 use crate::theme::{
@@ -551,12 +552,14 @@ impl MarketState {
 pub enum MarketTab {
     ScriptureVault,
     DownMountainMarket,
+    CreatorStudio,
     AdventureHub,
     FellowshipHall,
 }
 
 pub struct MarketRuntime {
     pub state: MarketState,
+    pub creator: CreatorRuntime,
     pub adventure: AdventureRuntime,
     pub fellowship: FellowshipRuntime,
     pub active_tab: MarketTab,
@@ -595,6 +598,7 @@ impl MarketRuntime {
         };
         Self {
             state,
+            creator: CreatorRuntime::new(),
             adventure: AdventureRuntime::new(),
             fellowship: FellowshipRuntime::new(),
             active_tab: MarketTab::DownMountainMarket,
@@ -683,13 +687,13 @@ impl MarketRuntime {
                 );
             });
             ui.add_space(8.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let is_market = self.active_tab == MarketTab::DownMountainMarket;
                 if ui
                     .add(
                         egui::Button::new(
                             RichText::new("🏮 下山市集 · 摆摊淘货")
-                                .size(13.5)
+                                .size(13.0)
                                 .color(if is_market { GOLD_BRIGHT } else { TEXT_MAIN }),
                         )
                         .fill(if is_market { GOLD_SOFT } else { BG_CARD_ALT })
@@ -698,11 +702,31 @@ impl MarketRuntime {
                             if is_market { GOLD } else { BORDER_SUBTLE },
                         ))
                         .rounding(Rounding::same(7.0))
-                        .min_size(Vec2::new(190.0, 32.0)),
+                        .min_size(Vec2::new(165.0, 32.0)),
                     )
                     .clicked()
                 {
                     self.active_tab = MarketTab::DownMountainMarket;
+                }
+                let is_creator = self.active_tab == MarketTab::CreatorStudio;
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new("💎 造物坊 · 打包变现")
+                                .size(13.0)
+                                .color(if is_creator { GOLD_BRIGHT } else { TEXT_MAIN }),
+                        )
+                        .fill(if is_creator { CRIMSON_SOFT } else { BG_CARD_ALT })
+                        .stroke(Stroke::new(
+                            1.0_f32,
+                            if is_creator { GOLD } else { BORDER_SUBTLE },
+                        ))
+                        .rounding(Rounding::same(7.0))
+                        .min_size(Vec2::new(158.0, 32.0)),
+                    )
+                    .clicked()
+                {
+                    self.active_tab = MarketTab::CreatorStudio;
                 }
                 let is_vault = self.active_tab == MarketTab::ScriptureVault;
                 if ui
@@ -805,6 +829,11 @@ impl MarketRuntime {
             }
             MarketTab::DownMountainMarket => {
                 if self.render_market_tab(ui, available) {
+                    celebrate = true;
+                }
+            }
+            MarketTab::CreatorStudio => {
+                if creator::render_creator_tab(ui, &mut self.creator, &mut self.state) {
                     celebrate = true;
                 }
             }
