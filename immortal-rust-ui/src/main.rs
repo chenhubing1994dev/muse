@@ -13,6 +13,7 @@ mod market;
 mod models;
 mod pet;
 mod theme;
+mod zen_fusion;
 
 use api::ImmortalClient;
 use app::ImmortalApp;

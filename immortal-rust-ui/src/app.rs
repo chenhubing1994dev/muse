@@ -11,6 +11,7 @@ use crate::theme::{
     CRIMSON_SOFT, GOLD, GOLD_BRIGHT, GOLD_SOFT, JADE, JADE_SOFT, TEXT_MAIN, TEXT_MUTED,
     TEXT_PARCHMENT, VIOLET,
 };
+use crate::zen_fusion::{self, CommandPaletteState, PaletteAction, ZenFusionRuntime};
 use eframe::egui::{self, RichText, Rounding, Stroke, Vec2};
 use serde_json::{json, Value};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -40,6 +41,13 @@ enum WorkerMsg {
     ExportDone(Result<Value, String>),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GameplaySubTab {
+    Inspiration,
+    ZenFusion,
+    Alchemy,
+}
+
 pub struct ImmortalApp {
     api_url: String,
     token: String,
@@ -51,7 +59,9 @@ pub struct ImmortalApp {
     _managed_backend: Option<ManagedBackend>,
     gameplay: GameplayRuntime,
     inspiration: InspirationRuntime,
-    gameplay_show_inspiration: bool,
+    zen_fusion: ZenFusionRuntime,
+    palette: CommandPaletteState,
+    gameplay_tab: GameplaySubTab,
     market: MarketRuntime,
     pet: PetRuntime,
 
@@ -133,7 +143,9 @@ impl ImmortalApp {
             _managed_backend: managed_backend,
             gameplay: GameplayRuntime::new(),
             inspiration: InspirationRuntime::new(),
-            gameplay_show_inspiration: true,
+            zen_fusion: ZenFusionRuntime::new(),
+            palette: CommandPaletteState::default(),
+            gameplay_tab: GameplaySubTab::Inspiration,
             market: MarketRuntime::new(),
             pet: PetRuntime::new(),
             snapshot: None,
@@ -532,7 +544,22 @@ impl ImmortalApp {
                         if ui.button("🪟 迷你挂件").clicked() {
                             self.enter_mini_widget(ctx);
                         }
-                        ui.label(RichText::new("F5 刷新 · Ctrl+1~9 切殿").size(10.5).color(TEXT_MUTED));
+                        let amb_lbl = self.zen_fusion.state.ambient_scene.short_label();
+                        if ui
+                            .button(RichText::new(amb_lbl).color(JADE))
+                            .on_hover_text("一键切换山海氛围白噪音（竹雨 / 清溪 / 禅鸣 / 松风 / 静谧）")
+                            .clicked()
+                        {
+                            self.cycle_ambient_scene();
+                        }
+                        if ui
+                            .button(RichText::new("⌘ Ctrl+K 神念令").color(GOLD_BRIGHT))
+                            .on_hover_text("打开全局极速命令面板（Ctrl+K）")
+                            .clicked()
+                        {
+                            self.palette.open = !self.palette.open;
+                        }
+                        ui.label(RichText::new("Ctrl+K 命令 · F5 刷新").size(10.5).color(TEXT_MUTED));
                         ui.label(RichText::new(&self.api_url).size(11.5).color(TEXT_MUTED));
                     });
                 });
@@ -811,15 +838,19 @@ impl ImmortalApp {
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 if ui.small_button("⚡ 去记一条灵光 / 碰撞生财点子").clicked() {
-                    self.gameplay_show_inspiration = true;
+                    self.gameplay_tab = GameplaySubTab::Inspiration;
                     self.active_hall = Hall::Gameplay;
                 }
                 if ui.small_button("💎 进入造物坊打包作品并生成落地页").clicked() {
                     self.market.active_tab = crate::market::MarketTab::CreatorStudio;
                     self.active_hall = Hall::Market;
                 }
+                if ui.small_button("🎋 打开山海声景 / 呼吸 / 离线派遣").clicked() {
+                    self.gameplay_tab = GameplaySubTab::ZenFusion;
+                    self.active_hall = Hall::Gameplay;
+                }
                 if ui.small_button("🎁 抽一张山海奇遇盲盒").clicked() {
-                    self.gameplay_show_inspiration = true;
+                    self.gameplay_tab = GameplaySubTab::Inspiration;
                     self.active_hall = Hall::Gameplay;
                 }
             });
@@ -1001,50 +1032,87 @@ impl ImmortalApp {
             124.0,
         );
         ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            let show_insp = self.gameplay_show_inspiration;
+        ui.horizontal_wrapped(|ui| {
+            let is_insp = self.gameplay_tab == GameplaySubTab::Inspiration;
             if ui
                 .add(
                     egui::Button::new(
-                        RichText::new("✨ 天机灵感炉 · 灵光生财与奇遇盲盒")
-                            .size(13.5)
-                            .color(if show_insp { GOLD_BRIGHT } else { TEXT_MAIN }),
+                        RichText::new("✨ 天机灵感炉 · 灵光生财与奇遇")
+                            .size(13.0)
+                            .color(if is_insp { GOLD_BRIGHT } else { TEXT_MAIN }),
                     )
-                    .fill(if show_insp { GOLD_SOFT } else { BG_CARD_ALT })
+                    .fill(if is_insp { GOLD_SOFT } else { BG_CARD_ALT })
                     .stroke(Stroke::new(
                         1.0_f32,
-                        if show_insp { GOLD } else { BORDER_SUBTLE },
+                        if is_insp { GOLD } else { BORDER_SUBTLE },
                     ))
                     .rounding(Rounding::same(7.0))
-                    .min_size(Vec2::new(260.0, 32.0)),
+                    .min_size(Vec2::new(235.0, 32.0)),
                 )
                 .clicked()
             {
-                self.gameplay_show_inspiration = true;
+                self.gameplay_tab = GameplaySubTab::Inspiration;
             }
+            let is_zen = self.gameplay_tab == GameplaySubTab::ZenFusion;
             if ui
                 .add(
                     egui::Button::new(
-                        RichText::new("🍲 药王灵厨 · 聚灵打坐与灵签称号")
-                            .size(13.5)
-                            .color(if !show_insp { JADE } else { TEXT_MAIN }),
+                        RichText::new("🎋 山海意境工坊 · 声景·派遣·星图")
+                            .size(13.0)
+                            .color(if is_zen { AZURE } else { TEXT_MAIN }),
                     )
-                    .fill(if !show_insp { JADE_SOFT } else { BG_CARD_ALT })
+                    .fill(if is_zen { AZURE_SOFT } else { BG_CARD_ALT })
                     .stroke(Stroke::new(
                         1.0_f32,
-                        if !show_insp { JADE } else { BORDER_SUBTLE },
+                        if is_zen { AZURE } else { BORDER_SUBTLE },
                     ))
                     .rounding(Rounding::same(7.0))
-                    .min_size(Vec2::new(250.0, 32.0)),
+                    .min_size(Vec2::new(240.0, 32.0)),
                 )
                 .clicked()
             {
-                self.gameplay_show_inspiration = false;
+                self.gameplay_tab = GameplaySubTab::ZenFusion;
+            }
+            let is_alc = self.gameplay_tab == GameplaySubTab::Alchemy;
+            if ui
+                .add(
+                    egui::Button::new(
+                        RichText::new("🍲 药王灵厨 · 打坐与灵签称号")
+                            .size(13.0)
+                            .color(if is_alc { JADE } else { TEXT_MAIN }),
+                    )
+                    .fill(if is_alc { JADE_SOFT } else { BG_CARD_ALT })
+                    .stroke(Stroke::new(
+                        1.0_f32,
+                        if is_alc { JADE } else { BORDER_SUBTLE },
+                    ))
+                    .rounding(Rounding::same(7.0))
+                    .min_size(Vec2::new(220.0, 32.0)),
+                )
+                .clicked()
+            {
+                self.gameplay_tab = GameplaySubTab::Alchemy;
             }
         });
         ui.add_space(10.0);
 
-        if self.gameplay_show_inspiration {
+        if self.gameplay_tab == GameplaySubTab::ZenFusion {
+            if zen_fusion::render_zen_fusion_tab(
+                ui,
+                &mut self.zen_fusion,
+                &mut self.inspiration.state,
+                &self.market.creator.state,
+                &self.market.state,
+                self.sound_enabled,
+                self.reduce_motion,
+            ) {
+                self.gameplay.trigger_celebration();
+                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+            }
+            return;
+        }
+
+        if self.gameplay_tab == GameplaySubTab::Inspiration {
             let out = inspiration::render_inspiration_tab(
                 ui,
                 &mut self.inspiration,
@@ -2186,6 +2254,7 @@ impl ImmortalApp {
                                 "snapshot": s,
                                 "fun_state": self.gameplay.fun,
                                 "inspiration_state": self.inspiration.state,
+                                "zen_fusion_state": self.zen_fusion.state,
                                 "creator_state": self.market.creator.state,
                                 "market_state": self.market.state,
                                 "adventure_state": self.market.adventure.state,
@@ -2252,6 +2321,116 @@ impl ImmortalApp {
             }
         }
     }
+    fn cycle_ambient_scene(&mut self) {
+        let all = audio::AmbientScene::all();
+        let cur = all
+            .iter()
+            .position(|s| *s == self.zen_fusion.state.ambient_scene)
+            .unwrap_or(0);
+        let next = all[(cur + 1) % all.len()];
+        self.zen_fusion.state.ambient_scene = next;
+        self.zen_fusion.state.save();
+        audio::set_ambient_scene(next, self.sound_enabled);
+        self.status_banner = format!("🎵 山海声景已切换：{}", next.label());
+    }
+
+    fn execute_palette_action(&mut self, ctx: &egui::Context, action: PaletteAction) {
+        match action {
+            PaletteAction::GoHub => self.active_hall = Hall::Hub,
+            PaletteAction::GoInspiration => {
+                self.gameplay_tab = GameplaySubTab::Inspiration;
+                self.active_hall = Hall::Gameplay;
+            }
+            PaletteAction::GoZenFusion => {
+                self.gameplay_tab = GameplaySubTab::ZenFusion;
+                self.active_hall = Hall::Gameplay;
+            }
+            PaletteAction::GoAlchemy => {
+                self.gameplay_tab = GameplaySubTab::Alchemy;
+                self.active_hall = Hall::Gameplay;
+            }
+            PaletteAction::GoCreatorStudio => {
+                self.market.active_tab = crate::market::MarketTab::CreatorStudio;
+                self.active_hall = Hall::Market;
+            }
+            PaletteAction::GoMarket => {
+                self.market.active_tab = crate::market::MarketTab::DownMountainMarket;
+                self.active_hall = Hall::Market;
+            }
+            PaletteAction::GoVault => {
+                self.market.active_tab = crate::market::MarketTab::ScriptureVault;
+                self.active_hall = Hall::Market;
+            }
+            PaletteAction::GoAdventure => {
+                self.market.active_tab = crate::market::MarketTab::AdventureHub;
+                self.active_hall = Hall::Market;
+            }
+            PaletteAction::GoFellowship => {
+                self.market.active_tab = crate::market::MarketTab::FellowshipHall;
+                self.active_hall = Hall::Market;
+            }
+            PaletteAction::GoPet => self.active_hall = Hall::Pet,
+            PaletteAction::GoMentor => self.active_hall = Hall::Mentor,
+            PaletteAction::GoSettings => self.active_hall = Hall::Settings,
+            PaletteAction::ExportShopHome => {
+                let base = crate::creator::CreatorState::storage_dir();
+                if let Ok(path) = self.market.creator.state.export_shop_home_html(&base) {
+                    #[cfg(target_os = "windows")]
+                    {
+                        let _ = std::process::Command::new("cmd")
+                            .args(["/C", "start", "", &path.display().to_string()])
+                            .spawn();
+                    }
+                    self.status_banner = format!("🏮 个人小店主页已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
+            PaletteAction::ExportJoyReport => {
+                let base = crate::creator::CreatorState::storage_dir();
+                if let Ok(path) = self.market.creator.state.export_joy_report_html(
+                    &base,
+                    self.inspiration.state.sparks.len(),
+                    self.inspiration.state.fused_ideas.len(),
+                    self.inspiration.state.serendipity_stamps,
+                ) {
+                    #[cfg(target_os = "windows")]
+                    {
+                        let _ = std::process::Command::new("cmd")
+                            .args(["/C", "start", "", &path.display().to_string()])
+                            .spawn();
+                    }
+                    self.status_banner = format!("🎉 快乐与生财喜报卡已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
+            PaletteAction::ToggleMiniWidget => {
+                if self.mini_widget_mode {
+                    self.exit_mini_widget(ctx);
+                } else {
+                    self.enter_mini_widget(ctx);
+                }
+            }
+            PaletteAction::CycleAmbient => self.cycle_ambient_scene(),
+            PaletteAction::RestDay => {
+                if let Some(pid) = self.current_profile_id() {
+                    self.trigger_post(
+                        "记录休养一日",
+                        "/api/v1/immortal/events/record",
+                        json!({
+                            "profile_id": pid,
+                            "event_type": "user_rest_or_decline",
+                            "dimension": "xinjing",
+                            "reason": "通过神念令主动休养调息，无负罪感"
+                        }),
+                        true,
+                    );
+                }
+            }
+        }
+    }
+
     fn enter_mini_widget(&mut self, ctx: &egui::Context) {
         self.mini_widget_mode = true;
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(340.0, 460.0)));
@@ -2402,6 +2581,10 @@ impl eframe::App for ImmortalApp {
         }
         ctx.input(|i| {
             if i.modifiers.ctrl {
+                if i.key_pressed(egui::Key::K) {
+                    self.palette.open = !self.palette.open;
+                    self.palette.selected_idx = 0;
+                }
                 if i.key_pressed(egui::Key::Num1) { self.active_hall = Hall::Hub; }
                 if i.key_pressed(egui::Key::Num2) { self.active_hall = Hall::Gameplay; }
                 if i.key_pressed(egui::Key::Num3) { self.active_hall = Hall::Market; }
@@ -2431,6 +2614,12 @@ impl eframe::App for ImmortalApp {
             .show(ctx, |ui| {
                 let panel_rect = ui.max_rect().expand(16.0);
                 theme::paint_xianxia_backdrop(ui, panel_rect, &self.textures, self.reduce_motion);
+                zen_fusion::paint_ambient_particles(
+                    ui,
+                    panel_rect,
+                    self.zen_fusion.state.ambient_scene,
+                    self.reduce_motion,
+                );
                 gameplay::draw_celebration_burst(ui, panel_rect, self.gameplay.celebration_secs, self.reduce_motion);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     let snap_clone = self.snapshot.clone();
@@ -2551,5 +2740,9 @@ impl eframe::App for ImmortalApp {
                     }
                 });
             });
+
+        if let Some(act) = zen_fusion::render_command_palette(ctx, &mut self.palette) {
+            self.execute_palette_action(ctx, act);
+        }
     }
 }

@@ -16,6 +16,49 @@ pub enum SfxKind {
     BreakthroughGong,
 }
 
+/// Procedural GuoFeng ambient soundscapes inspired by Moodist / Blanket / serenIT / Ambio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+pub enum AmbientScene {
+    #[default]
+    Silent,
+    BambooRain,
+    MountainStream,
+    TempleDrone,
+    NightBreeze,
+}
+
+impl AmbientScene {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Silent => "🔇 静谧无声",
+            Self::BambooRain => "🌧 竹林夜雨",
+            Self::MountainStream => "🌊 清溪漱石",
+            Self::TempleDrone => "🔔 古刹禅鸣",
+            Self::NightBreeze => "🍵 松风煮茶",
+        }
+    }
+
+    pub fn short_label(self) -> &'static str {
+        match self {
+            Self::Silent => "🔇 静谧",
+            Self::BambooRain => "🌧 竹雨",
+            Self::MountainStream => "🌊 清溪",
+            Self::TempleDrone => "🔔 禅鸣",
+            Self::NightBreeze => "🍵 松风",
+        }
+    }
+
+    pub fn all() -> [Self; 5] {
+        [
+            Self::Silent,
+            Self::BambooRain,
+            Self::MountainStream,
+            Self::TempleDrone,
+            Self::NightBreeze,
+        ]
+    }
+}
+
 const SAMPLE_RATE: u32 = 22_050;
 
 pub fn build_wav_bytes(kind: SfxKind) -> Vec<u8> {
@@ -101,13 +144,101 @@ pub fn build_wav_bytes(kind: SfxKind) -> Vec<u8> {
     wav
 }
 
+/// Builds a seamless 3.5-second looping procedural ambient soundscape WAV in pure Rust DSP.
+pub fn build_ambient_wav_bytes(scene: AmbientScene) -> Vec<u8> {
+    let duration_secs: f32 = 3.5;
+    let num_samples = (SAMPLE_RATE as f32 * duration_secs) as usize;
+    let mut raw: Vec<f32> = Vec::with_capacity(num_samples);
+    let mut rng: u32 = 0x5EED_CAFE;
+    let mut lp1: f32 = 0.0;
+    let mut lp2: f32 = 0.0;
+
+    for i in 0..num_samples {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        // Fast deterministic xorshift32 white noise in [-1, 1]
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        let white = ((rng & 0xFFFF) as f32 / 32768.0) - 1.0;
+
+        let s = match scene {
+            AmbientScene::Silent => 0.0,
+            AmbientScene::BambooRain => {
+                // Soft pink-ish rain patter + slow breeze swell
+                lp1 = lp1 * 0.92 + white * 0.08;
+                lp2 = lp2 * 0.65 + white * 0.35;
+                let swell = 0.72 + 0.28 * (TAU * t / duration_secs).sin();
+                (lp1 * 0.65 + lp2 * 0.14) * swell * 0.22
+            }
+            AmbientScene::MountainStream => {
+                // Gentle babbling brook: band-shaped noise with dual slow modulations
+                lp1 = lp1 * 0.86 + white * 0.14;
+                let mod_a = 0.65 + 0.35 * (TAU * 2.0 * t / duration_secs).sin();
+                let mod_b = 0.75 + 0.25 * (TAU * 3.0 * t / duration_secs + 1.2).cos();
+                lp1 * mod_a * mod_b * 0.26
+            }
+            AmbientScene::TempleDrone => {
+                // Warm singing bowl harmonic drone: 216Hz + 324Hz + 432Hz + gentle breathing LFO
+                let lfo = 0.75 + 0.25 * (TAU * t / duration_secs).sin();
+                let drone = (TAU * 216.0 * t).sin() * 0.48
+                    + (TAU * 324.0 * t).sin() * 0.28
+                    + (TAU * 432.0 * t).sin() * 0.14;
+                drone * lfo * 0.14
+            }
+            AmbientScene::NightBreeze => {
+                // Cozy pine wind + soft tea-hearth warmth
+                lp1 = lp1 * 0.96 + white * 0.04;
+                let wind = 0.6 + 0.4 * (TAU * t / duration_secs).sin();
+                let crackle = if (rng & 0x03FF) == 0 { white * 0.18 } else { 0.0 };
+                (lp1 * wind * 0.32 + crackle) * 0.7
+            }
+        };
+        raw.push(s);
+    }
+
+    // Smooth 120ms crossfade at loop boundaries so looping has zero click
+    let fade = (SAMPLE_RATE as usize * 12) / 100;
+    for i in 0..fade.min(num_samples / 2) {
+        let k = i as f32 / fade as f32;
+        raw[i] *= k;
+        raw[num_samples - 1 - i] *= k;
+    }
+
+    let data_bytes = (num_samples * 2) as u32;
+    let riff_size = 36 + data_bytes;
+    let mut wav = Vec::with_capacity(44 + data_bytes as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&riff_size.to_le_bytes());
+    wav.extend_from_slice(b"WAVE");
+    wav.extend_from_slice(b"fmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&SAMPLE_RATE.to_le_bytes());
+    wav.extend_from_slice(&(SAMPLE_RATE * 2).to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_bytes.to_le_bytes());
+    for s in raw {
+        let clamped = (s.clamp(-0.95, 0.95) * i16::MAX as f32) as i16;
+        wav.extend_from_slice(&clamped.to_le_bytes());
+    }
+    wav
+}
+
 #[cfg(target_os = "windows")]
 mod win_audio {
     use std::ffi::c_void;
+    use std::sync::Mutex;
 
     const SND_SYNC: u32 = 0x0000;
-    const SND_MEMORY: u32 = 0x0004;
+    const SND_ASYNC: u32 = 0x0001;
     const SND_NODEFAULT: u32 = 0x0002;
+    const SND_MEMORY: u32 = 0x0004;
+    const SND_LOOP: u32 = 0x0008;
+
+    static AMBIENT_BUF: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
     #[link(name = "winmm")]
     extern "system" {
@@ -123,6 +254,50 @@ mod win_audio {
                 SND_MEMORY | SND_SYNC | SND_NODEFAULT,
             );
         }
+    }
+
+    pub fn start_ambient_loop(wav: Vec<u8>) {
+        if let Ok(mut guard) = AMBIENT_BUF.lock() {
+            // Stop previous playback before replacing backing buffer
+            unsafe {
+                let _ = PlaySoundW(std::ptr::null(), std::ptr::null(), 0);
+            }
+            *guard = Some(wav);
+            if let Some(ref buf) = *guard {
+                unsafe {
+                    let _ = PlaySoundW(
+                        buf.as_ptr(),
+                        std::ptr::null(),
+                        SND_MEMORY | SND_ASYNC | SND_LOOP | SND_NODEFAULT,
+                    );
+                }
+            }
+        }
+    }
+
+    pub fn stop_ambient_loop() {
+        if let Ok(mut guard) = AMBIENT_BUF.lock() {
+            unsafe {
+                let _ = PlaySoundW(std::ptr::null(), std::ptr::null(), 0);
+            }
+            *guard = None;
+        }
+    }
+}
+
+pub fn set_ambient_scene(scene: AmbientScene, enabled: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        if !enabled || scene == AmbientScene::Silent {
+            win_audio::stop_ambient_loop();
+            return;
+        }
+        let wav = build_ambient_wav_bytes(scene);
+        win_audio::start_ambient_loop(wav);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (scene, enabled);
     }
 }
 
@@ -157,6 +332,22 @@ mod tests {
         ] {
             let wav = build_wav_bytes(kind);
             assert!(wav.len() > 44);
+            assert_eq!(&wav[0..4], b"RIFF");
+            assert_eq!(&wav[8..12], b"WAVE");
+            assert_eq!(&wav[36..40], b"data");
+        }
+    }
+
+    #[test]
+    fn ambient_soundscapes_build_valid_wavs() {
+        for scene in [
+            AmbientScene::BambooRain,
+            AmbientScene::MountainStream,
+            AmbientScene::TempleDrone,
+            AmbientScene::NightBreeze,
+        ] {
+            let wav = build_ambient_wav_bytes(scene);
+            assert!(wav.len() > 10_000);
             assert_eq!(&wav[0..4], b"RIFF");
             assert_eq!(&wav[8..12], b"WAVE");
             assert_eq!(&wav[36..40], b"data");
