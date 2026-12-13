@@ -628,6 +628,13 @@ pub fn export_universe_portal_html(
             "INSPIRATION_GALLERY.html".into(),
         ));
     }
+    if out_dir.join("TESTIMONIAL_WALL.html").is_file() {
+        links.push((
+            "🌟 真实买家回音墙".into(),
+            "查看零刷单、隐藏私密金额的真实口碑与好评见证".into(),
+            "TESTIMONIAL_WALL.html".into(),
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -777,6 +784,9 @@ pub fn publish_full_universe_suite(
 
     let _ = creator.export_income_csv(base_dir)?;
     generated.push("CREATOR_INCOME_LEDGER.csv".into());
+
+    let _ = creator.export_testimonial_wall_html(base_dir)?;
+    generated.push("TESTIMONIAL_WALL.html".into());
 
     let _ = insp.export_inspiration_markdown(base_dir)?;
     generated.push("INSPIRATION_BOOK.md".into());
@@ -1326,9 +1336,14 @@ mod tests {
         assert!(shop_dir.join("CREATOR_INCOME_LEDGER.csv").exists());
         assert!(shop_dir.join("RECIPE_CARD.html").exists());
         assert!(shop_dir.join("PET_CARD.html").exists());
+        assert!(shop_dir.join("TESTIMONIAL_WALL.html").exists());
         assert!(shop_dir.join("SITE_MANIFEST.json").exists());
         assert!(shop_dir.join("PORTAL_README.md").exists());
-        assert!(rep.generated_files.len() >= 13);
+        assert!(rep.generated_files.len() >= 14);
+
+        let wall_raw = std::fs::read_to_string(shop_dir.join("TESTIMONIAL_WALL.html")).unwrap();
+        assert!(wall_raw.contains("太好用了！"));
+        assert!(!wall_raw.contains("39.90"));
 
         let manifest_raw = std::fs::read_to_string(shop_dir.join("SITE_MANIFEST.json")).unwrap();
         assert!(manifest_raw.contains("万道星辰铺"));

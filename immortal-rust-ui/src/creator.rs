@@ -866,6 +866,91 @@ impl CreatorState {
         Ok(out_path)
     }
 
+    /// Exports a public-safe HTML Buyer Echo & Testimonial Wall (`creator_shop/TESTIMONIAL_WALL.html`).
+    /// Strictly hides all private RMB revenue amounts; shows only real buyer notes, product titles, and channels.
+    pub fn export_testimonial_wall_html(&self, base_dir: &Path) -> Result<PathBuf, String> {
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建回音墙目录失败: {e}"))?;
+        let shop_title = if self.shop_name.trim().is_empty() {
+            "万道创作者"
+        } else {
+            self.shop_name.trim()
+        };
+        let echoes: Vec<&IncomeRecord> = self
+            .income_records
+            .iter()
+            .filter(|r| !r.joy_note.trim().is_empty())
+            .collect();
+        let cards_html = if echoes.is_empty() {
+            "<p class=\"empty\">暂无公开回音。每记录一笔真实成交与买家反馈，这里会自动点亮一条真诚见证！</p>".to_string()
+        } else {
+            echoes
+                .iter()
+                .map(|r| {
+                    format!(
+                        "<article class=\"echo-card\"><p class=\"quote\">“{}”</p><div class=\"meta\"><span>📦 {}</span><span class=\"ch\">{}</span></div></article>",
+                        html_escape(r.joy_note.trim()),
+                        html_escape(r.product_title.trim()),
+                        html_escape(r.channel.trim()),
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n      ")
+        };
+        let html = format!(
+            r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{shop_title} · 真实买家回音墙</title>
+<style>
+  :root {{ --bg:#0c0f16; --card:#151b26; --gold:#e8c470; --jade:#5cd1a4; --text:#f0f3f9; --muted:#9aa8be; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; padding:32px 20px 56px; background:radial-gradient(circle at top,#221d18 0%,var(--bg) 68%);
+          color:var(--text); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }}
+  .wrap {{ max-width:900px; margin:0 auto; }}
+  header {{ text-align:center; margin-bottom:28px; }}
+  .badge {{ display:inline-block; padding:4px 14px; border-radius:999px; font-size:12px;
+            background:rgba(232,196,112,0.14); color:var(--gold); border:1px solid rgba(232,196,112,0.35); }}
+  h1 {{ margin:12px 0 8px; font-size:30px; color:var(--gold); }}
+  .sub {{ color:var(--muted); font-size:14px; margin:0; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px; margin-top:24px; }}
+  .echo-card {{ background:var(--card); border:1px solid rgba(92,209,164,0.28); border-radius:14px; padding:18px;
+                display:flex; flex-direction:column; justify-content:space-between; gap:12px; }}
+  .quote {{ margin:0; font-size:14.5px; line-height:1.7; color:#edf5f2; }}
+  .meta {{ display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); flex-wrap:wrap; }}
+  .ch {{ padding:2px 8px; border-radius:999px; background:rgba(92,209,164,0.12); color:var(--jade); }}
+  .empty {{ text-align:center; color:var(--muted); grid-column:1/-1; padding:24px 0; }}
+  footer {{ margin-top:36px; text-align:center; font-size:12px; color:var(--muted); }}
+  a {{ color:var(--gold); text-decoration:none; margin:0 6px; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="badge">🌟 真诚创作 · 零刷单 · 真实见证</span>
+      <h1>{shop_title} · 真实买家回音墙</h1>
+      <p class="sub">累计收录 {count} 条真实回音（严格隐藏所有私密成交金额，只留真诚口碑）</p>
+    </header>
+    <main class="grid">
+      {cards_html}
+    </main>
+    <footer>
+      <a href="index.html">🏮 前往作品小店</a> ｜ <a href="PORTAL.html">🌌 返回个人数字门户</a>
+    </footer>
+  </div>
+</body>
+</html>"#,
+            shop_title = html_escape(shop_title),
+            count = echoes.len(),
+            cards_html = cards_html,
+        );
+        let out_path = out_dir.join("TESTIMONIAL_WALL.html");
+        std::fs::write(&out_path, html).map_err(|e| format!("写入回音墙失败: {e}"))?;
+        Ok(out_path)
+    }
+
     /// Exports a screenshot-ready positive energy & creator milestone poster card (`JOY_REPORT.html`).
     pub fn export_joy_report_html(
         &self,
@@ -1353,6 +1438,20 @@ pub fn render_creator_tab(
                 let _ = std::fs::create_dir_all(&shop_dir);
                 open_path_in_os(&shop_dir.display().to_string());
                 rt.set_ok("已打开 creator_shop 部署目录（内含 index.html 与 60 秒免费上线指南）！".into());
+            }
+            if ui.button("🌟 导出真实回音墙 (TESTIMONIAL_WALL.html)").clicked() {
+                let base = CreatorState::storage_dir();
+                match rt.state.export_testimonial_wall_html(&base) {
+                    Ok(path) => {
+                        open_path_in_os(&path.display().to_string());
+                        rt.set_ok(format!(
+                            "真实买家回音墙已生成并在浏览器打开（门户将自动收录）：{}",
+                            path.display()
+                        ));
+                        out.celebrate = true;
+                    }
+                    Err(e) => rt.set_err(e),
+                }
             }
         });
 
@@ -2072,6 +2171,23 @@ mod tests {
         assert!(md.contains("知乎 / B站简介"));
         assert!(md.contains("闲鱼 / 爱发电"));
         assert!(md.contains("https://afdian.com/a/muse_demo"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn export_testimonial_wall_html_hides_rmb_and_shows_feedback() {
+        let mut st = CreatorState::default();
+        st.shop_name = "清风回音铺".into();
+        st.record_income("效率清单包", "小红书", 123.45, "省了我整整两小时，超赞！")
+            .unwrap();
+        let tmp = std::env::temp_dir().join(format!("muse_testimonial_test_{}", now_epoch()));
+        let path = st.export_testimonial_wall_html(&tmp).expect("wall exported");
+        assert!(path.exists());
+        let html = std::fs::read_to_string(&path).unwrap();
+        assert!(html.contains("清风回音铺"));
+        assert!(html.contains("效率清单包"));
+        assert!(html.contains("省了我整整两小时，超赞！"));
+        assert!(!html.contains("123.45"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
