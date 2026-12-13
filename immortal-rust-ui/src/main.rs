@@ -4,6 +4,7 @@ mod api;
 mod app;
 mod backend;
 mod gameplay;
+mod market;
 mod models;
 mod theme;
 

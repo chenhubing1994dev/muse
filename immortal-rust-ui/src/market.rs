@@ -1,0 +1,1339 @@
+use crate::models::ImmortalSnapshot;
+use crate::theme::{
+    self, AZURE, AZURE_SOFT, BG_CARD_ALT, BORDER_SUBTLE, CRIMSON, CRIMSON_SOFT, GOLD, GOLD_BRIGHT,
+    GOLD_SOFT, JADE, JADE_SOFT, TEXT_MAIN, TEXT_MUTED, TEXT_PARCHMENT, VIOLET,
+};
+use eframe::egui::{self, RichText, Rounding, Stroke, Vec2};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AssetCategory {
+    Book,
+    Doc,
+    Code,
+    Treasure,
+}
+
+impl AssetCategory {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Book => "典籍书籍",
+            Self::Doc => "道法文档",
+            Self::Code => "阵法代码",
+            Self::Treasure => "私家珍藏",
+        }
+    }
+
+    pub fn all() -> [Self; 4] {
+        [Self::Book, Self::Doc, Self::Code, Self::Treasure]
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StallTier {
+    BlueStone,
+    BambooShop,
+    ImmortalPavilion,
+}
+
+impl StallTier {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::BlueStone => "青石散摊",
+            Self::BambooShop => "紫竹雅铺",
+            Self::ImmortalPavilion => "仙阁寄售",
+        }
+    }
+
+    pub fn stall_fee(self) -> i64 {
+        match self {
+            Self::BlueStone => 20,
+            Self::BambooShop => 60,
+            Self::ImmortalPavilion => 150,
+        }
+    }
+
+    pub fn max_slots(self) -> usize {
+        match self {
+            Self::BlueStone => 3,
+            Self::BambooShop => 10,
+            Self::ImmortalPavilion => 30,
+        }
+    }
+
+    pub fn tax_pct(self) -> i64 {
+        match self {
+            Self::BlueStone => 8,
+            Self::BambooShop => 5,
+            Self::ImmortalPavilion => 3,
+        }
+    }
+
+    pub fn perk_desc(self) -> &'static str {
+        match self {
+            Self::BlueStone => "入门市集地摊 · 最多上架 3 件 · 平台灵税 8%",
+            Self::BambooShop => "自定义雅致招牌 · 最多上架 10 件 · 平台灵税 5%",
+            Self::ImmortalPavilion => "坊市置顶寄售阁 · 最多上架 30 件 · 平台灵税 3%",
+        }
+    }
+
+    pub fn all() -> [Self; 3] {
+        [Self::BlueStone, Self::BambooShop, Self::ImmortalPavilion]
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VaultItem {
+    pub id: String,
+    pub title: String,
+    pub category: AssetCategory,
+    pub summary: String,
+    pub resource_ref: String,
+    pub tags: String,
+    pub source_label: String,
+    pub acquired_at_epoch: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UserStall {
+    pub stall_id: String,
+    pub name: String,
+    pub slogan: String,
+    pub tier: StallTier,
+    pub opened_at_epoch: u64,
+    pub renewal_count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MarketListing {
+    pub listing_id: String,
+    pub stall_name: String,
+    pub seller_badge: String,
+    pub is_user_listing: bool,
+    pub title: String,
+    pub category: AssetCategory,
+    pub summary: String,
+    pub resource_ref: String,
+    pub price_stones: i64,
+    pub tax_pct: i64,
+    pub sold_count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LedgerEntry {
+    pub timestamp_epoch: u64,
+    pub kind: String,
+    pub delta_stones: i64,
+    pub platform_fee: i64,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StallSharePack {
+    pub format_version: String,
+    pub stall_name: String,
+    pub slogan: String,
+    pub tier_name: String,
+    pub listings: Vec<MarketListing>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct MarketState {
+    pub vault: Vec<VaultItem>,
+    pub user_stall: Option<UserStall>,
+    pub user_listings: Vec<MarketListing>,
+    pub imported_listings: Vec<MarketListing>,
+    pub purchased_listing_ids: Vec<String>,
+    pub ledger: Vec<LedgerEntry>,
+    pub total_spent_stones: i64,
+    pub total_earned_sales_stones: i64,
+    pub total_platform_stall_fees: i64,
+    pub total_platform_trade_tax: i64,
+}
+
+fn now_epoch() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(1_700_000_000)
+}
+
+pub fn builtin_official_listings() -> Vec<MarketListing> {
+    vec![
+        MarketListing {
+            listing_id: "official_yaowang_herbs_01".into(),
+            stall_name: "药王丹宗 · 本草典籍摊".into(),
+            seller_badge: "坊市官营".into(),
+            is_user_listing: false,
+            title: "《青囊本草养生与作息调律手札》".into(),
+            category: AssetCategory::Book,
+            summary: "梳理四季起居、护眼拉伸与轻断食节律，附 7 日温和养气清单。".into(),
+            resource_ref: "sect://yaowang_dan/qingnang_handbook.md".into(),
+            price_stones: 25,
+            tax_pct: 5,
+            sold_count: 0,
+        },
+        MarketListing {
+            listing_id: "official_tianji_rust_02".into(),
+            stall_name: "天机器宗 · 阵法代码铺".into(),
+            seller_badge: "坊市官营".into(),
+            is_user_listing: false,
+            title: "《Rust + egui 本地桌面阵法脚手架》".into(),
+            category: AssetCategory::Code,
+            summary: "涵盖异步 Worker 线程、主题配色系统与零警告释放构建范式。".into(),
+            resource_ref: "repo://immortal-rust-ui/src/theme.rs".into(),
+            price_stones: 40,
+            tax_pct: 5,
+            sold_count: 0,
+        },
+        MarketListing {
+            listing_id: "official_wendao_sop_03".into(),
+            stall_name: "问道书院 · 玉简文库摊".into(),
+            seller_badge: "坊市官营".into(),
+            is_user_listing: false,
+            title: "《个人知识库双链复盘与周度悟道 SOP》".into(),
+            category: AssetCategory::Doc,
+            summary: "把碎片灵感沉淀为可检索体系的 Markdown 模板与复盘问题集。".into(),
+            resource_ref: "sect://wendao/weekly_review_sop.md".into(),
+            price_stones: 30,
+            tax_pct: 5,
+            sold_count: 0,
+        },
+        MarketListing {
+            listing_id: "official_chengxin_focus_04".into(),
+            stall_name: "澄心剑阁 · 静修珍藏铺".into(),
+            seller_badge: "坊市官营".into(),
+            is_user_listing: false,
+            title: "《四息吐纳与深度工作防走神私藏清单》".into(),
+            category: AssetCategory::Treasure,
+            summary: "25 分钟聚灵心法配套环境自查表与情绪降噪锦囊。".into(),
+            resource_ref: "sect://chengxin/deep_focus_kit.md".into(),
+            price_stones: 20,
+            tax_pct: 5,
+            sold_count: 0,
+        },
+        MarketListing {
+            listing_id: "official_yaowang_prompt_05".into(),
+            stall_name: "药王丹宗 · 本草典籍摊".into(),
+            seller_badge: "坊市官营".into(),
+            is_user_listing: false,
+            title: "《本地大模型提示词炼丹与结构化输出秘录》".into(),
+            category: AssetCategory::Doc,
+            summary: "面向 Ollama / vLLM 的低幻觉系统提示词与验证清单。".into(),
+            resource_ref: "sect://yaowang_dan/local_llm_prompts.md".into(),
+            price_stones: 35,
+            tax_pct: 5,
+            sold_count: 0,
+        },
+        MarketListing {
+            listing_id: "official_tianji_py_06".into(),
+            stall_name: "天机器宗 · 阵法代码铺".into(),
+            seller_badge: "坊市官营".into(),
+            is_user_listing: false,
+            title: "《Python 本地文件与 Git 证据采集脚本集》".into(),
+            category: AssetCategory::Code,
+            summary: "零云端依赖的本地工作成果扫描、哈希校验与脱敏导出范例。".into(),
+            resource_ref: "repo://src/muse/immortal_ecosystem.py".into(),
+            price_stones: 45,
+            tax_pct: 5,
+            sold_count: 0,
+        },
+    ]
+}
+
+impl MarketState {
+    pub fn storage_dir() -> PathBuf {
+        std::env::var("MUSE_IMMORTAL_DATA_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from(r"D:\muse-immortal-rust\test-data"))
+    }
+
+    pub fn storage_path() -> PathBuf {
+        Self::storage_dir().join("immortal_market_state.json")
+    }
+
+    pub fn load() -> Self {
+        let p = Self::storage_path();
+        std::fs::read_to_string(p)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self) {
+        let p = Self::storage_path();
+        if let Some(parent) = p.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(text) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(p, text);
+        }
+    }
+
+    /// Honestly derives total Spirit Stones earned from real cultivation score and completed meditation.
+    /// Includes an 80-stone welcome grant so new cultivators can open a starter BlueStone stall.
+    pub fn earned_from_cultivation(snap: &ImmortalSnapshot, meditation_completed: u32) -> i64 {
+        let score = snap
+            .growth_summary
+            .as_ref()
+            .map(|g| g.total_score.max(0))
+            .unwrap_or(0);
+        80 + score * 2 + (meditation_completed as i64) * 15
+    }
+
+    pub fn available_stones(&self, snap: &ImmortalSnapshot, meditation_completed: u32) -> i64 {
+        (Self::earned_from_cultivation(snap, meditation_completed)
+            + self.total_earned_sales_stones
+            - self.total_spent_stones)
+            .max(0)
+    }
+
+    pub fn add_vault_item(
+        &mut self,
+        title: &str,
+        category: AssetCategory,
+        summary: &str,
+        resource_ref: &str,
+        tags: &str,
+        source_label: &str,
+    ) -> Result<VaultItem, String> {
+        let clean_title = title.trim();
+        if clean_title.is_empty() {
+            return Err("藏品标题不能为空".into());
+        }
+        let item = VaultItem {
+            id: format!("vault_{}_{}", now_epoch(), self.vault.len() + 1),
+            title: clean_title.to_string(),
+            category,
+            summary: if summary.trim().is_empty() {
+                "收入藏经阁的私家珍藏典籍".to_string()
+            } else {
+                summary.trim().to_string()
+            },
+            resource_ref: resource_ref.trim().to_string(),
+            tags: tags.trim().to_string(),
+            source_label: source_label.to_string(),
+            acquired_at_epoch: now_epoch(),
+        };
+        self.vault.insert(0, item.clone());
+        self.save();
+        Ok(item)
+    }
+
+    pub fn open_or_upgrade_stall(
+        &mut self,
+        tier: StallTier,
+        name: &str,
+        slogan: &str,
+        available_stones: i64,
+    ) -> Result<String, String> {
+        let clean_name = name.trim();
+        if clean_name.is_empty() {
+            return Err("请先给你的摊位取个响亮的招牌名".into());
+        }
+        let fee = tier.stall_fee();
+        if available_stones < fee {
+            return Err(format!(
+                "灵石不足：开设/续期「{}」需缴纳平台摊位费 {} 灵石，当前可用 {} 灵石（完成修炼或打坐可获灵石）",
+                tier.name(),
+                fee,
+                available_stones
+            ));
+        }
+
+        let is_upgrade_or_renew = self.user_stall.is_some();
+        let next_renewal = self
+            .user_stall
+            .as_ref()
+            .map(|s| s.renewal_count + 1)
+            .unwrap_or(1);
+        let stall = UserStall {
+            stall_id: format!("stall_{}", now_epoch()),
+            name: clean_name.to_string(),
+            slogan: if slogan.trim().is_empty() {
+                "真诚分享，童叟无欺，以道会友".to_string()
+            } else {
+                slogan.trim().to_string()
+            },
+            tier,
+            opened_at_epoch: now_epoch(),
+            renewal_count: next_renewal,
+        };
+
+        self.total_spent_stones += fee;
+        self.total_platform_stall_fees += fee;
+        self.ledger.insert(
+            0,
+            LedgerEntry {
+                timestamp_epoch: now_epoch(),
+                kind: if is_upgrade_or_renew {
+                    "摊位升级/续期费".into()
+                } else {
+                    "开摊平台摊位费".into()
+                },
+                delta_stones: -fee,
+                platform_fee: fee,
+                note: format!("「{}」({}) 缴纳平台摊位费 {} 灵石", stall.name, tier.name(), fee),
+            },
+        );
+        // Update stall name & tax on existing user listings
+        for listing in &mut self.user_listings {
+            listing.stall_name = stall.name.clone();
+            listing.tax_pct = tier.tax_pct();
+        }
+        self.user_stall = Some(stall.clone());
+        self.save();
+        Ok(format!(
+            "已{}「{}」（{}），缴纳平台摊位费 {} 灵石，当前货架上限 {} 件",
+            if is_upgrade_or_renew { "升级/续期" } else { "开立" },
+            stall.name,
+            tier.name(),
+            fee,
+            tier.max_slots()
+        ))
+    }
+
+    pub fn list_vault_item_on_stall(
+        &mut self,
+        vault_id: &str,
+        price_stones: i64,
+    ) -> Result<String, String> {
+        let Some(stall) = self.user_stall.clone() else {
+            return Err("请先在下山市集开立摊位（缴纳摊位费）后再上架藏品".into());
+        };
+        if self.user_listings.len() >= stall.tier.max_slots() {
+            return Err(format!(
+                "当前「{}」货架已满（上限 {} 件），可升级摊位或下架旧藏品",
+                stall.tier.name(),
+                stall.tier.max_slots()
+            ));
+        }
+        let price = price_stones.clamp(1, 9999);
+        let Some(item) = self.vault.iter().find(|v| v.id == vault_id).cloned() else {
+            return Err("未在藏经阁中找到该藏品".into());
+        };
+        let listing = MarketListing {
+            listing_id: format!("list_{}_{}", now_epoch(), self.user_listings.len() + 1),
+            stall_name: stall.name.clone(),
+            seller_badge: format!("我的摊位 · {}", stall.tier.name()),
+            is_user_listing: true,
+            title: item.title.clone(),
+            category: item.category,
+            summary: item.summary.clone(),
+            resource_ref: item.resource_ref.clone(),
+            price_stones: price,
+            tax_pct: stall.tier.tax_pct(),
+            sold_count: 0,
+        };
+        self.user_listings.insert(0, listing);
+        self.save();
+        Ok(format!(
+            "已将藏经阁藏品「{}」下山上架至「{}」，定价 {} 灵石（成交灵税 {}%）",
+            item.title,
+            stall.name,
+            price,
+            stall.tier.tax_pct()
+        ))
+    }
+
+    pub fn unlist_user_listing(&mut self, listing_id: &str) {
+        self.user_listings.retain(|l| l.listing_id != listing_id);
+        self.save();
+    }
+
+    pub fn buy_listing(
+        &mut self,
+        listing: &MarketListing,
+        available_stones: i64,
+    ) -> Result<String, String> {
+        if listing.is_user_listing {
+            return Err("这是你自己摊位的藏品，无需重复购买".into());
+        }
+        if self
+            .purchased_listing_ids
+            .iter()
+            .any(|id| id == &listing.listing_id)
+        {
+            return Err(format!("「{}」已在你的藏经阁中，无需重复购入", listing.title));
+        }
+        if available_stones < listing.price_stones {
+            return Err(format!(
+                "灵石不足：购入「{}」需 {} 灵石，当前可用 {} 灵石",
+                listing.title, listing.price_stones, available_stones
+            ));
+        }
+        let platform_tax = ((listing.price_stones * listing.tax_pct) / 100).max(1);
+        self.total_spent_stones += listing.price_stones;
+        self.total_platform_trade_tax += platform_tax;
+        self.purchased_listing_ids.push(listing.listing_id.clone());
+        self.ledger.insert(
+            0,
+            LedgerEntry {
+                timestamp_epoch: now_epoch(),
+                kind: "坊市购入典籍".into(),
+                delta_stones: -listing.price_stones,
+                platform_fee: platform_tax,
+                note: format!(
+                    "购入「{}」（{}，含平台灵税 {} 灵石）并自动收入藏经阁",
+                    listing.title, listing.stall_name, platform_tax
+                ),
+            },
+        );
+        self.vault.insert(
+            0,
+            VaultItem {
+                id: format!("bought_{}_{}", now_epoch(), self.vault.len() + 1),
+                title: listing.title.clone(),
+                category: listing.category,
+                summary: listing.summary.clone(),
+                resource_ref: listing.resource_ref.clone(),
+                tags: format!("市集购入,{}", listing.category.label()),
+                source_label: format!("市集购入 · {}", listing.stall_name),
+                acquired_at_epoch: now_epoch(),
+            },
+        );
+        self.save();
+        Ok(format!(
+            "已花费 {} 灵石（含平台灵税 {}）购入「{}」，自动收入藏经阁！",
+            listing.price_stones, platform_tax, listing.title
+        ))
+    }
+
+    pub fn export_user_stall_pack(&self) -> Result<(String, PathBuf), String> {
+        let Some(stall) = &self.user_stall else {
+            return Err("请先开立个人摊位后再导出坊市玉简包".into());
+        };
+        let pack = StallSharePack {
+            format_version: "muse_immortal_stall_v1".into(),
+            stall_name: stall.name.clone(),
+            slogan: stall.slogan.clone(),
+            tier_name: stall.tier.name().into(),
+            listings: self.user_listings.clone(),
+        };
+        let json = serde_json::to_string_pretty(&pack).map_err(|e| e.to_string())?;
+        let out_path = Self::storage_dir().join("my_stall_pack.json");
+        if let Some(parent) = out_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(&out_path, &json);
+        Ok((json, out_path))
+    }
+
+    pub fn import_peer_stall_pack(&mut self, json_str: &str) -> Result<usize, String> {
+        let pack: StallSharePack =
+            serde_json::from_str(json_str.trim()).map_err(|e| format!("玉简 JSON 格式无效: {e}"))?;
+        let mut added = 0usize;
+        for mut item in pack.listings {
+            item.is_user_listing = false;
+            item.seller_badge = format!("道友玉简摊 · {}", pack.tier_name);
+            item.stall_name = pack.stall_name.clone();
+            item.listing_id = format!("peer_{}_{}", pack.stall_name, item.listing_id);
+            if !self
+                .imported_listings
+                .iter()
+                .any(|e| e.listing_id == item.listing_id)
+            {
+                self.imported_listings.insert(0, item);
+                added += 1;
+            }
+        }
+        self.save();
+        Ok(added)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarketTab {
+    ScriptureVault,
+    DownMountainMarket,
+}
+
+pub struct MarketRuntime {
+    pub state: MarketState,
+    pub active_tab: MarketTab,
+    pub filter_category: Option<AssetCategory>,
+    // Vault form
+    pub new_vault_title: String,
+    pub new_vault_cat: AssetCategory,
+    pub new_vault_summary: String,
+    pub new_vault_ref: String,
+    pub new_vault_tags: String,
+    // Stall form
+    pub stall_name_input: String,
+    pub stall_slogan_input: String,
+    pub selected_tier: StallTier,
+    // Quick listing price per vault item
+    pub list_price_input: i64,
+    // Peer pack import/export
+    pub peer_pack_json: String,
+    pub exported_pack_preview: String,
+    // Inline feedback toast
+    pub toast_msg: String,
+    pub toast_is_err: bool,
+}
+
+impl MarketRuntime {
+    pub fn new() -> Self {
+        let state = MarketState::load();
+        let (init_name, init_slogan, init_tier) = if let Some(ref s) = state.user_stall {
+            (s.name.clone(), s.slogan.clone(), s.tier)
+        } else {
+            (
+                "青云散修杂货铺".to_string(),
+                "自藏典籍、文档与阵法代码，诚意互通".to_string(),
+                StallTier::BlueStone,
+            )
+        };
+        Self {
+            state,
+            active_tab: MarketTab::DownMountainMarket,
+            filter_category: None,
+            new_vault_title: String::new(),
+            new_vault_cat: AssetCategory::Doc,
+            new_vault_summary: String::new(),
+            new_vault_ref: String::new(),
+            new_vault_tags: "自藏,干货".to_string(),
+            stall_name_input: init_name,
+            stall_slogan_input: init_slogan,
+            selected_tier: init_tier,
+            list_price_input: 30,
+            peer_pack_json: String::new(),
+            exported_pack_preview: String::new(),
+            toast_msg: String::new(),
+            toast_is_err: false,
+        }
+    }
+
+    fn set_ok(&mut self, msg: String) {
+        self.toast_msg = msg;
+        self.toast_is_err = false;
+    }
+
+    fn set_err(&mut self, msg: String) {
+        self.toast_msg = msg;
+        self.toast_is_err = true;
+    }
+
+    /// Renders the dual-layer Scripture Vault + Down-Mountain Market hall.
+    /// Returns `true` when an exciting event occurred (to trigger celebration burst).
+    pub fn render_hall(
+        &mut self,
+        ui: &mut egui::Ui,
+        snap: &ImmortalSnapshot,
+        meditation_completed: u32,
+    ) -> bool {
+        let mut celebrate = false;
+        let available = self.state.available_stones(snap, meditation_completed);
+        let earned_total = MarketState::earned_from_cultivation(snap, meditation_completed);
+
+        // Top Overview & Mode Switcher
+        theme::xianxia_card(ui, GOLD, |ui| {
+            ui.horizontal(|ui| {
+                theme::draw_cinnabar_seal(ui, "市", 34.0);
+                ui.vertical(|ui| {
+                    ui.label(theme::kai_text("藏经阁 · 下山市集（青云坊市）", 21.0, GOLD_BRIGHT));
+                    ui.label(
+                        RichText::new(
+                            "内修藏经、下山摆摊：藏经阁纯粹沉淀书籍/文档/代码/珍藏，下山市集负责开摊缴纳平台摊位费与灵石流通。",
+                        )
+                        .size(11.5)
+                        .color(TEXT_PARCHMENT),
+                    );
+                });
+            });
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                theme::pill(
+                    ui,
+                    &format!("💎 可用灵石 {}", available),
+                    GOLD_SOFT,
+                    GOLD_BRIGHT,
+                );
+                theme::pill(
+                    ui,
+                    &format!("✨ 修炼产出 {}", earned_total),
+                    JADE_SOFT,
+                    JADE,
+                );
+                theme::pill(
+                    ui,
+                    &format!(
+                        "🏛 已缴平台摊位费 {} · 灵税 {}",
+                        self.state.total_platform_stall_fees, self.state.total_platform_trade_tax
+                    ),
+                    AZURE_SOFT,
+                    AZURE,
+                );
+                theme::pill(
+                    ui,
+                    &format!("📚 藏经阁藏品 {} 件", self.state.vault.len()),
+                    CRIMSON_SOFT,
+                    GOLD,
+                );
+            });
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let is_market = self.active_tab == MarketTab::DownMountainMarket;
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new("🏮 下山市集 · 摆摊淘货")
+                                .size(13.5)
+                                .color(if is_market { GOLD_BRIGHT } else { TEXT_MAIN }),
+                        )
+                        .fill(if is_market { GOLD_SOFT } else { BG_CARD_ALT })
+                        .stroke(Stroke::new(
+                            1.0_f32,
+                            if is_market { GOLD } else { BORDER_SUBTLE },
+                        ))
+                        .rounding(Rounding::same(7.0))
+                        .min_size(Vec2::new(190.0, 32.0)),
+                    )
+                    .clicked()
+                {
+                    self.active_tab = MarketTab::DownMountainMarket;
+                }
+                let is_vault = self.active_tab == MarketTab::ScriptureVault;
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new("📚 藏经阁 · 私家珍藏库")
+                                .size(13.5)
+                                .color(if is_vault { JADE } else { TEXT_MAIN }),
+                        )
+                        .fill(if is_vault { JADE_SOFT } else { BG_CARD_ALT })
+                        .stroke(Stroke::new(
+                            1.0_f32,
+                            if is_vault { JADE } else { BORDER_SUBTLE },
+                        ))
+                        .rounding(Rounding::same(7.0))
+                        .min_size(Vec2::new(190.0, 32.0)),
+                    )
+                    .clicked()
+                {
+                    self.active_tab = MarketTab::ScriptureVault;
+                }
+                ui.add_space(12.0);
+                ui.label(
+                    RichText::new("品类筛选：").size(11.5).color(TEXT_MUTED),
+                );
+                if ui
+                    .selectable_label(self.filter_category.is_none(), "全部")
+                    .clicked()
+                {
+                    self.filter_category = None;
+                }
+                for cat in AssetCategory::all() {
+                    if ui
+                        .selectable_label(self.filter_category == Some(cat), cat.label())
+                        .clicked()
+                    {
+                        self.filter_category = Some(cat);
+                    }
+                }
+            });
+
+            if !self.toast_msg.is_empty() {
+                ui.add_space(6.0);
+                let (bg, fg) = if self.toast_is_err {
+                    (CRIMSON_SOFT, CRIMSON)
+                } else {
+                    (JADE_SOFT, JADE)
+                };
+                theme::pill(ui, &self.toast_msg, bg, fg);
+            }
+        });
+
+        ui.add_space(10.0);
+
+        match self.active_tab {
+            MarketTab::ScriptureVault => {
+                if self.render_vault_tab(ui) {
+                    celebrate = true;
+                }
+            }
+            MarketTab::DownMountainMarket => {
+                if self.render_market_tab(ui, available) {
+                    celebrate = true;
+                }
+            }
+        }
+
+        celebrate
+    }
+
+    fn render_vault_tab(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut celebrate = false;
+
+        // Add new item to Scripture Vault
+        theme::xianxia_card(ui, JADE, |ui| {
+            ui.label(
+                RichText::new("收录私家典籍 / 文档 / 代码 / 珍藏入阁")
+                    .size(14.5)
+                    .color(JADE)
+                    .strong(),
+            );
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label("标题");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_vault_title)
+                        .desired_width(220.0)
+                        .hint_text("例：《Rust 实战笔记》或脚本名"),
+                );
+                ui.label("品类");
+                for cat in AssetCategory::all() {
+                    ui.selectable_value(&mut self.new_vault_cat, cat, cat.label());
+                }
+            });
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label("简介");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_vault_summary)
+                        .desired_width(300.0)
+                        .hint_text("一句话说明这份藏品的价值与用途"),
+                );
+                ui.label("路径/链接");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_vault_ref)
+                        .desired_width(220.0)
+                        .hint_text("D:\\docs\\... 或 Git/网址"),
+                );
+            });
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label("标签");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_vault_tags)
+                        .desired_width(180.0),
+                );
+                if theme::jade_button(ui, "📥 收入藏经阁").clicked() {
+                    let t = self.new_vault_title.clone();
+                    let s = self.new_vault_summary.clone();
+                    let r = self.new_vault_ref.clone();
+                    let tags = self.new_vault_tags.clone();
+                    let cat = self.new_vault_cat;
+                    match self
+                        .state
+                        .add_vault_item(&t, cat, &s, &r, &tags, "自创/私家归档")
+                    {
+                        Ok(item) => {
+                            self.new_vault_title.clear();
+                            self.new_vault_summary.clear();
+                            self.new_vault_ref.clear();
+                            self.set_ok(format!("已将「{}」收入藏经阁！", item.title));
+                            celebrate = true;
+                        }
+                        Err(e) => self.set_err(e),
+                    }
+                }
+            });
+        });
+
+        ui.add_space(10.0);
+
+        // Vault list + 1-click publish to Down-Mountain Market
+        theme::xianxia_card(ui, GOLD, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!("藏经阁典籍架（共 {} 件）", self.state.vault.len()))
+                        .size(14.5)
+                        .color(GOLD_BRIGHT)
+                        .strong(),
+                );
+                ui.add_space(16.0);
+                ui.label(RichText::new("一键下山摆摊定价：").size(12.0).color(TEXT_MUTED));
+                ui.add(
+                    egui::DragValue::new(&mut self.list_price_input)
+                        .range(1..=9999)
+                        .suffix(" 灵石"),
+                );
+            });
+            ui.add_space(6.0);
+
+            let filtered: Vec<VaultItem> = self
+                .state
+                .vault
+                .iter()
+                .filter(|v| self.filter_category.map(|c| c == v.category).unwrap_or(true))
+                .cloned()
+                .collect();
+
+            if filtered.is_empty() {
+                ui.label(
+                    RichText::new(
+                        "藏经阁暂无此类藏品。你可以上方登记自己的书籍/文档/代码，或前往「下山市集」用灵石淘换典籍自动入阁。",
+                    )
+                    .size(12.0)
+                    .color(TEXT_MUTED),
+                );
+            } else {
+                let mut publish_id: Option<String> = None;
+                for item in &filtered {
+                    egui::Frame::none()
+                        .fill(BG_CARD_ALT)
+                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                        .rounding(Rounding::same(8.0))
+                        .inner_margin(egui::Margin::same(10.0))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                theme::pill(ui, item.category.label(), AZURE_SOFT, AZURE);
+                                theme::pill(ui, &item.source_label, GOLD_SOFT, GOLD);
+                                ui.label(
+                                    RichText::new(&item.title)
+                                        .size(14.0)
+                                        .color(TEXT_MAIN)
+                                        .strong(),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if theme::gold_button(ui, "🏮 一键下山摆摊").clicked() {
+                                            publish_id = Some(item.id.clone());
+                                        }
+                                    },
+                                );
+                            });
+                            ui.label(
+                                RichText::new(&item.summary)
+                                    .size(12.0)
+                                    .color(TEXT_PARCHMENT),
+                            );
+                            if !item.resource_ref.is_empty() {
+                                ui.label(
+                                    RichText::new(format!("位置/引用：{}", item.resource_ref))
+                                        .size(11.0)
+                                        .color(TEXT_MUTED),
+                                );
+                            }
+                        });
+                    ui.add_space(6.0);
+                }
+                if let Some(vid) = publish_id {
+                    match self
+                        .state
+                        .list_vault_item_on_stall(&vid, self.list_price_input)
+                    {
+                        Ok(msg) => {
+                            self.set_ok(msg);
+                            self.active_tab = MarketTab::DownMountainMarket;
+                            celebrate = true;
+                        }
+                        Err(e) => self.set_err(e),
+                    }
+                }
+            }
+        });
+
+        celebrate
+    }
+
+    fn render_market_tab(&mut self, ui: &mut egui::Ui, available_stones: i64) -> bool {
+        let mut celebrate = false;
+
+        // Row 1: Stall Creation / Upgrade (with Platform Stall Fee) + My Stall Management
+        ui.columns(2, |cols| {
+            theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+                ui.label(
+                    RichText::new("🏮 开立 / 升级个人摊位（平台收摊位费）")
+                        .size(14.5)
+                        .color(GOLD_BRIGHT)
+                        .strong(),
+                );
+                if let Some(ref stall) = self.state.user_stall {
+                    ui.horizontal_wrapped(|ui| {
+                        theme::pill(
+                            ui,
+                            &format!("当前摊位：{} ({})", stall.name, stall.tier.name()),
+                            JADE_SOFT,
+                            JADE,
+                        );
+                        theme::pill(
+                            ui,
+                            &format!(
+                                "货架 {}/{} · 平台灵税 {}%",
+                                self.state.user_listings.len(),
+                                stall.tier.max_slots(),
+                                stall.tier.tax_pct()
+                            ),
+                            GOLD_SOFT,
+                            GOLD,
+                        );
+                    });
+                } else {
+                    ui.label(
+                        RichText::new("尚未开摊：选择摊位档位并向坊市平台缴纳灵石摊位费，即可摆摊寄售藏经阁珍藏。")
+                            .size(11.5)
+                            .color(TEXT_MUTED),
+                    );
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label("招牌名");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.stall_name_input)
+                            .desired_width(180.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("吆喝语");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.stall_slogan_input)
+                            .desired_width(240.0),
+                    );
+                });
+                ui.add_space(6.0);
+                for tier in StallTier::all() {
+                    let sel = self.selected_tier == tier;
+                    ui.horizontal(|ui| {
+                        ui.radio_value(
+                            &mut self.selected_tier,
+                            tier,
+                            format!("{}（摊位费 {} 灵石）", tier.name(), tier.stall_fee()),
+                        );
+                        if sel {
+                            theme::pill(ui, &format!("灵税 {}%", tier.tax_pct()), AZURE_SOFT, AZURE);
+                        }
+                    });
+                    ui.label(
+                        RichText::new(format!("   {}", tier.perk_desc()))
+                            .size(11.0)
+                            .color(TEXT_MUTED),
+                    );
+                }
+                ui.add_space(6.0);
+                let btn_label = if self.state.user_stall.is_some() {
+                    format!(
+                        "🪙 缴纳 {} 灵石升级/续期摊位",
+                        self.selected_tier.stall_fee()
+                    )
+                } else {
+                    format!(
+                        "🏮 缴纳 {} 灵石开立摊位",
+                        self.selected_tier.stall_fee()
+                    )
+                };
+                if theme::gold_button(ui, &btn_label).clicked() {
+                    let name = self.stall_name_input.clone();
+                    let slogan = self.stall_slogan_input.clone();
+                    let tier = self.selected_tier;
+                    match self
+                        .state
+                        .open_or_upgrade_stall(tier, &name, &slogan, available_stones)
+                    {
+                        Ok(msg) => {
+                            self.set_ok(msg);
+                            celebrate = true;
+                        }
+                        Err(e) => self.set_err(e),
+                    }
+                }
+            });
+
+            theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
+                ui.label(
+                    RichText::new("📦 我的摊位货架 & 坊市玉简互通")
+                        .size(14.5)
+                        .color(VIOLET)
+                        .strong(),
+                );
+                if self.state.user_listings.is_empty() {
+                    ui.label(
+                        RichText::new(
+                            "货架空空如也。切到「藏经阁 · 私家珍藏库」点击「一键下山摆摊」即可把书籍/文档/代码摆上摊位。",
+                        )
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                    );
+                } else {
+                    let mut to_remove: Option<String> = None;
+                    for item in &self.state.user_listings {
+                        ui.horizontal(|ui| {
+                            theme::pill(ui, item.category.label(), AZURE_SOFT, AZURE);
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} · {} 灵石（税{}%）",
+                                    item.title, item.price_stones, item.tax_pct
+                                ))
+                                .size(12.0)
+                                .color(TEXT_MAIN),
+                            );
+                            if ui.small_button("下架").clicked() {
+                                to_remove = Some(item.listing_id.clone());
+                            }
+                        });
+                    }
+                    if let Some(rem) = to_remove {
+                        self.state.unlist_user_listing(&rem);
+                        self.set_ok("已将藏品从摊位下架".into());
+                    }
+                }
+
+                ui.add_space(8.0);
+                ui.separator();
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.small_button("📜 导出我的摊位玉简 JSON").clicked() {
+                        match self.state.export_user_stall_pack() {
+                            Ok((json, path)) => {
+                                self.exported_pack_preview = json;
+                                self.set_ok(format!("已导出摊位玉简至 {}", path.display()));
+                            }
+                            Err(e) => self.set_err(e),
+                        }
+                    }
+                    if !self.exported_pack_preview.is_empty() && ui.small_button("📋 复制玉简").clicked() {
+                        ui.ctx().copy_text(self.exported_pack_preview.clone());
+                        self.set_ok("已复制摊位玉简 JSON 到剪贴板，可发给道友导入逛摊".into());
+                    }
+                });
+                ui.add_space(4.0);
+                ui.add(
+                    egui::TextEdit::multiline(&mut self.peer_pack_json)
+                        .desired_rows(2)
+                        .desired_width(f32::INFINITY)
+                        .hint_text("粘贴其他道友导出的摊位玉简 JSON，导入后即可在下方市集淘货..."),
+                );
+                if ui.small_button("📥 导入道友玉简摊").clicked() && !self.peer_pack_json.trim().is_empty() {
+                    let raw = self.peer_pack_json.clone();
+                    match self.state.import_peer_stall_pack(&raw) {
+                        Ok(cnt) => {
+                            self.peer_pack_json.clear();
+                            self.set_ok(format!("已成功导入 {} 件道友摊位藏品至坊市！", cnt));
+                            celebrate = true;
+                        }
+                        Err(e) => self.set_err(e),
+                    }
+                }
+            });
+        });
+
+        ui.add_space(10.0);
+
+        // Row 2: Browse Market Stalls (Official Sect Stalls + Imported Peer Stalls)
+        theme::xianxia_card(ui, JADE, |ui| {
+            ui.label(
+                RichText::new("🛒 青云坊市在售典籍（官营宗门摊 + 道友玉简摊 · 购入自动入藏经阁）")
+                    .size(14.5)
+                    .color(JADE)
+                    .strong(),
+            );
+            ui.add_space(6.0);
+
+            let mut all_browse = self.state.imported_listings.clone();
+            all_browse.extend(builtin_official_listings());
+            let filtered: Vec<MarketListing> = all_browse
+                .into_iter()
+                .filter(|l| self.filter_category.map(|c| c == l.category).unwrap_or(true))
+                .collect();
+
+            let mut buy_target: Option<MarketListing> = None;
+            egui::Grid::new("market_browse_grid")
+                .num_columns(2)
+                .spacing(Vec2::new(10.0, 10.0))
+                .show(ui, |ui| {
+                    for (idx, item) in filtered.iter().enumerate() {
+                        let owned = self
+                            .state
+                            .purchased_listing_ids
+                            .iter()
+                            .any(|id| id == &item.listing_id);
+                        egui::Frame::none()
+                            .fill(BG_CARD_ALT)
+                            .stroke(Stroke::new(
+                                1.0_f32,
+                                if owned { JADE } else { BORDER_SUBTLE },
+                            ))
+                            .rounding(Rounding::same(8.0))
+                            .inner_margin(egui::Margin::same(10.0))
+                            .show(ui, |ui| {
+                                ui.set_width(450.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    theme::pill(ui, item.category.label(), AZURE_SOFT, AZURE);
+                                    theme::pill(ui, &item.seller_badge, GOLD_SOFT, GOLD);
+                                    ui.label(
+                                        RichText::new(&item.stall_name)
+                                            .size(11.0)
+                                            .color(TEXT_MUTED),
+                                    );
+                                });
+                                ui.add_space(3.0);
+                                ui.label(
+                                    RichText::new(&item.title)
+                                        .size(14.0)
+                                        .color(GOLD_BRIGHT)
+                                        .strong(),
+                                );
+                                ui.label(
+                                    RichText::new(&item.summary)
+                                        .size(11.5)
+                                        .color(TEXT_PARCHMENT),
+                                );
+                                ui.add_space(5.0);
+                                ui.horizontal(|ui| {
+                                    theme::pill(
+                                        ui,
+                                        &format!("💎 {} 灵石（含{}%平台灵税）", item.price_stones, item.tax_pct),
+                                        GOLD_SOFT,
+                                        GOLD,
+                                    );
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if owned {
+                                                theme::pill(ui, "✓ 已入藏经阁", JADE_SOFT, JADE);
+                                            } else if theme::jade_button(ui, "购入并入藏经阁")
+                                                .clicked()
+                                            {
+                                                buy_target = Some(item.clone());
+                                            }
+                                        },
+                                    );
+                                });
+                            });
+                        if (idx + 1) % 2 == 0 {
+                            ui.end_row();
+                        }
+                    }
+                });
+
+            if let Some(target) = buy_target {
+                match self.state.buy_listing(&target, available_stones) {
+                    Ok(msg) => {
+                        self.set_ok(msg);
+                        celebrate = true;
+                    }
+                    Err(e) => self.set_err(e),
+                }
+            }
+        });
+
+        ui.add_space(10.0);
+
+        // Row 3: Transparent Platform Ledger
+        theme::xianxia_card(ui, AZURE, |ui| {
+            ui.label(
+                RichText::new("📒 坊市平台账房（摊位费 · 灵税 · 购入明细）")
+                    .size(14.0)
+                    .color(AZURE)
+                    .strong(),
+            );
+            if self.state.ledger.is_empty() {
+                ui.label(
+                    RichText::new("尚无坊市流水。开立摊位或购入典籍后，每一笔灵石收支与平台摊位费/灵税都将透明记账。")
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                );
+            } else {
+                for entry in self.state.ledger.iter().take(10) {
+                    ui.horizontal(|ui| {
+                        theme::pill(ui, &entry.kind, AZURE_SOFT, AZURE);
+                        theme::pill(
+                            ui,
+                            &format!("{:+} 灵石", entry.delta_stones),
+                            if entry.delta_stones >= 0 { JADE_SOFT } else { GOLD_SOFT },
+                            if entry.delta_stones >= 0 { JADE } else { GOLD },
+                        );
+                        ui.label(
+                            RichText::new(&entry.note).size(11.5).color(TEXT_MAIN),
+                        );
+                    });
+                }
+            }
+        });
+
+        celebrate
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::GrowthSummary;
+
+    fn sample_snap(score: i64) -> ImmortalSnapshot {
+        let mut s = ImmortalSnapshot::default();
+        s.growth_summary = Some(GrowthSummary {
+            total_score: score,
+            ..Default::default()
+        });
+        s
+    }
+
+    #[test]
+    fn available_stones_derives_honestly_from_cultivation() {
+        let snap = sample_snap(50);
+        let state = MarketState::default();
+        // 80 starter + 50*2 + 2*15 = 210
+        assert_eq!(state.available_stones(&snap, 2), 210);
+    }
+
+    #[test]
+    fn open_stall_deducts_platform_fee_and_enforces_slots() {
+        let snap = sample_snap(10); // 100 stones
+        let mut state = MarketState::default();
+        let avail = state.available_stones(&snap, 0);
+        assert!(state
+            .open_or_upgrade_stall(StallTier::BlueStone, "测试小摊", "诚心交流", avail)
+            .is_ok());
+        assert_eq!(state.total_platform_stall_fees, 20);
+        assert_eq!(state.available_stones(&snap, 0), 80);
+
+        for i in 0..3 {
+            let item = state
+                .add_vault_item(
+                    &format!("典籍{i}"),
+                    AssetCategory::Book,
+                    "测试",
+                    "",
+                    "",
+                    "自创",
+                )
+                .unwrap();
+            assert!(state.list_vault_item_on_stall(&item.id, 15).is_ok());
+        }
+        let item4 = state
+            .add_vault_item("典籍4", AssetCategory::Code, "超上限", "", "", "自创")
+            .unwrap();
+        assert!(state.list_vault_item_on_stall(&item4.id, 15).is_err());
+    }
+
+    #[test]
+    fn buy_official_listing_adds_to_vault_and_records_platform_tax() {
+        let snap = sample_snap(20); // 120 stones
+        let mut state = MarketState::default();
+        let official = builtin_official_listings()[0].clone(); // 25 stones, 5% tax
+        let avail = state.available_stones(&snap, 0);
+        assert!(state.buy_listing(&official, avail).is_ok());
+        assert_eq!(state.vault.len(), 1);
+        assert_eq!(state.vault[0].title, official.title);
+        assert_eq!(state.total_platform_trade_tax, 1); // 25 * 5 / 100 = 1
+        assert_eq!(state.available_stones(&snap, 0), 95);
+        // Duplicate purchase prevented
+        let avail2 = state.available_stones(&snap, 0);
+        assert!(state.buy_listing(&official, avail2).is_err());
+    }
+
+    #[test]
+    fn export_and_import_stall_pack_roundtrips() {
+        let mut seller = MarketState::default();
+        seller
+            .open_or_upgrade_stall(StallTier::BambooShop, "青云书肆", "道友互助", 200)
+            .unwrap();
+        let item = seller
+            .add_vault_item("《阵法源码》", AssetCategory::Code, "实战代码", "repo://a", "", "自创")
+            .unwrap();
+        seller.list_vault_item_on_stall(&item.id, 42).unwrap();
+
+        let (json, _) = seller.export_user_stall_pack().unwrap();
+        let mut buyer = MarketState::default();
+        let imported = buyer.import_peer_stall_pack(&json).unwrap();
+        assert_eq!(imported, 1);
+        assert_eq!(buyer.imported_listings[0].title, "《阵法源码》");
+        assert!(!buyer.imported_listings[0].is_user_listing);
+    }
+}

@@ -1,6 +1,7 @@
 use crate::api::ImmortalClient;
 use crate::backend::ManagedBackend;
 use crate::gameplay::{self, GameplayRuntime, FORTUNE_SLIPS};
+use crate::market::MarketRuntime;
 use crate::models::{ImmortalSnapshot, MentorModelsDiscovery};
 use crate::theme::{
     self, XianxiaTextures, AZURE, AZURE_SOFT, BG_CARD_ALT, BG_SIDEBAR, BORDER_SUBTLE, CRIMSON,
@@ -16,6 +17,7 @@ use std::thread;
 enum Hall {
     Hub,
     Gameplay,
+    Market,
     Mentor,
     Goals,
     Sects,
@@ -42,6 +44,7 @@ pub struct ImmortalApp {
     textures: XianxiaTextures,
     _managed_backend: Option<ManagedBackend>,
     gameplay: GameplayRuntime,
+    market: MarketRuntime,
 
     snapshot: Option<ImmortalSnapshot>,
     mentor_models: Option<MentorModelsDiscovery>,
@@ -118,6 +121,7 @@ impl ImmortalApp {
             textures,
             _managed_backend: managed_backend,
             gameplay: GameplayRuntime::new(),
+            market: MarketRuntime::new(),
             snapshot: None,
             mentor_models: None,
             busy: false,
@@ -412,10 +416,14 @@ impl ImmortalApp {
                                     );
                                 });
                                 ui.add_space(4.0);
+                                let stones = self.market.state.available_stones(
+                                    snap,
+                                    self.gameplay.fun.meditation_sessions_completed,
+                                );
                                 ui.label(
                                     RichText::new(format!(
-                                        "道果 {} · 距下境 {}",
-                                        g.total_score, g.realm.points_to_next
+                                        "道果 {} · 距下境 {} · 灵石 {}",
+                                        g.total_score, g.realm.points_to_next, stones
                                     ))
                                     .size(11.5)
                                     .color(TEXT_MUTED),
@@ -432,6 +440,7 @@ impl ImmortalApp {
                     let nav_items = [
                         (Hall::Hub, "问道中枢 · 每日功课"),
                         (Hall::Gameplay, "仙途奇遇 · 丹房打坐"),
+                        (Hall::Market, "藏经阁 · 下山市集"),
                         (Hall::Mentor, "师尊问道 · 本地模型"),
                         (Hall::Goals, "大道志向 · 证据连接"),
                         (Hall::Sects, "万道宗门 · 开宗招徒"),
@@ -2047,7 +2056,7 @@ impl eframe::App for ImmortalApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
 
-        // Global keyboard shortcuts: F5 refresh, Ctrl+1..7 switch halls
+        // Global keyboard shortcuts: F5 refresh, Ctrl+1..8 switch halls
         if ctx.input(|i| i.key_pressed(egui::Key::F5)) {
             self.trigger_refresh();
         }
@@ -2055,11 +2064,12 @@ impl eframe::App for ImmortalApp {
             if i.modifiers.ctrl {
                 if i.key_pressed(egui::Key::Num1) { self.active_hall = Hall::Hub; }
                 if i.key_pressed(egui::Key::Num2) { self.active_hall = Hall::Gameplay; }
-                if i.key_pressed(egui::Key::Num3) { self.active_hall = Hall::Mentor; }
-                if i.key_pressed(egui::Key::Num4) { self.active_hall = Hall::Goals; }
-                if i.key_pressed(egui::Key::Num5) { self.active_hall = Hall::Sects; }
-                if i.key_pressed(egui::Key::Num6) { self.active_hall = Hall::Chronicle; }
-                if i.key_pressed(egui::Key::Num7) { self.active_hall = Hall::Settings; }
+                if i.key_pressed(egui::Key::Num3) { self.active_hall = Hall::Market; }
+                if i.key_pressed(egui::Key::Num4) { self.active_hall = Hall::Mentor; }
+                if i.key_pressed(egui::Key::Num5) { self.active_hall = Hall::Goals; }
+                if i.key_pressed(egui::Key::Num6) { self.active_hall = Hall::Sects; }
+                if i.key_pressed(egui::Key::Num7) { self.active_hall = Hall::Chronicle; }
+                if i.key_pressed(egui::Key::Num8) { self.active_hall = Hall::Settings; }
             }
         });
 
@@ -2085,6 +2095,12 @@ impl eframe::App for ImmortalApp {
                             Some(s) => match self.active_hall {
                                 Hall::Hub => self.render_hub(ui, s),
                                 Hall::Gameplay => self.render_gameplay(ui, s),
+                                Hall::Market => {
+                                    let med_cnt = self.gameplay.fun.meditation_sessions_completed;
+                                    if self.market.render_hall(ui, s, med_cnt) {
+                                        self.gameplay.trigger_celebration();
+                                    }
+                                }
                                 Hall::Mentor => self.render_mentor(ui, s),
                                 Hall::Goals => self.render_goals(ui, s),
                                 Hall::Sects => self.render_sects(ui, s),
