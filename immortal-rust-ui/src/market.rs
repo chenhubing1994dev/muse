@@ -640,6 +640,9 @@ impl MarketRuntime {
         ui: &mut egui::Ui,
         snap: &ImmortalSnapshot,
         meditation_completed: u32,
+        sparks_count: usize,
+        fused_count: usize,
+        serendipity_stamps: u32,
     ) -> MarketOutcome {
         let mut out = MarketOutcome {
             celebrate: false,
@@ -845,6 +848,9 @@ impl MarketRuntime {
                     &mut self.creator,
                     &mut self.state,
                     &self.adventure.state.user_posts,
+                    sparks_count,
+                    fused_count,
+                    serendipity_stamps,
                 );
                 if c_out.celebrate {
                     out.celebrate = true;

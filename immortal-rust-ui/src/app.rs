@@ -2443,7 +2443,14 @@ impl eframe::App for ImmortalApp {
                                 Hall::Gameplay => self.render_gameplay(ui, s),
                                 Hall::Market => {
                                     let med_cnt = self.gameplay.fun.meditation_sessions_completed;
-                                    let m_out = self.market.render_hall(ui, s, med_cnt);
+                                    let m_out = self.market.render_hall(
+                                        ui,
+                                        s,
+                                        med_cnt,
+                                        self.inspiration.state.sparks.len(),
+                                        self.inspiration.state.fused_ideas.len(),
+                                        self.inspiration.state.serendipity_stamps,
+                                    );
                                     if m_out.celebrate {
                                         self.gameplay.trigger_celebration();
                                         audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);

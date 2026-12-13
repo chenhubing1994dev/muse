@@ -74,11 +74,26 @@ pub struct IncomeRecord {
     pub recorded_at_epoch: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CreatorState {
     pub packs: Vec<DigitalProductPack>,
     pub income_records: Vec<IncomeRecord>,
+    pub shop_name: String,
+    pub shop_bio: String,
+    pub shop_contact: String,
+}
+
+impl Default for CreatorState {
+    fn default() -> Self {
+        Self {
+            packs: Vec::new(),
+            income_records: Vec::new(),
+            shop_name: "我的万道灵感小店".into(),
+            shop_bio: "分享真诚实用的攻略、效率工具与治愈手札，愿每一份作品都带来快乐与价值。".into(),
+            shop_contact: "私信小红书 / 小报童 / 爱发电 / 微信获取完整作品包".into(),
+        }
+    }
 }
 
 fn now_epoch() -> u64 {
@@ -446,6 +461,287 @@ impl CreatorState {
         self.save();
         Ok(rec)
     }
+
+    /// Exports a Linktree + Gumroad style standalone storefront HTML page (`SHOP_HOME.html`).
+    /// Publicly showcases all packaged digital products and real buyer positive notes without leaking private revenue totals.
+    pub fn export_shop_home_html(&self, base_dir: &Path) -> Result<PathBuf, String> {
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建小店目录失败: {e}"))?;
+        let shop_title = if self.shop_name.trim().is_empty() {
+            "我的万道灵感小店"
+        } else {
+            self.shop_name.trim()
+        };
+        let shop_bio = if self.shop_bio.trim().is_empty() {
+            "分享真诚实用的攻略、效率工具与治愈手札，愿每一份作品都带来快乐与价值。"
+        } else {
+            self.shop_bio.trim()
+        };
+        let shop_contact = if self.shop_contact.trim().is_empty() {
+            "私信小红书 / 小报童 / 爱发电 / 微信获取完整作品包"
+        } else {
+            self.shop_contact.trim()
+        };
+
+        let mut cards_html = String::new();
+        for (idx, p) in self.packs.iter().enumerate() {
+            let price_label = if p.price_rmb <= 0.0 {
+                "免费结缘 / 随喜打赏".to_string()
+            } else {
+                format!("¥{:.2}", p.price_rmb)
+            };
+            let cat_key = match p.format {
+                ProductFormat::GuidePack => "guide",
+                ProductFormat::TemplateKit => "template",
+                ProductFormat::CodeTool => "tool",
+                ProductFormat::StoryZine => "zine",
+            };
+            let msg = format!(
+                "你好，我想了解/获取「{}」（建议价 {}），请问怎么领取？",
+                p.title, price_label
+            );
+            let msg_js = serde_json::to_string(&msg).unwrap_or_else(|_| "\"\"".into());
+            let deliv_lines: String = p
+                .deliverables
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| format!("<li>{}</li>", html_escape(l.trim())))
+                .collect::<Vec<_>>()
+                .join("");
+            cards_html.push_str(&format!(
+                r#"<div class="pcard" data-cat="{cat_key}">
+  <div class="ptop"><span class="badge">{fmt}</span><span class="price">{price}</span></div>
+  <h3>{title}</h3>
+  <p class="pitch">{pitch}</p>
+  <p class="aud">适合：{aud} ｜ 坊市：{stones} 灵石</p>
+  <ul class="deliv">{deliv}</ul>
+  <button id="btn_{idx}" onclick='copyMsg("btn_{idx}", {msg_js})'>📋 复制咨询 / 购买话术</button>
+</div>
+"#,
+                cat_key = cat_key,
+                fmt = html_escape(p.format.label()),
+                price = html_escape(&price_label),
+                title = html_escape(&p.title),
+                pitch = html_escape(&p.pitch),
+                aud = html_escape(&p.audience),
+                stones = p.price_stones,
+                deliv = deliv_lines,
+                idx = idx,
+                msg_js = msg_js,
+            ));
+        }
+        if cards_html.is_empty() {
+            cards_html = "<p class=\"empty\">小店刚刚开张，正在精心打磨第一件数字作品包，敬请期待！</p>".into();
+        }
+
+        let mut feedback_html = String::new();
+        for rec in self.income_records.iter().take(6) {
+            feedback_html.push_str(&format!(
+                "<div class=\"fcard\"><span class=\"fprod\">{}</span> <span class=\"fchan\">{}</span><p>☀ {}</p></div>\n",
+                html_escape(&rec.product_title),
+                html_escape(&rec.channel),
+                html_escape(&rec.joy_note)
+            ));
+        }
+
+        let feedback_section = if feedback_html.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<section class=\"wall\"><h2>☀ 真实道友与买家回音墙</h2><div class=\"fgrid\">{}</div></section>",
+                feedback_html
+            )
+        };
+
+        let html = format!(
+            r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{shop_title} · 创作者作品小店</title>
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0d1016; color:#ece6d8; line-height:1.65; }}
+  .wrap {{ max-width:960px; margin:32px auto; padding:20px; }}
+  .hero {{ background:linear-gradient(145deg,#1a1f2b,#121620); border:1px solid rgba(212,175,95,0.42); border-radius:18px; padding:28px; text-align:center; box-shadow:0 18px 46px rgba(0,0,0,0.45); }}
+  .hero h1 {{ margin:6px 0 8px; font-size:30px; color:#f7df9c; }}
+  .hero p {{ margin:6px auto; max-width:680px; color:#d5dde7; }}
+  .contact {{ display:inline-block; margin-top:12px; padding:8px 16px; border-radius:999px; background:rgba(110,231,183,0.12); border:1px solid rgba(110,231,183,0.4); color:#6ee7b7; font-size:13.5px; }}
+  .tabs {{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:22px 0; }}
+  .tab {{ padding:7px 14px; border-radius:999px; border:1px solid rgba(212,175,95,0.3); background:#171c26; color:#d9e2ec; cursor:pointer; font-size:13px; }}
+  .tab.active {{ background:#e2b857; color:#11151d; font-weight:700; border-color:#e2b857; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }}
+  .pcard {{ background:#151a24; border:1px solid rgba(255,255,255,0.09); border-radius:14px; padding:18px; display:flex; flex-direction:column; justify-content:space-between; }}
+  .ptop {{ display:flex; justify-content:space-between; align-items:center; gap:8px; }}
+  .badge {{ padding:3px 10px; border-radius:999px; background:rgba(56,189,248,0.14); color:#7dd3fc; font-size:12px; }}
+  .price {{ font-size:20px; font-weight:700; color:#6ee7b7; }}
+  .pcard h3 {{ margin:10px 0 6px; color:#f7df9c; font-size:18px; }}
+  .pitch {{ font-size:13.5px; color:#dce3ec; margin:4px 0 8px; }}
+  .aud {{ font-size:12px; color:#9aa6b5; margin:0 0 8px; }}
+  .deliv {{ margin:6px 0 14px; padding-left:18px; font-size:12.5px; color:#c8d2de; }}
+  .pcard button {{ padding:9px 12px; border:none; border-radius:8px; background:#e2b857; color:#11151d; font-weight:700; cursor:pointer; font-size:13px; }}
+  .wall {{ margin-top:30px; }}
+  .wall h2 {{ color:#f2cf7e; font-size:18px; text-align:center; margin-bottom:14px; }}
+  .fgrid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }}
+  .fcard {{ background:rgba(110,231,183,0.06); border:1px solid rgba(110,231,183,0.25); border-radius:12px; padding:14px; }}
+  .fprod {{ font-weight:700; color:#f7df9c; font-size:13px; }}
+  .fchan {{ font-size:11.5px; color:#7dd3fc; margin-left:6px; }}
+  .fcard p {{ margin:6px 0 0; font-size:13px; color:#e6efe9; }}
+  .empty {{ text-align:center; color:#8b95a5; grid-column:1/-1; }}
+  .foot {{ margin-top:28px; text-align:center; font-size:12px; color:#7d8898; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="badge">万道纪元 · 造物坊认证小店</div>
+      <h1>{shop_title}</h1>
+      <p>{shop_bio}</p>
+      <div class="contact">🤝 {shop_contact}</div>
+    </header>
+    <div class="tabs">
+      <button class="tab active" onclick="filterCat('all', this)">全部作品</button>
+      <button class="tab" onclick="filterCat('guide', this)">🗺 攻略合集</button>
+      <button class="tab" onclick="filterCat('template', this)">📋 效率模板</button>
+      <button class="tab" onclick="filterCat('tool', this)">⚙ 工具脚本</button>
+      <button class="tab" onclick="filterCat('zine', this)">📖 治愈手札</button>
+    </div>
+    <main class="grid">
+      {cards_html}
+    </main>
+    {feedback_section}
+    <footer class="foot">由万道纪元 · 造物坊一键生成 · 零门槛分享热爱与价值</footer>
+  </div>
+  <script>
+    function filterCat(cat, el) {{
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.querySelectorAll('.pcard').forEach(c => {{
+        c.style.display = (cat === 'all' || c.dataset.cat === cat) ? 'flex' : 'none';
+      }});
+    }}
+    function copyMsg(id, text) {{
+      if (navigator.clipboard) {{
+        navigator.clipboard.writeText(text).then(() => {{
+          document.getElementById(id).textContent = '✓ 已复制话术，去私信作者吧！';
+        }});
+      }} else {{
+        alert(text);
+      }}
+    }}
+  </script>
+</body>
+</html>
+"#,
+            shop_title = html_escape(shop_title),
+            shop_bio = html_escape(shop_bio),
+            shop_contact = html_escape(shop_contact),
+            cards_html = cards_html,
+            feedback_section = feedback_section,
+        );
+
+        let out_path = out_dir.join("SHOP_HOME.html");
+        std::fs::write(&out_path, html).map_err(|e| format!("写入个人小店主页失败: {e}"))?;
+        Ok(out_path)
+    }
+
+    /// Exports a screenshot-ready positive energy & creator milestone poster card (`JOY_REPORT.html`).
+    pub fn export_joy_report_html(
+        &self,
+        base_dir: &Path,
+        sparks_count: usize,
+        fused_count: usize,
+        serendipity_stamps: u32,
+    ) -> Result<PathBuf, String> {
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建喜报目录失败: {e}"))?;
+        let (mile_title, mile_desc) = self.milestone_badge();
+        let shop_title = if self.shop_name.trim().is_empty() {
+            "万道创作者"
+        } else {
+            self.shop_name.trim()
+        };
+        let notes_html: String = self
+            .income_records
+            .iter()
+            .take(3)
+            .map(|r| {
+                format!(
+                    "<li><strong>{}</strong>：{}</li>",
+                    html_escape(&r.product_title),
+                    html_escape(&r.joy_note)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n        ");
+        let notes_block = if notes_html.is_empty() {
+            "<li>每一个灵光闪现、每一杯热茶、每一次真诚分享，都是现实生活变好的开始。</li>".into()
+        } else {
+            notes_html
+        };
+
+        let html = format!(
+            r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{shop_title} · 灵感与生财喜报卡</title>
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; display:flex; justify-content:center; align-items:center; min-height:100vh; padding:20px; box-sizing:border-box; }}
+  .poster {{ width:100%; max-width:520px; background:radial-gradient(circle at top right,#262018,#141822 65%); border:1.5px solid rgba(226,184,87,0.55); border-radius:20px; padding:30px; box-shadow:0 24px 60px rgba(0,0,0,0.55); }}
+  .tag {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(226,184,87,0.16); color:#f7df9c; font-size:12.5px; border:1px solid rgba(226,184,87,0.4); }}
+  h1 {{ margin:14px 0 6px; font-size:26px; color:#f7df9c; }}
+  .sub {{ margin:0 0 18px; font-size:13.5px; color:#9adbc2; }}
+  .stats {{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0; }}
+  .st {{ background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:14px; }}
+  .st .num {{ font-size:24px; font-weight:700; color:#f7df9c; }}
+  .st .lbl {{ font-size:12px; color:#a5b1c2; margin-top:2px; }}
+  .mile {{ padding:14px; border-radius:12px; background:rgba(110,231,183,0.09); border:1px solid rgba(110,231,183,0.35); margin:16px 0; }}
+  .mile strong {{ color:#6ee7b7; font-size:16px; }}
+  .mile p {{ margin:6px 0 0; font-size:13px; color:#e5efe9; }}
+  .notes {{ margin-top:16px; font-size:13px; color:#dce3ec; padding-left:18px; }}
+  .notes li {{ margin:6px 0; }}
+  .foot {{ margin-top:20px; text-align:center; font-size:11.5px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="poster">
+    <span class="tag">☀ 万道纪元 · 快乐与生财喜报</span>
+    <h1>{shop_title}</h1>
+    <p class="sub">零限制、顺心意：把热爱酿成作品，把微光变成收益</p>
+    <div class="stats">
+      <div class="st"><div class="num">{sparks}</div><div class="lbl">⚡ 随手捕获灵光</div></div>
+      <div class="st"><div class="num">{fused}</div><div class="lbl">🔮 跨界发酵创意</div></div>
+      <div class="st"><div class="num">{packs}</div><div class="lbl">📦 打包数字作品</div></div>
+      <div class="st"><div class="num">{stamps}</div><div class="lbl">🎁 点亮奇遇印章</div></div>
+    </div>
+    <div class="mile">
+      <strong>🏆 当前里程碑：{mile_title}</strong>
+      <p>{mile_desc}</p>
+    </div>
+    <ul class="notes">
+      {notes_block}
+    </ul>
+    <div class="foot">万道纪元 · 造物坊生成 · 愿你今天也轻松、富足、有光</div>
+  </div>
+</body>
+</html>
+"#,
+            shop_title = html_escape(shop_title),
+            sparks = sparks_count,
+            fused = fused_count,
+            packs = self.packs.len(),
+            stamps = serendipity_stamps,
+            mile_title = html_escape(mile_title),
+            mile_desc = html_escape(mile_desc),
+            notes_block = notes_block,
+        );
+
+        let out_path = out_dir.join("JOY_REPORT.html");
+        std::fs::write(&out_path, html).map_err(|e| format!("写入喜报卡失败: {e}"))?;
+        Ok(out_path)
+    }
 }
 
 pub struct CreatorRuntime {
@@ -539,6 +835,9 @@ pub fn render_creator_tab(
     rt: &mut CreatorRuntime,
     market: &mut MarketState,
     adventure_posts: &[AdventurePost],
+    sparks_count: usize,
+    fused_count: usize,
+    serendipity_stamps: u32,
 ) -> CreatorOutcome {
     let mut out = CreatorOutcome {
         celebrate: false,
@@ -590,6 +889,63 @@ pub fn render_creator_tab(
         });
         ui.add_space(4.0);
         ui.label(RichText::new(mile_desc).size(11.5).color(JADE));
+        ui.add_space(6.0);
+        // Personal Storefront & Joy Poster Toolbar
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("小店名：").size(11.5).color(TEXT_MUTED));
+            let r1 = ui.add(
+                egui::TextEdit::singleline(&mut rt.state.shop_name).desired_width(145.0),
+            );
+            ui.label(RichText::new("简介：").size(11.5).color(TEXT_MUTED));
+            let r2 = ui.add(
+                egui::TextEdit::singleline(&mut rt.state.shop_bio).desired_width(220.0),
+            );
+            ui.label(RichText::new("联系/收款：").size(11.5).color(TEXT_MUTED));
+            let r3 = ui.add(
+                egui::TextEdit::singleline(&mut rt.state.shop_contact).desired_width(190.0),
+            );
+            if r1.lost_focus() || r2.lost_focus() || r3.lost_focus() {
+                rt.state.save();
+            }
+        });
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("🏮 生成并预览个人小店聚合页 (SHOP_HOME.html)").clicked() {
+                rt.state.save();
+                let base = CreatorState::storage_dir();
+                match rt.state.export_shop_home_html(&base) {
+                    Ok(path) => {
+                        open_path_in_os(&path.display().to_string());
+                        rt.set_ok(format!(
+                            "个人小店主页已生成并在浏览器打开：{}",
+                            path.display()
+                        ));
+                        out.celebrate = true;
+                    }
+                    Err(e) => rt.set_err(e),
+                }
+            }
+            if ui.button("🎉 生成快乐与生财喜报卡 (JOY_REPORT.html)").clicked() {
+                rt.state.save();
+                let base = CreatorState::storage_dir();
+                match rt.state.export_joy_report_html(
+                    &base,
+                    sparks_count,
+                    fused_count,
+                    serendipity_stamps,
+                ) {
+                    Ok(path) => {
+                        open_path_in_os(&path.display().to_string());
+                        rt.set_ok(format!(
+                            "正能量喜报卡已生成并在浏览器打开：{}",
+                            path.display()
+                        ));
+                        out.celebrate = true;
+                    }
+                    Err(e) => rt.set_err(e),
+                }
+            }
+        });
 
         if !rt.toast.is_empty() {
             ui.add_space(6.0);
@@ -1024,5 +1380,41 @@ mod tests {
             .expect("second sale");
         assert!((st.total_rmb() - 128.9).abs() < 0.01);
         assert!(st.milestone_badge().0.contains("奶茶自由"));
+    }
+
+    #[test]
+    fn export_shop_home_includes_products_and_hides_private_total_rmb() {
+        let mut st = CreatorState::default();
+        st.shop_name = "青云自在造物铺".into();
+        st.create_pack(
+            "周末冷门城市漫步图鉴",
+            ProductFormat::GuidePack,
+            "喜欢慢节奏逛街的朋友",
+            12.8,
+            20,
+            "6 条不挤人的小巷与糖水店路线",
+            "1. 步行路线图\n2. 糖水店清单",
+            "从老街口出发...",
+            "小红书私信 @青云漫游",
+        )
+        .expect("pack created");
+        st.record_income("周末冷门城市漫步图鉴", "小红书", 777.77, "照着逛太治愈了！")
+            .expect("income");
+
+        let tmp = std::env::temp_dir().join(format!("muse_shop_test_{}", now_epoch()));
+        let shop_path = st.export_shop_home_html(&tmp).expect("shop exported");
+        let html = std::fs::read_to_string(&shop_path).unwrap();
+        assert!(html.contains("青云自在造物铺"));
+        assert!(html.contains("周末冷门城市漫步图鉴"));
+        assert!(html.contains("照着逛太治愈了！"));
+        assert!(!html.contains("777.77"));
+
+        let joy_path = st
+            .export_joy_report_html(&tmp, 18, 6, 4)
+            .expect("joy exported");
+        let joy_html = std::fs::read_to_string(&joy_path).unwrap();
+        assert!(joy_html.contains("奶茶自由"));
+        assert!(joy_html.contains("照着逛太治愈了！"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
