@@ -563,6 +563,120 @@ pub fn draw_alchemy_furnace(
     );
 }
 
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+/// Exports a standalone, shareable warm-gold & jade culinary/alchemy recipe poster
+/// (`creator_shop/RECIPE_CARD.html`) with 1-click recipe copy.
+pub fn export_recipe_card_html(
+    dish_name: &str,
+    grade: &str,
+    effect: &str,
+    ingredients: &[String],
+    base_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建食谱海报目录失败: {e}"))?;
+    let ing_list = if ingredients.is_empty() {
+        vec!["当季温润本草".to_string()]
+    } else {
+        ingredients.to_vec()
+    };
+    let chips_html = ing_list
+        .iter()
+        .map(|i| format!("<span class=\"chip\">🌿 {}</span>", html_escape(i)))
+        .collect::<Vec<_>>()
+        .join("\n        ");
+    let copy_plain = format!(
+        "【万道灵厨 · {}】\n品阶：{}\n配伍：{}\n灵感：{}",
+        dish_name,
+        grade,
+        ing_list.join(" + "),
+        effect
+    );
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} · 万道灵厨食疗卡</title>
+<style>
+  :root {{ --bg:#0d1118; --card:#151c27; --gold:#e7c26f; --jade:#5cd1a4; --text:#eef2f7; --muted:#9aa8bc; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+          background:radial-gradient(circle at top,#1c2638 0%,var(--bg) 70%); color:var(--text);
+          font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }}
+  .card {{ max-width:560px; width:100%; background:linear-gradient(160deg,#182130,#111722);
+           border:1px solid rgba(231,194,111,0.38); border-radius:20px; padding:32px;
+           box-shadow:0 24px 60px rgba(0,0,0,0.45); }}
+  .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; font-size:12px;
+            background:rgba(92,209,164,0.14); color:var(--jade); border:1px solid rgba(92,209,164,0.35); }}
+  h1 {{ margin:14px 0 8px; font-size:28px; color:var(--gold); letter-spacing:1px; }}
+  .sub {{ color:var(--muted); font-size:13px; margin:0 0 20px; }}
+  .chips {{ display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 20px; }}
+  .chip {{ padding:6px 12px; border-radius:10px; font-size:13px; background:rgba(231,194,111,0.12);
+           color:#f6df9f; border:1px solid rgba(231,194,111,0.28); }}
+  .note {{ background:rgba(255,255,255,0.03); border-left:3px solid var(--jade); padding:14px 16px;
+           border-radius:10px; line-height:1.75; font-size:15px; color:#e6edf7; }}
+  .actions {{ margin-top:22px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }}
+  button {{ cursor:pointer; border:none; border-radius:10px; padding:10px 18px; font-weight:700;
+            background:linear-gradient(135deg,#e7c26f,#cfa042); color:#141923; font-size:14px; }}
+  button:hover {{ filter:brightness(1.06); }}
+  .tip {{ font-size:12px; color:var(--jade); }}
+  .foot {{ margin-top:24px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);
+           font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }}
+  #copy-src {{ display:none; }}
+</style>
+</head>
+<body>
+  <article class="card">
+    <span class="badge">🍵 {grade}</span>
+    <h1>{title}</h1>
+    <p class="sub">药食同源 · 零压力治愈食疗与茶饮配方卡</p>
+    <div class="chips">
+        {chips}
+    </div>
+    <div class="note">{effect}</div>
+    <pre id="copy-src">{copy_plain}</pre>
+    <div class="actions">
+      <button onclick="copyRecipe()">📋 一键复制食谱文案</button>
+      <span class="tip" id="copy-tip"></span>
+    </div>
+    <div class="foot">
+      <span>好好吃饭也是修行 · 愿你身心轻盈</span>
+      <span>万道纪元 · Muse Immortal</span>
+    </div>
+  </article>
+<script>
+function copyRecipe() {{
+  const text = document.getElementById('copy-src').textContent;
+  const tip = document.getElementById('copy-tip');
+  if (navigator.clipboard && navigator.clipboard.writeText) {{
+    navigator.clipboard.writeText(text).then(() => {{ tip.textContent = '已复制到剪贴板，可直接分享给朋友或发笔记！'; }});
+  }} else {{
+    tip.textContent = '请手动选中上方文案复制';
+  }}
+}}
+</script>
+</body>
+</html>"#,
+        title = html_escape(dish_name),
+        grade = html_escape(grade),
+        chips = chips_html,
+        effect = html_escape(effect),
+        copy_plain = html_escape(&copy_plain),
+    );
+    let out_path = out_dir.join("RECIPE_CARD.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入食谱海报失败: {e}"))?;
+    Ok(out_path)
+}
+
 #[allow(dead_code)]
 pub fn _palette_ref() -> (Color32, Color32, Color32, Color32, Color32, Color32, Color32) {
     (AZURE, AZURE_SOFT, BG_CARD_ALT, CRIMSON, GOLD_SOFT, JADE_SOFT, VIOLET)
@@ -603,5 +717,26 @@ mod tests {
         let herbs = derive_herbs_from_snapshot(&snap);
         let lingli = herbs.iter().find(|h| h.dim_key == "lingli").unwrap();
         assert_eq!(lingli.count, 4); // 1 starter + 35/10
+    }
+
+    #[test]
+    fn export_recipe_card_html_writes_clean_card() {
+        let tmp = std::env::temp_dir().join("muse_recipe_card_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let path = export_recipe_card_html(
+            "桂花莲子清心羹",
+            "玄品 · 养神甜汤",
+            "银耳莲子佐少许干桂花，晚间温热一小碗。",
+            &["银耳莲子".into(), "干桂花".into()],
+            &tmp,
+        )
+        .expect("recipe card exported");
+        assert!(path.exists());
+        let html = std::fs::read_to_string(&path).unwrap();
+        assert!(html.contains("桂花莲子清心羹"));
+        assert!(html.contains("玄品 · 养神甜汤"));
+        assert!(html.contains("银耳莲子"));
+        assert!(html.contains("干桂花"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

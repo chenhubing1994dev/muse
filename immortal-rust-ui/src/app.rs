@@ -1460,13 +1460,89 @@ impl ImmortalApp {
                         let can_brew = self.gameplay.alchemy_brewing_secs <= 0.0
                             && !self.gameplay.selected_herbs.is_empty();
                         let brew_btn_txt = if is_food { "🍲 开火烹制灵膳" } else { "🔥 开炉炼丹" };
-                        if ui
-                            .add_enabled(can_brew, egui::Button::new(RichText::new(brew_btn_txt).color(theme::BG_DEEP).strong()).fill(GOLD))
-                            .clicked()
-                        {
-                            self.gameplay.alchemy_brewing_secs = 2.0;
-                            audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
-                        }
+                        ui.horizontal_wrapped(|ui| {
+                            if ui
+                                .add_enabled(can_brew, egui::Button::new(RichText::new(brew_btn_txt).color(theme::BG_DEEP).strong()).fill(GOLD))
+                                .clicked()
+                            {
+                                self.gameplay.alchemy_brewing_secs = 2.0;
+                                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                            }
+                            let has_recipe_source = !self.gameplay.selected_herbs.is_empty()
+                                || !self.gameplay.fun.refined_pills.is_empty();
+                            if ui
+                                .add_enabled(
+                                    has_recipe_source,
+                                    egui::Button::new("🌐 导出食谱海报 (RECIPE_CARD.html)"),
+                                )
+                                .clicked()
+                            {
+                                let (r_name, r_grade, r_note, r_ings): (String, String, String, Vec<String>) =
+                                    if !self.gameplay.selected_herbs.is_empty() {
+                                        let (n, g, e) = if is_food {
+                                            gameplay::match_culinary_recipe(&self.gameplay.selected_herbs)
+                                        } else {
+                                            gameplay::match_alchemy_recipe(&self.gameplay.selected_herbs)
+                                        };
+                                        let ings = self
+                                            .gameplay
+                                            .selected_herbs
+                                            .iter()
+                                            .filter_map(|k| {
+                                                herbs.iter().find(|h| h.dim_key == k).map(|h| {
+                                                    if is_food { h.food_name } else { h.herb_name }.to_string()
+                                                })
+                                            })
+                                            .collect();
+                                        (n.to_string(), g.to_string(), e.to_string(), ings)
+                                    } else {
+                                        let last = self.gameplay.fun.refined_pills.last().unwrap();
+                                        (
+                                            last.name.clone(),
+                                            last.grade.clone(),
+                                            last.effect_note.clone(),
+                                            vec!["当季六维灵材".to_string()],
+                                        )
+                                    };
+                                let base = crate::creator::CreatorState::storage_dir();
+                                match gameplay::export_recipe_card_html(&r_name, &r_grade, &r_note, &r_ings, &base) {
+                                    Ok(path) => {
+                                        crate::cosmos::open_path_in_os(&path.display().to_string());
+                                        self.gameplay.last_refined_toast = format!(
+                                            "食谱海报已生成并在浏览器打开（门户将自动收录）：{}",
+                                            path.display()
+                                        );
+                                        self.gameplay.trigger_celebration();
+                                        audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                                    }
+                                    Err(e) => self.gameplay.last_refined_toast = e,
+                                }
+                            }
+                            if ui
+                                .add_enabled(has_recipe_source, egui::Button::new("⚡ 收入灵光匣"))
+                                .clicked()
+                            {
+                                let (r_name, r_grade, r_note) = if !self.gameplay.selected_herbs.is_empty() {
+                                    let (n, g, e) = if is_food {
+                                        gameplay::match_culinary_recipe(&self.gameplay.selected_herbs)
+                                    } else {
+                                        gameplay::match_alchemy_recipe(&self.gameplay.selected_herbs)
+                                    };
+                                    (n.to_string(), g.to_string(), e.to_string())
+                                } else {
+                                    let last = self.gameplay.fun.refined_pills.last().unwrap();
+                                    (last.name.clone(), last.grade.clone(), last.effect_note.clone())
+                                };
+                                let _ = self.inspiration.state.add_spark(
+                                    &format!("【药食同源】{}（{}）— {}", r_name, r_grade, r_note),
+                                    "药食同源灵厨",
+                                );
+                                self.gameplay.last_refined_toast =
+                                    format!("已将「{}」收入灵光匣，可发酵为食疗内容或数字作品！", r_name);
+                                self.gameplay.trigger_celebration();
+                                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                            }
+                        });
                         if !self.gameplay.last_refined_toast.is_empty() {
                             ui.label(RichText::new(&self.gameplay.last_refined_toast).size(11.5).color(JADE));
                         }

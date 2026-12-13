@@ -319,7 +319,7 @@ fn html_escape(raw: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-fn open_path_in_os(path: &str) {
+pub fn open_path_in_os(path: &str) {
     #[cfg(target_os = "windows")]
     {
         let _ = std::process::Command::new("cmd")
@@ -368,6 +368,12 @@ pub fn build_weekly_ritual(
             "🍵 认真照顾身心：炼丹 {} 炉 · 静心调息 {} 次",
             fun.refined_pills.len(),
             fun.meditation_sessions_completed
+        ));
+    }
+    if zen.flow_sprints_completed > 0 {
+        highlights.push(format!(
+            "⏱ 心流创作冲刺：完成 {} 次，累计深度专注 {} 分钟",
+            zen.flow_sprints_completed, zen.total_flow_minutes
         ));
     }
     if !adv.user_posts.is_empty() || !fel.companions.is_empty() || zen.completed_expeditions > 0 {
@@ -599,6 +605,13 @@ pub fn export_universe_portal_html(
             "🎉 快乐与生财里程碑喜报卡".into(),
             "点亮灵光、作品打包与正能量成长记录".into(),
             "JOY_REPORT.html".into(),
+        ));
+    }
+    if out_dir.join("RECIPE_CARD.html").is_file() {
+        links.push((
+            "🍵 药食同源食疗茶饮卡".into(),
+            "温和滋养的仙厨食疗与茶饮配方海报，好好吃饭也是修行".into(),
+            "RECIPE_CARD.html".into(),
         ));
     }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
@@ -1112,6 +1125,7 @@ mod tests {
         std::fs::write(shop_dir.join("index.html"), "<html>shop</html>").unwrap();
         std::fs::write(shop_dir.join("FELLOWSHIP_CARD.html"), "<html>fellow</html>").unwrap();
         std::fs::write(shop_dir.join("ADVENTURE_demo.html"), "<html>adv</html>").unwrap();
+        std::fs::write(shop_dir.join("RECIPE_CARD.html"), "<html>recipe</html>").unwrap();
 
         let term = current_solar_term();
         let portal = export_universe_portal_html(&creator, term, 5, 9, &tmp)
@@ -1121,8 +1135,32 @@ mod tests {
         assert!(html.contains("index.html"));
         assert!(html.contains("FELLOWSHIP_CARD.html"));
         assert!(html.contains("ADVENTURE_demo.html"));
+        assert!(html.contains("RECIPE_CARD.html"));
+        assert!(html.contains("药食同源食疗茶饮卡"));
         assert!(!html.contains("888.88"));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn weekly_ritual_includes_real_flow_sprints() {
+        let insp = InspirationState::default();
+        let creator = CreatorState::default();
+        let fun = FunState::default();
+        let adv = AdventureState::default();
+        let fel = FellowshipState::default();
+        let term = current_solar_term();
+
+        let empty_zen = ZenFusionState::default();
+        let plan0 = build_weekly_ritual(&insp, &creator, &fun, &adv, &fel, &empty_zen, term);
+        assert!(!plan0.positive_highlights.iter().any(|h| h.contains("心流创作冲刺")));
+
+        let mut active_zen = ZenFusionState::default();
+        active_zen.record_flow_sprint(20);
+        let plan1 = build_weekly_ritual(&insp, &creator, &fun, &adv, &fel, &active_zen, term);
+        assert!(plan1
+            .positive_highlights
+            .iter()
+            .any(|h| h.contains("心流创作冲刺") && h.contains("20 分钟")));
     }
 
     #[test]
