@@ -2620,6 +2620,36 @@ impl ImmortalApp {
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }
             }
+            PaletteAction::ExportUniversePortal => {
+                let base = crate::creator::CreatorState::storage_dir();
+                let term = cosmos::current_solar_term();
+                let nodes = cosmos::evaluate_skill_tree(
+                    &self.inspiration.state,
+                    &self.market.creator.state,
+                    &self.gameplay.fun,
+                    &self.market.adventure.state,
+                    &self.market.fellowship.state,
+                    &self.zen_fusion.state,
+                );
+                let unlocked = nodes.iter().filter(|n| n.unlocked).count();
+                if let Ok(path) = cosmos::export_universe_portal_html(
+                    &self.market.creator.state,
+                    term,
+                    unlocked,
+                    nodes.len(),
+                    &base,
+                ) {
+                    #[cfg(target_os = "windows")]
+                    {
+                        let _ = std::process::Command::new("cmd")
+                            .args(["/C", "start", "", &path.display().to_string()])
+                            .spawn();
+                    }
+                    self.status_banner = format!("🌌 万道个人门户全站已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
             PaletteAction::BackupNow => {
                 self.run_full_backup();
             }

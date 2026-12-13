@@ -64,11 +64,13 @@ pub struct InspirationSlip {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PetState {
     pub pet_name: String,
     pub bond_xp: u32,
     pub pills_fed: u32,
     pub patrols_done: u32,
+    pub cheers_received: u32,
     pub mood_line: String,
     pub inspirations: Vec<InspirationSlip>,
     pub last_micro_step_title: String,
@@ -82,6 +84,7 @@ impl Default for PetState {
             bond_xp: 10,
             pills_fed: 0,
             patrols_done: 0,
+            cheers_received: 0,
             mood_line: "蜷在藏经阁案头打了个小盹，正等你一起修仙呢。".to_string(),
             inspirations: Vec::new(),
             last_micro_step_title: String::new(),
@@ -89,6 +92,17 @@ impl Default for PetState {
         }
     }
 }
+
+pub const PET_CHEER_CARDS: &[&str] = &[
+    "主子今天已经很棒啦！哪怕只记下了一闪小灵感、喝了口温水，也是稳稳向前走的一步。",
+    "别和任何人比进度，你按自己舒服的节奏做出好玩又真诚的小作品，本身就超酷的！",
+    "累了就安心窝着听会儿竹雨声景吧，灵感最喜欢在放松发呆的时候偷偷跑出来。",
+    "你走过的弯路和总结的小技巧，对正在找答案的人来说就是闪闪发光的宝藏哦！",
+    "不必等十全十美再发布——先做出 70 分的小成品，世界会用真实的反馈帮你打磨到 100 分。",
+    "愿今天有一笔意外的小收益、一杯合胃口的好茶，还有一句让你嘴角上扬的好消息！",
+    "每一次真诚分享都在悄悄替你吸引同频的道友，好缘分和好财运都会顺路找上门来。",
+    "深呼吸四秒——你已经拥有把热爱变成作品、把作品变成自由的能力，我们慢慢来，稳稳赢！",
+];
 
 fn now_epoch() -> u64 {
     SystemTime::now()
@@ -98,6 +112,16 @@ fn now_epoch() -> u64 {
 }
 
 impl PetState {
+    pub fn receive_positive_cheer(&mut self) -> &'static str {
+        let idx = (self.cheers_received as usize) % PET_CHEER_CARDS.len();
+        let msg = PET_CHEER_CARDS[idx];
+        self.cheers_received += 1;
+        self.bond_xp += 5;
+        self.mood_line = msg.to_string();
+        self.save();
+        msg
+    }
+
     pub fn storage_path() -> PathBuf {
         let dir = std::env::var("MUSE_IMMORTAL_DATA_DIR")
             .map(PathBuf::from)
@@ -792,6 +816,30 @@ pub fn render_pet_hall(
             ui.add_space(10.0);
             ui.separator();
             ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new("☀ 灵宠暖心夸夸（零压力正能量充电）")
+                        .size(13.5)
+                        .color(JADE)
+                        .strong(),
+                );
+                theme::pill(
+                    ui,
+                    &format!("已充电 {} 次", pet_rt.state.cheers_received),
+                    JADE_SOFT,
+                    JADE,
+                );
+            });
+            ui.horizontal_wrapped(|ui| {
+                if theme::jade_button(ui, "☀ 听灵宠夸夸 (+5 羁绊)").clicked() {
+                    let cheer = pet_rt.state.receive_positive_cheer();
+                    pet_rt.set_ok(format!("{}：{}", pet_rt.state.pet_name, cheer));
+                    outcome.celebrate = true;
+                }
+            });
+            ui.add_space(10.0);
+            ui.separator();
+            ui.add_space(6.0);
             ui.label(
                 RichText::new("🏮 灵宠帮看摊（联动下山市集）")
                     .size(13.5)
@@ -1021,5 +1069,17 @@ mod tests {
         let slip = pet.patrol_for_inspiration(&snap, &market);
         assert!(slip.title.contains("Rust 异步实战"));
         assert_eq!(pet.inspirations.len(), 1);
+    }
+
+    #[test]
+    fn pet_positive_cheer_boosts_mood_and_bond() {
+        let mut pet = PetState::default();
+        let before = pet.bond_xp;
+        let c1 = pet.receive_positive_cheer();
+        let c2 = pet.receive_positive_cheer();
+        assert_ne!(c1, c2);
+        assert_eq!(pet.cheers_received, 2);
+        assert_eq!(pet.bond_xp, before + 10);
+        assert_eq!(pet.mood_line, c2);
     }
 }

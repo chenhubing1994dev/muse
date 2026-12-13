@@ -545,6 +545,154 @@ pub fn export_weekly_dao_scroll_html(
     Ok(out_path)
 }
 
+/// Exports a unified Personal Creator & Explorer Link-in-Bio Portal (`PORTAL.html`)
+/// linking all exported HTML pages in `creator_shop/` without leaking private RMB revenue totals.
+pub fn export_universe_portal_html(
+    creator: &CreatorState,
+    term: &SolarTermInfo,
+    unlocked_count: usize,
+    total_nodes: usize,
+    base_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建门户目录失败: {e}"))?;
+    let shop_name = if creator.shop_name.trim().is_empty() {
+        "我的万道创作者主页"
+    } else {
+        creator.shop_name.trim()
+    };
+    let shop_bio = if creator.shop_bio.trim().is_empty() {
+        "分享真诚实用的攻略、效率工具、治愈手札与山海灵感。"
+    } else {
+        creator.shop_bio.trim()
+    };
+    let shop_contact = if creator.shop_contact.trim().is_empty() {
+        "欢迎通过作品小店或寻缘名片联系我"
+    } else {
+        creator.shop_contact.trim()
+    };
+
+    let mut links: Vec<(String, String, String)> = Vec::new();
+    if out_dir.join("index.html").is_file() {
+        links.push((
+            "🏮 创作者数字作品小店".into(),
+            "浏览全部原创攻略、模板、效率脚本与真实买家回音墙".into(),
+            "index.html".into(),
+        ));
+    }
+    if out_dir.join("FELLOWSHIP_CARD.html").is_file() {
+        links.push((
+            "🤝 我的万道寻缘名片".into(),
+            "查看同修节奏、宣言并一键复制结缘玉简测契合度".into(),
+            "FELLOWSHIP_CARD.html".into(),
+        ));
+    }
+    if out_dir.join("WEEKLY_DAO_SCROLL.html").is_file() {
+        links.push((
+            "📜 最新天机周报卷轴".into(),
+            "本周真实积累、正能量高光与下周微型项目计划".into(),
+            "WEEKLY_DAO_SCROLL.html".into(),
+        ));
+    }
+    if out_dir.join("JOY_REPORT.html").is_file() {
+        links.push((
+            "🎉 快乐与生财里程碑喜报卡".into(),
+            "点亮灵光、作品打包与正能量成长记录".into(),
+            "JOY_REPORT.html".into(),
+        ));
+    }
+    if let Ok(entries) = std::fs::read_dir(&out_dir) {
+        let mut adv_files: Vec<String> = entries
+            .flatten()
+            .filter_map(|e| e.file_name().to_str().map(String::from))
+            .filter(|n| n.starts_with("ADVENTURE_") && n.ends_with(".html"))
+            .collect();
+        adv_files.sort();
+        for fname in adv_files.into_iter().take(6) {
+            links.push((
+                format!("🗺 历练攻略图鉴 · {}", fname.trim_end_matches(".html")),
+                "亲测城市漫步、寻味探店与避坑路线手札".into(),
+                fname,
+            ));
+        }
+    }
+
+    let cards_html = if links.is_empty() {
+        "<p class=\"empty\">先在造物坊或寻缘阁导出一份小店或名片，再刷新门户即可自动串联成你的个人网站！</p>".to_string()
+    } else {
+        links
+            .iter()
+            .map(|(t, d, href)| {
+                format!(
+                    "<a class=\"nav-card\" href=\"{}\"><h3>{}</h3><p>{}</p><span>进入浏览 →</span></a>",
+                    html_escape(href),
+                    html_escape(t),
+                    html_escape(d)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n      ")
+    };
+
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{shop_name} · 万道个人数字门户</title>
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; padding:24px; line-height:1.65; }}
+  .wrap {{ max-width:780px; margin:18px auto; }}
+  .hero {{ text-align:center; padding:32px 24px; border-radius:20px; background:radial-gradient(circle at top right,#262018,#141822 70%); border:1.5px solid rgba(226,184,87,0.52); box-shadow:0 22px 54px rgba(0,0,0,0.5); }}
+  .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(226,184,87,0.16); color:#f7df9c; font-size:12px; border:1px solid rgba(226,184,87,0.4); margin:3px; }}
+  h1 {{ margin:14px 0 8px; font-size:30px; color:#f7df9c; }}
+  .bio {{ max-width:600px; margin:0 auto 14px; color:#d7e0ea; font-size:14.5px; }}
+  .contact {{ display:inline-block; padding:7px 16px; border-radius:999px; background:rgba(110,231,183,0.12); border:1px solid rgba(110,231,183,0.38); color:#6ee7b7; font-size:13px; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; margin-top:22px; }}
+  .nav-card {{ display:block; text-decoration:none; padding:18px; border-radius:14px; background:#151a24; border:1px solid rgba(255,255,255,0.09); color:inherit; transition:transform 0.15s, border-color 0.15s; }}
+  .nav-card:hover {{ transform:translateY(-2px); border-color:rgba(226,184,87,0.6); }}
+  .nav-card h3 {{ margin:0 0 6px; color:#f7df9c; font-size:16.5px; }}
+  .nav-card p {{ margin:0 0 10px; color:#b8c4d4; font-size:13px; }}
+  .nav-card span {{ color:#6ee7b7; font-size:12.5px; font-weight:700; }}
+  .empty {{ text-align:center; color:#9aa6b5; grid-column:1/-1; }}
+  .foot {{ margin-top:26px; text-align:center; font-size:12px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <span class="badge">🌌 万道纪元 · 个人数字门户</span>
+        <span class="badge">🌿 时令：{term_name}</span>
+        <span class="badge">✦ 万道技能树 {unlocked}/{total}</span>
+      </div>
+      <h1>{shop_name}</h1>
+      <p class="bio">{shop_bio}</p>
+      <div class="contact">🤝 {shop_contact}</div>
+    </header>
+    <main class="grid">
+      {cards_html}
+    </main>
+    <footer class="foot">由万道纪元一键串联生成 · 拖入 Cloudflare Pages / Netlify Drop 即可拥有专属个人网站</footer>
+  </div>
+</body>
+</html>
+"#,
+        shop_name = html_escape(shop_name),
+        term_name = html_escape(term.name),
+        unlocked = unlocked_count,
+        total = total_nodes,
+        shop_bio = html_escape(shop_bio),
+        shop_contact = html_escape(shop_contact),
+        cards_html = cards_html,
+    );
+
+    let out_path = out_dir.join("PORTAL.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入个人门户主页失败: {e}"))?;
+    Ok(out_path)
+}
+
 pub fn render_cosmos_tab(
     ui: &mut egui::Ui,
     insp: &mut InspirationState,
@@ -684,6 +832,22 @@ pub fn render_cosmos_tab(
                     Ok(path) => {
                         open_path_in_os(&path.display().to_string());
                         *toast_out = format!("天机周报卷轴已生成并在浏览器打开：{}", path.display());
+                        out.celebrate = true;
+                    }
+                    Err(e) => *toast_out = e,
+                }
+            }
+            if ui
+                .button("🌌 一键生成万道个人门户全站 (PORTAL.html)")
+                .clicked()
+            {
+                let base = CreatorState::storage_dir();
+                match export_universe_portal_html(creator, term, unlocked_count, nodes.len(), &base)
+                {
+                    Ok(path) => {
+                        open_path_in_os(&path.display().to_string());
+                        *toast_out =
+                            format!("万道个人数字门户已串联生成并打开：{}", path.display());
                         out.celebrate = true;
                     }
                     Err(e) => *toast_out = e,
@@ -868,5 +1032,30 @@ mod tests {
         let _ = creator.record_income("小作品", "私域", 19.9, "开心");
         let s1 = evaluate_value_loop(&insp, &creator, true);
         assert_eq!(s1.iter().filter(|s| s.done).count(), 4);
+    }
+
+    #[test]
+    fn universe_portal_links_existing_pages_and_hides_private_rmb() {
+        let mut creator = CreatorState::default();
+        creator.shop_name = "青云山海门户".into();
+        creator.record_income("私密收益测试", "私域", 888.88, "棒").unwrap();
+        let tmp = std::env::temp_dir().join("muse_portal_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let shop_dir = tmp.join("creator_shop");
+        std::fs::create_dir_all(&shop_dir).unwrap();
+        std::fs::write(shop_dir.join("index.html"), "<html>shop</html>").unwrap();
+        std::fs::write(shop_dir.join("FELLOWSHIP_CARD.html"), "<html>fellow</html>").unwrap();
+        std::fs::write(shop_dir.join("ADVENTURE_demo.html"), "<html>adv</html>").unwrap();
+
+        let term = current_solar_term();
+        let portal = export_universe_portal_html(&creator, term, 5, 9, &tmp)
+            .expect("portal exported");
+        let html = std::fs::read_to_string(&portal).unwrap();
+        assert!(html.contains("青云山海门户"));
+        assert!(html.contains("index.html"));
+        assert!(html.contains("FELLOWSHIP_CARD.html"));
+        assert!(html.contains("ADVENTURE_demo.html"));
+        assert!(!html.contains("888.88"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
