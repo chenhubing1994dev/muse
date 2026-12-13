@@ -759,6 +759,148 @@ def plan_with_mentor(
     }
 
 
+def ask_mentor_guidance(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    question: str,
+    use_local_llm: bool = True,
+    local_llm_base_url: str | None = None,
+    local_llm_model: str = "",
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    """Single-turn grounded Q&A with AI Mentor (问道解惑).
+
+    Uses confirmed User Track memories and verified ledger state.
+    Tries local loopback LLM first when enabled, with honest deterministic fallback.
+    NEVER writes to User Track or claims medical/financial authority.
+    """
+    profile = store.require_active_profile(profile_id)
+    clean_q = str(question or "").strip()
+    if not clean_q or len(clean_q) > 400:
+        raise ImmortalStoreError("question must contain 1-400 characters")
+
+    persona = MENTOR_PERSONAS.get(profile["mentor_persona"], MENTOR_PERSONAS["xiaoyao"])
+    growth = store.recompute_growth(profile_id)
+    active_goals = [g for g in store.list_goals(profile_id) if g["status"] == "active"]
+    mem = store._list_profile_memories(profile_id)
+    confirmed_mems = [str(m.get("content") or "")[:100] for m in mem["user_track"][:4]]
+    dao_heart = profile.get("dao_heart") if isinstance(profile.get("dao_heart"), dict) else {}
+
+    eff_base = (
+        local_llm_base_url
+        if local_llm_base_url is not None and str(local_llm_base_url).strip()
+        else (str(dao_heart.get("mentor_base_url") or "").strip() or None)
+    )
+    eff_model = str(local_llm_model or "").strip() or str(dao_heart.get("mentor_model") or "").strip()
+
+    answer = ""
+    meta: dict[str, Any] = {
+        "mode": "deterministic_fallback",
+        "model_id": "",
+        "base_url": eff_base or "",
+        "fallback_reason": "local_llm_disabled" if not use_local_llm else "",
+        "local_only": True,
+    }
+
+    if use_local_llm:
+        disc = discover_local_mentor_models(
+            store.workspace_root,
+            custom_base_url=eff_base,
+            timeout=min(0.8, timeout),
+        )
+        online_ep = next((ep for ep in disc["endpoints"] if ep["online"]), None)
+        if online_ep:
+            from muse.local_llm_advisor import select_chat_model
+
+            chosen = select_chat_model(online_ep["models"], preferred=(eff_model or disc["default_model"])) or eff_model
+            if chosen:
+                try:
+                    sys_prompt = (
+                        f"你是 Muse Immortal 的 AI 师尊「{persona['name']}」（{persona['title']}），风格：{persona['style']}。"
+                        "请用简洁、务实、温暖的中文回答弟子困惑（120-260字），给出 1-2 个今天就能落地的现实微动作。"
+                        "严禁做医学/心理诊断，严禁承诺收益，严禁制造打卡惩罚焦虑。"
+                    )
+                    ctx = {
+                        "question": clean_q,
+                        "realm": growth["realm"]["name"],
+                        "total_score": growth["total_score"],
+                        "active_goals": [g["title"] for g in active_goals[:3]],
+                        "confirmed_memories": confirmed_mems,
+                    }
+                    resp = _safe_local_post_json(
+                        f"{online_ep['base_url'].rstrip('/')}/v1/chat/completions",
+                        {
+                            "model": chosen,
+                            "messages": [
+                                {"role": "system", "content": sys_prompt},
+                                {"role": "user", "content": json.dumps(ctx, ensure_ascii=False)},
+                            ],
+                            "temperature": 0.4,
+                            "max_tokens": 420,
+                        },
+                        timeout=timeout,
+                    )
+                    choices = resp.get("choices") or []
+                    raw_content = choices[0].get("message", {}).get("content", "") if choices else ""
+                    cleaned = re.sub(r"<think>.*?</think>", "", str(raw_content or ""), flags=re.S | re.I).strip()
+                    safe_ans = _sanitize_mentor_text(cleaned, max_len=1200)
+                    if safe_ans:
+                        answer = safe_ans
+                        meta = {
+                            "mode": "local_llm",
+                            "model_id": chosen,
+                            "base_url": online_ep["base_url"],
+                            "fallback_reason": "",
+                            "local_only": True,
+                        }
+                    else:
+                        meta["fallback_reason"] = "local_llm_empty_or_untrusted"
+                except Exception as exc:
+                    meta["fallback_reason"] = f"local_llm_error:{type(exc).__name__}"
+            else:
+                meta["fallback_reason"] = "no_local_chat_models_loaded"
+        else:
+            meta["fallback_reason"] = "local_llm_offline"
+
+    if not answer:
+        lowered = clean_q.casefold()
+        realm_name = growth["realm"]["name"]
+        top_goal = active_goals[0]["title"] if active_goals else "当前最核心的一件小事"
+        if any(k in lowered for k in ("拖延", "阻力", "不想动", "焦虑", "卡住")):
+            advice = (
+                f"拖延通常不是意志力问题，而是第一步颗粒度太大。先把「{top_goal}」压缩成一个 10 分钟内必定能收尾的动作"
+                "（例如只打开文件写 5 行，或只整理 1 张草稿），完成后直接记录证据入账；若今天确实疲惫，直接点「休息」零扣分恢复节律。"
+            )
+        elif any(k in lowered for k in ("平衡", "时间", "忙", "工作", "副业")):
+            advice = (
+                f"时间紧张时切忌多线作战。你当前有 {len(active_goals)} 个活跃目标，建议只保留 1 个主目标（优先推进「{top_goal}」），"
+                "把其余目标设为暂停，每周用 3 次 20 分钟固定时段产出可核验微作品，比突击透支更稳。"
+            )
+        elif any(k in lowered for k in ("短板", "维度", "境界", "突破")):
+            dims = growth.get("dimensions") or []
+            weakest = min(dims, key=lambda d: (d.get("score", 0), d.get("event_count", 0))) if dims else None
+            w_desc = f"「{weakest['name']}」（当前 {weakest['score']} 分，主题：{weakest['theme']}）" if weakest else "灵力"
+            advice = (
+                f"你当前处于「{realm_name}」（累计 {growth['total_score']} 分），距离下一重境界还差 "
+                f"{growth['realm'].get('points_to_next', 0)} 分。当前最易补强的是 {w_desc}，建议今天就完成 1 项 15 分钟可核验行动。"
+            )
+        else:
+            advice = (
+                f"围绕你的问题「{clean_q[:40]}」，先不要追求一步到位。结合你当前的「{realm_name}」阶段与目标「{top_goal}」，"
+                "今天只做 1 个 15–20 分钟可交付的最小现实动作，完成后留存真实产物或笔记，再由实践反馈决定下一步。"
+            )
+        answer = f"【{persona['name']} · 问道解惑】{advice}"
+
+    return {
+        "question": clean_q,
+        "answer": answer,
+        "persona": persona,
+        "planner_meta": meta,
+        "referenced_memories_count": len(confirmed_mems),
+    }
+
+
 def mentor_weekly_review(
     store: ImmortalStore,
     profile_id: str,

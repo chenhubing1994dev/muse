@@ -36,6 +36,7 @@
 
   // Onboarding / Profile form
   let obNickname = "";
+  let obAvatarStyle = "star_robe";
   let obMentor = "xiaoyao";
   let obVision = "";
   let obInterests = "编程, 摄影";
@@ -69,6 +70,28 @@
   let completionEvidence = "";
   let completionReflection = "";
   let completionDistill = true;
+
+  // Inline action modify state
+  let editingActionId = "";
+  let editActionTitle = "";
+  let editActionStep = "";
+
+  // Mentor Q&A (问道解惑)
+  let mentorQuestion = "";
+  let mentorAskAnswer = "";
+  const QUICK_MENTOR_QUESTIONS = [
+    "我最近拖延、启动阻力大怎么办？",
+    "怎么平衡日常工作和个人修炼/副业？",
+    "今天只做一件事，最该优先做什么？",
+    "帮我分析当前境界和六维短板",
+  ] as const;
+
+  const AVATAR_STYLES = [
+    { key: "star_robe", label: "星袍行者（天道观星）" },
+    { key: "sword_scholar", label: "剑心书生（知行合一）" },
+    { key: "alchemy_artisan", label: "丹器工匠（造物实干）" },
+    { key: "astral_wanderer", label: "星海漫游（灵感探索）" },
+  ] as const;
 
   // Dimension provenance drawer
   let inspectedDimension: GrowthDimension | null = null;
@@ -147,6 +170,7 @@
       if (data.profile) {
         selectedProfileId = data.profile.profile_id;
         obNickname = data.profile.nickname;
+        obAvatarStyle = data.profile.avatar_style || "star_robe";
         obMentor = data.profile.mentor_persona;
         obVision = data.profile.dao_heart?.vision ?? "";
         obInterests = (data.profile.dao_heart?.interests ?? []).join(", ");
@@ -203,6 +227,7 @@
       .filter(Boolean);
     const payload: Record<string, unknown> = {
       nickname: obNickname.trim() || "问道行者",
+      avatar_style: obAvatarStyle || "star_robe",
       mentor_persona: obMentor,
       dao_heart: {
         vision: obVision.trim(),
@@ -687,6 +712,43 @@
     }
   }
 
+  async function submitActionModify(act: DailyAction): Promise<void> {
+    if (!profile || !editActionTitle.trim()) return;
+    const res = await runAction(
+      "/api/v1/immortal/actions/respond",
+      {
+        profile_id: profile.profile_id,
+        action_id: act.action_id,
+        decision: "modify",
+        updated_title: editActionTitle.trim(),
+        updated_step: editActionStep.trim() || act.concrete_step,
+      },
+      "已更新该条每日天命内容",
+    );
+    if (res) {
+      editingActionId = "";
+      editActionTitle = "";
+      editActionStep = "";
+    }
+  }
+
+  async function submitMentorAsk(presetQ?: string): Promise<void> {
+    if (!profile) return;
+    const q = (presetQ ?? mentorQuestion).trim();
+    if (!q) return;
+    const payload: Record<string, unknown> = {
+      profile_id: profile.profile_id,
+      question: q,
+    };
+    if (mentorModel.trim()) payload.local_llm_model = mentorModel.trim();
+    if (mentorBaseUrl.trim()) payload.local_llm_base_url = mentorBaseUrl.trim();
+    const res = await runAction("/api/v1/immortal/mentor/ask", payload, "AI 师尊已解惑");
+    if (res && typeof res.answer === "string") {
+      mentorAskAnswer = res.answer;
+      mentorQuestion = "";
+    }
+  }
+
   async function triggerChronicle(dispatchVideo: boolean): Promise<void> {
     if (!profile) return;
     const res = await runAction(
@@ -966,12 +1028,47 @@
                       >
                         提交证据并完成
                       </button>
+                      <button
+                        type="button"
+                        class="btn-ghost"
+                        onclick={() => {
+                          if (editingActionId === act.action_id) {
+                            editingActionId = "";
+                          } else {
+                            editingActionId = act.action_id;
+                            editActionTitle = act.title;
+                            editActionStep = act.concrete_step;
+                          }
+                        }}
+                        disabled={busy}
+                      >
+                        修改
+                      </button>
                       <button type="button" class="btn-ghost" onclick={() => respondAction(act, "defer")} disabled={busy}>延期</button>
                       <button type="button" class="btn-ghost" onclick={() => respondAction(act, "rest")} disabled={busy}>休息</button>
                       <button type="button" class="btn-ghost" onclick={() => respondAction(act, "reject")} disabled={busy}>拒绝</button>
                     </div>
                   {:else}
                     <p class="evidence-done">已完成证据：{act.evidence_summary}</p>
+                  {/if}
+
+                  {#if editingActionId === act.action_id}
+                    <div class="complete-box">
+                      <label>
+                        <span>修改行动标题</span>
+                        <input type="text" bind:value={editActionTitle} />
+                      </label>
+                      <label>
+                        <span>修改具体执行步骤</span>
+                        <textarea rows="2" bind:value={editActionStep}></textarea>
+                      </label>
+                      <div class="btn-row">
+                        <button type="button" class="btn-gold" onclick={() => submitActionModify(act)} disabled={busy || !editActionTitle.trim()}>
+                          保存修改
+                        </button>
+                        <button type="button" class="btn-ghost" onclick={() => (editingActionId = "")}>取消</button>
+                      </div>
+                    </div>
                   {/if}
 
                   {#if completingActionId === act.action_id}
@@ -1179,6 +1276,31 @@
                   : `确定性规则引擎兜底（${mentorPlannerMeta.fallback_reason || "本地模型未启动"}）`}
               </p>
             {/if}
+
+            <div class="provenance-drawer">
+              <strong>向师尊问道解惑（直连已确认记忆与当前自定义模型）</strong>
+              <div class="btn-row">
+                {#each QUICK_MENTOR_QUESTIONS as q}
+                  <button type="button" class="btn-ghost" onclick={() => submitMentorAsk(q)} disabled={busy}>
+                    {q}
+                  </button>
+                {/each}
+              </div>
+              <div class="form-grid">
+                <label class="full">
+                  <span>自定义提问</span>
+                  <input type="text" bind:value={mentorQuestion} placeholder="输入你的修行困惑、取舍难题或节律问题" />
+                </label>
+              </div>
+              <div class="actions-row">
+                <button type="button" class="btn-astral" onclick={() => submitMentorAsk()} disabled={busy || !mentorQuestion.trim()}>
+                  请师尊解惑
+                </button>
+              </div>
+              {#if mentorAskAnswer}
+                <div class="mentor-quote">{mentorAskAnswer}</div>
+              {/if}
+            </div>
           </div>
         </article>
 
@@ -1656,6 +1778,14 @@
             <label>
               <span>道号</span>
               <input type="text" bind:value={obNickname} />
+            </label>
+            <label>
+              <span>修仙角色形象</span>
+              <select bind:value={obAvatarStyle}>
+                {#each AVATAR_STYLES as av}
+                  <option value={av.key}>{av.label}</option>
+                {/each}
+              </select>
             </label>
             <label>
               <span>AI 师尊人格</span>
