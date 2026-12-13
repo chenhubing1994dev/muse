@@ -1,3 +1,4 @@
+use crate::adventure::{self, AdventureRuntime};
 use crate::models::ImmortalSnapshot;
 use crate::theme::{
     self, AZURE, AZURE_SOFT, BG_CARD_ALT, BORDER_SUBTLE, CRIMSON, CRIMSON_SOFT, GOLD, GOLD_BRIGHT,
@@ -549,10 +550,12 @@ impl MarketState {
 pub enum MarketTab {
     ScriptureVault,
     DownMountainMarket,
+    AdventureHub,
 }
 
 pub struct MarketRuntime {
     pub state: MarketState,
+    pub adventure: AdventureRuntime,
     pub active_tab: MarketTab,
     pub filter_category: Option<AssetCategory>,
     // Vault form
@@ -589,6 +592,7 @@ impl MarketRuntime {
         };
         Self {
             state,
+            adventure: AdventureRuntime::new(),
             active_tab: MarketTab::DownMountainMarket,
             filter_category: None,
             new_vault_title: String::new(),
@@ -634,10 +638,10 @@ impl MarketRuntime {
             ui.horizontal(|ui| {
                 theme::draw_cinnabar_seal(ui, "市", 34.0);
                 ui.vertical(|ui| {
-                    ui.label(theme::kai_text("藏经阁 · 下山市集（青云坊市）", 21.0, GOLD_BRIGHT));
+                    ui.label(theme::kai_text("藏经阁 · 下山坊市与历练茶馆", 21.0, GOLD_BRIGHT));
                     ui.label(
                         RichText::new(
-                            "内修藏经、下山摆摊：藏经阁纯粹沉淀书籍/文档/代码/珍藏，下山市集负责开摊缴纳平台摊位费与灵石流通。",
+                            "内修藏经、下山摆摊与历练分享：藏经阁沉淀书籍/文档/代码，坊市开摊流通，茶馆交流游玩探店与避坑攻略。",
                         )
                         .size(11.5)
                         .color(TEXT_PARCHMENT),
@@ -710,11 +714,31 @@ impl MarketRuntime {
                             if is_vault { JADE } else { BORDER_SUBTLE },
                         ))
                         .rounding(Rounding::same(7.0))
-                        .min_size(Vec2::new(190.0, 32.0)),
+                        .min_size(Vec2::new(175.0, 32.0)),
                     )
                     .clicked()
                 {
                     self.active_tab = MarketTab::ScriptureVault;
+                }
+                let is_adv = self.active_tab == MarketTab::AdventureHub;
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new("🗺 下山历练 · 攻略茶馆")
+                                .size(13.5)
+                                .color(if is_adv { AZURE } else { TEXT_MAIN }),
+                        )
+                        .fill(if is_adv { AZURE_SOFT } else { BG_CARD_ALT })
+                        .stroke(Stroke::new(
+                            1.0_f32,
+                            if is_adv { AZURE } else { BORDER_SUBTLE },
+                        ))
+                        .rounding(Rounding::same(7.0))
+                        .min_size(Vec2::new(175.0, 32.0)),
+                    )
+                    .clicked()
+                {
+                    self.active_tab = MarketTab::AdventureHub;
                 }
                 ui.add_space(12.0);
                 ui.label(
@@ -757,6 +781,16 @@ impl MarketRuntime {
             }
             MarketTab::DownMountainMarket => {
                 if self.render_market_tab(ui, available) {
+                    celebrate = true;
+                }
+            }
+            MarketTab::AdventureHub => {
+                let author = snap
+                    .profile
+                    .as_ref()
+                    .map(|p| p.nickname.as_str())
+                    .unwrap_or("青云散修");
+                if adventure::render_adventure_tab(ui, &mut self.adventure, &mut self.state, author) {
                     celebrate = true;
                 }
             }
