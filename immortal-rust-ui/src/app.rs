@@ -1079,14 +1079,33 @@ impl ImmortalApp {
 
         ui.add_space(10.0);
 
-        // Row 2: Interactive Alchemy Furnace (药王丹房) + Collectible Titles
+        // Row 2: Dual-Mode Alchemy Furnace & Culinary Kitchen (药王丹房 · 药食同源灵厨) + Collectible Titles
         ui.columns(2, |cols| {
             theme::xianxia_card(&mut cols[0], VIOLET, |ui| {
-                ui.label(theme::kai_text("药王丹房 · 本草开炉炼丹", 19.0, GOLD_BRIGHT));
+                ui.horizontal(|ui| {
+                    ui.label(theme::kai_text("药王丹房 · 药食同源灵厨", 19.0, GOLD_BRIGHT));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.selectable_value(
+                            &mut self.gameplay.furnace_mode,
+                            gameplay::FurnaceMode::AlchemyPill,
+                            "🔥 丹炉炼丹",
+                        );
+                        ui.selectable_value(
+                            &mut self.gameplay.furnace_mode,
+                            gameplay::FurnaceMode::CulinaryCuisine,
+                            "🍲 仙厨灵膳",
+                        );
+                    });
+                });
+                let is_food = self.gameplay.furnace_mode == gameplay::FurnaceMode::CulinaryCuisine;
                 ui.label(
-                    RichText::new("六维真实修为自动凝聚灵草，任选 2~3 味投入丹炉，炼制趣味纪念灵丹（不虚增正式道果）：")
-                        .size(11.5)
-                        .color(TEXT_MUTED),
+                    RichText::new(if is_food {
+                        "药食同源不苦口：六维修为凝聚温润食材，任选 2~3 味烹制治愈灵膳茶饮（附现实饮食灵感，可投喂灵宠）："
+                    } else {
+                        "传统仙侠丹道：六维真实修为自动凝聚本草灵草，任选 2~3 味投入丹炉炼制纪念灵丹（不虚增正式道果）："
+                    })
+                    .size(11.5)
+                    .color(TEXT_MUTED),
                 );
                 ui.add_space(6.0);
                 let herbs = gameplay::derive_herbs_from_snapshot(snap);
@@ -1101,7 +1120,8 @@ impl ImmortalApp {
                         ui.horizontal_wrapped(|ui| {
                             for h in &herbs {
                                 let sel = self.gameplay.selected_herbs.iter().any(|k| k == h.dim_key);
-                                let txt = format!("{} ×{}", h.herb_name, h.count);
+                                let display_name = if is_food { h.food_name } else { h.herb_name };
+                                let txt = format!("{display_name} ×{}", h.count);
                                 if ui.selectable_label(sel, txt).on_hover_text(h.flavor).clicked() {
                                     if sel {
                                         self.gameplay.selected_herbs.retain(|k| k != h.dim_key);
@@ -1114,11 +1134,13 @@ impl ImmortalApp {
                         ui.add_space(6.0);
                         let can_brew = self.gameplay.alchemy_brewing_secs <= 0.0
                             && !self.gameplay.selected_herbs.is_empty();
+                        let brew_btn_txt = if is_food { "🍲 开火烹制灵膳" } else { "🔥 开炉炼丹" };
                         if ui
-                            .add_enabled(can_brew, egui::Button::new(RichText::new("🔥 开炉炼丹").color(theme::BG_DEEP).strong()).fill(GOLD))
+                            .add_enabled(can_brew, egui::Button::new(RichText::new(brew_btn_txt).color(theme::BG_DEEP).strong()).fill(GOLD))
                             .clicked()
                         {
                             self.gameplay.alchemy_brewing_secs = 2.0;
+                            audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                         }
                         if !self.gameplay.last_refined_toast.is_empty() {
                             ui.label(RichText::new(&self.gameplay.last_refined_toast).size(11.5).color(JADE));
@@ -1127,7 +1149,7 @@ impl ImmortalApp {
                 });
                 if !self.gameplay.fun.refined_pills.is_empty() {
                     ui.add_space(6.0);
-                    ui.label(RichText::new("我的丹药图鉴：").size(11.5).color(GOLD));
+                    ui.label(RichText::new("我的灵膳 & 丹药图鉴（可去 Ctrl+4 投喂伴生灵宠）：").size(11.5).color(GOLD));
                     ui.horizontal_wrapped(|ui| {
                         for pill in &self.gameplay.fun.refined_pills {
                             theme::pill(

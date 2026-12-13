@@ -148,18 +148,25 @@ pub const FORTUNE_SLIPS: &[FortuneSlip] = &[
 pub struct HerbInfo {
     pub dim_key: &'static str,
     pub herb_name: &'static str,
+    pub food_name: &'static str,
     pub flavor: &'static str,
     pub count: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FurnaceMode {
+    CulinaryCuisine,
+    AlchemyPill,
+}
+
 pub fn derive_herbs_from_snapshot(snap: &ImmortalSnapshot) -> Vec<HerbInfo> {
     let mapping = [
-        ("lingli", "宁神星莲", "由「灵力」修为凝聚"),
-        ("yangqi", "晨露灵芝", "由「阳气」作息凝聚"),
-        ("liliang", "玄铁赤参", "由「力量」实干凝聚"),
-        ("tipo", "青龙活骨草", "由「体魄」运动凝聚"),
-        ("linggan", "碧落流光花", "由「灵感」创作凝聚"),
-        ("xinjing", "太和清心竹", "由「心境」静修凝聚"),
+        ("lingli", "宁神星莲", "陈皮灵芽", "由「灵力」修为凝聚"),
+        ("yangqi", "晨露灵芝", "金桂莲子", "由「阳气」作息凝聚"),
+        ("liliang", "玄铁赤参", "虫草鲜菇", "由「力量」实干凝聚"),
+        ("tipo", "青龙活骨草", "雪梨百合", "由「体魄」运动凝聚"),
+        ("linggan", "碧落流光花", "青梅紫苏", "由「灵感」创作凝聚"),
+        ("xinjing", "太和清心竹", "太和银耳", "由「心境」静修凝聚"),
     ];
     let dims = snap
         .growth_summary
@@ -169,7 +176,7 @@ pub fn derive_herbs_from_snapshot(snap: &ImmortalSnapshot) -> Vec<HerbInfo> {
 
     mapping
         .iter()
-        .map(|(k, name, flavor)| {
+        .map(|(k, herb, food, flavor)| {
             let score = dims
                 .iter()
                 .find(|d| d.key == *k)
@@ -179,7 +186,8 @@ pub fn derive_herbs_from_snapshot(snap: &ImmortalSnapshot) -> Vec<HerbInfo> {
             let count = 1 + score / 10;
             HerbInfo {
                 dim_key: k,
-                herb_name: name,
+                herb_name: herb,
+                food_name: food,
                 flavor,
                 count,
             }
@@ -201,6 +209,47 @@ pub fn match_alchemy_recipe(selected_dims: &[String]) -> (&'static str, &'static
         ("青囊回春散", "灵品 · 温养", "药王丹宗基础本草方，提醒今日劳逸结合。")
     } else {
         ("聚气凝露丸", "灵品 · 启灵", "初阶凝神丹药，纪念一次踏实的现实修炼。")
+    }
+}
+
+pub fn match_culinary_recipe(selected_dims: &[String]) -> (&'static str, &'static str, &'static str) {
+    let has = |k: &str| selected_dims.iter().any(|s| s == k);
+    if selected_dims.len() >= 3 {
+        (
+            "八宝灵韵佛跳墙",
+            "天品 · 满汉灵膳",
+            "三脉鲜材同锅慢煨：周末犒劳自己一顿丰盛均衡的热菜，好好吃饭也是修行。",
+        )
+    } else if has("yangqi") && has("xinjing") {
+        (
+            "桂花莲子清心羹",
+            "玄品 · 养神甜汤",
+            "银耳莲子佐少许干桂花：晚间温热一小碗，甜润舒缓一天的紧绷心神。",
+        )
+    } else if has("lingli") && has("linggan") {
+        (
+            "陈皮山药醒神茶",
+            "地品 · 启智茶饮",
+            "温润陈皮配红枣山药粥：午后替代过浓咖啡，清清爽爽延续创作思路。",
+        )
+    } else if has("liliang") && has("tipo") {
+        (
+            "菌菇虫草花老火暖汤",
+            "玄品 · 元气膳汤",
+            "运动或忙碌后喝一碗热腾腾的菌菇鲜汤，暖胃又踏实。",
+        )
+    } else if has("yangqi") || has("tipo") {
+        (
+            "百合雪梨润露饮",
+            "灵品 · 润燥糖水",
+            "久坐空调房或用嗓多时，来一杯温热雪梨百合甜汤，温润自在。",
+        )
+    } else {
+        (
+            "青梅紫苏解郁饮",
+            "灵品 · 爽口灵茶",
+            "午后犯困或心烦时，来一杯酸甜清爽的青梅茶饮，轻快重启状态。",
+        )
     }
 }
 
@@ -280,9 +329,10 @@ pub struct GameplayRuntime {
     pub med_running: bool,
     pub med_last_frame_time: Option<f64>,
     pub med_completed_banner: bool,
-    // Alchemy furnace
+    // Alchemy & Culinary dual furnace
+    pub furnace_mode: FurnaceMode,
     pub selected_herbs: Vec<String>,
-    pub alchemy_brewing_secs: f32, // > 0 means currently brewing (counts down from 2.2s)
+    pub alchemy_brewing_secs: f32, // > 0 means currently brewing (counts down from 2.0s)
     pub last_refined_toast: String,
     // Celebration burst timer (seconds remaining)
     pub celebration_secs: f32,
@@ -297,6 +347,7 @@ impl GameplayRuntime {
             med_running: false,
             med_last_frame_time: None,
             med_completed_banner: false,
+            furnace_mode: FurnaceMode::CulinaryCuisine,
             selected_herbs: vec!["yangqi".to_string(), "xinjing".to_string()],
             alchemy_brewing_secs: 0.0,
             last_refined_toast: String::new(),
@@ -335,9 +386,19 @@ impl GameplayRuntime {
             self.alchemy_brewing_secs -= dt;
             if self.alchemy_brewing_secs <= 0.0 {
                 self.alchemy_brewing_secs = 0.0;
-                let (name, grade, note) = match_alchemy_recipe(&self.selected_herbs);
+                let (name, grade, note) = match self.furnace_mode {
+                    FurnaceMode::CulinaryCuisine => match_culinary_recipe(&self.selected_herbs),
+                    FurnaceMode::AlchemyPill => match_alchemy_recipe(&self.selected_herbs),
+                };
                 self.fun.record_pill(name, grade, note);
-                self.last_refined_toast = format!("丹成出炉！【{name}】（{grade}）— {note}");
+                self.last_refined_toast = match self.furnace_mode {
+                    FurnaceMode::CulinaryCuisine => {
+                        format!("灵膳出锅！【{name}】（{grade}）— {note}")
+                    }
+                    FurnaceMode::AlchemyPill => {
+                        format!("丹成出炉！【{name}】（{grade}）— {note}")
+                    }
+                };
                 self.trigger_celebration();
             }
         }
@@ -518,6 +579,14 @@ mod tests {
         assert_eq!(name, "太和清心丹");
         let (name3, _, _) = match_alchemy_recipe(&["lingli".into(), "tipo".into(), "liliang".into()]);
         assert_eq!(name3, "万道合元丹");
+    }
+
+    #[test]
+    fn culinary_recipes_match_selected_ingredients() {
+        let (dish, _, _) = match_culinary_recipe(&["yangqi".into(), "xinjing".into()]);
+        assert_eq!(dish, "桂花莲子清心羹");
+        let (feast, _, _) = match_culinary_recipe(&["lingli".into(), "tipo".into(), "liliang".into()]);
+        assert_eq!(feast, "八宝灵韵佛跳墙");
     }
 
     #[test]

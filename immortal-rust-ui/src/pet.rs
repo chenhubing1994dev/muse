@@ -191,9 +191,9 @@ impl PetState {
             return Err(format!("丹囊中没有「{pill_name}」，可先去「仙途奇遇 · 药王丹房」开炉炼丹"));
         }
         let xp_gain = match pill_name {
-            "万道合元丹" => 35,
-            "天机破境丹" => 28,
-            "太和清心丹" | "龙虎精元丹" => 22,
+            "万道合元丹" | "八宝灵韵佛跳墙" => 35,
+            "天机破境丹" | "陈皮山药醒神茶" => 28,
+            "太和清心丹" | "龙虎精元丹" | "桂花莲子清心羹" | "菌菇虫草花老火暖汤" => 22,
             _ => 16,
         };
         self.bond_xp += xp_gain;
@@ -743,7 +743,7 @@ pub fn render_pet_hall(
 
         theme::xianxia_card(&mut cols[1], JADE, |ui| {
             ui.label(
-                RichText::new("🧪 丹药投喂（消耗药王丹房实炼丹药）")
+                RichText::new("🍲 灵膳 / 丹药投喂（消耗药王灵厨实作品）")
                     .size(14.5)
                     .color(JADE)
                     .strong(),
