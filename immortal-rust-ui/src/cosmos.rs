@@ -676,6 +676,10 @@ pub fn export_universe_portal_html(
   h1 {{ margin:14px 0 8px; font-size:30px; color:#f7df9c; }}
   .bio {{ max-width:600px; margin:0 auto 14px; color:#d7e0ea; font-size:14.5px; }}
   .contact {{ display:inline-block; padding:7px 16px; border-radius:999px; background:rgba(110,231,183,0.12); border:1px solid rgba(110,231,183,0.38); color:#6ee7b7; font-size:13px; }}
+  .copy-btn {{ margin-top:12px; cursor:pointer; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
+  .copy-btn:hover {{ background:rgba(226,184,87,0.22); }}
+  .copy-tip {{ display:block; margin-top:6px; font-size:12px; color:#6ee7b7; min-height:16px; }}
+  #portal-copy-src {{ display:none; }}
   .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; margin-top:22px; }}
   .nav-card {{ display:block; text-decoration:none; padding:18px; border-radius:14px; background:#151a24; border:1px solid rgba(255,255,255,0.09); color:inherit; transition:transform 0.15s, border-color 0.15s; }}
   .nav-card:hover {{ transform:translateY(-2px); border-color:rgba(226,184,87,0.6); }}
@@ -697,12 +701,29 @@ pub fn export_universe_portal_html(
       <h1>{shop_name}</h1>
       <p class="bio">{shop_bio}</p>
       <div class="contact">🤝 {shop_contact}</div>
+      <div>
+        <button class="copy-btn" onclick="copyPortalBio()">📋 一键复制个人主页简介文案</button>
+        <span class="copy-tip" id="portal-copy-tip"></span>
+      </div>
+      <pre id="portal-copy-src">✨ {shop_name}｜{shop_bio}
+🌿 时令：{term_name} · 🤝 {shop_contact}</pre>
     </header>
     <main class="grid">
       {cards_html}
     </main>
     <footer class="foot">由万道纪元一键串联生成 · 拖入 Cloudflare Pages / Netlify Drop 即可拥有专属个人网站</footer>
   </div>
+<script>
+function copyPortalBio() {{
+  const text = document.getElementById('portal-copy-src').textContent;
+  const tip = document.getElementById('portal-copy-tip');
+  if (navigator.clipboard && navigator.clipboard.writeText) {{
+    navigator.clipboard.writeText(text).then(() => {{ tip.textContent = '已复制个人主页简介，可直接粘贴到小红书/微信/GitHub！'; }});
+  }} else {{
+    tip.textContent = '请手动复制上方简介文案';
+  }}
+}}
+</script>
 </body>
 </html>
 "#,
@@ -813,6 +834,51 @@ pub fn publish_full_universe_suite(
 
     let portal_path = export_universe_portal_html(creator, term, unlocked, nodes.len(), base_dir)?;
     generated.push("PORTAL.html".into());
+
+    let out_dir = base_dir.join("creator_shop");
+    let manifest_pages: Vec<serde_json::Value> = generated
+        .iter()
+        .filter(|f| f.ends_with(".html") || f.ends_with(".md"))
+        .map(|f| serde_json::json!({ "file": f }))
+        .collect();
+    let manifest = serde_json::json!({
+        "portal_name": if creator.shop_name.trim().is_empty() { "我的万道创作者主页" } else { creator.shop_name.trim() },
+        "solar_term": term.name,
+        "skill_tree_unlocked": unlocked,
+        "skill_tree_total": nodes.len(),
+        "public_pages": manifest_pages,
+    });
+    let manifest_path = out_dir.join("SITE_MANIFEST.json");
+    std::fs::write(
+        &manifest_path,
+        serde_json::to_string_pretty(&manifest).unwrap_or_else(|_| "{}".into()),
+    )
+    .map_err(|e| format!("写入站点清单失败: {e}"))?;
+    generated.push("SITE_MANIFEST.json".into());
+
+    let mut readme = format!(
+        "# 🌌 {} · 万道个人数字门户发布说明\n\n\
+> 时令：{} ｜ 万道技能树：{}/{} ｜ 本目录不含任何私密总收入金额，可放心免费托管上线！\n\n\
+## 🚀 60 秒免费上线步骤\n\
+1. 打开 **Cloudflare Pages** 或 **Netlify Drop**（或推到 GitHub Pages 仓库）；\n\
+2. 直接把整个 `creator_shop/` 文件夹拖进去上传；\n\
+3. 访问 `/PORTAL.html` 作为统一个人主页（Link-in-Bio），或直接用 `/index.html` 作为数字作品小店。\n\n\
+## 📦 本次已自动生成的站点文件\n",
+        if creator.shop_name.trim().is_empty() {
+            "我的万道创作者主页"
+        } else {
+            creator.shop_name.trim()
+        },
+        term.name,
+        unlocked,
+        nodes.len()
+    );
+    for f in &generated {
+        readme.push_str(&format!("- `{f}`\n"));
+    }
+    let readme_path = out_dir.join("PORTAL_README.md");
+    std::fs::write(&readme_path, readme).map_err(|e| format!("写入门户说明失败: {e}"))?;
+    generated.push("PORTAL_README.md".into());
 
     Ok(UniversePublishReport {
         portal_path,
@@ -1260,7 +1326,17 @@ mod tests {
         assert!(shop_dir.join("CREATOR_INCOME_LEDGER.csv").exists());
         assert!(shop_dir.join("RECIPE_CARD.html").exists());
         assert!(shop_dir.join("PET_CARD.html").exists());
-        assert!(rep.generated_files.len() >= 11);
+        assert!(shop_dir.join("SITE_MANIFEST.json").exists());
+        assert!(shop_dir.join("PORTAL_README.md").exists());
+        assert!(rep.generated_files.len() >= 13);
+
+        let manifest_raw = std::fs::read_to_string(shop_dir.join("SITE_MANIFEST.json")).unwrap();
+        assert!(manifest_raw.contains("万道星辰铺"));
+        assert!(!manifest_raw.contains("39.90"));
+
+        let readme_raw = std::fs::read_to_string(shop_dir.join("PORTAL_README.md")).unwrap();
+        assert!(readme_raw.contains("Cloudflare Pages"));
+        assert!(readme_raw.contains("PORTAL.html"));
 
         let portal_html = std::fs::read_to_string(&rep.portal_path).unwrap();
         assert!(portal_html.contains("万道星辰铺"));
