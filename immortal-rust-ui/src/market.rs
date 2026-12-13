@@ -584,6 +584,11 @@ pub struct MarketRuntime {
     pub toast_is_err: bool,
 }
 
+pub struct MarketOutcome {
+    pub celebrate: bool,
+    pub ask_llm_prompt: Option<String>,
+}
+
 impl MarketRuntime {
     pub fn new() -> Self {
         let state = MarketState::load();
@@ -630,14 +635,16 @@ impl MarketRuntime {
     }
 
     /// Renders the dual-layer Scripture Vault + Down-Mountain Market hall.
-    /// Returns `true` when an exciting event occurred (to trigger celebration burst).
     pub fn render_hall(
         &mut self,
         ui: &mut egui::Ui,
         snap: &ImmortalSnapshot,
         meditation_completed: u32,
-    ) -> bool {
-        let mut celebrate = false;
+    ) -> MarketOutcome {
+        let mut out = MarketOutcome {
+            celebrate: false,
+            ask_llm_prompt: None,
+        };
         let available = self.state.available_stones(snap, meditation_completed);
         let earned_total = MarketState::earned_from_cultivation(snap, meditation_completed);
 
@@ -824,17 +831,26 @@ impl MarketRuntime {
         match self.active_tab {
             MarketTab::ScriptureVault => {
                 if self.render_vault_tab(ui) {
-                    celebrate = true;
+                    out.celebrate = true;
                 }
             }
             MarketTab::DownMountainMarket => {
                 if self.render_market_tab(ui, available) {
-                    celebrate = true;
+                    out.celebrate = true;
                 }
             }
             MarketTab::CreatorStudio => {
-                if creator::render_creator_tab(ui, &mut self.creator, &mut self.state) {
-                    celebrate = true;
+                let c_out = creator::render_creator_tab(
+                    ui,
+                    &mut self.creator,
+                    &mut self.state,
+                    &self.adventure.state.user_posts,
+                );
+                if c_out.celebrate {
+                    out.celebrate = true;
+                }
+                if c_out.ask_llm_prompt.is_some() {
+                    out.ask_llm_prompt = c_out.ask_llm_prompt;
                 }
             }
             MarketTab::AdventureHub => {
@@ -844,17 +860,17 @@ impl MarketRuntime {
                     .map(|p| p.nickname.as_str())
                     .unwrap_or("青云散修");
                 if adventure::render_adventure_tab(ui, &mut self.adventure, &mut self.state, author) {
-                    celebrate = true;
+                    out.celebrate = true;
                 }
             }
             MarketTab::FellowshipHall => {
                 if fellowship::render_fellowship_tab(ui, &mut self.fellowship, snap) {
-                    celebrate = true;
+                    out.celebrate = true;
                 }
             }
         }
 
-        celebrate
+        out
     }
 
     fn render_vault_tab(&mut self, ui: &mut egui::Ui) -> bool {

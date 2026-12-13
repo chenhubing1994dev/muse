@@ -769,6 +769,64 @@ impl ImmortalApp {
 
         ui.add_space(12.0);
 
+        // Uplifting Inspiration & Value Compass (zero restriction, instant joy & creator momentum)
+        theme::xianxia_card(ui, JADE, |ui| {
+            let (mile_title, _) = self.market.creator.state.milestone_badge();
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new("☀ 今日灵感与生财罗盘")
+                        .size(15.5)
+                        .color(JADE)
+                        .strong(),
+                );
+                theme::pill(
+                    ui,
+                    &format!("⚡ 灵光匣 {} 条", self.inspiration.state.sparks.len()),
+                    AZURE_SOFT,
+                    AZURE,
+                );
+                theme::pill(
+                    ui,
+                    &format!("📦 造物坊作品 {} 件", self.market.creator.state.packs.len()),
+                    GOLD_SOFT,
+                    GOLD,
+                );
+                theme::pill(
+                    ui,
+                    &format!(
+                        "💰 现实实收 ¥{:.2} · {}",
+                        self.market.creator.state.total_rmb(),
+                        mile_title
+                    ),
+                    CRIMSON_SOFT,
+                    GOLD_BRIGHT,
+                );
+                theme::pill(
+                    ui,
+                    &format!("🎁 奇遇印章 {} 枚", self.inspiration.state.serendipity_stamps),
+                    JADE_SOFT,
+                    JADE,
+                );
+            });
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                if ui.small_button("⚡ 去记一条灵光 / 碰撞生财点子").clicked() {
+                    self.gameplay_show_inspiration = true;
+                    self.active_hall = Hall::Gameplay;
+                }
+                if ui.small_button("💎 进入造物坊打包作品并生成落地页").clicked() {
+                    self.market.active_tab = crate::market::MarketTab::CreatorStudio;
+                    self.active_hall = Hall::Market;
+                }
+                if ui.small_button("🎁 抽一张山海奇遇盲盒").clicked() {
+                    self.gameplay_show_inspiration = true;
+                    self.active_hall = Hall::Gameplay;
+                }
+            });
+        });
+
+        ui.add_space(12.0);
+
         // Today's 3 Daily Actions
         theme::xianxia_card(ui, GOLD, |ui| {
             ui.horizontal(|ui| {
@@ -2385,9 +2443,23 @@ impl eframe::App for ImmortalApp {
                                 Hall::Gameplay => self.render_gameplay(ui, s),
                                 Hall::Market => {
                                     let med_cnt = self.gameplay.fun.meditation_sessions_completed;
-                                    if self.market.render_hall(ui, s, med_cnt) {
+                                    let m_out = self.market.render_hall(ui, s, med_cnt);
+                                    if m_out.celebrate {
                                         self.gameplay.trigger_celebration();
                                         audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                                    }
+                                    if let Some(prompt) = m_out.ask_llm_prompt {
+                                        if let Some(pid) = self.current_profile_id() {
+                                            self.trigger_post(
+                                                "造物坊 · 本地AI润色卖点",
+                                                "/api/v1/immortal/mentor/ask",
+                                                json!({
+                                                    "profile_id": pid,
+                                                    "question": prompt
+                                                }),
+                                                false,
+                                            );
+                                        }
                                     }
                                 }
                                 Hall::Pet => {

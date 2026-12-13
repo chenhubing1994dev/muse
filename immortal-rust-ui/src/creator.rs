@@ -1,3 +1,4 @@
+use crate::adventure::AdventurePost;
 use crate::inspiration::FusedIdea;
 use crate::market::{AssetCategory, MarketState};
 use crate::theme::{
@@ -57,6 +58,8 @@ pub struct DigitalProductPack {
     pub pitch: String,
     pub deliverables: String,
     pub content_body: String,
+    #[serde(default)]
+    pub contact_or_pay_note: String,
     pub exported_dir: Option<String>,
     pub created_at_epoch: u64,
 }
@@ -104,6 +107,141 @@ fn sanitize_slug(raw: &str) -> String {
         "creator_pack".to_string()
     } else {
         trimmed.to_string()
+    }
+}
+
+fn html_escape(raw: &str) -> String {
+    raw.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+pub fn render_landing_page_html(pack: &DigitalProductPack) -> String {
+    let price_label = if pack.price_rmb <= 0.0 {
+        "免费结缘 / 随喜打赏".to_string()
+    } else {
+        format!("¥{:.2}", pack.price_rmb)
+    };
+    let contact = if pack.contact_or_pay_note.trim().is_empty() {
+        "欢迎私信作者（小红书 / 微信 / 小报童 / 爱发电）获取完整交付包".to_string()
+    } else {
+        pack.contact_or_pay_note.trim().to_string()
+    };
+    let deliverables_html: String = pack
+        .deliverables
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| format!("<li>{}</li>", html_escape(l.trim())))
+        .collect::<Vec<_>>()
+        .join("\n        ");
+    let body_preview: String = pack
+        .content_body
+        .lines()
+        .map(|l| format!("<p>{}</p>", html_escape(l)))
+        .collect::<Vec<_>>()
+        .join("\n      ");
+    let share_copy = format!(
+        "【{}】{}｜适合：{}｜建议价：{}｜获取方式：{}",
+        pack.title, pack.pitch, pack.audience, price_label, contact
+    );
+    let share_copy_js = serde_json::to_string(&share_copy).unwrap_or_else(|_| "\"\"".into());
+
+    format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{title} · 万道纪元造物坊</title>
+<style>
+  body {{ margin:0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background:#0f1218; color:#ece6d8; line-height:1.7; }}
+  .wrap {{ max-width:760px; margin:36px auto; padding:24px; }}
+  .card {{ background:linear-gradient(145deg,#181d27,#131720); border:1px solid rgba(212,175,95,0.38); border-radius:16px; padding:30px; box-shadow:0 18px 50px rgba(0,0,0,0.45); }}
+  .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(212,175,95,0.16); color:#f2cf7e; font-size:13px; border:1px solid rgba(212,175,95,0.4); }}
+  h1 {{ margin:14px 0 10px; font-size:28px; color:#f7df9c; }}
+  .pitch {{ font-size:16px; color:#d9e2ec; margin-bottom:20px; }}
+  .price-row {{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:18px 0 24px; }}
+  .price {{ font-size:26px; font-weight:700; color:#6ee7b7; }}
+  .stones {{ padding:4px 10px; border-radius:8px; background:rgba(56,189,248,0.15); color:#7dd3fc; font-size:13px; }}
+  .sec {{ margin-top:22px; padding-top:18px; border-top:1px solid rgba(255,255,255,0.08); }}
+  .sec h2 {{ font-size:16px; color:#f2cf7e; margin:0 0 10px; }}
+  ul {{ padding-left:20px; margin:8px 0; }}
+  li {{ margin:6px 0; }}
+  .cta {{ margin-top:24px; padding:18px; border-radius:12px; background:rgba(110,231,183,0.08); border:1px solid rgba(110,231,183,0.35); }}
+  button {{ margin-top:12px; padding:10px 18px; border:none; border-radius:8px; background:#e2b857; color:#11151d; font-weight:700; cursor:pointer; font-size:14px; }}
+  button:hover {{ filter:brightness(1.08); }}
+  .foot {{ margin-top:22px; font-size:12px; color:#8b95a5; text-align:center; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <span class="badge">{format_label}</span>
+      <h1>{title}</h1>
+      <p class="pitch">{pitch}</p>
+      <div class="price-row">
+        <span class="price">{price_label}</span>
+        <span class="stones">万道纪元下山坊市：{stones} 灵石</span>
+        <span class="badge">适合：{audience}</span>
+      </div>
+      <div class="sec">
+        <h2>📦 你将获得</h2>
+        <ul>
+        {deliverables_html}
+        </ul>
+      </div>
+      <div class="sec">
+        <h2>✨ 作品亮点与正文预览</h2>
+        {body_preview}
+      </div>
+      <div class="cta">
+        <strong>🤝 获取与支持方式</strong>
+        <p style="margin:6px 0 0;">{contact}</p>
+        <button id="copyBtn" onclick="copyShare()">📋 一键复制小红书 / 朋友圈推荐文案</button>
+      </div>
+      <div class="foot">由万道纪元 · 造物坊生成 · 愿好作品带来真实价值与好心情</div>
+    </div>
+  </div>
+  <script>
+    const shareText = {share_copy_js};
+    function copyShare() {{
+      if (navigator.clipboard) {{
+        navigator.clipboard.writeText(shareText).then(() => {{
+          document.getElementById('copyBtn').textContent = '✓ 已复制推荐文案，去分享给同好吧！';
+        }});
+      }} else {{
+        alert(shareText);
+      }}
+    }}
+  </script>
+</body>
+</html>
+"#,
+        title = html_escape(&pack.title),
+        format_label = html_escape(pack.format.label()),
+        pitch = html_escape(&pack.pitch),
+        price_label = html_escape(&price_label),
+        stones = pack.price_stones,
+        audience = html_escape(&pack.audience),
+        deliverables_html = deliverables_html,
+        body_preview = body_preview,
+        contact = html_escape(&contact),
+        share_copy_js = share_copy_js,
+    )
+}
+
+fn open_path_in_os(path: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", path])
+            .spawn();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
     }
 }
 
@@ -168,6 +306,7 @@ impl CreatorState {
         pitch: &str,
         deliverables: &str,
         content_body: &str,
+        contact_or_pay_note: &str,
     ) -> Result<DigitalProductPack, String> {
         let clean_title = title.trim();
         if clean_title.is_empty() {
@@ -199,6 +338,11 @@ impl CreatorState {
                     .into()
             } else {
                 content_body.trim().to_string()
+            },
+            contact_or_pay_note: if contact_or_pay_note.trim().is_empty() {
+                "私信小红书 / 小报童 / 爱发电或道友直联获取完整交付包".into()
+            } else {
+                contact_or_pay_note.trim().to_string()
             },
             exported_dir: None,
             created_at_epoch: now_epoch(),
@@ -252,10 +396,14 @@ impl CreatorState {
         let manifest_json =
             serde_json::to_string_pretty(&pack).map_err(|e| format!("序列化清单失败: {e}"))?;
 
+        let landing_html = render_landing_page_html(&pack);
+
         std::fs::write(out_dir.join("DELIVERABLE.md"), deliverable_md)
             .map_err(|e| format!("写入交付正文失败: {e}"))?;
         std::fs::write(out_dir.join("SALES_COPY.md"), sales_copy_md)
             .map_err(|e| format!("写入卖点文案失败: {e}"))?;
+        std::fs::write(out_dir.join("LANDING_PAGE.html"), landing_html)
+            .map_err(|e| format!("写入展示落地页失败: {e}"))?;
         std::fs::write(out_dir.join("pack_manifest.json"), manifest_json)
             .map_err(|e| format!("写入作品清单失败: {e}"))?;
 
@@ -311,6 +459,7 @@ pub struct CreatorRuntime {
     pub pitch_input: String,
     pub deliverables_input: String,
     pub body_input: String,
+    pub contact_input: String,
     // Income logger form
     pub inc_title_input: String,
     pub inc_channel_input: String,
@@ -334,6 +483,7 @@ impl CreatorRuntime {
             deliverables_input: "1. 开箱即用核心清单 / 模板\n2. 真实踩坑避雷笔记\n3. 10 分钟上手指引"
                 .into(),
             body_input: String::new(),
+            contact_input: "私信小红书 / 小报童主页 / 微信同号获取完整交付包".into(),
             inc_title_input: String::new(),
             inc_channel_input: "小红书 / 小报童".into(),
             inc_amount_input: 19.9,
@@ -379,12 +529,21 @@ impl CreatorRuntime {
     }
 }
 
+pub struct CreatorOutcome {
+    pub celebrate: bool,
+    pub ask_llm_prompt: Option<String>,
+}
+
 pub fn render_creator_tab(
     ui: &mut egui::Ui,
     rt: &mut CreatorRuntime,
     market: &mut MarketState,
-) -> bool {
-    let mut celebrate = false;
+    adventure_posts: &[AdventurePost],
+) -> CreatorOutcome {
+    let mut out = CreatorOutcome {
+        celebrate: false,
+        ask_llm_prompt: None,
+    };
     let total_rmb = rt.state.total_rmb();
     let (mile_title, mile_desc) = rt.state.milestone_badge();
 
@@ -456,7 +615,7 @@ pub fn render_creator_tab(
             );
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                if !market.vault.is_empty() && ui.small_button("📚 从藏经阁首条载入素材").clicked()
+                if !market.vault.is_empty() && ui.small_button("📚 从藏经阁载入").clicked()
                 {
                     let v = &market.vault[0];
                     rt.title_input = format!("{} · 实战分享包", v.title);
@@ -466,6 +625,18 @@ pub fn render_creator_tab(
                         v.summary, v.resource_ref
                     );
                     rt.set_ok(format!("已从藏经阁载入「{}」", v.title));
+                }
+                if !adventure_posts.is_empty() && ui.small_button("🗺 从历练攻略载入").clicked()
+                {
+                    let g = &adventure_posts[0];
+                    rt.title_input = format!("{} · 完整游玩手札", g.title);
+                    rt.format_input = ProductFormat::GuidePack;
+                    rt.pitch_input = format!("{}｜真实踩点路线与避坑实操", g.location);
+                    rt.body_input = format!(
+                        "### 地点：{}\n\n#### 亮点推荐\n{}\n\n#### 避坑贴士\n{}",
+                        g.location, g.highlights, g.pitfall_tips
+                    );
+                    rt.set_ok(format!("已从历练攻略茶馆载入「{}」", g.title));
                 }
                 for fmt in ProductFormat::all() {
                     ui.selectable_value(&mut rt.format_input, fmt, fmt.label());
@@ -518,40 +689,63 @@ pub fn render_creator_tab(
                     .hint_text("写下干货步骤、食谱配方、代码用法或避坑清单...")
                     .desired_width(f32::INFINITY),
             );
+            ui.horizontal(|ui| {
+                ui.label("收款/联系说明：");
+                ui.add(
+                    egui::TextEdit::singleline(&mut rt.contact_input)
+                        .hint_text("如：小报童链接 / 小红书私信 / 爱发电主页")
+                        .desired_width(f32::INFINITY),
+                );
+            });
             ui.add_space(6.0);
-            if theme::gold_button(ui, "📦 生成作品包并导出交付文件 (MD + 文案)").clicked()
-            {
-                match rt.state.create_pack(
-                    &rt.title_input,
-                    rt.format_input,
-                    &rt.audience_input,
-                    rt.price_rmb_input,
-                    rt.price_stones_input,
-                    &rt.pitch_input,
-                    &rt.deliverables_input,
-                    &rt.body_input,
-                ) {
-                    Ok(pack) => {
-                        let base = CreatorState::storage_dir();
-                        match rt.state.export_pack_to_dir(&pack.id, &base) {
-                            Ok(dir) => {
-                                rt.inc_title_input = pack.title.clone();
-                                rt.title_input.clear();
-                                rt.pitch_input.clear();
-                                rt.body_input.clear();
-                                rt.set_ok(format!(
-                                    "作品包「{}」已生成并导出至 {}",
-                                    pack.title,
-                                    dir.display()
-                                ));
-                                celebrate = true;
+            ui.horizontal_wrapped(|ui| {
+                if theme::gold_button(ui, "📦 生成并导出 (MD + 文案 + 网页落地页)").clicked()
+                {
+                    match rt.state.create_pack(
+                        &rt.title_input,
+                        rt.format_input,
+                        &rt.audience_input,
+                        rt.price_rmb_input,
+                        rt.price_stones_input,
+                        &rt.pitch_input,
+                        &rt.deliverables_input,
+                        &rt.body_input,
+                        &rt.contact_input,
+                    ) {
+                        Ok(pack) => {
+                            let base = CreatorState::storage_dir();
+                            match rt.state.export_pack_to_dir(&pack.id, &base) {
+                                Ok(dir) => {
+                                    rt.inc_title_input = pack.title.clone();
+                                    rt.title_input.clear();
+                                    rt.pitch_input.clear();
+                                    rt.body_input.clear();
+                                    rt.set_ok(format!(
+                                        "作品包「{}」已生成并导出 MD + 文案 + HTML落地页至 {}",
+                                        pack.title,
+                                        dir.display()
+                                    ));
+                                    out.celebrate = true;
+                                }
+                                Err(e) => rt.set_err(e),
                             }
-                            Err(e) => rt.set_err(e),
                         }
+                        Err(e) => rt.set_err(e),
                     }
-                    Err(e) => rt.set_err(e),
                 }
-            }
+                if ui.button("🧠 唤本地AI润色卖点与定价").clicked() {
+                    let t = if rt.title_input.trim().is_empty() {
+                        "我的原创轻量数字作品包"
+                    } else {
+                        rt.title_input.trim()
+                    };
+                    out.ask_llm_prompt = Some(format!(
+                        "请帮我把下面这个数字作品包打磨得更真诚吸引人（给出 3 条不油腻的小红书/朋友圈卖点标题、合理定价梯度建议，以及买家最关心的 3 个交付亮点）：\n作品：{}\n适合人群：{}\n当前卖点：{}\n交付清单：{}",
+                        t, rt.audience_input, rt.pitch_input, rt.deliverables_input
+                    ));
+                    rt.set_ok("已唤醒本地大模型帮你润色卖点与定价...".into());
+                }
+            });
         });
 
         theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
@@ -613,7 +807,7 @@ pub fn render_creator_tab(
                             "已记录「{}」真实实收 ¥{:.2}！继续稳步生财！",
                             rec.product_title, rec.amount_rmb
                         ));
-                        celebrate = true;
+                        out.celebrate = true;
                     }
                     Err(e) => rt.set_err(e),
                 }
@@ -717,15 +911,27 @@ pub fn render_creator_tab(
                             );
                         }
                         ui.add_space(4.0);
-                        ui.horizontal(|ui| {
-                            if ui.small_button("📤 重新导出 MD 与卖点文案").clicked() {
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.small_button("📤 重新导出全套文件").clicked() {
                                 let base = CreatorState::storage_dir();
                                 match rt.state.export_pack_to_dir(&pack.id, &base) {
                                     Ok(dir) => {
                                         rt.set_ok(format!("已导出至 {}", dir.display()));
-                                        celebrate = true;
+                                        out.celebrate = true;
                                     }
                                     Err(e) => rt.set_err(e),
+                                }
+                            }
+                            if let Some(dir) = &pack.exported_dir {
+                                let html_path = PathBuf::from(dir).join("LANDING_PAGE.html");
+                                if html_path.exists()
+                                    && ui.small_button("🌐 浏览器预览落地页").clicked()
+                                {
+                                    open_path_in_os(&html_path.display().to_string());
+                                    rt.set_ok("已在默认浏览器打开作品展示落地页，可直接截图发小红书或部署上线！".into());
+                                }
+                                if ui.small_button("📂 打开导出目录").clicked() {
+                                    open_path_in_os(dir);
                                 }
                             }
                             if ui.small_button("🏮 收入藏经阁并准备上架坊市").clicked() {
@@ -754,7 +960,7 @@ pub fn render_creator_tab(
                                         "已将「{}」收入藏经阁，可在「藏经阁」或「下山市集」直接上架！",
                                         pack.title
                                     ));
-                                    celebrate = true;
+                                    out.celebrate = true;
                                 }
                             }
                         });
@@ -764,7 +970,7 @@ pub fn render_creator_tab(
         }
     });
 
-    celebrate
+    out
 }
 
 #[cfg(test)]
@@ -784,6 +990,7 @@ mod tests {
                 "7 款不苦口的中式养生甜饮，5 分钟就能泡好",
                 "1. 7 日配方卡\n2. 食材选购清单",
                 "陈皮配红枣温水冲泡，解腻安神。",
+                "私信小红书 @青云食客 获取",
             )
             .expect("pack created");
         let tmp = std::env::temp_dir().join(format!("muse_creator_test_{}", now_epoch()));
@@ -792,10 +999,15 @@ mod tests {
             .expect("pack exported");
         assert!(dir.join("DELIVERABLE.md").exists());
         assert!(dir.join("SALES_COPY.md").exists());
+        assert!(dir.join("LANDING_PAGE.html").exists());
         assert!(dir.join("pack_manifest.json").exists());
         let sales = std::fs::read_to_string(dir.join("SALES_COPY.md")).unwrap();
         assert!(sales.contains("药食同源舒心茶饮手札"));
         assert!(sales.contains("¥19.90"));
+        let html = std::fs::read_to_string(dir.join("LANDING_PAGE.html")).unwrap();
+        assert!(html.contains("药食同源舒心茶饮手札"));
+        assert!(html.contains("copyShare()"));
+        assert!(html.contains("私信小红书 @青云食客 获取"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
