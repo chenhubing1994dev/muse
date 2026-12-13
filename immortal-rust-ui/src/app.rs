@@ -2794,6 +2794,29 @@ impl ImmortalApp {
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }
             }
+            PaletteAction::ExportSkillTree => {
+                let base = crate::creator::CreatorState::storage_dir();
+                let term = cosmos::current_solar_term();
+                let nodes = cosmos::evaluate_skill_tree(
+                    &self.inspiration.state,
+                    &self.market.creator.state,
+                    &self.gameplay.fun,
+                    &self.market.adventure.state,
+                    &self.market.fellowship.state,
+                    &self.zen_fusion.state,
+                );
+                if let Ok(path) = cosmos::export_skill_tree_html(
+                    &self.market.creator.state,
+                    &nodes,
+                    term,
+                    &base,
+                ) {
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner = format!("🌳 万道现实技能树图鉴已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
             PaletteAction::BackupNow => {
                 self.run_full_backup();
             }

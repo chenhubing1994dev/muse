@@ -553,6 +553,133 @@ pub fn export_weekly_dao_scroll_html(
 
 /// Exports a unified Personal Creator & Explorer Link-in-Bio Portal (`PORTAL.html`)
 /// linking all exported HTML pages in `creator_shop/` without leaking private RMB revenue totals.
+/// Export a public-safe, zero-CDN GuoFeng HTML showcase of the 3-branch, 9-node Dao Skill Tree
+/// (`SKILL_TREE.html`) synced with `PORTAL.html`'s dark/paper theme preference.
+pub fn export_skill_tree_html(
+    creator: &CreatorState,
+    nodes: &[DaoSkillNode],
+    term: &SolarTermInfo,
+    base_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建技能树导出目录失败: {e}"))?;
+    let shop_name = if creator.shop_name.trim().is_empty() {
+        "我的万道创作者主页"
+    } else {
+        creator.shop_name.trim()
+    };
+    let unlocked = nodes.iter().filter(|n| n.unlocked).count();
+    let total = nodes.len().max(1);
+    let pct = (unlocked * 100) / total;
+
+    let mut sections_html = String::new();
+    for branch_name in ["💎 造物生财脉", "🌿 药食身心脉", "🌌 山海探索脉"] {
+        let mut cards = String::new();
+        for node in nodes.iter().filter(|n| n.branch == branch_name) {
+            let state_cls = if node.unlocked { "unlocked" } else { "locked" };
+            let icon = if node.unlocked { "✦" } else { "○" };
+            let badge = if node.unlocked { "已点亮" } else { "待探索" };
+            cards.push_str(&format!(
+                "<article class=\"node {cls}\"><div class=\"node-head\"><h3>{icon} {name}</h3><span class=\"state\">{badge}</span></div><div class=\"prog\">{prog}</div><p>{tip}</p></article>\n",
+                cls = state_cls,
+                icon = icon,
+                name = html_escape(node.name),
+                badge = badge,
+                prog = html_escape(&node.progress_text),
+                tip = html_escape(node.mastery_tip),
+            ));
+        }
+        sections_html.push_str(&format!(
+            "<section class=\"branch\"><h2>{b}</h2><div class=\"nodes\">{c}</div></section>\n",
+            b = html_escape(branch_name),
+            c = cards
+        ));
+    }
+
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{shop_name} · 万道现实技能树</title>
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; padding:24px; line-height:1.65; transition:background 0.2s, color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .hero {{ background:linear-gradient(160deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); box-shadow:0 16px 40px rgba(74,56,22,0.12); }}
+  body.paper h1, body.paper h2, body.paper .node h3 {{ color:#8c5e14; }}
+  body.paper .node {{ background:#fffdf7; border-color:rgba(140,94,20,0.22); }}
+  body.paper .node.unlocked {{ border-color:rgba(168,125,44,0.62); }}
+  body.paper .node p, body.paper .sub, body.paper .foot {{ color:#574d3d; }}
+  body.paper .prog {{ color:#1565c0; }}
+  body.paper .bar-track {{ background:rgba(140,94,20,0.12); }}
+  body.paper .btn {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
+  .wrap {{ max-width:840px; margin:16px auto; }}
+  .hero {{ text-align:center; padding:28px 22px; border-radius:20px; background:radial-gradient(circle at top right,#241f30,#141822 72%); border:1.5px solid rgba(226,184,87,0.48); box-shadow:0 20px 50px rgba(0,0,0,0.45); }}
+  .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(226,184,87,0.16); color:#f7df9c; font-size:12px; border:1px solid rgba(226,184,87,0.38); margin:3px; }}
+  h1 {{ margin:12px 0 6px; font-size:28px; color:#f7df9c; }}
+  .sub {{ max-width:580px; margin:0 auto 14px; color:#c8d3e0; font-size:13.5px; }}
+  .bar-track {{ max-width:420px; height:10px; margin:10px auto 14px; border-radius:999px; background:rgba(255,255,255,0.08); overflow:hidden; }}
+  .bar-fill {{ height:100%; width:{pct}%; background:linear-gradient(90deg,#e2b857,#6ee7b7); border-radius:999px; }}
+  .actions {{ display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:8px; }}
+  .btn {{ cursor:pointer; text-decoration:none; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
+  .branch {{ margin-top:24px; }}
+  .branch h2 {{ margin:0 0 12px; font-size:17px; color:#f7df9c; }}
+  .nodes {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(245px,1fr)); gap:12px; }}
+  .node {{ padding:16px; border-radius:14px; background:#151a24; border:1px solid rgba(255,255,255,0.09); }}
+  .node.unlocked {{ border-color:rgba(226,184,87,0.58); }}
+  .node-head {{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }}
+  .node h3 {{ margin:0; font-size:15.5px; color:#f7df9c; }}
+  .node.locked h3 {{ color:#8b95a5; }}
+  .state {{ font-size:11.5px; padding:2px 9px; border-radius:999px; background:rgba(110,231,183,0.14); color:#6ee7b7; font-weight:700; }}
+  .node.locked .state {{ background:rgba(255,255,255,0.06); color:#9aa6b5; }}
+  .prog {{ font-size:12px; color:#7dd3fc; margin-bottom:6px; }}
+  .node p {{ margin:0; font-size:12.5px; color:#b8c4d4; }}
+  .foot {{ margin-top:26px; text-align:center; font-size:12px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <span class="badge">🌳 万道现实技能树 · 三脉九境图谱</span>
+        <span class="badge">🌿 时令：{term_name}</span>
+        <span class="badge">✦ 已点亮 {unlocked}/{total}（{pct}%）</span>
+      </div>
+      <h1>{shop_name}</h1>
+      <p class="sub">所有道果节点均由真实灵感、作品打包、成交次数、药食调养与山海探索自动点亮，不虚构数据、不泄露任何私密金额。</p>
+      <div class="bar-track"><div class="bar-fill"></div></div>
+      <div class="actions">
+        <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
+        <button class="btn" onclick="toggleSkillTheme()">🌓 墨夜 / 宣纸护眼模式</button>
+      </div>
+    </header>
+    {sections_html}
+    <footer class="foot">由万道纪元真实成长轨迹生成 · 零外链纯静态页面</footer>
+  </div>
+<script>
+function toggleSkillTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
+</script>
+</body>
+</html>
+"#,
+        shop_name = html_escape(shop_name),
+        term_name = html_escape(term.name),
+        unlocked = unlocked,
+        total = nodes.len(),
+        pct = pct,
+        sections_html = sections_html,
+    );
+
+    let out_path = out_dir.join("SKILL_TREE.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入技能树图鉴失败: {e}"))?;
+    Ok(out_path)
+}
+
 pub fn export_universe_portal_html(
     creator: &CreatorState,
     term: &SolarTermInfo,
@@ -578,12 +705,14 @@ pub fn export_universe_portal_html(
         creator.shop_contact.trim()
     };
 
-    let mut links: Vec<(String, String, String)> = Vec::new();
+    // (title, description, href, category: "creator" | "knowledge" | "life")
+    let mut links: Vec<(String, String, String, &'static str)> = Vec::new();
     if out_dir.join("index.html").is_file() {
         links.push((
             "🏮 创作者数字作品小店".into(),
             "浏览全部原创攻略、模板、效率脚本与真实买家回音墙".into(),
             "index.html".into(),
+            "creator",
         ));
     }
     if out_dir.join("FELLOWSHIP_CARD.html").is_file() {
@@ -591,6 +720,7 @@ pub fn export_universe_portal_html(
             "🤝 我的万道寻缘名片".into(),
             "查看同修节奏、宣言并一键复制结缘玉简测契合度".into(),
             "FELLOWSHIP_CARD.html".into(),
+            "life",
         ));
     }
     if out_dir.join("WEEKLY_DAO_SCROLL.html").is_file() {
@@ -598,6 +728,7 @@ pub fn export_universe_portal_html(
             "📜 最新天机周报卷轴".into(),
             "本周真实积累、正能量高光与下周微型项目计划".into(),
             "WEEKLY_DAO_SCROLL.html".into(),
+            "knowledge",
         ));
     }
     if out_dir.join("JOY_REPORT.html").is_file() {
@@ -605,6 +736,7 @@ pub fn export_universe_portal_html(
             "🎉 快乐与生财里程碑喜报卡".into(),
             "点亮灵光、作品打包与正能量成长记录".into(),
             "JOY_REPORT.html".into(),
+            "creator",
         ));
     }
     if out_dir.join("RECIPE_CARD.html").is_file() {
@@ -612,6 +744,7 @@ pub fn export_universe_portal_html(
             "🍵 药食同源食疗茶饮卡".into(),
             "温和滋养的仙厨食疗与茶饮配方海报，好好吃饭也是修行".into(),
             "RECIPE_CARD.html".into(),
+            "life",
         ));
     }
     if out_dir.join("PET_CARD.html").is_file() {
@@ -619,6 +752,7 @@ pub fn export_universe_portal_html(
             "🐾 我的伴生灵宠图鉴名片".into(),
             "查看灵宠形态、羁绊成长与一键复制正能量早晚安签".into(),
             "PET_CARD.html".into(),
+            "life",
         ));
     }
     if out_dir.join("INSPIRATION_GALLERY.html").is_file() {
@@ -626,6 +760,7 @@ pub fn export_universe_portal_html(
             "⚡ 灵感与创意精选画廊".into(),
             "浏览跨界发酵创意与近期捕获的真实灵感碎片".into(),
             "INSPIRATION_GALLERY.html".into(),
+            "knowledge",
         ));
     }
     if out_dir.join("TESTIMONIAL_WALL.html").is_file() {
@@ -633,6 +768,7 @@ pub fn export_universe_portal_html(
             "🌟 真实买家回音墙".into(),
             "查看零刷单、隐藏私密金额的真实口碑与好评见证".into(),
             "TESTIMONIAL_WALL.html".into(),
+            "creator",
         ));
     }
     if out_dir.join("VAULT_INDEX.html").is_file() {
@@ -640,6 +776,7 @@ pub fn export_universe_portal_html(
             "📚 我的藏经阁数字书架".into(),
             "浏览公开沉淀的笔记、模板、脚本与知识资产目录".into(),
             "VAULT_INDEX.html".into(),
+            "knowledge",
         ));
     }
     if out_dir.join("SERVICES_CARD.html").is_file() {
@@ -647,6 +784,15 @@ pub fn export_universe_portal_html(
             "🤝 创作者合作与服务价目单".into(),
             "查看现成作品自取、1v1 真诚答疑与轻量定制合作方式".into(),
             "SERVICES_CARD.html".into(),
+            "creator",
+        ));
+    }
+    if out_dir.join("SKILL_TREE.html").is_file() {
+        links.push((
+            "🌳 万道现实技能树图谱".into(),
+            "查看三脉九境真实成长轨迹与已点亮的道果节点".into(),
+            "SKILL_TREE.html".into(),
+            "knowledge",
         ));
     }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
@@ -661,6 +807,7 @@ pub fn export_universe_portal_html(
                 format!("🗺 历练攻略图鉴 · {}", fname.trim_end_matches(".html")),
                 "亲测城市漫步、寻味探店与避坑路线手札".into(),
                 fname,
+                "life",
             ));
         }
     }
@@ -670,9 +817,10 @@ pub fn export_universe_portal_html(
     } else {
         links
             .iter()
-            .map(|(t, d, href)| {
+            .map(|(t, d, href, cat)| {
                 format!(
-                    "<a class=\"nav-card\" href=\"{}\"><h3>{}</h3><p>{}</p><span>进入浏览 →</span></a>",
+                    "<a class=\"nav-card\" data-cat=\"{}\" href=\"{}\"><h3>{}</h3><p>{}</p><span>进入浏览 →</span></a>",
+                    cat,
                     html_escape(href),
                     html_escape(t),
                     html_escape(d)
@@ -682,6 +830,12 @@ pub fn export_universe_portal_html(
             .join("\n      ")
     };
 
+    let rss_badge = if out_dir.join("feed.xml").is_file() {
+        "<a class=\"copy-btn\" style=\"text-decoration:none;\" href=\"feed.xml\">📡 RSS 订阅</a>"
+    } else {
+        ""
+    };
+
     let html = format!(
         r#"<!DOCTYPE html>
 <html lang="zh-CN">
@@ -689,6 +843,7 @@ pub fn export_universe_portal_html(
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>{shop_name} · 万道个人数字门户</title>
+<link rel="alternate" type="application/rss+xml" title="{shop_name} · 万道更新订阅" href="feed.xml" />
 <style>
   body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; padding:24px; line-height:1.65; transition:background 0.2s, color 0.2s; }}
   body.paper {{ background:#f6f1e4; color:#2b261d; }}
@@ -699,13 +854,15 @@ pub fn export_universe_portal_html(
   body.paper .nav-card span {{ color:#157a55; }}
   body.paper .search-input {{ background:#fffdf7; color:#2b261d; border-color:rgba(140,94,20,0.28); }}
   body.paper .copy-btn {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
+  body.paper .cat-btn {{ background:#fffdf7; color:#574d3d; border-color:rgba(140,94,20,0.28); }}
+  body.paper .cat-btn.active {{ background:#8c5e14; color:#fffaf0; border-color:#8c5e14; }}
   .wrap {{ max-width:780px; margin:18px auto; }}
   .hero {{ text-align:center; padding:32px 24px; border-radius:20px; background:radial-gradient(circle at top right,#262018,#141822 70%); border:1.5px solid rgba(226,184,87,0.52); box-shadow:0 22px 54px rgba(0,0,0,0.5); }}
   .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(226,184,87,0.16); color:#f7df9c; font-size:12px; border:1px solid rgba(226,184,87,0.4); margin:3px; }}
   h1 {{ margin:14px 0 8px; font-size:30px; color:#f7df9c; }}
   .bio {{ max-width:600px; margin:0 auto 14px; color:#d7e0ea; font-size:14.5px; }}
   .contact {{ display:inline-block; padding:7px 16px; border-radius:999px; background:rgba(110,231,183,0.12); border:1px solid rgba(110,231,183,0.38); color:#6ee7b7; font-size:13px; }}
-  .copy-btn {{ margin-top:12px; cursor:pointer; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
+  .copy-btn {{ margin-top:12px; margin-left:4px; margin-right:4px; display:inline-block; cursor:pointer; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
   .copy-btn:hover {{ background:rgba(226,184,87,0.22); }}
   .copy-tip {{ display:block; margin-top:6px; font-size:12px; color:#6ee7b7; min-height:16px; }}
   #portal-copy-src {{ display:none; }}
@@ -713,6 +870,9 @@ pub fn export_universe_portal_html(
   .search-input {{ flex:1; min-width:220px; padding:10px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.14); background:#131823; color:#f3ede0; font-size:13.5px; outline:none; }}
   .search-input:focus {{ border-color:rgba(226,184,87,0.65); }}
   .count-pill {{ font-size:12px; color:#b8c4d4; padding:6px 12px; border-radius:999px; background:rgba(255,255,255,0.05); }}
+  .cat-bar {{ margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; }}
+  .cat-btn {{ cursor:pointer; padding:5px 13px; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:#131823; color:#b8c4d4; font-size:12.5px; font-weight:600; }}
+  .cat-btn.active {{ background:rgba(226,184,87,0.22); color:#f7df9c; border-color:rgba(226,184,87,0.62); }}
   .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; margin-top:14px; }}
   .nav-card {{ display:block; text-decoration:none; padding:18px; border-radius:14px; background:#151a24; border:1px solid rgba(255,255,255,0.09); color:inherit; transition:transform 0.15s, border-color 0.15s; }}
   .nav-card:hover {{ transform:translateY(-2px); border-color:rgba(226,184,87,0.6); }}
@@ -737,14 +897,21 @@ pub fn export_universe_portal_html(
       <div>
         <button class="copy-btn" onclick="copyPortalBio()">📋 一键复制个人主页简介文案</button>
         <button class="copy-btn" onclick="togglePortalTheme()">🌓 墨夜 / 宣纸护眼模式</button>
+        {rss_badge}
         <span class="copy-tip" id="portal-copy-tip"></span>
       </div>
       <pre id="portal-copy-src">✨ {shop_name}｜{shop_bio}
 🌿 时令：{term_name} · 🤝 {shop_contact}</pre>
     </header>
     <div class="search-wrap">
-      <input id="portal-search" class="search-input" type="search" placeholder="🔍 输入关键词筛选页面（如：小店 / 攻略 / 食疗 / 回音 / 灵宠）..." oninput="filterPortalCards()" />
+      <input id="portal-search" class="search-input" type="search" placeholder="🔍 输入关键词筛选页面（如：小店 / 攻略 / 技能树 / 食疗 / 回音 / 灵宠）..." oninput="filterPortalCards()" />
       <span id="portal-count" class="count-pill">共 {page_count} 个公开页面</span>
+    </div>
+    <div class="cat-bar" role="tablist" aria-label="页面分类筛选">
+      <button class="cat-btn active" data-filter="all" onclick="setPortalCategory('all', this)">🌌 全部</button>
+      <button class="cat-btn" data-filter="creator" onclick="setPortalCategory('creator', this)">💎 作品与变现</button>
+      <button class="cat-btn" data-filter="knowledge" onclick="setPortalCategory('knowledge', this)">📚 灵感与知识</button>
+      <button class="cat-btn" data-filter="life" onclick="setPortalCategory('life', this)">🌿 生活与陪伴</button>
     </div>
     <main class="grid" id="portal-grid">
       {cards_html}
@@ -752,6 +919,7 @@ pub fn export_universe_portal_html(
     <footer class="foot">由万道纪元一键串联生成 · 拖入 Cloudflare Pages / Netlify Drop 即可拥有专属个人网站</footer>
   </div>
 <script>
+let activePortalCat = 'all';
 function copyPortalBio() {{
   const text = document.getElementById('portal-copy-src').textContent;
   const tip = document.getElementById('portal-copy-tip');
@@ -761,16 +929,23 @@ function copyPortalBio() {{
     tip.textContent = '请手动复制上方简介文案';
   }}
 }}
+function setPortalCategory(cat, btn) {{
+  activePortalCat = cat || 'all';
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b === btn));
+  filterPortalCards();
+}}
 function filterPortalCards() {{
   const q = (document.getElementById('portal-search').value || '').trim().toLowerCase();
   const cards = document.querySelectorAll('#portal-grid .nav-card');
   let shown = 0;
   cards.forEach(c => {{
-    const hit = !q || c.textContent.toLowerCase().includes(q);
+    const catOk = activePortalCat === 'all' || c.getAttribute('data-cat') === activePortalCat;
+    const textOk = !q || c.textContent.toLowerCase().includes(q);
+    const hit = catOk && textOk;
     c.style.display = hit ? '' : 'none';
     if (hit) shown++;
   }});
-  document.getElementById('portal-count').textContent = q ? ('匹配 ' + shown + ' / ' + cards.length + ' 个页面') : ('共 ' + cards.length + ' 个公开页面');
+  document.getElementById('portal-count').textContent = (q || activePortalCat !== 'all') ? ('匹配 ' + shown + ' / ' + cards.length + ' 个页面') : ('共 ' + cards.length + ' 个公开页面');
 }}
 function togglePortalTheme() {{
   const isPaper = document.body.classList.toggle('paper');
@@ -787,6 +962,7 @@ try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.
         total = total_nodes,
         shop_bio = html_escape(shop_bio),
         shop_contact = html_escape(shop_contact),
+        rss_badge = rss_badge,
         page_count = links.len(),
         cards_html = cards_html,
     );
@@ -897,10 +1073,49 @@ pub fn publish_full_universe_suite(
     let _ = market.export_vault_index_html(base_dir)?;
     generated.push("VAULT_INDEX.html".into());
 
-    let portal_path = export_universe_portal_html(creator, term, unlocked, nodes.len(), base_dir)?;
-    generated.push("PORTAL.html".into());
+    let _ = export_skill_tree_html(creator, &nodes, term, base_dir)?;
+    generated.push("SKILL_TREE.html".into());
 
     let out_dir = base_dir.join("creator_shop");
+    let feed_title = if creator.shop_name.trim().is_empty() {
+        "我的万道创作者主页"
+    } else {
+        creator.shop_name.trim()
+    };
+    let feed_desc = if creator.shop_bio.trim().is_empty() {
+        "分享真诚实用的攻略、效率工具、治愈手札与山海灵感。"
+    } else {
+        creator.shop_bio.trim()
+    };
+
+    let mut rss_pages: Vec<String> = vec!["PORTAL.html".into(), "index.html".into()];
+    for f in &generated {
+        if f.ends_with(".html") && f != "404.html" && !rss_pages.iter().any(|p| p == f) {
+            rss_pages.push(f.clone());
+        }
+    }
+    let mut feed_xml = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\">\n<channel>\n  <title>{}</title>\n  <link>./PORTAL.html</link>\n  <description>{}</description>\n  <language>zh-CN</language>\n",
+        html_escape(feed_title),
+        html_escape(feed_desc),
+    );
+    for page in &rss_pages {
+        let item_title = page.trim_end_matches(".html");
+        feed_xml.push_str(&format!(
+            "  <item>\n    <title>{t}</title>\n    <link>./{href}</link>\n    <guid isPermaLink=\"false\">{href}</guid>\n    <description>{shop} · 时令 {term} 公开页面（{href}）</description>\n  </item>\n",
+            t = html_escape(item_title),
+            href = html_escape(page),
+            shop = html_escape(feed_title),
+            term = html_escape(term.name),
+        ));
+    }
+    feed_xml.push_str("</channel>\n</rss>\n");
+    std::fs::write(out_dir.join("feed.xml"), feed_xml)
+        .map_err(|e| format!("写入 RSS 订阅源失败: {e}"))?;
+    generated.push("feed.xml".into());
+
+    let portal_path = export_universe_portal_html(creator, term, unlocked, nodes.len(), base_dir)?;
+    generated.push("PORTAL.html".into());
     let manifest_pages: Vec<serde_json::Value> = generated
         .iter()
         .filter(|f| f.ends_with(".html") || f.ends_with(".md"))
@@ -1205,6 +1420,22 @@ pub fn render_cosmos_tab(
                     .size(11.5)
                     .color(TEXT_MUTED),
             );
+            if ui
+                .small_button("🌳 导出技能树图鉴 (SKILL_TREE.html)")
+                .clicked()
+            {
+                let base = crate::creator::CreatorState::storage_dir();
+                match export_skill_tree_html(creator, &nodes, term, &base) {
+                    Ok(path) => {
+                        open_path_in_os(&path.display().to_string());
+                        *toast_out = format!("🌳 万道现实技能树图鉴已生成：{}", path.display());
+                        out.celebrate = true;
+                    }
+                    Err(e) => {
+                        *toast_out = format!("导出技能树图鉴失败：{e}");
+                    }
+                }
+            }
         });
         ui.add_space(8.0);
 
@@ -1467,25 +1698,47 @@ mod tests {
         assert!(shop_dir.join("VAULT_INDEX.html").exists());
         assert!(shop_dir.join("TESTIMONIAL_WALL.html").exists());
         assert!(shop_dir.join("SERVICES_CARD.html").exists());
+        assert!(shop_dir.join("SKILL_TREE.html").exists());
+        assert!(shop_dir.join("feed.xml").exists());
         assert!(shop_dir.join("SITE_MANIFEST.json").exists());
         assert!(shop_dir.join("PORTAL_README.md").exists());
         assert!(shop_dir.join("404.html").exists());
         assert!(shop_dir.join("robots.txt").exists());
         assert!(shop_dir.join("sitemap.xml").exists());
-        assert!(rep.generated_files.len() >= 19);
+        assert!(rep.generated_files.len() >= 21);
 
         let sitemap_raw = std::fs::read_to_string(shop_dir.join("sitemap.xml")).unwrap();
         assert!(sitemap_raw.contains("PORTAL.html"));
         assert!(sitemap_raw.contains("index.html"));
         assert!(sitemap_raw.contains("VAULT_INDEX.html"));
         assert!(sitemap_raw.contains("SERVICES_CARD.html"));
+        assert!(sitemap_raw.contains("SKILL_TREE.html"));
         assert!(!sitemap_raw.contains("404.html"));
+
+        let feed_raw = std::fs::read_to_string(shop_dir.join("feed.xml")).unwrap();
+        assert!(feed_raw.contains("<rss version=\"2.0\">"));
+        assert!(feed_raw.contains("PORTAL.html"));
+        assert!(feed_raw.contains("SKILL_TREE.html"));
+        assert!(feed_raw.contains("SERVICES_CARD.html"));
+        assert!(!feed_raw.contains("404.html"));
+        assert!(!feed_raw.contains("39.90"));
+
+        let skill_html = std::fs::read_to_string(shop_dir.join("SKILL_TREE.html")).unwrap();
+        assert!(skill_html.contains("万道现实技能树"));
+        assert!(skill_html.contains("灵光捕手"));
+        assert!(skill_html.contains("独立造物主"));
+        assert!(skill_html.contains("toggleSkillTheme"));
+        assert!(!skill_html.contains("39.90"));
 
         let portal_search_check = std::fs::read_to_string(&rep.portal_path).unwrap();
         assert!(portal_search_check.contains("portal-search"));
         assert!(portal_search_check.contains("filterPortalCards"));
+        assert!(portal_search_check.contains("setPortalCategory"));
+        assert!(portal_search_check.contains("data-cat=\"creator\""));
         assert!(portal_search_check.contains("togglePortalTheme"));
         assert!(portal_search_check.contains("VAULT_INDEX.html"));
+        assert!(portal_search_check.contains("SKILL_TREE.html"));
+        assert!(portal_search_check.contains("feed.xml"));
 
         let wall_raw = std::fs::read_to_string(shop_dir.join("TESTIMONIAL_WALL.html")).unwrap();
         assert!(wall_raw.contains("太好用了！"));
@@ -1508,6 +1761,38 @@ mod tests {
         assert!(portal_html.contains("PET_CARD.html"));
         assert!(portal_html.contains("INSPIRATION_GALLERY.html"));
         assert!(!portal_html.contains("39.90"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn export_skill_tree_html_writes_branches_progress_and_hides_rmb() {
+        let mut insp = InspirationState::default();
+        insp.add_spark("把经验沉淀为静态个人站", "造物").unwrap();
+        let mut creator = CreatorState {
+            shop_name: "星辰万道馆".into(),
+            ..Default::default()
+        };
+        creator
+            .record_income("测试包", "小红书", 88.88, "很实用")
+            .unwrap();
+        let fun = FunState::default();
+        let adv = AdventureState::default();
+        let fel = FellowshipState::default();
+        let zen = ZenFusionState::default();
+
+        let nodes = evaluate_skill_tree(&insp, &creator, &fun, &adv, &fel, &zen);
+        let term = current_solar_term();
+        let tmp = std::env::temp_dir().join("muse_skill_tree_html_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let path = export_skill_tree_html(&creator, &nodes, term, &tmp).unwrap();
+        let raw = std::fs::read_to_string(&path).unwrap();
+        assert!(raw.contains("星辰万道馆"));
+        assert!(raw.contains("💎 造物生财脉"));
+        assert!(raw.contains("🌿 药食身心脉"));
+        assert!(raw.contains("🌌 山海探索脉"));
+        assert!(raw.contains("已点亮"));
+        assert!(raw.contains("PORTAL.html"));
+        assert!(!raw.contains("88.88"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
