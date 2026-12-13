@@ -151,6 +151,21 @@
   const SAMPLE_ICS = `BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:muse-focus-1\nDTSTART:20261213T090000Z\nSUMMARY:深度专注编程 45 分钟\nEND:VEVENT\nEND:VCALENDAR`;
   const SAMPLE_CSV = `date,title,minutes\n2026-12-13,户外轻步行与拉伸,20`;
 
+  // 开宗立派与招收弟子 (Realm-gated >= 120 筑基凝元)
+  let customSectName = "";
+  let customSectPath = "yangsheng_dao";
+  let customSectDim = "yangqi";
+  let customSectCreed = "";
+  let discipleName = "";
+  let discipleKind: "local_member" | "invited_peer" | "ai_avatar" = "local_member";
+  let discipleRole = "记名弟子";
+  const CUSTOM_SECT_PRESETS = [
+    { name: "百草炼丹阁", dao_path: "yangsheng_dao", dimension: "yangqi", creed: "草本茶饮食养与温润作息共修（非医学诊断）" },
+    { name: "青云垂钓宗", dao_path: "tansuo_dao", dimension: "xinjing", creed: "静心垂钓、亲近自然、记录山河渔获" },
+    { name: "独立造物社", dao_path: "caifu_dao", dimension: "liliang", creed: "用代码与产品解决真实问题，诚实交付" },
+    { name: "墨香书院", dao_path: "zhihui_dao", dimension: "lingli", creed: "以写促学，沉淀可复用的深度思考笔记" },
+  ] as const;
+
   const AVATAR_STYLES = [
     { key: "star_robe", label: "星袍行者（天道观星）" },
     { key: "sword_scholar", label: "剑心书生（知行合一）" },
@@ -1079,6 +1094,70 @@
       { profile_id: profile.profile_id, connector_id: connectorId, revoke_unverified_candidates: true },
       "已撤销该数据源授权并清理未核验候选（已确认历史成果不受影响）",
     );
+  }
+
+  function applyCustomSectPreset(p: { name: string; dao_path: string; dimension: string; creed: string }): void {
+    customSectName = p.name;
+    customSectPath = p.dao_path;
+    customSectDim = p.dimension;
+    customSectCreed = p.creed;
+  }
+
+  async function foundCustomSect(): Promise<void> {
+    if (!profile || !customSectName.trim()) return;
+    const res = await runAction(
+      "/api/v1/immortal/sect/found",
+      {
+        profile_id: profile.profile_id,
+        name: customSectName.trim(),
+        dao_path: customSectPath,
+        dimension: customSectDim,
+        creed: customSectCreed.trim(),
+      },
+      `恭喜开宗立派！「${customSectName.trim()}」已正式立宗并生成拜师令`,
+    );
+    if (res) {
+      customSectName = "";
+      customSectCreed = "";
+    }
+  }
+
+  async function recruitDisciple(sectId: string, nameOverride?: string, kindOverride?: "local_member" | "invited_peer" | "ai_avatar", roleOverride?: string): Promise<void> {
+    if (!profile) return;
+    const targetName = (nameOverride ?? discipleName).trim();
+    if (!targetName) return;
+    const res = await runAction(
+      "/api/v1/immortal/sect/recruit",
+      {
+        profile_id: profile.profile_id,
+        sect_id: sectId,
+        disciple_name: targetName,
+        disciple_kind: kindOverride ?? discipleKind,
+        role_title: roleOverride ?? discipleRole,
+      },
+      `已招收「${targetName}」入宗！`,
+    );
+    if (res && !nameOverride) {
+      discipleName = "";
+    }
+  }
+
+  async function dismissDisciple(discipleId: string): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/sect/dismiss",
+      { profile_id: profile.profile_id, disciple_id: discipleId },
+      "已将该弟子请离宗门名册",
+    );
+  }
+
+  function copyInviteCode(code: string, sectName: string): void {
+    try {
+      navigator.clipboard?.writeText(`【万道纪元 · ${sectName} 拜师令】邀请码：${code}`);
+      noticeMsg = `已复制【${sectName}】拜师令：${code}`;
+    } catch {
+      noticeMsg = `拜师令：${code}`;
+    }
   }
 </script>
 
@@ -2355,6 +2434,142 @@
             </ul>
           {/if}
         </div>
+      </article>
+
+      <article class="card">
+        <div class="section-head">
+          <h3>开宗立派与招收弟子（需达「筑基凝元」真实修为 ≥ 120 解锁）</h3>
+          {#if snapshot?.sect_founding_status}
+            <span class={`badge ${snapshot.sect_founding_status.eligible ? "is-jade" : "is-amber"}`}>
+              {snapshot.sect_founding_status.eligible
+                ? `已解锁 · 单宗弟子上限 ${snapshot.sect_founding_status.max_disciples} 人`
+                : `未解锁 · 还差 ${snapshot.sect_founding_status.points_needed} 点修为`}
+            </span>
+          {/if}
+        </div>
+        <p class="muted small">
+          {snapshot?.sect_founding_status?.honesty_note ?? "达到筑基凝元（真实核验修为 ≥ 120）后可自创专属宗门、生成线下拜师令、登记亲传道友或编入护法分身。"}
+        </p>
+
+        <div class="btn-row">
+          {#each CUSTOM_SECT_PRESETS as p (p.name)}
+            <button type="button" class="btn-ghost" onclick={() => applyCustomSectPreset(p)} disabled={busy}>
+              一键填入：{p.name}
+            </button>
+          {/each}
+        </div>
+
+        <div class="form-grid">
+          <label>
+            <span>自创宗门名号</span>
+            <input type="text" bind:value={customSectName} placeholder="例如：百草炼丹阁、青云垂钓宗" />
+          </label>
+          <label>
+            <span>所属大道</span>
+            <select bind:value={customSectPath}>
+              {#each snapshot?.dao_paths ?? [] as dp}
+                <option value={dp.key}>{dp.name}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="full">
+            <span>宗门宗旨 / 门规</span>
+            <input type="text" bind:value={customSectCreed} placeholder="写下宗门共修方向与门风（默认不设惩罚焦虑）" />
+          </label>
+        </div>
+        <div class="actions-row">
+          <button
+            type="button"
+            class="btn-gold"
+            onclick={foundCustomSect}
+            disabled={busy || !customSectName.trim() || !snapshot?.sect_founding_status?.eligible}
+          >
+            {snapshot?.sect_founding_status?.eligible
+              ? "开宗立派（生成拜师令）"
+              : `修为达 120 解锁（当前 ${snapshot?.sect_founding_status?.current_score ?? 0}）`}
+          </button>
+        </div>
+
+        {#if snapshot?.custom_sects?.length}
+          <div class="goal-list">
+            {#each snapshot.custom_sects as cs (cs.sect_id)}
+              <div class="provenance-drawer">
+                <div class="section-head">
+                  <div>
+                    <strong>{cs.name}</strong>
+                    <span class="badge is-dim">{cs.dao_path}</span>
+                    <span class="badge is-jade">拜师令：{cs.invite_code}</span>
+                    <span class="muted small">
+                      弟子 {cs.disciples.length} / {snapshot?.sect_founding_status?.max_disciples ?? 3}
+                    </span>
+                  </div>
+                  <button type="button" class="btn-ghost" onclick={() => copyInviteCode(cs.invite_code, cs.name)}>
+                    复制拜师令
+                  </button>
+                </div>
+                <p class="muted small">门规：{cs.creed}</p>
+
+                <div class="btn-row">
+                  <button
+                    type="button"
+                    class="btn-ghost"
+                    onclick={() => recruitDisciple(cs.sect_id, "同修道友", "invited_peer", "内门弟子")}
+                    disabled={busy}
+                  >
+                    + 一键登记受邀道友
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-ghost"
+                    onclick={() => recruitDisciple(cs.sect_id, "天机护法分身", "ai_avatar", "护法分身")}
+                    disabled={busy}
+                  >
+                    + 编入护法数字分身
+                  </button>
+                </div>
+                <div class="form-grid">
+                  <label>
+                    <span>招收弟子道号</span>
+                    <input type="text" bind:value={discipleName} placeholder="输入线下伙伴/弟子道号" />
+                  </label>
+                  <label>
+                    <span>身份类型</span>
+                    <select bind:value={discipleKind}>
+                      <option value="local_member">亲传/同机弟子</option>
+                      <option value="invited_peer">凭拜师令受邀道友</option>
+                      <option value="ai_avatar">护法数字分身</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="actions-row">
+                  <button
+                    type="button"
+                    class="btn-astral"
+                    onclick={() => recruitDisciple(cs.sect_id)}
+                    disabled={busy || !discipleName.trim()}
+                  >
+                    招收入宗
+                  </button>
+                </div>
+
+                {#if cs.disciples.length}
+                  <h4>宗门弟子名册（{cs.disciples.length}）</h4>
+                  {#each cs.disciples as d (d.disciple_id)}
+                    <div class="mem-row">
+                      <span>
+                        <strong>{d.disciple_name}</strong> · <span class="badge">{d.role_title}</span>
+                        · <span class="muted small">{d.disciple_kind === "ai_avatar" ? "护法分身" : d.disciple_kind === "invited_peer" ? "受邀道友" : "亲传弟子"}</span>
+                      </span>
+                      <button type="button" class="btn-ghost" onclick={() => dismissDisciple(d.disciple_id)} disabled={busy}>
+                        请离
+                      </button>
+                    </div>
+                  {/each}
+                {/if}
+              </div>
+            {/each}
+          </div>
+        {/if}
       </article>
     {/if}
 

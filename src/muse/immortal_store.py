@@ -437,6 +437,32 @@ class ImmortalStore:
             );
             CREATE INDEX IF NOT EXISTS idx_immortal_connectors_profile
                 ON immortal_connectors(profile_id, last_synced_at DESC);
+            CREATE TABLE IF NOT EXISTS immortal_custom_sects (
+                sect_id TEXT PRIMARY KEY,
+                founder_profile_id TEXT NOT NULL REFERENCES immortal_profiles(profile_id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                dao_path TEXT NOT NULL,
+                dimension TEXT NOT NULL,
+                creed TEXT NOT NULL DEFAULT '',
+                challenge_title TEXT NOT NULL DEFAULT '',
+                invite_code TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_immortal_custom_sects_founder
+                ON immortal_custom_sects(founder_profile_id, created_at DESC);
+            CREATE TABLE IF NOT EXISTS immortal_sect_disciples (
+                disciple_id TEXT PRIMARY KEY,
+                sect_id TEXT NOT NULL REFERENCES immortal_custom_sects(sect_id) ON DELETE CASCADE,
+                founder_profile_id TEXT NOT NULL REFERENCES immortal_profiles(profile_id) ON DELETE CASCADE,
+                disciple_name TEXT NOT NULL,
+                disciple_kind TEXT NOT NULL CHECK(disciple_kind IN ('local_member', 'invited_peer', 'ai_avatar')),
+                role_title TEXT NOT NULL DEFAULT '记名弟子',
+                bound_agent_id TEXT NOT NULL DEFAULT '',
+                note TEXT NOT NULL DEFAULT '',
+                joined_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_immortal_sect_disciples_sect
+                ON immortal_sect_disciples(sect_id, joined_at DESC);
             """
         )
         self._conn.execute(
@@ -575,6 +601,117 @@ class ImmortalStore:
         self._conn.commit()
         updated = self._conn.execute("SELECT * FROM immortal_connectors WHERE connector_id = ?", (connector_id,)).fetchone()
         return {"connector": dict(updated), "revoked_candidates": revoked_candidates}
+
+    # ------------------------------------------------------------------ 自创宗门与招收弟子
+
+    def create_custom_sect(
+        self,
+        profile_id: str,
+        *,
+        name: str,
+        dao_path: str,
+        dimension: str,
+        creed: str = "",
+        challenge_title: str = "",
+    ) -> dict[str, Any]:
+        self.require_active_profile(profile_id)
+        clean_name = _clean_text(name, "name", 48)
+        if dao_path not in DAO_PATH_KEYS:
+            raise ImmortalStoreError(f"unsupported dao_path: {dao_path}")
+        if dimension not in DIMENSION_KEYS:
+            raise ImmortalStoreError(f"unsupported dimension: {dimension}")
+        clean_creed = _clean_text(creed, "creed", 240, required=False) or "现实修行，互相成就，不设惩罚焦虑"
+        clean_challenge = _clean_text(challenge_title, "challenge_title", 120, required=False) or f"7日{clean_name}入门试炼"
+        sect_id = f"csect_{uuid.uuid4().hex[:12]}"
+        invite_code = f"SECT-{hashlib.sha256(f'{sect_id}:{profile_id}'.encode('utf-8')).hexdigest()[:8].upper()}"
+        now = _now_iso()
+        self._conn.execute(
+            """INSERT INTO immortal_custom_sects
+               (sect_id, founder_profile_id, name, dao_path, dimension, creed, challenge_title, invite_code, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (sect_id, profile_id, clean_name, dao_path, dimension, clean_creed, clean_challenge, invite_code, now),
+        )
+        self._audit(profile_id, "custom_sect_founded", "user", {"sect_id": sect_id, "name": clean_name, "invite_code": invite_code})
+        self._conn.commit()
+        row = self._conn.execute("SELECT * FROM immortal_custom_sects WHERE sect_id = ?", (sect_id,)).fetchone()
+        item = dict(row)
+        item["disciples"] = []
+        return item
+
+    def list_custom_sects(self, profile_id: str) -> list[dict[str, Any]]:
+        sect_rows = self._conn.execute(
+            "SELECT * FROM immortal_custom_sects WHERE founder_profile_id = ? ORDER BY created_at DESC",
+            (profile_id,),
+        ).fetchall()
+        results: list[dict[str, Any]] = []
+        for sr in sect_rows:
+            item = dict(sr)
+            d_rows = self._conn.execute(
+                "SELECT * FROM immortal_sect_disciples WHERE sect_id = ? ORDER BY joined_at ASC",
+                (item["sect_id"],),
+            ).fetchall()
+            item["disciples"] = [dict(dr) for dr in d_rows]
+            results.append(item)
+        return results
+
+    def add_sect_disciple(
+        self,
+        profile_id: str,
+        *,
+        sect_id: str,
+        disciple_name: str,
+        disciple_kind: str = "local_member",
+        role_title: str = "记名弟子",
+        bound_agent_id: str = "",
+        note: str = "",
+        max_disciples: int = 3,
+    ) -> dict[str, Any]:
+        self.require_active_profile(profile_id)
+        sect = self._conn.execute(
+            "SELECT * FROM immortal_custom_sects WHERE sect_id = ? AND founder_profile_id = ?",
+            (sect_id, profile_id),
+        ).fetchone()
+        if sect is None:
+            raise ImmortalAccessError(f"custom sect {sect_id} not accessible for profile {profile_id}")
+        if disciple_kind not in {"local_member", "invited_peer", "ai_avatar"}:
+            raise ImmortalStoreError(f"unsupported disciple_kind: {disciple_kind}")
+        cur_count = int(
+            self._conn.execute(
+                "SELECT COUNT(*) FROM immortal_sect_disciples WHERE sect_id = ?",
+                (sect_id,),
+            ).fetchone()[0]
+        )
+        if cur_count >= max_disciples:
+            raise ImmortalStoreError(f"当前境界宗门弟子上限为 {max_disciples} 人，提升境界可解锁更多席位")
+        clean_name = _clean_text(disciple_name, "disciple_name", 48)
+        clean_role = _clean_text(role_title, "role_title", 32, required=False) or "记名弟子"
+        clean_note = _clean_text(note, "note", 200, required=False)
+        clean_agent = str(bound_agent_id or "").strip()[:80]
+        did = f"disc_{uuid.uuid4().hex[:12]}"
+        now = _now_iso()
+        self._conn.execute(
+            """INSERT INTO immortal_sect_disciples
+               (disciple_id, sect_id, founder_profile_id, disciple_name, disciple_kind, role_title, bound_agent_id, note, joined_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (did, sect_id, profile_id, clean_name, disciple_kind, clean_role, clean_agent, clean_note, now),
+        )
+        self._audit(profile_id, "sect_disciple_recruited", "user", {"sect_id": sect_id, "disciple_id": did, "disciple_kind": disciple_kind})
+        self._conn.commit()
+        row = self._conn.execute("SELECT * FROM immortal_sect_disciples WHERE disciple_id = ?", (did,)).fetchone()
+        return dict(row)
+
+    def remove_sect_disciple(self, profile_id: str, disciple_id: str) -> dict[str, Any]:
+        self.require_active_profile(profile_id)
+        row = self._conn.execute(
+            "SELECT * FROM immortal_sect_disciples WHERE disciple_id = ? AND founder_profile_id = ?",
+            (disciple_id, profile_id),
+        ).fetchone()
+        if row is None:
+            raise ImmortalAccessError(f"disciple {disciple_id} not accessible for profile {profile_id}")
+        self._conn.execute("DELETE FROM immortal_sect_disciples WHERE disciple_id = ?", (disciple_id,))
+        self._audit(profile_id, "sect_disciple_dismissed", "user", {"disciple_id": disciple_id, "sect_id": row["sect_id"]})
+        self._conn.commit()
+        return {"removed": True, "disciple_id": disciple_id, "sect_id": row["sect_id"]}
 
     def _audit(self, profile_id: str, action: str, actor: str, details: dict[str, Any] | None = None) -> str:
         audit_id = f"aud_{uuid.uuid4().hex[:16]}"

@@ -46,10 +46,14 @@ from muse.immortal_mentor import (
 )
 from muse.immortal_sect import (
     audit_and_import_method_pack,
+    compute_sect_founding_status,
+    dismiss_sect_disciple,
     export_method_pack,
+    found_custom_sect,
     get_sect_catalog,
     import_local_connector_data,
     join_sect_challenge,
+    recruit_sect_disciple,
     revoke_local_connector,
 )
 from muse.immortal_store import (
@@ -99,6 +103,9 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/sect/import_pack": "import_method_pack",
     "/api/v1/immortal/connectors/import_local": "import_local_connector",
     "/api/v1/immortal/connectors/revoke": "revoke_local_connector",
+    "/api/v1/immortal/sect/found": "found_custom_sect",
+    "/api/v1/immortal/sect/recruit": "recruit_sect_disciple",
+    "/api/v1/immortal/sect/dismiss": "dismiss_sect_disciple",
 }
 
 
@@ -704,6 +711,36 @@ def dispatch_immortal_action(
                 revoke_unverified_candidates=bool(payload.get("revoke_unverified_candidates", True)),
             )
 
+        if action == "found_custom_sect":
+            return found_custom_sect(
+                store,
+                str(payload.get("profile_id") or ""),
+                name=str(payload.get("name") or ""),
+                dao_path=str(payload.get("dao_path") or "yangsheng_dao"),
+                dimension=str(payload.get("dimension") or "yangqi"),
+                creed=str(payload.get("creed") or ""),
+                challenge_title=str(payload.get("challenge_title") or ""),
+            )
+
+        if action == "recruit_sect_disciple":
+            return recruit_sect_disciple(
+                store,
+                str(payload.get("profile_id") or ""),
+                sect_id=str(payload.get("sect_id") or ""),
+                disciple_name=str(payload.get("disciple_name") or ""),
+                disciple_kind=str(payload.get("disciple_kind") or "local_member"),
+                role_title=str(payload.get("role_title") or "记名弟子"),
+                bound_agent_id=str(payload.get("bound_agent_id") or ""),
+                note=str(payload.get("note") or ""),
+            )
+
+        if action == "dismiss_sect_disciple":
+            return dismiss_sect_disciple(
+                store,
+                str(payload.get("profile_id") or ""),
+                disciple_id=str(payload.get("disciple_id") or ""),
+            )
+
     raise ImmortalStoreError(f"unsupported immortal action: {action}")
 
 
@@ -803,6 +840,8 @@ def handle_immortal(
                         "mentor_messages": store.list_mentor_messages(pid, limit=20),
                         "connectors": store.list_connectors(pid),
                         "sect_catalog": get_sect_catalog()["sects"],
+                        "custom_sects": store.list_custom_sects(pid),
+                        "sect_founding_status": compute_sect_founding_status(store, pid),
                         "philosophy_experiences": phil,
                         "ecosystem": build_ecosystem_snapshot(workspace_root, pid),
                         "data_inventory": store.get_data_inventory(pid),
@@ -925,7 +964,7 @@ def handle_immortal(
         if outcome.get("gate"):
             return 409, {"error": "commander gate closed", "gate": outcome["gate"], "ticket_id": outcome["ticket_id"]}
         detail = str(outcome.get("detail") or outcome.get("error_code") or f"immortal action failed ({outcome['status']})")
-        status_code = 403 if ("permission" in detail.casefold() or "not accessible" in detail.casefold() or "confirmation_phrase" in detail.casefold() or "waiting_approval" in detail.casefold()) else 400
+        status_code = 403 if ("permission" in detail.casefold() or "not accessible" in detail.casefold() or "confirmation_phrase" in detail.casefold() or "waiting_approval" in detail.casefold() or "开宗立派" in detail) else 400
         return status_code, {"error": detail, "ticket_id": outcome["ticket_id"]}
 
     return 405, {"error": "method not allowed"}

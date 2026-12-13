@@ -277,6 +277,36 @@ export interface ImmortalSnapshot {
     tagline: string;
     challenge_title: string;
   }>;
+  custom_sects?: Array<{
+    sect_id: string;
+    name: string;
+    dao_path: string;
+    dimension: string;
+    creed: string;
+    challenge_title: string;
+    invite_code: string;
+    created_at: string;
+    disciples: Array<{
+      disciple_id: string;
+      sect_id: string;
+      disciple_name: string;
+      disciple_kind: "local_member" | "invited_peer" | "ai_avatar";
+      role_title: string;
+      bound_agent_id: string;
+      note: string;
+      joined_at: string;
+    }>;
+  }>;
+  sect_founding_status?: {
+    eligible: boolean;
+    required_score: number;
+    required_realm: string;
+    current_score: number;
+    current_realm: string;
+    points_needed: number;
+    max_disciples: number;
+    honesty_note: string;
+  };
   philosophy_experiences?: Array<{ id: string; kind: string; summary: string; source_ref: string; created_at: string }>;
   ecosystem?: EcosystemSnapshot;
   data_inventory?: {

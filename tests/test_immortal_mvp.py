@@ -979,3 +979,96 @@ def test_p5_immortal_connectors_consent_and_revocation(tmp_path: Path) -> None:
     assert st == 200
     assert rev_res["result"]["connector"]["consent_status"] == "revoked"
     assert rev_res["result"]["revoked_candidates"] == 1
+
+
+def test_p6_immortal_custom_sect_founding_and_disciples(tmp_path: Path) -> None:
+    """Verify realm-gated custom sect founding (>=120 筑基凝元), invite code generation,
+    disciple recruitment cap enforcement, and disciple dismissal.
+    """
+    st, prof_res = _post(tmp_path, "/api/v1/immortal/profile", {"nickname": "丹鼎掌门"})
+    assert st == 200
+    pid = prof_res["result"]["profile"]["profile_id"]
+
+    # Below 120 score -> founding must be blocked with 403
+    st_locked, locked_res = _post(
+        tmp_path,
+        "/api/v1/immortal/sect/found",
+        {"profile_id": pid, "name": "百草炼丹阁", "dao_path": "yangsheng_dao", "dimension": "yangqi"},
+    )
+    assert st_locked == 403 and "筑基凝元" in locked_res["error"]
+
+    # Earn 4 verified project milestones (4 * 35 = 140 >= 120 -> 筑基凝元, max_disciples = 3)
+    for i in range(4):
+        st_ev, _ = _post(
+            tmp_path,
+            "/api/v1/immortal/events/record",
+            {
+                "profile_id": pid,
+                "idempotency_key": f"ms-found-{i}",
+                "actor_kind": "user",
+                "event_type": "project_milestone",
+                "source_type": "project_milestone",
+                "source_ref": f"milestone:{i}",
+                "evidence_ref": f"milestone_evidence:{i}",
+                "authorization_ref": f"user_confirm:{pid}:{i}",
+                "dimension": "yangqi",
+                "verification_status": "user_confirmed",
+                "reason": f"完成里程碑 {i}",
+            },
+        )
+        assert st_ev == 200
+
+    # Now founding succeeds and produces a SECT-* invite code
+    st, f_res = _post(
+        tmp_path,
+        "/api/v1/immortal/sect/found",
+        {
+            "profile_id": pid,
+            "name": "百草炼丹阁",
+            "dao_path": "yangsheng_dao",
+            "dimension": "yangqi",
+            "creed": "草本食养共修",
+        },
+    )
+    assert st == 200
+    sect = f_res["result"]["sect"]
+    assert sect["invite_code"].startswith("SECT-")
+    sect_id = sect["sect_id"]
+
+    # Recruit up to cap (3) -> 4th must fail with 400
+    recruited_ids: list[str] = []
+    for idx in range(3):
+        st_r, r_res = _post(
+            tmp_path,
+            "/api/v1/immortal/sect/recruit",
+            {
+                "profile_id": pid,
+                "sect_id": sect_id,
+                "disciple_name": f"药童{idx + 1}",
+                "disciple_kind": "local_member",
+                "role_title": "记名弟子",
+            },
+        )
+        assert st_r == 200
+        recruited_ids.append(r_res["result"]["disciple"]["disciple_id"])
+
+    st_cap, cap_res = _post(
+        tmp_path,
+        "/api/v1/immortal/sect/recruit",
+        {"profile_id": pid, "sect_id": sect_id, "disciple_name": "超额弟子"},
+    )
+    assert st_cap == 400 and "上限" in cap_res["error"]
+
+    # Dismiss one disciple and verify snapshot reflects 2 disciples
+    st_d, _ = _post(
+        tmp_path,
+        "/api/v1/immortal/sect/dismiss",
+        {"profile_id": pid, "disciple_id": recruited_ids[0]},
+    )
+    assert st_d == 200
+
+    st, snap = _get(tmp_path, "/api/v1/immortal/snapshot", f"profile_id={pid}")
+    assert st == 200
+    assert snap["sect_founding_status"]["eligible"] is True
+    assert len(snap["custom_sects"]) == 1
+    assert len(snap["custom_sects"][0]["disciples"]) == 2

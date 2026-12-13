@@ -524,3 +524,105 @@ def revoke_local_connector(
         str(connector_id or "").strip(),
         revoke_unverified_candidates=bool(revoke_unverified_candidates),
     )
+
+
+# ------------------------------------------------------------------ 开宗立派与招收弟子 (Realm-Gated)
+
+FOUNDING_MIN_SCORE = 120  # 筑基凝元 (Level 3)
+FOUNDING_REQUIRED_REALM = "筑基凝元"
+
+
+def compute_sect_founding_status(store: ImmortalStore, profile_id: str) -> dict[str, Any]:
+    """Compute honest, deterministic sect-founding eligibility and disciple capacity from verified growth."""
+    growth = store.recompute_growth(profile_id)
+    score = int(growth["total_score"])
+    level = int(growth["realm"]["level"])
+    eligible = score >= FOUNDING_MIN_SCORE
+    # Disciple capacity scales honestly with verified realm level
+    if level >= 6:
+        max_disciples = 30
+    elif level == 5:
+        max_disciples = 12
+    elif level == 4:
+        max_disciples = 6
+    elif eligible:
+        max_disciples = 3
+    else:
+        max_disciples = 0
+    return {
+        "eligible": eligible,
+        "required_score": FOUNDING_MIN_SCORE,
+        "required_realm": FOUNDING_REQUIRED_REALM,
+        "current_score": score,
+        "current_realm": growth["realm"]["name"],
+        "points_needed": max(0, FOUNDING_MIN_SCORE - score),
+        "max_disciples": max_disciples,
+        "honesty_note": "开宗立派需达到真实核验修为 ≥ 120（筑基凝元）；当前为本机单用户模式，支持生成线下拜师令、登记亲传道友及编入本机已登记护法分身，不虚构在线玩家。",
+    }
+
+
+def found_custom_sect(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    name: str,
+    dao_path: str = "yangsheng_dao",
+    dimension: str = "yangqi",
+    creed: str = "",
+    challenge_title: str = "",
+) -> dict[str, Any]:
+    """Found a custom user sect once the profile reaches 筑基凝元 (total_score >= 120)."""
+    from muse.immortal_store import ImmortalAccessError
+
+    status = compute_sect_founding_status(store, profile_id)
+    if not status["eligible"]:
+        raise ImmortalAccessError(
+            f"开宗立派需达到「{FOUNDING_REQUIRED_REALM}」（真实修为 ≥ {FOUNDING_MIN_SCORE}），"
+            f"当前为「{status['current_realm']}」（{status['current_score']}），还差 {status['points_needed']} 点修为。"
+        )
+    sect = store.create_custom_sect(
+        profile_id,
+        name=name,
+        dao_path=dao_path,
+        dimension=dimension,
+        creed=creed,
+        challenge_title=challenge_title,
+    )
+    return {"sect": sect, "founding_status": status}
+
+
+def recruit_sect_disciple(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    sect_id: str,
+    disciple_name: str,
+    disciple_kind: str = "local_member",
+    role_title: str = "记名弟子",
+    bound_agent_id: str = "",
+    note: str = "",
+) -> dict[str, Any]:
+    """Recruit a local disciple, invited peer, or registered AI guardian avatar into a custom sect."""
+    status = compute_sect_founding_status(store, profile_id)
+    max_cap = max(1, int(status["max_disciples"])) if status["eligible"] else 0
+    disciple = store.add_sect_disciple(
+        profile_id,
+        sect_id=sect_id,
+        disciple_name=disciple_name,
+        disciple_kind=disciple_kind,
+        role_title=role_title,
+        bound_agent_id=bound_agent_id,
+        note=note,
+        max_disciples=max_cap,
+    )
+    return {"disciple": disciple, "max_disciples": max_cap}
+
+
+def dismiss_sect_disciple(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    disciple_id: str,
+) -> dict[str, Any]:
+    """Remove a disciple record from a founder-owned custom sect."""
+    return store.remove_sect_disciple(profile_id, str(disciple_id or "").strip())
