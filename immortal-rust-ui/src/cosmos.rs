@@ -476,7 +476,15 @@ pub fn export_weekly_dao_scroll_html(
     let highlights_html: String = plan
         .positive_highlights
         .iter()
-        .map(|h| format!("<li>{}</li>", html_escape(h)))
+        .map(|h| {
+            // 公开静态周报严禁暴露私有实收金额，仅保留公开可分享的成交笔数里程碑
+            let public_h = if let Some((prefix, _)) = h.split_once("，累计实收 ¥") {
+                format!("{prefix}，持续沉淀真实创作价值")
+            } else {
+                h.clone()
+            };
+            format!("<li>{}</li>", html_escape(&public_h))
+        })
         .collect::<Vec<_>>()
         .join("\n        ");
     let steps_html: String = plan
@@ -486,6 +494,10 @@ pub fn export_weekly_dao_scroll_html(
         .collect::<Vec<_>>()
         .join("\n        ");
 
+    let scroll_meta = social_meta_head_tags(
+        &format!("天机周报 · {}", plan.headline),
+        &format!("时令 {} · 下周推荐小项目：{}", term.name, plan.next_project_title),
+    );
     let html = format!(
         r#"<!DOCTYPE html>
 <html lang="zh-CN">
@@ -493,12 +505,22 @@ pub fn export_weekly_dao_scroll_html(
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>天机周报 · 万道纪元每周正能量与生财复盘</title>
+{scroll_meta}
 <style>
-  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; padding:24px; line-height:1.7; }}
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; padding:24px; line-height:1.7; transition:background 0.2s, color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .scroll {{ background:linear-gradient(160deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); box-shadow:0 18px 44px rgba(74,56,22,0.12); }}
+  body.paper h1, body.paper .sec h2 {{ color:#8c5e14; }}
+  body.paper .sub, body.paper .sec.next h2 {{ color:#157a55; }}
+  body.paper .sec {{ background:rgba(140,94,20,0.05); border-color:rgba(140,94,20,0.2); }}
+  body.paper .joy {{ background:rgba(21,101,192,0.08); color:#1565c0; }}
+  body.paper .btn {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
   .scroll {{ max-width:680px; margin:16px auto; background:radial-gradient(circle at top right,#262018,#141822 68%); border:1.5px solid rgba(226,184,87,0.55); border-radius:20px; padding:30px; box-shadow:0 24px 60px rgba(0,0,0,0.55); }}
   .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(226,184,87,0.16); color:#f7df9c; font-size:12.5px; border:1px solid rgba(226,184,87,0.4); margin-right:6px; }}
   h1 {{ margin:14px 0 6px; font-size:26px; color:#f7df9c; }}
-  .sub {{ margin:0 0 18px; font-size:14px; color:#9adbc2; }}
+  .sub {{ margin:0 0 14px; font-size:14px; color:#9adbc2; }}
+  .actions {{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }}
+  .btn {{ cursor:pointer; text-decoration:none; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:5px 13px; border-radius:999px; font-size:12px; font-weight:600; }}
   .sec {{ margin-top:18px; padding:16px; border-radius:12px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); }}
   .sec h2 {{ margin:0 0 8px; font-size:16px; color:#f2cf7e; }}
   .sec.next {{ background:rgba(110,231,183,0.07); border-color:rgba(110,231,183,0.32); }}
@@ -518,6 +540,10 @@ pub fn export_weekly_dao_scroll_html(
     </div>
     <h1>{headline}</h1>
     <p class="sub">零限制、不内耗：只看真实进步，挑一件最顺手的小事继续生财与开心</p>
+    <div class="actions">
+      <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
+      <button class="btn" onclick="toggleScrollTheme()">🌓 墨夜 / 宣纸护眼模式</button>
+    </div>
     <div class="sec">
       <h2>✨ 本周真实积累与高光</h2>
       <ul>
@@ -533,9 +559,17 @@ pub fn export_weekly_dao_scroll_html(
     <div class="joy">☀ {joy_affirmation}</div>
     <div class="foot">由万道纪元 · 节气洞天生成 · 愿你下周轻盈、富足、有光</div>
   </div>
+<script>
+function toggleScrollTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
+</script>
 </body>
 </html>
 "#,
+        scroll_meta = scroll_meta,
         term_name = html_escape(term.name),
         unlocked = unlocked_count,
         total = total_nodes,
@@ -1567,10 +1601,86 @@ try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.
     Ok(out_path)
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct SiteAuditReport {
+    pub html_pages_checked: usize,
+    pub broken_links: Vec<String>,
+    pub privacy_clean: bool,
+    pub leaked_files: Vec<String>,
+}
+
+/// Scans all exported public HTML/XML/JSON files in `creator_shop/` to verify
+/// zero broken relative links and zero leaked private markers (RMB totals / local paths).
+pub fn audit_published_universe(
+    base_dir: &std::path::Path,
+    private_markers: &[String],
+) -> SiteAuditReport {
+    let out_dir = base_dir.join("creator_shop");
+    let mut rep = SiteAuditReport {
+        html_pages_checked: 0,
+        broken_links: Vec::new(),
+        privacy_clean: true,
+        leaked_files: Vec::new(),
+    };
+    let Ok(entries) = std::fs::read_dir(&out_dir) else {
+        return rep;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(fname) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let is_html = fname.ends_with(".html");
+        let is_public_text = is_html || fname.ends_with(".xml") || fname.ends_with(".json");
+        if !is_public_text {
+            continue;
+        }
+        let Ok(content) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        if is_html {
+            rep.html_pages_checked += 1;
+            let mut rest = content.as_str();
+            while let Some(pos) = rest.find("href=\"") {
+                rest = &rest[pos + 6..];
+                if let Some(end) = rest.find('"') {
+                    let href = &rest[..end];
+                    if (href.ends_with(".html") || href.ends_with(".xml"))
+                        && !href.starts_with("http://")
+                        && !href.starts_with("https://")
+                        && !href.starts_with("data:")
+                        && !href.starts_with('#')
+                    {
+                        let clean = href.trim_start_matches("./");
+                        if !out_dir.join(clean).is_file() {
+                            rep.broken_links.push(format!("{fname} -> {href}"));
+                        }
+                    }
+                    rest = &rest[end + 1..];
+                } else {
+                    break;
+                }
+            }
+        }
+        for marker in private_markers {
+            if !marker.is_empty() && content.contains(marker.as_str()) {
+                rep.privacy_clean = false;
+                rep.leaked_files.push(format!("{fname} (matched {marker})"));
+                break;
+            }
+        }
+    }
+    rep
+}
+
 #[derive(Debug, Clone)]
 pub struct UniversePublishReport {
     pub portal_path: std::path::PathBuf,
     pub generated_files: Vec<String>,
+    pub audit: SiteAuditReport,
 }
 
 /// One-click full-site generator: exports Storefront, Joy Poster, Weekly Dao Scroll,
@@ -1824,9 +1934,17 @@ pub fn publish_full_universe_suite(
         .map_err(|e| format!("写入 sitemap.xml 失败: {e}"))?;
     generated.push("sitemap.xml".into());
 
+    let mut private_markers = vec![r"C:\Users\".to_string(), r"D:\AI AGENT\".to_string()];
+    let total_rmb = creator.total_rmb();
+    if total_rmb > 0.0 {
+        private_markers.push(format!("{total_rmb:.2}"));
+    }
+    let audit = audit_published_universe(base_dir, &private_markers);
+
     Ok(UniversePublishReport {
         portal_path,
         generated_files: generated,
+        audit,
     })
 }
 
@@ -2393,6 +2511,9 @@ mod tests {
         assert!(portal_html.contains("PET_CARD.html"));
         assert!(portal_html.contains("INSPIRATION_GALLERY.html"));
         assert!(!portal_html.contains("39.90"));
+        assert!(rep.audit.html_pages_checked >= 12);
+        assert!(rep.audit.broken_links.is_empty(), "broken: {:?}", rep.audit.broken_links);
+        assert!(rep.audit.privacy_clean, "leaked: {:?}", rep.audit.leaked_files);
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

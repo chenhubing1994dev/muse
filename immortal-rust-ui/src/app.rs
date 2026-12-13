@@ -1299,19 +1299,29 @@ impl ImmortalApp {
                             ui.label(RichText::new(slip.quest_title).color(TEXT_MAIN).strong());
                             ui.label(RichText::new(slip.quest_step).size(11.5).color(TEXT_MUTED));
                             ui.add_space(4.0);
-                            if theme::jade_button(ui, "✓ 我已完成此奇遇微步 (+12)").clicked() {
-                                self.trigger_post(
-                                    slip.quest_title,
-                                    "/api/v1/immortal/events/record",
-                                    json!({
-                                        "profile_id": pid,
-                                        "event_type": "user_confirmed",
-                                        "dimension": slip.dimension,
-                                        "reason": format!("天机奇遇完成：{} — {}", slip.title, slip.quest_title)
-                                    }),
-                                    true,
-                                );
-                            }
+                            ui.horizontal_wrapped(|ui| {
+                                if theme::jade_button(ui, "✓ 我已完成此奇遇微步 (+12)").clicked() {
+                                    self.trigger_post(
+                                        slip.quest_title,
+                                        "/api/v1/immortal/events/record",
+                                        json!({
+                                            "profile_id": pid,
+                                            "event_type": "user_confirmed",
+                                            "dimension": slip.dimension,
+                                            "reason": format!("天机奇遇完成：{} — {}", slip.title, slip.quest_title)
+                                        }),
+                                        true,
+                                    );
+                                }
+                                if ui.small_button("⚡ 收入灵光匣").clicked() {
+                                    let _ = self.inspiration.state.add_spark(
+                                        &format!("【{}·{}】{} — {}", slip.rank, slip.title, slip.quest_title, slip.quest_step),
+                                        "今日灵签",
+                                    );
+                                    self.status_banner = format!("已将灵签「{}」收入灵光匣！", slip.title);
+                                    self.gameplay.trigger_celebration();
+                                }
+                            });
                         });
                 } else {
                     ui.label(
@@ -2532,9 +2542,22 @@ impl ImmortalApp {
                         .args(["/C", "start", "", &rep.portal_path.display().to_string()])
                         .spawn();
                 }
+                let audit_tag = if rep.audit.privacy_clean && rep.audit.broken_links.is_empty() {
+                    format!(
+                        "体检绿灯（{} 页 · 0 断链 · 0 隐私泄漏）",
+                        rep.audit.html_pages_checked
+                    )
+                } else {
+                    format!(
+                        "体检提醒：{} 断链 / {} 隐私告警",
+                        rep.audit.broken_links.len(),
+                        rep.audit.leaked_files.len()
+                    )
+                };
                 self.status_banner = format!(
-                    "🚀 已一键构建全站个人数字宇宙（{} 项文件已同步至 creator_shop/）并打开门户！",
-                    rep.generated_files.len()
+                    "🚀 已一键构建全站个人数字宇宙（{} 项文件已同步至 creator_shop/ · {}）并打开门户！",
+                    rep.generated_files.len(),
+                    audit_tag
                 );
                 self.gameplay.trigger_celebration();
                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);

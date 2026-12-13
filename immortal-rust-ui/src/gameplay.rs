@@ -143,6 +143,42 @@ pub const FORTUNE_SLIPS: &[FortuneSlip] = &[
         quest_title: "奇遇微步：散步回血或早睡约定",
         quest_step: "离开屏幕走动 5 分钟，或为今晚定下温柔的放下手机时间。",
     },
+    FortuneSlip {
+        rank: "上上签",
+        title: "墨宝成市 · 造物生辉",
+        poem: "尺素微光能照远，真诚一卷值千金。",
+        lucky_dao: "造物道 / 财富道",
+        dimension: "linggan",
+        quest_title: "奇遇微步：打磨 1 份轻量作品简介",
+        quest_step: "挑一个你已经做过的小笔记或工具，用 3 句话写清它能帮谁解决什么痛点。",
+    },
+    FortuneSlip {
+        rank: "上吉签",
+        title: "藏经温故 · 旧玉生新",
+        poem: "温故方知新意藏，书架尘封亦有光。",
+        lucky_dao: "智慧道 / 悟道",
+        dimension: "lingli",
+        quest_title: "奇遇微步：藏经阁随机抽典温故 1 次",
+        quest_step: "前往藏经阁点一次「随机抽典温故」，把旧藏里最有启发的一句记到今天。",
+    },
+    FortuneSlip {
+        rank: "上吉签",
+        title: "山门结缘 · 同频相逢",
+        poem: "莫愁前路无知己，一纸拜帖引凤来。",
+        lucky_dao: "社交道 / 宗门道",
+        dimension: "yangqi",
+        quest_title: "奇遇微步：向 1 位同好分享真诚收获",
+        quest_step: "给朋友或同修发一条不推销、纯分享的小心得或一句温暖问候。",
+    },
+    FortuneSlip {
+        rank: "中上签",
+        title: "灵宠衔芝 · 轻盈同行",
+        poem: "青囊灵兽伴书案，莫把忙忙碌作愁。",
+        lucky_dao: "心境道 / 养生道",
+        dimension: "xinjing",
+        quest_title: "奇遇微步：摸摸灵宠并做 3 次慢呼吸",
+        quest_step: "去灵宠殿摸摸头或投喂 1 枚灵膳，再深吸 4 秒、慢呼 4 秒放松双肩。",
+    },
 ];
 
 pub struct HerbInfo {
@@ -762,6 +798,10 @@ pub fn export_recipe_card_html(
         ing_list.join(" + "),
         effect
     );
+    let recipe_meta = crate::cosmos::social_meta_head_tags(
+        &format!("{dish_name} · 万道灵厨食疗卡"),
+        &format!("{grade} — {effect}"),
+    );
     let html = format!(
         r#"<!DOCTYPE html>
 <html lang="zh-CN">
@@ -769,13 +809,21 @@ pub fn export_recipe_card_html(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · 万道灵厨食疗卡</title>
+{recipe_meta}
 <style>
   :root {{ --bg:#0d1118; --card:#151c27; --gold:#e7c26f; --jade:#5cd1a4; --text:#eef2f7; --muted:#9aa8bc; }}
   * {{ box-sizing:border-box; }}
   body {{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
           background:radial-gradient(circle at top,#1c2638 0%,var(--bg) 70%); color:var(--text);
-          font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }}
-  .card {{ max-width:560px; width:100%; background:linear-gradient(160deg,#182130,#111722);
+          font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; transition:background 0.2s, color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .card {{ background:linear-gradient(160deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); box-shadow:0 18px 44px rgba(74,56,22,0.12); }}
+  body.paper h1 {{ color:#8c5e14; }}
+  body.paper .sub, body.paper .foot {{ color:#574d3d; }}
+  body.paper .chip {{ background:rgba(140,94,20,0.08); color:#5c3d0c; border-color:rgba(140,94,20,0.25); }}
+  body.paper .note {{ background:rgba(21,122,85,0.08); color:#2b261d; }}
+  body.paper .btn-ghost {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
+  .card {{ max-width:580px; width:100%; background:linear-gradient(160deg,#182130,#111722);
            border:1px solid rgba(231,194,111,0.38); border-radius:20px; padding:32px;
            box-shadow:0 24px 60px rgba(0,0,0,0.45); }}
   .badge {{ display:inline-block; padding:4px 12px; border-radius:999px; font-size:12px;
@@ -787,11 +835,12 @@ pub fn export_recipe_card_html(
            color:#f6df9f; border:1px solid rgba(231,194,111,0.28); }}
   .note {{ background:rgba(255,255,255,0.03); border-left:3px solid var(--jade); padding:14px 16px;
            border-radius:10px; line-height:1.75; font-size:15px; color:#e6edf7; }}
-  .actions {{ margin-top:22px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }}
-  button {{ cursor:pointer; border:none; border-radius:10px; padding:10px 18px; font-weight:700;
-            background:linear-gradient(135deg,#e7c26f,#cfa042); color:#141923; font-size:14px; }}
-  button:hover {{ filter:brightness(1.06); }}
-  .tip {{ font-size:12px; color:var(--jade); }}
+  .actions {{ margin-top:22px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }}
+  button, .btn-ghost {{ cursor:pointer; border:none; border-radius:10px; padding:9px 15px; font-weight:700;
+            background:linear-gradient(135deg,#e7c26f,#cfa042); color:#141923; font-size:13px; text-decoration:none; }}
+  .btn-ghost {{ background:rgba(231,194,111,0.12); color:var(--gold); border:1px solid rgba(231,194,111,0.42); }}
+  button:hover, .btn-ghost:hover {{ filter:brightness(1.06); }}
+  .tip {{ font-size:12px; color:var(--jade); width:100%; }}
   .foot {{ margin-top:24px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);
            font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }}
   #copy-src {{ display:none; }}
@@ -809,6 +858,8 @@ pub fn export_recipe_card_html(
     <pre id="copy-src">{copy_plain}</pre>
     <div class="actions">
       <button onclick="copyRecipe()">📋 一键复制食谱文案</button>
+      <button class="btn-ghost" onclick="toggleRecipeTheme()">🌓 墨夜 / 宣纸</button>
+      <a class="btn-ghost" href="PORTAL.html">← 返回门户</a>
       <span class="tip" id="copy-tip"></span>
     </div>
     <div class="foot">
@@ -826,10 +877,16 @@ function copyRecipe() {{
     tip.textContent = '请手动选中上方文案复制';
   }}
 }}
+function toggleRecipeTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
 </script>
 </body>
 </html>"#,
         title = html_escape(dish_name),
+        recipe_meta = recipe_meta,
         grade = html_escape(grade),
         chips = chips_html,
         effect = html_escape(effect),
@@ -920,6 +977,7 @@ mod tests {
         });
         let titles = compute_titles(&ImmortalSnapshot::default(), &fun);
         assert!(titles.iter().any(|t| t.title == "丹道秘宗" && t.unlocked));
+        assert_eq!(FORTUNE_SLIPS.len(), 10);
     }
 
     #[test]
