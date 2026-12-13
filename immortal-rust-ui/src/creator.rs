@@ -360,6 +360,23 @@ impl CreatorState {
         self.income_records.iter().map(|r| r.amount_rmb).sum()
     }
 
+    /// Aggregates honest real recorded revenue and order counts by channel, sorted descending.
+    pub fn channel_breakdown(&self) -> Vec<(String, f64, usize)> {
+        let mut map: std::collections::BTreeMap<String, (f64, usize)> =
+            std::collections::BTreeMap::new();
+        for rec in &self.income_records {
+            let entry = map.entry(rec.channel.clone()).or_insert((0.0, 0));
+            entry.0 += rec.amount_rmb;
+            entry.1 += 1;
+        }
+        let mut list: Vec<(String, f64, usize)> = map
+            .into_iter()
+            .map(|(ch, (sum, cnt))| (ch, sum, cnt))
+            .collect();
+        list.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        list
+    }
+
     pub fn milestone_badge(&self) -> (&'static str, &'static str) {
         let total = self.total_rmb();
         if total >= 10_000.0 {
@@ -1389,6 +1406,38 @@ pub fn render_creator_tab(
                         .color(TEXT_MUTED),
                 );
             } else {
+                // Honest per-channel real revenue bar chart
+                let breakdown = rt.state.channel_breakdown();
+                let max_ch = breakdown
+                    .first()
+                    .map(|(_, v, _)| *v)
+                    .unwrap_or(1.0)
+                    .max(0.01);
+                if !breakdown.is_empty() {
+                    ui.label(
+                        RichText::new("📊 真实收益渠道分布（一眼看出哪条路最顺手）")
+                            .size(11.5)
+                            .color(GOLD_BRIGHT)
+                            .strong(),
+                    );
+                    for (ch, sum, cnt) in breakdown.iter().take(4) {
+                        let frac = (*sum / max_ch).clamp(0.05, 1.0) as f32;
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(format!("{} ({}笔)", ch, cnt))
+                                    .size(11.0)
+                                    .color(TEXT_PARCHMENT),
+                            );
+                            ui.add(
+                                egui::ProgressBar::new(frac)
+                                    .desired_width(140.0)
+                                    .fill(GOLD)
+                                    .text(format!("¥{:.1}", sum)),
+                            );
+                        });
+                    }
+                    ui.add_space(6.0);
+                }
                 for rec in rt.state.income_records.iter().take(5) {
                     egui::Frame::none()
                         .fill(BG_CARD_ALT)
@@ -1713,5 +1762,21 @@ mod tests {
         assert!(copy.contains("四季舒心饮"));
         assert!(copy.contains("https://afdian.com/a/test"));
         assert!(copy.contains("#灵感变现"));
+    }
+
+    #[test]
+    fn channel_breakdown_aggregates_and_sorts_honestly() {
+        let mut st = CreatorState::default();
+        st.record_income("A", "小红书", 19.9, "棒").unwrap();
+        st.record_income("B", "爱发电", 99.0, "赞").unwrap();
+        st.record_income("C", "小红书", 29.9, "好").unwrap();
+        let bd = st.channel_breakdown();
+        assert_eq!(bd.len(), 2);
+        assert_eq!(bd[0].0, "爱发电");
+        assert!((bd[0].1 - 99.0).abs() < 0.01);
+        assert_eq!(bd[0].2, 1);
+        assert_eq!(bd[1].0, "小红书");
+        assert!((bd[1].1 - 49.8).abs() < 0.01);
+        assert_eq!(bd[1].2, 2);
     }
 }

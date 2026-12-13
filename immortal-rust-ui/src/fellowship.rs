@@ -95,6 +95,27 @@ impl Default for FellowshipState {
     }
 }
 
+fn html_escape(raw: &str) -> String {
+    raw.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+fn open_path_in_os(path: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", path])
+            .spawn();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
+    }
+}
+
 fn now_epoch() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -348,6 +369,114 @@ pub struct FellowshipRuntime {
 }
 
 impl FellowshipRuntime {
+    pub fn build_invite_post(state: &FellowshipState, snap: &ImmortalSnapshot) -> String {
+        let nick = snap
+            .profile
+            .as_ref()
+            .map(|p| p.nickname.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("无名散修");
+        let realm = snap
+            .growth_summary
+            .as_ref()
+            .map(|g| g.realm.name.as_str())
+            .unwrap_or("初入仙途");
+        format!(
+            "🌿 寻一位同频的【{}】一起轻松成长！\n\n✦ 道号：{}（{}）\n✦ 常驻：{}\n✦ 节奏：{}\n✦ 宣言：{}\n\n不内卷、不说教，一起分享灵感、搞钱小项目、探店美食和正能量日常～\n欢迎评论或私信交换「万道纪元结缘玉简」测灵根契合度！\n\n#寻找搭子 #同修 #道友 #灵感变现 #正能量生活",
+            state.my_seeking.label(),
+            nick,
+            realm,
+            state.my_city,
+            state.my_rhythm,
+            state.my_manifesto
+        )
+    }
+
+    pub fn export_fellowship_card_html(
+        state: &FellowshipState,
+        snap: &ImmortalSnapshot,
+        base_dir: &std::path::Path,
+    ) -> Result<PathBuf, String> {
+        let (card_json, _) = state.export_my_card(snap)?;
+        let card: FellowshipCard =
+            serde_json::from_str(&card_json).map_err(|e| format!("解析名帖失败: {e}"))?;
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建名片目录失败: {e}"))?;
+        let card_json_js = serde_json::to_string(&card_json).unwrap_or_else(|_| "\"\"".into());
+        let paths_html = if card.dao_paths.is_empty() {
+            "<span class=\"chip\">万道自由探索</span>".to_string()
+        } else {
+            card.dao_paths
+                .iter()
+                .map(|p| format!("<span class=\"chip\">{}</span>", html_escape(p)))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+
+        let html = format!(
+            r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{nick} · 万道纪元寻缘名片</title>
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e14; color:#f3ede0; display:flex; justify-content:center; align-items:center; min-height:100vh; padding:20px; box-sizing:border-box; }}
+  .card {{ width:100%; max-width:520px; background:radial-gradient(circle at top right,#231f2e,#121620 68%); border:1.5px solid rgba(212,175,95,0.55); border-radius:20px; padding:30px; box-shadow:0 24px 60px rgba(0,0,0,0.55); }}
+  .tag {{ display:inline-block; padding:4px 12px; border-radius:999px; background:rgba(110,231,183,0.14); color:#6ee7b7; font-size:12.5px; border:1px solid rgba(110,231,183,0.4); }}
+  h1 {{ margin:14px 0 4px; font-size:28px; color:#f7df9c; }}
+  .meta {{ font-size:13px; color:#93c5fd; margin:0 0 14px; }}
+  .chips {{ display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 16px; }}
+  .chip {{ padding:3px 10px; border-radius:999px; background:rgba(212,175,95,0.14); color:#f2cf7e; font-size:12px; border:1px solid rgba(212,175,95,0.35); }}
+  .box {{ padding:14px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.09); margin:10px 0; font-size:13.5px; }}
+  .box strong {{ color:#f2cf7e; display:block; margin-bottom:4px; font-size:12.5px; }}
+  button {{ width:100%; margin-top:16px; padding:11px 16px; border:none; border-radius:10px; background:#e2b857; color:#11151d; font-weight:700; cursor:pointer; font-size:14px; }}
+  button:hover {{ filter:brightness(1.08); }}
+  .foot {{ margin-top:16px; text-align:center; font-size:11.5px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="card">
+    <span class="tag">🤝 寻缘意向：{seeking}</span>
+    <h1>{nick}</h1>
+    <p class="meta">境界：{realm} ｜ 灵根：{root} ｜ 常驻：{city}</p>
+    <div class="chips">{paths_html}</div>
+    <div class="box"><strong>🕰 同修节奏</strong>{rhythm}</div>
+    <div class="box"><strong>✨ 结缘宣言</strong>{manifesto}</div>
+    <button id="copyBtn" onclick="copyJade()">📋 复制我的结缘玉简（粘贴到万道纪元寻缘阁测契合度）</button>
+    <div class="foot">万道纪元 · 寻缘阁生成 · 愿你在山海间遇见同频同行之人</div>
+  </div>
+  <script>
+    const jadeJson = {card_json_js};
+    function copyJade() {{
+      if (navigator.clipboard) {{
+        navigator.clipboard.writeText(jadeJson).then(() => {{
+          document.getElementById('copyBtn').textContent = '✓ 已复制结缘玉简，快发给有缘人吧！';
+        }});
+      }} else {{
+        alert(jadeJson);
+      }}
+    }}
+  </script>
+</body>
+</html>
+"#,
+            seeking = html_escape(card.seeking.label()),
+            nick = html_escape(&card.nickname),
+            realm = html_escape(&card.realm_name),
+            root = html_escape(&card.spirit_root),
+            city = html_escape(&card.city_or_zone),
+            paths_html = paths_html,
+            rhythm = html_escape(&card.rhythm_note),
+            manifesto = html_escape(&card.manifesto),
+            card_json_js = card_json_js,
+        );
+
+        let out_path = out_dir.join("FELLOWSHIP_CARD.html");
+        std::fs::write(&out_path, html).map_err(|e| format!("写入寻缘名片网页失败: {e}"))?;
+        Ok(out_path)
+    }
+
     pub fn new() -> Self {
         Self {
             state: FellowshipState::load(),
@@ -461,7 +590,7 @@ pub fn render_fellowship_tab(
                 }
             });
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if theme::gold_button(ui, "📜 生成并导出我的结缘玉简").clicked() {
                     match rt.state.export_my_card(snap) {
                         Ok((json, path)) => {
@@ -471,6 +600,23 @@ pub fn render_fellowship_tab(
                         }
                         Err(e) => rt.set_err(e),
                     }
+                }
+                if ui.small_button("🌐 寻缘名片海报 (HTML)").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    match FellowshipRuntime::export_fellowship_card_html(&rt.state, snap, &base) {
+                        Ok(path) => {
+                            open_path_in_os(&path.display().to_string());
+                            rt.set_ok(format!("寻缘名片海报已生成并在浏览器打开：{}", path.display()));
+                            celebrate = true;
+                        }
+                        Err(e) => rt.set_err(e),
+                    }
+                }
+                if ui.small_button("📋 复制小红书寻缘帖").clicked() {
+                    let post = FellowshipRuntime::build_invite_post(&rt.state, snap);
+                    ui.ctx().copy_text(post);
+                    rt.set_ok("已复制寻缘招人帖到剪贴板，发小红书/朋友圈即可遇见同频道友！".into());
+                    celebrate = true;
                 }
                 if !rt.exported_card_preview.is_empty() && ui.small_button("📋 复制玉简").clicked() {
                     ui.ctx().copy_text(rt.exported_card_preview.clone());
@@ -807,5 +953,22 @@ mod tests {
         assert_eq!(comp.relation, BondKind::DaoPartner);
         assert!(peer.record_co_session(&comp.id, "今晚共修！").is_ok());
         assert_eq!(peer.companions[0].co_sessions_count, 1);
+    }
+
+    #[test]
+    fn fellowship_html_card_and_invite_copy_export_cleanly() {
+        let snap = ImmortalSnapshot::default();
+        let my = FellowshipState::default();
+        let post = FellowshipRuntime::build_invite_post(&my, &snap);
+        assert!(post.contains(my.my_seeking.label()));
+        assert!(post.contains("#寻找搭子"));
+
+        let tmp = std::env::temp_dir().join(format!("muse_fellow_html_{}", now_epoch()));
+        let path = FellowshipRuntime::export_fellowship_card_html(&my, &snap, &tmp)
+            .expect("html exported");
+        let html = std::fs::read_to_string(&path).unwrap();
+        assert!(html.contains("万道纪元寻缘名片"));
+        assert!(html.contains("copyJade()"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
