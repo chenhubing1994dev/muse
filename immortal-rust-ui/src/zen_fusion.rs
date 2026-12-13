@@ -187,6 +187,8 @@ pub struct ZenFusionState {
     pub active_expedition: Option<ActiveExpedition>,
     pub completed_expeditions: u32,
     pub collected_postcards: Vec<String>,
+    pub flow_sprints_completed: u32,
+    pub total_flow_minutes: u32,
 }
 
 fn now_epoch() -> u64 {
@@ -197,6 +199,12 @@ fn now_epoch() -> u64 {
 }
 
 impl ZenFusionState {
+    pub fn record_flow_sprint(&mut self, minutes: u32) {
+        self.flow_sprints_completed += 1;
+        self.total_flow_minutes += minutes.max(1);
+        self.save();
+    }
+
     pub fn storage_path() -> PathBuf {
         let dir = std::env::var("MUSE_IMMORTAL_DATA_DIR")
             .map(PathBuf::from)
@@ -259,6 +267,9 @@ pub struct ZenFusionRuntime {
     pub calc_fee_pct: f64,
     pub hook_topic_input: String,
     pub warmup_idx: usize,
+    pub flow_goal_input: String,
+    pub flow_target_mins: u32,
+    pub flow_started_epoch: Option<u64>,
 }
 
 impl ZenFusionRuntime {
@@ -273,6 +284,9 @@ impl ZenFusionRuntime {
             calc_fee_pct: 5.0,
             hook_topic_input: String::new(),
             warmup_idx: 0,
+            flow_goal_input: String::new(),
+            flow_target_mins: 20,
+            flow_started_epoch: None,
         }
     }
 }
@@ -818,6 +832,95 @@ pub fn render_zen_fusion_tab(
         });
     });
 
+    ui.add_space(10.0);
+
+    // Row 4: Zero-Pressure Flow Creation Sprint (心流创作冲刺)
+    theme::xianxia_card(ui, JADE, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new("🔥 零压力心流创作冲刺（无惩罚 · 随时收官 · 战果直入灵光匣）")
+                    .size(14.5)
+                    .color(JADE)
+                    .strong(),
+            );
+            theme::pill(
+                ui,
+                &format!(
+                    "已完成 {} 次心流 · 累计 {} 分钟",
+                    rt.state.flow_sprints_completed, rt.state.total_flow_minutes
+                ),
+                JADE_SOFT,
+                JADE,
+            );
+        });
+        ui.add_space(6.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("本次轻目标：").size(12.0).color(TEXT_MUTED));
+            ui.add(
+                egui::TextEdit::singleline(&mut rt.flow_goal_input)
+                    .hint_text("如：写完 1 篇探店攻略 / 打磨作品包卖点（可留空）")
+                    .desired_width(280.0),
+            );
+            for mins in [10u32, 20, 35] {
+                if ui
+                    .selectable_label(rt.flow_target_mins == mins, format!("{} 分钟", mins))
+                    .clicked()
+                    && rt.flow_started_epoch.is_none()
+                {
+                    rt.flow_target_mins = mins;
+                }
+            }
+        });
+        ui.add_space(6.0);
+        if let Some(started) = rt.flow_started_epoch {
+            let elapsed_secs = now_epoch().saturating_sub(started);
+            let target_secs = (rt.flow_target_mins as u64).max(1) * 60;
+            let rem_secs = target_secs.saturating_sub(elapsed_secs);
+            let frac = (elapsed_secs as f32 / target_secs as f32).clamp(0.0, 1.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.add(
+                    egui::ProgressBar::new(frac)
+                        .desired_width(240.0)
+                        .fill(JADE)
+                        .text(if rem_secs == 0 {
+                            "✨ 心流已圆满！".to_string()
+                        } else {
+                            format!("剩余 {:02}:{:02}", rem_secs / 60, rem_secs % 60)
+                        }),
+                );
+                if theme::gold_button(ui, "✨ 收官并把战果收入灵光匣").clicked() {
+                    let mins_done = ((elapsed_secs + 59) / 60).max(1) as u32;
+                    rt.state.record_flow_sprint(mins_done);
+                    let goal_txt = if rt.flow_goal_input.trim().is_empty() {
+                        format!("完成一次 {} 分钟心流创作冲刺", mins_done)
+                    } else {
+                        format!(
+                            "【心流战果 · {}分钟】{}",
+                            mins_done,
+                            rt.flow_goal_input.trim()
+                        )
+                    };
+                    let _ = insp.add_spark(&goal_txt, "心流战果");
+                    rt.flow_started_epoch = None;
+                    rt.flow_goal_input.clear();
+                    rt.toast = format!("太棒了！已记录 {} 分钟心流并存入灵光匣！", mins_done);
+                    celebrate = true;
+                }
+                if ui.small_button("🌿 轻放退出（无惩罚）").clicked() {
+                    rt.flow_started_epoch = None;
+                    rt.toast = "已轻松暂停心流冲刺，想写的时候随时再来！".into();
+                }
+            });
+        } else if theme::jade_button(ui, "🔥 开启心流冲刺").clicked() {
+            rt.flow_started_epoch = Some(now_epoch());
+            rt.toast = format!(
+                "已开启 {} 分钟零压力心流冲刺，配上竹雨或松风声景更丝滑！",
+                rt.flow_target_mins
+            );
+            celebrate = true;
+        }
+    });
+
     celebrate
 }
 
@@ -1054,5 +1157,15 @@ mod tests {
         assert!(titles.iter().all(|t| t.contains("药食同源茶饮")));
         assert_ne!(titles[0], titles[1]);
         assert_ne!(titles[1], titles[2]);
+    }
+
+    #[test]
+    fn flow_sprint_records_honest_minutes_and_count() {
+        let mut st = ZenFusionState::default();
+        assert_eq!(st.flow_sprints_completed, 0);
+        st.record_flow_sprint(20);
+        st.record_flow_sprint(0); // clamps to 1 min minimum
+        assert_eq!(st.flow_sprints_completed, 2);
+        assert_eq!(st.total_flow_minutes, 21);
     }
 }
