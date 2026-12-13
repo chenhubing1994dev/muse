@@ -876,7 +876,82 @@ pub struct CreatorRuntime {
     pub toast_err: bool,
 }
 
+pub fn build_social_post_copy(
+    pack: &DigitalProductPack,
+    shop_contact: &str,
+    pay_url: &str,
+) -> String {
+    let price_label = if pack.price_rmb <= 0.0 {
+        "免费结缘 / 随喜打赏".to_string()
+    } else {
+        format!("¥{:.1}", pack.price_rmb)
+    };
+    let contact = if !pack.contact_or_pay_note.trim().is_empty() {
+        pack.contact_or_pay_note.trim()
+    } else if !shop_contact.trim().is_empty() {
+        shop_contact.trim()
+    } else {
+        "私信获取完整交付包"
+    };
+    let pay_line = sanitize_http_url(pay_url)
+        .map(|u| format!("\n🔗 直达链接：{}", u))
+        .unwrap_or_default();
+    format!(
+        "✨ 终于把《{}》整理好啦！\n\n💡 为什么做这份小作品：\n{}\n\n🎯 最适合：{}\n📦 你将拿到：\n{}\n\n🏷 建议支持价：{}（诚意分享，零套路）\n🤝 获取方式：{}{}\n\n#灵感变现 #数字作品 #效率生活 #真诚分享",
+        pack.title,
+        pack.pitch,
+        pack.audience,
+        pack.deliverables,
+        price_label,
+        contact,
+        pay_line
+    )
+}
+
 impl CreatorRuntime {
+    pub fn apply_starter_template(&mut self, fmt: ProductFormat) {
+        self.format_input = fmt;
+        match fmt {
+            ProductFormat::GuidePack => {
+                self.title_input = "周末不挤人 · 6 条宝藏慢走与美食路线图鉴".into();
+                self.audience_input = "想在周末放松充电、不想去网红景点排队的同城朋友".into();
+                self.price_rmb_input = 14.9;
+                self.price_stones_input = 25;
+                self.pitch_input = "亲测 6 条步行舒适的小巷路线，附带人均 30 元的本地口碑小店与避坑时间点。".into();
+                self.deliverables_input = "1. 6 条完整步行时间线\n2. 本地小店必点菜单\n3. 避开人流与停车贴士".into();
+                self.body_input = "### 路线一：老街梧桐与糖水铺半日游\n- 14:30 地铁口出发，避开正午暴晒\n- 15:10 巷口手作绿豆沙（建议少糖）\n- 16:40 江边落日机位与回程路线".into();
+            }
+            ProductFormat::TemplateKit => {
+                self.title_input = "零内耗 · 15 分钟极简周复盘与副业推进清单".into();
+                self.audience_input = "想法很多但总拖延、希望每周稳步产出一点成果的创作者".into();
+                self.price_rmb_input = 19.9;
+                self.price_stones_input = 30;
+                self.pitch_input = "把复杂目标拆成 3 个 15 分钟小动作，每周日轻松复盘不焦虑。".into();
+                self.deliverables_input = "1. 极简周复盘 Markdown 模板\n2. 灵感变现筛选 5 问表\n3. 30 天轻打卡记录卡".into();
+                self.body_input = "### 本周 3 问（不批判，只看进步）\n1. 本周哪件小事让我觉得开心或有成就感？\n2. 我帮别人解决了什么具体小麻烦？\n3. 下周最顺手、15 分钟就能动手的 1 个小作品是什么？".into();
+            }
+            ProductFormat::CodeTool => {
+                self.title_input = "创作者效率小脚本 · 素材自动归类与命名工具包".into();
+                self.audience_input = "经常整理截图、音频、视频素材的自媒体与独立开发者".into();
+                self.price_rmb_input = 29.9;
+                self.price_stones_input = 45;
+                self.pitch_input = "双击运行，3 秒把乱糟糟的桌面素材按日期与类型自动归档，每天省下 20 分钟。".into();
+                self.deliverables_input = "1. 开箱即用脚本源码\n2. 3 分钟小白图文配置指南\n3. 常见报错自查清单".into();
+                self.body_input = "### 使用步骤\n1. 将待整理文件夹拖入脚本目录\n2. 运行整理命令（默认先预览不删除原文件）\n3. 按需自定义分类规则与命名格式".into();
+            }
+            ProductFormat::StoryZine => {
+                self.title_input = "四季舒心饮 · 7 款 5 分钟搞定的家常养生甜茶手札".into();
+                self.audience_input = "加班熬夜后想喝口温和热饮、又怕麻烦的打工人与养生新手".into();
+                self.price_rmb_input = 16.8;
+                self.price_stones_input = 25;
+                self.pitch_input = "超市就能买齐的 7 款温和食疗茶方，不苦口、5 分钟冲泡，换季喝着特别舒服。".into();
+                self.deliverables_input = "1. 7 款应季甜茶精准配比卡\n2. 超市平价食材采购清单\n3. 体质微调小贴士".into();
+                self.body_input = "### 第一款：陈皮红枣暖胃茶\n- 配料：3 年陈皮 1 小瓣 + 去核红枣 3 颗 + 温热水 400ml\n- 冲泡：焖泡 5 分钟，饭后饮用清香解腻。".into();
+            }
+        }
+        self.set_ok(format!("已填入「{}」实战起步模板，按你的真实经验微调即可导出！", fmt.label()));
+    }
+
     pub fn new() -> Self {
         Self {
             state: CreatorState::load(),
@@ -1130,6 +1205,10 @@ pub fn render_creator_tab(
                 }
                 for fmt in ProductFormat::all() {
                     ui.selectable_value(&mut rt.format_input, fmt, fmt.label());
+                }
+                if ui.small_button("✨ 一键填入实战模板").clicked() {
+                    let fmt = rt.format_input;
+                    rt.apply_starter_template(fmt);
                 }
             });
             ui.add_space(6.0);
@@ -1424,6 +1503,19 @@ pub fn render_creator_tab(
                                     open_path_in_os(dir);
                                 }
                             }
+                            if ui.small_button("📋 复制小红书/朋友圈文案").clicked() {
+                                let copy_text = build_social_post_copy(
+                                    pack,
+                                    &rt.state.shop_contact,
+                                    &rt.state.shop_pay_url,
+                                );
+                                ui.output_mut(|o| o.copied_text = copy_text);
+                                rt.set_ok(format!(
+                                    "已复制「{}」的小红书/朋友圈发布文案到剪贴板！",
+                                    pack.title
+                                ));
+                                out.celebrate = true;
+                            }
                             if ui.small_button("🏮 收入藏经阁并准备上架坊市").clicked() {
                                 let res_ref = pack
                                     .exported_dir
@@ -1594,5 +1686,32 @@ mod tests {
         // Verify unsafe URL schemes are rejected
         assert!(sanitize_http_url("javascript:alert(1)").is_none());
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn social_post_copy_and_starter_templates_work() {
+        let mut rt = CreatorRuntime::new();
+        rt.apply_starter_template(ProductFormat::StoryZine);
+        assert!(rt.title_input.contains("四季舒心饮"));
+        assert!(rt.price_rmb_input > 0.0);
+
+        let mut st = CreatorState::default();
+        let pack = st
+            .create_pack(
+                &rt.title_input,
+                rt.format_input,
+                &rt.audience_input,
+                rt.price_rmb_input,
+                rt.price_stones_input,
+                &rt.pitch_input,
+                &rt.deliverables_input,
+                &rt.body_input,
+                "微信私信获取",
+            )
+            .expect("pack created");
+        let copy = build_social_post_copy(&pack, "默认联系", "https://afdian.com/a/test");
+        assert!(copy.contains("四季舒心饮"));
+        assert!(copy.contains("https://afdian.com/a/test"));
+        assert!(copy.contains("#灵感变现"));
     }
 }

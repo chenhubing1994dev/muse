@@ -231,6 +231,72 @@ pub fn evaluate_skill_tree(
     ]
 }
 
+pub const DAILY_FORTUNE_SPARKS: &[&str] = &[
+    "把你最近帮朋友解决过的一个小麻烦，写成 5 步清单就是别人愿意付费的好攻略。",
+    "挑 3 个你每天都在用的效率技巧或快捷键，打包成 1 页速查卡就能发小红书试水。",
+    "记录一次你周末逛到的宝藏小店与避坑路线，真诚的实拍和体验最容易攒下第一批同好。",
+    "把你反复写过的代码片段或 AI 提示词整理成开箱即用包，省下别人 1 小时就值一杯奶茶钱。",
+    "今天先做一件 10 分钟就能完成的小小成品，完成感本身就是最强的正能量发动机。",
+    "分享一款你常泡的温和茶饮或快手减压菜谱，照顾好身心也是最高级的长期复利。",
+    "翻翻你的灵光匣，把两条看似无关的想法拼在一起，往往藏着最有趣的差异化作品。",
+    "把买家或朋友夸过你的一句话放进个人小店回音墙，真实口碑胜过一万句硬广。",
+];
+
+pub fn daily_spark_prompt(seed: usize) -> &'static str {
+    DAILY_FORTUNE_SPARKS[seed % DAILY_FORTUNE_SPARKS.len()]
+}
+
+#[derive(Debug, Clone)]
+pub struct ValueLoopStep {
+    pub step_no: u8,
+    pub label: &'static str,
+    pub done: bool,
+    pub detail: String,
+}
+
+pub fn evaluate_value_loop(
+    insp: &InspirationState,
+    creator: &CreatorState,
+    shop_deployed_exists: bool,
+) -> Vec<ValueLoopStep> {
+    vec![
+        ValueLoopStep {
+            step_no: 1,
+            label: "⚡ 捕灵光",
+            done: !insp.sparks.is_empty(),
+            detail: format!("{} 条", insp.sparks.len()),
+        },
+        ValueLoopStep {
+            step_no: 2,
+            label: "🔮 酿创意",
+            done: !insp.fused_ideas.is_empty(),
+            detail: format!("{} 个", insp.fused_ideas.len()),
+        },
+        ValueLoopStep {
+            step_no: 3,
+            label: "📦 造作品",
+            done: !creator.packs.is_empty(),
+            detail: format!("{} 件", creator.packs.len()),
+        },
+        ValueLoopStep {
+            step_no: 4,
+            label: "🏮 开小店",
+            done: shop_deployed_exists,
+            detail: if shop_deployed_exists {
+                "已生成".into()
+            } else {
+                "待导出".into()
+            },
+        },
+        ValueLoopStep {
+            step_no: 5,
+            label: "💰 见真金",
+            done: creator.total_rmb() > 0.0,
+            detail: format!("¥{:.0}", creator.total_rmb()),
+        },
+    ]
+}
+
 pub struct CosmosOutcome {
     pub celebrate: bool,
     pub ask_llm_prompt: Option<String>,
@@ -784,5 +850,23 @@ mod tests {
         assert!(html.contains("天机周报"));
         assert!(html.contains(&active_plan.next_project_title));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn value_loop_and_daily_spark_prompts_work() {
+        assert!(!daily_spark_prompt(0).is_empty());
+        assert_ne!(daily_spark_prompt(0), daily_spark_prompt(1));
+
+        let mut insp = InspirationState::default();
+        let mut creator = CreatorState::default();
+        let s0 = evaluate_value_loop(&insp, &creator, false);
+        assert_eq!(s0.len(), 5);
+        assert_eq!(s0.iter().filter(|s| s.done).count(), 0);
+
+        let _ = insp.add_spark("记一条", "灵感");
+        let _ = insp.fuse_idea("灵感A", "灵感B");
+        let _ = creator.record_income("小作品", "私域", 19.9, "开心");
+        let s1 = evaluate_value_loop(&insp, &creator, true);
+        assert_eq!(s1.iter().filter(|s| s.done).count(), 4);
     }
 }

@@ -846,6 +846,55 @@ impl ImmortalApp {
                 );
             });
             ui.add_space(6.0);
+            // Interactive 5-Step Inspiration -> Creation -> Storefront -> Income Value Loop
+            let shop_exists = crate::creator::CreatorState::storage_dir()
+                .join("creator_shop")
+                .join("index.html")
+                .exists();
+            let loop_steps = cosmos::evaluate_value_loop(
+                &self.inspiration.state,
+                &self.market.creator.state,
+                shop_exists,
+            );
+            let done_steps = loop_steps.iter().filter(|s| s.done).count();
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!("🌟 五步生财流光（{}/5）：", done_steps))
+                        .size(11.5)
+                        .color(GOLD_BRIGHT)
+                        .strong(),
+                );
+                for st in &loop_steps {
+                    let prefix = if st.done { "✦" } else { "○" };
+                    let btn_txt = format!("{} {} ({})", prefix, st.label, st.detail);
+                    let fg = if st.done { JADE } else { TEXT_PARCHMENT };
+                    let bg = if st.done { JADE_SOFT } else { BG_CARD_ALT };
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new(btn_txt).size(11.5).color(fg))
+                                .fill(bg)
+                                .stroke(Stroke::new(
+                                    1.0_f32,
+                                    if st.done { JADE } else { BORDER_SUBTLE },
+                                ))
+                                .rounding(Rounding::same(12.0)),
+                        )
+                        .clicked()
+                    {
+                        match st.step_no {
+                            1 | 2 => {
+                                self.gameplay_tab = GameplaySubTab::Inspiration;
+                                self.active_hall = Hall::Gameplay;
+                            }
+                            _ => {
+                                self.market.active_tab = crate::market::MarketTab::CreatorStudio;
+                                self.active_hall = Hall::Market;
+                            }
+                        }
+                    }
+                }
+            });
+            ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 if ui.small_button("⚡ 去记一条灵光 / 碰撞生财点子").clicked() {
                     self.gameplay_tab = GameplaySubTab::Inspiration;
@@ -2623,6 +2672,48 @@ impl ImmortalApp {
                     });
                 });
 
+                ui.add_space(4.0);
+                // Daily Solar Term & Micro-Monetization Fortune Spark in Floating Spirit Orb
+                let mini_term = cosmos::current_solar_term();
+                let daily_prompt = cosmos::daily_spark_prompt(self.inspiration.state.twist_seed as usize);
+                theme::xianxia_card(ui, GOLD, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        theme::pill(ui, &format!("🌿 {}", mini_term.name), GOLD_SOFT, GOLD_BRIGHT);
+                        if ui.small_button("🎲 换一签").clicked() {
+                            self.inspiration.state.twist_seed =
+                                self.inspiration.state.twist_seed.wrapping_add(1);
+                            self.inspiration.state.save();
+                            audio::play_sfx(SfxKind::WoodenFish, self.sound_enabled);
+                        }
+                        if ui.small_button("⚡ 收灵签").clicked() {
+                            if self
+                                .inspiration
+                                .state
+                                .add_spark(daily_prompt, "挂件顺风灵签")
+                                .is_ok()
+                            {
+                                self.pet.state.mood_line =
+                                    "已帮主子收好今日顺风生财灵签！".into();
+                                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                            }
+                        }
+                    });
+                    ui.add_space(3.0);
+                    ui.label(RichText::new(daily_prompt).size(11.0).color(TEXT_MAIN));
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.small_button("🛠 直达造物坊").clicked() {
+                            self.exit_mini_widget(ctx);
+                            self.market.active_tab = crate::market::MarketTab::CreatorStudio;
+                            self.active_hall = Hall::Market;
+                        }
+                        if ui.small_button("📜 直达天机周报").clicked() {
+                            self.exit_mini_widget(ctx);
+                            self.gameplay_tab = GameplaySubTab::Cosmos;
+                            self.active_hall = Hall::Gameplay;
+                        }
+                    });
+                });
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.add(
