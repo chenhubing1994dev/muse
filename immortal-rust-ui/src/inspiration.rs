@@ -241,6 +241,133 @@ impl InspirationState {
         self.serendipity_stamps
     }
 
+    /// Exports a browsable HTML Inspiration & Idea Gallery (`creator_shop/INSPIRATION_GALLERY.html`)
+    /// so visitors can explore captured sparks & fused ideas directly from `PORTAL.html`.
+    pub fn export_inspiration_gallery_html(
+        &self,
+        base_dir: &std::path::Path,
+    ) -> Result<PathBuf, String> {
+        let esc = |s: &str| {
+            s.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('"', "&quot;")
+                .replace('\'', "&#39;")
+        };
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建灵感画廊目录失败: {e}"))?;
+
+        let ideas_html = if self.fused_ideas.is_empty() {
+            "<p class=\"empty\">暂无跨界发酵创意，去天机灵感炉碰撞出你的第一个好点子吧！</p>".to_string()
+        } else {
+            self.fused_ideas
+                .iter()
+                .map(|idea| {
+                    format!(
+                        "<article class=\"idea-card\"><h3>{}</h3><p class=\"summary\">{}</p><div class=\"meta\"><span>💡 {}</span></div><p class=\"pos\">{}</p></article>",
+                        esc(&idea.title),
+                        esc(&idea.spark_summary),
+                        esc(&idea.value_path),
+                        esc(&idea.positive_note),
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n      ")
+        };
+
+        let sparks_html = if self.sparks.is_empty() {
+            "<p class=\"empty\">灵光匣尚空，随时记下让你眼前一亮的念头。</p>".to_string()
+        } else {
+            self.sparks
+                .iter()
+                .rev()
+                .take(40)
+                .map(|sp| {
+                    format!(
+                        "<div class=\"spark\"><span class=\"tag\">{}</span><span>{}</span></div>",
+                        esc(&sp.tag),
+                        esc(&sp.text)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n      ")
+        };
+
+        let html = format!(
+            r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>万道灵感与创意精选画廊</title>
+<style>
+  :root {{ --bg:#0c1018; --card:#151c29; --gold:#e8c470; --jade:#5cd1a4; --violet:#b894ff; --text:#eef2f8; --muted:#9aa8be; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; padding:32px 20px 56px; background:radial-gradient(circle at top,#1c2438 0%,var(--bg) 68%);
+          color:var(--text); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }}
+  .wrap {{ max-width:920px; margin:0 auto; }}
+  header {{ text-align:center; margin-bottom:28px; }}
+  .badge {{ display:inline-block; padding:4px 14px; border-radius:999px; font-size:12px;
+            background:rgba(184,148,255,0.14); color:var(--violet); border:1px solid rgba(184,148,255,0.35); }}
+  h1 {{ margin:12px 0 8px; font-size:30px; color:var(--gold); letter-spacing:1px; }}
+  .sub {{ color:var(--muted); font-size:14px; margin:0; }}
+  .stats {{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:24px 0 30px; }}
+  .stat {{ background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:16px; text-align:center; }}
+  .stat b {{ display:block; font-size:24px; color:var(--gold); }}
+  .stat span {{ font-size:12px; color:var(--muted); }}
+  h2 {{ font-size:18px; color:var(--jade); margin:24px 0 12px; }}
+  .ideas {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px; }}
+  .idea-card {{ background:var(--card); border:1px solid rgba(232,196,112,0.28); border-radius:14px; padding:18px; }}
+  .idea-card h3 {{ margin:0 0 8px; font-size:16px; color:var(--gold); }}
+  .summary {{ margin:0 0 10px; font-size:13.5px; line-height:1.65; color:#dce4f0; }}
+  .meta {{ font-size:12px; color:var(--jade); margin-bottom:6px; }}
+  .pos {{ margin:0; font-size:12px; color:var(--muted); }}
+  .sparks {{ display:flex; flex-direction:column; gap:8px; }}
+  .spark {{ background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:10px;
+            padding:10px 14px; font-size:13.5px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }}
+  .tag {{ font-size:11.5px; padding:2px 8px; border-radius:999px; background:rgba(92,209,164,0.14); color:var(--jade); }}
+  .empty {{ color:var(--muted); font-size:13.5px; }}
+  footer {{ margin-top:38px; text-align:center; font-size:12px; color:var(--muted); }}
+  a.back {{ color:var(--gold); text-decoration:none; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="badge">⚡ 天机灵感炉 · 真实灵感归档</span>
+      <h1>我的灵感与创意精选画廊</h1>
+      <p class="sub">零束缚捕捉每一个闪光念头，发酵为真正能创造价值的好作品</p>
+    </header>
+    <section class="stats">
+      <div class="stat"><b>{spark_cnt}</b><span>累计捕获灵光</span></div>
+      <div class="stat"><b>{idea_cnt}</b><span>跨界发酵创意</span></div>
+      <div class="stat"><b>{stamp_cnt}</b><span>奇遇探索印章</span></div>
+    </section>
+    <h2>🔮 跨界发酵创意库</h2>
+    <section class="ideas">
+      {ideas_html}
+    </section>
+    <h2>✨ 近期灵光碎片</h2>
+    <section class="sparks">
+      {sparks_html}
+    </section>
+    <footer>
+      <a class="back" href="PORTAL.html">← 返回万道个人数字门户</a> ｜ 万道纪元 · Muse Immortal
+    </footer>
+  </div>
+</body>
+</html>"#,
+            spark_cnt = self.sparks.len(),
+            idea_cnt = self.fused_ideas.len(),
+            stamp_cnt = self.serendipity_stamps,
+            ideas_html = ideas_html,
+            sparks_html = sparks_html,
+        );
+        let out_path = out_dir.join("INSPIRATION_GALLERY.html");
+        std::fs::write(&out_path, html).map_err(|e| format!("写入灵感画廊失败: {e}"))?;
+        Ok(out_path)
+    }
+
     /// Exports all captured sparks & fused ideas as an Obsidian/Notion-ready Markdown book.
     pub fn export_inspiration_markdown(
         &self,
@@ -398,6 +525,20 @@ pub fn render_inspiration_tab(
                                     .spawn();
                             }
                             rt.set_ok(format!("灵感手札已导出至 {}", path.display()));
+                            out.celebrate = true;
+                        }
+                        Err(e) => rt.set_err(e),
+                    }
+                }
+                if ui.small_button("🌐 导出灵感画廊 (HTML)").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    match rt.state.export_inspiration_gallery_html(&base) {
+                        Ok(path) => {
+                            crate::cosmos::open_path_in_os(&path.display().to_string());
+                            rt.set_ok(format!(
+                                "灵感画廊已生成并在浏览器打开（门户将自动收录）：{}",
+                                path.display()
+                            ));
                             out.celebrate = true;
                         }
                         Err(e) => rt.set_err(e),
@@ -693,6 +834,22 @@ mod tests {
         let md = std::fs::read_to_string(&path).unwrap();
         assert!(md.contains("周末露营咖啡车"));
         assert!(md.contains("露营咖啡"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn export_inspiration_gallery_html_writes_ideas_and_sparks() {
+        let mut st = InspirationState::default();
+        st.add_spark("周末露营咖啡车", "副业").unwrap();
+        st.fuse_idea("露营咖啡", "极简清单").unwrap();
+        let tmp = std::env::temp_dir().join("muse_insp_gallery_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let path = st.export_inspiration_gallery_html(&tmp).expect("gallery exported");
+        assert!(path.exists());
+        let html = std::fs::read_to_string(&path).unwrap();
+        assert!(html.contains("周末露营咖啡车"));
+        assert!(html.contains("露营咖啡"));
+        assert!(html.contains("PORTAL.html"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

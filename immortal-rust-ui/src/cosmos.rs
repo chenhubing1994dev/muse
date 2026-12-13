@@ -621,6 +621,13 @@ pub fn export_universe_portal_html(
             "PET_CARD.html".into(),
         ));
     }
+    if out_dir.join("INSPIRATION_GALLERY.html").is_file() {
+        links.push((
+            "⚡ 灵感与创意精选画廊".into(),
+            "浏览跨界发酵创意与近期捕获的真实灵感碎片".into(),
+            "INSPIRATION_GALLERY.html".into(),
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -752,6 +759,22 @@ pub fn publish_full_universe_suite(
 
     let _ = insp.export_inspiration_markdown(base_dir)?;
     generated.push("INSPIRATION_BOOK.md".into());
+
+    let _ = insp.export_inspiration_gallery_html(base_dir)?;
+    generated.push("INSPIRATION_GALLERY.html".into());
+
+    for pack in creator.packs.iter().take(3) {
+        if let Ok(p) = crate::creator::export_launch_kit_md(
+            pack,
+            &creator.shop_contact,
+            &creator.shop_pay_url,
+            base_dir,
+        ) {
+            if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
+                generated.push(name.to_string());
+            }
+        }
+    }
 
     let _ = crate::fellowship::FellowshipRuntime::export_fellowship_card_html(fel, snap, base_dir)?;
     generated.push("FELLOWSHIP_CARD.html".into());
@@ -1152,6 +1175,7 @@ mod tests {
         std::fs::write(shop_dir.join("ADVENTURE_demo.html"), "<html>adv</html>").unwrap();
         std::fs::write(shop_dir.join("RECIPE_CARD.html"), "<html>recipe</html>").unwrap();
         std::fs::write(shop_dir.join("PET_CARD.html"), "<html>pet</html>").unwrap();
+        std::fs::write(shop_dir.join("INSPIRATION_GALLERY.html"), "<html>gallery</html>").unwrap();
 
         let term = current_solar_term();
         let portal = export_universe_portal_html(&creator, term, 5, 9, &tmp)
@@ -1165,6 +1189,8 @@ mod tests {
         assert!(html.contains("药食同源食疗茶饮卡"));
         assert!(html.contains("PET_CARD.html"));
         assert!(html.contains("我的伴生灵宠图鉴名片"));
+        assert!(html.contains("INSPIRATION_GALLERY.html"));
+        assert!(html.contains("灵感与创意精选画廊"));
         assert!(!html.contains("888.88"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
@@ -1230,10 +1256,11 @@ mod tests {
         assert!(shop_dir.join("WEEKLY_DAO_SCROLL.html").exists());
         assert!(shop_dir.join("FELLOWSHIP_CARD.html").exists());
         assert!(shop_dir.join("INSPIRATION_BOOK.md").exists());
+        assert!(shop_dir.join("INSPIRATION_GALLERY.html").exists());
         assert!(shop_dir.join("CREATOR_INCOME_LEDGER.csv").exists());
         assert!(shop_dir.join("RECIPE_CARD.html").exists());
         assert!(shop_dir.join("PET_CARD.html").exists());
-        assert!(rep.generated_files.len() >= 10);
+        assert!(rep.generated_files.len() >= 11);
 
         let portal_html = std::fs::read_to_string(&rep.portal_path).unwrap();
         assert!(portal_html.contains("万道星辰铺"));
@@ -1242,6 +1269,7 @@ mod tests {
         assert!(portal_html.contains("FELLOWSHIP_CARD.html"));
         assert!(portal_html.contains("RECIPE_CARD.html"));
         assert!(portal_html.contains("PET_CARD.html"));
+        assert!(portal_html.contains("INSPIRATION_GALLERY.html"));
         assert!(!portal_html.contains("39.90"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
