@@ -2817,6 +2817,33 @@ impl ImmortalApp {
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }
             }
+            PaletteAction::ExportAboutPage => {
+                let base = crate::creator::CreatorState::storage_dir();
+                let term = cosmos::current_solar_term();
+                let nodes = cosmos::evaluate_skill_tree(
+                    &self.inspiration.state,
+                    &self.market.creator.state,
+                    &self.gameplay.fun,
+                    &self.market.adventure.state,
+                    &self.market.fellowship.state,
+                    &self.zen_fusion.state,
+                );
+                if let Ok(path) = cosmos::export_about_page_html(
+                    &self.market.creator.state,
+                    &self.inspiration.state,
+                    &self.market.adventure.state,
+                    &self.market.fellowship.state,
+                    &self.zen_fusion.state,
+                    &nodes,
+                    term,
+                    &base,
+                ) {
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner = format!("🪪 创作者自述与近况页已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
             PaletteAction::BackupNow => {
                 self.run_full_backup();
             }
