@@ -240,12 +240,54 @@ impl InspirationState {
         self.save();
         self.serendipity_stamps
     }
+
+    /// Exports all captured sparks & fused ideas as an Obsidian/Notion-ready Markdown book.
+    pub fn export_inspiration_markdown(
+        &self,
+        base_dir: &std::path::Path,
+    ) -> Result<PathBuf, String> {
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建手札目录失败: {e}"))?;
+        let mut md = format!(
+            "# ⚡ 万道纪元 · 我的灵感与创意手札\n\n> 累计灵光：{} 条 ｜ 跨界发酵创意：{} 个 ｜ 奇遇印章：{} 枚\n\n",
+            self.sparks.len(),
+            self.fused_ideas.len(),
+            self.serendipity_stamps
+        );
+        md.push_str("## 🔮 跨界发酵创意库\n\n");
+        if self.fused_ideas.is_empty() {
+            md.push_str("（暂无发酵创意，随时在天机灵感炉碰撞出你的第一个点子！）\n\n");
+        } else {
+            for (i, idea) in self.fused_ideas.iter().enumerate() {
+                md.push_str(&format!(
+                    "### {}. {}\n- **灵感概要**：{}\n- **价值与变现切口**：{}\n- **正能量寄语**：{}\n\n",
+                    i + 1,
+                    idea.title,
+                    idea.spark_summary,
+                    idea.value_path,
+                    idea.positive_note
+                ));
+            }
+        }
+        md.push_str("## ⚡ 随手灵光匣\n\n");
+        if self.sparks.is_empty() {
+            md.push_str("（灵光匣尚空，随时 3 秒记下你的好念头！）\n");
+        } else {
+            for sp in &self.sparks {
+                md.push_str(&format!("- **[{}]** {}\n", sp.tag, sp.text));
+            }
+        }
+        let path = out_dir.join("INSPIRATION_BOOK.md");
+        std::fs::write(&path, md).map_err(|e| format!("写入灵感手札失败: {e}"))?;
+        Ok(path)
+    }
 }
 
 pub struct InspirationRuntime {
     pub state: InspirationState,
     pub spark_input: String,
     pub spark_tag: String,
+    pub search_query: String,
     pub ing_a_input: String,
     pub ing_b_input: String,
     pub toast_msg: String,
@@ -258,6 +300,7 @@ impl InspirationRuntime {
             state: InspirationState::load(),
             spark_input: String::new(),
             spark_tag: "随手灵光".to_string(),
+            search_query: String::new(),
             ing_a_input: "本地 AI 自动化小工具".to_string(),
             ing_b_input: "药食同源轻养生食谱".to_string(),
             toast_msg: String::new(),
@@ -338,6 +381,31 @@ pub fn render_inspiration_tab(
                 }
             });
             ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut rt.search_query)
+                        .desired_width(180.0)
+                        .hint_text("🔍 检索灵光/创意关键词..."),
+                );
+                if ui.small_button("📖 导出灵感手札 (MD)").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    match rt.state.export_inspiration_markdown(&base) {
+                        Ok(path) => {
+                            #[cfg(target_os = "windows")]
+                            {
+                                let _ = std::process::Command::new("cmd")
+                                    .args(["/C", "start", "", &path.display().to_string()])
+                                    .spawn();
+                            }
+                            rt.set_ok(format!("灵感手札已导出至 {}", path.display()));
+                            out.celebrate = true;
+                        }
+                        Err(e) => rt.set_err(e),
+                    }
+                }
+            });
+            ui.add_space(4.0);
+            let q_lower = rt.search_query.trim().to_lowercase();
             if rt.state.sparks.is_empty() {
                 ui.label(
                     RichText::new("匣中尚空。随时在上方或迷你悬浮挂件里丢进一句随想。")
@@ -345,7 +413,17 @@ pub fn render_inspiration_tab(
                         .color(TEXT_MUTED),
                 );
             } else {
-                for sp in rt.state.sparks.iter().take(5) {
+                for sp in rt
+                    .state
+                    .sparks
+                    .iter()
+                    .filter(|s| {
+                        q_lower.is_empty()
+                            || s.text.to_lowercase().contains(&q_lower)
+                            || s.tag.to_lowercase().contains(&q_lower)
+                    })
+                    .take(5)
+                {
                     ui.horizontal_wrapped(|ui| {
                         theme::pill(ui, &sp.tag, AZURE_SOFT, AZURE);
                         ui.label(RichText::new(&sp.text).size(12.0).color(TEXT_MAIN));
@@ -430,7 +508,20 @@ pub fn render_inspiration_tab(
                         .color(TEXT_MUTED),
                 );
             } else {
-                let ideas: Vec<FusedIdea> = rt.state.fused_ideas.iter().take(4).cloned().collect();
+                let q_lower = rt.search_query.trim().to_lowercase();
+                let ideas: Vec<FusedIdea> = rt
+                    .state
+                    .fused_ideas
+                    .iter()
+                    .filter(|i| {
+                        q_lower.is_empty()
+                            || i.title.to_lowercase().contains(&q_lower)
+                            || i.spark_summary.to_lowercase().contains(&q_lower)
+                            || i.value_path.to_lowercase().contains(&q_lower)
+                    })
+                    .take(4)
+                    .cloned()
+                    .collect();
                 for idea in &ideas {
                     egui::Frame::none()
                         .fill(BG_CARD_ALT)
@@ -590,5 +681,18 @@ mod tests {
         let c2 = st.next_serendipity();
         assert_ne!(c1.title, c2.title);
         assert_eq!(st.stamp_serendipity(), 1);
+    }
+
+    #[test]
+    fn export_inspiration_markdown_writes_sparks_and_ideas() {
+        let mut st = InspirationState::default();
+        st.add_spark("周末露营咖啡车", "副业").unwrap();
+        st.fuse_idea("露营咖啡", "极简清单").unwrap();
+        let tmp = std::env::temp_dir().join("muse_insp_md_test");
+        let path = st.export_inspiration_markdown(&tmp).expect("md exported");
+        let md = std::fs::read_to_string(&path).unwrap();
+        assert!(md.contains("周末露营咖啡车"));
+        assert!(md.contains("露营咖啡"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

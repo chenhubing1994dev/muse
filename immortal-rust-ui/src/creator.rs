@@ -459,6 +459,72 @@ impl CreatorState {
         Ok(pack)
     }
 
+    /// Bundles up to 4 existing digital packs into a discounted value collection pack
+    /// to help creators raise average order value effortlessly.
+    pub fn create_bundle_pack(&mut self, discount_ratio: f64) -> Result<DigitalProductPack, String> {
+        if self.packs.len() < 2 {
+            return Err("至少需要先打包 2 件作品，才能合成优惠合集大礼包哦！".into());
+        }
+        let ratio = discount_ratio.clamp(0.5, 0.95);
+        let picked: Vec<DigitalProductPack> = self
+            .packs
+            .iter()
+            .filter(|p| !p.title.contains("合集大礼包"))
+            .take(4)
+            .cloned()
+            .collect();
+        let source_packs = if picked.len() >= 2 {
+            picked
+        } else {
+            self.packs.iter().take(4).cloned().collect()
+        };
+        let orig_rmb: f64 = source_packs.iter().map(|p| p.price_rmb).sum();
+        let orig_stones: i64 = source_packs.iter().map(|p| p.price_stones).sum();
+        let bundle_rmb = ((orig_rmb * ratio) * 10.0).round() / 10.0;
+        let bundle_stones = ((orig_stones as f64 * ratio).round() as i64).max(10);
+        let discount_pct = (ratio * 10.0).round();
+
+        let deliverables = source_packs
+            .iter()
+            .enumerate()
+            .map(|(i, p)| format!("{}. 《{}》（单买 ¥{:.1}）", i + 1, p.title, p.price_rmb))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let content_body = source_packs
+            .iter()
+            .map(|p| format!("## 《{}》\n{}\n\n{}", p.title, p.pitch, p.content_body))
+            .collect::<Vec<_>>()
+            .join("\n\n---\n\n");
+        let title = format!(
+            "{} · {}合1 精选合集大礼包",
+            if self.shop_name.trim().is_empty() {
+                "万道造物"
+            } else {
+                self.shop_name.trim()
+            },
+            source_packs.len()
+        );
+        let pitch = format!(
+            "一次打包带走 {} 份精选原创作品（原价 ¥{:.1}，合集专享 {:.0} 折特惠 ¥{:.1}），省心又划算！",
+            source_packs.len(),
+            orig_rmb,
+            discount_pct,
+            bundle_rmb
+        );
+        let contact = self.shop_contact.clone();
+        self.create_pack(
+            &title,
+            ProductFormat::GuidePack,
+            "希望一次系统获取全部精选攻略、模板与工具的同好",
+            bundle_rmb,
+            bundle_stones,
+            &pitch,
+            &deliverables,
+            &content_body,
+            &contact,
+        )
+    }
+
     pub fn export_pack_to_dir(
         &mut self,
         pack_id: &str,
@@ -1520,15 +1586,33 @@ pub fn render_creator_tab(
 
     // Row 2: My Packaged Digital Products List
     theme::xianxia_card(ui, AZURE, |ui| {
-        ui.label(
-            RichText::new(format!(
-                "📚 我的可售数字作品架（{} 件 · 支持一键重新导出 / 同步上架坊市）",
-                rt.state.packs.len()
-            ))
-            .size(14.5)
-            .color(AZURE)
-            .strong(),
-        );
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(format!(
+                    "📚 我的可售数字作品架（{} 件 · 支持一键重新导出 / 同步上架坊市）",
+                    rt.state.packs.len()
+                ))
+                .size(14.5)
+                .color(AZURE)
+                .strong(),
+            );
+            if rt.state.packs.len() >= 2
+                && ui.small_button("🎁 一键合成优惠合集包 (7.5折提客单价)").clicked()
+            {
+                match rt.state.create_bundle_pack(0.75) {
+                    Ok(bundle) => {
+                        let base = CreatorState::storage_dir();
+                        let _ = rt.state.export_pack_to_dir(&bundle.id, &base);
+                        rt.set_ok(format!(
+                            "已合成并导出合集包「{}」（¥{:.1}）！快重新导出个人小店上架吧！",
+                            bundle.title, bundle.price_rmb
+                        ));
+                        out.celebrate = true;
+                    }
+                    Err(e) => rt.set_err(e),
+                }
+            }
+        });
         ui.add_space(6.0);
         if rt.state.packs.is_empty() {
             ui.label(
@@ -1837,5 +1921,18 @@ mod tests {
         assert!(raw.contains("\"买家说\"\"太实用了\"\"\""));
         assert!(raw.contains("29.90"));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn create_bundle_pack_merges_and_discounts_honestly() {
+        let mut st = CreatorState::default();
+        assert!(st.create_bundle_pack(0.75).is_err());
+        st.create_pack("作品A", ProductFormat::GuidePack, "同好", 20.0, 20, "卖点A", "1. A", "正文A", "微信").unwrap();
+        st.create_pack("作品B", ProductFormat::TemplateKit, "同好", 40.0, 40, "卖点B", "1. B", "正文B", "微信").unwrap();
+        let bundle = st.create_bundle_pack(0.75).expect("bundle created");
+        assert!(bundle.title.contains("2合1"));
+        assert!((bundle.price_rmb - 45.0).abs() < 0.01);
+        assert!(bundle.deliverables.contains("作品A"));
+        assert!(bundle.deliverables.contains("作品B"));
     }
 }
