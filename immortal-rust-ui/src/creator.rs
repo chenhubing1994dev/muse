@@ -641,7 +641,15 @@ impl CreatorState {
         );
 
         let out_path = out_dir.join("SHOP_HOME.html");
-        std::fs::write(&out_path, html).map_err(|e| format!("写入个人小店主页失败: {e}"))?;
+        std::fs::write(&out_path, &html).map_err(|e| format!("写入个人小店主页失败: {e}"))?;
+        // Also write index.html + 60-second zero-cost deployment guide for Cloudflare Pages / Netlify Drop / GitHub Pages
+        let _ = std::fs::write(out_dir.join("index.html"), &html);
+        let deploy_guide = format!(
+            "=== 万道纪元 · 个人小店 60 秒免费上线指南 ===\n\n小店名称：{}\n目录位置：{}\n\n【方式一：最简单（无需代码，30秒免费获得 HTTPS 网址）】\n1. 打开 https://app.netlify.com/drop 或 Cloudflare Pages (Direct Upload)\n2. 直接把整个 creator_shop 文件夹拖进网页\n3. 立刻获得免费永久访问链接，把链接放进小红书/公众号/朋友圈简介即可开始收单！\n\n【方式二：GitHub Pages】\n1. 新建仓库并将 index.html 上传至仓库根目录\n2. Settings -> Pages -> Branch 选择 main 保存即可。\n",
+            shop_title,
+            out_dir.display()
+        );
+        let _ = std::fs::write(out_dir.join("DEPLOY_GUIDE.txt"), deploy_guide);
         Ok(out_path)
     }
 
@@ -944,6 +952,12 @@ pub fn render_creator_tab(
                     }
                     Err(e) => rt.set_err(e),
                 }
+            }
+            if ui.button("📂 打开小店部署目录（拖进免费托管即上线）").clicked() {
+                let shop_dir = CreatorState::storage_dir().join("creator_shop");
+                let _ = std::fs::create_dir_all(&shop_dir);
+                open_path_in_os(&shop_dir.display().to_string());
+                rt.set_ok("已打开 creator_shop 部署目录（内含 index.html 与 60 秒免费上线指南）！".into());
             }
         });
 
@@ -1408,6 +1422,8 @@ mod tests {
         assert!(html.contains("周末冷门城市漫步图鉴"));
         assert!(html.contains("照着逛太治愈了！"));
         assert!(!html.contains("777.77"));
+        assert!(tmp.join("creator_shop").join("index.html").exists());
+        assert!(tmp.join("creator_shop").join("DEPLOY_GUIDE.txt").exists());
 
         let joy_path = st
             .export_joy_report_html(&tmp, 18, 6, 4)

@@ -827,6 +827,7 @@ pub enum PaletteAction {
     GoHub,
     GoInspiration,
     GoZenFusion,
+    GoCosmos,
     GoAlchemy,
     GoCreatorStudio,
     GoMarket,
@@ -854,6 +855,7 @@ pub struct PaletteItem {
 pub const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem { title: "⚡ 天机灵感炉 · 3秒记灵光与生财碰撞", keywords: "linggan spark idea 灵感 生财", hint: "Ctrl+2", action: PaletteAction::GoInspiration },
     PaletteItem { title: "🎋 山海意境工坊 · 声景白噪音 / 呼吸 / 离线派遣 / 星图", keywords: "zen audio rain 声景 白噪音 呼吸 派遣 星图", hint: "Ctrl+2", action: PaletteAction::GoZenFusion },
+    PaletteItem { title: "🌿 二十四节气洞天与万道现实技能树", keywords: "cosmos solar skill tree 节气 技能树 食疗", hint: "Ctrl+2", action: PaletteAction::GoCosmos },
     PaletteItem { title: "💎 造物坊 · 打包可售数字作品与收益看板", keywords: "creator shop money 造物 变现 赚钱 打包", hint: "Ctrl+3", action: PaletteAction::GoCreatorStudio },
     PaletteItem { title: "🏮 一键生成并预览个人小店聚合页 (SHOP_HOME.html)", keywords: "shop html store 小店 主页 导出", hint: "即刻执行", action: PaletteAction::ExportShopHome },
     PaletteItem { title: "🎉 一键生成快乐与生财喜报卡 (JOY_REPORT.html)", keywords: "joy poster report 喜报 海报 正能量", hint: "即刻执行", action: PaletteAction::ExportJoyReport },

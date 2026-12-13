@@ -1,6 +1,7 @@
 use crate::api::ImmortalClient;
 use crate::audio::{self, SfxKind};
 use crate::backend::ManagedBackend;
+use crate::cosmos;
 use crate::gameplay::{self, GameplayRuntime, FORTUNE_SLIPS};
 use crate::inspiration::{self, InspirationRuntime};
 use crate::market::MarketRuntime;
@@ -45,6 +46,7 @@ enum WorkerMsg {
 enum GameplaySubTab {
     Inspiration,
     ZenFusion,
+    Cosmos,
     Alchemy,
 }
 
@@ -857,6 +859,14 @@ impl ImmortalApp {
                     self.gameplay_tab = GameplaySubTab::ZenFusion;
                     self.active_hall = Hall::Gameplay;
                 }
+                let term = cosmos::current_solar_term();
+                if ui
+                    .small_button(format!("🌿 节气【{}】与万道技能树", term.name))
+                    .clicked()
+                {
+                    self.gameplay_tab = GameplaySubTab::Cosmos;
+                    self.active_hall = Hall::Gameplay;
+                }
                 if ui.small_button("🎁 抽一张山海奇遇盲盒").clicked() {
                     self.gameplay_tab = GameplaySubTab::Inspiration;
                     self.active_hall = Hall::Gameplay;
@@ -1081,6 +1091,26 @@ impl ImmortalApp {
             {
                 self.gameplay_tab = GameplaySubTab::ZenFusion;
             }
+            let is_cosmos = self.gameplay_tab == GameplaySubTab::Cosmos;
+            if ui
+                .add(
+                    egui::Button::new(
+                        RichText::new("🌿 节气洞天 · 万道技能树")
+                            .size(13.0)
+                            .color(if is_cosmos { VIOLET } else { TEXT_MAIN }),
+                    )
+                    .fill(if is_cosmos { CRIMSON_SOFT } else { BG_CARD_ALT })
+                    .stroke(Stroke::new(
+                        1.0_f32,
+                        if is_cosmos { VIOLET } else { BORDER_SUBTLE },
+                    ))
+                    .rounding(Rounding::same(7.0))
+                    .min_size(Vec2::new(195.0, 32.0)),
+                )
+                .clicked()
+            {
+                self.gameplay_tab = GameplaySubTab::Cosmos;
+            }
             let is_alc = self.gameplay_tab == GameplaySubTab::Alchemy;
             if ui
                 .add(
@@ -1103,6 +1133,23 @@ impl ImmortalApp {
             }
         });
         ui.add_space(10.0);
+
+        if self.gameplay_tab == GameplaySubTab::Cosmos {
+            if cosmos::render_cosmos_tab(
+                ui,
+                &mut self.inspiration.state,
+                &self.market.creator.state,
+                &self.gameplay.fun,
+                &self.market.adventure.state,
+                &self.market.fellowship.state,
+                &self.zen_fusion.state,
+                &mut self.status_banner,
+            ) {
+                self.gameplay.trigger_celebration();
+                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+            }
+            return;
+        }
 
         if self.gameplay_tab == GameplaySubTab::ZenFusion {
             if zen_fusion::render_zen_fusion_tab(
@@ -2363,6 +2410,10 @@ impl ImmortalApp {
             }
             PaletteAction::GoZenFusion => {
                 self.gameplay_tab = GameplaySubTab::ZenFusion;
+                self.active_hall = Hall::Gameplay;
+            }
+            PaletteAction::GoCosmos => {
+                self.gameplay_tab = GameplaySubTab::Cosmos;
                 self.active_hall = Hall::Gameplay;
             }
             PaletteAction::GoAlchemy => {
