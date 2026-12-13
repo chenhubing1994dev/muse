@@ -124,6 +124,20 @@
   } | null = null;
   let artifactSubdir = "docs";
 
+  // 本地兴趣宗门与可审核功法模板阁 (M6 local-first foundation)
+  const LOCAL_SECTS = [
+    { sect_id: "qidao_sect", name: "器道宗 · 编程与造物", desc: "7日打造1个日常效率小工具（保留Git实证）" },
+    { sect_id: "guangying_sect", name: "光影宗 · 摄影与视觉", desc: "7日完成1组主题光影摄影作品" },
+    { sect_id: "xingjian_sect", name: "行健宗 · 轻量体魄", desc: "7日建立无焦虑微运动与恢复节律" },
+    { sect_id: "danqing_sect", name: "丹青宗 · 写作与沉淀", desc: "7日沉淀3篇结构化思考笔记" },
+    { sect_id: "baigong_sect", name: "百工宗 · 商业与创造", desc: "7日验证1个最小价值交付方案" },
+    { sect_id: "youfang_sect", name: "游方宗 · 生活探索与手工", desc: "7日完成1件愉悦的生活小创作" },
+  ] as const;
+  let exportedPackJson = "";
+  let exportedPackMeta: { pack_path: string; sha256: string; goals_exported: number; privacy_note: string } | null = null;
+  let importPackText = "";
+  let importAuditFindings: string[] = [];
+
   const AVATAR_STYLES = [
     { key: "star_robe", label: "星袍行者（天道观星）" },
     { key: "sword_scholar", label: "剑心书生（知行合一）" },
@@ -951,6 +965,67 @@
     );
     if (res) {
       chronicleResult = res as typeof chronicleResult;
+    }
+  }
+
+  async function joinSectChallenge(sectId: string, sectName: string): Promise<void> {
+    if (!profile) return;
+    await runAction(
+      "/api/v1/immortal/sect/join_challenge",
+      { profile_id: profile.profile_id, sect_id: sectId },
+      `已加入【${sectName}】7日挑战，并自动生成道场目标与今日起步天命`,
+    );
+  }
+
+  async function exportMethodPack(): Promise<void> {
+    if (!profile) return;
+    const res = await runAction(
+      "/api/v1/immortal/sect/export_pack",
+      { profile_id: profile.profile_id },
+      "已导出隐私脱敏功法模板包（SHA-256 可校验）",
+    );
+    if (res && res.pack) {
+      exportedPackJson = JSON.stringify(res.pack, null, 2);
+      importPackText = exportedPackJson;
+      exportedPackMeta = {
+        pack_path: String(res.pack_path ?? ""),
+        sha256: String(res.sha256 ?? ""),
+        goals_exported: Number(res.goals_exported ?? 0),
+        privacy_note: String(res.privacy_note ?? ""),
+      };
+    }
+  }
+
+  function downloadMethodPackJson(): void {
+    if (!exportedPackJson) return;
+    const blob = new Blob([exportedPackJson], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `muse_immortal_method_pack_${exportedPackMeta?.sha256.slice(0, 8) ?? "local"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function importAuditedMethodPack(): Promise<void> {
+    if (!profile || !importPackText.trim()) return;
+    importAuditFindings = [];
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(importPackText) as Record<string, unknown>;
+    } catch {
+      importAuditFindings = ["JSON 解析失败，请检查模板包格式"];
+      return;
+    }
+    const res = await runAction(
+      "/api/v1/immortal/sect/import_pack",
+      { profile_id: profile.profile_id, pack: parsed, dry_run: false },
+      "功法模板包安全审计通过，已导入道场目标",
+    );
+    if (res && res.audit_passed === false) {
+      importAuditFindings = Array.isArray(res.findings) ? res.findings.map(String) : ["安全审计未通过"];
+      noticeMsg = "";
+      errorMsg = "模板包未通过安全审计，已拦截导入";
     }
   }
 </script>
@@ -2159,6 +2234,75 @@
             {/if}
           </div>
         {/if}
+      </article>
+
+      <article class="card">
+        <h3>兴趣宗门 7 日挑战与功法模板阁（本地离线版 · 隐私脱敏 · 不可信输入安全审计）</h3>
+        <p class="muted small">
+          当前为本机单用户离线宗门与功法模板阁：一键加入挑战会写入真实道场目标与今日天命，不虚构在线人数或排行榜。
+        </p>
+        <div class="btn-row">
+          {#each LOCAL_SECTS as s (s.sect_id)}
+            <button
+              type="button"
+              class="btn-ghost"
+              title={s.desc}
+              onclick={() => joinSectChallenge(s.sect_id, s.name)}
+              disabled={busy}
+            >
+              加入 {s.name}
+            </button>
+          {/each}
+        </div>
+
+        <div class="provenance-drawer">
+          <div class="section-head">
+            <strong>可复用功法模板包（默认隐私脱敏 · 严格安全审计）</strong>
+            <div class="btn-row">
+              <button type="button" class="btn-gold" onclick={exportMethodPack} disabled={busy}>
+                一键导出脱敏功法包（SHA-256）
+              </button>
+              {#if exportedPackJson}
+                <button type="button" class="btn-astral" onclick={downloadMethodPackJson}>
+                  下载 JSON 模板包
+                </button>
+              {/if}
+            </div>
+          </div>
+          {#if exportedPackMeta}
+            <p class="muted small">
+              已导出 {exportedPackMeta.goals_exported} 个目标 · 路径：<code>{exportedPackMeta.pack_path}</code> ·
+              SHA-256：<code>{exportedPackMeta.sha256.slice(0, 16)}</code> · {exportedPackMeta.privacy_note}
+            </p>
+          {/if}
+          <div class="form-stack">
+            <label>
+              <span>审计并导入外部功法模板包 JSON（所有导入内容按不可信输入检查脚本/注入特征）</span>
+              <textarea
+                rows="4"
+                bind:value={importPackText}
+                placeholder="粘贴或先点击上方导出预览功法模板包 JSON…"
+              ></textarea>
+            </label>
+          </div>
+          <div class="actions-row">
+            <button
+              type="button"
+              class="btn-astral"
+              onclick={importAuditedMethodPack}
+              disabled={busy || !importPackText.trim()}
+            >
+              安全审计并导入道场
+            </button>
+          </div>
+          {#if importAuditFindings.length}
+            <ul class="phil-list">
+              {#each importAuditFindings as f}
+                <li class="muted small">拦截原因：{f}</li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
       </article>
     {/if}
 

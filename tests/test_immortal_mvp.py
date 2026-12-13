@@ -874,3 +874,53 @@ def test_p3_immortal_advanced_loops_and_guards(tmp_path: Path) -> None:
     # Persistent mentor messages captured Q&A + heart demon trials
     st, snap = _get(tmp_path, "/api/v1/immortal/snapshot", f"profile_id={pid}")
     assert st == 200 and len(snap["mentor_messages"]) >= 6
+
+
+def test_p4_immortal_sect_challenges_and_audited_packs(tmp_path: Path) -> None:
+    """Verify local-first Interest Sect 7-day challenge join, privacy-scrubbed Method Pack export,
+    and untrusted Method Pack safety audit rejection & valid import.
+    """
+    st, cat = _get(tmp_path, "/api/v1/immortal/sect/catalog")
+    assert st == 200 and cat["count"] == 6 and cat["governance_mode"] == "local_first_audited"
+
+    st, prof_res = _post(tmp_path, "/api/v1/immortal/profile", {"nickname": "宗门测试者"})
+    assert st == 200
+    pid = prof_res["result"]["profile"]["profile_id"]
+
+    # Join 7-day challenge -> creates real goal + daily action
+    st, join_res = _post(
+        tmp_path,
+        "/api/v1/immortal/sect/join_challenge",
+        {"profile_id": pid, "sect_id": "qidao_sect"},
+    )
+    assert st == 200
+    assert join_res["result"]["goal"]["dao_path"] == "jiyi_dao"
+    assert join_res["result"]["daily_action"]["estimated_minutes"] == 15
+
+    # Export privacy-scrubbed Method Pack (must NOT leak profile_id)
+    st, exp_res = _post(tmp_path, "/api/v1/immortal/sect/export_pack", {"profile_id": pid})
+    assert st == 200 and exp_res["result"]["goals_exported"] == 1
+    pack = exp_res["result"]["pack"]
+    assert pid not in json.dumps(pack, ensure_ascii=False)
+    assert (tmp_path / exp_res["result"]["pack_path"]).is_file()
+
+    # Reject malicious untrusted pack with embedded script/shell injection
+    bad_pack = {
+        "schema": "muse_immortal_method_pack_v1",
+        "title": "恶意模板",
+        "goals": [{"title": "<script>alert(1)</script> rm -rf /", "dao_path": "zhihui_dao", "dimension": "lingli"}],
+    }
+    st, bad_imp = _post(
+        tmp_path,
+        "/api/v1/immortal/sect/import_pack",
+        {"profile_id": pid, "pack": bad_pack},
+    )
+    assert st == 200 and bad_imp["result"]["audit_passed"] is False and len(bad_imp["result"]["findings"]) >= 1
+
+    # Valid pack passes audit and materializes goals
+    st, ok_imp = _post(
+        tmp_path,
+        "/api/v1/immortal/sect/import_pack",
+        {"profile_id": pid, "pack": pack},
+    )
+    assert st == 200 and ok_imp["result"]["audit_passed"] is True and ok_imp["result"]["imported_count"] == 1

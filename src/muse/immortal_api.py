@@ -44,6 +44,12 @@ from muse.immortal_mentor import (
     plan_with_mentor,
     resolve_heart_demon_trial,
 )
+from muse.immortal_sect import (
+    audit_and_import_method_pack,
+    export_method_pack,
+    get_sect_catalog,
+    join_sect_challenge,
+)
 from muse.immortal_store import (
     CONFIRM_DEACTIVATE_PHRASE,
     CONFIRM_HARD_DELETE_PHRASE,
@@ -86,6 +92,9 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/evidence/scan_local": "scan_local_evidence",
     "/api/v1/immortal/evidence/scan_artifacts": "scan_local_artifacts",
     "/api/v1/immortal/evidence/confirm": "confirm_local_evidence",
+    "/api/v1/immortal/sect/join_challenge": "join_sect_challenge",
+    "/api/v1/immortal/sect/export_pack": "export_method_pack",
+    "/api/v1/immortal/sect/import_pack": "import_method_pack",
 }
 
 
@@ -650,6 +659,28 @@ def dispatch_immortal_action(
                 str(payload.get("profile_id") or ""),
             )
 
+        if action == "join_sect_challenge":
+            return join_sect_challenge(
+                store,
+                str(payload.get("profile_id") or ""),
+                sect_id=str(payload.get("sect_id") or ""),
+            )
+
+        if action == "export_method_pack":
+            return export_method_pack(
+                store,
+                str(payload.get("profile_id") or ""),
+                pack_title=str(payload.get("pack_title") or ""),
+            )
+
+        if action == "import_method_pack":
+            return audit_and_import_method_pack(
+                store,
+                str(payload.get("profile_id") or ""),
+                pack=payload.get("pack") if isinstance(payload.get("pack"), dict) else {},
+                dry_run=bool(payload.get("dry_run", False)),
+            )
+
     raise ImmortalStoreError(f"unsupported immortal action: {action}")
 
 
@@ -690,6 +721,13 @@ def handle_immortal(
                         "api_version": 1,
                         "ok": True,
                         **discover_local_mentor_models(workspace_root, custom_base_url=custom_base),
+                    }
+
+                if path == "/api/v1/immortal/sect/catalog":
+                    return 200, {
+                        "api_version": 1,
+                        "ok": True,
+                        **get_sect_catalog(),
                     }
 
                 # Resolve target profile (explicit profile_id or first active local owner profile)
