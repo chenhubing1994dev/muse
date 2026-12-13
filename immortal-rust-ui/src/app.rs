@@ -1,0 +1,1493 @@
+use crate::api::ImmortalClient;
+use crate::models::{ImmortalSnapshot, MentorModelsDiscovery};
+use crate::theme::{
+    self, AZURE, AZURE_SOFT, BG_CARD_ALT, BG_SIDEBAR, BORDER_SUBTLE, CRIMSON, CRIMSON_SOFT, GOLD,
+    GOLD_SOFT, JADE, JADE_SOFT, TEXT_MAIN, TEXT_MUTED, VIOLET,
+};
+use eframe::egui::{self, RichText, Rounding, Stroke, Vec2};
+use serde_json::{json, Value};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Hall {
+    Hub,
+    Mentor,
+    Goals,
+    Sects,
+    Chronicle,
+    Settings,
+}
+
+enum WorkerMsg {
+    Snapshot(Result<ImmortalSnapshot, String>),
+    MentorModels(Result<MentorModelsDiscovery, String>),
+    ActionDone {
+        label: String,
+        result: Result<Value, String>,
+        refresh: bool,
+    },
+    ExportDone(Result<Value, String>),
+}
+
+pub struct ImmortalApp {
+    api_url: String,
+    token: String,
+    active_hall: Hall,
+    reduce_motion: bool,
+
+    snapshot: Option<ImmortalSnapshot>,
+    mentor_models: Option<MentorModelsDiscovery>,
+    busy: bool,
+    status_banner: String,
+    error_banner: Option<String>,
+    last_action_output: String,
+
+    tx: Sender<WorkerMsg>,
+    rx: Receiver<WorkerMsg>,
+
+    // Onboarding
+    onboard_nickname: String,
+    onboard_persona: String,
+    onboard_path: String,
+    onboard_vision: String,
+
+    // Mentor Hall
+    mentor_question: String,
+    custom_mentor_model: String,
+    custom_mentor_base_url: String,
+    selected_persona: String,
+
+    // Goals & Evidence
+    new_goal_title: String,
+    new_goal_path: String,
+    new_goal_days: i64,
+    git_repo_path: String,
+    artifact_dir_path: String,
+    connector_type: String,
+    connector_file_path: String,
+
+    // Sects & Founding
+    custom_sect_name: String,
+    custom_sect_path: String,
+    custom_sect_creed: String,
+    custom_sect_challenge: String,
+    disciple_name: String,
+    disciple_kind: String,
+    disciple_role: String,
+    import_pack_json: String,
+
+    // Chronicle & Simulator
+    sim_goal_text: String,
+    exported_json_preview: String,
+
+    // Sovereignty
+    danger_phrase: String,
+}
+
+impl ImmortalApp {
+    pub fn new(api_url: String, token: String) -> Self {
+        let (tx, rx) = mpsc::channel();
+        let mut app = Self {
+            api_url,
+            token,
+            active_hall: Hall::Hub,
+            reduce_motion: false,
+            snapshot: None,
+            mentor_models: None,
+            busy: false,
+            status_banner: "正在感应本地万道灵脉...".to_string(),
+            error_banner: None,
+            last_action_output: String::new(),
+            tx,
+            rx,
+            onboard_nickname: "青云散修".to_string(),
+            onboard_persona: "warm_daoist".to_string(),
+            onboard_path: "yangsheng_dao".to_string(),
+            onboard_vision: "稳步精进技艺与身心，以真实行动证道".to_string(),
+            mentor_question: String::new(),
+            custom_mentor_model: String::new(),
+            custom_mentor_base_url: String::new(),
+            selected_persona: "warm_daoist".to_string(),
+            new_goal_title: String::new(),
+            new_goal_path: "chuangzuo_dao".to_string(),
+            new_goal_days: 14,
+            git_repo_path: r"D:\AI AGENT\Muse".to_string(),
+            artifact_dir_path: r"D:\muse-immortal-rust\test-data".to_string(),
+            connector_type: "local_ics_calendar".to_string(),
+            connector_file_path: String::new(),
+            custom_sect_name: String::new(),
+            custom_sect_path: "yangsheng_dao".to_string(),
+            custom_sect_creed: "以真实行动炼心证道，不虚妄、不内耗".to_string(),
+            custom_sect_challenge: "七日精进试炼：每日记录一次真实产出".to_string(),
+            disciple_name: String::new(),
+            disciple_kind: "local_member".to_string(),
+            disciple_role: "亲传弟子".to_string(),
+            import_pack_json: String::new(),
+            sim_goal_text: "未来30天稳步完成一项核心个人作品".to_string(),
+            exported_json_preview: String::new(),
+            danger_phrase: String::new(),
+        };
+        app.trigger_refresh();
+        app.trigger_discover_models();
+        app
+    }
+
+    fn client(&self) -> ImmortalClient {
+        ImmortalClient::new(&self.api_url, &self.token)
+    }
+
+    fn current_profile_id(&self) -> Option<String> {
+        self.snapshot
+            .as_ref()
+            .and_then(|s| s.profile.as_ref())
+            .map(|p| p.profile_id.clone())
+    }
+
+    fn trigger_refresh(&mut self) {
+        self.busy = true;
+        self.error_banner = None;
+        let client = self.client();
+        let pid = self.current_profile_id();
+        let tx = self.tx.clone();
+        thread::spawn(move || {
+            let res = client.fetch_snapshot(pid.as_deref());
+            let _ = tx.send(WorkerMsg::Snapshot(res));
+        });
+    }
+
+    fn trigger_discover_models(&mut self) {
+        let client = self.client();
+        let base = if self.custom_mentor_base_url.trim().is_empty() {
+            None
+        } else {
+            Some(self.custom_mentor_base_url.clone())
+        };
+        let tx = self.tx.clone();
+        thread::spawn(move || {
+            let res = client.fetch_mentor_models(base.as_deref());
+            let _ = tx.send(WorkerMsg::MentorModels(res));
+        });
+    }
+
+    fn trigger_post(&mut self, label: &str, endpoint: &str, payload: Value, refresh: bool) {
+        self.busy = true;
+        self.error_banner = None;
+        self.status_banner = format!("正在执行：{label}...");
+        let client = self.client();
+        let ep = endpoint.to_string();
+        let lbl = label.to_string();
+        let tx = self.tx.clone();
+        thread::spawn(move || {
+            let res = client.post_action(&ep, payload).map(|env| env.result);
+            let _ = tx.send(WorkerMsg::ActionDone {
+                label: lbl,
+                result: res,
+                refresh,
+            });
+        });
+    }
+
+    fn trigger_export(&mut self) {
+        let Some(pid) = self.current_profile_id() else {
+            return;
+        };
+        self.busy = true;
+        let client = self.client();
+        let tx = self.tx.clone();
+        thread::spawn(move || {
+            let res = client.fetch_export(&pid);
+            let _ = tx.send(WorkerMsg::ExportDone(res));
+        });
+    }
+
+    fn poll_worker(&mut self) {
+        while let Ok(msg) = self.rx.try_recv() {
+            match msg {
+                WorkerMsg::Snapshot(res) => {
+                    self.busy = false;
+                    match res {
+                        Ok(snap) => {
+                            if let Some(ref p) = snap.profile {
+                                self.selected_persona = p.mentor_persona.clone();
+                                if self.custom_mentor_model.is_empty() {
+                                    self.custom_mentor_model =
+                                        p.dao_heart.mentor_model.clone().unwrap_or_default();
+                                }
+                                if self.custom_mentor_base_url.is_empty() {
+                                    self.custom_mentor_base_url =
+                                        p.dao_heart.mentor_base_url.clone().unwrap_or_default();
+                                }
+                            }
+                            self.status_banner = format!(
+                                "已连接本地灵脉 · 规则 {}",
+                                if snap.rule_version.is_empty() {
+                                    "immortal_v1.0"
+                                } else {
+                                    &snap.rule_version
+                                }
+                            );
+                            self.snapshot = Some(snap);
+                        }
+                        Err(e) => {
+                            self.error_banner = Some(e);
+                            self.status_banner = "未连接后端".to_string();
+                        }
+                    }
+                }
+                WorkerMsg::MentorModels(res) => {
+                    if let Ok(m) = res {
+                        self.mentor_models = Some(m);
+                    }
+                }
+                WorkerMsg::ActionDone {
+                    label,
+                    result,
+                    refresh,
+                } => {
+                    self.busy = false;
+                    match result {
+                        Ok(val) => {
+                            self.status_banner = format!("✓ {label} 已完成");
+                            if let Some(pretty) = serde_json::to_string_pretty(&val).ok() {
+                                self.last_action_output =
+                                    pretty.chars().take(1200).collect::<String>();
+                            }
+                            if refresh {
+                                self.trigger_refresh();
+                            }
+                        }
+                        Err(e) => {
+                            self.error_banner = Some(format!("{label} 失败: {e}"));
+                        }
+                    }
+                }
+                WorkerMsg::ExportDone(res) => {
+                    self.busy = false;
+                    match res {
+                        Ok(val) => {
+                            self.exported_json_preview =
+                                serde_json::to_string_pretty(&val).unwrap_or_default();
+                            self.status_banner = "✓ 已导出个人修炼档案 JSON".to_string();
+                        }
+                        Err(e) => self.error_banner = Some(e),
+                    }
+                }
+            }
+        }
+    }
+
+    fn render_sidebar(&mut self, ctx: &egui::Context) {
+        egui::SidePanel::left("immortal_sidebar")
+            .resizable(false)
+            .exact_width(224.0)
+            .frame(
+                egui::Frame::none()
+                    .fill(BG_SIDEBAR)
+                    .stroke(Stroke::new(1.0, BORDER_SUBTLE))
+                    .inner_margin(egui::Margin::same(14.0)),
+            )
+            .show(ctx, |ui| {
+                ui.vertical(|ui| {
+                    ui.label(RichText::new("万道纪元").size(22.0).color(GOLD).strong());
+                    ui.label(
+                        RichText::new("Muse Immortal · Rust Native")
+                            .size(11.0)
+                            .color(TEXT_MUTED),
+                    );
+                    ui.add_space(10.0);
+
+                    if let Some(snap) = &self.snapshot {
+                        if let (Some(p), Some(g)) = (&snap.profile, &snap.growth_summary) {
+                            theme::xianxia_card(ui, GOLD, |ui| {
+                                ui.label(RichText::new(&p.nickname).size(15.0).color(TEXT_MAIN).strong());
+                                ui.horizontal(|ui| {
+                                    theme::pill(
+                                        ui,
+                                        &format!("Lv.{} {}", g.realm.level, g.realm.name),
+                                        GOLD_SOFT,
+                                        GOLD,
+                                    );
+                                });
+                                ui.add_space(4.0);
+                                ui.label(
+                                    RichText::new(format!(
+                                        "道果 {} · 距下境 {}",
+                                        g.total_score, g.realm.points_to_next
+                                    ))
+                                    .size(11.5)
+                                    .color(TEXT_MUTED),
+                                );
+                            });
+                        }
+                    }
+
+                    ui.add_space(12.0);
+                    let nav_items = [
+                        (Hall::Hub, "问道中枢 · 每日功课"),
+                        (Hall::Mentor, "师尊问道 · 本地模型"),
+                        (Hall::Goals, "大道志向 · 证据连接"),
+                        (Hall::Sects, "万道宗门 · 开宗招徒"),
+                        (Hall::Chronicle, "推演纪元 · 数字分身"),
+                        (Hall::Settings, "灵脉设置 · 数据主权"),
+                    ];
+                    for (hall, label) in nav_items {
+                        let selected = self.active_hall == hall;
+                        let btn = egui::Button::new(
+                            RichText::new(label)
+                                .size(13.5)
+                                .color(if selected { GOLD } else { TEXT_MAIN }),
+                        )
+                        .fill(if selected { GOLD_SOFT } else { BG_SIDEBAR })
+                        .stroke(Stroke::new(
+                            1.0,
+                            if selected { GOLD } else { BORDER_SUBTLE },
+                        ))
+                        .min_size(Vec2::new(194.0, 34.0))
+                        .rounding(Rounding::same(7.0));
+                        if ui.add(btn).clicked() {
+                            self.active_hall = hall;
+                        }
+                    }
+
+                    ui.add_space(14.0);
+                    ui.separator();
+                    ui.add_space(6.0);
+                    ui.checkbox(&mut self.reduce_motion, "低功耗静心模式");
+                    if ui.button("↻ 同步灵脉快照").clicked() {
+                        self.trigger_refresh();
+                    }
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new("本地优先 · 全程 D 盘缓存\n不伪造修为 / 不编造在线玩家")
+                            .size(10.5)
+                            .color(TEXT_MUTED),
+                    );
+                });
+            });
+    }
+
+    fn render_top_bar(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::top("immortal_topbar")
+            .frame(
+                egui::Frame::none()
+                    .fill(BG_SIDEBAR)
+                    .stroke(Stroke::new(1.0, BORDER_SUBTLE))
+                    .inner_margin(egui::Margin::symmetric(16.0, 8.0)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    if self.busy {
+                        ui.spinner();
+                    }
+                    ui.label(RichText::new(&self.status_banner).size(12.5).color(JADE));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("连接配置").clicked() {
+                            self.active_hall = Hall::Settings;
+                        }
+                        ui.label(RichText::new(&self.api_url).size(11.5).color(TEXT_MUTED));
+                    });
+                });
+                if let Some(err) = self.error_banner.clone() {
+                    ui.add_space(4.0);
+                    egui::Frame::none()
+                        .fill(CRIMSON_SOFT)
+                        .stroke(Stroke::new(1.0, CRIMSON))
+                        .rounding(Rounding::same(6.0))
+                        .inner_margin(egui::Margin::symmetric(10.0, 5.0))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(err).color(CRIMSON).size(12.0));
+                                if ui.small_button("关闭").clicked() {
+                                    self.error_banner = None;
+                                }
+                            });
+                        });
+                }
+            });
+    }
+
+    fn render_onboarding(&mut self, ui: &mut egui::Ui) {
+        ui.vertical_centered(|ui| {
+            ui.add_space(24.0);
+            ui.label(RichText::new("初入万道仙途 · 灵根启灵").size(26.0).color(GOLD).strong());
+            ui.label(
+                RichText::new("非必要不输入：点选道途与师尊风格，一键开启本地真实成长修炼")
+                    .size(13.0)
+                    .color(TEXT_MUTED),
+            );
+            ui.add_space(16.0);
+        });
+
+        theme::xianxia_card(ui, GOLD, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("道号：");
+                ui.text_edit_singleline(&mut self.onboard_nickname);
+            });
+            ui.add_space(8.0);
+            ui.label(RichText::new("选择主修道途（零输入一键选定）：").color(JADE));
+            ui.horizontal_wrapped(|ui| {
+                let presets = [
+                    ("yangsheng_dao", "养生道 · 本草炼丹与作息"),
+                    ("chuangzuo_dao", "创作道 · 软件与作品产出"),
+                    ("xinjing_dao", "心境道 · 垂钓静心与专注"),
+                    ("jiyi_dao", "技艺道 · 专业手艺精进"),
+                    ("tipo_dao", "体魄道 · 运动元气强身"),
+                    ("caifu_dao", "财富道 · 项目交付与资粮"),
+                ];
+                for (key, label) in presets {
+                    let sel = self.onboard_path == key;
+                    if ui.selectable_label(sel, label).clicked() {
+                        self.onboard_path = key.to_string();
+                    }
+                }
+            });
+
+            ui.add_space(8.0);
+            ui.label(RichText::new("选择师尊风格：").color(AZURE));
+            ui.horizontal_wrapped(|ui| {
+                let personas = [
+                    ("warm_daoist", "温和道长 · 循循善诱"),
+                    ("strict_sword", "严厉剑修 · 直指要害"),
+                    ("calm_strategist", "冷静谋士 · 拆解推演"),
+                    ("companion_sage", "同行知己 · 轻松共修"),
+                ];
+                for (key, label) in personas {
+                    if ui.selectable_label(self.onboard_persona == key, label).clicked() {
+                        self.onboard_persona = key.to_string();
+                    }
+                }
+            });
+
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.label("道心愿景（可选）：");
+                ui.text_edit_singleline(&mut self.onboard_vision);
+            });
+
+            ui.add_space(12.0);
+            if theme::gold_button(ui, "✦ 踏入万道仙途").clicked() {
+                let payload = json!({
+                    "nickname": self.onboard_nickname.trim(),
+                    "mentor_persona": self.onboard_persona,
+                    "selected_paths": [self.onboard_path],
+                    "dao_heart": {
+                        "vision": self.onboard_vision.trim(),
+                        "weekly_hours": 6.0,
+                        "interests": [self.onboard_path],
+                        "boundaries": "绝不牺牲睡眠与健康"
+                    }
+                });
+                self.trigger_post("创建修仙档案", "/api/v1/immortal/profile", payload, true);
+            }
+        });
+    }
+
+    fn render_hub(&mut self, ui: &mut egui::Ui, snap: &ImmortalSnapshot) {
+        let Some(profile) = &snap.profile else {
+            self.render_onboarding(ui);
+            return;
+        };
+        let pid = profile.profile_id.clone();
+
+        // Top Overview Row: Realm Orb + 6-Axis Radar + Spirit Root Seal
+        ui.columns(3, |cols| {
+            theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+                ui.label(RichText::new("境界法印").color(GOLD).strong());
+                if let Some(g) = &snap.growth_summary {
+                    let next_lbl = g
+                        .realm
+                        .next_realm_name
+                        .as_deref()
+                        .map(|n| format!("下一境: {n} (-{})", g.realm.points_to_next))
+                        .unwrap_or_else(|| "已臻至境".to_string());
+                    ui.vertical_centered(|ui| {
+                        theme::draw_realm_orb(
+                            ui,
+                            &g.realm.name,
+                            g.realm.level,
+                            g.total_score,
+                            g.realm.progress_pct,
+                            &next_lbl,
+                            self.reduce_motion,
+                        );
+                    });
+                    ui.label(RichText::new(&g.realm.tagline).size(11.5).color(TEXT_MUTED));
+                }
+            });
+
+            theme::xianxia_card(&mut cols[1], JADE, |ui| {
+                ui.label(RichText::new("六维修为星图").color(JADE).strong());
+                if let Some(g) = &snap.growth_summary {
+                    ui.vertical_centered(|ui| {
+                        theme::draw_dimension_radar(ui, &g.dimensions);
+                    });
+                    ui.label(
+                        RichText::new(format!(
+                            "正式记录 {} · 推演隔离 {} · 待证 {}",
+                            g.counts.official_events,
+                            g.counts.simulation_events_excluded,
+                            g.counts.candidate_events_excluded
+                        ))
+                        .size(11.0)
+                        .color(TEXT_MUTED),
+                    );
+                }
+            });
+
+            theme::xianxia_card(&mut cols[2], AZURE, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("灵根印记").color(AZURE).strong());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let toggle_txt = if profile.spirit_root.hidden {
+                            "显露灵根"
+                        } else {
+                            "隐藏灵根"
+                        };
+                        if ui.small_button(toggle_txt).clicked() {
+                            let mut sr = serde_json::to_value(&profile.spirit_root).unwrap_or(json!({}));
+                            if let Some(obj) = sr.as_object_mut() {
+                                obj.insert("hidden".to_string(), json!(!profile.spirit_root.hidden));
+                            }
+                            self.trigger_post(
+                                "切换灵根显隐",
+                                "/api/v1/immortal/profile",
+                                json!({ "profile_id": pid, "spirit_root": sr }),
+                                true,
+                            );
+                        }
+                    });
+                });
+                ui.add_space(6.0);
+                if profile.spirit_root.hidden {
+                    ui.label(RichText::new("已隐去灵根标签，专注当下行动。").color(TEXT_MUTED));
+                } else {
+                    let lbl = if profile.spirit_root.label.is_empty() {
+                        "万道初生灵根"
+                    } else {
+                        &profile.spirit_root.label
+                    };
+                    ui.label(RichText::new(lbl).size(16.0).color(GOLD).strong());
+                    ui.label(
+                        RichText::new("（仅作成长倾向参考，可随时重置或隐藏）")
+                            .size(11.0)
+                            .color(TEXT_MUTED),
+                    );
+                }
+                ui.add_space(10.0);
+                ui.label(RichText::new("快捷操作").color(TEXT_MUTED).size(11.5));
+                if theme::gold_button(ui, "✦ 今日问师尊 · 生成三件功课").clicked() {
+                    self.trigger_post(
+                        "生成今日修炼功课",
+                        "/api/v1/immortal/mentor/plan",
+                        json!({ "profile_id": pid }),
+                        true,
+                    );
+                }
+                if ui.button("🌿 休养一日（无负罪感）").clicked() {
+                    self.trigger_post(
+                        "记录休养一日",
+                        "/api/v1/immortal/events/record",
+                        json!({
+                            "profile_id": pid,
+                            "event_type": "user_rest_or_decline",
+                            "dimension": "xinjing",
+                            "reason": "主动休养调息，保护长期可持续修炼"
+                        }),
+                        true,
+                    );
+                }
+            });
+        });
+
+        ui.add_space(12.0);
+
+        // Today's 3 Daily Actions
+        theme::xianxia_card(ui, GOLD, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("今日三件修炼功课").size(16.0).color(GOLD).strong());
+                ui.label(
+                    RichText::new("（非必要不输入：点选接令、派发 Commander 工单或直接完成）")
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                );
+            });
+            ui.add_space(6.0);
+            if snap.daily_actions.is_empty() {
+                ui.label(RichText::new("今日尚未生成功课，点击上方「今日问师尊」一键规划。").color(TEXT_MUTED));
+            } else {
+                for act in &snap.daily_actions {
+                    egui::Frame::none()
+                        .fill(BG_CARD_ALT)
+                        .stroke(Stroke::new(1.0, BORDER_SUBTLE))
+                        .rounding(Rounding::same(8.0))
+                        .inner_margin(egui::Margin::same(10.0))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                theme::pill(ui, &act.slot, GOLD_SOFT, GOLD);
+                                theme::pill(ui, &act.status, JADE_SOFT, JADE);
+                                theme::pill(ui, &format!("{} 分钟", act.estimated_minutes), AZURE_SOFT, AZURE);
+                                ui.label(RichText::new(&act.title).size(14.5).color(TEXT_MAIN).strong());
+                            });
+                            ui.label(RichText::new(&act.concrete_step).size(12.5).color(TEXT_MAIN));
+                            if !act.reason.is_empty() {
+                                ui.label(RichText::new(format!("师尊点拨：{}", act.reason)).size(11.5).color(TEXT_MUTED));
+                            }
+                            ui.horizontal(|ui| {
+                                if act.status == "recommended" {
+                                    if ui.button("接令").clicked() {
+                                        self.trigger_post(
+                                            "接令功课",
+                                            "/api/v1/immortal/actions/respond",
+                                            json!({
+                                                "profile_id": pid,
+                                                "action_id": act.action_id,
+                                                "decision": "accept"
+                                            }),
+                                            true,
+                                        );
+                                    }
+                                }
+                                if act.status != "completed" && act.status != "resting" {
+                                    if theme::jade_button(ui, "✓ 功成证道 (+15)").clicked() {
+                                        self.trigger_post(
+                                            "完成修炼功课",
+                                            "/api/v1/immortal/actions/complete",
+                                            json!({
+                                                "profile_id": pid,
+                                                "action_id": act.action_id,
+                                                "evidence_summary": "Rust 客户端用户确认完成"
+                                            }),
+                                            true,
+                                        );
+                                    }
+                                    if ui.button("派发 Commander 工单").clicked() {
+                                        self.trigger_post(
+                                            "派发 Commander 工单",
+                                            "/api/v1/immortal/actions/dispatch",
+                                            json!({
+                                                "profile_id": pid,
+                                                "action_id": act.action_id
+                                            }),
+                                            true,
+                                        );
+                                    }
+                                    if ui.button("暂缓").clicked() {
+                                        self.trigger_post(
+                                            "暂缓功课",
+                                            "/api/v1/immortal/actions/respond",
+                                            json!({
+                                                "profile_id": pid,
+                                                "action_id": act.action_id,
+                                                "decision": "defer"
+                                            }),
+                                            true,
+                                        );
+                                    }
+                                }
+                            });
+                        });
+                    ui.add_space(6.0);
+                }
+            }
+        });
+
+        ui.add_space(12.0);
+
+        // Heart Demon 5-card Zero-Typing Relief
+        theme::xianxia_card(ui, CRIMSON, |ui| {
+            ui.label(RichText::new("心魔试炼 · 零输入破障").size(15.0).color(CRIMSON).strong());
+            ui.label(
+                RichText::new("遇阻或疲惫时直接点选状态，师尊立即给出 5 分钟极小步或无负罪感休养：")
+                    .size(11.5)
+                    .color(TEXT_MUTED),
+            );
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                let obstacles = [
+                    ("overwhelmed", "任务太大无从下手"),
+                    ("tired", "精力枯竭需要回血"),
+                    ("distracted", "心神涣散容易分心"),
+                    ("self_doubt", "自我怀疑怕做不好"),
+                    ("stuck_technical", "卡在具体难题上"),
+                ];
+                for (key, label) in obstacles {
+                    if ui.button(label).clicked() {
+                        self.trigger_post(
+                            &format!("破除心魔：{label}"),
+                            "/api/v1/immortal/mentor/obstacle",
+                            json!({
+                                "profile_id": pid,
+                                "obstacle_type": key
+                            }),
+                            true,
+                        );
+                    }
+                }
+            });
+        });
+    }
+
+    fn render_mentor(&mut self, ui: &mut egui::Ui, snap: &ImmortalSnapshot) {
+        let Some(profile) = &snap.profile else {
+            self.render_onboarding(ui);
+            return;
+        };
+        let pid = profile.profile_id.clone();
+
+        // Local Mentor Model Selector
+        theme::xianxia_card(ui, AZURE, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("师尊本地模型配置").size(16.0).color(AZURE).strong());
+                if ui.small_button("🔍 探测本机模型").clicked() {
+                    self.trigger_discover_models();
+                }
+            });
+            ui.add_space(6.0);
+            if let Some(m) = &self.mentor_models {
+                if !m.available_models.is_empty() {
+                    ui.label(RichText::new("已发现本机在线模型（点击选用）：").size(11.5).color(JADE));
+                    ui.horizontal_wrapped(|ui| {
+                        for am in &m.available_models {
+                            if ui.button(format!("{} ({})", am.model_id, am.source)).clicked() {
+                                self.custom_mentor_model = am.model_id.clone();
+                                self.custom_mentor_base_url = am.base_url.clone();
+                            }
+                        }
+                    });
+                }
+                if !m.preset_models.is_empty() {
+                    ui.label(RichText::new("常用本地预设：").size(11.5).color(TEXT_MUTED));
+                    ui.horizontal_wrapped(|ui| {
+                        for pm in &m.preset_models {
+                            if ui.small_button(&pm.label).clicked() {
+                                self.custom_mentor_model = pm.model_id.clone();
+                                self.custom_mentor_base_url = pm.base_url.clone();
+                            }
+                        }
+                    });
+                }
+            }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label("自定义模型名：");
+                ui.text_edit_singleline(&mut self.custom_mentor_model);
+                ui.label("本地接口地址：");
+                ui.text_edit_singleline(&mut self.custom_mentor_base_url);
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label("师尊风格：");
+                for p in &snap.mentor_personas {
+                    if ui.selectable_label(self.selected_persona == p.key, &p.name).clicked() {
+                        self.selected_persona = p.key.clone();
+                    }
+                }
+                if theme::gold_button(ui, "保存师尊设定").clicked() {
+                    let mut dh = serde_json::to_value(&profile.dao_heart).unwrap_or(json!({}));
+                    if let Some(obj) = dh.as_object_mut() {
+                        obj.insert("mentor_model".to_string(), json!(self.custom_mentor_model.trim()));
+                        obj.insert(
+                            "mentor_base_url".to_string(),
+                            json!(self.custom_mentor_base_url.trim()),
+                        );
+                    }
+                    self.trigger_post(
+                        "保存师尊模型与风格",
+                        "/api/v1/immortal/profile",
+                        json!({
+                            "profile_id": pid,
+                            "mentor_persona": self.selected_persona,
+                            "dao_heart": dh
+                        }),
+                        true,
+                    );
+                }
+            });
+        });
+
+        ui.add_space(10.0);
+
+        // Quick Mentor Actions + Multi-turn Q&A
+        theme::xianxia_card(ui, GOLD, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("师尊问答传功").size(16.0).color(GOLD).strong());
+                if ui.button("📜 本周复盘").clicked() {
+                    self.trigger_post(
+                        "生成周度复盘",
+                        "/api/v1/immortal/mentor/review",
+                        json!({ "profile_id": pid }),
+                        true,
+                    );
+                }
+                if ui.button("💡 悟道沉淀").clicked() {
+                    self.trigger_post(
+                        "提炼悟道心法",
+                        "/api/v1/immortal/philosophy/distill",
+                        json!({ "profile_id": pid }),
+                        true,
+                    );
+                }
+            });
+            ui.add_space(6.0);
+
+            egui::ScrollArea::vertical()
+                .max_height(300.0)
+                .stick_to_bottom(true)
+                .show(ui, |ui| {
+                    if snap.mentor_messages.is_empty() {
+                        ui.label(RichText::new("尚未请教师尊，可在下方直接发问或点击快捷问题。").color(TEXT_MUTED));
+                    }
+                    for msg in &snap.mentor_messages {
+                        let is_user = msg.role == "user";
+                        egui::Frame::none()
+                            .fill(if is_user { AZURE_SOFT } else { BG_CARD_ALT })
+                            .rounding(Rounding::same(8.0))
+                            .inner_margin(egui::Margin::same(10.0))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(if is_user { "弟子" } else { "师尊" })
+                                            .color(if is_user { AZURE } else { GOLD })
+                                            .strong(),
+                                    );
+                                    if !msg.model_id.is_empty() {
+                                        theme::pill(ui, &msg.model_id, GOLD_SOFT, GOLD);
+                                    }
+                                });
+                                ui.label(RichText::new(&msg.content).color(TEXT_MAIN));
+                            });
+                        ui.add_space(6.0);
+                    }
+                });
+
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                for q in [
+                    "我今天只有20分钟，该先做哪件最关键的事？",
+                    "帮我拆解当前最大目标的第一小步",
+                    "如何平衡技艺精进与身心休养？",
+                ] {
+                    if ui.small_button(q).clicked() {
+                        self.mentor_question = q.to_string();
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.mentor_question)
+                        .desired_width(540.0)
+                        .hint_text("向师尊请教修炼或现实目标问题..."),
+                );
+                if theme::gold_button(ui, "传音问师尊").clicked() && !self.mentor_question.trim().is_empty() {
+                    let q = self.mentor_question.trim().to_string();
+                    self.mentor_question.clear();
+                    self.trigger_post(
+                        "向师尊请教",
+                        "/api/v1/immortal/mentor/ask",
+                        json!({
+                            "profile_id": pid,
+                            "question": q,
+                            "mentor_model": self.custom_mentor_model.trim(),
+                            "mentor_base_url": self.custom_mentor_base_url.trim()
+                        }),
+                        true,
+                    );
+                }
+            });
+        });
+    }
+
+    fn render_goals(&mut self, ui: &mut egui::Ui, snap: &ImmortalSnapshot) {
+        let Some(profile) = &snap.profile else {
+            self.render_onboarding(ui);
+            return;
+        };
+        let pid = profile.profile_id.clone();
+
+        theme::xianxia_card(ui, GOLD, |ui| {
+            ui.label(RichText::new("大道志向与渡劫里程碑").size(16.0).color(GOLD).strong());
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_goal_title)
+                        .desired_width(300.0)
+                        .hint_text("输入新的阶段目标..."),
+                );
+                ui.add(egui::DragValue::new(&mut self.new_goal_days).range(3..=365).suffix(" 天"));
+                if theme::gold_button(ui, "+ 立下道志").clicked() && !self.new_goal_title.trim().is_empty() {
+                    let title = self.new_goal_title.trim().to_string();
+                    self.new_goal_title.clear();
+                    self.trigger_post(
+                        "创建大道志向",
+                        "/api/v1/immortal/goals",
+                        json!({
+                            "profile_id": pid,
+                            "title": title,
+                            "dao_path": self.new_goal_path,
+                            "target_days": self.new_goal_days
+                        }),
+                        true,
+                    );
+                }
+            });
+            ui.add_space(8.0);
+            for g in &snap.goals {
+                egui::Frame::none()
+                    .fill(BG_CARD_ALT)
+                    .stroke(Stroke::new(1.0, BORDER_SUBTLE))
+                    .rounding(Rounding::same(8.0))
+                    .inner_margin(egui::Margin::same(10.0))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            theme::pill(ui, &g.status, JADE_SOFT, JADE);
+                            ui.label(RichText::new(&g.title).size(14.0).color(TEXT_MAIN).strong());
+                            ui.label(RichText::new(format!("({}天 · {})", g.target_days, g.dao_path)).size(11.5).color(TEXT_MUTED));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if g.status == "active" {
+                                    if theme::gold_button(ui, "⚡ 渡劫达成 (+35)").clicked() {
+                                        self.trigger_post(
+                                            &format!("渡劫达成：{}", g.title),
+                                            "/api/v1/immortal/events/record",
+                                            json!({
+                                                "profile_id": pid,
+                                                "event_type": "project_milestone",
+                                                "dimension": g.dimension,
+                                                "source_ref": g.goal_id,
+                                                "evidence_ref": format!("goal-milestone:{}", g.goal_id),
+                                                "reason": format!("完成阶段志向：{}", g.title)
+                                            }),
+                                            true,
+                                        );
+                                    }
+                                }
+                            });
+                        });
+                    });
+                ui.add_space(5.0);
+            }
+        });
+
+        ui.add_space(10.0);
+
+        ui.columns(2, |cols| {
+            theme::xianxia_card(&mut cols[0], JADE, |ui| {
+                ui.label(RichText::new("本地现实证据采集").size(15.0).color(JADE).strong());
+                ui.label("Git 仓库路径：");
+                ui.text_edit_singleline(&mut self.git_repo_path);
+                if ui.button("扫描最近 Git 提交为候选证据").clicked() {
+                    self.trigger_post(
+                        "扫描本地 Git 证据",
+                        "/api/v1/immortal/evidence/scan_local",
+                        json!({ "profile_id": pid, "repo_path": self.git_repo_path.trim(), "days": 7 }),
+                        true,
+                    );
+                }
+                ui.add_space(6.0);
+                ui.label("本地作品目录（文档/代码/音视频）：");
+                ui.text_edit_singleline(&mut self.artifact_dir_path);
+                if ui.button("扫描本地作品目录").clicked() {
+                    self.trigger_post(
+                        "扫描本地作品文件",
+                        "/api/v1/immortal/evidence/scan_artifacts",
+                        json!({ "profile_id": pid, "target_dir": self.artifact_dir_path.trim() }),
+                        true,
+                    );
+                }
+            });
+
+            theme::xianxia_card(&mut cols[1], AZURE, |ui| {
+                ui.label(RichText::new("本地授权连接器（.ics / .csv）").size(15.0).color(AZURE).strong());
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut self.connector_type, "local_ics_calendar".to_string(), "日历 .ics");
+                    ui.selectable_value(&mut self.connector_type, "local_activity_csv".to_string(), "活动 .csv");
+                });
+                ui.text_edit_singleline(&mut self.connector_file_path);
+                if ui.button("明确授权并导入本地文件").clicked() && !self.connector_file_path.trim().is_empty() {
+                    self.trigger_post(
+                        "导入本地授权连接器",
+                        "/api/v1/immortal/connectors/import_local",
+                        json!({
+                            "profile_id": pid,
+                            "connector_type": self.connector_type,
+                            "file_path": self.connector_file_path.trim(),
+                            "consent_granted": true
+                        }),
+                        true,
+                    );
+                }
+                ui.add_space(6.0);
+                for c in &snap.connectors {
+                    ui.horizontal(|ui| {
+                        theme::pill(ui, &c.consent_status, JADE_SOFT, JADE);
+                        ui.label(RichText::new(format!("{} (导入 {})", c.connector_type, c.imported_count)).size(11.5));
+                        if c.consent_status == "granted" && ui.small_button("撤销授权").clicked() {
+                            self.trigger_post(
+                                "撤销连接器授权",
+                                "/api/v1/immortal/connectors/revoke",
+                                json!({ "profile_id": pid, "connector_id": c.connector_id }),
+                                true,
+                            );
+                        }
+                    });
+                }
+            });
+        });
+    }
+
+    fn render_sects(&mut self, ui: &mut egui::Ui, snap: &ImmortalSnapshot) {
+        let Some(profile) = &snap.profile else {
+            self.render_onboarding(ui);
+            return;
+        };
+        let pid = profile.profile_id.clone();
+
+        // Custom Sect Founding & Disciple Recruitment
+        theme::xianxia_card(ui, GOLD, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("🏯 开宗立派与招收弟子").size(16.0).color(GOLD).strong());
+                if let Some(st) = &snap.sect_founding_status {
+                    if st.eligible {
+                        theme::pill(
+                            ui,
+                            &format!("已解锁开宗 · 弟子上限 {} 人", st.max_disciples),
+                            JADE_SOFT,
+                            JADE,
+                        );
+                    } else {
+                        theme::pill(
+                            ui,
+                            &format!("需 {}（还差 {} 道果）", st.required_realm, st.points_needed),
+                            CRIMSON_SOFT,
+                            CRIMSON,
+                        );
+                    }
+                }
+            });
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("零输入开宗预设：").size(11.5).color(TEXT_MUTED));
+                for (name, path, creed) in [
+                    ("百草炼丹阁", "yangsheng_dao", "采本草之精华，调饮食与作息以养元神"),
+                    ("青云垂钓宗", "xinjing_dao", "观水静心，稳杆待机，不急不躁"),
+                    ("独立造物社", "chuangzuo_dao", "以真实可运行作品证道，拒绝空谈"),
+                    ("墨香书院", "zhihui_dao", "日积跬步，著书立说，以文字明心见性"),
+                ] {
+                    if ui.small_button(name).clicked() {
+                        self.custom_sect_name = name.to_string();
+                        self.custom_sect_path = path.to_string();
+                        self.custom_sect_creed = creed.to_string();
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("宗门名：");
+                ui.add(egui::TextEdit::singleline(&mut self.custom_sect_name).desired_width(170.0));
+                ui.label("宗旨：");
+                ui.add(egui::TextEdit::singleline(&mut self.custom_sect_creed).desired_width(280.0));
+                let eligible = snap
+                    .sect_founding_status
+                    .as_ref()
+                    .map(|s| s.eligible)
+                    .unwrap_or(false);
+                if ui
+                    .add_enabled(eligible, egui::Button::new("✦ 开宗立派").fill(GOLD))
+                    .clicked()
+                    && !self.custom_sect_name.trim().is_empty()
+                {
+                    self.trigger_post(
+                        "开宗立派",
+                        "/api/v1/immortal/sect/found",
+                        json!({
+                            "profile_id": pid,
+                            "name": self.custom_sect_name.trim(),
+                            "dao_path": self.custom_sect_path,
+                            "creed": self.custom_sect_creed.trim(),
+                            "challenge_title": self.custom_sect_challenge.trim()
+                        }),
+                        true,
+                    );
+                }
+            });
+
+            if !snap.custom_sects.is_empty() {
+                ui.add_space(8.0);
+                for sect in &snap.custom_sects {
+                    egui::Frame::none()
+                        .fill(BG_CARD_ALT)
+                        .stroke(Stroke::new(1.0, GOLD.gamma_multiply(0.5)))
+                        .rounding(Rounding::same(8.0))
+                        .inner_margin(egui::Margin::same(10.0))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(&sect.name).size(15.0).color(GOLD).strong());
+                                theme::pill(ui, &format!("拜师令 {}", sect.invite_code), GOLD_SOFT, GOLD);
+                                if ui.small_button("复制拜师令").clicked() {
+                                    ui.output_mut(|o| o.copied_text = sect.invite_code.clone());
+                                    self.status_banner = format!("已复制拜师令 {}", sect.invite_code);
+                                }
+                                ui.label(
+                                    RichText::new(format!("门下弟子 {} 人", sect.disciples.len()))
+                                        .size(11.5)
+                                        .color(JADE),
+                                );
+                            });
+                            ui.label(RichText::new(&sect.creed).size(12.0).color(TEXT_MUTED));
+                            ui.horizontal(|ui| {
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut self.disciple_name)
+                                        .desired_width(140.0)
+                                        .hint_text("弟子道号"),
+                                );
+                                ui.selectable_value(&mut self.disciple_kind, "local_member".to_string(), "亲传/同修");
+                                ui.selectable_value(&mut self.disciple_kind, "invited_peer".to_string(), "受邀道友");
+                                ui.selectable_value(&mut self.disciple_kind, "ai_avatar".to_string(), "护法AI分身");
+                                if theme::jade_button(ui, "+ 收入门墙").clicked() {
+                                    let dname = if self.disciple_name.trim().is_empty() {
+                                        "青囊护法分身".to_string()
+                                    } else {
+                                        self.disciple_name.trim().to_string()
+                                    };
+                                    self.disciple_name.clear();
+                                    self.trigger_post(
+                                        &format!("招收弟子：{dname}"),
+                                        "/api/v1/immortal/sect/recruit",
+                                        json!({
+                                            "profile_id": pid,
+                                            "sect_id": sect.sect_id,
+                                            "disciple_name": dname,
+                                            "disciple_kind": self.disciple_kind,
+                                            "role_title": self.disciple_role
+                                        }),
+                                        true,
+                                    );
+                                }
+                            });
+                            for d in &sect.disciples {
+                                ui.horizontal(|ui| {
+                                    theme::pill(ui, &d.disciple_kind, AZURE_SOFT, AZURE);
+                                    ui.label(RichText::new(format!("{} · {}", d.disciple_name, d.role_title)).size(12.0));
+                                    if ui.small_button("请离").clicked() {
+                                        self.trigger_post(
+                                            "请离弟子",
+                                            "/api/v1/immortal/sect/dismiss",
+                                            json!({
+                                                "profile_id": pid,
+                                                "sect_id": sect.sect_id,
+                                                "disciple_id": d.disciple_id
+                                            }),
+                                            true,
+                                        );
+                                    }
+                                });
+                            }
+                        });
+                    ui.add_space(6.0);
+                }
+            }
+        });
+
+        ui.add_space(10.0);
+
+        // 12 Interest Sects Grid
+        theme::xianxia_card(ui, JADE, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!("十二万道宗门（共 {} 宗 · 含药王丹宗）", snap.sect_catalog.len()))
+                        .size(15.5)
+                        .color(JADE)
+                        .strong(),
+                );
+                if ui.small_button("📦 导出功法包").clicked() {
+                    self.trigger_post(
+                        "导出隐私脱敏功法包",
+                        "/api/v1/immortal/sect/export_pack",
+                        json!({ "profile_id": pid }),
+                        false,
+                    );
+                }
+            });
+            ui.add_space(6.0);
+            egui::Grid::new("sect_grid_12")
+                .num_columns(3)
+                .spacing(Vec2::new(10.0, 10.0))
+                .show(ui, |ui| {
+                    for (idx, sect) in snap.sect_catalog.iter().enumerate() {
+                        egui::Frame::none()
+                            .fill(BG_CARD_ALT)
+                            .stroke(Stroke::new(1.0, BORDER_SUBTLE))
+                            .rounding(Rounding::same(8.0))
+                            .inner_margin(egui::Margin::same(10.0))
+                            .show(ui, |ui| {
+                                ui.set_width(300.0);
+                                ui.label(RichText::new(&sect.name).color(GOLD).strong());
+                                ui.label(RichText::new(&sect.tagline).size(11.5).color(TEXT_MUTED));
+                                ui.add_space(4.0);
+                                if ui.small_button("加入 7 日试炼").clicked() {
+                                    self.trigger_post(
+                                        &format!("加入{}", sect.name),
+                                        "/api/v1/immortal/sect/join_challenge",
+                                        json!({ "profile_id": pid, "sect_id": sect.sect_id }),
+                                        true,
+                                    );
+                                }
+                            });
+                        if (idx + 1) % 3 == 0 {
+                            ui.end_row();
+                        }
+                    }
+                });
+        });
+
+        ui.add_space(10.0);
+        theme::xianxia_card(ui, AZURE, |ui| {
+            ui.label(RichText::new("导入外部功法包（自动安全审计）").color(AZURE).strong());
+            ui.add(
+                egui::TextEdit::multiline(&mut self.import_pack_json)
+                    .desired_rows(2)
+                    .desired_width(f32::INFINITY)
+                    .hint_text("粘贴功法包 JSON..."),
+            );
+            if ui.button("安全审计并导入").clicked() && !self.import_pack_json.trim().is_empty() {
+                if let Ok(pack) = serde_json::from_str::<Value>(&self.import_pack_json) {
+                    self.trigger_post(
+                        "审计并导入功法包",
+                        "/api/v1/immortal/sect/import_pack",
+                        json!({ "profile_id": pid, "pack": pack }),
+                        true,
+                    );
+                } else {
+                    self.error_banner = Some("功法包不是合法 JSON".to_string());
+                }
+            }
+        });
+    }
+
+    fn render_chronicle(&mut self, ui: &mut egui::Ui, snap: &ImmortalSnapshot) {
+        let Some(profile) = &snap.profile else {
+            self.render_onboarding(ui);
+            return;
+        };
+        let pid = profile.profile_id.clone();
+
+        ui.columns(2, |cols| {
+            theme::xianxia_card(&mut cols[0], VIOLET, |ui| {
+                ui.label(RichText::new("天道推演沙盘（纯推演，不计入正式修为）").color(VIOLET).strong());
+                ui.text_edit_singleline(&mut self.sim_goal_text);
+                if theme::gold_button(ui, "🔮 推演 3 条路径").clicked() {
+                    self.trigger_post(
+                        "天道路径推演",
+                        "/api/v1/immortal/simulator/run",
+                        json!({ "profile_id": pid, "scenario": self.sim_goal_text.trim() }),
+                        true,
+                    );
+                }
+                ui.add_space(8.0);
+                ui.label(RichText::new("破境纪念与成长报告").color(GOLD).strong());
+                ui.horizontal(|ui| {
+                    if ui.button("🎬 生成破境短片分镜").clicked() {
+                        self.trigger_post(
+                            "生成破境分镜",
+                            "/api/v1/immortal/chronicle/generate",
+                            json!({ "profile_id": pid }),
+                            false,
+                        );
+                    }
+                    if ui.button("📄 导出 Markdown 成长报告").clicked() {
+                        self.trigger_post(
+                            "生成成长报告",
+                            "/api/v1/immortal/chronicle/report",
+                            json!({ "profile_id": pid }),
+                            false,
+                        );
+                    }
+                });
+            });
+
+            theme::xianxia_card(&mut cols[1], AZURE, |ui| {
+                ui.label(
+                    RichText::new(format!(
+                        "数字分身实态（注册 {} · 可执行 {}）",
+                        snap.avatars_report.registered_count, snap.avatars_report.executable_count
+                    ))
+                    .color(AZURE)
+                    .strong(),
+                );
+                for av in &snap.avatars_report.avatars {
+                    ui.horizontal(|ui| {
+                        theme::pill(
+                            ui,
+                            &av.status_label,
+                            if av.executable_now { JADE_SOFT } else { CRIMSON_SOFT },
+                            if av.executable_now { JADE } else { CRIMSON },
+                        );
+                        ui.label(RichText::new(format!("{} · {}", av.display_name, av.title)).size(12.0));
+                    });
+                }
+            });
+        });
+
+        ui.add_space(10.0);
+        theme::xianxia_card(ui, JADE, |ui| {
+            ui.label(RichText::new("近期成长时间线（可撤回）").color(JADE).strong());
+            for ev in snap.timeline.iter().take(12) {
+                ui.horizontal(|ui| {
+                    theme::pill(ui, &format!("{:+}分", ev.score_delta), GOLD_SOFT, GOLD);
+                    theme::pill(ui, &ev.verification_status, AZURE_SOFT, AZURE);
+                    ui.label(RichText::new(&ev.reason).size(12.0).color(TEXT_MAIN));
+                    if ev.revoked_at.is_none() && ev.score_delta > 0 && ui.small_button("撤回").clicked() {
+                        self.trigger_post(
+                            "撤回成长记录",
+                            "/api/v1/immortal/events/revoke",
+                            json!({
+                                "profile_id": pid,
+                                "event_id": ev.event_id,
+                                "reason": "Rust 客户端用户主动撤回"
+                            }),
+                            true,
+                        );
+                    }
+                });
+            }
+        });
+    }
+
+    fn render_settings(&mut self, ui: &mut egui::Ui, snap: Option<&ImmortalSnapshot>) {
+        theme::xianxia_card(ui, AZURE, |ui| {
+            ui.label(RichText::new("本地后端灵脉连接").size(16.0).color(AZURE).strong());
+            ui.horizontal(|ui| {
+                ui.label("API 地址：");
+                ui.add(egui::TextEdit::singleline(&mut self.api_url).desired_width(260.0));
+                ui.label("Bearer Token：");
+                ui.add(egui::TextEdit::singleline(&mut self.token).password(true).desired_width(220.0));
+                if theme::gold_button(ui, "重新连接").clicked() {
+                    self.trigger_refresh();
+                    self.trigger_discover_models();
+                }
+            });
+        });
+
+        if let Some(s) = snap {
+            if let Some(p) = &s.profile {
+                let pid = p.profile_id.clone();
+                ui.add_space(10.0);
+                theme::xianxia_card(ui, JADE, |ui| {
+                    ui.label(RichText::new("数据导出与记忆主权").size(15.0).color(JADE).strong());
+                    if ui.button("📤 导出我的全部修仙数据 (JSON)").clicked() {
+                        self.trigger_export();
+                    }
+                    if !self.exported_json_preview.is_empty() {
+                        egui::ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
+                            ui.monospace(&self.exported_json_preview);
+                        });
+                    }
+                });
+
+                ui.add_space(10.0);
+                theme::xianxia_card(ui, CRIMSON, |ui| {
+                    ui.label(RichText::new("危险区：停用或彻底删除档案").color(CRIMSON).strong());
+                    ui.label(
+                        RichText::new(format!(
+                            "停用确认口令：{}  |  彻底删除口令：{}",
+                            s.confirmation_phrases.deactivate, s.confirmation_phrases.hard_delete
+                        ))
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                    );
+                    ui.horizontal(|ui| {
+                        ui.text_edit_singleline(&mut self.danger_phrase);
+                        if ui.button("停用档案").clicked() {
+                            self.trigger_post(
+                                "停用档案",
+                                "/api/v1/immortal/data/delete",
+                                json!({
+                                    "profile_id": pid,
+                                    "mode": "deactivate",
+                                    "confirmation_phrase": self.danger_phrase.trim()
+                                }),
+                                true,
+                            );
+                        }
+                        if ui.button("彻底删除").clicked() {
+                            self.trigger_post(
+                                "彻底删除档案",
+                                "/api/v1/immortal/data/delete",
+                                json!({
+                                    "profile_id": pid,
+                                    "mode": "hard_delete",
+                                    "confirmation_phrase": self.danger_phrase.trim()
+                                }),
+                                true,
+                            );
+                        }
+                    });
+                });
+            }
+        }
+    }
+}
+
+impl eframe::App for ImmortalApp {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.poll_worker();
+        if self.busy {
+            ctx.request_repaint_after(std::time::Duration::from_millis(80));
+        }
+
+        self.render_sidebar(ctx);
+        self.render_top_bar(ctx);
+
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::none()
+                    .fill(theme::BG_DEEP)
+                    .inner_margin(egui::Margin::same(16.0)),
+            )
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    let snap_clone = self.snapshot.clone();
+                    match self.active_hall {
+                        Hall::Settings => self.render_settings(ui, snap_clone.as_ref()),
+                        _ => match &snap_clone {
+                            Some(s) if s.needs_onboarding => self.render_onboarding(ui),
+                            Some(s) => match self.active_hall {
+                                Hall::Hub => self.render_hub(ui, s),
+                                Hall::Mentor => self.render_mentor(ui, s),
+                                Hall::Goals => self.render_goals(ui, s),
+                                Hall::Sects => self.render_sects(ui, s),
+                                Hall::Chronicle => self.render_chronicle(ui, s),
+                                Hall::Settings => unreachable!(),
+                            },
+                            None => {
+                                theme::xianxia_card(ui, GOLD, |ui| {
+                                    ui.label(
+                                        RichText::new("等待连接本地 Muse Immortal 后端...")
+                                            .size(16.0)
+                                            .color(GOLD),
+                                    );
+                                    ui.label(
+                                        RichText::new(format!("当前目标地址：{}", self.api_url))
+                                            .color(TEXT_MUTED),
+                                    );
+                                    if ui.button("重试连接").clicked() {
+                                        self.trigger_refresh();
+                                    }
+                                });
+                            }
+                        },
+                    }
+
+                    if !self.last_action_output.is_empty() {
+                        ui.add_space(12.0);
+                        theme::xianxia_card(ui, BORDER_SUBTLE, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("最近一次操作回执").size(12.0).color(TEXT_MUTED));
+                                if ui.small_button("清除").clicked() {
+                                    self.last_action_output.clear();
+                                }
+                            });
+                            ui.monospace(&self.last_action_output);
+                        });
+                    }
+                });
+            });
+    }
+}
