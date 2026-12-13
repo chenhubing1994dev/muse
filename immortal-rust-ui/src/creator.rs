@@ -951,6 +951,145 @@ impl CreatorState {
         Ok(out_path)
     }
 
+    /// Exports a public-safe Creator Services & Collaboration Rate Card (`creator_shop/SERVICES_CARD.html`)
+    /// with 1-click copy for business/collaboration intro. Strictly hides private RMB revenue totals.
+    pub fn export_services_card_html(&self, base_dir: &Path) -> Result<PathBuf, String> {
+        let out_dir = base_dir.join("creator_shop");
+        std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建合作价目单目录失败: {e}"))?;
+        let shop_title = if self.shop_name.trim().is_empty() {
+            "万道创作者"
+        } else {
+            self.shop_name.trim()
+        };
+        let shop_bio = if self.shop_bio.trim().is_empty() {
+            "专注实用攻略、效率工具与真诚内容创作，欢迎轻量化合作与交流。"
+        } else {
+            self.shop_bio.trim()
+        };
+        let shop_contact = if self.shop_contact.trim().is_empty() {
+            "欢迎通过主页或小店私信联系"
+        } else {
+            self.shop_contact.trim()
+        };
+        let pay_btn = sanitize_http_url(&self.shop_pay_url)
+            .map(|u| {
+                format!(
+                    "<a class=\"pay-btn\" href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">💎 直达支持 / 预约入口</a>",
+                    html_escape(&u)
+                )
+            })
+            .unwrap_or_default();
+
+        let pack_preview = if self.packs.is_empty() {
+            "精选攻略、模板或效率工具包（持续上新中）".to_string()
+        } else {
+            self.packs
+                .iter()
+                .take(3)
+                .map(|p| format!("《{}》(¥{:.1})", p.title, p.price_rmb))
+                .collect::<Vec<_>>()
+                .join(" / ")
+        };
+        let intro_copy = format!(
+            "你好，我是「{}」！\n{}\n目前可提供的合作与支持：\n1. 数字作品自取：{}\n2. 30 分钟真诚 1v1 答疑/方案梳理\n3. 轻量效率脚本、模板或专题内容定制\n🤝 联系我：{}",
+            shop_title, shop_bio, pack_preview, shop_contact
+        );
+        let html = format!(
+            r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{shop_title} · 创作者合作与服务价目单</title>
+<style>
+  :root {{ --bg:#0c1018; --card:#151c29; --gold:#e8c470; --jade:#5cd1a4; --text:#f0f3f9; --muted:#9aa8be; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; padding:32px 20px 56px; background:radial-gradient(circle at top,#211f1a 0%,var(--bg) 68%);
+          color:var(--text); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }}
+  .wrap {{ max-width:860px; margin:0 auto; }}
+  header {{ text-align:center; margin-bottom:26px; }}
+  .badge {{ display:inline-block; padding:4px 14px; border-radius:999px; font-size:12px;
+            background:rgba(232,196,112,0.14); color:var(--gold); border:1px solid rgba(232,196,112,0.35); }}
+  h1 {{ margin:12px 0 8px; font-size:30px; color:var(--gold); }}
+  .sub {{ max-width:600px; margin:0 auto 14px; color:var(--muted); font-size:14px; line-height:1.7; }}
+  .tiers {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin:24px 0; }}
+  .tier {{ background:var(--card); border:1px solid rgba(232,196,112,0.28); border-radius:16px; padding:22px; }}
+  .tier h3 {{ margin:0 0 8px; color:var(--gold); font-size:17px; }}
+  .tag {{ display:inline-block; font-size:11.5px; padding:2px 9px; border-radius:999px; margin-bottom:10px;
+          background:rgba(92,209,164,0.14); color:var(--jade); }}
+  .tier p {{ margin:0; font-size:13.5px; line-height:1.7; color:#dce4f0; }}
+  .cta {{ text-align:center; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08);
+          border-radius:16px; padding:22px; margin-top:20px; }}
+  .pay-btn, button {{ display:inline-block; cursor:pointer; border:none; border-radius:999px; padding:10px 18px;
+                      font-weight:700; font-size:13.5px; text-decoration:none; margin:5px; }}
+  .pay-btn {{ background:#5cd1a4; color:#0f1714; }}
+  button {{ background:linear-gradient(135deg,#e8c470,#cfa042); color:#141923; }}
+  .tip {{ display:block; margin-top:8px; font-size:12px; color:var(--jade); min-height:16px; }}
+  #svc-copy-src {{ display:none; }}
+  footer {{ margin-top:32px; text-align:center; font-size:12px; color:var(--muted); }}
+  footer a {{ color:var(--gold); text-decoration:none; margin:0 6px; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="badge">🤝 透明合作 · 零套路 · 交付导向</span>
+      <h1>{shop_title} · 合作与服务价目单</h1>
+      <p class="sub">{shop_bio}</p>
+    </header>
+    <section class="tiers">
+      <article class="tier">
+        <span class="tag">📦 轻量自取</span>
+        <h3>现成数字作品包</h3>
+        <p>{pack_preview}。拍下即得完整交付文件与说明，适合快速解决具体小痛点。</p>
+      </article>
+      <article class="tier">
+        <span class="tag">☕ 1对1 交流</span>
+        <h3>30 分钟真诚答疑 / 梳理</h3>
+        <p>针对你的真实场景一起拆解卡点、给出一份可执行行动清单，不贩卖焦虑，聊透为止。</p>
+      </article>
+      <article class="tier">
+        <span class="tag">🛠 专题定制</span>
+        <h3>小工具 / 模板 / 内容共创</h3>
+        <p>按需定制轻量效率脚本、专属知识库模板或真诚体验图文合作，先对齐目标再开工。</p>
+      </article>
+    </section>
+    <section class="cta">
+      <p style="margin:0 0 12px;color:#d7e0ea;">🤝 联系方式：{shop_contact}</p>
+      {pay_btn}
+      <button onclick="copyIntro()">📋 一键复制商务合作自我介绍</button>
+      <span class="tip" id="svc-tip"></span>
+      <pre id="svc-copy-src">{intro_copy}</pre>
+    </section>
+    <footer>
+      <a href="index.html">🏮 浏览作品小店</a> ｜ <a href="TESTIMONIAL_WALL.html">🌟 查看真实回音墙</a> ｜ <a href="PORTAL.html">🌌 返回个人门户</a>
+    </footer>
+  </div>
+<script>
+function copyIntro() {{
+  const text = document.getElementById('svc-copy-src').textContent;
+  const tip = document.getElementById('svc-tip');
+  if (navigator.clipboard && navigator.clipboard.writeText) {{
+    navigator.clipboard.writeText(text).then(() => {{ tip.textContent = '已复制合作自我介绍，可直接发给客户或品牌方！'; }});
+  }} else {{
+    tip.textContent = '请手动复制上方合作介绍';
+  }}
+}}
+</script>
+</body>
+</html>"#,
+            shop_title = html_escape(shop_title),
+            shop_bio = html_escape(shop_bio),
+            pack_preview = html_escape(&pack_preview),
+            shop_contact = html_escape(shop_contact),
+            pay_btn = pay_btn,
+            intro_copy = html_escape(&intro_copy),
+        );
+        let out_path = out_dir.join("SERVICES_CARD.html");
+        std::fs::write(&out_path, html).map_err(|e| format!("写入合作价目单失败: {e}"))?;
+        Ok(out_path)
+    }
+
     /// Exports a screenshot-ready positive energy & creator milestone poster card (`JOY_REPORT.html`).
     pub fn export_joy_report_html(
         &self,
@@ -1446,6 +1585,20 @@ pub fn render_creator_tab(
                         open_path_in_os(&path.display().to_string());
                         rt.set_ok(format!(
                             "真实买家回音墙已生成并在浏览器打开（门户将自动收录）：{}",
+                            path.display()
+                        ));
+                        out.celebrate = true;
+                    }
+                    Err(e) => rt.set_err(e),
+                }
+            }
+            if ui.button("🤝 导出合作价目单 (SERVICES_CARD.html)").clicked() {
+                let base = CreatorState::storage_dir();
+                match rt.state.export_services_card_html(&base) {
+                    Ok(path) => {
+                        open_path_in_os(&path.display().to_string());
+                        rt.set_ok(format!(
+                            "创作者合作与服务价目单已生成并在浏览器打开（门户将自动收录）：{}",
                             path.display()
                         ));
                         out.celebrate = true;
@@ -2188,6 +2341,24 @@ mod tests {
         assert!(html.contains("效率清单包"));
         assert!(html.contains("省了我整整两小时，超赞！"));
         assert!(!html.contains("123.45"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn export_services_card_html_writes_tiers_and_hides_private_rmb() {
+        let mut st = CreatorState::default();
+        st.shop_name = "星河创作者工坊".into();
+        st.shop_contact = "微信号 star_creator".into();
+        st.shop_pay_url = "https://afdian.com/a/star_creator".into();
+        st.record_income("私密收益", "私域", 999.99, "棒").unwrap();
+        let tmp = std::env::temp_dir().join(format!("muse_services_card_{}", now_epoch()));
+        let path = st.export_services_card_html(&tmp).expect("services card exported");
+        assert!(path.exists());
+        let html = std::fs::read_to_string(&path).unwrap();
+        assert!(html.contains("星河创作者工坊"));
+        assert!(html.contains("https://afdian.com/a/star_creator"));
+        assert!(html.contains("copyIntro"));
+        assert!(!html.contains("999.99"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

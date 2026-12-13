@@ -2785,6 +2785,15 @@ impl ImmortalApp {
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }
             }
+            PaletteAction::ExportServicesCard => {
+                let base = crate::creator::CreatorState::storage_dir();
+                if let Ok(path) = self.market.creator.state.export_services_card_html(&base) {
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner = format!("🤝 创作者合作价目单已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
             PaletteAction::BackupNow => {
                 self.run_full_backup();
             }

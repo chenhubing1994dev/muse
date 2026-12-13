@@ -642,6 +642,13 @@ pub fn export_universe_portal_html(
             "VAULT_INDEX.html".into(),
         ));
     }
+    if out_dir.join("SERVICES_CARD.html").is_file() {
+        links.push((
+            "🤝 创作者合作与服务价目单".into(),
+            "查看现成作品自取、1v1 真诚答疑与轻量定制合作方式".into(),
+            "SERVICES_CARD.html".into(),
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -829,6 +836,9 @@ pub fn publish_full_universe_suite(
 
     let _ = creator.export_testimonial_wall_html(base_dir)?;
     generated.push("TESTIMONIAL_WALL.html".into());
+
+    let _ = creator.export_services_card_html(base_dir)?;
+    generated.push("SERVICES_CARD.html".into());
 
     let _ = insp.export_inspiration_markdown(base_dir)?;
     generated.push("INSPIRATION_BOOK.md".into());
@@ -1456,17 +1466,19 @@ mod tests {
         assert!(shop_dir.join("PET_CARD.html").exists());
         assert!(shop_dir.join("VAULT_INDEX.html").exists());
         assert!(shop_dir.join("TESTIMONIAL_WALL.html").exists());
+        assert!(shop_dir.join("SERVICES_CARD.html").exists());
         assert!(shop_dir.join("SITE_MANIFEST.json").exists());
         assert!(shop_dir.join("PORTAL_README.md").exists());
         assert!(shop_dir.join("404.html").exists());
         assert!(shop_dir.join("robots.txt").exists());
         assert!(shop_dir.join("sitemap.xml").exists());
-        assert!(rep.generated_files.len() >= 18);
+        assert!(rep.generated_files.len() >= 19);
 
         let sitemap_raw = std::fs::read_to_string(shop_dir.join("sitemap.xml")).unwrap();
         assert!(sitemap_raw.contains("PORTAL.html"));
         assert!(sitemap_raw.contains("index.html"));
         assert!(sitemap_raw.contains("VAULT_INDEX.html"));
+        assert!(sitemap_raw.contains("SERVICES_CARD.html"));
         assert!(!sitemap_raw.contains("404.html"));
 
         let portal_search_check = std::fs::read_to_string(&rep.portal_path).unwrap();
