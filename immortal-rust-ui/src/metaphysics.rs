@@ -3261,6 +3261,132 @@ pub fn deduce_three_min_wuxing_drink(reading: &MetaphysicsReading) -> ThreeMinDr
     }
 }
 
+/// 寻缘阁 · 今日同修群聊破冰签（1 句轻松话题 + 1 个 5 分钟微共创挑战）
+#[derive(Debug, Clone)]
+pub struct FellowshipIcebreaker {
+    pub headline: String,
+    pub copy_card: String,
+}
+
+pub fn deduce_fellowship_icebreaker(reading: &MetaphysicsReading) -> FellowshipIcebreaker {
+    let term = cosmos::current_solar_term();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let elem = reading.five_elements.lacking.name();
+    let (topic, dare) = match reading.five_elements.lacking {
+        WuXing::Wood => (
+            "最近哪一个意外的小点子，让你忍不住想立刻动手试试？",
+            "5 分钟共创挑战：每人丢 1 个关键词，下一个人帮它配一句好玩的项目标题！",
+        ),
+        WuXing::Fire => (
+            "如果今天只发一条不求完美的朋友圈/动态，你最想分享哪件小事？",
+            "5 分钟共创挑战：互评彼此最近一条作品或文案，只夸 1 个最打动人的细节！",
+        ),
+        WuXing::Earth => (
+            "你最近沉淀下来最顺手的一条小清单或工作流是什么？",
+            "5 分钟共创挑战：每人晒 1 张桌面/笔记角落，交换一个最省心的小工具！",
+        ),
+        WuXing::Metal => (
+            "最近有没有砍掉一件耗精力的小事，整个人瞬间清爽了？",
+            "5 分钟共创挑战：把各自今天最想推进的一件事缩成 1 句话发在群里互相见证！",
+        ),
+        WuXing::Water => (
+            "最近让你瞬间松弛下来的一首歌、一杯饮品或一段散步是什么？",
+            "5 分钟共创挑战：各自分享 1 首今天循环的背景音，拼一张同修白噪音歌单！",
+        ),
+    };
+    let headline = format!(
+        "☯ {} · {} · {}（补{}）｜{}",
+        reading.ganzhi.day_ganzhi, term.name, hex_short, elem, topic
+    );
+    let copy_card = format!(
+        "🏯【同修今日破冰签 · {} · {}】\n☯ 今日卦象：{}（宜补{}）\n💬 今日轻松话题：{}\n✨ {}\n—— 来接龙吧，零压力随手聊一句就行～",
+        reading.ganzhi.day_ganzhi, term.name, hex_short, elem, topic, dare
+    );
+    FellowshipIcebreaker {
+        headline,
+        copy_card,
+    }
+}
+
+pub fn deduce_quick_fellowship_icebreaker(snap: &ImmortalSnapshot) -> FellowshipIcebreaker {
+    let insp = InspirationState::load();
+    let market = MarketState::load();
+    let fun = FunState::load();
+    let zen = ZenFusionState::load();
+    let profile = MetaphysicsProfile::load();
+    let reading = deduce_personal_reading(snap, &insp, &market, &fun, &zen, &profile);
+    deduce_fellowship_icebreaker(&reading)
+}
+
+/// 万象玄学盘 · 月度高光一页纸 (MONTHLY_HIGHLIGHT.md)
+pub fn build_monthly_highlight_md(
+    profile: &MetaphysicsProfile,
+    reading: &MetaphysicsReading,
+    insp: &InspirationState,
+    market: &MarketState,
+    zen: &ZenFusionState,
+) -> String {
+    let term = cosmos::current_solar_term();
+    let pattern_line = analyze_oracle_patterns(&profile.history)
+        .map(|p| {
+            format!(
+                "- **玄学历谱应验**：已记录 {} 次起盘，应验星标 {} 次｜{}\n",
+                p.total_entries, p.resonated_count, p.summary
+            )
+        })
+        .unwrap_or_else(|| {
+            "- **玄学历谱应验**：本月刚开启记录，继续顺手点亮应验星标，系统会自动总结你的黄金创作时辰。\n"
+                .to_string()
+        });
+    let mut md = format!(
+        "# 📅 月度山海高光一页纸 · {}\n\n> ☯ 结卷天时：**{} · {}**｜当前锚点：{}\n\n## 🌟 本月真实积累\n\n{}- **灵光匣**：累计沉淀 {} 条火花、{} 个融合创意\n- **零压力心流**：完成 {} 次心流冲刺，累计 {} 分钟\n- **藏经阁**：归档 {} 件个人资料/典籍\n\n",
+        term.name,
+        reading.ganzhi.day_ganzhi,
+        reading.iching.name,
+        reading.personal_anchor,
+        pattern_line,
+        insp.sparks.len(),
+        insp.fused_ideas.len(),
+        zen.flow_sprints_completed,
+        zen.total_flow_minutes,
+        market.vault.len(),
+    );
+    if !insp.sparks.is_empty() {
+        md.push_str("## ✨ 近期高光灵光摘录\n\n");
+        for s in insp.sparks.iter().take(5) {
+            md.push_str(&format!("- **[{}]** {}\n", s.tag, s.text));
+        }
+        md.push('\n');
+    }
+    md.push_str(&format!(
+        "## 🌱 下个月的一句轻期许\n\n不内耗、不赶路，继续围绕「{}」顺手做让自己开心又有启发的小事。\n",
+        reading.personal_anchor
+    ));
+    md
+}
+
+pub fn export_monthly_highlight_md(
+    profile: &MetaphysicsProfile,
+    reading: &MetaphysicsReading,
+    insp: &InspirationState,
+    market: &MarketState,
+    zen: &ZenFusionState,
+    base_dir: &std::path::Path,
+) -> Result<(PathBuf, String), String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建月度高光目录失败: {e}"))?;
+    let md = build_monthly_highlight_md(profile, reading, insp, market, zen);
+    let path = out_dir.join("MONTHLY_HIGHLIGHT.md");
+    std::fs::write(&path, &md).map_err(|e| format!("写入 MONTHLY_HIGHLIGHT.md 失败: {e}"))?;
+    Ok((path, md))
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -3875,6 +4001,28 @@ pub fn render_metaphysics_tab(
                         Err(e) => *status_banner = e,
                     }
                 }
+                if ui.small_button("📅 月度高光 (MD)").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    match export_monthly_highlight_md(
+                        meta_profile,
+                        &reading,
+                        insp,
+                        market,
+                        zen,
+                        &base,
+                    ) {
+                        Ok((path, md)) => {
+                            ui.ctx().copy_text(md);
+                            cosmos::open_path_in_os(&path.display().to_string());
+                            *status_banner = format!(
+                                "📅 月度高光一页纸已生成并复制 Markdown：{}",
+                                path.display()
+                            );
+                            out.celebrate = true;
+                        }
+                        Err(e) => *status_banner = e,
+                    }
+                }
             });
             ui.add_space(4.0);
             if let Some(insight) = analyze_oracle_patterns(&meta_profile.history) {
@@ -4467,6 +4615,15 @@ mod tests {
         let drink = deduce_three_min_wuxing_drink(&reading);
         assert!(!drink.drink_name.is_empty());
         assert!(drink.mood_tip.contains(drink.drink_name));
+
+        // Fellowship icebreaker + Monthly highlight MD
+        let ice = deduce_fellowship_icebreaker(&reading);
+        assert!(ice.copy_card.contains("同修今日破冰签"));
+        let (mh_path, mh_md) =
+            export_monthly_highlight_md(&profile, &reading, &insp, &market, &zen, &tmp)
+                .expect("MONTHLY_HIGHLIGHT.md");
+        assert!(mh_path.is_file());
+        assert!(mh_md.contains("月度山海高光一页纸"));
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

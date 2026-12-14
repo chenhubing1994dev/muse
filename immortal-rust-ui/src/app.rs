@@ -3688,7 +3688,10 @@ impl ImmortalApp {
                     &self.zen_fusion.state,
                     &self.meta_profile,
                 );
-                theme::xianxia_card(ui, VIOLET, |ui| {
+                let mini_pal = crate::metaphysics::deduce_oracle_color_palette(&mini_reading);
+                let [pr, pg, pb] = mini_pal.colors[0].2;
+                let mini_accent = egui::Color32::from_rgb(pr, pg, pb);
+                theme::xianxia_card(ui, mini_accent, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(
                             RichText::new(format!(
@@ -3743,6 +3746,30 @@ impl ImmortalApp {
                             self.zen_fusion.state.save();
                             audio::set_ambient_scene(scene, self.sound_enabled);
                             self.gameplay.trigger_celebration();
+                        }
+                        if ui.small_button("🎶 五音").clicked() {
+                            audio::play_wuxing_chord(
+                                mini_reading.five_elements.lacking.index(),
+                                self.sound_enabled,
+                            );
+                        }
+                        if ui.small_button("🥤 微补饮").clicked() {
+                            let drink =
+                                crate::metaphysics::deduce_three_min_wuxing_drink(&mini_reading);
+                            self.gameplay.fun.record_pill(
+                                drink.drink_name,
+                                "三分钟微补饮",
+                                &drink.mood_tip,
+                            );
+                            let _ = self.inspiration.state.add_spark(
+                                &format!("【今日微补饮·{}】{}", drink.drink_name, drink.prep_line),
+                                "迷你挂件治愈",
+                            );
+                            self.gameplay.trigger_celebration();
+                            audio::play_wuxing_chord(
+                                mini_reading.five_elements.lacking.index(),
+                                self.sound_enabled,
+                            );
                         }
                         if ui.small_button("🎲 撞灵光").clicked() {
                             let _ = self.inspiration.state.next_serendipity();

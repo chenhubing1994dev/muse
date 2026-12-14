@@ -527,6 +527,29 @@ pub fn render_fellowship_tab(
         ui.add_space(6.0);
     }
 
+    // Daily Fellowship Icebreaker Strip
+    let ice = crate::metaphysics::deduce_quick_fellowship_icebreaker(snap);
+    egui::Frame::none()
+        .fill(BG_CARD_ALT)
+        .rounding(Rounding::same(8.0))
+        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+        .inner_margin(egui::Margin::symmetric(10.0, 6.0))
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!("🏯 今日同修破冰签：{}", ice.headline))
+                        .size(11.8)
+                        .color(TEXT_PARCHMENT),
+                );
+                if ui.small_button("📋 复制同修破冰签").clicked() {
+                    ui.ctx().copy_text(ice.copy_card.clone());
+                    rt.set_ok("🏯 已复制今日同修破冰签，发进道友群/学习群轻松暖场！".to_string());
+                    celebrate = true;
+                }
+            });
+        });
+    ui.add_space(8.0);
+
     // Row 1: My Fellowship Card + Import/Add Real Companion
     ui.columns(2, |cols| {
         theme::xianxia_card(&mut cols[0], GOLD, |ui| {
