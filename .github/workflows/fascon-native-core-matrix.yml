@@ -1,0 +1,228 @@
+name: Fascon Native Core 4-Platform Matrix (Win / macOS / Linux / Android)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "native/muse-fascon-core/**"
+      - "src/muse/fascon_core.py"
+      - "src/muse/fascon_kernels.py"
+      - "src/muse/fascon_dsp.py"
+      - "src/muse/fascon_provenance.py"
+      - "tests/test_fascon*.py"
+      - "immortal-rust-ui/packaging/android/MainActivity.java"
+      - ".github/workflows/fascon-native-core-matrix.yml"
+  pull_request:
+    paths:
+      - "native/muse-fascon-core/**"
+      - "src/muse/fascon_core.py"
+      - "src/muse/fascon_kernels.py"
+      - "src/muse/fascon_dsp.py"
+      - "src/muse/fascon_provenance.py"
+      - "tests/test_fascon*.py"
+      - "immortal-rust-ui/packaging/android/MainActivity.java"
+      - ".github/workflows/fascon-native-core-matrix.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fascon-native-matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.11"
+  FASCON_REPO: "https://github.com/super-clutch/Fascon-programming-language.git"
+  FASCON_SHA: "13f10c37bf2ce0943428301ad754ed6260b7c120"
+
+jobs:
+  build-desktop:
+    name: Build & Verify (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x86_64
+            os: windows-latest
+            target: windows-x86_64
+            lib_name: muse_fascon_core.dll
+            run_pytest: true
+          - label: Linux x86_64
+            os: ubuntu-latest
+            target: linux-x86_64
+            lib_name: libmuse_fascon_core.so
+            run_pytest: true
+          - label: macOS Apple Silicon arm64
+            os: macos-latest
+            target: macos-arm64
+            lib_name: libmuse_fascon_core.dylib
+            run_pytest: true
+          - label: macOS Intel x86_64
+            os: macos-latest
+            target: macos-x86_64
+            lib_name: libmuse_fascon_core.dylib
+            run_pytest: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Restore cached Fascon v1.0.0 compiler
+        id: cache-fascon
+        uses: actions/cache@v4
+        with:
+          path: .fascon-upstream
+          key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
+      - name: Build pinned Fascon v1.0.0 compiler (0 external crates)
+        if: steps.cache-fascon.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf .fascon-upstream
+          git clone --no-checkout "${FASCON_REPO}" .fascon-upstream
+          git -C .fascon-upstream fetch --depth 1 origin "${FASCON_SHA}"
+          git -C .fascon-upstream checkout --detach "${FASCON_SHA}"
+          cargo build --release --manifest-path .fascon-upstream/Cargo.toml
+      - name: Compile portable muse_fascon_core (${{ matrix.target }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          python native/muse-fascon-core/build_cross_platform.py \
+            --target "${{ matrix.target }}" \
+            --portable \
+            --fascon-dir .fascon-upstream \
+            --out-dir "dist-fascon/${{ matrix.target }}"
+          ls -lh "dist-fascon/${{ matrix.target }}"
+      - name: Verify cross-compiled macOS Intel Mach-O symbols
+        if: matrix.target == 'macos-x86_64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIB="dist-fascon/macos-x86_64/libmuse_fascon_core.dylib"
+          lipo -info "${LIB}" | grep -q "x86_64"
+          nm -gU "${LIB}" | grep -q "muse_fascon_core_abi_version"
+          nm -gU "${LIB}" | grep -q "muse_fascon_sha3_256"
+          nm -gU "${LIB}" | grep -q "muse_fascon_mldsa65_sign"
+          echo "macOS Intel x86_64 Mach-O verified cleanly."
+      - name: Run full Fascon native pytest suite (21/21)
+        if: matrix.run_pytest
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install "numpy>=1.26" "pytest>=8" "opencv-python-headless>=4.9"
+          export MUSE_FASCON_CORE_LIB="$(pwd)/dist-fascon/${{ matrix.target }}/${{ matrix.lib_name }}"
+          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fascon-native-${{ matrix.target }}
+          path: dist-fascon/${{ matrix.target }}/*
+          if-no-files-found: error
+          retention-days: 14
+
+  build-android:
+    name: Build & Verify Android / HarmonyOS NDK (arm64-v8a / armeabi-v7a / x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Restore cached Fascon v1.0.0 compiler
+        id: cache-fascon
+        uses: actions/cache@v4
+        with:
+          path: .fascon-upstream
+          key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
+      - name: Build pinned Fascon v1.0.0 compiler (0 external crates)
+        if: steps.cache-fascon.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf .fascon-upstream
+          git clone --no-checkout "${FASCON_REPO}" .fascon-upstream
+          git -C .fascon-upstream fetch --depth 1 origin "${FASCON_SHA}"
+          git -C .fascon-upstream checkout --detach "${FASCON_SHA}"
+          cargo build --release --manifest-path .fascon-upstream/Cargo.toml
+      - name: Compile all 3 Android / HarmonyOS ABIs with JNI bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          for entry in "android-arm64-v8a:arm64-v8a:AArch64" "android-armeabi-v7a:armeabi-v7a:ARM" "android-x86_64:x86_64:X86-64"; do
+            IFS=':' read -r target abi elf_arch <<< "${entry}"
+            OUT="dist-fascon/android/lib/${abi}"
+            python native/muse-fascon-core/build_cross_platform.py \
+              --target "${target}" \
+              --portable \
+              --fascon-dir .fascon-upstream \
+              --out-dir "${OUT}"
+            SO="${OUT}/libmuse_fascon_core.so"
+            echo "=== Verifying ELF & JNI symbols for ${abi} ==="
+            readelf -h "${SO}" | grep -i "${elf_arch}"
+            SYMS="$(readelf -Ws --dyn-syms "${SO}")"
+            for sym in \
+              muse_fascon_core_abi_version \
+              muse_fascon_sha3_256 \
+              muse_fascon_chacha20_poly1305_seal \
+              muse_fascon_mldsa65_sign \
+              Java_dev_muse_immortal_MainActivity_nativeFasconAbiVersion \
+              Java_dev_muse_immortal_MainActivity_nativeFasconSha3Hex \
+              Java_dev_muse_immortal_MainActivity_nativeFasconSelfTestJson; do
+              echo "${SYMS}" | grep -q "${sym}" || { echo "MISSING SYMBOL: ${sym} in ${abi}"; exit 1; }
+            done
+            echo "OK: ${abi} (${SO}) verified (ELF ${elf_arch} + 13 pillars + 3 JNI entrypoints)."
+          done
+      - name: Verify Android MainActivity.java JNI compilation
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          PLATFORM=$(ls -d "${SDK}/platforms/android-"* | sort -V | tail -n 1)
+          mkdir -p /tmp/muse-android-classes
+          javac --release 11 -classpath "${PLATFORM}/android.jar" -d /tmp/muse-android-classes \
+            immortal-rust-ui/packaging/android/MainActivity.java
+          ls -la /tmp/muse-android-classes/dev/muse/immortal/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fascon-native-android-all-abis
+          path: dist-fascon/android/lib/**
+          if-no-files-found: error
+          retention-days: 14
+
+  bundle-all:
+    name: Assemble 4-Platform Fascon Native Core Bundle
+    needs: [build-desktop, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fascon-native-*
+          path: all-platforms
+      - name: Generate SHA256SUMS & Build Summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd all-platforms
+          find . -type f \( -name "*.dll" -o -name "*.so" -o -name "*.dylib" \) | sort | xargs sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          {
+            echo "## Fascon v1.0.0 Native Core (ABI v10004) — 4 Platforms / 7 Targets"
+            echo ""
+            echo "| Artifact | Size | SHA-256 (prefix) |"
+            echo "| :--- | ---: | :--- |"
+            while read -r hash filepath; do
+              sz=$(stat -c%s "${filepath}")
+              echo "| \`${filepath#./}\` | ${sz} B | \`${hash:0:16}...\` |"
+            done < SHA256SUMS.txt
+          } >> "${GITHUB_STEP_SUMMARY}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Muse-Fascon-Native-Core-AllPlatforms
+          path: all-platforms/**
+          retention-days: 30

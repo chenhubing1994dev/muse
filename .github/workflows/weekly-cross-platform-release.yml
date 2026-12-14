@@ -25,6 +25,8 @@ env:
   PYTHON_VERSION: '3.11'
   NODE_VERSION: '22'
   PYTHONUTF8: '1'
+  FASCON_REPO: 'https://github.com/super-clutch/Fascon-programming-language.git'
+  FASCON_SHA: '13f10c37bf2ce0943428301ad754ed6260b7c120'
 
 jobs:
   gate:
@@ -94,18 +96,26 @@ jobs:
             os: windows-latest
             target: x86_64-pc-windows-msvc
             bundles: nsis,msi
+            fascon_target: windows-x86_64
+            fascon_lib: muse_fascon_core.dll
           - label: macOS Apple Silicon
             os: macos-latest
             target: aarch64-apple-darwin
             bundles: app,dmg
+            fascon_target: macos-arm64
+            fascon_lib: libmuse_fascon_core.dylib
           - label: macOS Intel
             os: macos-15-intel
             target: x86_64-apple-darwin
             bundles: app,dmg
+            fascon_target: macos-x86_64
+            fascon_lib: libmuse_fascon_core.dylib
           - label: Linux x64
             os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             bundles: appimage,deb,rpm
+            fascon_target: linux-x86_64
+            fascon_lib: libmuse_fascon_core.so
     runs-on: ${{ matrix.os }}
     env:
       MUSE_VERSION: ${{ needs.gate.outputs.version }}
@@ -139,11 +149,37 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: 恢复 Fascon v1.0.0 编译器缓存
+        id: cache-fascon
+        uses: actions/cache@v4
+        with:
+          path: .fascon-upstream
+          key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
+      - name: 编译 Fascon v1.0.0 编译器（0 外部依赖）
+        if: steps.cache-fascon.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf .fascon-upstream
+          git clone --no-checkout "${FASCON_REPO}" .fascon-upstream
+          git -C .fascon-upstream fetch --depth 1 origin "${FASCON_SHA}"
+          git -C .fascon-upstream checkout --detach "${FASCON_SHA}"
+          cargo build --release --manifest-path .fascon-upstream/Cargo.toml
+      - name: 编译并自检 Fascon 原生核心库 (${{ matrix.fascon_target }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          python native/muse-fascon-core/build_cross_platform.py \
+            --target "${{ matrix.fascon_target }}" \
+            --portable \
+            --fascon-dir .fascon-upstream \
+            --out-dir native/muse-fascon-core/dist
       - name: 冻结 muse-engine 并隔离自检
         shell: bash
         run: |
           python -m pip install --upgrade pip
           python -m pip install "pyinstaller>=6.10" -r requirements.txt
+          export MUSE_FASCON_CORE_LIB="$(pwd)/native/muse-fascon-core/dist/${{ matrix.fascon_lib }}"
           python scripts/build_sidecar.py --target ${{ matrix.target }}
       - name: 编译 Tauri v2 客户端
         shell: bash
@@ -167,6 +203,9 @@ jobs:
             Copy-Item "$rel/muse-engine.exe" "$portable/muse-engine.exe"
           } else {
             Copy-Item "src-tauri/binaries/muse-engine-${{ matrix.target }}.exe" "$portable/muse-engine.exe"
+          }
+          if (Test-Path "native/muse-fascon-core/dist/muse_fascon_core.dll") {
+            Copy-Item "native/muse-fascon-core/dist/muse_fascon_core.dll" "$portable/muse_fascon_core.dll"
           }
           Set-Content -Path "$portable/MUSE_PORTABLE" -Value "portable: user data is stored in ./muse-data" -Encoding utf8
           Set-Content -Path "$portable/使用说明.txt" -Encoding utf8 -Value @"

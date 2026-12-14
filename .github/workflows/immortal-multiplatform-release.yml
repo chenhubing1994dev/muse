@@ -16,6 +16,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  FASCON_REPO: "https://github.com/super-clutch/Fascon-programming-language.git"
+  FASCON_SHA: "13f10c37bf2ce0943428301ad754ed6260b7c120"
 
 jobs:
   meta:
@@ -36,12 +38,111 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
+  build-fascon-desktop:
+    name: Build Fascon Core (${{ matrix.target }})
+    needs: meta
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows-x86_64
+          - os: ubuntu-latest
+            target: linux-x86_64
+          - os: macos-latest
+            target: macos-arm64
+          - os: macos-latest
+            target: macos-x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@stable
+      - id: cache-fascon
+        uses: actions/cache@v4
+        with:
+          path: .fascon-upstream
+          key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
+      - name: Build pinned Fascon v1.0.0 compiler
+        if: steps.cache-fascon.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf .fascon-upstream
+          git clone --no-checkout "${FASCON_REPO}" .fascon-upstream
+          git -C .fascon-upstream fetch --depth 1 origin "${FASCON_SHA}"
+          git -C .fascon-upstream checkout --detach "${FASCON_SHA}"
+          cargo build --release --manifest-path .fascon-upstream/Cargo.toml
+      - name: Build portable muse_fascon_core (${{ matrix.target }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          python native/muse-fascon-core/build_cross_platform.py \
+            --target "${{ matrix.target }}" \
+            --portable \
+            --fascon-dir .fascon-upstream \
+            --out-dir "dist-fascon/${{ matrix.target }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fascon-core-${{ matrix.target }}
+          path: dist-fascon/${{ matrix.target }}/*
+          if-no-files-found: error
+
+  build-fascon-android:
+    name: Build Fascon Core Android / HarmonyOS (3 ABIs)
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@stable
+      - id: cache-fascon
+        uses: actions/cache@v4
+        with:
+          path: .fascon-upstream
+          key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
+      - name: Build pinned Fascon v1.0.0 compiler
+        if: steps.cache-fascon.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf .fascon-upstream
+          git clone --no-checkout "${FASCON_REPO}" .fascon-upstream
+          git -C .fascon-upstream fetch --depth 1 origin "${FASCON_SHA}"
+          git -C .fascon-upstream checkout --detach "${FASCON_SHA}"
+          cargo build --release --manifest-path .fascon-upstream/Cargo.toml
+      - name: Build Android / HarmonyOS JNI native libs (arm64-v8a / armeabi-v7a / x86_64)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for entry in "android-arm64-v8a:arm64-v8a" "android-armeabi-v7a:armeabi-v7a" "android-x86_64:x86_64"; do
+            IFS=':' read -r target abi <<< "${entry}"
+            python native/muse-fascon-core/build_cross_platform.py \
+              --target "${target}" \
+              --portable \
+              --fascon-dir .fascon-upstream \
+              --out-dir "dist-fascon/android/lib/${abi}"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fascon-core-android-all
+          path: dist-fascon/android/lib/**
+          if-no-files-found: error
+
   build-windows:
     name: Build Windows Installer (.exe)
-    needs: meta
+    needs: [meta, build-fascon-desktop]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fascon-core-windows-x86_64
+          path: fascon-native
       - uses: dtolnay/rust-toolchain@stable
       - name: Test & Build Windows Release
         working-directory: immortal-rust-ui
@@ -65,8 +166,9 @@ jobs:
             $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
           }
           $binPath = (Resolve-Path "immortal-rust-ui/target/release/immortal-realm-ui.exe").Path
+          $fasconDll = (Resolve-Path "fascon-native/muse_fascon_core.dll").Path
           $outExe = Join-Path (Resolve-Path "dist").Path "Muse-Immortal-$tag-Windows-x86_64-Setup.exe"
-          & $makensis "/DAPP_VERSION=$ver" "/DBIN_PATH=$binPath" "/DOUT_FILE=$outExe" "immortal-rust-ui/packaging/windows/installer.nsi"
+          & $makensis "/DAPP_VERSION=$ver" "/DBIN_PATH=$binPath" "/DFASCON_DLL=$fasconDll" "/DOUT_FILE=$outExe" "immortal-rust-ui/packaging/windows/installer.nsi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
@@ -75,7 +177,7 @@ jobs:
 
   build-macos:
     name: Build macOS DMG (${{ matrix.label }})
-    needs: meta
+    needs: [meta, build-fascon-desktop]
     runs-on: macos-latest
     strategy:
       fail-fast: false
@@ -83,10 +185,16 @@ jobs:
         include:
           - target: aarch64-apple-darwin
             label: AppleSilicon-arm64
+            fascon_target: macos-arm64
           - target: x86_64-apple-darwin
             label: Intel-x86_64
+            fascon_target: macos-x86_64
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fascon-core-${{ matrix.fascon_target }}
+          path: fascon-native
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -110,9 +218,11 @@ jobs:
 
           DMG_ROOT="dist/dmg-root"
           APP_DIR="${DMG_ROOT}/Muse Immortal.app"
-          mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
+          mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources" "${APP_DIR}/Contents/Frameworks"
           cp "immortal-rust-ui/target/${{ matrix.target }}/release/immortal-realm-ui" "${APP_DIR}/Contents/MacOS/muse-immortal"
           chmod +x "${APP_DIR}/Contents/MacOS/muse-immortal"
+          cp "fascon-native/libmuse_fascon_core.dylib" "${APP_DIR}/Contents/Frameworks/libmuse_fascon_core.dylib"
+          chmod 755 "${APP_DIR}/Contents/Frameworks/libmuse_fascon_core.dylib"
           cp dist/MuseImmortal.icns "${APP_DIR}/Contents/Resources/MuseImmortal.icns"
           cat > "${APP_DIR}/Contents/Info.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -140,7 +250,7 @@ jobs:
 
   build-archlinux:
     name: Build Arch Linux Dedicated Edition (.pkg.tar.zst)
-    needs: meta
+    needs: [meta, build-fascon-desktop]
     runs-on: ubuntu-latest
     container:
       image: archlinux:base-devel
@@ -149,10 +259,16 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git rust cargo pkgconf libxcb libxkbcommon mesa libglvnd fontconfig
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fascon-core-linux-x86_64
+          path: fascon-native
       - name: Build Native Arch Package (.pkg.tar.zst)
         run: |
           TAG="${{ needs.meta.outputs.tag }}"
           VER="${{ needs.meta.outputs.version }}"
+          cp fascon-native/libmuse_fascon_core.so immortal-rust-ui/packaging/arch/libmuse_fascon_core.so
+          chmod 755 immortal-rust-ui/packaging/arch/libmuse_fascon_core.so
           useradd -m builder || true
           chown -R builder:builder .
           sed -i "s/^pkgver=.*/pkgver=${VER}/" immortal-rust-ui/packaging/arch/PKGBUILD
@@ -170,10 +286,14 @@ jobs:
 
   build-linux-deb-rpm:
     name: Build Linux & ChromeOS (.deb + .rpm)
-    needs: meta
+    needs: [meta, build-fascon-desktop]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fascon-core-linux-x86_64
+          path: fascon-native
       - name: Install Linux Build & Packaging Tools
         run: |
           sudo apt-get update
@@ -188,9 +308,11 @@ jobs:
         run: |
           TAG="${{ needs.meta.outputs.tag }}"
           VER="${{ needs.meta.outputs.version }}"
-          mkdir -p dist/deb/DEBIAN dist/deb/usr/bin dist/deb/usr/share/applications dist/deb/usr/share/icons/hicolor/512x512/apps
+          mkdir -p dist/deb/DEBIAN dist/deb/usr/bin dist/deb/usr/lib/muse-immortal dist/deb/usr/share/applications dist/deb/usr/share/icons/hicolor/512x512/apps
           cp immortal-rust-ui/target/release/immortal-realm-ui dist/deb/usr/bin/muse-immortal
           chmod 755 dist/deb/usr/bin/muse-immortal
+          cp fascon-native/libmuse_fascon_core.so dist/deb/usr/lib/muse-immortal/libmuse_fascon_core.so
+          chmod 755 dist/deb/usr/lib/muse-immortal/libmuse_fascon_core.so
           cp immortal-rust-ui/packaging/arch/muse-immortal.desktop dist/deb/usr/share/applications/muse-immortal.desktop
           cp immortal-rust-ui/assets/muse-icon.png dist/deb/usr/share/icons/hicolor/512x512/apps/muse-immortal.png
           cat > dist/deb/DEBIAN/control <<EOF
@@ -223,11 +345,13 @@ jobs:
 
           %install
           install -Dm755 ${GITHUB_WORKSPACE}/immortal-rust-ui/target/release/immortal-realm-ui %{buildroot}/usr/bin/muse-immortal
+          install -Dm755 ${GITHUB_WORKSPACE}/fascon-native/libmuse_fascon_core.so %{buildroot}/usr/lib/muse-immortal/libmuse_fascon_core.so
           install -Dm644 ${GITHUB_WORKSPACE}/immortal-rust-ui/packaging/arch/muse-immortal.desktop %{buildroot}/usr/share/applications/muse-immortal.desktop
           install -Dm644 ${GITHUB_WORKSPACE}/immortal-rust-ui/assets/muse-icon.png %{buildroot}/usr/share/icons/hicolor/512x512/apps/muse-immortal.png
 
           %files
           /usr/bin/muse-immortal
+          /usr/lib/muse-immortal/libmuse_fascon_core.so
           /usr/share/applications/muse-immortal.desktop
           /usr/share/icons/hicolor/512x512/apps/muse-immortal.png
           EOF
@@ -243,11 +367,15 @@ jobs:
 
   build-android-harmonyos-apk:
     name: Build Android & HarmonyOS APK (.apk)
-    needs: meta
+    needs: [meta, build-fascon-android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build & Sign Android / HarmonyOS APK
+      - uses: actions/download-artifact@v4
+        with:
+          name: fascon-core-android-all
+          path: fascon-android-lib
+      - name: Build & Sign Android / HarmonyOS APK (with Fascon Native JNI .so)
         run: |
           TAG="${{ needs.meta.outputs.tag }}"
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -278,6 +406,12 @@ jobs:
             $(find "${WORK}/classes" -name "*.class")
 
           (cd "${WORK}/dex" && zip -q "${WORK}/unaligned.apk" classes.dex)
+          mkdir -p "${WORK}/native/lib"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "${WORK}/native/lib/${abi}"
+            cp "fascon-android-lib/${abi}/libmuse_fascon_core.so" "${WORK}/native/lib/${abi}/libmuse_fascon_core.so"
+          done
+          (cd "${WORK}/native" && zip -q -0 -r "${WORK}/unaligned.apk" lib)
           "${BUILD_TOOLS}/zipalign" -f -p 4 "${WORK}/unaligned.apk" "${WORK}/aligned.apk"
 
           keytool -genkeypair -v -keystore "${WORK}/muse-release.jks" \
@@ -294,6 +428,7 @@ jobs:
             "${WORK}/aligned.apk"
 
           "${BUILD_TOOLS}/apksigner" verify "dist/Muse-Immortal-${TAG}-Android-HarmonyOS.apk"
+          unzip -l "dist/Muse-Immortal-${TAG}-Android-HarmonyOS.apk" | grep "libmuse_fascon_core.so"
       - uses: actions/upload-artifact@v4
         with:
           name: release-android-harmonyos
@@ -356,7 +491,7 @@ jobs:
           ### 📱 安卓 (Android) & 鸿蒙 (HarmonyOS) 安装包（\`.apk\`）
           | 文件名 | 适用设备 | 说明 |
           | :--- | :--- | :--- |
-          | \`Muse-Immortal-${TAG}-Android-HarmonyOS.apk\` | Android 7+ / HarmonyOS 手机、平板、折叠屏 | 离线自适应移动端应用，内嵌桌面图标、干支灵签、东方色谱、五行调息与本地手札 |
+          | \`Muse-Immortal-${TAG}-Android-HarmonyOS.apk\` | Android 7+ / HarmonyOS 手机、平板、折叠屏 | 离线自适应移动端应用，原生内嵌 **Fascon v1.0.0 JNI 引擎**（\`arm64-v8a\` / \`armeabi-v7a\` / \`x86_64\` 三架构，含 SHA3-256 / ChaCha20-Poly1305 / ML-DSA-65 后量子签名） |
 
           ---
 

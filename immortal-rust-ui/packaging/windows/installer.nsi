@@ -32,6 +32,9 @@ RequestExecutionLevel user
 Section "Muse 灵境主程序" SecMain
   SetOutPath "$INSTDIR"
   File "/oname=Muse-Immortal.exe" "${BIN_PATH}"
+  !ifdef FASCON_DLL
+    File "/oname=muse_fascon_core.dll" "${FASCON_DLL}"
+  !endif
   File "..\..\assets\muse-icon.ico"
 
   CreateDirectory "$SMPROGRAMS\Muse 灵境"
@@ -53,6 +56,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Muse 灵境\卸载 Muse 灵境.lnk"
   RMDir "$SMPROGRAMS\Muse 灵境"
   Delete "$INSTDIR\Muse-Immortal.exe"
+  Delete "$INSTDIR\muse_fascon_core.dll"
   Delete "$INSTDIR\muse-icon.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

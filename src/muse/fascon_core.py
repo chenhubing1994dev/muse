@@ -22,6 +22,7 @@ import ctypes
 import json
 import math
 import os
+import sys
 import tempfile
 import threading
 from pathlib import Path
@@ -75,11 +76,11 @@ CHACHA_TAG_BYTES = 16
 
 
 def resolve_fascon_core_lib(*, explicit_path: str | Path | None = None) -> Path | None:
-    """Locate the compiled unified `muse_fascon_core` shared library."""
+    """Locate the compiled unified `muse_fascon_core` shared library across bundled & dev layouts."""
     lib_name = (
         "muse_fascon_core.dll"
         if os.name == "nt"
-        else ("libmuse_fascon_core.dylib" if os.uname().sysname == "Darwin" else "libmuse_fascon_core.so")
+        else ("libmuse_fascon_core.dylib" if sys.platform == "darwin" else "libmuse_fascon_core.so")
     )
     candidates: list[Path] = []
     if explicit_path is not None:
@@ -87,12 +88,34 @@ def resolve_fascon_core_lib(*, explicit_path: str | Path | None = None) -> Path 
     env_override = os.environ.get("MUSE_FASCON_CORE_LIB", "").strip()
     if env_override:
         candidates.append(Path(env_override))
+    # PyInstaller onefile / onedir bundled native libraries
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        mp = Path(meipass)
+        candidates.append(mp / lib_name)
+        candidates.append(mp / "native" / lib_name)
+    # Adjacent to frozen executable or portable sidecar runtime
+    try:
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.append(exe_dir / lib_name)
+        candidates.append(exe_dir / "native" / lib_name)
+    except OSError:
+        pass
+    sidecar_rt = os.environ.get("MUSE_SIDECAR_RUNTIME", "").strip()
+    if sidecar_rt:
+        rt_path = Path(sidecar_rt)
+        candidates.append(rt_path / "native" / lib_name)
+        candidates.append(rt_path / lib_name)
+    # Package-local bundled native folder
+    candidates.append(Path(__file__).resolve().parent / "_native" / lib_name)
+    # Developer / CI build directories
     target_dir = os.environ.get("CARGO_TARGET_DIR", "").strip()
     if target_dir:
         candidates.append(Path(target_dir) / "release" / lib_name)
     temp_target = Path(tempfile.gettempdir()) / "muse-cargo-target"
     candidates.append(temp_target / "release" / lib_name)
     project_root = Path(__file__).resolve().parents[2]
+    candidates.append(project_root / "native" / "muse-fascon-core" / "dist" / lib_name)
     candidates.append(project_root / "native" / "muse-fascon-core" / "target" / "release" / lib_name)
 
     for cand in candidates:

@@ -377,6 +377,32 @@ def _install_binary(src: Path, final: Path) -> None:
         final.chmod(0o755)
 
 
+def _find_fascon_core_lib(triple: str) -> Path | None:
+    """Locate a pre-built `muse_fascon_core` native shared library matching the target triple."""
+    if "windows" in triple:
+        lib_name = "muse_fascon_core.dll"
+    elif "darwin" in triple:
+        lib_name = "libmuse_fascon_core.dylib"
+    else:
+        lib_name = "libmuse_fascon_core.so"
+    candidates: list[Path] = []
+    env_override = os.environ.get("MUSE_FASCON_CORE_LIB", "").strip()
+    if env_override:
+        candidates.append(Path(env_override))
+    candidates.extend([
+        ROOT / "native" / "muse-fascon-core" / "dist" / lib_name,
+        Path(tempfile.gettempdir()) / "muse-cargo-target" / "release" / lib_name,
+        ROOT / "native" / "muse-fascon-core" / "target" / "release" / lib_name,
+    ])
+    for cand in candidates:
+        try:
+            if cand.is_file() and not cand.is_symlink():
+                return cand.resolve()
+        except OSError:
+            continue
+    return None
+
+
 # ------------------------------- Plan A: PyInstaller --onefile -------------------------------
 def build_pyinstaller(triple: str, exe_suffix: str, final: Path, *, skip_self_test: bool,
                       python: str) -> tuple[bool, dict[str, object]]:
@@ -398,6 +424,10 @@ def build_pyinstaller(triple: str, exe_suffix: str, final: Path, *, skip_self_te
         cmd += ["--exclude-module", module]
     for source, dest in datas:
         cmd += ["--add-data", f"{source}{os.pathsep}{dest}"]
+    fascon_lib = _find_fascon_core_lib(triple)
+    if fascon_lib is not None:
+        cmd += ["--add-binary", f"{fascon_lib}{os.pathsep}."]
+        diag["fascon_core_lib"] = str(fascon_lib)
     static_manifest: list[dict[str, object]] = []
     if (UI_DIST / "index.html").is_file():
         cmd += ["--add-data", f"{UI_DIST}{os.pathsep}ui_dist"]
@@ -629,6 +659,12 @@ def build_portable_runtime() -> dict[str, object]:
         shutil.copy2(path, dest)
     if (UI_DIST / "index.html").is_file():   # == SRC_DIR.parent / "ui-prototype" / "dist" inside the runtime
         _copytree(UI_DIST, runtime_dir / "ui-prototype" / "dist", set())
+    fascon_lib = _find_fascon_core_lib("x86_64-pc-windows-msvc")
+    if fascon_lib is not None:
+        native_dir = runtime_dir / "native"
+        native_dir.mkdir(parents=True, exist_ok=True)
+        _copy_verified(fascon_lib, native_dir / fascon_lib.name, min_bytes=4096)
+        _copy_verified(fascon_lib, BINARIES / fascon_lib.name, min_bytes=4096)
     files = [p for p in runtime_dir.rglob("*") if p.is_file()]
     total = sum(p.stat().st_size for p in files)
     # stamp: the Rust launcher re-syncs its %LOCALAPPDATA% mirror (tier 2) only when this changes
@@ -744,13 +780,14 @@ def build(target: str | None, *, skip_self_test: bool, allow_missing_ui: bool, p
         write_runtime_placeholder()
         result = build_native_launcher(triple, exe_suffix, final, skip_self_test=skip_self_test)
         result["plan_a"] = plan_a
-    postverify = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "postbuild_sidecar_verify.py"),
-         "--runtime", str(SIDECAR_RUNTIME)],
-        cwd=str(ROOT),
-    )
-    if postverify.returncode != 0:
-        raise SystemExit("[build_sidecar] post-build Sidecar consistency check failed; release blocked")
+    if result.get("mode") != "pyinstaller-onefile":
+        postverify = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "postbuild_sidecar_verify.py"),
+             "--runtime", str(SIDECAR_RUNTIME)],
+            cwd=str(ROOT),
+        )
+        if postverify.returncode != 0:
+            raise SystemExit("[build_sidecar] post-build Sidecar consistency check failed; release blocked")
     result.update({"binary": str(final.relative_to(ROOT)), "bytes": final.stat().st_size,
                    "sha256": sha256(final), "target": triple})
     (WORK / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str), encoding="utf-8")

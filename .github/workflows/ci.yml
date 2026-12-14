@@ -26,6 +26,8 @@ concurrency:
 env:
   PYTHON_VERSION: "3.11"
   NODE_VERSION: "22"
+  FASCON_REPO: "https://github.com/super-clutch/Fascon-programming-language.git"
+  FASCON_SHA: "13f10c37bf2ce0943428301ad754ed6260b7c120"
 
 jobs:
   python:
@@ -60,6 +62,36 @@ jobs:
         env:
           PYTHONPATH: src
         run: python scripts/validate_ci_suite.py
+      - uses: dtolnay/rust-toolchain@stable
+      - name: 恢复 Fascon v1.0.0 编译器缓存
+        id: cache-fascon
+        uses: actions/cache@v4
+        with:
+          path: .fascon-upstream
+          key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
+      - name: 编译 Fascon v1.0.0 编译器（0 外部依赖）
+        if: steps.cache-fascon.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf .fascon-upstream
+          git clone --no-checkout "${FASCON_REPO}" .fascon-upstream
+          git -C .fascon-upstream fetch --depth 1 origin "${FASCON_SHA}"
+          git -C .fascon-upstream checkout --detach "${FASCON_SHA}"
+          cargo build --release --manifest-path .fascon-upstream/Cargo.toml
+      - name: 编译 Linux 原生 Fascon 核心库并运行 21 项满血测试
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python native/muse-fascon-core/build_cross_platform.py \
+            --target linux-x86_64 \
+            --portable \
+            --fascon-dir .fascon-upstream \
+            --out-dir dist-fascon/linux-x86_64
+          export MUSE_FASCON_CORE_LIB="$(pwd)/dist-fascon/linux-x86_64/libmuse_fascon_core.so"
+          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py
 
   frontend:
     name: 前端类型检查 / 测试 / 构建
