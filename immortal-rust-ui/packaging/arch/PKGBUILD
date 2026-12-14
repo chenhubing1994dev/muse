@@ -25,4 +25,5 @@ build() {
 package() {
   install -Dm755 "${srcdir}/target/release/immortal-realm-ui" "${pkgdir}/usr/bin/muse-immortal"
   install -Dm644 "${startdir}/muse-immortal.desktop" "${pkgdir}/usr/share/applications/muse-immortal.desktop"
+  install -Dm644 "${startdir}/../../assets/muse-icon.png" "${pkgdir}/usr/share/icons/hicolor/512x512/apps/muse-immortal.png"
 }

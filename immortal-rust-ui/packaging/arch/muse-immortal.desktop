@@ -7,6 +7,7 @@ GenericName[zh_CN]=东方灵感与节律工作台
 Comment=Effortless daily inspiration, Eastern color palettes, and adaptive focus studio
 Comment[zh_CN]=轻盈无压的每日灵感、东方色谱与自适应跨平台工作台
 Exec=muse-immortal
+Icon=muse-immortal
 Terminal=false
 Categories=Utility;Office;Graphics;
 Keywords=muse;immortal;inspiration;wuxing;creativity;

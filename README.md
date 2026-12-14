@@ -1,20 +1,58 @@
 # MUSE — 本地优先的自主智能体与内容创作系统
 
+<p align="center">
+  <img src="docs/assets/muse-cover.png" alt="Muse 万道灵境封面" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/muse-icon.png" alt="Muse 灵境图标" width="72" />
+</p>
+
 > **让灵感成为问题，让研究沉淀为知识，让知识推动创造与进化。**
 >
 > **让知识之火不断传递，让未知成为探索的起点。**
 
 ![Local-First](https://img.shields.io/badge/Mode-Local--First-0f766e)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)
-![Rust](https://img.shields.io/badge/Rust-Tauri%20v2%20%2B%20Skill%20Core-dea584)
+![Rust](https://img.shields.io/badge/Rust-Immortal%20UI%20%2B%20Tauri%20v2-dea584)
 ![Local LLM](https://img.shields.io/badge/Local%20LLM-Qwen4--35B--A3B%20ROCm-7c3aed)
+![Platforms](https://img.shields.io/badge/Platforms-Win%20%7C%20macOS%20%7C%20Arch%20%7C%20Linux%20%7C%20ChromeOS%20%7C%20Android%20%7C%20HarmonyOS-d9a75c)
 ![Tests](https://img.shields.io/badge/Regression-3%2C583%2B%20Cases-16a34a)
 
-**状态快照（2026-12-10）**：本地 **Qwen4-35B-A3B（AD-IQ3_S ROCm）** 思考引擎全仓整合与思考链可观测性落盘 · 商业自主运营 **Checkpoint 025** · 粤语离线 TTS/ASR 硬字幕与 Wan 2.1 实机通关 · 全量回归 **3,583+** 用例覆盖。
+**状态快照（2026-12-13）**：**Muse 灵境 `immortal-v0.2.0`** 跨平台自适应客户端正式发布（Windows `.exe` 安装包 / macOS `.dmg` / Linux `.deb` & `.rpm` / Arch Linux `.pkg.tar.zst` 专版 / 安卓与鸿蒙 `.apk`） · 本地 **Qwen4-35B-A3B（AD-IQ3_S ROCm）** 思考引擎全仓整合 · 粤语离线 TTS/ASR 与 Wan 2.1 实机通关 · 全量回归 **3,583+** 用例 + Rust UI **62/62** 单元测试覆盖。
 
 本介绍严格按 **「已验证 / 已实现待验收 / 持续演进 / 规划中」** 诚实分层，不把路线图包装成现成能力。“意识体”等表述仅作架构比喻与品牌愿景，**不代表软件具备主观意识**。
 
-[核心定位](#一muse-是什么) · [最新状态速览](#二当前状态速览2026-12-10) · [核心能力全景](#三核心能力全景) · [真实产出与验证](#四真实产出与验证基线) · [快速开始](#五快速开始) · [目录导览](#六目录导览) · [原则与文档](#七原则边界与扩展文档)
+[界面预览](#界面预览桌面端与移动端自适应) · [愿景蓝图](#愿景蓝图) · [全平台下载](#全平台安装包下载) · [核心定位](#一muse-是什么) · [最新状态速览](#二当前状态速览2026-12-10) · [核心能力全景](#三核心能力全景) · [快速开始](#五快速开始)
+
+---
+
+## 界面预览（桌面端与移动端自适应）
+
+<p align="center">
+  <img src="docs/assets/muse-preview.png" alt="Muse 灵境桌面端与鸿蒙安卓自适应预览" width="100%" />
+</p>
+
+- **宽屏桌面端**：左侧导航 + 今日干支/五行主气 + 3 件无压小确幸 + 东方传统色谱（支持一键导出 16:9 壁纸与 CSS）+ 灵宠小剧场与 `Ctrl+K` 快捷指令面板。
+- **窄屏 / 平板 / 鸿蒙 & 安卓移动端**：视口宽度 `< 860px` 自动切换为底部触控导航栏与单列自适应视图，内置 3 分钟五行调息与离线灵感手札。
+
+## 愿景蓝图
+
+<p align="center">
+  <img src="docs/assets/muse-vision.png" alt="Muse 愿景蓝图" width="100%" />
+</p>
+
+## 全平台安装包下载
+
+前往 [**GitHub Releases**](https://github.com/chenhubing1994dev/muse/releases) 获取最新分类发行包（含图标与 `SHA256SUMS.txt` 校验）：
+
+| 平台 | 安装包格式 | 说明 |
+| :--- | :--- | :--- |
+| 🪟 **Windows** | `.exe` 安装包 | NSIS 图形向导安装，带桌面/开始菜单图标与卸载程序 |
+| 🍎 **macOS** | `.dmg` 镜像 | Apple Silicon (M 系列) 与 Intel 双架构，原生 `.app` + `.icns` 图标 |
+| 🐧 **Arch Linux 专版** | `.pkg.tar.zst` + `PKGBUILD` | 官方 `archlinux:base-devel` 原生构建，`pacman -U` 一键安装 |
+| 📦 **Linux / ChromeOS** | `.deb` & `.rpm` | 覆盖 Debian / Ubuntu / ChromeOS Crostini 与 Fedora / openSUSE / RHEL |
+| 📱 **安卓 & 鸿蒙 (HarmonyOS)** | `.apk` 安装包 | 离线自适应移动端应用，支持手机、平板与折叠屏 |
 
 ---
 
