@@ -80,6 +80,16 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _configure_utf8_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def run_cmd(cmd: list[str], *, cwd: Path, env: dict[str, str] | None = None, label: str = "") -> str:
     tag = f"[{label}] " if label else ""
     print(f"{tag}$ {' '.join(cmd)}", flush=True)
@@ -296,14 +306,15 @@ def build_target(
             shutil.copy2(src, stage / fname)
 
         # 2. Transpile Fascon modules -> C11 via Fascon v1.0.0 compiler
+        fascon_arch_flags = ["--ptr-bits", "32"] if target == "android-armeabi-v7a" else []
         print(f"=== [1/4] fascon check + regions + build (muse_compute_core.fsc) [{target}] ===", flush=True)
-        run_cmd([str(staged_fascon), "check", "muse_compute_core.fsc"], cwd=stage, label="fascon")
-        run_cmd([str(staged_fascon), "regions", "muse_compute_core.fsc"], cwd=stage, label="fascon")
-        run_cmd([str(staged_fascon), "build", "muse_compute_core.fsc"], cwd=stage, label="fascon")
+        run_cmd([str(staged_fascon), "check", *fascon_arch_flags, "muse_compute_core.fsc"], cwd=stage, label="fascon")
+        run_cmd([str(staged_fascon), "regions", *fascon_arch_flags, "muse_compute_core.fsc"], cwd=stage, label="fascon")
+        run_cmd([str(staged_fascon), "build", *fascon_arch_flags, "muse_compute_core.fsc"], cwd=stage, label="fascon")
 
         print(f"=== [2/4] fascon check + build (muse_pqc_crypto.fsc) [{target}] ===", flush=True)
-        run_cmd([str(staged_fascon), "check", "muse_pqc_crypto.fsc"], cwd=stage, label="fascon")
-        run_cmd([str(staged_fascon), "build", "muse_pqc_crypto.fsc"], cwd=stage, label="fascon")
+        run_cmd([str(staged_fascon), "check", *fascon_arch_flags, "muse_pqc_crypto.fsc"], cwd=stage, label="fascon")
+        run_cmd([str(staged_fascon), "build", *fascon_arch_flags, "muse_pqc_crypto.fsc"], cwd=stage, label="fascon")
 
         shutil.copy2(stage / "build" / "muse_compute_core.fascon.c", stage / "muse_compute_core.fascon.c")
         crypto_c = (stage / "build" / "muse_pqc_crypto.fascon.c").read_text(encoding="utf-8")
@@ -413,6 +424,7 @@ def build_target(
 
 
 def main(argv: list[str] | None = None) -> int:
+    _configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Build Muse Unified Fascon v1.0.0 Native Core across 4 platforms.")
     parser.add_argument(
         "--target",
