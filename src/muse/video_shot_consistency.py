@@ -29,19 +29,31 @@ def _image_visual_signature(image_path: Path) -> dict[str, Any]:
     with Image.open(image_path) as img:
         rgb = img.convert("RGB")
         w, h = rgb.size
-        stat = ImageStat.Stat(rgb)
-        mean_r, mean_g, mean_b = [round(float(x), 3) for x in stat.mean]
-        std_r, std_g, std_b = [round(float(x), 3) for x in stat.stddev]
+        native_sig = None
+        try:
+            from muse.fascon_core import rgb_visual_signature_fascon
+
+            native_sig = rgb_visual_signature_fascon(rgb)
+        except Exception:
+            native_sig = None
+        if native_sig is not None:
+            mean_r, mean_g, mean_b = [round(float(x), 3) for x in native_sig["mean_rgb"]]
+            std_r, std_g, std_b = [round(float(x), 3) for x in native_sig["std_rgb"]]
+            binned = native_sig["color_hist_48"]
+        else:
+            stat = ImageStat.Stat(rgb)
+            mean_r, mean_g, mean_b = [round(float(x), 3) for x in stat.mean]
+            std_r, std_g, std_b = [round(float(x), 3) for x in stat.stddev]
+            # Coarse 16-bin per-channel normalized color histogram for style similarity
+            hist = rgb.histogram()
+            binned = []
+            total_px = float(max(1, w * h))
+            for ch in range(3):
+                ch_hist = hist[ch * 256 : (ch + 1) * 256]
+                for b in range(16):
+                    binned.append(sum(ch_hist[b * 16 : (b + 1) * 16]) / total_px)
         luma = 0.299 * mean_r + 0.587 * mean_g + 0.114 * mean_b
         contrast = (std_r + std_g + std_b) / 3.0
-        # Coarse 16-bin per-channel normalized color histogram for style similarity
-        hist = rgb.histogram()
-        binned: list[float] = []
-        total_px = float(max(1, w * h))
-        for ch in range(3):
-            ch_hist = hist[ch * 256 : (ch + 1) * 256]
-            for b in range(16):
-                binned.append(sum(ch_hist[b * 16 : (b + 1) * 16]) / total_px)
         return {
             "width": w,
             "height": h,

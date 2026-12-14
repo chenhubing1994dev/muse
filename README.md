@@ -13,7 +13,7 @@
 > **让知识之火不断传递，让未知成为探索的起点。**
 
 ![Local-First](https://img.shields.io/badge/Mode-Local--First-0f766e)
-![Fascon Native Core](https://img.shields.io/badge/Fascon%20v1.0.0-ABI%20v10005%20%C2%B7%2019%20Pillars-ea580c)
+![Fascon Native Core](https://img.shields.io/badge/Fascon%20v1.0.0-ABI%20v10006%20%C2%B7%2025%20Pillars-ea580c)
 ![Post-Quantum](https://img.shields.io/badge/PQC-ML--DSA--65%20%2B%20SHA3--256-0284c7)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)
 ![Rust](https://img.shields.io/badge/Rust-Immortal%20UI%20%2B%20Tauri%20v2-dea584)
@@ -21,7 +21,7 @@
 ![Platforms](https://img.shields.io/badge/Platforms-Win%20%7C%20macOS%20%7C%20Arch%20%7C%20Linux%20%7C%20ChromeOS%20%7C%20Android%20%7C%20HarmonyOS-d9a75c)
 ![Tests](https://img.shields.io/badge/Regression-3%2C583%2B%20Cases-16a34a)
 
-**状态快照（2026-12-14）**：**Fascon v1.0.0 统一原生内核（ABI `v10005` · 19 大原生支柱 · `186 KB` 零外部依赖 DLL）Phase 1–4 极限重构全线合流**（音视频 DSP / 耦合相量音频合成 / L1 滑窗高光检测 / 人脸镜头防抖 / 单遍 RGB 封面质检 / 商机雷达双 SimHash 预滤 / 拉普拉斯视觉 / 零拷贝 CSR 知识图谱 BFS / RRF & 64 位 SWAR SimHash / NIST FIPS 204 后量子 `ML-DSA-65` 溯源 + 6 平台 9 目标自动原生编译含 Win/macOS/Linux/ChromeOS/Android/iOS） · **Muse 灵境 `immortal-v0.3.0`** 跨平台自适应客户端发布（Windows `.exe` / macOS `.dmg` / Linux & ChromeOS `.deb` & `.rpm` / Arch `.pkg.tar.zst` / 安卓与鸿蒙 `.apk` / iOS `.ipa`） · 本地 **Qwen4-35B-A3B（AD-IQ3_S ROCm）** + **CosyVoice3 / 粤语离线 TTS & ASR / Wan 2.1** 全链路打通。
+**状态快照（2026-12-14）**：**Fascon v1.0.0 统一原生内核（ABI `v10006` · 25 大原生支柱 · `290 KB` 零外部依赖 DLL）Phase 1–5 极限重构全线合流（Phase 5 本机实测：100k×128 向量 Top-10 AVX2 int8+IVF 较 NumPy 6.9×/33×、5 万记忆 CSR-BM25 较 Python 扫描 546×、5 千条 SimHash 150×、JSONL 尾读 121×–156×、RGB 视觉签名 4.2×、径向背景 13.9×、播客合成 3.2×）**（音视频 DSP / 耦合相量音频合成 / L1 滑窗高光检测 / 人脸镜头防抖 / 单遍 RGB 封面质检 / 商机雷达双 SimHash 预滤 / 拉普拉斯视觉 / 零拷贝 CSR 知识图谱 BFS / RRF & 64 位 SWAR SimHash / NIST FIPS 204 后量子 `ML-DSA-65` 溯源 + 6 平台 9 目标自动原生编译含 Win/macOS/Linux/ChromeOS/Android/iOS） · **Muse 灵境 `immortal-v0.3.0`** 跨平台自适应客户端发布（Windows `.exe` / macOS `.dmg` / Linux & ChromeOS `.deb` & `.rpm` / Arch `.pkg.tar.zst` / 安卓与鸿蒙 `.apk` / iOS `.ipa`） · 本地 **Qwen4-35B-A3B（AD-IQ3_S ROCm）** + **CosyVoice3 / 粤语离线 TTS & ASR / Wan 2.1** 全链路打通。
 
 本介绍严格按 **「已验证 / 已实现待验收 / 持续演进 / 规划中」** 诚实分层，不把路线图包装成现成能力。“意识体”等表述仅作架构比喻与品牌愿景，**不代表软件具备主观意识**。
 
@@ -35,7 +35,7 @@ Muse 并非单一脚本或套壳工具，而是把全球最前沿的**区域内�
 
 | 排名 | 评级 | 顶尖核心技术 | 项目 / 标准来源 | 对 Muse 的核心贡献（实测数据） | 在系统中的关键作用 |
 | :---: | :---: | :--- | :--- | :--- | :--- |
-| **#1** | `S+` | **Fascon v1.0.0 区域内存安全系统语言 & 统一原生计算内核（ABI `v10005` · 19 大支柱）** | [`super-clutch/Fascon-programming-language`](https://github.com/super-clutch/Fascon-programming-language) | 编译为 `186 KB` 零外部依赖独立库 `muse_fascon_core.dll`（静态消除 **52** 处边界检查、**0** 生命周期标注、`bump_arena` O(1) 批量释放）；实机核心热路径全面提速：语音侧链闪避 **88.7×**（14,858× 实时）、任务调度与 DAG 校验 **86×–89×**、人脸镜头速度钳位防抖 **68.7×**、商机雷达 500–5,000 行 SimHash 预滤 **44.2×**、1 小时音频滑窗中位数+MAD 高光打分 **43.4×**、64 位 SWAR SimHash 近似去重 **39.7×**、耦合相量音频合成 **5.0×–17.6×**（超越 NumPy 且 0–1 LSB 误差）、单遍帧亮度诊断 **11.97×**、音频响度/真峰值扫描 **10.08×**、单遍 RGB 封面质检 **9.04×**（超越 Pillow 5 遍 C 管线）、播客声道重采样混音 **6.36×**、PCM16 软拐点母带整形 **6.18×**、拉普拉斯清晰度方差 **4.42×**（超越 OpenCV C++ 且误差 `< 1e-6`）、零拷贝 CSR 知识图谱 BFS **4.23×**、帧间突变检测 **3.14×** | Muse 的**原生超算心脏**。将音视频 DSP、实时音频合成、视觉质检、商机去重、任务队列调度、知识星图拓扑计算与记忆混合检索全部下沉至无 GC、无边界检查开销的硬件级 C11/SIMD 原生内核，并由 GitHub Actions 自动产出 6 平台 9 目标原生二进制 |
+| **#1** | `S+` | **Fascon v1.0.0 区域内存安全系统语言 & 统一原生计算内核（ABI `v10006` · 25 大支柱）** | [`super-clutch/Fascon-programming-language`](https://github.com/super-clutch/Fascon-programming-language) | 编译为 `186 KB` 零外部依赖独立库 `muse_fascon_core.dll`（静态消除 **52** 处边界检查、**0** 生命周期标注、`bump_arena` O(1) 批量释放）；实机核心热路径全面提速：语音侧链闪避 **88.7×**（14,858× 实时）、任务调度与 DAG 校验 **86×–89×**、人脸镜头速度钳位防抖 **68.7×**、商机雷达 500–5,000 行 SimHash 预滤 **44.2×**、1 小时音频滑窗中位数+MAD 高光打分 **43.4×**、64 位 SWAR SimHash 近似去重 **39.7×**、耦合相量音频合成 **5.0×–17.6×**（超越 NumPy 且 0–1 LSB 误差）、单遍帧亮度诊断 **11.97×**、音频响度/真峰值扫描 **10.08×**、单遍 RGB 封面质检 **9.04×**（超越 Pillow 5 遍 C 管线）、播客声道重采样混音 **6.36×**、PCM16 软拐点母带整形 **6.18×**、拉普拉斯清晰度方差 **4.42×**（超越 OpenCV C++ 且误差 `< 1e-6`）、零拷贝 CSR 知识图谱 BFS **4.23×**、帧间突变检测 **3.14×** | Muse 的**原生超算心脏**。将音视频 DSP、实时音频合成、视觉质检、商机去重、任务队列调度、知识星图拓扑计算与记忆混合检索全部下沉至无 GC、无边界检查开销的硬件级 C11/SIMD 原生内核，并由 GitHub Actions 自动产出 6 平台 9 目标原生二进制 |
 | **#2** | `S+` | **NIST 后量子数字签名（ML-DSA-65）+ FIPS 202 SHA3-256 / SHAKE256 + RFC 8439 ChaCha20-Poly1305** | [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 202](https://csrc.nist.gov/pubs/fips/202/final) · [IETF RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439)（经 Fascon `FASCON2_CRYPTO` 原生实现） | 在 `muse_pqc_crypto.fsc` 与 `src/muse/fascon_provenance.py` 实现恒定时间、`#[secret]` 栈内存自动清零的 `ML-DSA-65` 后量子签名（`pk=1952 B / sk=4032 B / sig=3309 B`）、批量文件 `SHA3-256` 防篡改证据链与 `ChaCha20-Poly1305` AEAD 本地保险库 | Muse 的**抗量子安全与资产防伪护盾**。为每个发布包 `manifest.json` 注入可验证的后量子溯源签名，并以零明文泄露保护本地密钥与凭证 |
 | **#3** | `S+` | **Qwen4-35B-A3B 稀疏混合专家（MoE）大模型 + llama.cpp ROCm 异构推理** | [Alibaba Qwen (`QwenLM`)](https://github.com/QwenLM) · [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp) · [`lemonade-sdk/llamacpp-rocm`](https://github.com/lemonade-sdk/llamacpp-rocm) | 通过 `AD-IQ3_S` 量化、`--moe-cache-mib`、KV `q4_0`、MTP-1 与 CPU 词表卸载，在消费级 12 GB AMD RX 6750 GRE 显存上跑通 35B MoE 思考与视觉模型，并自动将脱敏推理链落盘至 `MindJournal` | Muse 的**本地自主思考大脑**。驱动 `MindLoop` 意识主循环、本地任务规划、意图路由与决策建议，彻底告别云端依赖与数据外流 |
 | **#4** | `S+` | **Rust 系统级运行时 + Tauri v2 安全桌面壳 + egui / eframe 原生 GPU 客户端** | [`rust-lang/rust`](https://github.com/rust-lang/rust) · [`tauri-apps/tauri`](https://github.com/tauri-apps/tauri) · [`emilk/egui`](https://github.com/emilk/egui) | 三线落地：`src-tauri/` 正式发行桌面壳（严格 `ipc:` CSP + 内置 sidecar + Win/macOS/Linux 安装包）；`immortal-rust-ui/` 零 WebView 依赖国风自适应客户端（Win/macOS/Arch/Linux 单二进制）；`crates/muse-skill-core` & `crates/muse-native-dsp` 确定性原生技能与 DSP 库 | Muse 的**内存安全跨平台客户端与原生技能基座**。提供超低内存占用的原生桌面体验与开箱即用的全平台分发形态 |
@@ -208,7 +208,7 @@ scripts\Muse-Desktop.ps1
 | 路径 | 说明 |
 |---|---|
 | `src/muse/` | 核心 Python 运行时（525 个模块，分级图谱见 [`docs/SOURCE_TIER_MAP.md`](docs/SOURCE_TIER_MAP.md)）：Commander、TaskQueue、Fascon 原生桥接/内核/溯源、双轨记忆、Research Wiki、`consciousness_loop`、本地模型路由、视频工厂、商业运营引擎与 Status API |
-| `native/muse-fascon-core/` | Fascon v1.0.0 统一原生计算与后量子密码学核心（`muse_compute_core.fsc` + `muse_pqc_crypto.fsc` + C11 ABI 垫片，ABI `v10004` · 13 大支柱） |
+| `native/muse-fascon-core/` | Fascon v1.0.0 统一原生计算与后量子密码学核心（`muse_compute_core.fsc` + `muse_pqc_crypto.fsc` + C11 ABI 垫片，ABI `v10006` · 25 大支柱） |
 | `crates/muse-skill-core/` & `crates/muse-native-dsp/` | Rust 核心技能库与原生 DSP 加速库（视频 QA 分类、音频处理确定性原生实现） |
 | `immortal-rust-ui/` | 基于 `egui/eframe` 的国风跨平台原生桌面客户端（Win / macOS / Arch / Linux / APK 打包） |
 | `src-tauri/` | Tauri v2 + Rust **正式发行桌面壳**（内置 sidecar 引擎与 NSIS 安装器） |

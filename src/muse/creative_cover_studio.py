@@ -378,9 +378,8 @@ def _build_cover_canvas(
         base = resized.crop((left, top, left + width, top + height))
         # Subtle editorial softening around full frame + dark cinematic gradient scrim for typography legibility
         base = base.filter(ImageFilter.GaussianBlur(radius=1.2))
-        scrim_strip = Image.new("RGBA", (1, height))
-        spx = scrim_strip.load()
         denom_h = max(1, height - 1)
+        row_alphas: list[int] = []
         for y in range(height):
             ratio = y / denom_h
             # Stronger darkening at top eyebrow zone and lower headline zone, luminous center window
@@ -390,7 +389,19 @@ def _build_cover_canvas(
                 alpha = int(55 + 175 * ((ratio - 0.45) / 0.55))
             else:
                 alpha = 48
-            spx[0, y] = (12, 14, 20, min(230, alpha))
+            row_alphas.append(min(230, alpha))
+        try:
+            from muse.fascon_core import scrim_blend_rgb_fascon
+
+            blended = scrim_blend_rgb_fascon(base, (12, 14, 20), row_alphas)
+            if blended is not None:
+                return blended
+        except Exception:
+            pass
+        scrim_strip = Image.new("RGBA", (1, height))
+        spx = scrim_strip.load()
+        for y, a_val in enumerate(row_alphas):
+            spx[0, y] = (12, 14, 20, a_val)
         overlay = scrim_strip.resize((width, height), Image.Resampling.NEAREST)
         return Image.alpha_composite(base.convert("RGBA"), overlay).convert("RGB")
 

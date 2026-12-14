@@ -99,8 +99,18 @@ def _build_card_canvas(
             left = (resized.width - width) // 2
             top = (resized.height - height) // 2
             canvas = resized.crop((left, top, left + width, top + height)).filter(ImageFilter.GaussianBlur(radius=6))
-        overlay = Image.new("RGBA", (width, height), (base[0], base[1], base[2], 178))
-        canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay).convert("RGB")
+        blended = None
+        try:
+            from muse.fascon_core import scrim_blend_rgb_fascon
+
+            blended = scrim_blend_rgb_fascon(canvas, (base[0], base[1], base[2]), [178] * height)
+        except Exception:
+            blended = None
+        if blended is not None:
+            canvas = blended
+        else:
+            overlay = Image.new("RGBA", (width, height), (base[0], base[1], base[2], 178))
+            canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay).convert("RGB")
     else:
         strip_h = max(1, (height + 5) // 6)
         grad_strip = Image.new("RGB", (1, strip_h))

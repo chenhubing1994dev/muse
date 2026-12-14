@@ -836,17 +836,27 @@ def hero_frame_metrics_rgb_fascon(rgb_u8: Any) -> dict[str, float] | None:
     lib = load_fascon_core_lib()
     if lib is None or _np is None or not hasattr(lib, "muse_fascon_hero_frame_metrics_rgb_u8"):
         return None
-    arr = _np.ascontiguousarray(_np.asarray(rgb_u8, dtype=_np.uint8))
-    if arr.ndim != 3 or arr.shape[2] != 3 or arr.shape[0] == 0 or arr.shape[1] == 0:
-        return None
-    h, w = int(arr.shape[0]), int(arr.shape[1])
+    if hasattr(rgb_u8, "mode") and hasattr(rgb_u8, "size") and hasattr(rgb_u8, "tobytes"):
+        img = rgb_u8 if rgb_u8.mode == "RGB" else rgb_u8.convert("RGB")
+        w, h = int(img.size[0]), int(img.size[1])
+        if w <= 0 or h <= 0:
+            return None
+        raw_owner = img.tobytes()
+        data_ptr = ctypes.cast(ctypes.c_char_p(raw_owner), ctypes.POINTER(ctypes.c_uint8))
+    else:
+        arr = _np.ascontiguousarray(_np.asarray(rgb_u8, dtype=_np.uint8))
+        if arr.ndim != 3 or arr.shape[2] != 3 or arr.shape[0] == 0 or arr.shape[1] == 0:
+            return None
+        h, w = int(arr.shape[0]), int(arr.shape[1])
+        raw_owner = arr
+        data_ptr = arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
     sharp = ctypes.c_double(0.0)
     luma = ctypes.c_double(0.0)
     contrast = ctypes.c_double(0.0)
     sat = ctypes.c_double(0.0)
     rc = int(
         lib.muse_fascon_hero_frame_metrics_rgb_u8(
-            arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+            data_ptr,
             w,
             h,
             ctypes.byref(sharp),
@@ -855,6 +865,7 @@ def hero_frame_metrics_rgb_fascon(rgb_u8: Any) -> dict[str, float] | None:
             ctypes.byref(sat),
         )
     )
+    _ = raw_owner
     if rc != 0:
         return None
     return {

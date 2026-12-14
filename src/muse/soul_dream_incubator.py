@@ -111,6 +111,18 @@ def _ro_rows(db_path: Path, sql: str, params: tuple[Any, ...] = ()) -> list[dict
 def _read_jsonl_tail(path: Path, limit: int = 12) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
+    try:
+        from muse.fascon_core import read_jsonl_tail_fast
+
+        return read_jsonl_tail_fast(
+            path,
+            limit=limit,
+            newest_first=False,
+            on_line_error=lambda exc: record_suppressed_error("soul_dream_incubator._read_jsonl_tail.line", exc),
+            on_file_error=lambda exc: record_suppressed_error("soul_dream_incubator._read_jsonl_tail", exc),
+        )
+    except Exception:
+        pass
     items: list[dict[str, Any]] = []
     try:
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines()[-max(1, limit * 2):]:
@@ -634,24 +646,28 @@ def _render_storyboard_pngs(
     rendered: list[dict[str, Any]] = []
     w, h = 720, 1280
 
+    # Build the deterministic 160-band aurora backdrop + static geometry template once per film
+    band_h = h // 8
+    grad_strip = Image.new("RGB", (1, band_h))
+    gpx = grad_strip.load()
+    for bi in range(band_h):
+        y = bi * 8
+        ratio = y / h
+        r = int(bg[0] * (1 - 0.14 * ratio) + accent1[0] * (0.12 * (1 - ratio)))
+        g = int(bg[1] * (1 - 0.14 * ratio) + accent2[1] * (0.10 * ratio))
+        b = int(bg[2] * (1 - 0.14 * ratio) + accent2[2] * (0.14 * ratio))
+        gpx[0, bi] = (max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b)))
+    base_plate = grad_strip.resize((w, h), Image.Resampling.NEAREST)
+    base_draw = ImageDraw.Draw(base_plate)
+    base_draw.rectangle([(36, 36), (w - 36, h - 36)], outline=accent1, width=2)
+    cx, cy = w // 2, 420
+    for rad, col in ((190, accent1), (135, accent2), (82, accent1)):
+        base_draw.ellipse([(cx - rad, cy - rad), (cx + rad, cy + rad)], outline=col, width=2)
+    base_draw.ellipse([(cx - 18, cy - 18), (cx + 18, cy + 18)], fill=accent1)
+
     for idx, shot in enumerate(shots, start=1):
-        img = Image.new("RGB", (w, h), bg)
+        img = base_plate.copy()
         draw = ImageDraw.Draw(img)
-
-        # Subtle vertical aurora gradient bands
-        for y in range(0, h, 8):
-            ratio = y / h
-            r = int(bg[0] * (1 - 0.14 * ratio) + accent1[0] * (0.12 * (1 - ratio)))
-            g = int(bg[1] * (1 - 0.14 * ratio) + accent2[1] * (0.10 * ratio))
-            b = int(bg[2] * (1 - 0.14 * ratio) + accent2[2] * (0.14 * ratio))
-            draw.rectangle([(0, y), (w, y + 8)], fill=(max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b))))
-
-        # Editorial frame border + orbital geometry
-        draw.rectangle([(36, 36), (w - 36, h - 36)], outline=accent1, width=2)
-        cx, cy = w // 2, 420
-        for rad, col in ((190, accent1), (135, accent2), (82, accent1)):
-            draw.ellipse([(cx - rad, cy - rad), (cx + rad, cy + rad)], outline=col, width=2)
-        draw.ellipse([(cx - 18, cy - 18), (cx + 18, cy + 18)], fill=accent1)
 
         draw.text((64, 72), f"MUSE SOUL FILM  //  SHOT 0{idx}", fill=accent1, font=f_badge)
         draw.text((64, 114), f"{palette.get('name', 'Obsidian Gold')}", fill=accent2, font=f_meta)

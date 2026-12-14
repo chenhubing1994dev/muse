@@ -128,6 +128,10 @@ class MemoryStore:
             "ON memory_evidence(memory_id, created_at DESC, id DESC)"
         )
         self._migrate_memory_metadata()
+        self._bm25_cache: dict[
+            tuple[str | None, str | None, str | None],
+            tuple[tuple[int, int, int, int], list[int], bytes, Any, Any],
+        ] = {}
         self._connection.commit()
     def _migrate_memory_metadata(self) -> None:
         """Add typed memory fields to databases created by earlier Muse versions."""
@@ -314,21 +318,234 @@ class MemoryStore:
         }
         return [self._decode(by_id[mid]) for mid in top_ids if mid in by_id]
 
+    def _corpus_fingerprint(self) -> tuple[int, int, int, int]:
+        dv_row = self._connection.execute("PRAGMA data_version").fetchone()
+        dv = int(dv_row[0]) if dv_row is not None else 0
+        st_row = self._connection.execute(
+            "SELECT COUNT(*), COALESCE(SUM(revision), 0), COALESCE(MAX(id), 0) "
+            "FROM memories WHERE deleted_at IS NULL"
+        ).fetchone()
+        if st_row is None:
+            return (dv, 0, 0, 0)
+        return (dv, int(st_row[0]), int(st_row[1]), int(st_row[2]))
+
+    def _get_packed_corpus(
+        self,
+        *,
+        project: str | None = None,
+        kind: str | None = None,
+        track: str | None = None,
+        order_updated_desc: bool = False,
+    ) -> tuple[list[int], bytes, Any, Any] | None:
+        try:
+            from .fascon_phase5 import build_bm25_csr_fascon, pack_utf8_corpus
+        except Exception:
+            return None
+
+        where_clauses = ["deleted_at IS NULL"]
+        params: list[Any] = []
+        p_norm = self._validate_text(project, "project") if project is not None else None
+        k_norm = self._validate_kind(kind) if kind is not None else None
+        t_norm = self._validate_track(track) if track is not None else None
+        if p_norm is not None:
+            where_clauses.append("project = ?")
+            params.append(p_norm)
+        if k_norm is not None:
+            where_clauses.append("kind = ?")
+            params.append(k_norm)
+        if t_norm is not None:
+            where_clauses.append("track = ?")
+            params.append(t_norm)
+
+        cache_key = (p_norm, k_norm, f"{t_norm or '*'}:{'desc' if order_updated_desc else 'asc'}")
+        fp = self._corpus_fingerprint()
+        cached = self._bm25_cache.get(cache_key)
+        if cached is not None and cached[0] == fp:
+            return cached[1], cached[2], cached[3], cached[4]
+
+        order_clause = " ORDER BY updated_at DESC, id DESC" if order_updated_desc else " ORDER BY id ASC"
+        scan_sql = (
+            "SELECT id, content || ' ' || source || ' ' || project "
+            f"FROM memories WHERE {' AND '.join(where_clauses)}{order_clause}"
+        )
+        cur = self._connection.cursor()
+        cur.row_factory = None
+        rows = cur.execute(scan_sql, params).fetchall()
+        if not rows:
+            return [], b"", None, None
+        ids = [int(r[0]) for r in rows]
+        texts = [str(r[1]) for r in rows]
+        try:
+            blob, offsets = pack_utf8_corpus(texts)
+            csr_u8 = build_bm25_csr_fascon(blob, offsets)
+        except Exception:
+            return None
+        if len(self._bm25_cache) >= 16:
+            self._bm25_cache.clear()
+        self._bm25_cache[cache_key] = (fp, ids, blob, offsets, csr_u8)
+        return ids, blob, offsets, csr_u8
+
+    def search_bm25(
+        self,
+        query: str,
+        *,
+        project: str | None = None,
+        kind: str | None = None,
+        track: str | None = None,
+        limit: int = 20,
+        k1: float = 1.5,
+        b: float = 0.75,
+    ) -> list[dict[str, Any]]:
+        """High-throughput Okapi BM25 memory recall backed by Fascon single-pass UTF-8 + `bump_arena` Top-K."""
+        if not isinstance(query, str):
+            raise ValueError("query must be text")
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
+        if not _MEMORY_TOKEN_RE.search(query.casefold()):
+            return []
+
+        packed = self._get_packed_corpus(project=project, kind=kind, track=track, order_updated_desc=True)
+        if packed is not None:
+            ids, blob, offsets, csr_u8 = packed
+            if not ids:
+                return []
+            if offsets is not None:
+                try:
+                    from .fascon_phase5 import bm25_csr_topk_fascon, bm25_utf8_topk_fascon
+
+                    native = (
+                        bm25_csr_topk_fascon(
+                            csr_u8, len(ids), query, k1=k1, b=b, top_k=limit, return_all_scores=False
+                        )
+                        if csr_u8 is not None
+                        else None
+                    )
+                    if native is None:
+                        native = bm25_utf8_topk_fascon(
+                            blob, offsets, query, k1=k1, b=b, top_k=limit, return_all_scores=False
+                        )
+                    if native is not None:
+                        hits, _ = native
+                        if not hits:
+                            return []
+                        top_ids = [ids[doc_idx] for doc_idx, _ in hits]
+                        score_map = {ids[doc_idx]: round(sc, 6) for doc_idx, sc in hits}
+                        placeholders = ",".join("?" * len(top_ids))
+                        by_id = {
+                            row["id"]: row
+                            for row in self._connection.execute(
+                                f"SELECT * FROM memories WHERE id IN ({placeholders})", top_ids
+                            )
+                        }
+                        out: list[dict[str, Any]] = []
+                        for mid in top_ids:
+                            if mid in by_id:
+                                item = self._decode(by_id[mid])
+                                assert item is not None
+                                item["bm25_score"] = score_map.get(mid, 0.0)
+                                out.append(item)
+                        return out
+                except Exception:
+                    pass
+        # Transparent fallback to lexical search
+        return self.search(query, project=project, kind=kind, track=track, limit=limit)
+
+    @staticmethod
+    def build_vector_index(
+        vectors: Any,
+        ids: Any | None = None,
+        *,
+        n_buckets: int | None = None,
+        ivf_min_rows: int = 4096,
+    ) -> Any:
+        """Build a 50k-500k scale Fascon `int8` quantized + IVF bucket vector index."""
+        from .fascon_phase5 import FasconQuantizedVectorIndex
+
+        if isinstance(vectors, dict):
+            id_list = [int(k) for k in vectors.keys()]
+            mat_list = [vectors[k] for k in vectors.keys()]
+            return FasconQuantizedVectorIndex(
+                mat_list, id_list, n_buckets=n_buckets, ivf_min_rows=ivf_min_rows
+            )
+        return FasconQuantizedVectorIndex(
+            vectors, ids, n_buckets=n_buckets, ivf_min_rows=ivf_min_rows
+        )
+
+    def search_vectors(
+        self,
+        query_vector: Any,
+        vector_index: Any,
+        *,
+        project: str | None = None,
+        kind: str | None = None,
+        track: str | None = None,
+        limit: int = 20,
+        n_probes: int | None = 6,
+    ) -> list[dict[str, Any]]:
+        """Retrieve Top-K active memories using a `FasconQuantizedVectorIndex` (`int8`/IVF + exact `f32` rerank)."""
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
+        p_norm = self._validate_text(project, "project") if project is not None else None
+        k_norm = self._validate_kind(kind) if kind is not None else None
+        t_norm = self._validate_track(track) if track is not None else None
+        overfetch = min(256, max(limit * 4, 32)) if (p_norm or k_norm or t_norm) else min(256, limit)
+        hits = vector_index.search(query_vector, top_k=overfetch, n_probes=n_probes)
+        if not hits:
+            return []
+        cand_ids = [int(mid) for mid, _ in hits]
+        score_map = {int(mid): float(sc) for mid, sc in hits}
+        placeholders = ",".join("?" * len(cand_ids))
+        where = [f"id IN ({placeholders})", "deleted_at IS NULL"]
+        params: list[Any] = list(cand_ids)
+        if p_norm is not None:
+            where.append("project = ?")
+            params.append(p_norm)
+        if k_norm is not None:
+            where.append("kind = ?")
+            params.append(k_norm)
+        if t_norm is not None:
+            where.append("track = ?")
+            params.append(t_norm)
+        by_id = {
+            row["id"]: row
+            for row in self._connection.execute(
+                f"SELECT * FROM memories WHERE {' AND '.join(where)}", params
+            )
+        }
+        out: list[dict[str, Any]] = []
+        for mid in cand_ids:
+            if mid in by_id:
+                item = self._decode(by_id[mid])
+                assert item is not None
+                item["vector_score"] = round(score_map[mid], 6)
+                out.append(item)
+                if len(out) >= limit:
+                    break
+        return out
+
     def search_hybrid(
         self,
         query: str,
         *,
         vector_scores_by_id: dict[int, float] | None = None,
+        query_vector: Any | None = None,
+        vector_index: Any | None = None,
         project: str | None = None,
         kind: str | None = None,
         track: str | None = None,
         limit: int = 20,
     ) -> list[dict[str, Any]]:
-        """Hybrid lexical + optional vector + recency recall fused natively via Fascon RRF."""
+        """Hybrid lexical + optional vector + recency recall fused natively via Fascon BM25 + IVF + RRF."""
         if not isinstance(query, str):
             raise ValueError("query must be text")
         if limit < 1:
             raise ValueError("limit must be at least 1")
+        vec_map: dict[int, float] = dict(vector_scores_by_id) if vector_scores_by_id else {}
+        if query_vector is not None and vector_index is not None:
+            for mid, sc in vector_index.search(query_vector, top_k=min(256, max(limit * 4, 48))):
+                if mid not in vec_map or sc > vec_map[mid]:
+                    vec_map[int(mid)] = float(sc)
+
         raw_terms = _MEMORY_TOKEN_RE.findall(query.casefold())
         terms: list[str] = []
         for token in raw_terms:
@@ -340,52 +557,115 @@ class MemoryStore:
             else:
                 terms.append(token)
         terms = list(dict.fromkeys(t for t in terms if t))
-        if not terms and not vector_scores_by_id:
+        if not terms and not vec_map:
             return []
 
-        where_clauses = ["deleted_at IS NULL"]
-        params: list[Any] = []
-        if project is not None:
-            where_clauses.append("project = ?")
-            params.append(self._validate_text(project, "project"))
-        if kind is not None:
-            where_clauses.append("kind = ?")
-            params.append(self._validate_kind(kind))
-        if track is not None:
-            where_clauses.append("track = ?")
-            params.append(self._validate_track(track))
-
-        scan_sql = (
-            "SELECT id, content, source, project, updated_at "
-            f"FROM memories WHERE {' AND '.join(where_clauses)} ORDER BY updated_at DESC"
-        )
-        cur = self._connection.cursor()
-        cur.row_factory = None
-        rows = cur.execute(scan_sql, params).fetchall()
-        if not rows:
-            return []
-
-        vec_map = vector_scores_by_id or {}
-        inv_terms = 1.0 / max(1, len(terms))
         cand_ids: list[int] = []
-        vec_col: list[float] = []
-        lex_col: list[float] = []
-        rec_col: list[float] = []
-        ranks_col: list[int] = []
-        total_rows = max(1, len(rows))
-        for pos, (mid, content, source, proj, _updated_at) in enumerate(rows):
-            haystack = f"{content} {source} {proj}".lower()
-            hits = sum(1 for term in terms if term in haystack) if terms else 0
-            v_sc = float(vec_map.get(mid, 0.0))
-            if hits == 0 and v_sc <= 0.0:
-                continue
-            cand_ids.append(int(mid))
-            vec_col.append(v_sc)
-            lex_col.append(hits * inv_terms)
-            rec_col.append(1.0 - (pos / float(total_rows)))
-            ranks_col.append(pos + 1)
+        vec_col: Any = None
+        lex_col: Any = None
+        rec_col: Any = None
+        ranks_col: Any = None
+
+        # Fast native UTF-8 packed BM25 + NumPy columnar path (eliminates O(N) Python string allocs)
+        packed = self._get_packed_corpus(project=project, kind=kind, track=track, order_updated_desc=True)
+        if packed is not None and packed[2] is not None:
+            p_ids, p_blob, p_offsets, p_csr = packed
+            if not p_ids:
+                return []
+            try:
+                import numpy as _np
+                from .fascon_phase5 import bm25_csr_topk_fascon, bm25_utf8_topk_fascon
+
+                n_total = len(p_ids)
+                if terms:
+                    bm25_res = (
+                        bm25_csr_topk_fascon(
+                            p_csr,
+                            n_total,
+                            query,
+                            top_k=min(256, max(limit * 4, 32)),
+                            return_all_scores=True,
+                        )
+                        if p_csr is not None
+                        else None
+                    )
+                    if bm25_res is None:
+                        bm25_res = bm25_utf8_topk_fascon(
+                            p_blob,
+                            p_offsets,
+                            query,
+                            top_k=min(256, max(limit * 4, 32)),
+                            return_all_scores=True,
+                        )
+                else:
+                    bm25_res = ([], _np.zeros(n_total, dtype=_np.float32))
+                if bm25_res is not None and bm25_res[1] is not None:
+                    all_lex = bm25_res[1]
+                    max_lex = float(_np.max(all_lex)) if all_lex.size > 0 else 0.0
+                    if max_lex > 0.0:
+                        all_lex = all_lex * (1.0 / max_lex)
+                    all_vec = _np.zeros(n_total, dtype=_np.float32)
+                    if vec_map:
+                        id_to_pos = {mid: idx for idx, mid in enumerate(p_ids)}
+                        for mid, vsc in vec_map.items():
+                            pos_i = id_to_pos.get(mid)
+                            if pos_i is not None and vsc > 0.0:
+                                all_vec[pos_i] = float(vsc)
+                    mask = (all_lex > 0.0) | (all_vec > 0.0)
+                    nz = _np.nonzero(mask)[0]
+                    if nz.size == 0:
+                        return []
+                    cand_ids = [p_ids[int(i)] for i in nz.tolist()]
+                    vec_col = all_vec[nz]
+                    lex_col = all_lex[nz]
+                    rec_col = (1.0 - (nz.astype(_np.float32) / float(max(1, n_total)))).astype(_np.float32)
+                    ranks_col = (nz + 1).astype(_np.uint32)
+            except Exception:
+                cand_ids = []
+
         if not cand_ids:
-            return []
+            where_clauses = ["deleted_at IS NULL"]
+            params: list[Any] = []
+            if project is not None:
+                where_clauses.append("project = ?")
+                params.append(self._validate_text(project, "project"))
+            if kind is not None:
+                where_clauses.append("kind = ?")
+                params.append(self._validate_kind(kind))
+            if track is not None:
+                where_clauses.append("track = ?")
+                params.append(self._validate_track(track))
+
+            scan_sql = (
+                "SELECT id, content, source, project, updated_at "
+                f"FROM memories WHERE {' AND '.join(where_clauses)} ORDER BY updated_at DESC"
+            )
+            cur = self._connection.cursor()
+            cur.row_factory = None
+            rows = cur.execute(scan_sql, params).fetchall()
+            if not rows:
+                return []
+
+            inv_terms = 1.0 / max(1, len(terms))
+            v_list: list[float] = []
+            l_list: list[float] = []
+            r_list: list[float] = []
+            rk_list: list[int] = []
+            total_rows = max(1, len(rows))
+            for pos, (mid, content, source, proj, _updated_at) in enumerate(rows):
+                haystack = f"{content} {source} {proj}".lower()
+                hits = sum(1 for term in terms if term in haystack) if terms else 0
+                v_sc = float(vec_map.get(mid, 0.0))
+                if hits == 0 and v_sc <= 0.0:
+                    continue
+                cand_ids.append(int(mid))
+                v_list.append(v_sc)
+                l_list.append(hits * inv_terms)
+                r_list.append(1.0 - (pos / float(total_rows)))
+                rk_list.append(pos + 1)
+            if not cand_ids:
+                return []
+            vec_col, lex_col, rec_col, ranks_col = v_list, l_list, r_list, rk_list
 
         from .fascon_core import rrf_hybrid_rerank_fascon
         fused = rrf_hybrid_rerank_fascon(
@@ -404,13 +684,19 @@ class MemoryStore:
             top_ids = [cand_ids[idx] for idx, _ in fused]
             score_map = {cand_ids[idx]: round(sc, 6) for idx, sc in fused}
         else:
+            w_a = 0.55 if vec_map else 0.0
+            w_b = 0.35 if vec_map else 0.75
+            w_g = 0.10 if vec_map else 0.25
             ranked = sorted(
                 range(len(cand_ids)),
-                key=lambda i: (vec_col[i] * 0.55 + lex_col[i] * 0.35 + rec_col[i] * 0.10),
+                key=lambda i: (float(vec_col[i]) * w_a + float(lex_col[i]) * w_b + float(rec_col[i]) * w_g),
                 reverse=True,
             )[:limit]
             top_ids = [cand_ids[i] for i in ranked]
-            score_map = {cand_ids[i]: round(vec_col[i] * 0.55 + lex_col[i] * 0.35 + rec_col[i] * 0.10, 6) for i in ranked}
+            score_map = {
+                cand_ids[i]: round(float(vec_col[i]) * w_a + float(lex_col[i]) * w_b + float(rec_col[i]) * w_g, 6)
+                for i in ranked
+            }
 
         placeholders = ",".join("?" * len(top_ids))
         by_id = {
@@ -432,7 +718,7 @@ class MemoryStore:
         max_hamming: int = 8,
         limit: int = 200,
     ) -> list[dict[str, Any]]:
-        """Detect near-duplicate active memories via native Fascon 64-bit SWAR SimHash scan."""
+        """Detect near-duplicate active memories via native Fascon batch UTF-8 SimHash + 64-bit SWAR scan."""
         where_clauses = ["deleted_at IS NULL"]
         params: list[Any] = []
         if project is not None:
@@ -444,9 +730,9 @@ class MemoryStore:
         ).fetchall()
         if len(rows) < 2:
             return []
-        from .fascon_core import simhash64_text, simhash_find_near_dups_fascon
+        from .fascon_core import simhash64_batch_fast, simhash_find_near_dups_fascon
         ids = [int(row["id"]) for row in rows]
-        fps = [simhash64_text(str(row["content"])) for row in rows]
+        fps = simhash64_batch_fast([str(row["content"]) for row in rows])
         pairs = simhash_find_near_dups_fascon(fps, max_hamming=max_hamming)
         if pairs is None:
             pairs = []

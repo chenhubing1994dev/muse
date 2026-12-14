@@ -172,6 +172,24 @@ from functools import lru_cache
 @lru_cache(maxsize=4)
 def _kinetic_base_backdrop(width: int, height: int) -> Image.Image:
     try:
+        from muse.fascon_core import render_radial_backdrop_rgb_fascon
+
+        native_rgb = render_radial_backdrop_rgb_fascon(
+            width,
+            height,
+            cx=170.0,
+            cy=340.0,
+            rx=760.0,
+            ry=850.0,
+            base_rgb=(7, 12, 29),
+            grad_rgb=(9, 12, 28),
+            glow_rgb=(14, 27, 43),
+        )
+        if native_rgb is not None:
+            return Image.fromarray(native_rgb, mode="RGB")
+    except Exception:
+        pass
+    try:
         import numpy as np  # type: ignore
 
         y = np.arange(height, dtype=np.float64)[:, None]

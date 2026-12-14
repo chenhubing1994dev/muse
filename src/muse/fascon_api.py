@@ -350,7 +350,9 @@ def handle_fascon_post(path: str, raw_body: bytes) -> tuple[int, dict[str, Any]]
         if clean == "/api/v1/fascon/memory/simhash-dedup":
             texts = body.get("texts")
             if isinstance(texts, list):
-                fps = [simhash64_text(str(t)) for t in texts]
+                from .fascon_phase5 import simhash64_batch_fast
+
+                fps = simhash64_batch_fast([str(t) for t in texts])
             else:
                 fps = [int(x) & 0xFFFFFFFFFFFFFFFF for x in body.get("fingerprints", [])]
             max_hamming = int(body.get("max_hamming", 8))
@@ -362,6 +364,49 @@ def handle_fascon_post(path: str, raw_body: bytes) -> tuple[int, dict[str, Any]]
                 "count": len(fps),
                 "max_hamming": max_hamming,
                 "pairs": [{"left": l, "right": r, "hamming": d} for l, r, d in pairs],
+            }
+
+        # ── Phase 5 Hyper-Scale Endpoints (ABI v10006) ──
+        if clean == "/api/v1/fascon/vector/ivf-topk":
+            from .fascon_phase5 import FasconQuantizedVectorIndex
+
+            query = body.get("query", [])
+            matrix = body.get("matrix", [])
+            top_k = int(body.get("top_k", 5))
+            n_probes = body.get("n_probes", 6)
+            idx_engine = FasconQuantizedVectorIndex(matrix)
+            hits = idx_engine.search(
+                query,
+                top_k=top_k,
+                n_probes=int(n_probes) if n_probes is not None else None,
+                rerank_m=int(body.get("rerank_m", 64)),
+            )
+            return 200, {
+                "api_version": 1,
+                "top_k": top_k,
+                "n_buckets": idx_engine.n_buckets,
+                "native_quantized": idx_engine.native_quantized,
+                "hits": [{"index": idx, "score": round(score, 6)} for idx, score in hits],
+            }
+
+        if clean == "/api/v1/fascon/memory/bm25-topk":
+            from .fascon_phase5 import FasconUtf8Bm25Index
+
+            texts = [str(x) for x in body.get("texts", [])]
+            query = str(body.get("query", ""))
+            top_k = int(body.get("top_k", 10))
+            bm25 = FasconUtf8Bm25Index(texts)
+            hits = bm25.search(
+                query,
+                top_k=top_k,
+                k1=float(body.get("k1", 1.5)),
+                b=float(body.get("b", 0.75)),
+            )
+            return 200, {
+                "api_version": 1,
+                "count": len(texts),
+                "top_k": top_k,
+                "hits": [{"index": idx, "score": round(score, 6)} for idx, score in hits],
             }
 
         return 404, {"error": "unknown fascon endpoint"}

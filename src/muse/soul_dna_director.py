@@ -118,6 +118,18 @@ def _append_jsonl(path: Path, record: dict[str, Any]) -> str:
 def _read_jsonl(path: Path, limit: int = 12) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
+    try:
+        from muse.fascon_core import read_jsonl_tail_fast
+
+        return read_jsonl_tail_fast(
+            path,
+            limit=limit,
+            newest_first=True,
+            on_line_error=lambda exc: record_suppressed_error("soul_dna_director._read_jsonl.line", exc),
+            on_file_error=lambda exc: record_suppressed_error("soul_dna_director._read_jsonl", exc),
+        )
+    except Exception:
+        pass
     rows: list[dict[str, Any]] = []
     try:
         for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():

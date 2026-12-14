@@ -525,8 +525,10 @@ def _bind_core_lib(lib: ctypes.CDLL) -> ctypes.CDLL:
 
     # Phase 4 Extreme Optimization Exports (ABI v10005, Pillars 14-19)
     from .fascon_kernels import bind_phase4_kernels
+    from .fascon_phase5 import bind_phase5_kernels
 
     bind_phase4_kernels(lib)
+    bind_phase5_kernels(lib)
     return lib
 
 
@@ -590,6 +592,12 @@ def fascon_core_info() -> dict[str, Any]:
             "face_keyframe_stabilize_f64": available and _np is not None and abi_version >= 10005,
             "hero_frame_score_rgb_u8": available and _np is not None and abi_version >= 10005,
             "voice_resample_pan_i16": available and _np is not None and abi_version >= 10005,
+            "vector_ivf_int8_topk": available and _np is not None and abi_version >= 10006,
+            "rgb_visual_signature_u8": available and abi_version >= 10006,
+            "rgb_canvas_backdrop_scrim_u8": available and _np is not None and abi_version >= 10006,
+            "utf8_simhash_bm25_topk": available and _np is not None and abi_version >= 10006,
+            "podcast_prosody_synth_i16": available and _np is not None and abi_version >= 10006,
+            "jsonl_tail_index_u8": available and _np is not None and abi_version >= 10006,
         },
         "stage_names": dict(STAGE_NAMES),
         "state_names": dict(STATE_NAMES),
@@ -1127,4 +1135,20 @@ from .fascon_kernels import (  # noqa: E402, F401
     synth_harmonic_ambient_pcm16_fascon,
     synth_movement_pcm16_fascon,
     synth_soundscape_pcm16_fascon,
+)
+from .fascon_phase5 import (  # noqa: E402, F401
+    FasconQuantizedVectorIndex,
+    FasconUtf8Bm25Index,
+    bm25_utf8_topk_fascon,
+    ivf_int8_topk_fascon,
+    jsonl_tail_scan_fascon,
+    pack_utf8_corpus,
+    quantize_vectors_i8_fascon,
+    read_jsonl_tail_fast,
+    render_radial_backdrop_rgb_fascon,
+    rgb_visual_signature_fascon,
+    scrim_blend_rgb_fascon,
+    simhash64_batch_fast,
+    simhash64_utf8_batch_fascon,
+    synth_podcast_episode_pcm16_fascon,
 )

@@ -7,6 +7,7 @@ on:
       - "native/muse-fascon-core/**"
       - "src/muse/fascon_core.py"
       - "src/muse/fascon_kernels.py"
+      - "src/muse/fascon_phase5.py"
       - "src/muse/fascon_dsp.py"
       - "src/muse/fascon_provenance.py"
       - "tests/test_fascon*.py"
@@ -18,6 +19,7 @@ on:
       - "native/muse-fascon-core/**"
       - "src/muse/fascon_core.py"
       - "src/muse/fascon_kernels.py"
+      - "src/muse/fascon_phase5.py"
       - "src/muse/fascon_dsp.py"
       - "src/muse/fascon_provenance.py"
       - "tests/test_fascon*.py"
@@ -117,10 +119,12 @@ jobs:
         run: |
           set -euo pipefail
           LIB="dist-fascon/macos-x86_64/libmuse_fascon_core.dylib"
-          lipo -info "${LIB}" | grep -q "x86_64"
-          nm -gU "${LIB}" | grep -q "muse_fascon_core_abi_version"
-          nm -gU "${LIB}" | grep -q "muse_fascon_sha3_256"
-          nm -gU "${LIB}" | grep -q "muse_fascon_mldsa65_sign"
+          LIPO_INFO="$(lipo -info "${LIB}")"
+          grep -Fq "x86_64" <<< "${LIPO_INFO}"
+          SYMS="$(nm -gU "${LIB}")"
+          for sym in _muse_fascon_core_abi_version _muse_fascon_ivf_int8_topk_f32 _muse_fascon_sha3_256 _muse_fascon_mldsa65_sign; do
+            grep -Fq "${sym}" <<< "${SYMS}" || { echo "MISSING SYMBOL: ${sym}"; exit 1; }
+          done
           echo "macOS Intel x86_64 Mach-O verified cleanly."
       - name: Verify iOS arm64 static lib & build .ipa
         if: matrix.target == 'ios-arm64'
@@ -128,16 +132,18 @@ jobs:
         run: |
           set -euo pipefail
           LIB="dist-fascon/ios-arm64/libmuse_fascon_core.a"
-          lipo -info "${LIB}" | grep -q "arm64"
-          nm -gU "${LIB}" | grep -q "_muse_fascon_core_abi_version"
-          nm -gU "${LIB}" | grep -q "_muse_fascon_sha3_256"
-          nm -gU "${LIB}" | grep -q "_muse_fascon_mldsa65_sign"
+          LIPO_INFO="$(lipo -info "${LIB}")"
+          grep -Fq "arm64" <<< "${LIPO_INFO}"
+          SYMS="$(nm -gU "${LIB}")"
+          for sym in _muse_fascon_core_abi_version _muse_fascon_ivf_int8_topk_f32 _muse_fascon_sha3_256 _muse_fascon_mldsa65_sign; do
+            grep -Fq "${sym}" <<< "${SYMS}" || { echo "MISSING SYMBOL: ${sym}"; exit 1; }
+          done
           bash immortal-rust-ui/packaging/ios/build_ipa.sh \
             --fascon-lib "${LIB}" \
             --version "0.2.0" \
             --out "dist-fascon/ios-arm64/Muse-Immortal-iOS-arm64.ipa"
           echo "iOS arm64 static core + .ipa verified cleanly."
-      - name: Run full Fascon native pytest suite (Phase 1-4 · 19 Pillars)
+      - name: Run full Fascon native pytest suite (Phase 1-5 · 25 Pillars)
         if: matrix.run_pytest
         shell: bash
         env:
@@ -147,7 +153,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "numpy>=1.26" "pytest>=8" "opencv-python-headless>=4.9" "pillow>=10"
           export MUSE_FASCON_CORE_LIB="$(pwd)/dist-fascon/${{ matrix.target }}/${{ matrix.lib_name }}"
-          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py tests/test_fascon_phase4.py
+          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py tests/test_fascon_phase4.py tests/test_fascon_phase5.py
       - uses: actions/upload-artifact@v7
         with:
           name: fascon-native-${{ matrix.target }}
@@ -199,6 +205,9 @@ jobs:
             for sym in \
               muse_fascon_core_abi_version \
               muse_fascon_score_audio_windows_f64 \
+              muse_fascon_ivf_int8_topk_f32 \
+              muse_fascon_rgb_visual_signature_u8 \
+              muse_fascon_bm25_utf8_topk_f32 \
               muse_fascon_sha3_256 \
               muse_fascon_chacha20_poly1305_seal \
               muse_fascon_mldsa65_sign \
@@ -207,7 +216,7 @@ jobs:
               Java_dev_muse_immortal_MainActivity_nativeFasconSelfTestJson; do
               grep -Fq "${sym}" <<< "${SYMS}" || { echo "MISSING SYMBOL: ${sym} in ${abi}"; exit 1; }
             done
-            echo "OK: ${abi} (${SO}) verified (ELF ${elf_arch} + 19 pillars + 3 JNI entrypoints)."
+            echo "OK: ${abi} (${SO}) verified (ELF ${elf_arch} + 25 pillars + 3 JNI entrypoints)."
           done
       - name: Verify Android MainActivity.java JNI compilation
         shell: bash
@@ -243,7 +252,7 @@ jobs:
           find . -type f \( -name "*.dll" -o -name "*.so" -o -name "*.dylib" -o -name "*.a" -o -name "*.ipa" \) | sort | xargs sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt
           {
-            echo "## Fascon v1.0.0 Native Core (ABI v10005 · 19 Pillars) — 6 Platforms / 9 Targets (Win / macOS / Linux / ChromeOS / Android / iOS)"
+            echo "## Fascon v1.0.0 Native Core (ABI v10006 · 25 Pillars) — 6 Platforms / 9 Targets (Win / macOS / Linux / ChromeOS / Android / iOS)"
             echo ""
             echo "| Artifact | Size | SHA-256 (prefix) |"
             echo "| :--- | ---: | :--- |"

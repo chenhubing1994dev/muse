@@ -97,6 +97,18 @@ def _append_jsonl(path: Path, record: dict[str, Any]) -> str:
 def _read_jsonl(path: Path, limit: int = 12) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
+    try:
+        from muse.fascon_core import read_jsonl_tail_fast
+
+        return read_jsonl_tail_fast(
+            path,
+            limit=limit,
+            newest_first=True,
+            on_line_error=lambda exc: record_suppressed_error("soul_aesthetic_podcast._read_jsonl.line", exc),
+            on_file_error=lambda exc: record_suppressed_error("soul_aesthetic_podcast._read_jsonl", exc),
+        )
+    except Exception:
+        pass
     rows: list[dict[str, Any]] = []
     try:
         for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -179,13 +191,25 @@ def _inspect_png_aesthetics(png_paths: Sequence[Path]) -> dict[str, Any]:
             with Image.open(p) as img:
                 rgb = img.convert("RGB")
                 resolutions.append(f"{rgb.width}x{rgb.height}")
-                gray = rgb.convert("L")
-                g_stat = ImageStat.Stat(gray)
-                hsv = rgb.convert("HSV")
-                h_stat = ImageStat.Stat(hsv)
-                lums.append(float(g_stat.mean[0]))
-                contrasts.append(float(g_stat.stddev[0]))
-                richness.append(float(h_stat.mean[1]))
+                native_sig = None
+                try:
+                    from muse.fascon_core import rgb_visual_signature_fascon
+
+                    native_sig = rgb_visual_signature_fascon(rgb)
+                except Exception:
+                    native_sig = None
+                if native_sig is not None:
+                    lums.append(float(native_sig["luma_mean"]))
+                    contrasts.append(float(native_sig["luma_std"]))
+                    richness.append(float(native_sig["hsv_sat_mean"]))
+                else:
+                    gray = rgb.convert("L")
+                    g_stat = ImageStat.Stat(gray)
+                    hsv = rgb.convert("HSV")
+                    h_stat = ImageStat.Stat(hsv)
+                    lums.append(float(g_stat.mean[0]))
+                    contrasts.append(float(g_stat.stddev[0]))
+                    richness.append(float(h_stat.mean[1]))
         if not lums:
             return {"frames_analyzed": 0, "avg_luminance": 0.0, "avg_contrast": 0.0, "color_richness": 0.0, "resolutions": []}
         return {
@@ -455,116 +479,131 @@ def _synthesize_dual_persona_podcast_wav(
     pcm_bytes: bytes | None = None
     total_stereo_frames = 0
     try:
-        import numpy as np  # type: ignore
+        from muse.fascon_core import synth_podcast_episode_pcm16_fascon
 
-        chunks: list[Any] = []
-        twopi = 2.0 * math.pi
-
-        def _stereo_chunk(l_arr: Any, r_arr: Any) -> Any:
-            st = np.empty((l_arr.size, 2), dtype="<i2")
-            st[:, 0] = np.clip((l_arr * 26000.0).astype(np.int64), -32767, 32767).astype("<i2")
-            st[:, 1] = np.clip((r_arr * 26000.0).astype(np.int64), -32767, 32767).astype("<i2")
-            return st
-
-        # Studio intro warm triad chime (0.55s)
-        intro_n = int(sr * 0.55)
-        t_in = np.arange(intro_n, dtype=np.float64) / float(sr)
-        env_in = np.sin(math.pi * np.minimum(1.0, t_in / 0.55)) * np.exp(-t_in * 2.2)
-        sig_in = (
-            0.45 * np.sin(twopi * 293.66 * t_in)
-            + 0.32 * np.sin(twopi * 440.0 * t_in)
-            + 0.23 * np.sin(twopi * 587.33 * t_in)
-        ) * env_in
-        chunks.append(_stereo_chunk(sig_in * 0.9, sig_in * 0.9))
-
-        f_a = float(pair_cfg["host_a"]["pitch_hz"])
-        f_b = float(pair_cfg["host_b"]["pitch_hz"])
-        pause_zeros = np.zeros((int(sr * 0.14), 2), dtype="<i2")
-        for idx, turn in enumerate(turns):
-            side = str(turn.get("side") or ("A" if idx % 2 == 0 else "B"))
-            base_f = f_a if side == "A" else f_b
-            pan_l = 0.85 if side == "A" else 0.42
-            pan_r = 0.42 if side == "A" else 0.85
-            text_len = max(12, len(str(turn.get("text") or "")))
-            dur_s = min(1.35, max(0.65, text_len * 0.018))
-            n = int(sr * dur_s)
-            syl_rate = 5.4 if side == "A" else 4.2
-            i_arr = np.arange(n, dtype=np.float64)
-            t = i_arr / float(sr)
-            fade = np.minimum(1.0, np.minimum(i_arr / 900.0, (n - i_arr) / 900.0))
-            syllable_env = 0.55 + 0.45 * np.sin(twopi * syl_rate * t)
-            pitch_mod = base_f * (1.0 + 0.06 * np.sin(twopi * 1.8 * t + idx))
-            phase = twopi * pitch_mod * t
-            voice_wave = (
-                0.55 * np.sin(phase)
-                + 0.28 * np.sin(phase * 2.0)
-                + 0.14 * np.sin(phase * 3.0)
-            ) * fade * syllable_env * 0.48
-            chunks.append(_stereo_chunk(voice_wave * pan_l, voice_wave * pan_r))
-            chunks.append(pause_zeros)
-
-        # Closing resonance chord (0.45s)
-        outro_n = int(sr * 0.45)
-        t_out = np.arange(outro_n, dtype=np.float64) / float(sr)
-        env_out = np.exp(-t_out * 4.0)
-        sig_out = (0.5 * np.sin(twopi * 220.0 * t_out) + 0.35 * np.sin(twopi * 329.63 * t_out)) * env_out
-        chunks.append(_stereo_chunk(sig_out * 0.8, sig_out * 0.8))
-
-        full = np.concatenate(chunks, axis=0)
-        total_stereo_frames = int(full.shape[0])
-        pcm_bytes = full.tobytes()
+        native_ep = synth_podcast_episode_pcm16_fascon(
+            turns,
+            sample_rate=sr,
+            host_a_hz=float(pair_cfg["host_a"]["pitch_hz"]),
+            host_b_hz=float(pair_cfg["host_b"]["pitch_hz"]),
+            pause_sec=0.14,
+        )
+        if native_ep is not None:
+            pcm_bytes, total_stereo_frames = native_ep
     except Exception:
-        samples = array.array("h")
+        pcm_bytes = None
+    if pcm_bytes is None:
+        try:
+            import numpy as np  # type: ignore
 
-        def _push_stereo(l_val: float, r_val: float) -> None:
-            samples.append(max(-32767, min(32767, int(l_val * 26000))))
-            samples.append(max(-32767, min(32767, int(r_val * 26000))))
+            chunks: list[Any] = []
+            twopi = 2.0 * math.pi
 
-        intro_n = int(sr * 0.55)
-        for i in range(intro_n):
-            t = i / sr
-            env = math.sin(math.pi * min(1.0, t / 0.55)) * math.exp(-t * 2.2)
-            sig = (
-                0.45 * math.sin(2 * math.pi * 293.66 * t)
-                + 0.32 * math.sin(2 * math.pi * 440.0 * t)
-                + 0.23 * math.sin(2 * math.pi * 587.33 * t)
-            ) * env
-            _push_stereo(sig * 0.9, sig * 0.9)
+            def _stereo_chunk(l_arr: Any, r_arr: Any) -> Any:
+                st = np.empty((l_arr.size, 2), dtype="<i2")
+                st[:, 0] = np.clip((l_arr * 26000.0).astype(np.int64), -32767, 32767).astype("<i2")
+                st[:, 1] = np.clip((r_arr * 26000.0).astype(np.int64), -32767, 32767).astype("<i2")
+                return st
 
-        f_a = float(pair_cfg["host_a"]["pitch_hz"])
-        f_b = float(pair_cfg["host_b"]["pitch_hz"])
-        for idx, turn in enumerate(turns):
-            side = str(turn.get("side") or ("A" if idx % 2 == 0 else "B"))
-            base_f = f_a if side == "A" else f_b
-            pan_l = 0.85 if side == "A" else 0.42
-            pan_r = 0.42 if side == "A" else 0.85
-            text_len = max(12, len(str(turn.get("text") or "")))
-            dur_s = min(1.35, max(0.65, text_len * 0.018))
-            n = int(sr * dur_s)
-            syl_rate = 5.4 if side == "A" else 4.2
-            for i in range(n):
-                t = i / sr
-                fade = min(1.0, i / 900.0, (n - i) / 900.0)
-                syllable_env = 0.55 + 0.45 * math.sin(2 * math.pi * syl_rate * t)
-                pitch_mod = base_f * (1.0 + 0.06 * math.sin(2 * math.pi * 1.8 * t + idx))
+            # Studio intro warm triad chime (0.55s)
+            intro_n = int(sr * 0.55)
+            t_in = np.arange(intro_n, dtype=np.float64) / float(sr)
+            env_in = np.sin(math.pi * np.minimum(1.0, t_in / 0.55)) * np.exp(-t_in * 2.2)
+            sig_in = (
+                0.45 * np.sin(twopi * 293.66 * t_in)
+                + 0.32 * np.sin(twopi * 440.0 * t_in)
+                + 0.23 * np.sin(twopi * 587.33 * t_in)
+            ) * env_in
+            chunks.append(_stereo_chunk(sig_in * 0.9, sig_in * 0.9))
+
+            f_a = float(pair_cfg["host_a"]["pitch_hz"])
+            f_b = float(pair_cfg["host_b"]["pitch_hz"])
+            pause_zeros = np.zeros((int(sr * 0.14), 2), dtype="<i2")
+            for idx, turn in enumerate(turns):
+                side = str(turn.get("side") or ("A" if idx % 2 == 0 else "B"))
+                base_f = f_a if side == "A" else f_b
+                pan_l = 0.85 if side == "A" else 0.42
+                pan_r = 0.42 if side == "A" else 0.85
+                text_len = max(12, len(str(turn.get("text") or "")))
+                dur_s = min(1.35, max(0.65, text_len * 0.018))
+                n = int(sr * dur_s)
+                syl_rate = 5.4 if side == "A" else 4.2
+                i_arr = np.arange(n, dtype=np.float64)
+                t = i_arr / float(sr)
+                fade = np.minimum(1.0, np.minimum(i_arr / 900.0, (n - i_arr) / 900.0))
+                syllable_env = 0.55 + 0.45 * np.sin(twopi * syl_rate * t)
+                pitch_mod = base_f * (1.0 + 0.06 * np.sin(twopi * 1.8 * t + idx))
+                phase = twopi * pitch_mod * t
                 voice_wave = (
-                    0.55 * math.sin(2 * math.pi * pitch_mod * t)
-                    + 0.28 * math.sin(2 * math.pi * pitch_mod * 2.0 * t)
-                    + 0.14 * math.sin(2 * math.pi * pitch_mod * 3.0 * t)
+                    0.55 * np.sin(phase)
+                    + 0.28 * np.sin(phase * 2.0)
+                    + 0.14 * np.sin(phase * 3.0)
                 ) * fade * syllable_env * 0.48
-                _push_stereo(voice_wave * pan_l, voice_wave * pan_r)
-            for _ in range(int(sr * 0.14)):
-                _push_stereo(0.0, 0.0)
+                chunks.append(_stereo_chunk(voice_wave * pan_l, voice_wave * pan_r))
+                chunks.append(pause_zeros)
 
-        outro_n = int(sr * 0.45)
-        for i in range(outro_n):
-            t = i / sr
-            env = math.exp(-t * 4.0)
-            sig = (0.5 * math.sin(2 * math.pi * 220.0 * t) + 0.35 * math.sin(2 * math.pi * 329.63 * t)) * env
-            _push_stereo(sig * 0.8, sig * 0.8)
+            # Closing resonance chord (0.45s)
+            outro_n = int(sr * 0.45)
+            t_out = np.arange(outro_n, dtype=np.float64) / float(sr)
+            env_out = np.exp(-t_out * 4.0)
+            sig_out = (0.5 * np.sin(twopi * 220.0 * t_out) + 0.35 * np.sin(twopi * 329.63 * t_out)) * env_out
+            chunks.append(_stereo_chunk(sig_out * 0.8, sig_out * 0.8))
 
-        total_stereo_frames = len(samples) // 2
-        pcm_bytes = samples.tobytes()
+            full = np.concatenate(chunks, axis=0)
+            total_stereo_frames = int(full.shape[0])
+            pcm_bytes = full.tobytes()
+        except Exception:
+            samples = array.array("h")
+
+            def _push_stereo(l_val: float, r_val: float) -> None:
+                samples.append(max(-32767, min(32767, int(l_val * 26000))))
+                samples.append(max(-32767, min(32767, int(r_val * 26000))))
+
+            intro_n = int(sr * 0.55)
+            for i in range(intro_n):
+                t = i / sr
+                env = math.sin(math.pi * min(1.0, t / 0.55)) * math.exp(-t * 2.2)
+                sig = (
+                    0.45 * math.sin(2 * math.pi * 293.66 * t)
+                    + 0.32 * math.sin(2 * math.pi * 440.0 * t)
+                    + 0.23 * math.sin(2 * math.pi * 587.33 * t)
+                ) * env
+                _push_stereo(sig * 0.9, sig * 0.9)
+
+            f_a = float(pair_cfg["host_a"]["pitch_hz"])
+            f_b = float(pair_cfg["host_b"]["pitch_hz"])
+            for idx, turn in enumerate(turns):
+                side = str(turn.get("side") or ("A" if idx % 2 == 0 else "B"))
+                base_f = f_a if side == "A" else f_b
+                pan_l = 0.85 if side == "A" else 0.42
+                pan_r = 0.42 if side == "A" else 0.85
+                text_len = max(12, len(str(turn.get("text") or "")))
+                dur_s = min(1.35, max(0.65, text_len * 0.018))
+                n = int(sr * dur_s)
+                syl_rate = 5.4 if side == "A" else 4.2
+                for i in range(n):
+                    t = i / sr
+                    fade = min(1.0, i / 900.0, (n - i) / 900.0)
+                    syllable_env = 0.55 + 0.45 * math.sin(2 * math.pi * syl_rate * t)
+                    pitch_mod = base_f * (1.0 + 0.06 * math.sin(2 * math.pi * 1.8 * t + idx))
+                    voice_wave = (
+                        0.55 * math.sin(2 * math.pi * pitch_mod * t)
+                        + 0.28 * math.sin(2 * math.pi * pitch_mod * 2.0 * t)
+                        + 0.14 * math.sin(2 * math.pi * pitch_mod * 3.0 * t)
+                    ) * fade * syllable_env * 0.48
+                    _push_stereo(voice_wave * pan_l, voice_wave * pan_r)
+                for _ in range(int(sr * 0.14)):
+                    _push_stereo(0.0, 0.0)
+
+            outro_n = int(sr * 0.45)
+            for i in range(outro_n):
+                t = i / sr
+                env = math.exp(-t * 4.0)
+                sig = (0.5 * math.sin(2 * math.pi * 220.0 * t) + 0.35 * math.sin(2 * math.pi * 329.63 * t)) * env
+                _push_stereo(sig * 0.8, sig * 0.8)
+
+            total_stereo_frames = len(samples) // 2
+            pcm_bytes = samples.tobytes()
 
     out_wav.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(out_wav), "wb") as wf:

@@ -128,6 +128,23 @@ struct HeroEdgeState {
     edge_sum_sq: u64,
 }
 
+struct VecRerankCand {
+    row_idx: u32,
+    exact_score: f32,
+    picked: u8,
+}
+
+struct Bm25Cand {
+    doc_idx: u32,
+    score: f32,
+    picked: u8,
+}
+
+struct JsonlLineCountState {
+    in_line: u8,
+    line_count: u64,
+}
+
 // 65,536-slot True-SoA arena for Muse timeline frame telemetry (~45 min @ 24 fps)
 arena @frames: FrameTelemetry[65536];
 
@@ -139,6 +156,12 @@ bump_arena @dag_scratch: DagNode[256];
 
 // 256-slot O(1) bulk-release bump arena for Research Wiki knowledge graph BFS
 bump_arena @kg_scratch: KgNode[256];
+
+// 256-slot O(1) bulk-release bump arena for Phase 5 IVF/int8 -> f32 vector Top-K reranking
+bump_arena @vec_rerank_scratch: VecRerankCand[256];
+
+// 256-slot O(1) bulk-release bump arena for Phase 5 native Okapi BM25 Top-K selection
+bump_arena @bm25_scratch: Bm25Cand[256];
 
 static FLAG_SPEECH: u32 = 1u32;
 static FLAG_CUT: u32 = 2u32;
@@ -2071,6 +2094,317 @@ fn resample_pan_clamp_stereo_512(
         out_stereo[i * 2 + 1] = clamp_pcm16_int(v * pan_r);
         i += 1;
     }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 5 Hyper-Scale & Pixel/Lexical Native Kernels (ABI v10006, Pillars 20-25):
+//   20. `int8` Quantized Pre-Filter + IVF Bucket & `bump_arena` Exact `f32` Top-K
+//   21. Single-Pass RGB Visual Signature + 48-Bin Histogram Normalizer
+//   22. Single-Pass RGB Cinematic Scrim Blend & Radial-Glow Backdrop Primitives
+//   23. 64-Bit SimHash Lane Packer & `bump_arena` Okapi BM25 Top-K Selector
+//   24. Branchless Minimax/Taylor Reduced Sincos + Chebyshev Harmonics for Prosody Synth
+//   25. Zero-Bounds-Check `0..4096` Fast JSONL Record Line Counter
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[fast_math]
+fn vec_norm_sq_256(row: &[f32; 256]) -> f32 {
+    let mut s: f32 = 0.0;
+    for i in 0..256 {
+        let v = row[i];
+        s += v * v;
+    }
+    s
+}
+
+#[fast_math]
+fn vec_norm_sq_tail(row: &[f32; 256], len: usize) -> f32 {
+    let n = if len > 256 { 256 } else { len };
+    let mut s: f32 = 0.0;
+    let mut i: usize = 0;
+    while i < n {
+        let v = row[i];
+        s += v * v;
+        i += 1;
+    }
+    s
+}
+
+#[fast_math]
+fn vec_dot_only_256(a: &[f32; 256], b: &[f32; 256]) -> f32 {
+    let mut d: f32 = 0.0;
+    for i in 0..256 {
+        d += a[i] * b[i];
+    }
+    d
+}
+
+#[fast_math]
+fn vec_dot_only_tail(a: &[f32; 256], b: &[f32; 256], len: usize) -> f32 {
+    let n = if len > 256 { 256 } else { len };
+    let mut d: f32 = 0.0;
+    let mut i: usize = 0;
+    while i < n {
+        d += a[i] * b[i];
+        i += 1;
+    }
+    d
+}
+
+// O(1) Bulk-Release `bump_arena @vec_rerank_scratch` Exact `f32` Finalist Top-K Selector
+fn vec_rerank_arena_topk(
+    cand_rows: &[u32; 256],
+    cand_scores: &[f32; 256],
+    cand_count: usize,
+    top_k: usize,
+    out_indices: &mut [u32; 256],
+    out_scores: &mut [f32; 256],
+) -> usize {
+    let n = if cand_count > 256 { 256 } else { cand_count };
+    if n == 0 || top_k == 0 {
+        return 0;
+    }
+    let lim = if top_k < n { top_k } else { n };
+    let mut i: usize = 0;
+    while i < n {
+        let _ = @vec_rerank_scratch.alloc(VecRerankCand {
+            row_idx: cand_rows[i],
+            exact_score: cand_scores[i],
+            picked: 0u8,
+        });
+        i += 1;
+    }
+    let mut selected: usize = 0;
+    while selected < lim {
+        let mut best_id: Option<Id<@vec_rerank_scratch>> = None;
+        let mut best_sc: f32 = f32::NEG_INFINITY;
+        let mut best_row: u32 = 4294967295u32;
+        for cid in @vec_rerank_scratch {
+            if @vec_rerank_scratch[cid].picked == 0u8 {
+                let sc = @vec_rerank_scratch[cid].exact_score;
+                let r = @vec_rerank_scratch[cid].row_idx;
+                if sc > best_sc || (sc == best_sc && r < best_row) {
+                    best_sc = sc;
+                    best_row = r;
+                    best_id = Some(cid);
+                }
+            }
+        }
+        match best_id {
+            Some(bid) => {
+                @vec_rerank_scratch[bid].picked = 1u8;
+                out_indices[selected] = best_row;
+                out_scores[selected] = best_sc;
+                selected += 1;
+            }
+            None => {
+                return selected;
+            }
+        }
+    }
+    selected
+}
+
+// Pillar 21: Zero-bounds-check 768 -> 48 RGB normalized color histogram reducer
+#[fast_math]
+fn rgb_pack_hist48(hist768: &[u32; 768], inv_pixels: f64, out_hist48: &mut [f64; 48]) {
+    for ch in 0..3 {
+        let ch_base = ch * 256;
+        let out_base = ch * 16;
+        for b in 0..16 {
+            let bin_base = ch_base + b * 16;
+            let mut s: u64 = 0;
+            for k in 0..16 {
+                s += hist768[bin_base + k] as u64;
+            }
+            out_hist48[out_base + b] = (s as f64) * inv_pixels;
+        }
+    }
+}
+
+// Pillar 23a: Zero-bounds-check 64-lane SimHash bit packer
+fn simhash_pack_lanes_64(weights: &[i32; 64]) -> u64 {
+    let mut fp: u64 = 0u64;
+    for bit in 0..64 {
+        if weights[bit] > 0 {
+            fp = fp | (1u64 << (bit as u32));
+        }
+    }
+    fp
+}
+
+// Pillar 23b: O(1) Bulk-Release `bump_arena @bm25_scratch` Top-K Selector
+fn bm25_arena_topk(
+    cand_docs: &[u32; 256],
+    cand_scores: &[f32; 256],
+    cand_count: usize,
+    top_k: usize,
+    out_indices: &mut [u32; 256],
+    out_scores: &mut [f32; 256],
+) -> usize {
+    let n = if cand_count > 256 { 256 } else { cand_count };
+    if n == 0 || top_k == 0 {
+        return 0;
+    }
+    let lim = if top_k < n { top_k } else { n };
+    let mut i: usize = 0;
+    while i < n {
+        let _ = @bm25_scratch.alloc(Bm25Cand {
+            doc_idx: cand_docs[i],
+            score: cand_scores[i],
+            picked: 0u8,
+        });
+        i += 1;
+    }
+    let mut selected: usize = 0;
+    while selected < lim {
+        let mut best_id: Option<Id<@bm25_scratch>> = None;
+        let mut best_sc: f32 = f32::NEG_INFINITY;
+        let mut best_doc: u32 = 4294967295u32;
+        for cid in @bm25_scratch {
+            if @bm25_scratch[cid].picked == 0u8 {
+                let sc = @bm25_scratch[cid].score;
+                let d = @bm25_scratch[cid].doc_idx;
+                if sc > best_sc || (sc == best_sc && d < best_doc) {
+                    best_sc = sc;
+                    best_doc = d;
+                    best_id = Some(cid);
+                }
+            }
+        }
+        match best_id {
+            Some(bid) => {
+                @bm25_scratch[bid].picked = 1u8;
+                out_indices[selected] = best_doc;
+                out_scores[selected] = best_sc;
+                selected += 1;
+            }
+            None => {
+                return selected;
+            }
+        }
+    }
+    selected
+}
+
+// Pillar 24: Pure IEEE-754 double-precision reduced sincos(phase) -> [sin(phase), cos(phase)]
+// Uses round-to-nearest-even 2*pi range reduction + [-pi/2, pi/2] folding + degree-11/10 Taylor-Horner.
+fn sincos_phase_f64(phase: f64, out_sc: &mut [f64; 2]) {
+    let two_pi = 6.283185307179586476925286766559;
+    let inv_two_pi = 0.15915494309189533576888376337251;
+    let pi = 3.1415926535897932384626433832795;
+    let half_pi = 1.5707963267948966192313216916398;
+
+    let q = round_ties_even_f64(phase * inv_two_pi);
+    let mut x = phase - q * two_pi;
+    let mut cos_neg = false;
+    if x > half_pi {
+        x = pi - x;
+        cos_neg = true;
+    } else if x < (0.0 - half_pi) {
+        x = (0.0 - pi) - x;
+        cos_neg = true;
+    }
+    let x2 = x * x;
+    let s = x * (1.0
+        + x2 * (-0.16666666666666666
+        + x2 * (0.008333333333333333
+        + x2 * (-0.0001984126984126984
+        + x2 * (0.0000027557319223985893
+        + x2 * (-0.00000002505210838544172))))));
+    let mut c = 1.0
+        + x2 * (-0.5
+        + x2 * (0.041666666666666664
+        + x2 * (-0.001388888888888889
+        + x2 * (0.0000248015873015873
+        + x2 * (-0.0000002755731922398589
+        + x2 * (0.00000000208767569878681))))));
+    if cos_neg {
+        c = 0.0 - c;
+    }
+    out_sc[0] = s;
+    out_sc[1] = c;
+}
+
+// Pillar 24b: Vectorized `0..256` zero-bounds-check batch sincos kernel for prosody FM synthesis
+fn sincos_batch_256(phases: &[f64; 256], out_sin: &mut [f64; 256], out_cos: &mut [f64; 256]) {
+    let two_pi = 6.283185307179586476925286766559;
+    let inv_two_pi = 0.15915494309189533576888376337251;
+    let pi = 3.1415926535897932384626433832795;
+    let neg_pi = -3.1415926535897932384626433832795;
+    let half_pi = 1.5707963267948966192313216916398;
+    let neg_half_pi = -1.5707963267948966192313216916398;
+    let magic = 6755399441055744.0;
+
+    for i in 0..256 {
+        let ph = phases[i];
+        let scaled = ph * inv_two_pi;
+        let q = (scaled + magic) - magic;
+        let r = ph - q * two_pi;
+        let mut x = r;
+        let mut c_sign = 1.0;
+        if r > half_pi {
+            x = pi - r;
+            c_sign = -1.0;
+        } else if r < neg_half_pi {
+            x = neg_pi - r;
+            c_sign = -1.0;
+        }
+        let x2 = x * x;
+        out_sin[i] = x * (1.0
+            + x2 * (-0.16666666666666666
+            + x2 * (0.008333333333333333
+            + x2 * (-0.0001984126984126984
+            + x2 * (0.0000027557319223985893
+            + x2 * (-0.00000002505210838544172))))));
+        let c = 1.0
+            + x2 * (-0.5
+            + x2 * (0.041666666666666664
+            + x2 * (-0.001388888888888889
+            + x2 * (0.0000248015873015873
+            + x2 * (-0.0000002755731922398589
+            + x2 * (0.00000000208767569878681))))));
+        out_cos[i] = c * c_sign;
+    }
+}
+
+// Pillar 25: Zero-bounds-check `0..4096` Fast JSONL non-empty line counter
+fn jsonl_count_lines_4096(buf: &[u8; 4096], st: &mut JsonlLineCountState) {
+    let mut in_ln = st.in_line;
+    let mut cnt = st.line_count;
+    for i in 0..4096 {
+        let b = buf[i];
+        if b == 10u8 {
+            if in_ln == 1u8 {
+                cnt += 1;
+                in_ln = 0u8;
+            }
+        } else if b != 32u8 && b != 9u8 && b != 13u8 {
+            in_ln = 1u8;
+        }
+    }
+    st.in_line = in_ln;
+    st.line_count = cnt;
+}
+
+fn jsonl_count_lines_tail(buf: &[u8; 4096], len: usize, st: &mut JsonlLineCountState) {
+    let n = if len > 4096 { 4096 } else { len };
+    let mut in_ln = st.in_line;
+    let mut cnt = st.line_count;
+    let mut i: usize = 0;
+    while i < n {
+        let b = buf[i];
+        if b == 10u8 {
+            if in_ln == 1u8 {
+                cnt += 1;
+                in_ln = 0u8;
+            }
+        } else if b != 32u8 && b != 9u8 && b != 13u8 {
+            in_ln = 1u8;
+        }
+        i += 1;
+    }
+    st.in_line = in_ln;
+    st.line_count = cnt;
 }
 
 fn main() {

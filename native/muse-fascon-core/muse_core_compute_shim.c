@@ -35,7 +35,7 @@ static inline size_t round_ties_even_to_size(double v) {
 }
 
 MUSE_API uint32_t muse_fascon_core_abi_version(void) {
-    return 10005u; /* Fascon 1.0.0 unified core v5 (Phase 4 Extreme Optimization, 19 Pillars) */
+    return 10006u; /* Fascon 1.0.0 unified core v6 (Phase 5 Hyper-Scale Optimization, 25 Pillars) */
 }
 
 /* ───── Pillar 1: 7-Kernel Native DSP Suite ───── */
@@ -2037,4 +2037,2280 @@ MUSE_API size_t muse_fascon_resample_pan_i16(
         pos += take;
     }
     return out_n;
+}
+
+/* ───── Phase 5 Hyper-Scale & Pixel/Lexical Exports (ABI v10006, Pillars 20-25) ───── */
+
+static float vec_norm_f32_span(const float *row, size_t dim) {
+    float sq = 0.0f;
+    size_t pos = 0u;
+    while (pos + 256u <= dim) {
+        sq += fsc_vec_norm_sq_256(row + pos);
+        pos += 256u;
+    }
+    if (pos < dim) {
+        float tail[256];
+        size_t rem = dim - pos;
+        memset(tail, 0, sizeof(tail));
+        memcpy(tail, row + pos, rem * sizeof(float));
+        sq += fsc_vec_norm_sq_tail(tail, rem);
+    }
+    return (sq > 0.0f) ? sqrtf(sq) : 0.0f;
+}
+
+static float vec_dot_f32_span(const float *a, const float *b, size_t dim) {
+    float d = 0.0f;
+    size_t pos = 0u;
+    while (pos + 256u <= dim) {
+        d += fsc_vec_dot_only_256(a + pos, b + pos);
+        pos += 256u;
+    }
+    if (pos < dim) {
+        float ta[256];
+        float tb[256];
+        size_t rem = dim - pos;
+        memset(ta, 0, sizeof(ta));
+        memset(tb, 0, sizeof(tb));
+        memcpy(ta, a + pos, rem * sizeof(float));
+        memcpy(tb, b + pos, rem * sizeof(float));
+        d += fsc_vec_dot_only_tail(ta, tb, rem);
+    }
+    return d;
+}
+
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+static int muse_cpu_has_avx2(void) {
+    static int cached = -1;
+    int v = cached;
+    if (v >= 0) return v;
+    uint32_t eax = 0u, ebx = 0u, ecx = 0u, edx = 0u;
+    __asm__ __volatile__("cpuid" : "=a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx) : "a"(0u));
+    if (eax < 7u) { cached = 0; return 0; }
+    __asm__ __volatile__("cpuid" : "=a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx) : "a"(1u), "c"(0u));
+    if ((ecx & 0x18000000u) != 0x18000000u) { cached = 0; return 0; }
+    uint32_t xcr0_lo = 0u, xcr0_hi = 0u;
+    __asm__ __volatile__("xgetbv" : "=a"(xcr0_lo), "=d"(xcr0_hi) : "c"(0u));
+    if ((xcr0_lo & 0x6u) != 0x6u) { cached = 0; return 0; }
+    __asm__ __volatile__("cpuid" : "=a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx) : "a"(7u), "c"(0u));
+    v = ((ebx & (1u << 5u)) != 0u) ? 1 : 0;
+    cached = v;
+    return v;
+}
+#elif defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
+#include <arm_neon.h>
+#endif
+
+static inline int8_t quantize_unit_scalar_i8(float scaled) {
+    int q = (int)(scaled >= 0.0f ? (scaled + 0.5f) : (scaled - 0.5f));
+    if (q > 127) q = 127;
+    else if (q < -127) q = -127;
+    return (int8_t)q;
+}
+
+static inline int32_t dot_i8_fast(const int8_t * restrict a, const int8_t * restrict b, size_t dim) {
+#if defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
+    int32x4_t acc0 = vdupq_n_s32(0);
+    int32x4_t acc1 = vdupq_n_s32(0);
+    size_t d = 0u;
+    for (; d + 16u <= dim; d += 16u) {
+        int8x16_t va = vld1q_s8(a + d);
+        int8x16_t vb = vld1q_s8(b + d);
+        int16x8_t prod_lo = vmull_s8(vget_low_s8(va), vget_low_s8(vb));
+        int16x8_t prod_hi = vmull_high_s8(va, vb);
+        acc0 = vpadalq_s16(acc0, prod_lo);
+        acc1 = vpadalq_s16(acc1, prod_hi);
+    }
+    int32_t total = vaddvq_s32(vaddq_s32(acc0, acc1));
+    for (; d < dim; d++) {
+        total += (int32_t)a[d] * (int32_t)b[d];
+    }
+    return total;
+#else
+    int32_t s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+    size_t d = 0u;
+    for (; d + 16u <= dim; d += 16u) {
+        s0 += (int32_t)a[d + 0u] * (int32_t)b[d + 0u] + (int32_t)a[d + 1u] * (int32_t)b[d + 1u]
+            + (int32_t)a[d + 2u] * (int32_t)b[d + 2u] + (int32_t)a[d + 3u] * (int32_t)b[d + 3u];
+        s1 += (int32_t)a[d + 4u] * (int32_t)b[d + 4u] + (int32_t)a[d + 5u] * (int32_t)b[d + 5u]
+            + (int32_t)a[d + 6u] * (int32_t)b[d + 6u] + (int32_t)a[d + 7u] * (int32_t)b[d + 7u];
+        s2 += (int32_t)a[d + 8u] * (int32_t)b[d + 8u] + (int32_t)a[d + 9u] * (int32_t)b[d + 9u]
+            + (int32_t)a[d + 10u] * (int32_t)b[d + 10u] + (int32_t)a[d + 11u] * (int32_t)b[d + 11u];
+        s3 += (int32_t)a[d + 12u] * (int32_t)b[d + 12u] + (int32_t)a[d + 13u] * (int32_t)b[d + 13u]
+            + (int32_t)a[d + 14u] * (int32_t)b[d + 14u] + (int32_t)a[d + 15u] * (int32_t)b[d + 15u];
+    }
+    int32_t total = (s0 + s1) + (s2 + s3);
+    for (; d < dim; d++) {
+        total += (int32_t)a[d] * (int32_t)b[d];
+    }
+    return total;
+#endif
+}
+
+/* Pillar 20a: Batch L2-Normalized Symmetric int8 Vector Quantizer */
+MUSE_API size_t muse_fascon_quantize_rows_i8(
+    const float *matrix_f32,
+    size_t n_rows,
+    size_t dim,
+    int8_t *out_q_i8,
+    float *out_norms_f32
+) {
+    if (!matrix_f32 || !out_q_i8 || !out_norms_f32 || n_rows == 0u || dim == 0u) {
+        return 0u;
+    }
+    for (size_t r = 0u; r < n_rows; r++) {
+        const float *src = matrix_f32 + r * dim;
+        int8_t *dst = out_q_i8 + r * dim;
+        float norm = vec_norm_f32_span(src, dim);
+        out_norms_f32[r] = norm;
+        if (norm > 1e-12f) {
+            float scale = 127.0f / norm;
+            for (size_t d = 0u; d < dim; d++) {
+                dst[d] = quantize_unit_scalar_i8(src[d] * scale);
+            }
+        } else {
+            memset(dst, 0, dim * sizeof(int8_t));
+        }
+    }
+    return n_rows;
+}
+
+static inline void minheap_i32_sift_down(int32_t *sc, uint32_t *rows, size_t len, size_t idx) {
+    while (1) {
+        size_t l = idx * 2u + 1u;
+        if (l >= len) break;
+        size_t r = l + 1u;
+        size_t sm = l;
+        if (r < len && (sc[r] < sc[l] || (sc[r] == sc[l] && rows[r] > rows[l]))) {
+            sm = r;
+        }
+        if (sc[sm] < sc[idx] || (sc[sm] == sc[idx] && rows[sm] > rows[idx])) {
+            int32_t ts = sc[idx]; sc[idx] = sc[sm]; sc[sm] = ts;
+            uint32_t tr = rows[idx]; rows[idx] = rows[sm]; rows[sm] = tr;
+            idx = sm;
+        } else {
+            break;
+        }
+    }
+}
+
+static inline void minheap_i32_push_up(int32_t *sc, uint32_t *rows, size_t idx) {
+    while (idx > 0u) {
+        size_t p = (idx - 1u) >> 1u;
+        if (sc[idx] < sc[p] || (sc[idx] == sc[p] && rows[idx] > rows[p])) {
+            int32_t ts = sc[p]; sc[p] = sc[idx]; sc[idx] = ts;
+            uint32_t tr = rows[p]; rows[p] = rows[idx]; rows[idx] = tr;
+            idx = p;
+        } else {
+            break;
+        }
+    }
+}
+
+static inline void minheap_i32_consider(
+    int32_t approx,
+    uint32_t r,
+    size_t cap_m,
+    int32_t * restrict heap_sc,
+    uint32_t * restrict heap_rows,
+    size_t * restrict io_heap_len
+) {
+    size_t hlen = *io_heap_len;
+    if (hlen < cap_m) {
+        heap_sc[hlen] = approx;
+        heap_rows[hlen] = r;
+        minheap_i32_push_up(heap_sc, heap_rows, hlen);
+        *io_heap_len = hlen + 1u;
+    } else if (approx > heap_sc[0] || (approx == heap_sc[0] && r < heap_rows[0])) {
+        heap_sc[0] = approx;
+        heap_rows[0] = r;
+        minheap_i32_sift_down(heap_sc, heap_rows, cap_m, 0u);
+    }
+}
+
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+__attribute__((target("avx2")))
+static inline int32_t dot_i8_row_avx2(const int16_t * restrict q_i16, const int8_t * restrict row_i8, size_t dim) {
+    __m256i acc = _mm256_setzero_si256();
+    size_t d = 0u;
+    for (; d + 16u <= dim; d += 16u) {
+        __m256i qv = _mm256_loadu_si256((const __m256i *)(q_i16 + d));
+        __m256i rv = _mm256_cvtepi8_epi16(_mm_loadu_si128((const __m128i *)(row_i8 + d)));
+        acc = _mm256_add_epi32(acc, _mm256_madd_epi16(qv, rv));
+    }
+    __m128i lo = _mm256_castsi256_si128(acc);
+    __m128i hi = _mm256_extracti128_si256(acc, 1);
+    __m128i s4 = _mm_add_epi32(lo, hi);
+    s4 = _mm_hadd_epi32(s4, s4);
+    s4 = _mm_hadd_epi32(s4, s4);
+    int32_t total = _mm_cvtsi128_si32(s4);
+    for (; d < dim; d++) {
+        total += (int32_t)q_i16[d] * (int32_t)row_i8[d];
+    }
+    return total;
+}
+
+__attribute__((target("avx2")))
+static void scan_i8_span_avx2(
+    const int16_t * restrict q_i16,
+    const int8_t * restrict mat_base,
+    size_t dim,
+    size_t row_start,
+    size_t row_end,
+    size_t cap_m,
+    int32_t * restrict heap_sc,
+    uint32_t * restrict heap_rows,
+    size_t * restrict io_heap_len
+) {
+    const size_t dim16 = dim & ~(size_t)15u;
+    const int has_tail = (dim16 != dim);
+    size_t r = row_start;
+
+    for (; r + 4u <= row_end; r += 4u) {
+        const int8_t *p0 = mat_base + r * dim;
+        const int8_t *p1 = p0 + dim;
+        const int8_t *p2 = p1 + dim;
+        const int8_t *p3 = p2 + dim;
+        __m256i acc0 = _mm256_setzero_si256();
+        __m256i acc1 = _mm256_setzero_si256();
+        __m256i acc2 = _mm256_setzero_si256();
+        __m256i acc3 = _mm256_setzero_si256();
+
+        for (size_t d = 0u; d < dim16; d += 16u) {
+            __m256i qv = _mm256_loadu_si256((const __m256i *)(q_i16 + d));
+            acc0 = _mm256_add_epi32(acc0, _mm256_madd_epi16(qv, _mm256_cvtepi8_epi16(_mm_loadu_si128((const __m128i *)(p0 + d)))));
+            acc1 = _mm256_add_epi32(acc1, _mm256_madd_epi16(qv, _mm256_cvtepi8_epi16(_mm_loadu_si128((const __m128i *)(p1 + d)))));
+            acc2 = _mm256_add_epi32(acc2, _mm256_madd_epi16(qv, _mm256_cvtepi8_epi16(_mm_loadu_si128((const __m128i *)(p2 + d)))));
+            acc3 = _mm256_add_epi32(acc3, _mm256_madd_epi16(qv, _mm256_cvtepi8_epi16(_mm_loadu_si128((const __m128i *)(p3 + d)))));
+        }
+
+        __m256i h01 = _mm256_hadd_epi32(acc0, acc1);
+        __m256i h23 = _mm256_hadd_epi32(acc2, acc3);
+        __m256i h0123 = _mm256_hadd_epi32(h01, h23);
+        __m128i sums4 = _mm_add_epi32(_mm256_castsi256_si128(h0123), _mm256_extracti128_si256(h0123, 1));
+
+        if (!has_tail && *io_heap_len >= cap_m && heap_sc[0] > INT32_MIN + 1) {
+            __m128i vthresh = _mm_set1_epi32(heap_sc[0] - 1);
+            if (_mm_movemask_epi8(_mm_cmpgt_epi32(sums4, vthresh)) == 0) {
+                continue;
+            }
+        }
+
+        int32_t s_arr[4];
+        _mm_storeu_si128((__m128i *)s_arr, sums4);
+        if (has_tail) {
+            for (size_t d = dim16; d < dim; d++) {
+                int32_t qd = (int32_t)q_i16[d];
+                s_arr[0] += qd * (int32_t)p0[d];
+                s_arr[1] += qd * (int32_t)p1[d];
+                s_arr[2] += qd * (int32_t)p2[d];
+                s_arr[3] += qd * (int32_t)p3[d];
+            }
+        }
+        minheap_i32_consider(s_arr[0], (uint32_t)(r + 0u), cap_m, heap_sc, heap_rows, io_heap_len);
+        minheap_i32_consider(s_arr[1], (uint32_t)(r + 1u), cap_m, heap_sc, heap_rows, io_heap_len);
+        minheap_i32_consider(s_arr[2], (uint32_t)(r + 2u), cap_m, heap_sc, heap_rows, io_heap_len);
+        minheap_i32_consider(s_arr[3], (uint32_t)(r + 3u), cap_m, heap_sc, heap_rows, io_heap_len);
+    }
+
+    for (; r < row_end; r++) {
+        int32_t approx = dot_i8_row_avx2(q_i16, mat_base + r * dim, dim);
+        minheap_i32_consider(approx, (uint32_t)r, cap_m, heap_sc, heap_rows, io_heap_len);
+    }
+}
+#endif
+
+static void scan_i8_span_dispatch(
+    const int8_t * restrict q_i8,
+    const int16_t * restrict q_i16,
+    const int8_t * restrict mat_base,
+    size_t dim,
+    size_t row_start,
+    size_t row_end,
+    size_t cap_m,
+    int32_t * restrict heap_sc,
+    uint32_t * restrict heap_rows,
+    size_t * restrict io_heap_len,
+    int use_avx2
+) {
+    if (row_end <= row_start) return;
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    if (use_avx2) {
+        scan_i8_span_avx2(q_i16, mat_base, dim, row_start, row_end, cap_m, heap_sc, heap_rows, io_heap_len);
+        return;
+    }
+#else
+    (void)q_i16;
+    (void)use_avx2;
+#endif
+    for (size_t r = row_start; r < row_end; r++) {
+        int32_t approx = dot_i8_fast(q_i8, mat_base + r * dim, dim);
+        minheap_i32_consider(approx, (uint32_t)r, cap_m, heap_sc, heap_rows, io_heap_len);
+    }
+}
+
+static size_t rerank_heap_exact_f32_arena(
+    const float *query_f32,
+    float q_norm,
+    const float *matrix_f32,
+    const float *row_norms_f32,
+    size_t dim,
+    uint32_t *heap_rows,
+    size_t heap_len,
+    size_t lim_k,
+    uint32_t *out_indices,
+    float *out_scores
+) {
+    if (heap_len == 0u) {
+        return 0u;
+    }
+    float exact_scores[256];
+    for (size_t i = 0u; i < heap_len; i++) {
+        size_t r = (size_t)heap_rows[i];
+        float rn = row_norms_f32[r];
+        double denom = (double)q_norm * (double)rn;
+        if (denom > 1e-12) {
+            float dot = vec_dot_f32_span(query_f32, matrix_f32 + r * dim, dim);
+            exact_scores[i] = (float)((double)dot / denom);
+        } else {
+            exact_scores[i] = 0.0f;
+        }
+    }
+    for (size_t i = heap_len; i < 256u; i++) {
+        heap_rows[i] = 0u;
+        exact_scores[i] = 0.0f;
+    }
+    uint32_t arena_idx[256];
+    float arena_sc[256];
+    size_t got = fsc_vec_rerank_arena_topk(heap_rows, exact_scores, heap_len, lim_k, arena_idx, arena_sc);
+    if (got > 0u) {
+        memcpy(out_indices, arena_idx, got * sizeof(uint32_t));
+        memcpy(out_scores, arena_sc, got * sizeof(float));
+    }
+    return got;
+}
+
+/* Pillar 20b: Two-Stage IVF / int8 Pre-Filter + `bump_arena @vec_rerank_scratch` Exact f32 Top-K */
+MUSE_API size_t muse_fascon_ivf_int8_topk_f32(
+    const float *query_f32,
+    const int8_t *q_matrix_i8,
+    const float *matrix_f32,
+    const float *row_norms_f32,
+    size_t n_rows,
+    size_t dim,
+    const uint32_t *candidate_rows,
+    size_t n_candidates,
+    size_t rerank_m,
+    size_t top_k,
+    uint32_t *out_indices,
+    float *out_scores
+) {
+    if (!query_f32 || !q_matrix_i8 || !matrix_f32 || !row_norms_f32 ||
+        !out_indices || !out_scores || n_rows == 0u || dim == 0u || top_k == 0u) {
+        return 0u;
+    }
+    const int use_ivf = (candidate_rows != NULL);
+    const size_t scan_total = use_ivf ? n_candidates : n_rows;
+    if (scan_total == 0u) {
+        return 0u;
+    }
+
+    float q_norm = vec_norm_f32_span(query_f32, dim);
+    if (q_norm <= 1e-12f) {
+        return 0u;
+    }
+
+    int8_t q_stack[512];
+    int16_t q16_stack[512];
+    int8_t *q_i8 = (dim <= 512u) ? q_stack : (int8_t *)malloc(dim * sizeof(int8_t));
+    int16_t *q_i16 = (dim <= 512u) ? q16_stack : (int16_t *)malloc(dim * sizeof(int16_t));
+    if (!q_i8 || !q_i16) {
+        if (q_i8 != q_stack) free(q_i8);
+        if (q_i16 != q16_stack) free(q_i16);
+        return 0u;
+    }
+    const float q_scale = 127.0f / q_norm;
+    for (size_t d = 0u; d < dim; d++) {
+        int8_t qi = quantize_unit_scalar_i8(query_f32[d] * q_scale);
+        q_i8[d] = qi;
+        q_i16[d] = (int16_t)qi;
+    }
+
+    size_t lim_k = (top_k > 256u) ? 256u : top_k;
+    if (lim_k > scan_total) lim_k = scan_total;
+    size_t cap_m = rerank_m;
+    if (cap_m < lim_k) cap_m = lim_k;
+    if (cap_m > 256u) cap_m = 256u;
+    if (cap_m > scan_total) cap_m = scan_total;
+
+    int32_t heap_sc[256];
+    uint32_t heap_rows[256];
+    size_t heap_len = 0u;
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    const int use_avx2 = muse_cpu_has_avx2();
+#else
+    const int use_avx2 = 0;
+#endif
+
+    if (use_ivf) {
+        for (size_t ci = 0u; ci < scan_total; ci++) {
+            uint32_t r = candidate_rows[ci];
+            if ((size_t)r >= n_rows) continue;
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+            int32_t approx = use_avx2
+                ? dot_i8_row_avx2(q_i16, q_matrix_i8 + (size_t)r * dim, dim)
+                : dot_i8_fast(q_i8, q_matrix_i8 + (size_t)r * dim, dim);
+#else
+            int32_t approx = dot_i8_fast(q_i8, q_matrix_i8 + (size_t)r * dim, dim);
+#endif
+            minheap_i32_consider(approx, r, cap_m, heap_sc, heap_rows, &heap_len);
+        }
+    } else {
+        scan_i8_span_dispatch(q_i8, q_i16, q_matrix_i8, dim, 0u, n_rows, cap_m, heap_sc, heap_rows, &heap_len, use_avx2);
+    }
+
+    if (q_i8 != q_stack) free(q_i8);
+    if (q_i16 != q16_stack) free(q_i16);
+    return rerank_heap_exact_f32_arena(
+        query_f32, q_norm, matrix_f32, row_norms_f32, dim,
+        heap_rows, heap_len, lim_k, out_indices, out_scores
+    );
+}
+
+/* Pillar 20c: Fused Contiguous IVF Bucket Centroid Prober + 4-Row SIMD int8 Scanner + `bump_arena` Exact f32 Top-K */
+MUSE_API size_t muse_fascon_ivf_buckets_topk_f32(
+    const float *query_f32,
+    const int8_t *q_matrix_i8,
+    const float *matrix_f32,
+    const float *row_norms_f32,
+    size_t n_rows,
+    size_t dim,
+    const float *centroids_f32,
+    const uint32_t *bucket_offsets,
+    size_t n_buckets,
+    size_t n_probes,
+    size_t rerank_m,
+    size_t top_k,
+    uint32_t *out_indices,
+    float *out_scores
+) {
+    if (!query_f32 || !q_matrix_i8 || !matrix_f32 || !row_norms_f32 ||
+        !centroids_f32 || !bucket_offsets || !out_indices || !out_scores ||
+        n_rows == 0u || dim == 0u || n_buckets == 0u || n_buckets > 512u || top_k == 0u) {
+        return 0u;
+    }
+    if (n_probes == 0u || n_probes >= n_buckets) {
+        return muse_fascon_ivf_int8_topk_f32(
+            query_f32, q_matrix_i8, matrix_f32, row_norms_f32,
+            n_rows, dim, NULL, 0u, rerank_m, top_k, out_indices, out_scores
+        );
+    }
+
+    float q_norm = vec_norm_f32_span(query_f32, dim);
+    if (q_norm <= 1e-12f) {
+        return 0u;
+    }
+
+    /* 1. Score all `n_buckets` unit centroids in L1 cache and select top `n_probes` buckets */
+    float c_scores[512];
+    uint8_t c_picked[512];
+    for (size_t b = 0u; b < n_buckets; b++) {
+        c_scores[b] = vec_dot_f32_span(query_f32, centroids_f32 + b * dim, dim);
+        c_picked[b] = 0u;
+    }
+
+    uint32_t probed_buckets[512];
+    size_t total_probed_rows = 0u;
+    size_t actual_probes = 0u;
+    for (size_t p = 0u; p < n_probes; p++) {
+        size_t best_b = n_buckets;
+        float best_sc = -1e30f;
+        for (size_t b = 0u; b < n_buckets; b++) {
+            if (!c_picked[b] && c_scores[b] > best_sc) {
+                best_sc = c_scores[b];
+                best_b = b;
+            }
+        }
+        if (best_b >= n_buckets) break;
+        c_picked[best_b] = 1u;
+        uint32_t bs = bucket_offsets[best_b];
+        uint32_t be = bucket_offsets[best_b + 1u];
+        if (be > bs && (size_t)be <= n_rows) {
+            probed_buckets[actual_probes++] = (uint32_t)best_b;
+            total_probed_rows += (size_t)(be - bs);
+        }
+    }
+    if (total_probed_rows == 0u) {
+        return 0u;
+    }
+
+    /* 2. Pre-expand quantized query once and stream each bucket's contiguous rows sequentially */
+    int8_t q_stack[512];
+    int16_t q16_stack[512];
+    int8_t *q_i8 = (dim <= 512u) ? q_stack : (int8_t *)malloc(dim * sizeof(int8_t));
+    int16_t *q_i16 = (dim <= 512u) ? q16_stack : (int16_t *)malloc(dim * sizeof(int16_t));
+    if (!q_i8 || !q_i16) {
+        if (q_i8 != q_stack) free(q_i8);
+        if (q_i16 != q16_stack) free(q_i16);
+        return 0u;
+    }
+    const float q_scale = 127.0f / q_norm;
+    for (size_t d = 0u; d < dim; d++) {
+        int8_t qi = quantize_unit_scalar_i8(query_f32[d] * q_scale);
+        q_i8[d] = qi;
+        q_i16[d] = (int16_t)qi;
+    }
+
+    size_t lim_k = (top_k > 256u) ? 256u : top_k;
+    if (lim_k > total_probed_rows) lim_k = total_probed_rows;
+    size_t cap_m = rerank_m;
+    if (cap_m < lim_k) cap_m = lim_k;
+    if (cap_m > 256u) cap_m = 256u;
+    if (cap_m > total_probed_rows) cap_m = total_probed_rows;
+
+    int32_t heap_sc[256];
+    uint32_t heap_rows[256];
+    size_t heap_len = 0u;
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    const int use_avx2 = muse_cpu_has_avx2();
+#else
+    const int use_avx2 = 0;
+#endif
+
+    for (size_t p = 0u; p < actual_probes; p++) {
+        uint32_t b = probed_buckets[p];
+        size_t bs = (size_t)bucket_offsets[b];
+        size_t be = (size_t)bucket_offsets[b + 1u];
+        scan_i8_span_dispatch(q_i8, q_i16, q_matrix_i8, dim, bs, be, cap_m, heap_sc, heap_rows, &heap_len, use_avx2);
+    }
+
+    if (q_i8 != q_stack) free(q_i8);
+    if (q_i16 != q16_stack) free(q_i16);
+
+    /* 3. Exact `f32` cosine rerank inside `bump_arena @vec_rerank_scratch` */
+    return rerank_heap_exact_f32_arena(
+        query_f32, q_norm, matrix_f32, row_norms_f32, dim,
+        heap_rows, heap_len, lim_k, out_indices, out_scores
+    );
+}
+
+/* Pillar 21: Single-Pass RGB Visual Signature (RGB mean/std + BT.601 Luma/Contrast + HSV Sat + 48-Bin Hist) */
+MUSE_API int muse_fascon_rgb_visual_signature_u8(
+    const uint8_t *rgb_ptr,
+    size_t n_pixels,
+    double *out_mean_rgb3,
+    double *out_std_rgb3,
+    double *out_luma_mean,
+    double *out_luma_std,
+    double *out_hsv_sat_mean,
+    double *out_hist48
+) {
+    if (!rgb_ptr || n_pixels == 0u) {
+        return -1;
+    }
+    uint32_t hist768[768];
+    memset(hist768, 0, sizeof(hist768));
+
+    uint64_t sr = 0u, sg = 0u, sb = 0u;
+    uint64_t sqr = 0u, sqg = 0u, sqb = 0u;
+    uint64_t sluma = 0u, sqluma = 0u;
+    uint64_t ssat = 0u;
+
+    const uint8_t *p = rgb_ptr;
+    for (size_t i = 0u; i < n_pixels; i++, p += 3u) {
+        uint32_t r = p[0];
+        uint32_t g = p[1];
+        uint32_t b = p[2];
+
+        sr += (uint64_t)r;
+        sg += (uint64_t)g;
+        sb += (uint64_t)b;
+        sqr += (uint64_t)(r * r);
+        sqg += (uint64_t)(g * g);
+        sqb += (uint64_t)(b * b);
+
+        hist768[r] += 1u;
+        hist768[256u + g] += 1u;
+        hist768[512u + b] += 1u;
+
+        uint32_t luma = (r * 19595u + g * 38470u + b * 7471u + 32768u) >> 16u;
+        sluma += (uint64_t)luma;
+        sqluma += (uint64_t)(luma * luma);
+
+        uint32_t mx = (r >= g) ? r : g;
+        if (b > mx) mx = b;
+        uint32_t mn = (r <= g) ? r : g;
+        if (b < mn) mn = b;
+        if (mx > mn) {
+            ssat += (uint64_t)((255u * (mx - mn)) / mx);
+        }
+    }
+
+    const double inv_n = 1.0 / (double)n_pixels;
+    const double mr = (double)sr * inv_n;
+    const double mg = (double)sg * inv_n;
+    const double mb = (double)sb * inv_n;
+    double vr = (double)sqr * inv_n - mr * mr;
+    double vg = (double)sqg * inv_n - mg * mg;
+    double vb = (double)sqb * inv_n - mb * mb;
+    if (vr < 0.0) vr = 0.0;
+    if (vg < 0.0) vg = 0.0;
+    if (vb < 0.0) vb = 0.0;
+
+    const double ml = (double)sluma * inv_n;
+    double vl = (double)sqluma * inv_n - ml * ml;
+    if (vl < 0.0) vl = 0.0;
+
+    if (out_mean_rgb3) {
+        out_mean_rgb3[0] = mr;
+        out_mean_rgb3[1] = mg;
+        out_mean_rgb3[2] = mb;
+    }
+    if (out_std_rgb3) {
+        out_std_rgb3[0] = sqrt(vr);
+        out_std_rgb3[1] = sqrt(vg);
+        out_std_rgb3[2] = sqrt(vb);
+    }
+    if (out_luma_mean) *out_luma_mean = ml;
+    if (out_luma_std) *out_luma_std = sqrt(vl);
+    if (out_hsv_sat_mean) *out_hsv_sat_mean = (double)ssat * inv_n;
+    if (out_hist48) {
+        double h48[48];
+        fsc_rgb_pack_hist48(hist768, inv_n, h48);
+        memcpy(out_hist48, h48, sizeof(h48));
+    }
+    return 0;
+}
+
+/* Pillar 22a: Single-Pass Division-Free RGB Vertical Cinematic Scrim Alpha Compositor */
+MUSE_API int muse_fascon_scrim_blend_rgb_u8(
+    const uint8_t *src_rgb,
+    size_t width,
+    size_t height,
+    uint8_t scrim_r,
+    uint8_t scrim_g,
+    uint8_t scrim_b,
+    const uint8_t *row_alpha,
+    uint8_t *out_rgb
+) {
+    if (!src_rgb || !row_alpha || !out_rgb || width == 0u || height == 0u) {
+        return -1;
+    }
+    const size_t row_bytes = width * 3u;
+    for (size_t y = 0u; y < height; y++) {
+        const uint8_t *src_row = src_rgb + y * row_bytes;
+        uint8_t *dst_row = out_rgb + y * row_bytes;
+        uint32_t a = row_alpha[y];
+        if (a == 0u) {
+            if (dst_row != src_row) {
+                memcpy(dst_row, src_row, row_bytes);
+            }
+        } else if (a >= 255u) {
+            for (size_t x = 0u; x < width; x++) {
+                dst_row[x * 3u] = scrim_r;
+                dst_row[x * 3u + 1u] = scrim_g;
+                dst_row[x * 3u + 2u] = scrim_b;
+            }
+        } else {
+            const uint32_t inv_a = 255u - a;
+            const uint32_t pr = (uint32_t)scrim_r * a + 128u;
+            const uint32_t pg = (uint32_t)scrim_g * a + 128u;
+            const uint32_t pb = (uint32_t)scrim_b * a + 128u;
+            for (size_t x = 0u; x < width; x++) {
+                const size_t off = x * 3u;
+                uint32_t yr = (uint32_t)src_row[off] * inv_a + pr;
+                uint32_t yg = (uint32_t)src_row[off + 1u] * inv_a + pg;
+                uint32_t yb = (uint32_t)src_row[off + 2u] * inv_a + pb;
+                dst_row[off] = (uint8_t)((yr + (yr >> 8u)) >> 8u);
+                dst_row[off + 1u] = (uint8_t)((yg + (yg >> 8u)) >> 8u);
+                dst_row[off + 2u] = (uint8_t)((yb + (yb >> 8u)) >> 8u);
+            }
+        }
+    }
+    return 0;
+}
+
+/* Pillar 22b: Zero-Heap-Explosion Single-Pass 2D Radial-Glow + Vertical-Gradient RGB Backdrop */
+MUSE_API int muse_fascon_render_radial_backdrop_rgb_u8(
+    size_t width,
+    size_t height,
+    double cx,
+    double cy,
+    double rx,
+    double ry,
+    const int32_t *base_rgb3,
+    const int32_t *grad_rgb3,
+    const int32_t *glow_rgb3,
+    uint8_t *out_rgb
+) {
+    if (!base_rgb3 || !grad_rgb3 || !glow_rgb3 || !out_rgb ||
+        width == 0u || height == 0u || rx <= 0.0 || ry <= 0.0) {
+        return -1;
+    }
+    double dx_stack[2048];
+    double *dx_sq = (width <= 2048u) ? dx_stack : (double *)malloc(width * sizeof(double));
+    if (!dx_sq) {
+        return -2;
+    }
+    const double inv_rx = 1.0 / rx;
+    const double inv_ry = 1.0 / ry;
+    for (size_t x = 0u; x < width; x++) {
+        double dx = ((double)x - cx) * inv_rx;
+        dx_sq[x] = dx * dx;
+    }
+
+    const double denom_h = (height > 1u) ? (double)(height - 1u) : 1.0;
+    const int32_t b0 = base_rgb3[0], b1 = base_rgb3[1], b2 = base_rgb3[2];
+    const double gr0 = (double)grad_rgb3[0], gr1 = (double)grad_rgb3[1], gr2 = (double)grad_rgb3[2];
+    const double gl0 = (double)glow_rgb3[0], gl1 = (double)glow_rgb3[1], gl2 = (double)glow_rgb3[2];
+
+    for (size_t y = 0u; y < height; y++) {
+        double t = (double)y / denom_h;
+        int32_t row_r = b0 + (int32_t)(gr0 * t);
+        int32_t row_g = b1 + (int32_t)(gr1 * t);
+        int32_t row_b = b2 + (int32_t)(gr2 * t);
+        if (row_r < 0) row_r = 0; else if (row_r > 255) row_r = 255;
+        if (row_g < 0) row_g = 0; else if (row_g > 255) row_g = 255;
+        if (row_b < 0) row_b = 0; else if (row_b > 255) row_b = 255;
+
+        uint8_t *dst_row = out_rgb + y * width * 3u;
+        double dy = ((double)y - cy) * inv_ry;
+        double dy_sq = dy * dy;
+
+        if (dy_sq >= 1.0) {
+            uint8_t ur = (uint8_t)row_r, ug = (uint8_t)row_g, ub = (uint8_t)row_b;
+            for (size_t x = 0u; x < width; x++) {
+                dst_row[x * 3u] = ur;
+                dst_row[x * 3u + 1u] = ug;
+                dst_row[x * 3u + 2u] = ub;
+            }
+        } else {
+            for (size_t x = 0u; x < width; x++) {
+                double d2 = dx_sq[x] + dy_sq;
+                int32_t pr = row_r, pg = row_g, pb = row_b;
+                if (d2 < 1.0) {
+                    double glow = 1.0 - sqrt(d2);
+                    pr += (int32_t)(gl0 * glow);
+                    pg += (int32_t)(gl1 * glow);
+                    pb += (int32_t)(gl2 * glow);
+                    if (pr > 255) pr = 255; else if (pr < 0) pr = 0;
+                    if (pg > 255) pg = 255; else if (pg < 0) pg = 0;
+                    if (pb > 255) pb = 255; else if (pb < 0) pb = 0;
+                }
+                dst_row[x * 3u] = (uint8_t)pr;
+                dst_row[x * 3u + 1u] = (uint8_t)pg;
+                dst_row[x * 3u + 2u] = (uint8_t)pb;
+            }
+        }
+    }
+    if (dx_sq != dx_stack) {
+        free(dx_sq);
+    }
+    return 0;
+}
+
+/* Pillar 23: Zero-Allocation UTF-8 Tokenizer, Batch 64-Bit SimHash & `bump_arena` Okapi BM25 Top-K */
+static inline uint64_t splitmix64_hash(uint64_t x) {
+    x ^= x >> 30u;
+    x *= 0xbf58476d1ce4e5b9ULL;
+    x ^= x >> 27u;
+    x *= 0x94d049bb133111ebULL;
+    x ^= x >> 31u;
+    return x;
+}
+
+static inline int is_ascii_word_byte(uint8_t b) {
+    return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || (b == '_');
+}
+
+static inline int decode_cjk_utf8_3b(const uint8_t *p, size_t rem, uint32_t *out_cp) {
+    if (rem >= 3u && (p[0] & 0xF0u) == 0xE0u && (p[1] & 0xC0u) == 0x80u && (p[2] & 0xC0u) == 0x80u) {
+        uint32_t cp = (((uint32_t)p[0] & 0x0Fu) << 12u)
+                    | (((uint32_t)p[1] & 0x3Fu) << 6u)
+                    | ((uint32_t)p[2] & 0x3Fu);
+        if (cp >= 0x3400u && cp <= 0x9FFFu) {
+            *out_cp = cp;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static inline void simhash_accum_64(int32_t * restrict weights, uint64_t h) {
+    for (int bit = 0; bit < 64; bit++) {
+        weights[bit] += (int32_t)(((h >> (unsigned)bit) & 1ULL) * 2ULL) - 1;
+    }
+}
+
+MUSE_API size_t muse_fascon_simhash64_utf8_batch(
+    const uint8_t *utf8_buf,
+    const uint32_t *doc_offsets,
+    size_t n_docs,
+    uint64_t *out_fps
+) {
+    if (!utf8_buf || !doc_offsets || !out_fps || n_docs == 0u) {
+        return 0u;
+    }
+    for (size_t d = 0u; d < n_docs; d++) {
+        size_t pos = (size_t)doc_offsets[d];
+        size_t end = (size_t)doc_offsets[d + 1u];
+        if (end <= pos) {
+            out_fps[d] = 0ULL;
+            continue;
+        }
+        int32_t weights[64];
+        memset(weights, 0, sizeof(weights));
+        uint64_t prev_h = 0ULL;
+        int has_tok = 0;
+
+        while (pos < end) {
+            uint8_t b0 = utf8_buf[pos];
+            if (is_ascii_word_byte(b0)) {
+                uint64_t fnv = 14695981039346656037ULL;
+                while (pos < end && is_ascii_word_byte(utf8_buf[pos])) {
+                    uint8_t c = utf8_buf[pos];
+                    if (c >= 'A' && c <= 'Z') c = (uint8_t)(c + 32u);
+                    fnv = (fnv ^ (uint64_t)c) * 1099511628211ULL;
+                    pos++;
+                }
+                uint64_t th = splitmix64_hash(fnv);
+                simhash_accum_64(weights, th);
+                if (has_tok) {
+                    simhash_accum_64(weights, splitmix64_hash(prev_h * 0x9e3779b97f4a7c15ULL + th));
+                }
+                prev_h = th;
+                has_tok = 1;
+            } else {
+                uint32_t cp = 0u;
+                if (decode_cjk_utf8_3b(utf8_buf + pos, end - pos, &cp)) {
+                    uint64_t th = splitmix64_hash(0xc6a4a7935bd1e995ULL ^ (uint64_t)cp);
+                    simhash_accum_64(weights, th);
+                    if (has_tok) {
+                        simhash_accum_64(weights, splitmix64_hash(prev_h * 0x9e3779b97f4a7c15ULL + th));
+                    }
+                    prev_h = th;
+                    has_tok = 1;
+                    pos += 3u;
+                } else {
+                    pos++;
+                }
+            }
+        }
+        out_fps[d] = has_tok ? fsc_simhash_pack_lanes_64(weights) : 0ULL;
+    }
+    return n_docs;
+}
+
+static inline uint64_t hash_cjk_unigram(uint32_t cp) {
+    return splitmix64_hash(0x9e3779b97f4a7c15ULL ^ (uint64_t)cp);
+}
+
+static inline uint64_t hash_cjk_bigram(uint32_t cp_a, uint32_t cp_b) {
+    return splitmix64_hash(0x517cc1b727220a95ULL ^ (((uint64_t)cp_a << 21u) | (uint64_t)cp_b));
+}
+
+/* Extract deduplicated 64-bit lexical query term hashes (ASCII words + CJK unigram/bigrams) */
+MUSE_API size_t muse_fascon_tokenize_query_hashes_utf8(
+    const uint8_t *utf8_ptr,
+    size_t len,
+    uint64_t *out_hashes,
+    size_t max_hashes
+) {
+    if (!utf8_ptr || !out_hashes || len == 0u || max_hashes == 0u) {
+        return 0u;
+    }
+    const size_t cap = (max_hashes > 64u) ? 64u : max_hashes;
+    size_t count = 0u;
+    size_t pos = 0u;
+
+    while (pos < len && count < cap) {
+        uint8_t b0 = utf8_ptr[pos];
+        if (is_ascii_word_byte(b0)) {
+            uint64_t fnv = 14695981039346656037ULL;
+            while (pos < len && is_ascii_word_byte(utf8_ptr[pos])) {
+                uint8_t c = utf8_ptr[pos];
+                if (c >= 'A' && c <= 'Z') c = (uint8_t)(c + 32u);
+                fnv = (fnv ^ (uint64_t)c) * 1099511628211ULL;
+                pos++;
+            }
+            uint64_t th = splitmix64_hash(fnv);
+            int dup = 0;
+            for (size_t k = 0u; k < count; k++) {
+                if (out_hashes[k] == th) { dup = 1; break; }
+            }
+            if (!dup) out_hashes[count++] = th;
+        } else {
+            uint32_t first_cp = 0u;
+            if (decode_cjk_utf8_3b(utf8_ptr + pos, len - pos, &first_cp)) {
+                pos += 3u;
+                uint32_t prev_cp = first_cp;
+                size_t run_len = 1u;
+                uint32_t next_cp = 0u;
+                while (pos < len && decode_cjk_utf8_3b(utf8_ptr + pos, len - pos, &next_cp)) {
+                    run_len++;
+                    pos += 3u;
+                    if (count < cap) {
+                        uint64_t bh = hash_cjk_bigram(prev_cp, next_cp);
+                        int dup = 0;
+                        for (size_t k = 0u; k < count; k++) {
+                            if (out_hashes[k] == bh) { dup = 1; break; }
+                        }
+                        if (!dup) out_hashes[count++] = bh;
+                    }
+                    prev_cp = next_cp;
+                }
+                if (run_len == 1u && count < cap) {
+                    uint64_t uh = hash_cjk_unigram(first_cp);
+                    int dup = 0;
+                    for (size_t k = 0u; k < count; k++) {
+                        if (out_hashes[k] == uh) { dup = 1; break; }
+                    }
+                    if (!dup) out_hashes[count++] = uh;
+                }
+            } else {
+                pos++;
+            }
+        }
+    }
+    return count;
+}
+
+typedef struct {
+    uint32_t doc_idx;
+    uint32_t doc_len;
+    uint32_t tf_offset;
+    uint16_t n_matched;
+} MuseBm25HitDoc;
+
+typedef struct {
+    uint8_t term_idx;
+    uint16_t tf;
+} MuseBm25TermTf;
+
+static inline int bm25_ht_lookup(const uint64_t ht_keys[128], const int8_t ht_idx[128], uint64_t h) {
+    size_t slot = (size_t)(h & 127ULL);
+    while (ht_idx[slot] >= 0) {
+        if (ht_keys[slot] == h) {
+            return (int)ht_idx[slot];
+        }
+        slot = (slot + 1u) & 127u;
+    }
+    return -1;
+}
+
+static inline void minheap_f32_sift_down(float *sc, uint32_t *docs, size_t len, size_t idx) {
+    while (1) {
+        size_t l = idx * 2u + 1u;
+        if (l >= len) break;
+        size_t r = l + 1u;
+        size_t sm = l;
+        if (r < len && (sc[r] < sc[l] || (sc[r] == sc[l] && docs[r] > docs[l]))) {
+            sm = r;
+        }
+        if (sc[sm] < sc[idx] || (sc[sm] == sc[idx] && docs[sm] > docs[idx])) {
+            float ts = sc[idx]; sc[idx] = sc[sm]; sc[sm] = ts;
+            uint32_t td = docs[idx]; docs[idx] = docs[sm]; docs[sm] = td;
+            idx = sm;
+        } else {
+            break;
+        }
+    }
+}
+
+static inline void minheap_f32_push_up(float *sc, uint32_t *docs, size_t idx) {
+    while (idx > 0u) {
+        size_t p = (idx - 1u) >> 1u;
+        if (sc[idx] < sc[p] || (sc[idx] == sc[p] && docs[idx] > docs[p])) {
+            float ts = sc[p]; sc[p] = sc[idx]; sc[idx] = ts;
+            uint32_t td = docs[p]; docs[p] = docs[idx]; docs[idx] = td;
+            idx = p;
+        } else {
+            break;
+        }
+    }
+}
+
+/* Pillar 23b: Single-Pass UTF-8 Corpus Okapi BM25 Scorer + `bump_arena @bm25_scratch` Top-K */
+MUSE_API size_t muse_fascon_bm25_utf8_topk_f32(
+    const uint8_t *utf8_buf,
+    const uint32_t *doc_offsets,
+    size_t n_docs,
+    const uint64_t *query_hashes,
+    size_t n_terms,
+    float k1,
+    float b,
+    size_t top_k,
+    uint32_t *out_indices,
+    float *out_scores,
+    float *out_all_scores_opt
+) {
+    if (out_all_scores_opt && n_docs > 0u) {
+        memset(out_all_scores_opt, 0, n_docs * sizeof(float));
+    }
+    if (!utf8_buf || !doc_offsets || !query_hashes || !out_indices || !out_scores ||
+        n_docs == 0u || n_terms == 0u || top_k == 0u) {
+        return 0u;
+    }
+
+    const size_t nt = (n_terms > 64u) ? 64u : n_terms;
+    uint64_t ht_keys[128];
+    int8_t ht_idx[128];
+    for (size_t i = 0u; i < 128u; i++) {
+        ht_keys[i] = 0ULL;
+        ht_idx[i] = -1;
+    }
+    for (size_t t = 0u; t < nt; t++) {
+        uint64_t h = query_hashes[t];
+        size_t slot = (size_t)(h & 127ULL);
+        int dup = 0;
+        while (ht_idx[slot] >= 0) {
+            if (ht_keys[slot] == h) { dup = 1; break; }
+            slot = (slot + 1u) & 127u;
+        }
+        if (!dup) {
+            ht_keys[slot] = h;
+            ht_idx[slot] = (int8_t)t;
+        }
+    }
+
+    size_t hit_cap = 1024u;
+    size_t hit_cnt = 0u;
+    size_t tf_cap = 2048u;
+    size_t tf_cnt = 0u;
+    MuseBm25HitDoc *hit_docs = (MuseBm25HitDoc *)malloc(hit_cap * sizeof(MuseBm25HitDoc));
+    MuseBm25TermTf *tf_pool = (MuseBm25TermTf *)malloc(tf_cap * sizeof(MuseBm25TermTf));
+    if (!hit_docs || !tf_pool) {
+        free(hit_docs);
+        free(tf_pool);
+        return 0u;
+    }
+
+    uint32_t df[64];
+    uint16_t local_tf[64];
+    uint8_t touched[64];
+    memset(df, 0, sizeof(df));
+    memset(local_tf, 0, sizeof(local_tf));
+    uint64_t total_dl = 0ULL;
+
+    for (size_t d = 0u; d < n_docs; d++) {
+        size_t pos = (size_t)doc_offsets[d];
+        size_t end = (size_t)doc_offsets[d + 1u];
+        uint32_t dl = 0u;
+        size_t n_touched = 0u;
+
+        while (pos < end) {
+            uint8_t b0 = utf8_buf[pos];
+            if (is_ascii_word_byte(b0)) {
+                uint64_t fnv = 14695981039346656037ULL;
+                while (pos < end && is_ascii_word_byte(utf8_buf[pos])) {
+                    uint8_t c = utf8_buf[pos];
+                    if (c >= 'A' && c <= 'Z') c = (uint8_t)(c + 32u);
+                    fnv = (fnv ^ (uint64_t)c) * 1099511628211ULL;
+                    pos++;
+                }
+                dl++;
+                uint64_t th = splitmix64_hash(fnv);
+                if (ht_idx[(size_t)(th & 127ULL)] >= 0) {
+                    int tid = bm25_ht_lookup(ht_keys, ht_idx, th);
+                    if (tid >= 0) {
+                        if (local_tf[tid] == 0u) {
+                            touched[n_touched++] = (uint8_t)tid;
+                            df[tid]++;
+                        }
+                        if (local_tf[tid] < 65535u) local_tf[tid]++;
+                    }
+                }
+            } else {
+                uint32_t first_cp = 0u;
+                if (decode_cjk_utf8_3b(utf8_buf + pos, end - pos, &first_cp)) {
+                    pos += 3u;
+                    /* Emit unigram so single-char CJK queries also match inside multi-char runs */
+                    dl++;
+                    uint64_t uh = hash_cjk_unigram(first_cp);
+                    if (ht_idx[(size_t)(uh & 127ULL)] >= 0) {
+                        int tid = bm25_ht_lookup(ht_keys, ht_idx, uh);
+                        if (tid >= 0) {
+                            if (local_tf[tid] == 0u) {
+                                touched[n_touched++] = (uint8_t)tid;
+                                df[tid]++;
+                            }
+                            if (local_tf[tid] < 65535u) local_tf[tid]++;
+                        }
+                    }
+                    uint32_t prev_cp = first_cp;
+                    uint32_t next_cp = 0u;
+                    while (pos < end && decode_cjk_utf8_3b(utf8_buf + pos, end - pos, &next_cp)) {
+                        pos += 3u;
+                        dl++;
+                        uint64_t uh2 = hash_cjk_unigram(next_cp);
+                        if (ht_idx[(size_t)(uh2 & 127ULL)] >= 0) {
+                            int tid = bm25_ht_lookup(ht_keys, ht_idx, uh2);
+                            if (tid >= 0) {
+                                if (local_tf[tid] == 0u) {
+                                    touched[n_touched++] = (uint8_t)tid;
+                                    df[tid]++;
+                                }
+                                if (local_tf[tid] < 65535u) local_tf[tid]++;
+                            }
+                        }
+                        uint64_t bh = hash_cjk_bigram(prev_cp, next_cp);
+                        if (ht_idx[(size_t)(bh & 127ULL)] >= 0) {
+                            int tid = bm25_ht_lookup(ht_keys, ht_idx, bh);
+                            if (tid >= 0) {
+                                if (local_tf[tid] == 0u) {
+                                    touched[n_touched++] = (uint8_t)tid;
+                                    df[tid]++;
+                                }
+                                if (local_tf[tid] < 65535u) local_tf[tid]++;
+                            }
+                        }
+                        prev_cp = next_cp;
+                    }
+                } else {
+                    pos++;
+                }
+            }
+        }
+
+        total_dl += (uint64_t)dl;
+        if (n_touched > 0u) {
+            if (hit_cnt >= hit_cap) {
+                hit_cap *= 2u;
+                MuseBm25HitDoc *nh = (MuseBm25HitDoc *)realloc(hit_docs, hit_cap * sizeof(MuseBm25HitDoc));
+                if (!nh) { free(hit_docs); free(tf_pool); return 0u; }
+                hit_docs = nh;
+            }
+            if (tf_cnt + n_touched > tf_cap) {
+                while (tf_cnt + n_touched > tf_cap) tf_cap *= 2u;
+                MuseBm25TermTf *ntf = (MuseBm25TermTf *)realloc(tf_pool, tf_cap * sizeof(MuseBm25TermTf));
+                if (!ntf) { free(hit_docs); free(tf_pool); return 0u; }
+                tf_pool = ntf;
+            }
+            hit_docs[hit_cnt].doc_idx = (uint32_t)d;
+            hit_docs[hit_cnt].doc_len = dl;
+            hit_docs[hit_cnt].tf_offset = (uint32_t)tf_cnt;
+            hit_docs[hit_cnt].n_matched = (uint16_t)n_touched;
+            hit_cnt++;
+
+            for (size_t m = 0u; m < n_touched; m++) {
+                uint8_t tid = touched[m];
+                tf_pool[tf_cnt].term_idx = tid;
+                tf_pool[tf_cnt].tf = local_tf[tid];
+                tf_cnt++;
+                local_tf[tid] = 0u;
+            }
+        }
+    }
+
+    if (hit_cnt == 0u) {
+        free(hit_docs);
+        free(tf_pool);
+        return 0u;
+    }
+
+    const float avgdl = (total_dl > 0ULL) ? (float)((double)total_dl / (double)n_docs) : 1.0f;
+    const float inv_avgdl = 1.0f / avgdl;
+    float idf[64];
+    for (size_t t = 0u; t < nt; t++) {
+        double df_d = (double)df[t];
+        idf[t] = (float)log(1.0 + ((double)n_docs - df_d + 0.5) / (df_d + 0.5));
+    }
+
+    const size_t lim_k = (top_k > 256u) ? 256u : ((top_k < hit_cnt) ? top_k : hit_cnt);
+    float heap_sc[256];
+    uint32_t heap_docs[256];
+    size_t heap_len = 0u;
+    const float k1_plus_1 = k1 + 1.0f;
+    const float one_minus_b = 1.0f - b;
+
+    for (size_t hi = 0u; hi < hit_cnt; hi++) {
+        uint32_t doc_id = hit_docs[hi].doc_idx;
+        float norm_k = k1 * (one_minus_b + b * ((float)hit_docs[hi].doc_len * inv_avgdl));
+        const MuseBm25TermTf *entries = tf_pool + hit_docs[hi].tf_offset;
+        size_t nm = (size_t)hit_docs[hi].n_matched;
+        float sc = 0.0f;
+        for (size_t m = 0u; m < nm; m++) {
+            float tf_f = (float)entries[m].tf;
+            sc += idf[entries[m].term_idx] * ((tf_f * k1_plus_1) / (tf_f + norm_k));
+        }
+        if (out_all_scores_opt) {
+            out_all_scores_opt[doc_id] = sc;
+        }
+        if (heap_len < lim_k) {
+            heap_sc[heap_len] = sc;
+            heap_docs[heap_len] = doc_id;
+            minheap_f32_push_up(heap_sc, heap_docs, heap_len);
+            heap_len++;
+        } else if (sc > heap_sc[0] || (sc == heap_sc[0] && doc_id < heap_docs[0])) {
+            heap_sc[0] = sc;
+            heap_docs[0] = doc_id;
+            minheap_f32_sift_down(heap_sc, heap_docs, lim_k, 0u);
+        }
+    }
+
+    free(hit_docs);
+    free(tf_pool);
+
+    for (size_t i = heap_len; i < 256u; i++) {
+        heap_docs[i] = 0u;
+        heap_sc[i] = 0.0f;
+    }
+    uint32_t arena_idx[256];
+    float arena_sc[256];
+    size_t got = fsc_bm25_arena_topk(heap_docs, heap_sc, heap_len, lim_k, arena_idx, arena_sc);
+    if (got > 0u) {
+        memcpy(out_indices, arena_idx, got * sizeof(uint32_t));
+        memcpy(out_scores, arena_sc, got * sizeof(float));
+    }
+    return got;
+}
+
+static inline void bm12_set(uint64_t bm[64], uint32_t cp) {
+    uint32_t low = cp & 0xFFFu;
+    bm[low >> 6u] |= (1ULL << (low & 63u));
+}
+
+static inline int bm12_test(const uint64_t bm[64], uint32_t cp) {
+    uint32_t low = cp & 0xFFFu;
+    return (int)((bm[low >> 6u] >> (low & 63u)) & 1ULL);
+}
+
+/* Pillar 23c: L1 Bitmap-Filtered Single-Pass Stateless UTF-8 Okapi BM25 + `bump_arena` Top-K */
+MUSE_API size_t muse_fascon_bm25_utf8_query_topk_f32(
+    const uint8_t *utf8_buf,
+    const uint32_t *doc_offsets,
+    size_t n_docs,
+    const uint8_t *query_utf8,
+    size_t query_len,
+    float k1,
+    float b,
+    size_t top_k,
+    uint32_t *out_indices,
+    float *out_scores,
+    float *out_all_scores_opt
+) {
+    if (out_all_scores_opt && n_docs > 0u) {
+        memset(out_all_scores_opt, 0, n_docs * sizeof(float));
+    }
+    if (!utf8_buf || !doc_offsets || !query_utf8 || !out_indices || !out_scores ||
+        n_docs == 0u || query_len == 0u || top_k == 0u) {
+        return 0u;
+    }
+
+    uint64_t ht_keys[128];
+    int8_t ht_idx[128];
+    for (size_t i = 0u; i < 128u; i++) {
+        ht_keys[i] = 0ULL;
+        ht_idx[i] = -1;
+    }
+
+    uint64_t ascii_first_mask = 0ULL;
+    uint64_t ascii_len_mask = 0ULL;
+    uint64_t cjk_uni_bm[64];
+    uint64_t cjk_bi1_bm[64];
+    uint64_t cjk_bi2_bm[64];
+    memset(cjk_uni_bm, 0, sizeof(cjk_uni_bm));
+    memset(cjk_bi1_bm, 0, sizeof(cjk_bi1_bm));
+    memset(cjk_bi2_bm, 0, sizeof(cjk_bi2_bm));
+    int has_ascii = 0, has_uni = 0, has_bi = 0;
+    size_t nt = 0u;
+
+    /* Parse query UTF-8 into deduplicated hashes + L1 stack bitmaps */
+    size_t qpos = 0u;
+    while (qpos < query_len && nt < 64u) {
+        uint8_t qb0 = query_utf8[qpos];
+        if (is_ascii_word_byte(qb0)) {
+            uint8_t first_c = (qb0 >= 'A' && qb0 <= 'Z') ? (uint8_t)(qb0 + 32u) : qb0;
+            uint64_t fnv = 14695981039346656037ULL;
+            size_t wlen = 0u;
+            while (qpos < query_len && is_ascii_word_byte(query_utf8[qpos])) {
+                uint8_t c = query_utf8[qpos];
+                if (c >= 'A' && c <= 'Z') c = (uint8_t)(c + 32u);
+                fnv = (fnv ^ (uint64_t)c) * 1099511628211ULL;
+                qpos++;
+                wlen++;
+            }
+            uint64_t th = splitmix64_hash(fnv);
+            size_t slot = (size_t)(th & 127ULL);
+            int dup = 0;
+            while (ht_idx[slot] >= 0) {
+                if (ht_keys[slot] == th) { dup = 1; break; }
+                slot = (slot + 1u) & 127u;
+            }
+            if (!dup) {
+                ht_keys[slot] = th;
+                ht_idx[slot] = (int8_t)nt++;
+                has_ascii = 1;
+                ascii_first_mask |= (1ULL << (first_c & 63u));
+                ascii_len_mask |= (1ULL << (wlen < 63u ? wlen : 63u));
+            }
+        } else {
+            uint32_t first_cp = 0u;
+            if (decode_cjk_utf8_3b(query_utf8 + qpos, query_len - qpos, &first_cp)) {
+                qpos += 3u;
+                uint32_t prev_cp = first_cp;
+                size_t run_len = 1u;
+                uint32_t next_cp = 0u;
+                while (qpos < query_len && decode_cjk_utf8_3b(query_utf8 + qpos, query_len - qpos, &next_cp)) {
+                    run_len++;
+                    qpos += 3u;
+                    if (nt < 64u) {
+                        uint64_t bh = hash_cjk_bigram(prev_cp, next_cp);
+                        size_t slot = (size_t)(bh & 127ULL);
+                        int dup = 0;
+                        while (ht_idx[slot] >= 0) {
+                            if (ht_keys[slot] == bh) { dup = 1; break; }
+                            slot = (slot + 1u) & 127u;
+                        }
+                        if (!dup) {
+                            ht_keys[slot] = bh;
+                            ht_idx[slot] = (int8_t)nt++;
+                            has_bi = 1;
+                            bm12_set(cjk_bi1_bm, prev_cp);
+                            bm12_set(cjk_bi2_bm, next_cp);
+                        }
+                    }
+                    prev_cp = next_cp;
+                }
+                if (run_len == 1u && nt < 64u) {
+                    uint64_t uh = hash_cjk_unigram(first_cp);
+                    size_t slot = (size_t)(uh & 127ULL);
+                    int dup = 0;
+                    while (ht_idx[slot] >= 0) {
+                        if (ht_keys[slot] == uh) { dup = 1; break; }
+                        slot = (slot + 1u) & 127u;
+                    }
+                    if (!dup) {
+                        ht_keys[slot] = uh;
+                        ht_idx[slot] = (int8_t)nt++;
+                        has_uni = 1;
+                        bm12_set(cjk_uni_bm, first_cp);
+                    }
+                }
+            } else {
+                qpos++;
+            }
+        }
+    }
+
+    if (nt == 0u) {
+        return 0u;
+    }
+
+    size_t hit_cap = 1024u;
+    size_t hit_cnt = 0u;
+    size_t tf_cap = 2048u;
+    size_t tf_cnt = 0u;
+    MuseBm25HitDoc *hit_docs = (MuseBm25HitDoc *)malloc(hit_cap * sizeof(MuseBm25HitDoc));
+    MuseBm25TermTf *tf_pool = (MuseBm25TermTf *)malloc(tf_cap * sizeof(MuseBm25TermTf));
+    if (!hit_docs || !tf_pool) {
+        free(hit_docs);
+        free(tf_pool);
+        return 0u;
+    }
+
+    uint32_t df[64];
+    uint16_t local_tf[64];
+    uint8_t touched[64];
+    memset(df, 0, sizeof(df));
+    memset(local_tf, 0, sizeof(local_tf));
+    uint64_t total_dl = 0ULL;
+
+    for (size_t d = 0u; d < n_docs; d++) {
+        size_t pos = (size_t)doc_offsets[d];
+        size_t end = (size_t)doc_offsets[d + 1u];
+        uint32_t dl = 0u;
+        size_t n_touched = 0u;
+
+        while (pos < end) {
+            uint8_t b0 = utf8_buf[pos];
+            if (is_ascii_word_byte(b0)) {
+                uint8_t c0 = (b0 >= 'A' && b0 <= 'Z') ? (uint8_t)(b0 + 32u) : b0;
+                if (!has_ascii || ((ascii_first_mask >> (c0 & 63u)) & 1ULL) == 0ULL) {
+                    pos++;
+                    while (pos < end && is_ascii_word_byte(utf8_buf[pos])) pos++;
+                    dl++;
+                } else {
+                    uint64_t fnv = (14695981039346656037ULL ^ (uint64_t)c0) * 1099511628211ULL;
+                    size_t wlen = 1u;
+                    pos++;
+                    while (pos < end && is_ascii_word_byte(utf8_buf[pos])) {
+                        uint8_t c = utf8_buf[pos];
+                        if (c >= 'A' && c <= 'Z') c = (uint8_t)(c + 32u);
+                        fnv = (fnv ^ (uint64_t)c) * 1099511628211ULL;
+                        pos++;
+                        wlen++;
+                    }
+                    dl++;
+                    if ((ascii_len_mask >> (wlen < 63u ? wlen : 63u)) & 1ULL) {
+                        uint64_t th = splitmix64_hash(fnv);
+                        if (ht_idx[(size_t)(th & 127ULL)] >= 0) {
+                            int tid = bm25_ht_lookup(ht_keys, ht_idx, th);
+                            if (tid >= 0) {
+                                if (local_tf[tid] == 0u) { touched[n_touched++] = (uint8_t)tid; df[tid]++; }
+                                if (local_tf[tid] < 65535u) local_tf[tid]++;
+                            }
+                        }
+                    }
+                }
+            } else {
+                uint32_t first_cp = 0u;
+                if (decode_cjk_utf8_3b(utf8_buf + pos, end - pos, &first_cp)) {
+                    pos += 3u;
+                    dl++;
+                    if (has_uni && bm12_test(cjk_uni_bm, first_cp)) {
+                        uint64_t uh = hash_cjk_unigram(first_cp);
+                        int tid = bm25_ht_lookup(ht_keys, ht_idx, uh);
+                        if (tid >= 0) {
+                            if (local_tf[tid] == 0u) { touched[n_touched++] = (uint8_t)tid; df[tid]++; }
+                            if (local_tf[tid] < 65535u) local_tf[tid]++;
+                        }
+                    }
+                    uint32_t prev_cp = first_cp;
+                    uint32_t next_cp = 0u;
+                    while (pos < end && decode_cjk_utf8_3b(utf8_buf + pos, end - pos, &next_cp)) {
+                        pos += 3u;
+                        dl++;
+                        if (has_uni && bm12_test(cjk_uni_bm, next_cp)) {
+                            uint64_t uh2 = hash_cjk_unigram(next_cp);
+                            int tid = bm25_ht_lookup(ht_keys, ht_idx, uh2);
+                            if (tid >= 0) {
+                                if (local_tf[tid] == 0u) { touched[n_touched++] = (uint8_t)tid; df[tid]++; }
+                                if (local_tf[tid] < 65535u) local_tf[tid]++;
+                            }
+                        }
+                        if (has_bi && bm12_test(cjk_bi2_bm, next_cp) && bm12_test(cjk_bi1_bm, prev_cp)) {
+                            uint64_t bh = hash_cjk_bigram(prev_cp, next_cp);
+                            int tid = bm25_ht_lookup(ht_keys, ht_idx, bh);
+                            if (tid >= 0) {
+                                if (local_tf[tid] == 0u) { touched[n_touched++] = (uint8_t)tid; df[tid]++; }
+                                if (local_tf[tid] < 65535u) local_tf[tid]++;
+                            }
+                        }
+                        prev_cp = next_cp;
+                    }
+                } else {
+                    pos++;
+                }
+            }
+        }
+
+        total_dl += (uint64_t)dl;
+        if (n_touched > 0u) {
+            if (hit_cnt >= hit_cap) {
+                hit_cap *= 2u;
+                MuseBm25HitDoc *nh = (MuseBm25HitDoc *)realloc(hit_docs, hit_cap * sizeof(MuseBm25HitDoc));
+                if (!nh) { free(hit_docs); free(tf_pool); return 0u; }
+                hit_docs = nh;
+            }
+            if (tf_cnt + n_touched > tf_cap) {
+                while (tf_cnt + n_touched > tf_cap) tf_cap *= 2u;
+                MuseBm25TermTf *ntf = (MuseBm25TermTf *)realloc(tf_pool, tf_cap * sizeof(MuseBm25TermTf));
+                if (!ntf) { free(hit_docs); free(tf_pool); return 0u; }
+                tf_pool = ntf;
+            }
+            hit_docs[hit_cnt].doc_idx = (uint32_t)d;
+            hit_docs[hit_cnt].doc_len = dl;
+            hit_docs[hit_cnt].tf_offset = (uint32_t)tf_cnt;
+            hit_docs[hit_cnt].n_matched = (uint16_t)n_touched;
+            hit_cnt++;
+
+            for (size_t m = 0u; m < n_touched; m++) {
+                uint8_t tid = touched[m];
+                tf_pool[tf_cnt].term_idx = tid;
+                tf_pool[tf_cnt].tf = local_tf[tid];
+                tf_cnt++;
+                local_tf[tid] = 0u;
+            }
+        }
+    }
+
+    if (hit_cnt == 0u) {
+        free(hit_docs);
+        free(tf_pool);
+        return 0u;
+    }
+
+    const float avgdl = (total_dl > 0ULL) ? (float)((double)total_dl / (double)n_docs) : 1.0f;
+    const float inv_avgdl = 1.0f / avgdl;
+    float idf[64];
+    for (size_t t = 0u; t < nt; t++) {
+        double df_d = (double)df[t];
+        idf[t] = (float)log(1.0 + ((double)n_docs - df_d + 0.5) / (df_d + 0.5));
+    }
+
+    const size_t lim_k = (top_k > 256u) ? 256u : ((top_k < hit_cnt) ? top_k : hit_cnt);
+    float heap_sc[256];
+    uint32_t heap_docs[256];
+    size_t heap_len = 0u;
+    const float k1_plus_1 = k1 + 1.0f;
+    const float one_minus_b = 1.0f - b;
+
+    for (size_t hi = 0u; hi < hit_cnt; hi++) {
+        uint32_t doc_id = hit_docs[hi].doc_idx;
+        float norm_k = k1 * (one_minus_b + b * ((float)hit_docs[hi].doc_len * inv_avgdl));
+        const MuseBm25TermTf *entries = tf_pool + hit_docs[hi].tf_offset;
+        size_t nm = (size_t)hit_docs[hi].n_matched;
+        float sc = 0.0f;
+        for (size_t m = 0u; m < nm; m++) {
+            float tf_f = (float)entries[m].tf;
+            sc += idf[entries[m].term_idx] * ((tf_f * k1_plus_1) / (tf_f + norm_k));
+        }
+        if (out_all_scores_opt) {
+            out_all_scores_opt[doc_id] = sc;
+        }
+        if (heap_len < lim_k) {
+            heap_sc[heap_len] = sc;
+            heap_docs[heap_len] = doc_id;
+            minheap_f32_push_up(heap_sc, heap_docs, heap_len);
+            heap_len++;
+        } else if (sc > heap_sc[0] || (sc == heap_sc[0] && doc_id < heap_docs[0])) {
+            heap_sc[0] = sc;
+            heap_docs[0] = doc_id;
+            minheap_f32_sift_down(heap_sc, heap_docs, lim_k, 0u);
+        }
+    }
+
+    free(hit_docs);
+    free(tf_pool);
+
+    for (size_t i = heap_len; i < 256u; i++) {
+        heap_docs[i] = 0u;
+        heap_sc[i] = 0.0f;
+    }
+    uint32_t arena_idx[256];
+    float arena_sc[256];
+    size_t got = fsc_bm25_arena_topk(heap_docs, heap_sc, heap_len, lim_k, arena_idx, arena_sc);
+    if (got > 0u) {
+        memcpy(out_indices, arena_idx, got * sizeof(uint32_t));
+        memcpy(out_scores, arena_sc, got * sizeof(float));
+    }
+    return got;
+}
+
+/* Pillar 23d: Relocatable Pointer-Free CSR Inverted Postings Index Builder & Sub-Millisecond BM25 Scorer */
+#define MUSE_BM25_CSR_MAGIC 0x4D423235u
+
+typedef struct {
+    uint32_t magic;
+    uint32_t n_docs;
+    uint32_t ht_cap;
+    uint32_t n_postings;
+    float avgdl;
+    uint32_t off_doc_lens;
+    uint32_t off_ht_keys;
+    uint32_t off_ht_starts;
+    uint32_t off_ht_dfs;
+    uint32_t off_post_docs;
+    uint32_t off_post_tfs;
+    uint32_t total_bytes;
+} MuseBm25CsrHeader;
+
+typedef struct {
+    uint32_t term_id;
+    uint32_t doc_id;
+    uint16_t tf;
+} MuseBm25RawPosting;
+
+static inline size_t align8_up(size_t v) {
+    return (v + 7u) & ~(size_t)7u;
+}
+
+static int bm25_build_global_intern(
+    uint64_t **io_keys,
+    uint32_t **io_ids,
+    size_t *io_cap,
+    size_t *io_unique,
+    uint32_t **io_df,
+    size_t *io_df_cap,
+    uint64_t hash,
+    uint32_t *out_tid
+) {
+    size_t cap = *io_cap;
+    if ((*io_unique + 1u) * 2u > cap) {
+        size_t ncap = cap * 2u;
+        uint64_t *nkeys = (uint64_t *)calloc(ncap, sizeof(uint64_t));
+        uint32_t *nids = (uint32_t *)malloc(ncap * sizeof(uint32_t));
+        if (!nkeys || !nids) {
+            free(nkeys);
+            free(nids);
+            return -1;
+        }
+        memset(nids, 0xFF, ncap * sizeof(uint32_t));
+        uint64_t *okeys = *io_keys;
+        uint32_t *oids = *io_ids;
+        size_t mask = ncap - 1u;
+        for (size_t i = 0u; i < cap; i++) {
+            if (oids[i] != 0xFFFFFFFFu) {
+                size_t s = (size_t)(okeys[i] & (uint64_t)mask);
+                while (nids[s] != 0xFFFFFFFFu) s = (s + 1u) & mask;
+                nkeys[s] = okeys[i];
+                nids[s] = oids[i];
+            }
+        }
+        free(okeys);
+        free(oids);
+        *io_keys = nkeys;
+        *io_ids = nids;
+        *io_cap = ncap;
+        cap = ncap;
+    }
+
+    uint64_t *keys = *io_keys;
+    uint32_t *ids = *io_ids;
+    size_t mask = cap - 1u;
+    size_t slot = (size_t)(hash & (uint64_t)mask);
+    while (ids[slot] != 0xFFFFFFFFu) {
+        if (keys[slot] == hash) {
+            uint32_t tid = ids[slot];
+            (*io_df)[tid] += 1u;
+            *out_tid = tid;
+            return 0;
+        }
+        slot = (slot + 1u) & mask;
+    }
+    uint32_t tid = (uint32_t)(*io_unique);
+    if ((size_t)tid >= *io_df_cap) {
+        size_t ndf_cap = (*io_df_cap) * 2u;
+        uint32_t *ndf = (uint32_t *)realloc(*io_df, ndf_cap * sizeof(uint32_t));
+        if (!ndf) return -1;
+        *io_df = ndf;
+        *io_df_cap = ndf_cap;
+    }
+    keys[slot] = hash;
+    ids[slot] = tid;
+    (*io_df)[tid] = 1u;
+    *io_unique = (size_t)tid + 1u;
+    *out_tid = tid;
+    return 0;
+}
+
+static inline void bm25_doc_local_add(
+    uint64_t *l_keys,
+    uint16_t *l_tfs,
+    uint32_t *l_slots,
+    size_t l_mask,
+    size_t *io_used,
+    uint64_t h
+) {
+    size_t s = (size_t)(h & (uint64_t)l_mask);
+    while (l_tfs[s] != 0u) {
+        if (l_keys[s] == h) {
+            if (l_tfs[s] < 65535u) l_tfs[s]++;
+            return;
+        }
+        s = (s + 1u) & l_mask;
+    }
+    l_keys[s] = h;
+    l_tfs[s] = 1u;
+    l_slots[*io_used] = (uint32_t)s;
+    (*io_used)++;
+}
+
+MUSE_API size_t muse_fascon_bm25_csr_build_u8(
+    const uint8_t *utf8_buf,
+    const uint32_t *doc_offsets,
+    size_t n_docs,
+    uint8_t *out_blob,
+    size_t out_cap
+) {
+    if (!utf8_buf || !doc_offsets || n_docs == 0u) {
+        return 0u;
+    }
+
+    size_t g_cap = 4096u;
+    size_t g_unique = 0u;
+    size_t df_cap = 2048u;
+    uint64_t *g_keys = (uint64_t *)calloc(g_cap, sizeof(uint64_t));
+    uint32_t *g_ids = (uint32_t *)malloc(g_cap * sizeof(uint32_t));
+    uint32_t *g_df = (uint32_t *)malloc(df_cap * sizeof(uint32_t));
+    uint32_t *doc_lens = (uint32_t *)malloc(n_docs * sizeof(uint32_t));
+    size_t post_cap = (n_docs * 16u > 4096u) ? (n_docs * 16u) : 4096u;
+    size_t post_cnt = 0u;
+    MuseBm25RawPosting *raw_posts = (MuseBm25RawPosting *)malloc(post_cap * sizeof(MuseBm25RawPosting));
+
+    size_t l_cap = 1024u;
+    uint64_t *l_keys = (uint64_t *)calloc(l_cap, sizeof(uint64_t));
+    uint16_t *l_tfs = (uint16_t *)calloc(l_cap, sizeof(uint16_t));
+    uint32_t *l_slots = (uint32_t *)malloc(l_cap * sizeof(uint32_t));
+
+    if (!g_keys || !g_ids || !g_df || !doc_lens || !raw_posts || !l_keys || !l_tfs || !l_slots) {
+        free(g_keys); free(g_ids); free(g_df); free(doc_lens); free(raw_posts);
+        free(l_keys); free(l_tfs); free(l_slots);
+        return 0u;
+    }
+    memset(g_ids, 0xFF, g_cap * sizeof(uint32_t));
+
+    uint64_t total_dl = 0ULL;
+    for (size_t d = 0u; d < n_docs; d++) {
+        size_t pos = (size_t)doc_offsets[d];
+        size_t end = (size_t)doc_offsets[d + 1u];
+        size_t max_doc_toks = (end > pos) ? ((end - pos) + 4u) : 4u;
+        if (max_doc_toks * 2u > l_cap) {
+            size_t nl_cap = l_cap;
+            while (max_doc_toks * 2u > nl_cap) nl_cap *= 2u;
+            uint64_t *nk = (uint64_t *)calloc(nl_cap, sizeof(uint64_t));
+            uint16_t *nt = (uint16_t *)calloc(nl_cap, sizeof(uint16_t));
+            uint32_t *ns = (uint32_t *)malloc(nl_cap * sizeof(uint32_t));
+            if (!nk || !nt || !ns) {
+                free(nk); free(nt); free(ns);
+                free(g_keys); free(g_ids); free(g_df); free(doc_lens); free(raw_posts);
+                free(l_keys); free(l_tfs); free(l_slots);
+                return 0u;
+            }
+            free(l_keys); free(l_tfs); free(l_slots);
+            l_keys = nk; l_tfs = nt; l_slots = ns; l_cap = nl_cap;
+        }
+
+        size_t l_mask = l_cap - 1u;
+        size_t l_used = 0u;
+        uint32_t dl = 0u;
+
+        while (pos < end) {
+            uint8_t b0 = utf8_buf[pos];
+            if (is_ascii_word_byte(b0)) {
+                uint64_t fnv = 14695981039346656037ULL;
+                while (pos < end && is_ascii_word_byte(utf8_buf[pos])) {
+                    uint8_t c = utf8_buf[pos];
+                    if (c >= 'A' && c <= 'Z') c = (uint8_t)(c + 32u);
+                    fnv = (fnv ^ (uint64_t)c) * 1099511628211ULL;
+                    pos++;
+                }
+                dl++;
+                bm25_doc_local_add(l_keys, l_tfs, l_slots, l_mask, &l_used, splitmix64_hash(fnv));
+            } else {
+                uint32_t first_cp = 0u;
+                if (decode_cjk_utf8_3b(utf8_buf + pos, end - pos, &first_cp)) {
+                    pos += 3u;
+                    dl++;
+                    bm25_doc_local_add(l_keys, l_tfs, l_slots, l_mask, &l_used, hash_cjk_unigram(first_cp));
+                    uint32_t prev_cp = first_cp;
+                    uint32_t next_cp = 0u;
+                    while (pos < end && decode_cjk_utf8_3b(utf8_buf + pos, end - pos, &next_cp)) {
+                        pos += 3u;
+                        dl++;
+                        bm25_doc_local_add(l_keys, l_tfs, l_slots, l_mask, &l_used, hash_cjk_unigram(next_cp));
+                        bm25_doc_local_add(l_keys, l_tfs, l_slots, l_mask, &l_used, hash_cjk_bigram(prev_cp, next_cp));
+                        prev_cp = next_cp;
+                    }
+                } else {
+                    pos++;
+                }
+            }
+        }
+
+        doc_lens[d] = dl;
+        total_dl += (uint64_t)dl;
+
+        if (post_cnt + l_used > post_cap) {
+            while (post_cnt + l_used > post_cap) post_cap *= 2u;
+            MuseBm25RawPosting *np = (MuseBm25RawPosting *)realloc(raw_posts, post_cap * sizeof(MuseBm25RawPosting));
+            if (!np) {
+                free(g_keys); free(g_ids); free(g_df); free(doc_lens); free(raw_posts);
+                free(l_keys); free(l_tfs); free(l_slots);
+                return 0u;
+            }
+            raw_posts = np;
+        }
+
+        for (size_t u = 0u; u < l_used; u++) {
+            uint32_t sl = l_slots[u];
+            uint64_t th = l_keys[sl];
+            uint16_t tf = l_tfs[sl];
+            l_tfs[sl] = 0u;
+            uint32_t tid = 0u;
+            if (bm25_build_global_intern(&g_keys, &g_ids, &g_cap, &g_unique, &g_df, &df_cap, th, &tid) != 0) {
+                free(g_keys); free(g_ids); free(g_df); free(doc_lens); free(raw_posts);
+                free(l_keys); free(l_tfs); free(l_slots);
+                return 0u;
+            }
+            raw_posts[post_cnt].term_id = tid;
+            raw_posts[post_cnt].doc_id = (uint32_t)d;
+            raw_posts[post_cnt].tf = tf;
+            post_cnt++;
+        }
+    }
+
+    free(l_keys);
+    free(l_tfs);
+    free(l_slots);
+
+    size_t ht_cap = 16u;
+    while (ht_cap < g_unique * 2u) ht_cap *= 2u;
+
+    size_t off_doc_lens = align8_up(sizeof(MuseBm25CsrHeader));
+    size_t off_ht_keys = align8_up(off_doc_lens + n_docs * sizeof(uint32_t));
+    size_t off_ht_starts = align8_up(off_ht_keys + ht_cap * sizeof(uint64_t));
+    size_t off_ht_dfs = off_ht_starts + ht_cap * sizeof(uint32_t);
+    size_t off_post_docs = align8_up(off_ht_dfs + ht_cap * sizeof(uint32_t));
+    size_t off_post_tfs = off_post_docs + post_cnt * sizeof(uint32_t);
+    size_t total_bytes = align8_up(off_post_tfs + post_cnt * sizeof(uint16_t));
+
+    if (out_blob != NULL && out_cap >= total_bytes) {
+        memset(out_blob, 0, total_bytes);
+        uint32_t *term_starts = (uint32_t *)malloc((g_unique + 1u) * sizeof(uint32_t));
+        uint32_t *term_cursors = (uint32_t *)malloc((g_unique + 1u) * sizeof(uint32_t));
+        if (!term_starts || !term_cursors) {
+            free(term_starts); free(term_cursors);
+            free(g_keys); free(g_ids); free(g_df); free(doc_lens); free(raw_posts);
+            return 0u;
+        }
+        uint32_t acc = 0u;
+        for (size_t t = 0u; t < g_unique; t++) {
+            term_starts[t] = acc;
+            term_cursors[t] = acc;
+            acc += g_df[t];
+        }
+
+        MuseBm25CsrHeader hdr;
+        hdr.magic = MUSE_BM25_CSR_MAGIC;
+        hdr.n_docs = (uint32_t)n_docs;
+        hdr.ht_cap = (uint32_t)ht_cap;
+        hdr.n_postings = (uint32_t)post_cnt;
+        hdr.avgdl = (total_dl > 0ULL) ? (float)((double)total_dl / (double)n_docs) : 1.0f;
+        hdr.off_doc_lens = (uint32_t)off_doc_lens;
+        hdr.off_ht_keys = (uint32_t)off_ht_keys;
+        hdr.off_ht_starts = (uint32_t)off_ht_starts;
+        hdr.off_ht_dfs = (uint32_t)off_ht_dfs;
+        hdr.off_post_docs = (uint32_t)off_post_docs;
+        hdr.off_post_tfs = (uint32_t)off_post_tfs;
+        hdr.total_bytes = (uint32_t)total_bytes;
+        memcpy(out_blob, &hdr, sizeof(hdr));
+        memcpy(out_blob + off_doc_lens, doc_lens, n_docs * sizeof(uint32_t));
+
+        uint64_t *dst_keys = (uint64_t *)(out_blob + off_ht_keys);
+        uint32_t *dst_starts = (uint32_t *)(out_blob + off_ht_starts);
+        uint32_t *dst_dfs = (uint32_t *)(out_blob + off_ht_dfs);
+        uint32_t *dst_pdocs = (uint32_t *)(out_blob + off_post_docs);
+        uint16_t *dst_ptfs = (uint16_t *)(out_blob + off_post_tfs);
+
+        size_t ht_mask = ht_cap - 1u;
+        for (size_t i = 0u; i < g_cap; i++) {
+            uint32_t tid = g_ids[i];
+            if (tid != 0xFFFFFFFFu) {
+                uint64_t kh = g_keys[i];
+                size_t s = (size_t)(kh & (uint64_t)ht_mask);
+                while (dst_dfs[s] != 0u) s = (s + 1u) & ht_mask;
+                dst_keys[s] = kh;
+                dst_starts[s] = term_starts[tid];
+                dst_dfs[s] = g_df[tid];
+            }
+        }
+
+        for (size_t p = 0u; p < post_cnt; p++) {
+            uint32_t tid = raw_posts[p].term_id;
+            uint32_t cur = term_cursors[tid]++;
+            dst_pdocs[cur] = raw_posts[p].doc_id;
+            dst_ptfs[cur] = raw_posts[p].tf;
+        }
+
+        free(term_starts);
+        free(term_cursors);
+    }
+
+    free(g_keys);
+    free(g_ids);
+    free(g_df);
+    free(doc_lens);
+    free(raw_posts);
+    return total_bytes;
+}
+
+MUSE_API size_t muse_fascon_bm25_csr_topk_f32(
+    const uint8_t *csr_blob,
+    size_t csr_len,
+    const uint8_t *query_utf8,
+    size_t query_len,
+    float k1,
+    float b,
+    size_t top_k,
+    uint32_t *out_indices,
+    float *out_scores,
+    float *out_all_scores_opt
+) {
+    if (!csr_blob || csr_len < sizeof(MuseBm25CsrHeader) || !query_utf8 || !out_indices || !out_scores ||
+        query_len == 0u || top_k == 0u) {
+        return 0u;
+    }
+    MuseBm25CsrHeader hdr;
+    memcpy(&hdr, csr_blob, sizeof(hdr));
+    if (hdr.magic != MUSE_BM25_CSR_MAGIC || hdr.n_docs == 0u || hdr.ht_cap == 0u ||
+        (size_t)hdr.total_bytes > csr_len) {
+        return 0u;
+    }
+    const size_t n_docs = (size_t)hdr.n_docs;
+    if (out_all_scores_opt) {
+        memset(out_all_scores_opt, 0, n_docs * sizeof(float));
+    }
+
+    uint64_t q_hashes[64];
+    size_t nt = muse_fascon_tokenize_query_hashes_utf8(query_utf8, query_len, q_hashes, 64u);
+    if (nt == 0u) {
+        return 0u;
+    }
+
+    const uint32_t *doc_lens = (const uint32_t *)(csr_blob + hdr.off_doc_lens);
+    const uint64_t *ht_keys = (const uint64_t *)(csr_blob + hdr.off_ht_keys);
+    const uint32_t *ht_starts = (const uint32_t *)(csr_blob + hdr.off_ht_starts);
+    const uint32_t *ht_dfs = (const uint32_t *)(csr_blob + hdr.off_ht_dfs);
+    const uint32_t *post_docs = (const uint32_t *)(csr_blob + hdr.off_post_docs);
+    const uint16_t *post_tfs = (const uint16_t *)(csr_blob + hdr.off_post_tfs);
+    const size_t ht_mask = (size_t)hdr.ht_cap - 1u;
+
+    uint32_t m_starts[64];
+    uint32_t m_dfs[64];
+    float m_idfs[64];
+    size_t m_cnt = 0u;
+    size_t max_hits = 0u;
+    for (size_t t = 0u; t < nt; t++) {
+        uint64_t qh = q_hashes[t];
+        size_t s = (size_t)(qh & (uint64_t)ht_mask);
+        while (ht_dfs[s] != 0u) {
+            if (ht_keys[s] == qh) {
+                uint32_t df_v = ht_dfs[s];
+                m_starts[m_cnt] = ht_starts[s];
+                m_dfs[m_cnt] = df_v;
+                double df_d = (double)df_v;
+                m_idfs[m_cnt] = (float)log(1.0 + ((double)n_docs - df_d + 0.5) / (df_d + 0.5));
+                m_cnt++;
+                max_hits += (size_t)df_v;
+                break;
+            }
+            s = (s + 1u) & ht_mask;
+        }
+    }
+    if (m_cnt == 0u) {
+        return 0u;
+    }
+
+    float *acc_scores = out_all_scores_opt ? out_all_scores_opt : (float *)calloc(n_docs, sizeof(float));
+    size_t touched_cap = (max_hits < n_docs) ? max_hits : n_docs;
+    uint32_t *touched_docs = (uint32_t *)malloc(touched_cap * sizeof(uint32_t));
+    if (!acc_scores || !touched_docs) {
+        if (!out_all_scores_opt) free(acc_scores);
+        free(touched_docs);
+        return 0u;
+    }
+
+    const float inv_avgdl = (hdr.avgdl > 0.0f) ? (1.0f / hdr.avgdl) : 1.0f;
+    const float k1_plus_1 = k1 + 1.0f;
+    const float k1_base = k1 * (1.0f - b);
+    const float k1_b_inv = k1 * b * inv_avgdl;
+    size_t hit_cnt = 0u;
+
+    for (size_t m = 0u; m < m_cnt; m++) {
+        uint32_t p_start = m_starts[m];
+        uint32_t p_end = p_start + m_dfs[m];
+        float idf_v = m_idfs[m];
+        for (uint32_t p = p_start; p < p_end; p++) {
+            uint32_t doc_id = post_docs[p];
+            float tf_f = (float)post_tfs[p];
+            float norm_k = k1_base + k1_b_inv * (float)doc_lens[doc_id];
+            float add_sc = idf_v * ((tf_f * k1_plus_1) / (tf_f + norm_k));
+            float prev = acc_scores[doc_id];
+            if (prev == 0.0f && add_sc > 0.0f) {
+                touched_docs[hit_cnt++] = doc_id;
+            }
+            acc_scores[doc_id] = prev + add_sc;
+        }
+    }
+
+    if (hit_cnt == 0u) {
+        if (!out_all_scores_opt) free(acc_scores);
+        free(touched_docs);
+        return 0u;
+    }
+
+    const size_t lim_k = (top_k > 256u) ? 256u : ((top_k < hit_cnt) ? top_k : hit_cnt);
+    float heap_sc[256];
+    uint32_t heap_docs[256];
+    size_t heap_len = 0u;
+
+    for (size_t i = 0u; i < hit_cnt; i++) {
+        uint32_t doc_id = touched_docs[i];
+        float sc = acc_scores[doc_id];
+        if (heap_len < lim_k) {
+            heap_sc[heap_len] = sc;
+            heap_docs[heap_len] = doc_id;
+            minheap_f32_push_up(heap_sc, heap_docs, heap_len);
+            heap_len++;
+        } else if (sc > heap_sc[0] || (sc == heap_sc[0] && doc_id < heap_docs[0])) {
+            heap_sc[0] = sc;
+            heap_docs[0] = doc_id;
+            minheap_f32_sift_down(heap_sc, heap_docs, lim_k, 0u);
+        }
+    }
+
+    if (!out_all_scores_opt) free(acc_scores);
+    free(touched_docs);
+
+    for (size_t i = heap_len; i < 256u; i++) {
+        heap_docs[i] = 0u;
+        heap_sc[i] = 0.0f;
+    }
+    uint32_t arena_idx[256];
+    float arena_sc[256];
+    size_t got = fsc_bm25_arena_topk(heap_docs, heap_sc, heap_len, lim_k, arena_idx, arena_sc);
+    if (got > 0u) {
+        memcpy(out_indices, arena_idx, got * sizeof(uint32_t));
+        memcpy(out_scores, arena_sc, got * sizeof(float));
+    }
+    return got;
+}
+
+/* Pillar 24: Fused Single-Pass Coupled-Phasor Dual-Persona Podcast Episode PCM16 Synthesizer */
+static inline int16_t clamp_podcast_pcm16(double sample) {
+    int64_t iv = (int64_t)(sample * 26000.0);
+    if (iv > 32767) iv = 32767;
+    else if (iv < -32767) iv = -32767;
+    return (int16_t)iv;
+}
+
+MUSE_API size_t muse_fascon_synth_podcast_episode_i16(
+    int sample_rate,
+    double host_a_hz,
+    double host_b_hz,
+    const uint8_t *turn_sides,
+    const uint32_t *turn_samples,
+    size_t n_turns,
+    size_t pause_samples,
+    int16_t *out_stereo_pcm,
+    size_t out_frames_cap
+) {
+    if (!out_stereo_pcm || sample_rate <= 0 || out_frames_cap == 0u ||
+        (n_turns > 0u && (!turn_sides || !turn_samples))) {
+        return 0u;
+    }
+    const double sr_d = (double)sample_rate;
+    const double inv_sr = 1.0 / sr_d;
+    const size_t intro_n = (size_t)(sr_d * 0.55);
+    const size_t outro_n = (size_t)(sr_d * 0.45);
+    size_t total_needed = intro_n + outro_n;
+    for (size_t t = 0u; t < n_turns; t++) {
+        total_needed += (size_t)turn_samples[t] + pause_samples;
+    }
+    if (out_frames_cap < total_needed) {
+        return 0u;
+    }
+
+    size_t cursor = 0u;
+
+    /* 1. Studio intro warm triad chime (0.55s): coupled phasor oscillators + multiplicative decay */
+    {
+        const double dw0 = MUSE_TWO_PI * 293.66 * inv_sr;
+        const double dw1 = MUSE_TWO_PI * 440.0 * inv_sr;
+        const double dw2 = MUSE_TWO_PI * 587.33 * inv_sr;
+        const double dw_env = (3.14159265358979323846 / 0.55) * inv_sr;
+        const double dc0 = cos(dw0), ds0 = sin(dw0);
+        const double dc1 = cos(dw1), ds1 = sin(dw1);
+        const double dc2 = cos(dw2), ds2 = sin(dw2);
+        const double dc_e = cos(dw_env), ds_e = sin(dw_env);
+        const double decay_step = exp(-2.2 * inv_sr);
+
+        double s0 = 0.0, c0 = 1.0, s1 = 0.0, c1 = 1.0, s2 = 0.0, c2 = 1.0;
+        double se = 0.0, ce = 1.0;
+        double exp_e = 1.0;
+
+        for (size_t i = 0u; i < intro_n; i++) {
+            if ((i & 4095u) == 0u) {
+                double di = (double)i;
+                s0 = sin(dw0 * di); c0 = cos(dw0 * di);
+                s1 = sin(dw1 * di); c1 = cos(dw1 * di);
+                s2 = sin(dw2 * di); c2 = cos(dw2 * di);
+                double ang_e = dw_env * di;
+                if (ang_e > 3.14159265358979323846) ang_e = 3.14159265358979323846;
+                se = sin(ang_e); ce = cos(ang_e);
+                exp_e = exp(-2.2 * di * inv_sr);
+            }
+            double env = se * exp_e;
+            double sig = (0.45 * s0 + 0.32 * s1 + 0.23 * s2) * env * 0.9;
+            int16_t pcm = clamp_podcast_pcm16(sig);
+            out_stereo_pcm[cursor * 2u] = pcm;
+            out_stereo_pcm[cursor * 2u + 1u] = pcm;
+            cursor++;
+
+            double ts;
+            ts = s0 * dc0 + c0 * ds0; c0 = c0 * dc0 - s0 * ds0; s0 = ts;
+            ts = s1 * dc1 + c1 * ds1; c1 = c1 * dc1 - s1 * ds1; s1 = ts;
+            ts = s2 * dc2 + c2 * ds2; c2 = c2 * dc2 - s2 * ds2; s2 = ts;
+            if ((double)(i + 1u) * inv_sr <= 0.55) {
+                ts = se * dc_e + ce * ds_e; ce = ce * dc_e - se * ds_e; se = ts;
+            } else {
+                se = 0.0; ce = -1.0;
+            }
+            exp_e *= decay_step;
+        }
+    }
+
+    /* 2. Dual-persona prosodic dialogue turns + stereo pan + pauses */
+    const double dw_lfo = MUSE_TWO_PI * 1.8 * inv_sr;
+    const double dc_lfo = cos(dw_lfo), ds_lfo = sin(dw_lfo);
+    const double inv_900 = 1.0 / 900.0;
+
+    for (size_t idx = 0u; idx < n_turns; idx++) {
+        const int is_b = (turn_sides[idx] != 0u);
+        const double base_f = is_b ? host_b_hz : host_a_hz;
+        const double pan_l = is_b ? 0.42 : 0.85;
+        const double pan_r = is_b ? 0.85 : 0.42;
+        const double syl_rate = is_b ? 4.2 : 5.4;
+        const size_t n = (size_t)turn_samples[idx];
+        const double dw_syl = MUSE_TWO_PI * syl_rate * inv_sr;
+        const double dc_syl = cos(dw_syl), ds_syl = sin(dw_syl);
+        const double idx_d = (double)idx;
+
+        double s_syl = 0.0, c_syl = 1.0;
+        double s_lfo = 0.0, c_lfo = 1.0;
+        double ph_blk[256];
+        double env_blk[256];
+        double sin_blk[256];
+        double cos_blk[256];
+
+        size_t pos_i = 0u;
+        while (pos_i < n) {
+            size_t blk = ((n - pos_i) >= 256u) ? 256u : (n - pos_i);
+            for (size_t k = 0u; k < blk; k++) {
+                size_t i = pos_i + k;
+                if ((i & 4095u) == 0u) {
+                    double di = (double)i;
+                    s_syl = sin(dw_syl * di); c_syl = cos(dw_syl * di);
+                    s_lfo = sin(dw_lfo * di + idx_d); c_lfo = cos(dw_lfo * di + idx_d);
+                }
+                double t = (double)i * inv_sr;
+                double fi = (double)i * inv_900;
+                double fo = (double)(n - i) * inv_900;
+                double fade = (fi < fo) ? fi : fo;
+                if (fade > 1.0) fade = 1.0;
+
+                double syllable_env = 0.55 + 0.45 * s_syl;
+                double pitch_mod = base_f * (1.0 + 0.06 * s_lfo);
+                ph_blk[k] = MUSE_TWO_PI * pitch_mod * t;
+                env_blk[k] = fade * syllable_env * 0.48;
+
+                double ts;
+                ts = s_syl * dc_syl + c_syl * ds_syl; c_syl = c_syl * dc_syl - s_syl * ds_syl; s_syl = ts;
+                ts = s_lfo * dc_lfo + c_lfo * ds_lfo; c_lfo = c_lfo * dc_lfo - s_lfo * ds_lfo; s_lfo = ts;
+            }
+            for (size_t k = blk; k < 256u; k++) {
+                ph_blk[k] = 0.0;
+            }
+            /* Vectorized 0..256 zero-bounds-check Fascon polynomial sincos + Chebyshev 2nd/3rd harmonics */
+            fsc_sincos_batch_256(ph_blk, sin_blk, cos_blk);
+            for (size_t k = 0u; k < blk; k++) {
+                double sh1 = sin_blk[k];
+                double ch1 = cos_blk[k];
+                double sh2 = 2.0 * sh1 * ch1;
+                double sh3 = sh1 * (4.0 * ch1 * ch1 - 1.0);
+                double voice_wave = (0.55 * sh1 + 0.28 * sh2 + 0.14 * sh3) * env_blk[k];
+                out_stereo_pcm[cursor * 2u] = clamp_podcast_pcm16(voice_wave * pan_l);
+                out_stereo_pcm[cursor * 2u + 1u] = clamp_podcast_pcm16(voice_wave * pan_r);
+                cursor++;
+            }
+            pos_i += blk;
+        }
+
+        if (pause_samples > 0u) {
+            memset(out_stereo_pcm + cursor * 2u, 0, pause_samples * 2u * sizeof(int16_t));
+            cursor += pause_samples;
+        }
+    }
+
+    /* 3. Closing resonance chord (0.45s) */
+    {
+        const double dw0 = MUSE_TWO_PI * 220.0 * inv_sr;
+        const double dw1 = MUSE_TWO_PI * 329.63 * inv_sr;
+        const double dc0 = cos(dw0), ds0 = sin(dw0);
+        const double dc1 = cos(dw1), ds1 = sin(dw1);
+        const double decay_step = exp(-4.0 * inv_sr);
+
+        double s0 = 0.0, c0 = 1.0, s1 = 0.0, c1 = 1.0;
+        double exp_e = 1.0;
+
+        for (size_t i = 0u; i < outro_n; i++) {
+            if ((i & 4095u) == 0u) {
+                double di = (double)i;
+                s0 = sin(dw0 * di); c0 = cos(dw0 * di);
+                s1 = sin(dw1 * di); c1 = cos(dw1 * di);
+                exp_e = exp(-4.0 * di * inv_sr);
+            }
+            double sig = (0.5 * s0 + 0.35 * s1) * exp_e * 0.8;
+            int16_t pcm = clamp_podcast_pcm16(sig);
+            out_stereo_pcm[cursor * 2u] = pcm;
+            out_stereo_pcm[cursor * 2u + 1u] = pcm;
+            cursor++;
+
+            double ts;
+            ts = s0 * dc0 + c0 * ds0; c0 = c0 * dc0 - s0 * ds0; s0 = ts;
+            ts = s1 * dc1 + c1 * ds1; c1 = c1 * dc1 - s1 * ds1; s1 = ts;
+            exp_e *= decay_step;
+        }
+    }
+
+    return cursor;
+}
+
+/* Pillar 25: Zero-Bounds-Check 0..4096 Fast JSONL Record Counter & Reverse-Tail Line Scanner */
+static inline int is_jsonl_ws(uint8_t b) {
+    return (b == 32u || b == 9u || b == 13u);
+}
+
+MUSE_API size_t muse_fascon_jsonl_tail_scan_u8(
+    const uint8_t *buf,
+    size_t len,
+    size_t limit,
+    uint32_t *out_starts,
+    uint32_t *out_lens,
+    uint64_t *out_total_records
+) {
+    if (!buf || len == 0u) {
+        if (out_total_records) *out_total_records = 0ULL;
+        return 0u;
+    }
+
+    if (out_total_records) {
+        fsc_JsonlLineCountState st = {0u, 0ULL};
+        size_t pos = 0u;
+        while (pos + 4096u <= len) {
+            fsc_jsonl_count_lines_4096(buf + pos, &st);
+            pos += 4096u;
+        }
+        if (pos < len) {
+            uint8_t tail[4096];
+            size_t rem = len - pos;
+            memset(tail, 0, sizeof(tail));
+            memcpy(tail, buf + pos, rem);
+            fsc_jsonl_count_lines_tail(tail, rem, &st);
+        }
+        if (st.in_line == 1u) {
+            st.line_count += 1ULL;
+        }
+        *out_total_records = st.line_count;
+    }
+
+    if (limit == 0u || !out_starts || !out_lens) {
+        return 0u;
+    }
+
+    /* Walk backwards from EOF to extract the last `limit` non-whitespace JSONL lines (newest-first) */
+    size_t found = 0u;
+    size_t cur = len;
+    while (cur > 0u && found < limit) {
+        while (cur > 0u && (buf[cur - 1u] == 10u || is_jsonl_ws(buf[cur - 1u]))) {
+            cur--;
+        }
+        if (cur == 0u) break;
+        size_t line_end = cur;
+        while (cur > 0u && buf[cur - 1u] != 10u) {
+            cur--;
+        }
+        size_t line_start = cur;
+        while (line_start < line_end && is_jsonl_ws(buf[line_start])) {
+            line_start++;
+        }
+        if (line_end > line_start) {
+            out_starts[found] = (uint32_t)line_start;
+            out_lens[found] = (uint32_t)(line_end - line_start);
+            found++;
+        }
+    }
+    return found;
 }

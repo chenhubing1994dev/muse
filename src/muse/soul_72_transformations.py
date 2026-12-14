@@ -499,6 +499,18 @@ def _append_jsonl(path: Path, row: dict[str, Any]) -> None:
 def _read_jsonl(path: Path, *, limit: int = 20) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
+    try:
+        from muse.fascon_core import read_jsonl_tail_fast
+
+        return read_jsonl_tail_fast(
+            path,
+            limit=limit,
+            newest_first=True,
+            on_line_error=lambda exc: record_suppressed_error("soul_72_transformations._read_jsonl.line", exc),
+            on_file_error=lambda exc: record_suppressed_error("soul_72_transformations._read_jsonl.file", exc),
+        )
+    except Exception:
+        pass
     rows: list[dict[str, Any]] = []
     try:
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -2735,6 +2747,15 @@ def compute_cultivation_realm_state(workspace_root: str | Path) -> dict[str, Any
         "custom_materials_count": custom_materials_count,
         "materials": enriched_materials,
         "recent_tides": tides[:10],
+        "tides_count": len(tides),
+        "combos_count": len(combos),
+        "templates_count": len(templates),
+        "chains_count": len(chains),
+        "arenas_count": len(arenas),
+        "series_count": len(series_list),
+        "top_grade_elixirs_count": sum(
+            1 for e in elixirs if str(e.get("grade") or "") in {"九转仙丹", "紫霄神丹"}
+        ),
         "recent_series": series_list[:10],
         "recent_elixirs": elixirs[:12],
         "recent_wan21_dispatches": wan21_dispatches[:10],
@@ -2799,28 +2820,19 @@ def compute_spirit_milestones(workspace_root: str | Path) -> dict[str, Any]:
     """Compute 10-tier gamified Spirit Realm milestones purely from verified workspace outputs (read-only)."""
     ws = Path(workspace_root).resolve()
     realm_state = compute_cultivation_realm_state(ws)
-    combos = _read_jsonl(_combos_path(ws), limit=100)
-    templates = list_chain_templates(ws, limit=100)
-    chains = _read_jsonl(_chains_log_path(ws), limit=100)
-    arenas = _read_jsonl(_arenas_log_path(ws), limit=100)
-    tides = _read_jsonl(_tides_log_path(ws), limit=30)
-    series_list = _read_jsonl(_series_log_path(ws), limit=30)
-    elixirs = _read_jsonl(_elixirs_log_path(ws), limit=30)
-    wan21_dispatches = _read_jsonl(_elixir_wan21_log_path(ws), limit=30)
+    wan21_dispatches = list(realm_state.get("recent_wan21_dispatches") or [])
+    wan21_cnt = int(realm_state.get("wan21_dispatches_count") or len(wan21_dispatches))
 
-    top_grade_elixirs = sum(
-        1 for e in elixirs if str(e.get("grade") or "") in {"九转仙丹", "紫霄神丹"}
-    )
     metrics_map: dict[str, int] = {
         "awakened_skills": int(realm_state.get("awakened_skills") or 0),
-        "tides_count": len(tides),
-        "combos_count": len(combos),
-        "chains_count": len(chains),
-        "templates_count": len(templates),
-        "arenas_count": len(arenas),
-        "series_count": len(series_list),
-        "top_grade_elixirs": top_grade_elixirs,
-        "wan21_dispatches_count": len(wan21_dispatches),
+        "tides_count": int(realm_state.get("tides_count") or 0),
+        "combos_count": int(realm_state.get("combos_count") or 0),
+        "chains_count": int(realm_state.get("chains_count") or 0),
+        "templates_count": int(realm_state.get("templates_count") or 0),
+        "arenas_count": int(realm_state.get("arenas_count") or 0),
+        "series_count": int(realm_state.get("series_count") or 0),
+        "top_grade_elixirs": int(realm_state.get("top_grade_elixirs_count") or 0),
+        "wan21_dispatches_count": wan21_cnt,
         "realm_stage": int((realm_state.get("current_realm") or {}).get("stage") or 1),
     }
 
@@ -2862,7 +2874,7 @@ def compute_spirit_milestones(workspace_root: str | Path) -> dict[str, Any]:
         "total_count": total_count,
         "completion_pct": completion_pct,
         "bonus_spirit_power": bonus_power,
-        "wan21_dispatches_count": len(wan21_dispatches),
+        "wan21_dispatches_count": wan21_cnt,
         "next_milestone": next_milestone,
         "items": items,
         "recent_wan21_dispatches": wan21_dispatches[:10],
