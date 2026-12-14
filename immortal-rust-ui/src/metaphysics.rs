@@ -2500,12 +2500,85 @@ pub fn deduce_quick_outing_oracle(market: &MarketState) -> OutingOracleHint {
     deduce_outing_oracle(&reading)
 }
 
+#[derive(Debug, Clone)]
+pub struct LaunchWindowHint {
+    pub window_label: String,
+    pub gate_badge: String,
+    pub hook_opener: String,
+}
+
+/// 造物坊 · 今日十二时辰黄金发布窗口推演（精选 2 个高契合吉时 + 对应开篇钩子句）
+pub fn deduce_launch_windows(reading: &MetaphysicsReading) -> [LaunchWindowHint; 2] {
+    let slots = build_daily_shichen_rhythm(reading);
+    let mut ranked: Vec<usize> = (0..slots.len()).collect();
+    ranked.sort_by(|&a, &b| {
+        let sa = slots[a].gate_name.contains("开门") as u8 * 3
+            + slots[a].gate_name.contains("景门") as u8 * 3
+            + slots[a].gate_name.contains("生门") as u8 * 2
+            + slots[a].is_current as u8;
+        let sb = slots[b].gate_name.contains("开门") as u8 * 3
+            + slots[b].gate_name.contains("景门") as u8 * 3
+            + slots[b].gate_name.contains("生门") as u8 * 2
+            + slots[b].is_current as u8;
+        sb.cmp(&sa).then_with(|| a.cmp(&b))
+    });
+    let pick = |idx: usize| -> LaunchWindowHint {
+        let s = &slots[idx];
+        let gate_short = s.gate_name.split('·').next().unwrap_or(s.gate_name).trim();
+        LaunchWindowHint {
+            window_label: s.label.to_string(),
+            gate_badge: gate_short.to_string(),
+            hook_opener: format!(
+                "刚在{}·{}把「{}」打磨出了一个特别顺手的小版本，分享 3 个最省心的实操细节：",
+                s.short_name, gate_short, reading.personal_anchor
+            ),
+        }
+    };
+    [pick(ranked[0]), pick(ranked[1])]
+}
+
+pub fn deduce_quick_launch_windows(market: &MarketState) -> [LaunchWindowHint; 2] {
+    let snap = ImmortalSnapshot::default();
+    let insp = InspirationState::load();
+    let fun = FunState::load();
+    let zen = ZenFusionState::load();
+    let profile = MetaphysicsProfile::load();
+    let reading = deduce_personal_reading(&snap, &insp, market, &fun, &zen, &profile);
+    deduce_launch_windows(&reading)
+}
+
+/// 寻缘阁 · 道友卡片今日五行合参速配一句
+pub fn deduce_companion_match_snippet(
+    comp_name: &str,
+    comp_root: &str,
+    snap: &ImmortalSnapshot,
+) -> (String, String) {
+    let insp = InspirationState::load();
+    let market = MarketState::load();
+    let fun = FunState::load();
+    let zen = ZenFusionState::load();
+    let profile = MetaphysicsProfile::load();
+    let reading = deduce_personal_reading(snap, &insp, &market, &fun, &zen, &profile);
+    let subject_b = format!("{}（{}）", comp_name.trim(), comp_root.trim());
+    let syn = deduce_synastry_fusion(&reading.personal_anchor, &subject_b, &reading);
+    (
+        format!(
+            "☯ {}×{} · {}",
+            syn.elem_a.name(),
+            syn.elem_b.name(),
+            syn.relation_label
+        ),
+        syn.collab_idea,
+    )
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
     pub ask_llm_prompt: Option<String>,
     pub send_to_creator: Option<(String, String, String)>,
     pub set_ambient: Option<crate::audio::AmbientScene>,
+    pub play_wuxing_chord: Option<usize>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2526,6 +2599,7 @@ pub fn render_metaphysics_tab(
         ask_llm_prompt: None,
         send_to_creator: None,
         set_ambient: None,
+        play_wuxing_chord: None,
     };
 
     let reading = deduce_personal_reading(snap, insp, market, fun, zen, meta_profile);
@@ -2673,6 +2747,13 @@ pub fn render_metaphysics_tab(
             if ui.small_button("🎵 一键播放补缺调候声景").clicked() {
                 out.set_ambient = Some(rec_scene);
                 out.celebrate = true;
+            }
+            let chord_lbl = crate::audio::wuxing_note_label(reading.five_elements.lacking.index());
+            if ui
+                .small_button(format!("🎶 听今日五音和弦（{}）", chord_lbl))
+                .clicked()
+            {
+                out.play_wuxing_chord = Some(reading.five_elements.lacking.index());
             }
         });
     });
@@ -3562,6 +3643,18 @@ mod tests {
         let outing = deduce_outing_oracle(&reading);
         assert!(!outing.direction.is_empty());
         assert!(outing.spot_vibe.contains("推荐去处"));
+
+        // 8. Launch windows + Companion synastry snippet + WuXing pentatonic chord WAV
+        let wins = deduce_launch_windows(&reading);
+        assert_eq!(wins.len(), 2);
+        assert!(wins[0].hook_opener.contains(&reading.personal_anchor));
+        let (rel_badge, collab) = deduce_companion_match_snippet("青云道友", "水木灵根", &snap);
+        assert!(rel_badge.contains("☯"));
+        assert!(!collab.is_empty());
+        let w0 = crate::audio::build_wuxing_chord_wav(0);
+        let w4 = crate::audio::build_wuxing_chord_wav(4);
+        assert_eq!(&w0[0..4], b"RIFF");
+        assert_ne!(w0, w4);
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

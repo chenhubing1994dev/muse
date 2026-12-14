@@ -824,6 +824,31 @@ pub fn render_fellowship_tab(
                                 .size(11.5)
                                 .color(TEXT_PARCHMENT),
                         );
+                        let (match_badge, match_idea) =
+                            crate::metaphysics::deduce_companion_match_snippet(
+                                &comp.card.nickname,
+                                &comp.card.spirit_root,
+                                snap,
+                            );
+                        ui.horizontal_wrapped(|ui| {
+                            theme::pill(ui, &match_badge, GOLD_SOFT, GOLD_BRIGHT);
+                            ui.label(
+                                RichText::new(&match_idea)
+                                    .size(11.2)
+                                    .color(JADE),
+                            );
+                            if ui.small_button("💌 复制约共创开场白").clicked() {
+                                ui.ctx().copy_text(format!(
+                                    "哈喽 {}！今天起盘看咱俩「{}」，突发奇想：{}\n有空一起轻松玩一玩嘛？",
+                                    comp.card.nickname, match_badge, match_idea
+                                ));
+                                rt.set_ok(format!(
+                                    "💌 已复制给「{}」的合参约共创开场白！",
+                                    comp.card.nickname
+                                ));
+                                celebrate = true;
+                            }
+                        });
                         ui.label(
                             RichText::new(format!("📜 共修契约：{}  |  💬 最近传音：{}", comp.active_vow, comp.last_message))
                                 .size(11.5)

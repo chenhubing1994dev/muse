@@ -1360,6 +1360,13 @@ impl ImmortalApp {
                 audio::set_ambient_scene(scene, self.sound_enabled);
                 self.status_banner = format!("🎵 已按五行补缺切换调候声景：{}", scene.label());
             }
+            if let Some(el_idx) = m_out.play_wuxing_chord {
+                audio::play_wuxing_chord(el_idx, self.sound_enabled);
+                self.status_banner = format!(
+                    "🎶 正在奏响今日主卦五音和弦：{}",
+                    audio::wuxing_note_label(el_idx)
+                );
+            }
             if let Some((title, pitch, body)) = m_out.send_to_creator {
                 self.market.creator.prefill_from_draft(&title, &pitch, &body);
                 self.market.active_tab = crate::market::MarketTab::CreatorStudio;

@@ -1517,6 +1517,40 @@ pub fn render_creator_tab(
         ui.add_space(4.0);
         ui.label(RichText::new(mile_desc).size(11.5).color(JADE));
         ui.add_space(6.0);
+        let launch_wins = crate::metaphysics::deduce_quick_launch_windows(market);
+        ui.columns(2, |cols| {
+            for (idx, w) in launch_wins.iter().enumerate() {
+                egui::Frame::none()
+                    .fill(BG_CARD_ALT)
+                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                    .rounding(Rounding::same(8.0))
+                    .inner_margin(egui::Margin::symmetric(8.0, 6.0))
+                    .show(&mut cols[idx], |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            theme::pill(
+                                ui,
+                                &format!("⏰ 今日吉时 · {}", w.window_label),
+                                GOLD_SOFT,
+                                GOLD_BRIGHT,
+                            );
+                            theme::pill(ui, &w.gate_badge, AZURE_SOFT, AZURE);
+                            if ui.small_button("📋 复制开篇钩子").clicked() {
+                                ui.ctx().copy_text(w.hook_opener.clone());
+                                rt.set_ok(format!(
+                                    "📋 已复制「{}」吉时发布开篇钩子！",
+                                    w.window_label
+                                ));
+                            }
+                        });
+                        ui.label(
+                            RichText::new(&w.hook_opener)
+                                .size(11.2)
+                                .color(TEXT_PARCHMENT),
+                        );
+                    });
+            }
+        });
+        ui.add_space(6.0);
         // Personal Storefront & Joy Poster Toolbar
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("小店名：").size(11.5).color(TEXT_MUTED));

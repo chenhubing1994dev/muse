@@ -318,6 +318,81 @@ pub fn play_sfx(kind: SfxKind, enabled: bool) {
     }
 }
 
+pub fn wuxing_note_label(element_idx: usize) -> &'static str {
+    match element_idx % 5 {
+        0 => "角音·木（清亮生发）",
+        1 => "徵音·火（明快舒展）",
+        2 => "宫音·土（醇厚沉稳）",
+        3 => "商音·金（清越肃朗）",
+        _ => "羽音·水（空灵流动）",
+    }
+}
+
+/// 纯 Rust 离线合成 1.8 秒古风五音（宫商角徵羽）拨弦琶音和弦 WAV
+pub fn build_wuxing_chord_wav(element_idx: usize) -> Vec<u8> {
+    let freqs: [f32; 3] = match element_idx % 5 {
+        0 => [329.63, 493.88, 659.25], // 木 · 角 (Mi)
+        1 => [392.00, 587.33, 783.99], // 火 · 徵 (Sol)
+        2 => [261.63, 392.00, 523.25], // 土 · 宫 (Do)
+        3 => [293.66, 440.00, 587.33], // 金 · 商 (Re)
+        _ => [440.00, 659.25, 880.00], // 水 · 羽 (La)
+    };
+    let duration_secs = 1.8_f32;
+    let num_samples = (SAMPLE_RATE as f32 * duration_secs) as usize;
+    let mut raw = Vec::with_capacity(num_samples);
+    for i in 0..num_samples {
+        let t = i as f32 / SAMPLE_RATE as f32;
+        let mut s = 0.0_f32;
+        for (k, &f) in freqs.iter().enumerate() {
+            let onset = k as f32 * 0.16;
+            if t >= onset {
+                let dt = t - onset;
+                let env = (-dt * 2.6).exp() * (dt / 0.012).min(1.0);
+                s += ((TAU * f * dt).sin() * 0.65 + (TAU * f * 2.0 * dt).sin() * 0.22) * env;
+            }
+        }
+        raw.push(s * 0.24);
+    }
+    let data_bytes = (num_samples * 2) as u32;
+    let riff_size = 36 + data_bytes;
+    let mut wav = Vec::with_capacity(44 + data_bytes as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&riff_size.to_le_bytes());
+    wav.extend_from_slice(b"WAVE");
+    wav.extend_from_slice(b"fmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&SAMPLE_RATE.to_le_bytes());
+    wav.extend_from_slice(&(SAMPLE_RATE * 2).to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_bytes.to_le_bytes());
+    for s in raw {
+        let clamped = (s.clamp(-0.95, 0.95) * i16::MAX as f32) as i16;
+        wav.extend_from_slice(&clamped.to_le_bytes());
+    }
+    wav
+}
+
+pub fn play_wuxing_chord(element_idx: usize, enabled: bool) {
+    if !enabled {
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let wav = build_wuxing_chord_wav(element_idx);
+        std::thread::spawn(move || {
+            win_audio::play_wav_blocking(wav);
+        });
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = element_idx;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
