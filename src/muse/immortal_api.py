@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -70,11 +71,83 @@ from muse.task_queue import TaskQueue
 
 MAX_BODY = 128 * 1024
 
+_LLM_AUTOSTART_STATE: dict[str, float] = {}
+
+
+def ensure_local_llm_started(workspace_root: Any) -> str:
+    """Launch the configured local llama-server (config/model-runtime.json) if its port is closed.
+
+    Returns '', 'already_running', 'started' or 'error:<reason>'. Never blocks on model load.
+    """
+    import json as _json
+    import socket
+    import subprocess
+    import time as _time
+    from pathlib import Path as _P
+    from urllib.parse import urlsplit
+
+    try:
+        cands = [_P(str(workspace_root)), _P(__file__).resolve().parents[2], _P(r"D:\AI AGENT\Muse")]
+        root = next((c for c in cands if (c / "config" / "model-runtime.json").is_file()), None)
+        if root is None:
+            return ""
+        workspace_root = root
+        cfg_path = root / "config" / "model-runtime.json"
+        cfg = _json.loads(cfg_path.read_text(encoding="utf-8"))
+        port = urlsplit(str(cfg.get("health_url") or "")).port or 8081
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.4):
+                return "already_running"
+        except OSError:
+            pass
+        key = str(cfg_path)
+        now = _time.time()
+        if now - _LLM_AUTOSTART_STATE.get(key, 0.0) < 300:
+            return "starting"
+        exe = str(cfg.get("executable") or "")
+        if not _P(exe).is_file():
+            return "error:executable_missing"
+        log_dir = _P(str(cfg.get("log_dir") or cfg.get("cwd") or "."))
+        log_dir.mkdir(parents=True, exist_ok=True)
+        flags = 0
+        if os.name == "nt":
+            flags = 0x00000008 | 0x08000000 | 0x00000200  # DETACHED | NO_WINDOW | NEW_GROUP
+        scripts = sorted(_P(str(workspace_root)).glob("*一键启动.bat"))
+        if scripts and os.name == "nt":
+            subprocess.Popen(
+                ["cmd.exe", "/c", str(scripts[0])],
+                cwd=str(cfg.get("cwd")),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=flags,
+                close_fds=True,
+            )
+            _LLM_AUTOSTART_STATE[key] = now
+            return "started"
+        out = open(log_dir / "autostart_out.log", "ab")
+        err = open(log_dir / "autostart_err.log", "ab")
+        subprocess.Popen(
+            [exe, *[str(a) for a in cfg.get("args", [])]],
+            cwd=str(cfg.get("cwd")),
+            stdout=out,
+            stderr=err,
+            stdin=subprocess.DEVNULL,
+            creationflags=flags,
+            close_fds=True,
+        )
+        _LLM_AUTOSTART_STATE[key] = now
+        return "started"
+    except Exception as exc:  # noqa: BLE001
+        return f"error:{type(exc).__name__}"
+
+
 _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/profile": "upsert_profile",
     "/api/v1/immortal/goals": "upsert_goal",
     "/api/v1/immortal/mentor/plan": "mentor_plan",
     "/api/v1/immortal/mentor/ask": "mentor_ask",
+    "/api/v1/immortal/mentor/start_llm": "start_local_llm",
     "/api/v1/immortal/mentor/review": "mentor_review",
     "/api/v1/immortal/mentor/obstacle": "mentor_obstacle",
     "/api/v1/immortal/actions/respond": "respond_action",
@@ -175,11 +248,19 @@ def dispatch_immortal_action(
     """Execute one Immortal domain action inside an active Muse Commander ticket."""
     with ImmortalStore(workspace_root) as store:
         if action == "upsert_profile":
+            req_pid = payload.get("profile_id")
+            existing = store.get_profile(str(req_pid)) if req_pid else None
+            raw_nick = str(payload.get("nickname") or "").strip()
+            eff_nick = raw_nick or (str(existing.get("nickname") or "") if existing else "")
+            raw_avatar = str(payload.get("avatar_style") or "").strip()
+            eff_avatar = raw_avatar or (str(existing.get("avatar_style") or "") if existing else "") or "star_robe"
+            raw_persona = str(payload.get("mentor_persona") or "").strip()
+            eff_persona = raw_persona or (str(existing.get("mentor_persona") or "") if existing else "") or "xiaoyao"
             profile = store.create_or_update_profile(
-                nickname=str(payload.get("nickname") or ""),
-                profile_id=payload.get("profile_id"),
-                avatar_style=str(payload.get("avatar_style") or "star_robe"),
-                mentor_persona=str(payload.get("mentor_persona") or "xiaoyao"),
+                nickname=eff_nick,
+                profile_id=req_pid,
+                avatar_style=eff_avatar,
+                mentor_persona=eff_persona,
                 spirit_root=payload.get("spirit_root"),
                 dao_heart=payload.get("dao_heart"),
                 selected_paths=payload.get("selected_paths"),
@@ -214,6 +295,10 @@ def dispatch_immortal_action(
 
         if action == "mentor_plan":
             profile_id = str(payload.get("profile_id") or "")
+            base_url = payload.get("local_llm_base_url")
+            if not (base_url is not None and str(base_url).strip()):
+                base_url = payload.get("mentor_base_url")
+            model_name = str(payload.get("local_llm_model") or payload.get("mentor_model") or "")
             return plan_with_mentor(
                 store,
                 profile_id,
@@ -222,24 +307,51 @@ def dispatch_immortal_action(
                 propose_interest_memory=bool(payload.get("propose_interest_memory", True)),
                 action_date=payload.get("action_date"),
                 use_local_llm=bool(payload.get("use_local_llm", True)),
-                local_llm_base_url=payload.get("local_llm_base_url"),
-                local_llm_model=str(payload.get("local_llm_model") or ""),
+                local_llm_base_url=base_url,
+                local_llm_model=model_name,
             )
 
         if action == "mentor_review":
             profile_id = str(payload.get("profile_id") or "")
             return mentor_weekly_review(store, profile_id)
 
+        if action == "start_local_llm":
+            st = ensure_local_llm_started(store.workspace_root)
+            msgs = {
+                "already_running": "本地大模型已在运行",
+                "started": "已运行启动脚本，模型加载约1-3分钟",
+                "starting": "启动脚本已运行，模型仍在加载中",
+            }
+            return {"ok": bool(st) and not st.startswith("error"), "status": st or "no_runtime_config", "message": msgs.get(st, st or "未找到 config/model-runtime.json")}
+
         if action == "mentor_ask":
             profile_id = str(payload.get("profile_id") or "")
-            return ask_mentor_guidance(
+            base_url = payload.get("local_llm_base_url")
+            if not (base_url is not None and str(base_url).strip()):
+                base_url = payload.get("mentor_base_url")
+            model_name = str(payload.get("local_llm_model") or payload.get("mentor_model") or "")
+            if base_url and str(base_url).strip():
+                import socket as _sk
+                from urllib.parse import urlsplit as _us
+                _pu = _us(str(base_url).strip())
+                try:
+                    with _sk.create_connection((_pu.hostname or "127.0.0.1", _pu.port or 80), timeout=0.4):
+                        pass
+                except OSError:
+                    base_url, model_name = None, ""
+            boot = ensure_local_llm_started(store.workspace_root) if bool(payload.get("use_local_llm", True)) else ""
+            res = ask_mentor_guidance(
                 store,
                 profile_id,
                 question=str(payload.get("question") or ""),
                 use_local_llm=bool(payload.get("use_local_llm", True)),
-                local_llm_base_url=payload.get("local_llm_base_url"),
-                local_llm_model=str(payload.get("local_llm_model") or ""),
+                local_llm_base_url=base_url,
+                local_llm_model=model_name,
             )
+            pm = res.get("planner_meta")
+            if isinstance(pm, dict) and boot in {"started", "starting"} and pm.get("mode") != "local_llm":
+                pm["fallback_reason"] = "本地大模型正在自动启动加载中（约1-3分钟），请稍后再问"
+            return res
 
         if action == "respond_action":
             profile_id = str(payload.get("profile_id") or "")
@@ -776,6 +888,7 @@ def handle_immortal(
                     }
 
                 if path == "/api/v1/immortal/mentor/models":
+                    ensure_local_llm_started(workspace_root)
                     custom_base = (qs.get("base_url", [None])[0] or "").strip() or None
                     return 200, {
                         "api_version": 1,
@@ -943,6 +1056,7 @@ def handle_immortal(
             objective=ticket_objective,
             request_key=request_key,
             risk_override=risk_override,
+            wait_seconds=130.0 if action in {"mentor_ask", "mentor_plan", "mentor_review", "mentor_obstacle"} else 30.0,
         )
         if outcome["status"] == "succeeded":
             return 200, {

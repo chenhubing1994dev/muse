@@ -364,7 +364,7 @@ def _synthesize_mentor_plan_local(
         if parsed.scheme in ("http", "https") and parsed.hostname in _LOCAL_ALLOWED_HOSTS:
             deduped_urls.append(clean)
     if not deduped_urls:
-        deduped_urls = ["http://127.0.0.1:8080"]
+        deduped_urls = ["http://127.0.0.1:8081"]
 
     resolved_url = deduped_urls[0]
     chosen_model = ""
@@ -568,14 +568,14 @@ def discover_local_mentor_models(
                     available_models.append({"model_id": m, "base_url": url, "source": "live_probe"})
 
     preset_models = [
-        {"model_id": cfg_model or "Qwen4-35B-A3B", "base_url": cfg_url or "http://127.0.0.1:8080", "label": "Muse 默认本地模型"},
+        {"model_id": cfg_model or "Qwen4-35B-A3B", "base_url": cfg_url or "http://127.0.0.1:8081", "label": "Muse 默认本地模型"},
         {"model_id": "qwen2.5:14b", "base_url": "http://127.0.0.1:11434", "label": "Ollama Qwen2.5 14B"},
         {"model_id": "qwen3:14b", "base_url": "http://127.0.0.1:11434", "label": "Ollama Qwen3 14B"},
         {"model_id": "deepseek-r1:14b", "base_url": "http://127.0.0.1:11434", "label": "Ollama DeepSeek-R1 14B"},
         {"model_id": "gemma3:12b", "base_url": "http://127.0.0.1:1234", "label": "LM Studio Gemma3 12B"},
     ]
     return {
-        "default_base_url": cfg_url or "http://127.0.0.1:8080",
+        "default_base_url": cfg_url or "http://127.0.0.1:8081",
         "default_model": cfg_model or "",
         "endpoints": endpoints,
         "available_models": available_models,
@@ -767,7 +767,7 @@ def ask_mentor_guidance(
     use_local_llm: bool = True,
     local_llm_base_url: str | None = None,
     local_llm_model: str = "",
-    timeout: float = 15.0,
+    timeout: float = 100.0,
 ) -> dict[str, Any]:
     """Single-turn grounded Q&A with AI Mentor (问道解惑).
 
@@ -838,19 +838,26 @@ def ask_mentor_guidance(
                             }
                         )
                     llm_messages.append({"role": "user", "content": json.dumps(ctx, ensure_ascii=False)})
+                    t0 = time.monotonic()
                     resp = _safe_local_post_json(
                         f"{online_ep['base_url'].rstrip('/')}/v1/chat/completions",
                         {
                             "model": chosen,
                             "messages": llm_messages,
                             "temperature": 0.4,
-                            "max_tokens": 420,
+                            "max_tokens": 640,
                         },
                         timeout=timeout,
                     )
+                    latency_ms = int((time.monotonic() - t0) * 1000)
                     choices = resp.get("choices") or []
-                    raw_content = choices[0].get("message", {}).get("content", "") if choices else ""
-                    cleaned = re.sub(r"<think>.*?</think>", "", str(raw_content or ""), flags=re.S | re.I).strip()
+                    msg_obj = choices[0].get("message", {}) if choices else {}
+                    raw_content = str(msg_obj.get("content") or "")
+                    if not raw_content.strip():
+                        raw_content = str(msg_obj.get("reasoning_content") or "")
+                    cleaned = re.sub(r"<think>.*?</think>", "", raw_content, flags=re.S | re.I).strip()
+                    if "<think>" in cleaned.lower():
+                        cleaned = re.sub(r"<think>.*", "", cleaned, flags=re.S | re.I).strip()
                     safe_ans = _sanitize_mentor_text(cleaned, max_len=1200)
                     if safe_ans:
                         answer = safe_ans
@@ -860,6 +867,7 @@ def ask_mentor_guidance(
                             "base_url": online_ep["base_url"],
                             "fallback_reason": "",
                             "local_only": True,
+                            "latency_ms": latency_ms,
                         }
                     else:
                         meta["fallback_reason"] = "local_llm_empty_or_untrusted"
@@ -868,7 +876,13 @@ def ask_mentor_guidance(
             else:
                 meta["fallback_reason"] = "no_local_chat_models_loaded"
         else:
-            meta["fallback_reason"] = "local_llm_offline"
+            eps = disc.get("endpoints") or []
+            err_hint = ""
+            if eps:
+                first_ep = eps[0]
+                if first_ep.get("error"):
+                    err_hint = f" ({first_ep.get('base_url', '')}: {first_ep['error']})"
+            meta["fallback_reason"] = f"local_llm_offline{err_hint}"
 
     if not answer:
         lowered = clean_q.casefold()

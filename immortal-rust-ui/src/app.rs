@@ -90,6 +90,7 @@ pub struct ImmortalApp {
     mentor_question: String,
     custom_mentor_model: String,
     custom_mentor_base_url: String,
+    last_mentor_answer: String,
     selected_persona: String,
 
     // Goals & Evidence
@@ -170,6 +171,7 @@ impl ImmortalApp {
             mentor_question: String::new(),
             custom_mentor_model: String::new(),
             custom_mentor_base_url: String::new(),
+            last_mentor_answer: String::new(),
             selected_persona: "warm_daoist".to_string(),
             new_goal_title: String::new(),
             new_goal_path: "chuangzuo_dao".to_string(),
@@ -344,9 +346,48 @@ impl ImmortalApp {
                     self.busy = false;
                     match result {
                         Ok(val) => {
-                            self.status_banner = format!("✓ {label} 已完成");
+                            let planner_meta = val
+                                .get("planner_meta")
+                                .or_else(|| val.get("plan").and_then(|p| p.get("planner_meta")));
+                            if let Some(pm) = planner_meta {
+                                let mode = pm.get("mode").and_then(|m| m.as_str()).unwrap_or("");
+                                if mode == "deterministic_fallback" {
+                                    let reason = pm
+                                        .get("fallback_reason")
+                                        .and_then(|r| r.as_str())
+                                        .unwrap_or("local_llm_offline");
+                                    let base = pm
+                                        .get("base_url")
+                                        .and_then(|b| b.as_str())
+                                        .unwrap_or("");
+                                    self.status_banner = format!(
+                                        "⚠ {label} 未连上本地大模型（{base} · {reason}），已使用离线模板回复"
+                                    );
+                                } else if mode == "local_llm" {
+                                    let model_id = pm
+                                        .get("model_id")
+                                        .and_then(|m| m.as_str())
+                                        .unwrap_or("local");
+                                    let lat = pm
+                                        .get("latency_ms")
+                                        .and_then(|l| l.as_u64())
+                                        .unwrap_or(0);
+                                    self.status_banner = format!(
+                                        "✓ {label} 已由本地大模型回答（{model_id} · {lat}ms）"
+                                    );
+                                } else {
+                                    self.status_banner = format!("✓ {label} 已完成");
+                                }
+                            } else {
+                                self.status_banner = format!("✓ {label} 已完成");
+                            }
                             self.gameplay.trigger_celebration();
                             audio::play_sfx(SfxKind::BreakthroughGong, self.sound_enabled);
+                            if label.starts_with("向师尊请教") || label.starts_with("测试默认模型") {
+                                if let Some(ans) = val.get("answer").and_then(|v| v.as_str()) {
+                                    self.last_mentor_answer = ans.to_string();
+                                }
+                            }
                             if label.starts_with("灵宠本地AI") {
                                 if let Some(ans) = val.get("answer").and_then(|v| v.as_str()) {
                                     self.pet.state.mood_line = ans.chars().take(260).collect();
@@ -931,7 +972,13 @@ impl ImmortalApp {
                             self.trigger_post(
                                 "切换灵根显隐",
                                 "/api/v1/immortal/profile",
-                                json!({ "profile_id": pid, "spirit_root": sr }),
+                                json!({
+                                    "profile_id": pid,
+                                    "nickname": profile.nickname,
+                                    "avatar_style": profile.avatar_style,
+                                    "mentor_persona": profile.mentor_persona,
+                                    "spirit_root": sr
+                                }),
                                 true,
                             );
                         }
@@ -2113,8 +2160,36 @@ impl ImmortalApp {
                         "/api/v1/immortal/profile",
                         json!({
                             "profile_id": pid,
+                            "nickname": profile.nickname,
+                            "avatar_style": profile.avatar_style,
                             "mentor_persona": self.selected_persona,
                             "dao_heart": dh
+                        }),
+                        true,
+                    );
+                }
+                if ui.button("🚀 启动本地大模型").clicked() {
+                    self.trigger_post(
+                        "启动本地大模型",
+                        "/api/v1/immortal/mentor/start_llm",
+                        json!({}),
+                        false,
+                    );
+                }
+                if ui.button("⚡ 测试默认/当前模型").clicked() {
+                    let test_model = self.custom_mentor_model.trim();
+                    let test_base = self.custom_mentor_base_url.trim();
+                    self.trigger_post(
+                        "测试默认模型",
+                        "/api/v1/immortal/mentor/ask",
+                        json!({
+                            "profile_id": pid,
+                            "question": "请用两句话确认你当前已连通，并给我一条今天10分钟可落地的微行动建议。",
+                            "use_local_llm": true,
+                            "mentor_model": test_model,
+                            "mentor_base_url": test_base,
+                            "local_llm_model": test_model,
+                            "local_llm_base_url": test_base
                         }),
                         true,
                     );
@@ -2137,15 +2212,62 @@ impl ImmortalApp {
                     );
                 }
                 if ui.button("💡 悟道沉淀").clicked() {
-                    self.trigger_post(
-                        "提炼悟道心法",
-                        "/api/v1/immortal/philosophy/distill",
-                        json!({ "profile_id": pid }),
-                        true,
-                    );
+                    if let Some(ev) = snap.timeline.iter().find(|e| {
+                        e.revoked_at.is_none()
+                            && e.source_type != "simulation"
+                            && e.event_type != "ai_simulation"
+                    }) {
+                        let q_draft = self.mentor_question.trim();
+                        let reflection: String = if !q_draft.is_empty() {
+                            q_draft.chars().take(600).collect()
+                        } else if let Some(last_mentor) = snap
+                            .mentor_messages
+                            .iter()
+                            .rev()
+                            .find(|m| m.role != "user" && !m.content.trim().is_empty())
+                        {
+                            last_mentor.content.trim().chars().take(600).collect()
+                        } else if !ev.reason.trim().is_empty() {
+                            format!("悟道沉淀：{}", ev.reason.trim())
+                                .chars()
+                                .take(600)
+                                .collect()
+                        } else {
+                            "今日悟道沉淀：专注现实微动作与实践复盘。".to_string()
+                        };
+                        self.trigger_post(
+                            "提炼悟道心法",
+                            "/api/v1/immortal/philosophy/distill",
+                            json!({
+                                "profile_id": pid,
+                                "event_id": ev.event_id,
+                                "reflection": reflection,
+                                "user_authorized": true
+                            }),
+                            true,
+                        );
+                    } else {
+                        self.status_banner =
+                            "请先完成至少 1 项真实修炼行动或休养记录，再点击悟道沉淀。".into();
+                    }
                 }
             });
             ui.add_space(6.0);
+
+            if self.busy {
+                ui.label(RichText::new("⏳ 师尊正在思考，本地大模型生成中，请稍候（最长约 2 分钟）…").color(GOLD));
+            }
+            if !self.last_mentor_answer.is_empty() {
+                egui::Frame::none()
+                    .fill(BG_CARD_ALT)
+                    .rounding(Rounding::same(8.0))
+                    .inner_margin(egui::Margin::same(10.0))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new("师尊最新回复").color(GOLD).strong());
+                        ui.label(RichText::new(&self.last_mentor_answer).color(TEXT_MAIN));
+                    });
+                ui.add_space(6.0);
+            }
 
             egui::ScrollArea::vertical()
                 .max_height(300.0)

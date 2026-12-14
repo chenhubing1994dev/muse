@@ -64,23 +64,46 @@ fn find_python() -> String {
 fn find_muse_src() -> PathBuf {
     if let Ok(env_src) = std::env::var("MUSE_SRC_DIR") {
         let cand = PathBuf::from(env_src);
-        if cand.is_dir() {
-            return cand;
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        let cand = cwd.join("src");
         if cand.join("muse").is_dir() {
             return cand;
         }
-        if let Some(parent) = cwd.parent() {
-            let p_cand = parent.join("src");
-            if p_cand.join("muse").is_dir() {
-                return p_cand;
+    }
+    let mut seeds: Vec<PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        seeds.push(cwd);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            seeds.push(dir.to_path_buf());
+        }
+    }
+    for seed in seeds {
+        for anc in seed.ancestors().take(7) {
+            let cand = anc.join("src");
+            if cand.join("muse").is_dir() {
+                return cand;
             }
         }
     }
+    let fallback = PathBuf::from(r"D:\AI AGENT\Muse\src");
+    if fallback.join("muse").is_dir() {
+        return fallback;
+    }
     PathBuf::from("src")
+}
+
+fn find_bundled_fascon_dll() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let direct = dir.join("muse_fascon_core.dll");
+    if direct.is_file() {
+        return Some(direct);
+    }
+    let sibling_native = dir.parent()?.join("native").join("muse_fascon_core.dll");
+    if sibling_native.is_file() {
+        return Some(sibling_native);
+    }
+    None
 }
 
 pub fn start_local_d_drive_backend() -> Result<ManagedBackend, String> {
@@ -108,6 +131,9 @@ pub fn start_local_d_drive_backend() -> Result<ManagedBackend, String> {
         .env("TMP", &tmp_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if let Some(dll) = find_bundled_fascon_dll() {
+        cmd.env("MUSE_FASCON_CORE_LIB", dll);
+    }
 
     #[cfg(windows)]
     {
@@ -127,14 +153,21 @@ pub fn start_local_d_drive_backend() -> Result<ManagedBackend, String> {
     let (tx, rx) = mpsc::channel::<Result<(String, String), String>>();
     thread::spawn(move || {
         let reader = BufReader::new(stdout);
+        let mut sent = false;
         for line in reader.lines().map_while(Result::ok) {
-            if let Some(rest) = line.strip_prefix("READY ") {
-                let mut parts = rest.split_whitespace();
-                if let (Some(url), Some(tok)) = (parts.next(), parts.next()) {
-                    let _ = tx.send(Ok((url.to_string(), tok.to_string())));
-                    return;
+            if !sent {
+                if let Some(rest) = line.strip_prefix("READY ") {
+                    let mut parts = rest.split_whitespace();
+                    if let (Some(url), Some(tok)) = (parts.next(), parts.next()) {
+                        let _ = tx.send(Ok((url.to_string(), tok.to_string())));
+                        sent = true;
+                        continue;
+                    }
                 }
             }
+        }
+        if sent {
+            return;
         }
         let mut err_text = String::new();
         if let Some(se) = stderr {
@@ -156,11 +189,14 @@ pub fn start_local_d_drive_backend() -> Result<ManagedBackend, String> {
         }),
         Ok(Err(e)) => {
             let _ = child.kill();
+            let _ = std::fs::write(data_dir.join("backend_startup_err.log"), &e);
             Err(e)
         }
         Err(_) => {
             let _ = child.kill();
-            Err("本地后端启动超时（15s）".to_string())
+            let msg = "本地后端启动超时（15s）".to_string();
+            let _ = std::fs::write(data_dir.join("backend_startup_err.log"), &msg);
+            Err(msg)
         }
     }
 }

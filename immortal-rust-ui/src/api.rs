@@ -19,7 +19,7 @@ impl ImmortalClient {
     fn agent(&self) -> ureq::Agent {
         ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(5))
-            .timeout_read(Duration::from_secs(30))
+            .timeout_read(Duration::from_secs(150))
             .timeout_write(Duration::from_secs(10))
             .build()
     }
