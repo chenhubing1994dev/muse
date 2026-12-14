@@ -2572,6 +2572,234 @@ pub fn deduce_companion_match_snippet(
     )
 }
 
+/// 藏经阁 · 今日应卦旧藏唤醒
+#[derive(Debug, Clone)]
+pub struct VaultOraclePick {
+    pub item_title: String,
+    pub element_badge: String,
+    pub why_today: String,
+    pub rewrite_spark: String,
+}
+
+pub fn deduce_vault_oracle_pick(
+    reading: &MetaphysicsReading,
+    market: &MarketState,
+) -> Option<VaultOraclePick> {
+    if market.vault.is_empty() {
+        return None;
+    }
+    let lacking = reading.five_elements.lacking;
+    let kw: &[&str] = match lacking {
+        WuXing::Wood => &["灵感", "创意", "书", "笔记", "学习", "教程", "Book"],
+        WuXing::Fire => &["文案", "视频", "表达", "小红书", "分享", "脚本", "写作"],
+        WuXing::Earth => &["复盘", "模板", "清单", "体系", "归档", "手册", "Doc"],
+        WuXing::Metal => &["代码", "工具", "产品", "效率", "变现", "脚本", "Code"],
+        WuXing::Water => &["治愈", "思考", "冥想", "旅行", "音乐", "慢", "Treasure"],
+    };
+    let day_seed = reading.ganzhi.day_ganzhi.bytes().map(|b| b as usize).sum::<usize>();
+    let best = market
+        .vault
+        .iter()
+        .enumerate()
+        .max_by_key(|(idx, item)| {
+            let blob = format!(
+                "{} {} {} {}",
+                item.title,
+                item.summary,
+                item.tags,
+                item.category.label()
+            );
+            let hit = kw.iter().filter(|k| blob.contains(**k)).count() * 10;
+            let anchor_hit = if !reading.personal_anchor.is_empty()
+                && blob.contains(reading.personal_anchor.as_str())
+            {
+                8
+            } else {
+                0
+            };
+            let tie = (idx + day_seed) % 7;
+            hit + anchor_hit + tie
+        })
+        .map(|(_, item)| item)?;
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let angle = match lacking {
+        WuXing::Wood => "挑其中 1 个好点子，花 5 分钟改写成一条轻快的新灵感",
+        WuXing::Fire => "提炼 3 条最实用的干货，顺手发成一条不费力的图文微分享",
+        WuXing::Earth => "给它补上 3 行实操步骤清单，沉淀成随时能复用的小模板",
+        WuXing::Metal => "把里面最核心的方法封装成一个 9.9 元轻量清单或小工具",
+        WuXing::Water => "泡杯茶翻看 3 分钟，写下 1 句你现在看它时的新感悟",
+    };
+    Some(VaultOraclePick {
+        item_title: best.title.clone(),
+        element_badge: format!("{} · 补{}", hex_short, lacking.name()),
+        why_today: format!(
+            "今日【{}】宜补「{}」，重翻旧藏《{}》最易借旧生新：{}。",
+            hex_short,
+            lacking.name(),
+            best.title,
+            angle
+        ),
+        rewrite_spark: format!(
+            "【应卦旧藏·{}】重翻《{}》，结合今日「{}」：{}。",
+            hex_short, best.title, reading.personal_anchor, angle
+        ),
+    })
+}
+
+pub fn deduce_quick_vault_oracle_pick(market: &MarketState) -> Option<VaultOraclePick> {
+    if market.vault.is_empty() {
+        return None;
+    }
+    let snap = ImmortalSnapshot::default();
+    let insp = InspirationState::load();
+    let fun = FunState::load();
+    let zen = ZenFusionState::load();
+    let profile = MetaphysicsProfile::load();
+    let reading = deduce_personal_reading(&snap, &insp, market, &fun, &zen, &profile);
+    deduce_vault_oracle_pick(&reading, market)
+}
+
+/// 闭关专注 · 五行吐纳开场与收功灵感签
+#[derive(Debug, Clone)]
+pub struct BreathRitualHint {
+    pub element_idx: usize,
+    pub note_label: &'static str,
+    pub ambient_scene: crate::audio::AmbientScene,
+    pub breath_cue: String,
+    pub closing_stamp: String,
+    pub spark_draft: String,
+}
+
+pub fn deduce_breath_ritual(reading: &MetaphysicsReading, minutes: u32) -> BreathRitualHint {
+    let lacking = reading.five_elements.lacking;
+    let element_idx = match lacking {
+        WuXing::Wood => 0,
+        WuXing::Fire => 1,
+        WuXing::Earth => 2,
+        WuXing::Metal => 3,
+        WuXing::Water => 4,
+    };
+    let note_label = crate::audio::wuxing_note_label(element_idx);
+    let ambient_scene = recommended_ambient(lacking);
+    let cue = match lacking {
+        WuXing::Wood => "吸气 4 秒舒展肩背 · 呼气 4 秒放空杂念（3 轮即刻生发木气灵感）",
+        WuXing::Fire => "轻吸 3 秒提振心神 · 舒缓呼气 5 秒（3 轮点燃表达欲，落笔不卡壳）",
+        WuXing::Earth => "腹式慢吸 4 秒 · 沉稳呼气 6 秒（3 轮稳住节奏，最适合收尾整理）",
+        WuXing::Metal => "鼻吸 4 秒聚焦一点 · 干脆呼气 4 秒（3 轮切掉干扰，利落出活）",
+        WuXing::Water => "深吸 4 秒 · 绵长细呼 6 秒（3 轮静水生慧，越放松点子越顺）",
+    };
+    let shichen_short = reading
+        .ganzhi
+        .shichen_name
+        .split(' ')
+        .next()
+        .unwrap_or("此时");
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let mins = minutes.max(1);
+    BreathRitualHint {
+        element_idx,
+        note_label,
+        ambient_scene,
+        breath_cue: format!("补{} · {}：{}", lacking.name(), note_label, cue),
+        closing_stamp: format!(
+            "🎴 {}·{}·{} ｜ 刚完成 {} 分钟零压力心流，趁余温把「{}」记成 1 条小灵感吧！",
+            shichen_short, gate_short, hex_short, mins, reading.personal_anchor
+        ),
+        spark_draft: format!(
+            "【收功灵感签·{}·{}】{}分钟心流余温：围绕「{}」记下一个刚才冒出来的顺手细节。",
+            shichen_short, gate_short, mins, reading.personal_anchor
+        ),
+    }
+}
+
+/// 个人宇宙 · 导出今日天机轻量 JSON 灵气源（严格不含隐私金额与本地路径）
+pub fn export_oracle_feed_json(
+    reading: &MetaphysicsReading,
+    base_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建发布目录失败: {e}"))?;
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let term = cosmos::current_solar_term();
+    let payload = serde_json::json!({
+        "schema": "muse-oracle-feed-v1",
+        "day_ganzhi": reading.ganzhi.day_ganzhi,
+        "shichen": reading.ganzhi.shichen_name,
+        "solar_term": term.name,
+        "hexagram": hex_short,
+        "qimen_gate": gate_short,
+        "lacking_element": reading.five_elements.lacking.name(),
+        "personal_anchor": reading.personal_anchor,
+        "inspiration_title": reading.deduced_inspiration_title,
+        "micro_ritual": reading.fun_micro_ritual,
+    });
+    let out_path = out_dir.join("oracle_feed.json");
+    let text = serde_json::to_string_pretty(&payload)
+        .map_err(|e| format!("序列化 oracle_feed.json 失败: {e}"))?;
+    std::fs::write(&out_path, text).map_err(|e| format!("写入 oracle_feed.json 失败: {e}"))?;
+    Ok(out_path)
+}
+
+/// 一键生成可粘贴到个人博客 / Notion / Obsidian 的「今日一签」嵌入片段
+pub fn build_oracle_embed_snippet(reading: &MetaphysicsReading) -> String {
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let term = cosmos::current_solar_term();
+    format!(
+        "<!-- Muse 今日一签 · 可直接粘贴至个人博客 / Notion Embed / Obsidian -->\n<div style=\"padding:14px 18px;border-radius:12px;background:#161922;border:1px solid #d4af37;color:#f5ebd6;font-family:system-ui,sans-serif;max-width:460px;\">\n  <div style=\"font-size:12px;color:#d4af37;\">☯ {gz} · {term} · {hex} · {gate}（补{elem}）</div>\n  <div style=\"margin-top:6px;font-size:14px;line-height:1.6;\">✨ {spark}</div>\n</div>",
+        gz = reading.ganzhi.day_ganzhi,
+        term = term.name,
+        hex = hex_short,
+        gate = gate_short,
+        elem = reading.five_elements.lacking.name(),
+        spark = reading.deduced_inspiration_title.replace('<', "&lt;").replace('>', "&gt;"),
+    )
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,

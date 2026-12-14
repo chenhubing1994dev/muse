@@ -1191,6 +1191,41 @@ impl MarketRuntime {
             });
             ui.add_space(6.0);
 
+            if let Some(pick) = crate::metaphysics::deduce_quick_vault_oracle_pick(&self.state) {
+                egui::Frame::none()
+                    .fill(BG_CARD_ALT)
+                    .rounding(Rounding::same(8.0))
+                    .stroke(Stroke::new(1.0_f32, VIOLET))
+                    .inner_margin(egui::Margin::symmetric(10.0, 8.0))
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(
+                                RichText::new(format!("📖 今日应卦旧藏 · 《{}》", pick.item_title))
+                                    .size(12.5)
+                                    .color(GOLD_BRIGHT)
+                                    .strong(),
+                            );
+                            theme::pill(ui, &pick.element_badge, GOLD_SOFT, GOLD);
+                            if ui.small_button("✨ 转成今日火花").clicked() {
+                                let mut insp = crate::inspiration::InspirationState::load();
+                                if insp.add_spark(&pick.rewrite_spark, "应卦旧藏").is_ok() {
+                                    self.set_ok(format!(
+                                        "✨ 已将旧藏《{}》的应卦微改写灵感收入灵光匣！",
+                                        pick.item_title
+                                    ));
+                                    celebrate = true;
+                                }
+                            }
+                        });
+                        ui.label(
+                            RichText::new(&pick.why_today)
+                                .size(11.5)
+                                .color(TEXT_PARCHMENT),
+                        );
+                    });
+                ui.add_space(6.0);
+            }
+
             let mut filtered: Vec<VaultItem> = self
                 .state
                 .vault

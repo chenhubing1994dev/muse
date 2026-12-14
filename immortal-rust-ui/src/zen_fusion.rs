@@ -917,6 +917,43 @@ pub fn render_zen_fusion_tab(
             );
         });
         ui.add_space(6.0);
+        let ritual = crate::metaphysics::deduce_breath_ritual(reading, rt.flow_target_mins);
+        egui::Frame::none()
+            .fill(BG_CARD_ALT)
+            .rounding(Rounding::same(8.0))
+            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+            .inner_margin(egui::Margin::symmetric(10.0, 7.0))
+            .show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new("🌬️ 今日五行调息开场")
+                            .size(12.0)
+                            .color(GOLD_BRIGHT)
+                            .strong(),
+                    );
+                    if ui
+                        .small_button(format!("🎶 吐纳定心（{} + 环境音）", ritual.note_label))
+                        .clicked()
+                    {
+                        rt.breath_active = true;
+                        rt.state.ambient_scene = ritual.ambient_scene;
+                        rt.state.save();
+                        audio::set_ambient_scene(ritual.ambient_scene, sound_enabled);
+                        audio::play_wuxing_chord(ritual.element_idx, sound_enabled);
+                        rt.toast = format!(
+                            "🌬️ 已奏响{}并切至「{}」，跟着呼吸引导放松 3 轮再动笔！",
+                            ritual.note_label,
+                            ritual.ambient_scene.label()
+                        );
+                    }
+                });
+                ui.label(
+                    RichText::new(&ritual.breath_cue)
+                        .size(11.5)
+                        .color(TEXT_PARCHMENT),
+                );
+            });
+        ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("本次轻目标：").size(12.0).color(TEXT_MUTED));
             ui.add(
@@ -981,6 +1018,29 @@ pub fn render_zen_fusion_tab(
                 rt.flow_target_mins
             );
             celebrate = true;
+        }
+        if rt.state.flow_sprints_completed > 0 {
+            ui.add_space(6.0);
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .rounding(Rounding::same(8.0))
+                .stroke(Stroke::new(1.0_f32, GOLD))
+                .inner_margin(egui::Margin::symmetric(10.0, 6.0))
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(&ritual.closing_stamp)
+                                .size(11.5)
+                                .color(TEXT_PARCHMENT),
+                        );
+                        if ui.small_button("✨ 存入收功火花").clicked() {
+                            if insp.add_spark(&ritual.spark_draft, "收功灵感签").is_ok() {
+                                rt.toast = "🎴 已把收功灵感签收入灵光匣！".into();
+                                celebrate = true;
+                            }
+                        }
+                    });
+                });
         }
     });
 

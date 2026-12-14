@@ -1857,6 +1857,9 @@ pub fn publish_full_universe_suite(
     )?;
     generated.push("SEASON_REVIEW.html".into());
 
+    let _ = crate::metaphysics::export_oracle_feed_json(&oracle_reading, base_dir)?;
+    generated.push("oracle_feed.json".into());
+
     let _ = export_search_index_json(snap, insp, creator, adv, market, &nodes, base_dir)?;
     generated.push("SEARCH_INDEX.json".into());
 
@@ -2197,6 +2200,20 @@ pub fn render_cosmos_tab(
                     "📋 已复制部署路径「{}」，拖进 Cloudflare Pages / Netlify Drop 10 秒上线！",
                     shop_dir.display()
                 );
+            }
+            if ui.button("🔮 复制今日一签嵌入代码 (博客/Notion)").clicked() {
+                let snap = crate::models::ImmortalSnapshot::default();
+                let market = crate::market::MarketState::load();
+                let profile = crate::metaphysics::MetaphysicsProfile::load();
+                let reading = crate::metaphysics::deduce_personal_reading(
+                    &snap, insp, &market, fun, zen, &profile,
+                );
+                let snippet = crate::metaphysics::build_oracle_embed_snippet(&reading);
+                ui.ctx().copy_text(snippet);
+                *toast_out =
+                    "🔮 已复制「今日一签」嵌入代码（全站发布时亦同步生成 oracle_feed.json）！"
+                        .into();
+                out.celebrate = true;
             }
             if ui.button("🧠 唤本地AI定制下周变现细化方案").clicked() {
                 out.ask_llm_prompt = Some(format!(
