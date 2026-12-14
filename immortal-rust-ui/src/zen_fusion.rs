@@ -245,6 +245,7 @@ impl ZenFusionState {
     }
 
     /// Claims the active expedition postcard (allows early joyful return with zero penalty).
+    #[allow(dead_code)]
     pub fn claim_expedition(&mut self) -> Option<String> {
         let exp = self.active_expedition.take()?;
         self.completed_expeditions = self.completed_expeditions.saturating_add(1);
@@ -253,6 +254,53 @@ impl ZenFusionState {
         self.collected_postcards.truncate(24);
         self.save();
         Some(exp.postcard_prompt)
+    }
+
+    /// 归来明信片自动盖上实时干支时辰、本卦吉门落款与藏经阁趣味彩蛋
+    pub fn claim_expedition_with_oracle(
+        &mut self,
+        reading: &crate::metaphysics::MetaphysicsReading,
+        vault_hint: Option<&str>,
+    ) -> Option<String> {
+        let exp = self.active_expedition.take()?;
+        self.completed_expeditions = self.completed_expeditions.saturating_add(1);
+        let shichen_short = reading
+            .ganzhi
+            .shichen_name
+            .split(' ')
+            .next()
+            .unwrap_or("此时");
+        let hex_short = reading
+            .iching
+            .name
+            .split('·')
+            .next()
+            .unwrap_or(reading.iching.name)
+            .trim();
+        let gate_short = reading
+            .qimen
+            .gate_name
+            .split('·')
+            .next()
+            .unwrap_or(reading.qimen.gate_name)
+            .trim();
+        let vault_note = vault_hint
+            .filter(|v| !v.trim().is_empty())
+            .map(|v| format!(" ｜ 藏经阁彩蛋：顺手把「{}」融进今日灵光！", v.trim()))
+            .unwrap_or_default();
+        let stamped = format!(
+            "【{}·{}｜{}·{}】{}{}",
+            reading.ganzhi.day_ganzhi,
+            shichen_short,
+            hex_short,
+            gate_short,
+            exp.postcard_prompt,
+            vault_note
+        );
+        self.collected_postcards.insert(0, stamped.clone());
+        self.collected_postcards.truncate(24);
+        self.save();
+        Some(stamped)
     }
 }
 
@@ -526,6 +574,7 @@ pub fn render_zen_fusion_tab(
     insp: &mut InspirationState,
     creator: &CreatorState,
     market: &MarketState,
+    reading: &crate::metaphysics::MetaphysicsReading,
     sound_enabled: bool,
     reduce_motion: bool,
 ) -> bool {
@@ -632,9 +681,23 @@ pub fn render_zen_fusion_tab(
                             "✨ 提前采风归来（零惩罚）"
                         };
                         if theme::gold_button(ui, btn_lbl).clicked() {
-                            if let Some(card) = rt.state.claim_expedition() {
+                            let vault_hint = if market.vault.is_empty() {
+                                None
+                            } else {
+                                Some(
+                                    market.vault
+                                        [reading.ganzhi.shichen_index % market.vault.len()]
+                                        .title
+                                        .as_str(),
+                                )
+                            };
+                            if let Some(card) =
+                                rt.state.claim_expedition_with_oracle(reading, vault_hint)
+                            {
                                 let _ = insp.add_spark(&card, "山海历练明信片");
-                                rt.toast = "历练归来！灵感明信片已自动收入「⚡ 灵光匣」！".into();
+                                rt.toast =
+                                    "历练归来！已盖上时辰玄学落款的灵感明信片已自动收入「⚡ 灵光匣」！"
+                                        .into();
                                 celebrate = true;
                             }
                         }
@@ -951,6 +1014,9 @@ pub enum PaletteAction {
     ExportAboutPage,
     ExportSectCard,
     ExportOracleCard,
+    ExportOracleJournal,
+    PlayLackingAmbient,
+    RollDestinedSpark,
     PublishFullUniverse,
     BackupNow,
     ToggleMiniWidget,
@@ -983,6 +1049,9 @@ pub const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem { title: "🪪 一键导出创作者自述与近况页 (ABOUT.html)", keywords: "about now bio profile 关于我 自述 简介 近况 导出", hint: "即刻执行", action: PaletteAction::ExportAboutPage },
     PaletteItem { title: "🏯 一键导出宗门公开招生页 (SECT_CARD.html)", keywords: "sect recruit invite 宗门 招生 拜师令 门派 导出", hint: "即刻执行", action: PaletteAction::ExportSectCard },
     PaletteItem { title: "☯ 一键导出个人万象玄学灵感签卡 (ORACLE_CARD.html)", keywords: "oracle card metaphysics html 玄学 签卡 卦象 灵感 海报 导出", hint: "即刻执行", action: PaletteAction::ExportOracleCard },
+    PaletteItem { title: "📓 一键导出玄学历谱手账 (ORACLE_JOURNAL.html)", keywords: "oracle journal history metaphysics 历谱 手账 玄学 记录 导出", hint: "即刻执行", action: PaletteAction::ExportOracleJournal },
+    PaletteItem { title: "🎵 一键播放五行补缺调候声景", keywords: "wuxing ambient sound audio 五行 补缺 调候 声景 白噪音", hint: "即刻执行", action: PaletteAction::PlayLackingAmbient },
+    PaletteItem { title: "☯ 按命盘定向撞一条灵光并收入灵光匣", keywords: "destined spark serendipity oracle 命盘 定向 撞灵光 奇遇 灵感", hint: "即刻执行", action: PaletteAction::RollDestinedSpark },
     PaletteItem { title: "🎵 切换下一首山海氛围声景（竹雨/清溪/禅鸣/松风/静谧）", keywords: "music ambient sound 声音 静音 白噪音", hint: "即刻执行", action: PaletteAction::CycleAmbient },
     PaletteItem { title: "🎨 切换万象意境主题（玄墨鎏金/青翠竹海/丹霞落日/星海太虚）", keywords: "theme skin color 主题 换肤 皮肤", hint: "即刻执行", action: PaletteAction::CycleTheme },
     PaletteItem { title: "🍲 药王灵厨 · 药食同源与打坐灵签", keywords: "alchemy food cook 丹房 美食 食疗 打坐", hint: "Ctrl+2", action: PaletteAction::GoAlchemy },
@@ -1158,6 +1227,12 @@ mod tests {
         assert!(m3.iter().any(|i| i.action == PaletteAction::GoMetaphysics));
         let m4 = filter_palette_items("签卡");
         assert!(m4.iter().any(|i| i.action == PaletteAction::ExportOracleCard));
+        let m5 = filter_palette_items("手账");
+        assert!(m5.iter().any(|i| i.action == PaletteAction::ExportOracleJournal));
+        let m6 = filter_palette_items("调候");
+        assert!(m6.iter().any(|i| i.action == PaletteAction::PlayLackingAmbient));
+        let m7 = filter_palette_items("撞灵光");
+        assert!(m7.iter().any(|i| i.action == PaletteAction::RollDestinedSpark));
         let all = filter_palette_items("");
         assert_eq!(all.len(), PALETTE_ITEMS.len());
     }

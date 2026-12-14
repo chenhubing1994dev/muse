@@ -748,6 +748,81 @@ impl ImmortalApp {
                     self.active_hall = Hall::Gameplay;
                 }
             });
+            let starters = crate::metaphysics::build_three_tier_starters(&hub_reading);
+            let rec_scene =
+                crate::metaphysics::recommended_ambient(hub_reading.five_elements.lacking);
+            ui.add_space(6.0);
+            ui.columns(3, |cols| {
+                for (i, opt) in starters.iter().enumerate() {
+                    egui::Frame::none()
+                        .fill(BG_CARD_ALT)
+                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                        .rounding(Rounding::same(8.0))
+                        .inner_margin(egui::Margin::symmetric(8.0, 6.0))
+                        .show(&mut cols[i], |ui| {
+                            theme::pill(ui, opt.tier_badge, GOLD_SOFT, GOLD_BRIGHT);
+                            ui.add_space(2.0);
+                            ui.label(
+                                RichText::new(&opt.title)
+                                    .size(11.8)
+                                    .color(TEXT_MAIN)
+                                    .strong(),
+                            );
+                            ui.label(
+                                RichText::new(&opt.subtitle)
+                                    .size(10.8)
+                                    .color(TEXT_MUTED),
+                            );
+                            ui.add_space(3.0);
+                            if ui.small_button(opt.btn_label).clicked() {
+                                self.zen_fusion.state.ambient_scene = rec_scene;
+                                self.zen_fusion.state.save();
+                                audio::set_ambient_scene(rec_scene, self.sound_enabled);
+                                match i {
+                                    0 => {
+                                        self.gameplay_tab = GameplaySubTab::Metaphysics;
+                                        self.active_hall = Hall::Gameplay;
+                                        self.status_banner = format!(
+                                            "🌀 已开启「{}」并切入吐槽变卦小玩具！",
+                                            rec_scene.label()
+                                        );
+                                    }
+                                    1 => {
+                                        self.gameplay_tab = GameplaySubTab::Inspiration;
+                                        self.active_hall = Hall::Gameplay;
+                                        self.status_banner = format!(
+                                            "☯ 已开启「{}」并进入命盘定向撞灵感！",
+                                            rec_scene.label()
+                                        );
+                                    }
+                                    _ => {
+                                        let body = format!(
+                                            "### 万象推演起手式\n- 锚点：{}\n- 卦象与奇门：{} × {}\n- 切口：{}\n",
+                                            hub_reading.personal_anchor,
+                                            hub_reading.iching.name,
+                                            hub_reading.qimen.gate_name,
+                                            hub_reading.iching.creative_angle
+                                        );
+                                        self.market.creator.prefill_from_draft(
+                                            &hub_reading.deduced_inspiration_title,
+                                            hub_reading.iching.creative_angle,
+                                            &body,
+                                        );
+                                        self.market.active_tab =
+                                            crate::market::MarketTab::CreatorStudio;
+                                        self.active_hall = Hall::Market;
+                                        self.status_banner = format!(
+                                            "🚀 已开启「{}」并为你铺好造物坊草稿！",
+                                            rec_scene.label()
+                                        );
+                                    }
+                                }
+                                self.gameplay.trigger_celebration();
+                                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                            }
+                        });
+                }
+            });
         });
         ui.add_space(8.0);
 
@@ -1338,12 +1413,21 @@ impl ImmortalApp {
         }
 
         if self.gameplay_tab == GameplaySubTab::ZenFusion {
+            let zen_reading = crate::metaphysics::deduce_personal_reading(
+                snap,
+                &self.inspiration.state,
+                &self.market.state,
+                &self.gameplay.fun,
+                &self.zen_fusion.state,
+                &self.meta_profile,
+            );
             if zen_fusion::render_zen_fusion_tab(
                 ui,
                 &mut self.zen_fusion,
                 &mut self.inspiration.state,
                 &self.market.creator.state,
                 &self.market.state,
+                &zen_reading,
                 self.sound_enabled,
                 self.reduce_motion,
             ) {
@@ -3198,6 +3282,78 @@ impl ImmortalApp {
                     self.gameplay.trigger_celebration();
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }
+            }
+            PaletteAction::ExportOracleJournal => {
+                let base = crate::creator::CreatorState::storage_dir();
+                let snap_fallback = ImmortalSnapshot::default();
+                let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);
+                let reading = crate::metaphysics::deduce_personal_reading(
+                    snap_ref,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.gameplay.fun,
+                    &self.zen_fusion.state,
+                    &self.meta_profile,
+                );
+                if let Ok(path) = crate::metaphysics::export_oracle_journal_html(
+                    &self.meta_profile,
+                    &reading,
+                    &base,
+                ) {
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner = format!("📓 玄学历谱手账已生成：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
+            PaletteAction::PlayLackingAmbient => {
+                let snap_fallback = ImmortalSnapshot::default();
+                let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);
+                let reading = crate::metaphysics::deduce_personal_reading(
+                    snap_ref,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.gameplay.fun,
+                    &self.zen_fusion.state,
+                    &self.meta_profile,
+                );
+                let scene =
+                    crate::metaphysics::recommended_ambient(reading.five_elements.lacking);
+                self.zen_fusion.state.ambient_scene = scene;
+                self.zen_fusion.state.save();
+                audio::set_ambient_scene(scene, self.sound_enabled);
+                self.status_banner = format!(
+                    "🎵 已按五行补{}切换调候声景：{}",
+                    reading.five_elements.lacking.name(),
+                    scene.label()
+                );
+                self.gameplay.trigger_celebration();
+            }
+            PaletteAction::RollDestinedSpark => {
+                let snap_fallback = ImmortalSnapshot::default();
+                let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);
+                let reading = crate::metaphysics::deduce_personal_reading(
+                    snap_ref,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.gameplay.fun,
+                    &self.zen_fusion.state,
+                    &self.meta_profile,
+                );
+                let _ = self.inspiration.state.next_serendipity();
+                let destined = crate::metaphysics::deduce_destined_serendipity(
+                    &reading,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    self.inspiration.state.current_serendipity_idx,
+                );
+                let _ = self.inspiration.state.add_spark(
+                    &format!("{} — {}", destined.title, destined.prompt),
+                    "命盘奇遇",
+                );
+                self.status_banner = format!("☯ 已撞出并收入灵光匣：{}", destined.title);
+                self.gameplay.trigger_celebration();
+                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
             }
             PaletteAction::BackupNow => {
                 self.run_full_backup();

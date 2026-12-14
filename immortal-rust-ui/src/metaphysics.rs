@@ -1614,6 +1614,60 @@ pub fn deduce_destined_serendipity(
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct EnergyStarterOption {
+    pub tier_badge: &'static str,
+    pub title: String,
+    pub subtitle: String,
+    pub btn_label: &'static str,
+}
+
+/// 今日三选一 · 按精力档位（1分钟 / 5分钟 / 15分钟）生成的零压力心流开局卡
+pub fn build_three_tier_starters(reading: &MetaphysicsReading) -> [EnergyStarterOption; 3] {
+    let shichen_short = reading
+        .ganzhi
+        .shichen_name
+        .split(' ')
+        .next()
+        .unwrap_or("此时");
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let rec_sound = recommended_ambient(reading.five_elements.lacking).label();
+
+    [
+        EnergyStarterOption {
+            tier_badge: "🎈 1 分钟 · 低精力玩梗",
+            title: format!("借「{}」第 {} 爻把烦心事变成段子", hex_short, reading.iching.changing_line),
+            subtitle: format!("随手吐个槽就能变出俏皮灵感，顺手切「{}」护脑", rec_sound),
+            btn_label: "🌀 去吐槽变卦",
+        },
+        EnergyStarterOption {
+            tier_badge: "⚡ 5 分钟 · 中精力撞灵光",
+            title: format!("趁{}·{}撞一条个人专属跨界点子", shichen_short, gate_short),
+            subtitle: format!("结合你藏经阁/灵光匣真实素材，补润「{}行」能量", reading.five_elements.lacking.name()),
+            btn_label: "☯ 去命盘撞灵光",
+        },
+        EnergyStarterOption {
+            tier_badge: "💎 15 分钟 · 高精力轻成器",
+            title: format!("把「{}」做成轻巧成品草稿", reading.personal_anchor),
+            subtitle: format!("一键带入今日推演脉络进造物坊，顺手开「{}」进入心流", rec_sound),
+            btn_label: "🚀 去造物坊开写",
+        },
+    ]
+}
+
 /// 导出零 CDN、双主题的「玄学历谱手账卡」(`creator_shop/ORACLE_JOURNAL.html`)，100% 公开安全（隐藏私密生辰与收入）
 pub fn export_oracle_journal_html(
     profile: &MetaphysicsProfile,
@@ -2841,6 +2895,11 @@ mod tests {
         let s_html = std::fs::read_to_string(&s_path).unwrap();
         assert!(s_html.contains("茶艺比喻"));
         assert!(s_html.contains("copySynastryInvite"));
+
+        let starters = build_three_tier_starters(&reading);
+        assert_eq!(starters.len(), 3);
+        assert!(starters[0].tier_badge.contains("1 分钟"));
+        assert!(starters[2].title.contains(&reading.personal_anchor));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
