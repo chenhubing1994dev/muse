@@ -1578,7 +1578,7 @@ class ImmortalStore:
                 },
                 {
                     "store": "offline_backups",
-                    "path": "D:\\AI AGENT\\Muse_backups",
+                    "path": "<local_offline_backups>",
                     "counts": {},
                     "hard_delete_semantics": "离线快照归档需由本机所有者手动清理，不会自动改写历史 ZIP 备份",
                 },

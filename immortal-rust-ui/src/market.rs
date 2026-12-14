@@ -1737,7 +1737,7 @@ mod tests {
                 "《Rust 极速脚本集》",
                 AssetCategory::Code,
                 "自动化效率脚本合集",
-                r"C:\Users\secret\local.rs",
+                "/private/local-vault-secret/local.rs",
                 "Rust,效率",
                 "自创",
             )
@@ -1755,7 +1755,7 @@ mod tests {
         assert!(html.contains("setVaultCat"));
         assert!(html.contains("toggleVaultTheme"));
         assert!(html.contains("og:title"));
-        assert!(!html.contains("Users\\secret"));
+        assert!(!html.contains("local-vault-secret"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

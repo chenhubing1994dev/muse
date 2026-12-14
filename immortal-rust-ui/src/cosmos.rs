@@ -2051,7 +2051,14 @@ pub fn publish_full_universe_suite(
         .map_err(|e| format!("写入 sitemap.xml 失败: {e}"))?;
     generated.push("sitemap.xml".into());
 
-    let mut private_markers = vec![r"C:\Users\".to_string(), r"D:\AI AGENT\".to_string()];
+    let mut private_markers: Vec<String> = Vec::new();
+    for env_key in ["USERPROFILE", "HOME", "MUSE_WORKSPACE_ROOT"] {
+        if let Ok(val) = std::env::var(env_key) {
+            if !val.trim().is_empty() {
+                private_markers.push(val);
+            }
+        }
+    }
     let total_rmb = creator.total_rmb();
     if total_rmb > 0.0 {
         private_markers.push(format!("{total_rmb:.2}"));

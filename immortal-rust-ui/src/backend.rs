@@ -62,9 +62,11 @@ fn find_python() -> String {
 }
 
 fn find_muse_src() -> PathBuf {
-    let fixed = PathBuf::from(r"D:\AI AGENT\Muse\src");
-    if fixed.is_dir() {
-        return fixed;
+    if let Ok(env_src) = std::env::var("MUSE_SRC_DIR") {
+        let cand = PathBuf::from(env_src);
+        if cand.is_dir() {
+            return cand;
+        }
     }
     if let Ok(cwd) = std::env::current_dir() {
         let cand = cwd.join("src");
@@ -78,7 +80,7 @@ fn find_muse_src() -> PathBuf {
             }
         }
     }
-    fixed
+    PathBuf::from("src")
 }
 
 pub fn start_local_d_drive_backend() -> Result<ManagedBackend, String> {
