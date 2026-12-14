@@ -1440,6 +1440,14 @@ pub fn export_universe_portal_html(
             "life",
         ));
     }
+    if out_dir.join("DESK_CARD.html").is_file() {
+        links.push((
+            "🖥️ 16:9 桌搭壁纸签".into(),
+            "含大号卦象、干支节气与东方色带的 1920×1080 离线壁纸卡片".into(),
+            "DESK_CARD.html".into(),
+            "life",
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -1879,6 +1887,8 @@ pub fn publish_full_universe_suite(
     generated.push("PALETTE_CARD.html".into());
     let _ = crate::metaphysics::export_walk_card_html(&oracle_reading, base_dir)?;
     generated.push("WALK_CARD.html".into());
+    let _ = crate::metaphysics::export_desk_card_html(&oracle_reading, base_dir)?;
+    generated.push("DESK_CARD.html".into());
     let _ = crate::metaphysics::export_wuxing_spark_digest_md(insp, &oracle_reading, base_dir)?;
     generated.push("SPARK_DIGEST.md".into());
     let _ = crate::metaphysics::export_monthly_highlight_md(

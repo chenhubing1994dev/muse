@@ -2288,6 +2288,44 @@ impl ImmortalApp {
         };
         let pid = profile.profile_id.clone();
 
+        let goal_reading = crate::metaphysics::deduce_personal_reading(
+            snap,
+            &self.inspiration.state,
+            &self.market.state,
+            &self.gameplay.fun,
+            &self.zen_fusion.state,
+            &self.meta_profile,
+        );
+        let active_goal_title = snap
+            .goals
+            .first()
+            .map(|g| g.title.as_str())
+            .unwrap_or(self.new_goal_title.as_str());
+        let micro_step =
+            crate::metaphysics::deduce_goal_micro_step(active_goal_title, &goal_reading);
+        theme::xianxia_card(ui, JADE, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(&micro_step.headline)
+                        .size(12.2)
+                        .color(TEXT_PARCHMENT),
+                );
+                if ui.small_button("✨ 收入灵光匣").clicked() {
+                    if self
+                        .inspiration
+                        .state
+                        .add_spark(&micro_step.spark_text, "目标微步")
+                        .is_ok()
+                    {
+                        self.status_banner = "🌱 已将今日 5 分钟目标微步收入灵光匣！".into();
+                        self.gameplay.trigger_celebration();
+                        audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                    }
+                }
+            });
+        });
+        ui.add_space(6.0);
+
         theme::xianxia_card(ui, GOLD, |ui| {
             ui.label(RichText::new("大道志向与渡劫里程碑").size(16.0).color(GOLD).strong());
             ui.horizontal_wrapped(|ui| {
@@ -2515,6 +2553,32 @@ impl ImmortalApp {
             124.0,
         );
         ui.add_space(10.0);
+
+        let sect_reading = crate::metaphysics::deduce_personal_reading(
+            snap,
+            &self.inspiration.state,
+            &self.market.state,
+            &self.gameplay.fun,
+            &self.zen_fusion.state,
+            &self.meta_profile,
+        );
+        let (bell_name, bell_creed) = snap
+            .custom_sects
+            .first()
+            .map(|s| (s.name.as_str(), s.creed.as_str()))
+            .unwrap_or((self.custom_sect_name.as_str(), self.custom_sect_creed.as_str()));
+        let bell = crate::metaphysics::deduce_sect_morning_bell(bell_name, bell_creed, &sect_reading);
+        theme::xianxia_card(ui, JADE, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(&bell.bell_line).size(12.0).color(TEXT_PARCHMENT));
+                if ui.small_button("📋 复制今日招贤短帖").clicked() {
+                    ui.ctx().copy_text(bell.recruit_post.clone());
+                    self.status_banner = "🔔 已复制今日宗门招贤短帖！".into();
+                    self.gameplay.trigger_celebration();
+                }
+            });
+        });
+        ui.add_space(8.0);
 
         // Custom Sect Founding & Disciple Recruitment
         theme::xianxia_card(ui, GOLD, |ui| {

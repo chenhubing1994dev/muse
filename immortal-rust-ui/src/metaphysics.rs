@@ -3608,6 +3608,211 @@ pub fn format_postcard_share_copy(postcard: &str, reading: &MetaphysicsReading) 
     )
 }
 
+/// 宗门大殿 · 今日宗门晨钟箴言与招贤短帖
+#[derive(Debug, Clone)]
+pub struct SectMorningBell {
+    pub bell_line: String,
+    pub recruit_post: String,
+}
+
+pub fn deduce_sect_morning_bell(
+    sect_name: &str,
+    sect_creed: &str,
+    reading: &MetaphysicsReading,
+) -> SectMorningBell {
+    let sname = if sect_name.trim().is_empty() {
+        "山海自修小宗"
+    } else {
+        sect_name.trim()
+    };
+    let creed = if sect_creed.trim().is_empty() {
+        "以真实行动炼心证道，不虚妄、不内耗"
+    } else {
+        sect_creed.trim()
+    };
+    let term = cosmos::current_solar_term();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let elem = reading.five_elements.lacking.name();
+    let bell_line = format!(
+        "🔔【{} · {}晨钟】{} · {}（宜补{}）：「{}」，今日只求顺手精进一小步。",
+        sname, term.name, reading.ganzhi.day_ganzhi, hex_short, elem, creed
+    );
+    let recruit_post = format!(
+        "🏯【{} · {}同修招贤】\n☯ 今日天时：{} · {}\n🌿 宗门信条：{}\n✨ 正在围绕「{}」轻松日更，不卷不内耗，欢迎同频道友一起搭伴打卡！",
+        sname, term.name, reading.ganzhi.day_ganzhi, hex_short, creed, reading.personal_anchor
+    );
+    SectMorningBell {
+        bell_line,
+        recruit_post,
+    }
+}
+
+/// 目标与见证 · 今日零压力 5 分钟破冰微步
+#[derive(Debug, Clone)]
+pub struct GoalMicroStep {
+    pub headline: String,
+    pub spark_text: String,
+}
+
+pub fn deduce_goal_micro_step(goal_title: &str, reading: &MetaphysicsReading) -> GoalMicroStep {
+    let target = if goal_title.trim().is_empty() {
+        reading.personal_anchor.as_str()
+    } else {
+        goal_title.trim()
+    };
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let elem = reading.five_elements.lacking.name();
+    let action = match reading.five_elements.lacking {
+        WuXing::Wood => "随手写下 3 个不追求完美的粗略点子",
+        WuXing::Fire => "发 1 条 50 字以内的进展小动态给自己留个见证",
+        WuXing::Earth => "把下一步拆成 3 行极简勾选清单",
+        WuXing::Metal => "挑其中最小的一个卡点，花 5 分钟直接修掉或删掉",
+        WuXing::Water => "泡杯温水静心翻看 3 分钟相关旧笔记找灵感",
+    };
+    let headline = format!(
+        "🌱 今日「{} · 补{}」5 分钟微步：围绕『{}』，{}。",
+        gate_short, elem, target, action
+    );
+    let spark_text = format!("【目标5分钟微步·{}】{} -> {}", gate_short, target, action);
+    GoalMicroStep {
+        headline,
+        spark_text,
+    }
+}
+
+/// 万象玄学盘 · 导出 16:9 极简桌搭壁纸 / Notion 封面签 (DESK_CARD.html)
+pub fn export_desk_card_html(
+    reading: &MetaphysicsReading,
+    base_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建桌搭壁纸目录失败: {e}"))?;
+    let pal = deduce_oracle_color_palette(reading);
+    let bios = deduce_bio_signatures(reading);
+    let term = cosmos::current_solar_term();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let h0 = pal.colors[0].1;
+    let h1 = pal.colors[1].1;
+    let h2 = pal.colors[2].1;
+    let motto = &bios[0].1;
+    let meta = cosmos::social_meta_head_tags(
+        &format!("16:9 桌搭壁纸签 · {}", hex_short),
+        motto,
+    );
+    let html = format!(
+        r#"<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🖥️ 今日 16:9 桌搭壁纸签 · {hex}</title>
+{meta}
+<style>
+  body {{ margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#0d1016; color:#f5ebd6; font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; padding:24px; gap:18px; }}
+  .desk {{ width:min(960px,100%); aspect-ratio:16/9; background:radial-gradient(circle at 18% 22%, {h0}28, transparent 52%), #121620; border:1px solid {h0}; border-radius:20px; padding:42px 52px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 24px 60px rgba(0,0,0,.5); }}
+  .top {{ display:flex; justify-content:space-between; align-items:center; font-size:14px; color:#d8c492; letter-spacing:1px; }}
+  .mid {{ display:flex; align-items:center; gap:36px; }}
+  .sym {{ font-size:96px; line-height:1; color:{h0}; }}
+  .title {{ font-size:34px; font-weight:700; margin:0 0 10px; }}
+  .motto {{ font-size:16px; color:#b8c3d6; margin:0; line-height:1.7; }}
+  .bar {{ display:flex; gap:10px; align-items:center; }}
+  .dot {{ width:28px; height:10px; border-radius:99px; }}
+  .actions {{ display:flex; gap:12px; flex-wrap:wrap; }}
+  button, a.btn {{ cursor:pointer; border:none; border-radius:10px; padding:10px 18px; font-size:13px; font-weight:600; text-decoration:none; }}
+  .primary {{ background:{h0}; color:#111; }}
+  .ghost {{ background:#232a38; color:#f5ebd6; }}
+</style>
+</head>
+<body>
+<div class="desk">
+  <div class="top"><span>☯ {gz} · {term} · {hex} · 补{elem}</span><span>MUSE IMMORTAL · 零内耗灵感桌面</span></div>
+  <div class="mid">
+    <div class="sym">{sym}</div>
+    <div>
+      <h1 class="title">{anchor}</h1>
+      <p class="motto">{motto}</p>
+    </div>
+  </div>
+  <div class="bar">
+    <span class="dot" style="background:{h0};"></span>
+    <span class="dot" style="background:{h1};"></span>
+    <span class="dot" style="background:{h2};"></span>
+    <span style="font-size:12px;color:#8f9bb0;margin-left:8px;">今日东方色卡 · {theme}</span>
+  </div>
+</div>
+<div class="actions">
+  <button class="primary" onclick="downloadDeskPng()">📥 下载 1920×1080 壁纸 (PNG)</button>
+  <a class="btn ghost" href="./PORTAL.html">🌌 返回个人门户</a>
+</div>
+<script>
+function downloadDeskPng() {{
+  const c = document.createElement('canvas'); c.width = 1920; c.height = 1080;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#121620'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = '{h0}'; ctx.lineWidth = 6; ctx.strokeRect(56, 56, c.width - 112, c.height - 112);
+  ctx.fillStyle = '#d8c492'; ctx.font = 'bold 30px sans-serif';
+  ctx.fillText('☯ {gz} · {term} · {hex} · 补{elem}', 120, 150);
+  ctx.fillStyle = '{h0}'; ctx.font = '200px serif';
+  ctx.fillText('{sym}', 120, 590);
+  ctx.fillStyle = '#f5ebd6'; ctx.font = 'bold 68px sans-serif';
+  ctx.fillText('{anchor_js}', 380, 500, 1380);
+  ctx.fillStyle = '#b8c3d6'; ctx.font = '32px sans-serif';
+  ctx.fillText('{motto_js}', 380, 585, 1380);
+  ['{h0}','{h1}','{h2}'].forEach((col, i) => {{
+    ctx.fillStyle = col; ctx.fillRect(120 + i * 96, 910, 76, 22);
+  }});
+  ctx.fillStyle = '#8f9bb0'; ctx.font = '24px sans-serif';
+  ctx.fillText('今日东方色卡 · {theme}', 430, 930);
+  const a = document.createElement('a'); a.download = 'MUSE_DESK_1920x1080.png'; a.href = c.toDataURL('image/png'); a.click();
+}}
+</script>
+</body>
+</html>"#,
+        hex = hex_short,
+        meta = meta,
+        h0 = h0,
+        h1 = h1,
+        h2 = h2,
+        gz = reading.ganzhi.day_ganzhi,
+        term = term.name,
+        elem = reading.five_elements.lacking.name(),
+        sym = reading.iching.symbol,
+        anchor = reading
+            .personal_anchor
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;"),
+        anchor_js = reading.personal_anchor.replace('\'', ""),
+        motto = motto
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;"),
+        motto_js = motto.replace('\'', ""),
+        theme = pal.theme_name,
+    );
+    let out_path = out_dir.join("DESK_CARD.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入 DESK_CARD.html 失败: {e}"))?;
+    Ok(out_path)
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -3830,6 +4035,20 @@ pub fn render_metaphysics_tab(
                                 cosmos::open_path_in_os(&path.display().to_string());
                                 *status_banner = format!(
                                     "🖼️ 今日东方色卡海报已生成（可离线下载 PNG）：{}",
+                                    path.display()
+                                );
+                                out.celebrate = true;
+                            }
+                            Err(e) => *status_banner = e,
+                        }
+                    }
+                    if ui.small_button("🖥️ 16:9 桌搭壁纸 (DESK_CARD.html)").clicked() {
+                        let base = crate::creator::CreatorState::storage_dir();
+                        match export_desk_card_html(&reading, &base) {
+                            Ok(path) => {
+                                cosmos::open_path_in_os(&path.display().to_string());
+                                *status_banner = format!(
+                                    "🖥️ 16:9 桌搭壁纸签已生成（可下载 1920×1080 PNG）：{}",
                                     path.display()
                                 );
                                 out.celebrate = true;
@@ -4880,6 +5099,16 @@ mod tests {
         let share = format_postcard_share_copy("山海归来测试明信片", &reading);
         assert!(share.contains("山海采风明信片"));
         assert!(share.contains("山海归来测试明信片"));
+
+        // Sect morning bell + Goal micro step + 16:9 Desk wallpaper card
+        let bell = deduce_sect_morning_bell("青云小宗", "不卷不内耗", &reading);
+        assert!(bell.bell_line.contains("青云小宗"));
+        assert!(bell.recruit_post.contains("不卷不内耗"));
+        let step = deduce_goal_micro_step("上线个人小工具", &reading);
+        assert!(step.headline.contains("上线个人小工具"));
+        let desk_path = export_desk_card_html(&reading, &tmp).expect("DESK_CARD.html");
+        let desk_html = std::fs::read_to_string(&desk_path).unwrap();
+        assert!(desk_html.contains("downloadDeskPng"));
 
         let _ = std::fs::remove_dir_all(&tmp);
     }
