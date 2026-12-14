@@ -1,6 +1,6 @@
 [package]
 name = "immortal-realm-ui"
-version = "0.3.0"
+version = "0.3.2"
 edition = "2021"
 description = "Muse Immortal (万道纪元) native Rust desktop UI with GuoFeng ink-wash aesthetics and embedded auto-start backend"
 

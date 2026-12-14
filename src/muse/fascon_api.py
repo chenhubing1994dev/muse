@@ -386,6 +386,7 @@ def handle_fascon_post(path: str, raw_body: bytes) -> tuple[int, dict[str, Any]]
                 "top_k": top_k,
                 "n_buckets": idx_engine.n_buckets,
                 "native_quantized": idx_engine.native_quantized,
+                "native_ivf_clustered": idx_engine.native_ivf_clustered,
                 "hits": [{"index": idx, "score": round(score, 6)} for idx, score in hits],
             }
 
@@ -408,6 +409,20 @@ def handle_fascon_post(path: str, raw_body: bytes) -> tuple[int, dict[str, Any]]
                 "top_k": top_k,
                 "hits": [{"index": idx, "score": round(score, 6)} for idx, score in hits],
             }
+
+        if clean == "/api/v1/fascon/memory/bm25-csr-bench":
+            from .fascon_phase5 import benchmark_bm25_csr_build_fascon
+
+            texts = [str(x) for x in body.get("texts", [])]
+            query = str(body.get("query", "Fascon BM25"))
+            bench = benchmark_bm25_csr_build_fascon(
+                texts,
+                query=query,
+                warmup=int(body.get("warmup", 1)),
+                repeats=int(body.get("repeats", 3)),
+                top_k=int(body.get("top_k", 10)),
+            )
+            return 200, {"api_version": 1, "benchmark": bench}
 
         return 404, {"error": "unknown fascon endpoint"}
     except ValueError as exc:

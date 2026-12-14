@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build Muse Immortal native iOS / iPadOS .ipa (arm64) with statically linked
-# Fascon v1.0.0 Native Core (libmuse_fascon_core.a, ABI v10006 · 25 Pillars).
+# Fascon v1.0.0 Native Core (libmuse_fascon_core.a, ABI v10007 · 28 Pillars).
 set -euo pipefail
 
 FASCON_LIB=""
@@ -77,11 +77,11 @@ cp "${REPO_ROOT}/immortal-rust-ui/packaging/mobile-pwa/index.html" "${APP_DIR}/w
 cp "${REPO_ROOT}/immortal-rust-ui/packaging/mobile-pwa/manifest.webmanifest" "${APP_DIR}/www/manifest.webmanifest"
 cp "${REPO_ROOT}/immortal-rust-ui/packaging/mobile-pwa/sw.js" "${APP_DIR}/www/sw.js"
 
-echo "=== [4/5] Verifying iOS Mach-O arm64 & Fascon ABI v10006 symbols ==="
+echo "=== [4/5] Verifying iOS Mach-O arm64 & Fascon ABI v10007 symbols ==="
 lipo -info "${APP_DIR}/MuseImmortal" | grep -q "arm64"
 otool -l "${APP_DIR}/MuseImmortal" | grep -Eq "platform (2|IOS)"
 SYMS="$(nm -gU "${APP_DIR}/MuseImmortal")"
-for sym in _muse_fascon_core_abi_version _muse_fascon_ivf_int8_topk_f32 _muse_fascon_sha3_256 _muse_fascon_chacha20_poly1305_seal _muse_fascon_mldsa65_sign; do
+for sym in _muse_fascon_core_abi_version _muse_fascon_ivf_int8_topk_f32 _muse_fascon_ivf_train_and_partition_f32 _muse_fascon_scrim_blend_rgb_to_rgbx_u8 _muse_fascon_sha3_256 _muse_fascon_chacha20_poly1305_seal _muse_fascon_mldsa65_sign; do
   grep -Fq "${sym}" <<< "${SYMS}" || { echo "MISSING SYMBOL: ${sym}" >&2; exit 1; }
 done
 

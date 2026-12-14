@@ -36,7 +36,7 @@ from typing import Any
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
 DEFAULT_FASCON_DIR = REPO_ROOT / "artifacts" / "fascon_eval" / "Fascon-programming-language"
-EXPECTED_ABI_VERSION = 10006
+EXPECTED_ABI_VERSION = 10007
 ANDROID_API_LEVEL = 24
 
 VALID_TARGETS = (

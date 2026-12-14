@@ -145,6 +145,18 @@ struct JsonlLineCountState {
     line_count: u64,
 }
 
+struct RgbChannelAccumState {
+    sr: u64,
+    sg: u64,
+    sb: u64,
+    sqr: u64,
+    sqg: u64,
+    sqb: u64,
+    sluma: u64,
+    sqluma: u64,
+    ssat: u64,
+}
+
 // 65,536-slot True-SoA arena for Muse timeline frame telemetry (~45 min @ 24 fps)
 arena @frames: FrameTelemetry[65536];
 
@@ -2405,6 +2417,151 @@ fn jsonl_count_lines_tail(buf: &[u8; 4096], len: usize, st: &mut JsonlLineCountS
     }
     st.in_line = in_ln;
     st.line_count = cnt;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 6 Deepening Kernels (ABI v10007, Pillars 26-28):
+//   26. Zero-Copy PIL RGBX32 Division-Free Vertical Scrim Blend (`0..256` pixels)
+//   27. Planar Channelized RGB Visual Signature (`0..64` pixels + 4-way 48-bin reducer)
+//   28. `#[fast_math]` Spherical K-Means Centroid AXPY & In-Place L2 Normalizer (`0..256`)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn scrim_blend_rgbx_block_256(
+    src_rgbx: &[u8; 1024],
+    out_rgbx: &mut [u8; 1024],
+    inv_a: u32,
+    pr: u32,
+    pg: u32,
+    pb: u32,
+) {
+    for i in 0..256 {
+        let base = i * 4;
+        let yr = (src_rgbx[base] as u32) * inv_a + pr;
+        let yg = (src_rgbx[base + 1] as u32) * inv_a + pg;
+        let yb = (src_rgbx[base + 2] as u32) * inv_a + pb;
+        out_rgbx[base] = ((yr + (yr >> 8u32)) >> 8u32) as u8;
+        out_rgbx[base + 1] = ((yg + (yg >> 8u32)) >> 8u32) as u8;
+        out_rgbx[base + 2] = ((yb + (yb >> 8u32)) >> 8u32) as u8;
+        out_rgbx[base + 3] = 255u8;
+    }
+}
+
+fn rgb_channel_stats_64(
+    r_ch: &[u8; 64],
+    g_ch: &[u8; 64],
+    b_ch: &[u8; 64],
+    recip_q16: &[u32; 256],
+    hist48: &mut [u32; 48],
+    st: &mut RgbChannelAccumState,
+) {
+    let mut sr = st.sr;
+    let mut sg = st.sg;
+    let mut sb = st.sb;
+    let mut sqr = st.sqr;
+    let mut sqg = st.sqg;
+    let mut sqb = st.sqb;
+    let mut sluma = st.sluma;
+    let mut sqluma = st.sqluma;
+    let mut ssat = st.ssat;
+
+    for i in 0..64 {
+        let r = r_ch[i] as u32;
+        let g = g_ch[i] as u32;
+        let b = b_ch[i] as u32;
+
+        sr += r as u64;
+        sg += g as u64;
+        sb += b as u64;
+        sqr += (r * r) as u64;
+        sqg += (g * g) as u64;
+        sqb += (b * b) as u64;
+
+        hist48[(r >> 4u32) as usize] += 1u32;
+        hist48[16usize + ((g >> 4u32) as usize)] += 1u32;
+        hist48[32usize + ((b >> 4u32) as usize)] += 1u32;
+
+        let luma = (r * 19595u32 + g * 38470u32 + b * 7471u32 + 32768u32) >> 16u32;
+        sluma += luma as u64;
+        sqluma += (luma * luma) as u64;
+
+        let mut mx = r;
+        if g > mx {
+            mx = g;
+        }
+        if b > mx {
+            mx = b;
+        }
+        let mut mn = r;
+        if g < mn {
+            mn = g;
+        }
+        if b < mn {
+            mn = b;
+        }
+        if mx > mn {
+            let diff = mx - mn;
+            ssat += ((diff * recip_q16[mx as usize]) >> 16u32) as u64;
+        }
+    }
+
+    st.sr = sr;
+    st.sg = sg;
+    st.sb = sb;
+    st.sqr = sqr;
+    st.sqg = sqg;
+    st.sqb = sqb;
+    st.sluma = sluma;
+    st.sqluma = sqluma;
+    st.ssat = ssat;
+}
+
+#[fast_math]
+fn rgb_norm_hist48_4way(
+    h0: &[u32; 48],
+    h1: &[u32; 48],
+    h2: &[u32; 48],
+    h3: &[u32; 48],
+    inv_pixels: f64,
+    out_hist48: &mut [f64; 48],
+) {
+    for i in 0..48 {
+        let total = (h0[i] as u64) + (h1[i] as u64) + (h2[i] as u64) + (h3[i] as u64);
+        out_hist48[i] = (total as f64) * inv_pixels;
+    }
+}
+
+#[fast_math]
+fn vec_axpy_256(dst: &mut [f32; 256], src: &[f32; 256], scale: f32) {
+    for i in 0..256 {
+        dst[i] = dst[i] + src[i] * scale;
+    }
+}
+
+#[fast_math]
+fn vec_axpy_tail(dst: &mut [f32; 256], src: &[f32; 256], len: usize, scale: f32) {
+    let n = if len > 256 { 256 } else { len };
+    let mut i: usize = 0;
+    while i < n {
+        dst[i] = dst[i] + src[i] * scale;
+        i += 1;
+    }
+}
+
+#[fast_math]
+fn vec_scale_inplace_256(dst: &mut [f32; 256], scale: f32) {
+    for i in 0..256 {
+        dst[i] = dst[i] * scale;
+    }
+}
+
+#[fast_math]
+fn vec_scale_inplace_tail(dst: &mut [f32; 256], len: usize, scale: f32) {
+    let n = if len > 256 { 256 } else { len };
+    let mut i: usize = 0;
+    while i < n {
+        dst[i] = dst[i] * scale;
+        i += 1;
+    }
 }
 
 fn main() {

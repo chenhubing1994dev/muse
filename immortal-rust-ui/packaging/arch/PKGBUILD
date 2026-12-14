@@ -1,6 +1,6 @@
 # Maintainer: Muse Team <dev@muse.local>
 pkgname=muse-immortal
-pkgver=0.3.0
+pkgver=0.3.2
 pkgrel=1
 pkgdesc="Muse 灵境 · 东方灵感与自适应跨平台桌面端 (Arch Linux 专版)"
 arch=('x86_64' 'aarch64')

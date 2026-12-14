@@ -122,7 +122,7 @@ jobs:
           LIPO_INFO="$(lipo -info "${LIB}")"
           grep -Fq "x86_64" <<< "${LIPO_INFO}"
           SYMS="$(nm -gU "${LIB}")"
-          for sym in _muse_fascon_core_abi_version _muse_fascon_ivf_int8_topk_f32 _muse_fascon_sha3_256 _muse_fascon_mldsa65_sign; do
+          for sym in _muse_fascon_core_abi_version _muse_fascon_ivf_int8_topk_f32 _muse_fascon_ivf_train_and_partition_f32 _muse_fascon_scrim_blend_rgb_to_rgbx_u8 _muse_fascon_sha3_256 _muse_fascon_mldsa65_sign; do
             grep -Fq "${sym}" <<< "${SYMS}" || { echo "MISSING SYMBOL: ${sym}"; exit 1; }
           done
           echo "macOS Intel x86_64 Mach-O verified cleanly."
@@ -135,15 +135,15 @@ jobs:
           LIPO_INFO="$(lipo -info "${LIB}")"
           grep -Fq "arm64" <<< "${LIPO_INFO}"
           SYMS="$(nm -gU "${LIB}")"
-          for sym in _muse_fascon_core_abi_version _muse_fascon_ivf_int8_topk_f32 _muse_fascon_sha3_256 _muse_fascon_mldsa65_sign; do
+          for sym in _muse_fascon_core_abi_version _muse_fascon_ivf_int8_topk_f32 _muse_fascon_ivf_train_and_partition_f32 _muse_fascon_scrim_blend_rgb_to_rgbx_u8 _muse_fascon_sha3_256 _muse_fascon_mldsa65_sign; do
             grep -Fq "${sym}" <<< "${SYMS}" || { echo "MISSING SYMBOL: ${sym}"; exit 1; }
           done
           bash immortal-rust-ui/packaging/ios/build_ipa.sh \
             --fascon-lib "${LIB}" \
-            --version "0.2.0" \
+            --version "0.3.2" \
             --out "dist-fascon/ios-arm64/Muse-Immortal-iOS-arm64.ipa"
           echo "iOS arm64 static core + .ipa verified cleanly."
-      - name: Run full Fascon native pytest suite (Phase 1-5 · 25 Pillars)
+      - name: Run full Fascon native pytest suite (Phase 1-6 · 28 Pillars)
         if: matrix.run_pytest
         shell: bash
         env:
@@ -153,7 +153,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "numpy>=1.26" "pytest>=8" "opencv-python-headless>=4.9" "pillow>=10"
           export MUSE_FASCON_CORE_LIB="$(pwd)/dist-fascon/${{ matrix.target }}/${{ matrix.lib_name }}"
-          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py tests/test_fascon_phase4.py tests/test_fascon_phase5.py
+          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py tests/test_fascon_phase4.py tests/test_fascon_phase5.py tests/test_fascon_phase6.py
       - uses: actions/upload-artifact@v7
         with:
           name: fascon-native-${{ matrix.target }}
@@ -206,7 +206,10 @@ jobs:
               muse_fascon_core_abi_version \
               muse_fascon_score_audio_windows_f64 \
               muse_fascon_ivf_int8_topk_f32 \
+              muse_fascon_ivf_train_and_partition_f32 \
               muse_fascon_rgb_visual_signature_u8 \
+              muse_fascon_rgb_visual_signature_strided_u8 \
+              muse_fascon_scrim_blend_rgb_to_rgbx_u8 \
               muse_fascon_bm25_utf8_topk_f32 \
               muse_fascon_sha3_256 \
               muse_fascon_chacha20_poly1305_seal \
@@ -216,7 +219,7 @@ jobs:
               Java_dev_muse_immortal_MainActivity_nativeFasconSelfTestJson; do
               grep -Fq "${sym}" <<< "${SYMS}" || { echo "MISSING SYMBOL: ${sym} in ${abi}"; exit 1; }
             done
-            echo "OK: ${abi} (${SO}) verified (ELF ${elf_arch} + 25 pillars + 3 JNI entrypoints)."
+            echo "OK: ${abi} (${SO}) verified (ELF ${elf_arch} + 28 pillars + 3 JNI entrypoints)."
           done
       - name: Verify Android MainActivity.java JNI compilation
         shell: bash
@@ -252,7 +255,7 @@ jobs:
           find . -type f \( -name "*.dll" -o -name "*.so" -o -name "*.dylib" -o -name "*.a" -o -name "*.ipa" \) | sort | xargs sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt
           {
-            echo "## Fascon v1.0.0 Native Core (ABI v10006 · 25 Pillars) — 6 Platforms / 9 Targets (Win / macOS / Linux / ChromeOS / Android / iOS)"
+            echo "## Fascon v1.0.0 Native Core (ABI v10007 · 28 Pillars) — 6 Platforms / 9 Targets (Win / macOS / Linux / ChromeOS / Android / iOS)"
             echo ""
             echo "| Artifact | Size | SHA-256 (prefix) |"
             echo "| :--- | ---: | :--- |"

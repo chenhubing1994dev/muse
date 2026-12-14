@@ -22,7 +22,9 @@ import json
 import math
 from pathlib import Path
 import re
+import statistics
 import threading
+import time
 from typing import Any, Callable, Sequence
 
 from .fascon_core import _np, load_fascon_core_lib
@@ -45,6 +47,7 @@ def bind_phase5_kernels(lib: ctypes.CDLL) -> None:
     pu8 = ctypes.POINTER(ctypes.c_uint8)
     pi16 = ctypes.POINTER(ctypes.c_int16)
     pi32 = ctypes.POINTER(ctypes.c_int32)
+    pi64 = ctypes.POINTER(ctypes.c_int64)
     pu32 = ctypes.POINTER(ctypes.c_uint32)
     pu64 = ctypes.POINTER(ctypes.c_uint64)
     sz = ctypes.c_size_t
@@ -52,8 +55,11 @@ def bind_phase5_kernels(lib: ctypes.CDLL) -> None:
         ("muse_fascon_quantize_rows_i8", [pf32, sz, sz, pi8, pf32], sz),
         ("muse_fascon_ivf_int8_topk_f32", [pf32, pi8, pf32, pf32, sz, sz, pu32, sz, sz, sz, pu32, pf32], sz),
         ("muse_fascon_ivf_buckets_topk_f32", [pf32, pi8, pf32, pf32, sz, sz, pf32, pu32, sz, sz, sz, sz, pu32, pf32], sz),
+        ("muse_fascon_ivf_train_and_partition_f32", [pf32, pi8, pf32, pi64, sz, sz, sz, sz, pf32, pi8, pf32, pi64, pf32, pu32], sz),
         ("muse_fascon_rgb_visual_signature_u8", [pu8, sz, pf64, pf64, pf64, pf64, pf64, pf64], ctypes.c_int),
+        ("muse_fascon_rgb_visual_signature_strided_u8", [pu8, sz, sz, pf64, pf64, pf64, pf64, pf64, pf64], ctypes.c_int),
         ("muse_fascon_scrim_blend_rgb_u8", [pu8, sz, sz, ctypes.c_uint8, ctypes.c_uint8, ctypes.c_uint8, pu8, pu8], ctypes.c_int),
+        ("muse_fascon_scrim_blend_rgb_to_rgbx_u8", [pu8, sz, sz, sz, ctypes.c_uint8, ctypes.c_uint8, ctypes.c_uint8, pu8, pu8], ctypes.c_int),
         ("muse_fascon_render_radial_backdrop_rgb_u8", [sz, sz, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, pi32, pi32, pi32, pu8], ctypes.c_int),
         ("muse_fascon_simhash64_utf8_batch", [pu8, pu32, sz, pu64], sz),
         ("muse_fascon_tokenize_query_hashes_utf8", [pu8, sz, pu64, sz], sz),
@@ -175,6 +181,89 @@ def ivf_int8_topk_fascon(
     return [(int(out_idx[i]), float(out_sc[i])) for i in range(got)]
 
 
+def ivf_train_and_partition_fascon(
+    matrix_f32: Any,
+    ids: Sequence[int] | Any | None = None,
+    *,
+    q_matrix_i8: Any | None = None,
+    row_norms_f32: Any | None = None,
+    n_buckets: int = 32,
+    kmeans_iters: int = 4,
+) -> dict[str, Any] | None:
+    """Pillar 20d/28: 50k-500k scale native Fascon spherical K-Means + SIMD assignment + O(N) counting-sort partition."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_ivf_train_and_partition_f32"):
+        return None
+    mat = (
+        matrix_f32
+        if isinstance(matrix_f32, _np.ndarray) and matrix_f32.dtype == _np.float32 and matrix_f32.ndim == 2 and matrix_f32.flags.c_contiguous
+        else _np.ascontiguousarray(_np.asarray(matrix_f32, dtype=_np.float32))
+    )
+    if mat.ndim != 2 or mat.shape[0] == 0 or mat.shape[1] == 0:
+        return None
+    n_rows, dim = int(mat.shape[0]), int(mat.shape[1])
+    b_cnt = int(n_buckets)
+    if b_cnt < 2 or b_cnt > 512 or b_cnt > n_rows:
+        return None
+
+    if ids is None:
+        id_arr = _np.arange(n_rows, dtype=_np.int64)
+    else:
+        id_arr = (
+            ids
+            if isinstance(ids, _np.ndarray) and ids.dtype == _np.int64 and ids.ndim == 1 and ids.flags.c_contiguous
+            else _np.ascontiguousarray(_np.asarray(ids, dtype=_np.int64).reshape(-1))
+        )
+        if int(id_arr.size) != n_rows:
+            return None
+
+    if q_matrix_i8 is not None and row_norms_f32 is not None:
+        qm = _np.ascontiguousarray(_np.asarray(q_matrix_i8, dtype=_np.int8))
+        rn = _np.ascontiguousarray(_np.asarray(row_norms_f32, dtype=_np.float32).reshape(-1))
+    else:
+        q_res = quantize_vectors_i8_fascon(mat)
+        if q_res is None:
+            return None
+        qm, rn = q_res
+
+    out_mat = _np.empty_like(mat)
+    out_q = _np.empty_like(qm)
+    out_rn = _np.empty_like(rn)
+    out_ids = _np.empty_like(id_arr)
+    out_centroids = _np.empty((b_cnt, dim), dtype=_np.float32)
+    out_offsets = _np.empty(b_cnt + 1, dtype=_np.uint32)
+
+    done = int(
+        lib.muse_fascon_ivf_train_and_partition_f32(
+            mat.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            qm.ctypes.data_as(ctypes.POINTER(ctypes.c_int8)),
+            rn.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            id_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int64)),
+            n_rows,
+            dim,
+            b_cnt,
+            max(1, min(16, int(kmeans_iters))),
+            out_mat.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            out_q.ctypes.data_as(ctypes.POINTER(ctypes.c_int8)),
+            out_rn.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            out_ids.ctypes.data_as(ctypes.POINTER(ctypes.c_int64)),
+            out_centroids.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            out_offsets.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32)),
+        )
+    )
+    if done != n_rows:
+        return None
+    return {
+        "matrix_f32": out_mat,
+        "q_matrix_i8": out_q,
+        "row_norms_f32": out_rn,
+        "ids": out_ids,
+        "centroids_f32": out_centroids,
+        "bucket_offsets_u32": out_offsets,
+        "n_buckets": b_cnt,
+    }
+
+
 class FasconQuantizedVectorIndex:
     """50k-500k scale L2-normalized `int8` + optional coarse IVF bucket vector index with exact `f32` rerank.
 
@@ -220,16 +309,54 @@ class FasconQuantizedVectorIndex:
 
         self.centroids_f32: Any | None = None
         self.bucket_offsets_u32: Any | None = None
-        self.bucket_rows: list[Any] | None = None
+        self._bucket_rows_cache: list[Any] | None = None
         self.n_buckets = 0
+        self.native_ivf_clustered = False
         if self.n_rows >= max(64, int(ivf_min_rows)):
             b_cnt = int(n_buckets) if n_buckets is not None else min(128, max(16, int(round(math.sqrt(self.n_rows) / 4.0)) * 4))
             b_cnt = max(2, min(b_cnt, self.n_rows // 16))
             if b_cnt >= 2:
-                self._build_ivf_buckets(b_cnt, max(1, min(8, int(kmeans_iters))))
+                self._build_ivf_buckets(b_cnt, max(1, min(16, int(kmeans_iters))))
+
+    @property
+    def bucket_rows(self) -> list[Any] | None:
+        if self._bucket_rows_cache is not None:
+            return self._bucket_rows_cache
+        if self.bucket_offsets_u32 is None or _np is None or self.n_buckets <= 0:
+            return None
+        cuts = self.bucket_offsets_u32
+        self._bucket_rows_cache = [
+            _np.arange(int(cuts[b]), int(cuts[b + 1]), dtype=_np.uint32)
+            for b in range(self.n_buckets)
+        ]
+        return self._bucket_rows_cache
+
+    @bucket_rows.setter
+    def bucket_rows(self, value: list[Any] | None) -> None:
+        self._bucket_rows_cache = value
 
     def _build_ivf_buckets(self, n_buckets: int, iters: int) -> None:
         assert _np is not None
+        native_part = ivf_train_and_partition_fascon(
+            self.matrix_f32,
+            self.ids,
+            q_matrix_i8=self.q_matrix_i8,
+            row_norms_f32=self.row_norms_f32,
+            n_buckets=n_buckets,
+            kmeans_iters=iters,
+        )
+        if native_part is not None:
+            self.matrix_f32 = native_part["matrix_f32"]
+            self.q_matrix_i8 = native_part["q_matrix_i8"]
+            self.row_norms_f32 = native_part["row_norms_f32"]
+            self.ids = native_part["ids"]
+            self.centroids_f32 = native_part["centroids_f32"]
+            self.bucket_offsets_u32 = native_part["bucket_offsets_u32"]
+            self._bucket_rows_cache = None
+            self.n_buckets = n_buckets
+            self.native_ivf_clustered = True
+            return
+
         step_seed = max(1, self.n_rows // n_buckets)
         seed_idx = (_np.arange(n_buckets, dtype=_np.int64) * step_seed) % self.n_rows
         safe_norms = _np.where(self.row_norms_f32 > 1e-12, self.row_norms_f32, 1.0)
@@ -376,8 +503,37 @@ class FasconQuantizedVectorIndex:
 # Pillar 21: Single-Pass RGB Visual Signature & Aesthetics Engine
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _extract_rgb_buffer_strided(rgb_input: Any) -> tuple[Any, ctypes.POINTER(ctypes.c_uint8), int, int, int] | None:
+    """Obtain a `(owner, ptr, w, h, pixel_stride)` pointer from a PIL Image or `(H, W, 3|4)` uint8 ndarray."""
+    if hasattr(rgb_input, "mode") and hasattr(rgb_input, "size") and hasattr(rgb_input, "tobytes"):
+        w, h = int(rgb_input.size[0]), int(rgb_input.size[1])
+        if w <= 0 or h <= 0:
+            return None
+        zc_buf = getattr(rgb_input, "_fascon_rgbx_buf", None)
+        if (
+            _np is not None
+            and rgb_input.mode in ("RGB", "RGBX")
+            and isinstance(zc_buf, _np.ndarray)
+            and zc_buf.dtype == _np.uint8
+            and zc_buf.shape == (h, w, 4)
+            and zc_buf.flags.c_contiguous
+        ):
+            return zc_buf, zc_buf.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)), w, h, 4
+        img = rgb_input if rgb_input.mode == "RGB" else rgb_input.convert("RGB")
+        raw3 = img.tobytes()
+        ptr3 = ctypes.cast(ctypes.c_char_p(raw3), ctypes.POINTER(ctypes.c_uint8))
+        return raw3, ptr3, w, h, 3
+    if _np is not None:
+        arr = _np.ascontiguousarray(_np.asarray(rgb_input, dtype=_np.uint8))
+        if arr.ndim != 3 or arr.shape[2] not in (3, 4) or arr.shape[0] == 0 or arr.shape[1] == 0:
+            return None
+        h, w, st = int(arr.shape[0]), int(arr.shape[1]), int(arr.shape[2])
+        return arr, arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)), w, h, st
+    return None
+
+
 def _extract_rgb_buffer(rgb_input: Any) -> tuple[Any, ctypes.POINTER(ctypes.c_uint8), int, int] | None:
-    """Obtain a zero-NumPy-copy pointer from a PIL RGB Image or contiguous `(H, W, 3)` uint8 ndarray."""
+    """Obtain a contiguous 3-byte `RGB24` pointer from a PIL RGB Image or `(H, W, 3)` uint8 ndarray."""
     if hasattr(rgb_input, "mode") and hasattr(rgb_input, "size") and hasattr(rgb_input, "tobytes"):
         img = rgb_input if rgb_input.mode == "RGB" else rgb_input.convert("RGB")
         w, h = int(img.size[0]), int(img.size[1])
@@ -396,32 +552,56 @@ def _extract_rgb_buffer(rgb_input: Any) -> tuple[Any, ctypes.POINTER(ctypes.c_ui
 
 
 def rgb_visual_signature_fascon(rgb_input: Any) -> dict[str, Any] | None:
-    """Pillar 21: Single-pass RGB mean/std, BT.601 luma/contrast, HSV saturation, and 48-bin histogram."""
+    """Pillar 21/27: AVX2-channelized single-pass RGB mean/std, BT.601 luma/contrast, HSV sat, & 48-bin histogram."""
     lib = load_fascon_core_lib()
-    if lib is None or not hasattr(lib, "muse_fascon_rgb_visual_signature_u8"):
+    if lib is None:
         return None
-    extracted = _extract_rgb_buffer(rgb_input)
-    if extracted is None:
+    has_strided = hasattr(lib, "muse_fascon_rgb_visual_signature_strided_u8")
+    if not has_strided and not hasattr(lib, "muse_fascon_rgb_visual_signature_u8"):
         return None
-    _owner, ptr, w, h = extracted
+
     mean_rgb = (ctypes.c_double * 3)()
     std_rgb = (ctypes.c_double * 3)()
     luma_mean = ctypes.c_double(0.0)
     luma_std = ctypes.c_double(0.0)
     sat_mean = ctypes.c_double(0.0)
     hist48 = (ctypes.c_double * 48)()
-    rc = int(
-        lib.muse_fascon_rgb_visual_signature_u8(
-            ptr,
-            w * h,
-            mean_rgb,
-            std_rgb,
-            ctypes.byref(luma_mean),
-            ctypes.byref(luma_std),
-            ctypes.byref(sat_mean),
-            hist48,
+
+    if has_strided:
+        extracted_s = _extract_rgb_buffer_strided(rgb_input)
+        if extracted_s is None:
+            return None
+        _owner, ptr, w, h, stride = extracted_s
+        rc = int(
+            lib.muse_fascon_rgb_visual_signature_strided_u8(
+                ptr,
+                w * h,
+                stride,
+                mean_rgb,
+                std_rgb,
+                ctypes.byref(luma_mean),
+                ctypes.byref(luma_std),
+                ctypes.byref(sat_mean),
+                hist48,
+            )
         )
-    )
+    else:
+        extracted = _extract_rgb_buffer(rgb_input)
+        if extracted is None:
+            return None
+        _owner, ptr, w, h = extracted
+        rc = int(
+            lib.muse_fascon_rgb_visual_signature_u8(
+                ptr,
+                w * h,
+                mean_rgb,
+                std_rgb,
+                ctypes.byref(luma_mean),
+                ctypes.byref(luma_std),
+                ctypes.byref(sat_mean),
+                hist48,
+            )
+        )
     if rc != 0:
         return None
     return {
@@ -437,7 +617,7 @@ def rgb_visual_signature_fascon(rgb_input: Any) -> dict[str, Any] | None:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Pillar 22: Single-Pass RGB Cinematic Scrim Blend & Radial-Glow Backdrop
+# Pillar 22 & 26: Single-Pass RGB Cinematic Scrim Blend (Zero-Copy PIL Output) & Backdrop
 # ─────────────────────────────────────────────────────────────────────────────
 
 def scrim_blend_rgb_fascon(
@@ -445,14 +625,52 @@ def scrim_blend_rgb_fascon(
     scrim_rgb: tuple[int, int, int],
     row_alphas: Sequence[int] | Any,
 ) -> Any | None:
-    """Pillar 22a: Single-pass division-free RGB vertical scrim alpha compositor (0 LSB Pillow parity).
+    """Pillar 22a/26: Single-pass division-free RGB vertical scrim alpha compositor (0 LSB Pillow parity).
 
-    Returns a `PIL.Image` if `rgb_input` is a `PIL.Image`, otherwise a `(H, W, 3)` `uint8` NumPy array.
+    On the PIL path, writes 4-byte `RGBX` directly into a backing ndarray and wraps it zero-copy via
+    `Image.frombuffer('RGBX', ..., 'raw', 'RGBX', 0, 1) + setmode('RGB')` (eliminating `Image.frombytes`).
     """
     lib = load_fascon_core_lib()
-    if lib is None or _np is None or not hasattr(lib, "muse_fascon_scrim_blend_rgb_u8"):
+    if lib is None or _np is None:
         return None
     is_pil = hasattr(rgb_input, "mode") and hasattr(rgb_input, "size") and hasattr(rgb_input, "tobytes")
+    sr = max(0, min(255, int(scrim_rgb[0])))
+    sg = max(0, min(255, int(scrim_rgb[1])))
+    sb = max(0, min(255, int(scrim_rgb[2])))
+
+    if is_pil and hasattr(lib, "muse_fascon_scrim_blend_rgb_to_rgbx_u8"):
+        extracted_s = _extract_rgb_buffer_strided(rgb_input)
+        if extracted_s is None:
+            return None
+        _owner, src_ptr, w, h, src_stride = extracted_s
+        alphas = _np.ascontiguousarray(_np.asarray(row_alphas, dtype=_np.uint8).reshape(-1))
+        if int(alphas.size) != h:
+            return None
+        out_rgbx = _np.empty((h, w, 4), dtype=_np.uint8)
+        rc = int(
+            lib.muse_fascon_scrim_blend_rgb_to_rgbx_u8(
+                src_ptr,
+                src_stride,
+                w,
+                h,
+                sr,
+                sg,
+                sb,
+                alphas.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+                out_rgbx.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+            )
+        )
+        if rc != 0:
+            return None
+        from PIL import Image
+
+        pil_out = Image.Image()._new(Image.core.map_buffer(out_rgbx, (w, h), "raw", 0, ("RGB", 0, 1)))
+        pil_out.readonly = 0
+        pil_out._fascon_rgbx_buf = out_rgbx
+        return pil_out
+
+    if not hasattr(lib, "muse_fascon_scrim_blend_rgb_u8"):
+        return None
     extracted = _extract_rgb_buffer(rgb_input)
     if extracted is None:
         return None
@@ -460,9 +678,6 @@ def scrim_blend_rgb_fascon(
     alphas = _np.ascontiguousarray(_np.asarray(row_alphas, dtype=_np.uint8).reshape(-1))
     if int(alphas.size) != h:
         return None
-    sr = max(0, min(255, int(scrim_rgb[0])))
-    sg = max(0, min(255, int(scrim_rgb[1])))
-    sb = max(0, min(255, int(scrim_rgb[2])))
     out = _np.empty((h, w, 3), dtype=_np.uint8)
     rc = int(
         lib.muse_fascon_scrim_blend_rgb_u8(
@@ -961,6 +1176,161 @@ class FasconUtf8Bm25Index:
         scored.sort(key=lambda pair: (-pair[0], pair[1]))
         lim = max(1, min(int(top_k), len(scored)))
         return [(self.ids[d_idx], float(sc)) for sc, d_idx in scored[:lim]]
+
+
+def _py_build_bm25_inverted_index(texts: Sequence[str]) -> tuple[dict[int, list[tuple[int, int]]], list[int], float]:
+    """Pure-Python SplitMix64 inverted-postings builder baseline matching native CSR tokenization."""
+    postings: dict[int, list[tuple[int, int]]] = {}
+    doc_lens: list[int] = [0] * len(texts)
+    total_dl = 0
+    for d_idx, raw in enumerate(texts):
+        txt = str(raw or "")
+        dl = 0
+        tf_map: dict[int, int] = {}
+        for m in _PY_WORD_OR_CJK_RE.finditer(txt):
+            chunk = m.group(0)
+            if ord(chunk[0]) < 128:
+                dl += 1
+                th = _py_fnv1a_ascii_lower(chunk)
+                tf_map[th] = tf_map.get(th, 0) + 1
+            else:
+                dl += len(chunk)
+                for ch in chunk:
+                    uh = _py_splitmix64(0x9E3779B97F4A7C15 ^ ord(ch))
+                    tf_map[uh] = tf_map.get(uh, 0) + 1
+                for i in range(len(chunk) - 1):
+                    bh = _py_splitmix64(0x517CC1B727220A95 ^ ((ord(chunk[i]) << 21) | ord(chunk[i + 1])))
+                    tf_map[bh] = tf_map.get(bh, 0) + 1
+        doc_lens[d_idx] = dl
+        total_dl += dl
+        for th, tf in tf_map.items():
+            lst = postings.get(th)
+            if lst is None:
+                postings[th] = [(d_idx, tf)]
+            else:
+                lst.append((d_idx, tf))
+    avgdl = (total_dl / float(len(texts))) if texts and total_dl > 0 else 1.0
+    return postings, doc_lens, avgdl
+
+
+def benchmark_bm25_csr_build_fascon(
+    texts: Sequence[str],
+    *,
+    query: str = "Fascon BM25 向量索引",
+    warmup: int = 1,
+    repeats: int = 5,
+    top_k: int = 10,
+) -> dict[str, Any]:
+    """Standalone CSR inverted-index build & query amortization benchmark (Phase 6 Item 3)."""
+    clean_texts = [str(t or "") for t in texts]
+    n_docs = len(clean_texts)
+    reps = max(1, int(repeats))
+    warm = max(0, int(warmup))
+    if _np is None or n_docs == 0:
+        return {
+            "native_available": False,
+            "n_docs": n_docs,
+            "utf8_bytes": 0,
+            "csr_blob_bytes": 0,
+            "pack_utf8_ms": 0.0,
+            "native_csr_build_only_ms": 0.0,
+            "native_csr_total_init_ms": 0.0,
+            "python_inverted_build_ms": 0.0,
+            "build_speedup_vs_python": 0.0,
+            "total_init_speedup_vs_python": 0.0,
+            "csr_throughput_docs_per_sec": 0.0,
+            "csr_throughput_mb_per_sec": 0.0,
+            "native_csr_query_ms": 0.0,
+            "native_stateless_query_ms": 0.0,
+            "amortize_queries": 0.0,
+        }
+
+    for _ in range(warm):
+        b0, o0 = pack_utf8_corpus(clean_texts)
+        _ = build_bm25_csr_fascon(b0, o0)
+
+    pack_times: list[float] = []
+    utf8_blob = b""
+    offsets_u32 = None
+    for _ in range(reps):
+        t0 = time.perf_counter()
+        utf8_blob, offsets_u32 = pack_utf8_corpus(clean_texts)
+        pack_times.append((time.perf_counter() - t0) * 1000.0)
+
+    csr_times: list[float] = []
+    csr_blob = None
+    for _ in range(reps):
+        t0 = time.perf_counter()
+        csr_blob = build_bm25_csr_fascon(utf8_blob, offsets_u32)
+        csr_times.append((time.perf_counter() - t0) * 1000.0)
+
+    py_times: list[float] = []
+    for _ in range(max(1, min(reps, 3))):
+        t0 = time.perf_counter()
+        _py_build_bm25_inverted_index(clean_texts)
+        py_times.append((time.perf_counter() - t0) * 1000.0)
+
+    pack_ms = float(statistics.median(pack_times))
+    py_build_ms = float(statistics.median(py_times))
+    utf8_bytes = len(utf8_blob)
+
+    if csr_blob is None:
+        return {
+            "native_available": False,
+            "n_docs": n_docs,
+            "utf8_bytes": utf8_bytes,
+            "csr_blob_bytes": 0,
+            "pack_utf8_ms": round(pack_ms, 4),
+            "native_csr_build_only_ms": 0.0,
+            "native_csr_total_init_ms": 0.0,
+            "python_inverted_build_ms": round(py_build_ms, 4),
+            "build_speedup_vs_python": 0.0,
+            "total_init_speedup_vs_python": 0.0,
+            "csr_throughput_docs_per_sec": 0.0,
+            "csr_throughput_mb_per_sec": 0.0,
+            "native_csr_query_ms": 0.0,
+            "native_stateless_query_ms": 0.0,
+            "amortize_queries": 0.0,
+        }
+
+    csr_ms = float(statistics.median(csr_times))
+    total_init_ms = pack_ms + csr_ms
+    csr_bytes = int(csr_blob.size)
+
+    csr_q_times: list[float] = []
+    stateless_q_times: list[float] = []
+    for _ in range(reps):
+        t0 = time.perf_counter()
+        bm25_csr_topk_fascon(csr_blob, n_docs, query, top_k=top_k)
+        csr_q_times.append((time.perf_counter() - t0) * 1000.0)
+
+        t1 = time.perf_counter()
+        bm25_utf8_topk_fascon(utf8_blob, offsets_u32, query, top_k=top_k)
+        stateless_q_times.append((time.perf_counter() - t1) * 1000.0)
+
+    csr_q_ms = float(statistics.median(csr_q_times))
+    stateless_q_ms = float(statistics.median(stateless_q_times))
+    saved_per_q = max(0.0, stateless_q_ms - csr_q_ms)
+    amortize_q = (csr_ms / saved_per_q) if saved_per_q > 1e-6 else 0.0
+    sec = max(1e-9, csr_ms / 1000.0)
+
+    return {
+        "native_available": True,
+        "n_docs": n_docs,
+        "utf8_bytes": utf8_bytes,
+        "csr_blob_bytes": csr_bytes,
+        "pack_utf8_ms": round(pack_ms, 4),
+        "native_csr_build_only_ms": round(csr_ms, 4),
+        "native_csr_total_init_ms": round(total_init_ms, 4),
+        "python_inverted_build_ms": round(py_build_ms, 4),
+        "build_speedup_vs_python": round(py_build_ms / max(1e-6, csr_ms), 2),
+        "total_init_speedup_vs_python": round(py_build_ms / max(1e-6, total_init_ms), 2),
+        "csr_throughput_docs_per_sec": round(n_docs / sec, 1),
+        "csr_throughput_mb_per_sec": round((utf8_bytes / (1024.0 * 1024.0)) / sec, 2),
+        "native_csr_query_ms": round(csr_q_ms, 4),
+        "native_stateless_query_ms": round(stateless_q_ms, 4),
+        "amortize_queries": round(amortize_q, 2),
+    }
 
 
 # ─────────────────────────────────────────────────────────────────────────────

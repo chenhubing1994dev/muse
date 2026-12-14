@@ -1,7 +1,7 @@
 /*
  * muse_core_android_jni.c — Android & HarmonyOS JNI bridge for `libmuse_fascon_core.so`
  *
- * Exposes the unified Fascon v1.0.0 Native Core (ABI v10006, 25 pillars: DSP, True-SoA
+ * Exposes the unified Fascon v1.0.0 Native Core (ABI v10007, 28 pillars: DSP, True-SoA
  * telemetry, seq scheduler, bump-arena DAG/IVF/BM25, RGB pixel engines, FIPS 202 SHA3-256,
  * RFC 8439 ChaCha20-Poly1305, NIST FIPS 204 ML-DSA-65) to `dev.muse.immortal.MainActivity` via standard JNI.
  */
@@ -175,12 +175,12 @@ Java_dev_muse_immortal_MainActivity_nativeFasconSelfTestJson(JNIEnv *env, jclass
     free(pk);
     free(sig);
 
-    int all_ok = (abi >= 10006u) && sha3_ok && chacha_ok && mldsa65_ok;
+    int all_ok = (abi >= 10007u) && sha3_ok && chacha_ok && mldsa65_ok;
     char out[256];
     snprintf(
         out,
         sizeof(out),
-        "{\"ok\":%s,\"abi\":%u,\"arch\":\"%s\",\"pillars\":25,\"sha3_ok\":%s,\"chacha_ok\":%s,\"mldsa65_ok\":%s}",
+        "{\"ok\":%s,\"abi\":%u,\"arch\":\"%s\",\"pillars\":28,\"sha3_ok\":%s,\"chacha_ok\":%s,\"mldsa65_ok\":%s}",
         all_ok ? "true" : "false",
         (unsigned)abi,
         muse_android_arch_name(),
