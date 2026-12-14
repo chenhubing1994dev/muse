@@ -3387,6 +3387,180 @@ pub fn export_monthly_highlight_md(
     Ok((path, md))
 }
 
+/// 历练攻略茶馆 · 导出可离线下载 PNG 的「今日灵感散步卡 (WALK_CARD.html)」
+pub fn export_walk_card_html(
+    reading: &MetaphysicsReading,
+    base_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建散步卡目录失败: {e}"))?;
+    let outing = deduce_outing_oracle(reading);
+    let drink = deduce_three_min_wuxing_drink(reading);
+    let pal = deduce_oracle_color_palette(reading);
+    let term = cosmos::current_solar_term();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let accent = pal.colors[0].1;
+    let meta = cosmos::social_meta_head_tags(
+        &format!("今日灵感散步卡 · {}", outing.direction),
+        &format!("{} · {}｜{}", term.name, hex_short, outing.spot_vibe),
+    );
+    let html = format!(
+        r#"<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🚶 今日灵感散步卡 · {dir}</title>
+{meta}
+<style>
+  body {{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#0f131a; color:#f5ebd6; font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; padding:24px; }}
+  .card {{ max-width:560px; width:100%; background:#171c26; border:1px solid {accent}; border-radius:20px; padding:26px; box-shadow:0 20px 50px rgba(0,0,0,.45); }}
+  .badge {{ display:inline-block; font-size:12px; padding:4px 10px; border-radius:99px; background:rgba(212,175,55,.15); color:#e8c56b; border:1px solid rgba(212,175,55,.35); }}
+  h1 {{ margin:14px 0 6px; font-size:23px; }}
+  .sub {{ color:#a9b4c7; font-size:13px; margin:0 0 16px; line-height:1.6; }}
+  .box {{ background:#11151e; border-left:3px solid {accent}; padding:12px 14px; border-radius:8px; margin-bottom:12px; font-size:13.5px; line-height:1.65; }}
+  .actions {{ display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }}
+  button, a.btn {{ cursor:pointer; border:none; border-radius:10px; padding:10px 16px; font-size:13px; font-weight:600; text-decoration:none; }}
+  .primary {{ background:{accent}; color:#111; }}
+  .ghost {{ background:#232a38; color:#f5ebd6; }}
+</style>
+</head>
+<body>
+<div class="card">
+  <span class="badge">🧭 {gz} · {term} · {hex} · 补{elem}</span>
+  <h1>🚶 今日灵感散步卡 · {dir}</h1>
+  <p class="sub">{vibe}</p>
+  <div class="box"><strong>① 20 分钟漫步微任务：</strong><br/>{quest}</div>
+  <div class="box"><strong>② 顺路随手拍与记录：</strong><br/>拍下 1 处最接近「{cname} {accent}」的光影或街角细节，回来写进灵光匣。</div>
+  <div class="box"><strong>③ 顺路微补饮推荐：</strong><br/>🥤 {drink_name} — {drink_prep}</div>
+  <div class="actions">
+    <button class="primary" onclick="downloadWalkPng()">📥 下载散步卡 (PNG)</button>
+    <a class="btn ghost" href="./PORTAL.html">🌌 返回个人门户</a>
+  </div>
+</div>
+<script>
+function downloadWalkPng() {{
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#11151e'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = '{accent}'; ctx.lineWidth = 6; ctx.strokeRect(44, 44, c.width - 88, c.height - 88);
+  ctx.fillStyle = '#e8c56b'; ctx.font = 'bold 30px sans-serif';
+  ctx.fillText('🧭 {gz} · {term} · {hex}', 90, 140);
+  ctx.fillStyle = '#f5ebd6'; ctx.font = 'bold 52px sans-serif';
+  ctx.fillText('今日灵感散步卡 · {dir_js}', 90, 225);
+  ctx.fillStyle = '#a9b4c7'; ctx.font = '28px sans-serif';
+  ctx.fillText('{vibe_js}', 90, 300, 900);
+  ctx.fillStyle = '#f5ebd6'; ctx.font = 'bold 32px sans-serif';
+  ctx.fillText('① 漫步微任务', 90, 420);
+  ctx.fillStyle = '#d8dfeb'; ctx.font = '26px sans-serif';
+  ctx.fillText('{quest_js}', 90, 475, 900);
+  ctx.fillStyle = '#f5ebd6'; ctx.font = 'bold 32px sans-serif';
+  ctx.fillText('② 今日微补饮：🥤 {drink_js}', 90, 620);
+  ctx.fillStyle = '#a9b4c7'; ctx.font = '25px sans-serif';
+  ctx.fillText('{prep_js}', 90, 675, 900);
+  const a = document.createElement('a'); a.download = 'MUSE_WALK_CARD.png'; a.href = c.toDataURL('image/png'); a.click();
+}}
+</script>
+</body>
+</html>"#,
+        dir = outing.direction,
+        dir_js = outing.direction.replace('\'', ""),
+        meta = meta,
+        accent = accent,
+        gz = reading.ganzhi.day_ganzhi,
+        term = term.name,
+        hex = hex_short,
+        elem = reading.five_elements.lacking.name(),
+        vibe = outing.spot_vibe,
+        vibe_js = outing.spot_vibe.replace('\'', ""),
+        quest = outing.micro_quest,
+        quest_js = outing.micro_quest.replace('\'', ""),
+        cname = pal.colors[0].0,
+        drink_name = drink.drink_name,
+        drink_js = drink.drink_name.replace('\'', ""),
+        drink_prep = drink.prep_line,
+        prep_js = drink.prep_line.replace('\'', ""),
+    );
+    let out_path = out_dir.join("WALK_CARD.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入 WALK_CARD.html 失败: {e}"))?;
+    Ok(out_path)
+}
+
+pub fn export_quick_walk_card_html(
+    market: &MarketState,
+    base_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
+    let snap = ImmortalSnapshot::default();
+    let insp = InspirationState::load();
+    let fun = FunState::load();
+    let zen = ZenFusionState::load();
+    let profile = MetaphysicsProfile::load();
+    let reading = deduce_personal_reading(&snap, &insp, market, &fun, &zen, &profile);
+    export_walk_card_html(&reading, base_dir)
+}
+
+/// 造物坊 · 今日命盘赠品彩蛋与暖心定价建议
+#[derive(Debug, Clone)]
+pub struct CreatorBonusHint {
+    pub price_nudge: &'static str,
+    pub bonus_title: &'static str,
+    pub buyer_note: String,
+}
+
+pub fn deduce_creator_bonus_hint(reading: &MetaphysicsReading) -> CreatorBonusHint {
+    let (price_nudge, bonus_title, bonus_desc) = match reading.five_elements.lacking {
+        WuXing::Wood => (
+            "轻尝鲜尾数 ¥9.9 / ¥19.9",
+            "附赠「3 分钟上手灵感清单」",
+            "附 1 页零门槛起步清单，让买家打开 3 分钟就能用出第一份成就感",
+        ),
+        WuXing::Fire => (
+            "暖心分享价 ¥19.9 / ¥39.9",
+            "附赠「3 套可直接照抄的发布标题卡」",
+            "加送 3 句顺手开篇钩子，买家拿回去立刻能发朋友圈/小红书",
+        ),
+        WuXing::Earth => (
+            "稳妥合集价 ¥29.9 / ¥49.9",
+            "附赠「避坑复盘速查表」",
+            "附 1 份最容易踩坑的 5 条提醒，帮同路人直接省下试错时间",
+        ),
+        WuXing::Metal => (
+            "利落效率价 ¥19.9 / ¥29.9",
+            "附赠「今日东方色卡 CSS 小样」",
+            "顺手附送一组高级耐看的配色参数，提升作品第一眼质感",
+        ),
+        WuXing::Water => (
+            "治愈随喜价 ¥9.9 / ¥18.8",
+            "附赠「创作者手写暖心尾记」",
+            "在文末留一段真诚不油腻的创作幕后小故事，最容易收获回头客",
+        ),
+    };
+    CreatorBonusHint {
+        price_nudge,
+        bonus_title,
+        buyer_note: format!(
+            "🎁 彩蛋福利：{bonus_title} — 围绕「{}」，{bonus_desc}。（参考{}）",
+            reading.personal_anchor, price_nudge
+        ),
+    }
+}
+
+pub fn deduce_quick_creator_bonus_hint(market: &MarketState) -> CreatorBonusHint {
+    let snap = ImmortalSnapshot::default();
+    let insp = InspirationState::load();
+    let fun = FunState::load();
+    let zen = ZenFusionState::load();
+    let profile = MetaphysicsProfile::load();
+    let reading = deduce_personal_reading(&snap, &insp, market, &fun, &zen, &profile);
+    deduce_creator_bonus_hint(&reading)
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -4624,6 +4798,13 @@ mod tests {
                 .expect("MONTHLY_HIGHLIGHT.md");
         assert!(mh_path.is_file());
         assert!(mh_md.contains("月度山海高光一页纸"));
+
+        // Walk card HTML + Creator bonus hint
+        let walk_path = export_walk_card_html(&reading, &tmp).expect("WALK_CARD.html");
+        let walk_html = std::fs::read_to_string(&walk_path).unwrap();
+        assert!(walk_html.contains("downloadWalkPng"));
+        let bonus = deduce_creator_bonus_hint(&reading);
+        assert!(bonus.buyer_note.contains(&reading.personal_anchor));
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

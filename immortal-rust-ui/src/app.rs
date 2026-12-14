@@ -3542,6 +3542,34 @@ impl ImmortalApp {
                     audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                 }
             }
+            PaletteAction::ExportMonthlyHighlight => {
+                let snap_fallback = ImmortalSnapshot::default();
+                let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);
+                let reading = crate::metaphysics::deduce_personal_reading(
+                    snap_ref,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.gameplay.fun,
+                    &self.zen_fusion.state,
+                    &self.meta_profile,
+                );
+                let base = crate::creator::CreatorState::storage_dir();
+                if let Ok((path, md)) = crate::metaphysics::export_monthly_highlight_md(
+                    &self.meta_profile,
+                    &reading,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.zen_fusion.state,
+                    &base,
+                ) {
+                    ctx.copy_text(md);
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner =
+                        format!("📅 月度高光一页纸已生成并复制 Markdown：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
             PaletteAction::CopyOraclePaletteCss => {
                 let snap_fallback = ImmortalSnapshot::default();
                 let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);

@@ -1432,6 +1432,14 @@ pub fn export_universe_portal_html(
             "life",
         ));
     }
+    if out_dir.join("WALK_CARD.html").is_file() {
+        links.push((
+            "🚶 今日灵感散步卡".into(),
+            "结合奇门吉方、20 分钟漫步微任务与微补饮推荐的离线散步海报".into(),
+            "WALK_CARD.html".into(),
+            "life",
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -1869,6 +1877,19 @@ pub fn publish_full_universe_suite(
     generated.push("oracle_feed.json".into());
     let _ = crate::metaphysics::export_oracle_palette_card_html(&oracle_reading, base_dir)?;
     generated.push("PALETTE_CARD.html".into());
+    let _ = crate::metaphysics::export_walk_card_html(&oracle_reading, base_dir)?;
+    generated.push("WALK_CARD.html".into());
+    let _ = crate::metaphysics::export_wuxing_spark_digest_md(insp, &oracle_reading, base_dir)?;
+    generated.push("SPARK_DIGEST.md".into());
+    let _ = crate::metaphysics::export_monthly_highlight_md(
+        &oracle_profile,
+        &oracle_reading,
+        insp,
+        market,
+        zen,
+        base_dir,
+    )?;
+    generated.push("MONTHLY_HIGHLIGHT.md".into());
 
     let _ = export_search_index_json(snap, insp, creator, adv, market, &nodes, base_dir)?;
     generated.push("SEARCH_INDEX.json".into());

@@ -1550,6 +1550,27 @@ pub fn render_creator_tab(
                     });
             }
         });
+        ui.add_space(4.0);
+        let bonus = crate::metaphysics::deduce_quick_creator_bonus_hint(market);
+        egui::Frame::none()
+            .fill(BG_CARD_ALT)
+            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+            .rounding(Rounding::same(8.0))
+            .inner_margin(egui::Margin::symmetric(8.0, 5.0))
+            .show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    theme::pill(ui, bonus.price_nudge, GOLD_SOFT, GOLD_BRIGHT);
+                    ui.label(
+                        RichText::new(&bonus.buyer_note)
+                            .size(11.3)
+                            .color(TEXT_PARCHMENT),
+                    );
+                    if ui.small_button("📋 复制赠品彩蛋文案").clicked() {
+                        ui.ctx().copy_text(bonus.buyer_note.clone());
+                        rt.set_ok(format!("🎁 已复制「{}」赠品彩蛋文案！", bonus.bonus_title));
+                    }
+                });
+            });
         ui.add_space(6.0);
         // Personal Storefront & Joy Poster Toolbar
         ui.horizontal_wrapped(|ui| {

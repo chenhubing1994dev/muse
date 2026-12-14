@@ -1078,6 +1078,7 @@ pub enum PaletteAction {
     PlayLackingAmbient,
     RollDestinedSpark,
     ExportSparkDigest,
+    ExportMonthlyHighlight,
     CopyOraclePaletteCss,
     CopyOracleEmbed,
     PublishFullUniverse,
@@ -1116,6 +1117,7 @@ pub const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem { title: "🎵 一键播放五行补缺调候声景", keywords: "wuxing ambient sound audio 五行 补缺 调候 声景 白噪音", hint: "即刻执行", action: PaletteAction::PlayLackingAmbient },
     PaletteItem { title: "☯ 按命盘定向撞一条灵光并收入灵光匣", keywords: "destined spark serendipity oracle 命盘 定向 撞灵光 奇遇 灵感", hint: "即刻执行", action: PaletteAction::RollDestinedSpark },
     PaletteItem { title: "📰 一键合成五行灵感微刊草稿 (SPARK_DIGEST.md)", keywords: "spark digest newsletter markdown 微刊 周刊 灵感 合成 导出", hint: "即刻执行", action: PaletteAction::ExportSparkDigest },
+    PaletteItem { title: "📅 一键导出月度高光一页纸 (MONTHLY_HIGHLIGHT.md)", keywords: "monthly highlight review markdown 月度 高光 复盘 导出", hint: "即刻执行", action: PaletteAction::ExportMonthlyHighlight },
     PaletteItem { title: "🎨 一键复制今日东方色卡 CSS 变量", keywords: "palette color css swatch 色卡 配色 变量 东方", hint: "即刻执行", action: PaletteAction::CopyOraclePaletteCss },
     PaletteItem { title: "🔮 一键复制今日一签博客/Notion嵌入代码", keywords: "oracle embed widget notion blog 今日一签 嵌入 博客", hint: "即刻执行", action: PaletteAction::CopyOracleEmbed },
     PaletteItem { title: "🎵 切换下一首山海氛围声景（竹雨/清溪/禅鸣/松风/静谧）", keywords: "music ambient sound 声音 静音 白噪音", hint: "即刻执行", action: PaletteAction::CycleAmbient },
@@ -1305,6 +1307,8 @@ mod tests {
         assert!(m9.iter().any(|i| i.action == PaletteAction::CopyOraclePaletteCss));
         let m10 = filter_palette_items("嵌入");
         assert!(m10.iter().any(|i| i.action == PaletteAction::CopyOracleEmbed));
+        let m11 = filter_palette_items("月度高光");
+        assert!(m11.iter().any(|i| i.action == PaletteAction::ExportMonthlyHighlight));
         let all = filter_palette_items("");
         assert_eq!(all.len(), PALETTE_ITEMS.len());
     }

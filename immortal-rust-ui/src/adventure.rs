@@ -493,6 +493,20 @@ pub fn render_adventure_tab(
                 ));
                 adv.set_ok("🧭 已复制今日奇门出游小计划，出门晃悠找灵感吧！".to_string());
             }
+            if ui.small_button("🚶 导出灵感散步卡 (WALK_CARD.html)").clicked() {
+                let base = crate::creator::CreatorState::storage_dir();
+                match crate::metaphysics::export_quick_walk_card_html(market, &base) {
+                    Ok(path) => {
+                        crate::cosmos::open_path_in_os(&path.display().to_string());
+                        adv.set_ok(format!(
+                            "🚶 今日灵感散步卡已生成（可离线下载 PNG）：{}",
+                            path.display()
+                        ));
+                        celebrate = true;
+                    }
+                    Err(e) => adv.set_err(e),
+                }
+            }
         });
         ui.label(
             RichText::new(&outing.micro_quest)
