@@ -1424,6 +1424,14 @@ pub fn export_universe_portal_html(
             "life",
         ));
     }
+    if out_dir.join("PALETTE_CARD.html").is_file() {
+        links.push((
+            "🎨 今日东方色卡海报".into(),
+            "结合补缺五行与节气推演的 3 色东方配色卡与离线 PNG 下载".into(),
+            "PALETTE_CARD.html".into(),
+            "life",
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -1859,6 +1867,8 @@ pub fn publish_full_universe_suite(
 
     let _ = crate::metaphysics::export_oracle_feed_json(&oracle_reading, base_dir)?;
     generated.push("oracle_feed.json".into());
+    let _ = crate::metaphysics::export_oracle_palette_card_html(&oracle_reading, base_dir)?;
+    generated.push("PALETTE_CARD.html".into());
 
     let _ = export_search_index_json(snap, insp, creator, adv, market, &nodes, base_dir)?;
     generated.push("SEARCH_INDEX.json".into());

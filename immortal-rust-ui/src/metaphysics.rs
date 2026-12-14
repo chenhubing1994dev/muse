@@ -2981,6 +2981,205 @@ pub fn deduce_daily_three_easy_wins(
     [w1, w2, w3]
 }
 
+/// 灵宠伴侣 · 今日命盘小剧场（性格化趣味小故事 + 轻松反问）
+#[derive(Debug, Clone)]
+pub struct PetMiniTheater {
+    pub scene_line: String,
+    pub question_prompt: String,
+    pub spark_text: String,
+}
+
+pub fn deduce_pet_mini_theater(
+    species: PetSpecies,
+    pet_name: &str,
+    reading: &MetaphysicsReading,
+) -> PetMiniTheater {
+    let name = if pet_name.trim().is_empty() {
+        match species {
+            PetSpecies::InkFox => "墨狐",
+            PetSpecies::AzureCrane => "青鹤",
+            PetSpecies::JadeTortoise => "玄龟",
+            PetSpecies::BaiZe => "白泽",
+        }
+    } else {
+        pet_name.trim()
+    };
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let elem = reading.five_elements.lacking.name();
+    let (scene_line, question_prompt) = match species {
+        PetSpecies::InkFox => (
+            format!(
+                "🦊 {} 踩着墨迹跳上案头，用尾巴卷起一张「{}」签纸，歪头把「{}」推到你手边。",
+                name, hex_short, reading.personal_anchor
+            ),
+            format!("「如果把『{}』写成一条 30 秒就能看懂的反转小故事，开头第一句你会怎么逗笑读者？」", reading.personal_anchor),
+        ),
+        PetSpecies::AzureCrane => (
+            format!(
+                "🦢 {} 衔来一枝带露青松，轻拍羽翼替你拂去杂念，正应今日补「{}」之清气。",
+                name, elem
+            ),
+            format!("「今天只做一件最轻盈的事：围绕『{}』，哪一个小步骤让你一想到就觉得很舒展？」", reading.personal_anchor),
+        ),
+        PetSpecies::JadeTortoise => (
+            format!(
+                "🐢 {} 慢悠悠趴在暖茶盏旁，龟甲隐隐映出「{}」卦纹，稳稳替你守住节奏。",
+                name, hex_short
+            ),
+            format!("「不用追求完美，给『{}』先搭一个 3 行最简骨架，哪 3 行最关键？」", reading.personal_anchor),
+        ),
+        PetSpecies::BaiZe => (
+            format!(
+                "🦌 {} 眸光流转，翻开云端古卷，为你点亮今日「{} · 补{}」的隐藏切口。",
+                name, hex_short, elem
+            ),
+            format!("「把『{}』和一个你最近喜欢的日常爱好跨界混搭，会撞出什么好玩的新点子？」", reading.personal_anchor),
+        ),
+    };
+    let spark_text = format!(
+        "【灵宠小剧场·{}】{} {}",
+        name, scene_line, question_prompt
+    );
+    PetMiniTheater {
+        scene_line,
+        question_prompt,
+        spark_text,
+    }
+}
+
+/// 万象玄学盘 · 导出可离线下载 PNG 的东方色卡灵感海报 (PALETTE_CARD.html)
+pub fn export_oracle_palette_card_html(
+    reading: &MetaphysicsReading,
+    base_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建海报目录失败: {e}"))?;
+    let palette = deduce_oracle_color_palette(reading);
+    let term = cosmos::current_solar_term();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let c0 = palette.colors[0];
+    let c1 = palette.colors[1];
+    let c2 = palette.colors[2];
+    let meta = cosmos::social_meta_head_tags(
+        &format!("今日东方色卡 · {}", palette.theme_name),
+        &format!(
+            "{} · {} · {}｜{}",
+            reading.ganzhi.day_ganzhi, term.name, hex_short, palette.typography_hint
+        ),
+    );
+    let html = format!(
+        r#"<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🎨 今日东方色卡 · {theme}</title>
+{meta}
+<style>
+  :root {{ --c0:{h0}; --c1:{h1}; --c2:{h2}; }}
+  body {{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#0f1218; color:#f5ebd6; font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; padding:24px; }}
+  .card {{ max-width:580px; width:100%; background:#171c26; border:1px solid var(--c0); border-radius:20px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,.45); }}
+  .badge {{ display:inline-block; font-size:12px; padding:4px 10px; border-radius:99px; background:rgba(212,175,55,.15); color:#e8c56b; border:1px solid rgba(212,175,55,.35); }}
+  h1 {{ margin:14px 0 6px; font-size:24px; letter-spacing:.5px; }}
+  .sub {{ color:#a9b4c7; font-size:13px; margin:0 0 20px; line-height:1.6; }}
+  .swatches {{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:20px; }}
+  .sw {{ border-radius:14px; overflow:hidden; background:#10141c; border:1px solid rgba(255,255,255,.08); }}
+  .sw-box {{ height:108px; }}
+  .sw-meta {{ padding:10px 12px; font-size:13px; display:flex; justify-content:space-between; }}
+  .tip {{ background:#11151e; border-left:3px solid var(--c0); padding:12px 14px; border-radius:8px; font-size:13px; color:#d8dfeb; line-height:1.65; margin-bottom:18px; }}
+  .actions {{ display:flex; flex-wrap:wrap; gap:10px; }}
+  button, a.btn {{ cursor:pointer; border:none; border-radius:10px; padding:10px 16px; font-size:13px; font-weight:600; text-decoration:none; }}
+  .primary {{ background:var(--c0); color:#111; }}
+  .ghost {{ background:#232a38; color:#f5ebd6; }}
+</style>
+</head>
+<body>
+<div class="card">
+  <span class="badge">☯ {gz} · {term} · {hex} · 补{elem}</span>
+  <h1>🎨 {theme}</h1>
+  <p class="sub">个人锚点：{anchor} ｜ 本卡由你的真实状态与五行节气确定性推演生成</p>
+  <div class="swatches">
+    <div class="sw"><div class="sw-box" style="background:{h0};"></div><div class="sw-meta"><strong>{n0}</strong><span>{h0}</span></div></div>
+    <div class="sw"><div class="sw-box" style="background:{h1};"></div><div class="sw-meta"><strong>{n1}</strong><span>{h1}</span></div></div>
+    <div class="sw"><div class="sw-box" style="background:{h2};"></div><div class="sw-meta"><strong>{n2}</strong><span>{h2}</span></div></div>
+  </div>
+  <div class="tip"><strong>排版与封面建议：</strong>{tip}</div>
+  <div class="actions">
+    <button class="primary" onclick="downloadPalettePng()">📥 下载高清色卡海报 (PNG)</button>
+    <button class="ghost" onclick="copyCss()">📋 复制 CSS 变量</button>
+    <a class="btn ghost" href="./PORTAL.html">🌌 返回个人门户</a>
+  </div>
+</div>
+<script>
+const CSS_VARS = {css_json};
+function copyCss() {{
+  navigator.clipboard && navigator.clipboard.writeText(CSS_VARS);
+  alert('已复制今日东方色卡 CSS 变量！');
+}}
+function downloadPalettePng() {{
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#12161f'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = '{h0}'; ctx.lineWidth = 6; ctx.strokeRect(44, 44, c.width - 88, c.height - 88);
+  ctx.fillStyle = '#e8c56b'; ctx.font = 'bold 30px sans-serif';
+  ctx.fillText('☯ {gz} · {term} · {hex}', 90, 140);
+  ctx.fillStyle = '#f5ebd6'; ctx.font = 'bold 54px sans-serif';
+  ctx.fillText('{theme}', 90, 225);
+  const sw = [['{n0}','{h0}'],['{n1}','{h1}'],['{n2}','{h2}']];
+  sw.forEach((s, i) => {{
+    const x = 90 + i * 310;
+    ctx.fillStyle = s[1]; ctx.fillRect(x, 300, 275, 420);
+    ctx.fillStyle = '#f5ebd6'; ctx.font = 'bold 32px sans-serif'; ctx.fillText(s[0], x, 775);
+    ctx.fillStyle = '#a9b4c7'; ctx.font = '26px monospace'; ctx.fillText(s[1], x, 820);
+  }});
+  ctx.fillStyle = '#d8dfeb'; ctx.font = '28px sans-serif';
+  ctx.fillText('锚点：{anchor_js}', 90, 940);
+  ctx.fillStyle = '#a9b4c7'; ctx.font = '24px sans-serif';
+  ctx.fillText('{tip_js}', 90, 1010, 900);
+  const a = document.createElement('a'); a.download = 'MUSE_PALETTE_CARD.png'; a.href = c.toDataURL('image/png'); a.click();
+}}
+</script>
+</body>
+</html>"#,
+        theme = palette.theme_name,
+        meta = meta,
+        gz = reading.ganzhi.day_ganzhi,
+        term = term.name,
+        hex = hex_short,
+        elem = reading.five_elements.lacking.name(),
+        anchor = reading
+            .personal_anchor
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;"),
+        anchor_js = reading.personal_anchor.replace('\'', ""),
+        n0 = c0.0,
+        h0 = c0.1,
+        n1 = c1.0,
+        h1 = c1.1,
+        n2 = c2.0,
+        h2 = c2.1,
+        tip = palette.typography_hint,
+        tip_js = palette.typography_hint.replace('\'', ""),
+        css_json = serde_json::to_string(&palette.css_vars).unwrap_or_else(|_| "\"\"".into()),
+    );
+    let out_path = out_dir.join("PALETTE_CARD.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入 PALETTE_CARD.html 失败: {e}"))?;
+    Ok(out_path)
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -3195,6 +3394,20 @@ pub fn render_metaphysics_tab(
                             "🎨 已复制今日东方色卡「{}」CSS 变量！",
                             palette.theme_name
                         );
+                    }
+                    if ui.small_button("🖼️ 导出色卡海报 (PALETTE_CARD.html)").clicked() {
+                        let base = crate::creator::CreatorState::storage_dir();
+                        match export_oracle_palette_card_html(&reading, &base) {
+                            Ok(path) => {
+                                cosmos::open_path_in_os(&path.display().to_string());
+                                *status_banner = format!(
+                                    "🖼️ 今日东方色卡海报已生成（可离线下载 PNG）：{}",
+                                    path.display()
+                                );
+                                out.celebrate = true;
+                            }
+                            Err(e) => *status_banner = e,
+                        }
                     }
                 });
                 ui.label(

@@ -3444,6 +3444,67 @@ impl ImmortalApp {
                 self.gameplay.trigger_celebration();
                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
             }
+            PaletteAction::ExportSparkDigest => {
+                let snap_fallback = ImmortalSnapshot::default();
+                let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);
+                let reading = crate::metaphysics::deduce_personal_reading(
+                    snap_ref,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.gameplay.fun,
+                    &self.zen_fusion.state,
+                    &self.meta_profile,
+                );
+                let base = crate::creator::CreatorState::storage_dir();
+                if let Ok((path, md)) = crate::metaphysics::export_wuxing_spark_digest_md(
+                    &self.inspiration.state,
+                    &reading,
+                    &base,
+                ) {
+                    ctx.copy_text(md);
+                    cosmos::open_path_in_os(&path.display().to_string());
+                    self.status_banner =
+                        format!("📰 五行灵感微刊已合成并复制 Markdown：{}", path.display());
+                    self.gameplay.trigger_celebration();
+                    audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                }
+            }
+            PaletteAction::CopyOraclePaletteCss => {
+                let snap_fallback = ImmortalSnapshot::default();
+                let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);
+                let reading = crate::metaphysics::deduce_personal_reading(
+                    snap_ref,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.gameplay.fun,
+                    &self.zen_fusion.state,
+                    &self.meta_profile,
+                );
+                let pal = crate::metaphysics::deduce_oracle_color_palette(&reading);
+                ctx.copy_text(pal.css_vars);
+                self.status_banner = format!("🎨 已复制今日东方色卡「{}」CSS 变量！", pal.theme_name);
+                audio::play_wuxing_chord(
+                    reading.five_elements.lacking.index(),
+                    self.sound_enabled,
+                );
+            }
+            PaletteAction::CopyOracleEmbed => {
+                let snap_fallback = ImmortalSnapshot::default();
+                let snap_ref = self.snapshot.as_ref().unwrap_or(&snap_fallback);
+                let reading = crate::metaphysics::deduce_personal_reading(
+                    snap_ref,
+                    &self.inspiration.state,
+                    &self.market.state,
+                    &self.gameplay.fun,
+                    &self.zen_fusion.state,
+                    &self.meta_profile,
+                );
+                let snippet = crate::metaphysics::build_oracle_embed_snippet(&reading);
+                ctx.copy_text(snippet);
+                self.status_banner =
+                    "🔮 已复制「今日一签」博客/Notion 嵌入代码！".into();
+                audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+            }
             PaletteAction::BackupNow => {
                 self.run_full_backup();
             }

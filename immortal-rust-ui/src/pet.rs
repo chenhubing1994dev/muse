@@ -1103,6 +1103,39 @@ pub fn render_pet_hall(
                         }
                     });
                 });
+            let theater = crate::metaphysics::deduce_pet_mini_theater(
+                species,
+                &pet_rt.state.pet_name,
+                oracle_reading,
+            );
+            ui.add_space(6.0);
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.0_f32, GOLD.gamma_multiply(0.5)))
+                .rounding(Rounding::same(8.0_f32))
+                .inner_margin(egui::Margin::same(8.0_f32))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(format!("🎭 灵宠今日小剧场：{}", theater.scene_line))
+                            .size(11.6)
+                            .color(GOLD_BRIGHT),
+                    );
+                    ui.label(
+                        RichText::new(&theater.question_prompt)
+                            .size(11.4)
+                            .color(TEXT_PARCHMENT),
+                    );
+                    ui.add_space(3.0);
+                    if ui.small_button("✨ 接住灵宠递来的灵感（+亲密度）").clicked() {
+                        pet_rt.state.bond_xp = pet_rt.state.bond_xp.saturating_add(4);
+                        pet_rt.state.cheers_received = pet_rt.state.cheers_received.saturating_add(1);
+                        pet_rt.state.save();
+                        outcome.save_spark =
+                            Some((theater.spark_text.clone(), "灵宠小剧场".to_string()));
+                        pet_rt.set_ok("✨ 已接住灵宠递来的灵感并收入灵光匣，亲密度 +4！".to_string());
+                        outcome.celebrate = true;
+                    }
+                });
             if let Some(note) = pet_rt.last_oracle_note.clone() {
                 ui.add_space(6.0);
                 egui::Frame::none()
