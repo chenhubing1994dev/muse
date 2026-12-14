@@ -1774,6 +1774,45 @@ impl ImmortalApp {
                                 self.gameplay.trigger_celebration();
                                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                             }
+                            if ui
+                                .button("🍵 按节气+五行配今日茶饮并导出食单卡")
+                                .clicked()
+                            {
+                                let tea_reading = crate::metaphysics::deduce_personal_reading(
+                                    snap,
+                                    &self.inspiration.state,
+                                    &self.market.state,
+                                    &self.gameplay.fun,
+                                    &self.zen_fusion.state,
+                                    &self.meta_profile,
+                                );
+                                let tea = crate::metaphysics::deduce_seasonal_wuxing_tea(&tea_reading);
+                                self.gameplay.fun.record_pill(
+                                    &tea.name,
+                                    &tea.grade,
+                                    &tea.story_note,
+                                );
+                                let base = crate::creator::CreatorState::storage_dir();
+                                match gameplay::export_recipe_card_html(
+                                    &tea.name,
+                                    &tea.grade,
+                                    &tea.story_note,
+                                    &tea.ingredients,
+                                    &base,
+                                ) {
+                                    Ok(path) => {
+                                        crate::cosmos::open_path_in_os(&path.display().to_string());
+                                        self.gameplay.last_refined_toast = format!(
+                                            "🍵 今日节气五行茶饮「{}」已生成并导出食单卡：{}",
+                                            tea.name,
+                                            path.display()
+                                        );
+                                        self.gameplay.trigger_celebration();
+                                        audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                                    }
+                                    Err(e) => self.gameplay.last_refined_toast = e,
+                                }
+                            }
                             let has_recipe_source = !self.gameplay.selected_herbs.is_empty()
                                 || !self.gameplay.fun.refined_pills.is_empty();
                             if ui

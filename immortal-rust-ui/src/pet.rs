@@ -1072,6 +1072,37 @@ pub fn render_pet_hall(
                     }
                 }
             });
+            let pet_nudge = crate::metaphysics::deduce_pet_oracle_nudge(
+                species,
+                &pet_rt.state.pet_name,
+                oracle_reading,
+            );
+            ui.add_space(6.0);
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.0_f32, JADE.gamma_multiply(0.5)))
+                .rounding(Rounding::same(8.0_f32))
+                .inner_margin(egui::Margin::same(8.0_f32))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(format!("🐾 今日命盘悄悄话：{}", pet_nudge.whisper))
+                            .size(11.8)
+                            .color(TEXT_MAIN),
+                    );
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.small_button("📋 复制 3 句灵宠微文案").clicked() {
+                            ui.ctx().copy_text(pet_nudge.micro_posts.join("\n\n"));
+                            pet_rt.set_ok("📋 已复制 3 句灵宠微文案（朋友圈/小红书/即刻通用）！".to_string());
+                        }
+                        if ui.small_button("⚡ 悄悄话入灵光匣").clicked() {
+                            outcome.save_spark =
+                                Some((pet_nudge.whisper.clone(), "灵宠命盘悄悄话".to_string()));
+                            pet_rt.set_ok("已将灵宠今日命盘悄悄话收入灵光匣！".to_string());
+                            outcome.celebrate = true;
+                        }
+                    });
+                });
             if let Some(note) = pet_rt.last_oracle_note.clone() {
                 ui.add_space(6.0);
                 egui::Frame::none()

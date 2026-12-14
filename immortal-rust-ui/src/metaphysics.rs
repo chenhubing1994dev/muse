@@ -1081,6 +1081,12 @@ pub fn export_oracle_card_html(
         reading.iching.creative_angle,
         reading.fun_micro_ritual
     );
+    let social_copies = build_oracle_social_copies(reading);
+    let esc_js = |s: &str| {
+        s.replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n")
+    };
 
     let html = format!(
         r#"<!DOCTYPE html>
@@ -1134,7 +1140,10 @@ pub fn export_oracle_card_html(
     </div>
     <div class="actions">
       <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
-      <button class="btn" onclick="copyOracleText()">📋 复制玄学灵感签文</button>
+      <button class="btn" onclick="copyOracleText()">📋 复制完整签文</button>
+      <button class="btn" onclick="copyPlatformText('wechat')">💬 朋友圈一句话</button>
+      <button class="btn" onclick="copyPlatformText('xhs')">📕 小红书文案</button>
+      <button class="btn" onclick="copyPlatformText('jike')">⚡ 即刻短动态</button>
       <button class="btn" onclick="toggleOracleTheme()">🌓 墨夜 / 宣纸护眼模式</button>
     </div>
     <div class="sec">
@@ -1165,9 +1174,20 @@ pub fn export_oracle_card_html(
   </div>
 <script>
 const SHARE_TEXT = "{share_js}";
+const PLATFORM_COPY = {{
+  wechat: "{wechat_js}",
+  xhs: "{xhs_js}",
+  jike: "{jike_js}"
+}};
 function copyOracleText() {{
   if (navigator.clipboard) {{
     navigator.clipboard.writeText(SHARE_TEXT).then(() => alert('玄学灵感签文已复制，去分享给同好吧！'));
+  }}
+}}
+function copyPlatformText(key) {{
+  const txt = PLATFORM_COPY[key] || SHARE_TEXT;
+  if (navigator.clipboard) {{
+    navigator.clipboard.writeText(txt).then(() => alert('轻文案已复制，顺手发出去乐一乐吧！'));
   }}
 }}
 function toggleOracleTheme() {{
@@ -1206,6 +1226,9 @@ try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.
         insp_title = html_escape(&reading.deduced_inspiration_title),
         micro_ritual = html_escape(&reading.fun_micro_ritual),
         share_js = share_copy.replace('\\', "\\\\").replace('"', "\\\""),
+        wechat_js = esc_js(&social_copies.wechat),
+        xhs_js = esc_js(&social_copies.xiaohongshu),
+        jike_js = esc_js(&social_copies.jike),
     );
 
     let out_path = out_dir.join("ORACLE_CARD.html");
@@ -1666,6 +1689,187 @@ pub fn build_three_tier_starters(reading: &MetaphysicsReading) -> [EnergyStarter
             btn_label: "🚀 去造物坊开写",
         },
     ]
+}
+
+#[derive(Debug, Clone)]
+pub struct OracleSocialCopies {
+    pub wechat: String,
+    pub xiaohongshu: String,
+    pub jike: String,
+}
+
+/// 生成零油腻、带点趣味的三平台轻文案（朋友圈 / 小红书 / 即刻）
+pub fn build_oracle_social_copies(reading: &MetaphysicsReading) -> OracleSocialCopies {
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let shichen_short = reading
+        .ganzhi
+        .shichen_name
+        .split(' ')
+        .next()
+        .unwrap_or("此时");
+
+    let wechat = format!(
+        "{}{}得「{}·{}」，今天不内耗，顺手把「{}」玩出点新意思～",
+        reading.ganzhi.solar_term_name,
+        shichen_short,
+        hex_short,
+        gate_short,
+        reading.personal_anchor
+    );
+    let xiaohongshu = format!(
+        "【{}灵感签】{} × {}，今天居然被一句话点醒了✨\n\n刚按自己的近况起了个小盘，今日主卦「{}」配「{}」，给「{}」的切口超轻松：\n👉 {}\n🎈 3分钟小仪式：{}\n\n#万道灵感签 #东方美学 #轻松创作 #今日小确幸",
+        reading.ganzhi.solar_term_name,
+        hex_short,
+        gate_short,
+        reading.iching.name,
+        reading.east_west.tarot_arcana,
+        reading.personal_anchor,
+        reading.iching.creative_angle,
+        reading.fun_micro_ritual
+    );
+    let jike = format!(
+        "今日{} {}｜卦象「{}」× 奇门「{}」，补{}行小建议：{}。准备花 5 分钟顺手把「{}」做个好玩的小尝试。",
+        reading.ganzhi.day_ganzhi,
+        shichen_short,
+        hex_short,
+        gate_short,
+        reading.five_elements.lacking.name(),
+        reading.qimen.playful_tip,
+        reading.personal_anchor
+    );
+
+    OracleSocialCopies {
+        wechat,
+        xiaohongshu,
+        jike,
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct PetOracleNudge {
+    pub whisper: String,
+    pub micro_posts: [String; 3],
+}
+
+/// 灵宠伴游 × 今日命盘趣味互动：按待补五行与奇门吉门，生成灵宠俏皮建议 + 3 句微文案
+pub fn deduce_pet_oracle_nudge(
+    species: PetSpecies,
+    pet_name: &str,
+    reading: &MetaphysicsReading,
+) -> PetOracleNudge {
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let (action_scene, element_tip) = match reading.five_elements.lacking {
+        WuXing::Wood => ("叼来一片带露水的嫩竹叶", "伸个懒腰，把卡住的想法往更轻松的方向发散"),
+        WuXing::Fire => ("点亮一盏暖橘色小灯笼", "别憋大招啦，先发一条最让你发笑的小点子热热身"),
+        WuXing::Earth => ("拍了拍温热的小茶杯", "慢半拍更稳当，把「1 件小事」安安稳稳落地就够棒"),
+        WuXing::Metal => ("摇响一枚清脆玉铃铛", "删掉多余纠结，只保留最锋利好玩的那 1 句话"),
+        WuXing::Water => ("推来一杯清润甘露茶", "换个角度听听风声，顺着好奇心流动最出灵感"),
+    };
+    let whisper = format!(
+        "{}（{}）{}凑到你手边：「今天{}气场很顺，补点{}行——{}！」",
+        pet_name,
+        species.name(),
+        action_scene,
+        gate_short,
+        reading.five_elements.lacking.name(),
+        element_tip
+    );
+    let micro_posts = [
+        format!(
+            "被我家{}点醒了：{}，今天围绕「{}」主打一个轻松好玩！",
+            pet_name, element_tip, reading.personal_anchor
+        ),
+        format!(
+            "{}·{}小记：{}偷偷给今天补了点{}行能量，顺手写条小灵光纪念一下✨",
+            reading.ganzhi.solar_term_name,
+            gate_short,
+            pet_name,
+            reading.five_elements.lacking.name()
+        ),
+        format!(
+            "不卷效率卷开心：听{}的，趁{}把「{}」先玩出 1 个可爱小雏形～",
+            pet_name, reading.ganzhi.shichen_name, reading.personal_anchor
+        ),
+    ];
+    PetOracleNudge {
+        whisper,
+        micro_posts,
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SeasonalTeaDrink {
+    pub name: String,
+    pub grade: String,
+    pub ingredients: Vec<String>,
+    pub story_note: String,
+}
+
+/// 药王灵厨 × 二十四节气五行食单：按当下节气 + 个人待补五行推演药食同源茶饮与配茶小故事
+pub fn deduce_seasonal_wuxing_tea(reading: &MetaphysicsReading) -> SeasonalTeaDrink {
+    let term = reading.ganzhi.solar_term_name;
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let (base_name, ings, vibe) = match reading.five_elements.lacking {
+        WuXing::Wood => (
+            "陈皮佛手清疏饮",
+            vec!["新会陈皮".into(), "干佛手片".into(), "清香绿茶".into()],
+            "微甘疏气，最配灵思舒展时慢啜两口",
+        ),
+        WuXing::Fire => (
+            "桂圆红枣暖心茶",
+            vec!["去核红枣".into(), "桂圆肉".into(), "少许干桂花".into()],
+            "温润生暖，喝完像给灵感炉添了一把柔和炭火",
+        ),
+        WuXing::Earth => (
+            "山药茯苓甘润露",
+            vec!["怀山药".into(), "白茯苓".into(), "黄小米".into()],
+            "绵密安神，适合把飘忽的念头稳稳落成作品",
+        ),
+        WuXing::Metal => (
+            "雪梨百合润肺汤",
+            vec!["雪梨".into(), "干百合".into(), "少许冰糖".into()],
+            "清甜爽利，帮脑袋做一次清爽断舍离",
+        ),
+        WuXing::Water => (
+            "桑葚黑豆清润饮",
+            vec!["黑桑葚".into(), "炒黑豆".into(), "枸杞子".into()],
+            "滋润养智，越喝越觉得思绪像溪水一样顺滑",
+        ),
+    };
+    SeasonalTeaDrink {
+        name: format!("{} · {}", term, base_name),
+        grade: format!("节气五行食单 · 补{}调候", reading.five_elements.lacking.name()),
+        ingredients: ings,
+        story_note: format!(
+            "{}。配茶小故事：{}逢「{}」，一边端起这杯{}，一边把「{}」当成茶余趣谈随手记两行，灵感自然浮上杯面。",
+            vibe, term, hex_short, base_name, reading.personal_anchor
+        ),
+    }
 }
 
 /// 导出零 CDN、双主题的「玄学历谱手账卡」(`creator_shop/ORACLE_JOURNAL.html`)，100% 公开安全（隐藏私密生辰与收入）
@@ -2316,6 +2520,23 @@ pub fn render_metaphysics_tab(
                     out.celebrate = true;
                 }
             });
+            ui.add_space(4.0);
+            let social_copies = build_oracle_social_copies(&reading);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("📋 一键复制轻文案：").size(11.5).color(TEXT_MUTED));
+                if ui.small_button("💬 朋友圈一句话").clicked() {
+                    ui.ctx().copy_text(social_copies.wechat.clone());
+                    *status_banner = "💬 朋友圈轻文案已复制到剪贴板！".to_string();
+                }
+                if ui.small_button("📕 小红书标题+正文").clicked() {
+                    ui.ctx().copy_text(social_copies.xiaohongshu.clone());
+                    *status_banner = "📕 小红书灵感签文案已复制到剪贴板！".to_string();
+                }
+                if ui.small_button("⚡ 即刻短动态").clicked() {
+                    ui.ctx().copy_text(social_copies.jike.clone());
+                    *status_banner = "⚡ 即刻短动态文案已复制到剪贴板！".to_string();
+                }
+            });
         });
     });
 
@@ -2900,6 +3121,21 @@ mod tests {
         assert_eq!(starters.len(), 3);
         assert!(starters[0].tier_badge.contains("1 分钟"));
         assert!(starters[2].title.contains(&reading.personal_anchor));
+
+        // 6. Multi-platform social copies + Pet oracle nudge + Seasonal WuXing tea
+        let copies = build_oracle_social_copies(&reading);
+        assert!(copies.wechat.contains(&reading.personal_anchor));
+        assert!(copies.xiaohongshu.contains("#万道灵感签"));
+        assert!(copies.jike.contains(&reading.ganzhi.day_ganzhi));
+
+        let pet_nudge = deduce_pet_oracle_nudge(PetSpecies::AzureCrane, "青团", &reading);
+        assert!(pet_nudge.whisper.contains("青团"));
+        assert_eq!(pet_nudge.micro_posts.len(), 3);
+
+        let tea = deduce_seasonal_wuxing_tea(&reading);
+        assert!(tea.name.contains(reading.ganzhi.solar_term_name));
+        assert!(!tea.ingredients.is_empty());
+        assert!(tea.story_note.contains(&reading.personal_anchor));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
