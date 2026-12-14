@@ -137,34 +137,22 @@ def visual_char_units(ch: str) -> float:
     return 0.55
 
 
+@lru_cache(maxsize=4096)
 def measure_visual_units(text: str) -> float:
     return round(sum(map(visual_char_units, text)), 3)
 
 
-def split_cjk_balanced_lines(
-    text: str,
-    *,
-    max_units_per_line: float = 14.5,
-    max_lines: int = 2,
-) -> list[str]:
-    """Split subtitle text into visually balanced lines while preventing orphan punctuation.
-
-    Inspired by VideoLingo's CJK visual-width typesetter:
-    - Never starts a new line with closing punctuation (`。！？，、；：`).
-    - Never leaves an opening bracket (`《「（【`) dangling at the end of a line.
-    - Balances 2-line splits near the midpoint at natural punctuation/space boundaries.
-    """
-    if not text:
-        return []
-    cleaned = " ".join(str(text).split())
-    if not cleaned:
-        return []
-    limit = 4.0 if max_units_per_line < 4.0 else float(max_units_per_line)
+@lru_cache(maxsize=4096)
+def _split_cjk_balanced_lines_cached(
+    cleaned: str,
+    limit: float,
+    max_lines: int,
+) -> tuple[str, ...]:
     unit_fn = visual_char_units
     widths = list(map(unit_fn, cleaned))
     total_units = round(sum(widths), 3)
     if total_units <= limit or max_lines <= 1:
-        return [cleaned]
+        return (cleaned,)
 
     closing = _CJK_CLOSING_PUNCT
     opening = _CJK_OPENING_PUNCT
@@ -197,7 +185,7 @@ def split_cjk_balanced_lines(
         if best_idx != -1:
             left = cleaned[:best_idx].strip().rstrip("，,、")
             right = cleaned[best_idx:].strip()
-            return [line for line in (left, right) if line]
+            return tuple(line for line in (left, right) if line)
 
     # Greedy visual-width wrapping with punctuation-hanging guard
     lines: list[str] = []
@@ -229,8 +217,30 @@ def split_cjk_balanced_lines(
     if len(lines) > max_lines:
         kept = lines[: max_lines - 1]
         kept.append("".join(lines[max_lines - 1 :]))
-        return kept
-    return lines
+        return tuple(kept)
+    return tuple(lines)
+
+
+def split_cjk_balanced_lines(
+    text: str,
+    *,
+    max_units_per_line: float = 14.5,
+    max_lines: int = 2,
+) -> list[str]:
+    """Split subtitle text into visually balanced lines while preventing orphan punctuation.
+
+    Inspired by VideoLingo's CJK visual-width typesetter:
+    - Never starts a new line with closing punctuation (`。！？，、；：`).
+    - Never leaves an opening bracket (`《「（【`) dangling at the end of a line.
+    - Balances 2-line splits near the midpoint at natural punctuation/space boundaries.
+    """
+    if not text:
+        return []
+    cleaned = " ".join(str(text).split())
+    if not cleaned:
+        return []
+    limit = 4.0 if max_units_per_line < 4.0 else float(max_units_per_line)
+    return list(_split_cjk_balanced_lines_cached(cleaned, limit, int(max_lines)))
 
 
 _HEX_COLOR_RE = re.compile(r"[0-9A-Fa-f]{6}")
@@ -245,6 +255,7 @@ _ASS_EDITORIAL_ACCENT_RE = re.compile(
 )
 
 
+@lru_cache(maxsize=4096)
 def _format_editorial_line(line: str, accent_ass_bgr: str) -> str:
     """Highlight key metrics, brand names, and quoted terms in restrained editorial gold."""
     out: list[str] = []
@@ -269,12 +280,46 @@ def hex_to_ass_color(hex_rgb: str, *, alpha: int = 0) -> str:
     return f"&H{a:02X}{b}{g}{r}"
 
 
-def _format_ass_timestamp(seconds: float) -> str:
-    cs_total = max(0, int(round(float(seconds) * 100)))
+@lru_cache(maxsize=8192)
+def _format_ass_timestamp_cs(cs_total: int) -> str:
     hours, rem = divmod(cs_total, 360_000)
     minutes, rem = divmod(rem, 6_000)
     secs, cs = divmod(rem, 100)
     return f"{hours:d}:{minutes:02d}:{secs:02d}.{cs:02d}"
+
+
+def _format_ass_timestamp(seconds: float) -> str:
+    cs_total = int(round(float(seconds) * 100))
+    return _format_ass_timestamp_cs(0 if cs_total < 0 else cs_total)
+
+
+@lru_cache(maxsize=4096)
+def _split_segment_chunks_cached(raw_text: str, chunk_limit: float) -> tuple[tuple[str, ...], tuple[float, ...], float]:
+    total_units = measure_visual_units(raw_text)
+    if total_units <= chunk_limit:
+        w0 = 1.0 if total_units < 1.0 else total_units
+        return (raw_text,), (w0,), w0
+    clauses = [c.strip() for c in _SENTENCE_SPLIT_RE.split(raw_text) if c.strip()]
+    if len(clauses) <= 1:
+        clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(raw_text) if c.strip()]
+    clause_chunks: list[str] = []
+    chunk_weights: list[float] = []
+    buf = ""
+    buf_units = 0.0
+    for cl in clauses:
+        cl_units = measure_visual_units(cl)
+        if buf and round(buf_units + cl_units, 3) > chunk_limit:
+            clause_chunks.append(buf)
+            chunk_weights.append(1.0 if buf_units < 1.0 else buf_units)
+            buf = cl
+            buf_units = cl_units
+        else:
+            buf = f"{buf}{cl}" if buf else cl
+            buf_units = round(buf_units + cl_units, 3) if buf != cl else cl_units
+    if buf:
+        clause_chunks.append(buf)
+        chunk_weights.append(1.0 if buf_units < 1.0 else buf_units)
+    return tuple(clause_chunks), tuple(chunk_weights), sum(chunk_weights)
 
 
 @lru_cache(maxsize=2048)
@@ -340,6 +385,32 @@ def allocate_karaoke_centiseconds(tokens: Sequence[tuple[str, float]], total_cs:
         if idx_ptr > max_iters and diff < 0:
             break
     return floors
+
+
+@lru_cache(maxsize=4096)
+def _render_karaoke_lines_cached(lines: tuple[str, ...], total_cs: int) -> str:
+    line_tokens = [_tokenize_for_karaoke_cached(ln) for ln in lines]
+    flat_tokens = [tok for group in line_tokens for tok in group]
+    lead_cs = 0
+    sweep_cs = total_cs
+    n_flat = len(flat_tokens)
+    if total_cs >= 35 and n_flat <= total_cs - 12:
+        lead_cs = min(6, max(3, total_cs // 25))
+        tail_cs = min(8, max(4, total_cs // 20))
+        sweep_cs = max(n_flat, total_cs - lead_cs - tail_cs)
+    cs_alloc = allocate_karaoke_centiseconds(flat_tokens, sweep_cs)
+    ptr = 0
+    esc_fn = _escape_ass_text
+    rendered_lines: list[str] = []
+    for group in line_tokens:
+        parts: list[str] = []
+        for tok_str, _ in group:
+            dur_cs = cs_alloc[ptr]
+            ptr += 1
+            parts.append(f"{{\\kf{dur_cs}}}{esc_fn(tok_str)}")
+        rendered_lines.append("".join(parts))
+    lead_tag = f"{{\\k{lead_cs}}}" if lead_cs > 0 else ""
+    return lead_tag + r"\N".join(rendered_lines)
 
 
 def build_cinematic_ass_subtitles(
@@ -427,10 +498,34 @@ def build_cinematic_ass_subtitles(
         f"-1,0,0,0,100,100,{round(0.9 * golden_unit, 2)},0,1,{round(max(1.2, 0.65 * golden_unit), 2)},{shadow_px},7,{title_margin_l},{margin_h},{title_margin_v},1",
         f"Style: MuseTag,{safe_font},{tag_font_size},{tag_ass},{tag_ass},{outline_ass},{back_ass},"
         f"-1,0,0,0,100,100,{round(1.6 * golden_unit, 2)},0,1,{round(max(1.0, 0.45 * golden_unit), 2)},{round(max(0.8, 0.4 * golden_unit), 2)},7,{title_margin_l},{margin_h},{tag_margin_v},1",
+    ]
+
+    # Optional per-speaker color-coded styles for dual-host podcast dialogue mode
+    speaker_styles: dict[str, tuple[str, str]] = {}
+    for seg in segments:
+        spk_name = str(seg.get("speaker_name") or "").strip()
+        if not spk_name or spk_name in speaker_styles:
+            continue
+        spk_hex = str(seg.get("speaker_color_hex") or "").strip()
+        if not spk_hex:
+            spk_hex = "#FF8DA1" if str(seg.get("speaker_gender") or "").strip().lower() == "female" else highlight_hex
+        style_name = f"MuseSpk{len(speaker_styles) + 1}"
+        spk_primary = hex_to_ass_color(spk_hex if use_karaoke else primary_hex, alpha=0)
+        spk_clean_hex = spk_hex.lstrip("#")
+        if not _HEX_COLOR_RE.fullmatch(spk_clean_hex):
+            spk_clean_hex = accent_raw
+        spk_bgr = f"&H{spk_clean_hex[4:6].upper()}{spk_clean_hex[2:4].upper()}{spk_clean_hex[0:2].upper()}&"
+        lines_out.append(
+            f"Style: {style_name},{safe_font},{font_size},{spk_primary},{secondary_ass},{outline_ass},{back_ass},"
+            f"-1,0,0,0,100,100,{spacing_px},0,1,{outline_px},{shadow_px},2,{margin_h},{margin_h},{margin_v},1"
+        )
+        speaker_styles[spk_name] = (style_name, spk_bgr)
+
+    lines_out.extend([
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-    ]
+    ])
 
     append_event = lines_out.append
     fmt_ts = _format_ass_timestamp
@@ -461,11 +556,11 @@ def build_cinematic_ass_subtitles(
             f"{{\\an8\\blur0.6\\fad(260,340)}}{_escape_ass_text(clean_outro)}"
         )
 
-    measure_fn = measure_visual_units
-    split_lines_fn = split_cjk_balanced_lines
+    split_chunks_fn = _split_segment_chunks_cached
+    split_lines_cached = _split_cjk_balanced_lines_cached
     esc_fn = _escape_ass_text
-    tok_fn = _tokenize_for_karaoke_cached
-    alloc_fn = allocate_karaoke_centiseconds
+    karaoke_cached = _render_karaoke_lines_cached
+    fmt_ts_cs = _format_ass_timestamp_cs
     breath_tag = _ASS_EDITORIAL_TAG if is_editorial else _ASS_BREATH_TAG
     prev_end = 0.0
 
@@ -473,80 +568,60 @@ def build_cinematic_ass_subtitles(
         raw_text = str(seg.get("text") or "").strip()
         if not raw_text:
             continue
-        start_s = max(prev_end, float(seg.get("start_seconds", 0.0)))
-        end_s = max(start_s + 0.12, float(seg.get("end_seconds", start_s + 1.5)))
+        start_s = float(seg.get("start_seconds", 0.0))
+        if start_s < prev_end:
+            start_s = prev_end
+        end_s = float(seg.get("end_seconds", start_s + 1.5))
+        if end_s < start_s + 0.12:
+            end_s = start_s + 0.12
         prev_end = end_s
 
-        # Split long segments into breathable bite-sized sub-cues
-        total_units = measure_fn(raw_text)
-        if total_units > chunk_limit:
-            clauses = [c.strip() for c in _SENTENCE_SPLIT_RE.split(raw_text) if c.strip()]
-            if len(clauses) <= 1:
-                clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(raw_text) if c.strip()]
-            clause_chunks: list[str] = []
-            chunk_weights: list[float] = []
-            buf = ""
-            buf_units = 0.0
-            for cl in clauses:
-                cl_units = measure_fn(cl)
-                if buf and round(buf_units + cl_units, 3) > chunk_limit:
-                    clause_chunks.append(buf)
-                    chunk_weights.append(1.0 if buf_units < 1.0 else buf_units)
-                    buf = cl
-                    buf_units = cl_units
-                else:
-                    buf = f"{buf}{cl}" if buf else cl
-                    buf_units = round(buf_units + cl_units, 3) if buf != cl else cl_units
-            if buf:
-                clause_chunks.append(buf)
-                chunk_weights.append(1.0 if buf_units < 1.0 else buf_units)
-        else:
-            clause_chunks = [raw_text]
-            chunk_weights = [1.0 if total_units < 1.0 else total_units]
-
-        weight_total = sum(chunk_weights)
+        clause_chunks, chunk_weights, weight_total = split_chunks_fn(raw_text, chunk_limit)
         seg_dur = end_s - start_s
         cursor = start_s
         last_chunk_idx = len(clause_chunks) - 1
 
-        for idx, (chunk, cw) in enumerate(zip(clause_chunks, chunk_weights)):
-            sub_end = end_s if idx == last_chunk_idx else round(cursor + seg_dur * (cw / weight_total), 3)
+        spk_raw = seg.get("speaker_name")
+        if spk_raw:
+            spk_name = str(spk_raw).strip()
+            cue_style, cue_bgr = speaker_styles.get(spk_name, ("MuseMain", accent_ass_bgr))
+            spk_esc = esc_fn(spk_name)
+        else:
+            spk_name = ""
+            cue_style = "MuseMain"
+            cue_bgr = accent_ass_bgr
+            spk_esc = ""
+
+        for idx in range(last_chunk_idx + 1):
+            chunk = clause_chunks[idx]
+            if idx == last_chunk_idx:
+                sub_end = end_s
+            else:
+                sub_end = round(cursor + seg_dur * (chunk_weights[idx] / weight_total), 3)
             if sub_end < cursor + 0.08:
                 sub_end = cursor + 0.08
-            lines = split_lines_fn(chunk, max_units_per_line=max_units, max_lines=2)
-            total_cs = max(8, int(round((sub_end - cursor) * 100)))
+            lines = split_lines_cached(chunk, max_units, 2)
+            total_cs = int(round((sub_end - cursor) * 100))
+            if total_cs < 8:
+                total_cs = 8
+            spk_prefix = (
+                f"{{\\c{cue_bgr}}}{spk_esc}：{{\\r{cue_style}}}"
+                if (spk_name and idx == 0)
+                else ""
+            )
 
             if use_karaoke:
-                line_tokens = [tok_fn(ln) for ln in lines]
-                flat_tokens = [tok for group in line_tokens for tok in group]
-                # Reserve short breath lead-in and warm tail hold when cue has enough headroom
-                lead_cs = 0
-                sweep_cs = total_cs
-                n_flat = len(flat_tokens)
-                if total_cs >= 35 and n_flat <= total_cs - 12:
-                    lead_cs = min(6, max(3, total_cs // 25))
-                    tail_cs = min(8, max(4, total_cs // 20))
-                    sweep_cs = max(n_flat, total_cs - lead_cs - tail_cs)
-                cs_alloc = alloc_fn(flat_tokens, sweep_cs)
-                ptr = 0
-                rendered_lines: list[str] = []
-                for group in line_tokens:
-                    parts: list[str] = []
-                    for tok_str, _ in group:
-                        dur_cs = cs_alloc[ptr]
-                        ptr += 1
-                        parts.append(f"{{\\kf{dur_cs}}}{esc_fn(tok_str)}")
-                    rendered_lines.append("".join(parts))
-                lead_tag = f"{{\\k{lead_cs}}}" if lead_cs > 0 else ""
-                ass_body = breath_tag + lead_tag + r"\N".join(rendered_lines)
+                ass_body = breath_tag + spk_prefix + karaoke_cached(lines, total_cs)
             elif is_editorial:
-                ass_body = breath_tag + r"\N".join(_format_editorial_line(ln, accent_ass_bgr) for ln in lines)
+                ass_body = breath_tag + spk_prefix + r"\N".join(_format_editorial_line(ln, cue_bgr) for ln in lines)
             else:
-                ass_body = breath_tag + r"\N".join(esc_fn(ln) for ln in lines)
+                ass_body = breath_tag + spk_prefix + r"\N".join(esc_fn(ln) for ln in lines)
 
+            cs_start = int(round(cursor * 100))
+            cs_end = int(round(sub_end * 100))
             append_event(
-                f"Dialogue: 0,{fmt_ts(cursor)},{fmt_ts(sub_end)},"
-                f"MuseMain,,0,0,0,,{ass_body}"
+                f"Dialogue: 0,{fmt_ts_cs(0 if cs_start < 0 else cs_start)},{fmt_ts_cs(0 if cs_end < 0 else cs_end)},"
+                f"{cue_style},{spk_esc},0,0,0,,{ass_body}"
             )
             cursor = sub_end
 
@@ -601,7 +676,16 @@ def compute_energy_keep_windows(
     active_mask: list[bool] = []
     total_samples = len(raw) // 2
     samples_per_win = win_bytes // 2
-    if _np is not None and total_samples > 0 and samples_per_win > 0:
+    rust_mask: list[bool] | None = None
+    if total_samples > 0 and samples_per_win > 0:
+        try:
+            from muse.native_dsp import compute_energy_mask_i16_fast
+            rust_mask = compute_energy_mask_i16_fast(raw, samples_per_win, thresh_sq)
+        except Exception:
+            rust_mask = None
+    if rust_mask is not None:
+        active_mask = rust_mask
+    elif _np is not None and total_samples > 0 and samples_per_win > 0:
         arr = _np.frombuffer(raw, dtype="<i2", count=total_samples)
         full_wins = total_samples // samples_per_win
         if full_wins > 0:
@@ -694,8 +778,23 @@ def detect_adaptive_scene_cuts(
     Suppresses false cuts during fast camera pans by requiring a frame delta to exceed BOTH
     `min_content_val` AND `adaptive_ratio * local_rolling_neighbor_mean`, spaced by `min_scene_seconds`.
     """
-    scores = [0.0 if (v := float(s)) < 0.0 else v for s in frame_scores]
-    n = len(scores)
+    if _np is not None and isinstance(frame_scores, _np.ndarray) and frame_scores.size >= 256:
+        try:
+            from muse.native_dsp import detect_adaptive_scene_cuts_fast
+
+            fast_cuts = detect_adaptive_scene_cuts_fast(
+                frame_scores,
+                fps=fps,
+                adaptive_ratio=adaptive_ratio,
+                min_content_val=min_content_val,
+                window_width=window_width,
+                min_scene_seconds=min_scene_seconds,
+            )
+            if fast_cuts is not None:
+                return fast_cuts
+        except Exception:
+            pass
+    n = len(frame_scores)
     rate = 1.0 if fps < 1.0 else float(fps)
     w = 1 if window_width < 1 else int(window_width)
     min_gap_frames = max(1, int(round(float(min_scene_seconds) * rate)))
@@ -703,14 +802,24 @@ def detect_adaptive_scene_cuts(
     cuts: list[dict[str, float | int]] = []
     append_cut = cuts.append
     last_cut_frame = -min_gap_frames
-    for i, val in enumerate(scores):
-        if val < min_content_val or (i - last_cut_frame) < min_gap_frames:
+    for i, raw_val in enumerate(frame_scores):
+        if raw_val < min_content_val or (i - last_cut_frame) < min_gap_frames:
             continue
+        val = float(raw_val)
         lo = 0 if i < w else i - w
         hi = n if i + w + 1 > n else i + w + 1
         cnt = hi - lo - 1
         if cnt > 0:
-            local_mean = (sum(scores[lo:i]) + sum(scores[i + 1 : hi])) / cnt
+            s_acc = 0.0
+            for j in range(lo, i):
+                v = float(frame_scores[j])
+                if v > 0.0:
+                    s_acc += v
+            for j in range(i + 1, hi):
+                v = float(frame_scores[j])
+                if v > 0.0:
+                    s_acc += v
+            local_mean = s_acc / cnt
         else:
             local_mean = 0.0
         denom = 0.25 if local_mean < 0.25 else local_mean

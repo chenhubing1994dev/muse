@@ -141,7 +141,8 @@ def execute_one_click_video_via_commander(
             row = commander.queue.get(t["task_id"])
             if row is not None and row["status"] == "waiting_approval":
                 commander.approve(t["task_id"], approved_by=approved_by)
-        commander.drain_plan([t["task_id"] for t in plan["tickets"]], timeout_seconds=300)
+        drain_timeout = min(900, max(600, len(scenes or []) * 90))
+        commander.drain_plan([t["task_id"] for t in plan["tickets"]], timeout_seconds=drain_timeout)
         statuses = {}
         step_errors: dict[str, str] = {}
         for t in plan["tickets"]:

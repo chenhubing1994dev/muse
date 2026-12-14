@@ -166,19 +166,44 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     return font
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=4)
+def _kinetic_base_backdrop(width: int, height: int) -> Image.Image:
+    try:
+        import numpy as np  # type: ignore
+
+        y = np.arange(height, dtype=np.float64)[:, None]
+        x = np.arange(width, dtype=np.float64)[None, :]
+        t = y / float(max(1, height - 1))
+        glow = np.maximum(
+            0.0,
+            1.0 - np.sqrt(((x - 170.0) / 760.0) ** 2 + ((y - 340.0) / 850.0) ** 2),
+        )
+        r = np.minimum(255, (7 + (9.0 * t).astype(np.int32)) + (14.0 * glow).astype(np.int32))
+        g = np.minimum(255, (12 + (12.0 * t).astype(np.int32)) + (27.0 * glow).astype(np.int32))
+        b = np.minimum(255, (29 + (28.0 * t).astype(np.int32)) + (43.0 * glow).astype(np.int32))
+        rgb = np.stack((r, g, b), axis=2).astype(np.uint8)
+        return Image.fromarray(rgb, mode="RGB")
+    except Exception:
+        image = Image.new("RGB", (width, height))
+        pixels = image.load()
+        for y in range(height):
+            t = y / (height - 1)
+            base = (7 + int(9 * t), 12 + int(12 * t), 29 + int(28 * t))
+            for x in range(width):
+                glow = max(0.0, 1.0 - (((x - 170) / 760) ** 2 + ((y - 340) / 850) ** 2) ** 0.5)
+                pixels[x, y] = (
+                    min(255, base[0] + int(14 * glow)),
+                    min(255, base[1] + int(27 * glow)),
+                    min(255, base[2] + int(43 * glow)),
+                )
+        return image
+
+
 def render_scene(index: int, slide: dict[str, str], destination: Path) -> None:
-    image = Image.new("RGB", (WIDTH, HEIGHT))
-    pixels = image.load()
-    for y in range(HEIGHT):
-        t = y / (HEIGHT - 1)
-        base = (7 + int(9 * t), 12 + int(12 * t), 29 + int(28 * t))
-        for x in range(WIDTH):
-            glow = max(0.0, 1.0 - (((x - 170) / 760) ** 2 + ((y - 340) / 850) ** 2) ** 0.5)
-            pixels[x, y] = (
-                min(255, base[0] + int(14 * glow)),
-                min(255, base[1] + int(27 * glow)),
-                min(255, base[2] + int(43 * glow)),
-            )
+    image = _kinetic_base_backdrop(WIDTH, HEIGHT).copy()
 
     draw = ImageDraw.Draw(image, "RGBA")
     gold = (233, 199, 123, 230)

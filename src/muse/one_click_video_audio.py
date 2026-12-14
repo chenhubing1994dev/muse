@@ -77,6 +77,8 @@ def produce_mixed_audio_track(
         bgm_tone_filter=bgm_tone_filter,
         bgm_vol_expr=local_vol_expr,
         enable_sidechain=True,
+        cinema_voice_polish=True,
+        expressive_energy=True,
     )
     a_threads = str(max(1, int(audio_threads)))
     audio_proc = run_ffmpeg_fn([
@@ -96,6 +98,8 @@ def produce_mixed_audio_track(
             bgm_tone_filter=bgm_tone_filter,
             bgm_vol_expr=local_vol_expr,
             enable_sidechain=False,
+            cinema_voice_polish=True,
+            expressive_energy=True,
         )
         audio_proc = run_ffmpeg_fn([
             ffmpeg_executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",

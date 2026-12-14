@@ -1028,6 +1028,127 @@ export function createApiClient({ baseUrl, token, fetchImpl = globalThis.fetch, 
     },
     mempalaceStatus: () => get("/api/v1/mempalace/status"),
     systemDashboard: () => get("/api/v1/system-dashboard"),
+    fasconStatus: () => get("/api/v1/fascon/status"),
+    fasconSchedulerSummary: () => get("/api/v1/fascon/scheduler/summary"),
+    fasconTelemetrySummary: () => get("/api/v1/fascon/telemetry/summary"),
+    fasconValidateDag: (nodeCount, edges = []) => {
+      if (!Number.isInteger(nodeCount) || nodeCount < 1 || nodeCount > 256) {
+        throw new RangeError("DAG 节点数量必须介于 1 和 256 之间");
+      }
+      if (!Array.isArray(edges) || edges.length > 512) {
+        throw new RangeError("DAG 边列表必须是数组且不超过 512 条");
+      }
+      return request("/api/v1/fascon/scheduler/dag-validate", {
+        method: "POST",
+        body: { node_count: nodeCount, edges },
+      });
+    },
+    fasconAnalyzeTelemetry: (payload) => {
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        throw new Error("帧遥测请求必须是 JSON 对象");
+      }
+      if (!Array.isArray(payload.rms_energy) || !Array.isArray(payload.motion_score)) {
+        throw new Error("帧遥测必须包含 rms_energy 与 motion_score 数组");
+      }
+      return request("/api/v1/fascon/telemetry/analyze", {
+        method: "POST",
+        body: payload,
+      });
+    },
+    fasconSha3: (text) => {
+      if (typeof text !== "string") throw new Error("SHA3-256 输入必须是字符串");
+      return request("/api/v1/fascon/crypto/sha3", {
+        method: "POST",
+        body: { text },
+      });
+    },
+    fasconMldsaKeygen: () => request("/api/v1/fascon/crypto/mldsa/keygen", { method: "POST", body: {} }),
+    fasconMldsaSign: (payload) => {
+      if (!payload || typeof payload !== "object" || typeof payload.secret_key_b64 !== "string") {
+        throw new Error("ML-DSA-65 签名缺少 secret_key_b64");
+      }
+      return request("/api/v1/fascon/crypto/mldsa/sign", {
+        method: "POST",
+        body: payload,
+      });
+    },
+    fasconMldsaVerify: (payload) => {
+      if (
+        !payload ||
+        typeof payload !== "object" ||
+        typeof payload.public_key_b64 !== "string" ||
+        typeof payload.signature_b64 !== "string"
+      ) {
+        throw new Error("ML-DSA-65 验签缺少公钥或签名");
+      }
+      return request("/api/v1/fascon/crypto/mldsa/verify", {
+        method: "POST",
+        body: payload,
+      });
+    },
+    fasconVectorTopk: (query, matrix, topK = 5) => {
+      if (!Array.isArray(query) || !Array.isArray(matrix)) {
+        throw new Error("向量 Top-K 请求必须包含 query 与 matrix 数组");
+      }
+      return request("/api/v1/fascon/vector/topk", {
+        method: "POST",
+        body: { query, matrix, top_k: topK },
+      });
+    },
+    fasconKgBfs: (nodeCount, sourceIdx, edges = []) => {
+      if (!Number.isInteger(nodeCount) || nodeCount < 1 || nodeCount > 256) {
+        throw new RangeError("图谱节点数必须介于 1 和 256 之间");
+      }
+      return request("/api/v1/fascon/kg/bfs", {
+        method: "POST",
+        body: { node_count: nodeCount, source_idx: sourceIdx, edges },
+      });
+    },
+    fasconDuckMix: (payload) => {
+      if (!payload || typeof payload !== "object" || !Array.isArray(payload.voice) || !Array.isArray(payload.bgm)) {
+        throw new Error("侧链闪避混音请求必须包含 voice 与 bgm 数组");
+      }
+      return request("/api/v1/fascon/audio/duck-mix", {
+        method: "POST",
+        body: payload,
+      });
+    },
+    fasconAudioLoudness: (samples, targetRmsDbfs = -16.0, ceiling = 0.92) => {
+      if (!Array.isArray(samples) || samples.length === 0) {
+        throw new Error("音频响度检测必须包含非空 samples 数组");
+      }
+      return request("/api/v1/fascon/audio/loudness", {
+        method: "POST",
+        body: { samples, target_rms_dbfs: targetRmsDbfs, ceiling },
+      });
+    },
+    fasconVisualSharpnessDiff: (frameA, frameB = null, changeThresh = 24) => {
+      if (!Array.isArray(frameA) || frameA.length < 3) {
+        throw new Error("视觉清晰度/帧差检测必须包含至少 3x3 的二维 frame_a 数组");
+      }
+      return request("/api/v1/fascon/visual/sharpness-diff", {
+        method: "POST",
+        body: frameB ? { frame_a: frameA, frame_b: frameB, change_thresh: changeThresh } : { frame_a: frameA },
+      });
+    },
+    fasconHybridRerank: (payload) => {
+      if (!payload || typeof payload !== "object" || !Array.isArray(payload.vec_scores) || !Array.isArray(payload.lex_scores)) {
+        throw new Error("混合重排请求必须包含 vec_scores 与 lex_scores 数组");
+      }
+      return request("/api/v1/fascon/memory/hybrid-rerank", {
+        method: "POST",
+        body: payload,
+      });
+    },
+    fasconSimhashDedup: (payload) => {
+      if (!payload || typeof payload !== "object" || (!Array.isArray(payload.texts) && !Array.isArray(payload.fingerprints))) {
+        throw new Error("SimHash 去重请求必须包含 texts 或 fingerprints 数组");
+      }
+      return request("/api/v1/fascon/memory/simhash-dedup", {
+        method: "POST",
+        body: payload,
+      });
+    },
     fusionJobs: (limit = 20) => {
       if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new RangeError("融合记录数量必须介于 1 和 50 之间");
       return get(`/api/v1/fusion/jobs?limit=${limit}`);

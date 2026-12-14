@@ -114,6 +114,11 @@ def claim_next_task_impl(
             "lease_expires_at": expires,
         })
         self._connection.commit()
+        try:
+            from muse.fascon_queue_bridge import mirror_task_claimed
+            mirror_task_claimed(task_id)
+        except Exception:
+            pass
         return self.get(task_id)
     except Exception:
         self._connection.rollback()
@@ -228,4 +233,9 @@ def finish_task_impl(
             (json.dumps(payload, ensure_ascii=False), task_id),
         )
     self._connection.commit()
+    try:
+        from muse.fascon_queue_bridge import mirror_task_finished
+        mirror_task_finished(task_id, status=status)
+    except Exception:
+        pass
     return self.get(task_id)

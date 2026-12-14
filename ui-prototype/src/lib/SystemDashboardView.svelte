@@ -1,9 +1,12 @@
 <script lang="ts">
+  import FasconCorePanel from "./FasconCorePanel.svelte";
   import SkillCapabilityView from "./SkillCapabilityView.svelte";
   import { relativeTime } from "./appFormatters";
   import type {
     AgentRecord,
+    ApiClient,
     DaemonStatus,
+    FasconCoreStatusResponse,
     GpuResourceStatus,
     MemPalaceStatusResponse,
     QueueSnapshot,
@@ -15,6 +18,9 @@
 
   export let systemDashboard: SystemDashboardResponse | null = null;
   export let rustSkillCore: RustSkillReport | null = null;
+  export let fasconStatus: FasconCoreStatusResponse | null = null;
+  export let client: ApiClient | null = null;
+  export let onRefreshFascon: (() => Promise<void> | void) | null = null;
   export let connected = false;
   export let agents: AgentRecord[] = [];
   export let workers: WorkerRecord[] = [];
@@ -46,8 +52,11 @@
   <div class="stat"><small>本地 Agent</small><b>{agents.length}</b><em>Agent Registry</em></div>
   <div class="stat"><small>执行中任务</small><b class="is-jade">{queueSnapshot?.counts.running ?? "—"}</b><em>本地 Commander 队列</em></div>
   <div class="stat"><small>本地能力</small><b>{systemDashboard?.local_capabilities.count ?? "—"}</b><em>Muse Capability Registry</em></div>
+  <div class="stat"><small>Fascon 原生内核</small><b class={fasconStatus?.available ? "is-jade" : ""}>{fasconStatus?.available ? `v${fasconStatus.abi_version}` : "—"}</b><em>{fasconStatus?.available ? `${Object.values(fasconStatus.pillars).filter(Boolean).length}/${Object.keys(fasconStatus.pillars).length} 核在线` : "原生加速核心"}</em></div>
   <div class="stat"><small>工作区文件</small><b>{systemDashboard?.files.count ?? "—"}</b><em>安全白名单目录</em></div>
 </section>
+
+<FasconCorePanel {fasconStatus} {client} {connected} onRefresh={onRefreshFascon} />
 
 <SkillCapabilityView {systemDashboard} {rustSkillCore} {connected} />
 

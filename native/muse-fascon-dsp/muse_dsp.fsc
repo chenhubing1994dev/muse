@@ -1,0 +1,464 @@
+// Muse Native DSP & Frame-Telemetry Kernels written in Fascon v1.0.0
+//
+// Design goals:
+// 1. 100% safe Fascon 1.0 (zero lifetimes, zero raw pointers, zero unsafe).
+// 2. Full-block (4096-sample) entry points use compile-time proven ranges (`0..4096`)
+//    so Fascon's range analysis eliminates bounds checks inside every hot loop,
+//    allowing GCC 16 / Clang to emit tight AVX2/SIMD code.
+// 3. True-SoA `#[fast_math]` arena (`@frames: FrameTelemetry[65536]`) exercises
+//    Fascon 1.0's headline float columns, 4-lane SIMD reductions, IEEE-754 key
+//    column max-picks, and branch-free Masked Column RMW updates.
+
+struct BiquadState {
+    x1: f64,
+    x2: f64,
+    y1: f64,
+    y2: f64,
+}
+
+struct CutScanState {
+    last_cut: i64,
+}
+
+struct FrameTelemetry {
+    rms_energy: f64,
+    motion_score: f64,
+    pitch_hz: f32,
+    flags: u32,
+}
+
+// 65,536-slot True-SoA arena for Muse timeline frame telemetry (at 24 fps = ~45 minutes)
+arena @frames: FrameTelemetry[65536];
+
+static FLAG_SPEECH: u32 = 1u32;
+static FLAG_CUT: u32 = 2u32;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helpers: exact IEEE-754 clamp & round-ties-to-even (0 LSB parity vs Rust/Py)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn clamp_f64(v: f64, lo: f64, hi: f64) -> f64 {
+    if v < lo {
+        lo
+    } else if v > hi {
+        hi
+    } else {
+        v
+    }
+}
+
+fn round_ties_even_f64(v: f64) -> f64 {
+    // IEEE-754 round-to-nearest-even via 2^52 + 2^51 magic shift for |v| < 2^51.
+    // Valid for all normalized audio & PCM16 values (|v| <= 1e9 << 2.25e15).
+    let av = v.abs();
+    if av >= 4503599627370496.0 {
+        v
+    } else {
+        let magic = 6755399441055744.0;
+        let shifted = v + magic;
+        shifted - magic
+    }
+}
+
+fn round_to_i16(v: f64) -> i16 {
+    let c = clamp_f64(v, -1.0, 1.0);
+    let r = round_ties_even_f64(c * 32767.0);
+    clamp_f64(r, -32767.0, 32767.0) as i16
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Kernel 1: Biquad IIR Filter (EBU R128 K-weighting & studio EQ)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn biquad_block_4096(
+    inp: &[f64; 4096],
+    out: &mut [f64; 4096],
+    st: &mut BiquadState,
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
+) {
+    let mut x1 = st.x1;
+    let mut x2 = st.x2;
+    let mut y1 = st.y1;
+    let mut y2 = st.y2;
+    for i in 0..4096 {
+        let x = inp[i];
+        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        out[i] = y;
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+    }
+    st.x1 = x1;
+    st.x2 = x2;
+    st.y1 = y1;
+    st.y2 = y2;
+}
+
+fn biquad_block_tail(
+    inp: &[f64; 4096],
+    out: &mut [f64; 4096],
+    len: usize,
+    st: &mut BiquadState,
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
+) {
+    let n = if len > 4096 { 4096 } else { len };
+    let mut x1 = st.x1;
+    let mut x2 = st.x2;
+    let mut y1 = st.y1;
+    let mut y2 = st.y2;
+    let mut i: usize = 0;
+    while i < n {
+        let x = inp[i];
+        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        out[i] = y;
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        i += 1;
+    }
+    st.x1 = x1;
+    st.x2 = x2;
+    st.y1 = y1;
+    st.y2 = y2;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Kernel 2: Stereo Equal-Power Panning (PCM16 mono -> interleaved PCM16 stereo)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn stereo_pan_block_4096(
+    mono: &[i16; 4096],
+    stereo: &mut [[i16; 2]; 4096],
+    gain_l: f64,
+    gain_r: f64,
+) {
+    for i in 0..4096 {
+        let sf = mono[i] as f64;
+        let lv = clamp_f64(round_ties_even_f64(sf * gain_l), -32767.0, 32767.0) as i16;
+        let rv = clamp_f64(round_ties_even_f64(sf * gain_r), -32767.0, 32767.0) as i16;
+        stereo[i][0] = lv;
+        stereo[i][1] = rv;
+    }
+}
+
+fn stereo_pan_block_tail(
+    mono: &[i16; 4096],
+    stereo: &mut [[i16; 2]; 4096],
+    len: usize,
+    gain_l: f64,
+    gain_r: f64,
+) {
+    let n = if len > 4096 { 4096 } else { len };
+    let mut i: usize = 0;
+    while i < n {
+        let sf = mono[i] as f64;
+        let lv = clamp_f64(round_ties_even_f64(sf * gain_l), -32767.0, 32767.0) as i16;
+        let rv = clamp_f64(round_ties_even_f64(sf * gain_r), -32767.0, 32767.0) as i16;
+        stereo[i][0] = lv;
+        stereo[i][1] = rv;
+        i += 1;
+    }
+}
+
+fn sum_sq_f64_4096(samples: &[f64; 4096]) -> f64 {
+    let mut s = 0.0;
+    for i in 0..4096 {
+        let v = samples[i];
+        s += v * v;
+    }
+    s
+}
+
+fn sum_sq_f64_tail(samples: &[f64; 4096], len: usize) -> f64 {
+    let n = if len > 4096 { 4096 } else { len };
+    let mut s = 0.0;
+    let mut i: usize = 0;
+    while i < n {
+        let v = samples[i];
+        s += v * v;
+        i += 1;
+    }
+    s
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Kernel 3: Audio RMS Window Energy Sum (i16 PCM -> sum of squares)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn energy_sum_i16_4096(pcm: &[i16; 4096]) -> f64 {
+    let mut s = 0.0;
+    for i in 0..4096 {
+        let vf = pcm[i] as f64;
+        s += vf * vf;
+    }
+    s
+}
+
+fn energy_sum_i16_tail(pcm: &[i16; 4096], len: usize) -> f64 {
+    let n = if len > 4096 { 4096 } else { len };
+    let mut s = 0.0;
+    let mut i: usize = 0;
+    while i < n {
+        let vf = pcm[i] as f64;
+        s += vf * vf;
+        i += 1;
+    }
+    s
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Kernel 4: Peak Scan & Scaled PCM16 Encoding (f32 & f64)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn peak_abs_f32_4096(samples: &[f32; 4096], cur_peak: f64) -> f64 {
+    let mut peak = cur_peak;
+    for i in 0..4096 {
+        let av = (samples[i] as f64).abs();
+        if av > peak {
+            peak = av;
+        }
+    }
+    peak
+}
+
+fn peak_abs_f32_tail(samples: &[f32; 4096], len: usize, cur_peak: f64) -> f64 {
+    let n = if len > 4096 { 4096 } else { len };
+    let mut peak = cur_peak;
+    let mut i: usize = 0;
+    while i < n {
+        let av = (samples[i] as f64).abs();
+        if av > peak {
+            peak = av;
+        }
+        i += 1;
+    }
+    peak
+}
+
+fn scale_encode_pcm16_f32_4096(samples: &[f32; 4096], out: &mut [i16; 4096], scale: f64) {
+    for i in 0..4096 {
+        out[i] = round_to_i16((samples[i] as f64) * scale);
+    }
+}
+
+fn scale_encode_pcm16_f32_tail(samples: &[f32; 4096], out: &mut [i16; 4096], len: usize, scale: f64) {
+    let n = if len > 4096 { 4096 } else { len };
+    let mut i: usize = 0;
+    while i < n {
+        out[i] = round_to_i16((samples[i] as f64) * scale);
+        i += 1;
+    }
+}
+
+fn peak_abs_f64_4096(samples: &[f64; 4096], cur_peak: f64) -> f64 {
+    let mut peak = cur_peak;
+    for i in 0..4096 {
+        let av = samples[i].abs();
+        if av > peak {
+            peak = av;
+        }
+    }
+    peak
+}
+
+fn peak_abs_f64_tail(samples: &[f64; 4096], len: usize, cur_peak: f64) -> f64 {
+    let n = if len > 4096 { 4096 } else { len };
+    let mut peak = cur_peak;
+    let mut i: usize = 0;
+    while i < n {
+        let av = samples[i].abs();
+        if av > peak {
+            peak = av;
+        }
+        i += 1;
+    }
+    peak
+}
+
+fn scale_encode_pcm16_f64_4096(samples: &[f64; 4096], out: &mut [i16; 4096], scale: f64) {
+    for i in 0..4096 {
+        out[i] = round_to_i16(samples[i] * scale);
+    }
+}
+
+fn scale_encode_pcm16_f64_tail(samples: &[f64; 4096], out: &mut [i16; 4096], len: usize, scale: f64) {
+    let n = if len > 4096 { 4096 } else { len };
+    let mut i: usize = 0;
+    while i < n {
+        out[i] = round_to_i16(samples[i] * scale);
+        i += 1;
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Kernel 5: Adaptive Rolling-Average Scene Cut Detector (Chunked with Halo)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn scene_cuts_chunk(
+    buf: &[f64; 4224],
+    valid_len: usize,
+    eval_start: usize,
+    eval_end: usize,
+    global_base: i64,
+    adaptive_ratio: f64,
+    min_content_val: f64,
+    window_width: usize,
+    min_gap_frames: i64,
+    st: &mut CutScanState,
+    out_frames: &mut [i32; 4096],
+    out_scores: &mut [f64; 4096],
+    out_ratios: &mut [f64; 4096],
+) -> usize {
+    let vlen = if valid_len > 4224 { 4224 } else { valid_len };
+    let estart = if eval_start > vlen { vlen } else { eval_start };
+    let eend = if eval_end > vlen { vlen } else { eval_end };
+    let mut count: usize = 0;
+    let mut i = estart;
+    while i < eend {
+        let raw_i = buf[i];
+        let val = if raw_i < 0.0 { 0.0 } else { raw_i };
+        let gidx = global_base + (i as i64);
+        if val >= min_content_val && (gidx - st.last_cut) >= min_gap_frames {
+            let lo = if i >= window_width { i - window_width } else { 0 };
+            let hi_cand = i + window_width + 1;
+            let hi = if hi_cand > vlen { vlen } else { hi_cand };
+            let span = hi - lo;
+            let cnt = if span > 1 { span - 1 } else { 0 };
+            let local_mean = if cnt > 0 {
+                let mut s = 0.0;
+                let mut j = lo;
+                while j < i {
+                    let vj = buf[j];
+                    if vj > 0.0 {
+                        s += vj;
+                    }
+                    j += 1;
+                }
+                let mut k = i + 1;
+                while k < hi {
+                    let vk = buf[k];
+                    if vk > 0.0 {
+                        s += vk;
+                    }
+                    k += 1;
+                }
+                s / (cnt as f64)
+            } else {
+                0.0
+            };
+            let denom = if local_mean < 0.25 { 0.25 } else { local_mean };
+            let ratio = val / denom;
+            if ratio >= adaptive_ratio {
+                if count < 4096 {
+                    out_frames[count] = gidx as i32;
+                    out_scores[count] = val;
+                    out_ratios[count] = ratio;
+                    count += 1;
+                }
+                st.last_cut = gidx;
+            }
+        }
+        i += 1;
+    }
+    count
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Kernel 6: Fascon Signature True-SoA #[fast_math] Frame Telemetry Arena
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn frames_clear() {
+    for id in @frames {
+        @frames.free(id);
+    }
+}
+
+fn frames_push(rms_energy: f64, motion_score: f64, pitch_hz: f32, flags: u32) -> u32 {
+    if @frames.alloc(FrameTelemetry {
+        rms_energy: rms_energy,
+        motion_score: motion_score,
+        pitch_hz: pitch_hz,
+        flags: flags,
+    }).is_some() {
+        1u32
+    } else {
+        0u32
+    }
+}
+
+fn frames_len() -> u64 {
+    @frames.len() as u64
+}
+
+#[fast_math]
+fn frames_total_energy() -> f64 {
+    let mut total = 0.0;
+    for id in @frames {
+        total += @frames[id].rms_energy;
+    }
+    total
+}
+
+#[fast_math]
+fn frames_speech_energy() -> f64 {
+    let mut total = 0.0;
+    for id in @frames {
+        if @frames[id].flags == FLAG_SPEECH {
+            total += @frames[id].rms_energy;
+        }
+    }
+    total
+}
+
+fn frames_speech_count() -> u64 {
+    let mut n: u64 = 0;
+    for id in @frames {
+        if @frames[id].flags == FLAG_SPEECH {
+            n += 1;
+        }
+    }
+    n
+}
+
+#[fast_math]
+fn frames_peak_motion() -> f64 {
+    let mut best = f64::NEG_INFINITY;
+    for id in @frames {
+        if @frames[id].motion_score > best {
+            best = @frames[id].motion_score;
+        }
+    }
+    best
+}
+
+#[fast_math]
+fn frames_boost_speech_energy(delta: f64) {
+    for id in @frames {
+        if @frames[id].flags == FLAG_SPEECH {
+            @frames[id].rms_energy += delta;
+        }
+    }
+}
+
+#[fast_math]
+fn frames_reset_cut_motion(val: f64) {
+    for id in @frames {
+        if @frames[id].flags == FLAG_CUT {
+            @frames[id].motion_score = val;
+        }
+    }
+}
+
+fn main() {
+    print_int(frames_len() as i64);
+}

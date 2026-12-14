@@ -175,6 +175,29 @@ def build_knowledge_graph(
         record_suppressed_error("cyber_cosmos.py:743", _muse_suppressed)
         governance = None
 
+    fascon_topology: dict[str, Any] | None = None
+    if selected_nodes:
+        try:
+            from muse.fascon_core import kg_bfs_distances_fascon
+            id_to_idx = {node["id"]: idx for idx, node in enumerate(selected_nodes)}
+            edge_pairs = [
+                (id_to_idx[edge["source_id"]], id_to_idx[edge["target_id"]])
+                for edge in edges
+                if edge["source_id"] in id_to_idx and edge["target_id"] in id_to_idx
+            ]
+            bfs = kg_bfs_distances_fascon(len(selected_nodes), 0, edge_pairs)
+            if bfs is not None:
+                for idx, dist in enumerate(bfs["distances"]):
+                    selected_nodes[idx]["hop_distance"] = dist
+                fascon_topology = {
+                    "engine": "fascon-bump-arena-bfs",
+                    "hub_node_id": selected_nodes[0]["id"],
+                    "reachable_count": bfs["reachable_count"],
+                    "max_hops": bfs["max_hops"],
+                }
+        except Exception:
+            fascon_topology = None
+
     return {
         "configured": True,
         "totals": {
@@ -186,6 +209,7 @@ def build_knowledge_graph(
             "claim_evidence_total": claim_evidence_total,
         },
         "governance": governance,
+        "fascon_topology": fascon_topology,
         "nodes": selected_nodes,
         "edges": edges,
     }

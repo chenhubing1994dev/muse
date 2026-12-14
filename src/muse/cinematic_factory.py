@@ -357,6 +357,13 @@ def _k_weighting(fs: int) -> list[tuple[list[float], list[float]]]:
 
 
 def _biquad(samples: Sequence[float], b: list[float], a: list[float]) -> list[float]:
+    try:
+        from muse.native_dsp import biquad_filter_fast
+        fast = biquad_filter_fast(samples, b, a)
+        if fast is not None:
+            return fast
+    except Exception:
+        pass
     out, x1, x2, y1, y2 = [], 0.0, 0.0, 0.0, 0.0
     b0, b1, b2 = b
     _, a1, a2 = a
@@ -370,6 +377,16 @@ def _biquad(samples: Sequence[float], b: list[float], a: list[float]) -> list[fl
 def integrated_loudness(channels: Sequence[Sequence[float]], fs: int, *, weights: Sequence[float] | None = None) -> float:
     if not channels or fs < 8000:
         raise ValueError("audio must have ≥1 channel and fs ≥ 8 kHz")
+    block, step = int(0.4 * fs), int(0.1 * fs)
+    if len(channels[0]) < block:
+        raise ValueError("need at least 400 ms of audio")
+    try:
+        from muse.native_dsp import ebu_r128_integrated_lufs_fast
+        fast = ebu_r128_integrated_lufs_fast(channels, fs, weights=weights)
+        if fast is not None:
+            return fast
+    except Exception:
+        pass
     weights = list(weights or [1.0] * len(channels))
     filtered = []
     for channel in channels:
@@ -377,7 +394,6 @@ def integrated_loudness(channels: Sequence[Sequence[float]], fs: int, *, weights
         for b, a in _k_weighting(fs):
             data = _biquad(data, b, a)
         filtered.append(data)
-    block, step = int(0.4 * fs), int(0.1 * fs)
     length = len(filtered[0])
     if length < block:
         raise ValueError("need at least 400 ms of audio")
@@ -403,7 +419,11 @@ def integrated_loudness(channels: Sequence[Sequence[float]], fs: int, *, weights
 def loudness_qc(channels: Sequence[Sequence[float]], fs: int, *, target_lufs: float = -23.0,
                 tolerance_lu: float = 1.0, max_peak_dbfs: float = -1.0) -> dict[str, Any]:
     measured = integrated_loudness(channels, fs)
-    peak = max(abs(v) for ch in channels for v in ch)
+    try:
+        import numpy as np  # type: ignore
+        peak = max((float(np.max(np.abs(np.asarray(ch, dtype=np.float64)))) for ch in channels if len(ch) > 0), default=0.0)
+    except Exception:
+        peak = max((abs(v) for ch in channels for v in ch), default=0.0)
     peak_db = 20 * math.log10(peak) if peak > 0 else -math.inf
     return {"integrated_lufs": measured, "target_lufs": target_lufs, "sample_peak_dbfs": round(peak_db, 2),
             "pass": abs(measured - target_lufs) <= tolerance_lu and peak_db <= max_peak_dbfs,
@@ -416,9 +436,17 @@ def read_wav_pcm16(path: str | Path) -> tuple[list[list[float]], int]:
         if handle.getsampwidth() != 2:
             raise ValueError("only 16-bit PCM WAV is supported")
         channels, fs, frames = handle.getnchannels(), handle.getframerate(), handle.readframes(handle.getnframes())
-    import array
-    data = array.array("h", frames)
-    return [[data[i] / 32768.0 for i in range(c, len(data), channels)] for c in range(channels)], fs
+    try:
+        import numpy as np  # type: ignore
+        total = len(frames) // 2
+        if total == 0:
+            return [[] for _ in range(channels)], fs
+        arr = (np.frombuffer(frames, dtype="<i2", count=total).astype(np.float64) / 32768.0).reshape(-1, channels)
+        return [arr[:, c].tolist() for c in range(channels)], fs
+    except Exception:
+        import array
+        data = array.array("h", frames)
+        return [[data[i] / 32768.0 for i in range(c, len(data), channels)] for c in range(channels)], fs
 
 
 # ======================================================================================

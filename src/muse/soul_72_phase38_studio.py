@@ -90,21 +90,69 @@ def _synthesize_movement_pcm(
     ratios: tuple[float, ...],
     duration_s: float,
     phase_seed: int,
-) -> tuple[list[tuple[int, int]], float, float, list[float]]:
+) -> tuple[Any, float, float, list[float]]:
     """Synthesize one stereo 22050Hz movement with vitality overtones and return (frames, rms_dbfs, peak, envelope_bins)."""
     n_samples = max(2205, int(_SAMPLE_RATE * duration_s))
     fade_n = max(1, int(_SAMPLE_RATE * 0.14))
-    frames: list[tuple[int, int]] = []
-    sq_sum = 0.0
-    peak_val = 0.0
     bins_count = 32
     bin_size = max(1, n_samples // bins_count)
-    env_bins: list[float] = [0.0] * bins_count
-
     f0 = max(180.0, min(920.0, float(base_freq or 432.0)))
     r_len = len(ratios)
     seg_len = max(1, n_samples // r_len)
     twopi = 2.0 * math.pi
+
+    try:
+        import numpy as np  # type: ignore
+
+        i_arr = np.arange(n_samples, dtype=np.int64)
+        t = i_arr.astype(np.float64) / float(_SAMPLE_RATE)
+        seg = np.minimum(r_len - 1, i_arr // seg_len)
+        ratio_lut = np.asarray(ratios, dtype=np.float64)
+        freq = f0 * ratio_lut[(seg + phase_seed) % r_len]
+
+        env = np.ones(n_samples, dtype=np.float64)
+        if fade_n > 0:
+            fi = min(fade_n, n_samples)
+            env[:fi] = i_arr[:fi] / float(fade_n)
+            tail_mask = i_arr > (n_samples - fade_n)
+            env[tail_mask] = np.maximum(0.0, (n_samples - i_arr[tail_mask]) / float(fade_n))
+
+        breath = 0.84 + 0.16 * np.sin(twopi * 0.65 * t + phase_seed)
+        mod = env * breath
+        l_sig = (
+            0.48 * np.sin(twopi * freq * t)
+            + 0.24 * np.sin(twopi * (freq * 1.5) * t + 0.3)
+            + 0.14 * np.sin(twopi * (f0 * 0.5) * t)
+        ) * mod
+        r_sig = (
+            0.48 * np.sin(twopi * (freq * 1.0025) * t + 0.18)
+            + 0.24 * np.sin(twopi * (freq * 1.5) * t + 0.65)
+            + 0.14 * np.sin(twopi * (f0 * 0.5) * t + 0.12)
+        ) * mod
+        l_clamped = np.clip(l_sig, -0.92, 0.92)
+        r_clamped = np.clip(r_sig, -0.92, 0.92)
+        amp = np.maximum(np.abs(l_clamped), np.abs(r_clamped))
+        peak_val = float(np.max(amp))
+        sq_sum = float(np.sum(0.5 * (l_clamped * l_clamped + r_clamped * r_clamped)))
+
+        b_idx = np.minimum(bins_count - 1, i_arr // bin_size)
+        env_arr = np.zeros(bins_count, dtype=np.float64)
+        np.maximum.at(env_arr, b_idx, amp)
+        env_bins = [round(float(x), 3) for x in env_arr]
+
+        stereo = np.empty((n_samples, 2), dtype="<i2")
+        stereo[:, 0] = (l_clamped * 32767.0).astype("<i2")
+        stereo[:, 1] = (r_clamped * 32767.0).astype("<i2")
+        rms = math.sqrt(sq_sum / max(1, n_samples))
+        rms_dbfs = round(20.0 * math.log10(max(1e-6, rms)), 2)
+        return stereo, rms_dbfs, round(peak_val, 3), env_bins
+    except Exception:
+        pass
+
+    frames: list[tuple[int, int]] = []
+    sq_sum = 0.0
+    peak_val = 0.0
+    env_bins: list[float] = [0.0] * bins_count
 
     for i in range(n_samples):
         t = i / _SAMPLE_RATE
@@ -144,16 +192,24 @@ def _synthesize_movement_pcm(
     return frames, rms_dbfs, round(peak_val, 3), env_bins
 
 
-def _encode_stereo_wav(frames: list[tuple[int, int]]) -> bytes:
+def _encode_stereo_wav(frames: Any) -> bytes:
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(_SAMPLE_RATE)
-        packed = bytearray()
-        for lv, rv in frames:
-            packed.extend(struct.pack("<hh", lv, rv))
-        wf.writeframes(bytes(packed))
+        if hasattr(frames, "astype") and hasattr(frames, "tobytes"):
+            wf.writeframes(frames.astype("<i2", copy=False).tobytes())
+        else:
+            try:
+                import numpy as np  # type: ignore
+
+                wf.writeframes(np.asarray(frames, dtype="<i2").tobytes())
+            except Exception:
+                packed = bytearray(len(frames) * 4)
+                for idx, (lv, rv) in enumerate(frames):
+                    struct.pack_into("<hh", packed, idx * 4, lv, rv)
+                wf.writeframes(bytes(packed))
     return buf.getvalue()
 
 
@@ -330,7 +386,7 @@ def master_spirit_soundscape_album(
     # Pair each selected material with a cross-realm 72-Transformations skill
     skill_stride = max(1, len(SEVENTY_TWO_TRANSFORMATIONS) // n_tracks)
     track_receipts: list[dict[str, Any]] = []
-    master_frames: list[tuple[int, int]] = []
+    master_frames: Any = None
     payload_zip_files: list[tuple[str, bytes]] = []
     per_track_dur = 1.6
 
@@ -346,19 +402,37 @@ def master_spirit_soundscape_album(
 
         # Crossfade join into ALBUM_MASTER.wav (0.12s overlap)
         xfade = int(_SAMPLE_RATE * 0.12)
-        if not master_frames:
-            master_frames.extend(frames)
+        if hasattr(frames, "shape"):
+            import numpy as np  # type: ignore
+
+            if master_frames is None:
+                master_frames = frames.copy()
+            else:
+                overlap = min(xfade, int(master_frames.shape[0]), int(frames.shape[0]))
+                if overlap > 0:
+                    w_in = (np.arange(overlap, dtype=np.float64) / float(overlap))[:, None]
+                    w_out = 1.0 - w_in
+                    blended = np.clip(
+                        master_frames[-overlap:].astype(np.float64) * w_out + frames[:overlap].astype(np.float64) * w_in,
+                        -32767.0,
+                        32767.0,
+                    ).astype("<i2")
+                    master_frames[-overlap:] = blended
+                master_frames = np.concatenate([master_frames, frames[overlap:]], axis=0)
         else:
-            overlap = min(xfade, len(master_frames), len(frames))
-            for k in range(overlap):
-                w_out = 1.0 - (k / max(1, overlap))
-                w_in = k / max(1, overlap)
-                ol, orr = master_frames[-overlap + k]
-                nl, nr = frames[k]
-                ml = max(-32767, min(32767, int(ol * w_out + nl * w_in)))
-                mr = max(-32767, min(32767, int(orr * w_out + nr * w_in)))
-                master_frames[-overlap + k] = (ml, mr)
-            master_frames.extend(frames[overlap:])
+            if master_frames is None:
+                master_frames = list(frames)
+            else:
+                overlap = min(xfade, len(master_frames), len(frames))
+                for k in range(overlap):
+                    w_out = 1.0 - (k / max(1, overlap))
+                    w_in = k / max(1, overlap)
+                    ol, orr = master_frames[-overlap + k]
+                    nl, nr = frames[k]
+                    ml = max(-32767, min(32767, int(ol * w_out + nl * w_in)))
+                    mr = max(-32767, min(32767, int(orr * w_out + nr * w_in)))
+                    master_frames[-overlap + k] = (ml, mr)
+                master_frames.extend(frames[overlap:])
 
         palette = str(mat.get("palette") or mat.get("aura_color") or "#38e8d4")
         hex_m = re.search(r"#[0-9a-fA-F]{6}", palette)
@@ -386,6 +460,8 @@ def master_spirit_soundscape_album(
             }
         )
 
+    if master_frames is None:
+        master_frames = []
     master_wav_bytes = _encode_stereo_wav(master_frames)
     master_wav_path = (album_dir / "ALBUM_MASTER.wav").resolve()
     master_wav_path.write_bytes(master_wav_bytes)

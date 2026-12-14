@@ -366,10 +366,11 @@ def _build_cover_canvas(
         base = resized.crop((left, top, left + width, top + height))
         # Subtle editorial softening around full frame + dark cinematic gradient scrim for typography legibility
         base = base.filter(ImageFilter.GaussianBlur(radius=1.2))
-        overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-        odraw = ImageDraw.Draw(overlay)
+        scrim_strip = Image.new("RGBA", (1, height))
+        spx = scrim_strip.load()
+        denom_h = max(1, height - 1)
         for y in range(height):
-            ratio = y / max(1, height - 1)
+            ratio = y / denom_h
             # Stronger darkening at top eyebrow zone and lower headline zone, luminous center window
             if ratio < 0.22:
                 alpha = int(175 * (1.0 - ratio / 0.22) + 45)
@@ -377,19 +378,23 @@ def _build_cover_canvas(
                 alpha = int(55 + 175 * ((ratio - 0.45) / 0.55))
             else:
                 alpha = 48
-            odraw.line([(0, y), (width, y)], fill=(12, 14, 20, min(230, alpha)))
+            spx[0, y] = (12, 14, 20, min(230, alpha))
+        overlay = scrim_strip.resize((width, height), Image.Resampling.NEAREST)
         return Image.alpha_composite(base.convert("RGBA"), overlay).convert("RGB")
 
     # Studio themed editorial backdrop when no video hero frame is supplied
     cfg = theme_cfg or COVER_THEMES["obsidian_gold"]
     br, bg, bb = cfg["bg_base"]
     lr, lg, lb = cfg["bg_lift"]
-    canvas = Image.new("RGB", (width, height), (br, bg, bb))
-    draw = ImageDraw.Draw(canvas)
+    grad_strip = Image.new("RGB", (1, height))
+    gpx = grad_strip.load()
+    denom_h = max(1, height - 1)
     for y in range(height):
-        t = y / max(1, height - 1)
+        t = y / denom_h
         w = 1.0 - abs(t - 0.35)
-        draw.line([(0, y), (width, y)], fill=(int(br + lr * w), int(bg + lg * w), int(bb + lb * w)))
+        gpx[0, y] = (int(br + lr * w), int(bg + lg * w), int(bb + lb * w))
+    canvas = grad_strip.resize((width, height), Image.Resampling.NEAREST)
+    draw = ImageDraw.Draw(canvas)
     # Subtle architectural accent framing lines
     margin = int(min(width, height) * 0.045)
     dim_accent = (accent_rgb[0] // 2, accent_rgb[1] // 2, accent_rgb[2] // 2)

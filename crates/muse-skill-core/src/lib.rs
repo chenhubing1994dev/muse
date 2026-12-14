@@ -7,6 +7,7 @@
 //! `planner`（Kahn DAG 校验）与 `scheduler`（GPU 串行 / CPU 并行批次选择）。
 
 pub mod error;
+pub mod ffi;
 pub mod planner;
 pub mod project_context;
 pub mod qa_classifier;

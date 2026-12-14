@@ -28,7 +28,12 @@ class MemoryStore:
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self._connection = sqlite3.connect(self.database, timeout=10)
         self._connection.row_factory = sqlite3.Row
+        self._connection.execute("PRAGMA busy_timeout=10000")
         self._connection.execute("PRAGMA journal_mode=WAL")
+        self._connection.execute("PRAGMA synchronous=NORMAL")
+        self._connection.execute("PRAGMA temp_store=MEMORY")
+        self._connection.execute("PRAGMA cache_size=-16000")
+        self._connection.execute("PRAGMA mmap_size=67108864")
         self._connection.execute(
             """CREATE TABLE IF NOT EXISTS memories (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -308,6 +313,156 @@ class MemoryStore:
             )
         }
         return [self._decode(by_id[mid]) for mid in top_ids if mid in by_id]
+
+    def search_hybrid(
+        self,
+        query: str,
+        *,
+        vector_scores_by_id: dict[int, float] | None = None,
+        project: str | None = None,
+        kind: str | None = None,
+        track: str | None = None,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        """Hybrid lexical + optional vector + recency recall fused natively via Fascon RRF."""
+        if not isinstance(query, str):
+            raise ValueError("query must be text")
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
+        raw_terms = _MEMORY_TOKEN_RE.findall(query.casefold())
+        terms: list[str] = []
+        for token in raw_terms:
+            if _MEMORY_CJK_RE.search(token):
+                if len(token) == 1:
+                    terms.append(token)
+                else:
+                    terms.extend(token[i : i + 2] for i in range(len(token) - 1))
+            else:
+                terms.append(token)
+        terms = list(dict.fromkeys(t for t in terms if t))
+        if not terms and not vector_scores_by_id:
+            return []
+
+        where_clauses = ["deleted_at IS NULL"]
+        params: list[Any] = []
+        if project is not None:
+            where_clauses.append("project = ?")
+            params.append(self._validate_text(project, "project"))
+        if kind is not None:
+            where_clauses.append("kind = ?")
+            params.append(self._validate_kind(kind))
+        if track is not None:
+            where_clauses.append("track = ?")
+            params.append(self._validate_track(track))
+
+        scan_sql = (
+            "SELECT id, content, source, project, updated_at "
+            f"FROM memories WHERE {' AND '.join(where_clauses)} ORDER BY updated_at DESC"
+        )
+        cur = self._connection.cursor()
+        cur.row_factory = None
+        rows = cur.execute(scan_sql, params).fetchall()
+        if not rows:
+            return []
+
+        vec_map = vector_scores_by_id or {}
+        inv_terms = 1.0 / max(1, len(terms))
+        cand_ids: list[int] = []
+        vec_col: list[float] = []
+        lex_col: list[float] = []
+        rec_col: list[float] = []
+        ranks_col: list[int] = []
+        total_rows = max(1, len(rows))
+        for pos, (mid, content, source, proj, _updated_at) in enumerate(rows):
+            haystack = f"{content} {source} {proj}".lower()
+            hits = sum(1 for term in terms if term in haystack) if terms else 0
+            v_sc = float(vec_map.get(mid, 0.0))
+            if hits == 0 and v_sc <= 0.0:
+                continue
+            cand_ids.append(int(mid))
+            vec_col.append(v_sc)
+            lex_col.append(hits * inv_terms)
+            rec_col.append(1.0 - (pos / float(total_rows)))
+            ranks_col.append(pos + 1)
+        if not cand_ids:
+            return []
+
+        from .fascon_core import rrf_hybrid_rerank_fascon
+        fused = rrf_hybrid_rerank_fascon(
+            vec_col,
+            lex_col,
+            rec_col,
+            ranks_col,
+            alpha=0.55 if vec_map else 0.0,
+            beta=0.35 if vec_map else 0.75,
+            gamma=0.10 if vec_map else 0.25,
+            rrf_weight=1.0,
+            rrf_k=60.0,
+            top_k=limit,
+        )
+        if fused is not None:
+            top_ids = [cand_ids[idx] for idx, _ in fused]
+            score_map = {cand_ids[idx]: round(sc, 6) for idx, sc in fused}
+        else:
+            ranked = sorted(
+                range(len(cand_ids)),
+                key=lambda i: (vec_col[i] * 0.55 + lex_col[i] * 0.35 + rec_col[i] * 0.10),
+                reverse=True,
+            )[:limit]
+            top_ids = [cand_ids[i] for i in ranked]
+            score_map = {cand_ids[i]: round(vec_col[i] * 0.55 + lex_col[i] * 0.35 + rec_col[i] * 0.10, 6) for i in ranked}
+
+        placeholders = ",".join("?" * len(top_ids))
+        by_id = {
+            row["id"]: row
+            for row in self._connection.execute(f"SELECT * FROM memories WHERE id IN ({placeholders})", top_ids)
+        }
+        out: list[dict[str, Any]] = []
+        for mid in top_ids:
+            if mid in by_id:
+                item = self._decode(by_id[mid])
+                item["hybrid_score"] = score_map.get(mid, 0.0)
+                out.append(item)
+        return out
+
+    def find_near_duplicates(
+        self,
+        *,
+        project: str | None = None,
+        max_hamming: int = 8,
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        """Detect near-duplicate active memories via native Fascon 64-bit SWAR SimHash scan."""
+        where_clauses = ["deleted_at IS NULL"]
+        params: list[Any] = []
+        if project is not None:
+            where_clauses.append("project = ?")
+            params.append(self._validate_text(project, "project"))
+        rows = self._connection.execute(
+            f"SELECT id, content, project FROM memories WHERE {' AND '.join(where_clauses)} ORDER BY id ASC LIMIT ?",
+            (*params, max(2, int(limit))),
+        ).fetchall()
+        if len(rows) < 2:
+            return []
+        from .fascon_core import simhash64_text, simhash_find_near_dups_fascon
+        ids = [int(row["id"]) for row in rows]
+        fps = [simhash64_text(str(row["content"])) for row in rows]
+        pairs = simhash_find_near_dups_fascon(fps, max_hamming=max_hamming)
+        if pairs is None:
+            pairs = []
+            for i in range(len(fps)):
+                for j in range(i + 1, len(fps)):
+                    d = (fps[i] ^ fps[j]).bit_count()
+                    if d <= max_hamming:
+                        pairs.append((i, j, d))
+        return [
+            {
+                "left_id": ids[i],
+                "right_id": ids[j],
+                "hamming_distance": dist,
+            }
+            for i, j, dist in pairs
+        ]
 
     def revise(
         self,

@@ -30,12 +30,19 @@ def diagnose_video_environment_impl(
         tts_preflight = {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
     piper_exe, piper_model = resolve_mandarin_piper_paths_fn(ws)
     mandarin_ready = piper_exe is not None and piper_model is not None
+    try:
+        from muse.cosyvoice_tts import resolve_cosyvoice_paths
+
+        cosy_info = resolve_cosyvoice_paths(ws)
+    except Exception as exc:
+        cosy_info = {"ready": False, "error": f"{type(exc).__name__}: {exc}"}
+    cosy_ready = bool(cosy_info.get("ready"))
     comfy = probe_comfyui_fn(comfyui_endpoint, timeout_seconds=2.0)
 
     ffmpeg_ready = ffmpeg_tool is not None and ffprobe_tool is not None
     tts_ready = tts_preflight.get("status") == "ready"
     comfy_ready = bool(comfy.get("online")) and bool(comfy.get("ready_for_diffusion"))
-    core_ready = ffmpeg_ready and (tts_ready or mandarin_ready)
+    core_ready = ffmpeg_ready and (tts_ready or mandarin_ready or cosy_ready)
     hints: list[str] = []
     if not ffmpeg_ready:
         hints.append("Install FFmpeg/FFprobe and ensure they are on PATH or configured in muse.media.")
@@ -76,6 +83,11 @@ def diagnose_video_environment_impl(
             "ready": mandarin_ready,
             "executable": str(piper_exe) if piper_exe else None,
             "model": str(piper_model) if piper_model else None,
+        },
+        "cosyvoice_tts": {
+            "ready": cosy_ready,
+            "model_dir": str(cosy_info["model_dir"]) if cosy_info.get("model_dir") else None,
+            "prompt_wav": str(cosy_info["prompt_wav"]) if cosy_info.get("prompt_wav") else None,
         },
         "comfyui": comfy,
         "hints": hints,
@@ -146,6 +158,42 @@ def run_plan_script_stage(
             "scene_count": len(scenes),
         }
 
+    voice_mode = str(payload.get("voice_mode") or "").strip().lower() or None
+    podcast_cast = str(payload.get("podcast_cast") or "").strip().lower() or None
+    if voice_mode == "podcast_dialogue":
+        from muse.podcast_dialogue_director import build_podcast_dialogue_scenes, normalize_dialogue_scenes
+
+        if explicit_scenes:
+            scenes = normalize_dialogue_scenes(
+                explicit_scenes,
+                cast_id=podcast_cast,
+                language=language,
+                energy_profile=payload.get("energy_profile"),
+            )
+        else:
+            scenes = build_podcast_dialogue_scenes(
+                topic,
+                cast_id=podcast_cast,
+                language=language,
+                energy_profile=payload.get("energy_profile"),
+            )
+            director_provenance = {
+                "source": "podcast_dialogue_director",
+                "reason": "dual_host_podcast_mode",
+                "scene_count": len(scenes),
+            }
+    elif explicit_scenes:
+        from muse.podcast_dialogue_director import has_podcast_dialogue_scenes, normalize_dialogue_scenes
+
+        if has_podcast_dialogue_scenes(explicit_scenes):
+            voice_mode = "podcast_dialogue"
+            scenes = normalize_dialogue_scenes(
+                explicit_scenes,
+                cast_id=podcast_cast,
+                language=language,
+                energy_profile=payload.get("energy_profile"),
+            )
+
     storyboard_raw = {
         "schema_version": 1,
         "title": topic[:160],
@@ -172,6 +220,11 @@ def run_plan_script_stage(
         "platform": platform,
         "profile": profile,
         "language": language,
+        "tts_engine": str(payload.get("tts_engine") or "").strip().lower() or None,
+        "voice_mode": voice_mode,
+        "podcast_cast": podcast_cast,
+        "voice_persona": str(payload.get("voice_persona") or "").strip().lower() or None,
+        "energy_profile": str(payload.get("energy_profile") or "").strip().lower() or None,
         "scenes": scenes,
         "director_provenance": director_provenance,
         "storyboard": validated,
@@ -224,96 +277,184 @@ def run_synthesize_narration_stage(
     audio_dir = run_dir / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)
     narration_wav = audio_dir / "narration.wav"
+    from muse.voice_emotion_director import strip_expressive_markup
+
     segment_payload = [
-        {"text": str(sc["narration"]).strip(), "pause_after_ms": 240}
+        {"text": strip_expressive_markup(str(sc["narration"])).strip(), "pause_after_ms": 240}
+        for sc in scenes
+    ]
+    expressive_segment_payload = [
+        {
+            "text": str(sc["narration"]).strip(),
+            "pause_after_ms": int(sc.get("pause_after_ms", 240)),
+            "role": str(sc.get("role") or ""),
+            "speaker": sc.get("speaker"),
+            "speaker_name": sc.get("speaker_name"),
+            "speaker_gender": sc.get("speaker_gender"),
+            "voice_persona": sc.get("voice_persona"),
+            "persona_style_hint": sc.get("persona_style_hint"),
+            "beat_intent": sc.get("beat_intent") or sc.get("intent"),
+            "stereo_pan": float(sc.get("stereo_pan", 0.0) or 0.0),
+            "tts_instruct": sc.get("tts_instruct"),
+            "energy_profile": sc.get("energy_profile") or plan_state.get("energy_profile"),
+        }
         for sc in scenes
     ]
     texts = [item["text"] for item in segment_payload]
     lang_key = str(plan_state.get("language") or "zh-HK").strip().lower()
-    use_mandarin_piper = narration_synthesizer is None and lang_key.startswith(
-        ("zh-cn", "zh_cn", "cmn", "mandarin")
-    )
+    is_mandarin = lang_key.startswith(("zh-cn", "zh_cn", "cmn", "mandarin"))
+    use_mandarin_piper = narration_synthesizer is None and is_mandarin
 
     if use_mandarin_piper:
-        piper_exe, piper_model = resolve_mandarin_piper_paths_fn(workspace)
-        if piper_exe is None or piper_model is None:
-            raise RuntimeError(
-                f"local Mandarin Piper TTS is not ready (executable={piper_exe}, model={piper_model})"
-            )
-        synth_result = synthesize_mandarin_segments_fn(
-            segment_payload,
-            narration_wav,
-            executable=piper_exe,
-            model_path=piper_model,
-            cache=video_cache,
-            max_workers=max_scene_workers,
+        import os as _os
+        from muse.cosyvoice_tts import resolve_cosyvoice_paths, synthesize_segments_with_cosyvoice3
+        from muse.error_journal import record_suppressed_error
+
+        preferred_engine = (
+            str(plan_state.get("tts_engine") or _os.environ.get("MUSE_MANDARIN_TTS_ENGINE") or "auto")
+            .strip()
+            .lower()
         )
-    else:
-        from muse.video_scene_cache import build_narration_cache_key, file_stat_fingerprint
-
-        canto_cache_hit = False
-        canto_cache_key = ""
-        if narration_synthesizer is None:
-            canto_cache_key = build_narration_cache_key(
-                engine="canto-tts-onnx-segmented",
-                model_fingerprint=f"{model_repo}:{model_revision}:{file_stat_fingerprint(mdl_dir)}",
-                language=lang_key,
-                segment_payload=segment_payload,
-                quality="duration_filter",
-            )
-            cached_meta = video_cache.get(
-                "tts_segments",
-                canto_cache_key,
-                narration_wav,
-                primary_ext=".wav",
-            )
-            if cached_meta is not None and narration_wav.is_file() and narration_wav.stat().st_size >= 44:
-                canto_cache_hit = True
-                synth_result = {
-                    "engine": str(cached_meta.get("engine", "canto-tts-onnx-segmented")),
-                    "model_repo": str(cached_meta.get("model_repo", model_repo)),
-                    "model_revision": str(cached_meta.get("model_revision", model_revision)),
-                    "license": str(cached_meta.get("license", model_license)),
-                    "segments": cached_meta.get("segments"),
-                    "cache_stats": {"enabled": video_cache.enabled, "hits": 1, "misses": 0},
-                }
-        if not canto_cache_hit:
-            if narration_synthesizer is None:
-                preflight = preflight_cantonese_tts_fn(pkg_dir, mdl_dir)
-                if preflight.get("status") != "ready":
-                    raise RuntimeError(f"local Cantonese TTS runtime is not ready: {preflight}")
-
-            synth_result = synth_fn(
+        cosy_paths = resolve_cosyvoice_paths(
+            workspace,
+            voice_persona=plan_state.get("voice_persona"),
+        )
+        synth_result = None
+        if preferred_engine in {"auto", "cosyvoice", "cosyvoice3"} and cosy_paths.get("ready"):
+            try:
+                synth_result = synthesize_segments_with_cosyvoice3(
+                    expressive_segment_payload,
+                    narration_wav,
+                    workspace=workspace,
+                    language=lang_key,
+                    voice_persona=plan_state.get("voice_persona"),
+                    energy_profile=plan_state.get("energy_profile"),
+                    cache=video_cache,
+                )
+            except Exception as exc:
+                if preferred_engine in {"cosyvoice", "cosyvoice3"}:
+                    raise
+                record_suppressed_error("one_click_video.cosyvoice3_mandarin_fallback", exc)
+                narration_wav.unlink(missing_ok=True)
+        if synth_result is None:
+            piper_exe, piper_model = resolve_mandarin_piper_paths_fn(workspace)
+            if piper_exe is None or piper_model is None:
+                raise RuntimeError(
+                    f"local Mandarin TTS is not ready (cosyvoice_ready={bool(cosy_paths.get('ready'))}, "
+                    f"piper_executable={piper_exe}, piper_model={piper_model})"
+                )
+            synth_result = synthesize_mandarin_segments_fn(
                 segment_payload,
                 narration_wav,
-                model_dir=mdl_dir,
-                packages_dir=pkg_dir,
-                quality="duration_filter",
+                executable=piper_exe,
+                model_path=piper_model,
+                cache=video_cache,
+                max_workers=max_scene_workers,
             )
-            if (
-                narration_synthesizer is None
-                and canto_cache_key
-                and narration_wav.is_file()
-                and narration_wav.stat().st_size >= 44
-            ):
-                video_cache.put(
+    else:
+        import os as _os
+        from muse.video_scene_cache import build_narration_cache_key, file_stat_fingerprint
+
+        canto_preferred = (
+            str(plan_state.get("tts_engine") or _os.environ.get("MUSE_CANTONESE_TTS_ENGINE") or "auto")
+            .strip()
+            .lower()
+        )
+        is_canto_podcast = plan_state.get("voice_mode") == "podcast_dialogue"
+        want_canto_cosyvoice = canto_preferred in {"cosyvoice", "cosyvoice3"} or (
+            canto_preferred == "auto" and is_canto_podcast
+        )
+        synth_result = None
+        if narration_synthesizer is None and want_canto_cosyvoice:
+            from muse.cosyvoice_tts import resolve_cosyvoice_paths, synthesize_segments_with_cosyvoice3
+            from muse.error_journal import record_suppressed_error
+
+            cosy_paths = resolve_cosyvoice_paths(
+                workspace,
+                voice_persona=plan_state.get("voice_persona"),
+            )
+            if cosy_paths.get("ready"):
+                try:
+                    synth_result = synthesize_segments_with_cosyvoice3(
+                        expressive_segment_payload,
+                        narration_wav,
+                        workspace=workspace,
+                        language=lang_key,
+                        voice_persona=plan_state.get("voice_persona"),
+                        energy_profile=plan_state.get("energy_profile"),
+                        cache=video_cache,
+                    )
+                except Exception as exc:
+                    if canto_preferred in {"cosyvoice", "cosyvoice3"}:
+                        raise
+                    record_suppressed_error("one_click_video.cosyvoice3_cantonese_fallback", exc)
+                    narration_wav.unlink(missing_ok=True)
+            elif canto_preferred in {"cosyvoice", "cosyvoice3"}:
+                raise RuntimeError(f"local CosyVoice3 Cantonese runtime is not ready: {cosy_paths}")
+        if synth_result is None:
+            canto_cache_hit = False
+            canto_cache_key = ""
+            if narration_synthesizer is None:
+                canto_cache_key = build_narration_cache_key(
+                    engine="canto-tts-onnx-segmented",
+                    model_fingerprint=f"{model_repo}:{model_revision}:{file_stat_fingerprint(mdl_dir)}",
+                    language=lang_key,
+                    segment_payload=segment_payload,
+                    quality="duration_filter",
+                )
+                cached_meta = video_cache.get(
                     "tts_segments",
                     canto_cache_key,
                     narration_wav,
                     primary_ext=".wav",
-                    metadata={
-                        "engine": str((synth_result or {}).get("engine", "canto-tts-onnx-segmented")),
-                        "model_repo": str((synth_result or {}).get("model_repo", model_repo)),
-                        "model_revision": str((synth_result or {}).get("model_revision", model_revision)),
-                        "license": str((synth_result or {}).get("license", model_license)),
-                        "segments": (synth_result or {}).get("segments"),
-                    },
                 )
-            if isinstance(synth_result, dict) and "cache_stats" not in synth_result:
-                synth_result = {
-                    **synth_result,
-                    "cache_stats": {"enabled": video_cache.enabled, "hits": 0, "misses": 1},
-                }
+                if cached_meta is not None and narration_wav.is_file() and narration_wav.stat().st_size >= 44:
+                    canto_cache_hit = True
+                    synth_result = {
+                        "engine": str(cached_meta.get("engine", "canto-tts-onnx-segmented")),
+                        "model_repo": str(cached_meta.get("model_repo", model_repo)),
+                        "model_revision": str(cached_meta.get("model_revision", model_revision)),
+                        "license": str(cached_meta.get("license", model_license)),
+                        "segments": cached_meta.get("segments"),
+                        "cache_stats": {"enabled": video_cache.enabled, "hits": 1, "misses": 0},
+                    }
+            if not canto_cache_hit:
+                if narration_synthesizer is None:
+                    preflight = preflight_cantonese_tts_fn(pkg_dir, mdl_dir)
+                    if preflight.get("status") != "ready":
+                        raise RuntimeError(f"local Cantonese TTS runtime is not ready: {preflight}")
+
+                synth_result = synth_fn(
+                    segment_payload,
+                    narration_wav,
+                    model_dir=mdl_dir,
+                    packages_dir=pkg_dir,
+                    quality="duration_filter",
+                )
+                if (
+                    narration_synthesizer is None
+                    and canto_cache_key
+                    and narration_wav.is_file()
+                    and narration_wav.stat().st_size >= 44
+                ):
+                    video_cache.put(
+                        "tts_segments",
+                        canto_cache_key,
+                        narration_wav,
+                        primary_ext=".wav",
+                        metadata={
+                            "engine": str((synth_result or {}).get("engine", "canto-tts-onnx-segmented")),
+                            "model_repo": str((synth_result or {}).get("model_repo", model_repo)),
+                            "model_revision": str((synth_result or {}).get("model_revision", model_revision)),
+                            "license": str((synth_result or {}).get("license", model_license)),
+                            "segments": (synth_result or {}).get("segments"),
+                        },
+                    )
+                if isinstance(synth_result, dict) and "cache_stats" not in synth_result:
+                    synth_result = {
+                        **synth_result,
+                        "cache_stats": {"enabled": video_cache.enabled, "hits": 0, "misses": 1},
+                    }
     if not narration_wav.is_file() or narration_wav.stat().st_size < 44:
         raise RuntimeError("narration WAV was not generated")
 
@@ -332,7 +473,11 @@ def run_synthesize_narration_stage(
                 {
                     "scene_id": sc["id"],
                     "title": sc["title"],
-                    "text": sc["narration"],
+                    "text": strip_expressive_markup(str(sc["narration"])).strip(),
+                    **({"speaker": sc["speaker"]} if sc.get("speaker") else {}),
+                    **({"speaker_name": sc["speaker_name"]} if sc.get("speaker_name") else {}),
+                    **({"speaker_gender": sc["speaker_gender"]} if sc.get("speaker_gender") else {}),
+                    **({"speaker_color_hex": sc["speaker_color_hex"]} if sc.get("speaker_color_hex") else {}),
                     "start_seconds": round(start_s, 3),
                     "end_seconds": round(end_s, 3),
                     "duration_seconds": round(end_s - start_s, 3),
@@ -349,7 +494,11 @@ def run_synthesize_narration_stage(
                 {
                     "scene_id": sc["id"],
                     "title": sc["title"],
-                    "text": sc["narration"],
+                    "text": strip_expressive_markup(str(sc["narration"])).strip(),
+                    **({"speaker": sc["speaker"]} if sc.get("speaker") else {}),
+                    **({"speaker_name": sc["speaker_name"]} if sc.get("speaker_name") else {}),
+                    **({"speaker_gender": sc["speaker_gender"]} if sc.get("speaker_gender") else {}),
+                    **({"speaker_color_hex": sc["speaker_color_hex"]} if sc.get("speaker_color_hex") else {}),
                     "start_seconds": round(cursor, 3),
                     "end_seconds": round(end_s, 3),
                     "duration_seconds": round(max(0.5, end_s - cursor), 3),
@@ -427,6 +576,12 @@ def run_synthesize_narration_stage(
             "model_revision": str(synth_result.get("model_revision", model_revision)),
             "license": str(synth_result.get("license", model_license)),
             "language": plan_state["language"],
+            "voice_mode": plan_state.get("voice_mode") or "single_narrator",
+            "voice_persona": synth_result.get("voice_persona"),
+            "voice_personas_used": synth_result.get("voice_personas_used"),
+            "stereo_soundstage": synth_result.get("stereo_soundstage"),
+            "energy_profile": synth_result.get("energy_profile"),
+            "expressive_director": synth_result.get("expressive_director"),
             "non_commercial": False,
             "audio_sha256": audio_sha,
             "tts_worker_count": synth_result.get("tts_worker_count", 1),

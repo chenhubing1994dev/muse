@@ -266,47 +266,91 @@ def mix_voice_stems_to_stereo_wav(
     target_sr: int = 22050,
 ) -> dict[str, Any] | None:
     """Combine real per-turn mono/stereo WAV stems into one clean 16-bit stereo podcast WAV."""
-    import array
-
-    out_samples = array.array("h")
     pause_frames = int(target_sr * 0.16)
     try:
-        for stem_path, side in stem_entries:
-            if not stem_path.is_file():
-                continue
-            with wave.open(str(stem_path), "rb") as wf:
-                ch = wf.getnchannels()
-                sw = wf.getsampwidth()
-                sr = wf.getframerate()
-                raw = wf.readframes(wf.getnframes())
-            if sw != 2 or sr <= 0 or not raw:
-                continue
-            pcm = array.array("h")
-            pcm.frombytes(raw)
-            mono = pcm[::ch] if ch > 1 else pcm
-            step = sr / float(target_sr)
-            pan_l = 0.88 if side == "A" else 0.45
-            pan_r = 0.45 if side == "A" else 0.88
-            idx_f = 0.0
-            n_mono = len(mono)
-            while idx_f < n_mono:
-                val = mono[int(idx_f)]
-                out_samples.append(max(-32767, min(32767, int(val * pan_l))))
-                out_samples.append(max(-32767, min(32767, int(val * pan_r))))
-                idx_f += step
-            out_samples.extend([0] * (pause_frames * 2))
-        if len(out_samples) < target_sr:
-            return None
+        try:
+            import math
+            import numpy as np  # type: ignore
+
+            np_chunks: list[Any] = []
+            pause_zeros = np.zeros((pause_frames, 2), dtype="<i2")
+            for stem_path, side in stem_entries:
+                if not stem_path.is_file():
+                    continue
+                with wave.open(str(stem_path), "rb") as wf:
+                    ch = wf.getnchannels()
+                    sw = wf.getsampwidth()
+                    sr = wf.getframerate()
+                    raw = wf.readframes(wf.getnframes())
+                if sw != 2 or sr <= 0 or not raw:
+                    continue
+                pcm = np.frombuffer(raw, dtype="<i2")
+                mono = pcm[::ch] if ch > 1 else pcm
+                n_mono = int(mono.size)
+                if n_mono == 0:
+                    continue
+                step = sr / float(target_sr)
+                out_n = int(math.ceil(n_mono / step))
+                idx = np.minimum(n_mono - 1, (np.arange(out_n, dtype=np.float64) * step).astype(np.int64))
+                resampled = mono[idx].astype(np.float64)
+                pan_l = 0.88 if side == "A" else 0.45
+                pan_r = 0.45 if side == "A" else 0.88
+                st = np.empty((out_n, 2), dtype="<i2")
+                st[:, 0] = np.clip((resampled * pan_l).astype(np.int64), -32767, 32767).astype("<i2")
+                st[:, 1] = np.clip((resampled * pan_r).astype(np.int64), -32767, 32767).astype("<i2")
+                np_chunks.append(st)
+                if pause_frames > 0:
+                    np_chunks.append(pause_zeros)
+            if not np_chunks:
+                return None
+            full = np.concatenate(np_chunks, axis=0)
+            total_frames = int(full.shape[0])
+            if total_frames * 2 < target_sr:
+                return None
+            out_bytes = full.tobytes()
+        except ImportError:
+            import array
+
+            out_samples = array.array("h")
+            for stem_path, side in stem_entries:
+                if not stem_path.is_file():
+                    continue
+                with wave.open(str(stem_path), "rb") as wf:
+                    ch = wf.getnchannels()
+                    sw = wf.getsampwidth()
+                    sr = wf.getframerate()
+                    raw = wf.readframes(wf.getnframes())
+                if sw != 2 or sr <= 0 or not raw:
+                    continue
+                pcm = array.array("h")
+                pcm.frombytes(raw)
+                mono = pcm[::ch] if ch > 1 else pcm
+                step = sr / float(target_sr)
+                pan_l = 0.88 if side == "A" else 0.45
+                pan_r = 0.45 if side == "A" else 0.88
+                idx_f = 0.0
+                n_mono = len(mono)
+                while idx_f < n_mono:
+                    val = mono[int(idx_f)]
+                    out_samples.append(max(-32767, min(32767, int(val * pan_l))))
+                    out_samples.append(max(-32767, min(32767, int(val * pan_r))))
+                    idx_f += step
+                out_samples.extend([0] * (pause_frames * 2))
+            if len(out_samples) < target_sr:
+                return None
+            total_frames = len(out_samples) // 2
+            out_bytes = out_samples.tobytes()
+
         out_wav.parent.mkdir(parents=True, exist_ok=True)
         with wave.open(str(out_wav), "wb") as wf:
             wf.setnchannels(2)
             wf.setsampwidth(2)
             wf.setframerate(target_sr)
-            wf.writeframes(out_samples.tobytes())
+            wf.writeframes(out_bytes)
         return {
             "file": out_wav.name,
             "bytes": out_wav.stat().st_size,
-            "duration_sec": round((len(out_samples) // 2) / float(target_sr), 2),
+            "duration_sec": round(total_frames / float(target_sr), 2),
             "sample_rate": target_sr,
             "channels": 2,
             "sha256": _sha256_file(out_wav),

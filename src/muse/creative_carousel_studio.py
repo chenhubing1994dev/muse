@@ -102,14 +102,17 @@ def _build_card_canvas(
         overlay = Image.new("RGBA", (width, height), (base[0], base[1], base[2], 178))
         canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay).convert("RGB")
     else:
-        canvas = Image.new("RGB", (width, height), base)
-        draw = ImageDraw.Draw(canvas)
-        for y in range(0, height, 6):
-            t = y / max(1, height)
+        strip_h = max(1, (height + 5) // 6)
+        grad_strip = Image.new("RGB", (1, strip_h))
+        gpx = grad_strip.load()
+        denom_h = max(1, height)
+        for idx_y in range(strip_h):
+            t = (idx_y * 6) / denom_h
             r = int(base[0] + (lift[0] - base[0]) * t + (accent_rgb[0] - base[0]) * (0.06 * (1.0 - t)))
             g = int(base[1] + (lift[1] - base[1]) * t + (accent_rgb[1] - base[1]) * (0.06 * (1.0 - t)))
             b = int(base[2] + (lift[2] - base[2]) * t + (accent_rgb[2] - base[2]) * (0.06 * (1.0 - t)))
-            draw.rectangle([0, y, width, min(height, y + 6)], fill=(max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b))))
+            gpx[0, idx_y] = (max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b)))
+        canvas = grad_strip.resize((width, height), Image.Resampling.NEAREST)
 
     # Crisp editorial frame line
     d = ImageDraw.Draw(canvas)

@@ -57,25 +57,60 @@ def smart_crop(src: str | Path, dest: str | Path, target_ratio: float, *, focus_
         small = image.convert("L")
         small.thumbnail((160, 160))
         edges = small.filter(ImageFilter.FIND_EDGES)
-        pixels = edges.load()
         sw, sh = edges.size
         step_x = max(1, width // sw)
         step_y = max(1, height // sh)
+        inv_area = 1.0 / max(1, sw * sh)
+        tile_xs = range(0, max(1, width - crop_w + 1), max(1, crop_w // 8))
+        tile_ys = range(0, max(1, height - crop_h + 1), max(1, crop_h // 8))
         candidates = []
-        for tile_x in range(0, max(1, width - crop_w + 1), max(1, crop_w // 8)):
-            for tile_y in range(0, max(1, height - crop_h + 1), max(1, crop_h // 8)):
-                saliency = 0.0
-                for sy in range(sh):
-                    for sx in range(sw):
-                        px = (sx + 0.5) * step_x
-                        py = (sy + 0.5) * step_y
-                        if tile_x <= px <= tile_x + crop_w and tile_y <= py <= tile_y + crop_h:
-                            saliency += pixels[sx, sy]
-                focus_penalty = (
-                    abs((tile_x + crop_w / 2) / width - focus_x)
-                    + abs((tile_y + crop_h / 2) / height - focus_y)
+        try:
+            import numpy as np  # type: ignore
+
+            edge_arr = np.asarray(edges, dtype=np.float64)
+            # 2D summed-area table for O(1) exact rectangle saliency lookup
+            ps = np.zeros((sh + 1, sw + 1), dtype=np.float64)
+            ps[1:, 1:] = edge_arr.cumsum(axis=0).cumsum(axis=1)
+            px_coords = (np.arange(sw, dtype=np.float64) + 0.5) * step_x
+            py_coords = (np.arange(sh, dtype=np.float64) + 0.5) * step_y
+            x_ranges = [
+                (
+                    tile_x,
+                    int(np.searchsorted(px_coords, tile_x, side="left")),
+                    int(np.searchsorted(px_coords, tile_x + crop_w, side="right")),
+                    abs((tile_x + crop_w / 2) / width - focus_x),
                 )
-                candidates.append((saliency / max(1, sw * sh) - 1.5 * focus_penalty, tile_x, tile_y))
+                for tile_x in tile_xs
+            ]
+            y_ranges = [
+                (
+                    tile_y,
+                    int(np.searchsorted(py_coords, tile_y, side="left")),
+                    int(np.searchsorted(py_coords, tile_y + crop_h, side="right")),
+                    abs((tile_y + crop_h / 2) / height - focus_y),
+                )
+                for tile_y in tile_ys
+            ]
+            for tile_x, x0, x1, fx_pen in x_ranges:
+                for tile_y, y0, y1, fy_pen in y_ranges:
+                    saliency = float(ps[y1, x1] - ps[y0, x1] - ps[y1, x0] + ps[y0, x0])
+                    candidates.append((saliency * inv_area - 1.5 * (fx_pen + fy_pen), tile_x, tile_y))
+        except Exception:
+            pixels = edges.load()
+            for tile_x in tile_xs:
+                for tile_y in tile_ys:
+                    saliency = 0.0
+                    for sy in range(sh):
+                        for sx in range(sw):
+                            px = (sx + 0.5) * step_x
+                            py = (sy + 0.5) * step_y
+                            if tile_x <= px <= tile_x + crop_w and tile_y <= py <= tile_y + crop_h:
+                                saliency += pixels[sx, sy]
+                    focus_penalty = (
+                        abs((tile_x + crop_w / 2) / width - focus_x)
+                        + abs((tile_y + crop_h / 2) / height - focus_y)
+                    )
+                    candidates.append((saliency * inv_area - 1.5 * focus_penalty, tile_x, tile_y))
         _, left, top = max(candidates, key=lambda item: (item[0], -item[1], -item[2]))
         left = int(max(0, min(left, width - crop_w)))
         top = int(max(0, min(top, height - crop_h)))

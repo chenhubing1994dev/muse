@@ -93,23 +93,47 @@ def analyze_video_visual_quality(
                     )
                 gray = cv2_module.cvtColor(frame, cv2_module.COLOR_BGR2GRAY)
                 hsv = cv2_module.cvtColor(frame, cv2_module.COLOR_BGR2HSV)
-                gray_float = gray.astype(numpy_module.float32)
-                p05, p50, p95 = numpy_module.percentile(gray_float, [5, 50, 95])
-                sharpness = cv2_module.Laplacian(gray, cv2_module.CV_64F).var()
+                fascon_luma = None
+                try:
+                    from muse.fascon_core import frame_luma_diagnostics_fascon
+                    fascon_luma = frame_luma_diagnostics_fascon(gray)
+                except Exception:
+                    fascon_luma = None
+                if fascon_luma is not None:
+                    mean_luma = fascon_luma["mean_luma"]
+                    p05 = fascon_luma["p05_luma"]
+                    p50 = fascon_luma["median_luma"]
+                    p95 = fascon_luma["p95_luma"]
+                    contrast_std = fascon_luma["contrast_stddev"]
+                    dark_fraction = fascon_luma["shadow_fraction"]
+                    highlight_fraction = fascon_luma["highlight_fraction"]
+                else:
+                    gray_float = gray.astype(numpy_module.float32)
+                    mean_luma = float(gray_float.mean())
+                    p05, p50, p95 = numpy_module.percentile(gray_float, [5, 50, 95])
+                    contrast_std = float(gray_float.std())
+                    pixel_count = max(1, int(gray.size))
+                    dark_fraction = float(numpy_module.count_nonzero(gray < 16)) / pixel_count
+                    highlight_fraction = float(numpy_module.count_nonzero(gray > 245)) / pixel_count
+                sharpness = None
+                try:
+                    from muse.fascon_core import laplacian_sharpness_var_fascon
+                    sharpness = laplacian_sharpness_var_fascon(gray)
+                except Exception:
+                    sharpness = None
+                if sharpness is None:
+                    sharpness = float(cv2_module.Laplacian(gray, cv2_module.CV_64F).var())
                 saturation = hsv[:, :, 1].astype(numpy_module.float32)
-                pixel_count = max(1, int(gray.size))
-                dark_fraction = float(numpy_module.count_nonzero(gray < 16)) / pixel_count
-                highlight_fraction = float(numpy_module.count_nonzero(gray > 245)) / pixel_count
                 frames.append({
                     "frame_index": int(frame_index),
                     "time_seconds": round(frame_index / fps, 3),
                     "width": int(width),
                     "height": int(height),
-                    "mean_luma": round(float(gray_float.mean()), 3),
+                    "mean_luma": round(float(mean_luma), 3),
                     "p05_luma": round(float(p05), 3),
                     "median_luma": round(float(p50), 3),
                     "p95_luma": round(float(p95), 3),
-                    "contrast_stddev": round(float(gray_float.std()), 3),
+                    "contrast_stddev": round(float(contrast_std), 3),
                     "sharpness_laplacian_variance": round(float(sharpness), 3),
                     "mean_saturation": round(float(saturation.mean()), 3),
                     "shadow_fraction": round(dark_fraction, 5),
@@ -131,8 +155,17 @@ def analyze_video_visual_quality(
             b = right
             if a.shape != b.shape:
                 b = cv2_module.resize(b, (a.shape[1], a.shape[0]), interpolation=cv2_module.INTER_AREA)
-            mean_delta = abs(float(a.astype(numpy_module.float32).mean()) -
-                             float(b.astype(numpy_module.float32).mean()))
+            diff_diag = None
+            try:
+                from muse.fascon_core import frame_diff_diagnostics_fascon
+                diff_diag = frame_diff_diagnostics_fascon(a, b)
+            except Exception:
+                diff_diag = None
+            if diff_diag is not None:
+                mean_delta = diff_diag["mean_luma_delta"]
+            else:
+                mean_delta = abs(float(a.astype(numpy_module.float32).mean()) -
+                                 float(b.astype(numpy_module.float32).mean()))
             flow = cv2_module.calcOpticalFlowFarneback(a, b, None, 0.5, 3, 15, 3, 5, 1.2, 0)
             magnitude = cv2_module.magnitude(flow[:, :, 0], flow[:, :, 1])
             median_dx = float(numpy_module.median(flow[:, :, 0]))
@@ -170,6 +203,16 @@ def analyze_video_visual_quality(
                     "metric": pair["mean_luma_delta"],
                     "note": "May be an intentional cut, lighting change or flicker; inspect the actual frames.",
                 })
+
+        try:
+            from muse.fascon_core import FasconFrameTelemetry, FLAG_CUT, load_fascon_core_lib
+            if load_fascon_core_lib() is not None and frames:
+                rms_col = [float(item["mean_luma"]) / 255.0 for item in frames]
+                mot_col = [0.0] + [float(pair["median_flow_pixels"]) for pair in temporal_pairs]
+                flg_col = [0] + [FLAG_CUT if pair["mean_luma_delta"] >= 32.0 else 0 for pair in temporal_pairs]
+                FasconFrameTelemetry.load(rms_col, mot_col[: len(frames)], flags=flg_col[: len(frames)])
+        except Exception:
+            pass
 
         return {
             "schema_version": 1,

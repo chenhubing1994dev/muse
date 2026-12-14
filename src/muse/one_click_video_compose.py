@@ -369,16 +369,23 @@ def run_compose_video_stage(
                     visual_payload: dict[str, Any] = {"comfyui_plate_sha256": _sha256_file(plate_png)}
                     render_plate_kwargs = None
                 else:
+                    from muse.voice_emotion_director import strip_expressive_markup
+
+                    clean_card_narration = strip_expressive_markup(str(sc["narration"])).strip()
+                    card_accent = str(sc.get("speaker_color_hex") or sc.get("accent_hex") or "#D4A359")
+                    card_role = sc.get("scene_role") or (
+                        f"双人播客 · {sc['speaker_name']}" if sc.get("speaker_name") else None
+                    )
                     visual_payload = {
                         "layout_ver": "editorial_v2",
                         "topic": plan_state["topic"],
                         "scene_index": idx,
                         "total_scenes": len(scenes),
                         "scene_title": sc["title"],
-                        "narration": sc["narration"],
-                        "accent_hex": sc.get("accent_hex", "#D4A359"),
+                        "narration": clean_card_narration,
+                        "accent_hex": card_accent,
                         "compact_for_ass": bool(burn_ass_subtitles),
-                        "scene_role": sc.get("scene_role"),
+                        "scene_role": card_role,
                         "highlight_keywords": list(sc.get("highlight_keywords") or []),
                     }
                     render_plate_kwargs = {
@@ -388,10 +395,10 @@ def run_compose_video_stage(
                         "total_scenes": len(scenes),
                         "topic": plan_state["topic"],
                         "scene_title": sc["title"],
-                        "narration": sc["narration"],
-                        "accent_hex": sc.get("accent_hex", "#D4A359"),
+                        "narration": clean_card_narration,
+                        "accent_hex": card_accent,
                         "compact_for_ass": bool(burn_ass_subtitles),
-                        "scene_role": sc.get("scene_role"),
+                        "scene_role": card_role,
                         "highlight_keywords": list(sc.get("highlight_keywords") or []),
                     }
                 scene_cache_key = build_scene_clip_cache_key(

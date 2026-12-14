@@ -21,16 +21,16 @@ def _generate_cover_png(
     from PIL import Image, ImageDraw, ImageFont
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    img = Image.new("RGB", (width, height), (10, 14, 28))
-    draw = ImageDraw.Draw(img)
-
     # Subtle vertical gradient bands
-    for y in range(0, height, 6):
-        ratio = y / max(1, height)
-        r = int(10 + 18 * ratio)
-        g = int(14 + 28 * ratio)
-        b = int(28 + 46 * (1 - ratio))
-        draw.rectangle([(0, y), (width, min(height, y + 6))], fill=(r, g, b))
+    strip_h = max(1, (height + 5) // 6)
+    grad_strip = Image.new("RGB", (1, strip_h))
+    gpx = grad_strip.load()
+    denom_h = max(1, height)
+    for idx_y in range(strip_h):
+        ratio = (idx_y * 6) / denom_h
+        gpx[0, idx_y] = (int(10 + 18 * ratio), int(14 + 28 * ratio), int(28 + 46 * (1 - ratio)))
+    img = grad_strip.resize((width, height), Image.Resampling.NEAREST)
+    draw = ImageDraw.Draw(img)
 
     # Accent frame and geometric header
     margin = max(48, int(min(width, height) * 0.06))

@@ -43,18 +43,21 @@ def _render_kinetic_plate(
     br, bg, bb = cfg["bg_base"]
     lr, lg, lb = cfg["bg_lift"]
 
-    img = Image.new("RGB", (width, height), (br, bg, bb))
-    draw = ImageDraw.Draw(img)
-
     # Diagonal-feel editorial gradient with subtle step-shifted highlight
     center_t = 0.25 + 0.5 * ((step_index - 1) / max(1, total_steps - 1))
+    grad_strip = Image.new("RGB", (1, height))
+    gpx = grad_strip.load()
+    denom_h = max(1, height - 1)
     for y in range(height):
-        t = y / max(1, height - 1)
+        t = y / denom_h
         w = max(0.0, 1.0 - abs(t - center_t) * 1.25)
-        draw.line(
-            [(0, y), (width, y)],
-            fill=(min(255, int(br + lr * 1.4 * w)), min(255, int(bg + lg * 1.4 * w)), min(255, int(bb + lb * 1.4 * w))),
+        gpx[0, y] = (
+            min(255, int(br + lr * 1.4 * w)),
+            min(255, int(bg + lg * 1.4 * w)),
+            min(255, int(bb + lb * 1.4 * w)),
         )
+    img = grad_strip.resize((width, height), Image.Resampling.NEAREST)
+    draw = ImageDraw.Draw(img)
 
     # Subtle architectural grid & corner accents
     dim = (max(24, accent[0] // 4), max(24, accent[1] // 4), max(24, accent[2] // 4))

@@ -704,6 +704,15 @@ def build_publish_package(
             "platforms": list(selected),
             "files": file_hashes,
         }
+        pqc_provenance_verified = False
+        try:
+            from muse.fascon_provenance import FasconProvenanceSigner
+            pqc_block = FasconProvenanceSigner.sign_manifest_dict(manifest)
+            if pqc_block is not None:
+                manifest["pqc_provenance"] = pqc_block
+                pqc_provenance_verified = FasconProvenanceSigner.verify_manifest_dict(manifest)
+        except Exception:
+            pqc_provenance_verified = False
         (staging / "manifest.json").write_bytes(_json_bytes(manifest))
         bundle = staging / "publish-package.zip"
         with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -739,6 +748,8 @@ def build_publish_package(
             "release_blocker_count": len(release_quality_report["blocking_items"]),
             "official_publish_api_called": False,
             "account_authorization": "not_connected",
+            "pqc_provenance_algorithm": "ML-DSA-65+SHA3-256" if pqc_provenance_verified else None,
+            "pqc_provenance_verified": pqc_provenance_verified,
         }
     except Exception:
         if staging.exists():

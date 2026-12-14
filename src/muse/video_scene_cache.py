@@ -145,7 +145,7 @@ def build_audio_mix_cache_key(
     bgm_source_kind: str,
     bgm_fingerprint: str,
     bgm_duration: float,
-    filter_version: str = "hybrid_ducking_v2",
+    filter_version: str = "hybrid_ducking_v4_expressive",
 ) -> str:
     return _canonical_sha256({
         "schema": CACHE_SCHEMA_VERSION,

@@ -1,6 +1,7 @@
 """Shot visual signature and consistency evaluation extracted from muse.video_production_templates."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import math
 import re
@@ -14,11 +15,13 @@ def _sha256_file_optional(path: str | Path | None) -> str | None:
     p = Path(path)
     if not p.is_file():
         return None
-    h = hashlib.sha256()
     with p.open("rb") as f:
-        for chunk in iter(lambda: f.read(65536), b""):
+        if hasattr(hashlib, "file_digest"):
+            return hashlib.file_digest(f, "sha256").hexdigest()
+        h = hashlib.sha256()
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
-    return h.hexdigest()
+        return h.hexdigest()
 
 def _image_visual_signature(image_path: Path) -> dict[str, Any]:
     from PIL import Image, ImageStat
@@ -67,8 +70,7 @@ def evaluate_shot_consistency(shot_items: Sequence[dict[str, Any]]) -> dict[str,
     Each item in ``shot_items`` should provide ``scene_id`` and either ``image_path`` (PNG/JPG plate or frame)
     and optional ``prompt`` / ``consistency_anchors``.
     """
-    signatures: list[dict[str, Any]] = []
-    for item in shot_items:
+    def _analyze_item(item: dict[str, Any]) -> dict[str, Any]:
         sid = str(item.get("scene_id") or "")
         img_raw = item.get("image_path")
         sig: dict[str, Any] = {
@@ -80,7 +82,14 @@ def evaluate_shot_consistency(shot_items: Sequence[dict[str, Any]]) -> dict[str,
         if img_raw and Path(img_raw).is_file():
             sig.update(_image_visual_signature(Path(img_raw)))
             sig["image_analyzed"] = True
-        signatures.append(sig)
+        return sig
+
+    if len(shot_items) >= 3:
+        max_workers = min(6, len(shot_items))
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            signatures = list(pool.map(_analyze_item, shot_items))
+    else:
+        signatures = [_analyze_item(item) for item in shot_items]
 
     if len(signatures) < 2:
         return {

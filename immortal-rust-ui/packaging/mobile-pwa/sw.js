@@ -1,4 +1,4 @@
-const CACHE = "muse-immortal-pwa-v0.2.0";
+const CACHE = "muse-immortal-pwa-v0.3.0";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

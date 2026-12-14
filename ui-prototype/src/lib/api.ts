@@ -1155,6 +1155,102 @@ export interface CommanderStatusResponse {
 }
 export interface CommanderAdapterRow { adapter: string; framework: string; state: string; detail: string; risk: string }
 
+export interface FasconCorePillars {
+  dsp_7_kernels: boolean;
+  true_soa_telemetry_65536: boolean;
+  seq_pipeline_scheduler_4096: boolean;
+  bump_arena_dag_validator_256: boolean;
+  pqc_crypto_sha3_chacha_mldsa65: boolean;
+  sidechain_duck_mix_f64?: boolean;
+  frame_luma_diagnostics_u8?: boolean;
+  vector_cosine_topk_f32?: boolean;
+  kg_bfs_bump_arena_256?: boolean;
+  audio_loudness_stats_f64?: boolean;
+  visual_laplacian_diff_u8?: boolean;
+  memory_rrf_hybrid_rerank_f32?: boolean;
+  memory_simhash_dedup_u64?: boolean;
+}
+
+export interface FasconSchedulerSummary {
+  live_jobs: number;
+  capacity: number;
+  queued: number;
+  running: number;
+  done: number;
+  failed: number;
+}
+
+export interface FasconTelemetrySummary {
+  frames: number;
+  total_energy: number;
+  speech_energy: number;
+  speech_count: number;
+  cut_count: number;
+  peak_motion: number;
+}
+
+export interface FasconCoreStatusResponse {
+  api_version: number;
+  available: boolean;
+  engine: string;
+  abi_version: number;
+  core_lib: string | null;
+  numpy: boolean;
+  pillars: FasconCorePillars;
+  stage_names: Record<string, string>;
+  state_names: Record<string, string>;
+  scheduler?: FasconSchedulerSummary;
+  telemetry?: FasconTelemetrySummary;
+  queue_bridge?: { tracked_tasks: number; max_mirrored_jobs: number };
+}
+
+export interface FasconDagValidationResponse {
+  api_version: number;
+  dag: {
+    valid: boolean;
+    reason: string;
+    max_depth: number;
+    node_count: number;
+    edge_count: number;
+  };
+}
+
+export interface FasconTelemetryAnalyzeResponse {
+  api_version: number;
+  loaded: number;
+  telemetry: FasconTelemetrySummary;
+}
+
+export interface FasconSha3Response {
+  api_version: number;
+  algorithm: string;
+  bytes: number;
+  digest_hex: string;
+}
+
+export interface FasconMldsaKeygenResponse {
+  api_version: number;
+  algorithm: string;
+  public_key_bytes: number;
+  secret_key_bytes: number;
+  public_key_b64: string;
+  secret_key_b64: string;
+}
+
+export interface FasconMldsaSignResponse {
+  api_version: number;
+  algorithm: string;
+  signature_bytes: number;
+  signature_b64: string;
+  sha3_256: string;
+}
+
+export interface FasconMldsaVerifyResponse {
+  api_version: number;
+  algorithm: string;
+  valid: boolean;
+}
+
 export interface ApiClient {
   companionPairings(limit?: number): Promise<{ api_version: 1; pairings: CompanionPairing[] }>;
   companionDevices(limit?: number): Promise<{ api_version: 1; devices: CompanionDevice[] }>;
@@ -1229,6 +1325,29 @@ export interface ApiClient {
   commanderKill(actor: string, reason: string): Promise<{ api_version: 1; result: Record<string, unknown> }>;
   mempalaceStatus(): Promise<MemPalaceStatusResponse>;
   systemDashboard(): Promise<SystemDashboardResponse>;
+  fasconStatus(): Promise<FasconCoreStatusResponse>;
+  fasconSchedulerSummary(): Promise<{ api_version: number; scheduler: FasconSchedulerSummary }>;
+  fasconTelemetrySummary(): Promise<{ api_version: number; telemetry: FasconTelemetrySummary }>;
+  fasconValidateDag(nodeCount: number, edges?: Array<[number, number]>): Promise<FasconDagValidationResponse>;
+  fasconAnalyzeTelemetry(payload: {
+    rms_energy: number[];
+    motion_score: number[];
+    pitch_hz?: number[];
+    flags?: number[];
+    boost_speech_energy?: number | null;
+    reset_cut_motion?: number | null;
+  }): Promise<FasconTelemetryAnalyzeResponse>;
+  fasconSha3(text: string): Promise<FasconSha3Response>;
+  fasconMldsaKeygen(): Promise<FasconMldsaKeygenResponse>;
+  fasconMldsaSign(payload: { secret_key_b64: string; message: string; context?: string }): Promise<FasconMldsaSignResponse>;
+  fasconMldsaVerify(payload: { public_key_b64: string; message: string; signature_b64: string; context?: string }): Promise<FasconMldsaVerifyResponse>;
+  fasconVectorTopk(query: number[], matrix: number[][], topK?: number): Promise<{ api_version: number; top_k: number; hits: Array<{ index: number; score: number }> }>;
+  fasconKgBfs(nodeCount: number, sourceIdx: number, edges?: Array<[number, number]>): Promise<{ api_version: number; bfs: { node_count: number; source_idx: number; edge_count: number; reachable_count: number; max_hops: number; distances: number[] } }>;
+  fasconDuckMix(payload: { voice: number[]; bgm: number[]; sample_rate?: number }): Promise<{ api_version: number; samples: number; peak_abs: number; preview: number[] }>;
+  fasconAudioLoudness(samples: number[], targetRmsDbfs?: number, ceiling?: number): Promise<{ api_version: number; loudness: { samples: number; all_rms_dbfs: number; active_rms_dbfs: number; peak_abs: number; peak_dbfs: number; dc_offset: number; active_ratio: number; clip_count: number; recommended_gain: number } }>;
+  fasconVisualSharpnessDiff(frameA: number[][], frameB?: number[][] | null, changeThresh?: number): Promise<{ api_version: number; sharpness_laplacian_variance: number; diff: { mean_abs_diff: number; mean_luma_delta: number; changed_fraction: number } | null }>;
+  fasconHybridRerank(payload: { vec_scores: number[]; lex_scores: number[]; recency_scores: number[]; ranks?: number[]; top_k?: number }): Promise<{ api_version: number; hits: Array<{ index: number; score: number }> }>;
+  fasconSimhashDedup(payload: { texts?: string[]; fingerprints?: number[]; max_hamming?: number }): Promise<{ api_version: number; count: number; max_hamming: number; pairs: Array<{ left: number; right: number; hamming: number }> }>;
   fusionJobs(limit?: number): Promise<{ api_version: 1; jobs: FusionRecord[] }>;
   submitFusion(payload: { source_url?: string; archive_base64?: string; file_name?: string }): Promise<{ api_version: 1; fusion: FusionRecord }>;
   approveFusion(fusionId: string): Promise<{ api_version: 1; fusion: FusionRecord }>;

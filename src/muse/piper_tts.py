@@ -99,6 +99,10 @@ def synthesize_with_cli(
     *,
     executable: str | Path,
     config_path: str | Path | None = None,
+    length_scale: float | None = None,
+    noise_scale: float | None = None,
+    noise_w_scale: float | None = None,
+    sentence_silence: float | None = None,
     timeout_seconds: float = 300,
     runner=subprocess.run,
 ) -> dict[str, object]:
@@ -140,6 +144,14 @@ def synthesize_with_cli(
             executable_value, "-m", str(model), "-c", str(config),
             "-i", str(input_path), "-f", str(output),
         ]
+        if length_scale is not None:
+            command.extend(["--length-scale", f"{float(length_scale):.3f}"])
+        if noise_scale is not None:
+            command.extend(["--noise-scale", f"{float(noise_scale):.3f}"])
+        if noise_w_scale is not None:
+            command.extend(["--noise-w-scale", f"{float(noise_w_scale):.3f}"])
+        if sentence_silence is not None:
+            command.extend(["--sentence-silence", f"{max(0.0, float(sentence_silence)):.3f}"])
         try:
             completed = runner(
                 command, capture_output=True, text=True, encoding="utf-8",
@@ -196,6 +208,10 @@ def main() -> int:
     parser.add_argument("--output", required=True, help="New WAV output path; existing files are never overwritten")
     parser.add_argument("--engine", choices=("python", "cli"), default="python")
     parser.add_argument("--executable", help="Existing Piper CLI executable (required with --engine cli)")
+    parser.add_argument("--length-scale", type=float, default=None, help="Optional Piper speaking rate scale")
+    parser.add_argument("--noise-scale", type=float, default=None, help="Optional Piper generator noise scale")
+    parser.add_argument("--noise-w-scale", type=float, default=None, help="Optional Piper phoneme width noise scale")
+    parser.add_argument("--sentence-silence", type=float, default=None, help="Optional pause seconds between sentences")
     parser.add_argument("--timeout", type=float, default=300, help="Piper CLI timeout in seconds")
     args = parser.parse_args()
     try:
@@ -205,7 +221,12 @@ def main() -> int:
                 parser.error("--executable is required with --engine cli")
             result = synthesize_with_cli(
                 text, args.model, args.output, config_path=args.config,
-                executable=args.executable, timeout_seconds=args.timeout,
+                executable=args.executable,
+                length_scale=args.length_scale,
+                noise_scale=args.noise_scale,
+                noise_w_scale=args.noise_w_scale,
+                sentence_silence=args.sentence_silence,
+                timeout_seconds=args.timeout,
             )
         else:
             result = synthesize_to_wav(text, args.model, args.output, config_path=args.config)

@@ -250,3 +250,36 @@ Genesis 不应成为新的并行大工程。执行时映射回现有 Master Road
 - 下一项最小可执行任务：
 
 **完成定义：** 只有当源码、真实运行、专项测试、独立审查、文档和可恢复交付相互一致时，才可把对应能力标记为 verified。整个 Genesis 愿景在此之前始终是分阶段建设目标。
+
+## 12. 产品战略支线：MUSE IMMORTAL · 万道纪元
+
+Muse Immortal 已由用户批准进入长期产品规划。它不是独立 AI 内核或第二套 Muse，而是将现有研究、记忆、Agent、Commander、创作和商业能力包装成面向普通用户的“个人 AI 成长与现实执行生态”。
+
+**定位：修仙是入口，成长是核心，创造是能力，改变现实是最终目的。**
+
+完整产品定义、源码映射、MVP、分纪元路线、安全边界和验收标准见 [MUSE_IMMORTAL_DEVELOPMENT_PLAN.md](MUSE_IMMORTAL_DEVELOPMENT_PLAN.md)。
+
+### 12.1 与 Genesis 的关系
+
+- Genesis 是通用认知、记忆、研究、进化、执行和价值内核；Immortal 是其上的用户产品体验与业务模块。
+- Commander 仍是唯一调度中心；Super Agent 仍是目标理解与任务编排主脑。
+- AgentRegistry / CapabilityRegistry / AdapterHub 提供真实专业能力；师尊、长老、数字分身是产品化人格和权限视图，不是第二套 Agent 执行系统。
+- TaskQueue 继续拥有任务、审批和事件状态；道场只保存目标分组、里程碑和任务引用。
+- ResearchKnowledgeStore / Research Wiki 是藏经阁知识来源；PhilosophyStore 是经验视图；ImprovementStore 承载功法实验和改进提案。
+- Money Engine / RevenueLedger 与 Video Factory 分别承载商业核算和创作交付，不复制账本或绕过产物质量门。
+- 灵根、道心、心魔、渡劫和天命属于产品叙事；现实数据、AI 推断、象征灵感和虚构剧情必须明确区分。
+
+### 12.2 分纪元实施门
+
+M0 源码与数据审计 → M1 修行 MVP → M2 灵根与道心 → M3 万道与分身 → M4 藏经阁与功法进化 → M5 创世成果 → M6/M7 兴趣社群、创作者生态与商业化。
+
+这些阶段不覆盖 Master Roadmap 的 P0–P8 依赖和质量门。当前 Immortal 专属功能均标记 planned，不能因通用模块存在就标记已完成。
+
+### 12.3 第一优先事项
+
+先完成 M0-A 能力映射审计，不立即铺开完整 3D 世界、社交、交易或设备接入。MVP 只验证：
+
+用户目标 → 师尊澄清 → 用户确认 → Commander/TaskQueue → 现实行动 → 完成证据 → 成长事件 → PhilosophyStore 经验 → 成长报告。
+
+所有新增数据必须映射现有权威 Store；只有无法合理表达的 Immortal 专属展示/规则数据才允许最小增量扩展。
+

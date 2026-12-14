@@ -22,6 +22,9 @@
 
 - [`MUSE_CLI_GUIDE.md`](MUSE_CLI_GUIDE.md) · [`USER_GUIDE_LIVE.md`](USER_GUIDE_LIVE.md) · [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md)
 - [`MUSE_HIGH_VALUE_VIDEO_FACTORY.md`](MUSE_HIGH_VALUE_VIDEO_FACTORY.md) · [`MUSE_VIDEO_NARRATION.md`](MUSE_VIDEO_NARRATION.md)
+- [MUSE_IMMORTAL_DEVELOPMENT_PLAN.md](MUSE_IMMORTAL_DEVELOPMENT_PLAN.md)：万道纪元——个人 AI 成长与现实执行生态开发计划
+- [MUSE_IMMORTAL_M0_A_AUDIT.md](MUSE_IMMORTAL_M0_A_AUDIT.md)：万道纪元 M0-A 源码与数据能力审计
+
 - [`guides/`](guides/) · [`research/`](research/) · [`design/`](design/)
 
 ## Tier 3：历史归档（已收敛，不干扰日常检索）

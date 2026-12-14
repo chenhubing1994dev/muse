@@ -55,6 +55,10 @@ class ResearchKnowledgeStore:
         self.connection.execute("PRAGMA foreign_keys=ON")
         self.connection.execute("PRAGMA busy_timeout=10000")
         self.connection.execute("PRAGMA journal_mode=WAL")
+        self.connection.execute("PRAGMA synchronous=NORMAL")
+        self.connection.execute("PRAGMA temp_store=MEMORY")
+        self.connection.execute("PRAGMA cache_size=-16000")
+        self.connection.execute("PRAGMA mmap_size=67108864")
         init_research_knowledge_schema(
             self.connection,
             schema_version=self.SCHEMA_VERSION,

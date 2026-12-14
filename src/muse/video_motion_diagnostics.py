@@ -57,12 +57,23 @@ def inspect_video_motion(path: str | Path, *, max_frames: int = 180) -> dict[str
             second = cv2.resize(second, (first.shape[1], first.shape[0]), interpolation=cv2.INTER_AREA)
         flow = cv2.calcOpticalFlowFarneback(first, second, None, 0.5, 3, 15, 3, 5, 1.2, 0)
         magnitude = cv2.magnitude(flow[:, :, 0], flow[:, :, 1])
+        diff_diag = None
+        try:
+            from muse.fascon_core import frame_diff_diagnostics_fascon
+            diff_diag = frame_diff_diagnostics_fascon(first, second)
+        except Exception:
+            diff_diag = None
+        mean_abs_delta = (
+            diff_diag["mean_abs_diff"]
+            if diff_diag is not None
+            else float(cv2.absdiff(first, second).mean())
+        )
         pairs.append({
             "pair_index": pair_index,
             "mean_flow_px": round(float(np.mean(magnitude)), 6),
             "p95_flow_px": round(float(np.percentile(magnitude, 95)), 6),
             "pixels_over_0_5px_pct": round(float(np.mean(magnitude > 0.5) * 100), 4),
-            "mean_abs_luma_delta": round(float(cv2.absdiff(first, second).mean()), 6),
+            "mean_abs_luma_delta": round(float(mean_abs_delta), 6),
         })
 
     means = [item["mean_flow_px"] for item in pairs]

@@ -1043,3 +1043,141 @@ test("cookie-only desktop API sessions are rejected outside loopback origins", (
   }
 });
 
+test("Fascon native core API client invokes status, DAG, telemetry, and PQC endpoints with validation", async () => {
+  const calls = [];
+  const client = createApiClient({
+    baseUrl: "http://127.0.0.1:8765",
+    token,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return {
+        ok: true,
+        json: async () => ({
+          api_version: 1,
+          available: true,
+          engine: "fascon-1.0.0-unified-core",
+          abi_version: 10002,
+          dag: { valid: true, reason: "ok", max_depth: 4, node_count: 4, edge_count: 3 },
+          loaded: 2,
+          telemetry: { frames: 2, total_energy: 1.0, speech_energy: 0.6, speech_count: 1, cut_count: 0, peak_motion: 0.4 },
+          digest_hex: "a".repeat(64),
+          public_key_b64: "pk",
+          secret_key_b64: "sk",
+          signature_b64: "sig",
+          valid: true,
+        }),
+      };
+    },
+  });
+
+  await client.fasconStatus();
+  await client.fasconSchedulerSummary();
+  await client.fasconTelemetrySummary();
+  await client.fasconValidateDag(4, [[0, 1], [1, 2], [2, 3]]);
+  await client.fasconAnalyzeTelemetry({ rms_energy: [0.4, 0.6], motion_score: [0.1, 0.4], flags: [0, 1] });
+  await client.fasconSha3("muse-fascon");
+  await client.fasconMldsaKeygen();
+  await client.fasconMldsaSign({ secret_key_b64: "sk", message: "hello" });
+  await client.fasconMldsaVerify({ public_key_b64: "pk", message: "hello", signature_b64: "sig" });
+
+  assert.deepEqual(calls.map((c) => c.url), [
+    "http://127.0.0.1:8765/api/v1/fascon/status",
+    "http://127.0.0.1:8765/api/v1/fascon/scheduler/summary",
+    "http://127.0.0.1:8765/api/v1/fascon/telemetry/summary",
+    "http://127.0.0.1:8765/api/v1/fascon/scheduler/dag-validate",
+    "http://127.0.0.1:8765/api/v1/fascon/telemetry/analyze",
+    "http://127.0.0.1:8765/api/v1/fascon/crypto/sha3",
+    "http://127.0.0.1:8765/api/v1/fascon/crypto/mldsa/keygen",
+    "http://127.0.0.1:8765/api/v1/fascon/crypto/mldsa/sign",
+    "http://127.0.0.1:8765/api/v1/fascon/crypto/mldsa/verify",
+  ]);
+  assert.equal(calls[3].options.method, "POST");
+  assert.deepEqual(JSON.parse(calls[3].options.body), { node_count: 4, edges: [[0, 1], [1, 2], [2, 3]] });
+  assert.throws(() => client.fasconValidateDag(0, []), RangeError);
+  assert.throws(() => client.fasconValidateDag(300, []), RangeError);
+  assert.throws(() => client.fasconAnalyzeTelemetry({ rms_energy: "bad" }), /必须包含/);
+  assert.throws(() => client.fasconSha3(123), /必须是字符串/);
+  assert.throws(() => client.fasconMldsaSign({}), /secret_key_b64/);
+  assert.throws(() => client.fasconMldsaVerify({ public_key_b64: "pk" }), /缺少公钥或签名/);
+});
+
+test("Fascon Phase 2 API client invokes vector top-K, KG BFS, and sidechain duck-mix routes with validation", async () => {
+  const calls = [];
+  const client = createApiClient({
+    baseUrl: "http://127.0.0.1:8765",
+    token,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return {
+        ok: true,
+        json: async () => ({
+          api_version: 1,
+          top_k: 2,
+          hits: [{ index: 1, score: 0.99 }],
+          bfs: { node_count: 4, source_idx: 0, edge_count: 3, reachable_count: 4, max_hops: 2, distances: [0, 1, 1, 2] },
+          samples: 4,
+          peak_abs: 0.42,
+          preview: [0.1, 0.2, 0.3, 0.4],
+        }),
+      };
+    },
+  });
+
+  await client.fasconVectorTopk([1, 0], [[0, 1], [1, 0]], 2);
+  await client.fasconKgBfs(4, 0, [[0, 1], [0, 2], [2, 3]]);
+  await client.fasconDuckMix({ voice: [0.0, 0.5], bgm: [0.4, 0.4], sample_rate: 24000 });
+
+  assert.deepEqual(calls.map((c) => c.url), [
+    "http://127.0.0.1:8765/api/v1/fascon/vector/topk",
+    "http://127.0.0.1:8765/api/v1/fascon/kg/bfs",
+    "http://127.0.0.1:8765/api/v1/fascon/audio/duck-mix",
+  ]);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { query: [1, 0], matrix: [[0, 1], [1, 0]], top_k: 2 });
+  assert.deepEqual(JSON.parse(calls[1].options.body), { node_count: 4, source_idx: 0, edges: [[0, 1], [0, 2], [2, 3]] });
+  assert.throws(() => client.fasconVectorTopk("bad", []), /query 与 matrix/);
+  assert.throws(() => client.fasconKgBfs(0, 0, []), RangeError);
+  assert.throws(() => client.fasconKgBfs(257, 0, []), RangeError);
+  assert.throws(() => client.fasconDuckMix({ voice: "bad", bgm: [] }), /voice 与 bgm/);
+});
+
+test("Fascon Phase 3 API client invokes loudness, sharpness-diff, hybrid-rerank, and simhash-dedup routes", async () => {
+  const calls = [];
+  const client = createApiClient({
+    baseUrl: "http://127.0.0.1:8765",
+    token,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return {
+        ok: true,
+        json: async () => ({
+          api_version: 1,
+          loudness: { samples: 4, all_rms_dbfs: -18, active_rms_dbfs: -16, peak_abs: 0.4, peak_dbfs: -8, dc_offset: 0, active_ratio: 0.75, clip_count: 0, recommended_gain: 1.0 },
+          sharpness_laplacian_variance: 420.5,
+          diff: { mean_abs_diff: 12.0, mean_luma_delta: 4.0, changed_fraction: 0.1 },
+          hits: [{ index: 1, score: 0.9 }],
+          count: 2,
+          max_hamming: 8,
+          pairs: [{ left: 0, right: 1, hamming: 2 }],
+        }),
+      };
+    },
+  });
+
+  await client.fasconAudioLoudness([0.1, -0.2, 0.3, -0.4], -16, 0.9);
+  await client.fasconVisualSharpnessDiff([[1, 2, 3], [4, 5, 6], [7, 8, 9]], [[1, 2, 3], [4, 6, 6], [7, 8, 9]]);
+  await client.fasconHybridRerank({ vec_scores: [0.2, 0.9], lex_scores: [0.1, 0.8], recency_scores: [0.5, 0.5], top_k: 1 });
+  await client.fasconSimhashDedup({ texts: ["hello world", "hello world!"], max_hamming: 8 });
+
+  assert.deepEqual(calls.map((c) => c.url), [
+    "http://127.0.0.1:8765/api/v1/fascon/audio/loudness",
+    "http://127.0.0.1:8765/api/v1/fascon/visual/sharpness-diff",
+    "http://127.0.0.1:8765/api/v1/fascon/memory/hybrid-rerank",
+    "http://127.0.0.1:8765/api/v1/fascon/memory/simhash-dedup",
+  ]);
+  assert.throws(() => client.fasconAudioLoudness([]), /非空 samples/);
+  assert.throws(() => client.fasconVisualSharpnessDiff([[1, 2]]), /3x3/);
+  assert.throws(() => client.fasconHybridRerank({ vec_scores: "bad" }), /vec_scores/);
+  assert.throws(() => client.fasconSimhashDedup({}), /texts 或 fingerprints/);
+});
+
+

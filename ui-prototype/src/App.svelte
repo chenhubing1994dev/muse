@@ -57,6 +57,7 @@
     type SystemDashboardResponse,
     type ContextualInquiryReviewSummary,
     type CommanderStatusResponse,
+    type FasconCoreStatusResponse,
     type RustSkillReport,
     type AutoresearchExperimentItem,
   } from "./lib/api";
@@ -99,6 +100,7 @@
   let selfImprovementStatus: SelfImprovementStatus | null = null;
   let mempalaceStatus: MemPalaceStatusResponse | null = null;
   let systemDashboard: SystemDashboardResponse | null = null;
+  let fasconStatus: FasconCoreStatusResponse | null = null;
   let commanderStatusSnapshot: CommanderStatusResponse["status"] | null = null;
   let rustSkillCoreSnapshot: RustSkillReport | null = null;
   let autoresearchExperiments: AutoresearchExperimentItem[] = [];
@@ -163,6 +165,7 @@
     "#knowledge-starmap": "knowledge",
     "#agents": "agents",
     "#prometheus-core": "overview",
+    "#fascon-core": "system",
     "#value-studio": "studio",
     "#creative-studio": "studio",
     "#daemon-runtime": "runtime",
@@ -195,6 +198,16 @@
     window.setTimeout(() => {
       document.querySelector(selector)?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 60);
+  }
+
+  async function refreshFasconStatus(): Promise<void> {
+    if (!client) return;
+    try {
+      const next = await client.fasconStatus();
+      if (next) fasconStatus = next;
+    } catch {
+      // keep last known Fascon snapshot on transient error
+    }
   }
 
   async function queryKnowledgeGraph(opts: { nodeType: string | null; q: string }): Promise<void> {
@@ -253,6 +266,7 @@
     { id: "starmap", label: "知识星图", description: "交互式漫游 Research Wiki 星体与治理审计", keywords: ["知识", "星图", "wiki", "图谱", "节点"], target: "#knowledge-starmap" },
     { id: "agents", label: "AI Agent 星系", description: "唯一 Commander、专家行星与路由沙盒预演", keywords: ["agent", "智能体", "星系", "commander", "路由"], target: "#agents" },
     { id: "prometheus", label: "普罗米修斯核心", description: "五阶火种账本、演化原则与现实/愿景矩阵", keywords: ["普罗米修斯", "愿景", "能力", "核心", "哲学"], target: "#prometheus-core" },
+    { id: "fascon-core", label: "Fascon 原生内核", description: "查看五支柱实时状态、True-SoA 遥测、seq 调度器与 PQC 后量子自检", keywords: ["fascon", "内核", "原生", "dsp", "soa", "pqc", "mldsa", "dag", "加速"], target: "#fascon-core" },
     { id: "creative-studio", label: "视频创作工作室", description: "选港风/像素/宇宙风格，生成粤语解说并一键成片", keywords: ["视频", "工作室", "港风", "像素", "宇宙", "粤语", "解说", "风格"], target: "#creative-studio" },
     { id: "studio", label: "价值创作台", description: "评估灵感价值并串起研究、视频与变现假设", keywords: ["价值", "选题", "变现", "创作台", "评分"], target: "#value-studio" },
     { id: "daemon", label: "自主运行时", description: "启动/暂停/恢复 24 小时常驻运行时", keywords: ["运行时", "常驻", "守护", "24小时", "daemon"], target: "#daemon-runtime" },
@@ -370,7 +384,7 @@
             connectionToken = conn.token;
             client = createApiClient(conn);
           }
-          const [health, agentResponse, overview, feedbackResponse, improvementResponse, selfImprovementResponse, inspirationResponse, artifactResponse, productResponse, engineResponse, videoAttemptResponse, videoApprovalResponse, gpuResourceResponse, daemonResponse, recipesResponse, jobsResponse, celestialResponse, prometheusResponse, graphResponse, galaxyResponse, mempalaceResponse, contextualReviewResponse, systemDashboardResponse, commanderStatusRes, rustSkillsRes, autoresearchRes] = await Promise.all([
+          const [health, agentResponse, overview, feedbackResponse, improvementResponse, selfImprovementResponse, inspirationResponse, artifactResponse, productResponse, engineResponse, videoAttemptResponse, videoApprovalResponse, gpuResourceResponse, daemonResponse, recipesResponse, jobsResponse, celestialResponse, prometheusResponse, graphResponse, galaxyResponse, mempalaceResponse, contextualReviewResponse, systemDashboardResponse, fasconStatusRes, commanderStatusRes, rustSkillsRes, autoresearchRes] = await Promise.all([
             client.health(),
             client.agents(),
             client.overview(),
@@ -394,6 +408,7 @@
             client.mempalaceStatus().catch(() => null),
             client.contextualInquiryReviews(100).catch(() => null),
             client.systemDashboard().catch(() => null),
+            client.fasconStatus().catch(() => null),
             client.commanderStatus().catch(() => null),
             client.commanderRustSkills().catch(() => null),
             client.commanderAutoresearch().catch(() => null),
@@ -414,6 +429,7 @@
           selfImprovementStatus = selfImprovementResponse;
           if (mempalaceResponse) mempalaceStatus = mempalaceResponse;
           if (systemDashboardResponse) systemDashboard = systemDashboardResponse;
+          if (fasconStatusRes) fasconStatus = fasconStatusRes;
           if (commanderStatusRes?.status) commanderStatusSnapshot = commanderStatusRes.status;
           if (rustSkillsRes?.rust_skill_core) rustSkillCoreSnapshot = rustSkillsRes.rust_skill_core;
           else if (commanderStatusRes?.status?.rust_skill_core) rustSkillCoreSnapshot = commanderStatusRes.status.rust_skill_core;
@@ -781,6 +797,9 @@
       <SystemDashboardView
         {systemDashboard}
         rustSkillCore={rustSkillCoreSnapshot}
+        {fasconStatus}
+        {client}
+        onRefreshFascon={refreshFasconStatus}
         {connected}
         {agents}
         {workers}

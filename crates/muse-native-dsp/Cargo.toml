@@ -1,0 +1,19 @@
+[package]
+name = "muse-native-dsp"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "Zero-dependency native Rust DSP & frame-analysis kernels for Muse (cdylib C ABI)"
+authors = ["Muse"]
+license = "UNLICENSED"
+
+[lib]
+name = "muse_native_dsp"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = "symbols"

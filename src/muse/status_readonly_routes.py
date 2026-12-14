@@ -247,6 +247,10 @@ def dispatch_readonly_get(
         limit = int(parse_qs(parsed.query).get("limit", ["50"])[0])
         inspirations = build_inspirations(knowledge_path, limit=limit)
         handler._send(200, {"api_version": 1, "count": len(inspirations), "inspirations": inspirations})
+    elif parsed.path.startswith("/api/v1/fascon/"):
+        from muse.fascon_api import handle_fascon_get
+        f_status, f_body = handle_fascon_get(parsed.path)
+        handler._send(f_status, f_body)
     else:
         return False
     return True

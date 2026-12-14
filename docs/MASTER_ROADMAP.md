@@ -187,3 +187,14 @@ Genesis 将七层能力架构、三类记忆视图、自主研究/进化闭环�
 7. 最后才恢复视频工厂扩展。
 
 每一阶段必须具备：明确的状态、持久化来源/结果、幂等性、超时/失败/取消或回退路径、专项测试、完整回归与进度文档。并行研究可以扩展，但写入必须按 revision fence 顺序验证；不得用空转轮询、计划节点或模型声称代替真实执行证据。
+
+## 产品战略支线：Muse Immortal（万道纪元）
+
+Muse Immortal 已获用户批准作为长期产品方向：将 Muse 现有 Genesis 能力包装为个人 AI 成长与现实执行生态。它不改变 Muse 的四支柱和 P0–P8 主线，不新增平行 Commander、TaskQueue、Agent Registry、记忆库或商业账本。
+
+- 产品愿景、源码能力映射、MVP 和分纪元路线：[MUSE_IMMORTAL_DEVELOPMENT_PLAN.md](MUSE_IMMORTAL_DEVELOPMENT_PLAN.md)。
+- 第一优先级：M0 源码/身份/隐私/API/数据审计；第二步才是 M1 单人真实成长闭环。
+- 师尊映射 Super Agent；分身映射已注册 Agent/Capability/Adapter；道场映射目标与 TaskQueue 任务引用；藏经阁映射 ResearchKnowledgeStore；功法进化映射 PhilosophyStore + ImprovementStore；创作/商业成果复用 Video Factory + Money Engine。
+- 任何 Immortal 新功能先核对真实实现状态，并遵守唯一 Commander、审批凭证、资源治理、User Track 隔离、证据谱系和真实产物验收。
+- Immortal 是产品战略支线，不得挤占当前 P0–P5 可靠性、研究与进化依赖；按 M0→M1→M2…阶段门推进。
+

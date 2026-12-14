@@ -235,4 +235,12 @@ def dispatch_domain_prefix_post(
         control_status, control_body = handle_control("POST", parsed.path, parsed.query, raw, control_context)
         handler._send(control_status, control_body)
         return True
+    if parsed.path.startswith("/api/v1/fascon/"):
+        from muse.fascon_api import MAX_FASCON_API_BODY_BYTES, handle_fascon_post
+        raw = read_bounded_json_bytes_fn(handler, MAX_FASCON_API_BODY_BYTES)
+        if raw is None:
+            return True
+        f_status, f_body = handle_fascon_post(parsed.path, raw)
+        handler._send(f_status, f_body)
+        return True
     return False

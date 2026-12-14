@@ -254,14 +254,18 @@ def build_hybrid_ducking_audio_filter(
     bgm_vol_expr: str,
     enable_sidechain: bool = True,
     cinema_voice_polish: bool = False,
+    expressive_energy: bool = False,
     tail_pad_seconds: float = 0.0,
 ) -> str:
     """Build a broadcast-grade dual-stage voiceover + BGM mastering filter_complex.
 
     Combines:
-    1. Voice restoration & presence chain: 48 kHz stereo -> 85 Hz rumble highpass -> FFT denoise ->
+    1. Voice restoration & presence chain: 48 kHz stereo -> 85 Hz rumble highpass -> FFT denoise
+       (breath-safe ``nf=-40`` when ``expressive_energy=True``) ->
        broadcast vocal EQ (-1.8 dB @ 300 Hz de-mud, +2.2 dB @ 3.2 kHz presence, +1.4 dB @ 8.5 kHz air)
        -> optional cinema chest warmth (+1.2 dB @ 180 Hz) & de-ess (-1.6 dB @ 6.6 kHz)
+       -> optional expressive vocal energy (+1.0 dB @ 135 Hz chest body, +1.4 dB @ 4.6 kHz
+       projection, warm ``asoftclip=type=tanh:threshold=0.90`` harmonic sheen, lively dynamic range)
        -> gentle dynamics leveling -> EBU R128 pre-level.
     2. BGM spectral vocal-pocket carving (-3.5 dB @ 2.2 kHz, Q=0.9) + subtitle-timed gain envelope.
     3. Fast-onset, smooth-release real-time acoustic sidechain ducking (`sidechaincompress`) keyed
@@ -269,18 +273,32 @@ def build_hybrid_ducking_audio_filter(
     4. Final EBU R128 master normalization (`I=-16 LUFS, TP=-1.5 dBFS`).
     """
     polish_eq = (
-        "equalizer=f=180:t=q:w=1.1:g=1.2,equalizer=f=6600:t=q:w=2.0:g=-1.6,"
+        "equalizer=f=180:t=q:w=1.1:g=1.2,equalizer=f=2800:t=q:w=1.8:g=-1.2,equalizer=f=6600:t=q:w=2.0:g=-1.6,"
         if cinema_voice_polish
         else ""
     )
+    denoise_filter = "afftdn=nf=-40," if expressive_energy else "afftdn=nf=-25,"
+    energy_eq = (
+        "equalizer=f=135:t=q:w=1.0:g=1.0,equalizer=f=4600:t=q:w=1.5:g=1.4,"
+        if expressive_energy
+        else ""
+    )
+    warm_clip = "asoftclip=type=tanh:threshold=0.90," if expressive_energy else ""
+    comp_filter = (
+        "acompressor=threshold=-14dB:ratio=1.5:attack=22:release=140:makeup=1.1,"
+        if expressive_energy
+        else "acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140:makeup=1.5,"
+    )
+    vox_lra = 15 if expressive_energy else 11
+    out_lra = 15 if expressive_energy else 11
     tail_pad = max(0.0, min(2.0, float(tail_pad_seconds)))
     apad_expr = f",apad=pad_dur={tail_pad:.3f}" if tail_pad > 0.0 else ""
     vox_chain = (
-        "[0:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=85,afftdn=nf=-25,"
-        f"{polish_eq}"
+        f"[0:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=85,{denoise_filter}"
+        f"{polish_eq}{energy_eq}"
         "equalizer=f=300:t=q:w=1.2:g=-1.8,equalizer=f=3200:t=q:w=1.4:g=2.2,treble=g=1.4:f=8500,"
-        "acompressor=threshold=-20dB:ratio=2.4:attack=12:release=140:makeup=1.5,"
-        f"loudnorm=I=-16:TP=-2.0:LRA=11{apad_expr}"
+        f"{warm_clip}{comp_filter}"
+        f"loudnorm=I=-16:TP=-2.0:LRA={vox_lra}{apad_expr}"
     )
     bgm_pocket = "equalizer=f=2200:t=q:w=0.9:g=-3.5,"
     if enable_sidechain:
@@ -290,14 +308,14 @@ def build_hybrid_ducking_audio_filter(
             f"volume='{bgm_vol_expr}':eval=frame,afade=t=in:st=0:d=0.5[bgm_env];"
             "[bgm_env][vox_key]sidechaincompress=threshold=0.025:ratio=5.5:attack=15:release=380:knee=4:makeup=1[bgm_ducked];"
             "[vox_main][bgm_ducked]amix=inputs=2:duration=first:dropout_transition=1:normalize=0,"
-            "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
+            f"loudnorm=I=-16:TP=-1.5:LRA={out_lra}[out]"
         )
     return (
         f"{vox_chain}[vox];"
         f"[1:a]aresample=48000,aformat=channel_layouts=stereo,{bgm_tone_filter}{bgm_pocket}"
         f"volume='{bgm_vol_expr}':eval=frame,afade=t=in:st=0:d=0.5[bgm];"
         "[vox][bgm]amix=inputs=2:duration=first:dropout_transition=1:normalize=0,"
-        "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
+        f"loudnorm=I=-16:TP=-1.5:LRA={out_lra}[out]"
     )
 
 
@@ -481,6 +499,76 @@ def _draw_highlighted_line(
         draw.text((x, y), line[pos:], fill=base_fill, font=font)
 
 
+from functools import lru_cache as _lru_cache
+
+
+@_lru_cache(maxsize=8)
+def _render_editorial_backdrop_cached(
+    w: int,
+    h: int,
+    accent_rgb: tuple[int, int, int],
+) -> Any:
+    """Build and cache the studio obsidian backdrop (gradient + 1/4-scale Gaussian glow + grid + vignette)."""
+    from PIL import Image, ImageDraw, ImageFilter
+
+    short_side = min(w, h)
+    # 1. Smooth banding-free vertical studio gradient
+    grad_strip = Image.new("RGB", (1, 256))
+    grad_px = grad_strip.load()
+    for y in range(256):
+        ratio = y / 255.0
+        warmth = math.exp(-((ratio - 0.28) ** 2) / 0.14)
+        r = min(255, int(10 + ratio * 12 + accent_rgb[0] * 0.08 * warmth))
+        g = min(255, int(13 + ratio * 15 + accent_rgb[1] * 0.08 * warmth))
+        b = min(255, int(20 + ratio * 22 + accent_rgb[2] * 0.09 * warmth))
+        grad_px[0, y] = (r, g, b)
+    base_img = grad_strip.resize((w, h), Image.Resampling.BILINEAR).convert("RGBA")
+
+    # 2. Atmospheric radial glows computed at 1/4 resolution (~16x faster GaussianBlur, visually identical)
+    scale = 4
+    gw, gh = max(64, w // scale), max(64, h // scale)
+    g_short = min(gw, gh)
+    glow_small = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
+    glow_draw = ImageDraw.Draw(glow_small)
+    r1 = int(g_short * 0.62)
+    cx1, cy1 = int(gw * 0.86), int(gh * 0.16)
+    glow_draw.ellipse(
+        [(cx1 - r1, cy1 - r1), (cx1 + r1, cy1 + r1)],
+        fill=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 44),
+    )
+    r2 = int(g_short * 0.54)
+    cx2, cy2 = int(gw * 0.14), int(gh * 0.84)
+    glow_draw.ellipse(
+        [(cx2 - r2, cy2 - r2), (cx2 + r2, cy2 + r2)],
+        fill=(56, 98, 168, 30),
+    )
+    blur_r = max(6, int(round(max(24, int(short_side * 0.11)) / scale)))
+    glow_layer = glow_small.filter(ImageFilter.GaussianBlur(radius=blur_r)).resize(
+        (w, h), Image.Resampling.BILINEAR
+    )
+    base_img = Image.alpha_composite(base_img, glow_layer)
+
+    # 3. Subtle hairline editorial grid + soft top/bottom vignette framing
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    grid_step = max(44, int(short_side * 0.055))
+    grid_col = (255, 255, 255, 10)
+    for gx in range(grid_step, w, grid_step):
+        odraw.line([(gx, 0), (gx, h)], fill=grid_col, width=1)
+    for gy in range(grid_step, h, grid_step):
+        odraw.line([(0, gy), (w, gy)], fill=grid_col, width=1)
+    vig_h = max(40, int(h * 0.10))
+    vig_strip = Image.new("RGBA", (1, h), (0, 0, 0, 0))
+    vpx = vig_strip.load()
+    for i in range(vig_h):
+        alpha = int(58 * ((1.0 - i / vig_h) ** 2))
+        vpx[0, i] = (4, 6, 12, alpha)
+        vpx[0, h - 1 - i] = (4, 6, 12, alpha)
+    vig_layer = vig_strip.resize((w, h), Image.Resampling.NEAREST)
+    base_img = Image.alpha_composite(base_img, overlay)
+    return Image.alpha_composite(base_img, vig_layer)
+
+
 def render_editorial_scene_plate(
     output_png: Path,
     *,
@@ -519,51 +607,7 @@ def render_editorial_scene_plate(
     accent_rgb = tuple(int(raw_hex[i : i + 2], 16) for i in (0, 2, 4))
     accent_bright = tuple(min(255, int(c * 1.18 + 20)) for c in accent_rgb)
 
-    # 1. Smooth banding-free vertical studio gradient
-    grad_strip = Image.new("RGB", (1, 256))
-    grad_px = grad_strip.load()
-    for y in range(256):
-        ratio = y / 255.0
-        warmth = math.exp(-((ratio - 0.28) ** 2) / 0.14)
-        r = min(255, int(10 + ratio * 12 + accent_rgb[0] * 0.08 * warmth))
-        g = min(255, int(13 + ratio * 15 + accent_rgb[1] * 0.08 * warmth))
-        b = min(255, int(20 + ratio * 22 + accent_rgb[2] * 0.09 * warmth))
-        grad_px[0, y] = (r, g, b)
-    base_img = grad_strip.resize((w, h), Image.Resampling.BILINEAR).convert("RGBA")
-
-    # 2. Atmospheric radial glows (upper-right warm accent + lower-left cool depth)
-    glow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    glow_draw = ImageDraw.Draw(glow_layer)
-    r1 = int(short_side * 0.62)
-    cx1, cy1 = int(w * 0.86), int(h * 0.16)
-    glow_draw.ellipse(
-        [(cx1 - r1, cy1 - r1), (cx1 + r1, cy1 + r1)],
-        fill=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 44),
-    )
-    r2 = int(short_side * 0.54)
-    cx2, cy2 = int(w * 0.14), int(h * 0.84)
-    glow_draw.ellipse(
-        [(cx2 - r2, cy2 - r2), (cx2 + r2, cy2 + r2)],
-        fill=(56, 98, 168, 30),
-    )
-    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=max(24, int(short_side * 0.11))))
-    base_img = Image.alpha_composite(base_img, glow_layer)
-
-    # 3. Subtle hairline editorial grid + soft top/bottom vignette framing
-    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
-    grid_step = max(44, int(short_side * 0.055))
-    grid_col = (255, 255, 255, 10)
-    for gx in range(grid_step, w, grid_step):
-        odraw.line([(gx, 0), (gx, h)], fill=grid_col, width=1)
-    for gy in range(grid_step, h, grid_step):
-        odraw.line([(0, gy), (w, gy)], fill=grid_col, width=1)
-    vig_h = max(40, int(h * 0.10))
-    for i in range(vig_h):
-        alpha = int(58 * ((1.0 - i / vig_h) ** 2))
-        odraw.line([(0, i), (w, i)], fill=(4, 6, 12, alpha))
-        odraw.line([(0, h - 1 - i), (w, h - 1 - i)], fill=(4, 6, 12, alpha))
-    base_img = Image.alpha_composite(base_img, overlay)
+    base_img = _render_editorial_backdrop_cached(w, h, accent_rgb).copy()
 
     ui_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(ui_layer)

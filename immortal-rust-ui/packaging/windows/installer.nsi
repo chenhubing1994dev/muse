@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.2.0"
+  !define APP_VERSION "0.3.0"
 !endif
 !ifndef OUT_FILE
   !define OUT_FILE "Muse-Immortal-Setup.exe"

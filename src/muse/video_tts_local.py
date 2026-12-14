@@ -207,6 +207,33 @@ def _resolve_mandarin_piper_paths(
 
 
 
+def _resolve_cosyvoice_paths(workspace: Path) -> dict[str, Any]:
+    """Resolve locally installed Fun-CosyVoice3 assets without network downloads."""
+    from muse.cosyvoice_tts import resolve_cosyvoice_paths
+
+    return resolve_cosyvoice_paths(workspace)
+
+
+def _synthesize_segments_with_cosyvoice3(
+    segment_payload: Sequence[dict[str, Any]],
+    output_wav: Path,
+    *,
+    workspace: Path,
+    language: str = "zh-CN",
+    cache: Any | None = None,
+) -> dict[str, Any]:
+    """Synthesize ordered narration segments via local Fun-CosyVoice3 in one warm batch."""
+    from muse.cosyvoice_tts import synthesize_segments_with_cosyvoice3
+
+    return synthesize_segments_with_cosyvoice3(
+        segment_payload,
+        output_wav,
+        workspace=workspace,
+        language=language,
+        cache=cache,
+    )
+
+
 def _synthesize_mandarin_segments_with_piper(
     segment_payload: Sequence[dict[str, Any]],
     output_wav: Path,
@@ -215,6 +242,10 @@ def _synthesize_mandarin_segments_with_piper(
     model_path: Path,
     cache: Any | None = None,
     max_workers: int | None = None,
+    length_scale: float = 0.96,
+    noise_scale: float = 0.72,
+    noise_w_scale: float = 0.85,
+    sentence_silence: float = 0.22,
 ) -> dict[str, Any]:
     """Synthesize ordered Mandarin narration segments with local Piper CLI and stitch into one WAV.
 
@@ -242,7 +273,7 @@ def _synthesize_mandarin_segments_with_piper(
             language="zh-cn",
             text=text,
             pause_after_ms=pause_ms,
-            quality="default",
+            quality=f"natural_v2:ls={length_scale:.2f}:ns={noise_scale:.2f}:nw={noise_w_scale:.2f}:ss={sentence_silence:.2f}",
         )
         active_items.append((idx, text, pause_ms, cache_key))
 
@@ -286,6 +317,10 @@ def _synthesize_mandarin_segments_with_piper(
                 model_path,
                 s_wav,
                 executable=executable,
+                length_scale=length_scale,
+                noise_scale=noise_scale,
+                noise_w_scale=noise_w_scale,
+                sentence_silence=sentence_silence,
             )
             if cache is not None and s_wav.is_file() and s_wav.stat().st_size >= 44:
                 cache.put(

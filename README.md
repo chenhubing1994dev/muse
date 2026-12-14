@@ -13,17 +13,40 @@
 > **让知识之火不断传递，让未知成为探索的起点。**
 
 ![Local-First](https://img.shields.io/badge/Mode-Local--First-0f766e)
+![Fascon Native Core](https://img.shields.io/badge/Fascon%20v1.0.0-ABI%20v10004%20%C2%B7%2013%20Pillars-ea580c)
+![Post-Quantum](https://img.shields.io/badge/PQC-ML--DSA--65%20%2B%20SHA3--256-0284c7)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)
 ![Rust](https://img.shields.io/badge/Rust-Immortal%20UI%20%2B%20Tauri%20v2-dea584)
 ![Local LLM](https://img.shields.io/badge/Local%20LLM-Qwen4--35B--A3B%20ROCm-7c3aed)
 ![Platforms](https://img.shields.io/badge/Platforms-Win%20%7C%20macOS%20%7C%20Arch%20%7C%20Linux%20%7C%20ChromeOS%20%7C%20Android%20%7C%20HarmonyOS-d9a75c)
 ![Tests](https://img.shields.io/badge/Regression-3%2C583%2B%20Cases-16a34a)
 
-**状态快照（2026-12-13）**：**Muse 灵境 `immortal-v0.2.0`** 跨平台自适应客户端正式发布（Windows `.exe` 安装包 / macOS `.dmg` / Linux `.deb` & `.rpm` / Arch Linux `.pkg.tar.zst` 专版 / 安卓与鸿蒙 `.apk`） · 本地 **Qwen4-35B-A3B（AD-IQ3_S ROCm）** 思考引擎全仓整合 · 粤语离线 TTS/ASR 与 Wan 2.1 实机通关 · 全量回归 **3,583+** 用例 + Rust UI **62/62** 单元测试覆盖。
+**状态快照（2026-12-14）**：**Fascon v1.0.0 统一原生内核（ABI `v10004` · 13 大原生支柱 · `168 KB` 零外部依赖 DLL）Phase 1–3 全线合流**（音视频 DSP / 拉普拉斯视觉 / 零拷贝 CSR 知识图谱 BFS / RRF & 64 位 SWAR SimHash 记忆引擎 / NIST FIPS 204 后量子 `ML-DSA-65` 溯源 + 前端实时监控面板） · **Muse 灵境 `immortal-v0.3.0`** 跨平台自适应客户端发布（Windows `.exe` / macOS `.dmg` / Linux `.deb` & `.rpm` / Arch `.pkg.tar.zst` / 安卓与鸿蒙 `.apk`） · 本地 **Qwen4-35B-A3B（AD-IQ3_S ROCm）** + **CosyVoice3 / 粤语离线 TTS & ASR / Wan 2.1** 全链路打通。
 
 本介绍严格按 **「已验证 / 已实现待验收 / 持续演进 / 规划中」** 诚实分层，不把路线图包装成现成能力。“意识体”等表述仅作架构比喻与品牌愿景，**不代表软件具备主观意识**。
 
-[界面预览](#界面预览桌面端与移动端自适应) · [愿景蓝图](#愿景蓝图) · [全平台下载](#全平台安装包下载) · [核心定位](#一muse-是什么) · [最新状态速览](#二当前状态速览2026-12-10) · [核心能力全景](#三核心能力全景) · [快速开始](#五快速开始)
+[全球顶尖技术全景榜](#全球顶尖技术全景榜按技术含金量与工程突破力排名) · [界面预览](#界面预览桌面端与移动端自适应) · [全平台下载](#全平台安装包下载) · [愿景蓝图](#愿景蓝图) · [核心定位](#一muse-是什么) · [最新状态速览](#二当前状态速览2026-12-14) · [核心能力全景](#三核心能力全景) · [快速开始](#五快速开始)
+
+---
+
+## 全球顶尖技术全景榜（按技术含金量与工程突破力排名）
+
+Muse 并非单一脚本或套壳工具，而是把全球最前沿的**区域内存安全系统语言、NIST 后量子密码学、消费级 GPU 稀疏 MoE 大模型、Rust 跨平台客户端、离线视频/语音生成大模型与工业级编译/媒体引擎**深度熔炼于同一条本地优先闭环之中。以下按**技术代差与工程突破力**从高到低排名，逐一注明来源、实测贡献与架构作用：
+
+| 排名 | 评级 | 顶尖核心技术 | 项目 / 标准来源 | 对 Muse 的核心贡献（实测数据） | 在系统中的关键作用 |
+| :---: | :---: | :--- | :--- | :--- | :--- |
+| **#1** | `S+` | **Fascon v1.0.0 区域内存安全系统语言 & 统一原生计算内核（ABI `v10004` · 13 大支柱）** | [`super-clutch/Fascon-programming-language`](https://github.com/super-clutch/Fascon-programming-language) | 编译为 `168 KB` 零外部依赖独立库 `muse_fascon_core.dll`（静态消除 **45** 处边界检查、**0** 生命周期标注、`bump_arena` O(1) 批量释放）；实机核心热路径提速 **1.28×–88.7×**：语音侧链闪避 **88.7×**（14,858× 实时）、64 位 SWAR SimHash 近似去重 **39.7×**、单遍帧亮度诊断 **11.97×**、音频响度/真峰值扫描 **10.08×**、PCM16 软拐点母带整形 **6.18×**、拉普拉斯清晰度方差 **4.42×**（超越 OpenCV C++ 且误差 `< 1e-6`）、零拷贝 CSR 知识图谱 BFS **4.23×**、帧间突变检测 **3.14×**、向量余弦 Top-K **1.46×**、记忆 RRF 重排 **1.28×**、任务调度与 DAG 校验 **86×–89×** | Muse 的**原生超算心脏**。将音视频 DSP、视觉质检、任务队列调度、知识星图拓扑计算与记忆混合检索全部下沉至无 GC、无边界检查开销的硬件级 C11/SIMD 原生内核 |
+| **#2** | `S+` | **NIST 后量子数字签名（ML-DSA-65）+ FIPS 202 SHA3-256 / SHAKE256 + RFC 8439 ChaCha20-Poly1305** | [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [NIST FIPS 202](https://csrc.nist.gov/pubs/fips/202/final) · [IETF RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439)（经 Fascon `FASCON2_CRYPTO` 原生实现） | 在 `muse_pqc_crypto.fsc` 与 `src/muse/fascon_provenance.py` 实现恒定时间、`#[secret]` 栈内存自动清零的 `ML-DSA-65` 后量子签名（`pk=1952 B / sk=4032 B / sig=3309 B`）、批量文件 `SHA3-256` 防篡改证据链与 `ChaCha20-Poly1305` AEAD 本地保险库 | Muse 的**抗量子安全与资产防伪护盾**。为每个发布包 `manifest.json` 注入可验证的后量子溯源签名，并以零明文泄露保护本地密钥与凭证 |
+| **#3** | `S+` | **Qwen4-35B-A3B 稀疏混合专家（MoE）大模型 + llama.cpp ROCm 异构推理** | [Alibaba Qwen (`QwenLM`)](https://github.com/QwenLM) · [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp) · [`lemonade-sdk/llamacpp-rocm`](https://github.com/lemonade-sdk/llamacpp-rocm) | 通过 `AD-IQ3_S` 量化、`--moe-cache-mib`、KV `q4_0`、MTP-1 与 CPU 词表卸载，在消费级 12 GB AMD RX 6750 GRE 显存上跑通 35B MoE 思考与视觉模型，并自动将脱敏推理链落盘至 `MindJournal` | Muse 的**本地自主思考大脑**。驱动 `MindLoop` 意识主循环、本地任务规划、意图路由与决策建议，彻底告别云端依赖与数据外流 |
+| **#4** | `S+` | **Rust 系统级运行时 + Tauri v2 安全桌面壳 + egui / eframe 原生 GPU 客户端** | [`rust-lang/rust`](https://github.com/rust-lang/rust) · [`tauri-apps/tauri`](https://github.com/tauri-apps/tauri) · [`emilk/egui`](https://github.com/emilk/egui) | 三线落地：`src-tauri/` 正式发行桌面壳（严格 `ipc:` CSP + 内置 sidecar + Win/macOS/Linux 安装包）；`immortal-rust-ui/` 零 WebView 依赖国风自适应客户端（Win/macOS/Arch/Linux 单二进制）；`crates/muse-skill-core` & `crates/muse-native-dsp` 确定性原生技能与 DSP 库 | Muse 的**内存安全跨平台客户端与原生技能基座**。提供超低内存占用的原生桌面体验与开箱即用的全平台分发形态 |
+| **#5** | `S` | **Wan 2.1（通义万相 2.1）本地视频生成大模型 + ComfyUI 工作流编排** | [`Wan-Video/Wan2.1`](https://github.com/Wan-Video/Wan2.1) · [`comfyanonymous/ComfyUI`](https://github.com/comfyanonymous/ComfyUI) | 实机打通 `S0`–`S3` 四档质量梯度（`WAN21_QUALITY_TIERS`）、多镜头自动时长匹配合流与 SQLite WAL GPU 独占租约，实机产出 `832×480` 全解码通过成片 | Muse 视频工厂的**本地 AI 摄影棚**。在消费级 GPU 上离线生成可控分镜素材，并与 LLM 共享显存而零冲突 |
+| **#6** | `S` | **超融合多引擎神经语音合成矩阵（CosyVoice3 / IndexTTS-2 / SoulX-Podcast / Piper / Canto-TTS）** | [`FunAudioLLM/CosyVoice`](https://github.com/FunAudioLLM/CosyVoice) · [`index-tts/index-tts`](https://github.com/index-tts/index-tts) · [`Soul-AILab/SoulX-Podcast`](https://github.com/Soul-AILab/SoulX-Podcast) · [`rhasspy/piper`](https://github.com/rhasspy/piper) | 融合高表现力普通话演播、细粒度情绪与停顿标记（`voice_emotion_director`）、双人播客对话编排（`podcast_dialogue_director`）与 48 kHz 离线粤语合成，无缝直连 Fascon 原生 `-16 dBFS` 母带混音 | Muse 的**影视级全离线配音演员团**。为短视频旁白、知识播客与多方言内容赋予接近真人的自然韵律与情绪起伏 |
+| **#7** | `S` | **Faster-Whisper（CTranslate2）+ Whisper Cantonese 离线词级语音识别与字幕引擎** | [`openai/whisper`](https://github.com/openai/whisper) · [`SYSTRAN/faster-whisper`](https://github.com/SYSTRAN/faster-whisper) · [`alvanlii/whisper-small-cantonese`](https://huggingface.co/alvanlii/whisper-small-cantonese) | 离线生成普通话与粤语词级 `.srt` / ASS 卡拉 OK 硬字幕（实机粤语 `CER=0.1304`），驱动自动对口型校验与成片听审回检 | Muse 的**听觉校验官与字幕师**。实现音画时长精准匹配、零人工打轴与自动化语音清晰度质检 |
+| **#8** | `A+` | **Svelte 5（Runes 细粒度响应式）+ Vite 7 + TypeScript 5.9 实时主控台** | [`sveltejs/svelte`](https://github.com/sveltejs/svelte) · [`vitejs/vite`](https://github.com/vitejs/vite) · [`microsoft/TypeScript`](https://github.com/microsoft/TypeScript) | 无虚拟 DOM 运行时开销，支撑十维意识星图（`consciousness-map`）、视频工厂与 **Fascon 原生内核实时状态面板**（13 大支柱 + 5 路实机探针，108 项前端单测 0 告警） | Muse 的**全景战术驾驶舱**。让任务 DAG、推理摘要、原生算子延迟与人工审批门禁实时透明可控 |
+| **#9** | `A+` | **FFmpeg（AMD AMF 硬件编解码 + Windows AppContainer 沙箱）+ OpenCV + Remotion** | [`FFmpeg/FFmpeg`](https://github.com/FFmpeg/FFmpeg) · [`opencv/opencv`](https://github.com/opencv/opencv) · [`remotion-dev/remotion`](https://github.com/remotion-dev/remotion) | FFmpeg 提供 `h264_amf`/`hevc_amf`/`av1_amf` 硬件加速与 11 场景音视频 QA 门禁（AppContainer + Job Object 沙箱隔离）；OpenCV 与 Fascon 协同视觉诊断；Remotion 驱动代码级可复现动效 | Muse 的**工业级后期剪辑与封装产线**。保障黑帧检测、响度合规、动效渲染与成片封装的高效与安全 |
+| **#10** | `A+` | **SQLite WAL 原子并发内核 + Obsidian 知识图谱镜像 + Research Wiki** | [`sqlite/sqlite`](https://github.com/sqlite/sqlite) · [Obsidian](https://obsidian.md) | `BEGIN IMMEDIATE` 原子领取、租约心跳与 fencing 令牌支撑唯一 `MuseCommander` / `TaskQueue`（105 分钟 O(1) 压测通过）与 User/Agent 双轨记忆隔离，单向哈希镜像至 Obsidian Vault | Muse 的**不可篡改持久化记忆中枢**。零外部数据库运维即可实现崩溃恢复、严格记忆隔离与长期知识复利 |
+| **#11** | `A+` | **现代 Agentic 技能协议与隐蔽采集生态（DemoLab Agent Skills / Scrapling / Playwright / OpenCode）** | [Agent Skills](https://agentskills.io) · [`D4Vinci/Scrapling`](https://github.com/D4Vinci/Scrapling) · [`microsoft/playwright`](https://github.com/microsoft/playwright) · [`anomalyco/opencode`](https://github.com/anomalyco/opencode) | 集成 `deep-research` / `gemini-frontend-design` 只读指导技能、抗反爬网页抓取与浏览器自动化能力，受 Commander 最小权限门禁约束 | Muse 的**公网触角与工程协作接口**。驱动零种子商机发现、多源研究与受控软件自造 |
+| **#12** | `A` | **Python 3.11+ 零膨胀标准库编排内核 + NumPy 向量化基线 + PyInstaller 独立冻结** | [`python/cpython`](https://github.com/python/cpython) · [`numpy/numpy`](https://github.com/numpy/numpy) · [`pyinstaller/pyinstaller`](https://github.com/pyinstaller/pyinstaller) | 编排 525 个核心模块，核心层坚持标准库零膨胀、无原生 DLL 时优雅回退至 NumPy/纯 Python，并经 PyInstaller 冻结为免 Python 的 `muse-engine` sidecar | Muse 的**全栈胶水神经中枢**。把 Fascon、Rust、大模型与媒体引擎统一编排为可审计、可测试、跨平台的本地系统 |
 
 ---
 
@@ -65,11 +88,11 @@ Muse 是一个由创造者发起的**本地优先长期智能体系统**。区�
 
 ---
 
-## 二、当前状态速览（2026-12-10）
+## 二、当前状态速览（2026-12-14）
 
 | 成熟度 | 核心能力 | 实测证据 |
 |---|---|---|
-| **已验证** | **唯一 Commander 与任务内核**：`MuseCommander` / `TaskQueue` / `PhilosophyStore`（L0–L4 规划执行分离、SQLite WAL 租约/心跳、fencing、崩溃恢复与 105 分钟 O(1) 压测）<br>**本地 Qwen4-35B-A3B 思考引擎与可观测性**：`MindLoop`、`local_planner`、`local_llm_advisor`、`chat_cli`、`autonomy`、`intake_runtime` 全仓统一走 `config/muse.toml` 本地回环路由并绕过系统代理；`ModelChatResult.reasoning_content` 经脱敏限长摘要写入 `MindJournal` 与只读接口 `GET /api/v1/mind/state`，并在 `consciousness-map` 控制台展示单步耗时与推理摘要<br>**视频工厂端到端交付闭环**：Dashboard 视频工厂、11 场景音视频 QA 门禁、单镜头无损返工、人工视觉/听审 7 状态审批、全链 SHA-256 溯源绑定、双线程原子打包与 ZIP 安全校验<br>**商业自主运营闭环（CP022–025）**：零种子公网实时商机发现与去噪/候补池自动补足、7 维评分/否决引擎、粤语科技短视频 + 数字产品双流水线、`RevenueLedger` 账本对账 + 4 平台 `draft_only` 门控、反馈信号权重校准与 `ImprovementStore` 待审提案（已结算收入如实 `US$0.00`）<br>**治理与多端构建**：Omega 路由自动 AST 治理探针（`L4.12`，`DEBT_CEILING = 0`）、统一 CLI `muse`、`crates/muse-skill-core` Rust 三技能、Tauri v2 Windows NSIS 安装包本地构建 | `scripts/run_all_checks.py` 全量回归：`py_compile`（126 文件 0 错误）、Rust `fmt + clippy -D warnings + test`、`ui-prototype` 隔离 `vite build`、`muse_e2e` 均 **PASS**；`pytest` 覆盖 **3,583 用例 + 337 subtests**（唯一跳过为可选包 `celestial-calendar`），初扫 4 项守护回归清零后 5 份关联回归测试 **63/63 PASS**；本地思考引擎与推理落盘 `unittest` **29/29 PASS**，实机复测 `MindLoop.perceive()` **36.75s**、`local_llm_advisor` 直连 Qwen4-35B-A3B **39.42s** 且结束自动释放显存；`muse_diag.py` **3/3 PASS**、`pre_github_sync_audit.py` **0 findings** |
+| **已验证** | **Fascon v1.0.0 统一原生内核（Phase 1–3 · ABI `v10004` · 13 大支柱）**：双单元编译（`muse_compute_core.fsc` + `muse_pqc_crypto.fsc`）产出 `168 KB` 零外部依赖 `muse_fascon_core.dll`（静态消除 45 处边界检查）；已接入 `TaskQueue` 实时 DAG 环检测与 4096 槽调度镜像、`video_audio_mix` 原生 WAV 闪避与 `-16 dBFS` 母带、`video_visual_quality` / `video_motion_diagnostics` 单遍拉普拉斯清晰度与帧间突变检测、`cyber_cosmos_knowledge` 零拷贝 CSR 知识图谱 BFS、`memory` RRF 混合重排与 64 位 SWAR SimHash 近似去重、`video_publish_package` 后量子 `ML-DSA-65 + SHA3-256` 溯源与防篡改证据链，以及前端 `FasconCorePanel.svelte` 13 支柱监控与 5 路实机探针<br>**唯一 Commander 与任务内核**：`MuseCommander` / `TaskQueue` / `PhilosophyStore`（L0–L4 规划执行分离、SQLite WAL 租约/心跳、fencing、崩溃恢复与 105 分钟 O(1) 压测）<br>**本地 Qwen4-35B-A3B 思考引擎与可观测性**：`MindLoop`、`local_planner`、`local_llm_advisor`、`chat_cli`、`autonomy`、`intake_runtime` 全仓统一走 `config/muse.toml` 本地回环路由并绕过系统代理；`ModelChatResult.reasoning_content` 经脱敏限长摘要写入 `MindJournal` 与只读接口 `GET /api/v1/mind/state`，并在 `consciousness-map` 控制台展示单步耗时与推理摘要<br>**视频工厂端到端交付闭环**：Dashboard 视频工厂、11 场景音视频 QA 门禁、单镜头无损返工、人工视觉/听审 7 状态审批、全链 SHA-256 + 后量子 `ML-DSA-65` 溯源绑定、双线程原子打包与 ZIP 安全校验<br>**商业自主运营闭环（CP022–025）**：零种子公网实时商机发现与去噪/候补池自动补足、7 维评分/否决引擎、粤语科技短视频 + 数字产品双流水线、`RevenueLedger` 账本对账 + 4 平台 `draft_only` 门控、反馈信号权重校准与 `ImprovementStore` 待审提案（已结算收入如实 `US$0.00`）<br>**治理与多端构建**：Omega 路由自动 AST 治理探针（`L4.12`，`DEBT_CEILING = 0`）、统一 CLI `muse`、`crates/muse-skill-core` & `crates/muse-native-dsp` Rust 原生库、Tauri v2 与 `immortal-rust-ui` 多端构建 | Fascon Phase 1–3 专项与关联回归 **184 passed（45.08s）**、前端 `svelte-check` **0 errors / 0 warnings** & `node --test` **108/108 PASS**、隔离 Vite 构建 **187 模块 PASS**；全仓 `scripts/run_all_checks.py` 基线覆盖 **3,583+ 用例 + 337 subtests**；`pre_github_sync_audit.py` **0 findings**；本地思考引擎实机复测 `MindLoop.perceive()` **36.75s**、`local_llm_advisor` 直连 Qwen4-35B-A3B **39.42s** 且自动释放显存 |
 | **已实现待完整验收** | Apple Silicon / Linux CUDA 实机语音合成（IndexTTS-2 MLX / SoulX-Podcast）；OpenMotion Studio 多镜头恢复与人工听感/视觉终审。<br>*(注：2026-12-09/10 本机 Windows 已全线通关：① Wan 2.1 1.3B `S0`–`S3` 四档真机梯度接入 `WAN21_QUALITY_TIERS`；② 离线粤语 ONNX TTS `canto-tts-nano` 48 kHz 实机合成 `9.05s`；③ 离线粤语 Whisper ASR `alvanlii/whisper-small-cantonese` 词级 `.srt` 硬字幕 + Wan 2.1 自动时长匹配合流管线 `cantonese_wan21_composer.py` 产出 `11.68s` `832×480` 硬字幕成片，`CER=0.1304`、`full_decode_ok=true`)* | 详见 [`docs/PROGRESS_B400_TTS_HYPERFUSION.md`](docs/PROGRESS_B400_TTS_HYPERFUSION.md) 与 [`docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md`](docs/PROGRESS_B399_OPENMOTION_STUDIO_RENDER_QA.md) |
 | **持续演进** | 意识主循环 `muse-mind` 与 Research Wiki 知识缺口联动；Autoresearch 沙箱假设实验与异体审查晋升；FFmpeg Windows AppContainer + Job Object 沙箱；预同步零密钥泄露审计 | 详见 [`CHANGELOG.md`](CHANGELOG.md) 与 [`docs/AUTONOMY_LOG.md`](docs/AUTONOMY_LOG.md) |
 | **规划中** | 经用户明确授权的外部平台 OAuth/API 真实发布、投放与真实收款；Android APK/AAB 与 iOS/macOS 构建验收；动态插件 WASM 隔离执行；公网部署与反向代理安全验收 | 外部商业发布与收款默认 `draft_only` / `waiting_approval`，未经人工授权绝不执行 |
@@ -184,8 +207,10 @@ scripts\Muse-Desktop.ps1
 
 | 路径 | 说明 |
 |---|---|
-| `src/muse/` | 核心 Python 运行时（419 个模块，分级图谱见 [`docs/SOURCE_TIER_MAP.md`](docs/SOURCE_TIER_MAP.md)）：Commander、TaskQueue、双轨记忆、Research Wiki、`consciousness_loop`、本地模型路由、视频工厂、商业运营引擎与 Status API |
-| `crates/muse-skill-core/` | Rust 核心技能库（含视频 QA 分类等高性能确定性技能） |
+| `src/muse/` | 核心 Python 运行时（525 个模块，分级图谱见 [`docs/SOURCE_TIER_MAP.md`](docs/SOURCE_TIER_MAP.md)）：Commander、TaskQueue、Fascon 原生桥接/内核/溯源、双轨记忆、Research Wiki、`consciousness_loop`、本地模型路由、视频工厂、商业运营引擎与 Status API |
+| `native/muse-fascon-core/` | Fascon v1.0.0 统一原生计算与后量子密码学核心（`muse_compute_core.fsc` + `muse_pqc_crypto.fsc` + C11 ABI 垫片，ABI `v10004` · 13 大支柱） |
+| `crates/muse-skill-core/` & `crates/muse-native-dsp/` | Rust 核心技能库与原生 DSP 加速库（视频 QA 分类、音频处理确定性原生实现） |
+| `immortal-rust-ui/` | 基于 `egui/eframe` 的国风跨平台原生桌面客户端（Win / macOS / Arch / Linux / APK 打包） |
 | `src-tauri/` | Tauri v2 + Rust **正式发行桌面壳**（内置 sidecar 引擎与 NSIS 安装器） |
 | `ui-prototype/` | 真实 API 驱动的前端控制台与十维意识星图（含 Mind 推理摘要与耗时视图） |
 | `web-portal/` | 本机浏览器控制台（状态、灵感、离线产品库、反馈导入） |

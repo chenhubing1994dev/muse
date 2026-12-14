@@ -215,9 +215,15 @@ def _inspect_wav_acoustics(wav_path: Path | None) -> dict[str, Any]:
         rms_db = -60.0
         if sampwidth == 2 and raw:
             count = len(raw) // 2
-            samples = struct.unpack(f"<{count}h", raw[: count * 2])
-            if samples:
-                mean_sq = sum(float(s) * float(s) for s in samples) / len(samples)
+            if count > 0:
+                try:
+                    import numpy as np  # type: ignore
+
+                    arr = np.frombuffer(raw, dtype="<i2", count=count).astype(np.float64)
+                    mean_sq = float(np.mean(arr * arr))
+                except Exception:
+                    samples = struct.unpack(f"<{count}h", raw[: count * 2])
+                    mean_sq = sum(float(s) * float(s) for s in samples) / len(samples)
                 rms = math.sqrt(mean_sq) / 32768.0
                 rms_db = round(20.0 * math.log10(max(rms, 1e-6)), 1)
         return {
@@ -446,67 +452,128 @@ def _synthesize_dual_persona_podcast_wav(
 ) -> dict[str, Any]:
     """Synthesize a clean stereo studio-chime + dual-voice prosodic cadence WAV episode (22050 Hz, 16-bit)."""
     sr = 22050
-    samples = array.array("h")
+    pcm_bytes: bytes | None = None
+    total_stereo_frames = 0
+    try:
+        import numpy as np  # type: ignore
 
-    def _push_stereo(l_val: float, r_val: float) -> None:
-        samples.append(max(-32767, min(32767, int(l_val * 26000))))
-        samples.append(max(-32767, min(32767, int(r_val * 26000))))
+        chunks: list[Any] = []
+        twopi = 2.0 * math.pi
 
-    # Studio intro warm triad chime (0.55s)
-    intro_n = int(sr * 0.55)
-    for i in range(intro_n):
-        t = i / sr
-        env = math.sin(math.pi * min(1.0, t / 0.55)) * math.exp(-t * 2.2)
-        sig = (
-            0.45 * math.sin(2 * math.pi * 293.66 * t)
-            + 0.32 * math.sin(2 * math.pi * 440.0 * t)
-            + 0.23 * math.sin(2 * math.pi * 587.33 * t)
-        ) * env
-        _push_stereo(sig * 0.9, sig * 0.9)
+        def _stereo_chunk(l_arr: Any, r_arr: Any) -> Any:
+            st = np.empty((l_arr.size, 2), dtype="<i2")
+            st[:, 0] = np.clip((l_arr * 26000.0).astype(np.int64), -32767, 32767).astype("<i2")
+            st[:, 1] = np.clip((r_arr * 26000.0).astype(np.int64), -32767, 32767).astype("<i2")
+            return st
 
-    # Per-turn panned dual-persona prosodic speech-rhythm cadence (Host A slightly left, Host B slightly right)
-    f_a = float(pair_cfg["host_a"]["pitch_hz"])
-    f_b = float(pair_cfg["host_b"]["pitch_hz"])
-    for idx, turn in enumerate(turns):
-        side = str(turn.get("side") or ("A" if idx % 2 == 0 else "B"))
-        base_f = f_a if side == "A" else f_b
-        pan_l = 0.85 if side == "A" else 0.42
-        pan_r = 0.42 if side == "A" else 0.85
-        text_len = max(12, len(str(turn.get("text") or "")))
-        dur_s = min(1.35, max(0.65, text_len * 0.018))
-        n = int(sr * dur_s)
-        syl_rate = 5.4 if side == "A" else 4.2
-        for i in range(n):
-            t = i / sr
-            fade = min(1.0, i / 900.0, (n - i) / 900.0)
-            syllable_env = 0.55 + 0.45 * math.sin(2 * math.pi * syl_rate * t)
-            pitch_mod = base_f * (1.0 + 0.06 * math.sin(2 * math.pi * 1.8 * t + idx))
+        # Studio intro warm triad chime (0.55s)
+        intro_n = int(sr * 0.55)
+        t_in = np.arange(intro_n, dtype=np.float64) / float(sr)
+        env_in = np.sin(math.pi * np.minimum(1.0, t_in / 0.55)) * np.exp(-t_in * 2.2)
+        sig_in = (
+            0.45 * np.sin(twopi * 293.66 * t_in)
+            + 0.32 * np.sin(twopi * 440.0 * t_in)
+            + 0.23 * np.sin(twopi * 587.33 * t_in)
+        ) * env_in
+        chunks.append(_stereo_chunk(sig_in * 0.9, sig_in * 0.9))
+
+        f_a = float(pair_cfg["host_a"]["pitch_hz"])
+        f_b = float(pair_cfg["host_b"]["pitch_hz"])
+        pause_zeros = np.zeros((int(sr * 0.14), 2), dtype="<i2")
+        for idx, turn in enumerate(turns):
+            side = str(turn.get("side") or ("A" if idx % 2 == 0 else "B"))
+            base_f = f_a if side == "A" else f_b
+            pan_l = 0.85 if side == "A" else 0.42
+            pan_r = 0.42 if side == "A" else 0.85
+            text_len = max(12, len(str(turn.get("text") or "")))
+            dur_s = min(1.35, max(0.65, text_len * 0.018))
+            n = int(sr * dur_s)
+            syl_rate = 5.4 if side == "A" else 4.2
+            i_arr = np.arange(n, dtype=np.float64)
+            t = i_arr / float(sr)
+            fade = np.minimum(1.0, np.minimum(i_arr / 900.0, (n - i_arr) / 900.0))
+            syllable_env = 0.55 + 0.45 * np.sin(twopi * syl_rate * t)
+            pitch_mod = base_f * (1.0 + 0.06 * np.sin(twopi * 1.8 * t + idx))
+            phase = twopi * pitch_mod * t
             voice_wave = (
-                0.55 * math.sin(2 * math.pi * pitch_mod * t)
-                + 0.28 * math.sin(2 * math.pi * pitch_mod * 2.0 * t)
-                + 0.14 * math.sin(2 * math.pi * pitch_mod * 3.0 * t)
+                0.55 * np.sin(phase)
+                + 0.28 * np.sin(phase * 2.0)
+                + 0.14 * np.sin(phase * 3.0)
             ) * fade * syllable_env * 0.48
-            _push_stereo(voice_wave * pan_l, voice_wave * pan_r)
-        # Short conversational breath pause (0.14s)
-        for _ in range(int(sr * 0.14)):
-            _push_stereo(0.0, 0.0)
+            chunks.append(_stereo_chunk(voice_wave * pan_l, voice_wave * pan_r))
+            chunks.append(pause_zeros)
 
-    # Closing resonance chord (0.45s)
-    outro_n = int(sr * 0.45)
-    for i in range(outro_n):
-        t = i / sr
-        env = math.exp(-t * 4.0)
-        sig = (0.5 * math.sin(2 * math.pi * 220.0 * t) + 0.35 * math.sin(2 * math.pi * 329.63 * t)) * env
-        _push_stereo(sig * 0.8, sig * 0.8)
+        # Closing resonance chord (0.45s)
+        outro_n = int(sr * 0.45)
+        t_out = np.arange(outro_n, dtype=np.float64) / float(sr)
+        env_out = np.exp(-t_out * 4.0)
+        sig_out = (0.5 * np.sin(twopi * 220.0 * t_out) + 0.35 * np.sin(twopi * 329.63 * t_out)) * env_out
+        chunks.append(_stereo_chunk(sig_out * 0.8, sig_out * 0.8))
+
+        full = np.concatenate(chunks, axis=0)
+        total_stereo_frames = int(full.shape[0])
+        pcm_bytes = full.tobytes()
+    except Exception:
+        samples = array.array("h")
+
+        def _push_stereo(l_val: float, r_val: float) -> None:
+            samples.append(max(-32767, min(32767, int(l_val * 26000))))
+            samples.append(max(-32767, min(32767, int(r_val * 26000))))
+
+        intro_n = int(sr * 0.55)
+        for i in range(intro_n):
+            t = i / sr
+            env = math.sin(math.pi * min(1.0, t / 0.55)) * math.exp(-t * 2.2)
+            sig = (
+                0.45 * math.sin(2 * math.pi * 293.66 * t)
+                + 0.32 * math.sin(2 * math.pi * 440.0 * t)
+                + 0.23 * math.sin(2 * math.pi * 587.33 * t)
+            ) * env
+            _push_stereo(sig * 0.9, sig * 0.9)
+
+        f_a = float(pair_cfg["host_a"]["pitch_hz"])
+        f_b = float(pair_cfg["host_b"]["pitch_hz"])
+        for idx, turn in enumerate(turns):
+            side = str(turn.get("side") or ("A" if idx % 2 == 0 else "B"))
+            base_f = f_a if side == "A" else f_b
+            pan_l = 0.85 if side == "A" else 0.42
+            pan_r = 0.42 if side == "A" else 0.85
+            text_len = max(12, len(str(turn.get("text") or "")))
+            dur_s = min(1.35, max(0.65, text_len * 0.018))
+            n = int(sr * dur_s)
+            syl_rate = 5.4 if side == "A" else 4.2
+            for i in range(n):
+                t = i / sr
+                fade = min(1.0, i / 900.0, (n - i) / 900.0)
+                syllable_env = 0.55 + 0.45 * math.sin(2 * math.pi * syl_rate * t)
+                pitch_mod = base_f * (1.0 + 0.06 * math.sin(2 * math.pi * 1.8 * t + idx))
+                voice_wave = (
+                    0.55 * math.sin(2 * math.pi * pitch_mod * t)
+                    + 0.28 * math.sin(2 * math.pi * pitch_mod * 2.0 * t)
+                    + 0.14 * math.sin(2 * math.pi * pitch_mod * 3.0 * t)
+                ) * fade * syllable_env * 0.48
+                _push_stereo(voice_wave * pan_l, voice_wave * pan_r)
+            for _ in range(int(sr * 0.14)):
+                _push_stereo(0.0, 0.0)
+
+        outro_n = int(sr * 0.45)
+        for i in range(outro_n):
+            t = i / sr
+            env = math.exp(-t * 4.0)
+            sig = (0.5 * math.sin(2 * math.pi * 220.0 * t) + 0.35 * math.sin(2 * math.pi * 329.63 * t)) * env
+            _push_stereo(sig * 0.8, sig * 0.8)
+
+        total_stereo_frames = len(samples) // 2
+        pcm_bytes = samples.tobytes()
 
     out_wav.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(samples.tobytes())
+        wf.writeframes(pcm_bytes)
 
-    duration_sec = round((len(samples) // 2) / float(sr), 2)
+    duration_sec = round(total_stereo_frames / float(sr), 2)
     return {
         "file": out_wav.name,
         "bytes": out_wav.stat().st_size,

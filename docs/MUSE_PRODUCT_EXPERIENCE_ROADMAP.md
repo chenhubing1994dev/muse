@@ -99,3 +99,21 @@
 6. 逐项补齐真实桌面截图、键鼠验收、设置与安装部署体验。
 
 本路线图是持续维护的产品决策记录。每次阶段交付后更新「当前已知状态」和「紧接着的实施顺序」，保留历史报告，不覆盖失败经验。
+
+## 九、Muse Immortal：个人 AI 成长与现实执行生态
+
+用户已批准将 Muse Immortal（万道纪元）作为长期产品方向。它不是另一个独立 AI App，而是把 Muse 现有能力转化为普通用户可理解的修行世界与现实成长体验。
+
+- 修仙世界是体验入口；现实目标、行动和可核验成果是核心价值。
+- AI 师尊是 Super Agent 的产品化人格；数字分身映射 AgentRegistry / CapabilityRegistry / AdapterHub 的真实能力。
+- 道场承载长期项目与里程碑；任务执行仍归唯一 Commander / TaskQueue。
+- 藏经阁复用 ResearchKnowledgeStore / Research Wiki；修行心得复用 PhilosophyStore；功法实验复用 ImprovementStore。
+- 渡劫纪录片复用 Video Factory；商业项目和单位经济复用 Money Engine / RevenueLedger。
+- 灵根、道心、心魔、天命和境界是游戏化叙事，不得冒充医学指标、事实预测或已实现的 AI 能力。
+
+**当前首要工作不是直接开发完整游戏，而是先做 M0 源码与数据审计，再完成 M1 单人 MVP 纵向闭环。** 完整定义、源码映射、阶段门、隐私边界与验收标准见 [MUSE_IMMORTAL_DEVELOPMENT_PLAN.md](MUSE_IMMORTAL_DEVELOPMENT_PLAN.md)。
+
+首个 MVP 闭环：角色/师尊 → 用户选择目标 → 师尊生成建议 → 用户确认 → Commander 创建真实任务 → 用户完成并确认 → 成长记录可解释且幂等 → PhilosophyStore 记录经验 → 生成周报。
+
+社群、交易市场、完整 3D 世界、健康设备自动接入和付费执行服务均属于后续阶段，不是 MVP 依赖。
+

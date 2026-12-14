@@ -39,6 +39,10 @@ class TaskQueue:
             self._human_decision_capability = object()
             self._connection.execute("PRAGMA busy_timeout=10000")
             self._enable_wal_mode()
+            self._connection.execute("PRAGMA synchronous=NORMAL")
+            self._connection.execute("PRAGMA temp_store=MEMORY")
+            self._connection.execute("PRAGMA cache_size=-16000")
+            self._connection.execute("PRAGMA mmap_size=67108864")
             self._connection.execute("BEGIN IMMEDIATE")
             init_task_queue_schema(
                 self._connection,
@@ -84,9 +88,16 @@ class TaskQueue:
     def close(self) -> None:
         self._connection.close()
 
-    @staticmethod
-    def _now() -> str:
-        return datetime.now(timezone.utc).isoformat()
+    _last_now_dt: datetime | None = None
+
+    @classmethod
+    def _now(cls) -> str:
+        now = datetime.now(timezone.utc)
+        last = cls._last_now_dt
+        if last is not None and now <= last:
+            now = last + timedelta(microseconds=1)
+        cls._last_now_dt = now
+        return now.isoformat()
 
     @staticmethod
     def _now_datetime() -> datetime:
@@ -195,6 +206,16 @@ class TaskQueue:
                 raise ValueError(f"unknown dependency task IDs: {', '.join(missing)}")
         now = self._now()
         task_id = uuid.uuid4().hex
+        if depends_on:
+            try:
+                from muse.fascon_queue_bridge import validate_task_dependency_dag
+                dag_check = validate_task_dependency_dag(self._connection, task_id, depends_on)
+                if dag_check is not None and not dag_check.get("valid", True) and dag_check.get("reason") == "cycle_detected":
+                    raise ValueError("depends_on introduces a cyclic task dependency")
+            except ValueError:
+                raise
+            except Exception:
+                pass
         self._connection.execute("BEGIN IMMEDIATE")
         try:
             self._connection.execute(
@@ -221,6 +242,11 @@ class TaskQueue:
             return task
         task = self.get(task_id)
         assert task is not None
+        try:
+            from muse.fascon_queue_bridge import mirror_task_enqueued
+            mirror_task_enqueued(task_id, priority=priority)
+        except Exception:
+            pass
         return task
 
     @staticmethod

@@ -1,0 +1,113 @@
+// Muse Unified Fascon v1.0.0 Post-Quantum & Constant-Time Crypto Core (`muse_pqc_crypto.fsc`)
+//
+// Compiles under `FASCON2_CRYPTO` mode with:
+// - Constant-time secret equality & non-table S-boxes / NTT arithmetic
+// - Automatic zeroing of all `#[secret]` keys and intermediate buffers on every function exit
+// - Platform CSPRNG (`SystemFunction036` on Windows) via `random_bytes`
+// - Zero heap allocations
+//
+// Exposes:
+// 1. FIPS 202 SHA3-256 & SHAKE256-32 (content hashing & key derivation)
+// 2. RFC 8439 ChaCha20-Poly1305 AEAD (Muse local secret vault)
+// 3. NIST FIPS 204 ML-DSA-65 post-quantum digital signatures (content provenance)
+
+import crypto::sha3;
+import crypto::aead;
+import crypto::ml_dsa;
+
+fn crypto_sha3_256(data: &[u8], out: &mut [u8; 32]) {
+    sha3::sha3_256(data, out);
+}
+
+fn crypto_shake256_32(data: &[u8], out: &mut [u8; 32]) {
+    let mut st = sha3::shake256_init();
+    sha3::absorb(&mut st, data);
+    sha3::squeeze(&mut st, out);
+}
+
+fn crypto_random_bytes(out: &mut [u8]) -> i32 {
+    match random_bytes(out) {
+        Ok(_) => 0,
+        Err(_) => -1,
+    }
+}
+
+fn crypto_chacha_seal(
+    key_bytes: &[u8; 32],
+    nonce: &[u8; 12],
+    aad: &[u8],
+    pt: &[u8],
+    ct: &mut [u8],
+    tag: &mut [u8; 16],
+) -> i32 {
+    let key = aead::ChaChaKey { k: *key_bytes };
+    match aead::chacha20_poly1305_seal(&key, nonce, aad, pt, ct, tag) {
+        Ok(_) => 0,
+        Err(_) => -1,
+    }
+}
+
+fn crypto_chacha_open(
+    key_bytes: &[u8; 32],
+    nonce: &[u8; 12],
+    aad: &[u8],
+    ct: &[u8],
+    tag: &[u8; 16],
+    pt: &mut [u8],
+) -> i32 {
+    let key = aead::ChaChaKey { k: *key_bytes };
+    match aead::chacha20_poly1305_open(&key, nonce, aad, ct, tag, pt) {
+        Ok(_) => 0,
+        Err(_) => -1,
+    }
+}
+
+fn crypto_mldsa65_keygen(pk_out: &mut [u8; 1952], sk_out: &mut [u8; 4032]) -> i32 {
+    let mut pk = ml_dsa::MlDsa65Public { pk: [0; 1952] };
+    let mut sk = ml_dsa::MlDsa65Secret { sk: [0; 4032] };
+    match ml_dsa::keygen65(&mut pk, &mut sk) {
+        Ok(_) => {
+            for i in 0..1952 {
+                pk_out[i] = pk.pk[i];
+            }
+            for i in 0..4032 {
+                sk_out[i] = declassify(sk.sk[i]);
+            }
+            0
+        }
+        Err(_) => -1,
+    }
+}
+
+fn crypto_mldsa65_sign(
+    sk_bytes: &[u8; 4032],
+    msg: &[u8],
+    ctx: &[u8],
+    sig_out: &mut [u8; 3309],
+) -> i32 {
+    let sk = ml_dsa::MlDsa65Secret { sk: *sk_bytes };
+    match ml_dsa::sign65(&sk, msg, ctx, sig_out) {
+        Ok(_) => 0,
+        Err(_) => -1,
+    }
+}
+
+fn crypto_mldsa65_verify(
+    pk_bytes: &[u8; 1952],
+    msg: &[u8],
+    ctx: &[u8],
+    sig: &[u8; 3309],
+) -> i32 {
+    let pk = ml_dsa::MlDsa65Public { pk: *pk_bytes };
+    if ml_dsa::verify65(&pk, msg, ctx, sig) {
+        1
+    } else {
+        0
+    }
+}
+
+fn main() {
+    let mut out: [u8; 32] = [0; 32];
+    let msg: [u8; 4] = [0x6d, 0x75, 0x73, 0x65];
+    crypto_sha3_256(&msg, &mut out);
+}

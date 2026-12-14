@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Iterable
+from pathlib import Path
+from typing import Any, Iterable
 
 _MAX_SRT_BYTES = 4 * 1024 * 1024
 _MAX_CUES = 2000
@@ -530,4 +531,124 @@ def run_audio_ab_comparison(
         "variant_a_baseline": qa_a,
         "variant_b_ducked_loudnorm": qa_b,
         "recommended_variant": "variant_b_ducked_loudnorm" if qa_b["passed"] else "review_required",
+    }
+
+
+def _read_pcm16_mono_wav(path: Path) -> tuple[int, Any]:
+    import wave
+    import numpy as np
+
+    with wave.open(str(path), "rb") as wf:
+        sr = int(wf.getframerate())
+        ch = int(wf.getnchannels())
+        sw = int(wf.getsampwidth())
+        if sw != 2:
+            raise ValueError(f"only 16-bit PCM WAV is supported, got {sw * 8}-bit")
+        raw = wf.readframes(wf.getnframes())
+    pcm = np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
+    if ch > 1:
+        pcm = pcm.reshape(-1, ch).mean(axis=1)
+    return sr, pcm
+
+
+def master_voice_bgm_wav_fascon(
+    voice_wav: str | Path,
+    bgm_wav: str | Path | None,
+    out_wav: str | Path,
+    *,
+    target_rms_dbfs: float = -16.0,
+    base_gain: float = 0.22,
+    duck_gain: float = 0.06,
+    threshold: float = 0.05,
+    attack_ms: float = 15.0,
+    release_ms: float = 240.0,
+    ceiling: float = 0.90,
+) -> dict[str, Any]:
+    """Master PCM16 WAV narration + optional looping BGM natively via Fascon v1.0.0 kernels.
+
+    Executes speech-driven sidechain ducking (`sidechain_duck_mix_fascon`), single-pass
+    loudness/peak diagnostics (`audio_loudness_stats_fascon`), and soft-knee PCM16 shaping
+    (`shape_and_encode_pcm16_fascon`) with zero FFmpeg filtergraph subprocess overhead.
+    """
+    import wave
+    import numpy as np
+    from muse.fascon_core import (
+        audio_loudness_stats_fascon,
+        shape_and_encode_pcm16_fascon,
+        sidechain_duck_mix_fascon,
+    )
+
+    v_path = Path(voice_wav)
+    o_path = Path(out_wav)
+    sr, voice = _read_pcm16_mono_wav(v_path)
+    n = int(voice.size)
+    if n == 0:
+        raise ValueError("voice_wav contains 0 audio samples")
+
+    if bgm_wav is not None and Path(bgm_wav).is_file():
+        b_sr, bgm = _read_pcm16_mono_wav(Path(bgm_wav))
+        if b_sr != sr and bgm.size > 1:
+            x_old = np.linspace(0.0, 1.0, bgm.size, dtype=np.float64)
+            x_new = np.linspace(0.0, 1.0, max(1, int(round(bgm.size * (sr / float(b_sr))))), dtype=np.float64)
+            bgm = np.interp(x_new, x_old, bgm)
+        if bgm.size < n:
+            reps = (n + bgm.size - 1) // max(1, bgm.size)
+            bgm = np.tile(bgm, reps)[:n]
+        else:
+            bgm = bgm[:n]
+    else:
+        # Subtle warm harmonic ambient floor when no custom BGM file is supplied
+        t = np.arange(n, dtype=np.float64) / float(sr)
+        bgm = 0.12 * np.sin(2.0 * math.pi * 110.0 * t) + 0.06 * np.sin(2.0 * math.pi * 165.0 * t)
+
+    pre_stats = audio_loudness_stats_fascon(voice, target_rms_dbfs=target_rms_dbfs, ceiling=ceiling)
+    voice_gain = float(pre_stats["recommended_gain"]) if pre_stats is not None else 1.0
+
+    mixed = sidechain_duck_mix_fascon(
+        voice,
+        bgm,
+        sample_rate=sr,
+        voice_gain=voice_gain,
+        base_gain=base_gain,
+        duck_gain=duck_gain,
+        threshold=threshold,
+        attack_ms=attack_ms,
+        release_ms=release_ms,
+        ceiling=ceiling,
+    )
+    if mixed is None:
+        raise RuntimeError("Fascon native sidechain_duck_mix kernel is unavailable")
+
+    post_stats = audio_loudness_stats_fascon(mixed, target_rms_dbfs=target_rms_dbfs, ceiling=ceiling)
+    pcm16_bytes = shape_and_encode_pcm16_fascon(
+        mixed,
+        sr,
+        silence_threshold=0.0,
+        lead_pad_ms=0,
+        tail_pad_ms=0,
+        target_rms_dbfs=target_rms_dbfs,
+        gain_db=0.0,
+        soft_knee=0.78,
+        ceiling=ceiling,
+        fade_in_ms=10,
+        fade_out_ms=40,
+    )
+    if not pcm16_bytes:
+        raise RuntimeError("Fascon native PCM16 encoder returned empty buffer")
+
+    o_path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(o_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm16_bytes)
+
+    return {
+        "engine": "fascon-native-audio-master-v1",
+        "output_wav": str(o_path),
+        "sample_rate": sr,
+        "samples": len(pcm16_bytes) // 2,
+        "duration_seconds": round((len(pcm16_bytes) // 2) / float(sr), 3),
+        "voice_pre_stats": pre_stats,
+        "mix_post_stats": post_stats,
     }
