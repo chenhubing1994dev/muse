@@ -157,48 +157,57 @@ def synthesize_ambient_bed_wav(
     n_samples = int(dur * sample_rate)
     fade_samples = min(n_samples // 4, int(1.5 * sample_rate))
 
+    pcm: bytes | None = None
     try:
-        import numpy as np  # type: ignore
+        from muse.fascon_core import synth_ambient_bed_pcm16_fascon
 
-        t = np.arange(n_samples, dtype=np.float32) / float(sample_rate)
-        lfo = 0.78 + 0.22 * np.sin(2.0 * np.pi * 0.14 * t)
-        left = np.zeros(n_samples, dtype=np.float32)
-        right = np.zeros(n_samples, dtype=np.float32)
-        for idx, f in enumerate(freqs):
-            amp = 0.16 / (1.0 + idx * 0.25)
-            left += amp * np.sin(2.0 * np.pi * f * t + idx * 0.4)
-            right += amp * np.sin(2.0 * np.pi * (f * 1.003) * t + idx * 0.7)
-        left *= lfo
-        right *= lfo
-        if fade_samples > 0:
-            env = np.ones(n_samples, dtype=np.float32)
-            ramp = np.linspace(0.0, 1.0, fade_samples, dtype=np.float32)
-            env[:fade_samples] = ramp
-            env[-fade_samples:] = ramp[::-1]
-            left *= env
-            right *= env
-        stereo = np.stack([left, right], axis=1)
-        pcm = np.clip(stereo * 32767.0, -32767, 32767).astype("<i2").tobytes()
+        pcm = synth_ambient_bed_pcm16_fascon(n_samples, sample_rate, freqs, fade_samples)
     except Exception:
-        buf = bytearray()
-        for i in range(n_samples):
-            t_s = i / float(sample_rate)
-            lfo = 0.78 + 0.22 * math.sin(2.0 * math.pi * 0.14 * t_s)
-            env = 1.0
-            if fade_samples > 0 and i < fade_samples:
-                env = i / fade_samples
-            elif fade_samples > 0 and i >= n_samples - fade_samples:
-                env = (n_samples - 1 - i) / fade_samples
-            lv = 0.0
-            rv = 0.0
+        pcm = None
+
+    if pcm is None:
+        try:
+            import numpy as np  # type: ignore
+
+            t = np.arange(n_samples, dtype=np.float32) / float(sample_rate)
+            lfo = 0.78 + 0.22 * np.sin(2.0 * np.pi * 0.14 * t)
+            left = np.zeros(n_samples, dtype=np.float32)
+            right = np.zeros(n_samples, dtype=np.float32)
             for idx, f in enumerate(freqs):
                 amp = 0.16 / (1.0 + idx * 0.25)
-                lv += amp * math.sin(2.0 * math.pi * f * t_s + idx * 0.4)
-                rv += amp * math.sin(2.0 * math.pi * (f * 1.003) * t_s + idx * 0.7)
-            li = max(-32767, min(32767, int(lv * lfo * env * 32767.0)))
-            ri = max(-32767, min(32767, int(rv * lfo * env * 32767.0)))
-            buf.extend(struct.pack("<hh", li, ri))
-        pcm = bytes(buf)
+                left += amp * np.sin(2.0 * np.pi * f * t + idx * 0.4)
+                right += amp * np.sin(2.0 * np.pi * (f * 1.003) * t + idx * 0.7)
+            left *= lfo
+            right *= lfo
+            if fade_samples > 0:
+                env = np.ones(n_samples, dtype=np.float32)
+                ramp = np.linspace(0.0, 1.0, fade_samples, dtype=np.float32)
+                env[:fade_samples] = ramp
+                env[-fade_samples:] = ramp[::-1]
+                left *= env
+                right *= env
+            stereo = np.stack([left, right], axis=1)
+            pcm = np.clip(stereo * 32767.0, -32767, 32767).astype("<i2").tobytes()
+        except Exception:
+            buf = bytearray()
+            for i in range(n_samples):
+                t_s = i / float(sample_rate)
+                lfo = 0.78 + 0.22 * math.sin(2.0 * math.pi * 0.14 * t_s)
+                env = 1.0
+                if fade_samples > 0 and i < fade_samples:
+                    env = i / fade_samples
+                elif fade_samples > 0 and i >= n_samples - fade_samples:
+                    env = (n_samples - 1 - i) / fade_samples
+                lv = 0.0
+                rv = 0.0
+                for idx, f in enumerate(freqs):
+                    amp = 0.16 / (1.0 + idx * 0.25)
+                    lv += amp * math.sin(2.0 * math.pi * f * t_s + idx * 0.4)
+                    rv += amp * math.sin(2.0 * math.pi * (f * 1.003) * t_s + idx * 0.7)
+                li = max(-32767, min(32767, int(lv * lfo * env * 32767.0)))
+                ri = max(-32767, min(32767, int(rv * lfo * env * 32767.0)))
+                buf.extend(struct.pack("<hh", li, ri))
+            pcm = bytes(buf)
 
     with wave.open(str(out), "wb") as wf:
         wf.setnchannels(2)

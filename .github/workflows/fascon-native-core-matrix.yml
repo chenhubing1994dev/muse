@@ -137,7 +137,7 @@ jobs:
             --version "0.2.0" \
             --out "dist-fascon/ios-arm64/Muse-Immortal-iOS-arm64.ipa"
           echo "iOS arm64 static core + .ipa verified cleanly."
-      - name: Run full Fascon native pytest suite (21/21)
+      - name: Run full Fascon native pytest suite (Phase 1-4 · 19 Pillars)
         if: matrix.run_pytest
         shell: bash
         env:
@@ -145,9 +145,9 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip
-          python -m pip install "numpy>=1.26" "pytest>=8" "opencv-python-headless>=4.9"
+          python -m pip install "numpy>=1.26" "pytest>=8" "opencv-python-headless>=4.9" "pillow>=10"
           export MUSE_FASCON_CORE_LIB="$(pwd)/dist-fascon/${{ matrix.target }}/${{ matrix.lib_name }}"
-          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py
+          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py tests/test_fascon_phase4.py
       - uses: actions/upload-artifact@v7
         with:
           name: fascon-native-${{ matrix.target }}
@@ -242,7 +242,7 @@ jobs:
           find . -type f \( -name "*.dll" -o -name "*.so" -o -name "*.dylib" -o -name "*.a" -o -name "*.ipa" \) | sort | xargs sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt
           {
-            echo "## Fascon v1.0.0 Native Core (ABI v10004) — 6 Platforms / 9 Targets (Win / macOS / Linux / ChromeOS / Android / iOS)"
+            echo "## Fascon v1.0.0 Native Core (ABI v10005 · 19 Pillars) — 6 Platforms / 9 Targets (Win / macOS / Linux / ChromeOS / Android / iOS)"
             echo ""
             echo "| Artifact | Size | SHA-256 (prefix) |"
             echo "| :--- | ---: | :--- |"

@@ -108,6 +108,26 @@ struct KgNode {
     visited: u8,
 }
 
+struct StabilizeState {
+    prev_t: f64,
+    prev_raw: f64,
+    prev_c: f64,
+    clamped_cnt: u64,
+    max_raw_spd: f64,
+    max_out_spd: f64,
+}
+
+struct HeroRgbState {
+    gray_sum: u64,
+    gray_sum_sq: u64,
+    sat_sum: u64,
+}
+
+struct HeroEdgeState {
+    edge_sum: u64,
+    edge_sum_sq: u64,
+}
+
 // 65,536-slot True-SoA arena for Muse timeline frame telemetry (~45 min @ 24 fps)
 arena @frames: FrameTelemetry[65536];
 
@@ -1722,6 +1742,333 @@ fn simhash_hamming_tail(
     while i < n {
         let d = popcount_u64_swar(query_fp ^ fps[i]);
         out_dist[i] = d as u8;
+        i += 1;
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 4 Extreme Optimization Kernels (ABI v10005):
+//   14. Opportunity Radar Dual-SimHash Pre-Filter (reuses SWAR simhash_hamming_256)
+//   15. L1-Cache Sliding-Window Sorted Median + Two-Pointer Merge MAD (`0..600`)
+//   16. PCM16 Audio Synthesis Clamping & Fade Envelope Primitives
+//   17. Face Keyframe Velocity-Clamp + EMA Stabilizer (`0..256`)
+//   18. Single-Pass RGB Hero Frame Luma + Contrast + 3x3 FIND_EDGES + HSV Saturation
+//   19. Zero-Temp-Buffer Podcast Stem Stereo Pan & Clamp (`0..512`)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn win600_remove(win: &mut [f64; 600], len: usize, target: f64) -> usize {
+    let n = if len > 600 { 600 } else { len };
+    if n == 0 {
+        return 0;
+    }
+    let mut lo: usize = 0;
+    let mut hi: usize = n;
+    while lo < hi {
+        let mid = lo + ((hi - lo) >> 1);
+        if win[mid] < target {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    if lo < n {
+        let mut i = lo;
+        while i + 1 < n {
+            win[i] = win[i + 1];
+            i += 1;
+        }
+        return n - 1;
+    }
+    n
+}
+
+fn win600_insert(win: &mut [f64; 600], len: usize, val: f64) -> usize {
+    let n = if len >= 600 { 599 } else { len };
+    let mut lo: usize = 0;
+    let mut hi: usize = n;
+    while lo < hi {
+        let mid = lo + ((hi - lo) >> 1);
+        if win[mid] < val {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    let mut i = n;
+    while i > lo {
+        win[i] = win[i - 1];
+        i -= 1;
+    }
+    win[lo] = val;
+    n + 1
+}
+
+fn win600_median_mad(win: &[f64; 600], len: usize, out_med_mad: &mut [f64; 2]) {
+    let n = if len > 600 { 600 } else { len };
+    if n < 3 {
+        out_med_mad[0] = 0.0;
+        out_med_mad[1] = 0.0;
+        return;
+    }
+    let k = n >> 1;
+    if (n & 1) == 1 {
+        let med = win[k];
+        let mut l_rem = k;
+        let mut ri = k + 1;
+        let mut step: usize = 0;
+        let mut picked: f64 = 0.0;
+        while step < k {
+            if l_rem > 0 && ri < n {
+                let dl = med - win[l_rem - 1];
+                let dr = win[ri] - med;
+                if dl <= dr {
+                    picked = dl;
+                    l_rem -= 1;
+                } else {
+                    picked = dr;
+                    ri += 1;
+                }
+            } else if l_rem > 0 {
+                picked = med - win[l_rem - 1];
+                l_rem -= 1;
+            } else {
+                picked = win[ri] - med;
+                ri += 1;
+            }
+            step += 1;
+        }
+        out_med_mad[0] = med;
+        out_med_mad[1] = picked;
+    } else {
+        let med = 0.5 * (win[k - 1] + win[k]);
+        let mut l_rem = k;
+        let mut ri = k;
+        let mut step: usize = 0;
+        let mut prev_pick: f64 = 0.0;
+        let mut last_pick: f64 = 0.0;
+        while step <= k {
+            let mut cur: f64 = 0.0;
+            if l_rem > 0 && ri < n {
+                let dl = med - win[l_rem - 1];
+                let dr = win[ri] - med;
+                if dl <= dr {
+                    cur = dl;
+                    l_rem -= 1;
+                } else {
+                    cur = dr;
+                    ri += 1;
+                }
+            } else if l_rem > 0 {
+                cur = med - win[l_rem - 1];
+                l_rem -= 1;
+            } else {
+                cur = win[ri] - med;
+                ri += 1;
+            }
+            prev_pick = last_pick;
+            last_pick = cur;
+            step += 1;
+        }
+        out_med_mad[0] = med;
+        out_med_mad[1] = 0.5 * (prev_pick + last_pick);
+    }
+}
+
+fn highlight_score_clamp(level: f64, med: f64, mad: f64) -> f64 {
+    let mut scale = 1.4826 * mad;
+    if scale < 1.0 {
+        scale = 1.0;
+    }
+    let mut v = (level - med) / (4.0 * scale);
+    if v < 0.0 {
+        v = 0.0;
+    } else if v > 1.0 {
+        v = 1.0;
+    }
+    v
+}
+
+fn clamp_pcm16_bounds(v: f64, lo: f64, hi: f64) -> i16 {
+    let mut c = v;
+    if c < lo {
+        c = lo;
+    } else if c > hi {
+        c = hi;
+    }
+    (c * 32767.0) as i16
+}
+
+fn clamp_pcm16_int(v: f64) -> i16 {
+    let mut iv = v as i64;
+    if iv < -32767 {
+        iv = -32767;
+    } else if iv > 32767 {
+        iv = 32767;
+    }
+    iv as i16
+}
+
+fn stabilize_keyframe_block_256(
+    times: &[f64; 256],
+    raw: &[f64; 256],
+    len: usize,
+    max_speed: f64,
+    alpha: f64,
+    st: &mut StabilizeState,
+    out_c: &mut [f64; 256],
+) {
+    let n = if len > 256 { 256 } else { len };
+    let mut prev_t = st.prev_t;
+    let mut prev_raw = st.prev_raw;
+    let mut prev_c = st.prev_c;
+    let mut clp = st.clamped_cnt;
+    let mut max_raw = st.max_raw_spd;
+    let mut max_out = st.max_out_spd;
+    let mut i: usize = 0;
+    while i < n {
+        let t = times[i];
+        let rc = raw[i];
+        let elapsed = t - prev_t;
+        let raw_spd = (rc - prev_raw).abs() / elapsed;
+        if raw_spd > max_raw {
+            max_raw = raw_spd;
+        }
+        let delta = rc - prev_c;
+        let max_step = max_speed * elapsed;
+        let mut target = rc;
+        if delta.abs() > max_step {
+            target = if delta >= 0.0 { prev_c + max_step } else { prev_c - max_step };
+            clp += 1;
+        }
+        let mut center = prev_c + alpha * (target - prev_c);
+        if center < 0.0 {
+            center = 0.0;
+        } else if center > 1.0 {
+            center = 1.0;
+        }
+        let out_spd = (center - prev_c).abs() / elapsed;
+        if out_spd > max_out {
+            max_out = out_spd;
+        }
+        out_c[i] = center;
+        prev_t = t;
+        prev_raw = rc;
+        prev_c = center;
+        i += 1;
+    }
+    st.prev_t = prev_t;
+    st.prev_raw = prev_raw;
+    st.prev_c = prev_c;
+    st.clamped_cnt = clp;
+    st.max_raw_spd = max_raw;
+    st.max_out_spd = max_out;
+}
+
+fn hero_rgb_row_320(
+    rgb: &[u8; 960],
+    width: usize,
+    out_gray: &mut [u8; 320],
+    st: &mut HeroRgbState,
+) {
+    let w = if width > 320 { 320 } else { width };
+    let mut gs = st.gray_sum;
+    let mut gsq = st.gray_sum_sq;
+    let mut ss = st.sat_sum;
+    let mut x: usize = 0;
+    while x < w {
+        let base = x * 3;
+        let r = rgb[base] as u32;
+        let g = rgb[base + 1] as u32;
+        let b = rgb[base + 2] as u32;
+        let luma = (r * 19595u32 + g * 38470u32 + b * 7471u32 + 32768u32) >> 16;
+        out_gray[x] = luma as u8;
+        let lu64 = luma as u64;
+        gs += lu64;
+        gsq += lu64 * lu64;
+        let mut mx = r;
+        if g > mx {
+            mx = g;
+        }
+        if b > mx {
+            mx = b;
+        }
+        let mut mn = r;
+        if g < mn {
+            mn = g;
+        }
+        if b < mn {
+            mn = b;
+        }
+        if mx > 0u32 {
+            ss += ((255u32 * (mx - mn)) / mx) as u64;
+        }
+        x += 1;
+    }
+    st.gray_sum = gs;
+    st.gray_sum_sq = gsq;
+    st.sat_sum = ss;
+}
+
+fn hero_edges_row_320(
+    prev_row: &[u8; 320],
+    curr_row: &[u8; 320],
+    next_row: &[u8; 320],
+    width: usize,
+    st: &mut HeroEdgeState,
+) {
+    let w = if width > 320 { 320 } else { width };
+    if w == 0 {
+        return;
+    }
+    let mut es = st.edge_sum;
+    let mut esq = st.edge_sum_sq;
+    let left_b = curr_row[0] as u64;
+    es += left_b;
+    esq += left_b * left_b;
+    if w > 1 {
+        let right_b = curr_row[w - 1] as u64;
+        es += right_b;
+        esq += right_b * right_b;
+    }
+    let mut x: usize = 1;
+    while x + 1 < w {
+        let c = curr_row[x] as i32;
+        let nb = (prev_row[x - 1] as i32)
+            + (prev_row[x] as i32)
+            + (prev_row[x + 1] as i32)
+            + (curr_row[x - 1] as i32)
+            + (curr_row[x + 1] as i32)
+            + (next_row[x - 1] as i32)
+            + (next_row[x] as i32)
+            + (next_row[x + 1] as i32);
+        let mut ev = 8 * c - nb;
+        if ev < 0 {
+            ev = 0;
+        } else if ev > 255 {
+            ev = 255;
+        }
+        let ev64 = ev as u64;
+        es += ev64;
+        esq += ev64 * ev64;
+        x += 1;
+    }
+    st.edge_sum = es;
+    st.edge_sum_sq = esq;
+}
+
+fn resample_pan_clamp_stereo_512(
+    mono_vals: &[i16; 512],
+    len: usize,
+    pan_l: f64,
+    pan_r: f64,
+    out_stereo: &mut [i16; 1024],
+) {
+    let n = if len > 512 { 512 } else { len };
+    let mut i: usize = 0;
+    while i < n {
+        let v = mono_vals[i] as f64;
+        out_stereo[i * 2] = clamp_pcm16_int(v * pan_l);
+        out_stereo[i * 2 + 1] = clamp_pcm16_int(v * pan_r);
         i += 1;
     }
 }

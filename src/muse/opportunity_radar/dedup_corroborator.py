@@ -370,9 +370,64 @@ class CorroborationStore:
                     "SELECT * FROM radar_opportunities WHERE url_key=? ORDER BY updated_at DESC LIMIT 5",
                     (fingerprint.url_key,),
                 ).fetchall()
-                rows = exact_rows or self.connection.execute(
-                    "SELECT * FROM radar_opportunities ORDER BY updated_at DESC LIMIT 5000"
-                ).fetchall()
+                if exact_rows:
+                    rows = exact_rows
+                else:
+                    rows = None
+                    try:
+                        from muse.fascon_core import simhash_query_dual_fascon
+
+                        scan_rows = self.connection.execute(
+                            "SELECT candidate_id, title_simhash, body_simhash FROM radar_opportunities ORDER BY updated_at DESC LIMIT 5000"
+                        ).fetchall()
+                        if not scan_rows:
+                            rows = []
+                        else:
+                            cand_ids: list[str] = []
+                            title_fps: list[int] = []
+                            body_fps: list[int] = []
+                            fallback_ids: list[str] = []
+                            for sr in scan_rows:
+                                try:
+                                    t_fp = int(sr["title_simhash"], 16)
+                                    b_fp = int(sr["body_simhash"], 16)
+                                except (TypeError, ValueError):
+                                    fallback_ids.append(str(sr["candidate_id"]))
+                                    continue
+                                cand_ids.append(str(sr["candidate_id"]))
+                                title_fps.append(t_fp)
+                                body_fps.append(b_fp)
+                            hits = (
+                                simhash_query_dual_fascon(
+                                    int(fingerprint.title_simhash, 16),
+                                    int(fingerprint.body_simhash, 16),
+                                    title_fps,
+                                    body_fps,
+                                    max_title_hamming=9,
+                                    max_body_hamming=8,
+                                    max_matches=512,
+                                )
+                                if cand_ids
+                                else []
+                            )
+                            if hits is not None and len(hits) < 512:
+                                selected_ids = [cand_ids[idx] for idx, _, _ in hits]
+                                if fallback_ids:
+                                    selected_ids.extend(fallback_ids)
+                                if not selected_ids:
+                                    rows = []
+                                elif len(selected_ids) <= 500:
+                                    placeholders = ",".join("?" for _ in selected_ids)
+                                    rows = self.connection.execute(
+                                        f"SELECT * FROM radar_opportunities WHERE candidate_id IN ({placeholders})",
+                                        tuple(selected_ids),
+                                    ).fetchall()
+                    except Exception:
+                        rows = None
+                    if rows is None:
+                        rows = self.connection.execute(
+                            "SELECT * FROM radar_opportunities ORDER BY updated_at DESC LIMIT 5000"
+                        ).fetchall()
                 matches: list[tuple[OpportunityCandidate, ContentFingerprint]] = []
                 for row in rows:
                     current, current_fp = self._from_row(row)

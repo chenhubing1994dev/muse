@@ -53,6 +53,46 @@ def score_audio_windows(
     else:
         band_levels = [0.0] * len(levels)
 
+    try:
+        from muse.fascon_core import score_audio_windows_fascon
+
+        native = score_audio_windows_fascon(
+            levels,
+            shout_scores=shouts if shout_scores is not None else None,
+            band_energy_db=band_levels if band_energy_db is not None else None,
+            baseline_seconds=baseline_seconds,
+        )
+    except Exception:
+        native = None
+
+    if native is not None:
+        loud_list, trans_list, band_list, score_list = (arr.tolist() for arr in native)
+        if band_energy_db is None:
+            return [
+                {
+                    "second": float(i),
+                    "rms_db": levels[i],
+                    "loudness_jump": loud_list[i],
+                    "quiet_to_loud": trans_list[i],
+                    "shout": shouts[i],
+                    "score": score_list[i],
+                }
+                for i in range(len(levels))
+            ]
+        return [
+            {
+                "second": float(i),
+                "rms_db": levels[i],
+                "loudness_jump": loud_list[i],
+                "quiet_to_loud": trans_list[i],
+                "shout": shouts[i],
+                "score": score_list[i],
+                "band_energy_2_4khz_db": band_levels[i],
+                "band_prominence_2_4khz": band_list[i],
+            }
+            for i in range(len(levels))
+        ]
+
     results: list[dict[str, float]] = []
     for index, level in enumerate(levels):
         baseline = levels[max(0, index - baseline_seconds):index]

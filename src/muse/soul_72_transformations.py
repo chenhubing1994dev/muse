@@ -609,68 +609,75 @@ def _synthesize_transformation_soundscape_wav(
     step_len = max(1, total_frames // 8)
     pcm_bytes: bytes | None = None
     try:
-        import numpy as np  # type: ignore
+        from muse.fascon_core import synth_soundscape_pcm16_fascon
 
-        i_arr = np.arange(total_frames, dtype=np.int64)
-        t = i_arr.astype(np.float64) / float(sr)
-        progress = i_arr.astype(np.float64) / float(total_frames)
-        env = np.ones(total_frames, dtype=np.float64)
-        atk = progress < 0.08
-        rel = progress > 0.85
-        env[atk] = progress[atk] / 0.08
-        env[rel] = np.maximum(0.0, (1.0 - progress[rel]) / 0.15)
-
-        step = i_arr // step_len
-        freqs_lut = np.asarray(freqs, dtype=np.float64)
-        penta_lut = np.asarray(penta, dtype=np.float64)
-        root = freqs_lut[step % len(freqs)]
-        ratio = penta_lut[(step + (seed_int % 5)) % len(penta)]
-        melody_hz = root * ratio
-
-        twopi = 2.0 * math.pi
-        step_t = (i_arr % step_len).astype(np.float64) / float(sr)
-        pluck = np.exp(-step_t * 3.8)
-        pad = 0.24 * np.sin(twopi * (root * 0.5) * t)
-        bell_l = 0.28 * pluck * np.sin(twopi * melody_hz * t)
-        bell_r = 0.28 * pluck * np.sin(twopi * (melody_hz * 1.003) * t + 0.45)
-        harmonic = 0.12 * np.sin(twopi * (root * 1.5) * t + 0.25 * np.sin(twopi * 1.2 * t))
-        sub_pulse = 0.16 * np.sin(twopi * (root * 0.25) * t) * (0.55 + 0.45 * np.sin(twopi * 1.6 * t))
-
-        left = np.clip(env * (pad + bell_l + harmonic + sub_pulse), -0.92, 0.92)
-        right = np.clip(env * (pad + bell_r - 0.5 * harmonic + sub_pulse), -0.92, 0.92)
-        stereo = np.empty((total_frames, 2), dtype="<i2")
-        stereo[:, 0] = (left * 32767.0).astype("<i2")
-        stereo[:, 1] = (right * 32767.0).astype("<i2")
-        pcm_bytes = stereo.tobytes()
+        pcm_bytes = synth_soundscape_pcm16_fascon(total_frames, sr, freqs, seed_int % 5)
     except Exception:
-        buf = bytearray(total_frames * 4)  # 2 channels * 2 bytes
-        for i in range(total_frames):
-            t = i / float(sr)
-            progress = i / float(total_frames)
-            # Smooth attack/release envelope
-            env = 1.0
-            if progress < 0.08:
-                env = progress / 0.08
-            elif progress > 0.85:
-                env = max(0.0, (1.0 - progress) / 0.15)
+        pcm_bytes = None
+    if pcm_bytes is None:
+        try:
+            import numpy as np  # type: ignore
 
-            step = i // step_len
-            root = freqs[step % len(freqs)]
-            ratio = penta[(step + (seed_int % 5)) % len(penta)]
+            i_arr = np.arange(total_frames, dtype=np.int64)
+            t = i_arr.astype(np.float64) / float(sr)
+            progress = i_arr.astype(np.float64) / float(total_frames)
+            env = np.ones(total_frames, dtype=np.float64)
+            atk = progress < 0.08
+            rel = progress > 0.85
+            env[atk] = progress[atk] / 0.08
+            env[rel] = np.maximum(0.0, (1.0 - progress[rel]) / 0.15)
+
+            step = i_arr // step_len
+            freqs_lut = np.asarray(freqs, dtype=np.float64)
+            penta_lut = np.asarray(penta, dtype=np.float64)
+            root = freqs_lut[step % len(freqs)]
+            ratio = penta_lut[(step + (seed_int % 5)) % len(penta)]
             melody_hz = root * ratio
-            # Gentle beat pulse at 1.6 Hz + bell shimmer on step onset
-            step_t = (i % step_len) / float(sr)
-            pluck = math.exp(-step_t * 3.8)
-            pad = 0.24 * math.sin(2.0 * math.pi * (root * 0.5) * t)
-            bell_l = 0.28 * pluck * math.sin(2.0 * math.pi * melody_hz * t)
-            bell_r = 0.28 * pluck * math.sin(2.0 * math.pi * (melody_hz * 1.003) * t + 0.45)
-            harmonic = 0.12 * math.sin(2.0 * math.pi * (root * 1.5) * t + 0.25 * math.sin(2.0 * math.pi * 1.2 * t))
-            sub_pulse = 0.16 * math.sin(2.0 * math.pi * (root * 0.25) * t) * (0.55 + 0.45 * math.sin(2.0 * math.pi * 1.6 * t))
 
-            left = max(-0.92, min(0.92, env * (pad + bell_l + harmonic + sub_pulse)))
-            right = max(-0.92, min(0.92, env * (pad + bell_r - 0.5 * harmonic + sub_pulse)))
-            struct.pack_into("<hh", buf, i * 4, int(left * 32767), int(right * 32767))
-        pcm_bytes = bytes(buf)
+            twopi = 2.0 * math.pi
+            step_t = (i_arr % step_len).astype(np.float64) / float(sr)
+            pluck = np.exp(-step_t * 3.8)
+            pad = 0.24 * np.sin(twopi * (root * 0.5) * t)
+            bell_l = 0.28 * pluck * np.sin(twopi * melody_hz * t)
+            bell_r = 0.28 * pluck * np.sin(twopi * (melody_hz * 1.003) * t + 0.45)
+            harmonic = 0.12 * np.sin(twopi * (root * 1.5) * t + 0.25 * np.sin(twopi * 1.2 * t))
+            sub_pulse = 0.16 * np.sin(twopi * (root * 0.25) * t) * (0.55 + 0.45 * np.sin(twopi * 1.6 * t))
+
+            left = np.clip(env * (pad + bell_l + harmonic + sub_pulse), -0.92, 0.92)
+            right = np.clip(env * (pad + bell_r - 0.5 * harmonic + sub_pulse), -0.92, 0.92)
+            stereo = np.empty((total_frames, 2), dtype="<i2")
+            stereo[:, 0] = (left * 32767.0).astype("<i2")
+            stereo[:, 1] = (right * 32767.0).astype("<i2")
+            pcm_bytes = stereo.tobytes()
+        except Exception:
+            buf = bytearray(total_frames * 4)  # 2 channels * 2 bytes
+            for i in range(total_frames):
+                t = i / float(sr)
+                progress = i / float(total_frames)
+                # Smooth attack/release envelope
+                env = 1.0
+                if progress < 0.08:
+                    env = progress / 0.08
+                elif progress > 0.85:
+                    env = max(0.0, (1.0 - progress) / 0.15)
+
+                step = i // step_len
+                root = freqs[step % len(freqs)]
+                ratio = penta[(step + (seed_int % 5)) % len(penta)]
+                melody_hz = root * ratio
+                # Gentle beat pulse at 1.6 Hz + bell shimmer on step onset
+                step_t = (i % step_len) / float(sr)
+                pluck = math.exp(-step_t * 3.8)
+                pad = 0.24 * math.sin(2.0 * math.pi * (root * 0.5) * t)
+                bell_l = 0.28 * pluck * math.sin(2.0 * math.pi * melody_hz * t)
+                bell_r = 0.28 * pluck * math.sin(2.0 * math.pi * (melody_hz * 1.003) * t + 0.45)
+                harmonic = 0.12 * math.sin(2.0 * math.pi * (root * 1.5) * t + 0.25 * math.sin(2.0 * math.pi * 1.2 * t))
+                sub_pulse = 0.16 * math.sin(2.0 * math.pi * (root * 0.25) * t) * (0.55 + 0.45 * math.sin(2.0 * math.pi * 1.6 * t))
+
+                left = max(-0.92, min(0.92, env * (pad + bell_l + harmonic + sub_pulse)))
+                right = max(-0.92, min(0.92, env * (pad + bell_r - 0.5 * harmonic + sub_pulse)))
+                struct.pack_into("<hh", buf, i * 4, int(left * 32767), int(right * 32767))
+            pcm_bytes = bytes(buf)
 
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(2)

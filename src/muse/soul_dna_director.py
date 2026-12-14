@@ -285,19 +285,27 @@ def mix_voice_stems_to_stereo_wav(
                 if sw != 2 or sr <= 0 or not raw:
                     continue
                 pcm = np.frombuffer(raw, dtype="<i2")
-                mono = pcm[::ch] if ch > 1 else pcm
-                n_mono = int(mono.size)
+                n_mono = int(pcm.size // max(1, ch))
                 if n_mono == 0:
                     continue
                 step = sr / float(target_sr)
-                out_n = int(math.ceil(n_mono / step))
-                idx = np.minimum(n_mono - 1, (np.arange(out_n, dtype=np.float64) * step).astype(np.int64))
-                resampled = mono[idx].astype(np.float64)
                 pan_l = 0.88 if side == "A" else 0.45
                 pan_r = 0.45 if side == "A" else 0.88
-                st = np.empty((out_n, 2), dtype="<i2")
-                st[:, 0] = np.clip((resampled * pan_l).astype(np.int64), -32767, 32767).astype("<i2")
-                st[:, 1] = np.clip((resampled * pan_r).astype(np.int64), -32767, 32767).astype("<i2")
+                st = None
+                try:
+                    from muse.fascon_core import resample_pan_pcm16_fascon
+
+                    st = resample_pan_pcm16_fascon(pcm, ch, step, pan_l, pan_r)
+                except Exception:
+                    st = None
+                if st is None:
+                    mono = pcm[::ch] if ch > 1 else pcm
+                    out_n = int(math.ceil(n_mono / step))
+                    idx = np.minimum(n_mono - 1, (np.arange(out_n, dtype=np.float64) * step).astype(np.int64))
+                    resampled = mono[idx].astype(np.float64)
+                    st = np.empty((out_n, 2), dtype="<i2")
+                    st[:, 0] = np.clip((resampled * pan_l).astype(np.int64), -32767, 32767).astype("<i2")
+                    st[:, 1] = np.clip((resampled * pan_r).astype(np.int64), -32767, 32767).astype("<i2")
                 np_chunks.append(st)
                 if pause_frames > 0:
                     np_chunks.append(pause_zeros)

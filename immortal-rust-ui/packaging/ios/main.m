@@ -2,7 +2,7 @@
  * main.m — Native iOS / iPadOS (UIKit + WKWebView) host for Muse Immortal (.ipa)
  *
  * Statically links Muse's Unified Fascon v1.0.0 Native Core (libmuse_fascon_core.a,
- * ABI v10004, 13 pillars including FIPS 202 SHA3-256, RFC 8439 ChaCha20-Poly1305,
+ * ABI v10005, 19 pillars including FIPS 202 SHA3-256, RFC 8439 ChaCha20-Poly1305,
  * and NIST FIPS 204 ML-DSA-65 post-quantum signatures) directly into the arm64
  * iOS Mach-O executable and exposes window.MuseFasconNative to the bundled UI.
  */

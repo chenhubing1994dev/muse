@@ -175,12 +175,12 @@ Java_dev_muse_immortal_MainActivity_nativeFasconSelfTestJson(JNIEnv *env, jclass
     free(pk);
     free(sig);
 
-    int all_ok = (abi >= 10004u) && sha3_ok && chacha_ok && mldsa65_ok;
+    int all_ok = (abi >= 10005u) && sha3_ok && chacha_ok && mldsa65_ok;
     char out[256];
     snprintf(
         out,
         sizeof(out),
-        "{\"ok\":%s,\"abi\":%u,\"arch\":\"%s\",\"pillars\":13,\"sha3_ok\":%s,\"chacha_ok\":%s,\"mldsa65_ok\":%s}",
+        "{\"ok\":%s,\"abi\":%u,\"arch\":\"%s\",\"pillars\":19,\"sha3_ok\":%s,\"chacha_ok\":%s,\"mldsa65_ok\":%s}",
         all_ok ? "true" : "false",
         (unsigned)abi,
         muse_android_arch_name(),

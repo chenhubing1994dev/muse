@@ -516,44 +516,53 @@ def _synthesize_harmonic_ambient_wav(out_wav: Path, *, duration_sec: float = 6.0
     out_wav.parent.mkdir(parents=True, exist_ok=True)
     pcm_bytes: bytes | None = None
     try:
-        import numpy as np  # type: ignore
+        from muse.fascon_core import synth_harmonic_ambient_pcm16_fascon
 
-        t = np.arange(total_frames, dtype=np.float64) / float(sample_rate)
-        env = np.ones(total_frames, dtype=np.float64)
-        in_mask = t < 0.8
-        env[in_mask] = t[in_mask] / 0.8
-        out_mask = t > (duration_sec - 1.0)
-        env[out_mask] = np.maximum(0.0, (duration_sec - t[out_mask]) / 1.0)
-        twopi = 2.0 * math.pi
-        swell = 0.72 + 0.28 * np.sin(twopi * 0.25 * t)
-        val = (
-            0.34 * np.sin(twopi * freqs[0] * t)
-            + 0.26 * np.sin(twopi * freqs[1] * t + 0.4)
-            + 0.22 * np.sin(twopi * freqs[2] * t + 0.9)
-            + 0.14 * np.sin(twopi * freqs[3] * t) * (0.5 + 0.5 * np.sin(twopi * 0.5 * t))
+        pcm_bytes = synth_harmonic_ambient_pcm16_fascon(
+            total_frames, sample_rate, float(duration_sec), freqs
         )
-        sample = np.clip(val * env * swell * 0.55, -1.0, 1.0)
-        pcm_bytes = (sample * 32767.0).astype("<i2").tobytes()
     except Exception:
-        frames = bytearray(total_frames * 2)
-        for i in range(total_frames):
-            t = i / sample_rate
-            # Smooth cinema fade-in (0.8s) and fade-out (1.0s)
-            env = 1.0
-            if t < 0.8:
-                env = t / 0.8
-            elif t > duration_sec - 1.0:
-                env = max(0.0, (duration_sec - t) / 1.0)
-            swell = 0.72 + 0.28 * math.sin(2.0 * math.pi * 0.25 * t)
+        pcm_bytes = None
+    if pcm_bytes is None:
+        try:
+            import numpy as np  # type: ignore
+
+            t = np.arange(total_frames, dtype=np.float64) / float(sample_rate)
+            env = np.ones(total_frames, dtype=np.float64)
+            in_mask = t < 0.8
+            env[in_mask] = t[in_mask] / 0.8
+            out_mask = t > (duration_sec - 1.0)
+            env[out_mask] = np.maximum(0.0, (duration_sec - t[out_mask]) / 1.0)
+            twopi = 2.0 * math.pi
+            swell = 0.72 + 0.28 * np.sin(twopi * 0.25 * t)
             val = (
-                0.34 * math.sin(2.0 * math.pi * freqs[0] * t)
-                + 0.26 * math.sin(2.0 * math.pi * freqs[1] * t + 0.4)
-                + 0.22 * math.sin(2.0 * math.pi * freqs[2] * t + 0.9)
-                + 0.14 * math.sin(2.0 * math.pi * freqs[3] * t) * (0.5 + 0.5 * math.sin(2.0 * math.pi * 0.5 * t))
+                0.34 * np.sin(twopi * freqs[0] * t)
+                + 0.26 * np.sin(twopi * freqs[1] * t + 0.4)
+                + 0.22 * np.sin(twopi * freqs[2] * t + 0.9)
+                + 0.14 * np.sin(twopi * freqs[3] * t) * (0.5 + 0.5 * np.sin(twopi * 0.5 * t))
             )
-            sample = max(-1.0, min(1.0, val * env * swell * 0.55))
-            struct.pack_into("<h", frames, i * 2, int(sample * 32767))
-        pcm_bytes = bytes(frames)
+            sample = np.clip(val * env * swell * 0.55, -1.0, 1.0)
+            pcm_bytes = (sample * 32767.0).astype("<i2").tobytes()
+        except Exception:
+            frames = bytearray(total_frames * 2)
+            for i in range(total_frames):
+                t = i / sample_rate
+                # Smooth cinema fade-in (0.8s) and fade-out (1.0s)
+                env = 1.0
+                if t < 0.8:
+                    env = t / 0.8
+                elif t > duration_sec - 1.0:
+                    env = max(0.0, (duration_sec - t) / 1.0)
+                swell = 0.72 + 0.28 * math.sin(2.0 * math.pi * 0.25 * t)
+                val = (
+                    0.34 * math.sin(2.0 * math.pi * freqs[0] * t)
+                    + 0.26 * math.sin(2.0 * math.pi * freqs[1] * t + 0.4)
+                    + 0.22 * math.sin(2.0 * math.pi * freqs[2] * t + 0.9)
+                    + 0.14 * math.sin(2.0 * math.pi * freqs[3] * t) * (0.5 + 0.5 * math.sin(2.0 * math.pi * 0.5 * t))
+                )
+                sample = max(-1.0, min(1.0, val * env * swell * 0.55))
+                struct.pack_into("<h", frames, i * 2, int(sample * 32767))
+            pcm_bytes = bytes(frames)
 
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(1)

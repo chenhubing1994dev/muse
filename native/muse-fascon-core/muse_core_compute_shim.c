@@ -35,7 +35,7 @@ static inline size_t round_ties_even_to_size(double v) {
 }
 
 MUSE_API uint32_t muse_fascon_core_abi_version(void) {
-    return 10004u; /* Fascon 1.0.0 unified core v4 (Phase 3 Full Optimization) */
+    return 10005u; /* Fascon 1.0.0 unified core v5 (Phase 4 Extreme Optimization, 19 Pillars) */
 }
 
 /* ───── Pillar 1: 7-Kernel Native DSP Suite ───── */
@@ -1334,4 +1334,707 @@ MUSE_API size_t muse_fascon_simhash_near_dups_u64(
         }
     }
     return found;
+}
+
+/* ───── Phase 4 Extreme Optimization Exports (ABI v10005, Pillars 14-19) ───── */
+
+#ifndef MUSE_TWO_PI
+#define MUSE_TWO_PI 6.283185307179586476925286766559
+#endif
+
+/* Pillar 14: Opportunity Radar Dual-SimHash SWAR Pre-Filter */
+MUSE_API size_t muse_fascon_simhash_query_dual_u64(
+    uint64_t query_title_fp,
+    uint64_t query_body_fp,
+    const uint64_t *title_fps,
+    const uint64_t *body_fps,
+    size_t n,
+    uint8_t max_title_hamming,
+    uint8_t max_body_hamming,
+    uint32_t *out_indices,
+    uint8_t *out_title_dist,
+    uint8_t *out_body_dist,
+    size_t max_matches
+) {
+    if (!title_fps || !body_fps || !out_indices || !out_title_dist || !out_body_dist || n == 0u || max_matches == 0u) {
+        return 0u;
+    }
+    size_t found = 0u;
+    size_t pos = 0u;
+    uint8_t td[256];
+    uint8_t bd[256];
+    while (pos < n && found < max_matches) {
+        size_t rem = n - pos;
+        size_t take = (rem >= 256u) ? 256u : rem;
+        if (take == 256u) {
+            fsc_simhash_hamming_256(query_title_fp, title_fps + pos, td);
+            fsc_simhash_hamming_256(query_body_fp, body_fps + pos, bd);
+        } else {
+            uint64_t tb[256];
+            uint64_t bb[256];
+            memset(tb, 0, sizeof(tb));
+            memset(bb, 0, sizeof(bb));
+            memcpy(tb, title_fps + pos, take * sizeof(uint64_t));
+            memcpy(bb, body_fps + pos, take * sizeof(uint64_t));
+            fsc_simhash_hamming_tail(query_title_fp, tb, take, td);
+            fsc_simhash_hamming_tail(query_body_fp, bb, take, bd);
+        }
+        for (size_t k = 0u; k < take; k++) {
+            if (td[k] <= max_title_hamming || bd[k] <= max_body_hamming) {
+                out_indices[found] = (uint32_t)(pos + k);
+                out_title_dist[found] = td[k];
+                out_body_dist[found] = bd[k];
+                found++;
+                if (found >= max_matches) break;
+            }
+        }
+        pos += take;
+    }
+    return found;
+}
+
+/* Pillar 15: L1-Cache Sliding-Window Median + MAD Highlight Scorer */
+MUSE_API int muse_fascon_score_audio_windows_f64(
+    const double *rms_db,
+    const double *shout_scores,
+    const double *band_energy_db,
+    size_t n,
+    size_t baseline_seconds,
+    double *out_loudness,
+    double *out_transition,
+    double *out_band_prominence,
+    double *out_score
+) {
+    if (!rms_db || !out_loudness || !out_transition || !out_band_prominence || !out_score ||
+        n == 0u || baseline_seconds < 10u || baseline_seconds > 600u) {
+        return -1;
+    }
+    double rms_win[600];
+    double band_win[600];
+    size_t rms_len = 0u;
+    size_t band_len = 0u;
+    double med_mad[2];
+    const int has_shout = (shout_scores != NULL);
+    const int has_band = (band_energy_db != NULL);
+
+    for (size_t i = 0u; i < n; i++) {
+        if (i > 0u) {
+            if (i > baseline_seconds) {
+                rms_len = fsc_win600_remove(rms_win, rms_len, rms_db[i - baseline_seconds - 1u]);
+            }
+            rms_len = fsc_win600_insert(rms_win, rms_len, rms_db[i - 1u]);
+            if (has_band) {
+                if (i > baseline_seconds) {
+                    band_len = fsc_win600_remove(band_win, band_len, band_energy_db[i - baseline_seconds - 1u]);
+                }
+                band_len = fsc_win600_insert(band_win, band_len, band_energy_db[i - 1u]);
+            }
+        }
+
+        double level = rms_db[i];
+        double loudness = 0.0;
+        double transition = 0.0;
+        if (rms_len >= 3u) {
+            fsc_win600_median_mad(rms_win, rms_len, med_mad);
+            loudness = fsc_highlight_score_clamp(level, med_mad[0], med_mad[1]);
+            double tr = (level - rms_db[i - 1u] - 2.0) / 12.0;
+            if (tr < 0.0) tr = 0.0;
+            else if (tr > 1.0) tr = 1.0;
+            transition = tr;
+        }
+
+        double band_prom = 0.0;
+        if (has_band && band_len >= 3u) {
+            fsc_win600_median_mad(band_win, band_len, med_mad);
+            band_prom = fsc_highlight_score_clamp(band_energy_db[i], med_mad[0], med_mad[1]);
+        }
+
+        double base_score = has_shout
+            ? (0.60 * loudness + 0.20 * transition + 0.20 * shout_scores[i])
+            : (0.75 * loudness + 0.25 * transition);
+        double score = has_band ? (0.85 * base_score + 0.15 * band_prom) : base_score;
+
+        out_loudness[i] = loudness;
+        out_transition[i] = transition;
+        out_band_prominence[i] = band_prom;
+        out_score[i] = score;
+    }
+    return 0;
+}
+
+/* Pillar 16a: Fused Single-Pass Harmonic Ambient Mono PCM16 Synth (Coupled-Form Phasor Oscillators) */
+MUSE_API size_t muse_fascon_synth_harmonic_ambient_i16(
+    size_t n_samples,
+    int sample_rate,
+    double duration_sec,
+    double f0,
+    double f1,
+    double f2,
+    double f3,
+    int16_t *out_pcm
+) {
+    if (!out_pcm || n_samples == 0u || sample_rate <= 0) {
+        return 0u;
+    }
+    const double inv_sr = 1.0 / (double)sample_rate;
+    const double fade_out_start = duration_sec - 1.0;
+    const double dw[6] = {
+        MUSE_TWO_PI * f0 * inv_sr,
+        MUSE_TWO_PI * f1 * inv_sr,
+        MUSE_TWO_PI * f2 * inv_sr,
+        MUSE_TWO_PI * f3 * inv_sr,
+        MUSE_TWO_PI * 0.25 * inv_sr,
+        MUSE_TWO_PI * 0.5 * inv_sr,
+    };
+    const double ph0[6] = {0.0, 0.4, 0.9, 0.0, 0.0, 0.0};
+    double dcos[6], dsin[6], s[6], c[6];
+    for (int k = 0; k < 6; k++) {
+        dcos[k] = cos(dw[k]);
+        dsin[k] = sin(dw[k]);
+    }
+    for (size_t i = 0u; i < n_samples; i++) {
+        if ((i & 4095u) == 0u) {
+            double di = (double)i;
+            for (int k = 0; k < 6; k++) {
+                double ang = dw[k] * di + ph0[k];
+                s[k] = sin(ang);
+                c[k] = cos(ang);
+            }
+        }
+        double t = (double)i * inv_sr;
+        double env = 1.0;
+        if (t < 0.8) {
+            env = t / 0.8;
+        } else if (t > fade_out_start) {
+            env = duration_sec - t;
+            if (env < 0.0) env = 0.0;
+        }
+        double swell = 0.72 + 0.28 * s[4];
+        double val = 0.34 * s[0]
+            + 0.26 * s[1]
+            + 0.22 * s[2]
+            + 0.14 * s[3] * (0.5 + 0.5 * s[5]);
+        out_pcm[i] = fsc_clamp_pcm16_bounds(val * env * swell * 0.55, -1.0, 1.0);
+        for (int k = 0; k < 6; k++) {
+            double ns = s[k] * dcos[k] + c[k] * dsin[k];
+            double nc = c[k] * dcos[k] - s[k] * dsin[k];
+            s[k] = ns;
+            c[k] = nc;
+        }
+    }
+    return n_samples;
+}
+
+/* Pillar 16b: Fused Single-Pass Stereo Ambient Bed PCM16 Synth (Coupled-Form Phasor Oscillators) */
+MUSE_API size_t muse_fascon_synth_ambient_bed_i16(
+    size_t n_samples,
+    int sample_rate,
+    const double *freqs,
+    size_t n_freqs,
+    size_t fade_samples,
+    int16_t *out_stereo_pcm
+) {
+    if (!out_stereo_pcm || !freqs || n_samples == 0u || n_freqs == 0u || sample_rate <= 0) {
+        return 0u;
+    }
+    const size_t nf = (n_freqs > 16u) ? 16u : n_freqs;
+    const double inv_sr = 1.0 / (double)sample_rate;
+    double amps[16];
+    double dwl[16], dwr[16], phl[16], phr[16];
+    double dcl[16], dsl[16], dcr[16], dsr[16];
+    double sl[16], cl[16], sr[16], cr[16];
+    for (size_t k = 0u; k < nf; k++) {
+        amps[k] = 0.16 / (1.0 + (double)k * 0.25);
+        dwl[k] = MUSE_TWO_PI * freqs[k] * inv_sr;
+        dwr[k] = MUSE_TWO_PI * (freqs[k] * 1.003) * inv_sr;
+        phl[k] = (double)k * 0.4;
+        phr[k] = (double)k * 0.7;
+        dcl[k] = cos(dwl[k]);
+        dsl[k] = sin(dwl[k]);
+        dcr[k] = cos(dwr[k]);
+        dsr[k] = sin(dwr[k]);
+    }
+    const double dw_lfo = MUSE_TWO_PI * 0.14 * inv_sr;
+    const double dc_lfo = cos(dw_lfo);
+    const double ds_lfo = sin(dw_lfo);
+    double s_lfo = 0.0, c_lfo = 1.0;
+
+    const double fade_denom = (fade_samples > 1u) ? (double)(fade_samples - 1u) : 1.0;
+    const size_t fade_out_idx = (fade_samples < n_samples) ? (n_samples - fade_samples) : 0u;
+
+    for (size_t i = 0u; i < n_samples; i++) {
+        if ((i & 4095u) == 0u) {
+            double di = (double)i;
+            double ang_lfo = dw_lfo * di;
+            s_lfo = sin(ang_lfo);
+            c_lfo = cos(ang_lfo);
+            for (size_t k = 0u; k < nf; k++) {
+                double al = dwl[k] * di + phl[k];
+                double ar = dwr[k] * di + phr[k];
+                sl[k] = sin(al);
+                cl[k] = cos(al);
+                sr[k] = sin(ar);
+                cr[k] = cos(ar);
+            }
+        }
+        double lfo = 0.78 + 0.22 * s_lfo;
+        double env = 1.0;
+        if (fade_samples > 0u) {
+            if (i < fade_samples) {
+                env = (fade_samples > 1u) ? ((double)i / fade_denom) : 0.0;
+            } else if (i >= fade_out_idx) {
+                env = (fade_samples > 1u) ? ((double)(n_samples - 1u - i) / fade_denom) : 0.0;
+            }
+        }
+        double lv = 0.0;
+        double rv = 0.0;
+        for (size_t k = 0u; k < nf; k++) {
+            lv += amps[k] * sl[k];
+            rv += amps[k] * sr[k];
+            double nsl = sl[k] * dcl[k] + cl[k] * dsl[k];
+            double ncl = cl[k] * dcl[k] - sl[k] * dsl[k];
+            sl[k] = nsl;
+            cl[k] = ncl;
+            double nsr = sr[k] * dcr[k] + cr[k] * dsr[k];
+            double ncr = cr[k] * dcr[k] - sr[k] * dsr[k];
+            sr[k] = nsr;
+            cr[k] = ncr;
+        }
+        double ns_lfo = s_lfo * dc_lfo + c_lfo * ds_lfo;
+        double nc_lfo = c_lfo * dc_lfo - s_lfo * ds_lfo;
+        s_lfo = ns_lfo;
+        c_lfo = nc_lfo;
+
+        double scale = lfo * env * 32767.0;
+        out_stereo_pcm[i * 2u] = fsc_clamp_pcm16_int(lv * scale);
+        out_stereo_pcm[i * 2u + 1u] = fsc_clamp_pcm16_int(rv * scale);
+    }
+    return n_samples;
+}
+
+/* Pillar 16c: Fused Single-Pass Vitality Movement Synth + RMS/Peak/32-Bin Envelope (Phasor Oscillators) */
+MUSE_API size_t muse_fascon_synth_movement_i16(
+    size_t n_samples,
+    int sample_rate,
+    double f0,
+    const double *ratios,
+    size_t n_ratios,
+    int phase_seed,
+    size_t fade_n,
+    int16_t *out_stereo_pcm,
+    double *out_rms_dbfs,
+    double *out_peak,
+    double *out_env_bins32
+) {
+    if (!out_stereo_pcm || !ratios || !out_rms_dbfs || !out_peak || !out_env_bins32 ||
+        n_samples == 0u || n_ratios == 0u || sample_rate <= 0) {
+        return 0u;
+    }
+    const double inv_sr = 1.0 / (double)sample_rate;
+    const size_t seg_len = (n_samples / n_ratios > 0u) ? (n_samples / n_ratios) : 1u;
+    const size_t bin_size = (n_samples / 32u > 0u) ? (n_samples / 32u) : 1u;
+    const double dw_br = MUSE_TWO_PI * 0.65 * inv_sr;
+    const double dw_sub = MUSE_TWO_PI * (f0 * 0.5) * inv_sr;
+    const double dc_br = cos(dw_br), ds_br = sin(dw_br);
+    const double dc_sub = cos(dw_sub), ds_sub = sin(dw_sub);
+    const double pseed_d = (double)phase_seed;
+    const double inv_fade = (fade_n > 0u) ? (1.0 / (double)fade_n) : 0.0;
+    const size_t tail_start = (fade_n < n_samples) ? (n_samples - fade_n) : 0u;
+    const size_t seed_off = (size_t)((phase_seed % (int)n_ratios + (int)n_ratios) % (int)n_ratios);
+    const double cos_012 = cos(0.12), sin_012 = sin(0.12);
+    const double cos_030 = cos(0.3), sin_030 = sin(0.3);
+    const double cos_065 = cos(0.65), sin_065 = sin(0.65);
+
+    for (size_t b = 0u; b < 32u; b++) {
+        out_env_bins32[b] = 0.0;
+    }
+    double sq_sum = 0.0;
+    double peak_val = 0.0;
+
+    size_t cur_seg = (size_t)-1;
+    double dw_l = 0.0, dw_r = 0.0, dw_15 = 0.0;
+    double dc_l = 1.0, ds_l = 0.0, dc_r = 1.0, ds_r = 0.0, dc_15 = 1.0, ds_15 = 0.0;
+    double s_l = 0.0, c_l = 1.0, s_r = 0.0, c_r = 1.0, s_15 = 0.0, c_15 = 1.0;
+    double s_br = 0.0, c_br = 1.0, s_sub = 0.0, c_sub = 1.0;
+
+    for (size_t i = 0u; i < n_samples; i++) {
+        size_t seg = i / seg_len;
+        if (seg >= n_ratios) seg = n_ratios - 1u;
+        int resync = ((i & 4095u) == 0u);
+        if (seg != cur_seg) {
+            cur_seg = seg;
+            double freq = f0 * ratios[(seg + seed_off) % n_ratios];
+            dw_l = MUSE_TWO_PI * freq * inv_sr;
+            dw_r = dw_l * 1.0025;
+            dw_15 = dw_l * 1.5;
+            dc_l = cos(dw_l); ds_l = sin(dw_l);
+            dc_r = cos(dw_r); ds_r = sin(dw_r);
+            dc_15 = cos(dw_15); ds_15 = sin(dw_15);
+            resync = 1;
+        }
+        if (resync) {
+            double di = (double)i;
+            double a_l = dw_l * di;
+            double a_r = dw_r * di + 0.18;
+            double a_15 = dw_15 * di;
+            double a_br = dw_br * di + pseed_d;
+            double a_sub = dw_sub * di;
+            s_l = sin(a_l); c_l = cos(a_l);
+            s_r = sin(a_r); c_r = cos(a_r);
+            s_15 = sin(a_15); c_15 = cos(a_15);
+            s_br = sin(a_br); c_br = cos(a_br);
+            s_sub = sin(a_sub); c_sub = cos(a_sub);
+        }
+        double env = 1.0;
+        if (fade_n > 0u) {
+            if (i < fade_n) {
+                env = (double)i * inv_fade;
+            } else if (i > tail_start) {
+                env = (double)(n_samples - i) * inv_fade;
+                if (env < 0.0) env = 0.0;
+            }
+        }
+        double breath = 0.84 + 0.16 * s_br;
+        double mod = env * breath;
+        double s15_l = s_15 * cos_030 + c_15 * sin_030;
+        double s15_r = s_15 * cos_065 + c_15 * sin_065;
+        double ssub_r = s_sub * cos_012 + c_sub * sin_012;
+        double l_sig = (0.48 * s_l + 0.24 * s15_l + 0.14 * s_sub) * mod;
+        double r_sig = (0.48 * s_r + 0.24 * s15_r + 0.14 * ssub_r) * mod;
+        if (l_sig < -0.92) l_sig = -0.92;
+        else if (l_sig > 0.92) l_sig = 0.92;
+        if (r_sig < -0.92) r_sig = -0.92;
+        else if (r_sig > 0.92) r_sig = 0.92;
+
+        double al = fabs(l_sig);
+        double ar = fabs(r_sig);
+        double amp = (al > ar) ? al : ar;
+        if (amp > peak_val) peak_val = amp;
+        sq_sum += 0.5 * (l_sig * l_sig + r_sig * r_sig);
+        size_t b_idx = i / bin_size;
+        if (b_idx >= 32u) b_idx = 31u;
+        if (amp > out_env_bins32[b_idx]) out_env_bins32[b_idx] = amp;
+
+        out_stereo_pcm[i * 2u] = (int16_t)(l_sig * 32767.0);
+        out_stereo_pcm[i * 2u + 1u] = (int16_t)(r_sig * 32767.0);
+
+        double t_s;
+        t_s = s_l * dc_l + c_l * ds_l; c_l = c_l * dc_l - s_l * ds_l; s_l = t_s;
+        t_s = s_r * dc_r + c_r * ds_r; c_r = c_r * dc_r - s_r * ds_r; s_r = t_s;
+        t_s = s_15 * dc_15 + c_15 * ds_15; c_15 = c_15 * dc_15 - s_15 * ds_15; s_15 = t_s;
+        t_s = s_br * dc_br + c_br * ds_br; c_br = c_br * dc_br - s_br * ds_br; s_br = t_s;
+        t_s = s_sub * dc_sub + c_sub * ds_sub; c_sub = c_sub * dc_sub - s_sub * ds_sub; s_sub = t_s;
+    }
+    double rms = sqrt(sq_sum / (double)n_samples);
+    if (rms < 1e-6) rms = 1e-6;
+    *out_rms_dbfs = 20.0 * log10(rms);
+    *out_peak = peak_val;
+    return n_samples;
+}
+
+/* Pillar 16d: Fused Single-Pass Oriental Pentatonic × Cyber Soundscape Synth (Phasor + Multiplicative Decay) */
+MUSE_API size_t muse_fascon_synth_soundscape_i16(
+    size_t n_samples,
+    int sample_rate,
+    const double *freqs,
+    size_t n_freqs,
+    int seed_mod5,
+    int16_t *out_stereo_pcm
+) {
+    if (!out_stereo_pcm || !freqs || n_samples == 0u || n_freqs == 0u || sample_rate <= 0) {
+        return 0u;
+    }
+    static const double PENTA[6] = {1.0, 1.125, 1.25, 1.5, 1.6667, 2.0};
+    const double inv_sr = 1.0 / (double)sample_rate;
+    const double inv_total = 1.0 / (double)n_samples;
+    const size_t step_len = (n_samples / 8u > 0u) ? (n_samples / 8u) : 1u;
+    const size_t s_off = (size_t)((seed_mod5 % 5 + 5) % 5);
+    const double decay_mul = exp(-3.8 * inv_sr);
+    const double dw12 = MUSE_TWO_PI * 1.2 * inv_sr;
+    const double dw16 = MUSE_TWO_PI * 1.6 * inv_sr;
+    const double dc12 = cos(dw12), ds12 = sin(dw12);
+    const double dc16 = cos(dw16), ds16 = sin(dw16);
+
+    size_t cur_step = (size_t)-1;
+    double dw_pad = 0.0, dw_bl = 0.0, dw_br = 0.0, dw_h = 0.0, dw_sub = 0.0;
+    double dc_pad = 1.0, ds_pad = 0.0, dc_bl = 1.0, ds_bl = 0.0, dc_br = 1.0, ds_br = 0.0;
+    double dc_h = 1.0, ds_h = 0.0, dc_sub = 1.0, ds_sub = 0.0;
+    double s_pad = 0.0, c_pad = 1.0, s_bl = 0.0, c_bl = 1.0, s_br = 0.0, c_br = 1.0;
+    double s_h = 0.0, c_h = 1.0, s_sub = 0.0, c_sub = 1.0;
+    double s12 = 0.0, c12 = 1.0, s16 = 0.0, c16 = 1.0;
+    double pluck = 1.0;
+
+    for (size_t i = 0u; i < n_samples; i++) {
+        size_t step = i / step_len;
+        int resync = ((i & 4095u) == 0u);
+        if (step != cur_step) {
+            cur_step = step;
+            double root = freqs[step % n_freqs];
+            double melody_hz = root * PENTA[(step + s_off) % 6u];
+            dw_pad = MUSE_TWO_PI * (root * 0.5) * inv_sr;
+            dw_bl = MUSE_TWO_PI * melody_hz * inv_sr;
+            dw_br = dw_bl * 1.003;
+            dw_h = MUSE_TWO_PI * (root * 1.5) * inv_sr;
+            dw_sub = MUSE_TWO_PI * (root * 0.25) * inv_sr;
+            dc_pad = cos(dw_pad); ds_pad = sin(dw_pad);
+            dc_bl = cos(dw_bl); ds_bl = sin(dw_bl);
+            dc_br = cos(dw_br); ds_br = sin(dw_br);
+            dc_h = cos(dw_h); ds_h = sin(dw_h);
+            dc_sub = cos(dw_sub); ds_sub = sin(dw_sub);
+            pluck = 1.0;
+            resync = 1;
+        }
+        if (resync) {
+            double di = (double)i;
+            s_pad = sin(dw_pad * di); c_pad = cos(dw_pad * di);
+            s_bl = sin(dw_bl * di); c_bl = cos(dw_bl * di);
+            s_br = sin(dw_br * di + 0.45); c_br = cos(dw_br * di + 0.45);
+            s_h = sin(dw_h * di); c_h = cos(dw_h * di);
+            s_sub = sin(dw_sub * di); c_sub = cos(dw_sub * di);
+            s12 = sin(dw12 * di); c12 = cos(dw12 * di);
+            s16 = sin(dw16 * di); c16 = cos(dw16 * di);
+        }
+        double progress = (double)i * inv_total;
+        double env = 1.0;
+        if (progress < 0.08) {
+            env = progress / 0.08;
+        } else if (progress > 0.85) {
+            env = (1.0 - progress) / 0.15;
+            if (env < 0.0) env = 0.0;
+        }
+        /* Exact trig identity for sin(a + b) where |b| <= 0.25 (Taylor error < 1e-10) */
+        double b = 0.25 * s12;
+        double b2 = b * b;
+        double sin_b = b * (1.0 - b2 * (1.0 / 6.0 - b2 * (1.0 / 120.0)));
+        double cos_b = 1.0 - b2 * (0.5 - b2 * (1.0 / 24.0));
+        double harmonic = 0.12 * (s_h * cos_b + c_h * sin_b);
+        double pad = 0.24 * s_pad;
+        double bell_l = 0.28 * pluck * s_bl;
+        double bell_r = 0.28 * pluck * s_br;
+        double sub_pulse = 0.16 * s_sub * (0.55 + 0.45 * s16);
+
+        out_stereo_pcm[i * 2u] = fsc_clamp_pcm16_bounds(env * (pad + bell_l + harmonic + sub_pulse), -0.92, 0.92);
+        out_stereo_pcm[i * 2u + 1u] = fsc_clamp_pcm16_bounds(env * (pad + bell_r - 0.5 * harmonic + sub_pulse), -0.92, 0.92);
+
+        pluck *= decay_mul;
+        double ts;
+        ts = s_pad * dc_pad + c_pad * ds_pad; c_pad = c_pad * dc_pad - s_pad * ds_pad; s_pad = ts;
+        ts = s_bl * dc_bl + c_bl * ds_bl; c_bl = c_bl * dc_bl - s_bl * ds_bl; s_bl = ts;
+        ts = s_br * dc_br + c_br * ds_br; c_br = c_br * dc_br - s_br * ds_br; s_br = ts;
+        ts = s_h * dc_h + c_h * ds_h; c_h = c_h * dc_h - s_h * ds_h; s_h = ts;
+        ts = s_sub * dc_sub + c_sub * ds_sub; c_sub = c_sub * dc_sub - s_sub * ds_sub; s_sub = ts;
+        ts = s12 * dc12 + c12 * ds12; c12 = c12 * dc12 - s12 * ds12; s12 = ts;
+        ts = s16 * dc16 + c16 * ds16; c16 = c16 * dc16 - s16 * ds16; s16 = ts;
+    }
+    return n_samples;
+}
+
+/* Pillar 17: Face Keyframe Velocity-Clamp + EMA Stabilizer */
+MUSE_API int muse_fascon_stabilize_keyframes_f64(
+    const double *times,
+    const double *raw_centers,
+    size_t n,
+    double max_speed,
+    double alpha,
+    double *out_centers,
+    uint64_t *out_clamped_count,
+    double *out_max_raw_speed,
+    double *out_max_output_speed
+) {
+    if (!times || !raw_centers || !out_centers || !out_clamped_count ||
+        !out_max_raw_speed || !out_max_output_speed || n < 2u ||
+        max_speed <= 0.0 || alpha <= 0.0 || alpha > 1.0) {
+        return -1;
+    }
+    out_centers[0] = raw_centers[0];
+    fsc_StabilizeState st = {times[0], raw_centers[0], raw_centers[0], 0u, 0.0, 0.0};
+    size_t pos = 1u;
+    while (pos < n) {
+        size_t rem = n - pos;
+        size_t take = (rem >= 256u) ? 256u : rem;
+        if (take == 256u) {
+            fsc_stabilize_keyframe_block_256(times + pos, raw_centers + pos, 256u, max_speed, alpha, &st, out_centers + pos);
+        } else {
+            double bt[256];
+            double br[256];
+            double bo[256];
+            memset(bt, 0, sizeof(bt));
+            memset(br, 0, sizeof(br));
+            memcpy(bt, times + pos, take * sizeof(double));
+            memcpy(br, raw_centers + pos, take * sizeof(double));
+            fsc_stabilize_keyframe_block_256(bt, br, take, max_speed, alpha, &st, bo);
+            memcpy(out_centers + pos, bo, take * sizeof(double));
+        }
+        pos += take;
+    }
+    *out_clamped_count = st.clamped_cnt;
+    *out_max_raw_speed = st.max_raw_spd;
+    *out_max_output_speed = st.max_out_spd;
+    return 0;
+}
+
+/* Pillar 18: Single-Pass RGB Hero Frame Luma + Contrast + 3x3 FIND_EDGES + HSV Saturation */
+MUSE_API int muse_fascon_hero_frame_metrics_rgb_u8(
+    const uint8_t *rgb_ptr,
+    size_t width,
+    size_t height,
+    double *out_sharpness,
+    double *out_luma_mean,
+    double *out_contrast,
+    double *out_saturation
+) {
+    if (!rgb_ptr || !out_sharpness || !out_luma_mean || !out_contrast || !out_saturation ||
+        width == 0u || height == 0u) {
+        return -1;
+    }
+    const size_t total = width * height;
+    fsc_HeroRgbState rgb_st = {0u, 0u, 0u};
+    fsc_HeroEdgeState edge_st = {0u, 0u};
+
+    if (width <= 320u) {
+        uint8_t row_ring[3][320];
+        uint8_t rgb_pad[960];
+        for (size_t y = 0u; y < height; y++) {
+            uint8_t *dst_gray = row_ring[y % 3u];
+            if (width == 320u) {
+                fsc_hero_rgb_row_320(rgb_ptr + y * 960u, 320u, dst_gray, &rgb_st);
+            } else {
+                memset(rgb_pad, 0, sizeof(rgb_pad));
+                memcpy(rgb_pad, rgb_ptr + y * width * 3u, width * 3u);
+                fsc_hero_rgb_row_320(rgb_pad, width, dst_gray, &rgb_st);
+            }
+            if (y == 0u) {
+                for (size_t x = 0u; x < width; x++) {
+                    uint64_t v = dst_gray[x];
+                    edge_st.edge_sum += v;
+                    edge_st.edge_sum_sq += v * v;
+                }
+            } else if (y >= 2u) {
+                fsc_hero_edges_row_320(
+                    row_ring[(y - 2u) % 3u],
+                    row_ring[(y - 1u) % 3u],
+                    row_ring[y % 3u],
+                    width,
+                    &edge_st
+                );
+            }
+        }
+        if (height > 1u) {
+            uint8_t *last_gray = row_ring[(height - 1u) % 3u];
+            for (size_t x = 0u; x < width; x++) {
+                uint64_t v = last_gray[x];
+                edge_st.edge_sum += v;
+                edge_st.edge_sum_sq += v * v;
+            }
+        }
+    } else {
+        uint8_t *gray_buf = (uint8_t *)malloc(total);
+        if (!gray_buf) {
+            return -2;
+        }
+        for (size_t i = 0u; i < total; i++) {
+            uint32_t r = rgb_ptr[i * 3u];
+            uint32_t g = rgb_ptr[i * 3u + 1u];
+            uint32_t b = rgb_ptr[i * 3u + 2u];
+            uint32_t luma = (r * 19595u + g * 38470u + b * 7471u + 32768u) >> 16;
+            gray_buf[i] = (uint8_t)luma;
+            rgb_st.gray_sum += (uint64_t)luma;
+            rgb_st.gray_sum_sq += (uint64_t)luma * (uint64_t)luma;
+            uint32_t mx = r > g ? r : g;
+            if (b > mx) mx = b;
+            uint32_t mn = r < g ? r : g;
+            if (b < mn) mn = b;
+            if (mx > 0u) {
+                rgb_st.sat_sum += (uint64_t)((255u * (mx - mn)) / mx);
+            }
+        }
+        for (size_t y = 0u; y < height; y++) {
+            const uint8_t *curr = gray_buf + y * width;
+            if (y == 0u || y + 1u == height) {
+                for (size_t x = 0u; x < width; x++) {
+                    uint64_t v = curr[x];
+                    edge_st.edge_sum += v;
+                    edge_st.edge_sum_sq += v * v;
+                }
+            } else {
+                const uint8_t *prev = curr - width;
+                const uint8_t *next = curr + width;
+                uint64_t lb = curr[0];
+                edge_st.edge_sum += lb;
+                edge_st.edge_sum_sq += lb * lb;
+                if (width > 1u) {
+                    uint64_t rb = curr[width - 1u];
+                    edge_st.edge_sum += rb;
+                    edge_st.edge_sum_sq += rb * rb;
+                }
+                for (size_t x = 1u; x + 1u < width; x++) {
+                    int ev = 8 * (int)curr[x] - (
+                        (int)prev[x - 1u] + (int)prev[x] + (int)prev[x + 1u] +
+                        (int)curr[x - 1u] + (int)curr[x + 1u] +
+                        (int)next[x - 1u] + (int)next[x] + (int)next[x + 1u]
+                    );
+                    if (ev < 0) ev = 0;
+                    else if (ev > 255) ev = 255;
+                    uint64_t ev64 = (uint64_t)ev;
+                    edge_st.edge_sum += ev64;
+                    edge_st.edge_sum_sq += ev64 * ev64;
+                }
+            }
+        }
+        free(gray_buf);
+    }
+
+    double inv_n = 1.0 / (double)total;
+    double luma_mean = (double)rgb_st.gray_sum * inv_n;
+    double luma_var = (double)rgb_st.gray_sum_sq * inv_n - luma_mean * luma_mean;
+    if (luma_var < 0.0) luma_var = 0.0;
+    double edge_mean = (double)edge_st.edge_sum * inv_n;
+    double edge_var = (double)edge_st.edge_sum_sq * inv_n - edge_mean * edge_mean;
+    if (edge_var < 0.0) edge_var = 0.0;
+
+    *out_sharpness = sqrt(edge_var);
+    *out_luma_mean = luma_mean;
+    *out_contrast = sqrt(luma_var);
+    *out_saturation = (double)rgb_st.sat_sum * inv_n;
+    return 0;
+}
+
+/* Pillar 19: Zero-Temp-Buffer Podcast Voice Stem Resample + Stereo Pan */
+MUSE_API size_t muse_fascon_resample_pan_i16(
+    const int16_t *in_pcm,
+    size_t n_frames,
+    size_t in_channels,
+    double step,
+    double pan_l,
+    double pan_r,
+    int16_t *out_stereo_pcm,
+    size_t out_frames_cap
+) {
+    if (!in_pcm || !out_stereo_pcm || n_frames == 0u || in_channels == 0u ||
+        step <= 0.0 || out_frames_cap == 0u) {
+        return 0u;
+    }
+    size_t out_n = (size_t)ceil((double)n_frames / step);
+    if (out_n > out_frames_cap) out_n = out_frames_cap;
+    int16_t mono_chunk[512];
+    int16_t stereo_chunk[1024];
+    size_t pos = 0u;
+    const size_t max_src = n_frames - 1u;
+    while (pos < out_n) {
+        size_t rem = out_n - pos;
+        size_t take = (rem >= 512u) ? 512u : rem;
+        for (size_t k = 0u; k < take; k++) {
+            size_t src_idx = (size_t)((double)(pos + k) * step);
+            if (src_idx > max_src) src_idx = max_src;
+            mono_chunk[k] = in_pcm[src_idx * in_channels];
+        }
+        if (take == 512u) {
+            fsc_resample_pan_clamp_stereo_512(mono_chunk, 512u, pan_l, pan_r, out_stereo_pcm + pos * 2u);
+        } else {
+            fsc_resample_pan_clamp_stereo_512(mono_chunk, take, pan_l, pan_r, stereo_chunk);
+            memcpy(out_stereo_pcm + pos * 2u, stereo_chunk, take * 2u * sizeof(int16_t));
+        }
+        pos += take;
+    }
+    return out_n;
 }

@@ -79,15 +79,49 @@ def stabilize_face_keyframes(
     build_dynamic_crop_expression(keyframes, duration_seconds=duration)
 
     stabilized = [dict(keyframes[0])]
-    previous_time = _finite(keyframes[0].get("time_seconds"), "keyframe time_seconds")
-    previous_raw_center = _finite(keyframes[0].get("center_x"), "keyframe center_x")
+    times = [_finite(item.get("time_seconds"), "keyframe time_seconds") for item in keyframes]
+    raw_centers = [_finite(item.get("center_x"), "keyframe center_x") for item in keyframes]
+
+    native_stab = None
+    try:
+        from muse.fascon_core import stabilize_face_keyframes_fascon
+
+        native_stab = stabilize_face_keyframes_fascon(
+            times,
+            raw_centers,
+            max_speed_per_second=max_speed,
+            smoothing_alpha=alpha,
+        )
+    except Exception:
+        native_stab = None
+
+    if native_stab is not None:
+        out_centers_arr, clamped_count, max_raw_speed, max_output_speed = native_stab
+        out_centers = out_centers_arr.tolist()
+        for idx in range(1, len(keyframes)):
+            stabilized_item = dict(keyframes[idx])
+            stabilized_item["center_x"] = round(out_centers[idx], 6)
+            stabilized.append(stabilized_item)
+        return stabilized, {
+            "applied": True,
+            "input_keyframes": len(keyframes),
+            "output_keyframes": len(stabilized),
+            "clamped_keyframes": clamped_count,
+            "max_speed_per_second": round(max_speed, 6),
+            "smoothing_alpha": round(alpha, 6),
+            "max_raw_speed_per_second": round(max_raw_speed, 6),
+            "max_output_speed_per_second": round(max_output_speed, 6),
+        }
+
+    previous_time = times[0]
+    previous_raw_center = raw_centers[0]
     previous_center = previous_raw_center
     clamped_count = 0
     max_raw_speed = 0.0
     max_output_speed = 0.0
-    for item in keyframes[1:]:
-        timestamp = _finite(item.get("time_seconds"), "keyframe time_seconds")
-        raw_center = _finite(item.get("center_x"), "keyframe center_x")
+    for idx, item in enumerate(keyframes[1:], start=1):
+        timestamp = times[idx]
+        raw_center = raw_centers[idx]
         elapsed = timestamp - previous_time
         max_raw_speed = max(max_raw_speed, abs(raw_center - previous_raw_center) / elapsed)
         delta = raw_center - previous_center

@@ -102,6 +102,17 @@ def _synthesize_movement_pcm(
     twopi = 2.0 * math.pi
 
     try:
+        from muse.fascon_core import synth_movement_pcm16_fascon
+
+        native_mv = synth_movement_pcm16_fascon(
+            n_samples, _SAMPLE_RATE, f0, ratios, phase_seed, fade_n
+        )
+        if native_mv is not None:
+            return native_mv
+    except Exception:
+        pass
+
+    try:
         import numpy as np  # type: ignore
 
         i_arr = np.arange(n_samples, dtype=np.int64)

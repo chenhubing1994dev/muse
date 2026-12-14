@@ -213,18 +213,30 @@ def _probe_video_duration(video_path: Path, ffmpeg_path: str | None = None) -> f
 
 def score_hero_frame_image(image_path: str | Path) -> dict[str, float]:
     """Score a candidate cover frame for edge sharpness, exposure balance, and contrast."""
+    native_metrics: dict[str, float] | None = None
     with Image.open(image_path) as raw:
         small = raw.convert("RGB").resize((320, 180), Image.Resampling.BILINEAR)
-        gray = small.convert("L")
-        edges = gray.filter(ImageFilter.FIND_EDGES)
-        edge_stat = ImageStat.Stat(edges)
-        gray_stat = ImageStat.Stat(gray)
-        hsv_stat = ImageStat.Stat(small.convert("HSV"))
+        try:
+            from muse.fascon_core import hero_frame_metrics_rgb_fascon
 
-    sharpness = float(edge_stat.stddev[0]) if edge_stat.stddev else 0.0
-    luma_mean = float(gray_stat.mean[0]) if gray_stat.mean else 0.0
-    contrast = float(gray_stat.stddev[0]) if gray_stat.stddev else 0.0
-    saturation = float(hsv_stat.mean[1]) if len(hsv_stat.mean) > 1 else 0.0
+            native_metrics = hero_frame_metrics_rgb_fascon(small)
+        except Exception:
+            native_metrics = None
+        if native_metrics is None:
+            gray = small.convert("L")
+            edges = gray.filter(ImageFilter.FIND_EDGES)
+            edge_stat = ImageStat.Stat(edges)
+            gray_stat = ImageStat.Stat(gray)
+            hsv_stat = ImageStat.Stat(small.convert("HSV"))
+            sharpness = float(edge_stat.stddev[0]) if edge_stat.stddev else 0.0
+            luma_mean = float(gray_stat.mean[0]) if gray_stat.mean else 0.0
+            contrast = float(gray_stat.stddev[0]) if gray_stat.stddev else 0.0
+            saturation = float(hsv_stat.mean[1]) if len(hsv_stat.mean) > 1 else 0.0
+        else:
+            sharpness = native_metrics["sharpness"]
+            luma_mean = native_metrics["luma_mean"]
+            contrast = native_metrics["contrast"]
+            saturation = native_metrics["saturation"]
 
     # Reward well-exposed frames (luma near 90..175); penalize crushed black or blown white frames
     if 80.0 <= luma_mean <= 180.0:

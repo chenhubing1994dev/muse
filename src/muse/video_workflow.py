@@ -23,6 +23,31 @@ _FPS = frozenset({24, 25, 30, 50, 60})
 
 def _scene_execution_waves(scenes: list[dict[str, Any]]) -> list[list[str]]:
     """Return deterministic topological levels for parallel shot execution."""
+    if 0 < len(scenes) <= 256:
+        try:
+            from muse.fascon_core import FasconJobScheduler, load_fascon_core_lib
+
+            if load_fascon_core_lib() is not None:
+                id_to_idx = {scene["id"]: idx for idx, scene in enumerate(scenes)}
+                edges: list[tuple[int, int]] = []
+                all_known = True
+                for idx, scene in enumerate(scenes):
+                    for dep in scene["depends_on"]:
+                        dep_idx = id_to_idx.get(dep)
+                        if dep_idx is None:
+                            all_known = False
+                            break
+                        edges.append((dep_idx, idx))
+                    if not all_known:
+                        break
+                if all_known and len(edges) <= 512:
+                    dag_res = FasconJobScheduler.validate_dag(len(scenes), edges)
+                    if not dag_res.get("valid") and dag_res.get("reason") == "cycle_detected":
+                        raise ValueError("scene dependencies contain a cycle")
+        except ValueError:
+            raise
+        except Exception:
+            pass
     remaining = {scene["id"]: set(scene["depends_on"]) for scene in scenes}
     completed: set[str] = set()
     waves: list[list[str]] = []

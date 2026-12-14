@@ -523,6 +523,10 @@ def _bind_core_lib(lib: ctypes.CDLL) -> ctypes.CDLL:
         ]
         lib.muse_fascon_simhash_near_dups_u64.restype = ctypes.c_size_t
 
+    # Phase 4 Extreme Optimization Exports (ABI v10005, Pillars 14-19)
+    from .fascon_kernels import bind_phase4_kernels
+
+    bind_phase4_kernels(lib)
     return lib
 
 
@@ -580,6 +584,12 @@ def fascon_core_info() -> dict[str, Any]:
             "visual_laplacian_diff_u8": available and _np is not None and abi_version >= 10004,
             "memory_rrf_hybrid_rerank_f32": available and _np is not None and abi_version >= 10004,
             "memory_simhash_dedup_u64": available and _np is not None and abi_version >= 10004,
+            "radar_simhash_query_u64": available and _np is not None and abi_version >= 10005,
+            "audio_highlights_median_mad_f64": available and _np is not None and abi_version >= 10005,
+            "audio_synth_pcm16_suite": available and _np is not None and abi_version >= 10005,
+            "face_keyframe_stabilize_f64": available and _np is not None and abi_version >= 10005,
+            "hero_frame_score_rgb_u8": available and _np is not None and abi_version >= 10005,
+            "voice_resample_pan_i16": available and _np is not None and abi_version >= 10005,
         },
         "stage_names": dict(STAGE_NAMES),
         "state_names": dict(STATE_NAMES),
@@ -1095,17 +1105,26 @@ class FasconPqcCrypto:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Re-export Phase 2 & Phase 3 Kernels from `fascon_kernels.py` (keeps module < 1200 lines)
+# Re-export Phase 2, Phase 3 & Phase 4 Kernels from `fascon_kernels.py` (keeps module < 1200 lines)
 # ─────────────────────────────────────────────────────────────────────────────
 from .fascon_kernels import (  # noqa: E402, F401
     audio_loudness_stats_fascon,
     frame_diff_diagnostics_fascon,
     frame_luma_diagnostics_fascon,
+    hero_frame_metrics_rgb_fascon,
     kg_bfs_distances_fascon,
     laplacian_sharpness_var_fascon,
+    resample_pan_pcm16_fascon,
     rrf_hybrid_rerank_fascon,
+    score_audio_windows_fascon,
     search_vectors_cosine_topk_fascon,
     sidechain_duck_mix_fascon,
     simhash64_text,
     simhash_find_near_dups_fascon,
+    simhash_query_dual_fascon,
+    stabilize_face_keyframes_fascon,
+    synth_ambient_bed_pcm16_fascon,
+    synth_harmonic_ambient_pcm16_fascon,
+    synth_movement_pcm16_fascon,
+    synth_soundscape_pcm16_fascon,
 )

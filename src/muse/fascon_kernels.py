@@ -1,4 +1,4 @@
-"""High-level Phase 2 & Phase 3 Fascon v1.0.0 Native Compute Kernels (ABI v10003-v10004).
+"""High-level Phase 2, Phase 3 & Phase 4 Fascon v1.0.0 Native Compute Kernels (ABI v10003-v10005).
 
 Extracted from `fascon_core.py` to keep every Muse module clean, cohesive, and well below
 the 1200-line modularization bound while preserving 100% backward-compatible re-exports.
@@ -441,3 +441,462 @@ def kg_bfs_distances_fascon(
         "max_hops": max_hops,
         "distances": distances,
     }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Phase 4 Extreme Optimization Kernels (ABI v10005, Pillars 14–19)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def bind_phase4_kernels(lib: ctypes.CDLL) -> None:
+    """Register ctypes argtypes/restypes for Phase 4 ABI v10005 exports."""
+    if hasattr(lib, "muse_fascon_simhash_query_dual_u64"):
+        lib.muse_fascon_simhash_query_dual_u64.argtypes = [
+            ctypes.c_uint64,
+            ctypes.c_uint64,
+            ctypes.POINTER(ctypes.c_uint64),
+            ctypes.POINTER(ctypes.c_uint64),
+            ctypes.c_size_t,
+            ctypes.c_uint8,
+            ctypes.c_uint8,
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.POINTER(ctypes.c_uint8),
+            ctypes.POINTER(ctypes.c_uint8),
+            ctypes.c_size_t,
+        ]
+        lib.muse_fascon_simhash_query_dual_u64.restype = ctypes.c_size_t
+
+    if hasattr(lib, "muse_fascon_score_audio_windows_f64"):
+        lib.muse_fascon_score_audio_windows_f64.argtypes = [
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.c_size_t,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+        ]
+        lib.muse_fascon_score_audio_windows_f64.restype = ctypes.c_int
+
+    if hasattr(lib, "muse_fascon_synth_harmonic_ambient_i16"):
+        lib.muse_fascon_synth_harmonic_ambient_i16.argtypes = [
+            ctypes.c_size_t,
+            ctypes.c_int,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.POINTER(ctypes.c_int16),
+        ]
+        lib.muse_fascon_synth_harmonic_ambient_i16.restype = ctypes.c_size_t
+
+    if hasattr(lib, "muse_fascon_synth_ambient_bed_i16"):
+        lib.muse_fascon_synth_ambient_bed_i16.argtypes = [
+            ctypes.c_size_t,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.c_size_t,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_int16),
+        ]
+        lib.muse_fascon_synth_ambient_bed_i16.restype = ctypes.c_size_t
+
+    if hasattr(lib, "muse_fascon_synth_movement_i16"):
+        lib.muse_fascon_synth_movement_i16.argtypes = [
+            ctypes.c_size_t,
+            ctypes.c_int,
+            ctypes.c_double,
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.c_size_t,
+            ctypes.c_int,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_int16),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+        ]
+        lib.muse_fascon_synth_movement_i16.restype = ctypes.c_size_t
+
+    if hasattr(lib, "muse_fascon_synth_soundscape_i16"):
+        lib.muse_fascon_synth_soundscape_i16.argtypes = [
+            ctypes.c_size_t,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.c_size_t,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_int16),
+        ]
+        lib.muse_fascon_synth_soundscape_i16.restype = ctypes.c_size_t
+
+    if hasattr(lib, "muse_fascon_stabilize_keyframes_f64"):
+        lib.muse_fascon_stabilize_keyframes_f64.argtypes = [
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.c_size_t,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_uint64),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+        ]
+        lib.muse_fascon_stabilize_keyframes_f64.restype = ctypes.c_int
+
+    if hasattr(lib, "muse_fascon_hero_frame_metrics_rgb_u8"):
+        lib.muse_fascon_hero_frame_metrics_rgb_u8.argtypes = [
+            ctypes.POINTER(ctypes.c_uint8),
+            ctypes.c_size_t,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_double),
+        ]
+        lib.muse_fascon_hero_frame_metrics_rgb_u8.restype = ctypes.c_int
+
+    if hasattr(lib, "muse_fascon_resample_pan_i16"):
+        lib.muse_fascon_resample_pan_i16.argtypes = [
+            ctypes.POINTER(ctypes.c_int16),
+            ctypes.c_size_t,
+            ctypes.c_size_t,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.c_double,
+            ctypes.POINTER(ctypes.c_int16),
+            ctypes.c_size_t,
+        ]
+        lib.muse_fascon_resample_pan_i16.restype = ctypes.c_size_t
+
+
+def simhash_query_dual_fascon(
+    query_title_fp: int,
+    query_body_fp: int,
+    title_fps: Sequence[int] | Any,
+    body_fps: Sequence[int] | Any,
+    *,
+    max_title_hamming: int = 9,
+    max_body_hamming: int = 8,
+    max_matches: int = 512,
+) -> list[tuple[int, int, int]] | None:
+    """Pillar 14: Native Fascon SWAR dual-field SimHash pre-filter returning (idx, title_dist, body_dist)."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_simhash_query_dual_u64"):
+        return None
+    t_arr = _np.ascontiguousarray(_np.asarray(title_fps, dtype=_np.uint64).reshape(-1))
+    b_arr = _np.ascontiguousarray(_np.asarray(body_fps, dtype=_np.uint64).reshape(-1))
+    n = int(min(t_arr.size, b_arr.size))
+    if n == 0:
+        return []
+    cap = max(1, min(n, int(max_matches)))
+    out_idx = _np.empty(cap, dtype=_np.uint32)
+    out_td = _np.empty(cap, dtype=_np.uint8)
+    out_bd = _np.empty(cap, dtype=_np.uint8)
+    cnt = int(
+        lib.muse_fascon_simhash_query_dual_u64(
+            int(query_title_fp) & 0xFFFFFFFFFFFFFFFF,
+            int(query_body_fp) & 0xFFFFFFFFFFFFFFFF,
+            t_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint64)),
+            b_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint64)),
+            n,
+            max(0, min(64, int(max_title_hamming))),
+            max(0, min(64, int(max_body_hamming))),
+            out_idx.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32)),
+            out_td.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+            out_bd.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+            cap,
+        )
+    )
+    return [(int(out_idx[i]), int(out_td[i]), int(out_bd[i])) for i in range(cnt)]
+
+
+def score_audio_windows_fascon(
+    rms_db: Sequence[float] | Any,
+    *,
+    shout_scores: Sequence[float] | None = None,
+    band_energy_db: Sequence[float] | None = None,
+    baseline_seconds: int = 120,
+) -> tuple[Any, Any, Any, Any] | None:
+    """Pillar 15: L1-cache sliding-window median + MAD highlight scorer returning (loudness, transition, band_prom, score)."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_score_audio_windows_f64"):
+        return None
+    if baseline_seconds < 10 or baseline_seconds > 600:
+        return None
+    r_arr = _np.ascontiguousarray(_np.asarray(rms_db, dtype=_np.float64).reshape(-1))
+    n = int(r_arr.size)
+    if n == 0:
+        return None
+    if shout_scores is not None:
+        s_arr = _np.ascontiguousarray(_np.asarray(shout_scores, dtype=_np.float64).reshape(-1))
+        if int(s_arr.size) != n:
+            return None
+        s_ptr = s_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
+    else:
+        s_arr = None
+        s_ptr = ctypes.POINTER(ctypes.c_double)()
+    if band_energy_db is not None:
+        b_arr = _np.ascontiguousarray(_np.asarray(band_energy_db, dtype=_np.float64).reshape(-1))
+        if int(b_arr.size) != n:
+            return None
+        b_ptr = b_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
+    else:
+        b_arr = None
+        b_ptr = ctypes.POINTER(ctypes.c_double)()
+
+    out_loud = _np.empty(n, dtype=_np.float64)
+    out_trans = _np.empty(n, dtype=_np.float64)
+    out_band = _np.empty(n, dtype=_np.float64)
+    out_score = _np.empty(n, dtype=_np.float64)
+    rc = int(
+        lib.muse_fascon_score_audio_windows_f64(
+            r_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            s_ptr,
+            b_ptr,
+            n,
+            int(baseline_seconds),
+            out_loud.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            out_trans.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            out_band.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            out_score.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+        )
+    )
+    if rc != 0:
+        return None
+    return out_loud, out_trans, out_band, out_score
+
+
+def synth_harmonic_ambient_pcm16_fascon(
+    n_samples: int,
+    sample_rate: int,
+    duration_sec: float,
+    freqs: Sequence[float],
+) -> bytes | None:
+    """Pillar 16a: Fused single-pass harmonic ambient mono PCM16 synthesizer."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_synth_harmonic_ambient_i16"):
+        return None
+    n = int(n_samples)
+    if n <= 0 or sample_rate <= 0 or len(freqs) < 4:
+        return None
+    out = _np.empty(n, dtype="<i2")
+    written = int(
+        lib.muse_fascon_synth_harmonic_ambient_i16(
+            n,
+            int(sample_rate),
+            float(duration_sec),
+            float(freqs[0]),
+            float(freqs[1]),
+            float(freqs[2]),
+            float(freqs[3]),
+            out.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)),
+        )
+    )
+    return out[:written].tobytes() if written == n else None
+
+
+def synth_ambient_bed_pcm16_fascon(
+    n_samples: int,
+    sample_rate: int,
+    freqs: Sequence[float],
+    fade_samples: int,
+) -> bytes | None:
+    """Pillar 16b: Fused single-pass stereo ambient bed PCM16 synthesizer."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_synth_ambient_bed_i16"):
+        return None
+    n = int(n_samples)
+    if n <= 0 or sample_rate <= 0 or not freqs:
+        return None
+    f_arr = _np.ascontiguousarray(_np.asarray(freqs, dtype=_np.float64).reshape(-1))
+    out = _np.empty((n, 2), dtype="<i2")
+    written = int(
+        lib.muse_fascon_synth_ambient_bed_i16(
+            n,
+            int(sample_rate),
+            f_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            int(f_arr.size),
+            max(0, int(fade_samples)),
+            out.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)),
+        )
+    )
+    return out[:written].tobytes() if written == n else None
+
+
+def synth_movement_pcm16_fascon(
+    n_samples: int,
+    sample_rate: int,
+    f0: float,
+    ratios: Sequence[float],
+    phase_seed: int,
+    fade_n: int,
+) -> tuple[Any, float, float, list[float]] | None:
+    """Pillar 16c: Fused single-pass stereo movement PCM16 synth + RMS dBFS + peak + 32 envelope bins."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_synth_movement_i16"):
+        return None
+    n = int(n_samples)
+    if n <= 0 or sample_rate <= 0 or not ratios:
+        return None
+    r_arr = _np.ascontiguousarray(_np.asarray(ratios, dtype=_np.float64).reshape(-1))
+    out = _np.empty((n, 2), dtype="<i2")
+    out_rms = ctypes.c_double(0.0)
+    out_peak = ctypes.c_double(0.0)
+    out_bins = _np.empty(32, dtype=_np.float64)
+    written = int(
+        lib.muse_fascon_synth_movement_i16(
+            n,
+            int(sample_rate),
+            float(f0),
+            r_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            int(r_arr.size),
+            int(phase_seed),
+            max(0, int(fade_n)),
+            out.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)),
+            ctypes.byref(out_rms),
+            ctypes.byref(out_peak),
+            out_bins.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+        )
+    )
+    if written != n:
+        return None
+    env_bins = [round(float(x), 3) for x in out_bins.tolist()]
+    return out, round(float(out_rms.value), 2), round(float(out_peak.value), 3), env_bins
+
+
+def synth_soundscape_pcm16_fascon(
+    n_samples: int,
+    sample_rate: int,
+    freqs: Sequence[float],
+    seed_mod5: int,
+) -> bytes | None:
+    """Pillar 16d: Fused single-pass stereo Oriental pentatonic soundscape PCM16 synthesizer."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_synth_soundscape_i16"):
+        return None
+    n = int(n_samples)
+    if n <= 0 or sample_rate <= 0 or not freqs:
+        return None
+    f_arr = _np.ascontiguousarray(_np.asarray(freqs, dtype=_np.float64).reshape(-1))
+    out = _np.empty((n, 2), dtype="<i2")
+    written = int(
+        lib.muse_fascon_synth_soundscape_i16(
+            n,
+            int(sample_rate),
+            f_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            int(f_arr.size),
+            int(seed_mod5),
+            out.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)),
+        )
+    )
+    return out[:written].tobytes() if written == n else None
+
+
+def stabilize_face_keyframes_fascon(
+    times: Sequence[float] | Any,
+    raw_centers: Sequence[float] | Any,
+    *,
+    max_speed_per_second: float = 0.9,
+    smoothing_alpha: float = 0.75,
+) -> tuple[Any, int, float, float] | None:
+    """Pillar 17: Native Fascon velocity-clamp + EMA stabilizer for face crop keyframes."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_stabilize_keyframes_f64"):
+        return None
+    t_arr = _np.ascontiguousarray(_np.asarray(times, dtype=_np.float64).reshape(-1))
+    c_arr = _np.ascontiguousarray(_np.asarray(raw_centers, dtype=_np.float64).reshape(-1))
+    n = int(min(t_arr.size, c_arr.size))
+    if n < 2:
+        return None
+    out_c = _np.empty(n, dtype=_np.float64)
+    clamped = ctypes.c_uint64(0)
+    max_raw = ctypes.c_double(0.0)
+    max_out = ctypes.c_double(0.0)
+    rc = int(
+        lib.muse_fascon_stabilize_keyframes_f64(
+            t_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            c_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            n,
+            float(max_speed_per_second),
+            float(smoothing_alpha),
+            out_c.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            ctypes.byref(clamped),
+            ctypes.byref(max_raw),
+            ctypes.byref(max_out),
+        )
+    )
+    if rc != 0:
+        return None
+    return out_c, int(clamped.value), float(max_raw.value), float(max_out.value)
+
+
+def hero_frame_metrics_rgb_fascon(rgb_u8: Any) -> dict[str, float] | None:
+    """Pillar 18: Single-pass RGB -> luma mean/contrast + 3x3 FIND_EDGES sharpness + HSV saturation."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_hero_frame_metrics_rgb_u8"):
+        return None
+    arr = _np.ascontiguousarray(_np.asarray(rgb_u8, dtype=_np.uint8))
+    if arr.ndim != 3 or arr.shape[2] != 3 or arr.shape[0] == 0 or arr.shape[1] == 0:
+        return None
+    h, w = int(arr.shape[0]), int(arr.shape[1])
+    sharp = ctypes.c_double(0.0)
+    luma = ctypes.c_double(0.0)
+    contrast = ctypes.c_double(0.0)
+    sat = ctypes.c_double(0.0)
+    rc = int(
+        lib.muse_fascon_hero_frame_metrics_rgb_u8(
+            arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+            w,
+            h,
+            ctypes.byref(sharp),
+            ctypes.byref(luma),
+            ctypes.byref(contrast),
+            ctypes.byref(sat),
+        )
+    )
+    if rc != 0:
+        return None
+    return {
+        "sharpness": float(sharp.value),
+        "luma_mean": float(luma.value),
+        "contrast": float(contrast.value),
+        "saturation": float(sat.value),
+    }
+
+
+def resample_pan_pcm16_fascon(
+    pcm_i16: Any,
+    in_channels: int,
+    step: float,
+    pan_l: float,
+    pan_r: float,
+) -> Any | None:
+    """Pillar 19: Zero-temp-buffer mono/multi-ch PCM16 resample + stereo pan + int16 clamp."""
+    lib = load_fascon_core_lib()
+    if lib is None or _np is None or not hasattr(lib, "muse_fascon_resample_pan_i16"):
+        return None
+    ch = max(1, int(in_channels))
+    if step <= 0.0:
+        return None
+    arr = _np.ascontiguousarray(_np.asarray(pcm_i16, dtype="<i2").reshape(-1))
+    n_frames = int(arr.size // ch)
+    if n_frames <= 0:
+        return None
+    out_n = int(math.ceil(n_frames / float(step)))
+    if out_n <= 0:
+        return None
+    out = _np.empty((out_n, 2), dtype="<i2")
+    written = int(
+        lib.muse_fascon_resample_pan_i16(
+            arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)),
+            n_frames,
+            ch,
+            float(step),
+            float(pan_l),
+            float(pan_r),
+            out.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)),
+            out_n,
+        )
+    )
+    return out[:written] if written > 0 else None

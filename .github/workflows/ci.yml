@@ -91,7 +91,7 @@ jobs:
             --fascon-dir .fascon-upstream \
             --out-dir dist-fascon/linux-x86_64
           export MUSE_FASCON_CORE_LIB="$(pwd)/dist-fascon/linux-x86_64/libmuse_fascon_core.so"
-          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py
+          python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py tests/test_fascon_phase4.py
 
   frontend:
     name: 前端类型检查 / 测试 / 构建
