@@ -474,6 +474,34 @@ pub fn render_adventure_tab(
         ui.add_space(6.0);
     }
 
+    // Top Oracle Outing Direction Strip (奇门落宫 × 五行补缺微出游建议)
+    let outing = crate::metaphysics::deduce_quick_outing_oracle(market);
+    theme::xianxia_card(ui, GOLD, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new("🧭 今日出游散步吉方 · 奇门 × 五行微方向")
+                    .size(13.5)
+                    .color(GOLD_BRIGHT)
+                    .strong(),
+            );
+            theme::pill(ui, &outing.direction, GOLD_SOFT, GOLD_BRIGHT);
+            ui.label(RichText::new(&outing.spot_vibe).size(12.0).color(JADE));
+            if ui.small_button("📋 复制出门小计划").clicked() {
+                ui.ctx().copy_text(format!(
+                    "今日散步吉方：{}｜{}\n{}",
+                    outing.direction, outing.spot_vibe, outing.micro_quest
+                ));
+                adv.set_ok("🧭 已复制今日奇门出游小计划，出门晃悠找灵感吧！".to_string());
+            }
+        });
+        ui.label(
+            RichText::new(&outing.micro_quest)
+                .size(11.8)
+                .color(TEXT_PARCHMENT),
+        );
+    });
+    ui.add_space(8.0);
+
     // Top row: Publish new adventure guide + Peer guide pack exchange
     ui.columns(2, |cols| {
         theme::xianxia_card(&mut cols[0], JADE, |ui| {

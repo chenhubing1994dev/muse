@@ -2352,6 +2352,154 @@ try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.
     Ok(out_path)
 }
 
+/// 按五行主题对灵光条目自动归类（木·创意 / 火·表达 / 土·落地 / 金·提炼 / 水·洞察）
+pub fn classify_spark_wuxing(text: &str, tag: &str) -> WuXing {
+    let combined = format!("{text} {tag}");
+    if combined.contains("创意")
+        || combined.contains("点子")
+        || combined.contains("脑洞")
+        || combined.contains("设计")
+        || combined.contains("新")
+        || combined.contains("玩法")
+    {
+        return WuXing::Wood;
+    }
+    if combined.contains("文案")
+        || combined.contains("表达")
+        || combined.contains("故事")
+        || combined.contains("视频")
+        || combined.contains("小红书")
+        || combined.contains("吐槽")
+        || combined.contains("段子")
+        || combined.contains("分享")
+    {
+        return WuXing::Fire;
+    }
+    if combined.contains("落地")
+        || combined.contains("成品")
+        || combined.contains("作品")
+        || combined.contains("小店")
+        || combined.contains("变现")
+        || combined.contains("生财")
+        || combined.contains("清单")
+        || combined.contains("食")
+        || combined.contains("丹")
+    {
+        return WuXing::Earth;
+    }
+    if combined.contains("工具")
+        || combined.contains("代码")
+        || combined.contains("Rust")
+        || combined.contains("框架")
+        || combined.contains("模板")
+        || combined.contains("结构")
+        || combined.contains("效率")
+    {
+        return WuXing::Metal;
+    }
+    if combined.contains("茶")
+        || combined.contains("散步")
+        || combined.contains("旅")
+        || combined.contains("玄学")
+        || combined.contains("卦")
+        || combined.contains("观")
+        || combined.contains("心流")
+    {
+        return WuXing::Water;
+    }
+    match (stable_hash(&combined) as usize) % 5 {
+        0 => WuXing::Wood,
+        1 => WuXing::Fire,
+        2 => WuXing::Earth,
+        3 => WuXing::Metal,
+        _ => WuXing::Water,
+    }
+}
+
+/// 跨五行拼旧灵光：优先挑选两条不同五行的真实旧灵光进行双盘碰撞
+pub fn deduce_wuxing_spark_puzzle(
+    sparks: &[crate::inspiration::SparkNote],
+    reading: &MetaphysicsReading,
+    step: usize,
+) -> Option<(String, String, String)> {
+    if sparks.len() < 2 {
+        return None;
+    }
+    let idx_a = (step + reading.ganzhi.shichen_index) % sparks.len();
+    let elem_a = classify_spark_wuxing(&sparks[idx_a].text, &sparks[idx_a].tag);
+    let idx_b = (1..sparks.len())
+        .map(|off| (idx_a + off) % sparks.len())
+        .find(|&j| classify_spark_wuxing(&sparks[j].text, &sparks[j].tag) != elem_a)
+        .unwrap_or((idx_a + 1) % sparks.len());
+    let a_text = sparks[idx_a].text.trim().to_string();
+    let b_text = sparks[idx_b].text.trim().to_string();
+    let syn = deduce_synastry_fusion(&a_text, &b_text, reading);
+    let summary = format!(
+        "【跨五行拼图 · {}×{}】{} — {}",
+        elem_a.name(),
+        classify_spark_wuxing(&b_text, &sparks[idx_b].tag).name(),
+        syn.relation_label,
+        syn.collab_idea
+    );
+    Some((a_text, b_text, summary))
+}
+
+#[derive(Debug, Clone)]
+pub struct OutingOracleHint {
+    pub direction: String,
+    pub spot_vibe: String,
+    pub micro_quest: String,
+}
+
+/// 山海历练茶馆 · 今日出游散步吉方推演（奇门落宫 × 待补五行）
+pub fn deduce_outing_oracle(reading: &MetaphysicsReading) -> OutingOracleHint {
+    let gate_short = reading
+        .qimen
+        .gate_name
+        .split('·')
+        .next()
+        .unwrap_or(reading.qimen.gate_name)
+        .trim();
+    let (spot_vibe, quest) = match reading.five_elements.lacking {
+        WuXing::Wood => (
+            "绿意公园 / 独立书店 / 植物花市",
+            "顺着路边随便拍 1 张让你眼前一亮的树影或书页，回来就是绝佳配图",
+        ),
+        WuXing::Fire => (
+            "烟火气小巷 / 精品咖啡馆 / 夕阳天台",
+            "挑一家没去过的小店点一杯热饮，听一句邻桌趣事记进灵光匣",
+        ),
+        WuXing::Earth => (
+            "老街市集 / 烘焙面包房 / 社区安静角落",
+            "买一样温热踏实的小点心慢慢走回家，把脑海里飘着的念头定下 1 个标题",
+        ),
+        WuXing::Metal => (
+            "美术馆 / 极简文具杂货铺 / 临街高楼观景处",
+            "观察 1 个让你觉得“设计真巧妙”的小物件，借它的结构灵感优化你的作品",
+        ),
+        WuXing::Water => (
+            "河畔湖边 / 安静茶馆 / 雨后小路",
+            "沿着水边慢走 10 分钟不刷手机，让一个卡住的问题自己浮出答案",
+        ),
+    };
+    OutingOracleHint {
+        direction: format!("{}（{}）", reading.qimen.palace_direction, gate_short),
+        spot_vibe: format!("补{}行推荐去处：{}", reading.five_elements.lacking.name(), spot_vibe),
+        micro_quest: format!("🎈 轻松微任务：{}", quest),
+    }
+}
+
+/// 供历练攻略茶馆快速调用的实时出游吉方推演
+pub fn deduce_quick_outing_oracle(market: &MarketState) -> OutingOracleHint {
+    let snap = ImmortalSnapshot::default();
+    let insp = InspirationState::load();
+    let fun = FunState::load();
+    let zen = ZenFusionState::load();
+    let profile = MetaphysicsProfile::load();
+    let reading = deduce_personal_reading(&snap, &insp, market, &fun, &zen, &profile);
+    deduce_outing_oracle(&reading)
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -3400,6 +3548,20 @@ mod tests {
         assert!(tea.name.contains(reading.ganzhi.solar_term_name));
         assert!(!tea.ingredients.is_empty());
         assert!(tea.story_note.contains(&reading.personal_anchor));
+
+        // 7. Spark WuXing classifier, cross-element puzzle, and Outing Oracle
+        assert_eq!(classify_spark_wuxing("写一段小红书吐槽文案", "随手"), WuXing::Fire);
+        assert_eq!(classify_spark_wuxing("用 Rust 做个极简效率工具", "开发"), WuXing::Metal);
+        let mut insp_puzzle = InspirationState::default();
+        insp_puzzle.add_spark("写一段小红书吐槽文案", "表达").unwrap();
+        insp_puzzle.add_spark("用 Rust 做个极简效率工具", "工具").unwrap();
+        let (pa, pb, psum) = deduce_wuxing_spark_puzzle(&insp_puzzle.sparks, &reading, 0).unwrap();
+        assert_ne!(pa, pb);
+        assert!(psum.contains("跨五行拼图"));
+
+        let outing = deduce_outing_oracle(&reading);
+        assert!(!outing.direction.is_empty());
+        assert!(outing.spot_vibe.contains("推荐去处"));
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

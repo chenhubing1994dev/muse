@@ -419,6 +419,8 @@ pub struct InspirationRuntime {
     pub ing_b_input: String,
     pub toast_msg: String,
     pub toast_is_err: bool,
+    pub wuxing_filter: Option<crate::metaphysics::WuXing>,
+    pub puzzle_step: usize,
 }
 
 impl InspirationRuntime {
@@ -432,6 +434,8 @@ impl InspirationRuntime {
             ing_b_input: "药食同源轻养生食谱".to_string(),
             toast_msg: String::new(),
             toast_is_err: false,
+            wuxing_filter: None,
+            puzzle_step: 0,
         }
     }
 
@@ -547,6 +551,40 @@ pub fn render_inspiration_tab(
                 }
             });
             ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                if ui.selectable_label(rt.wuxing_filter.is_none(), "🌌 全部").clicked() {
+                    rt.wuxing_filter = None;
+                }
+                for (wx, lbl) in [
+                    (crate::metaphysics::WuXing::Wood, "🌿木·创意"),
+                    (crate::metaphysics::WuXing::Fire, "🔥火·表达"),
+                    (crate::metaphysics::WuXing::Earth, "⛰土·落地"),
+                    (crate::metaphysics::WuXing::Metal, "⚔金·提炼"),
+                    (crate::metaphysics::WuXing::Water, "💧水·洞察"),
+                ] {
+                    if ui
+                        .selectable_label(rt.wuxing_filter == Some(wx), lbl)
+                        .clicked()
+                    {
+                        rt.wuxing_filter = Some(wx);
+                    }
+                }
+                if rt.state.sparks.len() >= 2 && ui.small_button("🧩 跨五行拼旧灵光").clicked() {
+                    if let Some((a, b, summary)) = crate::metaphysics::deduce_wuxing_spark_puzzle(
+                        &rt.state.sparks,
+                        reading,
+                        rt.puzzle_step,
+                    ) {
+                        rt.puzzle_step = rt.puzzle_step.wrapping_add(1);
+                        rt.ing_a_input = a.clone();
+                        rt.ing_b_input = b.clone();
+                        let _ = rt.state.fuse_idea(&a, &b);
+                        rt.set_ok(format!("🧩 已完成跨五行拼图并入创意库：{}", summary));
+                        out.celebrate = true;
+                    }
+                }
+            });
+            ui.add_space(4.0);
             let q_lower = rt.search_query.trim().to_lowercase();
             if rt.state.sparks.is_empty() {
                 ui.label(
@@ -560,13 +598,20 @@ pub fn render_inspiration_tab(
                     .sparks
                     .iter()
                     .filter(|s| {
-                        q_lower.is_empty()
+                        let wx_ok = rt
+                            .wuxing_filter
+                            .map(|f| crate::metaphysics::classify_spark_wuxing(&s.text, &s.tag) == f)
+                            .unwrap_or(true);
+                        let q_ok = q_lower.is_empty()
                             || s.text.to_lowercase().contains(&q_lower)
-                            || s.tag.to_lowercase().contains(&q_lower)
+                            || s.tag.to_lowercase().contains(&q_lower);
+                        wx_ok && q_ok
                     })
                     .take(5)
                 {
+                    let sp_wx = crate::metaphysics::classify_spark_wuxing(&sp.text, &sp.tag);
                     ui.horizontal_wrapped(|ui| {
+                        theme::pill(ui, sp_wx.name(), GOLD_SOFT, GOLD_BRIGHT);
                         theme::pill(ui, &sp.tag, AZURE_SOFT, AZURE);
                         ui.label(RichText::new(&sp.text).size(12.0).color(TEXT_MAIN));
                         if ui.small_button("填为原料A").clicked() {

@@ -2181,6 +2181,23 @@ pub fn render_cosmos_tab(
                     Err(e) => *toast_out = e,
                 }
             }
+            if ui.button("📂 打开部署目录 (creator_shop)").clicked() {
+                let shop_dir = CreatorState::storage_dir().join("creator_shop");
+                let _ = std::fs::create_dir_all(&shop_dir);
+                open_path_in_os(&shop_dir.display().to_string());
+                *toast_out = format!("📂 已打开静态站部署目录：{}", shop_dir.display());
+            }
+            if ui
+                .button("📋 复制拖拽部署路径 (Cloudflare/Netlify)")
+                .clicked()
+            {
+                let shop_dir = CreatorState::storage_dir().join("creator_shop");
+                ui.ctx().copy_text(shop_dir.display().to_string());
+                *toast_out = format!(
+                    "📋 已复制部署路径「{}」，拖进 Cloudflare Pages / Netlify Drop 10 秒上线！",
+                    shop_dir.display()
+                );
+            }
             if ui.button("🧠 唤本地AI定制下周变现细化方案").clicked() {
                 out.ask_llm_prompt = Some(format!(
                     "请以温和、务实、零说教的风格，结合我的真实进展，帮我细化下周最顺手的一个轻量化赚钱小项目（给出具体定位、建议定价、30分钟启动清单与一条不油腻的发布文案）：\n当前节气：{}\n真实积累：{}\n推荐小项目：{}",
