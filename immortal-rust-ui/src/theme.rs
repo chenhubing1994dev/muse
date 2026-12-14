@@ -65,11 +65,27 @@ pub fn kai_text(text: impl Into<String>, size: f32, color: Color32) -> RichText 
 pub fn install_cjk_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
 
-    // Primary UI CJK font (Microsoft YaHei)
+    // Primary UI CJK font across Windows, macOS, Arch Linux, ChromeOS, Android & HarmonyOS
     let body_candidates = [
+        // Windows
         r"C:\Windows\Fonts\msyh.ttc",
         r"C:\Windows\Fonts\simhei.ttf",
         r"C:\Windows\Fonts\simsun.ttc",
+        // macOS
+        "/System/Library/Fonts/PingFang.ttc",
+        "/System/Library/Fonts/Hiragino Sans GB.ttc",
+        "/System/Library/Fonts/STHeiti Medium.ttc",
+        // Arch Linux / Linux / ChromeOS Crostini
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc",
+        "/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc",
+        "/usr/share/fonts/TTF/Sarasa-Regular.ttc",
+        // HarmonyOS & Android
+        "/system/fonts/HarmonyOS_Sans_SC.ttf",
+        "/system/fonts/NotoSansCJK-Regular.ttc",
+        "/system/fonts/DroidSansFallback.ttf",
     ];
     let mut loaded_body = false;
     for path in body_candidates {
@@ -88,10 +104,15 @@ pub fn install_cjk_fonts(ctx: &egui::Context) {
         }
     }
 
-    // Calligraphy KaiTi font for Xianxia titles, realms, seals
+    // Calligraphy KaiTi / Serif font for Xianxia titles, realms, seals
     let kai_candidates = [
         r"C:\Windows\Fonts\simkai.ttf",
         r"C:\Windows\Fonts\simfang.ttf",
+        "/System/Library/Fonts/Supplemental/Songti.ttc",
+        "/Library/Fonts/Songti.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+        "/system/fonts/HarmonyOS_Sans_SC.ttf",
     ];
     let mut kai_list = Vec::new();
     for path in kai_candidates {
@@ -111,6 +132,29 @@ pub fn install_cjk_fonts(ctx: &egui::Context) {
         .insert(FontFamily::Name("kai".into()), kai_list);
 
     ctx.set_fonts(fonts);
+}
+
+pub fn is_compact_viewport(ctx: &egui::Context) -> bool {
+    ctx.screen_rect().width() < 860.0
+}
+
+pub fn apply_responsive_spacing(ctx: &egui::Context) {
+    let w = ctx.screen_rect().width();
+    let mut style = (*ctx.style()).clone();
+    if w < 640.0 {
+        style.spacing.item_spacing = Vec2::new(6.0, 6.0);
+        style.spacing.button_padding = Vec2::new(10.0, 7.0);
+        style.spacing.interact_size = Vec2::new(36.0, 34.0);
+    } else if w < 860.0 {
+        style.spacing.item_spacing = Vec2::new(8.0, 7.0);
+        style.spacing.button_padding = Vec2::new(10.0, 6.0);
+        style.spacing.interact_size = Vec2::new(38.0, 30.0);
+    } else {
+        style.spacing.item_spacing = Vec2::new(8.0, 8.0);
+        style.spacing.button_padding = Vec2::new(10.0, 5.0);
+        style.spacing.interact_size = Vec2::new(40.0, 22.0);
+    }
+    ctx.set_style(style);
 }
 
 pub fn apply_xianxia_theme(ctx: &egui::Context) {

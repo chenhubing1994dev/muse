@@ -1,0 +1,301 @@
+name: Muse Immortal Multi-Platform Release
+
+on:
+  push:
+    tags:
+      - "immortal-v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. immortal-v0.2.0)"
+        required: false
+        default: "immortal-v0.2.0"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_TARGET_DIR: ${{ github.workspace }}/immortal-rust-ui/target
+
+jobs:
+  meta:
+    name: Resolve Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - id: tag
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="${{ github.event.inputs.tag }}"
+          fi
+          VERSION="${TAG#immortal-v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    name: Build Windows (x86_64)
+    needs: meta
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: immortal-rust-ui -> target
+      - name: Test & Build Windows Release
+        working-directory: immortal-rust-ui
+        run: |
+          cargo test
+          cargo build --release --locked
+      - name: Package Windows Zip
+        shell: pwsh
+        run: |
+          $tag = "${{ needs.meta.outputs.tag }}"
+          $stage = "dist/windows-stage"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "immortal-rust-ui/target/release/immortal-realm-ui.exe" "$stage/Muse-Immortal.exe"
+          @"
+Muse 灵境 ($tag) - Windows x86_64 便携版
+双击 Muse-Immortal.exe 即可运行。
+窗口宽度小于 860px 时自动切换为紧凑自适应导航模式。
+"@ | Set-Content -Encoding UTF8 "$stage/README.txt"
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/Muse-Immortal-$tag-Windows-x86_64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/Muse-Immortal-*-Windows-x86_64.zip
+
+  build-macos:
+    name: Build macOS (${{ matrix.label }})
+    needs: meta
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            label: AppleSilicon-arm64
+          - target: x86_64-apple-darwin
+            label: Intel-x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: immortal-rust-ui -> target
+      - name: Build macOS Release
+        working-directory: immortal-rust-ui
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package macOS .app Tarball
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          VER="${{ needs.meta.outputs.version }}"
+          APP_DIR="dist/Muse Immortal.app"
+          mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
+          cp "immortal-rust-ui/target/${{ matrix.target }}/release/immortal-realm-ui" "${APP_DIR}/Contents/MacOS/muse-immortal"
+          chmod +x "${APP_DIR}/Contents/MacOS/muse-immortal"
+          cat > "${APP_DIR}/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Muse Immortal</string>
+            <key>CFBundleDisplayName</key><string>Muse 灵境</string>
+            <key>CFBundleIdentifier</key><string>dev.muse.immortal</string>
+            <key>CFBundleVersion</key><string>${VER}</string>
+            <key>CFBundleShortVersionString</key><string>${VER}</string>
+            <key>CFBundleExecutable</key><string>muse-immortal</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+          tar -czf "dist/Muse-Immortal-${TAG}-macOS-${{ matrix.label }}.tar.gz" -C dist "Muse Immortal.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-${{ matrix.label }}
+          path: dist/Muse-Immortal-*-macOS-*.tar.gz
+
+  build-archlinux:
+    name: Build Arch Linux Dedicated Edition (.pkg.tar.zst)
+    needs: meta
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - name: Install Arch Build Dependencies
+        run: |
+          pacman -Syu --noconfirm --needed git rust cargo pkgconf libxcb libxkbcommon mesa libglvnd fontconfig
+      - uses: actions/checkout@v4
+      - name: Build Native Arch Package (.pkg.tar.zst) & Tarball
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          VER="${{ needs.meta.outputs.version }}"
+          useradd -m builder || true
+          chown -R builder:builder .
+          sed -i "s/^pkgver=.*/pkgver=${VER}/" immortal-rust-ui/packaging/arch/PKGBUILD
+          su - builder -c "cd '$(pwd)/immortal-rust-ui/packaging/arch' && makepkg -sf --noconfirm"
+          mkdir -p dist/arch-tar
+          PKG_FILE=$(ls immortal-rust-ui/packaging/arch/muse-immortal-*.pkg.tar.zst | head -n 1)
+          cp "${PKG_FILE}" "dist/Muse-Immortal-${TAG}-ArchLinux-x86_64.pkg.tar.zst"
+          cp immortal-rust-ui/packaging/arch/PKGBUILD "dist/PKGBUILD"
+          cp immortal-rust-ui/packaging/arch/src/target/release/immortal-realm-ui dist/arch-tar/muse-immortal
+          cp immortal-rust-ui/packaging/arch/muse-immortal.desktop dist/arch-tar/
+          tar -czf "dist/Muse-Immortal-${TAG}-ArchLinux-x86_64.tar.gz" -C dist/arch-tar .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-archlinux
+          path: |
+            dist/Muse-Immortal-*-ArchLinux-x86_64.pkg.tar.zst
+            dist/Muse-Immortal-*-ArchLinux-x86_64.tar.gz
+            dist/PKGBUILD
+
+  build-linux-chromeos:
+    name: Build Linux / ChromeOS (x86_64 .deb + ARM64)
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux & Cross-Compile Libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libfontconfig1-dev gcc-aarch64-linux-gnu
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: immortal-rust-ui -> target
+      - name: Build Linux x86_64 & Package .deb / .tar.gz
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          VER="${{ needs.meta.outputs.version }}"
+          (cd immortal-rust-ui && cargo build --release --locked)
+          mkdir -p dist/deb/DEBIAN dist/deb/usr/bin dist/deb/usr/share/applications dist/linux-x64
+          cp immortal-rust-ui/target/release/immortal-realm-ui dist/deb/usr/bin/muse-immortal
+          chmod 755 dist/deb/usr/bin/muse-immortal
+          cp immortal-rust-ui/packaging/arch/muse-immortal.desktop dist/deb/usr/share/applications/muse-immortal.desktop
+          cat > dist/deb/DEBIAN/control <<EOF
+          Package: muse-immortal
+          Version: ${VER}
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: Muse Team <dev@muse.local>
+          Description: Muse Immortal adaptive creative studio (ChromeOS / Debian / Ubuntu)
+          EOF
+          dpkg-deb --build dist/deb "dist/Muse-Immortal-${TAG}-ChromeOS-Debian-amd64.deb"
+          cp dist/deb/usr/bin/muse-immortal dist/linux-x64/muse-immortal
+          cp immortal-rust-ui/packaging/arch/muse-immortal.desktop dist/linux-x64/
+          tar -czf "dist/Muse-Immortal-${TAG}-Linux-x86_64.tar.gz" -C dist/linux-x64 .
+      - name: Build ARM64 Linux Binary (ChromeOS ARM / Termux / HarmonyOS Container)
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          (cd immortal-rust-ui && cargo build --release --locked --target aarch64-unknown-linux-gnu)
+          mkdir -p dist/linux-arm64
+          cp immortal-rust-ui/target/aarch64-unknown-linux-gnu/release/immortal-realm-ui dist/linux-arm64/muse-immortal
+          cp immortal-rust-ui/packaging/mobile-pwa/README_ANDROID_HARMONYOS.md dist/linux-arm64/
+          tar -czf "dist/Muse-Immortal-${TAG}-Linux-ARM64-ChromeOS-Termux-Harmony.tar.gz" -C dist/linux-arm64 .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-chromeos
+          path: |
+            dist/Muse-Immortal-*-ChromeOS-Debian-amd64.deb
+            dist/Muse-Immortal-*-Linux-x86_64.tar.gz
+            dist/Muse-Immortal-*-Linux-ARM64-ChromeOS-Termux-Harmony.tar.gz
+
+  build-mobile-pwa:
+    name: Package Android / HarmonyOS / ChromeOS Adaptive PWA
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip Adaptive Offline PWA
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          mkdir -p dist
+          (cd immortal-rust-ui/packaging/mobile-pwa && zip -r "../../../dist/Muse-Immortal-${TAG}-Android-HarmonyOS-ChromeOS-PWA.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-mobile-pwa
+          path: dist/Muse-Immortal-*-Android-HarmonyOS-ChromeOS-PWA.zip
+
+  publish-release:
+    name: Categorize & Publish GitHub Release
+    needs: [meta, build-windows, build-macos, build-archlinux, build-linux-chromeos, build-mobile-pwa]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt & Release Notes
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          VER="${{ needs.meta.outputs.version }}"
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat > ../RELEASE_NOTES.md <<EOF
+          # ✨ Muse 灵境 \`${TAG}\` · 全平台自适应发行版
+
+          > 轻盈无压的东方灵感与创作节律工作台——本次发行全面升级 **跨端 UI 自适应布局**（桌面宽屏 / 分屏 / 平板 / 竖屏触控自动切换），并新增 **Arch Linux 专版** 及 **鸿蒙 (HarmonyOS) / 安卓 / ChromeOS** 兼容包。
+
+          ---
+
+          ## 📦 平台下载分类
+
+          ### 🪟 Windows
+          | 文件名 | 适用环境 | 说明 |
+          | :--- | :--- | :--- |
+          | \`Muse-Immortal-${TAG}-Windows-x86_64.zip\` | Windows 10 / 11 (x64) | 解压即用，支持 HiDPI 与窄屏自适应底部导航 |
+
+          ### 🍎 macOS
+          | 文件名 | 适用芯片 | 说明 |
+          | :--- | :--- | :--- |
+          | \`Muse-Immortal-${TAG}-macOS-AppleSilicon-arm64.tar.gz\` | M1 / M2 / M3 / M4 | 原生 \`.app\` 应用包，自动加载苹方 / 冬青黑体 |
+          | \`Muse-Immortal-${TAG}-macOS-Intel-x86_64.tar.gz\` | Intel x86_64 | 原生 \`.app\` 应用包 |
+
+          ### 🐧 Arch Linux 专版
+          | 文件名 | 安装方式 | 说明 |
+          | :--- | :--- | :--- |
+          | \`Muse-Immortal-${TAG}-ArchLinux-x86_64.pkg.tar.zst\` | \`sudo pacman -U Muse-Immortal-${TAG}-ArchLinux-x86_64.pkg.tar.zst\` | 官方 \`archlinux:base-devel\` 原生打包，含桌面快捷方式 |
+          | \`PKGBUILD\` | \`makepkg -si\` | 源码自编译脚本（含 Noto CJK / 文泉驿字体可选依赖） |
+          | \`Muse-Immortal-${TAG}-ArchLinux-x86_64.tar.gz\` | 解压运行 \`./muse-immortal\` | 绿色便携版 |
+
+          ### 💻 ChromeOS / Debian / Ubuntu
+          | 文件名 | 适用环境 | 说明 |
+          | :--- | :--- | :--- |
+          | \`Muse-Immortal-${TAG}-ChromeOS-Debian-amd64.deb\` | ChromeOS Linux (Crostini) / Ubuntu / Debian | \`sudo apt install ./Muse-Immortal-${TAG}-ChromeOS-Debian-amd64.deb\` |
+          | \`Muse-Immortal-${TAG}-Linux-x86_64.tar.gz\` | 通用 Linux x86_64 | 绿色便携二进制 + \`.desktop\` |
+
+          ### 📱 鸿蒙 (HarmonyOS) / 安卓 (Android) / ChromeOS 移动与 ARM64
+          | 文件名 | 适用设备 | 说明 |
+          | :--- | :--- | :--- |
+          | \`Muse-Immortal-${TAG}-Android-HarmonyOS-ChromeOS-PWA.zip\` | 鸿蒙手机/平板、安卓、ChromeOS | **离线自适应 PWA**：零外部依赖，支持「添加到桌面」与竖屏/折叠屏自适应 |
+          | \`Muse-Immortal-${TAG}-Linux-ARM64-ChromeOS-Termux-Harmony.tar.gz\` | ARM64 Chromebook / Termux X11 / 鸿蒙 Linux 容器 | 原生 \`aarch64\` 二进制，窄屏自动切触控底部导航 |
+
+          ---
+
+          ## 🎨 本次版本亮点
+          - **全端 UI 自适应**：最小窗口降至 \`360×640\`；视口宽度 \`< 860px\` 时自动隐藏左侧栏并切换为底部触控导航栏与双向滚动区域，兼容分屏、平板与移动端。
+          - **全平台中文字体自动回退**：内置 Windows、macOS（PingFang / Hiragino）、Arch Linux / ChromeOS（Noto CJK / 文泉驿 / Sarasa）与 HarmonyOS / Android（HarmonyOS Sans SC）字体探测链。
+          - **完整性校验**：所有构建产物均附带 \`SHA256SUMS.txt\`，可使用 \`sha256sum -c SHA256SUMS.txt\` 验证。
+          EOF
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.meta.outputs.tag }}
+          name: "Muse 灵境 ${{ needs.meta.outputs.tag }} · 全平台自适应版 (含 Arch 专版 / 鸿蒙 / 安卓 / ChromeOS)"
+          body_path: RELEASE_NOTES.md
+          files: release-assets/*
+          draft: false
+          prerelease: false

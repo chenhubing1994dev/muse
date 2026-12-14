@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1419" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Muse 灵境 · 鸿蒙 / 安卓 / ChromeOS 自适应版</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #171f27;
+      --surface-2: #1f2a35;
+      --border: #2c3a47;
+      --text: #eef3f8;
+      --muted: #93a4b5;
+      --accent: #d9a75c;
+      --accent-soft: rgba(217, 167, 92, 0.16);
+      --jade: #5ab89a;
+      --crimson: #e06d6d;
+      --radius: 16px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: "HarmonyOS Sans SC", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #1b2836 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100dvh;
+      line-height: 1.55;
+    }
+    .shell {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: 100dvh;
+    }
+    .sidebar {
+      background: rgba(23, 31, 39, 0.92);
+      border-right: 1px solid var(--border);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+    }
+    .brand {
+      padding: 6px 10px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+    .brand h1 { margin: 0; font-size: 1.18rem; letter-spacing: 0.04em; color: var(--accent); }
+    .brand p { margin: 4px 0 0; font-size: 0.78rem; color: var(--muted); }
+    .nav-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 12px 14px;
+      border-radius: 12px;
+      text-align: left;
+      font-size: 0.94rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .nav-btn:hover { background: var(--surface-2); color: var(--text); }
+    .nav-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(217, 167, 92, 0.45);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .main {
+      padding: clamp(16px, 3vw, 32px);
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+    }
+    .card h2 { margin: 0 0 8px; font-size: 1.04rem; color: var(--accent); }
+    .card p { margin: 6px 0; color: var(--muted); font-size: 0.92rem; }
+    .big-value { font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 700; color: var(--text); margin: 4px 0 8px; }
+    .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    .swatch {
+      border-radius: 12px;
+      padding: 28px 8px 10px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #fff;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.45);
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(217, 167, 92, 0.45);
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-ghost {
+      border-color: var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .breath-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 0;
+    }
+    .breath-orb {
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(90,184,154,0.85), rgba(217,167,92,0.28));
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      transition: transform 4s ease-in-out;
+      box-shadow: 0 0 36px rgba(90, 184, 154, 0.25);
+    }
+    .breath-orb.inhale { transform: scale(1.22); }
+    .breath-orb.exhale { transform: scale(0.88); }
+    textarea {
+      width: 100%;
+      min-height: 92px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font: inherit;
+      resize: vertical;
+    }
+    .note-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .note-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: rgba(23, 31, 39, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 8px 8px calc(8px + var(--safe-bottom));
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      z-index: 20;
+    }
+    .bottom-nav .nav-btn { text-align: center; padding: 10px 6px; font-size: 0.8rem; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(80px + var(--safe-bottom));
+      transform: translateX(-50%);
+      background: #101820;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+    @media (max-width: 860px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .main { padding-bottom: calc(88px + var(--safe-bottom)); }
+      .bottom-nav { display: grid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Muse 灵境 v0.2.0</h1>
+        <p>鸿蒙 · 安卓 · ChromeOS 自适应端</p>
+      </div>
+      <button class="nav-btn active" data-tab="hub">今日灵犀</button>
+      <button class="nav-btn" data-tab="palette">东方色谱</button>
+      <button class="nav-btn" data-tab="breath">五行调息</button>
+      <button class="nav-btn" data-tab="notes">灵感手札</button>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div>
+          <strong style="font-size:1.12rem;">Muse 灵境 · 轻盈创作工作台</strong>
+          <div id="env-badge" style="font-size:0.8rem;color:var(--muted);margin-top:2px;"></div>
+        </div>
+        <span class="pill" id="today-pill">载入干支中…</span>
+      </div>
+
+      <section id="tab-hub" class="tab-panel active">
+        <div class="grid">
+          <div class="card">
+            <h2>今日干支与五行主气</h2>
+            <div class="big-value" id="ganzhi-val">—</div>
+            <p id="wuxing-desc"></p>
+          </div>
+          <div class="card">
+            <h2>今日一卦 · 轻量启发</h2>
+            <div class="big-value" id="hex-val">—</div>
+            <p id="hex-tip"></p>
+          </div>
+          <div class="card">
+            <h2>3 件无压小确幸</h2>
+            <p id="win-1"></p>
+            <p id="win-2"></p>
+            <p id="win-3"></p>
+          </div>
+          <div class="card">
+            <h2>5 分钟微步启动</h2>
+            <p id="micro-step"></p>
+            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn" id="btn-copy-summary">复制今日灵签</button>
+              <button class="btn btn-ghost" id="btn-install" style="display:none;">添加到桌面</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-palette" class="tab-panel">
+        <div class="card">
+          <h2>今日东方传统色谱（点击色块复制 Hex）</h2>
+          <p id="palette-title"></p>
+          <div class="swatches" id="swatch-grid"></div>
+        </div>
+      </section>
+
+      <section id="tab-breath" class="tab-panel">
+        <div class="card">
+          <h2>3 分钟五行调息</h2>
+          <p>吸气 4 秒 · 停顿 2 秒 · 呼气 6 秒，随时可停，无打卡压力。</p>
+          <div class="breath-wrap">
+            <div class="breath-orb" id="breath-orb">准备</div>
+            <div id="breath-timer" style="font-size:1.2rem;font-weight:600;">03:00</div>
+            <div style="display:flex;gap:10px;">
+              <button class="btn" id="btn-breath-toggle">开始调息</button>
+              <button class="btn btn-ghost" id="btn-breath-reset">重置</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-notes" class="tab-panel">
+        <div class="card">
+          <h2>灵感手札（本地离线保存）</h2>
+          <textarea id="note-input" placeholder="记下一闪而过的画面、标题、金句或微步想法…"></textarea>
+          <div style="margin-top:10px;display:flex;gap:8px;">
+            <button class="btn" id="btn-save-note">存入本地手札</button>
+            <button class="btn btn-ghost" id="btn-export-notes">导出 Markdown</button>
+          </div>
+          <div class="note-list" id="note-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="hub">灵犀</button>
+    <button class="nav-btn" data-tab="palette">色谱</button>
+    <button class="nav-btn" data-tab="breath">调息</button>
+    <button class="nav-btn" data-tab="notes">手札</button>
+  </nav>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STEMS = ["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
+    const BRANCHES = ["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
+    const WUXING = [
+      { name: "木 · 生发", desc: "适合起草新构想、搭结构、种下第一颗灵感种子。", palette: ["天青 #5E8C8A","竹月 #7FA69B","松烟 #2E423F","米白 #EAE4D3"], step: "打开空白页，只写 3 个最想表达的关键词。" },
+      { name: "火 · 绽放", desc: "适合视觉排版、标题打磨、与同好分享展示。", palette: ["朱砂 #C8553D","琥珀 #D99B52","绛紫 #5C374C","暖杏 #F3DFC1"], step: "挑一张最满意的图或一段话，发给一位朋友听反馈。" },
+      { name: "土 · 沉淀", desc: "适合整理素材库、合并笔记、给旧项目做轻收尾。", palette: ["赭石 #A46B43","秋香 #C6A468","黛褐 #47392E","宣纸 #F2ECE1"], step: "删掉或归档 3 个不再需要的草稿文件，给桌面留白。" },
+      { name: "金 · 凝练", desc: "适合删繁就简、提炼核心卖点、做清晰决策。", palette: ["月白 #CBD5E1","玄青 #2B3640","鎏金 #D4AF37","霜灰 #7D8B99"], step: "把今天最重要的一段文案压缩到原来一半字数。" },
+      { name: "水 · 润泽", desc: "适合漫步放空、听一段纯音乐、跨界汲取新鲜灵感。", palette: ["靛蓝 #2C4C6B","沧浪 #4F7D96","墨黑 #15202B","烟青 #9BB5C4"], step: "离开屏幕散步 5 分钟，观察路上最特别的一种颜色。" }
+    ];
+    const HEXAGRAMS = [
+      ["乾 · 健行", "顺势起笔，不必等完美时机，第一稿越轻越好。"],
+      ["坤 · 厚载", "先接纳手头已有素材，拼接本身就是新创作。"],
+      ["震 · 惊雷", "换个视角切入：把最反直觉的结论放到第一句。"],
+      ["巽 · 随风", "用最轻松的语气聊一件事，反而最容易打动人。"],
+      ["坎 · 润下", "卡壳时先绕开难点，从最顺手的小片段写起。"],
+      ["离 · 明照", "把画面感补足：加一个具体的光影、声音或气味。"],
+      ["艮 · 止观", "今天做到 70% 就收手，留一点期待给明天。"],
+      ["兑 · 悦言", "带一点幽默和松弛感，享受创作过程本身。"]
+    ];
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    const now = new Date();
+    const dayIndex = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+    const gz = STEMS[((dayIndex % 10) + 10) % 10] + BRANCHES[((dayIndex % 12) + 12) % 12] + "日";
+    const wx = WUXING[((dayIndex % 5) + 5) % 5];
+    const hex = HEXAGRAMS[((dayIndex % 8) + 8) % 8];
+
+    document.getElementById("today-pill").textContent = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")} · ${gz}`;
+    document.getElementById("ganzhi-val").textContent = `${gz} · ${wx.name}`;
+    document.getElementById("wuxing-desc").textContent = wx.desc;
+    document.getElementById("hex-val").textContent = hex[0];
+    document.getElementById("hex-tip").textContent = hex[1];
+    document.getElementById("win-1").textContent = `1. 喝一杯温水，顺手把今天的主色调「${wx.palette[0].split(" ")[0]}」收进眼底。`;
+    document.getElementById("win-2").textContent = "2. 只花 3 分钟记录一条灵感碎片，不求完整。";
+    document.getElementById("win-3").textContent = "3. 给自己留 5 分钟纯放松时段，远离焦虑比较。";
+    document.getElementById("micro-step").textContent = wx.step;
+
+    const ua = navigator.userAgent;
+    const osLabel = /HarmonyOS|OpenHarmony/i.test(ua) ? "HarmonyOS 鸿蒙适配模式"
+      : /CrOS/i.test(ua) ? "ChromeOS 自适应模式"
+      : /Android/i.test(ua) ? "Android 触控自适应模式"
+      : "桌面 / 平板自适应模式";
+    document.getElementById("env-badge").textContent = `${osLabel} · 视口 ${window.innerWidth}×${window.innerHeight}`;
+
+    document.getElementById("palette-title").textContent = `今日主气「${wx.name}」对应传统东方配色，点击色块即可复制色值。`;
+    const swatchGrid = document.getElementById("swatch-grid");
+    wx.palette.forEach(item => {
+      const [label, code] = item.split(" ");
+      const div = document.createElement("div");
+      div.className = "swatch";
+      div.style.background = code;
+      div.innerHTML = `<div>${label}</div><div>${code}</div>`;
+      div.onclick = () => {
+        navigator.clipboard?.writeText(code);
+        showToast(`已复制 ${label} ${code}`);
+      };
+      swatchGrid.appendChild(div);
+    });
+
+    document.getElementById("btn-copy-summary").onclick = () => {
+      const text = `【Muse 灵境 · ${gz}】主气：${wx.name}｜今日一卦：${hex[0]}（${hex[1]}）｜5 分钟微步：${wx.step}`;
+      navigator.clipboard?.writeText(text);
+      showToast("已复制今日灵签");
+    };
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.onclick = () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${target}`));
+      };
+    });
+
+    // Breath timer
+    let breathSec = 180, breathRunning = false, breathTick = null, cycleSec = 0;
+    const orb = document.getElementById("breath-orb");
+    const timerEl = document.getElementById("breath-timer");
+    const toggleBtn = document.getElementById("btn-breath-toggle");
+    function renderBreath() {
+      const m = String(Math.floor(breathSec / 60)).padStart(2, "0");
+      const s = String(breathSec % 60).padStart(2, "0");
+      timerEl.textContent = `${m}:${s}`;
+    }
+    toggleBtn.onclick = () => {
+      breathRunning = !breathRunning;
+      toggleBtn.textContent = breathRunning ? "暂停" : "继续调息";
+      if (breathRunning) {
+        breathTick = setInterval(() => {
+          if (breathSec <= 0) {
+            clearInterval(breathTick);
+            breathRunning = false;
+            orb.className = "breath-orb";
+            orb.textContent = "圆满";
+            toggleBtn.textContent = "重新开始";
+            return;
+          }
+          breathSec--;
+          const phase = cycleSec % 12;
+          if (phase < 4) { orb.className = "breath-orb inhale"; orb.textContent = "吸气"; }
+          else if (phase < 6) { orb.className = "breath-orb inhale"; orb.textContent = "屏息"; }
+          else { orb.className = "breath-orb exhale"; orb.textContent = "呼气"; }
+          cycleSec++;
+          renderBreath();
+        }, 1000);
+      } else {
+        clearInterval(breathTick);
+      }
+    };
+    document.getElementById("btn-breath-reset").onclick = () => {
+      clearInterval(breathTick);
+      breathRunning = false;
+      breathSec = 180;
+      cycleSec = 0;
+      orb.className = "breath-orb";
+      orb.textContent = "准备";
+      toggleBtn.textContent = "开始调息";
+      renderBreath();
+    };
+
+    // Offline notes
+    const KEY = "muse_immortal_pwa_notes_v1";
+    const loadNotes = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+    const saveNotes = arr => localStorage.setItem(KEY, JSON.stringify(arr));
+    function renderNotes() {
+      const list = document.getElementById("note-list");
+      const notes = loadNotes();
+      list.innerHTML = notes.length ? "" : '<p style="color:var(--muted);font-size:0.86rem;">暂无手札，记下今天的第一条轻灵感吧。</p>';
+      notes.forEach((n, idx) => {
+        const row = document.createElement("div");
+        row.className = "note-item";
+        row.innerHTML = `<div><div>${n.text.replace(/</g,"&lt;")}</div><div style="font-size:0.74rem;color:var(--muted);margin-top:4px;">${n.time}</div></div>`;
+        const del = document.createElement("button");
+        del.className = "btn btn-ghost";
+        del.style.padding = "4px 10px";
+        del.textContent = "删";
+        del.onclick = () => { notes.splice(idx, 1); saveNotes(notes); renderNotes(); };
+        row.appendChild(del);
+        list.appendChild(row);
+      });
+    }
+    document.getElementById("btn-save-note").onclick = () => {
+      const input = document.getElementById("note-input");
+      const text = input.value.trim();
+      if (!text) return;
+      const notes = loadNotes();
+      notes.unshift({ text, time: new Date().toLocaleString() });
+      saveNotes(notes);
+      input.value = "";
+      renderNotes();
+      showToast("已存入本地手札");
+    };
+    document.getElementById("btn-export-notes").onclick = () => {
+      const notes = loadNotes();
+      const md = "# Muse 灵境手札\n\n" + notes.map(n => `- **${n.time}**：${n.text}`).join("\n");
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "muse-sparks.md";
+      a.click();
+    };
+    renderNotes();
+
+    // PWA install & Service Worker
+    let deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", e => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById("btn-install");
+      btn.style.display = "inline-flex";
+      btn.onclick = async () => {
+        deferredPrompt.prompt();
+        deferredPrompt = null;
+        btn.style.display = "none";
+      };
+    });
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

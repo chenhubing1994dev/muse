@@ -1,0 +1,28 @@
+# Maintainer: Muse Team <dev@muse.local>
+pkgname=muse-immortal
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Muse 灵境 · 东方灵感与自适应跨平台桌面端 (Arch Linux 专版)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/chenhubing1994dev/muse"
+license=('MIT')
+depends=('gcc-libs' 'glibc' 'libxcb' 'libxkbcommon' 'mesa' 'libglvnd' 'fontconfig')
+optdepends=(
+  'noto-fonts-cjk: 推荐中文字体支持 (Noto Sans CJK)'
+  'wqy-microhei: 轻量文泉驿微米黑中文字体'
+  'wayland: Wayland 原生显示支持'
+)
+makedepends=('cargo' 'pkgconf')
+options=('!lto')
+
+build() {
+  cd "${startdir}/../.."
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  cargo build --release --locked
+}
+
+package() {
+  install -Dm755 "${srcdir}/target/release/immortal-realm-ui" "${pkgdir}/usr/bin/muse-immortal"
+  install -Dm644 "${startdir}/muse-immortal.desktop" "${pkgdir}/usr/share/applications/muse-immortal.desktop"
+}

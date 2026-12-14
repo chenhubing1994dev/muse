@@ -4051,17 +4051,62 @@ impl eframe::App for ImmortalApp {
             return;
         }
 
-        self.render_sidebar(ctx);
+        theme::apply_responsive_spacing(ctx);
+        let compact = theme::is_compact_viewport(ctx);
+        if compact {
+            egui::TopBottomPanel::bottom("compact_adaptive_nav")
+                .frame(
+                    egui::Frame::none()
+                        .fill(theme::BG_SIDEBAR)
+                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                        .inner_margin(egui::Margin::symmetric(8.0_f32, 6.0_f32)),
+                )
+                .show(ctx, |ui| {
+                    egui::ScrollArea::horizontal()
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                for (hall, lbl) in [
+                                    (Hall::Hub, "🏠 总览"),
+                                    (Hall::Gameplay, "☯ 灵感"),
+                                    (Hall::Market, "🏮 造物"),
+                                    (Hall::Pet, "🐾 灵宠"),
+                                    (Hall::Mentor, "🧠 师尊"),
+                                    (Hall::Goals, "🌱 目标"),
+                                    (Hall::Sects, "🏯 宗门"),
+                                    (Hall::Chronicle, "📜 纪年"),
+                                    (Hall::Settings, "⚙ 设置"),
+                                ] {
+                                    let active = self.active_hall == hall;
+                                    if ui
+                                        .selectable_label(
+                                            active,
+                                            RichText::new(lbl)
+                                                .size(12.5)
+                                                .color(if active { GOLD_BRIGHT } else { TEXT_MAIN }),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.active_hall = hall;
+                                    }
+                                }
+                            });
+                        });
+                });
+        } else {
+            self.render_sidebar(ctx);
+        }
         self.render_top_bar(ctx);
 
+        let panel_margin = if compact { 8.0_f32 } else { 16.0_f32 };
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::none()
                     .fill(theme::BG_DEEP)
-                    .inner_margin(egui::Margin::same(16.0_f32)),
+                    .inner_margin(egui::Margin::same(panel_margin)),
             )
             .show(ctx, |ui| {
-                let panel_rect = ui.max_rect().expand(16.0);
+                let panel_rect = ui.max_rect().expand(panel_margin);
                 theme::paint_xianxia_backdrop(ui, panel_rect, &self.textures, self.reduce_motion);
                 zen_fusion::paint_realm_theme_overlay(
                     ui,
@@ -4075,7 +4120,12 @@ impl eframe::App for ImmortalApp {
                     self.reduce_motion,
                 );
                 gameplay::draw_celebration_burst(ui, panel_rect, self.gameplay.celebration_secs, self.reduce_motion);
-                egui::ScrollArea::vertical().show(ui, |ui| {
+                let scroll = if compact {
+                    egui::ScrollArea::both()
+                } else {
+                    egui::ScrollArea::vertical()
+                };
+                scroll.show(ui, |ui| {
                     let snap_clone = self.snapshot.clone();
                     match self.active_hall {
                         Hall::Settings => self.render_settings(ui, snap_clone.as_ref()),

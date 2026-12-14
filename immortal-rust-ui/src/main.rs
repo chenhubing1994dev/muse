@@ -132,7 +132,7 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_title("万道纪元 · Muse Immortal")
             .with_inner_size([1360.0, 860.0])
-            .with_min_inner_size([980.0, 660.0]),
+            .with_min_inner_size([360.0, 640.0]),
         ..Default::default()
     };
 

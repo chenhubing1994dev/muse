@@ -1,0 +1,11 @@
+{
+  "name": "Muse 灵境 · 东方灵感工作台",
+  "short_name": "Muse 灵境",
+  "description": "轻盈无压的每日灵签、东方色谱、五行调息与灵感手札（兼容鸿蒙、安卓与 ChromeOS）",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f1419",
+  "theme_color": "#0f1419",
+  "lang": "zh-CN",
+  "orientation": "any"
+}
