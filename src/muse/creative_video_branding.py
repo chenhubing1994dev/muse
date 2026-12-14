@@ -46,7 +46,7 @@ def _probe_video(mp4_path: Path, ffprobe: str | None) -> dict[str, Any]:
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
         check=False,
     )
     if res.returncode != 0:

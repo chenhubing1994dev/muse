@@ -58,7 +58,7 @@ def _probe_audio_duration(mp3_path: Path) -> float:
             ],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
             check=False,
         )
         val = (proc.stdout or "").strip()

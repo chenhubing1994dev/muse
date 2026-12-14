@@ -16,7 +16,10 @@ class OpenDesignLocalConfigTests(unittest.TestCase):
         self.assertEqual(open_code_path.name, "opencode.local.jsonc")
         self.assertEqual(muse_config["open_design"]["allowed_agents"], [])
 
-        local_config = json.loads((root / "config" / "opencode.local.jsonc").read_text(encoding="utf-8"))
+        local_config_path = root / "config" / "opencode.local.jsonc"
+        if not local_config_path.is_file():
+            self.skipTest("gitignored local config/opencode.local.jsonc not present in clean CI checkout")
+        local_config = json.loads(local_config_path.read_text(encoding="utf-8"))
         self.assertEqual(local_config["model"], "muse-local/Qwen4-35B-A3B")
         provider = local_config["provider"]["muse-local"]
         base_url = provider["options"]["baseURL"]

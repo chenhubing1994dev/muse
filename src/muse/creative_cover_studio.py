@@ -199,7 +199,7 @@ def _probe_video_duration(video_path: Path, ffmpeg_path: str | None = None) -> f
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
         check=False,
     )
     if res.returncode != 0:

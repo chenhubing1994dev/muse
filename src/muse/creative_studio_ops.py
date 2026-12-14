@@ -231,7 +231,7 @@ def _probe_mp4_metadata(path: Path, ffprobe: str | None) -> dict[str, Any] | Non
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
         check=False,
     )
     if res.returncode != 0:

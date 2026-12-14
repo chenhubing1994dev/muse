@@ -74,7 +74,7 @@ def _probe_duration_and_streams(media_path: Path, ffprobe: str | None) -> dict[s
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
         check=False,
     )
     if res.returncode != 0:

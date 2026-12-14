@@ -225,7 +225,7 @@ def _probe_video_duration_sec(mp4_path: Path, ffprobe: str | None) -> float:
         [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(mp4_path)],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
         check=False,
     )
     if res.returncode != 0:

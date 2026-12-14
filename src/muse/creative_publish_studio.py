@@ -568,7 +568,7 @@ def _check_ffmpeg_encoders(ffmpeg_exe: str | None) -> list[str]:
         [ffmpeg_exe, "-hide_banner", "-encoders"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
         check=False,
     )
     if res.returncode != 0:

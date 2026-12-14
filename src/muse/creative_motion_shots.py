@@ -215,7 +215,7 @@ def synthesize_kinetic_motion_shots(
                 "-an",
                 str(mp4_path),
             ]
-            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", check=False)
             if res.returncode != 0 or not mp4_path.is_file() or mp4_path.stat().st_size < 1024:
                 raise RuntimeError(f"FFmpeg kinetic shot failed (code={res.returncode}): {(res.stderr or '')[-240:]}")
             shot_paths.append(mp4_path)
