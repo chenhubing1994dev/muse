@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Cross-platform builder for Muse's Unified Fascon v1.0.0 Native Core (`muse_fascon_core`).
 
-Supports all 4 platforms (7 release targets) from a single pure-stdlib Python entrypoint:
+Supports all 5 platforms (8 release targets) from a single pure-stdlib Python entrypoint:
   - windows-x86_64      -> muse_fascon_core.dll
-  - linux-x86_64        -> libmuse_fascon_core.so
+  - linux-x86_64        -> libmuse_fascon_core.so (Linux & ChromeOS Intel/AMD Crostini)
+  - linux-aarch64       -> libmuse_fascon_core.so (Linux & ChromeOS ARM64 Crostini)
   - macos-arm64         -> libmuse_fascon_core.dylib
   - macos-x86_64        -> libmuse_fascon_core.dylib (cross-compilable on Apple Silicon macOS)
-  - android-arm64-v8a   -> libmuse_fascon_core.so (+ JNI bridge for Android / HarmonyOS)
+  - android-arm64-v8a   -> libmuse_fascon_core.so (+ JNI bridge for Android / HarmonyOS / ChromeOS ARCVM)
   - android-armeabi-v7a -> libmuse_fascon_core.so (+ JNI bridge for 32-bit Android / HarmonyOS)
-  - android-x86_64      -> libmuse_fascon_core.so (+ JNI bridge for Android emulators / x86_64)
+  - android-x86_64      -> libmuse_fascon_core.so (+ JNI bridge for Android x86_64 / ChromeOS ARCVM)
 
 Usage:
     python native/muse-fascon-core/build_cross_platform.py --target auto --portable
@@ -40,6 +41,7 @@ ANDROID_API_LEVEL = 24
 VALID_TARGETS = (
     "windows-x86_64",
     "linux-x86_64",
+    "linux-aarch64",
     "macos-arm64",
     "macos-x86_64",
     "android-arm64-v8a",
@@ -55,6 +57,8 @@ def detect_host_target() -> str:
         return "windows-x86_64"
     if sys_name == "darwin":
         return "macos-arm64" if machine in ("arm64", "aarch64") else "macos-x86_64"
+    if machine in ("arm64", "aarch64"):
+        return "linux-aarch64"
     return "linux-x86_64"
 
 
@@ -338,11 +342,19 @@ def build_target(
                 c_flags.append("-march=native")
             link_flags = ["-O3", "-shared", "-static-libgcc"]
             link_libs = ["-ladvapi32", "-lm"]
-        elif target == "linux-x86_64":
-            cc = os.environ.get("CC") or shutil.which("gcc") or shutil.which("clang") or "cc"
+        elif target in ("linux-x86_64", "linux-aarch64"):
+            if target == "linux-aarch64" and host_target != "linux-aarch64":
+                cc = (
+                    os.environ.get("CC")
+                    or shutil.which("aarch64-linux-gnu-gcc")
+                    or shutil.which("clang")
+                    or "aarch64-linux-gnu-gcc"
+                )
+            else:
+                cc = os.environ.get("CC") or shutil.which("gcc") or shutil.which("clang") or "cc"
             c_flags.append("-fPIC")
-            if not portable and host_target == "linux-x86_64":
-                c_flags.append("-march=native")
+            if not portable and host_target == target:
+                c_flags.append("-mcpu=native" if target == "linux-aarch64" else "-march=native")
             link_flags = ["-O3", "-shared", "-Wl,-soname,libmuse_fascon_core.so"]
             link_libs = ["-lm", "-lpthread"]
         elif target in ("macos-arm64", "macos-x86_64"):
@@ -425,7 +437,7 @@ def build_target(
 
 def main(argv: list[str] | None = None) -> int:
     _configure_utf8_stdio()
-    parser = argparse.ArgumentParser(description="Build Muse Unified Fascon v1.0.0 Native Core across 4 platforms.")
+    parser = argparse.ArgumentParser(description="Build Muse Unified Fascon v1.0.0 Native Core across 5 platforms (8 targets).")
     parser.add_argument(
         "--target",
         default="auto",

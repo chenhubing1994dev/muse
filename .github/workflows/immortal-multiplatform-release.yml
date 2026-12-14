@@ -50,18 +50,20 @@ jobs:
             target: windows-x86_64
           - os: ubuntu-latest
             target: linux-x86_64
+          - os: ubuntu-24.04-arm
+            target: linux-aarch64
           - os: macos-latest
             target: macos-arm64
           - os: macos-latest
             target: macos-x86_64
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - uses: dtolnay/rust-toolchain@stable
       - id: cache-fascon
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .fascon-upstream
           key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
@@ -79,12 +81,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${RUNNER_OS:-}" == "Linux" ]] && ! command -v gcc >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y build-essential
+          fi
           python native/muse-fascon-core/build_cross_platform.py \
             --target "${{ matrix.target }}" \
             --portable \
             --fascon-dir .fascon-upstream \
             --out-dir "dist-fascon/${{ matrix.target }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fascon-core-${{ matrix.target }}
           path: dist-fascon/${{ matrix.target }}/*
@@ -95,13 +100,13 @@ jobs:
     needs: meta
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - uses: dtolnay/rust-toolchain@stable
       - id: cache-fascon
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .fascon-upstream
           key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
@@ -127,7 +132,7 @@ jobs:
               --fascon-dir .fascon-upstream \
               --out-dir "dist-fascon/android/lib/${abi}"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fascon-core-android-all
           path: dist-fascon/android/lib/**
@@ -138,8 +143,8 @@ jobs:
     needs: [meta, build-fascon-desktop]
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: fascon-core-windows-x86_64
           path: fascon-native
@@ -170,7 +175,7 @@ jobs:
           $outExe = Join-Path (Resolve-Path "dist").Path "Muse-Immortal-$tag-Windows-x86_64-Setup.exe"
           & $makensis "/DAPP_VERSION=$ver" "/DBIN_PATH=$binPath" "/DFASCON_DLL=$fasconDll" "/DOUT_FILE=$outExe" "immortal-rust-ui/packaging/windows/installer.nsi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-windows
           path: dist/Muse-Immortal-*-Windows-x86_64-Setup.exe
@@ -190,8 +195,8 @@ jobs:
             label: Intel-x86_64
             fascon_target: macos-x86_64
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: fascon-core-${{ matrix.fascon_target }}
           path: fascon-native
@@ -243,7 +248,7 @@ jobs:
           EOF
           ln -s /Applications "${DMG_ROOT}/Applications"
           hdiutil create -volname "Muse Immortal ${TAG}" -srcfolder "${DMG_ROOT}" -ov -format UDZO "dist/Muse-Immortal-${TAG}-macOS-${{ matrix.label }}.dmg"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-macos-${{ matrix.label }}
           path: dist/Muse-Immortal-*-macOS-*.dmg
@@ -258,8 +263,8 @@ jobs:
       - name: Install Arch Build Dependencies
         run: |
           pacman -Syu --noconfirm --needed git rust cargo pkgconf libxcb libxkbcommon mesa libglvnd fontconfig
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: fascon-core-linux-x86_64
           path: fascon-native
@@ -277,7 +282,7 @@ jobs:
           PKG_FILE=$(ls immortal-rust-ui/packaging/arch/muse-immortal-*.pkg.tar.zst | head -n 1)
           cp "${PKG_FILE}" "dist/Muse-Immortal-${TAG}-ArchLinux-x86_64.pkg.tar.zst"
           cp immortal-rust-ui/packaging/arch/PKGBUILD "dist/PKGBUILD"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-archlinux
           path: |
@@ -289,8 +294,8 @@ jobs:
     needs: [meta, build-fascon-desktop]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: fascon-core-linux-x86_64
           path: fascon-native
@@ -358,20 +363,101 @@ jobs:
           rpmbuild --define "_topdir ${RPM_TOP}" -bb "${RPM_TOP}/SPECS/muse-immortal.spec"
           RPM_FILE=$(find "${RPM_TOP}/RPMS" -name "*.rpm" | head -n 1)
           cp "${RPM_FILE}" "dist/Muse-Immortal-${TAG}-Linux-x86_64.rpm"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-linux-deb-rpm
           path: |
             dist/Muse-Immortal-*-Linux-ChromeOS-amd64.deb
             dist/Muse-Immortal-*-Linux-x86_64.rpm
 
+  build-linux-chromeos-arm64:
+    name: Build Linux & ChromeOS ARM64 (.deb + .rpm)
+    needs: [meta, build-fascon-desktop]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: fascon-core-linux-aarch64
+          path: fascon-native
+      - name: Install Linux ARM64 Build & Packaging Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libfontconfig1-dev rpm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Linux / ChromeOS ARM64 Binary
+        working-directory: immortal-rust-ui
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/immortal-rust-ui/target
+        run: cargo build --release --locked
+      - name: Package .deb (Debian / Ubuntu / ChromeOS ARM64 Crostini)
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          VER="${{ needs.meta.outputs.version }}"
+          mkdir -p dist/deb/DEBIAN dist/deb/usr/bin dist/deb/usr/lib/muse-immortal dist/deb/usr/share/applications dist/deb/usr/share/icons/hicolor/512x512/apps
+          cp immortal-rust-ui/target/release/immortal-realm-ui dist/deb/usr/bin/muse-immortal
+          chmod 755 dist/deb/usr/bin/muse-immortal
+          cp fascon-native/libmuse_fascon_core.so dist/deb/usr/lib/muse-immortal/libmuse_fascon_core.so
+          chmod 755 dist/deb/usr/lib/muse-immortal/libmuse_fascon_core.so
+          cp immortal-rust-ui/packaging/arch/muse-immortal.desktop dist/deb/usr/share/applications/muse-immortal.desktop
+          cp immortal-rust-ui/assets/muse-icon.png dist/deb/usr/share/icons/hicolor/512x512/apps/muse-immortal.png
+          cat > dist/deb/DEBIAN/control <<EOF
+          Package: muse-immortal
+          Version: ${VER}
+          Section: utils
+          Priority: optional
+          Architecture: arm64
+          Maintainer: Muse Team <dev@muse.local>
+          Description: Muse Immortal adaptive creative studio (Debian / Ubuntu / ChromeOS ARM64)
+          EOF
+          dpkg-deb --build dist/deb "dist/Muse-Immortal-${TAG}-Linux-ChromeOS-arm64.deb"
+      - name: Package .rpm (Fedora / openSUSE / RHEL ARM64)
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          VER="${{ needs.meta.outputs.version }}"
+          RPM_TOP="${GITHUB_WORKSPACE}/rpmbuild"
+          mkdir -p "${RPM_TOP}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cat > "${RPM_TOP}/SPECS/muse-immortal.spec" <<EOF
+          %define _build_id_links none
+          Name:           muse-immortal
+          Version:        ${VER}
+          Release:        1
+          Summary:        Muse Immortal adaptive creative studio (ARM64)
+          License:        MIT
+          URL:            https://github.com/chenhubing1994dev/muse
+
+          %description
+          Muse Immortal (Muse 灵境) adaptive cross-platform creative studio for Linux / ChromeOS ARM64.
+
+          %install
+          install -Dm755 ${GITHUB_WORKSPACE}/immortal-rust-ui/target/release/immortal-realm-ui %{buildroot}/usr/bin/muse-immortal
+          install -Dm755 ${GITHUB_WORKSPACE}/fascon-native/libmuse_fascon_core.so %{buildroot}/usr/lib/muse-immortal/libmuse_fascon_core.so
+          install -Dm644 ${GITHUB_WORKSPACE}/immortal-rust-ui/packaging/arch/muse-immortal.desktop %{buildroot}/usr/share/applications/muse-immortal.desktop
+          install -Dm644 ${GITHUB_WORKSPACE}/immortal-rust-ui/assets/muse-icon.png %{buildroot}/usr/share/icons/hicolor/512x512/apps/muse-immortal.png
+
+          %files
+          /usr/bin/muse-immortal
+          /usr/lib/muse-immortal/libmuse_fascon_core.so
+          /usr/share/applications/muse-immortal.desktop
+          /usr/share/icons/hicolor/512x512/apps/muse-immortal.png
+          EOF
+          rpmbuild --define "_topdir ${RPM_TOP}" -bb "${RPM_TOP}/SPECS/muse-immortal.spec"
+          RPM_FILE=$(find "${RPM_TOP}/RPMS" -name "*.rpm" | head -n 1)
+          cp "${RPM_FILE}" "dist/Muse-Immortal-${TAG}-Linux-aarch64.rpm"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-chromeos-arm64
+          path: |
+            dist/Muse-Immortal-*-Linux-ChromeOS-arm64.deb
+            dist/Muse-Immortal-*-Linux-aarch64.rpm
+
   build-android-harmonyos-apk:
     name: Build Android & HarmonyOS APK (.apk)
     needs: [meta, build-fascon-android]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: fascon-core-android-all
           path: fascon-android-lib
@@ -429,17 +515,17 @@ jobs:
 
           "${BUILD_TOOLS}/apksigner" verify "dist/Muse-Immortal-${TAG}-Android-HarmonyOS.apk"
           unzip -l "dist/Muse-Immortal-${TAG}-Android-HarmonyOS.apk" | grep "libmuse_fascon_core.so"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-android-harmonyos
           path: dist/Muse-Immortal-*-Android-HarmonyOS.apk
 
   publish-release:
     name: Categorize & Publish GitHub Release
-    needs: [meta, build-windows, build-macos, build-archlinux, build-linux-deb-rpm, build-android-harmonyos-apk]
+    needs: [meta, build-windows, build-macos, build-archlinux, build-linux-deb-rpm, build-linux-chromeos-arm64, build-android-harmonyos-apk]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
@@ -483,15 +569,17 @@ jobs:
           | \`PKGBUILD\` | \`makepkg -si\` | 源码自编译脚本（含 Noto CJK / 文泉驿字体可选依赖） |
 
           ### 📦 Linux / ChromeOS 安装包（\`.deb\` & \`.rpm\`）
-          | 文件名 | 适用发行版 | 安装命令 |
+          | 文件名 | 适用发行版 / 设备 | 安装命令 |
           | :--- | :--- | :--- |
-          | \`Muse-Immortal-${TAG}-Linux-ChromeOS-amd64.deb\` | Debian / Ubuntu / ChromeOS Crostini | \`sudo apt install ./Muse-Immortal-${TAG}-Linux-ChromeOS-amd64.deb\` |
-          | \`Muse-Immortal-${TAG}-Linux-x86_64.rpm\` | Fedora / openSUSE / RHEL | \`sudo dnf install ./Muse-Immortal-${TAG}-Linux-x86_64.rpm\` |
+          | \`Muse-Immortal-${TAG}-Linux-ChromeOS-amd64.deb\` | Debian / Ubuntu / ChromeOS (Intel & AMD Chromebook Crostini) | \`sudo apt install ./Muse-Immortal-${TAG}-Linux-ChromeOS-amd64.deb\`（ChromeOS 文件管理器可直接双击安装） |
+          | \`Muse-Immortal-${TAG}-Linux-ChromeOS-arm64.deb\` | ARM64 Linux / ChromeOS (MediaTek / Snapdragon ARM Chromebook Crostini) | \`sudo apt install ./Muse-Immortal-${TAG}-Linux-ChromeOS-arm64.deb\`（内嵌原生 ARM64 Fascon 引擎） |
+          | \`Muse-Immortal-${TAG}-Linux-x86_64.rpm\` | Fedora / openSUSE / RHEL (x86_64) | \`sudo dnf install ./Muse-Immortal-${TAG}-Linux-x86_64.rpm\` |
+          | \`Muse-Immortal-${TAG}-Linux-aarch64.rpm\` | Fedora / openSUSE / RHEL (ARM64) | \`sudo dnf install ./Muse-Immortal-${TAG}-Linux-aarch64.rpm\` |
 
-          ### 📱 安卓 (Android) & 鸿蒙 (HarmonyOS) 安装包（\`.apk\`）
+          ### 📱 安卓 (Android) / 鸿蒙 (HarmonyOS) / ChromeOS ARCVM 安装包（\`.apk\`）
           | 文件名 | 适用设备 | 说明 |
           | :--- | :--- | :--- |
-          | \`Muse-Immortal-${TAG}-Android-HarmonyOS.apk\` | Android 7+ / HarmonyOS 手机、平板、折叠屏 | 离线自适应移动端应用，原生内嵌 **Fascon v1.0.0 JNI 引擎**（\`arm64-v8a\` / \`armeabi-v7a\` / \`x86_64\` 三架构，含 SHA3-256 / ChaCha20-Poly1305 / ML-DSA-65 后量子签名） |
+          | \`Muse-Immortal-${TAG}-Android-HarmonyOS.apk\` | Android 7+ / HarmonyOS / ChromeOS (ARCVM 安卓子系统) | 离线自适应移动端应用，原生内嵌 **Fascon v1.0.0 JNI 引擎**（\`arm64-v8a\` / \`armeabi-v7a\` / \`x86_64\` 三架构，含 SHA3-256 / ChaCha20-Poly1305 / ML-DSA-65 后量子签名） |
 
           ---
 
@@ -502,7 +590,7 @@ jobs:
           \`\`\`
           EOF
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.meta.outputs.tag }}
           name: "Muse 灵境 ${{ needs.meta.outputs.tag }} · 全平台正式版 (EXE / DMG / DEB / RPM / Arch / APK)"

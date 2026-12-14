@@ -1,4 +1,4 @@
-name: Fascon Native Core 4-Platform Matrix (Win / macOS / Linux / Android)
+name: Fascon Native Core 5-Platform Matrix (Win / macOS / Linux / ChromeOS / Android)
 
 on:
   push:
@@ -49,9 +49,14 @@ jobs:
             target: windows-x86_64
             lib_name: muse_fascon_core.dll
             run_pytest: true
-          - label: Linux x86_64
+          - label: Linux & ChromeOS x86_64 (amd64)
             os: ubuntu-latest
             target: linux-x86_64
+            lib_name: libmuse_fascon_core.so
+            run_pytest: true
+          - label: Linux & ChromeOS ARM64 (aarch64)
+            os: ubuntu-24.04-arm
+            target: linux-aarch64
             lib_name: libmuse_fascon_core.so
             run_pytest: true
           - label: macOS Apple Silicon arm64
@@ -65,14 +70,14 @@ jobs:
             lib_name: libmuse_fascon_core.dylib
             run_pytest: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Restore cached Fascon v1.0.0 compiler
         id: cache-fascon
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .fascon-upstream
           key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
@@ -90,6 +95,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${RUNNER_OS:-}" == "Linux" ]] && ! command -v gcc >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y build-essential
+          fi
           python native/muse-fascon-core/build_cross_platform.py \
             --target "${{ matrix.target }}" \
             --portable \
@@ -118,7 +126,7 @@ jobs:
           python -m pip install "numpy>=1.26" "pytest>=8" "opencv-python-headless>=4.9"
           export MUSE_FASCON_CORE_LIB="$(pwd)/dist-fascon/${{ matrix.target }}/${{ matrix.lib_name }}"
           python -m pytest -v tests/test_fascon_core.py tests/test_fascon_phase2.py tests/test_fascon_phase3.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fascon-native-${{ matrix.target }}
           path: dist-fascon/${{ matrix.target }}/*
@@ -126,17 +134,17 @@ jobs:
           retention-days: 14
 
   build-android:
-    name: Build & Verify Android / HarmonyOS NDK (arm64-v8a / armeabi-v7a / x86_64)
+    name: Build & Verify Android / HarmonyOS / ChromeOS ARCVM NDK (arm64-v8a / armeabi-v7a / x86_64)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Restore cached Fascon v1.0.0 compiler
         id: cache-fascon
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .fascon-upstream
           key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
@@ -188,7 +196,7 @@ jobs:
           javac --release 11 -classpath "${PLATFORM}/android.jar" -d /tmp/muse-android-classes \
             immortal-rust-ui/packaging/android/MainActivity.java
           ls -la /tmp/muse-android-classes/dev/muse/immortal/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fascon-native-android-all-abis
           path: dist-fascon/android/lib/**
@@ -196,11 +204,11 @@ jobs:
           retention-days: 14
 
   bundle-all:
-    name: Assemble 4-Platform Fascon Native Core Bundle
+    name: Assemble 5-Platform / 8-Target Fascon Native Core Bundle
     needs: [build-desktop, build-android]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: fascon-native-*
           path: all-platforms
@@ -212,7 +220,7 @@ jobs:
           find . -type f \( -name "*.dll" -o -name "*.so" -o -name "*.dylib" \) | sort | xargs sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt
           {
-            echo "## Fascon v1.0.0 Native Core (ABI v10004) — 4 Platforms / 7 Targets"
+            echo "## Fascon v1.0.0 Native Core (ABI v10004) — 5 Platforms / 8 Targets (Win / macOS / Linux / ChromeOS / Android)"
             echo ""
             echo "| Artifact | Size | SHA-256 (prefix) |"
             echo "| :--- | ---: | :--- |"
@@ -221,7 +229,7 @@ jobs:
               echo "| \`${filepath#./}\` | ${sz} B | \`${hash:0:16}...\` |"
             done < SHA256SUMS.txt
           } >> "${GITHUB_STEP_SUMMARY}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Muse-Fascon-Native-Core-AllPlatforms
           path: all-platforms/**

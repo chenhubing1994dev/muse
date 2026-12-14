@@ -36,13 +36,13 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -79,7 +79,7 @@ jobs:
           fi
           echo "version=${base}" >> "$GITHUB_OUTPUT"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ui-dist
           path: ui-prototype/dist
@@ -110,23 +110,29 @@ jobs:
             bundles: app,dmg
             fascon_target: macos-x86_64
             fascon_lib: libmuse_fascon_core.dylib
-          - label: Linux x64
+          - label: Linux & ChromeOS x64
             os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             bundles: appimage,deb,rpm
             fascon_target: linux-x86_64
             fascon_lib: libmuse_fascon_core.so
+          - label: Linux & ChromeOS ARM64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            bundles: deb,rpm
+            fascon_target: linux-aarch64
+            fascon_lib: libmuse_fascon_core.so
     runs-on: ${{ matrix.os }}
     env:
       MUSE_VERSION: ${{ needs.gate.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
           cache-dependency-path: requirements.txt
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -151,7 +157,7 @@ jobs:
           npm run build
       - name: 恢复 Fascon v1.0.0 编译器缓存
         id: cache-fascon
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .fascon-upstream
           key: fascon-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.FASCON_SHA }}
@@ -233,18 +239,24 @@ jobs:
           cp -R "$app" dmg-root/
           ln -s /Applications dmg-root/Applications
           hdiutil create -volname "Muse" -srcfolder dmg-root -ov -format UDZO "release-assets/Muse_${ver}_macOS_${arch}.dmg"
-      - name: 收集安装包（Linux）
+      - name: 收集安装包（Linux / ChromeOS）
         if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
+          shopt -s nullglob
           ver="${MUSE_VERSION}"
           bundle="src-tauri/target/${{ matrix.target }}/release/bundle"
           mkdir -p release-assets
-          for f in "$bundle"/appimage/*.AppImage; do cp "$f" "release-assets/Muse_${ver}_Linux_x86_64.AppImage"; done
-          for f in "$bundle"/deb/*.deb; do cp "$f" "release-assets/Muse_${ver}_Linux_amd64.deb"; done
-          for f in "$bundle"/rpm/*.rpm; do cp "$f" "release-assets/Muse_${ver}_Linux_x86_64.rpm"; done
-      - uses: actions/upload-artifact@v4
+          if [[ "${{ matrix.target }}" == aarch64* ]]; then
+            for f in "$bundle"/deb/*.deb; do cp "$f" "release-assets/Muse_${ver}_Linux_ChromeOS_arm64.deb"; done
+            for f in "$bundle"/rpm/*.rpm; do cp "$f" "release-assets/Muse_${ver}_Linux_aarch64.rpm"; done
+          else
+            for f in "$bundle"/appimage/*.AppImage; do cp "$f" "release-assets/Muse_${ver}_Linux_x86_64.AppImage"; done
+            for f in "$bundle"/deb/*.deb; do cp "$f" "release-assets/Muse_${ver}_Linux_ChromeOS_amd64.deb"; done
+            for f in "$bundle"/rpm/*.rpm; do cp "$f" "release-assets/Muse_${ver}_Linux_x86_64.rpm"; done
+          fi
+      - uses: actions/upload-artifact@v7
         with:
           name: muse-${{ matrix.target }}
           path: release-assets/*
@@ -262,8 +274,8 @@ jobs:
       MUSE_VERSION: ${{ needs.gate.outputs.version }}
       MUSE_TAG: ${{ needs.gate.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: muse-*
           path: release-assets
@@ -297,8 +309,10 @@ jobs:
               "darwin-aarch64-dmg": pick("aarch64.dmg"),
               "darwin-x86_64-dmg": pick("x64.dmg"),
               "linux-x86_64": pick(".AppImage"),
-              "linux-x86_64-deb": pick(".deb"),
-              "linux-x86_64-rpm": pick(".rpm"),
+              "linux-x86_64-deb": pick("amd64.deb"),
+              "linux-x86_64-rpm": pick("x86_64.rpm"),
+              "linux-aarch64-deb": pick("arm64.deb"),
+              "linux-aarch64-rpm": pick("aarch64.rpm"),
           }.items() if v}
           json.dump({"version": version, "tag": tag,
                      "pub_date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
@@ -319,14 +333,15 @@ jobs:
           | Windows 绿色版 | \`Muse_${MUSE_VERSION}_Windows_x64_Portable.zip\` | 解压后双击 \`Muse.exe\`，数据保存在同目录 \`muse-data\\\`。 |
           | macOS Apple 芯片 (M1/M2/M3/M4) | \`Muse_${MUSE_VERSION}_macOS_aarch64.dmg\` | 打开 dmg，把 Muse 拖进“应用程序”。首次打开如提示无法验证开发者：右键 Muse →“打开”，或执行 \`xattr -dr com.apple.quarantine /Applications/Muse.app\`。 |
           | macOS Intel | \`Muse_${MUSE_VERSION}_macOS_x64.dmg\` | 同上。 |
-          | Linux (x86_64) | \`.AppImage\` / \`.deb\` / \`.rpm\` | AppImage：\`chmod +x\` 后双击；Debian/Ubuntu：\`sudo apt install ./Muse_*.deb\`；Fedora/openSUSE：\`sudo dnf install ./Muse_*.rpm\`。 |
+          | Linux / ChromeOS (Intel/AMD x86_64) | \`Muse_${MUSE_VERSION}_Linux_ChromeOS_amd64.deb\` / \`.AppImage\` / \`.rpm\` | ChromeOS 文件管理器双击 \`.deb\` 一键安装（Crostini）；Debian/Ubuntu：\`sudo apt install ./Muse_*amd64.deb\`；AppImage：\`chmod +x\` 后双击；Fedora/openSUSE：\`sudo dnf install ./Muse_*x86_64.rpm\`。 |
+          | Linux / ChromeOS (ARM64 Chromebook) | \`Muse_${MUSE_VERSION}_Linux_ChromeOS_arm64.deb\` / \`aarch64.rpm\` | ARM Chromebook（MediaTek/Snapdragon）双击 \`.deb\` 一键安装，或 \`sudo apt install ./Muse_*arm64.deb\`，原生内嵌 ARM64 Fascon 核心。 |
 
           - 卸载默认 **保留** 用户数据（Windows：\`%LOCALAPPDATA%\\Muse\`；macOS：\`~/Library/Application Support/com.muse.consciousness\`；Linux：\`~/.local/share/muse\`）。
           - 升级前客户端会自动把用户数据库备份到数据目录下的 \`backups/\`。
           - 常驻自主守护默认 **关闭**（安全 stopped），可在主控台一键开启；托盘菜单提供“暂停自主任务”与“紧急熔断停止”。
           - 校验：\`SHA256SUMS.txt\`；机器可读清单：\`latest.json\`。
           EOF
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.MUSE_TAG }}
           name: Muse 星枢 ${{ env.MUSE_TAG }}

@@ -34,8 +34,8 @@ jobs:
       previous_version: ${{ steps.version.outputs.previous_version }}
       skip: ${{ steps.gate.outputs.skip }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: 计算 CalVer 版本
@@ -81,13 +81,13 @@ jobs:
           # - os: macos-14
           #   label: macos-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -206,7 +206,7 @@ jobs:
           cp -v dist/muse-web-portal-*.zip release-stage/${{ matrix.label }}/ 2>/dev/null || true
 
       - name: 上传构建产物
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: muse-${{ matrix.label }}-${{ needs.prepare.outputs.short_date }}
           path: release-stage/${{ matrix.label }}/*
@@ -245,7 +245,7 @@ jobs:
           #   target: aarch64-apple-darwin
           #   ext: tar.gz
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 写入本次版本号
         shell: bash
@@ -288,7 +288,7 @@ jobs:
             certutil -hashfile "$F" SHA256 > "muse-server-${{ matrix.label }}.sha256"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: muse-server-${{ matrix.label }}-${{ needs.prepare.outputs.short_date }}
           path: |
@@ -303,9 +303,9 @@ jobs:
     if: needs.prepare.outputs.skip == 'false'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: release-stage
 
