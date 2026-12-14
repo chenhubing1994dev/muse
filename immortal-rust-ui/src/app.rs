@@ -1863,6 +1863,39 @@ impl ImmortalApp {
                                     Err(e) => self.gameplay.last_refined_toast = e,
                                 }
                             }
+                            let drink_reading = crate::metaphysics::deduce_personal_reading(
+                                snap,
+                                &self.inspiration.state,
+                                &self.market.state,
+                                &self.gameplay.fun,
+                                &self.zen_fusion.state,
+                                &self.meta_profile,
+                            );
+                            let drink = crate::metaphysics::deduce_three_min_wuxing_drink(&drink_reading);
+                            if ui
+                                .button(format!("🥤 今日 3 分钟微补饮：{}", drink.drink_name))
+                                .on_hover_text(format!("{}｜{}", drink.prep_line, drink.mood_tip))
+                                .clicked()
+                            {
+                                self.gameplay.fun.record_pill(
+                                    drink.drink_name,
+                                    "三分钟微补饮",
+                                    &drink.mood_tip,
+                                );
+                                let _ = self.inspiration.state.add_spark(
+                                    &format!("【今日微补饮·{}】{}（{}）", drink.drink_name, drink.prep_line, drink.mood_tip),
+                                    "药食治愈",
+                                );
+                                self.gameplay.last_refined_toast = format!(
+                                    "🥤 已记为今日治愈小事：「{}」— {}",
+                                    drink.drink_name, drink.prep_line
+                                );
+                                self.gameplay.trigger_celebration();
+                                audio::play_wuxing_chord(
+                                    drink_reading.five_elements.lacking.index(),
+                                    self.sound_enabled,
+                                );
+                            }
                             let has_recipe_source = !self.gameplay.selected_herbs.is_empty()
                                 || !self.gameplay.fun.refined_pills.is_empty();
                             if ui
@@ -2165,6 +2198,46 @@ impl ImmortalApp {
                 });
 
             ui.add_space(8.0);
+            let mentor_reading = crate::metaphysics::deduce_personal_reading(
+                snap,
+                &self.inspiration.state,
+                &self.market.state,
+                &self.gameplay.fun,
+                &self.zen_fusion.state,
+                &self.meta_profile,
+            );
+            let oracle_prompts = crate::metaphysics::deduce_mentor_oracle_prompts(
+                &mentor_reading,
+                &self.inspiration.state,
+            );
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new("☯ 命盘定制直问：")
+                        .size(11.5)
+                        .color(GOLD_BRIGHT)
+                        .strong(),
+                );
+                for (btn_lbl, full_q) in oracle_prompts {
+                    if ui
+                        .small_button(btn_lbl)
+                        .on_hover_text(&full_q)
+                        .clicked()
+                    {
+                        self.trigger_post(
+                            "向师尊请教",
+                            "/api/v1/immortal/mentor/ask",
+                            json!({
+                                "profile_id": pid,
+                                "question": full_q,
+                                "mentor_model": self.custom_mentor_model.trim(),
+                                "mentor_base_url": self.custom_mentor_base_url.trim()
+                            }),
+                            true,
+                        );
+                    }
+                }
+            });
+            ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 for q in [
                     "我今天只有20分钟，该先做哪件最关键的事？",

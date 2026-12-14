@@ -1299,6 +1299,12 @@ mod tests {
         assert!(m6.iter().any(|i| i.action == PaletteAction::PlayLackingAmbient));
         let m7 = filter_palette_items("撞灵光");
         assert!(m7.iter().any(|i| i.action == PaletteAction::RollDestinedSpark));
+        let m8 = filter_palette_items("微刊");
+        assert!(m8.iter().any(|i| i.action == PaletteAction::ExportSparkDigest));
+        let m9 = filter_palette_items("色卡");
+        assert!(m9.iter().any(|i| i.action == PaletteAction::CopyOraclePaletteCss));
+        let m10 = filter_palette_items("嵌入");
+        assert!(m10.iter().any(|i| i.action == PaletteAction::CopyOracleEmbed));
         let all = filter_palette_items("");
         assert_eq!(all.len(), PALETTE_ITEMS.len());
     }

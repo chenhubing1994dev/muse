@@ -3180,6 +3180,87 @@ function downloadPalettePng() {{
     Ok(out_path)
 }
 
+/// 师尊传道 · 基于今日命盘与近期灵光的 3 枚零脑耗一键追问
+pub fn deduce_mentor_oracle_prompts(
+    reading: &MetaphysicsReading,
+    insp: &InspirationState,
+) -> [(&'static str, String); 3] {
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let recent: Vec<&str> = insp
+        .sparks
+        .iter()
+        .take(3)
+        .map(|s| s.text.as_str())
+        .collect();
+    let recent_blob = if recent.is_empty() {
+        reading.personal_anchor.clone()
+    } else {
+        recent.join("；")
+    };
+    [
+        (
+            "✨ 拆 3 个轻爆款选题",
+            format!(
+                "请结合我今日命盘锚点「{}」与本卦「{}」，帮我拆出 3 个明天花 15 分钟就能发的小红书/即刻轻量选题，每个给 1 句吸睛开头。",
+                reading.personal_anchor, hex_short
+            ),
+        ),
+        (
+            "☯ 今日卦象温柔破局",
+            format!(
+                "我今天本卦是「{}」、奇门「{}」、五行宜补「{}」，当下锚点是「{}」。请用温和、零说教的口吻给我一个 5 分钟就能动起来的破局小视角。",
+                reading.iching.name,
+                reading.qimen.gate_name,
+                reading.five_elements.lacking.name(),
+                reading.personal_anchor
+            ),
+        ),
+        (
+            "📝 最近火花串成短文大纲",
+            format!(
+                "把我最近的灵感碎片「{}」串联成一篇 300 字以内的轻松短文大纲（含标题、3 个小段要点和 1 句自然收尾）。",
+                recent_blob
+            ),
+        ),
+    ]
+}
+
+/// 药王灵厨 · 今日五行 3 分钟随手微补饮
+#[derive(Debug, Clone)]
+pub struct ThreeMinDrinkHint {
+    pub drink_name: &'static str,
+    pub prep_line: &'static str,
+    pub mood_tip: String,
+}
+
+pub fn deduce_three_min_wuxing_drink(reading: &MetaphysicsReading) -> ThreeMinDrinkHint {
+    let term = cosmos::current_solar_term();
+    let (drink_name, prep_line) = match reading.five_elements.lacking {
+        WuXing::Wood => ("青柠薄荷气泡水", "温水或气泡水 + 2 片青柠 + 几片薄荷叶，1 分钟提神舒肝"),
+        WuXing::Fire => ("桂圆红枣暖心茶", "3 颗去核红枣 + 5 粒桂圆干热水冲泡 3 分钟，暖手又提气"),
+        WuXing::Earth => ("陈皮蜂蜜温润饮", "1 小瓣陈皮热水焖 2 分钟，微温后加半勺蜂蜜，舒脾稳心"),
+        WuXing::Metal => ("雪梨百合润喉露", "温水冲泡冻干雪梨/百合片，清润舒爽、写字思考更顺"),
+        WuXing::Water => ("黑芝麻核桃温奶", "热牛奶或燕麦奶 + 1 勺现磨黑芝麻核桃粉，3 分钟沉静安神"),
+    };
+    ThreeMinDrinkHint {
+        drink_name,
+        prep_line,
+        mood_tip: format!(
+            "{}时令补「{}」：趁泡这杯「{}」的 3 分钟顺手放空一下，回来写「{}」会特别顺。",
+            term.name,
+            reading.five_elements.lacking.name(),
+            drink_name,
+            reading.personal_anchor
+        ),
+    }
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -4315,6 +4396,78 @@ mod tests {
         let w4 = crate::audio::build_wuxing_chord_wav(4);
         assert_eq!(&w0[0..4], b"RIFF");
         assert_ne!(w0, w4);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn iteration_17_to_20_vault_breath_palette_theater_and_mentor_helpers_work() {
+        let snap = ImmortalSnapshot::default();
+        let mut insp = InspirationState::default();
+        insp.add_spark("用 Rust 做个治愈小工具", "工具").unwrap();
+        insp.add_spark("分享 3 个顺手的小红书封面技巧", "表达").unwrap();
+        let mut market = MarketState::default();
+        market
+            .add_vault_item(
+                "《万道效率手札》",
+                crate::market::AssetCategory::Code,
+                "工具效率与复盘归档",
+                "https://example.com/vault",
+                "工具 效率",
+                "自创",
+            )
+            .unwrap();
+        let fun = FunState::default();
+        let zen = ZenFusionState::default();
+        let profile = MetaphysicsProfile {
+            focus_question: "做个轻量桌面工具".into(),
+            ..Default::default()
+        };
+        let reading = deduce_personal_reading(&snap, &insp, &market, &fun, &zen, &profile);
+
+        // Vault oracle pick
+        let pick = deduce_vault_oracle_pick(&reading, &market).expect("vault pick");
+        assert_eq!(pick.item_title, "《万道效率手札》");
+        assert!(pick.rewrite_spark.contains("应卦旧藏"));
+
+        // Breath ritual
+        let ritual = deduce_breath_ritual(&reading, 20);
+        assert!(ritual.element_idx < 5);
+        assert!(ritual.closing_stamp.contains("20 分钟"));
+
+        // Feed JSON + Embed + Digest MD + Palette Card HTML
+        let tmp = std::env::temp_dir().join("muse_iter17_20_helpers_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let feed_path = export_oracle_feed_json(&reading, &tmp).expect("oracle_feed.json");
+        let feed_txt = std::fs::read_to_string(&feed_path).unwrap();
+        assert!(feed_txt.contains("muse-oracle-feed-v1"));
+        assert!(!feed_txt.contains("SECRET"));
+
+        let embed = build_oracle_embed_snippet(&reading);
+        assert!(embed.contains("Muse 今日一签"));
+
+        let (digest_path, digest_md) =
+            export_wuxing_spark_digest_md(&insp, &reading, &tmp).expect("SPARK_DIGEST.md");
+        assert!(digest_path.is_file());
+        assert!(digest_md.contains("五行灵感微刊"));
+
+        let pal = deduce_oracle_color_palette(&reading);
+        assert!(pal.css_vars.contains("--muse-primary"));
+        let pal_path = export_oracle_palette_card_html(&reading, &tmp).expect("PALETTE_CARD.html");
+        let pal_html = std::fs::read_to_string(&pal_path).unwrap();
+        assert!(pal_html.contains("downloadPalettePng"));
+
+        // Daily 3 easy wins + Pet mini-theater + Mentor prompts + 3-min drink
+        let wins = deduce_daily_three_easy_wins(&reading, market.vault.len(), insp.sparks.len());
+        assert_eq!(wins.len(), 3);
+        let theater = deduce_pet_mini_theater(PetSpecies::InkFox, "墨团", &reading);
+        assert!(theater.scene_line.contains("墨团"));
+        let prompts = deduce_mentor_oracle_prompts(&reading, &insp);
+        assert_eq!(prompts.len(), 3);
+        assert!(prompts[0].1.contains(&reading.personal_anchor));
+        let drink = deduce_three_min_wuxing_drink(&reading);
+        assert!(!drink.drink_name.is_empty());
+        assert!(drink.mood_tip.contains(drink.drink_name));
+
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
