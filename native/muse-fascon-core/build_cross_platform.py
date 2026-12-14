@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Cross-platform builder for Muse's Unified Fascon v1.0.0 Native Core (`muse_fascon_core`).
 
-Supports all 5 platforms (8 release targets) from a single pure-stdlib Python entrypoint:
+Supports all 6 platforms (9 release targets) from a single pure-stdlib Python entrypoint:
   - windows-x86_64      -> muse_fascon_core.dll
   - linux-x86_64        -> libmuse_fascon_core.so (Linux & ChromeOS Intel/AMD Crostini)
   - linux-aarch64       -> libmuse_fascon_core.so (Linux & ChromeOS ARM64 Crostini)
   - macos-arm64         -> libmuse_fascon_core.dylib
   - macos-x86_64        -> libmuse_fascon_core.dylib (cross-compilable on Apple Silicon macOS)
+  - ios-arm64           -> libmuse_fascon_core.a (static library for iPhone / iPad .ipa)
   - android-arm64-v8a   -> libmuse_fascon_core.so (+ JNI bridge for Android / HarmonyOS / ChromeOS ARCVM)
   - android-armeabi-v7a -> libmuse_fascon_core.so (+ JNI bridge for 32-bit Android / HarmonyOS)
   - android-x86_64      -> libmuse_fascon_core.so (+ JNI bridge for Android x86_64 / ChromeOS ARCVM)
@@ -44,6 +45,7 @@ VALID_TARGETS = (
     "linux-aarch64",
     "macos-arm64",
     "macos-x86_64",
+    "ios-arm64",
     "android-arm64-v8a",
     "android-armeabi-v7a",
     "android-x86_64",
@@ -67,6 +69,8 @@ def lib_filename_for_target(target: str) -> str:
         return "muse_fascon_core.dll"
     if target.startswith("macos-"):
         return "libmuse_fascon_core.dylib"
+    if target.startswith("ios-"):
+        return "libmuse_fascon_core.a"
     return "libmuse_fascon_core.so"
 
 
@@ -336,6 +340,8 @@ def build_target(
         link_libs: list[str] = []
         c_units = ["muse_core_plat.c", "muse_core_compute_shim.c", "muse_core_crypto_shim.c"]
 
+        is_static_archive = False
+        libtool_bin = "libtool"
         if target == "windows-x86_64":
             cc, compile_env = resolve_windows_gcc()
             if not portable and host_target == "windows-x86_64":
@@ -373,6 +379,24 @@ def build_target(
                 "@rpath/libmuse_fascon_core.dylib",
             ]
             link_libs = ["-lm"]
+        elif target == "ios-arm64":
+            ios_sdk = run_cmd(
+                ["xcrun", "--sdk", "iphoneos", "--show-sdk-path"],
+                cwd=stage,
+                label="xcrun",
+            ).strip()
+            cc = run_cmd(
+                ["xcrun", "--sdk", "iphoneos", "--find", "clang"],
+                cwd=stage,
+                label="xcrun",
+            ).strip()
+            libtool_bin = run_cmd(
+                ["xcrun", "--sdk", "iphoneos", "--find", "libtool"],
+                cwd=stage,
+                label="xcrun",
+            ).strip()
+            c_flags.extend(["-arch", "arm64", "-isysroot", ios_sdk, "-miphoneos-version-min=15.0", "-fPIC"])
+            is_static_archive = True
         elif is_android:
             ndk_dir = resolve_android_ndk(ndk_dir_arg)
             cc, compile_env = resolve_android_clang(ndk_dir, target, android_api)
@@ -401,8 +425,12 @@ def build_target(
         lib_name = lib_filename_for_target(target)
         out_path = (out_dir / lib_name).resolve()
 
-        print(f"=== [4/4] Linking standalone {out_path} ===", flush=True)
-        run_cmd([cc, *link_flags, "-o", str(out_path), *objs, *link_libs], cwd=stage, env=compile_env, label="ld")
+        if is_static_archive:
+            print(f"=== [4/4] Archiving static {out_path} ===", flush=True)
+            run_cmd([libtool_bin, "-static", "-o", str(out_path), *objs], cwd=stage, env=compile_env, label="libtool")
+        else:
+            print(f"=== [4/4] Linking standalone {out_path} ===", flush=True)
+            run_cmd([cc, *link_flags, "-o", str(out_path), *objs, *link_libs], cwd=stage, env=compile_env, label="ld")
 
         size_bytes = out_path.stat().st_size
         digest = sha256_file(out_path)
@@ -437,7 +465,7 @@ def build_target(
 
 def main(argv: list[str] | None = None) -> int:
     _configure_utf8_stdio()
-    parser = argparse.ArgumentParser(description="Build Muse Unified Fascon v1.0.0 Native Core across 5 platforms (8 targets).")
+    parser = argparse.ArgumentParser(description="Build Muse Unified Fascon v1.0.0 Native Core across 6 platforms (9 targets).")
     parser.add_argument(
         "--target",
         default="auto",

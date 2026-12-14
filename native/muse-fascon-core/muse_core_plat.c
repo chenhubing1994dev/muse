@@ -59,6 +59,9 @@ int fascon_plat_csprng_fill(uint8_t *buf, size_t len) {
         off += chunk;
     }
     return 0;
+#elif defined(__APPLE__)
+    arc4random_buf(buf, len);
+    return 0;
 #else
     int fd = open("/dev/urandom", O_RDONLY);
     if (fd < 0) {

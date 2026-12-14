@@ -56,6 +56,8 @@ jobs:
             target: macos-arm64
           - os: macos-latest
             target: macos-x86_64
+          - os: macos-latest
+            target: ios-arm64
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -520,9 +522,32 @@ jobs:
           name: release-android-harmonyos
           path: dist/Muse-Immortal-*-Android-HarmonyOS.apk
 
+  build-ios-ipa:
+    name: Build iOS & iPadOS IPA (.ipa)
+    needs: [meta, build-fascon-desktop]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: fascon-core-ios-arm64
+          path: fascon-ios
+      - name: Build & Verify iOS / iPadOS arm64 IPA (with Fascon Native Core)
+        run: |
+          TAG="${{ needs.meta.outputs.tag }}"
+          VER="${{ needs.meta.outputs.version }}"
+          bash immortal-rust-ui/packaging/ios/build_ipa.sh \
+            --fascon-lib "fascon-ios/libmuse_fascon_core.a" \
+            --version "${VER}" \
+            --out "dist/Muse-Immortal-${TAG}-iOS-arm64.ipa"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-ios-ipa
+          path: dist/Muse-Immortal-*-iOS-arm64.ipa
+
   publish-release:
     name: Categorize & Publish GitHub Release
-    needs: [meta, build-windows, build-macos, build-archlinux, build-linux-deb-rpm, build-linux-chromeos-arm64, build-android-harmonyos-apk]
+    needs: [meta, build-windows, build-macos, build-archlinux, build-linux-deb-rpm, build-linux-chromeos-arm64, build-android-harmonyos-apk, build-ios-ipa]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
@@ -581,6 +606,11 @@ jobs:
           | :--- | :--- | :--- |
           | \`Muse-Immortal-${TAG}-Android-HarmonyOS.apk\` | Android 7+ / HarmonyOS / ChromeOS (ARCVM 安卓子系统) | 离线自适应移动端应用，原生内嵌 **Fascon v1.0.0 JNI 引擎**（\`arm64-v8a\` / \`armeabi-v7a\` / \`x86_64\` 三架构，含 SHA3-256 / ChaCha20-Poly1305 / ML-DSA-65 后量子签名） |
 
+          ### 🍏 iOS / iPadOS 安装包（\`.ipa\`）
+          | 文件名 | 适用设备 | 安装说明 |
+          | :--- | :--- | :--- |
+          | \`Muse-Immortal-${TAG}-iOS-arm64.ipa\` | iPhone / iPad (iOS 15.0+, arm64) | 原生 UIKit + WKWebView 应用，静态链接 **Fascon v1.0.0 原生核心**（\`arm64\` 满血 SHA3-256 / ChaCha20-Poly1305 / ML-DSA-65，支持 AltStore / SideStore / Sideloadly / TrollStore / Xcode 签名安装） |
+
           ---
 
           ## 🔐 完整性校验
@@ -593,7 +623,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.meta.outputs.tag }}
-          name: "Muse 灵境 ${{ needs.meta.outputs.tag }} · 全平台正式版 (EXE / DMG / DEB / RPM / Arch / APK)"
+          name: "Muse 灵境 ${{ needs.meta.outputs.tag }} · 全平台正式版 (EXE / DMG / DEB / RPM / Arch / APK / IPA)"
           body_path: RELEASE_NOTES.md
           files: release-assets/*
           draft: false

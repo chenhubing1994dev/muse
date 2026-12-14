@@ -1,4 +1,4 @@
-name: Fascon Native Core 5-Platform Matrix (Win / macOS / Linux / ChromeOS / Android)
+name: Fascon Native Core 6-Platform Matrix (Win / macOS / Linux / ChromeOS / Android / iOS)
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - "src/muse/fascon_provenance.py"
       - "tests/test_fascon*.py"
       - "immortal-rust-ui/packaging/android/MainActivity.java"
+      - "immortal-rust-ui/packaging/ios/**"
       - ".github/workflows/fascon-native-core-matrix.yml"
   pull_request:
     paths:
@@ -21,6 +22,7 @@ on:
       - "src/muse/fascon_provenance.py"
       - "tests/test_fascon*.py"
       - "immortal-rust-ui/packaging/android/MainActivity.java"
+      - "immortal-rust-ui/packaging/ios/**"
       - ".github/workflows/fascon-native-core-matrix.yml"
   workflow_dispatch:
 
@@ -69,6 +71,11 @@ jobs:
             target: macos-x86_64
             lib_name: libmuse_fascon_core.dylib
             run_pytest: false
+          - label: iOS / iPadOS arm64 (.ipa)
+            os: macos-latest
+            target: ios-arm64
+            lib_name: libmuse_fascon_core.a
+            run_pytest: false
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -115,6 +122,21 @@ jobs:
           nm -gU "${LIB}" | grep -q "muse_fascon_sha3_256"
           nm -gU "${LIB}" | grep -q "muse_fascon_mldsa65_sign"
           echo "macOS Intel x86_64 Mach-O verified cleanly."
+      - name: Verify iOS arm64 static lib & build .ipa
+        if: matrix.target == 'ios-arm64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIB="dist-fascon/ios-arm64/libmuse_fascon_core.a"
+          lipo -info "${LIB}" | grep -q "arm64"
+          nm -gU "${LIB}" | grep -q "_muse_fascon_core_abi_version"
+          nm -gU "${LIB}" | grep -q "_muse_fascon_sha3_256"
+          nm -gU "${LIB}" | grep -q "_muse_fascon_mldsa65_sign"
+          bash immortal-rust-ui/packaging/ios/build_ipa.sh \
+            --fascon-lib "${LIB}" \
+            --version "0.2.0" \
+            --out "dist-fascon/ios-arm64/Muse-Immortal-iOS-arm64.ipa"
+          echo "iOS arm64 static core + .ipa verified cleanly."
       - name: Run full Fascon native pytest suite (21/21)
         if: matrix.run_pytest
         shell: bash
@@ -204,7 +226,7 @@ jobs:
           retention-days: 14
 
   bundle-all:
-    name: Assemble 5-Platform / 8-Target Fascon Native Core Bundle
+    name: Assemble 6-Platform / 9-Target Fascon Native Core Bundle
     needs: [build-desktop, build-android]
     runs-on: ubuntu-latest
     steps:
@@ -217,10 +239,10 @@ jobs:
         run: |
           set -euo pipefail
           cd all-platforms
-          find . -type f \( -name "*.dll" -o -name "*.so" -o -name "*.dylib" \) | sort | xargs sha256sum > SHA256SUMS.txt
+          find . -type f \( -name "*.dll" -o -name "*.so" -o -name "*.dylib" -o -name "*.a" -o -name "*.ipa" \) | sort | xargs sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt
           {
-            echo "## Fascon v1.0.0 Native Core (ABI v10004) — 5 Platforms / 8 Targets (Win / macOS / Linux / ChromeOS / Android)"
+            echo "## Fascon v1.0.0 Native Core (ABI v10004) — 6 Platforms / 9 Targets (Win / macOS / Linux / ChromeOS / Android / iOS)"
             echo ""
             echo "| Artifact | Size | SHA-256 (prefix) |"
             echo "| :--- | ---: | :--- |"
