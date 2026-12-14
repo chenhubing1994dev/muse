@@ -3528,7 +3528,17 @@ impl ImmortalApp {
                             .size(11.0)
                             .color(TEXT_PARCHMENT),
                     );
-                    ui.horizontal(|ui| {
+                    let mini_pet_nudge = crate::metaphysics::deduce_pet_oracle_nudge(
+                        species,
+                        &self.pet.state.pet_name,
+                        &mini_reading,
+                    );
+                    ui.label(
+                        RichText::new(format!("🐾 {}", mini_pet_nudge.whisper))
+                            .size(10.5)
+                            .color(JADE),
+                    );
+                    ui.horizontal_wrapped(|ui| {
                         if ui.small_button("⚡ 收灵感").clicked() {
                             let _ = self.inspiration.state.add_spark(
                                 &format!(
@@ -3537,6 +3547,30 @@ impl ImmortalApp {
                                     mini_reading.iching.creative_angle
                                 ),
                                 "迷你挂件灵感",
+                            );
+                            self.gameplay.trigger_celebration();
+                            audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
+                        }
+                        if ui.small_button("🎵 补缺声景").clicked() {
+                            let scene = crate::metaphysics::recommended_ambient(
+                                mini_reading.five_elements.lacking,
+                            );
+                            self.zen_fusion.state.ambient_scene = scene;
+                            self.zen_fusion.state.save();
+                            audio::set_ambient_scene(scene, self.sound_enabled);
+                            self.gameplay.trigger_celebration();
+                        }
+                        if ui.small_button("🎲 撞灵光").clicked() {
+                            let _ = self.inspiration.state.next_serendipity();
+                            let hit = crate::metaphysics::deduce_destined_serendipity(
+                                &mini_reading,
+                                &self.inspiration.state,
+                                &self.market.state,
+                                self.inspiration.state.current_serendipity_idx,
+                            );
+                            let _ = self.inspiration.state.add_spark(
+                                &format!("{} — {}", hit.title, hit.prompt),
+                                "迷你挂件奇遇",
                             );
                             self.gameplay.trigger_celebration();
                             audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);

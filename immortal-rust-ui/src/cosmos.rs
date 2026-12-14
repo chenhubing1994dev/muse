@@ -1416,6 +1416,14 @@ pub fn export_universe_portal_html(
             "knowledge",
         ));
     }
+    if out_dir.join("SEASON_REVIEW.html").is_file() {
+        links.push((
+            "🌸 本季山海灵感回顾".into(),
+            "温柔复盘本季命盘应验规律、灵光热词、节气茶饮与心流羁绊".into(),
+            "SEASON_REVIEW.html".into(),
+            "life",
+        ));
+    }
     if let Ok(entries) = std::fs::read_dir(&out_dir) {
         let mut adv_files: Vec<String> = entries
             .flatten()
@@ -1837,6 +1845,17 @@ pub fn publish_full_universe_suite(
     let _ =
         crate::metaphysics::export_oracle_journal_html(&oracle_profile, &oracle_reading, base_dir)?;
     generated.push("ORACLE_JOURNAL.html".into());
+    let _ = crate::metaphysics::export_season_review_html(
+        snap,
+        insp,
+        fun,
+        pet,
+        zen,
+        &oracle_profile,
+        &oracle_reading,
+        base_dir,
+    )?;
+    generated.push("SEASON_REVIEW.html".into());
 
     let _ = export_search_index_json(snap, insp, creator, adv, market, &nodes, base_dir)?;
     generated.push("SEARCH_INDEX.json".into());
@@ -2497,6 +2516,7 @@ mod tests {
         assert!(sitemap_raw.contains("index.html"));
         assert!(sitemap_raw.contains("ORACLE_CARD.html"));
         assert!(sitemap_raw.contains("ORACLE_JOURNAL.html"));
+        assert!(sitemap_raw.contains("SEASON_REVIEW.html"));
         assert!(sitemap_raw.contains("VAULT_INDEX.html"));
         assert!(sitemap_raw.contains("SERVICES_CARD.html"));
         assert!(sitemap_raw.contains("SKILL_TREE.html"));
@@ -2547,6 +2567,7 @@ mod tests {
         assert!(portal_search_check.contains("SECT_CARD.html"));
         assert!(portal_search_check.contains("ORACLE_CARD.html"));
         assert!(portal_search_check.contains("ORACLE_JOURNAL.html"));
+        assert!(portal_search_check.contains("SEASON_REVIEW.html"));
         assert!(portal_search_check.contains("portal-deep-index"));
         assert!(portal_search_check.contains("《万道效率手札》"));
         assert!(portal_search_check.contains("feed.xml"));

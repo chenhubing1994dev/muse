@@ -1141,6 +1141,7 @@ pub fn export_oracle_card_html(
     <div class="actions">
       <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
       <button class="btn" onclick="copyOracleText()">📋 复制完整签文</button>
+      <button class="btn" onclick="downloadOraclePng()">🖼 保存高清分享图 (.png)</button>
       <button class="btn" onclick="copyPlatformText('wechat')">💬 朋友圈一句话</button>
       <button class="btn" onclick="copyPlatformText('xhs')">📕 小红书文案</button>
       <button class="btn" onclick="copyPlatformText('jike')">⚡ 即刻短动态</button>
@@ -1189,6 +1190,36 @@ function copyPlatformText(key) {{
   if (navigator.clipboard) {{
     navigator.clipboard.writeText(txt).then(() => alert('轻文案已复制，顺手发出去乐一乐吧！'));
   }}
+}}
+function drawWrapped(ctx, text, x, y, maxW, lh) {{
+  let line = '', cy = y;
+  for (const ch of String(text || '')) {{
+    if (ctx.measureText(line + ch).width > maxW && line) {{
+      ctx.fillText(line, x, cy); line = ch; cy += lh;
+    }} else {{ line += ch; }}
+  }}
+  if (line) {{ ctx.fillText(line, x, cy); cy += lh; }}
+  return cy;
+}}
+function downloadOraclePng() {{
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+  const ctx = c.getContext('2d'); const paper = document.body.classList.contains('paper');
+  ctx.fillStyle = paper ? '#f6f1e4' : '#0f1320'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = paper ? '#a87d2c' : '#e2b857'; ctx.lineWidth = 6; ctx.strokeRect(36, 36, 1008, 1278);
+  ctx.fillStyle = paper ? '#8c5e14' : '#f7df9c'; ctx.font = 'bold 34px "Microsoft YaHei",sans-serif';
+  ctx.fillText('☯ 万道纪元 · 万象玄学灵感签', 84, 118);
+  ctx.font = 'bold 72px "Microsoft YaHei",sans-serif';
+  ctx.fillText("{hex_sym} {hex_name}", 84, 232);
+  ctx.fillStyle = paper ? '#157a55' : '#9adbc2'; ctx.font = '28px "Microsoft YaHei",sans-serif';
+  ctx.fillText("{solar_term} · {day_ganzhi} · {shichen} · {gate_name}", 84, 294);
+  ctx.fillStyle = paper ? '#2b261d' : '#f3ede0'; ctx.font = '30px "Microsoft YaHei",sans-serif';
+  let y = drawWrapped(ctx, '✨ 灵感切口：' + "{angle}", 84, 410, 910, 48);
+  y = drawWrapped(ctx, '🎈 趣味锦囊：' + "{playful}", 84, y + 36, 910, 48);
+  y = drawWrapped(ctx, '🌟 东西合参：' + "{ziwei} × {tarot}", 84, y + 36, 910, 48);
+  drawWrapped(ctx, '🌿 3分钟起手式：' + "{micro_ritual}", 84, y + 44, 910, 48);
+  ctx.fillStyle = paper ? '#8c5e14' : '#8b95a5'; ctx.font = '24px "Microsoft YaHei",sans-serif';
+  ctx.fillText('零压力 · 重灵感与趣味 · 万道纪元离线生成', 84, 1255);
+  const a = document.createElement('a'); a.download = 'ORACLE_CARD.png'; a.href = c.toDataURL('image/png'); a.click();
 }}
 function toggleOracleTheme() {{
   const isPaper = document.body.classList.toggle('paper');
@@ -2086,6 +2117,7 @@ pub fn export_synastry_card_html(
     <div class="actions">
       <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
       <button class="btn" onclick="copySynastryInvite()">📋 复制约共创邀请文案</button>
+      <button class="btn" onclick="downloadSynastryPng()">🖼 保存联名分享图 (.png)</button>
       <button class="btn" onclick="toggleSynastryTheme()">🌓 墨夜 / 宣纸护眼模式</button>
     </div>
     <div class="box">
@@ -2104,6 +2136,25 @@ function copySynastryInvite() {{
   if (navigator.clipboard) {{
     navigator.clipboard.writeText(SYNASTRY_COPY).then(() => alert('双盘共创邀请文案已复制，快发给道友吧！'));
   }}
+}}
+function downloadSynastryPng() {{
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1080;
+  const ctx = c.getContext('2d'); const paper = document.body.classList.contains('paper');
+  ctx.fillStyle = paper ? '#f6f1e4' : '#141122'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = paper ? '#a87d2c' : '#c49bff'; ctx.lineWidth = 6; ctx.strokeRect(36, 36, 1008, 1008);
+  ctx.fillStyle = paper ? '#6d3fa0' : '#e2c6ff'; ctx.font = 'bold 34px "Microsoft YaHei",sans-serif';
+  ctx.fillText('💌 万道双盘合参 · 联名灵感海报', 84, 120);
+  ctx.fillStyle = paper ? '#8c5e14' : '#f7df9c'; ctx.font = 'bold 46px "Microsoft YaHei",sans-serif';
+  const wrap = (txt, y, lh) => {{ let l='', cy=y; for (const ch of String(txt||'')) {{ if (ctx.measureText(l+ch).width>900 && l) {{ ctx.fillText(l,84,cy); l=ch; cy+=lh; }} else l+=ch; }} if (l) {{ ctx.fillText(l,84,cy); cy+=lh; }} return cy; }};
+  let y = wrap("{title}", 210, 62);
+  ctx.fillStyle = paper ? '#157a55' : '#9adbc2'; ctx.font = '28px "Microsoft YaHei",sans-serif';
+  y = wrap("{relation} ｜ {elem_a}行 × {elem_b}行 ｜ 合卦：{hex_name}", y + 20, 44);
+  ctx.fillStyle = paper ? '#2b261d' : '#f3ede0'; ctx.font = '30px "Microsoft YaHei",sans-serif';
+  y = wrap('化学反应：' + "{chemistry}", y + 36, 48);
+  wrap('✨ 零压力共创起手式：' + "{collab}", y + 40, 48);
+  ctx.fillStyle = paper ? '#8c5e14' : '#8b95a5'; ctx.font = '24px "Microsoft YaHei",sans-serif';
+  ctx.fillText('由万道纪元离线直出 · 转发给同好约一次共创', 84, 986);
+  const a = document.createElement('a'); a.download = 'SYNASTRY_CARD.png'; a.href = c.toDataURL('image/png'); a.click();
 }}
 function toggleSynastryTheme() {{
   const isPaper = document.body.classList.toggle('paper');
@@ -2129,6 +2180,175 @@ try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.
 
     let out_path = out_dir.join("SYNASTRY_CARD.html");
     std::fs::write(&out_path, html).map_err(|e| format!("写入双盘联名海报失败: {e}"))?;
+    Ok(out_path)
+}
+
+/// 导出「本季山海灵感回顾页」(`creator_shop/SEASON_REVIEW.html`)，100% 公开安全（隐藏私密生辰与收入）
+#[allow(clippy::too_many_arguments)]
+pub fn export_season_review_html(
+    snap: &ImmortalSnapshot,
+    insp: &InspirationState,
+    fun: &FunState,
+    pet: &crate::pet::PetState,
+    zen: &ZenFusionState,
+    profile: &MetaphysicsProfile,
+    reading: &MetaphysicsReading,
+    base_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建本季回顾目录失败: {e}"))?;
+
+    let species = crate::pet::PetState::derive_species(snap);
+    let pet_nudge = deduce_pet_oracle_nudge(species, &pet.pet_name, reading);
+    let tea = deduce_seasonal_wuxing_tea(reading);
+
+    let pattern_block = if let Some(ins) = analyze_oracle_patterns(&profile.history) {
+        format!(
+            "累计起盘 {} 次（{} 次应验）· 高频吉门「{}」· 高频卦象「{}」· 黄金时辰「{}」",
+            ins.total_entries, ins.resonated_count, ins.top_gate, ins.top_hexagram, ins.top_shichen
+        )
+    } else {
+        format!(
+            "本季初启 · 今日实盘「{} × {}」，正适合把最顺手的小灵感慢慢养大",
+            reading.iching.name, reading.qimen.gate_name
+        )
+    };
+
+    let sparks_html = if insp.sparks.is_empty() {
+        "<li>🌱 灵光匣虚位以待，随时随手记下让你开心的小念头。</li>".to_string()
+    } else {
+        insp.sparks
+            .iter()
+            .take(6)
+            .map(|s| {
+                format!(
+                    "<li><strong>[{}]</strong> {}</li>",
+                    html_escape(&s.tag),
+                    html_escape(&s.text)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n        ")
+    };
+
+    let latest_tea_name = fun
+        .refined_pills
+        .last()
+        .map(|p| p.name.as_str())
+        .unwrap_or(tea.name.as_str());
+
+    let meta_tags = cosmos::social_meta_head_tags(
+        &format!("本季山海灵感回顾 · {}", reading.ganzhi.solar_term_name),
+        &pattern_block,
+    );
+    let copy_text = format!(
+        "【本季山海灵感回顾 · {}】累计收录 {} 条灵光、{} 分钟深度心流、{} 次茶饮养身，灵宠「{}」羁绊 {} 点！{}",
+        reading.ganzhi.solar_term_name,
+        insp.sparks.len(),
+        zen.total_flow_minutes,
+        fun.refined_pills.len(),
+        pet.pet_name,
+        pet.bond_xp,
+        pattern_block
+    );
+
+    let html = format!(
+        r#"<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>本季山海灵感回顾 · {term}</title>
+{meta_tags}
+<style>
+  body {{ margin:0; font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#0b0e16; color:#f3ede0; padding:24px; line-height:1.75; transition:background 0.2s,color 0.2s; }}
+  body.paper {{ background:#f6f1e4; color:#2b261d; }}
+  body.paper .wrap {{ background:linear-gradient(160deg,#fffaf0,#f3ead5); border-color:rgba(168,125,44,0.45); }}
+  body.paper h1, body.paper h2 {{ color:#8c5e14; }}
+  body.paper .card, body.paper .kpi {{ background:rgba(140,94,20,0.06); border-color:rgba(140,94,20,0.22); }}
+  body.paper .btn {{ color:#8c5e14; border-color:rgba(140,94,20,0.42); background:rgba(226,184,87,0.16); }}
+  .wrap {{ max-width:820px; margin:16px auto; background:radial-gradient(circle at top right,#231d33,#121622 68%); border:1.5px solid rgba(226,184,87,0.52); border-radius:24px; padding:30px; box-shadow:0 24px 60px rgba(0,0,0,0.55); }}
+  h1 {{ margin:6px 0 6px; font-size:28px; color:#f7df9c; }}
+  .sub {{ margin:0 0 14px; font-size:13.5px; color:#9adbc2; }}
+  .actions {{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }}
+  .btn {{ cursor:pointer; text-decoration:none; border:1px solid rgba(226,184,87,0.45); background:rgba(226,184,87,0.12); color:#f7df9c; padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
+  .kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px; }}
+  .kpi {{ padding:14px; border-radius:14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); text-align:center; }}
+  .kpi b {{ display:block; font-size:24px; color:#f2cf7e; }}
+  body.paper .kpi b {{ color:#8c5e14; }}
+  .card {{ padding:16px 18px; border-radius:14px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.09); margin-top:14px; }}
+  .card h2 {{ margin:0 0 8px; font-size:16px; color:#f2cf7e; }}
+  ul {{ margin:0; padding-left:20px; }}
+  li {{ margin:4px 0; font-size:13.5px; }}
+  .foot {{ margin-top:20px; text-align:center; font-size:12px; color:#8b95a5; }}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🌸 本季山海灵感回顾</h1>
+    <p class="sub">时令：{term} · {day_gz} · 温柔复盘你的灵感、茶饮、心流与陪伴（不含私密生辰与收入）</p>
+    <div class="actions">
+      <a class="btn" href="PORTAL.html">← 返回个人数字门户</a>
+      <a class="btn" href="ORACLE_JOURNAL.html">📓 查看玄学历谱手账</a>
+      <button class="btn" onclick="copySeasonReview()">📋 复制本季回顾文案</button>
+      <button class="btn" onclick="toggleSeasonTheme()">🌓 墨夜 / 宣纸护眼模式</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>{spark_cnt}</b><span>⚡ 收录灵光</span></div>
+      <div class="kpi"><b>{flow_mins} 分</b><span>⏱ 深度心流</span></div>
+      <div class="kpi"><b>{tea_cnt} 炉</b><span>🍵 药食养身</span></div>
+      <div class="kpi"><b>{bond_xp}</b><span>🐾 {pet_name} 羁绊</span></div>
+    </div>
+    <div class="card">
+      <h2>☯ 命盘与应验共振</h2>
+      <p style="margin:0;font-size:13.5px;">{pattern_block}</p>
+    </div>
+    <div class="card">
+      <h2>⚡ 本季精选灵光</h2>
+      <ul>
+        {sparks_html}
+      </ul>
+    </div>
+    <div class="card">
+      <h2>🍵 时令茶饮 × 🐾 灵宠悄悄话</h2>
+      <p style="margin:0 0 6px;font-size:13.5px;"><strong>本季推荐茶饮：</strong>{latest_tea}</p>
+      <p style="margin:0;font-size:13.5px;">{pet_whisper}</p>
+    </div>
+    <div class="foot">零压力、重灵感与趣味 · 由万道纪元本季灵感回顾自动生成</div>
+  </div>
+<script>
+const SEASON_COPY = "{copy_js}";
+function copySeasonReview() {{
+  if (navigator.clipboard) {{
+    navigator.clipboard.writeText(SEASON_COPY).then(() => alert('本季灵感回顾文案已复制！'));
+  }}
+}}
+function toggleSeasonTheme() {{
+  const isPaper = document.body.classList.toggle('paper');
+  try {{ localStorage.setItem('muse_portal_theme', isPaper ? 'paper' : 'dark'); }} catch (e) {{}}
+}}
+try {{ if (localStorage.getItem('muse_portal_theme') === 'paper') document.body.classList.add('paper'); }} catch (e) {{}}
+</script>
+</body>
+</html>
+"#,
+        term = html_escape(reading.ganzhi.solar_term_name),
+        meta_tags = meta_tags,
+        day_gz = html_escape(&reading.ganzhi.day_ganzhi),
+        spark_cnt = insp.sparks.len(),
+        flow_mins = zen.total_flow_minutes,
+        tea_cnt = fun.refined_pills.len(),
+        bond_xp = pet.bond_xp,
+        pet_name = html_escape(&pet.pet_name),
+        pattern_block = html_escape(&pattern_block),
+        sparks_html = sparks_html,
+        latest_tea = html_escape(latest_tea_name),
+        pet_whisper = html_escape(&pet_nudge.whisper),
+        copy_js = copy_text.replace('\\', "\\\\").replace('"', "\\\""),
+    );
+
+    let out_path = out_dir.join("SEASON_REVIEW.html");
+    std::fs::write(&out_path, html).map_err(|e| format!("写入本季灵感回顾页失败: {e}"))?;
     Ok(out_path)
 }
 
@@ -2663,6 +2883,28 @@ pub fn render_metaphysics_tab(
                         Err(e) => *status_banner = e,
                     }
                 }
+                if ui.small_button("🌸 导出本季回顾").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    let pet_state = crate::pet::PetState::load();
+                    match export_season_review_html(
+                        snap,
+                        insp,
+                        fun,
+                        &pet_state,
+                        zen,
+                        meta_profile,
+                        &reading,
+                        &base,
+                    ) {
+                        Ok(path) => {
+                            cosmos::open_path_in_os(&path.display().to_string());
+                            *status_banner =
+                                format!("🌸 本季山海灵感回顾页已导出并打开：{}", path.display());
+                            out.celebrate = true;
+                        }
+                        Err(e) => *status_banner = e,
+                    }
+                }
             });
             ui.add_space(4.0);
             if let Some(insight) = analyze_oracle_patterns(&meta_profile.history) {
@@ -3116,6 +3358,28 @@ mod tests {
         let s_html = std::fs::read_to_string(&s_path).unwrap();
         assert!(s_html.contains("茶艺比喻"));
         assert!(s_html.contains("copySynastryInvite"));
+        assert!(s_html.contains("downloadSynastryPng"));
+
+        let card_path = export_oracle_card_html(&reading, &tmp).expect("oracle card html");
+        let card_html = std::fs::read_to_string(&card_path).unwrap();
+        assert!(card_html.contains("downloadOraclePng"));
+        assert!(card_html.contains("copyPlatformText"));
+
+        let pet_st = crate::pet::PetState::default();
+        let rev_path = export_season_review_html(
+            &snap,
+            &insp,
+            &fun,
+            &pet_st,
+            &zen,
+            &prof_with_hist,
+            &reading,
+            &tmp,
+        )
+        .expect("season review html");
+        let rev_html = std::fs::read_to_string(&rev_path).unwrap();
+        assert!(rev_html.contains("本季山海灵感回顾"));
+        assert!(!rev_html.contains("SECRET-BIRTH-1999"));
 
         let starters = build_three_tier_starters(&reading);
         assert_eq!(starters.len(), 3);
