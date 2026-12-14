@@ -75,6 +75,42 @@ pub fn export_full_backup(base_dir: &Path) -> Result<(PathBuf, usize), String> {
     std::fs::write(&stamped_path, &json).map_err(|e| format!("写入时间戳备份失败: {e}"))?;
     std::fs::write(latest_backup_path(base_dir), &json)
         .map_err(|e| format!("更新最新备份失败: {e}"))?;
+
+    // Write a warm, human-readable snapshot summary alongside the JSON bundle
+    let count_arr = |fname: &str, key: &str| -> usize {
+        bundle
+            .files
+            .get(fname)
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+            .and_then(|v| v.get(key).and_then(|a| a.as_array()).map(|a| a.len()))
+            .unwrap_or(0)
+    };
+    let get_u64 = |fname: &str, key: &str| -> u64 {
+        bundle
+            .files
+            .get(fname)
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+            .and_then(|v| v.get(key).and_then(|n| n.as_u64()))
+            .unwrap_or(0)
+    };
+    let sparks = count_arr("immortal_inspiration_state.json", "sparks");
+    let ideas = count_arr("immortal_inspiration_state.json", "fused_ideas");
+    let vault = count_arr("immortal_market_state.json", "vault");
+    let history = count_arr("immortal_metaphysics_profile.json", "history");
+    let sprints = get_u64("immortal_zen_fusion_state.json", "flow_sprints_completed");
+    let mins = get_u64("immortal_zen_fusion_state.json", "total_flow_minutes");
+    let bond = get_u64("immortal_pet_state.json", "bond_xp");
+    let file_names: Vec<&str> = bundle.files.keys().map(|s| s.as_str()).collect();
+    let summary = format!(
+        "=== Muse 万道修仙 · 乾坤袋成长快照 (BACKUP_SUMMARY.txt) ===\n备份时间戳 (Epoch): {ts}\n归档状态文件数: {count} 个\n\n[真实积累一览]\n- 灵光匣火花: {sparks} 条 ｜ 融合创意: {ideas} 个\n- 藏经阁典籍: {vault} 件\n- 零压力心流: {sprints} 次（累计 {mins} 分钟）\n- 伴生灵宠亲密度: {bond} XP\n- 万象玄学历谱: {history} 条起盘记录\n\n[已打包文件清单]\n{}\n",
+        if file_names.is_empty() {
+            "（暂无状态文件）".to_string()
+        } else {
+            file_names.join("\n")
+        }
+    );
+    let _ = std::fs::write(out_dir.join("BACKUP_SUMMARY.txt"), summary);
+
     Ok((stamped_path, count))
 }
 

@@ -3561,6 +3561,53 @@ pub fn deduce_quick_creator_bonus_hint(market: &MarketState) -> CreatorBonusHint
     deduce_creator_bonus_hint(&reading)
 }
 
+/// 万象玄学盘 · 今日个人主页/微信/GitHub 签名（3 种气质）
+pub fn deduce_bio_signatures(reading: &MetaphysicsReading) -> [(&'static str, String); 3] {
+    let term = cosmos::current_solar_term();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let elem = reading.five_elements.lacking.name();
+    let pal = deduce_oracle_color_palette(reading);
+    [
+        (
+            "国风雅致",
+            format!(
+                "{}·{}｜以{}色养{}气，慢火细琢「{}」。",
+                term.name, hex_short, pal.colors[0].0, elem, reading.personal_anchor
+            ),
+        ),
+        (
+            "松弛极简",
+            format!(
+                "零内耗日更中 · 今日关键词：{}（{} · 补{}）",
+                reading.personal_anchor, hex_short, elem
+            ),
+        ),
+        (
+            "创作者名片",
+            format!(
+                "正在打磨「{}」｜{} · 用东方节气与小工具记录真实灵感 ✨",
+                reading.personal_anchor, term.name
+            ),
+        ),
+    ]
+}
+
+/// 山海意境工坊 · 离线历练明信片一键转朋友圈/即刻分享短文案
+pub fn format_postcard_share_copy(postcard: &str, reading: &MetaphysicsReading) -> String {
+    let term = cosmos::current_solar_term();
+    let pal = deduce_oracle_color_palette(reading);
+    format!(
+        "📮【山海采风明信片 · {} · {}】\n🎨 今日意境色：{}（{}）\n{}\n\n#山海灵感 #零内耗日常",
+        reading.ganzhi.day_ganzhi, term.name, pal.colors[0].0, pal.colors[0].1, postcard
+    )
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -3796,6 +3843,26 @@ pub fn render_metaphysics_tab(
                         .size(11.0)
                         .color(TEXT_MUTED),
                 );
+                ui.add_space(4.0);
+                let bios = deduce_bio_signatures(&reading);
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new("✒️ 今日个人签名：")
+                            .size(11.3)
+                            .color(JADE)
+                            .strong(),
+                    );
+                    for (style_lbl, bio_text) in bios {
+                        if ui
+                            .small_button(format!("📋 {}", style_lbl))
+                            .on_hover_text(&bio_text)
+                            .clicked()
+                        {
+                            ui.ctx().copy_text(bio_text.clone());
+                            *status_banner = format!("✒️ 已复制「{}」签名：{}", style_lbl, bio_text);
+                        }
+                    }
+                });
             });
     });
 
@@ -4805,6 +4872,14 @@ mod tests {
         assert!(walk_html.contains("downloadWalkPng"));
         let bonus = deduce_creator_bonus_hint(&reading);
         assert!(bonus.buyer_note.contains(&reading.personal_anchor));
+
+        // Bio signatures + Postcard share copy
+        let bios = deduce_bio_signatures(&reading);
+        assert_eq!(bios.len(), 3);
+        assert!(bios[0].1.contains(&reading.personal_anchor));
+        let share = format_postcard_share_copy("山海归来测试明信片", &reading);
+        assert!(share.contains("山海采风明信片"));
+        assert!(share.contains("山海归来测试明信片"));
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

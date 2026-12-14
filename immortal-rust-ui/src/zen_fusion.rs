@@ -713,13 +713,21 @@ pub fn render_zen_fusion_tab(
                     });
                 }
             }
-            if let Some(latest) = rt.state.collected_postcards.first() {
+            if let Some(latest) = rt.state.collected_postcards.first().cloned() {
                 ui.add_space(6.0);
-                ui.label(
-                    RichText::new(format!("📮 最近明信片：{}", latest))
-                        .size(11.5)
-                        .color(JADE),
-                );
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new(format!("📮 最近明信片：{}", latest))
+                            .size(11.5)
+                            .color(JADE),
+                    );
+                    if ui.small_button("📋 复制明信片分享文案").clicked() {
+                        let copy = crate::metaphysics::format_postcard_share_copy(&latest, reading);
+                        ui.ctx().copy_text(copy);
+                        rt.toast = "📮 已复制明信片朋友圈/即刻分享文案！".into();
+                        celebrate = true;
+                    }
+                });
             }
         });
     });
