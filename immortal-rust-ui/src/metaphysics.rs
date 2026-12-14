@@ -2800,6 +2800,187 @@ pub fn build_oracle_embed_snippet(reading: &MetaphysicsReading) -> String {
     )
 }
 
+/// 灵光匣 · 五行主题微刊草稿一键合成（SPARK_DIGEST.md）
+pub fn build_wuxing_spark_digest_md(
+    insp: &InspirationState,
+    reading: &MetaphysicsReading,
+) -> String {
+    let term = cosmos::current_solar_term();
+    let hex_short = reading
+        .iching
+        .name
+        .split('·')
+        .next()
+        .unwrap_or(reading.iching.name)
+        .trim();
+    let mut md = format!(
+        "# ✨ 五行灵感微刊 · {} × {}\n\n> ☯ **{} · {}**｜本卦【{}】｜今日锚点：{}｜补「{}」\n>\n> {}\n\n",
+        term.name,
+        hex_short,
+        reading.ganzhi.day_ganzhi,
+        reading.ganzhi.shichen_name,
+        reading.iching.name,
+        reading.personal_anchor,
+        reading.five_elements.lacking.name(),
+        reading.deduced_inspiration_title
+    );
+
+    let buckets = [
+        (WuXing::Wood, "🌿 木 · 创意生发与新点子"),
+        (WuXing::Fire, "🔥 火 · 表达分享与作品显化"),
+        (WuXing::Earth, "⛰ 土 · 体系沉淀与实操清单"),
+        (WuXing::Metal, "⚔ 金 · 工具提炼与打磨变现"),
+        (WuXing::Water, "💧 水 · 洞察思考与治愈松弛"),
+    ];
+    let mut total_listed = 0usize;
+    for (wx, heading) in buckets {
+        let items: Vec<_> = insp
+            .sparks
+            .iter()
+            .filter(|s| classify_spark_wuxing(&s.text, &s.tag) == wx)
+            .take(6)
+            .collect();
+        if !items.is_empty() {
+            md.push_str(&format!("## {}\n\n", heading));
+            for s in items {
+                md.push_str(&format!("- **[{}]** {}\n", s.tag, s.text));
+                total_listed += 1;
+            }
+            md.push('\n');
+        }
+    }
+    if total_listed == 0 {
+        md.push_str("## 🌱 本期灵光起手式\n\n- 灵光匣刚开篇，先把今天冒出来的第一个念头记下来吧！\n\n");
+    }
+    if !insp.fused_ideas.is_empty() {
+        md.push_str("## 🔮 近期融合创意精选\n\n");
+        for idea in insp.fused_ideas.iter().take(4) {
+            md.push_str(&format!(
+                "- **{}**：{} × {}（{}）\n",
+                idea.title, idea.ingredient_a, idea.ingredient_b, idea.twist_card
+            ));
+        }
+        md.push('\n');
+    }
+    md.push_str(&format!(
+        "## 💬 留给读者的一个小问题\n\n如果这周你也围绕「{}」做一个 5 分钟就能开动的小尝试，你最想先从哪一步开始？欢迎在评论区聊聊。\n",
+        reading.personal_anchor
+    ));
+    md
+}
+
+pub fn export_wuxing_spark_digest_md(
+    insp: &InspirationState,
+    reading: &MetaphysicsReading,
+    base_dir: &std::path::Path,
+) -> Result<(PathBuf, String), String> {
+    let out_dir = base_dir.join("creator_shop");
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("创建微刊目录失败: {e}"))?;
+    let md = build_wuxing_spark_digest_md(insp, reading);
+    let path = out_dir.join("SPARK_DIGEST.md");
+    std::fs::write(&path, &md).map_err(|e| format!("写入 SPARK_DIGEST.md 失败: {e}"))?;
+    Ok((path, md))
+}
+
+/// 万象玄学盘 · 今日命盘东方色卡与排版灵感
+#[derive(Debug, Clone)]
+pub struct OracleColorPalette {
+    pub theme_name: &'static str,
+    pub colors: [(&'static str, &'static str, [u8; 3]); 3],
+    pub typography_hint: &'static str,
+    pub css_vars: String,
+}
+
+pub fn deduce_oracle_color_palette(reading: &MetaphysicsReading) -> OracleColorPalette {
+    let (theme_name, colors, typography_hint) = match reading.five_elements.lacking {
+        WuXing::Wood => (
+            "青岚竹韵（补木生发）",
+            [
+                ("竹青", "#3D8B6D", [61, 139, 109]),
+                ("素宣", "#F4EFE6", [244, 239, 230]),
+                ("松烟", "#1E2A26", [30, 42, 38]),
+            ],
+            "大标题用宋体/楷体留白 35%+，正文配轻盈无衬线，清爽通透。",
+        ),
+        WuXing::Fire => (
+            "朱砂暖阳（补火显化）",
+            [
+                ("朱磦", "#D95D39", [217, 93, 57]),
+                ("琥珀", "#E8B04B", [232, 176, 75]),
+                ("黛墨", "#1C181C", [28, 24, 28]),
+            ],
+            "封面强对比大字报风格，关键词用琥珀金高亮，一眼抓人。",
+        ),
+        WuXing::Earth => (
+            "赭石温瓷（补土沉稳）",
+            [
+                ("赭陶", "#B67E52", [182, 126, 82]),
+                ("米缣", "#F6EFE2", [246, 239, 226]),
+                ("栗壳", "#35281F", [53, 40, 31]),
+            ],
+            "卡片式网格 + 清晰编号清单，温润耐看、极适合教程与复盘长文。",
+        ),
+        WuXing::Metal => (
+            "月白鎏金（补金利落）",
+            [
+                ("鎏金", "#D4AF37", [212, 175, 55]),
+                ("月白", "#DCE6F2", [220, 230, 242]),
+                ("玄铁", "#141820", [20, 24, 32]),
+            ],
+            "极简细线边框 + 等宽数字标号，高级克制，适合工具与产品发布页。",
+        ),
+        WuXing::Water => (
+            "沧浪靛蓝（补水静慧）",
+            [
+                ("天青", "#4A90B8", [74, 144, 184]),
+                ("霜白", "#EDF3F7", [237, 243, 247]),
+                ("深靛", "#131C2B", [19, 28, 43]),
+            ],
+            "宽行距（1.75x）+ 轻柔呼吸留白，适合深度随笔与治愈系长图文。",
+        ),
+    };
+    let css_vars = format!(
+        "/* Muse 今日命盘色卡：{} */\n:root {{\n  --muse-primary: {}; /* {} */\n  --muse-surface: {}; /* {} */\n  --muse-ink: {}; /* {} */\n}}",
+        theme_name,
+        colors[0].1,
+        colors[0].0,
+        colors[1].1,
+        colors[1].0,
+        colors[2].1,
+        colors[2].0,
+    );
+    OracleColorPalette {
+        theme_name,
+        colors,
+        typography_hint,
+        css_vars,
+    }
+}
+
+/// 首页总览 · 今日三件不费力小事（1-5分钟，零惩罚纯正向）
+pub fn deduce_daily_three_easy_wins(
+    reading: &MetaphysicsReading,
+    vault_count: usize,
+    spark_count: usize,
+) -> [String; 3] {
+    let elem = reading.five_elements.lacking.name();
+    let w1 = format!(
+        "1分钟补{}：伸个懒腰深呼吸 3 次，顺手喝口温水",
+        elem
+    );
+    let w2 = if vault_count > 0 {
+        format!("3分钟温故：去藏经阁翻看今日应卦旧藏，记 1 句新感悟")
+    } else {
+        format!("3分钟开篇：把「{}」拆成 1 句最想先试的小点子", reading.personal_anchor)
+    };
+    let w3 = if spark_count > 0 {
+        "5分钟微产出：把灵光匣里最顺眼的一条火花发出去或合成微刊".to_string()
+    } else {
+        format!("5分钟留痕：在灵光匣记下今天最有趣的一瞬（{}）", reading.ganzhi.day_ganzhi)
+    };
+    [w1, w2, w3]
+}
+
 pub struct MetaphysicsTabOutcome {
     pub celebrate: bool,
     pub saved_spark: Option<String>,
@@ -2984,6 +3165,44 @@ pub fn render_metaphysics_tab(
                 out.play_wuxing_chord = Some(reading.five_elements.lacking.index());
             }
         });
+        ui.add_space(6.0);
+        let palette = deduce_oracle_color_palette(&reading);
+        egui::Frame::none()
+            .fill(BG_CARD_ALT)
+            .rounding(Rounding::same(8.0))
+            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+            .inner_margin(egui::Margin::symmetric(10.0, 6.0))
+            .show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new(format!("🎨 今日东方色卡 · {}", palette.theme_name))
+                            .size(12.0)
+                            .color(GOLD_BRIGHT)
+                            .strong(),
+                    );
+                    for (cname, hex, [r, g, b]) in palette.colors {
+                        let (rect, _) = ui.allocate_exact_size(Vec2::new(14.0, 14.0), egui::Sense::hover());
+                        ui.painter().rect_filled(rect, Rounding::same(3.0), Color32::from_rgb(r, g, b));
+                        ui.label(
+                            RichText::new(format!("{} {}", cname, hex))
+                                .size(11.0)
+                                .color(TEXT_PARCHMENT),
+                        );
+                    }
+                    if ui.small_button("🎨 复制 CSS 变量").clicked() {
+                        ui.ctx().copy_text(palette.css_vars.clone());
+                        *status_banner = format!(
+                            "🎨 已复制今日东方色卡「{}」CSS 变量！",
+                            palette.theme_name
+                        );
+                    }
+                });
+                ui.label(
+                    RichText::new(format!("排版建议：{}", palette.typography_hint))
+                        .size(11.0)
+                        .color(TEXT_MUTED),
+                );
+            });
     });
 
     ui.add_space(10.0);

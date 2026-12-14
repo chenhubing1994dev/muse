@@ -549,6 +549,31 @@ pub fn render_inspiration_tab(
                         Err(e) => rt.set_err(e),
                     }
                 }
+                if ui.small_button("📰 合成五行微刊 (SPARK_DIGEST.md)").clicked() {
+                    let base = crate::creator::CreatorState::storage_dir();
+                    let snap = crate::models::ImmortalSnapshot::default();
+                    let market = crate::market::MarketState::load();
+                    let fun = crate::gameplay::FunState::load();
+                    let zen = crate::zen_fusion::ZenFusionState::load();
+                    let profile = crate::metaphysics::MetaphysicsProfile::load();
+                    let reading = crate::metaphysics::deduce_personal_reading(
+                        &snap, &rt.state, &market, &fun, &zen, &profile,
+                    );
+                    match crate::metaphysics::export_wuxing_spark_digest_md(
+                        &rt.state, &reading, &base,
+                    ) {
+                        Ok((path, md)) => {
+                            ui.ctx().copy_text(md);
+                            crate::cosmos::open_path_in_os(&path.display().to_string());
+                            rt.set_ok(format!(
+                                "📰 五行灵感微刊已生成并复制 Markdown：{}",
+                                path.display()
+                            ));
+                            out.celebrate = true;
+                        }
+                        Err(e) => rt.set_err(e),
+                    }
+                }
             });
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {

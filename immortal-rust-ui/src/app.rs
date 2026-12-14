@@ -58,6 +58,7 @@ pub struct ImmortalApp {
     reduce_motion: bool,
     sound_enabled: bool,
     mini_widget_mode: bool,
+    daily_wins_done: [bool; 3],
     textures: XianxiaTextures,
     _managed_backend: Option<ManagedBackend>,
     gameplay: GameplayRuntime,
@@ -143,6 +144,7 @@ impl ImmortalApp {
             reduce_motion: false,
             sound_enabled: true,
             mini_widget_mode: false,
+            daily_wins_done: [false; 3],
             textures,
             _managed_backend: managed_backend,
             gameplay: GameplayRuntime::new(),
@@ -821,6 +823,47 @@ impl ImmortalApp {
                                 audio::play_sfx(SfxKind::JadeChime, self.sound_enabled);
                             }
                         });
+                }
+            });
+            ui.add_space(6.0);
+            let easy_wins = crate::metaphysics::deduce_daily_three_easy_wins(
+                &hub_reading,
+                self.market.state.vault.len(),
+                self.inspiration.state.sparks.len(),
+            );
+            let done_cnt = self.daily_wins_done.iter().filter(|&&d| d).count();
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!("🌿 今日三件不费力小事 ({}/3)：", done_cnt))
+                        .size(11.5)
+                        .color(JADE)
+                        .strong(),
+                );
+                for (idx, text) in easy_wins.iter().enumerate() {
+                    let was_done = self.daily_wins_done[idx];
+                    let lbl = if was_done {
+                        format!("✓ {}", text)
+                    } else {
+                        format!("○ {}", text)
+                    };
+                    if ui.selectable_label(was_done, RichText::new(lbl).size(11.0)).clicked() {
+                        self.daily_wins_done[idx] = !was_done;
+                        if self.daily_wins_done[idx] {
+                            audio::play_wuxing_chord(
+                                hub_reading.five_elements.lacking.index(),
+                                self.sound_enabled,
+                            );
+                            let now_done = self.daily_wins_done.iter().filter(|&&d| d).count();
+                            self.status_banner = if now_done == 3 {
+                                "✨ 今日三件不费力小事全点亮啦！松弛又有成就感的一天～".into()
+                            } else {
+                                format!("🌿 已轻点亮第 {} 件顺手小事，好节奏！", idx + 1)
+                            };
+                            if now_done == 3 {
+                                self.gameplay.trigger_celebration();
+                            }
+                        }
+                    }
                 }
             });
         });
