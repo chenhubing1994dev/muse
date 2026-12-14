@@ -77,12 +77,12 @@ cp "${REPO_ROOT}/immortal-rust-ui/packaging/mobile-pwa/index.html" "${APP_DIR}/w
 cp "${REPO_ROOT}/immortal-rust-ui/packaging/mobile-pwa/manifest.webmanifest" "${APP_DIR}/www/manifest.webmanifest"
 cp "${REPO_ROOT}/immortal-rust-ui/packaging/mobile-pwa/sw.js" "${APP_DIR}/www/sw.js"
 
-echo "=== [4/5] Verifying iOS Mach-O arm64 & Fascon ABI v10004 symbols ==="
+echo "=== [4/5] Verifying iOS Mach-O arm64 & Fascon ABI v10005 symbols ==="
 lipo -info "${APP_DIR}/MuseImmortal" | grep -q "arm64"
 otool -l "${APP_DIR}/MuseImmortal" | grep -Eq "platform (2|IOS)"
 SYMS="$(nm -gU "${APP_DIR}/MuseImmortal")"
 for sym in _muse_fascon_core_abi_version _muse_fascon_sha3_256 _muse_fascon_chacha20_poly1305_seal _muse_fascon_mldsa65_sign; do
-  echo "${SYMS}" | grep -q "${sym}" || { echo "MISSING SYMBOL: ${sym}" >&2; exit 1; }
+  grep -Fq "${sym}" <<< "${SYMS}" || { echo "MISSING SYMBOL: ${sym}" >&2; exit 1; }
 done
 
 SIGN_ID="${IOS_SIGNING_IDENTITY:--}"

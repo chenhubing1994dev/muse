@@ -198,15 +198,16 @@ jobs:
             SYMS="$(readelf -Ws --dyn-syms "${SO}")"
             for sym in \
               muse_fascon_core_abi_version \
+              muse_fascon_score_audio_windows_f64 \
               muse_fascon_sha3_256 \
               muse_fascon_chacha20_poly1305_seal \
               muse_fascon_mldsa65_sign \
               Java_dev_muse_immortal_MainActivity_nativeFasconAbiVersion \
               Java_dev_muse_immortal_MainActivity_nativeFasconSha3Hex \
               Java_dev_muse_immortal_MainActivity_nativeFasconSelfTestJson; do
-              echo "${SYMS}" | grep -q "${sym}" || { echo "MISSING SYMBOL: ${sym} in ${abi}"; exit 1; }
+              grep -Fq "${sym}" <<< "${SYMS}" || { echo "MISSING SYMBOL: ${sym} in ${abi}"; exit 1; }
             done
-            echo "OK: ${abi} (${SO}) verified (ELF ${elf_arch} + 13 pillars + 3 JNI entrypoints)."
+            echo "OK: ${abi} (${SO}) verified (ELF ${elf_arch} + 19 pillars + 3 JNI entrypoints)."
           done
       - name: Verify Android MainActivity.java JNI compilation
         shell: bash
