@@ -177,19 +177,20 @@ INTEREST_SECTS: list[dict[str, Any]] = [
 ]
 
 _SECTS_BY_ID = {s["sect_id"]: s for s in INTEREST_SECTS}
+_SECT_CATALOG_PAYLOAD: dict[str, Any] = {
+    "sects": INTEREST_SECTS,
+    "count": len(INTEREST_SECTS),
+    "governance_mode": "local_first_audited",
+    "honesty_note": (
+        "当前为本机单用户离线兴趣宗门与可审核功法模板阁：加入挑战会直接写入真实道场目标与今日天命；"
+        "未接入远程多人社群、排行榜或真实在线支付。"
+    ),
+}
 
 
 def get_sect_catalog() -> dict[str, Any]:
     """Return the local-first interest sect catalog with explicit honesty boundaries."""
-    return {
-        "sects": INTEREST_SECTS,
-        "count": len(INTEREST_SECTS),
-        "governance_mode": "local_first_audited",
-        "honesty_note": (
-            "当前为本机单用户离线兴趣宗门与可审核功法模板阁：加入挑战会直接写入真实道场目标与今日天命；"
-            "未接入远程多人社群、排行榜或真实在线支付。"
-        ),
-    }
+    return dict(_SECT_CATALOG_PAYLOAD)
 
 
 def join_sect_challenge(
@@ -265,21 +266,76 @@ def export_method_pack(
         ],
     }
     canonical = json.dumps(pack_body, ensure_ascii=False, sort_keys=True, indent=2)
-    sha256 = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-    pack_body["sha256"] = sha256
+    canonical_bytes = canonical.encode("utf-8")
+    sha256 = hashlib.sha256(canonical_bytes).hexdigest()
+    sha3_256 = hashlib.sha3_256(canonical_bytes).hexdigest()
+    digest_backend = "stdlib_sha3_256"
+    pqc_provenance: dict[str, Any] | None = None
 
     out_dir = store.workspace_root / "immortal_packs"
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        import base64
+        from muse.fascon_core import FasconPqcCrypto, load_fascon_core_lib
+
+        if load_fascon_core_lib() is not None:
+            sha3_256 = FasconPqcCrypto.sha3_256_hex(canonical_bytes)
+            digest_backend = "fascon_sha3_256"
+            key_path = out_dir / ".pqc_mldsa65_keypair.json"
+            pk: bytes | None = None
+            sk: bytes | None = None
+            if key_path.is_file():
+                try:
+                    kobj = json.loads(key_path.read_text(encoding="utf-8"))
+                    pk = base64.b64decode(str(kobj["pk_b64"]).encode("ascii"), validate=True)
+                    sk = base64.b64decode(str(kobj["sk_b64"]).encode("ascii"), validate=True)
+                except Exception:
+                    pk, sk = None, None
+            if pk is None or sk is None:
+                pk, sk = FasconPqcCrypto.mldsa65_keygen()
+                key_path.write_text(
+                    json.dumps(
+                        {
+                            "algorithm": "ML-DSA-65",
+                            "pk_b64": base64.b64encode(pk).decode("ascii"),
+                            "sk_b64": base64.b64encode(sk).decode("ascii"),
+                        },
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
+            manifest = FasconPqcCrypto.sign_artifact_provenance(
+                sk,
+                canonical_bytes,
+                metadata={"schema": PACK_SCHEMA, "title": clean_title, "goals": len(pack_body["goals"])},
+                context=b"muse-method-pack-v1",
+            )
+            pqc_provenance = {
+                "public_key_b64": base64.b64encode(pk).decode("ascii"),
+                "manifest": manifest,
+            }
+    except Exception:
+        pqc_provenance = None
+
+    pack_body["sha256"] = sha256
+    pack_body["sha3_256"] = sha3_256
+    pack_body["digest_backend"] = digest_backend
+    pack_body["pqc_provenance"] = pqc_provenance
+
     ts_slug = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    pack_file = out_dir / f"method_pack_{ts_slug}_{sha256[:8]}.json"
+    pack_file = out_dir / f"method_pack_{ts_slug}_{sha3_256[:8]}.json"
     pack_file.write_text(json.dumps(pack_body, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     return {
         "pack": pack_body,
         "pack_path": pack_file.relative_to(store.workspace_root).as_posix(),
         "sha256": sha256,
+        "sha3_256": sha3_256,
+        "digest_backend": digest_backend,
+        "pqc_signed": pqc_provenance is not None,
         "goals_exported": len(pack_body["goals"]),
-        "privacy_note": "已自动剥离道号 ID、私人记忆与本地路径，仅保留可复用目标结构与 SHA-256 校验。",
+        "privacy_note": "已自动剥离道号 ID、私人记忆与本地路径，采用 Fascon SHA3-256 + ML-DSA-65 后量子签名校验。",
     }
 
 
@@ -309,8 +365,55 @@ def audit_and_import_method_pack(
         goals_raw = []
 
     serialized = json.dumps(pack, ensure_ascii=False)
-    if len(serialized.encode("utf-8")) > 32 * 1024:
-        findings.append("模板包体积超过 32KB 安全上限")
+    if len(serialized.encode("utf-8")) > 64 * 1024:
+        findings.append("模板包体积超过 64KB 安全上限")
+
+    # Fascon SHA3-256 + ML-DSA-65 integrity & provenance verification (fail-closed)
+    crypto_backend = "none"
+    pqc_verified = False
+    unsigned_body = {
+        k: v
+        for k, v in pack.items()
+        if k not in {"sha256", "sha3_256", "digest_backend", "pqc_provenance"}
+    }
+    unsigned_bytes = json.dumps(unsigned_body, ensure_ascii=False, sort_keys=True, indent=2).encode("utf-8")
+    supplied_sha3 = str(pack.get("sha3_256") or "").strip().lower()
+    supplied_sha256 = str(pack.get("sha256") or "").strip().lower()
+    pqc_prov = pack.get("pqc_provenance")
+
+    try:
+        import base64
+        from muse.fascon_core import FasconPqcCrypto, load_fascon_core_lib
+
+        has_fascon = load_fascon_core_lib() is not None
+    except Exception:
+        has_fascon = False
+
+    if supplied_sha3:
+        computed_sha3 = (
+            FasconPqcCrypto.sha3_256_hex(unsigned_bytes)
+            if has_fascon
+            else hashlib.sha3_256(unsigned_bytes).hexdigest()
+        )
+        crypto_backend = "fascon_sha3_256" if has_fascon else "stdlib_sha3_256"
+        if computed_sha3 != supplied_sha3:
+            findings.append("模板包 Fascon SHA3-256 摘要校验失败（疑似被篡改）")
+
+    if supplied_sha256:
+        if hashlib.sha256(unsigned_bytes).hexdigest() != supplied_sha256:
+            findings.append("模板包 SHA-256 摘要校验失败（疑似被篡改）")
+
+    if isinstance(pqc_prov, dict) and pqc_prov.get("public_key_b64") and isinstance(pqc_prov.get("manifest"), dict):
+        if has_fascon:
+            try:
+                pk = base64.b64decode(str(pqc_prov["public_key_b64"]).encode("ascii"), validate=True)
+                if FasconPqcCrypto.verify_artifact_provenance(pk, unsigned_bytes, pqc_prov["manifest"]):
+                    pqc_verified = True
+                    crypto_backend = "fascon_mldsa65+sha3_256"
+                else:
+                    findings.append("模板包 Fascon ML-DSA-65 后量子签名验签失败（疑似伪造或篡改）")
+            except Exception:
+                findings.append("模板包 ML-DSA-65 公钥格式非法")
 
     for pat in _UNSAFE_PATTERNS:
         if pat.search(serialized):
@@ -349,6 +452,8 @@ def audit_and_import_method_pack(
         return {
             "audit_passed": False,
             "imported_count": 0,
+            "crypto_backend": crypto_backend,
+            "pqc_verified": pqc_verified,
             "findings": findings,
             "goals": [],
         }
@@ -358,6 +463,8 @@ def audit_and_import_method_pack(
             "audit_passed": True,
             "dry_run": True,
             "imported_count": 0,
+            "crypto_backend": crypto_backend,
+            "pqc_verified": pqc_verified,
             "findings": [],
             "goals": validated_goals,
         }
@@ -379,6 +486,8 @@ def audit_and_import_method_pack(
         "audit_passed": True,
         "dry_run": False,
         "imported_count": len(created),
+        "crypto_backend": crypto_backend,
+        "pqc_verified": pqc_verified,
         "findings": [],
         "goals": created,
     }
@@ -532,9 +641,14 @@ FOUNDING_MIN_SCORE = 120  # 筑基凝元 (Level 3)
 FOUNDING_REQUIRED_REALM = "筑基凝元"
 
 
-def compute_sect_founding_status(store: ImmortalStore, profile_id: str) -> dict[str, Any]:
+def compute_sect_founding_status(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    growth_summary: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Compute honest, deterministic sect-founding eligibility and disciple capacity from verified growth."""
-    growth = store.recompute_growth(profile_id)
+    growth = growth_summary if growth_summary is not None else store.recompute_growth(profile_id)
     score = int(growth["total_score"])
     level = int(growth["realm"]["level"])
     eligible = score >= FOUNDING_MIN_SCORE

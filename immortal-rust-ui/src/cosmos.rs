@@ -438,7 +438,12 @@ pub fn build_weekly_ritual(
             )
         }
     } else if let Some(spark) = insp.sparks.first() {
-        let short: String = spark.text.chars().take(24).collect();
+        let short = spark
+            .text
+            .char_indices()
+            .nth(24)
+            .map(|(i, _)| &spark.text[..i])
+            .unwrap_or(spark.text.as_str());
         (
             "灵光初现 · 一键跨界发酵成产品雏形".to_string(),
             format!("以「{}」为核心，在天机灵感炉完成第一次跨界融合", short),
@@ -2072,6 +2077,76 @@ pub fn publish_full_universe_suite(
     })
 }
 
+struct CachedCosmosView {
+    fingerprint: u64,
+    nodes: std::sync::Arc<Vec<DaoSkillNode>>,
+    unlocked_count: usize,
+    weekly: std::sync::Arc<WeeklyRitualPlan>,
+}
+
+fn cosmos_view_fingerprint(
+    insp: &InspirationState,
+    creator: &CreatorState,
+    fun: &FunState,
+    adv: &AdventureState,
+    fel: &FellowshipState,
+    zen: &ZenFusionState,
+    term_name: &str,
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    term_name.hash(&mut h);
+    insp.sparks.len().hash(&mut h);
+    insp.fused_ideas.len().hash(&mut h);
+    insp.serendipity_stamps.hash(&mut h);
+    creator.packs.len().hash(&mut h);
+    creator.income_records.len().hash(&mut h);
+    fun.meditation_sessions_completed.hash(&mut h);
+    fun.refined_pills.len().hash(&mut h);
+    fun.fortune_draws_count.hash(&mut h);
+    adv.user_posts.len().hash(&mut h);
+    fel.companions.len().hash(&mut h);
+    zen.completed_expeditions.hash(&mut h);
+    zen.flow_sprints_completed.hash(&mut h);
+    zen.total_flow_minutes.hash(&mut h);
+    h.finish()
+}
+
+fn cached_cosmos_view(
+    insp: &InspirationState,
+    creator: &CreatorState,
+    fun: &FunState,
+    adv: &AdventureState,
+    fel: &FellowshipState,
+    zen: &ZenFusionState,
+    term: &'static SolarTermInfo,
+) -> (std::sync::Arc<Vec<DaoSkillNode>>, usize, std::sync::Arc<WeeklyRitualPlan>) {
+    use std::cell::RefCell;
+    use std::sync::Arc;
+    thread_local! {
+        static CACHE: RefCell<Option<CachedCosmosView>> = const { RefCell::new(None) };
+    }
+    let fp = cosmos_view_fingerprint(insp, creator, fun, adv, fel, zen, term.name);
+    CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some(ref c) = *slot {
+            if c.fingerprint == fp {
+                return (Arc::clone(&c.nodes), c.unlocked_count, Arc::clone(&c.weekly));
+            }
+        }
+        let nodes = Arc::new(evaluate_skill_tree(insp, creator, fun, adv, fel, zen));
+        let unlocked_count = nodes.iter().filter(|n| n.unlocked).count();
+        let weekly = Arc::new(build_weekly_ritual(insp, creator, fun, adv, fel, zen, term));
+        *slot = Some(CachedCosmosView {
+            fingerprint: fp,
+            nodes: Arc::clone(&nodes),
+            unlocked_count,
+            weekly: Arc::clone(&weekly),
+        });
+        (nodes, unlocked_count, weekly)
+    })
+}
+
 pub fn render_cosmos_tab(
     ui: &mut egui::Ui,
     insp: &mut InspirationState,
@@ -2087,9 +2162,8 @@ pub fn render_cosmos_tab(
         ask_llm_prompt: None,
     };
     let term = current_solar_term();
-    let nodes = evaluate_skill_tree(insp, creator, fun, adv, fel, zen);
-    let unlocked_count = nodes.iter().filter(|n| n.unlocked).count();
-    let weekly = build_weekly_ritual(insp, creator, fun, adv, fel, zen, term);
+    let (nodes, unlocked_count, weekly) =
+        cached_cosmos_view(insp, creator, fun, adv, fel, zen, term);
 
     // Row 1: Current 24 Solar Term Seasonal Wellness & Monetization Trend Card
     theme::xianxia_card(ui, GOLD, |ui| {
@@ -2103,6 +2177,18 @@ pub fn render_cosmos_tab(
                         GOLD_BRIGHT,
                     ));
                     theme::pill(ui, term.season_vibe, GOLD_SOFT, GOLD);
+                    if ui.small_button("📋 复制节气指南 (MD)").clicked() {
+                        let md = format!(
+                            "# 二十四节气洞天 · 【{}】\n\n- 时令气韵：{}\n- 🍲 时令药食同源：{}\n- 💰 当季顺风生财选题：{}\n- ☀ 当季快乐小事：{}\n",
+                            term.name,
+                            term.season_vibe,
+                            term.food_tip,
+                            term.creator_trend,
+                            term.joy_prompt
+                        );
+                        ui.ctx().copy_text(md);
+                        *toast_out = format!("已复制「{}」节气指南 (Markdown)！", term.name);
+                    }
                 });
                 ui.label(
                     RichText::new("顺时而食、顺势而创：根据真实日期为你提供当季治愈食疗、顺风变现选题与快乐小事。")
@@ -2112,30 +2198,62 @@ pub fn render_cosmos_tab(
             });
         });
         ui.add_space(8.0);
-        ui.columns(3, |cols| {
-            theme::xianxia_card(&mut cols[0], JADE, |ui| {
+        crate::responsive_three_cols!(ui, 820.0, |ui| {
+            theme::xianxia_card(ui, JADE, |ui| {
                 ui.label(RichText::new("🍲 时令药食同源").size(13.5).color(JADE).strong());
                 ui.add_space(4.0);
                 ui.label(RichText::new(term.food_tip).size(12.0).color(TEXT_MAIN));
+                ui.add_space(6.0);
+                if ui.small_button("⚡ 收入灵光匣").clicked() {
+                    match insp.add_spark(
+                        &format!("【{}药食同源】{}", term.name, term.food_tip),
+                        "节气养生灵光",
+                    ) {
+                        Ok(_) => {
+                            *toast_out = format!("已将「{}」时令药食灵感收入灵光匣！", term.name);
+                            out.celebrate = true;
+                        }
+                        Err(e) => *toast_out = e,
+                    }
+                }
             });
-            theme::xianxia_card(&mut cols[1], GOLD, |ui| {
+        }, |ui| {
+            theme::xianxia_card(ui, GOLD, |ui| {
                 ui.label(RichText::new("💰 当季顺风生财选题").size(13.5).color(GOLD_BRIGHT).strong());
                 ui.add_space(4.0);
                 ui.label(RichText::new(term.creator_trend).size(12.0).color(TEXT_MAIN));
                 ui.add_space(6.0);
                 if ui.small_button("⚡ 收入灵光匣").clicked() {
-                    let _ = insp.add_spark(
+                    match insp.add_spark(
                         &format!("【{}顺风选题】{}", term.name, term.creator_trend),
                         "节气生财灵光",
-                    );
-                    *toast_out = format!("已将「{}」顺风选题收入灵光匣！", term.name);
-                    out.celebrate = true;
+                    ) {
+                        Ok(_) => {
+                            *toast_out = format!("已将「{}」顺风选题收入灵光匣！", term.name);
+                            out.celebrate = true;
+                        }
+                        Err(e) => *toast_out = e,
+                    }
                 }
             });
-            theme::xianxia_card(&mut cols[2], AZURE, |ui| {
+        }, |ui| {
+            theme::xianxia_card(ui, AZURE, |ui| {
                 ui.label(RichText::new("☀ 当季快乐小事").size(13.5).color(AZURE).strong());
                 ui.add_space(4.0);
                 ui.label(RichText::new(term.joy_prompt).size(12.0).color(TEXT_MAIN));
+                ui.add_space(6.0);
+                if ui.small_button("⚡ 收入灵光匣").clicked() {
+                    match insp.add_spark(
+                        &format!("【{}快乐小事】{}", term.name, term.joy_prompt),
+                        "节气快乐灵光",
+                    ) {
+                        Ok(_) => {
+                            *toast_out = format!("已将「{}」快乐小事收入灵光匣！", term.name);
+                            out.celebrate = true;
+                        }
+                        Err(e) => *toast_out = e,
+                    }
+                }
             });
         });
     });
@@ -2154,8 +2272,8 @@ pub fn render_cosmos_tab(
             theme::pill(ui, &weekly.headline, JADE_SOFT, JADE);
         });
         ui.add_space(6.0);
-        ui.columns(2, |cols| {
-            theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+        crate::responsive_two_cols!(ui, 760.0, |ui| {
+            theme::xianxia_card(ui, GOLD, |ui| {
                 ui.label(
                     RichText::new("✨ 你的真实积累与正能量高光")
                         .size(13.0)
@@ -2173,7 +2291,8 @@ pub fn render_cosmos_tab(
                         .color(AZURE),
                 );
             });
-            theme::xianxia_card(&mut cols[1], JADE, |ui| {
+        }, |ui| {
+            theme::xianxia_card(ui, JADE, |ui| {
                 ui.label(
                     RichText::new(format!("🎯 下周最顺手小项目：{}", weekly.next_project_title))
                         .size(13.0)
@@ -2188,6 +2307,21 @@ pub fn render_cosmos_tab(
         });
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
+            if ui.button("📋 复制天机周报 (MD)").clicked() {
+                let mut md = format!("# 天机周报 · {}\n\n## 本周高光\n", weekly.headline);
+                for h in &weekly.positive_highlights {
+                    md.push_str(&format!("- {}\n", h));
+                }
+                md.push_str(&format!(
+                    "\n> {}\n\n## 下周最顺手小项目：{}\n",
+                    weekly.joy_affirmation, weekly.next_project_title
+                ));
+                for step in &weekly.next_project_steps {
+                    md.push_str(&format!("- {}\n", step));
+                }
+                ui.ctx().copy_text(md);
+                *toast_out = "已复制天机周报为 Markdown".into();
+            }
             if ui.button("⚡ 把下周小项目收入灵光匣").clicked() {
                 let _ = insp.add_spark(
                     &format!("【天机周报】{}", weekly.next_project_title),
@@ -2297,6 +2431,33 @@ pub fn render_cosmos_tab(
                     .size(11.5)
                     .color(TEXT_MUTED),
             );
+            if ui.small_button("📋 复制技能树进度 (MD)").clicked() {
+                use std::fmt::Write as _;
+                let mut md = format!(
+                    "# 万道现实技能树进度（已点亮 {}/{}）\n\n",
+                    unlocked_count,
+                    nodes.len()
+                );
+                for branch in ["💎 造物生财脉", "🌿 药食身心脉", "🌌 山海探索脉"] {
+                    let _ = writeln!(md, "## {}", branch);
+                    for n in nodes.iter().filter(|n| n.branch == branch) {
+                        let mark = if n.unlocked { "x" } else { " " };
+                        let _ = writeln!(
+                            md,
+                            "- [{}] **{}**（{}）— {}",
+                            mark, n.name, n.progress_text, n.mastery_tip
+                        );
+                    }
+                    md.push('\n');
+                }
+                ui.ctx().copy_text(md);
+                *toast_out = format!(
+                    "📋 已复制万道技能树进度（{}/{} 已点亮）为 Markdown！",
+                    unlocked_count,
+                    nodes.len()
+                );
+                out.celebrate = true;
+            }
             if ui
                 .small_button("🌳 导出技能树图鉴 (SKILL_TREE.html)")
                 .clicked()
@@ -2314,15 +2475,42 @@ pub fn render_cosmos_tab(
                 }
             }
         });
+        ui.add(
+            egui::ProgressBar::new(unlocked_count as f32 / nodes.len().max(1) as f32)
+                .desired_height(6.0)
+                .fill(VIOLET),
+        );
         ui.add_space(8.0);
 
+        let node_card_max_w = (ui.available_width() * 0.31).clamp(210.0, 290.0);
         for branch_name in ["💎 造物生财脉", "🌿 药食身心脉", "🌌 山海探索脉"] {
-            ui.label(
-                RichText::new(branch_name)
-                    .size(13.5)
-                    .color(GOLD)
-                    .strong(),
-            );
+            let mut branch_total = 0usize;
+            let mut branch_unlocked = 0usize;
+            for n in nodes.iter().filter(|n| n.branch == branch_name) {
+                branch_total += 1;
+                if n.unlocked {
+                    branch_unlocked += 1;
+                }
+            }
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(branch_name)
+                        .size(13.5)
+                        .color(GOLD)
+                        .strong(),
+                );
+                let (b_bg, b_fg) = if branch_total > 0 && branch_unlocked == branch_total {
+                    (JADE_SOFT, JADE)
+                } else {
+                    (GOLD_SOFT, GOLD_BRIGHT)
+                };
+                theme::pill(
+                    ui,
+                    &format!("已点亮 {}/{}", branch_unlocked, branch_total),
+                    b_bg,
+                    b_fg,
+                );
+            });
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 for node in nodes.iter().filter(|n| n.branch == branch_name) {
@@ -2337,8 +2525,8 @@ pub fn render_cosmos_tab(
                         .rounding(Rounding::same(8.0))
                         .inner_margin(egui::Margin::same(10.0))
                         .show(ui, |ui| {
-                            ui.set_max_width(250.0);
-                            ui.horizontal(|ui| {
+                            ui.set_max_width(node_card_max_w);
+                            ui.horizontal_wrapped(|ui| {
                                 ui.label(
                                     RichText::new(if node.unlocked {
                                         format!("✦ {}", node.name)
@@ -2794,5 +2982,26 @@ mod tests {
         assert!(raw.contains("PORTAL.html"));
         assert!(!raw.contains("666.66"));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn cached_cosmos_view_reuses_arc_when_unchanged() {
+        let mut insp = InspirationState::default();
+        let creator = CreatorState::default();
+        let fun = FunState::default();
+        let adv = AdventureState::default();
+        let fel = FellowshipState::default();
+        let zen = ZenFusionState::default();
+        let term = current_solar_term();
+
+        let (n1, _, w1) = cached_cosmos_view(&insp, &creator, &fun, &adv, &fel, &zen, term);
+        let (n2, _, w2) = cached_cosmos_view(&insp, &creator, &fun, &adv, &fel, &zen, term);
+        assert!(std::sync::Arc::ptr_eq(&n1, &n2));
+        assert!(std::sync::Arc::ptr_eq(&w1, &w2));
+
+        let _ = insp.add_spark("测试缓存失效灵光", "缓存验证");
+        let (n3, _, w3) = cached_cosmos_view(&insp, &creator, &fun, &adv, &fel, &zen, term);
+        assert!(!std::sync::Arc::ptr_eq(&n1, &n3));
+        assert!(!std::sync::Arc::ptr_eq(&w1, &w3));
     }
 }

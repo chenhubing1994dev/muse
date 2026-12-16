@@ -78,6 +78,54 @@ MENTOR_PERSONAS: dict[str, dict[str, str]] = {
     },
 }
 
+# Persona-specific answering method so each mentor has a distinct specialty and voice.
+_PERSONA_DIRECTIVES: dict[str, dict[str, str]] = {
+    "xiaoyao": {
+        "prompt": (
+            "【专长：顺势启迪】语气轻盈温暖、带一点飘逸诗意，可用一个自然意象比喻。结构：先一句共情安抚，再把问题缩小成“现在就能开始”的最轻第一步，结尾给一句放松的鼓励。"
+            "不要列多步计划，不要说教。"
+        ),
+        "fallback_prefix": "微风不急，云自舒卷。",
+        "fallback_suffix": "做完这一小步就好，余下的，交给气机慢慢流转。",
+    },
+    "taixu": {
+        "prompt": (
+            "【专长：结构推演】语气冷静严谨。必须按“①问题本质 ②关键假设/先后依赖 ③可验证的下一步与完成判据”三段编号作答，"
+            "强调证据链和优先级排序，避免情绪化修辞。"
+        ),
+        "fallback_prefix": "先明本质，再定次序。",
+        "fallback_suffix": "完成判据：留下一件可检查的产物，再据此修正下一步。",
+    },
+    "jiutian": {
+        "prompt": (
+            "【专长：断舍离·破拖延】语气干脆利落、直言不讳，不寒暄不废话。先指出该舍弃/暂缓的事并说明原因，再给“今日唯一一剑”（10分钟内可立即动手），"
+            "不列两个以上行动，不寒暄。"
+        ),
+        "fallback_prefix": "删繁就简。",
+        "fallback_suffix": "其余皆放下，今日只出这一剑。",
+    },
+    "dandao": {
+        "prompt": (
+            "【专长：火候·恢复平衡】语气沉稳关怀，用“火候、药性、温养”等炼丹隐喻。先评估精力与节律是否透支，再给一个“小火慢熬”的可持续安排（包含休息或恢复动作），"
+            "明确允许今天少做，不催促。"
+        ),
+        "fallback_prefix": "文火温养，不可猛点。",
+        "fallback_suffix": "若今日精力不足，先休息也算火候到位。",
+    },
+    "tianji": {
+        "prompt": (
+            "【专长：复盘·经验复利】语气像老练的方法论导师。把问题当作一个小实验：给出“假设 → 一次小实验 → 要记录的指标/心得 → 复盘时问自己的一个问题”，"
+            "强调留痕、沉淀模板与可复用的方法。"
+        ),
+        "fallback_prefix": "凡有实践，皆留痕可考。",
+        "fallback_suffix": "做完写下 3 行复盘：做了什么、结果如何、下次改什么。",
+    },
+}
+
+from muse import immortal_experts as _experts  # noqa: E402
+
+MENTOR_PERSONAS.update(_experts.EXPERT_PERSONAS)
+
 # Concrete, verifiable action templates mapped by domain keywords so recommendations
 # are NEVER vague (e.g. never "提升编程能力").
 _WISH_TEMPLATES: tuple[dict[str, Any], ...] = (
@@ -767,6 +815,7 @@ def ask_mentor_guidance(
     use_local_llm: bool = True,
     local_llm_base_url: str | None = None,
     local_llm_model: str = "",
+    mentor_persona: str | None = None,
     timeout: float = 100.0,
 ) -> dict[str, Any]:
     """Single-turn grounded Q&A with AI Mentor (问道解惑).
@@ -777,10 +826,11 @@ def ask_mentor_guidance(
     """
     profile = store.require_active_profile(profile_id)
     clean_q = str(question or "").strip()
-    if not clean_q or len(clean_q) > 400:
-        raise ImmortalStoreError("question must contain 1-400 characters")
+    if not clean_q or len(clean_q) > 4000:
+        raise ImmortalStoreError("question must contain 1-4000 characters")
 
-    persona = MENTOR_PERSONAS.get(profile["mentor_persona"], MENTOR_PERSONAS["xiaoyao"])
+    eff_persona_key = (str(mentor_persona or "").strip() or str(profile.get("mentor_persona") or "xiaoyao"))
+    persona = MENTOR_PERSONAS.get(eff_persona_key, MENTOR_PERSONAS["xiaoyao"])
     growth = store.recompute_growth(profile_id)
     active_goals = [g for g in store.list_goals(profile_id) if g["status"] == "active"]
     mem = store._list_profile_memories(profile_id)
@@ -795,6 +845,9 @@ def ask_mentor_guidance(
     eff_model = str(local_llm_model or "").strip() or str(dao_heart.get("mentor_model") or "").strip()
 
     answer = ""
+    expert_hits: list[dict[str, str]] = []
+    if _experts.is_expert(persona["key"]):
+        expert_hits = _experts.retrieve_hybrid(store.workspace_root, persona["key"], clean_q, limit=5)
     meta: dict[str, Any] = {
         "mode": "deterministic_fallback",
         "model_id": "",
@@ -816,18 +869,28 @@ def ask_mentor_guidance(
             chosen = select_chat_model(online_ep["models"], preferred=(eff_model or disc["default_model"])) or eff_model
             if chosen:
                 try:
-                    sys_prompt = (
-                        f"你是 Muse Immortal 的 AI 师尊「{persona['name']}」（{persona['title']}），风格：{persona['style']}。"
-                        "请用简洁、务实、温暖的中文回答弟子困惑（120-260字），给出 1-2 个今天就能落地的现实微动作。"
-                        "严禁做医学/心理诊断，严禁承诺收益，严禁制造打卡惩罚焦虑。"
-                    )
-                    ctx = {
+                    if _experts.is_expert(persona["key"]):
+                        sys_prompt = (
+                            f"你是 Muse Immortal 的隐学/典藏专家师尊「{persona['name']}」（{persona['title']}），风格：{persona['style']}。\n"
+                            + _experts.build_prompt_addendum(persona["key"])
+                        )
+                    else:
+                        sys_prompt = (
+                            f"你是 Muse Immortal 的 AI 师尊「{persona['name']}」（{persona['title']}），风格：{persona['style']}。"
+                            "请用详实、务实、有深度的中文充分回答弟子困惑，不限字数，把核心道理、关键细节与 1-2 个今天就能落地的现实微动作讲透。"
+                            "严禁做医学/心理诊断，严禁承诺收益，严禁制造打卡惩罚焦虑。"
+                            "请严格保持该师尊独有的角色语气与答题方法："
+                            + _PERSONA_DIRECTIVES.get(persona["key"], {}).get("prompt", "")
+                        )
+                    ctx: dict[str, Any] = {
                         "question": clean_q,
                         "realm": growth["realm"]["name"],
                         "total_score": growth["total_score"],
                         "active_goals": [g["title"] for g in active_goals[:3]],
                         "confirmed_memories": confirmed_mems,
                     }
+                    if expert_hits:
+                        ctx["knowledge_base"] = expert_hits
                     history_msgs = store.list_mentor_messages(profile_id, limit=6)
                     llm_messages = [{"role": "system", "content": sys_prompt}]
                     for h in history_msgs:
@@ -844,8 +907,8 @@ def ask_mentor_guidance(
                         {
                             "model": chosen,
                             "messages": llm_messages,
-                            "temperature": 0.4,
-                            "max_tokens": 640,
+                            "temperature": 0.75 if _experts.is_expert(persona["key"]) else 0.7,
+                            "max_tokens": 4096,
                         },
                         timeout=timeout,
                     )
@@ -858,7 +921,7 @@ def ask_mentor_guidance(
                     cleaned = re.sub(r"<think>.*?</think>", "", raw_content, flags=re.S | re.I).strip()
                     if "<think>" in cleaned.lower():
                         cleaned = re.sub(r"<think>.*", "", cleaned, flags=re.S | re.I).strip()
-                    safe_ans = _sanitize_mentor_text(cleaned, max_len=1200)
+                    safe_ans = _sanitize_mentor_text(cleaned, max_len=16000)
                     if safe_ans:
                         answer = safe_ans
                         meta = {
@@ -885,33 +948,37 @@ def ask_mentor_guidance(
             meta["fallback_reason"] = f"local_llm_offline{err_hint}"
 
     if not answer:
-        lowered = clean_q.casefold()
-        realm_name = growth["realm"]["name"]
-        top_goal = active_goals[0]["title"] if active_goals else "当前最核心的一件小事"
-        if any(k in lowered for k in ("拖延", "阻力", "不想动", "焦虑", "卡住")):
-            advice = (
-                f"拖延通常不是意志力问题，而是第一步颗粒度太大。先把「{top_goal}」压缩成一个 10 分钟内必定能收尾的动作"
-                "（例如只打开文件写 5 行，或只整理 1 张草稿），完成后直接记录证据入账；若今天确实疲惫，直接点「休息」零扣分恢复节律。"
-            )
-        elif any(k in lowered for k in ("平衡", "时间", "忙", "工作", "副业")):
-            advice = (
-                f"时间紧张时切忌多线作战。你当前有 {len(active_goals)} 个活跃目标，建议只保留 1 个主目标（优先推进「{top_goal}」），"
-                "把其余目标设为暂停，每周用 3 次 20 分钟固定时段产出可核验微作品，比突击透支更稳。"
-            )
-        elif any(k in lowered for k in ("短板", "维度", "境界", "突破")):
-            dims = growth.get("dimensions") or []
-            weakest = min(dims, key=lambda d: (d.get("score", 0), d.get("event_count", 0))) if dims else None
-            w_desc = f"「{weakest['name']}」（当前 {weakest['score']} 分，主题：{weakest['theme']}）" if weakest else "灵力"
-            advice = (
-                f"你当前处于「{realm_name}」（累计 {growth['total_score']} 分），距离下一重境界还差 "
-                f"{growth['realm'].get('points_to_next', 0)} 分。当前最易补强的是 {w_desc}，建议今天就完成 1 项 15 分钟可核验行动。"
-            )
+        if _experts.is_expert(persona["key"]):
+            answer = _experts.build_offline_answer(persona["key"], clean_q, expert_hits)
         else:
-            advice = (
-                f"围绕你的问题「{clean_q[:40]}」，先不要追求一步到位。结合你当前的「{realm_name}」阶段与目标「{top_goal}」，"
-                "今天只做 1 个 15–20 分钟可交付的最小现实动作，完成后留存真实产物或笔记，再由实践反馈决定下一步。"
-            )
-        answer = f"【{persona['name']} · 问道解惑】{advice}"
+            lowered = clean_q.casefold()
+            realm_name = growth["realm"]["name"]
+            top_goal = active_goals[0]["title"] if active_goals else "当前最核心的一件小事"
+            if any(k in lowered for k in ("拖延", "阻力", "不想动", "焦虑", "卡住")):
+                advice = (
+                    f"拖延通常不是意志力问题，而是第一步颗粒度太大。先把「{top_goal}」压缩成一个 10 分钟内必定能收尾的动作"
+                    "（例如只打开文件写 5 行，或只整理 1 张草稿），完成后直接记录证据入账；若今天确实疲惫，直接点「休息」零扣分恢复节律。"
+                )
+            elif any(k in lowered for k in ("平衡", "时间", "忙", "工作", "副业")):
+                advice = (
+                    f"时间紧张时切忌多线作战。你当前有 {len(active_goals)} 个活跃目标，建议只保留 1 个主目标（优先推进「{top_goal}」），"
+                    "把其余目标设为暂停，每周用 3 次 20 分钟固定时段产出可核验微作品，比突击透支更稳。"
+                )
+            elif any(k in lowered for k in ("短板", "维度", "境界", "突破")):
+                dims = growth.get("dimensions") or []
+                weakest = min(dims, key=lambda d: (d.get("score", 0), d.get("event_count", 0))) if dims else None
+                w_desc = f"「{weakest['name']}」（当前 {weakest['score']} 分，主题：{weakest['theme']}）" if weakest else "灵力"
+                advice = (
+                    f"你当前处于「{realm_name}」（累计 {growth['total_score']} 分），距离下一重境界还差 "
+                    f"{growth['realm'].get('points_to_next', 0)} 分。当前最易补强的是 {w_desc}，建议今天就完成 1 项 15 分钟可核验行动。"
+                )
+            else:
+                advice = (
+                    f"围绕你的问题「{clean_q[:40]}」，先不要追求一步到位。结合你当前的「{realm_name}」阶段与目标「{top_goal}」，"
+                    "今天只做 1 个 15–20 分钟可交付的最小现实动作，完成后留存真实产物或笔记，再由实践反馈决定下一步。"
+                )
+            pd = _PERSONA_DIRECTIVES.get(persona["key"], {})
+            answer = f"【{persona['name']} · 问道解惑】{pd.get('fallback_prefix', '')}{advice}{pd.get('fallback_suffix', '')}"
 
     store.append_mentor_message(profile_id, role="user", content=clean_q)
     saved_reply = store.append_mentor_message(
@@ -927,6 +994,251 @@ def ask_mentor_guidance(
         "persona": persona,
         "planner_meta": meta,
         "referenced_memories_count": len(confirmed_mems),
+    }
+
+
+def stream_mentor_guidance(
+    store: ImmortalStore,
+    profile_id: str,
+    *,
+    question: str,
+    use_local_llm: bool = True,
+    local_llm_base_url: str | None = None,
+    local_llm_model: str = "",
+    mentor_persona: str | None = None,
+    timeout: float = 300.0,
+):
+    """Stream thinking + answer deltas as dict events, then persist to ImmortalStore."""
+    import socket as _sk
+    from urllib.parse import urlsplit as _us
+
+    profile = store.require_active_profile(profile_id)
+    clean_q = str(question or "").strip()
+    if not clean_q or len(clean_q) > 4000:
+        raise ImmortalStoreError("question must contain 1-4000 characters")
+
+    eff_persona_key = (str(mentor_persona or "").strip() or str(profile.get("mentor_persona") or "xiaoyao"))
+    persona = MENTOR_PERSONAS.get(eff_persona_key, MENTOR_PERSONAS["xiaoyao"])
+    growth = store.recompute_growth(profile_id)
+    active_goals = [g for g in store.list_goals(profile_id) if g["status"] == "active"]
+    mem = store._list_profile_memories(profile_id)
+    confirmed_mems = [str(m.get("content") or "")[:100] for m in mem["user_track"][:4]]
+    dao_heart = profile.get("dao_heart") if isinstance(profile.get("dao_heart"), dict) else {}
+
+    eff_base = (
+        local_llm_base_url
+        if local_llm_base_url is not None and str(local_llm_base_url).strip()
+        else (str(dao_heart.get("mentor_base_url") or "").strip() or None)
+    )
+    eff_model = str(local_llm_model or "").strip() or str(dao_heart.get("mentor_model") or "").strip()
+    if eff_base and str(eff_base).strip():
+        _pu = _us(str(eff_base).strip())
+        try:
+            with _sk.create_connection((_pu.hostname or "127.0.0.1", _pu.port or 80), timeout=0.4):
+                pass
+        except OSError:
+            eff_base, eff_model = None, ""
+
+    boot = ""
+    if use_local_llm:
+        try:
+            from muse.immortal_api import ensure_local_llm_started
+
+            boot = ensure_local_llm_started(store.workspace_root)
+        except Exception:
+            boot = ""
+
+    expert_hits: list[dict[str, str]] = []
+    if _experts.is_expert(persona["key"]):
+        expert_hits = (
+            _experts.retrieve(persona["key"], clean_q)
+            + _experts.retrieve_user_corpus(store.workspace_root, clean_q)
+        )[:5]
+
+    meta: dict[str, Any] = {
+        "mode": "deterministic_fallback",
+        "model_id": "",
+        "base_url": eff_base or "",
+        "fallback_reason": "local_llm_disabled" if not use_local_llm else "",
+        "local_only": True,
+    }
+    thinking_parts: list[str] = []
+    content_parts: list[str] = []
+
+    if use_local_llm:
+        disc = discover_local_mentor_models(
+            store.workspace_root,
+            custom_base_url=eff_base,
+            timeout=1.0,
+        )
+        online_ep = next((ep for ep in disc["endpoints"] if ep["online"]), None)
+        if online_ep:
+            from muse.local_llm_advisor import select_chat_model
+
+            chosen = select_chat_model(online_ep["models"], preferred=(eff_model or disc["default_model"])) or eff_model
+            if chosen:
+                try:
+                    if _experts.is_expert(persona["key"]):
+                        sys_prompt = (
+                            f"你是 Muse Immortal 的隐学/典藏专家师尊「{persona['name']}」（{persona['title']}），风格：{persona['style']}。\n"
+                            + _experts.build_prompt_addendum(persona["key"])
+                        )
+                    else:
+                        sys_prompt = (
+                            f"你是 Muse Immortal 的 AI 师尊「{persona['name']}」（{persona['title']}），风格：{persona['style']}。"
+                            "请用详实、务实、有深度的中文充分回答弟子困惑，不限字数，把核心道理、关键细节与 1-2 个今天就能落地的现实微动作讲透。"
+                            "严禁做医学/心理诊断，严禁承诺收益，严禁制造打卡惩罚焦虑。"
+                            "请严格保持该师尊独有的角色语气与答题方法："
+                            + _PERSONA_DIRECTIVES.get(persona["key"], {}).get("prompt", "")
+                        )
+                    ctx: dict[str, Any] = {
+                        "question": clean_q,
+                        "realm": growth["realm"]["name"],
+                        "total_score": growth["total_score"],
+                        "active_goals": [g["title"] for g in active_goals[:3]],
+                        "confirmed_memories": confirmed_mems,
+                    }
+                    if expert_hits:
+                        ctx["knowledge_base"] = expert_hits
+                    history_msgs = store.list_mentor_messages(profile_id, limit=6)
+                    llm_messages = [{"role": "system", "content": sys_prompt}]
+                    for h in history_msgs:
+                        llm_messages.append(
+                            {
+                                "role": "assistant" if h["role"] == "mentor" else "user",
+                                "content": str(h["content"])[:500],
+                            }
+                        )
+                    llm_messages.append({"role": "user", "content": json.dumps(ctx, ensure_ascii=False)})
+
+                    url = f"{online_ep['base_url'].rstrip('/')}/v1/chat/completions"
+                    req = urllib.request.Request(
+                        url,
+                        data=json.dumps(
+                            {
+                                "model": chosen,
+                                "messages": llm_messages,
+                                "temperature": 0.75 if _experts.is_expert(persona["key"]) else 0.7,
+                                "max_tokens": 4096,
+                                "stream": True,
+                            },
+                            ensure_ascii=False,
+                        ).encode("utf-8"),
+                        headers={
+                            "Content-Type": "application/json",
+                            "User-Agent": _LOCAL_LLM_USER_AGENT,
+                        },
+                        method="POST",
+                    )
+                    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                    t0 = time.monotonic()
+                    in_think_tag = False
+                    with opener.open(req, timeout=timeout) as resp:
+                        for raw_line in resp:
+                            line = raw_line.decode("utf-8", errors="ignore").strip()
+                            if not line or not line.startswith("data:"):
+                                continue
+                            data_str = line[5:].strip()
+                            if data_str == "[DONE]":
+                                break
+                            try:
+                                chunk = json.loads(data_str)
+                            except Exception:
+                                continue
+                            choices = chunk.get("choices") or []
+                            if not choices:
+                                continue
+                            delta = choices[0].get("delta") or {}
+                            rc = delta.get("reasoning_content")
+                            if rc:
+                                thinking_parts.append(str(rc))
+                                yield {"type": "thinking", "delta": str(rc)}
+                            ct = delta.get("content")
+                            if ct:
+                                piece = str(ct)
+                                if "<think>" in piece:
+                                    before, after = piece.split("<think>", 1)
+                                    if before:
+                                        content_parts.append(before)
+                                        yield {"type": "content", "delta": before}
+                                    in_think_tag = True
+                                    piece = after
+                                if in_think_tag:
+                                    if "</think>" in piece:
+                                        th, after = piece.split("</think>", 1)
+                                        if th:
+                                            thinking_parts.append(th)
+                                            yield {"type": "thinking", "delta": th}
+                                        in_think_tag = False
+                                        if after:
+                                            content_parts.append(after)
+                                            yield {"type": "content", "delta": after}
+                                    elif piece:
+                                        thinking_parts.append(piece)
+                                        yield {"type": "thinking", "delta": piece}
+                                elif piece:
+                                    content_parts.append(piece)
+                                    yield {"type": "content", "delta": piece}
+                    latency_ms = int((time.monotonic() - t0) * 1000)
+                    raw_ans = "".join(content_parts).strip()
+                    if not raw_ans and thinking_parts:
+                        raw_ans = "".join(thinking_parts).strip()
+                    safe_ans = _sanitize_mentor_text(raw_ans, max_len=16000)
+                    if safe_ans:
+                        meta = {
+                            "mode": "local_llm",
+                            "model_id": chosen,
+                            "base_url": online_ep["base_url"],
+                            "fallback_reason": "",
+                            "local_only": True,
+                            "latency_ms": latency_ms,
+                        }
+                        answer = safe_ans
+                    else:
+                        answer = ""
+                        meta["fallback_reason"] = "local_llm_empty_or_untrusted"
+                except Exception as exc:
+                    answer = ""
+                    meta["fallback_reason"] = f"local_llm_error:{type(exc).__name__}"
+            else:
+                answer = ""
+                meta["fallback_reason"] = "no_local_chat_models_loaded"
+        else:
+            answer = ""
+            if boot in {"started", "starting"}:
+                meta["fallback_reason"] = "本地大模型正在自动启动加载中（约1-3分钟），请稍后再问"
+            else:
+                eps = disc.get("endpoints") or []
+                err_hint = ""
+                if eps and eps[0].get("error"):
+                    err_hint = f" ({eps[0].get('base_url', '')}: {eps[0]['error']})"
+                meta["fallback_reason"] = f"local_llm_offline{err_hint}"
+    else:
+        answer = ""
+
+    if not answer:
+        if _experts.is_expert(persona["key"]):
+            answer = _experts.build_offline_answer(persona["key"], clean_q, expert_hits)
+        else:
+            pd = _PERSONA_DIRECTIVES.get(persona["key"], {})
+            answer = f"【{persona['name']} · 问道解惑】{pd.get('fallback_prefix', '')}围绕你的问题「{clean_q[:40]}」，先聚焦今天 1 个 15 分钟可落地的最小动作并留存记录。{pd.get('fallback_suffix', '')}"
+        yield {"type": "content", "delta": answer}
+
+    store.append_mentor_message(profile_id, role="user", content=clean_q)
+    saved_reply = store.append_mentor_message(
+        profile_id,
+        role="mentor",
+        content=answer,
+        model_id=str(meta.get("model_id") or meta.get("mode") or ""),
+    )
+    yield {
+        "type": "done",
+        "question": clean_q,
+        "answer": answer,
+        "thinking": "".join(thinking_parts),
+        "message": saved_reply,
+        "persona": persona,
+        "planner_meta": meta,
     }
 
 

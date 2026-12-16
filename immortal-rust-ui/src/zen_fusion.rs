@@ -15,6 +15,7 @@ use crate::theme::{
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Rounding, Stroke, Vec2};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct ExpeditionRoute {
@@ -93,6 +94,24 @@ impl RealmTheme {
             Self::SunsetCinnabar,
             Self::StarryVoid,
         ]
+    }
+
+    pub fn accent_color(self) -> Color32 {
+        match self {
+            Self::InkGold => Color32::from_rgb(242, 194, 78),
+            Self::BambooJade => Color32::from_rgb(56, 224, 198),
+            Self::SunsetCinnabar => Color32::from_rgb(248, 134, 92),
+            Self::StarryVoid => Color32::from_rgb(178, 132, 245),
+        }
+    }
+
+    pub fn accent_soft(self) -> Color32 {
+        match self {
+            Self::InkGold => Color32::from_rgba_unmultiplied(242, 194, 78, 38),
+            Self::BambooJade => Color32::from_rgba_unmultiplied(56, 224, 198, 34),
+            Self::SunsetCinnabar => Color32::from_rgba_unmultiplied(248, 134, 92, 36),
+            Self::StarryVoid => Color32::from_rgba_unmultiplied(178, 132, 245, 36),
+        }
     }
 }
 
@@ -314,6 +333,8 @@ pub struct ZenFusionRuntime {
     pub calc_monthly_target: f64,
     pub calc_fee_pct: f64,
     pub hook_topic_input: String,
+    pub cached_hook_topic: String,
+    pub cached_hook_titles: [String; 3],
     pub warmup_idx: usize,
     pub flow_goal_input: String,
     pub flow_target_mins: u32,
@@ -331,6 +352,8 @@ impl ZenFusionRuntime {
             calc_monthly_target: 1000.0,
             calc_fee_pct: 5.0,
             hook_topic_input: String::new(),
+            cached_hook_topic: String::new(),
+            cached_hook_titles: generate_hook_titles(""),
             warmup_idx: 0,
             flow_goal_input: String::new(),
             flow_target_mins: 20,
@@ -466,9 +489,15 @@ fn draw_constellation_canvas(
         GOLD_BRIGHT,
     );
 
-    let mut nodes: Vec<(Pos2, Color32, String, String)> = Vec::new();
+    let mut nodes: Vec<(Pos2, Color32, String, String)> = Vec::with_capacity(13);
     let rx = (rect.width() * 0.40).min(240.0);
     let ry = rect.height() * 0.36;
+    fn short_slice(s: &str, max_chars: usize) -> &str {
+        s.char_indices()
+            .nth(max_chars)
+            .map(|(i, _)| &s[..i])
+            .unwrap_or(s)
+    }
 
     for (i, s) in insp.sparks.iter().take(4).enumerate() {
         let ang = -2.6 + (i as f32) * 0.42;
@@ -476,7 +505,7 @@ fn draw_constellation_canvas(
         nodes.push((
             pos,
             AZURE,
-            format!("⚡ {}", s.text.chars().take(8).collect::<String>()),
+            format!("⚡ {}", short_slice(&s.text, 8)),
             format!("灵光匣：{}", s.text),
         ));
     }
@@ -486,7 +515,7 @@ fn draw_constellation_canvas(
         nodes.push((
             pos,
             VIOLET,
-            format!("🔮 {}", f.title.chars().take(8).collect::<String>()),
+            format!("🔮 {}", short_slice(&f.title, 8)),
             format!("灵感炉创意：{}", f.title),
         ));
     }
@@ -496,7 +525,7 @@ fn draw_constellation_canvas(
         nodes.push((
             pos,
             GOLD_BRIGHT,
-            format!("📦 {}", p.title.chars().take(8).collect::<String>()),
+            format!("📦 {}", short_slice(&p.title, 8)),
             format!("造物坊作品：{}（¥{:.1}）", p.title, p.price_rmb),
         ));
     }
@@ -506,7 +535,7 @@ fn draw_constellation_canvas(
         nodes.push((
             pos,
             JADE,
-            format!("📚 {}", v.title.chars().take(8).collect::<String>()),
+            format!("📚 {}", short_slice(&v.title, 8)),
             format!("藏经阁典籍：{}", v.title),
         ));
     }
@@ -586,8 +615,8 @@ pub fn render_zen_fusion_tab(
     }
 
     // Row 1: Procedural GuoFeng Soundscape Mixer + 4-4-4 Breathing Orb
-    ui.columns(2, |cols| {
-        theme::xianxia_card(&mut cols[0], JADE, |ui| {
+    crate::responsive_two_cols!(ui, 760.0, |ui| {
+        theme::xianxia_card(ui, JADE, |ui| {
             ui.label(
                 RichText::new("🎋 山海声景台 · 纯 Rust 离线氛围音 + 呼吸灵球")
                     .size(14.5)
@@ -602,7 +631,7 @@ pub fn render_zen_fusion_tab(
                 .color(TEXT_MUTED),
             );
             ui.add_space(8.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.vertical(|ui| {
                     for scene in AmbientScene::all() {
                         let sel = rt.state.ambient_scene == scene;
@@ -625,23 +654,21 @@ pub fn render_zen_fusion_tab(
                 });
             });
         });
-
-        theme::xianxia_card(&mut cols[1], GOLD, |ui| {
-            ui.horizontal(|ui| {
+    }, |ui| {
+        theme::xianxia_card(ui, GOLD, |ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(
                     RichText::new("🗺 山海离线历练派遣 · 挂机采风带回灵感明信片")
                         .size(14.5)
                         .color(GOLD_BRIGHT)
                         .strong(),
                 );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    theme::pill(
-                        ui,
-                        &format!("累计归来 {} 次", rt.state.completed_expeditions),
-                        GOLD_SOFT,
-                        GOLD,
-                    );
-                });
+                theme::pill(
+                    ui,
+                    &format!("累计归来 {} 次", rt.state.completed_expeditions),
+                    GOLD_SOFT,
+                    GOLD,
+                );
             });
             ui.label(
                 RichText::new(
@@ -651,7 +678,8 @@ pub fn render_zen_fusion_tab(
                 .color(TEXT_MUTED),
             );
             ui.add_space(6.0);
-            if let Some(exp) = rt.state.active_expedition.clone() {
+            let mut claim_requested = false;
+            if let Some(exp) = rt.state.active_expedition.as_ref() {
                 let elapsed = now_epoch().saturating_sub(exp.started_at_epoch);
                 let rem = exp.duration_secs.saturating_sub(elapsed);
                 let prog = (elapsed as f32 / exp.duration_secs.max(1) as f32).clamp(0.0, 1.0);
@@ -667,13 +695,16 @@ pub fn render_zen_fusion_tab(
                                 .color(GOLD_BRIGHT)
                                 .strong(),
                         );
-                        ui.add(
-                            egui::ProgressBar::new(prog).text(if rem == 0 {
-                                "已圆满归来！点击拆开灵感明信片".to_string()
-                            } else {
-                                format!("剩余 {} 分 {} 秒（关闭软件也会继续计时）", rem / 60, rem % 60)
-                            }),
-                        );
+                        let prog_text: std::borrow::Cow<'static, str> = if rem == 0 {
+                            std::borrow::Cow::Borrowed("已圆满归来！点击拆开灵感明信片")
+                        } else {
+                            std::borrow::Cow::Owned(format!(
+                                "剩余 {} 分 {} 秒（关闭软件也会继续计时）",
+                                rem / 60,
+                                rem % 60
+                            ))
+                        };
+                        ui.add(egui::ProgressBar::new(prog).text(prog_text.as_ref()));
                         ui.add_space(6.0);
                         let btn_lbl = if rem == 0 {
                             "🎁 拆开明信片并收入灵光匣"
@@ -681,30 +712,12 @@ pub fn render_zen_fusion_tab(
                             "✨ 提前采风归来（零惩罚）"
                         };
                         if theme::gold_button(ui, btn_lbl).clicked() {
-                            let vault_hint = if market.vault.is_empty() {
-                                None
-                            } else {
-                                Some(
-                                    market.vault
-                                        [reading.ganzhi.shichen_index % market.vault.len()]
-                                        .title
-                                        .as_str(),
-                                )
-                            };
-                            if let Some(card) =
-                                rt.state.claim_expedition_with_oracle(reading, vault_hint)
-                            {
-                                let _ = insp.add_spark(&card, "山海历练明信片");
-                                rt.toast =
-                                    "历练归来！已盖上时辰玄学落款的灵感明信片已自动收入「⚡ 灵光匣」！"
-                                        .into();
-                                celebrate = true;
-                            }
+                            claim_requested = true;
                         }
                     });
             } else {
                 for (idx, r) in EXPEDITION_ROUTES.iter().enumerate() {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         if ui.button(r.name).clicked() {
                             let started = rt.state.start_expedition(idx);
                             rt.toast = format!("已派遣出发：{}", started.route_name);
@@ -713,7 +726,26 @@ pub fn render_zen_fusion_tab(
                     });
                 }
             }
-            if let Some(latest) = rt.state.collected_postcards.first().cloned() {
+            if claim_requested {
+                let vault_hint = if market.vault.is_empty() {
+                    None
+                } else {
+                    Some(
+                        market.vault[reading.ganzhi.shichen_index % market.vault.len()]
+                            .title
+                            .as_str(),
+                    )
+                };
+                if let Some(card) = rt.state.claim_expedition_with_oracle(reading, vault_hint) {
+                    let _ = insp.add_spark(&card, "山海历练明信片");
+                    rt.toast =
+                        "历练归来！已盖上时辰玄学落款的灵感明信片已自动收入「⚡ 灵光匣」！"
+                            .into();
+                    celebrate = true;
+                }
+            }
+            let mut postcard_toast: Option<String> = None;
+            if let Some(latest) = rt.state.collected_postcards.first() {
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
@@ -722,12 +754,77 @@ pub fn render_zen_fusion_tab(
                             .color(JADE),
                     );
                     if ui.small_button("📋 复制明信片分享文案").clicked() {
-                        let copy = crate::metaphysics::format_postcard_share_copy(&latest, reading);
+                        let copy = crate::metaphysics::format_postcard_share_copy(latest, reading);
                         ui.ctx().copy_text(copy);
-                        rt.toast = "📮 已复制明信片朋友圈/即刻分享文案！".into();
+                        postcard_toast = Some("📮 已复制明信片朋友圈/即刻分享文案！".into());
                         celebrate = true;
                     }
                 });
+                let total_cards = rt.state.collected_postcards.len();
+                if total_cards > 1 {
+                    ui.add_space(4.0);
+                    egui::CollapsingHeader::new(
+                        RichText::new(format!("📮 展开历次游历明信片集（共 {} 封）", total_cards))
+                            .size(11.5)
+                            .color(GOLD),
+                    )
+                    .id_salt("zen_postcards_drawer")
+                    .default_open(false)
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.small_button("📚 复制全部明信片 (MD)").clicked() {
+                                use std::fmt::Write as _;
+                                let mut md = format!(
+                                    "# 📮 山海历练灵感明信片集（共 {} 封）\n\n",
+                                    total_cards
+                                );
+                                for (i, card) in rt.state.collected_postcards.iter().enumerate() {
+                                    let _ = writeln!(md, "{}. {}", i + 1, card);
+                                }
+                                ui.ctx().copy_text(md);
+                                postcard_toast = Some(format!(
+                                    "📚 已复制全部 {} 封游历明信片（Markdown）！",
+                                    total_cards
+                                ));
+                            }
+                        });
+                        ui.add_space(4.0);
+                        egui::ScrollArea::vertical()
+                            .id_salt("zen_postcards_scroll")
+                            .max_height(180.0)
+                            .show(ui, |ui| {
+                                for (i, card) in rt.state.collected_postcards.iter().enumerate() {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.label(
+                                            RichText::new(format!("#{} {}", i + 1, card))
+                                                .size(11.0)
+                                                .color(TEXT_PARCHMENT),
+                                        );
+                                        if ui.small_button("📋 复制").clicked() {
+                                            let copy = crate::metaphysics::format_postcard_share_copy(
+                                                card, reading,
+                                            );
+                                            ui.ctx().copy_text(copy);
+                                            postcard_toast = Some(format!(
+                                                "📮 已复制第 {} 封明信片分享文案！",
+                                                i + 1
+                                            ));
+                                        }
+                                        if ui.small_button("⚡ 收入灵光").clicked() {
+                                            let _ = insp.add_spark(card, "山海历练明信片");
+                                            postcard_toast = Some(format!(
+                                                "⚡ 已将第 {} 封明信片收入「灵光匣」！",
+                                                i + 1
+                                            ));
+                                        }
+                                    });
+                                }
+                            });
+                    });
+                }
+            }
+            if let Some(msg) = postcard_toast {
+                rt.toast = msg;
             }
         });
     });
@@ -736,7 +833,7 @@ pub fn render_zen_fusion_tab(
 
     // Row 2: Spark ↔ Idea ↔ Product ↔ Vault Constellation Graph
     theme::xianxia_card(ui, AZURE, |ui| {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new("🌌 灵光脉络星图 · 灵感 → 创意 → 作品 → 藏经阁全景图谱")
                     .size(14.5)
@@ -760,8 +857,8 @@ pub fn render_zen_fusion_tab(
     ui.add_space(10.0);
 
     // Row 3: Artifact Forge (本命法宝阁 — 4 real-utility creator & joy artifacts)
-    ui.columns(2, |cols| {
-        theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+    crate::responsive_two_cols!(ui, 760.0, |ui| {
+        theme::xianxia_card(ui, GOLD, |ui| {
             ui.label(
                 RichText::new("🧭 本命法宝 · 聚宝罗盘（定价与月收拆解器）")
                     .size(14.5)
@@ -797,6 +894,21 @@ pub fn render_zen_fusion_tab(
                         .fixed_decimals(1),
                 );
             });
+            ui.add_space(3.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("常用定价档位：").size(11.0).color(TEXT_MUTED));
+                for (price, lbl) in [
+                    (9.9, "¥9.9 轻体验"),
+                    (19.9, "¥19.9 爆款手札"),
+                    (49.9, "¥49.9 深度工具包"),
+                    (199.0, "¥199 伴跑咨询"),
+                ] {
+                    let active = (rt.calc_price_rmb - price).abs() < 0.05;
+                    if ui.selectable_label(active, RichText::new(lbl).size(11.0)).clicked() && !active {
+                        rt.calc_price_rmb = price;
+                    }
+                }
+            });
             ui.add_space(6.0);
             let plan = compute_revenue_plan(
                 rt.calc_price_rmb,
@@ -830,14 +942,48 @@ pub fn render_zen_fusion_tab(
                         );
                     });
                     ui.add_space(4.0);
-                    ui.label(
-                        RichText::new(format!(
-                            "☀ 拆解后是不是轻松多了？每周真诚帮到 {:.1} 位同好解决一个小痛点，就能稳稳实现 ¥{:.0}/月！",
-                            plan.sales_per_week, rt.calc_monthly_target
-                        ))
-                        .size(11.5)
-                        .color(TEXT_PARCHMENT),
-                    );
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(format!(
+                                "☀ 拆解后是不是轻松多了？每周真诚帮到 {:.1} 位同好解决一个小痛点，就能稳稳实现 ¥{:.0}/月！",
+                                plan.sales_per_week, rt.calc_monthly_target
+                            ))
+                            .size(11.5)
+                            .color(TEXT_PARCHMENT),
+                        );
+                        if ui.small_button("📋 复制拆解方案").clicked() {
+                            let md = format!(
+                                "## 🧭 聚宝罗盘 · 定价与月收拆解方案\n- 作品单价：¥{:.1}\n- 平台费率：{:.1}%\n- 单笔净到手：¥{:.2}\n- 月度目标：¥{:.0}\n- 每月仅需：{} 单\n- 每周约帮到：{:.1} 位同好\n",
+                                rt.calc_price_rmb,
+                                rt.calc_fee_pct,
+                                plan.net_per_sale,
+                                rt.calc_monthly_target,
+                                plan.sales_per_month,
+                                plan.sales_per_week,
+                            );
+                            ui.ctx().copy_text(md);
+                            rt.toast = "🧭 已复制聚宝罗盘月收拆解方案（Markdown）！".into();
+                        }
+                        if ui.small_button("⚡ 收入灵光匣").clicked() {
+                            match insp.add_spark(
+                                &format!(
+                                    "【月收目标拆解】单价 ¥{:.1}（净到手 ¥{:.2}），月目标 ¥{:.0} 只需每月 {} 单 / 每周约 {:.1} 位同好",
+                                    rt.calc_price_rmb,
+                                    plan.net_per_sale,
+                                    rt.calc_monthly_target,
+                                    plan.sales_per_month,
+                                    plan.sales_per_week,
+                                ),
+                                "聚宝罗盘拆解",
+                            ) {
+                                Ok(_) => {
+                                    rt.toast = "🧭 已将聚宝罗盘月收拆解方案收入灵光匣！".into();
+                                    celebrate = true;
+                                }
+                                Err(e) => rt.toast = e,
+                            }
+                        }
+                    });
                 });
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
@@ -852,8 +998,8 @@ pub fn render_zen_fusion_tab(
                 }
             });
         });
-
-        theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
+    }, |ui| {
+        theme::xianxia_card(ui, VIOLET, |ui| {
             ui.label(
                 RichText::new("🪄 本命法宝 · 乾坤锦囊（爆款非油腻标题 + 2分钟无痛微步）")
                     .size(14.5)
@@ -861,20 +1007,36 @@ pub fn render_zen_fusion_tab(
                     .strong(),
             );
             ui.add_space(4.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                let tw = (ui.available_width() - 190.0).clamp(160.0, 420.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut rt.hook_topic_input)
                         .hint_text("输入你的作品或灵光主题（如：养生甜水 / 效率脚本）")
-                        .desired_width(f32::INFINITY),
+                        .desired_width(tw),
                 );
                 if !insp.sparks.is_empty() && ui.small_button("⚡ 取首条灵光").clicked() {
                     rt.hook_topic_input = insp.sparks[0].text.clone();
                 }
+                if ui.small_button("📋 复制全部标题").clicked() {
+                    if rt.hook_topic_input != rt.cached_hook_topic {
+                        rt.cached_hook_topic.clone_from(&rt.hook_topic_input);
+                        rt.cached_hook_titles = generate_hook_titles(&rt.cached_hook_topic);
+                    }
+                    let mut md = String::new();
+                    for (i, t) in rt.cached_hook_titles.iter().enumerate() {
+                        md.push_str(&format!("{}. {}\n", i + 1, t));
+                    }
+                    ui.ctx().copy_text(md);
+                    rt.toast = "已复制全部推荐标题到剪贴板！".into();
+                }
             });
             ui.add_space(4.0);
-            let titles = generate_hook_titles(&rt.hook_topic_input);
-            for (idx, t) in titles.iter().enumerate() {
-                ui.horizontal(|ui| {
+            if rt.hook_topic_input != rt.cached_hook_topic {
+                rt.cached_hook_topic.clone_from(&rt.hook_topic_input);
+                rt.cached_hook_titles = generate_hook_titles(&rt.cached_hook_topic);
+            }
+            for (idx, t) in rt.cached_hook_titles.iter().enumerate() {
+                ui.horizontal_wrapped(|ui| {
                     if ui.small_button("📋 复制").clicked() {
                         ui.ctx().copy_text(t.clone());
                         rt.toast = format!("已复制第 {} 条推荐标题到剪贴板！", idx + 1);
@@ -890,13 +1052,15 @@ pub fn render_zen_fusion_tab(
                 .rounding(Rounding::same(8.0))
                 .inner_margin(egui::Margin::same(8.0))
                 .show(ui, |ui| {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new("🍵 清心茶盏 · 2分钟无痛微步").size(12.0).color(JADE).strong());
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("🎲 换一个").clicked() {
-                                rt.warmup_idx = (rt.warmup_idx + 1) % WARMUP_MICRO_STEPS.len();
-                            }
-                        });
+                        if ui.small_button("🎲 换一个").clicked() {
+                            rt.warmup_idx = (rt.warmup_idx + 1) % WARMUP_MICRO_STEPS.len();
+                        }
+                        if ui.small_button("📋 复制微步").clicked() {
+                            ui.ctx().copy_text(step.to_string());
+                            rt.toast = "已复制 2 分钟无痛微步到剪贴板！".into();
+                        }
                     });
                     ui.label(RichText::new(step).size(11.5).color(TEXT_PARCHMENT));
                 });
@@ -962,14 +1126,22 @@ pub fn render_zen_fusion_tab(
                 );
             });
         ui.add_space(6.0);
+        let mut enter_start_flow = false;
         ui.horizontal_wrapped(|ui| {
+            let fw = (ui.available_width() * 0.44).clamp(180.0, 340.0);
             ui.label(RichText::new("本次轻目标：").size(12.0).color(TEXT_MUTED));
-            ui.add(
+            let goal_resp = ui.add(
                 egui::TextEdit::singleline(&mut rt.flow_goal_input)
-                    .hint_text("如：写完 1 篇探店攻略 / 打磨作品包卖点（可留空）")
-                    .desired_width(280.0),
+                    .hint_text("如：写完 1 篇探店攻略 / 打磨作品包卖点（Enter 开启冲刺）")
+                    .desired_width(fw),
             );
-            for mins in [10u32, 20, 35] {
+            if rt.flow_started_epoch.is_none()
+                && goal_resp.lost_focus()
+                && ui.input(|i| i.key_pressed(egui::Key::Enter))
+            {
+                enter_start_flow = true;
+            }
+            for mins in [10u32, 20, 35, 45] {
                 if ui
                     .selectable_label(rt.flow_target_mins == mins, format!("{} 分钟", mins))
                     .clicked()
@@ -986,9 +1158,10 @@ pub fn render_zen_fusion_tab(
             let rem_secs = target_secs.saturating_sub(elapsed_secs);
             let frac = (elapsed_secs as f32 / target_secs as f32).clamp(0.0, 1.0);
             ui.horizontal_wrapped(|ui| {
+                let bar_w = (ui.available_width() * 0.42).clamp(160.0, 280.0);
                 ui.add(
                     egui::ProgressBar::new(frac)
-                        .desired_width(240.0)
+                        .desired_width(bar_w)
                         .fill(JADE)
                         .text(if rem_secs == 0 {
                             "✨ 心流已圆满！".to_string()
@@ -1019,7 +1192,7 @@ pub fn render_zen_fusion_tab(
                     rt.toast = "已轻松暂停心流冲刺，想写的时候随时再来！".into();
                 }
             });
-        } else if theme::jade_button(ui, "🔥 开启心流冲刺").clicked() {
+        } else if theme::jade_button(ui, "🔥 开启心流冲刺").clicked() || enter_start_flow {
             rt.flow_started_epoch = Some(now_epoch());
             rt.toast = format!(
                 "已开启 {} 分钟零压力心流冲刺，配上竹雨或松风声景更丝滑！",
@@ -1095,6 +1268,12 @@ pub enum PaletteAction {
     CycleAmbient,
     CycleTheme,
     RestDay,
+    GoGoals,
+    GoSects,
+    GoChronicle,
+    GoLoreVault,
+    GoApprovalQueue,
+    RefreshSnapshot,
 }
 
 pub struct PaletteItem {
@@ -1137,17 +1316,29 @@ pub const PALETTE_ITEMS: &[PaletteItem] = &[
     PaletteItem { title: "🤝 寻缘阁 · 寻找道友 / 道侣 / 同修", keywords: "fellowship friend 道友 道侣 同修", hint: "Ctrl+3", action: PaletteAction::GoFellowship },
     PaletteItem { title: "🐾 伴生灵宠 · 投喂互动与树洞", keywords: "pet 灵宠 桌宠 陪伴", hint: "Ctrl+4", action: PaletteAction::GoPet },
     PaletteItem { title: "🧠 师尊传道 · 本地大模型问答", keywords: "mentor ai llm 师尊 大模型", hint: "Ctrl+5", action: PaletteAction::GoMentor },
+    PaletteItem { title: "📚 私藏秘阁 · 本地古籍与异闻检索 (Fascon RRF)", keywords: "lore vault fascon classics 秘阁 古籍 异闻 偏方 知识库 检索", hint: "Ctrl+5", action: PaletteAction::GoLoreVault },
+    PaletteItem { title: "🌱 大道志向 · 目标拆解与现实证据连接", keywords: "goals evidence git connector 目标 志向 证据 连接器", hint: "Ctrl+6", action: PaletteAction::GoGoals },
+    PaletteItem { title: "🏯 万道宗门 · 十二宗门试炼与开宗招徒", keywords: "sect founding disciple 宗门 门派 开宗 招徒 功法包", hint: "Ctrl+7", action: PaletteAction::GoSects },
+    PaletteItem { title: "📜 推演纪元 · 天道沙盘 / 数字分身 / 复盘", keywords: "chronicle simulator avatar review 纪年 推演 沙盘 分身 复盘", hint: "Ctrl+8", action: PaletteAction::GoChronicle },
     PaletteItem { title: "🏠 修仙总览 · 今日灵感与生财罗盘", keywords: "hub home 首页 总览 罗盘", hint: "Ctrl+1", action: PaletteAction::GoHub },
     PaletteItem { title: "🪟 切换桌面置顶迷你挂件（3秒记灵光）", keywords: "mini widget 挂件 置顶", hint: "即刻执行", action: PaletteAction::ToggleMiniWidget },
     PaletteItem { title: "🌿 休养一日（无负罪感调息）", keywords: "rest 休养 休息 放松", hint: "即刻执行", action: PaletteAction::RestDay },
     PaletteItem { title: "📦 万道乾坤袋 · 一键全量备份本地资产", keywords: "backup export save 备份 乾坤袋 迁移", hint: "即刻执行", action: PaletteAction::BackupNow },
     PaletteItem { title: "⚙ 设置与全量数据备份", keywords: "settings backup 设置 备份", hint: "Ctrl+9", action: PaletteAction::GoSettings },
+    PaletteItem { title: "⚖ 打开 Commander 治理与待审批工单队列", keywords: "commander approval ticket queue 审批 工单 治理 队列", hint: "即刻执行", action: PaletteAction::GoApprovalQueue },
+    PaletteItem { title: "↻ 立即同步全量灵脉快照", keywords: "refresh sync snapshot 刷新 同步 快照", hint: "即刻执行", action: PaletteAction::RefreshSnapshot },
 ];
 
 pub struct CommandPaletteState {
     pub open: bool,
     pub query: String,
     pub selected_idx: usize,
+    recent_actions: Vec<PaletteAction>,
+    recent_version: u64,
+    cached_query: String,
+    cached_recent_version: u64,
+    cached_indices: Vec<usize>,
+    cache_initialized: bool,
 }
 
 impl Default for CommandPaletteState {
@@ -1156,20 +1347,97 @@ impl Default for CommandPaletteState {
             open: false,
             query: String::new(),
             selected_idx: 0,
+            recent_actions: Vec::new(),
+            recent_version: 0,
+            cached_query: String::new(),
+            cached_recent_version: 0,
+            cached_indices: Vec::new(),
+            cache_initialized: false,
         }
     }
 }
 
+impl CommandPaletteState {
+    pub fn record_recent(&mut self, action: PaletteAction) {
+        self.recent_actions.retain(|&a| a != action);
+        self.recent_actions.insert(0, action);
+        self.recent_actions.truncate(5);
+        self.recent_version = self.recent_version.wrapping_add(1);
+    }
+
+    #[cfg(test)]
+    pub fn recent_actions(&self) -> &[PaletteAction] {
+        &self.recent_actions
+    }
+
+    fn ensure_cached_matches(&mut self) {
+        if self.cache_initialized
+            && self.cached_query == self.query
+            && self.cached_recent_version == self.recent_version
+        {
+            return;
+        }
+        self.cached_indices.clear();
+        let trimmed = self.query.trim();
+        if trimmed.is_empty() {
+            for &act in &self.recent_actions {
+                if let Some(pos) = PALETTE_ITEMS.iter().position(|item| item.action == act) {
+                    self.cached_indices.push(pos);
+                }
+            }
+            for (i, item) in PALETTE_ITEMS.iter().enumerate() {
+                if !self.recent_actions.contains(&item.action) {
+                    self.cached_indices.push(i);
+                }
+            }
+        } else {
+            let q_lower = trimmed.to_lowercase();
+            let tokens: Vec<&str> = q_lower.split_whitespace().collect();
+            let idx = palette_search_index();
+            for (i, (title_lc, kw_lc)) in idx.iter().enumerate() {
+                if tokens
+                    .iter()
+                    .all(|tok| title_lc.contains(tok) || kw_lc.contains(tok))
+                {
+                    self.cached_indices.push(i);
+                }
+            }
+        }
+        self.cached_query.clear();
+        self.cached_query.push_str(&self.query);
+        self.cached_recent_version = self.recent_version;
+        self.cache_initialized = true;
+    }
+}
+
+fn palette_search_index() -> &'static [(String, String)] {
+    static PALETTE_LOWER_INDEX: OnceLock<Vec<(String, String)>> = OnceLock::new();
+    PALETTE_LOWER_INDEX.get_or_init(|| {
+        PALETTE_ITEMS
+            .iter()
+            .map(|item| (item.title.to_lowercase(), item.keywords.to_lowercase()))
+            .collect()
+    })
+}
+
+#[cfg(test)]
 pub fn filter_palette_items(query: &str) -> Vec<&'static PaletteItem> {
-    let q = query.trim().to_lowercase();
-    if q.is_empty() {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
         return PALETTE_ITEMS.iter().collect();
     }
+    let q_lower = trimmed.to_lowercase();
+    let tokens: Vec<&str> = q_lower.split_whitespace().collect();
+    let idx = palette_search_index();
     PALETTE_ITEMS
         .iter()
-        .filter(|item| {
-            item.title.to_lowercase().contains(&q) || item.keywords.to_lowercase().contains(&q)
+        .zip(idx.iter())
+        .filter(|(_, (title_lc, kw_lc))| {
+            tokens
+                .iter()
+                .all(|tok| title_lc.contains(tok) || kw_lc.contains(tok))
         })
+        .map(|(item, _)| item)
         .collect()
 }
 
@@ -1183,30 +1451,59 @@ pub fn render_command_palette(
     let mut chosen: Option<PaletteAction> = None;
 
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        st.open = false;
-        st.query.clear();
-        return None;
+        if !st.query.is_empty() {
+            st.query.clear();
+            st.selected_idx = 0;
+        } else {
+            st.open = false;
+            return None;
+        }
     }
 
-    let matches = filter_palette_items(&st.query);
-    if st.selected_idx >= matches.len() && !matches.is_empty() {
+    st.ensure_cached_matches();
+    let match_count = st.cached_indices.len();
+    if st.selected_idx >= match_count && match_count > 0 {
         st.selected_idx = 0;
     }
 
-    if ctx.input(|i| i.key_pressed(egui::Key::ArrowDown)) && !matches.is_empty() {
-        st.selected_idx = (st.selected_idx + 1) % matches.len();
-    }
-    if ctx.input(|i| i.key_pressed(egui::Key::ArrowUp)) && !matches.is_empty() {
-        st.selected_idx = (st.selected_idx + matches.len() - 1) % matches.len();
+    let mut nav_moved = false;
+    let (go_next, go_prev, go_home, go_end) = ctx.input(|i| {
+        let tab = i.key_pressed(egui::Key::Tab);
+        (
+            i.key_pressed(egui::Key::ArrowDown) || (tab && !i.modifiers.shift),
+            i.key_pressed(egui::Key::ArrowUp) || (tab && i.modifiers.shift),
+            i.key_pressed(egui::Key::Home),
+            i.key_pressed(egui::Key::End),
+        )
+    });
+    if match_count > 0 {
+        if go_next {
+            st.selected_idx = (st.selected_idx + 1) % match_count;
+            nav_moved = true;
+        } else if go_prev {
+            st.selected_idx = (st.selected_idx + match_count - 1) % match_count;
+            nav_moved = true;
+        } else if go_home && st.selected_idx != 0 {
+            st.selected_idx = 0;
+            nav_moved = true;
+        } else if go_end && st.selected_idx + 1 != match_count {
+            st.selected_idx = match_count - 1;
+            nav_moved = true;
+        }
     }
     if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
-        if let Some(item) = matches.get(st.selected_idx) {
-            chosen = Some(item.action);
+        if let Some(&item_idx) = st.cached_indices.get(st.selected_idx) {
+            let action = PALETTE_ITEMS[item_idx].action;
+            st.record_recent(action);
+            chosen = Some(action);
             st.open = false;
             st.query.clear();
             return chosen;
         }
     }
+
+    let mut clicked_action: Option<PaletteAction> = None;
+    let mut close_clicked = false;
 
     egui::Window::new("⌘ 天机神念令 · 全局极速命令面板 (Ctrl+K)")
         .collapsible(false)
@@ -1222,20 +1519,40 @@ pub fn render_command_palette(
                 .inner_margin(egui::Margin::same(14.0)),
         )
         .show(ctx, |ui| {
-            let resp = ui.add(
-                egui::TextEdit::singleline(&mut st.query)
-                    .hint_text("输入关键词（如：灵感 / 小店 / 喜报 / 声景 / 美食 / 道友）↑↓选择，Enter直达...")
-                    .desired_width(f32::INFINITY),
-            );
-            resp.request_focus();
+            ui.horizontal(|ui| {
+                let clear_btn_w = if st.query.is_empty() { 0.0 } else { 52.0 };
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut st.query)
+                        .hint_text("支持多词空格组合（如：玄学 签卡 / 小店 导出）↑↓/Tab选择，Enter直达，Esc清空/关闭...")
+                        .desired_width((ui.available_width() - clear_btn_w).max(160.0)),
+                );
+                resp.request_focus();
+                if !st.query.is_empty() && ui.small_button("✕ 清空").clicked() {
+                    st.query.clear();
+                    st.selected_idx = 0;
+                }
+            });
+            st.ensure_cached_matches();
+            let cur_match_count = st.cached_indices.len();
+            if st.selected_idx >= cur_match_count && cur_match_count > 0 {
+                st.selected_idx = 0;
+            }
+            let showing_recent = st.query.trim().is_empty() && !st.recent_actions.is_empty();
             ui.add_space(8.0);
             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                for (i, item) in matches.iter().enumerate() {
+                for (i, &item_idx) in st.cached_indices.iter().enumerate() {
+                    let item = &PALETTE_ITEMS[item_idx];
                     let is_sel = i == st.selected_idx;
+                    let is_recent = showing_recent && st.recent_actions.contains(&item.action);
                     let fill = if is_sel { GOLD_SOFT } else { BG_CARD_ALT };
                     let stroke = if is_sel { GOLD } else { BORDER_SUBTLE };
+                    let label = if is_recent {
+                        format!("🕒 {}    [最近 · {}]", item.title, item.hint)
+                    } else {
+                        format!("{}    [{}]", item.title, item.hint)
+                    };
                     let btn = egui::Button::new(
-                        RichText::new(format!("{}    [{}]", item.title, item.hint))
+                        RichText::new(label)
                             .size(13.0)
                             .color(if is_sel { GOLD_BRIGHT } else { TEXT_MAIN }),
                     )
@@ -1243,35 +1560,48 @@ pub fn render_command_palette(
                     .stroke(Stroke::new(1.0_f32, stroke))
                     .rounding(Rounding::same(7.0))
                     .min_size(Vec2::new(ui.available_width(), 32.0));
-                    if ui.add(btn).clicked() {
-                        chosen = Some(item.action);
-                        st.open = false;
-                        st.query.clear();
+                    let btn_resp = ui.add(btn);
+                    if is_sel && nav_moved {
+                        btn_resp.scroll_to_me(Some(egui::Align::Center));
+                    }
+                    if btn_resp.clicked() {
+                        clicked_action = Some(item.action);
                     }
                     ui.add_space(3.0);
                 }
-                if matches.is_empty() {
+                if st.cached_indices.is_empty() {
                     ui.label(
-                        RichText::new("未匹配到指令，换个词试试（如：灵感、造物、声景、小店）")
+                        RichText::new("未匹配到指令，换个词试试（如：灵感、造物、声景、小店 导出）")
                             .size(12.0)
                             .color(TEXT_MUTED),
                     );
                 }
             });
             ui.add_space(4.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(
-                    RichText::new("Esc 关闭 · ↑↓ 切换 · Enter 执行")
-                        .size(11.0)
-                        .color(TEXT_MUTED),
+                    RichText::new(format!(
+                        "匹配 {} / {} 条 · Esc 关闭 · ↑↓ 切换 · Enter 执行",
+                        cur_match_count,
+                        PALETTE_ITEMS.len()
+                    ))
+                    .size(11.0)
+                    .color(TEXT_MUTED),
                 );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("关闭").clicked() {
-                        st.open = false;
-                    }
-                });
+                if ui.small_button("关闭").clicked() {
+                    close_clicked = true;
+                }
             });
         });
+
+    if let Some(action) = clicked_action {
+        st.record_recent(action);
+        chosen = Some(action);
+        st.open = false;
+        st.query.clear();
+    } else if close_clicked {
+        st.open = false;
+    }
 
     chosen
 }
@@ -1346,5 +1676,41 @@ mod tests {
         st.record_flow_sprint(0); // clamps to 1 min minimum
         assert_eq!(st.flow_sprints_completed, 2);
         assert_eq!(st.total_flow_minutes, 21);
+    }
+
+    #[test]
+    fn palette_filter_uses_prelowercased_index_case_insensitively() {
+        let upper = filter_palette_items("APPROVAL");
+        let lower = filter_palette_items("approval");
+        assert!(!upper.is_empty());
+        assert_eq!(upper.len(), lower.len());
+        assert!(upper
+            .iter()
+            .any(|i| i.action == PaletteAction::GoApprovalQueue));
+        let cn = filter_palette_items(" 审批 ");
+        assert!(cn.iter().any(|i| i.action == PaletteAction::GoApprovalQueue));
+    }
+
+    #[test]
+    fn palette_supports_multi_token_and_recent_ordering() {
+        let multi = filter_palette_items("玄学 签卡");
+        assert_eq!(multi.len(), 1);
+        assert_eq!(multi[0].action, PaletteAction::ExportOracleCard);
+
+        let none = filter_palette_items("玄学 审批");
+        assert!(none.is_empty());
+
+        let mut st = CommandPaletteState::default();
+        st.record_recent(PaletteAction::GoSettings);
+        st.record_recent(PaletteAction::BackupNow);
+        st.record_recent(PaletteAction::GoSettings);
+        assert_eq!(
+            st.recent_actions(),
+            &[PaletteAction::GoSettings, PaletteAction::BackupNow]
+        );
+        st.ensure_cached_matches();
+        assert_eq!(PALETTE_ITEMS[st.cached_indices[0]].action, PaletteAction::GoSettings);
+        assert_eq!(PALETTE_ITEMS[st.cached_indices[1]].action, PaletteAction::BackupNow);
+        assert_eq!(st.cached_indices.len(), PALETTE_ITEMS.len());
     }
 }

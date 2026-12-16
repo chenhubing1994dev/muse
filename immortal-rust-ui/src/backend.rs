@@ -85,9 +85,11 @@ fn find_muse_src() -> PathBuf {
             }
         }
     }
-    let fallback = PathBuf::from(r"D:\AI AGENT\Muse\src");
-    if fallback.join("muse").is_dir() {
-        return fallback;
+    if let Ok(root) = std::env::var("MUSE_WORKSPACE_ROOT") {
+        let fallback = PathBuf::from(root).join("src");
+        if fallback.join("muse").is_dir() {
+            return fallback;
+        }
     }
     PathBuf::from("src")
 }

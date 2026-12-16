@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,6 +27,19 @@ from muse.money_engine import MoneyEngine
 from muse.research_knowledge import NODE_TYPES, ResearchKnowledgeStore
 
 _QUALIFYING_ORDER_STATUSES = frozenset({"delivered", "accepted", "paid", "settled", "completed"})
+
+_ECO_CACHE_LOCK = threading.Lock()
+_KNOWLEDGE_CACHE: dict[tuple[str, str], tuple[tuple[int, int], list[dict[str, Any]]]] = {}
+_IMPROVEMENTS_CACHE: dict[tuple[str, str], tuple[tuple[int, int], list[dict[str, Any]]]] = {}
+_MONEY_BRIDGE_CACHE: dict[tuple[str, str], tuple[tuple[int, int, int, int, int, int], dict[str, Any]]] = {}
+
+
+def _stat_sig(path: Path) -> tuple[int, int]:
+    try:
+        st = path.stat()
+        return (int(st.st_mtime_ns), int(st.st_size))
+    except OSError:
+        return (0, 0)
 
 
 def resolve_ecosystem_paths(workspace_root: str | Path) -> dict[str, Path]:
@@ -91,16 +105,28 @@ def capture_immortal_knowledge(
 
 def list_immortal_knowledge(workspace_root: str | Path, profile_id: str, *, limit: int = 30) -> list[dict[str, Any]]:
     paths = resolve_ecosystem_paths(workspace_root)
-    if not paths["knowledge_db"].is_file():
+    db = paths["knowledge_db"]
+    if not db.is_file():
         return []
+    sig = _stat_sig(db)
+    cache_key = (str(db), profile_id)
+    with _ECO_CACHE_LOCK:
+        hit = _KNOWLEDGE_CACHE.get(cache_key)
+        if hit is not None and hit[0] == sig:
+            return [dict(n) for n in hit[1][:limit]]
     try:
-        with ResearchKnowledgeStore(paths["knowledge_db"]) as rk:
+        with ResearchKnowledgeStore(db) as rk:
             all_nodes = rk.list_nodes(limit=200)
-        return [
+        matched = [
             n
             for n in all_nodes
             if isinstance(n.get("metadata"), dict) and n["metadata"].get("profile_id") == profile_id
-        ][:limit]
+        ]
+        with _ECO_CACHE_LOCK:
+            _KNOWLEDGE_CACHE[cache_key] = (sig, matched)
+            if len(_KNOWLEDGE_CACHE) > 64:
+                _KNOWLEDGE_CACHE.pop(next(iter(_KNOWLEDGE_CACHE)))
+        return [dict(n) for n in matched[:limit]]
     except Exception:
         return []
 
@@ -151,16 +177,28 @@ def propose_method_improvement(
 
 def list_immortal_improvements(workspace_root: str | Path, profile_id: str, *, limit: int = 30) -> list[dict[str, Any]]:
     paths = resolve_ecosystem_paths(workspace_root)
-    if not paths["improvements_db"].is_file():
+    db = paths["improvements_db"]
+    if not db.is_file():
         return []
+    sig = _stat_sig(db)
+    cache_key = (str(db), profile_id)
+    with _ECO_CACHE_LOCK:
+        hit = _IMPROVEMENTS_CACHE.get(cache_key)
+        if hit is not None and hit[0] == sig:
+            return [dict(p) for p in hit[1][:limit]]
     try:
-        with ImprovementStore(paths["improvements_db"]) as imp:
+        with ImprovementStore(db) as imp:
             all_props = imp.list_proposals()
-        return [
+        matched = [
             p
             for p in all_props
             if isinstance(p.get("metadata"), dict) and p["metadata"].get("profile_id") == profile_id
-        ][:limit]
+        ]
+        with _ECO_CACHE_LOCK:
+            _IMPROVEMENTS_CACHE[cache_key] = (sig, matched)
+            if len(_IMPROVEMENTS_CACHE) > 64:
+                _IMPROVEMENTS_CACHE.pop(next(iter(_IMPROVEMENTS_CACHE)))
+        return [dict(p) for p in matched[:limit]]
     except Exception:
         return []
 
@@ -170,8 +208,31 @@ def list_immortal_improvements(workspace_root: str | Path, profile_id: str, *, l
 
 def inspect_money_bridge(workspace_root: str | Path, *, currency: str = "USD") -> dict[str, Any]:
     """Read real-only commercial status from MoneyEngine (strictly segregated from simulation)."""
+    ws = Path(workspace_root).resolve()
+    commerce_dir = ws / "data" / "commerce"
+    money_db = commerce_dir / "money_engine.sqlite3"
+    if not money_db.is_file():
+        return {
+            "available": True,
+            "currency": currency,
+            "real_orders_count": 0,
+            "simulation_orders_isolated_count": 0,
+            "real_orders": [],
+            "financial_summary": None,
+            "honesty_note": "仅 real 且已交付/验收的真实商业订单可计入财富道里程碑；simulation 数据严格隔离，Quote ≠ Order、Order ≠ Paid。",
+        }
+    sig = (
+        *_stat_sig(money_db),
+        *_stat_sig(commerce_dir / "revenue_ledger.sqlite3"),
+        *_stat_sig(commerce_dir / "revenue_ledger_simulation.sqlite3"),
+    )
+    cache_key = (str(ws), currency)
+    with _ECO_CACHE_LOCK:
+        hit = _MONEY_BRIDGE_CACHE.get(cache_key)
+        if hit is not None and hit[0] == sig:
+            return dict(hit[1])
     try:
-        with MoneyEngine(workspace_root) as engine:
+        with MoneyEngine(ws) as engine:
             summary = engine.get_financial_summary(currency=currency)
             real_orders = engine.list_orders(data_origin="real", limit=20)
             sim_orders = engine.list_orders(data_origin="simulation", limit=20)
@@ -189,7 +250,7 @@ def inspect_money_bridge(workspace_root: str | Path, *, currency: str = "USD") -
             for o in real_orders
             if o is not None
         ]
-        return {
+        result = {
             "available": True,
             "currency": currency,
             "real_orders_count": len(qualifying),
@@ -198,6 +259,11 @@ def inspect_money_bridge(workspace_root: str | Path, *, currency: str = "USD") -
             "financial_summary": summary,
             "honesty_note": "仅 real 且已交付/验收的真实商业订单可计入财富道里程碑；simulation 数据严格隔离，Quote ≠ Order、Order ≠ Paid。",
         }
+        with _ECO_CACHE_LOCK:
+            _MONEY_BRIDGE_CACHE[cache_key] = (sig, result)
+            if len(_MONEY_BRIDGE_CACHE) > 32:
+                _MONEY_BRIDGE_CACHE.pop(next(iter(_MONEY_BRIDGE_CACHE)))
+        return dict(result)
     except Exception as exc:
         return {
             "available": False,

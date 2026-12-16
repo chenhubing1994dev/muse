@@ -22,6 +22,7 @@ from typing import Any
 CHAINED_FILES = ("bypass_audit.jsonl", "safety_actions.jsonl", "ruflo_calls.jsonl", "cost_chain.jsonl")
 GENESIS = "0" * 64
 _LOCK = threading.Lock()
+_LAST_CACHE: dict[str, tuple[int, int, int, str]] = {}
 
 
 def _canonical(body: dict[str, Any]) -> str:
@@ -29,8 +30,32 @@ def _canonical(body: dict[str, Any]) -> str:
 
 
 def _last(path: Path) -> tuple[int, str]:
-    if not path.is_file():
+    try:
+        st = path.stat()
+    except OSError:
         return 0, GENESIS
+    if st.st_size == 0:
+        return 0, GENESIS
+    key = str(path.resolve())
+    mtime_ns, fsize = int(st.st_mtime_ns), int(st.st_size)
+    cached = _LAST_CACHE.get(key)
+    if cached is not None and cached[0] == mtime_ns and cached[1] == fsize:
+        return cached[2], cached[3]
+
+    # Fascon Pillar 25 O(1) tail-window scan (eliminates O(N^2) full-file scans on append_chained)
+    try:
+        from muse.fascon_core import read_jsonl_tail_fast
+
+        tail = read_jsonl_tail_fast(path, limit=1, newest_first=True)
+        if tail:
+            entry = tail[0]
+            seq = int(entry.get("seq", 0))
+            sha = str(entry.get("entry_sha256", GENESIS))
+            _LAST_CACHE[key] = (mtime_ns, fsize, seq, sha)
+            return seq, sha
+    except Exception:
+        pass
+
     last = ""
     with path.open("rb") as handle:
         for raw in handle:
@@ -39,7 +64,10 @@ def _last(path: Path) -> tuple[int, str]:
     if not last:
         return 0, GENESIS
     entry = json.loads(last)
-    return int(entry.get("seq", 0)), str(entry.get("entry_sha256", GENESIS))
+    seq = int(entry.get("seq", 0))
+    sha = str(entry.get("entry_sha256", GENESIS))
+    _LAST_CACHE[key] = (mtime_ns, fsize, seq, sha)
+    return seq, sha
 
 
 def append_chained(path: str | Path, entry: dict[str, Any]) -> dict[str, Any]:
@@ -52,6 +80,16 @@ def append_chained(path: str | Path, entry: dict[str, Any]) -> dict[str, Any]:
         body["entry_sha256"] = hashlib.sha256(_canonical(body).encode("utf-8")).hexdigest()
         with target.open("a", encoding="utf-8", newline="\n") as handle:
             handle.write(_canonical(body) + "\n")
+        try:
+            st = target.stat()
+            _LAST_CACHE[str(target.resolve())] = (
+                int(st.st_mtime_ns),
+                int(st.st_size),
+                int(body["seq"]),
+                str(body["entry_sha256"]),
+            )
+        except OSError:
+            pass
     return body
 
 

@@ -138,51 +138,84 @@ pub fn is_compact_viewport(ctx: &egui::Context) -> bool {
     ctx.screen_rect().width() < 860.0
 }
 
+static LAST_SPACING_TIER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 pub fn apply_responsive_spacing(ctx: &egui::Context) {
+    use std::sync::atomic::Ordering;
     let w = ctx.screen_rect().width();
-    let mut style = (*ctx.style()).clone();
-    if w < 640.0 {
-        style.spacing.item_spacing = Vec2::new(6.0, 6.0);
-        style.spacing.button_padding = Vec2::new(10.0, 7.0);
-        style.spacing.interact_size = Vec2::new(36.0, 34.0);
+    let tier: u8 = if w < 640.0 {
+        1
     } else if w < 860.0 {
-        style.spacing.item_spacing = Vec2::new(8.0, 7.0);
-        style.spacing.button_padding = Vec2::new(10.0, 6.0);
-        style.spacing.interact_size = Vec2::new(38.0, 30.0);
+        2
     } else {
-        style.spacing.item_spacing = Vec2::new(8.0, 8.0);
-        style.spacing.button_padding = Vec2::new(10.0, 5.0);
-        style.spacing.interact_size = Vec2::new(40.0, 22.0);
+        3
+    };
+    if LAST_SPACING_TIER.load(Ordering::Relaxed) == tier {
+        return;
+    }
+    LAST_SPACING_TIER.store(tier, Ordering::Relaxed);
+    let mut style = (*ctx.style()).clone();
+    match tier {
+        1 => {
+            style.spacing.item_spacing = Vec2::new(6.0, 6.0);
+            style.spacing.button_padding = Vec2::new(10.0, 7.0);
+            style.spacing.interact_size = Vec2::new(36.0, 34.0);
+        }
+        2 => {
+            style.spacing.item_spacing = Vec2::new(8.0, 7.0);
+            style.spacing.button_padding = Vec2::new(10.0, 6.0);
+            style.spacing.interact_size = Vec2::new(38.0, 30.0);
+        }
+        _ => {
+            style.spacing.item_spacing = Vec2::new(8.0, 8.0);
+            style.spacing.button_padding = Vec2::new(10.0, 5.0);
+            style.spacing.interact_size = Vec2::new(40.0, 22.0);
+        }
     }
     ctx.set_style(style);
 }
 
 pub fn apply_xianxia_theme(ctx: &egui::Context) {
     let mut visuals = egui::Visuals::dark();
+    visuals.dark_mode = true;
+    visuals.override_text_color = Some(TEXT_MAIN);
     visuals.panel_fill = BG_DEEP;
     visuals.window_fill = BG_CARD;
-    visuals.extreme_bg_color = Color32::from_rgb(7, 11, 18);
+    visuals.extreme_bg_color = Color32::from_rgb(10, 16, 26);
     visuals.faint_bg_color = BG_CARD_ALT;
     visuals.selection.bg_fill = GOLD_SOFT;
     visuals.selection.stroke = Stroke::new(1.0_f32, GOLD);
+
     visuals.widgets.noninteractive.bg_fill = BG_CARD;
+    visuals.widgets.noninteractive.weak_bg_fill = BG_CARD;
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, TEXT_MAIN);
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
+
     visuals.widgets.inactive.bg_fill = BG_CARD_ALT;
+    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(24, 36, 54);
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, TEXT_MAIN);
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
     visuals.widgets.inactive.rounding = Rounding::same(6.0_f32);
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(30, 46, 68);
+
+    visuals.widgets.hovered.bg_fill = Color32::from_rgb(32, 48, 72);
+    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(34, 52, 78);
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, GOLD_BRIGHT);
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, GOLD);
     visuals.widgets.hovered.rounding = Rounding::same(6.0_f32);
+
     visuals.widgets.active.bg_fill = GOLD_SOFT;
+    visuals.widgets.active.weak_bg_fill = GOLD_SOFT;
     visuals.widgets.active.fg_stroke = Stroke::new(1.2_f32, GOLD_BRIGHT);
     visuals.widgets.active.bg_stroke = Stroke::new(1.2_f32, GOLD);
     visuals.widgets.active.rounding = Rounding::same(6.0_f32);
-    ctx.set_visuals(visuals);
+
+    ctx.set_theme(egui::Theme::Dark);
+    ctx.set_visuals_of(egui::Theme::Dark, visuals.clone());
+    ctx.set_visuals_of(egui::Theme::Light, visuals.clone());
+    ctx.set_visuals(visuals.clone());
 
     let mut style = (*ctx.style()).clone();
+    style.visuals = visuals;
     style.spacing.item_spacing = Vec2::new(10.0, 8.0);
     style.spacing.button_padding = Vec2::new(11.0, 5.5);
     ctx.set_style(style);
@@ -346,14 +379,77 @@ pub fn xianxia_card<R>(
     accent: Color32,
     add_contents: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
+    let avail = ui.available_width();
     let resp = egui::Frame::none()
         .fill(BG_CARD)
         .stroke(Stroke::new(1.0_f32, accent.gamma_multiply(0.55)))
         .rounding(Rounding::same(10.0_f32))
         .inner_margin(egui::Margin::same(14.0_f32))
-        .show(ui, add_contents);
+        .show(ui, |ui| {
+            ui.set_min_width((avail - 28.0).max(120.0));
+            add_contents(ui)
+        });
     draw_corner_ornaments(ui.painter(), resp.response.rect, accent);
     resp.inner
+}
+
+/// 自适应双栏瀑布流宏：宽度足够时并排双栏（同栏内多卡片紧贴无断层留空），窗口缩窄时自动单栏叠放，且无双闭包可变借用冲突。
+#[macro_export]
+macro_rules! responsive_two_cols {
+    ($ui:expr, $min_w:expr, |$left:ident| $left_body:block, |$right:ident| $right_body:block $(,)?) => {{
+        let __ui: &mut egui::Ui = $ui;
+        if __ui.available_width() >= $min_w {
+            __ui.columns(2, |__cols| {
+                {
+                    let $left = &mut __cols[0];
+                    $left_body
+                }
+                {
+                    let $right = &mut __cols[1];
+                    $right_body
+                }
+            });
+        } else {
+            {
+                let $left = &mut *__ui;
+                $left_body
+            }
+            __ui.add_space(10.0);
+            {
+                let $right = &mut *__ui;
+                $right_body
+            }
+        }
+    }};
+}
+
+/// 自适应三栏布局宏：宽屏三栏，中屏双栏+全宽，窄屏单栏叠放。
+#[macro_export]
+macro_rules! responsive_three_cols {
+    ($ui:expr, $min_w:expr, |$c0:ident| $b0:block, |$c1:ident| $b1:block, |$c2:ident| $b2:block $(,)?) => {{
+        let __ui: &mut egui::Ui = $ui;
+        let __w = __ui.available_width();
+        if __w >= $min_w {
+            __ui.columns(3, |__cols| {
+                { let $c0 = &mut __cols[0]; $b0 }
+                { let $c1 = &mut __cols[1]; $b1 }
+                { let $c2 = &mut __cols[2]; $b2 }
+            });
+        } else if __w >= 660.0 {
+            __ui.columns(2, |__cols| {
+                { let $c0 = &mut __cols[0]; $b0 }
+                { let $c1 = &mut __cols[1]; $b1 }
+            });
+            __ui.add_space(10.0);
+            { let $c2 = &mut *__ui; $b2 }
+        } else {
+            { let $c0 = &mut *__ui; $b0 }
+            __ui.add_space(10.0);
+            { let $c1 = &mut *__ui; $b1 }
+            __ui.add_space(10.0);
+            { let $c2 = &mut *__ui; $b2 }
+        }
+    }};
 }
 
 pub fn pill(ui: &mut egui::Ui, text: &str, bg: Color32, fg: Color32) {
@@ -563,5 +659,362 @@ pub fn draw_dimension_radar(ui: &mut egui::Ui, dimensions: &[GrowthDimension]) {
             painter.circle_filled(pt, 4.8_f32, Color32::from_rgba_unmultiplied(242, 194, 78, 80));
             painter.circle_filled(pt, 3.0_f32, GOLD_BRIGHT);
         }
+    }
+}
+
+/// Sleek sidebar navigation item with a 3px glowing left indicator bar and right-aligned shortcut hint.
+pub fn sidebar_nav_button(
+    ui: &mut egui::Ui,
+    label: &str,
+    shortcut: &str,
+    selected: bool,
+    accent: Color32,
+    accent_soft: Color32,
+) -> egui::Response {
+    let desired = Vec2::new(194.0, 34.0);
+    let (rect, resp) = ui.allocate_exact_size(desired, egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        let hovered = resp.hovered();
+        let bg = if selected {
+            accent_soft
+        } else if hovered {
+            Color32::from_rgb(22, 33, 50)
+        } else {
+            BG_SIDEBAR
+        };
+        let border = if selected {
+            accent.gamma_multiply(0.85)
+        } else if hovered {
+            accent.gamma_multiply(0.35)
+        } else {
+            BORDER_SUBTLE.gamma_multiply(0.6)
+        };
+        let painter = ui.painter();
+        painter.rect(rect, Rounding::same(7.0), bg, Stroke::new(1.0_f32, border));
+        if selected {
+            let bar = Rect::from_min_max(
+                Pos2::new(rect.left() + 2.5, rect.top() + 5.0),
+                Pos2::new(rect.left() + 5.5, rect.bottom() - 5.0),
+            );
+            painter.rect_filled(bar.expand(1.5), Rounding::same(2.0), accent.gamma_multiply(0.28));
+            painter.rect_filled(bar, Rounding::same(1.5), accent);
+        }
+        let text_color = if selected {
+            accent
+        } else if hovered {
+            GOLD_BRIGHT
+        } else {
+            TEXT_MAIN
+        };
+        painter.text(
+            Pos2::new(rect.left() + 12.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            label,
+            FontId::proportional(13.0),
+            text_color,
+        );
+        if !shortcut.is_empty() {
+            painter.text(
+                Pos2::new(rect.right() - 8.0, rect.center().y),
+                egui::Align2::RIGHT_CENTER,
+                shortcut,
+                FontId::monospace(9.5),
+                if selected {
+                    accent.gamma_multiply(0.85)
+                } else {
+                    TEXT_MUTED.gamma_multiply(0.75)
+                },
+            );
+        }
+    }
+    resp
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MdInlineStyle {
+    Normal,
+    Bold,
+    Code,
+    TierHigh,
+    TierMid,
+    TierLow,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MdLineKind<'a> {
+    Blank,
+    Heading(u8, &'a str),
+    Quote(&'a str),
+    Bullet(&'a str),
+    Numbered(&'a str, &'a str),
+    Rule,
+    Paragraph(&'a str),
+}
+
+pub fn classify_md_line(raw: &str) -> MdLineKind<'_> {
+    let line = raw.trim();
+    if line.is_empty() {
+        return MdLineKind::Blank;
+    }
+    if line == "---" || line == "***" || line == "___" {
+        return MdLineKind::Rule;
+    }
+    if let Some(rest) = line.strip_prefix("### ") {
+        return MdLineKind::Heading(3, rest.trim());
+    }
+    if let Some(rest) = line.strip_prefix("## ") {
+        return MdLineKind::Heading(2, rest.trim());
+    }
+    if let Some(rest) = line.strip_prefix("# ") {
+        return MdLineKind::Heading(1, rest.trim());
+    }
+    if let Some(rest) = line.strip_prefix("> ") {
+        return MdLineKind::Quote(rest.trim());
+    }
+    if let Some(rest) = line
+        .strip_prefix("- ")
+        .or_else(|| line.strip_prefix("* "))
+        .or_else(|| line.strip_prefix("• "))
+    {
+        return MdLineKind::Bullet(rest.trim());
+    }
+    let bytes = line.as_bytes();
+    let mut digits = 0usize;
+    while digits < bytes.len() && bytes[digits].is_ascii_digit() {
+        digits += 1;
+    }
+    if digits > 0 && digits <= 3 && digits + 1 < bytes.len() {
+        let sep = bytes[digits];
+        if (sep == b'.' || sep == b')') && bytes[digits + 1] == b' ' {
+            return MdLineKind::Numbered(&line[..=digits], line[digits + 2..].trim());
+        }
+    }
+    MdLineKind::Paragraph(line)
+}
+
+pub fn parse_inline_spans(line: &str) -> Vec<(&str, MdInlineStyle)> {
+    let mut out: Vec<(&str, MdInlineStyle)> = Vec::new();
+    let mut rest = line;
+    while !rest.is_empty() {
+        let bold_pos = rest.find("**");
+        let code_pos = rest.find('`');
+        let bracket_pos = rest.find('[');
+        let next = [bold_pos, code_pos, bracket_pos]
+            .into_iter()
+            .flatten()
+            .min();
+        let Some(pos) = next else {
+            out.push((rest, MdInlineStyle::Normal));
+            break;
+        };
+        if pos > 0 {
+            out.push((&rest[..pos], MdInlineStyle::Normal));
+            rest = &rest[pos..];
+            continue;
+        }
+        if rest.starts_with("**") {
+            if let Some(end) = rest[2..].find("**") {
+                if end > 0 {
+                    out.push((&rest[2..2 + end], MdInlineStyle::Bold));
+                }
+                rest = &rest[4 + end..];
+                continue;
+            }
+            out.push(("**", MdInlineStyle::Normal));
+            rest = &rest[2..];
+        } else if rest.starts_with('`') {
+            if let Some(end) = rest[1..].find('`') {
+                if end > 0 {
+                    out.push((&rest[1..1 + end], MdInlineStyle::Code));
+                }
+                rest = &rest[2 + end..];
+                continue;
+            }
+            out.push(("`", MdInlineStyle::Normal));
+            rest = &rest[1..];
+        } else if rest.starts_with('[') {
+            if let Some(end) = rest[1..].find(']') {
+                let inner = &rest[1..1 + end];
+                let tier_style = if inner.contains("T1") || inner.contains("T2") {
+                    Some(MdInlineStyle::TierHigh)
+                } else if inner.contains("T3") {
+                    Some(MdInlineStyle::TierMid)
+                } else if inner.contains("T4") || inner.contains("T5") {
+                    Some(MdInlineStyle::TierLow)
+                } else {
+                    None
+                };
+                if let Some(st) = tier_style {
+                    out.push((&rest[..2 + end], st));
+                    rest = &rest[2 + end..];
+                    continue;
+                }
+            }
+            out.push(("[", MdInlineStyle::Normal));
+            rest = &rest[1..];
+        }
+    }
+    out
+}
+
+fn build_inline_layout_job(line: &str, base_size: f32, base_color: Color32) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    for (seg, style) in parse_inline_spans(line) {
+        let fmt = match style {
+            MdInlineStyle::Normal => egui::TextFormat {
+                font_id: FontId::proportional(base_size),
+                color: base_color,
+                ..Default::default()
+            },
+            MdInlineStyle::Bold => egui::TextFormat {
+                font_id: FontId::proportional(base_size),
+                color: GOLD_BRIGHT,
+                ..Default::default()
+            },
+            MdInlineStyle::Code => egui::TextFormat {
+                font_id: FontId::monospace((base_size - 1.0).max(11.0)),
+                color: AZURE,
+                background: Color32::from_rgba_unmultiplied(15, 24, 38, 220),
+                ..Default::default()
+            },
+            MdInlineStyle::TierHigh => egui::TextFormat {
+                font_id: FontId::monospace((base_size - 1.0).max(11.0)),
+                color: JADE,
+                background: JADE_SOFT,
+                ..Default::default()
+            },
+            MdInlineStyle::TierMid => egui::TextFormat {
+                font_id: FontId::monospace((base_size - 1.0).max(11.0)),
+                color: AZURE,
+                background: AZURE_SOFT,
+                ..Default::default()
+            },
+            MdInlineStyle::TierLow => egui::TextFormat {
+                font_id: FontId::monospace((base_size - 1.0).max(11.0)),
+                color: GOLD_BRIGHT,
+                background: GOLD_SOFT,
+                ..Default::default()
+            },
+        };
+        job.append(seg, 0.0, fmt);
+    }
+    job
+}
+
+/// Zero-dependency Xianxia Markdown renderer for Mentor replies, streaming text, and lore previews.
+pub fn render_styled_markdown(ui: &mut egui::Ui, text: &str) {
+    let mut prev_blank = true;
+    for raw_line in text.lines() {
+        match classify_md_line(raw_line) {
+            MdLineKind::Blank => {
+                if !prev_blank {
+                    ui.add_space(4.0);
+                    prev_blank = true;
+                }
+            }
+            MdLineKind::Rule => {
+                ui.add_space(3.0);
+                ui.separator();
+                ui.add_space(3.0);
+                prev_blank = true;
+            }
+            MdLineKind::Heading(level, content) => {
+                if !prev_blank {
+                    ui.add_space(5.0);
+                }
+                let (sz, col) = match level {
+                    1 => (16.5_f32, GOLD_BRIGHT),
+                    2 => (15.0_f32, GOLD),
+                    _ => (13.8_f32, JADE),
+                };
+                ui.label(build_inline_layout_job(content, sz, col));
+                prev_blank = false;
+            }
+            MdLineKind::Quote(content) => {
+                egui::Frame::none()
+                    .fill(Color32::from_rgba_unmultiplied(24, 34, 52, 165))
+                    .stroke(Stroke::new(1.0_f32, GOLD.gamma_multiply(0.35)))
+                    .rounding(Rounding::same(4.0))
+                    .inner_margin(egui::Margin::symmetric(8.0, 4.0))
+                    .show(ui, |ui| {
+                        ui.label(build_inline_layout_job(content, 12.5, TEXT_PARCHMENT));
+                    });
+                prev_blank = false;
+            }
+            MdLineKind::Bullet(content) => {
+                ui.horizontal_top(|ui| {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new("◆").size(10.0).color(GOLD));
+                    ui.label(build_inline_layout_job(content, 13.0, TEXT_MAIN));
+                });
+                prev_blank = false;
+            }
+            MdLineKind::Numbered(num, content) => {
+                ui.horizontal_top(|ui| {
+                    ui.add_space(2.0);
+                    ui.label(RichText::new(num).size(12.5).color(JADE).strong());
+                    ui.label(build_inline_layout_job(content, 13.0, TEXT_MAIN));
+                });
+                prev_blank = false;
+            }
+            MdLineKind::Paragraph(content) => {
+                ui.label(build_inline_layout_job(content, 13.0, TEXT_MAIN));
+                prev_blank = false;
+            }
+        }
+    }
+}
+
+/// 高效不区分大小写子串匹配（`needle_lower` 需已转小写）：
+/// 中文/纯小写文本与纯 ASCII 文本均零堆分配，仅在含非 ASCII 大写字符时回退到 `to_lowercase()`。
+pub fn contains_ignore_case(haystack: &str, needle_lower: &str) -> bool {
+    if needle_lower.is_empty() {
+        return true;
+    }
+    if haystack.contains(needle_lower) {
+        return true;
+    }
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        let nb = needle_lower.as_bytes();
+        return haystack
+            .as_bytes()
+            .windows(nb.len())
+            .any(|w| w.eq_ignore_ascii_case(nb));
+    }
+    if !haystack.chars().any(|c| c.is_uppercase()) {
+        return false;
+    }
+    haystack.to_lowercase().contains(needle_lower)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contains_ignore_case_handles_ascii_and_cjk() {
+        assert!(contains_ignore_case("Rust 异步编程", "rust"));
+        assert!(contains_ignore_case("《山海经》考据", "山海经"));
+        assert!(contains_ignore_case("Muse Immortal UI", "immortal"));
+        assert!(!contains_ignore_case("《道德经》", "庄子"));
+        assert!(contains_ignore_case("任意文本", ""));
+    }
+
+    #[test]
+    fn markdown_line_classifier_recognizes_structures() {
+        assert_eq!(classify_md_line("  ## 古籍考据  "), MdLineKind::Heading(2, "古籍考据"));
+        assert_eq!(classify_md_line("- 第一条线索"), MdLineKind::Bullet("第一条线索"));
+        assert_eq!(classify_md_line("1. 查《道藏》"), MdLineKind::Numbered("1.", "查《道藏》"));
+        assert_eq!(classify_md_line("> 原文引录"), MdLineKind::Quote("原文引录"));
+        assert_eq!(classify_md_line("---"), MdLineKind::Rule);
+    }
+
+    #[test]
+    fn markdown_inline_parser_highlights_bold_code_and_tiers() {
+        let spans = parse_inline_spans("据**《山海经》**[T1]与`fascon_rrf`考证[坊间·T4]。");
+        assert!(spans.contains(&("《山海经》", MdInlineStyle::Bold)));
+        assert!(spans.contains(&("[T1]", MdInlineStyle::TierHigh)));
+        assert!(spans.contains(&("fascon_rrf", MdInlineStyle::Code)));
+        assert!(spans.contains(&("[坊间·T4]", MdInlineStyle::TierLow)));
     }
 }

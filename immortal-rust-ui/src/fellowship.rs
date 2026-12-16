@@ -6,6 +6,7 @@ use crate::theme::{
 use eframe::egui::{self, RichText, Rounding, Stroke};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -121,6 +122,13 @@ fn now_epoch() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(1_700_000_000)
+}
+
+/// Cached view of `sample_fellowship_cards()` so 60 FPS UI rendering avoids
+/// per-frame heap allocations across all sample cards.
+pub fn cached_sample_fellowship_cards() -> &'static [FellowshipCard] {
+    static SAMPLE_CARDS: OnceLock<Vec<FellowshipCard>> = OnceLock::new();
+    SAMPLE_CARDS.get_or_init(sample_fellowship_cards)
 }
 
 /// Curated sample cards transparently labeled as `名帖范例` (never pretending to be live online players).
@@ -364,6 +372,7 @@ pub struct FellowshipRuntime {
     pub manual_relation: BondKind,
     // Co-session message input
     pub co_note_input: String,
+    pub companion_search_query: String,
     pub toast_msg: String,
     pub toast_is_err: bool,
 }
@@ -489,6 +498,7 @@ impl FellowshipRuntime {
             manual_note: String::new(),
             manual_relation: BondKind::DaoPartner,
             co_note_input: String::new(),
+            companion_search_query: String::new(),
             toast_msg: String::new(),
             toast_is_err: false,
         }
@@ -551,8 +561,8 @@ pub fn render_fellowship_tab(
     ui.add_space(8.0);
 
     // Row 1: My Fellowship Card + Import/Add Real Companion
-    ui.columns(2, |cols| {
-        theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+    crate::responsive_two_cols!(ui, 760.0, |ui| {
+        theme::xianxia_card(ui, GOLD, |ui| {
             ui.label(
                 RichText::new("🪪 我的寻缘名帖（发给道友测契合度）")
                     .size(14.5)
@@ -576,38 +586,41 @@ pub fn render_fellowship_tab(
                     .color(TEXT_MUTED),
             );
             ui.add_space(4.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("常驻地");
+                let w = (ui.available_width() - 60.0).clamp(140.0, 260.0);
                 if ui
                     .add(
                         egui::TextEdit::singleline(&mut rt.state.my_city)
-                            .desired_width(220.0),
+                            .desired_width(w),
                     )
-                    .changed()
+                    .lost_focus()
                 {
                     rt.state.save();
                 }
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("同修节奏");
+                let w = (ui.available_width() - 72.0).clamp(160.0, 320.0);
                 if ui
                     .add(
                         egui::TextEdit::singleline(&mut rt.state.my_rhythm)
-                            .desired_width(280.0),
+                            .desired_width(w),
                     )
-                    .changed()
+                    .lost_focus()
                 {
                     rt.state.save();
                 }
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("结缘宣言");
+                let w = (ui.available_width() - 72.0).clamp(160.0, 320.0);
                 if ui
                     .add(
                         egui::TextEdit::singleline(&mut rt.state.my_manifesto)
-                            .desired_width(280.0),
+                            .desired_width(w),
                     )
-                    .changed()
+                    .lost_focus()
                 {
                     rt.state.save();
                 }
@@ -647,8 +660,8 @@ pub fn render_fellowship_tab(
                 }
             });
         });
-
-        theme::xianxia_card(&mut cols[1], JADE, |ui| {
+    }, |ui| {
+        theme::xianxia_card(ui, JADE, |ui| {
             ui.label(
                 RichText::new("🤝 导入道友玉简 / 登记身边道侣同修")
                     .size(14.5)
@@ -661,14 +674,21 @@ pub fn render_fellowship_tab(
                     .desired_width(f32::INFINITY)
                     .hint_text("粘贴对方发来的结缘玉简 JSON，自动测算道脉契合度..."),
             );
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for k in BondKind::all() {
                     ui.selectable_value(&mut rt.import_relation, k, k.label());
                 }
-                if theme::jade_button(ui, "导入结缘").clicked() && !rt.import_card_json.trim().is_empty() {
-                    let raw = rt.import_card_json.clone();
+                let card_ready = !rt.import_card_json.trim().is_empty();
+                if ui
+                    .add_enabled(
+                        card_ready,
+                        egui::Button::new(RichText::new("导入结缘").color(theme::BG_DEEP).strong())
+                            .fill(JADE),
+                    )
+                    .clicked()
+                {
                     let rel = rt.import_relation;
-                    match rt.state.import_peer_card(&raw, rel, &my_paths) {
+                    match rt.state.import_peer_card(&rt.import_card_json, rel, &my_paths) {
                         Ok(c) => {
                             rt.import_card_json.clear();
                             rt.set_ok(format!(
@@ -691,28 +711,35 @@ pub fn render_fellowship_tab(
                     .size(11.5)
                     .color(TEXT_MUTED),
             );
-            ui.horizontal(|ui| {
+            let mw = ui.available_width();
+            let mut enter_manual_bond = false;
+            ui.horizontal_wrapped(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut rt.manual_name)
-                        .desired_width(110.0)
+                        .desired_width((mw * 0.28).clamp(110.0, 180.0))
                         .hint_text("对方道号/昵称"),
                 );
                 ui.add(
                     egui::TextEdit::singleline(&mut rt.manual_city)
-                        .desired_width(100.0)
+                        .desired_width((mw * 0.24).clamp(100.0, 160.0))
                         .hint_text("城市/备注"),
                 );
-                ui.add(
+                let note_resp = ui.add(
                     egui::TextEdit::singleline(&mut rt.manual_note)
-                        .desired_width(140.0)
-                        .hint_text("共同目标或约定"),
+                        .desired_width((mw * 0.36).clamp(140.0, 240.0))
+                        .hint_text("共同目标或约定（Enter 登记）"),
                 );
+                if note_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    enter_manual_bond = true;
+                }
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for k in BondKind::all() {
                     ui.selectable_value(&mut rt.manual_relation, k, k.label());
                 }
-                if ui.small_button("✨ 登记结缘").clicked() && !rt.manual_name.trim().is_empty() {
+                if (ui.small_button("✨ 登记结缘").clicked() || enter_manual_bond)
+                    && !rt.manual_name.trim().is_empty()
+                {
                     let card = FellowshipCard {
                         card_id: format!("manual_{}", now_epoch()),
                         format_version: "muse_immortal_fellowship_v1".into(),
@@ -758,7 +785,7 @@ pub fn render_fellowship_tab(
 
     // Row 2: My Bonded Companions (道友 / 道侣 / 同修名录)
     theme::xianxia_card(ui, VIOLET, |ui| {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new(format!(
                     "💞 我的结缘名录（共 {} 位道友/道侣/同修）",
@@ -768,7 +795,7 @@ pub fn render_fellowship_tab(
                 .color(VIOLET)
                 .strong(),
             );
-            ui.add_space(12.0);
+            ui.add_space(8.0);
             if ui.selectable_label(rt.filter_kind.is_none(), "全部").clicked() {
                 rt.filter_kind = None;
             }
@@ -780,6 +807,24 @@ pub fn render_fellowship_tab(
                     rt.filter_kind = Some(k);
                 }
             }
+            if !rt.state.companions.is_empty() && ui.small_button("📋 复制同修录 (MD)").clicked() {
+                let mut md = format!("# 我的结缘同修名录（共 {} 位）\n\n", rt.state.companions.len());
+                for c in &rt.state.companions {
+                    md.push_str(&format!(
+                        "- **{}**（{} · 契合度 {}% · 同修 {} 次）— 契约：{}\n",
+                        c.card.nickname,
+                        c.relation.label(),
+                        c.resonance_pct,
+                        c.co_sessions_count,
+                        c.active_vow
+                    ));
+                }
+                ui.ctx().copy_text(md);
+                rt.set_ok(format!(
+                    "📋 已复制 {} 位道友的结缘名录为 Markdown！",
+                    rt.state.companions.len()
+                ));
+            }
         });
         ui.add_space(6.0);
 
@@ -790,28 +835,94 @@ pub fn render_fellowship_tab(
                     .color(TEXT_MUTED),
             );
         } else {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                let avail_w = ui.available_width();
                 ui.label(RichText::new("传音/同修便签：").size(11.5).color(TEXT_MUTED));
                 ui.add(
                     egui::TextEdit::singleline(&mut rt.co_note_input)
-                        .desired_width(320.0)
+                        .desired_width((avail_w * 0.36).clamp(180.0, 320.0))
                         .hint_text("例：今晚 21:30 一起打坐 15 分钟，加油！"),
                 );
+                ui.add(
+                    egui::TextEdit::singleline(&mut rt.companion_search_query)
+                        .desired_width((avail_w * 0.26).clamp(150.0, 240.0))
+                        .hint_text("🔍 搜道号 / 城市 / 契约 / 传音..."),
+                );
+                if !rt.companion_search_query.is_empty() && ui.small_button("✕ 清空").clicked() {
+                    rt.companion_search_query.clear();
+                }
             });
             ui.add_space(6.0);
 
-            let list: Vec<BondedCompanion> = rt
+            let filter_kind = rt.filter_kind;
+            let comp_q = rt.companion_search_query.trim().to_lowercase();
+            let total_comp = rt.state.companions.len();
+            let list: Vec<&BondedCompanion> = rt
                 .state
                 .companions
                 .iter()
-                .filter(|c| rt.filter_kind.map(|k| k == c.relation).unwrap_or(true))
-                .cloned()
+                .filter(|c| filter_kind.map(|k| k == c.relation).unwrap_or(true))
+                .filter(|c| {
+                    comp_q.is_empty()
+                        || theme::contains_ignore_case(&c.card.nickname, &comp_q)
+                        || theme::contains_ignore_case(&c.card.city_or_zone, &comp_q)
+                        || theme::contains_ignore_case(&c.active_vow, &comp_q)
+                        || theme::contains_ignore_case(&c.last_message, &comp_q)
+                })
                 .collect();
 
             let mut record_id: Option<String> = None;
             let mut rel_change: Option<(String, BondKind)> = None;
+            let mut toast_ok_pending: Option<String> = None;
 
-            for comp in &list {
+            ui.horizontal_wrapped(|ui| {
+                theme::pill(
+                    ui,
+                    &format!("匹配 {} / {} 位道友", list.len(), total_comp),
+                    AZURE_SOFT,
+                    AZURE,
+                );
+                if !list.is_empty() && ui.small_button("📋 复制道友名录 (MD)").clicked() {
+                    use std::fmt::Write as _;
+                    let mut md = format!("# 结缘道友名录（{} 位）\n\n", list.len());
+                    for c in &list {
+                        let _ = writeln!(
+                            md,
+                            "- **{}**（{} · {} · 契合 {}% · 共修 {} 次）\n  - 契约：{}",
+                            c.card.nickname,
+                            c.card.city_or_zone,
+                            c.relation.label(),
+                            c.resonance_pct,
+                            c.co_sessions_count,
+                            c.active_vow
+                        );
+                        if !c.last_message.is_empty() {
+                            let _ = writeln!(md, "  - 最近传音：{}", c.last_message);
+                        }
+                    }
+                    ui.ctx().copy_text(md);
+                    toast_ok_pending = Some(format!("已复制 {} 位结缘道友名录为 Markdown", list.len()));
+                }
+            });
+            ui.add_space(4.0);
+
+            if list.is_empty() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new("当前筛选条件下暂无匹配的道友，可清空搜索词或切换「全部」查看。")
+                            .size(11.5)
+                            .color(TEXT_MUTED),
+                    );
+                    if (rt.filter_kind.is_some() || !rt.companion_search_query.is_empty())
+                        && ui.small_button("🔄 重置筛选").clicked()
+                    {
+                        rt.filter_kind = None;
+                        rt.companion_search_query.clear();
+                    }
+                });
+            }
+
+            for comp in list {
                 egui::Frame::none()
                     .fill(BG_CARD_ALT)
                     .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
@@ -865,7 +976,7 @@ pub fn render_fellowship_tab(
                                     "哈喽 {}！今天起盘看咱俩「{}」，突发奇想：{}\n有空一起轻松玩一玩嘛？",
                                     comp.card.nickname, match_badge, match_idea
                                 ));
-                                rt.set_ok(format!(
+                                toast_ok_pending = Some(format!(
                                     "💌 已复制给「{}」的合参约共创开场白！",
                                     comp.card.nickname
                                 ));
@@ -878,7 +989,7 @@ pub fn render_fellowship_tab(
                                 .color(TEXT_MUTED),
                         );
                         ui.add_space(4.0);
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             if theme::jade_button(ui, "✨ 记一次同修打卡/传音").clicked() {
                                 record_id = Some(comp.id.clone());
                             }
@@ -893,6 +1004,10 @@ pub fn render_fellowship_tab(
                         });
                     });
                 ui.add_space(6.0);
+            }
+
+            if let Some(msg) = toast_ok_pending {
+                rt.set_ok(msg);
             }
 
             if let Some(cid) = record_id {
@@ -924,8 +1039,8 @@ pub fn render_fellowship_tab(
                 .strong(),
         );
         ui.add_space(6.0);
-        for sample in sample_fellowship_cards() {
-            let (pct, tip) = compute_resonance(&my_paths, rt.state.my_seeking, &sample);
+        for sample in cached_sample_fellowship_cards() {
+            let (pct, tip) = compute_resonance(&my_paths, rt.state.my_seeking, sample);
             egui::Frame::none()
                 .fill(BG_CARD_ALT)
                 .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
@@ -942,21 +1057,19 @@ pub fn render_fellowship_tab(
                                 .color(GOLD_BRIGHT)
                                 .strong(),
                         );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("体验结缘").clicked() {
-                                let rel = sample.seeking;
-                                match rt.state.bond_with_card(sample.clone(), rel, &my_paths) {
-                                    Ok(c) => {
-                                        rt.set_ok(format!(
-                                            "已添加范例名帖「{}」体验结缘（契合度 {}%）",
-                                            c.card.nickname, c.resonance_pct
-                                        ));
-                                        celebrate = true;
-                                    }
-                                    Err(e) => rt.set_err(e),
+                        if ui.small_button("体验结缘").clicked() {
+                            let rel = sample.seeking;
+                            match rt.state.bond_with_card(sample.clone(), rel, &my_paths) {
+                                Ok(c) => {
+                                    rt.set_ok(format!(
+                                        "已添加范例名帖「{}」体验结缘（契合度 {}%）",
+                                        c.card.nickname, c.resonance_pct
+                                    ));
+                                    celebrate = true;
                                 }
+                                Err(e) => rt.set_err(e),
                             }
-                        });
+                        }
                     });
                     ui.label(
                         RichText::new(format!("{} — {}", sample.manifesto, tip))

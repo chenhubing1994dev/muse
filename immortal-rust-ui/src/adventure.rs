@@ -207,6 +207,11 @@ fn now_epoch() -> u64 {
         .unwrap_or(1_700_000_000)
 }
 
+pub fn cached_starter_guides() -> &'static [AdventurePost] {
+    static CACHE: std::sync::OnceLock<Vec<AdventurePost>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(builtin_starter_guides)
+}
+
 pub fn builtin_starter_guides() -> Vec<AdventurePost> {
     vec![
         AdventurePost {
@@ -413,6 +418,7 @@ impl AdventureState {
 pub struct AdventureRuntime {
     pub state: AdventureState,
     pub filter_cat: Option<GuideCategory>,
+    pub search_query: String,
     pub new_title: String,
     pub new_cat: GuideCategory,
     pub new_location: String,
@@ -431,6 +437,7 @@ impl AdventureRuntime {
         Self {
             state: AdventureState::load(),
             filter_cat: None,
+            search_query: String::new(),
             new_title: String::new(),
             new_cat: GuideCategory::Travel,
             new_location: String::new(),
@@ -517,8 +524,8 @@ pub fn render_adventure_tab(
     ui.add_space(8.0);
 
     // Top row: Publish new adventure guide + Peer guide pack exchange
-    ui.columns(2, |cols| {
-        theme::xianxia_card(&mut cols[0], JADE, |ui| {
+    crate::responsive_two_cols!(ui, 760.0, |ui| {
+        theme::xianxia_card(ui, JADE, |ui| {
             ui.label(
                 RichText::new("✍️ 发布下山历练 / 游玩攻略")
                     .size(14.5)
@@ -526,25 +533,26 @@ pub fn render_adventure_tab(
                     .strong(),
             );
             ui.add_space(4.0);
-            ui.horizontal(|ui| {
+            let aw = ui.available_width();
+            ui.horizontal_wrapped(|ui| {
                 ui.label("标题");
                 ui.add(
                     egui::TextEdit::singleline(&mut adv.new_title)
-                        .desired_width(240.0)
+                        .desired_width((aw * 0.72).clamp(180.0, 360.0))
                         .hint_text("例：杭州冷门茶山半日游 / 宝藏糖水铺"),
                 );
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("分类");
                 for c in GuideCategory::all() {
                     ui.selectable_value(&mut adv.new_cat, c, c.label());
                 }
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("地点");
                 ui.add(
                     egui::TextEdit::singleline(&mut adv.new_location)
-                        .desired_width(170.0)
+                        .desired_width((aw * 0.44).clamp(140.0, 260.0))
                         .hint_text("城市/街区/景点"),
                 );
                 ui.label("推荐");
@@ -560,23 +568,27 @@ pub fn render_adventure_tab(
                     .desired_width(f32::INFINITY)
                     .hint_text("亮点玩法、路线节奏、必点美食或体验心得..."),
             );
-            ui.add(
+            let pit_resp = ui.add(
                 egui::TextEdit::singleline(&mut adv.new_pitfalls)
                     .desired_width(f32::INFINITY)
-                    .hint_text("避坑贴士（如预约、错峰时间、交通提醒）"),
+                    .hint_text("避坑贴士（如预约、错峰时间、交通提醒 · Enter 发布）"),
             );
+            let enter_pub =
+                pit_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.add_space(5.0);
-            if theme::jade_button(ui, "📮 发布到下山茶馆").clicked() {
-                let t = adv.new_title.clone();
-                let loc = adv.new_location.clone();
-                let hl = adv.new_highlights.clone();
-                let pit = adv.new_pitfalls.clone();
+            if theme::jade_button(ui, "📮 发布到下山茶馆").clicked() || enter_pub {
                 let cat = adv.new_cat;
                 let rate = adv.new_rating;
-                match adv
-                    .state
-                    .publish_post(&t, cat, &loc, &hl, &pit, rate, author_name)
-                {
+                let res = adv.state.publish_post(
+                    &adv.new_title,
+                    cat,
+                    &adv.new_location,
+                    &adv.new_highlights,
+                    &adv.new_pitfalls,
+                    rate,
+                    author_name,
+                );
+                match res {
                     Ok(post) => {
                         adv.new_title.clear();
                         adv.new_location.clear();
@@ -589,8 +601,8 @@ pub fn render_adventure_tab(
                 }
             }
         });
-
-        theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
+    }, |ui| {
+        theme::xianxia_card(ui, VIOLET, |ui| {
             ui.label(
                 RichText::new("📜 道友攻略玉简互通（离线/熟人圈分享）")
                     .size(14.5)
@@ -603,7 +615,7 @@ pub fn render_adventure_tab(
                     .color(TEXT_MUTED),
             );
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui.small_button("📤 导出我的攻略玉简").clicked() {
                     match adv.state.export_pack(author_name) {
                         Ok((json, path)) => {
@@ -625,9 +637,16 @@ pub fn render_adventure_tab(
                     .desired_width(f32::INFINITY)
                     .hint_text("粘贴道友分享的攻略玉简 JSON..."),
             );
-            if theme::gold_button(ui, "📥 导入道友历练攻略").clicked() && !adv.import_json.trim().is_empty() {
-                let raw = adv.import_json.clone();
-                match adv.state.import_pack(&raw) {
+            let import_ready = !adv.import_json.trim().is_empty();
+            if ui
+                .add_enabled(
+                    import_ready,
+                    egui::Button::new(RichText::new("📥 导入道友历练攻略").color(theme::BG_DEEP).strong())
+                        .fill(GOLD),
+                )
+                .clicked()
+            {
+                match adv.state.import_pack(&adv.import_json) {
                     Ok(n) => {
                         adv.import_json.clear();
                         adv.set_ok(format!("已导入 {} 篇道友历练攻略到茶馆！", n));
@@ -643,41 +662,133 @@ pub fn render_adventure_tab(
 
     // Filter bar & Feed
     theme::xianxia_card(ui, GOLD, |ui| {
-        ui.horizontal(|ui| {
+        let mut cat_counts = [0usize; 4];
+        let mut total_posts_cnt = 0usize;
+        for p in adv
+            .state
+            .user_posts
+            .iter()
+            .chain(adv.state.imported_posts.iter())
+            .chain(cached_starter_guides().iter())
+        {
+            total_posts_cnt += 1;
+            let idx = match p.category {
+                GuideCategory::Travel => 0,
+                GuideCategory::Food => 1,
+                GuideCategory::Play => 2,
+                GuideCategory::Tips => 3,
+            };
+            cat_counts[idx] += 1;
+        }
+        ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new("🗺 下山历练茶馆 · 攻略交流流")
                     .size(15.0)
                     .color(GOLD_BRIGHT)
                     .strong(),
             );
-            ui.add_space(12.0);
-            if ui.selectable_label(adv.filter_cat.is_none(), "全部").clicked() {
+            if ui
+                .selectable_label(adv.filter_cat.is_none(), format!("全部 ({})", total_posts_cnt))
+                .clicked()
+            {
                 adv.filter_cat = None;
             }
-            for c in GuideCategory::all() {
+            for (idx, c) in GuideCategory::all().into_iter().enumerate() {
                 if ui
-                    .selectable_label(adv.filter_cat == Some(c), c.label())
+                    .selectable_label(
+                        adv.filter_cat == Some(c),
+                        format!("{} ({})", c.label(), cat_counts[idx]),
+                    )
                     .clicked()
                 {
                     adv.filter_cat = Some(c);
                 }
             }
+            let sw = (ui.available_width() * 0.28).clamp(160.0, 260.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut adv.search_query)
+                    .desired_width(sw)
+                    .hint_text("🔍 搜标题 / 地点 / 亮点 / 避坑..."),
+            );
+            if !adv.search_query.is_empty() && ui.small_button("✕ 清空").clicked() {
+                adv.search_query.clear();
+            }
         });
         ui.add_space(8.0);
 
-        let mut all_posts = adv.state.user_posts.clone();
-        all_posts.extend(adv.state.imported_posts.clone());
-        all_posts.extend(builtin_starter_guides());
+        let mut toggle_like_id: Option<String> = None;
+        let mut add_comment_req: Option<(String, String)> = None;
+        let mut toast_ok_pending: Option<String> = None;
+        let mut toast_err_pending: Option<String> = None;
 
-        let filtered: Vec<AdventurePost> = all_posts
-            .into_iter()
-            .filter(|p| adv.filter_cat.map(|c| c == p.category).unwrap_or(true))
+        const STARS: [&str; 6] = ["", "★", "★★", "★★★", "★★★★", "★★★★★"];
+        let filter_cat = adv.filter_cat;
+        let search_q = adv.search_query.trim().to_lowercase();
+        let all_posts: Vec<&AdventurePost> = adv
+            .state
+            .user_posts
+            .iter()
+            .chain(adv.state.imported_posts.iter())
+            .chain(cached_starter_guides().iter())
+            .filter(|p| filter_cat.map(|c| c == p.category).unwrap_or(true))
+            .filter(|p| {
+                search_q.is_empty()
+                    || theme::contains_ignore_case(&p.title, &search_q)
+                    || theme::contains_ignore_case(&p.location, &search_q)
+                    || theme::contains_ignore_case(&p.highlights, &search_q)
+                    || theme::contains_ignore_case(&p.pitfall_tips, &search_q)
+            })
             .collect();
 
-        for post in &filtered {
+        ui.horizontal_wrapped(|ui| {
+            theme::pill(
+                ui,
+                &format!("命中 {} 篇攻略", all_posts.len()),
+                AZURE_SOFT,
+                AZURE,
+            );
+            if !all_posts.is_empty() && ui.small_button("📋 复制攻略清单 (MD)").clicked() {
+                use std::fmt::Write as _;
+                let mut md = format!("# 下山历练攻略清单（{} 篇）\n\n", all_posts.len());
+                for p in &all_posts {
+                    let s = STARS[(p.rating as usize).min(5)];
+                    let _ = writeln!(
+                        md,
+                        "## [{}] {}（{} · {}）\n- 亮点：{}\n- 避坑：{}\n",
+                        p.category.label(),
+                        p.title,
+                        p.location,
+                        s,
+                        p.highlights,
+                        p.pitfall_tips
+                    );
+                }
+                ui.ctx().copy_text(md);
+                toast_ok_pending = Some(format!("已复制 {} 篇历练攻略清单为 Markdown", all_posts.len()));
+            }
+        });
+        ui.add_space(4.0);
+
+        if all_posts.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new("当前筛选条件下暂无历练攻略，可清空关键词或发布你的第一篇真实踩点手札。")
+                        .size(11.5)
+                        .color(TEXT_MUTED),
+                );
+                if (adv.filter_cat.is_some() || !adv.search_query.is_empty())
+                    && ui.small_button("🔄 重置筛选").clicked()
+                {
+                    adv.filter_cat = None;
+                    adv.search_query.clear();
+                }
+            });
+        }
+
+        for post in all_posts {
             let liked = adv.state.is_liked(&post.post_id);
             let like_total = post.base_likes + if liked { 1 } else { 0 };
-            let stars = "★".repeat(post.rating as usize);
+            let stars = STARS[(post.rating as usize).min(5)];
 
             egui::Frame::none()
                 .fill(BG_CARD_ALT)
@@ -719,26 +830,26 @@ pub fn render_adventure_tab(
                             format!("👍 点赞共鸣 ({like_total})")
                         };
                         if ui.small_button(like_lbl).clicked() {
-                            adv.state.toggle_like(&post.post_id);
+                            toggle_like_id = Some(post.post_id.clone());
                         }
                         if ui.small_button("🌐 导出攻略网页 (HTML)").clicked() {
                             let base = crate::creator::CreatorState::storage_dir();
                             match export_adventure_guide_html(post, &base) {
                                 Ok(path) => {
                                     open_path_in_os(&path.display().to_string());
-                                    adv.set_ok(format!(
+                                    toast_ok_pending = Some(format!(
                                         "攻略网页已生成并在浏览器打开：{}",
                                         path.display()
                                     ));
                                     celebrate = true;
                                 }
-                                Err(e) => adv.set_err(e),
+                                Err(e) => toast_err_pending = Some(e),
                             }
                         }
                         if ui.small_button("📋 复制小红书探店文案").clicked() {
                             let copy = build_adventure_social_copy(post);
                             ui.ctx().copy_text(copy);
-                            adv.set_ok(format!("已复制「{}」的小红书/朋友圈攻略文案！", post.title));
+                            toast_ok_pending = Some(format!("已复制「{}」的小红书/朋友圈攻略文案！", post.title));
                             celebrate = true;
                         }
                         if ui.small_button("📥 收藏入藏经阁").clicked() {
@@ -752,10 +863,10 @@ pub fn render_adventure_tab(
                                 &format!("下山茶馆收藏 · {}", post.author_name),
                             ) {
                                 Ok(_) => {
-                                    adv.set_ok(format!("已将攻略「{}」收入藏经阁！", post.title));
+                                    toast_ok_pending = Some(format!("已将攻略「{}」收入藏经阁！", post.title));
                                     celebrate = true;
                                 }
-                                Err(e) => adv.set_err(e),
+                                Err(e) => toast_err_pending = Some(e),
                             }
                         }
                     });
@@ -774,27 +885,45 @@ pub fn render_adventure_tab(
                         }
                     }
                     ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        let draft = adv
-                            .comment_drafts
-                            .entry(post.post_id.clone())
-                            .or_default();
-                        ui.add(
+                    ui.horizontal_wrapped(|ui| {
+                        if !adv.comment_drafts.contains_key(&post.post_id) {
+                            adv.comment_drafts
+                                .insert(post.post_id.clone(), String::new());
+                        }
+                        let draft = adv.comment_drafts.get_mut(&post.post_id).unwrap();
+                        let input_w = (ui.available_width() - 96.0).clamp(180.0, 420.0);
+                        let resp = ui.add(
                             egui::TextEdit::singleline(draft)
-                                .desired_width(340.0)
-                                .hint_text("写一条补充攻略、踩坑提醒或打卡心得..."),
+                                .desired_width(input_w)
+                                .hint_text("写一条补充攻略、踩坑提醒或打卡心得（Enter 发送）..."),
                         );
-                        if ui.small_button("发送跟帖").clicked() {
-                            let body = draft.clone();
-                            if adv.state.add_comment(&post.post_id, author_name, &body).is_ok() {
-                                draft.clear();
-                                adv.set_ok("已添加攻略跟帖！".into());
-                                celebrate = true;
+                        let enter =
+                            resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        if ui.small_button("发送跟帖").clicked() || enter {
+                            if !draft.trim().is_empty() {
+                                let body = std::mem::take(draft);
+                                add_comment_req = Some((post.post_id.clone(), body));
                             }
                         }
                     });
                 });
             ui.add_space(8.0);
+        }
+
+        if let Some(pid) = toggle_like_id {
+            adv.state.toggle_like(&pid);
+        }
+        if let Some((pid, body)) = add_comment_req {
+            if adv.state.add_comment(&pid, author_name, &body).is_ok() {
+                adv.set_ok("已添加攻略跟帖！".into());
+                celebrate = true;
+            }
+        }
+        if let Some(msg) = toast_ok_pending {
+            adv.set_ok(msg);
+        }
+        if let Some(err) = toast_err_pending {
+            adv.set_err(err);
         }
     });
 

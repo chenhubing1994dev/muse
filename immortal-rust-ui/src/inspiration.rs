@@ -478,9 +478,12 @@ pub fn render_inspiration_tab(
         ui.add_space(6.0);
     }
 
-    // Row 1: Spark Capture Box (灵光匣) + Cross-Domain Idea Furnace (天机灵感炉)
-    ui.columns(2, |cols| {
-        theme::xianxia_card(&mut cols[0], JADE, |ui| {
+    // True 2-column responsive masonry: Left = 灵光匣 + 融合点子, Right = 天机灵感炉 + 山海奇遇盲盒
+    crate::responsive_two_cols!(
+        ui,
+        820.0,
+        |left| {
+            theme::xianxia_card(left, JADE, |ui| {
             ui.label(
                 RichText::new("⚡ 灵光匣 · 随手记念头，自动发酵")
                     .size(14.5)
@@ -648,9 +651,108 @@ pub fn render_inspiration_tab(
                     });
                 }
             }
-        });
+            });
 
-        theme::xianxia_card(&mut cols[1], GOLD, |ui| {
+            left.add_space(10.0);
+            theme::xianxia_card(left, VIOLET, |ui| {
+                ui.label(
+                    RichText::new(format!(
+                        "💎 炼出的高价值灵感与生财草案（{} 条）",
+                        rt.state.fused_ideas.len()
+                    ))
+                    .size(14.5)
+                    .color(VIOLET)
+                    .strong(),
+                );
+                ui.add_space(6.0);
+                if rt.state.fused_ideas.is_empty() {
+                    ui.label(
+                        RichText::new("点击右侧「炼化灵感与生财草图」，碰撞出你的第一个跨界点子吧！")
+                            .size(12.0)
+                            .color(TEXT_MUTED),
+                    );
+                } else {
+                    let q_lower = rt.search_query.trim().to_lowercase();
+                    let ideas: Vec<FusedIdea> = rt
+                        .state
+                        .fused_ideas
+                        .iter()
+                        .filter(|i| {
+                            q_lower.is_empty()
+                                || i.title.to_lowercase().contains(&q_lower)
+                                || i.spark_summary.to_lowercase().contains(&q_lower)
+                                || i.value_path.to_lowercase().contains(&q_lower)
+                        })
+                        .take(4)
+                        .cloned()
+                        .collect();
+                    for idea in &ideas {
+                        egui::Frame::none()
+                            .fill(BG_CARD_ALT)
+                            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                            .rounding(Rounding::same(8.0))
+                            .inner_margin(egui::Margin::same(10.0))
+                            .show(ui, |ui| {
+                                ui.label(
+                                    RichText::new(&idea.title)
+                                        .size(13.5)
+                                        .color(GOLD_BRIGHT)
+                                        .strong(),
+                                );
+                                ui.label(
+                                    RichText::new(&idea.spark_summary)
+                                        .size(11.5)
+                                        .color(TEXT_MAIN),
+                                );
+                                ui.label(
+                                    RichText::new(format!("价值与变现切口：{}", idea.value_path))
+                                        .size(11.5)
+                                        .color(JADE),
+                                );
+                                ui.label(
+                                    RichText::new(format!("正能量寄语：{}", idea.positive_note))
+                                        .size(11.0)
+                                        .color(TEXT_PARCHMENT),
+                                );
+                                ui.add_space(5.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui.small_button("一键送入造物坊打包变现").clicked() {
+                                        out.send_to_creator = Some(idea.clone());
+                                        out.celebrate = true;
+                                    }
+                                    if ui.small_button("收入藏经阁").clicked() {
+                                        let sum = format!("{}｜变现思路：{}", idea.spark_summary, idea.value_path);
+                                        if market
+                                            .add_vault_item(
+                                                &idea.title,
+                                                AssetCategory::Treasure,
+                                                &sum,
+                                                "inspiration://tiandao_furnace",
+                                                &idea.twist_card,
+                                                "天机灵感炉原创",
+                                            )
+                                            .is_ok()
+                                        {
+                                            rt.set_ok(format!("已将「{}」收入藏经阁，随时可去 Ctrl+3 下山摆摊！", idea.title));
+                                            out.celebrate = true;
+                                        }
+                                    }
+                                    if ui.small_button("本地AI展开方案").clicked() {
+                                        out.ask_llm_prompt = Some(format!(
+                                            "请帮我把这个跨界灵感展开成一个轻松好玩、能在现实中创造真实价值甚至赚到第一笔钱的 3 步小方案（包含最小成品形态、定价/变现建议和一句鼓励的话）：\n{}\n{}\n{}",
+                                            idea.title, idea.spark_summary, idea.value_path
+                                        ));
+                                        rt.set_ok("已唤醒本地大模型为你展开执行与生财方案...".into());
+                                    }
+                                });
+                            });
+                        ui.add_space(6.0);
+                    }
+                }
+            });
+        },
+        |right| {
+            theme::xianxia_card(right, GOLD, |ui| {
             ui.label(
                 RichText::new("🔮 天机灵感炉 · 跨界炼想法与生财切口")
                     .size(14.5)
@@ -695,111 +797,10 @@ pub fn render_inspiration_tab(
                     }
                 }
             });
-        });
-    });
+            });
 
-    ui.add_space(10.0);
-
-    // Row 2: Fused Ideas (with 1-click LLM expand & Save to Vault) + Serendipity Blind Box
-    ui.columns(2, |cols| {
-        theme::xianxia_card(&mut cols[0], VIOLET, |ui| {
-            ui.label(
-                RichText::new(format!(
-                    "💎 炼出的高价值灵感与生财草案（{} 条）",
-                    rt.state.fused_ideas.len()
-                ))
-                .size(14.5)
-                .color(VIOLET)
-                .strong(),
-            );
-            ui.add_space(6.0);
-            if rt.state.fused_ideas.is_empty() {
-                ui.label(
-                    RichText::new("点击右上角「✨ 炼化灵感与生财草图」，碰撞出你的第一个跨界点子吧！")
-                        .size(12.0)
-                        .color(TEXT_MUTED),
-                );
-            } else {
-                let q_lower = rt.search_query.trim().to_lowercase();
-                let ideas: Vec<FusedIdea> = rt
-                    .state
-                    .fused_ideas
-                    .iter()
-                    .filter(|i| {
-                        q_lower.is_empty()
-                            || i.title.to_lowercase().contains(&q_lower)
-                            || i.spark_summary.to_lowercase().contains(&q_lower)
-                            || i.value_path.to_lowercase().contains(&q_lower)
-                    })
-                    .take(4)
-                    .cloned()
-                    .collect();
-                for idea in &ideas {
-                    egui::Frame::none()
-                        .fill(BG_CARD_ALT)
-                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
-                        .rounding(Rounding::same(8.0))
-                        .inner_margin(egui::Margin::same(10.0))
-                        .show(ui, |ui| {
-                            ui.label(
-                                RichText::new(&idea.title)
-                                    .size(13.5)
-                                    .color(GOLD_BRIGHT)
-                                    .strong(),
-                            );
-                            ui.label(
-                                RichText::new(&idea.spark_summary)
-                                    .size(11.5)
-                                    .color(TEXT_MAIN),
-                            );
-                            ui.label(
-                                RichText::new(format!("💰 价值与变现切口：{}", idea.value_path))
-                                    .size(11.5)
-                                    .color(JADE),
-                            );
-                            ui.label(
-                                RichText::new(format!("☀ 正能量寄语：{}", idea.positive_note))
-                                    .size(11.0)
-                                    .color(TEXT_PARCHMENT),
-                            );
-                            ui.add_space(5.0);
-                            ui.horizontal_wrapped(|ui| {
-                                if ui.small_button("📦 一键送入造物坊打包变现").clicked() {
-                                    out.send_to_creator = Some(idea.clone());
-                                    out.celebrate = true;
-                                }
-                                if ui.small_button("📥 收入藏经阁").clicked() {
-                                    let sum = format!("{}｜变现思路：{}", idea.spark_summary, idea.value_path);
-                                    if market
-                                        .add_vault_item(
-                                            &idea.title,
-                                            AssetCategory::Treasure,
-                                            &sum,
-                                            "inspiration://tiandao_furnace",
-                                            &idea.twist_card,
-                                            "天机灵感炉原创",
-                                        )
-                                        .is_ok()
-                                    {
-                                        rt.set_ok(format!("已将「{}」收入藏经阁，随时可去 Ctrl+3 下山摆摊！", idea.title));
-                                        out.celebrate = true;
-                                    }
-                                }
-                                if ui.small_button("🧠 本地AI展开方案").clicked() {
-                                    out.ask_llm_prompt = Some(format!(
-                                        "请帮我把这个跨界灵感展开成一个轻松好玩、能在现实中创造真实价值甚至赚到第一笔钱的 3 步小方案（包含最小成品形态、定价/变现建议和一句鼓励的话）：\n{}\n{}\n{}",
-                                        idea.title, idea.spark_summary, idea.value_path
-                                    ));
-                                    rt.set_ok("已唤醒本地大模型为你展开执行与生财方案...".into());
-                                }
-                            });
-                        });
-                    ui.add_space(6.0);
-                }
-            }
-        });
-
-        theme::xianxia_card(&mut cols[1], AZURE, |ui| {
+            right.add_space(10.0);
+            theme::xianxia_card(right, AZURE, |ui| {
             let card = &SERENDIPITY_CARDS[rt.state.current_serendipity_idx % SERENDIPITY_CARDS.len()];
             let destined = crate::metaphysics::deduce_destined_serendipity(
                 reading,
@@ -914,8 +915,9 @@ pub fn render_inspiration_tab(
                         }
                     });
                 });
-        });
-    });
+            });
+        },
+    );
 
     out
 }

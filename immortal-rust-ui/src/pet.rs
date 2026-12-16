@@ -892,9 +892,12 @@ pub fn render_pet_hall(
 
     ui.add_space(10.0);
 
-    // Row 1: Pet Live Canvas + Evolution/Feeding Panel
-    ui.columns(2, |cols| {
-        theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+    // True 2-column responsive masonry: Left = Pet Canvas + 巡山灵感, Right = 投喂/夸夸/看摊 + 轻情绪树洞 (no dead-space gaps!)
+    crate::responsive_two_cols!(
+        ui,
+        820.0,
+        |left| {
+            theme::xianxia_card(left, GOLD, |ui| {
             ui.horizontal(|ui| {
                 draw_pet_canvas(
                     ui,
@@ -966,9 +969,62 @@ pub fn render_pet_hall(
                             .color(TEXT_PARCHMENT),
                     );
                 });
-        });
+            });
 
-        theme::xianxia_card(&mut cols[1], JADE, |ui| {
+            left.add_space(10.0);
+            theme::xianxia_card(left, VIOLET, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new("🕊 巡山衔灵感（联动藏经阁）")
+                            .size(14.5)
+                            .color(VIOLET)
+                            .strong(),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if theme::gold_button(ui, "派灵宠衔回灵感玉简").clicked() {
+                            let slip = pet_rt.state.patrol_for_inspiration(snap, market);
+                            pet_rt.set_ok(format!("灵宠衔回新灵感：「{}」", slip.title));
+                            outcome.celebrate = true;
+                        }
+                    });
+                });
+                ui.add_space(6.0);
+                if pet_rt.state.inspirations.is_empty() {
+                    ui.label(
+                        RichText::new("点击右上角按钮，灵宠会结合你藏经阁里的书籍/文档/代码衔回一枚跨界微灵感。")
+                            .size(11.5)
+                            .color(TEXT_MUTED),
+                    );
+                } else {
+                    for slip in pet_rt.state.inspirations.iter().take(4) {
+                        egui::Frame::none()
+                            .fill(BG_CARD_ALT)
+                            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                            .rounding(Rounding::same(8.0))
+                            .inner_margin(egui::Margin::same(8.0))
+                            .show(ui, |ui| {
+                                ui.horizontal_wrapped(|ui| {
+                                    theme::pill(ui, &slip.source_note, AZURE_SOFT, AZURE);
+                                    ui.label(
+                                        RichText::new(&slip.title)
+                                            .size(12.5)
+                                            .color(GOLD_BRIGHT)
+                                            .strong(),
+                                    );
+                                });
+                                ui.label(
+                                    RichText::new(&slip.prompt)
+                                        .size(11.5)
+                                        .color(TEXT_PARCHMENT),
+                                );
+                            });
+                        ui.add_space(5.0);
+                    }
+                }
+            });
+        },
+        |right| {
+            theme::xianxia_card(right, JADE, |ui| {
             ui.label(
                 RichText::new("🍲 灵膳 / 丹药投喂（消耗药王灵厨实作品）")
                     .size(14.5)
@@ -1186,65 +1242,10 @@ pub fn render_pet_hall(
                         .color(TEXT_MUTED),
                 );
             }
-        });
-    });
-
-    ui.add_space(10.0);
-
-    // Row 2: Daily Inspiration Courier (Linked to Scripture Vault) + Mood Treehole
-    ui.columns(2, |cols| {
-        theme::xianxia_card(&mut cols[0], VIOLET, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("🕊 巡山衔灵感（联动藏经阁）")
-                        .size(14.5)
-                        .color(VIOLET)
-                        .strong(),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if theme::gold_button(ui, "✨ 派灵宠衔回灵感玉简").clicked() {
-                        let slip = pet_rt.state.patrol_for_inspiration(snap, market);
-                        pet_rt.set_ok(format!("灵宠衔回新灵感：「{}」", slip.title));
-                        outcome.celebrate = true;
-                    }
-                });
             });
-            ui.add_space(6.0);
-            if pet_rt.state.inspirations.is_empty() {
-                ui.label(
-                    RichText::new("点击右上角按钮，灵宠会结合你藏经阁里的书籍/文档/代码衔回一枚跨界微灵感。")
-                        .size(11.5)
-                        .color(TEXT_MUTED),
-                );
-            } else {
-                for slip in pet_rt.state.inspirations.iter().take(4) {
-                    egui::Frame::none()
-                        .fill(BG_CARD_ALT)
-                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
-                        .rounding(Rounding::same(8.0))
-                        .inner_margin(egui::Margin::same(8.0))
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                theme::pill(ui, &slip.source_note, AZURE_SOFT, AZURE);
-                                ui.label(
-                                    RichText::new(&slip.title)
-                                        .size(12.5)
-                                        .color(GOLD_BRIGHT)
-                                        .strong(),
-                                );
-                            });
-                            ui.label(
-                                RichText::new(&slip.prompt)
-                                    .size(11.5)
-                                    .color(TEXT_PARCHMENT),
-                            );
-                        });
-                    ui.add_space(5.0);
-                }
-            }
-        });
 
-        theme::xianxia_card(&mut cols[1], AZURE, |ui| {
+            right.add_space(10.0);
+            theme::xianxia_card(right, AZURE, |ui| {
             ui.label(
                 RichText::new("💬 轻情绪树洞 · 3 分钟破冰小事")
                     .size(14.5)
@@ -1313,8 +1314,9 @@ pub fn render_pet_hall(
                         }
                     });
             }
-        });
-    });
+            });
+        },
+    );
 
     outcome
 }

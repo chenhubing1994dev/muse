@@ -74,6 +74,18 @@ def _now_iso() -> str:
 def _read_jsonl_tail(path: Path, limit: int = 10) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
+    try:
+        from muse.fascon_core import read_jsonl_tail_fast
+
+        return read_jsonl_tail_fast(
+            path,
+            limit=limit,
+            newest_first=False,
+            on_line_error=lambda exc: record_suppressed_error("soul_inner_parliament._read_jsonl_tail.line", exc),
+            on_file_error=lambda exc: record_suppressed_error("soul_inner_parliament._read_jsonl_tail", exc),
+        )
+    except Exception:
+        pass
     out: list[dict[str, Any]] = []
     try:
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines()[-max(1, limit * 2):]:

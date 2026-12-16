@@ -88,10 +88,47 @@ def suppressed_error_stats() -> dict[str, Any]:
 
 def read_journal_tail(limit: int = 50) -> list[dict[str, Any]]:
     path = default_journal_path()
-    if not path.exists():
+    try:
+        st = path.stat()
+    except OSError:
         return []
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()[-max(1, int(limit)):]
-    out: list[dict[str, Any]] = []
+    if st.st_size == 0:
+        return []
+    lim = max(1, int(limit))
+
+    # Fascon Pillar 25 native tail-window scan (avoids reading full 2MB journal into Python str)
+    try:
+        from muse.fascon_core import jsonl_tail_scan_fascon
+
+        window = min(int(st.st_size), max(65536, lim * 4096))
+        with path.open("rb") as handle:
+            if window < st.st_size:
+                handle.seek(int(st.st_size) - window)
+            raw = handle.read(window)
+        if window < st.st_size:
+            nl = raw.find(b"\n")
+            if nl != -1:
+                raw = raw[nl + 1 :]
+        scanned = jsonl_tail_scan_fascon(raw, limit=lim, count_total=False)
+        if scanned is not None:
+            spans, _ = scanned
+            # Fascon returns newest-first; reverse to match chronological tail order
+            spans.reverse()
+            out: list[dict[str, Any]] = []
+            for start, length in spans:
+                line = raw[start : start + length].decode("utf-8", errors="replace").strip()
+                if not line:
+                    continue
+                try:
+                    out.append(json.loads(line))
+                except json.JSONDecodeError:
+                    out.append({"component": "error_journal", "error_type": "corrupt_line", "error": line[:200]})
+            return out
+    except Exception:
+        pass
+
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()[-lim:]
+    out = []
     for line in lines:
         try:
             out.append(json.loads(line))

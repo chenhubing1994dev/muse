@@ -180,6 +180,16 @@ class CorroborationStore:
         self.path = validate_radar_database_path(database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._simhash_cap = 5000
+        self._simhash_loaded = False
+        self._simhash_data_version: int | None = None
+        self._simhash_total_changes: int = -1
+        self._simhash_ids: list[str] = []
+        self._simhash_pos: dict[str, int] = {}
+        self._simhash_fallback_ids: list[str] = []
+        self._simhash_t_buf: Any = None
+        self._simhash_b_buf: Any = None
+        self._simhash_count: int = 0
         self.connection = sqlite3.connect(self.path, timeout=busy_timeout_ms / 1000, check_same_thread=False)
         self.connection.row_factory = sqlite3.Row
         try:
@@ -244,7 +254,91 @@ class CorroborationStore:
 
     def close(self) -> None:
         with self._lock:
+            self._simhash_loaded = False
             self.connection.close()
+
+    def _ensure_simhash_index_locked(self) -> bool:
+        """Maintain a synchronized zero-copy uint64 SimHash buffer for Fascon SWAR queries."""
+        try:
+            import numpy as np
+        except Exception:
+            return False
+        dv_row = self.connection.execute("PRAGMA data_version").fetchone()
+        dv = int(dv_row[0]) if dv_row is not None else None
+        tc = int(self.connection.total_changes)
+        if (
+            self._simhash_loaded
+            and dv is not None
+            and dv == self._simhash_data_version
+            and tc == self._simhash_total_changes
+        ):
+            return True
+        scan_rows = self.connection.execute(
+            "SELECT candidate_id, title_simhash, body_simhash FROM radar_opportunities ORDER BY updated_at DESC LIMIT ?",
+            (self._simhash_cap,),
+        ).fetchall()
+        cap = self._simhash_cap
+        t_buf = self._simhash_t_buf
+        b_buf = self._simhash_b_buf
+        if t_buf is None or b_buf is None or t_buf.size < cap:
+            t_buf = np.empty(cap, dtype=np.uint64)
+            b_buf = np.empty(cap, dtype=np.uint64)
+            self._simhash_t_buf = t_buf
+            self._simhash_b_buf = b_buf
+        cand_ids: list[str] = []
+        pos: dict[str, int] = {}
+        fallback_ids: list[str] = []
+        idx = 0
+        for sr in scan_rows:
+            cid = str(sr["candidate_id"])
+            try:
+                t_fp = int(sr["title_simhash"], 16)
+                b_fp = int(sr["body_simhash"], 16)
+            except (TypeError, ValueError):
+                fallback_ids.append(cid)
+                continue
+            cand_ids.append(cid)
+            pos[cid] = idx
+            t_buf[idx] = t_fp
+            b_buf[idx] = b_fp
+            idx += 1
+        self._simhash_ids = cand_ids
+        self._simhash_pos = pos
+        self._simhash_fallback_ids = fallback_ids
+        self._simhash_count = idx
+        self._simhash_data_version = dv
+        self._simhash_total_changes = tc
+        self._simhash_loaded = True
+        return True
+
+    def _upsert_simhash_index_locked(self, candidate_id: str, title_hex: str, body_hex: str) -> None:
+        """Incrementally sync the in-memory uint64 SimHash buffer in O(1) after commit."""
+        if not self._simhash_loaded:
+            return
+        try:
+            t_fp = int(title_hex, 16)
+            b_fp = int(body_hex, 16)
+        except (TypeError, ValueError):
+            if candidate_id not in self._simhash_fallback_ids:
+                self._simhash_fallback_ids.append(candidate_id)
+            self._simhash_total_changes = int(self.connection.total_changes)
+            return
+        existing_idx = self._simhash_pos.get(candidate_id)
+        if existing_idx is not None:
+            self._simhash_t_buf[existing_idx] = t_fp
+            self._simhash_b_buf[existing_idx] = b_fp
+        elif self._simhash_count < self._simhash_cap:
+            idx = self._simhash_count
+            self._simhash_ids.append(candidate_id)
+            self._simhash_pos[candidate_id] = idx
+            self._simhash_t_buf[idx] = t_fp
+            self._simhash_b_buf[idx] = b_fp
+            self._simhash_count = idx + 1
+        else:
+            # Exceeded 5,000-row sliding window; force clean reload on next query
+            self._simhash_loaded = False
+            return
+        self._simhash_total_changes = int(self.connection.total_changes)
 
     def __enter__(self) -> "CorroborationStore":
         return self
@@ -377,51 +471,36 @@ class CorroborationStore:
                     try:
                         from muse.fascon_core import simhash_query_dual_fascon
 
-                        scan_rows = self.connection.execute(
-                            "SELECT candidate_id, title_simhash, body_simhash FROM radar_opportunities ORDER BY updated_at DESC LIMIT 5000"
-                        ).fetchall()
-                        if not scan_rows:
-                            rows = []
-                        else:
-                            cand_ids: list[str] = []
-                            title_fps: list[int] = []
-                            body_fps: list[int] = []
-                            fallback_ids: list[str] = []
-                            for sr in scan_rows:
-                                try:
-                                    t_fp = int(sr["title_simhash"], 16)
-                                    b_fp = int(sr["body_simhash"], 16)
-                                except (TypeError, ValueError):
-                                    fallback_ids.append(str(sr["candidate_id"]))
-                                    continue
-                                cand_ids.append(str(sr["candidate_id"]))
-                                title_fps.append(t_fp)
-                                body_fps.append(b_fp)
-                            hits = (
-                                simhash_query_dual_fascon(
-                                    int(fingerprint.title_simhash, 16),
-                                    int(fingerprint.body_simhash, 16),
-                                    title_fps,
-                                    body_fps,
-                                    max_title_hamming=9,
-                                    max_body_hamming=8,
-                                    max_matches=512,
+                        if self._ensure_simhash_index_locked():
+                            n_indexed = self._simhash_count
+                            if n_indexed == 0 and not self._simhash_fallback_ids:
+                                rows = []
+                            else:
+                                hits = (
+                                    simhash_query_dual_fascon(
+                                        int(fingerprint.title_simhash, 16),
+                                        int(fingerprint.body_simhash, 16),
+                                        self._simhash_t_buf[:n_indexed],
+                                        self._simhash_b_buf[:n_indexed],
+                                        max_title_hamming=9,
+                                        max_body_hamming=8,
+                                        max_matches=512,
+                                    )
+                                    if n_indexed > 0
+                                    else []
                                 )
-                                if cand_ids
-                                else []
-                            )
-                            if hits is not None and len(hits) < 512:
-                                selected_ids = [cand_ids[idx] for idx, _, _ in hits]
-                                if fallback_ids:
-                                    selected_ids.extend(fallback_ids)
-                                if not selected_ids:
-                                    rows = []
-                                elif len(selected_ids) <= 500:
-                                    placeholders = ",".join("?" for _ in selected_ids)
-                                    rows = self.connection.execute(
-                                        f"SELECT * FROM radar_opportunities WHERE candidate_id IN ({placeholders})",
-                                        tuple(selected_ids),
-                                    ).fetchall()
+                                if hits is not None and len(hits) < 512:
+                                    selected_ids = [self._simhash_ids[idx] for idx, _, _ in hits]
+                                    if self._simhash_fallback_ids:
+                                        selected_ids.extend(self._simhash_fallback_ids)
+                                    if not selected_ids:
+                                        rows = []
+                                    elif len(selected_ids) <= 500:
+                                        placeholders = ",".join("?" for _ in selected_ids)
+                                        rows = self.connection.execute(
+                                            f"SELECT * FROM radar_opportunities WHERE candidate_id IN ({placeholders})",
+                                            tuple(selected_ids),
+                                        ).fetchall()
                     except Exception:
                         rows = None
                     if rows is None:
@@ -453,6 +532,9 @@ class CorroborationStore:
                         ),
                     )
                     self.connection.commit()
+                    self._upsert_simhash_index_locked(
+                        existing.candidate_id, merged_fp.title_simhash, merged_fp.body_simhash
+                    )
                     identity, exact = self._identity_hints(merged)
                     return MergeResult(
                         merged, False, added, merged.distinct_source_count,
@@ -472,6 +554,9 @@ class CorroborationStore:
                     ),
                 )
                 self.connection.commit()
+                self._upsert_simhash_index_locked(
+                    incoming.candidate_id, fingerprint.title_simhash, fingerprint.body_simhash
+                )
                 identity, exact = self._identity_hints(incoming)
                 return MergeResult(
                     incoming, True, len(incoming.evidence_chain),

@@ -151,6 +151,53 @@ def dispatch_domain_prefix_post(
         mc_status, mc_body = handle_money_center("POST", parsed.path, parsed.query, raw, workspace_root)
         handler._send(mc_status, mc_body)
         return True
+    if parsed.path == "/api/v1/immortal/mentor/ask_stream":
+        import json as _json
+        from muse.immortal_api import MAX_BODY as imm_max_body
+        from muse.immortal_mentor import stream_mentor_guidance
+        from muse.immortal_store import ImmortalStore
+
+        raw = read_bounded_json_bytes_fn(handler, imm_max_body)
+        if raw is None:
+            return True
+        try:
+            body = _json.loads(raw.decode("utf-8") or "{}")
+            if not isinstance(body, dict):
+                raise ValueError("JSON body must be an object")
+        except Exception as exc:
+            handler._send(400, {"ok": False, "error": f"invalid JSON: {exc}"})
+            return True
+        handler.send_response(200)
+        handler.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        handler.send_header("Cache-Control", "no-cache")
+        handler.send_header("Connection", "close")
+        handler.end_headers()
+        try:
+            with ImmortalStore(workspace_root) as store:
+                base_url = body.get("local_llm_base_url")
+                if not (base_url is not None and str(base_url).strip()):
+                    base_url = body.get("mentor_base_url")
+                model_name = str(body.get("local_llm_model") or body.get("mentor_model") or "")
+                for ev in stream_mentor_guidance(
+                    store,
+                    str(body.get("profile_id") or ""),
+                    question=str(body.get("question") or ""),
+                    use_local_llm=bool(body.get("use_local_llm", True)),
+                    local_llm_base_url=base_url,
+                    local_llm_model=model_name,
+                    mentor_persona=str(body.get("mentor_persona") or "").strip() or None,
+                ):
+                    line = (_json.dumps(ev, ensure_ascii=False) + "\n").encode("utf-8")
+                    handler.wfile.write(line)
+                    handler.wfile.flush()
+        except Exception as exc:
+            err_line = (_json.dumps({"type": "error", "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False) + "\n").encode("utf-8")
+            try:
+                handler.wfile.write(err_line)
+                handler.wfile.flush()
+            except OSError:
+                pass
+        return True
     if parsed.path.startswith("/api/v1/immortal/"):
         # Muse Immortal M0-B/M1 POST routes execute strictly via commander_routes.submit_and_wait (route.immortal_action)
         from muse.immortal_api import MAX_BODY as imm_max_body, handle_immortal

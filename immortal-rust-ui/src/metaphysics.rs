@@ -4087,10 +4087,13 @@ pub fn render_metaphysics_tab(
 
     ui.add_space(10.0);
 
-    // 2x2 Metaphysical Synthesis Grid
-    ui.columns(2, |cols| {
-        // Left Column: I-Ching + QiMen
-        theme::xianxia_card(&mut cols[0], JADE, |ui| {
+    // 2x2 Metaphysical Synthesis Grid (responsive 2 cols -> 1 col)
+    crate::responsive_two_cols!(
+        ui,
+        840.0,
+        |left| {
+            // Left Column: I-Ching + QiMen
+            theme::xianxia_card(left, JADE, |ui| {
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(reading.iching.symbol)
@@ -4130,39 +4133,97 @@ pub fn render_metaphysics_tab(
             );
         });
 
-        cols[0].add_space(10.0);
+        left.add_space(10.0);
 
-        theme::xianxia_card(&mut cols[0], AZURE, |ui| {
+        theme::xianxia_card(left, AZURE, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(theme::kai_text(
-                    &format!("③ 奇门落宫 · {}", reading.qimen.gate_name),
+                    &format!("③ 奇门遁甲 · {}", reading.qimen.gate_name),
                     17.0,
                     AZURE,
                 ));
                 theme::pill(ui, reading.qimen.palace_direction, AZURE_SOFT, AZURE);
             });
             ui.add_space(4.0);
+            let (bazi_label, pillars, day_master_note) =
+                compute_bazi_pillars(&meta_profile.birth_signature, &reading.ganzhi);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(bazi_label).size(12.0).color(GOLD_BRIGHT).strong());
+                for (col_lbl, gz) in &pillars {
+                    theme::pill(ui, &format!("{col_lbl} {gz}"), GOLD_SOFT, GOLD_BRIGHT);
+                }
+            });
+            ui.label(RichText::new(&day_master_note).size(11.5).color(TEXT_MUTED));
+            ui.add_space(4.0);
             ui.label(
-                RichText::new(format!("⏱ 时辰气场：{}", reading.ganzhi.shichen_vibe))
+                RichText::new(format!("时辰气场：{}", reading.ganzhi.shichen_vibe))
                     .size(11.5)
                     .color(TEXT_MUTED),
             );
             ui.add_space(4.0);
             ui.label(
-                RichText::new(format!("🎯 此刻最顺手：{}", reading.qimen.best_for))
+                RichText::new(format!("此刻最顺手：{}", reading.qimen.best_for))
                     .size(12.5)
                     .color(TEXT_MAIN)
                     .strong(),
             );
             ui.label(
-                RichText::new(format!("🎈 趣味锦囊：{}", reading.qimen.playful_tip))
+                RichText::new(format!("趣味锦囊：{}", reading.qimen.playful_tip))
                     .size(12.0)
                     .color(TEXT_PARCHMENT),
             );
+            ui.add_space(6.0);
+            let pillars_str = pillars
+                .iter()
+                .map(|(k, v)| format!("{k}{v}"))
+                .collect::<Vec<_>>()
+                .join(" · ");
+            ui.horizontal_wrapped(|ui| {
+                if theme::gold_button(ui, "奇门遁甲深度解盘").clicked() {
+                    let focus = if meta_profile.focus_question.trim().is_empty() {
+                        reading.deduced_inspiration_title.clone()
+                    } else {
+                        meta_profile.focus_question.trim().to_string()
+                    };
+                    out.ask_llm_prompt = Some(format!(
+                        "请以奇门遁甲（阴盘/时家奇门视角）深度解盘：\n\
+                        - 落宫与八门：{}（{}）\n\
+                        - 四柱干支：{}\n\
+                        - 时辰气场：{}\n\
+                        - 五行能量：最旺{}，待补{}（借{}通关）\n\
+                        - 所问之事：{}\n\
+                        请结合奇门门宫生克、方位择时与当下所问，给出清晰可验证的局势象征推演与今天可落地的破局动作（明标为象征假说，不断吉凶宿命）。",
+                        reading.qimen.gate_name,
+                        reading.qimen.palace_direction,
+                        pillars_str,
+                        reading.ganzhi.shichen_vibe,
+                        reading.five_elements.dominant.name(),
+                        reading.five_elements.lacking.name(),
+                        reading.five_elements.bridge.name(),
+                        focus
+                    ));
+                }
+                if ui.button("四柱八字节律解盘").clicked() {
+                    let focus = if meta_profile.focus_question.trim().is_empty() {
+                        "近期个人成长与事业节律".to_string()
+                    } else {
+                        meta_profile.focus_question.trim().to_string()
+                    };
+                    out.ask_llm_prompt = Some(format!(
+                        "请以传统子平四柱八字与五行调候视角解盘（仅作自我观察的象征沙盘与假说，不断寿命财运吉凶）：\n\
+                        - 四柱八字（{}）：{}\n\
+                        - {}\n\
+                        - 当前关注主题：{}\n\
+                        请分析日主五行特质、四柱五行偏枯与调候思路，并给出 2 条结合现实生活可验证的节律建议。",
+                        bazi_label, pillars_str, day_master_note, focus
+                    ));
+                }
+            });
         });
-
-        // Right Column: ZiWei x Tarot + Synthesized Deduced Inspiration Action Card
-        theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
+        },
+        |right| {
+            // Right Column: ZiWei x Tarot + Synthesized Deduced Inspiration Action Card
+            theme::xianxia_card(right, VIOLET, |ui| {
             ui.label(theme::kai_text("④ 紫微主星 × 塔罗原型（东西合参）", 17.0, VIOLET));
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
@@ -4188,10 +4249,10 @@ pub fn render_metaphysics_tab(
             );
         });
 
-        cols[1].add_space(10.0);
+        right.add_space(10.0);
 
-        theme::xianxia_card(&mut cols[1], GOLD_BRIGHT, |ui| {
-            ui.label(theme::kai_text("✨ 合参推演 · 专属灵感结论", 17.5, GOLD_BRIGHT));
+        theme::xianxia_card(right, GOLD_BRIGHT, |ui| {
+            ui.label(theme::kai_text("合参推演 · 专属灵感结论", 17.5, GOLD_BRIGHT));
             ui.add_space(4.0);
             egui::Frame::none()
                 .fill(BG_CARD_ALT)
@@ -4238,7 +4299,7 @@ pub fn render_metaphysics_tab(
                 if ui
                     .add(
                         egui::Button::new(
-                            RichText::new("🧙 请师尊深度解盘")
+                            RichText::new("请师尊深度解盘")
                                 .size(12.5)
                                 .color(GOLD_BRIGHT),
                         )
@@ -4313,8 +4374,9 @@ pub fn render_metaphysics_tab(
                     *status_banner = "⚡ 即刻短动态文案已复制到剪贴板！".to_string();
                 }
             });
-        });
-    });
+            });
+        },
+    );
 
     ui.add_space(10.0);
 
@@ -4735,6 +4797,110 @@ pub fn render_metaphysics_tab(
     });
 
     out
+}
+
+/// 根据生辰印记（如 "1994-06-15 卯时" 或 "1995-08-12 14:00"）推算公历四柱八字；
+/// 若未填写合法日期，则展示当下时盘四柱并提示填写格式。
+fn compute_bazi_pillars(
+    birth_signature: &str,
+    now_gz: &GanZhiTime,
+) -> (&'static str, Vec<(&'static str, String)>, String) {
+    const STEMS: [&str; 10] = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
+    const BRANCHES: [&str; 12] = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+    const STEM_WX: [&str; 10] = ["阳木", "阴木", "阳火", "阴火", "阳土", "阴土", "阳金", "阴金", "阳水", "阴水"];
+
+    // Parse YYYY-MM-DD (or YYYY/MM/DD or YYYY.MM.DD)
+    let mut nums: Vec<i32> = Vec::new();
+    let mut cur = String::new();
+    for ch in birth_signature.chars() {
+        if ch.is_ascii_digit() {
+            cur.push(ch);
+        } else if !cur.is_empty() {
+            if let Ok(v) = cur.parse::<i32>() {
+                nums.push(v);
+            }
+            cur.clear();
+        }
+    }
+    if !cur.is_empty() {
+        if let Ok(v) = cur.parse::<i32>() {
+            nums.push(v);
+        }
+    }
+
+    if nums.len() >= 3 && (1900..=2100).contains(&nums[0]) && (1..=12).contains(&nums[1]) && (1..=31).contains(&nums[2]) {
+        let (y, m, d) = (nums[0], nums[1], nums[2]);
+        // Year pillar (approx Lichun cutoff at Feb 4)
+        let eff_y = if m < 2 || (m == 2 && d < 4) { y - 1 } else { y };
+        let y_idx = (eff_y - 4).rem_euclid(60) as usize;
+        let y_stem = y_idx % 10;
+        let y_branch = y_idx % 12;
+
+        // Month pillar (Five Tigers formula, approximate solar term month)
+        let solar_m = match (m, d) {
+            (2, 4..=31) | (3, 1..=5) => 0,   // 寅
+            (3, 6..=31) | (4, 1..=4) => 1,   // 卯
+            (4, 5..=31) | (5, 1..=5) => 2,   // 辰
+            (5, 6..=31) | (6, 1..=5) => 3,   // 巳
+            (6, 6..=31) | (7, 1..=6) => 4,   // 午
+            (7, 7..=31) | (8, 1..=7) => 5,   // 未
+            (8, 8..=31) | (9, 1..=7) => 6,   // 申
+            (9, 8..=31) | (10, 1..=7) => 7,  // 酉
+            (10, 8..=31) | (11, 1..=6) => 8, // 戌
+            (11, 7..=31) | (12, 1..=6) => 9, // 亥
+            (12, 7..=31) | (1, 1..=5) => 10, // 子
+            _ => 11,                          // 丑
+        };
+        let m_branch = (solar_m + 2) % 12;
+        let m_stem = ((y_stem % 5) * 2 + 2 + solar_m) % 10;
+
+        // Day pillar via Julian Day Number (1900-01-01 is JDN 2415021 = 甲戌 idx 10)
+        let a = (14 - m) / 12;
+        let y2 = y + 4800 - a;
+        let m2 = m + 12 * a - 3;
+        let jdn = d + (153 * m2 + 2) / 5 + 365 * y2 + y2 / 4 - y2 / 100 + y2 / 400 - 32045;
+        let d_idx = (jdn - 2415021 + 10).rem_euclid(60) as usize;
+        let d_stem = d_idx % 10;
+        let d_branch = d_idx % 12;
+
+        // Hour branch from Chinese branch char or 4th numeric token (0..23)
+        let h_branch_opt = BRANCHES
+            .iter()
+            .position(|b| birth_signature.contains(b))
+            .or_else(|| {
+                nums.get(3)
+                    .copied()
+                    .filter(|h| (0..=23).contains(h))
+                    .map(|h| (((h + 1) % 24) / 2) as usize)
+            });
+        let hour_gz = if let Some(hb) = h_branch_opt {
+            let hs = ((d_stem % 5) * 2 + hb) % 10;
+            format!("{}{}", STEMS[hs], BRANCHES[hb])
+        } else {
+            "待填时辰".to_string()
+        };
+
+        let pillars = vec![
+            ("年柱", format!("{}{}", STEMS[y_stem], BRANCHES[y_branch])),
+            ("月柱", format!("{}{}", STEMS[m_stem], BRANCHES[m_branch])),
+            ("日柱", format!("{}{}", STEMS[d_stem], BRANCHES[d_branch])),
+            ("时柱", hour_gz),
+        ];
+        let note = format!(
+            "日主：{}（{}）｜按生辰「{}」推算（象征自省参考，非宿命论断）",
+            STEMS[d_stem],
+            STEM_WX[d_stem],
+            birth_signature.trim()
+        );
+        return ("本命八字：", pillars, note);
+    }
+
+    let pillars = vec![
+        ("日柱", now_gz.day_ganzhi.clone()),
+        ("时辰", now_gz.shichen_name.to_string()),
+    ];
+    let note = "尚未填写公历生辰（可在上方生辰栏填如「1994-06-15 卯时」自动排出四柱八字），当前以起盘时柱推演。".to_string();
+    ("当下时盘：", pillars, note)
 }
 
 #[cfg(test)]

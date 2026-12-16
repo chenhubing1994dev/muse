@@ -934,12 +934,26 @@ def immortal_action_core(
         workspace_root=workspace_root,
     )
     from muse.immortal_api import dispatch_immortal_action
-    return dispatch_immortal_action(
-        workspace_root,
-        action,
-        payload,
-        commander_ticket_id=str(commander_ctx.get("task_id") or "") or None,
-    )
+    from muse.immortal_store import ImmortalAccessError, ImmortalStoreError
+    try:
+        return dispatch_immortal_action(
+            workspace_root,
+            action,
+            payload,
+            commander_ticket_id=str(commander_ctx.get("task_id") or "") or None,
+        )
+    except (ImmortalStoreError, ImmortalAccessError, PermissionError, ValueError) as exc:
+        detail = f"{type(exc).__name__}: {exc}"
+        low = detail.casefold()
+        status_code = 403 if (
+            isinstance(exc, (ImmortalAccessError, PermissionError))
+            or "permission" in low
+            or "not accessible" in low
+            or "confirmation_phrase" in low
+            or "waiting_approval" in low
+            or "开宗立派" in detail
+        ) else 400
+        return {"_immortal_error": detail, "_http_status": status_code}
 
 
 # ------------------------------------------------------------------------------- submit & wait

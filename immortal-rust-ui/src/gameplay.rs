@@ -195,8 +195,8 @@ pub enum FurnaceMode {
     AlchemyPill,
 }
 
-pub fn derive_herbs_from_snapshot(snap: &ImmortalSnapshot) -> Vec<HerbInfo> {
-    let mapping = [
+pub fn derive_herbs_from_snapshot(snap: &ImmortalSnapshot) -> [HerbInfo; 6] {
+    const MAPPING: [(&str, &str, &str, &str); 6] = [
         ("lingli", "宁神星莲", "陈皮灵芽", "由「灵力」修为凝聚"),
         ("yangqi", "晨露灵芝", "金桂莲子", "由「阳气」作息凝聚"),
         ("liliang", "玄铁赤参", "虫草鲜菇", "由「力量」实干凝聚"),
@@ -210,25 +210,23 @@ pub fn derive_herbs_from_snapshot(snap: &ImmortalSnapshot) -> Vec<HerbInfo> {
         .map(|g| g.dimensions.as_slice())
         .unwrap_or(&[]);
 
-    mapping
-        .iter()
-        .map(|(k, herb, food, flavor)| {
-            let score = dims
-                .iter()
-                .find(|d| d.key == *k)
-                .map(|d| d.score.max(0) as u32)
-                .unwrap_or(0);
-            // Every 10 real points yields 1 spirit herb (+1 starter herb so users can try alchemy immediately)
-            let count = 1 + score / 10;
-            HerbInfo {
-                dim_key: k,
-                herb_name: herb,
-                food_name: food,
-                flavor,
-                count,
-            }
-        })
-        .collect()
+    std::array::from_fn(|idx| {
+        let (k, herb, food, flavor) = MAPPING[idx];
+        let score = dims
+            .iter()
+            .find(|d| d.key == k)
+            .map(|d| d.score.max(0) as u32)
+            .unwrap_or(0);
+        // Every 10 real points yields 1 spirit herb (+1 starter herb so users can try alchemy immediately)
+        let count = 1 + score / 10;
+        HerbInfo {
+            dim_key: k,
+            herb_name: herb,
+            food_name: food,
+            flavor,
+            count,
+        }
+    })
 }
 
 pub fn match_alchemy_recipe(selected_dims: &[String]) -> (&'static str, &'static str, &'static str) {
@@ -439,7 +437,7 @@ pub struct TitleBadge {
     pub unlocked: bool,
 }
 
-pub fn compute_titles(snap: &ImmortalSnapshot, fun: &FunState) -> Vec<TitleBadge> {
+pub fn compute_titles(snap: &ImmortalSnapshot, fun: &FunState) -> [TitleBadge; 9] {
     let score = snap.growth_summary.as_ref().map(|g| g.total_score).unwrap_or(0);
     let official_cnt = snap
         .growth_summary
@@ -449,7 +447,7 @@ pub fn compute_titles(snap: &ImmortalSnapshot, fun: &FunState) -> Vec<TitleBadge
     let has_sect = !snap.custom_sects.is_empty();
     let total_disciples: usize = snap.custom_sects.iter().map(|s| s.disciples.len()).sum();
 
-    vec![
+    [
         TitleBadge {
             title: "初踏仙途",
             desc: "完成灵根启灵建档",

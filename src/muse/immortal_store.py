@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import threading
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -260,6 +261,10 @@ def compute_rule_score(
     return 0, False
 
 
+_SCHEMA_INIT_LOCK = threading.Lock()
+_INITIALIZED_DBS: dict[str, tuple[int, int]] = {}
+
+
 class ImmortalStore:
     """SQLite-backed M0-B + M1 store for Muse Immortal."""
 
@@ -282,9 +287,31 @@ class ImmortalStore:
         self._conn = sqlite3.connect(self.db_path, timeout=10)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA busy_timeout=10000")
-        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA synchronous=NORMAL")
+        self._conn.execute("PRAGMA temp_store=MEMORY")
         self._conn.execute("PRAGMA foreign_keys=ON")
-        self._init_schema()
+
+        db_key = str(self.db_path)
+        need_init = True
+        try:
+            st = self.db_path.stat()
+            if st.st_size > 0:
+                sig = (int(st.st_ino), int(st.st_ctime_ns))
+                with _SCHEMA_INIT_LOCK:
+                    if _INITIALIZED_DBS.get(db_key) == sig:
+                        need_init = False
+        except OSError:
+            pass
+        if need_init:
+            self._conn.execute("PRAGMA journal_mode=WAL")
+            self._init_schema()
+            try:
+                st2 = self.db_path.stat()
+                if st2.st_size > 0:
+                    with _SCHEMA_INIT_LOCK:
+                        _INITIALIZED_DBS[db_key] = (int(st2.st_ino), int(st2.st_ctime_ns))
+            except OSError:
+                pass
 
     def close(self) -> None:
         self._conn.close()
@@ -482,7 +509,7 @@ class ImmortalStore:
         self.require_active_profile(profile_id)
         if role not in {"user", "mentor"}:
             raise ImmortalStoreError("role must be user or mentor")
-        clean = str(content or "").strip()[:2000]
+        clean = str(content or "").strip()[:16000]
         if not clean:
             raise ImmortalStoreError("message content cannot be empty")
         msg_id = f"mmsg_{uuid.uuid4().hex[:16]}"
@@ -510,6 +537,15 @@ class ImmortalStore:
         items = [dict(r) for r in rows]
         items.reverse()
         return items
+
+    def clear_mentor_messages(self, profile_id: str) -> int:
+        self.require_active_profile(profile_id)
+        cur = self._conn.execute(
+            "DELETE FROM immortal_mentor_messages WHERE profile_id = ?",
+            (profile_id,),
+        )
+        self._conn.commit()
+        return int(cur.rowcount or 0)
 
     def upsert_connector_sync(
         self,
@@ -1449,7 +1485,13 @@ class ImmortalStore:
             },
         }
 
-    def build_weekly_summary(self, profile_id: str) -> dict[str, Any]:
+    def build_weekly_summary(
+        self,
+        profile_id: str,
+        *,
+        growth_summary: dict[str, Any] | None = None,
+        active_goals_count: int | None = None,
+    ) -> dict[str, Any]:
         """Build 7-day growth timeline recap with source evidence counts."""
         cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
         rows = self._conn.execute(
@@ -1478,8 +1520,15 @@ class ImmortalStore:
                     by_dim[r["dimension"]] += max(0, int(r["score_delta"]))
                 completed_events.append(dict(r))
 
-        active_goals = [g for g in self.list_goals(profile_id) if g["status"] == "active"]
-        growth = self.recompute_growth(profile_id)
+        if active_goals_count is None:
+            row_cnt = self._conn.execute(
+                "SELECT COUNT(*) FROM immortal_goals WHERE profile_id = ? AND status = 'active'",
+                (profile_id,),
+            ).fetchone()
+            active_goals_cnt = int(row_cnt[0]) if row_cnt is not None else 0
+        else:
+            active_goals_cnt = int(active_goals_count)
+        growth = growth_summary if growth_summary is not None else self.recompute_growth(profile_id)
         next_breakthrough = (
             f"距离【{growth['realm']['next_realm_name']}】还需 {growth['realm']['points_to_next']} 成长值"
             if growth["realm"]["next_realm_name"]
@@ -1491,7 +1540,7 @@ class ImmortalStore:
             "completed_count": len(completed_events),
             "rest_or_decline_count": rest_count,
             "dimension_deltas": by_dim,
-            "active_goals_count": len(active_goals),
+            "active_goals_count": active_goals_cnt,
             "next_breakthrough": next_breakthrough,
             "recent_verified_events": completed_events[:10],
         }
@@ -1529,28 +1578,40 @@ class ImmortalStore:
             ).fetchall()
             return [dict(r) for r in rows]
 
-    def get_data_inventory(self, profile_id: str) -> dict[str, Any]:
-        profile = self.get_profile(profile_id)
-        if profile is None:
+    def get_data_inventory(
+        self,
+        profile_id: str,
+        *,
+        profile: dict[str, Any] | None = None,
+        mem: dict[str, Any] | None = None,
+        phil: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        prof = profile if profile is not None else self.get_profile(profile_id)
+        if prof is None:
             raise LookupError(f"profile not found: {profile_id}")
-        goals = self.list_goals(profile_id, include_archived=True)
-        actions = self.list_daily_actions(profile_id, limit=500)
-        events = self.list_growth_events(profile_id, limit=1000, include_revoked=True)
-        mem = self._list_profile_memories(profile_id)
-        phil = self._list_profile_philosophy(profile_id)
-        ticket_ids = sorted({a["commander_ticket_id"] for a in actions if a.get("commander_ticket_id")})
+        cnt_row = self._conn.execute(
+            """SELECT
+                 (SELECT COUNT(*) FROM immortal_goals WHERE profile_id = ?) AS goals_cnt,
+                 (SELECT COUNT(*) FROM immortal_daily_actions WHERE profile_id = ?) AS actions_cnt,
+                 (SELECT COUNT(*) FROM immortal_growth_events WHERE profile_id = ?) AS events_cnt,
+                 (SELECT COUNT(DISTINCT commander_ticket_id) FROM immortal_daily_actions
+                  WHERE profile_id = ? AND commander_ticket_id IS NOT NULL AND commander_ticket_id != '') AS tickets_cnt""",
+            (profile_id, profile_id, profile_id, profile_id),
+        ).fetchone()
+        mem_data = mem if mem is not None else self._list_profile_memories(profile_id)
+        phil_data = phil if phil is not None else self._list_profile_philosophy(profile_id)
         return {
             "profile_id": profile_id,
-            "profile_status": profile["status"],
+            "profile_status": prof["status"],
             "stores": [
                 {
                     "store": "immortal_primary_sqlite",
                     "path": str(self.db_path),
                     "tables": ["immortal_profiles", "immortal_goals", "immortal_daily_actions", "immortal_growth_events"],
                     "counts": {
-                        "goals": len(goals),
-                        "daily_actions": len(actions),
-                        "growth_events": len(events),
+                        "goals": int(cnt_row["goals_cnt"]),
+                        "daily_actions": int(cnt_row["actions_cnt"]),
+                        "growth_events": int(cnt_row["events_cnt"]),
                     },
                     "hard_delete_semantics": "主档案、目标、每日行动、成长事件级联物理删除；审计日志保留不含个人正文的最小墓碑记录",
                 },
@@ -1559,21 +1620,21 @@ class ImmortalStore:
                     "path": str(self.memory_db),
                     "project_scope": self._memory_project_key(profile_id),
                     "counts": {
-                        "active_user_memories": len(mem["user_track"]),
-                        "memory_candidates": len(mem["pending_candidates"]),
+                        "active_user_memories": len(mem_data["user_track"]),
+                        "memory_candidates": len(mem_data["pending_candidates"]),
                     },
                     "hard_delete_semantics": "软删除该 profile 作用域下全部 User Track 记忆并拒绝/清理待审候选",
                 },
                 {
                     "store": "philosophy_store_sqlite",
                     "path": str(self.philosophy_db),
-                    "counts": {"experiences": len(phil)},
+                    "counts": {"experiences": len(phil_data)},
                     "hard_delete_semantics": "移除该 profile 前缀（immortal:<profile_id>:）的个人经验条目，保留系统通用核心原则",
                 },
                 {
                     "store": "commander_task_queue_sqlite",
                     "path": str(self.commander_tasks_db),
-                    "counts": {"linked_ticket_refs": len(ticket_ids)},
+                    "counts": {"linked_ticket_refs": int(cnt_row["tickets_cnt"])},
                     "hard_delete_semantics": "Commander 审计任务队列为全局系统执行日志，不在个人档案删除时篡改历史审批链",
                 },
                 {

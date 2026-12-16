@@ -1462,8 +1462,8 @@ def read_jsonl_tail_fast(
                 sliced.reverse()
             return sliced
 
-    # Adaptive tail-window seek: start with max(64 KiB, lim * 2048 B) and double until `lim` valid dicts or BOF
-    window = min(fsize, max(65536, lim * 2048))
+    # Adaptive tail-window seek: start with max(8 KiB, lim * 2048 B) and 4x until `lim` valid dicts or BOF
+    window = min(fsize, max(8192, lim * 2048))
     newest_rows: list[dict[str, Any]] = []
     try:
         with fp.open("rb") as fh:

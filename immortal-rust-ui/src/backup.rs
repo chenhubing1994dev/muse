@@ -145,6 +145,43 @@ pub fn restore_latest_backup(base_dir: &Path) -> Result<usize, String> {
     restore_backup_from_path(&latest, base_dir)
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct BackupStatusSummary {
+    pub has_latest: bool,
+    pub latest_file_count: usize,
+    pub latest_size_kb: f64,
+    pub snapshot_count: usize,
+    pub latest_epoch: Option<u64>,
+}
+
+/// Inspects local backup directory without mutating anything.
+/// Call on demand (startup, after backup/restore, or manual refresh), never every frame.
+pub fn inspect_backup_status(base_dir: &Path) -> BackupStatusSummary {
+    let dir = backups_dir(base_dir);
+    let mut summary = BackupStatusSummary::default();
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            if let Some(name) = entry.file_name().to_str() {
+                if name.starts_with("muse_immortal_backup_") && name.ends_with(".json") {
+                    summary.snapshot_count += 1;
+                }
+            }
+        }
+    }
+    let latest = latest_backup_path(base_dir);
+    if let Ok(meta) = std::fs::metadata(&latest) {
+        summary.has_latest = true;
+        summary.latest_size_kb = (meta.len() as f64) / 1024.0;
+        if let Ok(raw) = std::fs::read_to_string(&latest) {
+            if let Ok(bundle) = serde_json::from_str::<ImmortalBackupBundle>(&raw) {
+                summary.latest_file_count = bundle.files.len();
+                summary.latest_epoch = Some(bundle.exported_at_epoch);
+            }
+        }
+    }
+    summary
+}
+
 pub fn open_backups_dir(base_dir: &Path) {
     let dir = backups_dir(base_dir);
     let _ = std::fs::create_dir_all(&dir);
@@ -198,6 +235,30 @@ mod tests {
         assert!(!is_safe_state_filename("immortal_dir/evil.json"));
         assert!(!is_safe_state_filename("other.json"));
         assert!(is_safe_state_filename("immortal_pet_state.json"));
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn inspect_backup_status_reports_empty_and_populated_states() {
+        let tmp = std::env::temp_dir().join(format!("muse_backup_status_test_{}", now_epoch()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+
+        let empty = inspect_backup_status(&tmp);
+        assert!(!empty.has_latest);
+        assert_eq!(empty.snapshot_count, 0);
+        assert_eq!(empty.latest_file_count, 0);
+
+        std::fs::write(tmp.join("immortal_pet_state.json"), r#"{"name":"青鸾"}"#).unwrap();
+        let _ = export_full_backup(&tmp).expect("backup exported");
+
+        let filled = inspect_backup_status(&tmp);
+        assert!(filled.has_latest);
+        assert_eq!(filled.snapshot_count, 1);
+        assert_eq!(filled.latest_file_count, 1);
+        assert!(filled.latest_size_kb > 0.0);
+        assert!(filled.latest_epoch.is_some());
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

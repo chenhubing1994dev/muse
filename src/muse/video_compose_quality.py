@@ -508,10 +508,55 @@ def _render_editorial_backdrop_cached(
     h: int,
     accent_rgb: tuple[int, int, int],
 ) -> Any:
-    """Build and cache the studio obsidian backdrop (gradient + 1/4-scale Gaussian glow + grid + vignette)."""
+    """Build and cache the studio obsidian backdrop (Fascon native radial+gradient + hairline grid + Fascon vignette)."""
     from PIL import Image, ImageDraw, ImageFilter
 
     short_side = min(w, h)
+    # Fast path: Fascon Pillar 22b single-pass radial-glow + vertical gradient + Pillar 22a zero-copy vignette scrim
+    try:
+        import numpy as np
+        from muse.fascon_core import render_radial_backdrop_rgb_fascon, scrim_blend_rgb_fascon
+
+        glow_r = min(255, int(accent_rgb[0] * 0.22))
+        glow_g = min(255, int(accent_rgb[1] * 0.22))
+        glow_b = min(255, int(accent_rgb[2] * 0.22))
+        rad = float(max(64, int(short_side * 0.72)))
+        native_rgb = render_radial_backdrop_rgb_fascon(
+            w,
+            h,
+            cx=float(w) * 0.86,
+            cy=float(h) * 0.16,
+            rx=rad,
+            ry=rad,
+            base_rgb=(10, 13, 20),
+            grad_rgb=(12, 15, 22),
+            glow_rgb=(glow_r, glow_g, glow_b),
+        )
+        if native_rgb is not None:
+            # Subtle hairline editorial grid blended directly on the sparse grid lines (<2.5% pixels, zero RGBA temp buffer)
+            grid_step = max(44, int(short_side * 0.055))
+            if grid_step < h:
+                rows_view = native_rgb[grid_step::grid_step, :, :].astype(np.uint16)
+                native_rgb[grid_step::grid_step, :, :] = ((rows_view * 245 + 2550) >> 8).astype(np.uint8)
+            if grid_step < w:
+                cols_view = native_rgb[:, grid_step::grid_step, :].astype(np.uint16)
+                native_rgb[:, grid_step::grid_step, :] = ((cols_view * 245 + 2550) >> 8).astype(np.uint8)
+
+            # Soft top/bottom vignette via Fascon Pillar 22a row-alpha scrim blend
+            vig_h = max(40, int(h * 0.10))
+            row_alphas = np.zeros(h, dtype=np.uint8)
+            if vig_h > 0:
+                idx = np.arange(min(vig_h, h), dtype=np.float32)
+                ramp = (58.0 * ((1.0 - idx / float(vig_h)) ** 2)).astype(np.uint8)
+                row_alphas[: ramp.size] = ramp
+                row_alphas[h - ramp.size :] = np.maximum(row_alphas[h - ramp.size :], ramp[::-1])
+            scrimmed = scrim_blend_rgb_fascon(native_rgb, (4, 6, 12), row_alphas)
+            if scrimmed is not None:
+                return Image.frombuffer("RGB", (w, h), scrimmed, "raw", "RGB", 0, 1).convert("RGBA")
+    except Exception:
+        pass
+
+    # Fallback: pure Pillow pipeline
     # 1. Smooth banding-free vertical studio gradient
     grad_strip = Image.new("RGB", (1, 256))
     grad_px = grad_strip.load()

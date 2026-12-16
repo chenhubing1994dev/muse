@@ -370,16 +370,16 @@ impl CreatorState {
 
     /// Aggregates honest real recorded revenue and order counts by channel, sorted descending.
     pub fn channel_breakdown(&self) -> Vec<(String, f64, usize)> {
-        let mut map: std::collections::BTreeMap<String, (f64, usize)> =
+        let mut map: std::collections::BTreeMap<&str, (f64, usize)> =
             std::collections::BTreeMap::new();
         for rec in &self.income_records {
-            let entry = map.entry(rec.channel.clone()).or_insert((0.0, 0));
+            let entry = map.entry(rec.channel.as_str()).or_insert((0.0, 0));
             entry.0 += rec.amount_rmb;
             entry.1 += 1;
         }
         let mut list: Vec<(String, f64, usize)> = map
             .into_iter()
-            .map(|(ch, (sum, cnt))| (ch, sum, cnt))
+            .map(|(ch, (sum, cnt))| (ch.to_string(), sum, cnt))
             .collect();
         list.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
         list
@@ -1206,6 +1206,8 @@ pub struct CreatorRuntime {
     pub inc_channel_input: String,
     pub inc_amount_input: f64,
     pub inc_joy_input: String,
+    // Pack shelf search
+    pub pack_search_query: String,
     // Toast
     pub toast: String,
     pub toast_err: bool,
@@ -1393,6 +1395,7 @@ impl CreatorRuntime {
             inc_channel_input: "小红书 / 小报童".into(),
             inc_amount_input: 19.9,
             inc_joy_input: String::new(),
+            pack_search_query: String::new(),
             toast: String::new(),
             toast_err: false,
         }
@@ -1518,38 +1521,47 @@ pub fn render_creator_tab(
         ui.label(RichText::new(mile_desc).size(11.5).color(JADE));
         ui.add_space(6.0);
         let launch_wins = crate::metaphysics::deduce_quick_launch_windows(market);
-        ui.columns(2, |cols| {
-            for (idx, w) in launch_wins.iter().enumerate() {
-                egui::Frame::none()
-                    .fill(BG_CARD_ALT)
-                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
-                    .rounding(Rounding::same(8.0))
-                    .inner_margin(egui::Margin::symmetric(8.0, 6.0))
-                    .show(&mut cols[idx], |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            theme::pill(
-                                ui,
-                                &format!("⏰ 今日吉时 · {}", w.window_label),
-                                GOLD_SOFT,
-                                GOLD_BRIGHT,
-                            );
-                            theme::pill(ui, &w.gate_badge, AZURE_SOFT, AZURE);
-                            if ui.small_button("📋 复制开篇钩子").clicked() {
-                                ui.ctx().copy_text(w.hook_opener.clone());
-                                rt.set_ok(format!(
-                                    "📋 已复制「{}」吉时发布开篇钩子！",
-                                    w.window_label
-                                ));
-                            }
-                        });
-                        ui.label(
-                            RichText::new(&w.hook_opener)
-                                .size(11.2)
-                                .color(TEXT_PARCHMENT),
+        let render_win = |ui: &mut egui::Ui, w: &crate::metaphysics::LaunchWindowHint, rt: &mut CreatorRuntime| {
+            egui::Frame::none()
+                .fill(BG_CARD_ALT)
+                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                .rounding(Rounding::same(8.0))
+                .inner_margin(egui::Margin::symmetric(8.0, 6.0))
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        theme::pill(
+                            ui,
+                            &format!("⏰ 今日吉时 · {}", w.window_label),
+                            GOLD_SOFT,
+                            GOLD_BRIGHT,
                         );
+                        theme::pill(ui, &w.gate_badge, AZURE_SOFT, AZURE);
+                        if ui.small_button("📋 复制开篇钩子").clicked() {
+                            ui.ctx().copy_text(w.hook_opener.clone());
+                            rt.set_ok(format!(
+                                "📋 已复制「{}」吉时发布开篇钩子！",
+                                w.window_label
+                            ));
+                        }
                     });
+                    ui.label(
+                        RichText::new(&w.hook_opener)
+                            .size(11.2)
+                            .color(TEXT_PARCHMENT),
+                    );
+                });
+        };
+        if launch_wins.len() >= 2 {
+            crate::responsive_two_cols!(ui, 680.0, |ui| {
+                render_win(ui, &launch_wins[0], rt);
+            }, |ui| {
+                render_win(ui, &launch_wins[1], rt);
+            });
+        } else {
+            for w in &launch_wins {
+                render_win(ui, w, rt);
             }
-        });
+        }
         ui.add_space(4.0);
         let bonus = crate::metaphysics::deduce_quick_creator_bonus_hint(market);
         egui::Frame::none()
@@ -1573,36 +1585,63 @@ pub fn render_creator_tab(
             });
         ui.add_space(6.0);
         // Personal Storefront & Joy Poster Toolbar
+        let shop_avail = ui.available_width();
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("小店名：").size(11.5).color(TEXT_MUTED));
             let r1 = ui.add(
-                egui::TextEdit::singleline(&mut rt.state.shop_name).desired_width(145.0),
+                egui::TextEdit::singleline(&mut rt.state.shop_name)
+                    .hint_text("如：青云手札铺")
+                    .desired_width((shop_avail * 0.18).clamp(120.0, 190.0)),
             );
             ui.label(RichText::new("简介：").size(11.5).color(TEXT_MUTED));
             let r2 = ui.add(
-                egui::TextEdit::singleline(&mut rt.state.shop_bio).desired_width(220.0),
+                egui::TextEdit::singleline(&mut rt.state.shop_bio)
+                    .hint_text("一句话介绍你能帮同好解决什么")
+                    .desired_width((shop_avail * 0.28).clamp(160.0, 280.0)),
             );
             ui.label(RichText::new("联系/收款：").size(11.5).color(TEXT_MUTED));
             let r3 = ui.add(
-                egui::TextEdit::singleline(&mut rt.state.shop_contact).desired_width(190.0),
+                egui::TextEdit::singleline(&mut rt.state.shop_contact)
+                    .hint_text("微信 / 小红书 / 邮箱")
+                    .desired_width((shop_avail * 0.24).clamp(150.0, 250.0)),
             );
             if r1.lost_focus() || r2.lost_focus() || r3.lost_focus() {
                 rt.state.save();
             }
+            if ui.small_button("📋 复制小店名片").clicked() {
+                let name = if rt.state.shop_name.trim().is_empty() {
+                    "我的万道创作者小店"
+                } else {
+                    rt.state.shop_name.trim()
+                };
+                let mut md = format!("# 🏮 {name}\n\n");
+                if !rt.state.shop_bio.trim().is_empty() {
+                    md.push_str(&format!("{}\n\n", rt.state.shop_bio.trim()));
+                }
+                if !rt.state.shop_contact.trim().is_empty() {
+                    md.push_str(&format!("- 联系/收款：{}\n", rt.state.shop_contact.trim()));
+                }
+                if !rt.state.shop_pay_url.trim().is_empty() {
+                    md.push_str(&format!("- 直达链接：{}\n", rt.state.shop_pay_url.trim()));
+                }
+                ui.ctx().copy_text(md);
+                rt.set_ok(format!("已复制「{name}」小店名片（Markdown）！"));
+            }
         });
         ui.add_space(3.0);
         ui.horizontal_wrapped(|ui| {
+            let link_w = (shop_avail * 0.32).clamp(180.0, 320.0);
             ui.label(RichText::new("直达下单/打赏链接：").size(11.5).color(TEXT_MUTED));
             let r4 = ui.add(
                 egui::TextEdit::singleline(&mut rt.state.shop_pay_url)
                     .hint_text("https://afdian.com/... 或小报童/闲鱼/Gumroad 链接")
-                    .desired_width(240.0),
+                    .desired_width(link_w),
             );
             ui.label(RichText::new("收款/联系二维码图片：").size(11.5).color(TEXT_MUTED));
             let r5 = ui.add(
                 egui::TextEdit::singleline(&mut rt.state.shop_qr_image_path)
                     .hint_text("可选本地 .png/.jpg 路径，导出时自动打包嵌入小店与落地页")
-                    .desired_width(240.0),
+                    .desired_width(link_w),
             );
             if r4.lost_focus() || r5.lost_focus() {
                 rt.state.save();
@@ -1695,8 +1734,8 @@ pub fn render_creator_tab(
     ui.add_space(10.0);
 
     // Row 1: Pack Builder (Left) + Real Income Logger & Positive Feedback Wall (Right)
-    ui.columns(2, |cols| {
-        theme::xianxia_card(&mut cols[0], JADE, |ui| {
+    crate::responsive_two_cols!(ui, 760.0, |ui| {
+        theme::xianxia_card(ui, JADE, |ui| {
             ui.label(
                 RichText::new("🛠 打包可售数字作品包（生成可交付文件 + 卖点文案）")
                     .size(14.5)
@@ -1737,22 +1776,24 @@ pub fn render_creator_tab(
                 }
             });
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("作品名称：");
+                let w = (ui.available_width() - 76.0).clamp(160.0, 460.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut rt.title_input)
                         .hint_text("如：药食同源 7 日舒心茶饮手札 / 本地 AI 剪辑提效脚本包")
-                        .desired_width(f32::INFINITY),
+                        .desired_width(w),
                 );
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("适合人群：");
+                let w = (ui.available_width() - 76.0).clamp(160.0, 460.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut rt.audience_input)
-                        .desired_width(f32::INFINITY),
+                        .desired_width(w),
                 );
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("现实定价 ¥：");
                 ui.add(
                     egui::DragValue::new(&mut rt.price_rmb_input)
@@ -1783,17 +1824,23 @@ pub fn render_creator_tab(
                     .hint_text("写下干货步骤、食谱配方、代码用法或避坑清单...")
                     .desired_width(f32::INFINITY),
             );
-            ui.horizontal(|ui| {
+            let mut submit_pack = false;
+            ui.horizontal_wrapped(|ui| {
                 ui.label("收款/联系说明：");
-                ui.add(
+                let w = (ui.available_width() - 108.0).clamp(160.0, 460.0);
+                let resp = ui.add(
                     egui::TextEdit::singleline(&mut rt.contact_input)
-                        .hint_text("如：小报童链接 / 小红书私信 / 爱发电主页")
-                        .desired_width(f32::INFINITY),
+                        .hint_text("如：小报童链接 / 小红书私信 / 爱发电主页（回车生成）")
+                        .desired_width(w),
                 );
+                if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    submit_pack = true;
+                }
             });
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 if theme::gold_button(ui, "📦 生成并导出 (MD + 文案 + 网页落地页)").clicked()
+                    || submit_pack
                 {
                     match rt.state.create_pack(
                         &rt.title_input,
@@ -1841,8 +1888,8 @@ pub fn render_creator_tab(
                 }
             });
         });
-
-        theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
+    }, |ui| {
+        theme::xianxia_card(ui, VIOLET, |ui| {
             ui.label(
                 RichText::new("💰 创作者真实收益与正能量回音壁")
                     .size(14.5)
@@ -1857,19 +1904,21 @@ pub fn render_creator_tab(
                 .color(TEXT_MUTED),
             );
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("成交作品：");
+                let w = (ui.available_width() - 76.0).clamp(160.0, 420.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut rt.inc_title_input)
                         .hint_text("如：7 日舒心茶饮手札")
-                        .desired_width(f32::INFINITY),
+                        .desired_width(w),
                 );
             });
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("渠道：");
+                let cw = (ui.available_width() * 0.35).clamp(110.0, 200.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut rt.inc_channel_input)
-                        .desired_width(140.0),
+                        .desired_width(cw),
                 );
                 ui.label("实收 ¥：");
                 ui.add(
@@ -1879,17 +1928,22 @@ pub fn render_creator_tab(
                         .fixed_decimals(2),
                 );
             });
-            ui.horizontal(|ui| {
+            let mut submit_income = false;
+            ui.horizontal_wrapped(|ui| {
                 ui.label("买家好评/正能量：");
-                ui.add(
+                let jw = (ui.available_width() - 124.0).clamp(160.0, 460.0);
+                let resp = ui.add(
                     egui::TextEdit::singleline(&mut rt.inc_joy_input)
-                        .hint_text("如：对方说照着做省了两小时，特别开心！")
-                        .desired_width(f32::INFINITY),
+                        .hint_text("如：对方说照着做省了两小时，特别开心！（回车记录）")
+                        .desired_width(jw),
                 );
+                if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    submit_income = true;
+                }
             });
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                if ui.button("✨ 记一笔真实收益与好评").clicked() {
+                if ui.button("✨ 记一笔真实收益与好评").clicked() || submit_income {
                     match rt.state.record_income(
                         &rt.inc_title_input,
                         &rt.inc_channel_input,
@@ -1938,15 +1992,35 @@ pub fn render_creator_tab(
                     .unwrap_or(1.0)
                     .max(0.01);
                 if !breakdown.is_empty() {
-                    ui.label(
-                        RichText::new("📊 真实收益渠道分布（一眼看出哪条路最顺手）")
-                            .size(11.5)
-                            .color(GOLD_BRIGHT)
-                            .strong(),
-                    );
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new("📊 真实收益渠道分布（一眼看出哪条路最顺手）")
+                                .size(11.5)
+                                .color(GOLD_BRIGHT)
+                                .strong(),
+                        );
+                        if ui.small_button("📋 复制收益复盘 (MD)").clicked() {
+                            use std::fmt::Write as _;
+                            let mut md = String::from("# 造物坊真实收益复盘\n\n## 渠道汇总\n");
+                            for (ch, sum, cnt) in &breakdown {
+                                let _ = writeln!(md, "- {}：¥{:.2}（{} 笔）", ch, sum, cnt);
+                            }
+                            md.push_str("\n## 最近入账记录\n");
+                            for rec in rt.state.income_records.iter().take(5) {
+                                let _ = writeln!(
+                                    md,
+                                    "- +¥{:.2} · **{}** [{}] — {}",
+                                    rec.amount_rmb, rec.product_title, rec.channel, rec.joy_note
+                                );
+                            }
+                            ui.ctx().copy_text(md);
+                            rt.set_ok("已复制造物坊收益复盘为 Markdown".into());
+                        }
+                    });
+                    let bar_w = (ui.available_width() * 0.45).clamp(110.0, 220.0);
                     for (ch, sum, cnt) in breakdown.iter().take(4) {
                         let frac = (*sum / max_ch).clamp(0.05, 1.0) as f32;
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(
                                 RichText::new(format!("{} ({}笔)", ch, cnt))
                                     .size(11.0)
@@ -1954,7 +2028,7 @@ pub fn render_creator_tab(
                             );
                             ui.add(
                                 egui::ProgressBar::new(frac)
-                                    .desired_width(140.0)
+                                    .desired_width(bar_w)
                                     .fill(GOLD)
                                     .text(format!("¥{:.1}", sum)),
                             );
@@ -1962,6 +2036,7 @@ pub fn render_creator_tab(
                     }
                     ui.add_space(6.0);
                 }
+                let mut copied_joy_toast: Option<String> = None;
                 for rec in rt.state.income_records.iter().take(5) {
                     egui::Frame::none()
                         .fill(BG_CARD_ALT)
@@ -1969,7 +2044,7 @@ pub fn render_creator_tab(
                         .rounding(Rounding::same(6.0))
                         .inner_margin(egui::Margin::same(7.0))
                         .show(ui, |ui| {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 theme::pill(
                                     ui,
                                     &format!("+¥{:.2}", rec.amount_rmb),
@@ -1983,14 +2058,41 @@ pub fn render_creator_tab(
                                         .strong(),
                                 );
                                 theme::pill(ui, &rec.channel, AZURE_SOFT, AZURE);
+                                let joy = rec.joy_note.trim();
+                                if !joy.is_empty() && ui.small_button("📋 复制好评").clicked() {
+                                    ui.ctx().copy_text(format!(
+                                        "「{}」——《{}》真实买家反馈（{}）",
+                                        joy, rec.product_title, rec.channel
+                                    ));
+                                    copied_joy_toast = Some(format!(
+                                        "已复制《{}》的买家好评文案，可直接用作晒单素材",
+                                        rec.product_title
+                                    ));
+                                }
                             });
-                            ui.label(
-                                RichText::new(format!("☀ {}", rec.joy_note))
-                                    .size(11.5)
-                                    .color(TEXT_PARCHMENT),
-                            );
+                            if !rec.joy_note.trim().is_empty() {
+                                ui.label(
+                                    RichText::new(format!("☀ {}", rec.joy_note))
+                                        .size(11.5)
+                                        .color(TEXT_PARCHMENT),
+                                );
+                            }
                         });
                     ui.add_space(4.0);
+                }
+                let total_income_cnt = rt.state.income_records.len();
+                if total_income_cnt > 5 {
+                    ui.label(
+                        RichText::new(format!(
+                            "当前展示最近 5 笔入账（累计共 {} 笔）",
+                            total_income_cnt
+                        ))
+                        .size(11.0)
+                        .color(TEXT_MUTED),
+                    );
+                }
+                if let Some(msg) = copied_joy_toast {
+                    rt.set_ok(msg);
                 }
             }
         });
@@ -2035,8 +2137,74 @@ pub fn render_creator_tab(
                     .color(TEXT_MUTED),
             );
         } else {
-            let packs: Vec<DigitalProductPack> = rt.state.packs.clone();
-            for pack in &packs {
+            let mut reexport_pack_id: Option<String> = None;
+            let mut toast_ok_pending: Option<String> = None;
+            let mut toast_err_pending: Option<String> = None;
+            let total_packs = rt.state.packs.len();
+            ui.horizontal_wrapped(|ui| {
+                let sw = (ui.available_width() * 0.34).clamp(170.0, 300.0);
+                ui.add(
+                    egui::TextEdit::singleline(&mut rt.pack_search_query)
+                        .desired_width(sw)
+                        .hint_text("🔍 搜作品标题 / 卖点 / 形态..."),
+                );
+                if !rt.pack_search_query.is_empty() && ui.small_button("✕ 清空").clicked() {
+                    rt.pack_search_query.clear();
+                }
+            });
+            let pack_q = rt.pack_search_query.trim().to_lowercase();
+            let matched_packs: Vec<_> = rt
+                .state
+                .packs
+                .iter()
+                .filter(|p| {
+                    pack_q.is_empty()
+                        || theme::contains_ignore_case(&p.title, &pack_q)
+                        || theme::contains_ignore_case(&p.pitch, &pack_q)
+                        || theme::contains_ignore_case(p.format.label(), &pack_q)
+                })
+                .collect();
+            let matched_count = matched_packs.len();
+            ui.horizontal_wrapped(|ui| {
+                theme::pill(
+                    ui,
+                    &format!("显示 {} / {} 件作品", matched_count, total_packs),
+                    AZURE_SOFT,
+                    AZURE,
+                );
+                if matched_count > 0 && ui.small_button("📋 复制作品目录 (MD)").clicked() {
+                    use std::fmt::Write as _;
+                    let mut md = format!("# 可售数字作品目录（{} 件）\n\n", matched_count);
+                    for p in &matched_packs {
+                        let _ = writeln!(
+                            md,
+                            "- **{}** [{}] — ¥{:.1} / {} 灵石\n  - 卖点：{}",
+                            p.title,
+                            p.format.label(),
+                            p.price_rmb,
+                            p.price_stones,
+                            p.pitch
+                        );
+                    }
+                    ui.ctx().copy_text(md);
+                    toast_ok_pending = Some(format!("已复制 {} 件作品目录为 Markdown", matched_count));
+                }
+            });
+            ui.add_space(4.0);
+            if matched_count == 0 {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new("当前关键词下暂无匹配作品，可清空搜索词查看全部可售作品。")
+                            .size(11.5)
+                            .color(TEXT_MUTED),
+                    );
+                    if !rt.pack_search_query.is_empty() && ui.small_button("🔄 重置筛选").clicked()
+                    {
+                        rt.pack_search_query.clear();
+                    }
+                });
+            }
+            for pack in matched_packs {
                 egui::Frame::none()
                     .fill(BG_CARD_ALT)
                     .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
@@ -2073,22 +2241,21 @@ pub fn render_creator_tab(
                         ui.add_space(4.0);
                         ui.horizontal_wrapped(|ui| {
                             if ui.small_button("📤 重新导出全套文件").clicked() {
-                                let base = CreatorState::storage_dir();
-                                match rt.state.export_pack_to_dir(&pack.id, &base) {
-                                    Ok(dir) => {
-                                        rt.set_ok(format!("已导出至 {}", dir.display()));
-                                        out.celebrate = true;
-                                    }
-                                    Err(e) => rt.set_err(e),
-                                }
+                                reexport_pack_id = Some(pack.id.clone());
                             }
                             if let Some(dir) = &pack.exported_dir {
-                                let html_path = PathBuf::from(dir).join("LANDING_PAGE.html");
-                                if html_path.exists()
-                                    && ui.small_button("🌐 浏览器预览落地页").clicked()
-                                {
-                                    open_path_in_os(&html_path.display().to_string());
-                                    rt.set_ok("已在默认浏览器打开作品展示落地页，可直接截图发小红书或部署上线！".into());
+                                if ui.small_button("🌐 浏览器预览落地页").clicked() {
+                                    let html_path = PathBuf::from(dir).join("LANDING_PAGE.html");
+                                    if html_path.exists() {
+                                        open_path_in_os(&html_path.display().to_string());
+                                        toast_ok_pending = Some(
+                                            "已在默认浏览器打开作品展示落地页，可直接截图发小红书或部署上线！".into(),
+                                        );
+                                    } else {
+                                        toast_err_pending = Some(
+                                            "尚未找到 LANDING_PAGE.html，请先点击「重新导出全套文件」。".into(),
+                                        );
+                                    }
                                 }
                                 if ui.small_button("📂 打开导出目录").clicked() {
                                     open_path_in_os(dir);
@@ -2100,8 +2267,8 @@ pub fn render_creator_tab(
                                     &rt.state.shop_contact,
                                     &rt.state.shop_pay_url,
                                 );
-                                ui.output_mut(|o| o.copied_text = copy_text);
-                                rt.set_ok(format!(
+                                ui.ctx().copy_text(copy_text);
+                                toast_ok_pending = Some(format!(
                                     "已复制「{}」的小红书/朋友圈发布文案到剪贴板！",
                                     pack.title
                                 ));
@@ -2117,13 +2284,13 @@ pub fn render_creator_tab(
                                 ) {
                                     Ok(path) => {
                                         open_path_in_os(&path.display().to_string());
-                                        rt.set_ok(format!(
+                                        toast_ok_pending = Some(format!(
                                             "4 平台发售宣发包（小红书/朋友圈/知乎B站/闲鱼爱发电）已生成：{}",
                                             path.display()
                                         ));
                                         out.celebrate = true;
                                     }
-                                    Err(e) => rt.set_err(e),
+                                    Err(e) => toast_err_pending = Some(e),
                                 }
                             }
                             if ui.small_button("🏮 收入藏经阁并准备上架坊市").clicked() {
@@ -2148,7 +2315,7 @@ pub fn render_creator_tab(
                                     )
                                     .is_ok()
                                 {
-                                    rt.set_ok(format!(
+                                    toast_ok_pending = Some(format!(
                                         "已将「{}」收入藏经阁，可在「藏经阁」或「下山市集」直接上架！",
                                         pack.title
                                     ));
@@ -2158,6 +2325,20 @@ pub fn render_creator_tab(
                         });
                     });
                 ui.add_space(6.0);
+            }
+            if let Some(pid) = reexport_pack_id {
+                let base = CreatorState::storage_dir();
+                match rt.state.export_pack_to_dir(&pid, &base) {
+                    Ok(dir) => {
+                        rt.set_ok(format!("已导出至 {}", dir.display()));
+                        out.celebrate = true;
+                    }
+                    Err(e) => rt.set_err(e),
+                }
+            } else if let Some(ok_msg) = toast_ok_pending {
+                rt.set_ok(ok_msg);
+            } else if let Some(err_msg) = toast_err_pending {
+                rt.set_err(err_msg);
             }
         }
     });

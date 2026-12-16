@@ -131,6 +131,7 @@ pub struct DailyAction {
     pub status: String,
     pub commander_ticket_id: Option<String>,
     pub commander_ticket: Option<CommanderTicketInfo>,
+    pub has_draft: bool,
     pub evidence_summary: String,
 }
 
@@ -389,6 +390,7 @@ pub struct ImmortalSnapshot {
     pub avatars_report: AvatarsReport,
     pub dao_paths: Vec<DaoPathMeta>,
     pub mentor_personas: Vec<MentorPersona>,
+    pub lore_stats: LoreIndexStats,
     pub rule_version: String,
     pub confirmation_phrases: ConfirmationPhrases,
 }
@@ -428,4 +430,182 @@ pub struct ActionEnvelope {
     pub receipt_sha256: Option<String>,
     pub result: Value,
     pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LoreIndexStats {
+    pub backend: String,
+    pub chunk_count: usize,
+    pub file_count: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LoreNoteItem {
+    pub filename: String,
+    pub title: String,
+    pub domain: String,
+    pub source: String,
+    pub credibility: String,
+    pub snippet: String,
+    pub bytes: u64,
+    pub updated_ts: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LoreHitItem {
+    pub topic: String,
+    pub content: String,
+    pub source: String,
+    pub credibility: String,
+    pub origin: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LoreNoteDetail {
+    pub filename: String,
+    pub title: String,
+    pub domain: String,
+    pub source: String,
+    pub credibility: String,
+    pub body: String,
+    pub bytes: u64,
+    pub updated_ts: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LoreNoteResponse {
+    pub ok: bool,
+    pub note: LoreNoteDetail,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LoreVaultResponse {
+    pub ok: bool,
+    pub stats: LoreIndexStats,
+    pub notes: Vec<LoreNoteItem>,
+    pub query: String,
+    pub user_hits: Vec<LoreHitItem>,
+    pub builtin_hits: Vec<LoreHitItem>,
+    pub hybrid_hits: Vec<LoreHitItem>,
+    pub rerank_backend: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CommanderTicketCounts {
+    pub waiting_approval: usize,
+    pub queued: usize,
+    pub running: usize,
+    pub succeeded: usize,
+    pub failed: usize,
+    pub total: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CommanderTicketItem {
+    pub task_id: String,
+    pub title: String,
+    pub kind: String,
+    pub status: String,
+    pub risk_level: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub worker_id: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CommanderTicketsResponse {
+    pub ok: bool,
+    pub tickets: Vec<CommanderTicketItem>,
+    pub counts: CommanderTicketCounts,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lore_vault_response_deserializes_cleanly() {
+        let raw = r#"{
+            "ok": true,
+            "stats": {"backend": "fascon_csr", "chunk_count": 12, "file_count": 3},
+            "notes": [{"filename": "note_1.md", "title": "道藏辑佚", "domain": "classics", "source": "读书笔记", "credibility": "T2", "snippet": "云笈七签佚文", "bytes": 128, "updated_ts": 1700000000}],
+            "query": "云笈七签",
+            "user_hits": [{"topic": "道藏辑佚", "content": "云笈七签佚文", "source": "读书笔记", "credibility": "T2"}],
+            "builtin_hits": [],
+            "hybrid_hits": [{"topic": "道藏辑佚", "content": "云笈七签佚文", "source": "读书笔记", "credibility": "T2", "origin": "user_lore"}],
+            "rerank_backend": "fascon_rrf"
+        }"#;
+        let parsed: LoreVaultResponse = serde_json::from_str(raw).expect("valid lore vault json");
+        assert!(parsed.ok);
+        assert_eq!(parsed.stats.backend, "fascon_csr");
+        assert_eq!(parsed.stats.chunk_count, 12);
+        assert_eq!(parsed.notes.len(), 1);
+        assert_eq!(parsed.user_hits.len(), 1);
+        assert_eq!(parsed.hybrid_hits.len(), 1);
+        assert_eq!(parsed.hybrid_hits[0].origin, "user_lore");
+        assert_eq!(parsed.rerank_backend, "fascon_rrf");
+    }
+
+    #[test]
+    fn lore_note_response_deserializes_cleanly() {
+        let raw = r#"{
+            "ok": true,
+            "note": {
+                "filename": "test_1.md",
+                "title": "test_1",
+                "domain": "classics",
+                "source": "《云笈七签》",
+                "credibility": "T2",
+                "body": "正文内容测试",
+                "bytes": 64,
+                "updated_ts": 1700000100
+            }
+        }"#;
+        let parsed: LoreNoteResponse = serde_json::from_str(raw).expect("valid lore note json");
+        assert!(parsed.ok);
+        assert_eq!(parsed.note.domain, "classics");
+        assert_eq!(parsed.note.body, "正文内容测试");
+    }
+
+    #[test]
+    fn commander_tickets_response_deserializes_cleanly() {
+        let raw = r#"{
+            "ok": true,
+            "tickets": [
+                {
+                    "task_id": "tkt_001",
+                    "title": "Muse Immortal: execute_chronicle",
+                    "kind": "immortal_action",
+                    "status": "waiting_approval",
+                    "risk_level": "medium",
+                    "created_at": "2026-12-14T10:00:00Z",
+                    "updated_at": "2026-12-14T10:00:01Z",
+                    "worker_id": ""
+                }
+            ],
+            "counts": {
+                "waiting_approval": 1,
+                "queued": 0,
+                "running": 0,
+                "succeeded": 4,
+                "failed": 0,
+                "total": 5
+            }
+        }"#;
+        let parsed: CommanderTicketsResponse =
+            serde_json::from_str(raw).expect("valid commander tickets json");
+        assert!(parsed.ok);
+        assert_eq!(parsed.counts.waiting_approval, 1);
+        assert_eq!(parsed.counts.total, 5);
+        assert_eq!(parsed.tickets[0].task_id, "tkt_001");
+    }
 }

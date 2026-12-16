@@ -166,6 +166,11 @@ fn now_epoch() -> u64 {
         .unwrap_or(1_700_000_000)
 }
 
+pub fn cached_official_listings() -> &'static [MarketListing] {
+    static CACHE: std::sync::OnceLock<Vec<MarketListing>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(builtin_official_listings)
+}
+
 pub fn builtin_official_listings() -> Vec<MarketListing> {
     vec![
         MarketListing {
@@ -757,6 +762,10 @@ pub struct MarketRuntime {
     pub fellowship: FellowshipRuntime,
     pub active_tab: MarketTab,
     pub filter_category: Option<AssetCategory>,
+    pub vault_search_query: String,
+    pub vault_pinned_only: bool,
+    pub market_search_query: String,
+    pub market_unowned_only: bool,
     // Vault form
     pub new_vault_title: String,
     pub new_vault_cat: AssetCategory,
@@ -801,6 +810,10 @@ impl MarketRuntime {
             fellowship: FellowshipRuntime::new(),
             active_tab: MarketTab::DownMountainMarket,
             filter_category: None,
+            vault_search_query: String::new(),
+            vault_pinned_only: false,
+            market_search_query: String::new(),
+            market_unowned_only: false,
             new_vault_title: String::new(),
             new_vault_cat: AssetCategory::Doc,
             new_vault_summary: String::new(),
@@ -1084,11 +1097,12 @@ impl MarketRuntime {
                     .strong(),
             );
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
+            let form_w = ui.available_width();
+            ui.horizontal_wrapped(|ui| {
                 ui.label("标题");
                 ui.add(
                     egui::TextEdit::singleline(&mut self.new_vault_title)
-                        .desired_width(220.0)
+                        .desired_width((form_w * 0.30).clamp(160.0, 280.0))
                         .hint_text("例：《Rust 实战笔记》或脚本名"),
                 );
                 ui.label("品类");
@@ -1097,37 +1111,41 @@ impl MarketRuntime {
                 }
             });
             ui.add_space(4.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("简介");
                 ui.add(
                     egui::TextEdit::singleline(&mut self.new_vault_summary)
-                        .desired_width(300.0)
+                        .desired_width((form_w * 0.40).clamp(180.0, 360.0))
                         .hint_text("一句话说明这份藏品的价值与用途"),
                 );
                 ui.label("路径/链接");
                 ui.add(
                     egui::TextEdit::singleline(&mut self.new_vault_ref)
-                        .desired_width(220.0)
+                        .desired_width((form_w * 0.30).clamp(150.0, 260.0))
                         .hint_text("D:\\docs\\... 或 Git/网址"),
                 );
             });
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("标签");
-                ui.add(
+                let tags_resp = ui.add(
                     egui::TextEdit::singleline(&mut self.new_vault_tags)
-                        .desired_width(180.0),
+                        .desired_width((form_w * 0.26).clamp(140.0, 240.0))
+                        .hint_text("逗号分隔（Enter 收入）"),
                 );
-                if theme::jade_button(ui, "📥 收入藏经阁").clicked() {
-                    let t = self.new_vault_title.clone();
-                    let s = self.new_vault_summary.clone();
-                    let r = self.new_vault_ref.clone();
-                    let tags = self.new_vault_tags.clone();
+                let enter_add =
+                    tags_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if theme::jade_button(ui, "📥 收入藏经阁").clicked() || enter_add {
                     let cat = self.new_vault_cat;
-                    match self
-                        .state
-                        .add_vault_item(&t, cat, &s, &r, &tags, "自创/私家归档")
-                    {
+                    let res = self.state.add_vault_item(
+                        &self.new_vault_title,
+                        cat,
+                        &self.new_vault_summary,
+                        &self.new_vault_ref,
+                        &self.new_vault_tags,
+                        "自创/私家归档",
+                    );
+                    match res {
                         Ok(item) => {
                             self.new_vault_title.clear();
                             self.new_vault_summary.clear();
@@ -1145,21 +1163,21 @@ impl MarketRuntime {
 
         // Vault list + 1-click publish to Down-Mountain Market
         theme::xianxia_card(ui, GOLD, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(
                     RichText::new(format!("藏经阁典籍架（共 {} 件）", self.state.vault.len()))
                         .size(14.5)
                         .color(GOLD_BRIGHT)
                         .strong(),
                 );
-                ui.add_space(16.0);
+                ui.add_space(10.0);
                 ui.label(RichText::new("一键下山摆摊定价：").size(12.0).color(TEXT_MUTED));
                 ui.add(
                     egui::DragValue::new(&mut self.list_price_input)
                         .range(1..=9999)
                         .suffix(" 灵石"),
                 );
-                ui.add_space(12.0);
+                ui.add_space(8.0);
                 if ui.small_button("🎲 随机抽典温故").clicked() {
                     if let Some(drawn) = self.state.draw_random_vault_item(now_epoch() as usize) {
                         let msg = format!(
@@ -1173,6 +1191,24 @@ impl MarketRuntime {
                     } else {
                         self.set_err("藏经阁尚空，先收入第一件典籍后再抽典温故吧！".into());
                     }
+                }
+                if !self.state.vault.is_empty() && ui.small_button("📋 复制书目 (MD)").clicked() {
+                    let mut md = format!("# 藏经阁书目清单（共 {} 件）\n\n", self.state.vault.len());
+                    for v in &self.state.vault {
+                        let pin = if v.pinned { "★ " } else { "" };
+                        md.push_str(&format!(
+                            "- {}**《{}》**（{}）— {}\n",
+                            pin,
+                            v.title,
+                            v.category.label(),
+                            v.summary
+                        ));
+                    }
+                    ui.ctx().copy_text(md);
+                    self.set_ok(format!(
+                        "📋 已复制藏经阁 {} 件典籍书目为 Markdown！",
+                        self.state.vault.len()
+                    ));
                 }
                 if ui.small_button("🌐 导出藏经阁书架 (VAULT_INDEX.html)").clicked() {
                     let base = crate::creator::CreatorState::storage_dir();
@@ -1188,6 +1224,20 @@ impl MarketRuntime {
                         Err(e) => self.set_err(e),
                     }
                 }
+            });
+            ui.add_space(6.0);
+            ui.horizontal_wrapped(|ui| {
+                let search_w = (ui.available_width() * 0.34).clamp(180.0, 300.0);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.vault_search_query)
+                        .desired_width(search_w)
+                        .hint_text("🔍 搜典籍标题 / 摘要 / 标签..."),
+                );
+                if !self.vault_search_query.is_empty() && ui.small_button("✕ 清空").clicked() {
+                    self.vault_search_query.clear();
+                }
+                ui.selectable_value(&mut self.vault_pinned_only, false, "全部藏品");
+                ui.selectable_value(&mut self.vault_pinned_only, true, "★ 仅看镇阁置顶");
             });
             ui.add_space(6.0);
 
@@ -1226,27 +1276,87 @@ impl MarketRuntime {
                 ui.add_space(6.0);
             }
 
-            let mut filtered: Vec<VaultItem> = self
+            let vault_q = self.vault_search_query.trim().to_lowercase();
+            let pinned_only = self.vault_pinned_only;
+            let filter_cat = self.filter_category;
+            let total_vault = self.state.vault.len();
+            let mut filtered: Vec<&VaultItem> = self
                 .state
                 .vault
                 .iter()
-                .filter(|v| self.filter_category.map(|c| c == v.category).unwrap_or(true))
-                .cloned()
+                .filter(|v| filter_cat.map(|c| c == v.category).unwrap_or(true))
+                .filter(|v| !pinned_only || v.pinned)
+                .filter(|v| {
+                    vault_q.is_empty()
+                        || theme::contains_ignore_case(&v.title, &vault_q)
+                        || theme::contains_ignore_case(&v.summary, &vault_q)
+                        || theme::contains_ignore_case(&v.tags, &vault_q)
+                })
                 .collect();
             filtered.sort_by_key(|v| !v.pinned);
 
+            let mut copied_list_count: Option<usize> = None;
+            if total_vault > 0 {
+                ui.horizontal_wrapped(|ui| {
+                    theme::pill(
+                        ui,
+                        &format!("显示 {} / {} 册", filtered.len(), total_vault),
+                        AZURE_SOFT,
+                        AZURE,
+                    );
+                    if !filtered.is_empty() && ui.small_button("📋 复制当前列表 (MD)").clicked() {
+                        use std::fmt::Write as _;
+                        let mut md = format!("# 藏经阁典籍清单（{} 册）\n\n", filtered.len());
+                        for item in &filtered {
+                            let pin = if item.pinned { "★ " } else { "" };
+                            let _ = write!(
+                                md,
+                                "- **{}《{}》** [{} · {}] — {}",
+                                pin,
+                                item.title,
+                                item.category.label(),
+                                item.source_label,
+                                item.summary
+                            );
+                            if !item.resource_ref.is_empty() {
+                                let _ = write!(md, "（{}）", item.resource_ref);
+                            }
+                            md.push('\n');
+                        }
+                        ui.ctx().copy_text(md);
+                        copied_list_count = Some(filtered.len());
+                    }
+                });
+                ui.add_space(4.0);
+            }
+
             if filtered.is_empty() {
-                ui.label(
-                    RichText::new(
-                        "藏经阁暂无此类藏品。你可以上方登记自己的书籍/文档/代码，或前往「下山市集」用灵石淘换典籍自动入阁。",
-                    )
-                    .size(12.0)
-                    .color(TEXT_MUTED),
-                );
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new(if self.state.vault.is_empty() {
+                            "藏经阁暂无藏品。你可以在上方登记自己的书籍/文档/代码，或前往「下山市集」用灵石淘换典籍自动入阁。"
+                        } else {
+                            "当前筛选条件下暂无匹配典籍，可清空关键词或切换「全部藏品」查看。"
+                        })
+                        .size(12.0)
+                        .color(TEXT_MUTED),
+                    );
+                    if !self.state.vault.is_empty()
+                        && (self.filter_category.is_some()
+                            || self.vault_pinned_only
+                            || !self.vault_search_query.is_empty())
+                        && ui.small_button("🔄 重置筛选").clicked()
+                    {
+                        self.filter_category = None;
+                        self.vault_pinned_only = false;
+                        self.vault_search_query.clear();
+                    }
+                });
             } else {
                 let mut publish_id: Option<String> = None;
                 let mut toggle_pin_id: Option<String> = None;
-                for item in &filtered {
+                let mut copied_vault_title: Option<String> = None;
+                for item in filtered {
                     egui::Frame::none()
                         .fill(BG_CARD_ALT)
                         .stroke(Stroke::new(
@@ -1256,7 +1366,7 @@ impl MarketRuntime {
                         .rounding(Rounding::same(8.0))
                         .inner_margin(egui::Margin::same(10.0))
                         .show(ui, |ui| {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 if item.pinned {
                                     theme::pill(ui, "★ 镇阁", GOLD_SOFT, GOLD_BRIGHT);
                                 }
@@ -1268,18 +1378,27 @@ impl MarketRuntime {
                                         .color(TEXT_MAIN)
                                         .strong(),
                                 );
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if theme::gold_button(ui, "🏮 一键下山摆摊").clicked() {
-                                            publish_id = Some(item.id.clone());
-                                        }
-                                        let pin_label = if item.pinned { "取消置顶" } else { "★ 置顶" };
-                                        if ui.small_button(pin_label).clicked() {
-                                            toggle_pin_id = Some(item.id.clone());
-                                        }
-                                    },
-                                );
+                                let pin_label = if item.pinned { "取消置顶" } else { "★ 置顶" };
+                                if ui.small_button(pin_label).clicked() {
+                                    toggle_pin_id = Some(item.id.clone());
+                                }
+                                if ui.small_button("📋 复制").clicked() {
+                                    let mut clip = format!(
+                                        "【{} · {}】{}\n{}",
+                                        item.category.label(),
+                                        item.source_label,
+                                        item.title,
+                                        item.summary
+                                    );
+                                    if !item.resource_ref.is_empty() {
+                                        clip.push_str(&format!("\n位置/引用：{}", item.resource_ref));
+                                    }
+                                    ui.ctx().copy_text(clip);
+                                    copied_vault_title = Some(item.title.clone());
+                                }
+                                if theme::gold_button(ui, "🏮 一键下山摆摊").clicked() {
+                                    publish_id = Some(item.id.clone());
+                                }
                             });
                             ui.label(
                                 RichText::new(&item.summary)
@@ -1295,6 +1414,12 @@ impl MarketRuntime {
                             }
                         });
                     ui.add_space(6.0);
+                }
+                if let Some(cnt) = copied_list_count {
+                    self.set_ok(format!("已复制当前 {} 册藏经阁清单为 Markdown", cnt));
+                }
+                if let Some(title) = copied_vault_title {
+                    self.set_ok(format!("已复制典籍「{}」内容到剪贴板", title));
                 }
                 if let Some(pid) = toggle_pin_id {
                     if let Some(is_pinned) = self.state.toggle_vault_pin(&pid) {
@@ -1328,8 +1453,8 @@ impl MarketRuntime {
         let mut celebrate = false;
 
         // Row 1: Stall Creation / Upgrade (with Platform Stall Fee) + My Stall Management
-        ui.columns(2, |cols| {
-            theme::xianxia_card(&mut cols[0], GOLD, |ui| {
+        crate::responsive_two_cols!(ui, 760.0, |ui| {
+            theme::xianxia_card(ui, GOLD, |ui| {
                 ui.label(
                     RichText::new("🏮 开立 / 升级个人摊位（平台收摊位费）")
                         .size(14.5)
@@ -1364,24 +1489,31 @@ impl MarketRuntime {
                     );
                 }
                 ui.add_space(6.0);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label("招牌名");
+                    let w = (ui.available_width() - 60.0).clamp(140.0, 260.0);
                     ui.add(
                         egui::TextEdit::singleline(&mut self.stall_name_input)
-                            .desired_width(180.0),
+                            .desired_width(w),
                     );
                 });
-                ui.horizontal(|ui| {
+                let mut submit_stall = false;
+                ui.horizontal_wrapped(|ui| {
                     ui.label("吆喝语");
-                    ui.add(
+                    let w = (ui.available_width() - 60.0).clamp(160.0, 320.0);
+                    let resp = ui.add(
                         egui::TextEdit::singleline(&mut self.stall_slogan_input)
-                            .desired_width(240.0),
+                            .hint_text("如：诚心交流，童叟无欺（回车开摊/续期）")
+                            .desired_width(w),
                     );
+                    if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        submit_stall = true;
+                    }
                 });
                 ui.add_space(6.0);
                 for tier in StallTier::all() {
                     let sel = self.selected_tier == tier;
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.radio_value(
                             &mut self.selected_tier,
                             tier,
@@ -1409,14 +1541,14 @@ impl MarketRuntime {
                         self.selected_tier.stall_fee()
                     )
                 };
-                if theme::gold_button(ui, &btn_label).clicked() {
-                    let name = self.stall_name_input.clone();
-                    let slogan = self.stall_slogan_input.clone();
+                if theme::gold_button(ui, &btn_label).clicked() || submit_stall {
                     let tier = self.selected_tier;
-                    match self
-                        .state
-                        .open_or_upgrade_stall(tier, &name, &slogan, available_stones)
-                    {
+                    match self.state.open_or_upgrade_stall(
+                        tier,
+                        &self.stall_name_input,
+                        &self.stall_slogan_input,
+                        available_stones,
+                    ) {
                         Ok(msg) => {
                             self.set_ok(msg);
                             celebrate = true;
@@ -1425,8 +1557,8 @@ impl MarketRuntime {
                     }
                 }
             });
-
-            theme::xianxia_card(&mut cols[1], VIOLET, |ui| {
+        }, |ui| {
+            theme::xianxia_card(ui, VIOLET, |ui| {
                 ui.label(
                     RichText::new("📦 我的摊位货架 & 坊市玉简互通")
                         .size(14.5)
@@ -1444,7 +1576,7 @@ impl MarketRuntime {
                 } else {
                     let mut to_remove: Option<String> = None;
                     for item in &self.state.user_listings {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             theme::pill(ui, item.category.label(), AZURE_SOFT, AZURE);
                             ui.label(
                                 RichText::new(format!(
@@ -1468,7 +1600,8 @@ impl MarketRuntime {
                 ui.add_space(8.0);
                 ui.separator();
                 ui.add_space(6.0);
-                ui.horizontal(|ui| {
+                let mut copy_shelf_md: Option<(String, usize)> = None;
+                ui.horizontal_wrapped(|ui| {
                     if ui.small_button("📜 导出我的摊位玉简 JSON").clicked() {
                         match self.state.export_user_stall_pack() {
                             Ok((json, path)) => {
@@ -1482,7 +1615,27 @@ impl MarketRuntime {
                         ui.ctx().copy_text(self.exported_pack_preview.clone());
                         self.set_ok("已复制摊位玉简 JSON 到剪贴板，可发给道友导入逛摊".into());
                     }
+                    if !self.state.user_listings.is_empty()
+                        && ui.small_button("📋 复制上架清单 (MD)").clicked()
+                    {
+                        let count = self.state.user_listings.len();
+                        let mut md = format!("# 我的坊市摊位上架清单（共 {count} 件）\n\n");
+                        for item in &self.state.user_listings {
+                            md.push_str(&format!(
+                                "- [{}] **{}** — {} 灵石（灵税 {}%）\n",
+                                item.category.label(),
+                                item.title,
+                                item.price_stones,
+                                item.tax_pct
+                            ));
+                        }
+                        copy_shelf_md = Some((md, count));
+                    }
                 });
+                if let Some((md, count)) = copy_shelf_md {
+                    ui.ctx().copy_text(md);
+                    self.set_ok(format!("已复制 {} 件摊位上架清单 (Markdown)", count));
+                }
                 ui.add_space(4.0);
                 ui.add(
                     egui::TextEdit::multiline(&mut self.peer_pack_json)
@@ -1490,9 +1643,12 @@ impl MarketRuntime {
                         .desired_width(f32::INFINITY)
                         .hint_text("粘贴其他道友导出的摊位玉简 JSON，导入后即可在下方市集淘货..."),
                 );
-                if ui.small_button("📥 导入道友玉简摊").clicked() && !self.peer_pack_json.trim().is_empty() {
-                    let raw = self.peer_pack_json.clone();
-                    match self.state.import_peer_stall_pack(&raw) {
+                let pack_ready = !self.peer_pack_json.trim().is_empty();
+                if ui
+                    .add_enabled(pack_ready, egui::Button::new("📥 导入道友玉简摊").small())
+                    .clicked()
+                {
+                    match self.state.import_peer_stall_pack(&self.peer_pack_json) {
                         Ok(cnt) => {
                             self.peer_pack_json.clear();
                             self.set_ok(format!("已成功导入 {} 件道友摊位藏品至坊市！", cnt));
@@ -1508,90 +1664,171 @@ impl MarketRuntime {
 
         // Row 2: Browse Market Stalls (Official Sect Stalls + Imported Peer Stalls)
         theme::xianxia_card(ui, JADE, |ui| {
-            ui.label(
-                RichText::new("🛒 青云坊市在售典籍（官营宗门摊 + 道友玉简摊 · 购入自动入藏经阁）")
-                    .size(14.5)
-                    .color(JADE)
-                    .strong(),
-            );
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new("🛒 青云坊市在售典籍（官营宗门摊 + 道友玉简摊 · 购入自动入藏经阁）")
+                        .size(14.5)
+                        .color(JADE)
+                        .strong(),
+                );
+                let m_search_w = (ui.available_width() * 0.30).clamp(170.0, 280.0);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.market_search_query)
+                        .desired_width(m_search_w)
+                        .hint_text("🔍 搜典籍名 / 摘要 / 摊位..."),
+                );
+                if !self.market_search_query.is_empty() && ui.small_button("✕ 清空").clicked() {
+                    self.market_search_query.clear();
+                }
+                ui.selectable_value(&mut self.market_unowned_only, false, "全部在售");
+                ui.selectable_value(&mut self.market_unowned_only, true, "仅看未购入");
+            });
             ui.add_space(6.0);
 
-            let mut all_browse = self.state.imported_listings.clone();
-            all_browse.extend(builtin_official_listings());
-            let filtered: Vec<MarketListing> = all_browse
-                .into_iter()
-                .filter(|l| self.filter_category.map(|c| c == l.category).unwrap_or(true))
-                .collect();
-
-            let mut buy_target: Option<MarketListing> = None;
-            egui::Grid::new("market_browse_grid")
-                .num_columns(2)
-                .spacing(Vec2::new(10.0, 10.0))
-                .show(ui, |ui| {
-                    for (idx, item) in filtered.iter().enumerate() {
-                        let owned = self
+            let filter_cat = self.filter_category;
+            let market_q = self.market_search_query.trim().to_lowercase();
+            let unowned_only = self.market_unowned_only;
+            let browse_items: Vec<&MarketListing> = self
+                .state
+                .imported_listings
+                .iter()
+                .chain(cached_official_listings().iter())
+                .filter(|l| filter_cat.map(|c| c == l.category).unwrap_or(true))
+                .filter(|l| {
+                    !unowned_only
+                        || !self
                             .state
                             .purchased_listing_ids
                             .iter()
-                            .any(|id| id == &item.listing_id);
-                        egui::Frame::none()
-                            .fill(BG_CARD_ALT)
-                            .stroke(Stroke::new(
-                                1.0_f32,
-                                if owned { JADE } else { BORDER_SUBTLE },
-                            ))
-                            .rounding(Rounding::same(8.0))
-                            .inner_margin(egui::Margin::same(10.0))
-                            .show(ui, |ui| {
-                                ui.set_width(450.0);
-                                ui.horizontal_wrapped(|ui| {
-                                    theme::pill(ui, item.category.label(), AZURE_SOFT, AZURE);
-                                    theme::pill(ui, &item.seller_badge, GOLD_SOFT, GOLD);
-                                    ui.label(
-                                        RichText::new(&item.stall_name)
-                                            .size(11.0)
-                                            .color(TEXT_MUTED),
-                                    );
-                                });
-                                ui.add_space(3.0);
-                                ui.label(
-                                    RichText::new(&item.title)
-                                        .size(14.0)
-                                        .color(GOLD_BRIGHT)
-                                        .strong(),
-                                );
-                                ui.label(
-                                    RichText::new(&item.summary)
-                                        .size(11.5)
-                                        .color(TEXT_PARCHMENT),
-                                );
-                                ui.add_space(5.0);
-                                ui.horizontal(|ui| {
-                                    theme::pill(
-                                        ui,
-                                        &format!("💎 {} 灵石（含{}%平台灵税）", item.price_stones, item.tax_pct),
-                                        GOLD_SOFT,
-                                        GOLD,
-                                    );
-                                    ui.with_layout(
-                                        egui::Layout::right_to_left(egui::Align::Center),
-                                        |ui| {
-                                            if owned {
-                                                theme::pill(ui, "✓ 已入藏经阁", JADE_SOFT, JADE);
-                                            } else if theme::jade_button(ui, "购入并入藏经阁")
-                                                .clicked()
-                                            {
-                                                buy_target = Some(item.clone());
-                                            }
-                                        },
-                                    );
-                                });
-                            });
-                        if (idx + 1) % 2 == 0 {
-                            ui.end_row();
-                        }
+                            .any(|id| id == &l.listing_id)
+                })
+                .filter(|l| {
+                    market_q.is_empty()
+                        || theme::contains_ignore_case(&l.title, &market_q)
+                        || theme::contains_ignore_case(&l.summary, &market_q)
+                        || theme::contains_ignore_case(&l.stall_name, &market_q)
+                })
+                .collect();
+            ui.horizontal_wrapped(|ui| {
+                theme::pill(
+                    ui,
+                    &format!("命中 {} 件在售典籍", browse_items.len()),
+                    AZURE_SOFT,
+                    AZURE,
+                );
+                if !browse_items.is_empty() && ui.small_button("📋 复制在售典籍 (MD)").clicked() {
+                    use std::fmt::Write as _;
+                    let mut md = format!("# 下山市集在售典籍（{} 件）\n\n", browse_items.len());
+                    for item in &browse_items {
+                        let _ = writeln!(
+                            md,
+                            "- **《{}》** [{} · {}] — {} 灵石：{}",
+                            item.title,
+                            item.category.label(),
+                            item.stall_name,
+                            item.price_stones,
+                            item.summary
+                        );
+                    }
+                    ui.ctx().copy_text(md);
+                    self.toast_msg =
+                        format!("已复制 {} 件在售典籍清单为 Markdown", browse_items.len());
+                    self.toast_is_err = false;
+                }
+            });
+            ui.add_space(4.0);
+
+            let avail = ui.available_width();
+            let col_n = if avail >= 760.0 { 2 } else { 1 };
+            let card_w = ((avail - (col_n as f32 - 1.0) * 10.0) / col_n as f32 - 24.0)
+                .clamp(260.0, 560.0);
+
+            let mut buy_target: Option<MarketListing> = None;
+            if browse_items.is_empty() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new("当前筛选条件下暂无在售典籍，可清空搜索词或切换「全部在售」查看。")
+                            .size(11.5)
+                            .color(TEXT_MUTED),
+                    );
+                    if (self.filter_category.is_some()
+                        || self.market_unowned_only
+                        || !self.market_search_query.is_empty())
+                        && ui.small_button("🔄 重置筛选").clicked()
+                    {
+                        self.filter_category = None;
+                        self.market_unowned_only = false;
+                        self.market_search_query.clear();
                     }
                 });
+            } else {
+                egui::Grid::new("market_browse_grid")
+                    .num_columns(col_n)
+                    .spacing(Vec2::new(10.0, 10.0))
+                    .show(ui, |ui| {
+                        for (idx, item) in browse_items.iter().enumerate() {
+                            let owned = self
+                                .state
+                                .purchased_listing_ids
+                                .iter()
+                                .any(|id| id == &item.listing_id);
+                            egui::Frame::none()
+                                .fill(BG_CARD_ALT)
+                                .stroke(Stroke::new(
+                                    1.0_f32,
+                                    if owned { JADE } else { BORDER_SUBTLE },
+                                ))
+                                .rounding(Rounding::same(8.0))
+                                .inner_margin(egui::Margin::same(10.0))
+                                .show(ui, |ui| {
+                                    ui.set_width(card_w);
+                                    ui.horizontal_wrapped(|ui| {
+                                        theme::pill(ui, item.category.label(), AZURE_SOFT, AZURE);
+                                        theme::pill(ui, &item.seller_badge, GOLD_SOFT, GOLD);
+                                        ui.label(
+                                            RichText::new(&item.stall_name)
+                                                .size(11.0)
+                                                .color(TEXT_MUTED),
+                                        );
+                                    });
+                                    ui.add_space(3.0);
+                                    ui.label(
+                                        RichText::new(&item.title)
+                                            .size(14.0)
+                                            .color(GOLD_BRIGHT)
+                                            .strong(),
+                                    );
+                                    ui.label(
+                                        RichText::new(&item.summary)
+                                            .size(11.5)
+                                            .color(TEXT_PARCHMENT),
+                                    );
+                                    ui.add_space(5.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        theme::pill(
+                                            ui,
+                                            &format!(
+                                                "💎 {} 灵石（含{}%平台灵税）",
+                                                item.price_stones, item.tax_pct
+                                            ),
+                                            GOLD_SOFT,
+                                            GOLD,
+                                        );
+                                        if owned {
+                                            theme::pill(ui, "✓ 已入藏经阁", JADE_SOFT, JADE);
+                                        } else if theme::jade_button(ui, "购入并入藏经阁")
+                                            .clicked()
+                                        {
+                                            buy_target = Some((*item).clone());
+                                        }
+                                    });
+                                });
+                            if (idx + 1) % col_n == 0 {
+                                ui.end_row();
+                            }
+                        }
+                    });
+            }
 
             if let Some(target) = buy_target {
                 match self.state.buy_listing(&target, available_stones) {
@@ -1608,12 +1845,41 @@ impl MarketRuntime {
 
         // Row 3: Transparent Platform Ledger
         theme::xianxia_card(ui, AZURE, |ui| {
-            ui.label(
-                RichText::new("📒 坊市平台账房（摊位费 · 灵税 · 购入明细）")
-                    .size(14.0)
-                    .color(AZURE)
-                    .strong(),
-            );
+            let mut copy_ledger_md: Option<(String, usize)> = None;
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new("📒 坊市平台账房（摊位费 · 灵税 · 购入明细）")
+                        .size(14.0)
+                        .color(AZURE)
+                        .strong(),
+                );
+                if !self.state.ledger.is_empty() {
+                    ui.label(
+                        RichText::new(format!("共 {} 条", self.state.ledger.len()))
+                            .size(11.5)
+                            .color(TEXT_MUTED),
+                    );
+                    if ui.small_button("📋 复制账房明细 (MD)").clicked() {
+                        let count = self.state.ledger.len().min(50);
+                        let mut md = format!(
+                            "# 坊市平台账房明细（最近 {count} / 共 {} 条）\n\n- 累计摊位费：{} 灵石\n\n",
+                            self.state.ledger.len(),
+                            self.state.total_platform_stall_fees,
+                        );
+                        for entry in self.state.ledger.iter().take(50) {
+                            md.push_str(&format!(
+                                "- [{}] {:+} 灵石 — {}\n",
+                                entry.kind, entry.delta_stones, entry.note
+                            ));
+                        }
+                        copy_ledger_md = Some((md, count));
+                    }
+                }
+            });
+            if let Some((md, count)) = copy_ledger_md {
+                ui.ctx().copy_text(md);
+                self.set_ok(format!("已复制 {} 条坊市账房明细 (Markdown)", count));
+            }
             if self.state.ledger.is_empty() {
                 ui.label(
                     RichText::new("尚无坊市流水。开立摊位或购入典籍后，每一笔灵石收支与平台摊位费/灵税都将透明记账。")
@@ -1622,7 +1888,7 @@ impl MarketRuntime {
                 );
             } else {
                 for entry in self.state.ledger.iter().take(10) {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         theme::pill(ui, &entry.kind, AZURE_SOFT, AZURE);
                         theme::pill(
                             ui,

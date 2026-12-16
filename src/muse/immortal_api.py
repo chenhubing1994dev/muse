@@ -14,6 +14,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,6 +36,14 @@ from muse.immortal_ecosystem import (
     scan_local_git_evidence_candidates,
     simulate_tiandao_paths,
     sync_real_money_milestone,
+)
+from muse.immortal_experts import (
+    delete_lore_note,
+    get_lore_index_stats,
+    list_lore_notes,
+    read_lore_note,
+    search_lore,
+    update_lore_note,
 )
 from muse.immortal_mentor import (
     MENTOR_PERSONAS,
@@ -72,6 +82,40 @@ from muse.task_queue import TaskQueue
 MAX_BODY = 128 * 1024
 
 _LLM_AUTOSTART_STATE: dict[str, float] = {}
+_AVATARS_CACHE_LOCK = threading.Lock()
+_AVATARS_CACHE_TTL_SECS = 15.0
+_AVATARS_REPORT_CACHE: dict[str, tuple[float, tuple[int, int, int, int], dict[str, Any]]] = {}
+
+
+def _file_stat_sig(path: Path) -> tuple[int, int]:
+    try:
+        st = path.stat()
+        return (int(st.st_mtime_ns), int(st.st_size))
+    except OSError:
+        return (0, 0)
+
+
+def _cached_avatars_report(workspace_root: str | Path, *, force_refresh: bool = False) -> dict[str, Any]:
+    """Cache `inspect_digital_avatars` briefly so frequent `/snapshot` polls avoid re-probing host adapters."""
+    root = Path(workspace_root).resolve()
+    key = str(root)
+    sig = (
+        *_file_stat_sig(root / "data" / "agents.sqlite3"),
+        *_file_stat_sig(root / "data" / "capabilities.sqlite3"),
+    )
+    now = time.monotonic()
+    if not force_refresh:
+        with _AVATARS_CACHE_LOCK:
+            cached = _AVATARS_REPORT_CACHE.get(key)
+            if cached is not None and cached[1] == sig and (now - cached[0]) < _AVATARS_CACHE_TTL_SECS:
+                return cached[2]
+    report = inspect_digital_avatars(workspace_root)
+    with _AVATARS_CACHE_LOCK:
+        _AVATARS_REPORT_CACHE[key] = (time.monotonic(), sig, report)
+        if len(_AVATARS_REPORT_CACHE) > 32:
+            oldest = min(_AVATARS_REPORT_CACHE.items(), key=lambda kv: kv[1][0])[0]
+            _AVATARS_REPORT_CACHE.pop(oldest, None)
+    return report
 
 
 def ensure_local_llm_started(workspace_root: Any) -> str:
@@ -87,7 +131,10 @@ def ensure_local_llm_started(workspace_root: Any) -> str:
     from urllib.parse import urlsplit
 
     try:
-        cands = [_P(str(workspace_root)), _P(__file__).resolve().parents[2], _P(r"D:\AI AGENT\Muse")]
+        cands = [_P(str(workspace_root)), _P(__file__).resolve().parents[2]]
+        env_root = os.environ.get("MUSE_WORKSPACE_ROOT", "").strip()
+        if env_root:
+            cands.append(_P(env_root))
         root = next((c for c in cands if (c / "config" / "model-runtime.json").is_file()), None)
         if root is None:
             return ""
@@ -147,7 +194,14 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/goals": "upsert_goal",
     "/api/v1/immortal/mentor/plan": "mentor_plan",
     "/api/v1/immortal/mentor/ask": "mentor_ask",
+    "/api/v1/immortal/mentor/clear": "clear_mentor_messages",
     "/api/v1/immortal/mentor/start_llm": "start_local_llm",
+    "/api/v1/immortal/mentor/lore": "save_lore_note",
+    "/api/v1/immortal/mentor/lore/update": "update_lore_note",
+    "/api/v1/immortal/mentor/lore/delete": "delete_lore_note",
+    "/api/v1/immortal/mentor/lore/export": "export_lore_pack",
+    "/api/v1/immortal/mentor/lore/import": "import_lore_pack",
+    "/api/v1/immortal/mentor/lore/import_folder": "import_lore_folder",
     "/api/v1/immortal/mentor/review": "mentor_review",
     "/api/v1/immortal/mentor/obstacle": "mentor_obstacle",
     "/api/v1/immortal/actions/respond": "respond_action",
@@ -180,6 +234,104 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/immortal/sect/recruit": "recruit_sect_disciple",
     "/api/v1/immortal/sect/dismiss": "dismiss_sect_disciple",
 }
+
+
+def _generate_action_draft_via_llm(
+    store: ImmortalStore,
+    profile_id: str,
+    act: dict[str, Any],
+    *,
+    timeout: float = 150.0,
+) -> tuple[str, str, str]:
+    """Use local loopback LLM (streaming internally to avoid timeouts) to draft a real artifact.
+
+    Returns (draft_markdown, mode, model_id).
+    """
+    import urllib.request
+
+    ensure_local_llm_started(store.workspace_root)
+    disc = discover_local_mentor_models(store.workspace_root, timeout=1.0)
+    online_ep = next((ep for ep in disc["endpoints"] if ep["online"]), None)
+    if not online_ep:
+        return "", "offline_template", ""
+    from muse.local_llm_advisor import select_chat_model
+
+    chosen = select_chat_model(online_ep["models"], preferred=disc.get("default_model") or "")
+    if not chosen:
+        return "", "offline_template", ""
+
+    sys_prompt = (
+        "你是用户的「护法分身」草稿助手。请直接替用户完成这项修炼功课的初稿，输出结构清晰、拿来就能用的中文 Markdown 内容。"
+        "不要客套，不要重复题目废话，直接给出完整可落地的拆解/清单/正文草稿。"
+    )
+    user_prompt = (
+        f"功课标题：{act['title']}\n"
+        f"具体要求：{act['concrete_step']}\n"
+        f"核验标准：{act['verification_hint']}\n"
+        "请直接生成高质量的实用草稿正文。"
+    )
+    req = urllib.request.Request(
+        f"{online_ep['base_url'].rstrip('/')}/v1/chat/completions",
+        data=json.dumps(
+            {
+                "model": chosen,
+                "messages": [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "temperature": 0.65,
+                "max_tokens": 2048,
+                "stream": True,
+                "chat_template_kwargs": {"enable_thinking": False},
+            },
+            ensure_ascii=False,
+        ).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    parts: list[str] = []
+    in_think = False
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", errors="ignore").strip()
+                if not line.startswith("data:"):
+                    continue
+                ds = line[5:].strip()
+                if ds == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(ds)
+                except Exception:
+                    continue
+                choices = chunk.get("choices") or []
+                if not choices:
+                    continue
+                ct = (choices[0].get("delta") or {}).get("content")
+                if not ct:
+                    continue
+                piece = str(ct)
+                if "<think>" in piece:
+                    before, after = piece.split("<think>", 1)
+                    if before:
+                        parts.append(before)
+                    in_think = True
+                    piece = after
+                if in_think:
+                    if "</think>" in piece:
+                        _, after = piece.split("</think>", 1)
+                        in_think = False
+                        if after:
+                            parts.append(after)
+                elif piece:
+                    parts.append(piece)
+        text = "".join(parts).strip()
+        if text:
+            return text[:12000], "local_llm", chosen
+    except Exception:
+        pass
+    return "", "offline_template", ""
 
 
 def _resolve_tasks_db(workspace_root: str | Path, task_db: str | Path | None = None) -> Path:
@@ -231,10 +383,18 @@ def _enrich_actions_with_tickets(
 ) -> list[dict[str, Any]]:
     ticket_ids = [a["commander_ticket_id"] for a in actions if a.get("commander_ticket_id")]
     ticket_map = _read_ticket_statuses(workspace_root, ticket_ids, task_db=task_db)
+    artifacts_root = Path(workspace_root) / "data" / "immortal" / "artifacts"
     enriched = []
     for action in actions:
         tid = action.get("commander_ticket_id")
-        enriched.append({**action, "commander_ticket": ticket_map.get(tid) if tid else None})
+        pid = str(action.get("profile_id") or "")
+        aid = str(action.get("action_id") or "")
+        has_draft = bool(pid and aid and (artifacts_root / pid / f"{aid}.md").is_file())
+        enriched.append({
+            **action,
+            "commander_ticket": ticket_map.get(tid) if tid else None,
+            "has_draft": has_draft,
+        })
     return enriched
 
 
@@ -299,10 +459,20 @@ def dispatch_immortal_action(
             if not (base_url is not None and str(base_url).strip()):
                 base_url = payload.get("mentor_base_url")
             model_name = str(payload.get("local_llm_model") or payload.get("mentor_model") or "")
+            wish = str(payload.get("wish") or "").strip()
+            if not wish and profile_id:
+                try:
+                    active_goals = [g for g in store.list_goals(profile_id) if g.get("status") == "active"]
+                    if active_goals:
+                        wish = f"围绕当前目标「{active_goals[0]['title']}」安排今日三件可落地修炼功课"
+                    else:
+                        wish = "制定今日三件轻松可落地的修炼功课"
+                except Exception:
+                    wish = "制定今日三件轻松可落地的修炼功课"
             return plan_with_mentor(
                 store,
                 profile_id,
-                wish=str(payload.get("wish") or ""),
+                wish=wish,
                 create_goal=bool(payload.get("create_goal", True)),
                 propose_interest_memory=bool(payload.get("propose_interest_memory", True)),
                 action_date=payload.get("action_date"),
@@ -323,6 +493,92 @@ def dispatch_immortal_action(
                 "starting": "启动脚本已运行，模型仍在加载中",
             }
             return {"ok": bool(st) and not st.startswith("error"), "status": st or "no_runtime_config", "message": msgs.get(st, st or "未找到 config/model-runtime.json")}
+
+        if action == "clear_mentor_messages":
+            profile_id = str(payload.get("profile_id") or "")
+            deleted = store.clear_mentor_messages(profile_id)
+            return {"ok": True, "deleted": deleted}
+
+        if action == "save_lore_note":
+            from muse.immortal_experts import save_lore_note
+
+            saved_path = save_lore_note(
+                store.workspace_root,
+                domain=str(payload.get("domain") or "misc"),
+                title=str(payload.get("title") or "秘阁摘录"),
+                text=str(payload.get("text") or ""),
+                source=str(payload.get("source") or ""),
+                tier=str(payload.get("tier") or "T4"),
+            )
+            return {"ok": True, "path": saved_path}
+
+        if action == "update_lore_note":
+            try:
+                return update_lore_note(
+                    store.workspace_root,
+                    domain=str(payload.get("domain") or ""),
+                    filename=str(payload.get("filename") or ""),
+                    title=payload.get("title"),
+                    text=payload.get("text"),
+                    source=payload.get("source"),
+                    tier=payload.get("tier"),
+                )
+            except ValueError as exc:
+                return {"_immortal_error": str(exc), "_http_status": 400}
+            except FileNotFoundError as exc:
+                return {"_immortal_error": str(exc), "_http_status": 404}
+
+        if action == "delete_lore_note":
+            try:
+                return delete_lore_note(
+                    store.workspace_root,
+                    domain=str(payload.get("domain") or ""),
+                    filename=str(payload.get("filename") or ""),
+                )
+            except ValueError as exc:
+                return {"_immortal_error": str(exc), "_http_status": 400}
+            except FileNotFoundError as exc:
+                return {"_immortal_error": str(exc), "_http_status": 404}
+
+        if action == "export_lore_pack":
+            from muse.immortal_experts import export_lore_pack
+
+            pack = export_lore_pack(
+                store.workspace_root,
+                domain=str(payload.get("domain") or ""),
+                pack_title=str(payload.get("pack_title") or ""),
+                author=str(payload.get("author") or ""),
+            )
+            return {"ok": True, "pack": pack}
+
+        if action == "import_lore_pack":
+            from muse.immortal_experts import import_lore_pack
+
+            raw_pack = payload.get("pack")
+            if raw_pack is None:
+                raw_pack = payload.get("pack_json")
+            if raw_pack is None:
+                raise ValueError("pack or pack_json is required")
+            return import_lore_pack(
+                store.workspace_root,
+                raw_pack,
+                verify_checksum=bool(payload.get("verify_checksum", True)),
+            )
+
+        if action == "import_lore_folder":
+            from muse.immortal_experts import import_lore_folder
+
+            try:
+                return import_lore_folder(
+                    store.workspace_root,
+                    source_dir=str(payload.get("source_dir") or ""),
+                    domain=str(payload.get("domain") or "classics"),
+                    tier=str(payload.get("tier") or "T4"),
+                    max_files=int(payload.get("max_files") or 30),
+                    dry_run=bool(payload.get("dry_run", False)),
+                )
+            except ValueError as exc:
+                return {"_immortal_error": str(exc), "_http_status": 400}
 
         if action == "mentor_ask":
             profile_id = str(payload.get("profile_id") or "")
@@ -347,6 +603,7 @@ def dispatch_immortal_action(
                 use_local_llm=bool(payload.get("use_local_llm", True)),
                 local_llm_base_url=base_url,
                 local_llm_model=model_name,
+                mentor_persona=str(payload.get("mentor_persona") or "").strip() or None,
             )
             pm = res.get("planner_meta")
             if isinstance(pm, dict) and boot in {"started", "starting"} and pm.get("mode") != "local_llm":
@@ -425,10 +682,47 @@ def dispatch_immortal_action(
             if act is None:
                 raise ImmortalAccessError(f"action {action_id} not accessible for profile {profile_id}")
             ticket_id = act.get("commander_ticket_id")
-            if not ticket_id:
-                raise ImmortalStoreError("action must be dispatched to Commander before worker execution")
-
             tasks_db = _resolve_tasks_db(workspace_root, payload.get("_task_db"))
+            if not ticket_id:
+                if payload.get("auto_dispatch") is True:
+                    risk_level = str(payload.get("risk_level") or act.get("risk_level") or "low")
+                    if risk_level not in {"low", "medium", "high"}:
+                        risk_level = "low"
+                    tasks_db.parent.mkdir(parents=True, exist_ok=True)
+                    idem_key = f"immortal_action:{profile_id}:{action_id}"
+                    with TaskQueue(tasks_db) as queue:
+                        existing = queue.get_by_idempotency_key(idem_key)
+                        if existing is not None:
+                            ticket = existing
+                        else:
+                            ticket = queue.enqueue(
+                                title=f"Immortal 修炼行动：{act['title']}",
+                                payload={
+                                    "kind": "immortal_cultivation_action",
+                                    "profile_id": profile_id,
+                                    "action_id": action_id,
+                                    "goal_id": act["goal_id"],
+                                    "dimension": act["dimension"],
+                                    "concrete_step": act["concrete_step"],
+                                    "verification_hint": act["verification_hint"],
+                                    "risk_level": risk_level,
+                                    "parent_commander_ticket_id": commander_ticket_id,
+                                },
+                                idempotency_key=idem_key,
+                                require_approval=(risk_level in {"medium", "high"}),
+                            )
+                    act = store.attach_commander_ticket(profile_id, action_id, ticket["id"])
+                    ticket_id = ticket["id"]
+                    if ticket["status"] == "waiting_approval":
+                        return {
+                            "action": act,
+                            "commander_ticket_id": ticket_id,
+                            "commander_ticket_status": "waiting_approval",
+                            "requires_user_approval": True,
+                        }
+                else:
+                    raise ImmortalStoreError("action must be dispatched to Commander before worker execution")
+
             if not tasks_db.is_file():
                 raise ImmortalStoreError("Commander TaskQueue database not found")
 
@@ -443,70 +737,90 @@ def dispatch_immortal_action(
                     )
                 if ticket["status"] in {"cancelled", "failed"}:
                     raise ImmortalStoreError(f"commander ticket {ticket_id} is {ticket['status']} and cannot execute")
-                if ticket["status"] == "succeeded":
+                artifact_dir = Path(workspace_root) / "data" / "immortal" / "artifacts" / profile_id
+                artifact_dir.mkdir(parents=True, exist_ok=True)
+                artifact_file = artifact_dir / f"{action_id}.md"
+
+                if ticket["status"] == "succeeded" and payload.get("regenerate") is not True:
                     existing_res = ticket.get("result") if isinstance(ticket.get("result"), dict) else {}
+                    draft_txt = artifact_file.read_text(encoding="utf-8", errors="ignore") if artifact_file.is_file() else ""
                     return {
                         "action": act,
                         "commander_ticket_id": ticket_id,
                         "commander_ticket_status": "succeeded",
                         "worker_id": worker_id,
                         "artifact_path": existing_res.get("artifact_path"),
+                        "artifact_abs_path": str(artifact_file),
                         "artifact_sha256": existing_res.get("artifact_sha256"),
                         "evidence_ref": existing_res.get("evidence_ref"),
+                        "draft_content": draft_txt,
+                        "draft_mode": existing_res.get("draft_mode") or "offline_template",
                         "already_executed": True,
                         "requires_user_confirmation": True,
                     }
 
-                claimed = queue.claim_next(worker_id=worker_id, task_id=ticket_id)
-                if claimed is None:
-                    raise ImmortalStoreError(f"commander ticket {ticket_id} could not be claimed (status={ticket['status']})")
+                need_claim = ticket["status"] != "succeeded"
+                if need_claim:
+                    claimed = queue.claim_next(worker_id=worker_id, task_id=ticket_id)
+                    if claimed is None:
+                        raise ImmortalStoreError(f"commander ticket {ticket_id} could not be claimed (status={ticket['status']})")
 
-                # Materialize a real bounded cultivation artifact inside workspace data/immortal/artifacts/<profile_id>/
-                artifact_dir = Path(workspace_root) / "data" / "immortal" / "artifacts" / profile_id
-                artifact_dir.mkdir(parents=True, exist_ok=True)
-                artifact_file = artifact_dir / f"{action_id}.md"
                 ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 approval_info = (ticket.get("payload") or {}).get("_approval") or {}
+                use_llm = bool(payload.get("use_local_llm") or payload.get("auto_dispatch") or payload.get("regenerate"))
+                llm_draft, draft_mode, draft_model = (
+                    _generate_action_draft_via_llm(store, profile_id, act)
+                    if use_llm
+                    else ("", "offline_template", "")
+                )
                 lines = [
-                    f"# Muse Immortal 修炼产物：{act['title']}",
+                    f"# 护法分身草稿：{act['title']}",
                     "",
-                    f"- profile_id: `{profile_id}`",
-                    f"- action_id: `{action_id}`",
-                    f"- commander_ticket_id: `{ticket_id}`",
-                    f"- worker_id: `{worker_id}`",
-                    f"- executed_at_utc: `{ts}`",
-                    f"- dimension: `{act['dimension']}`",
+                    f"- 生成方式：`{draft_mode}`" + (f"（{draft_model}）" if draft_model else ""),
+                    f"- 生成时间（UTC）：`{ts}`",
+                    f"- 修炼维度：`{act['dimension']}`",
                 ]
                 if approval_info.get("approved_by"):
                     lines.append(f"- approved_by: `{approval_info['approved_by']}`")
                 lines.extend([
                     "",
-                    "## 执行步骤",
+                    "## 功课要求",
                     act["concrete_step"],
                     "",
-                    "## 核验标准",
-                    act["verification_hint"],
                 ])
+                if llm_draft:
+                    lines.extend(["## 分身代拟正文草稿", "", llm_draft, ""])
+                else:
+                    lines.extend([
+                        "## 核验标准",
+                        act["verification_hint"],
+                        "",
+                        "（注：当前本地大模型未在线，已先生成结构化占位草稿；待模型在线后可点击「重拟」。）",
+                    ])
                 if work_notes:
                     lines.extend(["", "## 实作记录", work_notes])
-                artifact_bytes = ("\n".join(lines) + "\n").encode("utf-8")
+                full_markdown = "\n".join(lines) + "\n"
+                artifact_bytes = full_markdown.encode("utf-8")
                 artifact_file.write_bytes(artifact_bytes)
                 artifact_sha256 = hashlib.sha256(artifact_bytes).hexdigest()
                 rel_path = artifact_file.relative_to(Path(workspace_root)).as_posix()
                 evidence_ref = f"artifact:{rel_path}#sha256:{artifact_sha256[:16]}"
 
-                queue.finish(
-                    ticket_id,
-                    status="succeeded",
-                    worker_id=worker_id,
-                    result={
-                        "artifact_path": rel_path,
-                        "artifact_sha256": artifact_sha256,
-                        "bytes": len(artifact_bytes),
-                        "evidence_ref": evidence_ref,
-                        "executed_at_utc": ts,
-                    },
-                )
+                if need_claim:
+                    queue.finish(
+                        ticket_id,
+                        status="succeeded",
+                        worker_id=worker_id,
+                        result={
+                            "artifact_path": rel_path,
+                            "artifact_sha256": artifact_sha256,
+                            "bytes": len(artifact_bytes),
+                            "evidence_ref": evidence_ref,
+                            "draft_mode": draft_mode,
+                            "draft_model": draft_model,
+                            "executed_at_utc": ts,
+                        },
+                    )
 
             return {
                 "action": act,
@@ -514,16 +828,20 @@ def dispatch_immortal_action(
                 "commander_ticket_status": "succeeded",
                 "worker_id": worker_id,
                 "artifact_path": rel_path,
+                "artifact_abs_path": str(artifact_file),
                 "artifact_sha256": artifact_sha256,
                 "evidence_ref": evidence_ref,
-                "already_executed": False,
+                "draft_content": full_markdown,
+                "draft_mode": draft_mode,
+                "draft_model": draft_model,
+                "already_executed": not need_claim,
                 "requires_user_confirmation": True,
             }
 
         if action == "complete_action":
             profile_id = str(payload.get("profile_id") or "")
             action_id = str(payload.get("action_id") or "")
-            evidence_ref = str(payload.get("evidence_ref") or "").strip()
+            evidence_ref = str(payload.get("evidence_ref") or payload.get("evidence_summary") or "").strip()
             if not evidence_ref:
                 raise ImmortalStoreError("evidence_ref is required to confirm real action completion")
             store.require_active_profile(profile_id)
@@ -606,21 +924,36 @@ def dispatch_immortal_action(
             }
 
         if action == "record_growth_event":
+            profile_id = str(payload.get("profile_id") or "")
+            event_type = str(payload.get("event_type") or "")
+            reason = str(payload.get("reason") or "")
+            idem_key = str(payload.get("idempotency_key") or "").strip() or (
+                f"ui:{profile_id}:{event_type}:{uuid.uuid4().hex[:12]}"
+            )
+            source_type = str(payload.get("source_type") or "").strip() or "user_action"
+            source_ref = str(payload.get("source_ref") or "").strip() or f"ui:{event_type or 'event'}"
+            evidence_ref = str(
+                payload.get("evidence_ref")
+                or payload.get("evidence_summary")
+                or reason
+                or ("用户主动休养记录" if event_type == "user_rest_or_decline" else "")
+            ).strip()
+            verification_status = str(payload.get("verification_status") or "").strip() or "user_confirmed"
             return store.record_growth_event(
-                profile_id=str(payload.get("profile_id") or ""),
-                idempotency_key=str(payload.get("idempotency_key") or ""),
+                profile_id=profile_id,
+                idempotency_key=idem_key,
                 actor_kind=str(payload.get("actor_kind") or "user"),
-                event_type=str(payload.get("event_type") or ""),
-                source_type=str(payload.get("source_type") or ""),
-                source_ref=str(payload.get("source_ref") or ""),
+                event_type=event_type,
+                source_type=source_type,
+                source_ref=source_ref,
                 dimension=str(payload.get("dimension") or "lingli"),
-                evidence_ref=str(payload.get("evidence_ref") or ""),
+                evidence_ref=evidence_ref,
                 authorization_ref=str(
                     payload.get("authorization_ref")
                     or (f"commander_ticket:{commander_ticket_id}" if commander_ticket_id else "")
                 ),
-                verification_status=str(payload.get("verification_status") or ""),
-                reason=str(payload.get("reason") or ""),
+                verification_status=verification_status,
+                reason=reason,
                 goal_id=payload.get("goal_id"),
                 action_id=payload.get("action_id"),
             )
@@ -884,7 +1217,78 @@ def handle_immortal(
                     return 200, {
                         "api_version": 1,
                         "ok": True,
-                        "avatars_report": inspect_digital_avatars(workspace_root),
+                        "avatars_report": _cached_avatars_report(workspace_root, force_refresh=True),
+                    }
+
+                if path == "/api/v1/immortal/tickets":
+                    status_filter = (qs.get("status", [""])[0] or "").strip().lower()
+                    try:
+                        limit_param = max(1, min(int((qs.get("limit", ["25"])[0] or "25")), 60))
+                    except ValueError:
+                        limit_param = 25
+                    tasks_db_path = _resolve_tasks_db(workspace_root, task_db)
+                    counts = {
+                        "waiting_approval": 0,
+                        "queued": 0,
+                        "running": 0,
+                        "succeeded": 0,
+                        "failed": 0,
+                        "total": 0,
+                    }
+                    if not tasks_db_path.is_file():
+                        return 200, {
+                            "api_version": 1,
+                            "ok": True,
+                            "tickets": [],
+                            "counts": counts,
+                        }
+                    with TaskQueue(tasks_db_path) as queue:
+                        raw_tasks = queue.list_tasks(limit=200)
+                    tickets_out: list[dict[str, Any]] = []
+                    for t in raw_tasks:
+                        st = str(t.get("status") or "").lower()
+                        counts["total"] += 1
+                        if st in counts:
+                            counts[st] += 1
+                        if status_filter and status_filter != "all" and st != status_filter:
+                            continue
+                        if len(tickets_out) < limit_param:
+                            tickets_out.append(
+                                {
+                                    "task_id": str(t.get("task_id") or t.get("id") or ""),
+                                    "title": str(t.get("title") or "")[:160],
+                                    "kind": str(t.get("kind") or ""),
+                                    "status": st,
+                                    "risk_level": str(t.get("risk_level") or "low"),
+                                    "created_at": str(t.get("created_at") or ""),
+                                    "updated_at": str(t.get("updated_at") or ""),
+                                    "worker_id": str(t.get("worker_id") or ""),
+                                }
+                            )
+                    return 200, {
+                        "api_version": 1,
+                        "ok": True,
+                        "tickets": tickets_out,
+                        "counts": counts,
+                    }
+
+                if path == "/api/v1/immortal/actions/draft":
+                    act_id = (qs.get("action_id", [None])[0] or "").strip()
+                    if not profile_id or not act_id:
+                        return 400, {"ok": False, "error": "profile_id and action_id are required"}
+                    act = store.get_daily_action(profile_id, act_id)
+                    if act is None:
+                        return 404, {"ok": False, "error": f"action {act_id} not found"}
+                    af = Path(workspace_root) / "data" / "immortal" / "artifacts" / profile_id / f"{act_id}.md"
+                    if not af.is_file():
+                        return 404, {"ok": False, "error": "草稿文件尚未生成，请先点击「分身」"}
+                    return 200, {
+                        "api_version": 1,
+                        "ok": True,
+                        "title": act["title"],
+                        "artifact_path": af.relative_to(Path(workspace_root)).as_posix(),
+                        "artifact_abs_path": str(af),
+                        "draft_content": af.read_text(encoding="utf-8", errors="ignore"),
                     }
 
                 if path == "/api/v1/immortal/mentor/models":
@@ -894,6 +1298,49 @@ def handle_immortal(
                         "api_version": 1,
                         "ok": True,
                         **discover_local_mentor_models(workspace_root, custom_base_url=custom_base),
+                    }
+
+                if path == "/api/v1/immortal/mentor/lore/note":
+                    dom_param = (qs.get("domain", [""])[0] or "").strip()
+                    fname_param = (qs.get("filename", [""])[0] or "").strip()
+                    try:
+                        note = read_lore_note(
+                            workspace_root, domain=dom_param, filename=fname_param
+                        )
+                    except ValueError as exc:
+                        return 400, {"api_version": 1, "ok": False, "error": str(exc)}
+                    except FileNotFoundError as exc:
+                        return 404, {"api_version": 1, "ok": False, "error": str(exc)}
+                    return 200, {"api_version": 1, "ok": True, "note": note}
+
+                if path == "/api/v1/immortal/mentor/lore":
+                    q_param = (qs.get("q", [""])[0] or "").strip()
+                    persona_param = (qs.get("persona", [""])[0] or "").strip()
+                    domain_param = (qs.get("domain", [""])[0] or "").strip()
+                    stats = get_lore_index_stats(workspace_root)
+                    notes = list_lore_notes(workspace_root, limit=60, domain=domain_param)
+                    search_res = (
+                        search_lore(workspace_root, q_param, persona=persona_param, limit=8)
+                        if q_param
+                        else {
+                            "query": "",
+                            "stats": stats,
+                            "user_hits": [],
+                            "builtin_hits": [],
+                            "hybrid_hits": [],
+                            "rerank_backend": "empty",
+                        }
+                    )
+                    return 200, {
+                        "api_version": 1,
+                        "ok": True,
+                        "stats": stats,
+                        "notes": notes,
+                        "query": q_param,
+                        "user_hits": search_res["user_hits"],
+                        "builtin_hits": search_res["builtin_hits"],
+                        "hybrid_hits": search_res.get("hybrid_hits", []),
+                        "rerank_backend": search_res.get("rerank_backend", "empty"),
                     }
 
                 if path == "/api/v1/immortal/sect/catalog":
@@ -922,7 +1369,8 @@ def handle_immortal(
                             "dimensions_meta": list(DIMENSIONS),
                             "dao_paths": list(TWELVE_DAO_PATHS),
                             "mentor_personas": list(MENTOR_PERSONAS.values()),
-                            "avatars_report": inspect_digital_avatars(workspace_root),
+                            "lore_stats": get_lore_index_stats(workspace_root),
+                            "avatars_report": _cached_avatars_report(workspace_root),
                             "rule_version": RULE_VERSION,
                             "confirmation_phrases": {
                                 "deactivate": CONFIRM_DEACTIVATE_PHRASE,
@@ -930,6 +1378,9 @@ def handle_immortal(
                             },
                         }
                     pid = selected_profile["profile_id"]
+                    growth_summary = store.recompute_growth(pid)
+                    goals = store.list_goals(pid)
+                    active_goals_count = sum(1 for g in goals if g.get("status") == "active")
                     actions = _enrich_actions_with_tickets(
                         workspace_root,
                         store.list_daily_actions(pid, limit=30),
@@ -943,25 +1394,34 @@ def handle_immortal(
                         "needs_onboarding": False,
                         "profile": selected_profile,
                         "profiles": active_profiles,
-                        "growth_summary": store.recompute_growth(pid),
-                        "goals": store.list_goals(pid),
+                        "growth_summary": growth_summary,
+                        "goals": goals,
                         "daily_actions": actions,
                         "timeline": store.list_growth_events(pid, limit=80, include_revoked=True),
-                        "weekly_summary": store.build_weekly_summary(pid),
+                        "weekly_summary": store.build_weekly_summary(
+                            pid,
+                            growth_summary=growth_summary,
+                            active_goals_count=active_goals_count,
+                        ),
                         "user_memories": mem["user_track"],
                         "memory_candidates": mem["pending_candidates"],
                         "mentor_messages": store.list_mentor_messages(pid, limit=20),
                         "connectors": store.list_connectors(pid),
                         "sect_catalog": get_sect_catalog()["sects"],
                         "custom_sects": store.list_custom_sects(pid),
-                        "sect_founding_status": compute_sect_founding_status(store, pid),
+                        "sect_founding_status": compute_sect_founding_status(
+                            store, pid, growth_summary=growth_summary
+                        ),
                         "philosophy_experiences": phil,
                         "ecosystem": build_ecosystem_snapshot(workspace_root, pid),
-                        "data_inventory": store.get_data_inventory(pid),
-                        "avatars_report": inspect_digital_avatars(workspace_root),
+                        "data_inventory": store.get_data_inventory(
+                            pid, profile=selected_profile, mem=mem, phil=phil
+                        ),
+                        "avatars_report": _cached_avatars_report(workspace_root),
                         "dimensions_meta": list(DIMENSIONS),
                         "dao_paths": list(TWELVE_DAO_PATHS),
                         "mentor_personas": list(MENTOR_PERSONAS.values()),
+                        "lore_stats": get_lore_index_stats(workspace_root),
                         "rule_version": RULE_VERSION,
                         "confirmation_phrases": {
                             "deactivate": CONFIRM_DEACTIVATE_PHRASE,
@@ -974,12 +1434,15 @@ def handle_immortal(
                 pid = selected_profile["profile_id"]
 
                 if path == "/api/v1/immortal/timeline":
+                    tl_growth = store.recompute_growth(pid)
                     return 200, {
                         "api_version": 1,
                         "ok": True,
                         "profile_id": pid,
-                        "growth_summary": store.recompute_growth(pid),
-                        "weekly_summary": store.build_weekly_summary(pid),
+                        "growth_summary": tl_growth,
+                        "weekly_summary": store.build_weekly_summary(
+                            pid, growth_summary=tl_growth
+                        ),
                         "events": store.list_growth_events(pid, limit=150, include_revoked=True),
                     }
 
@@ -1038,14 +1501,23 @@ def handle_immortal(
                 return 403, {"error": f"confirmation_phrase must equal {expected_phrase}"}
             risk_override = "low"
 
+        elif action == "delete_lore_note":
+            if not str(body.get("domain") or "").strip() or not str(body.get("filename") or "").strip():
+                return 400, {"error": "domain and filename are required"}
+            risk_override = "low"
+
         ticket_title = (
             "Muse Immortal: profile_lifecycle"
             if action == "delete_profile"
+            else "Muse Immortal: lore_note_cleanup"
+            if action == "delete_lore_note"
             else f"Muse Immortal: {action}"
         )
         ticket_objective = (
             "Execute user-confirmed Muse Immortal profile lifecycle request under MuseCommander governance"
             if action == "delete_profile"
+            else "Execute user-confirmed Muse Immortal private lore note removal under MuseCommander governance"
+            if action == "delete_lore_note"
             else f"Execute Muse Immortal action '{action}' under MuseCommander governance"
         )
         outcome = submit_and_wait(
@@ -1056,16 +1528,22 @@ def handle_immortal(
             objective=ticket_objective,
             request_key=request_key,
             risk_override=risk_override,
-            wait_seconds=130.0 if action in {"mentor_ask", "mentor_plan", "mentor_review", "mentor_obstacle"} else 30.0,
+            wait_seconds=180.0 if action in {"mentor_ask", "mentor_plan", "mentor_review", "mentor_obstacle", "execute_action_worker"} else 30.0,
         )
         if outcome["status"] == "succeeded":
+            out_data = outcome["output"]
+            if isinstance(out_data, dict) and "_immortal_error" in out_data:
+                return int(out_data.get("_http_status") or 400), {
+                    "error": str(out_data["_immortal_error"]),
+                    "ticket_id": outcome["ticket_id"],
+                }
             return 200, {
                 "api_version": 1,
                 "ok": True,
                 "action": action,
                 "ticket_id": outcome["ticket_id"],
                 "receipt_sha256": outcome["receipt_sha256"],
-                "result": outcome["output"],
+                "result": out_data,
             }
         if outcome["status"] == "pending_approval":
             return 202, {
