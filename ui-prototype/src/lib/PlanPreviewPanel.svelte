@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { previewDagPlan, type DagPlanPreviewResponse, type DagPlanStepInput } from "./api";
+  import { draftDagPlan, previewDagPlan, type DagPlanPreviewResponse, type DagPlanStepInput } from "./api";
 
   export let baseUrl = "";
   export let token = "";
@@ -77,6 +77,7 @@
     activePresetId = preset.id;
     jsonText = JSON.stringify({ plan_id: preset.plan_id, steps: preset.steps }, null, 2);
     errorMsg = "";
+    draftMeta = null;
     result = null;
     void runPreview();
   }
@@ -267,6 +268,63 @@
       errorMsg = `无法生成 Mermaid：${err instanceof Error ? err.message : String(err)}`;
     }
   }
+
+  let goalText = "";
+  let drafting = false;
+  let draftMeta: { matched_tags: string[]; rationale: string } | null = null;
+  let draftPackCopied = false;
+
+  async function generateFromGoal(): Promise<void> {
+    const goal = goalText.trim();
+    if (!goal) {
+      errorMsg = "请输入一句工作流目标";
+      return;
+    }
+    errorMsg = "";
+    drafting = true;
+    try {
+      const resp = await draftDagPlan(baseUrl, token, {
+        goal,
+        cpu_slots: cpuSlots,
+        gpu_state: gpuState,
+        hard_cap: hardCap,
+      });
+      activePresetId = "custom";
+      jsonText = JSON.stringify({ plan_id: resp.draft.plan_id, steps: resp.draft.steps }, null, 2);
+      draftMeta = { matched_tags: resp.draft.matched_tags, rationale: resp.draft.rationale };
+      result = resp.preview;
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : String(err);
+    } finally {
+      drafting = false;
+    }
+  }
+
+  async function copyCommanderDraft(): Promise<void> {
+    try {
+      const payload = JSON.parse(jsonText) as { plan_id?: string; steps?: DagPlanStepInput[] };
+      const pack = {
+        mode: "draft_only",
+        approval_required: true,
+        plan_id: payload.plan_id || "draft",
+        steps: payload.steps || [],
+        summary: result
+          ? {
+              total_steps: result.total_steps,
+              wave_count: result.wave_count,
+              estimated_rounds: result.estimated_rounds,
+              critical_path: result.critical_path,
+              paid_excluded_steps: result.paid_excluded_steps,
+            }
+          : null,
+      };
+      await navigator.clipboard.writeText(JSON.stringify(pack, null, 2));
+      draftPackCopied = true;
+      setTimeout(() => (draftPackCopied = false), 1600);
+    } catch (err) {
+      errorMsg = `无法复制草稿包：${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
 </script>
 
 <section class="plan-preview" aria-label="DAG 调度波次预览">
@@ -279,6 +337,30 @@
       {loading ? "计算中…" : "立即预演"}
     </button>
   </header>
+
+  <div class="goal-bar" aria-label="一句话生成工作流">
+    <input
+      type="text"
+      class="goal-input"
+      placeholder="输入目标一键编排，例如：研究本地大模型量化，做一条带字幕和封面的粤语短视频并打包"
+      bind:value={goalText}
+      on:keydown={(e) => e.key === "Enter" && generateFromGoal()}
+    />
+    <button type="button" class="btn-draft" on:click={generateFromGoal} disabled={drafting}>
+      {drafting ? "编排中…" : "智能编排"}
+    </button>
+  </div>
+
+  {#if draftMeta}
+    <div class="draft-note">
+      <span class="draft-tags">
+        {#each draftMeta.matched_tags as tag}
+          <span class="d-tag">{tag}</span>
+        {/each}
+      </span>
+      <span>{draftMeta.rationale}</span>
+    </div>
+  {/if}
 
   <div class="preset-row" role="tablist" aria-label="工作流预设">
     {#each PRESETS as preset}
@@ -298,6 +380,9 @@
     </button>
     <button type="button" class="chip chip-ghost" on:click={copyMermaid}>
       {mermaidCopied ? "已复制流程图" : "复制 Mermaid"}
+    </button>
+    <button type="button" class="chip chip-ghost" on:click={copyCommanderDraft}>
+      {draftPackCopied ? "已复制草稿包" : "复制审批草稿"}
     </button>
     <button type="button" class="chip chip-ghost-plain" on:click={() => (showEditor = !showEditor)}>
       {showEditor ? "收起 JSON" : "编辑 JSON"}
@@ -375,11 +460,17 @@
       </div>
     </div>
 
-    {#if result.bottlenecks && result.bottlenecks.length > 0}
+    {#if (result.bottlenecks && result.bottlenecks.length > 0) || (result.redundant_edges && result.redundant_edges.length > 0) || (result.gpu_state !== "free" && result.gpu_steps.length > 0 && typeof result.what_if_gpu_free_rounds === "number")}
       <div class="bottlenecks-box" role="note" aria-label="调度瓶颈诊断">
-        {#each result.bottlenecks as hint}
+        {#each result.bottlenecks || [] as hint}
           <span>⚡ {hint}</span>
         {/each}
+        {#if result.gpu_state !== "free" && result.gpu_steps.length > 0 && typeof result.what_if_gpu_free_rounds === "number"}
+          <span>💡 What-If：若 GPU 切为 free，可解锁 {result.gpu_steps.join(", ")}（预计 {result.what_if_gpu_free_rounds} 轮完成）</span>
+        {/if}
+        {#if result.redundant_edges && result.redundant_edges.length > 0}
+          <span>🧹 检测到冗余依赖：{result.redundant_edges.map(([a, b]) => `${a}→${b}`).join(", ")}</span>
+        {/if}
       </div>
     {/if}
 
@@ -777,4 +868,46 @@
   .gpu-round { border-color: rgba(168, 85, 247, 0.45); }
   .deferred-col { opacity: 0.72; border-style: dashed; }
   .timeline-empty { font-size: 0.82rem; opacity: 0.76; padding: 0.6rem; }
+  .goal-bar {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .goal-input {
+    flex: 1 1 auto;
+    padding: 0.45rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(10, 14, 22, 0.9);
+    color: inherit;
+    font-size: 0.84rem;
+  }
+  .btn-draft {
+    padding: 0.45rem 0.9rem;
+    border: 0;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.84rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-draft:disabled { opacity: 0.6; cursor: default; }
+  .draft-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.78rem;
+    opacity: 0.88;
+  }
+  .draft-tags { display: inline-flex; gap: 0.3rem; flex-wrap: wrap; }
+  .d-tag {
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc;
+    font-size: 0.7rem;
+  }
 </style>

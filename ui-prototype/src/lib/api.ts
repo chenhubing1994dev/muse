@@ -5256,6 +5256,44 @@ export interface DagPlanPreviewResponse {
   deferred_steps?: string[];
   estimated_rounds?: number;
   bottlenecks?: string[];
+  redundant_edges?: [string, string][];
+  what_if_gpu_free_rounds?: number;
+}
+
+export interface DagPlanDraftResponse {
+  api_version: 1;
+  ok: boolean;
+  draft: {
+    plan_id: string;
+    goal: string;
+    matched_tags: string[];
+    rationale: string;
+    steps: DagPlanStepInput[];
+  };
+  preview: DagPlanPreviewResponse;
+}
+
+export async function draftDagPlan(
+  baseUrl: string,
+  token: string,
+  payload: {
+    goal: string;
+    cpu_slots?: number;
+    gpu_state?: "free" | "busy" | "unknown";
+    hard_cap?: number;
+  },
+): Promise<DagPlanDraftResponse> {
+  const res = await fetch(`${baseUrl}/api/v1/plan/draft`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
 }
 
 export async function previewDagPlan(

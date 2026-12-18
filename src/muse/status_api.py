@@ -1002,6 +1002,36 @@ def create_status_server(
                     return
                 self._send(200, {"api_version": 1, "ok": True, **summary})
                 return
+            if parsed.path == "/api/v1/plan/draft":
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                    self._send(415, {"error": "application/json required"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if not 1 <= length <= 8192:
+                        raise ValueError("request body must be 1-8192 bytes")
+                    payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                    if not isinstance(payload, dict):
+                        raise ValueError("request body must be a JSON object")
+                    _validate_json_nesting(payload)
+                except (ValueError, UnicodeDecodeError) as exc:
+                    self._send(400, {"error": str(exc)})
+                    return
+                from muse.dag_scheduler import PlanError, draft_plan_from_goal, preview_plan_payload
+                try:
+                    draft = draft_plan_from_goal(str(payload.get("goal", "")))
+                    summary = preview_plan_payload(
+                        draft,
+                        cpu_slots=int(payload.get("cpu_slots", 4)),
+                        gpu_state=str(payload.get("gpu_state", "unknown")),
+                        hard_cap=int(payload.get("hard_cap", 32)),
+                    )
+                except (PlanError, ValueError, TypeError) as exc:
+                    code = getattr(exc, "code", "InvalidGoal")
+                    self._send(400, {"ok": False, "error": str(exc), "code": code})
+                    return
+                self._send(200, {"api_version": 1, "ok": True, "draft": draft, "preview": summary})
+                return
             if parsed.path == "/api/v1/pipelines/submit":
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
                     self._send(415, {"error": "application/json required"})

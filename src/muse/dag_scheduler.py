@@ -273,6 +273,156 @@ def _build_bottlenecks(
     return hints
 
 
+def _find_redundant_edges(plan: Plan) -> list[list[str]]:
+    """Detect transitive redundant dependency edges (e.g. A -> B -> C with direct A -> C)."""
+    direct: dict[str, set[str]] = {s.key: set(s.depends_on) for s in plan.steps}
+    ancestors: dict[str, set[str]] = {}
+
+    def _get_ancestors(node: str) -> set[str]:
+        if node in ancestors:
+            return ancestors[node]
+        seen: set[str] = set()
+        for dep in direct.get(node, ()):
+            seen.add(dep)
+            seen.update(_get_ancestors(dep))
+        ancestors[node] = seen
+        return seen
+
+    redundant: list[list[str]] = []
+    for step in sorted(plan.steps, key=lambda item: item.key):
+        deps = sorted(direct[step.key])
+        if len(deps) < 2:
+            continue
+        for dep in deps:
+            if any(dep in _get_ancestors(other) for other in deps if other != dep):
+                redundant.append([dep, step.key])
+    return redundant
+
+
+def draft_plan_from_goal(goal: str) -> dict[str, Any]:
+    """Deterministically compile a natural-language goal into a parallel Muse DAG draft.
+
+    Zero-latency, offline-first, no LLM required: composes modular capability branches
+    based on intent keywords, enforces GPU/IO/CPU classification, and marks cloud polish
+    steps as `cloud_paid` so Commander's cost gate always excludes them by default.
+    """
+    text = (goal or "").strip()
+    if not text:
+        raise PlanError("EmptyGoal", "goal must be a non-empty string")
+    low = text.lower()
+
+    def _has(*keywords: str) -> bool:
+        return any(k in low for k in keywords)
+
+    steps: list[dict[str, Any]] = []
+    matched_tags: list[str] = []
+    seen_keys: set[str] = set()
+
+    def _add(
+        key: str,
+        skill: str,
+        resource: str = "cpu",
+        depends_on: list[str] | None = None,
+        cost: str = "local_free",
+    ) -> None:
+        if key in seen_keys:
+            return
+        seen_keys.add(key)
+        item: dict[str, Any] = {"key": key, "skill": skill, "resource": resource}
+        if depends_on:
+            item["depends_on"] = list(depends_on)
+        if cost != "local_free":
+            item["cost"] = cost
+        steps.append(item)
+
+    want_research = _has("研究", "调研", "检索", "资料", "wiki", "research", "论文", "量化", "财经", "分析", "对比")
+    want_metaphysics = _has("八字", "玄学", "九宫", "灵境", "奇门", "紫微", "风水", "黄历", "bazi", "metaphysics")
+    want_audio = _has("粤语", "配音", "旁白", "语音", "播客", "音频", "tts", "audio", "podcast", "cantonese")
+    want_video = _has("视频", "短片", "短视频", "动画", "画面", "剪辑", "wan", "video", "clip", "reel")
+    want_subtitle = _has("字幕", "srt", "timeline", "subtitle")
+    want_cover = _has("封面", "海报", "配图", "视觉", "cover", "poster", "image")
+    want_code = _has("代码", "重构", "脚本", "网页", "ui", "api", "code", "app", "web", "网站")
+    want_report = _has("报告", "文档", "文章", "脚本", "文案", "总结", "手册", "doc", "report", "blog")
+    want_pack = _has("打包", "导出", "归档", "发布", "zip", "release", "package", "交付")
+    want_paid = _has("云端", "润色", "精修", "付费", "cloud", "polish")
+
+    roots: list[str] = []
+    if want_research:
+        matched_tags.append("深度研究")
+        _add("web_fetch", "research_fetch", "network")
+        _add("mem_lookup", "memory_lookup", "io")
+        _add("research_synth", "research_synth", "cpu", ["web_fetch", "mem_lookup"])
+        roots.append("research_synth")
+
+    if want_metaphysics:
+        matched_tags.append("九宫玄学")
+        _add("bazi_chart", "metaphysics_bazi", "cpu")
+        roots.append("bazi_chart")
+
+    if want_code:
+        matched_tags.append("工程开发")
+        _add("code_plan", "architect_plan", "cpu", roots[:1] if roots else None)
+        _add("code_impl", "code_builder", "cpu", ["code_plan"])
+        roots = ["code_impl"]
+
+    if want_report or not (want_research or want_metaphysics or want_video or want_audio or want_code):
+        if want_report:
+            matched_tags.append("文案脚本")
+        _add("draft_script", "copy_director", "cpu", roots or None)
+        script_node = "draft_script"
+    else:
+        script_node = roots[0] if roots else ""
+
+    media_heads: list[str] = []
+    if want_audio:
+        matched_tags.append("语音合成")
+        _add("tts_audio", "cantonese_tts" if "粤语" in low or "cantonese" in low else "tts_synth", "io", [script_node] if script_node else None)
+        media_heads.append("tts_audio")
+
+    if want_cover:
+        matched_tags.append("视觉封面")
+        _add("cover_art", "wan_cover", "gpu", [script_node] if script_node else None)
+        media_heads.append("cover_art")
+
+    if want_video:
+        matched_tags.append("视频工厂")
+        video_deps = ["tts_audio"] if "tts_audio" in seen_keys else ([script_node] if script_node else None)
+        _add("wan_video", "wan21_render", "gpu", video_deps)
+        if want_subtitle or "tts_audio" in seen_keys:
+            _add("subtitle_sync", "subtitle_timeline", "cpu", ["tts_audio"] if "tts_audio" in seen_keys else ["wan_video"])
+        qa_deps = [d for d in ("wan_video", "subtitle_sync") if d in seen_keys]
+        _add("video_qa_mux", "video_qa_mux", "cpu", qa_deps)
+        media_heads.append("video_qa_mux")
+
+    if want_research and not want_video:
+        _add("wiki_audit", "wiki_review", "cpu", ["research_synth"])
+        media_heads.append("wiki_audit")
+
+    final_deps = media_heads or ([script_node] if script_node else [])
+    if want_pack:
+        matched_tags.append("交付打包")
+        _add("package_zip", "release_bundle", "io", final_deps or None)
+
+    if want_paid:
+        matched_tags.append("云端润色(默认排除)")
+        _add("cloud_polish", "cloud_api", "network", None, cost="cloud_paid")
+
+    if not matched_tags:
+        matched_tags.append("通用编排")
+
+    slug_base = "".join(ch if ch.isascii() and ch.isalnum() else "-" for ch in low).strip("-")
+    slug = "-".join(part for part in slug_base.split("-") if part)[:28] or "custom-plan"
+    rationale = f"已根据意图识别出 {' / '.join(matched_tags)} 分支，自动构建可并行拓扑与 GPU 串行保护。"
+
+    return {
+        "plan_id": f"draft-{slug}",
+        "goal": text,
+        "matched_tags": matched_tags,
+        "rationale": rationale,
+        "steps": steps,
+    }
+
+
 def build_execution_plan_summary(
     plan: Plan,
     registry: Mapping[str, SkillSpec],
@@ -329,6 +479,16 @@ def build_execution_plan_summary(
     first_wave_steps = [steps_by_key[k] for k in waves[0]] if waves else []
     first_batch = next_batch(first_wave_steps, registry, resources, hard_cap=hard_cap)
     sim = simulate_execution(plan, registry, resources, hard_cap=hard_cap)
+    redundant_edges = _find_redundant_edges(plan)
+    what_if_gpu_free_rounds = sim["estimated_rounds"]
+    if gpu_steps and resources.gpu is not GpuState.FREE:
+        free_sim = simulate_execution(
+            plan,
+            registry,
+            ResourceSnapshot(cpu_slots_free=resources.cpu_slots_free, gpu=GpuState.FREE),
+            hard_cap=hard_cap,
+        )
+        what_if_gpu_free_rounds = free_sim["estimated_rounds"]
     bottlenecks = _build_bottlenecks(
         waves=waves,
         gpu_steps=gpu_steps,
@@ -359,6 +519,8 @@ def build_execution_plan_summary(
         "deferred_steps": sim["deferred_steps"],
         "estimated_rounds": sim["estimated_rounds"],
         "bottlenecks": bottlenecks,
+        "redundant_edges": redundant_edges,
+        "what_if_gpu_free_rounds": what_if_gpu_free_rounds,
     }
 
 
