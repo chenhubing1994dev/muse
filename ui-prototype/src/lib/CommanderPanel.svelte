@@ -65,6 +65,18 @@
   let operator = "user:owner";
   let killReason = "";
   let killArmed = false;
+  let approvalRiskFilter: "all" | "high" | "medium" | "low" = "all";
+  let approvalQuery = "";
+
+  $: filteredApprovals = approvals.filter((item) => {
+    if (approvalRiskFilter !== "all" && (item.risk ?? "low") !== approvalRiskFilter) return false;
+    const q = approvalQuery.trim().toLowerCase();
+    if (!q) return true;
+    const hay = `${item.title ?? ""} ${item.goal ?? ""} ${(item.risk_reasons ?? []).join(" ")}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  $: liveAdapterCount = adapters.filter((row) => row.state === "LIVE_CONNECTED").length;
   let busy = false;
   let message = "";
   let error = "";
@@ -221,7 +233,12 @@
       <h2>统帅<em>控制台</em></h2>
       <p>唯一调度中心：高风险步骤在此人工审批；紧急停止会同时阻断 Commander、Ruflo 多智能体派发与自治运行时。</p>
     </div>
-    <span class="chip" class:is-quiet={status?.safety.mode === "running"}>{status ? (status.safety.mode === "running" ? "运行中" : status.safety.mode === "killed" ? "已紧急停止" : "已暂停") : "未知"}</span>
+    <div class="header-right">
+      {#if connected}
+        <button type="button" class="refresh-mini" on:click={refresh} disabled={busy} title="立即刷新控制台状态" aria-label="刷新控制台状态">↻ 刷新</button>
+      {/if}
+      <span class="chip" class:is-quiet={status?.safety.mode === "running"}>{status ? (status.safety.mode === "running" ? "运行中" : status.safety.mode === "killed" ? "已紧急停止" : "已暂停") : "未知"}</span>
+    </div>
   </div>
 
   {#if !connected}
@@ -248,12 +265,35 @@
       </div>
     </div>
 
-    <h3>待人工审批（{approvals.length}）</h3>
+    <div class="section-h">
+      <h3>待人工审批（{filteredApprovals.length}/{approvals.length}）</h3>
+      {#if approvals.length > 0}
+        <div class="approval-filters" role="tablist" aria-label="按风险筛选">
+          {#each [["all", "全部"], ["high", "高"], ["medium", "中"], ["low", "低"]] as [key, label]}
+            <button
+              type="button"
+              class="rf-chip"
+              class:active={approvalRiskFilter === key}
+              on:click={() => (approvalRiskFilter = key as "all" | "high" | "medium" | "low")}
+            >{label}</button>
+          {/each}
+          <input
+            type="search"
+            class="rf-search"
+            placeholder="筛选标题/原因…"
+            bind:value={approvalQuery}
+            aria-label="搜索待审批票据"
+          />
+        </div>
+      {/if}
+    </div>
     {#if approvals.length === 0}
       <p class="memory-empty">当前没有等待审批的票据。</p>
+    {:else if filteredApprovals.length === 0}
+      <p class="memory-empty">没有符合当前筛选条件的待审批票据。</p>
     {:else}
       <ul class="commander-approvals">
-        {#each approvals as item (item.task_id)}
+        {#each filteredApprovals as item (item.task_id)}
           <li>
             <div><b>{item.title}</b> <span class="chip">{riskLabel(item.risk)}</span></div>
             <small>{item.goal ?? ""} · {(item.risk_reasons ?? []).join("、")}</small>
@@ -266,7 +306,7 @@
       </ul>
     {/if}
 
-    <h3>适配器四态</h3>
+    <h3>适配器四态 <small class="adapter-count">已实连 {liveAdapterCount} / {adapters.length}</small></h3>
     <div class="memory-grid">
       {#each adapters as row (row.adapter)}
         <div title={row.detail}><small>{row.framework}</small><b>{stateLabel(row.state)}</b></div>
@@ -442,4 +482,50 @@
     font-weight: 600;
     cursor: pointer;
   }
+  .header-right { display: flex; align-items: center; gap: 0.45rem; }
+  .refresh-mini {
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: transparent;
+    color: inherit;
+    font-size: 0.74rem;
+    cursor: pointer;
+    opacity: 0.85;
+  }
+  .refresh-mini:hover:not(:disabled) { opacity: 1; }
+  .section-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .approval-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+  .rf-chip {
+    padding: 0.14rem 0.48rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: transparent;
+    color: inherit;
+    font-size: 0.72rem;
+    cursor: pointer;
+    opacity: 0.78;
+  }
+  .rf-chip.active {
+    background: rgba(59, 130, 246, 0.28);
+    border-color: rgba(59, 130, 246, 0.55);
+    opacity: 1;
+    font-weight: 600;
+  }
+  .rf-search {
+    padding: 0.18rem 0.48rem;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(10, 12, 18, 0.72);
+    color: inherit;
+    font-size: 0.74rem;
+    width: 9.5rem;
+  }
+  .adapter-count { font-size: 0.76rem; font-weight: 400; opacity: 0.72; margin-left: 0.35rem; }
 </style>
