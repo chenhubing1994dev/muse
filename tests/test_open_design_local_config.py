@@ -23,7 +23,7 @@ class OpenDesignLocalConfigTests(unittest.TestCase):
         self.assertEqual(local_config["model"], "muse-local/Qwen4-35B-A3B")
         provider = local_config["provider"]["muse-local"]
         base_url = provider["options"]["baseURL"]
-        self.assertEqual(base_url, "http://127.0.0.1:8080/v1")
+        self.assertEqual(base_url, "http://127.0.0.1:8081/v1")
         self.assertIn(urlsplit(base_url).hostname, {"127.0.0.1", "localhost", "::1"})
         self.assertIn("Qwen4-35B-A3B", provider["models"])
         self.assertTrue(provider["models"]["Qwen4-35B-A3B"]["tool_call"])
