@@ -1,0 +1,25 @@
+# CachyOS / Linux example profile for Muse (copy to config/muse.linux.toml or set MUSE_CONFIG_PATH)
+[app]
+name = "Muse"
+environment = "development"
+log_level = "INFO"
+
+[memory]
+backend = "sqlite"
+database_path = "data/memory/muse.sqlite3"
+
+[scheduler]
+enabled = false
+timezone = "Asia/Shanghai"
+
+[notifications]
+enabled = false
+quiet_hours_start = "23:00"
+quiet_hours_end = "08:00"
+
+[tools]
+
+[models]
+provider = "llama_cpp"
+base_url = "http://127.0.0.1:8081/v1"
+model = "Qwen4-35B-A3B"

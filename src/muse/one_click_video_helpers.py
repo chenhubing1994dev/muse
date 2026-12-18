@@ -211,6 +211,12 @@ def _result(artifact_obj: Any, *, role: str, checks: list[str], files: list[Path
     }
 
 
+DEFAULT_X264_QUALITY_ARGS: tuple[str, ...] = (
+    "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+    "-profile:v", "high", "-x264-params", "aq-mode=2:aq-strength=0.9:deblock=-1,-1",
+)
+
+
 def select_one_click_video_encoder(
     ffmpeg_exe: str,
     ffprobe_exe: str | None,
@@ -220,7 +226,7 @@ def select_one_click_video_encoder(
 ) -> dict[str, Any]:
     """Process-cached adaptive hardware/CPU encoder selection (h264_amf -> libx264 fallback)."""
     pref = str(preference or "auto").strip().lower()
-    if pref not in {"auto", "h264_amf", "libx264"}:
+    if pref not in {"auto", "h264_amf", "h264_vaapi", "libx264"}:
         pref = "auto"
 
     if pref in {"auto", "h264_amf"} and ffprobe_exe:
@@ -256,9 +262,50 @@ def select_one_click_video_encoder(
                     "hardware_accelerated": True,
                 }
 
+    import os as _os
+    import sys as _sys
+
+    if pref in {"auto", "h264_vaapi"} and ffprobe_exe and _sys.platform.startswith("linux"):
+        vaapi_device = _os.environ.get("MUSE_VAAPI_DEVICE") or "/dev/dri/renderD128"
+        if Path(vaapi_device).exists():
+            vaapi_key = (str(ffmpeg_exe), str(ffprobe_exe), f"h264_vaapi:{vaapi_device}")
+            vaapi_ready = _ENCODER_PROBE_CACHE.get(vaapi_key)
+            if vaapi_ready is None:
+                try:
+                    from muse.video_capabilities import probe_ffmpeg_encoder
+
+                    obs = probe_ffmpeg_encoder(
+                        ffmpeg_exe, ffprobe_exe, "h264_vaapi",
+                        timeout_seconds=15, vaapi_device=vaapi_device,
+                    )
+                    vaapi_ready = bool(obs.get("ready"))
+                except Exception as exc:
+                    record_suppressed_error("one_click_video.probe_vaapi_encoder", exc)
+                    vaapi_ready = False
+                _ENCODER_PROBE_CACHE[vaapi_key] = vaapi_ready
+            if vaapi_ready:
+                gpu_busy = False
+                if workspace is not None:
+                    try:
+                        from muse.gpu_resources import GpuResourceCoordinator
+
+                        coord = GpuResourceCoordinator(Path(workspace) / "data" / "gpu-resources.sqlite3")
+                        gpu_busy = coord.active_lease() is not None
+                    except Exception as exc:
+                        record_suppressed_error("one_click_video.probe_gpu_busy", exc)
+                        gpu_busy = False
+                if not gpu_busy:
+                    return {
+                        "encoder": "h264_vaapi",
+                        "vcodec_args": ["-c:v", "h264_vaapi", "-qp", "20"],
+                        "pix_fmt": "nv12",
+                        "vaapi_device": vaapi_device,
+                        "hardware_accelerated": True,
+                    }
+
     return {
         "encoder": "libx264",
-        "vcodec_args": ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"],
+        "vcodec_args": list(DEFAULT_X264_QUALITY_ARGS),
         "pix_fmt": "yuv420p",
         "hardware_accelerated": False,
     }

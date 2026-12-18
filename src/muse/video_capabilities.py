@@ -19,12 +19,14 @@ _ENCODER_FORMATS = {
     "h264_amf": "nv12",
     "hevc_amf": "nv12",
     "av1_amf": "nv12",
+    "h264_vaapi": "nv12",
     "libx264": "yuv420p",
 }
 _ENCODER_CODECS = {
     "h264_amf": "h264",
     "hevc_amf": "hevc",
     "av1_amf": "av1",
+    "h264_vaapi": "h264",
     "libx264": "h264",
 }
 
@@ -43,22 +45,36 @@ def _observation(
 def probe_ffmpeg_encoder(
     ffmpeg_path: str, ffprobe_path: str, encoder: str, *,
     runner: Callable = subprocess.run, timeout_seconds: int = 45,
+    vaapi_device: str | None = None,
 ) -> dict[str, Any]:
     """Prove one encoder by writing a tiny MP4, probing metadata and decoding all frames."""
     if encoder not in _ENCODER_FORMATS:
-        raise ValueError("encoder must be h264_amf, hevc_amf, av1_amf or libx264")
+        raise ValueError("encoder must be h264_amf, hevc_amf, av1_amf, h264_vaapi or libx264")
     if not ffmpeg_path or not ffprobe_path:
         return _observation("unavailable", {"reason": "FFmpeg or FFprobe executable is missing"},
                             "unavailable", {"encoder": encoder})
     try:
         with tempfile.TemporaryDirectory(prefix="muse-encoder-probe-") as temporary:
             output = Path(temporary) / (encoder + ".mp4")
-            encode_command = [
-                ffmpeg_path, "-hide_banner", "-nostdin", "-v", "error", "-y",
-                "-f", "lavfi", "-i", "color=c=black:s=320x320:r=2:d=1",
-                "-frames:v", "2", "-an", "-c:v", encoder,
-                "-pix_fmt", _ENCODER_FORMATS[encoder], "-movflags", "+faststart", str(output),
-            ]
+            if encoder == "h264_vaapi":
+                dev = vaapi_device or os.environ.get("MUSE_VAAPI_DEVICE") or "/dev/dri/renderD128"
+                if not Path(dev).exists():
+                    return _observation("healthy", {"ffmpeg_invoked": False}, "unavailable",
+                                        {"encoder": encoder, "stage": "device", "reason": f"missing VAAPI device: {dev}"})
+                encode_command = [
+                    ffmpeg_path, "-hide_banner", "-nostdin", "-v", "error", "-y",
+                    "-vaapi_device", dev,
+                    "-f", "lavfi", "-i", "color=c=black:s=320x320:r=2:d=1",
+                    "-frames:v", "2", "-vf", "format=nv12,hwupload",
+                    "-an", "-c:v", encoder, "-movflags", "+faststart", str(output),
+                ]
+            else:
+                encode_command = [
+                    ffmpeg_path, "-hide_banner", "-nostdin", "-v", "error", "-y",
+                    "-f", "lavfi", "-i", "color=c=black:s=320x320:r=2:d=1",
+                    "-frames:v", "2", "-an", "-c:v", encoder,
+                    "-pix_fmt", _ENCODER_FORMATS[encoder], "-movflags", "+faststart", str(output),
+                ]
             encoded = runner(
                 encode_command, capture_output=True, text=True, encoding="utf-8", errors="replace",
                 timeout=timeout_seconds, check=False,

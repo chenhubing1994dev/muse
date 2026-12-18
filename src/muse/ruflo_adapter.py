@@ -37,7 +37,9 @@ MAX_OUTPUT_BYTES = 128 * 1024
 def load_muse_model_config(workspace: str | Path, environ: dict[str, str] | None = None) -> dict[str, str]:
     """Load non-secret model routing from config/muse.toml with environment overrides."""
     env = os.environ if environ is None else environ
-    config_path = Path(workspace) / "config" / "muse.toml"
+    from muse.config import resolve_muse_config_path
+
+    config_path = resolve_muse_config_path(workspace, environ=env)
     models: dict[str, Any] = {}
     if config_path.is_file():
         try:

@@ -22,7 +22,9 @@ from muse.video_engines import ComfyUIClient
 
 def _load_runtime(workspace: str | Path) -> tuple[dict[str, object], Path]:
     root = Path(workspace).resolve()
-    path = root / "config" / "model-runtime.json"
+    from muse.config import resolve_model_runtime_config_path
+
+    path = resolve_model_runtime_config_path(root)
     try:
         config = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:

@@ -135,11 +135,13 @@ def ensure_local_llm_started(workspace_root: Any) -> str:
         env_root = os.environ.get("MUSE_WORKSPACE_ROOT", "").strip()
         if env_root:
             cands.append(_P(env_root))
-        root = next((c for c in cands if (c / "config" / "model-runtime.json").is_file()), None)
-        if root is None:
+        from muse.config import resolve_model_runtime_config_path
+
+        resolved = next((p for c in cands if (p := resolve_model_runtime_config_path(c)).is_file()), None)
+        if resolved is None:
             return ""
-        workspace_root = root
-        cfg_path = root / "config" / "model-runtime.json"
+        cfg_path = resolved
+        workspace_root = cfg_path.parent.parent
         cfg = _json.loads(cfg_path.read_text(encoding="utf-8"))
         port = urlsplit(str(cfg.get("health_url") or "")).port or 8081
         try:

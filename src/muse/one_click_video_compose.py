@@ -58,6 +58,7 @@ def run_compose_video_stage(
 
     from concurrent.futures import Future, ThreadPoolExecutor
     import time as _time
+    from muse.one_click_video_helpers import DEFAULT_X264_QUALITY_ARGS
     from muse.video_compose_quality import (
         allocate_ffmpeg_threads,
         build_ambient_bgm_lavfi,
@@ -532,7 +533,7 @@ def run_compose_video_stage(
                         "-stream_loop", "-1", "-i", str(s_wan),
                         "-t", f"{s_dur:.3f}",
                         "-vf", safe_vf,
-                        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                        "-an", *DEFAULT_X264_QUALITY_ARGS,
                         "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                         str(s_out),
                     ]
@@ -543,7 +544,7 @@ def run_compose_video_stage(
                         "-loop", "1", "-i", str(s_plate),
                         "-t", f"{s_dur:.3f}",
                         "-vf", safe_vf,
-                        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                        "-an", *DEFAULT_X264_QUALITY_ARGS,
                         "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                         str(s_out),
                     ]
@@ -648,7 +649,7 @@ def run_compose_video_stage(
                 plain_cmd.extend([
                     "-filter_complex", xfade_fc_plain,
                     "-map", xfade_out_plain,
-                    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                    "-an", *DEFAULT_X264_QUALITY_ARGS,
                     "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                     str(video_only),
                 ])
@@ -676,7 +677,7 @@ def run_compose_video_stage(
                     "-threads", xfade_threads,
                     "-i", str(video_only),
                     "-vf", ass_expr,
-                    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                    "-an", *DEFAULT_X264_QUALITY_ARGS,
                     "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                     str(subbed_video),
                 ])
