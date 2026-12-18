@@ -123,6 +123,28 @@ def _invoke_module(module_name: str, argv: list[str]) -> int:
         sys.argv = old_argv
 
 
+def collect_probe() -> dict[str, object]:
+    """Return a lightweight cross-platform toolchain and local-service snapshot."""
+    import platform
+    import shutil
+    import socket
+
+    def _port_open(port: int) -> bool:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+                return True
+        except OSError:
+            return False
+
+    return {
+        "platform": platform.system(),
+        "arch": platform.machine(),
+        "python": sys.version.split()[0],
+        "tools": {name: bool(shutil.which(name)) for name in ("ffmpeg", "node", "cargo", "git")},
+        "services": {"qwen4_8080": _port_open(8080), "comfyui_8188": _port_open(8188)},
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in ("-h", "--help", "help"):
@@ -138,20 +160,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{name:<18} [{cat}] {desc} ({mod})")
         return 0
     if cmd == "probe":
-        import json, platform, shutil, socket
-        def _port_open(port: int) -> bool:
-            try:
-                with socket.create_connection(("127.0.0.1", port), timeout=0.25):
-                    return True
-            except OSError:
-                return False
-        info = {
-            "platform": platform.system(),
-            "arch": platform.machine(),
-            "python": sys.version.split()[0],
-            "tools": {name: bool(shutil.which(name)) for name in ("ffmpeg", "node", "cargo", "git")},
-            "services": {"qwen4_8080": _port_open(8080), "comfyui_8188": _port_open(8188)},
-        }
+        import json
+        info = collect_probe()
         if "--json" in rest:
             print(json.dumps(info, ensure_ascii=False, indent=2))
             return 0

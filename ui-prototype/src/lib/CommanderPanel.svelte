@@ -67,6 +67,21 @@
   let killArmed = false;
   let approvalRiskFilter: "all" | "high" | "medium" | "low" = "all";
   let approvalQuery = "";
+  let hostProbe: { platform: string; arch: string; python: string; tools: Record<string, boolean>; services: { qwen4_8080: boolean; comfyui_8188: boolean } } | null = null;
+
+  async function fetchHostProbe(): Promise<void> {
+    if (!_dagBaseUrl) return;
+    try {
+      const res = await fetch(`${_dagBaseUrl}/api/v1/system/probe`, {
+        headers: _dagToken ? { Authorization: `Bearer ${_dagToken}` } : {},
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.ok) hostProbe = data;
+    } catch {
+      // Best-effort probe; keep UI clean if unreachable.
+    }
+  }
 
   $: filteredApprovals = approvals.filter((item) => {
     if (approvalRiskFilter !== "all" && (item.risk ?? "low") !== approvalRiskFilter) return false;
@@ -109,6 +124,7 @@
       approvals = a.approvals;
       adapters = d.adapters;
       if (so?.overview) superOverview = so.overview;
+      void fetchHostProbe();
       if (vt?.telemetry) {
         videoTelemetry = vt.telemetry;
         if (!reworkPlanId && vt.telemetry.video_runs?.length > 0) {
@@ -252,6 +268,17 @@
   {#if !connected}
     <p class="memory-empty">本地控制 API 尚未连接。</p>
   {:else}
+    {#if hostProbe}
+      <div class="probe-strip" aria-label="本机环境快显">
+        <span class="probe-pill">{hostProbe.platform} {hostProbe.arch} · Py {hostProbe.python}</span>
+        {#each Object.entries(hostProbe.tools) as [name, ok]}
+          <span class="probe-pill" class:ok class:miss={!ok}>{name}</span>
+        {/each}
+        <span class="probe-pill" class:ok={hostProbe.services.qwen4_8080} class:miss={!hostProbe.services.qwen4_8080}>Qwen4 :8080</span>
+        <span class="probe-pill" class:ok={hostProbe.services.comfyui_8188} class:miss={!hostProbe.services.comfyui_8188}>ComfyUI :8188</span>
+      </div>
+    {/if}
+
     <label class="commander-operator">操作人身份 <input bind:value={operator} maxlength="70" aria-label="操作人身份（user: 或 human: 开头）" /></label>
 
     <div class="memory-grid">
@@ -601,4 +628,15 @@
     background: rgba(56, 189, 248, 0.16);
     color: #7dd3fc;
   }
+  .probe-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0 0.5rem; }
+  .probe-pill {
+    padding: 0.14rem 0.48rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    font-size: 0.7rem;
+    opacity: 0.88;
+  }
+  .probe-pill.ok { border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+  .probe-pill.miss { border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; opacity: 0.75; }
 </style>
