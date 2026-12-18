@@ -673,6 +673,26 @@ def preview_plan_payload(
     return build_execution_plan_summary(plan, registry, resources, hard_cap=int(hard_cap))
 
 
+def render_mermaid(payload: Mapping[str, Any], *, critical_path: Sequence[str] = ()) -> str:
+    """Render a DAG plan payload as a Mermaid `flowchart LR` diagram."""
+    crit = set(critical_path)
+    lines = ["flowchart LR"]
+    for s in payload.get("steps") or []:
+        if not isinstance(s, Mapping):
+            continue
+        key = str(s.get("key", ""))
+        node_id = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in key)
+        res = str(s.get("resource", "cpu")).upper()
+        paid = " · 付费" if s.get("cost") == "cloud_paid" else ""
+        lines.append(f'  {node_id}["{key} ({res}{paid})"]')
+        for dep in s.get("depends_on") or []:
+            dep_id = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in str(dep))
+            lines.append(f"  {dep_id} --> {node_id}")
+        if key in crit:
+            lines.append(f"  style {node_id} stroke:#f59e0b,stroke-width:2.5px")
+    return "\n".join(lines)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Read-only CLI preview for DAG execution waves and GPU/CPU batch scheduling."""
     import argparse
@@ -750,19 +770,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         for hint in summary["bottlenecks"]:
             print(f"  - {hint}")
     if args.mermaid:
-        crit = set(summary["critical_path"])
         print("```mermaid")
-        print("flowchart LR")
-        for s in payload.get("steps") or []:
-            key = str(s.get("key", ""))
-            node_id = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in key)
-            res = str(s.get("resource", "cpu")).upper()
-            paid = " · 付费" if s.get("cost") == "cloud_paid" else ""
-            print(f'  {node_id}["{key} ({res}{paid})"]')
-            for dep in s.get("depends_on") or []:
-                dep_id = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in str(dep))
-                print(f"  {dep_id} --> {node_id}")
-            if key in crit:
-                print(f"  style {node_id} stroke:#f59e0b,stroke-width:2.5px")
+        print(render_mermaid(payload, critical_path=summary["critical_path"]))
         print("```")
     return 0

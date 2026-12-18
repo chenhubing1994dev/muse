@@ -33,6 +33,8 @@ SUBCOMMANDS: dict[str, tuple[str, str, str]] = {
     "feedback": ("muse.feedback_cli", "日常与总控", "结构化反馈录入与回流"),
     "progress": ("muse.progress_cli", "日常与总控", "项目进度与里程碑查询"),
     "plan-hour": ("muse.workload_cli", "日常与总控", "按小时规划与工作负载拆解"),
+    "plan-preview": ("muse.dag_scheduler", "日常与总控", "只读 DAG 拓扑波次、GPU 串行模拟与瓶颈诊断"),
+    "plan-draft": ("muse.dag_scheduler", "日常与总控", "自然语言一键编排 DAG（可选本地 Qwen4 / 精简 / Mermaid）"),
     "intent": ("muse.intent_cli", "日常与总控", "用户意图解析与路由诊断"),
     "capabilities": ("muse.capability_cli", "日常与总控", "模块能力清单与权限核验"),
     "runtime": ("muse.unified_runtime", "日常与总控", "统一运行时控制入口"),
@@ -134,6 +136,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     if cmd == "commands":
         for name, (mod, cat, desc) in sorted(SUBCOMMANDS.items()):
             print(f"{name:<18} [{cat}] {desc} ({mod})")
+        return 0
+    if cmd == "probe":
+        import platform, shutil, socket
+        def _port_open(port: int) -> bool:
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+                    return True
+            except OSError:
+                return False
+        tools = {name: bool(shutil.which(name)) for name in ("ffmpeg", "node", "cargo", "git")}
+        print(f"Muse Probe — {platform.system()} {platform.machine()} | Python {sys.version.split()[0]}")
+        print("工具链: " + " | ".join(f"{k}={'OK' if v else '缺失'}" for k, v in tools.items()))
+        print(f"本地服务: Qwen4(:8080)={'在线' if _port_open(8080) else '离线'} | ComfyUI(:8188)={'在线' if _port_open(8188) else '离线'}")
         return 0
     if cmd == "plan-preview":
         return _invoke_module("muse.dag_scheduler", rest)
