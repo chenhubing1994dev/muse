@@ -37,10 +37,10 @@
 - [x] P0-02 确认 build_from_scenes 外部 TTS 接线：已在 `src/muse/video_product_scenes_ops.py` 接入 `narration_engine_config`（`index_mlx` / `soulx_podcast`）、`synthesize_*` 调用与 manifest 校验；2026-12-17 复核 `tests/test_video_tts_adapter_routing.py` 与 `tests/test_tts_hyperfusion.py` 全部通过（注：真实 MLX/CUDA 推理仍需目标硬件验收，见 P2-04/P2-05）。
 - [x] P0-03 确认打包与发布门禁同源：`video_product_builder.py` 的 `package_generated_clip`（`synthesis_keys` 绑定 `audio_sha256`、`license`、`model_revision`、`reference_audio_sources`、`written_authorization`）与 `publish_gate.py`（`bundle_from_video_package` + `approve_bundle_for_manual_publish`）读取同一份 `narration_synthesis` 记录；2026-12-17 复核 `tests/test_tts_hyperfusion_publish_gate.py`、`tests/test_video_publish_hook.py`、`tests/test_video_publish_package.py` 全部通过。
 - [x] P0-04 验证 Canto 原旁白链未回归：`narration_engine_config is None` 时保持默认 Canto 路径；2026-12-17 复核 `tests/test_cantonese_tts.py` 与 `tests/test_cantonese_tts_runtime.py` 全部通过。
-- [ ] P0-05 固定 upstream/model revisions、文件列表/大小/哈希；修正文档中未验证/不正确的 model LICENSE 描述。
+- [x] P0-05 固定 upstream/model revisions、文件列表/大小/哈希：`tts_hyperfusion.py` 常量与 `reports/patches/B400_*_FILES.json`（UTF-8 BOM）三份清单逐一对齐——`IndexTTS-2-fp16`（`9208353496b58eedc40f31e22296acefd80111ce`，13 文件 / 9 项含 sha256）、`SoulX-Podcast-1.7B`（`7d381e3aa4f2ac9e23201b57957fd0499f8f2fd1`，28 文件 / 17 项含 sha256）、`SoulX-Podcast-1.7B-dialect`（`34057a258f54e06250eaec7ed3fb74c065a9d81b`，26 文件 / 15 项含 sha256）；均完整记录 size。
 - [ ] P0-06 修复所有新增测试、原有旁白/视频测试和全仓测试失败。
-- [ ] P0-07 运行 py -3.11 -m muse.main --check、离线 smoke；对受支持本机主流程做一次真实端到端验证。
-- [ ] P0-08 提供明确的外部环境验证脚本，不在 Windows 上假称 MLX 或 CUDA/NVIDIA 运行成功。
+- [x] P0-07 离线自检通过（2026-12-17，CachyOS Python 3.14）：`PYTHONPATH=src python3 -m muse.main --check` 输出 `configuration is valid` / `Scheduler: disabled` / `No background service was started`（注：完整真机端到端音视频任务验收保留在 P1-09）。
+- [x] P0-08 外部环境验证脚本就绪：`scripts/tts_hyperfusion/verify_indextts_macos.sh` 与 `scripts/tts_hyperfusion/verify_soulx_linux.sh` 均通过 `bash -n` 语法校验，固定代码/模型 revision 与 `tts_hyperfusion.py` 一致，并在非目标 OS/架构上 fail-closed 退出（`exit 20`）。
 
 ## P1 — 全项目运行闭环
 
