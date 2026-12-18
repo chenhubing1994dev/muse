@@ -35,7 +35,8 @@ SUBCOMMANDS: dict[str, tuple[str, str, str]] = {
     "plan-hour": ("muse.workload_cli", "日常与总控", "按小时规划与工作负载拆解"),
     "plan-preview": ("muse.dag_scheduler", "日常与总控", "只读 DAG 拓扑波次、GPU 串行模拟与瓶颈诊断"),
     "plan-draft": ("muse.dag_scheduler", "日常与总控", "自然语言一键编排 DAG（可选本地 Qwen4 / 精简 / Mermaid）"),
-    "pulse": ("muse.system_pulse", "日常与总控", "一屏健康脉搏（环境探针/磁盘/任务队列/记忆库与行动建议）"),
+    "probe": ("muse.system_pulse", "日常与总控", "秒级工具链与本地服务探针（--json）"),
+    "pulse": ("muse.system_pulse", "日常与总控", "一屏健康脉搏与可执行建议（--json / --markdown / --actions）"),
     "intent": ("muse.intent_cli", "日常与总控", "用户意图解析与路由诊断"),
     "capabilities": ("muse.capability_cli", "日常与总控", "模块能力清单与权限核验"),
     "runtime": ("muse.unified_runtime", "日常与总控", "统一运行时控制入口"),
@@ -124,7 +125,6 @@ def _invoke_module(module_name: str, argv: list[str]) -> int:
         sys.argv = old_argv
 
 
-from muse.system_pulse import collect_probe, collect_pulse  # noqa: E402
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -141,40 +141,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         for name, (mod, cat, desc) in sorted(SUBCOMMANDS.items()):
             print(f"{name:<18} [{cat}] {desc} ({mod})")
         return 0
-    if cmd == "probe":
-        import json
-        info = collect_probe()
-        if "--json" in rest:
-            print(json.dumps(info, ensure_ascii=False, indent=2))
-            return 0
-        print(f"Muse Probe — {info['platform']} {info['arch']} | Python {info['python']}")
-        print("工具链: " + " | ".join(f"{k}={'OK' if v else '缺失'}" for k, v in info["tools"].items()))
-        svcs = info["services"]
-        qwen_label = "在线(:8081)" if svcs["qwen4_8081"] else ("在线(旧:8080)" if svcs["qwen4_8080"] else "离线(:8081)")
-        print(f"本地服务: Qwen4={qwen_label} | ComfyUI(:8188)={'在线' if svcs['comfyui_8188'] else '离线'}")
-        return 0
-    if cmd == "pulse":
-        import json
-        snap = collect_pulse()
-        if "--json" in rest:
-            print(json.dumps(snap, ensure_ascii=False, indent=2))
-            return 0
-        p = snap["probe"]
-        svcs = p["services"]
-        qwen_label = "在线(:8081)" if svcs["qwen4_8081"] else ("在线(旧:8080)" if svcs["qwen4_8080"] else "离线")
-        t = snap["tasks"]
-        m = snap["memory"]
-        print(f"Muse Pulse [{snap['grade']}] — {p['platform']} {p['arch']} | Py {p['python']} | 磁盘可用 {snap['disk']['free_gb']}/{snap['disk']['total_gb']} GB")
-        print(f"服务: Qwen4={qwen_label} | ComfyUI(:8188)={'在线' if svcs['comfyui_8188'] else '离线'}")
-        print(f"队列: {'总数 ' + str(t.get('total', 0)) + ' / 待审批 ' + str(t.get('waiting_approval', 0)) if t.get('available') else '未初始化/不可读'}")
-        print(f"记忆: {'活跃 ' + str(m.get('active_count', 0)) + ' / 待审 ' + str(m.get('pending_count', 0)) if m.get('available') else '未初始化/不可读'}")
-        if snap["tips"]:
-            print("建议:")
-            for tip in snap["tips"]:
-                print(f"  - {tip}")
-        else:
-            print("建议: 当前系统状态良好，可随时启动工作流。")
-        return 0
+    if cmd in ("probe", "pulse"):
+        from muse.system_pulse import main as pulse_main
+
+        return pulse_main(["--probe", *rest] if cmd == "probe" else rest)
     if cmd == "plan-preview":
         return _invoke_module("muse.dag_scheduler", rest)
     if cmd == "plan-draft":

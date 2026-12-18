@@ -67,8 +67,18 @@
   let killArmed = false;
   let approvalRiskFilter: "all" | "high" | "medium" | "low" = "all";
   let approvalQuery = "";
+  interface PulseAction {
+    id: string;
+    severity: "warning" | "attention" | "info";
+    label: string;
+    summary: string;
+    command: string;
+    ui_action: "scroll_approvals" | "open_dag" | "copy_cmd" | "refresh" | string;
+  }
+
   interface HostPulse {
     grade: "healthy" | "attention" | "warning";
+    score?: number;
     probe: {
       platform: string;
       arch: string;
@@ -80,6 +90,7 @@
     tasks: { available: boolean; total?: number; waiting_approval?: number };
     memory: { available: boolean; active_count?: number; pending_count?: number };
     tips: string[];
+    actions?: PulseAction[];
   }
   let hostPulse: HostPulse | null = null;
 
@@ -93,6 +104,32 @@
       if (data?.ok && data.probe) hostPulse = data;
     } catch {
       // Best-effort pulse; keep UI clean if unreachable.
+    }
+  }
+
+  async function runPulseAction(act: PulseAction): Promise<void> {
+    if (act.ui_action === "open_dag") {
+      dagDrawerOpen = true;
+      message = `已打开 DAG 波次预演（${act.label}）。`;
+      return;
+    }
+    if (act.ui_action === "scroll_approvals") {
+      approvalRiskFilter = "all";
+      approvalQuery = "";
+      document.getElementById("commander-approvals")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      message = `已定位至审批中心：${act.summary}`;
+      return;
+    }
+    if (act.ui_action === "refresh") {
+      await fetchHostProbe();
+      message = "已刷新系统健康脉搏。";
+      return;
+    }
+    try {
+      await navigator.clipboard?.writeText(act.command);
+      message = `已复制命令：${act.command}`;
+    } catch {
+      message = `推荐命令：${act.command}`;
     }
   }
 
@@ -286,7 +323,7 @@
       {@const qwenOn = Boolean(hp.services.qwen4_online ?? hp.services.qwen4_8081 ?? hp.services.qwen4_8080)}
       <div class="pulse-card" aria-label="系统健康脉搏">
         <div class="probe-strip">
-          <span class="probe-pill grade-{hostPulse.grade}">{hostPulse.grade === "healthy" ? "健康" : hostPulse.grade === "warning" ? "告警" : "留意"}</span>
+          <span class="probe-pill grade-{hostPulse.grade}">{hostPulse.grade === "healthy" ? "健康" : hostPulse.grade === "warning" ? "告警" : "留意"}{typeof hostPulse.score === "number" ? ` · ${hostPulse.score}` : ""}</span>
           <span class="probe-pill">{hp.platform} {hp.arch} · Py {hp.python}</span>
           <span class="probe-pill" class:ok={hostPulse.disk.free_gb >= 10} class:miss={hostPulse.disk.free_gb < 10}>磁盘 {hostPulse.disk.free_gb}/{hostPulse.disk.total_gb} GB</span>
           {#each Object.entries(hp.tools) as [name, ok]}
@@ -301,7 +338,21 @@
             <span class="probe-pill" class:ok={(hostPulse.memory.pending_count ?? 0) === 0}>记忆 {hostPulse.memory.active_count ?? 0} / 待审 {hostPulse.memory.pending_count ?? 0}</span>
           {/if}
         </div>
-        {#if hostPulse.tips.length > 0}
+        {#if hostPulse.actions && hostPulse.actions.length > 0}
+          <div class="pulse-actions" role="group" aria-label="推荐下一步动作">
+            {#each hostPulse.actions as act (act.id)}
+              <button
+                type="button"
+                class="pulse-action-chip sev-{act.severity}"
+                title={`${act.summary}
+命令: ${act.command}`}
+                on:click={() => runPulseAction(act)}
+              >
+                {act.label}
+              </button>
+            {/each}
+          </div>
+        {:else if hostPulse.tips.length > 0}
           <ul class="pulse-tips">
             {#each hostPulse.tips as tip}
               <li>{tip}</li>
@@ -333,7 +384,7 @@
     </div>
 
     <div class="section-h">
-      <h3>待人工审批（{filteredApprovals.length}/{approvals.length}）</h3>
+      <h3 id="commander-approvals">待人工审批（{filteredApprovals.length}/{approvals.length}）</h3>
       {#if approvals.length > 0}
         <div class="approval-filters" role="tablist" aria-label="按风险筛选">
           {#each [["all", "全部"], ["high", "高"], ["medium", "中"], ["low", "低"]] as [key, label]}
@@ -682,6 +733,26 @@
   .probe-pill.grade-healthy { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; font-weight: 600; }
   .probe-pill.grade-attention { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; font-weight: 600; }
   .probe-pill.grade-warning { border-color: rgba(239, 68, 68, 0.6); color: #fecaca; font-weight: 600; }
+  .pulse-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.42rem;
+  }
+  .pulse-action-chip {
+    padding: 0.16rem 0.56rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.06);
+    color: inherit;
+    font-size: 0.71rem;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  .pulse-action-chip:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); }
+  .pulse-action-chip.sev-attention { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
+  .pulse-action-chip.sev-warning { border-color: rgba(239, 68, 68, 0.6); color: #fecaca; }
+  .pulse-action-chip.sev-info { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
   .pulse-tips {
     margin: 0.4rem 0 0;
     padding-left: 1.05rem;
