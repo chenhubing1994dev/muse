@@ -11,6 +11,39 @@
   $: _conn = (typeof window !== "undefined" ? (window as unknown as { __MUSE_LOCAL_CONNECTION__?: { baseUrl?: string; token?: string } }).__MUSE_LOCAL_CONNECTION__ : undefined);
   $: _dagBaseUrl = (apiBaseUrl || _conn?.baseUrl || "").replace(/\/$/, "");
   $: _dagToken = apiToken || _conn?.token || "";
+  let dagDrawerOpen = false;
+  let bridgedDagPlan: { plan_id: string; steps: Array<{ key: string; skill: string; resource: "cpu" | "io" | "network" | "gpu"; depends_on?: string[] }> } | null = null;
+
+  $: liveGpuState = ((): "free" | "busy" | "unknown" | null => {
+    if (!videoTelemetry) return null;
+    if (!videoTelemetry.comfyui?.online) return "unknown";
+    const freeGib = videoTelemetry.gpu?.vram_free_gib;
+    if (typeof freeGib === "number") return freeGib >= 6 ? "free" : "busy";
+    return "unknown";
+  })();
+
+  function inferResourceFromRole(role: string, title: string): "cpu" | "io" | "network" | "gpu" {
+    const low = `${role} ${title}`.toLowerCase();
+    if (/gpu|wan|render|video|comfy|渲染|视频|封面/.test(low)) return "gpu";
+    if (/fetch|web|research|search|publish|social|网络|检索|发布/.test(low)) return "network";
+    if (/tts|audio|file|zip|pack|memory|archive|音频|语音|打包|归档|记忆/.test(low)) return "io";
+    return "cpu";
+  }
+
+  function sendPlanToDagPreview(): void {
+    if (plannedSteps.length === 0) return;
+    bridgedDagPlan = {
+      plan_id: `commander-${Date.now().toString(36)}`,
+      steps: plannedSteps.map((s) => ({
+        key: s.step_key,
+        skill: s.role || s.step_key,
+        resource: inferResourceFromRole(s.role, s.title),
+        ...(s.depends_on?.length ? { depends_on: s.depends_on } : {}),
+      })),
+    };
+    dagDrawerOpen = true;
+    message = `已将 ${plannedSteps.length} 个 Super Agent 步骤送入 DAG 波次预演（只读）。`;
+  }
 
   let status: CommanderStatusResponse["status"] | null = null;
   let approvals: CommanderApproval[] = [];
@@ -263,6 +296,10 @@
         <button type="button" disabled={busy || !planGoal.trim()} on:click={runSuperAgentPlan}>生成只读计划</button>
       </div>
       {#if plannedSteps.length > 0}
+        <div class="dag-bridge-bar">
+          <span>已生成 {plannedSteps.length} 步计划（最高风险 {planHighestRisk}）</span>
+          <button type="button" class="dag-bridge-btn" on:click={sendPlanToDagPreview}>→ 送入 DAG 波次预演</button>
+        </div>
         <ul class="commander-approvals">
           {#each plannedSteps as step (step.step_key)}
             <li>
@@ -329,10 +366,15 @@
     </div>
   {/if}
 
-  <details class="commander-dag-drawer">
+  <details class="commander-dag-drawer" bind:open={dagDrawerOpen}>
     <summary>DAG 调度波次预演（只读 · 不写入队列）</summary>
     <div class="commander-dag-body">
-      <PlanPreviewPanel baseUrl={_dagBaseUrl} token={_dagToken} />
+      <PlanPreviewPanel
+        baseUrl={_dagBaseUrl}
+        token={_dagToken}
+        externalPlan={bridgedDagPlan}
+        liveGpuState={liveGpuState}
+      />
     </div>
   </details>
   {#if message}<p class="commander-msg" role="status">{message}</p>{/if}
@@ -382,4 +424,22 @@
     .commander-panel .card-h p { overflow-wrap: anywhere; }
     .commander-operator input,
     .commander-kill input { width: 100%; }
-  }</style>
+  }  .dag-bridge-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin: 0.35rem 0;
+    font-size: 0.8rem;
+  }
+  .dag-bridge-btn {
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+</style>

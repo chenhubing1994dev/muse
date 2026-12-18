@@ -3,6 +3,8 @@
 
   export let baseUrl = "";
   export let token = "";
+  export let externalPlan: { plan_id: string; steps: DagPlanStepInput[] } | null = null;
+  export let liveGpuState: "free" | "busy" | "unknown" | null = null;
 
   interface Preset {
     id: string;
@@ -418,6 +420,29 @@
       return true;
     });
   }
+
+  let lastExternalKey = "";
+  $: if (externalPlan && externalPlan.steps.length > 0) {
+    const key = `${externalPlan.plan_id}:${externalPlan.steps.map((s) => s.key).join(",")}`;
+    if (key !== lastExternalKey) {
+      lastExternalKey = key;
+      activePresetId = "custom";
+      draftMeta = {
+        engine: "offline",
+        matched_tags: ["Commander 计划导入"],
+        rationale: `已从 Super Agent 导入 ${externalPlan.steps.length} 个步骤，自动按依赖与资源预演。`,
+      };
+      jsonText = JSON.stringify({ plan_id: externalPlan.plan_id, steps: externalPlan.steps }, null, 2);
+      errorMsg = "";
+      void runPreview();
+    }
+  }
+
+  function applyLiveGpu(): void {
+    if (!liveGpuState) return;
+    gpuState = liveGpuState;
+    void runPreview();
+  }
 </script>
 
 <section class="plan-preview" aria-label="DAG 调度波次预览">
@@ -531,6 +556,11 @@
       <span>单批上限</span>
       <input type="number" min="0" max="64" bind:value={hardCap} on:change={runPreview} />
     </label>
+    {#if liveGpuState}
+      <button type="button" class="chip chip-live" on:click={applyLiveGpu} title="来自 Wan 2.1 本机实时遥测">
+        同步本机 GPU：{liveGpuState}
+      </button>
+    {/if}
   </div>
 
   <div class="quick-add" aria-label="快捷添加步骤">
@@ -1092,4 +1122,10 @@
   }
   .d-tag-llm { background: rgba(168, 85, 247, 0.26); color: #e9d5ff; }
   .d-tag-fb { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+  .chip-live {
+    align-self: flex-end;
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #6ee7b7;
+    font-size: 0.74rem;
+  }
 </style>
