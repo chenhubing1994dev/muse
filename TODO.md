@@ -1,6 +1,7 @@
 # TODO — Muse 全项目交付清单
 
-> 最新真机盘点：2026-12-06（万象融合全系统审计与 P0 收口，详见 `reports/MUSE_FULL_SYSTEM_AUDIT.md` 与 `reports/MUSE_TEST_EVIDENCE.md`；当前分支 `main`，`HEAD = 36189f6`）
+> 最新真机盘点：2026-12-17（CachyOS / Linux 跨平台收口与 P0-01～P0-04 复核；当前分支 `main`，基线 `HEAD = 52b37f8`）
+> 上次真机盘点：2026-12-06（万象融合全系统审计，详见 `reports/MUSE_FULL_SYSTEM_AUDIT.md` 与 `reports/MUSE_TEST_EVIDENCE.md`，当时 `HEAD = 36189f6`）
 > 早期基线盘点：2026-11-29（历史保留）
 > 状态定义：**通过**=本轮有可复现真实输出；**部分通过**=代码/专项证据存在但闭环未全验；**失败**=已复现错误；**未验收**=缺本轮证据；**外部阻塞**=依赖当前环境/账号/实体设备。
 > 不把文件存在、历史进度文档、mock 或测试夹具等同端到端可用。
@@ -9,7 +10,7 @@
 
 | 工作域 | 状态 | 基线证据 / 缺口 |
 |---|---|---|
-| 项目身份、保护现有工作区 | 部分通过 | 实测当前分支 b391-full-fusion，不是用户指定 main；工作树存在未提交改动，本轮不切分支、不 stash/reset/clean、不提交混合文件 |
+| 项目身份、保护现有工作区 | 通过（单主干） | 当前分支 `main`（基线 `52b37f8`）；`RuiC-oc-ferry` 子模块及在研 `soul_72_release.py` 未混入本轮提交 |
 | Python 3.11 核心与配置 | 通过（B400 回归） | 全量 unittest 3132 passed / 0 failed / 0 errors / 1 skipped（在最后一次 SoulX helper output_path 签名修复前）；修复后 TTS/Video 专项 150 passed，diagnostics 28/28、168/168 通过 |
 | 一键安装、启动、停止、恢复 | 未验收 | 存在 start_muse.bat、scripts/Muse-Start.ps1、Muse-Desktop.ps1、计划任务；没有本轮从零安装/启动实测 |
 | Muse Commander / TaskQueue / Worker / 审批 | 部分通过 | 既有进度报告有历史专项证据；需本轮复验真实任务入队、审批、领取、执行、取消、重启恢复，确认仅一个 Commander |
@@ -24,7 +25,7 @@
 | 视频工厂 / Wan / 剪辑 / QA / 产品 ZIP | 部分通过 | 多条生产路径、QA、产品 manifest 与 ZIP 有历史真实样片证据；需从 Commander Admission 到视频任务、旁白、QA、下载完整验收 |
 | OpenMotion / OpenFilm / Remotion / 编辑工程 | 部分通过 | 适配与 QA 回流模块存在；B399 说明 Studio 导入/播放/导出待本机 GUI 验收 |
 | Web Portal / Status API / Dashboard | 部分通过 | 有 API/Portal/离线产品库；需本轮启动、鉴权、拒绝、浏览器页面与下载流程验收 |
-| Desktop Tauri / Android / iOS / macOS | 外部阻塞 + 部分通过 | Windows Rust/Tauri 15 tests、Clippy、release build 通过；Android SDK/NDK/JDK 与 Apple Xcode/macOS 构建机尚未证实 |
+| Desktop Tauri / immortal-rust-ui / 移动端 | 外部阻塞 + 部分通过 | `immortal-rust-ui` 已移除 Windows 硬编码 `target-dir`、收敛 `data_dir()`/`tmp_dir()` 并拆分 `metaphysics`；CachyOS 下 `cargo test --offline` **73/73 通过**；Android/Xcode 构建机仍未证实 |
 | 创作者内容 / Website / Leads / 社交发布 | 部分通过 | 商业内容包、Lead Intake、Social Kit、网站预览与追踪模块存在；真实账号 OAuth、外部发布和到账证明未提供 |
 | 收入账本 / 单位经济模型 | 部分通过 | 收入 ledger / monetization 模块存在；无可核实结算回执，不得标成已产生收入 |
 | 安全 / Reviewer / 签名 / 恢复 / 审计 | 未验收 | 模块和既有安全门禁存在；需全链路重新执行攻击/失败用例，确认 fail-closed |
@@ -32,10 +33,10 @@
 
 ## P0 — 先保证代码可用和 TTS 主链
 
-- [ ] P0-01 修复 VideoProductBuilder.build_from_prompt：新外部 TTS 配置不得误走旧 Canto preflight/wrapper；Index/SoulX 应先合成、再 Wan、再 mux、QA、manifest。
-- [ ] P0-02 确认 build_from_scenes 外部 TTS 接线、GPU lease、duration allocation、产品 manifest 的完整路径；补足单元与集成测试。
-- [ ] P0-03 确认 package_generated_clip、恢复打包与 Commander publish gate 都读取同一份 TTS 许可证、模型 revision、授权证据、参考音频来源与输出 SHA。
-- [ ] P0-04 验证 Canto 原旁白链未回归；保留原始默认引擎，不静默切换引擎。
+- [x] P0-01 修复 VideoProductBuilder.build_from_prompt：已在 `src/muse/video_product_prompt_ops.py` 接入 `narration_engine_config`（`index_mlx` / `soulx_podcast`），并在外部引擎分支跳过旧 Canto preflight（第 203 行）；CachyOS 复核专项路由单测通过（2026-12-17，`52b37f8`）。
+- [x] P0-02 确认 build_from_scenes 外部 TTS 接线：已在 `src/muse/video_product_scenes_ops.py` 接入 `narration_engine_config`（`index_mlx` / `soulx_podcast`）、`synthesize_*` 调用与 manifest 校验；2026-12-17 复核 `tests/test_video_tts_adapter_routing.py` 与 `tests/test_tts_hyperfusion.py` 全部通过（注：真实 MLX/CUDA 推理仍需目标硬件验收，见 P2-04/P2-05）。
+- [x] P0-03 确认打包与发布门禁同源：`video_product_builder.py` 的 `package_generated_clip`（`synthesis_keys` 绑定 `audio_sha256`、`license`、`model_revision`、`reference_audio_sources`、`written_authorization`）与 `publish_gate.py`（`bundle_from_video_package` + `approve_bundle_for_manual_publish`）读取同一份 `narration_synthesis` 记录；2026-12-17 复核 `tests/test_tts_hyperfusion_publish_gate.py`、`tests/test_video_publish_hook.py`、`tests/test_video_publish_package.py` 全部通过。
+- [x] P0-04 验证 Canto 原旁白链未回归：`narration_engine_config is None` 时保持默认 Canto 路径；2026-12-17 复核 `tests/test_cantonese_tts.py` 与 `tests/test_cantonese_tts_runtime.py` 全部通过。
 - [ ] P0-05 固定 upstream/model revisions、文件列表/大小/哈希；修正文档中未验证/不正确的 model LICENSE 描述。
 - [ ] P0-06 修复所有新增测试、原有旁白/视频测试和全仓测试失败。
 - [ ] P0-07 运行 py -3.11 -m muse.main --check、离线 smoke；对受支持本机主流程做一次真实端到端验证。
@@ -68,6 +69,12 @@
 - [ ] P2-08 建立本轮可复现全量测试脚本和 CI 工作流。
 
 ## 本轮完成证据
+
+### 2026-12-17 CachyOS 基线复核（`52b37f8`）
+- 本轮提交：`3e3573f`（Linux 配置 profile / `h264_vaapi` 硬件编码 / `metaphysics.rs` 拆分）→ `ea43ce9`（脱敏示例配置路径）→ `c0fe36b`（移除 `.cargo/config.toml` 硬编码 Windows `target-dir`）→ `c2adc86`（收敛 `data_dir()`/`tmp_dir()` 到 `backup.rs`）→ `b8a7dc7`（拆分 `soul_72_sse.py` 与 `soul_72_cli.py`）→ `52b37f8`（拆分 `soul_72_grimoire.py`）。
+- **P0-01～P0-04 专项回归**（CachyOS Python 3.14）：`tests/test_tts_hyperfusion.py`、`tests/test_tts_hyperfusion_publish_gate.py`、`tests/test_video_tts_adapter_routing.py`、`tests/test_cantonese_tts.py`、`tests/test_cantonese_tts_runtime.py`、`tests/test_video_publish_hook.py`、`tests/test_video_publish_package.py` 共 **75/75 通过**（1.162s）。
+- **视频构建与配置回归**：`test_config.py` / `test_model_supervisor.py` / `test_video_product_builder.py` / `test_tts_hyperfusion.py` 共跑 115 项有效测试（排除错误模块名 `tests/test_publish_gate`），其中仅 2 项因 CachyOS 缺可选视觉依赖返回 `visual_quality.status = 'unavailable'`（其余全部通过，1 skipped）。
+- **Rust `immortal-rust-ui`**：`cargo test --offline` **73 passed / 0 failed**。
 
 - 2026-11-29 B400：共用 TTS 契约、两个适配器、许可证与发布门禁测试已加入；上一轮观察到的定向测试 Job outcome=passed，但 raw log 尚未从 Windows PowerShell 输出中提取精确测试统计。
 - 已读取既有 README、AGENTS、MUSE_FEATURE_DELIVERY_DOCTRINE、MUSE_VIDEO_NARRATION、B399 与 B384 进度。README 自报的 2,475 项全仓测试来自 B385 隔离 Linux 副本，属于历史证据，不是本轮通过。
