@@ -626,10 +626,10 @@ def create_status_server(
                     control_status, control_body = handle_control("GET", parsed.path, parsed.query, b"", control_context)
                     self._send(control_status, control_body)
                 elif parsed.path == "/api/v1/system/probe":
-                    from muse.cli import collect_probe
+                    from muse.system_pulse import collect_probe
                     self._send(200, {"api_version": 1, "ok": True, **collect_probe()})
                 elif parsed.path == "/api/v1/system/pulse":
-                    from muse.cli import collect_pulse
+                    from muse.system_pulse import collect_pulse
                     self._send(200, {"api_version": 1, "ok": True, **collect_pulse()})
                 elif parsed.path == "/api/v1/health/deep":
                     # J-1: read-only deep health (tickets, audit chain, ledgers, disk, kill switch, last diag).

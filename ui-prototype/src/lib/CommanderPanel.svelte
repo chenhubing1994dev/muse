@@ -67,19 +67,32 @@
   let killArmed = false;
   let approvalRiskFilter: "all" | "high" | "medium" | "low" = "all";
   let approvalQuery = "";
-  let hostProbe: { platform: string; arch: string; python: string; tools: Record<string, boolean>; services: { qwen4_8081?: boolean; qwen4_8080: boolean; qwen4_online?: boolean; comfyui_8188: boolean } } | null = null;
+  interface HostPulse {
+    grade: "healthy" | "attention" | "warning";
+    probe: {
+      platform: string;
+      arch: string;
+      python: string;
+      tools: Record<string, boolean>;
+      services: { qwen4_8081?: boolean; qwen4_8080: boolean; qwen4_online?: boolean; comfyui_8188: boolean };
+    };
+    disk: { free_gb: number; total_gb: number };
+    tasks: { available: boolean; total?: number; waiting_approval?: number };
+    memory: { available: boolean; active_count?: number; pending_count?: number };
+    tips: string[];
+  }
+  let hostPulse: HostPulse | null = null;
 
   async function fetchHostProbe(): Promise<void> {
     if (!_dagBaseUrl) return;
     try {
-      const res = await fetch(`${_dagBaseUrl}/api/v1/system/probe`, {
-        headers: _dagToken ? { Authorization: `Bearer ${_dagToken}` } : {},
-      });
+      const headers: Record<string, string> = _dagToken ? { Authorization: `Bearer ${_dagToken}` } : {};
+      const res = await fetch(`${_dagBaseUrl}/api/v1/system/pulse`, { headers });
       if (!res.ok) return;
       const data = await res.json();
-      if (data?.ok) hostProbe = data;
+      if (data?.ok && data.probe) hostPulse = data;
     } catch {
-      // Best-effort probe; keep UI clean if unreachable.
+      // Best-effort pulse; keep UI clean if unreachable.
     }
   }
 
@@ -268,14 +281,33 @@
   {#if !connected}
     <p class="memory-empty">本地控制 API 尚未连接。</p>
   {:else}
-    {#if hostProbe}
-      <div class="probe-strip" aria-label="本机环境快显">
-        <span class="probe-pill">{hostProbe.platform} {hostProbe.arch} · Py {hostProbe.python}</span>
-        {#each Object.entries(hostProbe.tools) as [name, ok]}
-          <span class="probe-pill" class:ok class:miss={!ok}>{name}</span>
-        {/each}
-        <span class="probe-pill" class:ok={Boolean(hostProbe.services.qwen4_online ?? hostProbe.services.qwen4_8081 ?? hostProbe.services.qwen4_8080)} class:miss={!(hostProbe.services.qwen4_online ?? hostProbe.services.qwen4_8081 ?? hostProbe.services.qwen4_8080)}>{hostProbe.services.qwen4_8081 ? "Qwen4 :8081" : hostProbe.services.qwen4_8080 ? "Qwen4 :8080" : "Qwen4 :8081"}</span>
-        <span class="probe-pill" class:ok={hostProbe.services.comfyui_8188} class:miss={!hostProbe.services.comfyui_8188}>ComfyUI :8188</span>
+    {#if hostPulse}
+      {@const hp = hostPulse.probe}
+      {@const qwenOn = Boolean(hp.services.qwen4_online ?? hp.services.qwen4_8081 ?? hp.services.qwen4_8080)}
+      <div class="pulse-card" aria-label="系统健康脉搏">
+        <div class="probe-strip">
+          <span class="probe-pill grade-{hostPulse.grade}">{hostPulse.grade === "healthy" ? "健康" : hostPulse.grade === "warning" ? "告警" : "留意"}</span>
+          <span class="probe-pill">{hp.platform} {hp.arch} · Py {hp.python}</span>
+          <span class="probe-pill" class:ok={hostPulse.disk.free_gb >= 10} class:miss={hostPulse.disk.free_gb < 10}>磁盘 {hostPulse.disk.free_gb}/{hostPulse.disk.total_gb} GB</span>
+          {#each Object.entries(hp.tools) as [name, ok]}
+            <span class="probe-pill" class:ok class:miss={!ok}>{name}</span>
+          {/each}
+          <span class="probe-pill" class:ok={qwenOn} class:miss={!qwenOn}>{hp.services.qwen4_8081 ? "Qwen4 :8081" : hp.services.qwen4_8080 ? "Qwen4 :8080" : "Qwen4 :8081"}</span>
+          <span class="probe-pill" class:ok={hp.services.comfyui_8188} class:miss={!hp.services.comfyui_8188}>ComfyUI :8188</span>
+          {#if hostPulse.tasks.available}
+            <span class="probe-pill" class:ok={(hostPulse.tasks.waiting_approval ?? 0) === 0}>待审批 {hostPulse.tasks.waiting_approval ?? 0}/{hostPulse.tasks.total ?? 0}</span>
+          {/if}
+          {#if hostPulse.memory.available}
+            <span class="probe-pill" class:ok={(hostPulse.memory.pending_count ?? 0) === 0}>记忆 {hostPulse.memory.active_count ?? 0} / 待审 {hostPulse.memory.pending_count ?? 0}</span>
+          {/if}
+        </div>
+        {#if hostPulse.tips.length > 0}
+          <ul class="pulse-tips">
+            {#each hostPulse.tips as tip}
+              <li>{tip}</li>
+            {/each}
+          </ul>
+        {/if}
       </div>
     {/if}
 
@@ -639,4 +671,22 @@
   }
   .probe-pill.ok { border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
   .probe-pill.miss { border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; opacity: 0.75; }
+  .pulse-card {
+    margin: 0.35rem 0 0.55rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .pulse-card .probe-strip { margin: 0; }
+  .probe-pill.grade-healthy { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; font-weight: 600; }
+  .probe-pill.grade-attention { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; font-weight: 600; }
+  .probe-pill.grade-warning { border-color: rgba(239, 68, 68, 0.6); color: #fecaca; font-weight: 600; }
+  .pulse-tips {
+    margin: 0.4rem 0 0;
+    padding-left: 1.05rem;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: rgba(253, 230, 138, 0.9);
+  }
 </style>
