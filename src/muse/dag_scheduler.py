@@ -224,6 +224,50 @@ def build_execution_plan_summary(
     }
 
 
+def preview_plan_payload(
+    payload: Mapping[str, Any],
+    *,
+    cpu_slots: int = 4,
+    gpu_state: str = "unknown",
+    hard_cap: int = 32,
+) -> dict[str, Any]:
+    """Parse a JSON-compatible plan dict and return its read-only wave/batch summary."""
+    steps_raw = payload.get("steps")
+    if not isinstance(steps_raw, list) or not steps_raw:
+        raise PlanError("EmptyPlan", "plan must include a non-empty 'steps' list")
+    res_map = {
+        "cpu": ResourceKind.CPU,
+        "io": ResourceKind.IO,
+        "network": ResourceKind.NETWORK,
+        "gpu": ResourceKind.GPU,
+    }
+    cost_map = {"local_free": CostKind.LOCAL_FREE, "cloud_paid": CostKind.CLOUD_PAID}
+    steps: list[PlanStep] = []
+    registry: dict[str, SkillSpec] = {}
+    for item in steps_raw:
+        if not isinstance(item, Mapping):
+            raise PlanError("InvalidStep", "each plan step must be an object")
+        key = str(item.get("key", "")).strip()
+        skill_id = str(item.get("skill") or key)
+        deps_raw = item.get("depends_on") or ()
+        if not isinstance(deps_raw, (list, tuple)):
+            raise PlanError("InvalidDependency", f"step '{key}' depends_on must be a list")
+        deps = tuple(str(d) for d in deps_raw)
+        steps.append(PlanStep(key=key, skill=skill_id, depends_on=deps))
+        registry[skill_id] = SkillSpec(
+            skill_id=skill_id,
+            resource=res_map.get(str(item.get("resource", "cpu")).strip().lower(), ResourceKind.CPU),
+            cost=cost_map.get(str(item.get("cost", "local_free")).strip().lower(), CostKind.LOCAL_FREE),
+            blocked_reason=str(item["blocked_reason"]) if item.get("blocked_reason") else None,
+        )
+    gpu_key = str(gpu_state).strip().lower()
+    if gpu_key not in ("free", "busy", "unknown"):
+        raise PlanError("InvalidGpuState", f"gpu_state must be free, busy, or unknown (got {gpu_state!r})")
+    plan = Plan(plan_id=str(payload.get("plan_id") or "preview"), steps=tuple(steps))
+    resources = ResourceSnapshot(cpu_slots_free=int(cpu_slots), gpu=GpuState(gpu_key))
+    return build_execution_plan_summary(plan, registry, resources, hard_cap=int(hard_cap))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Read-only CLI preview for DAG execution waves and GPU/CPU batch scheduling."""
     import argparse
@@ -251,31 +295,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     raw = sys.stdin.read() if args.stdin else Path(args.plan_file).read_text(encoding="utf-8")
     payload = json.loads(raw)
-    steps_raw = payload.get("steps") or []
-    res_map = {
-        "cpu": ResourceKind.CPU,
-        "io": ResourceKind.IO,
-        "network": ResourceKind.NETWORK,
-        "gpu": ResourceKind.GPU,
-    }
-    cost_map = {"local_free": CostKind.LOCAL_FREE, "cloud_paid": CostKind.CLOUD_PAID}
-    steps: list[PlanStep] = []
-    registry: dict[str, SkillSpec] = {}
-    for item in steps_raw:
-        key = str(item.get("key", "")).strip()
-        skill_id = str(item.get("skill") or key)
-        deps = tuple(str(d) for d in (item.get("depends_on") or ()))
-        steps.append(PlanStep(key=key, skill=skill_id, depends_on=deps))
-        registry[skill_id] = SkillSpec(
-            skill_id=skill_id,
-            resource=res_map.get(str(item.get("resource", "cpu")).strip().lower(), ResourceKind.CPU),
-            cost=cost_map.get(str(item.get("cost", "local_free")).strip().lower(), CostKind.LOCAL_FREE),
-            blocked_reason=str(item["blocked_reason"]) if item.get("blocked_reason") else None,
-        )
-    plan = Plan(plan_id=str(payload.get("plan_id") or "preview"), steps=tuple(steps))
-    resources = ResourceSnapshot(cpu_slots_free=args.cpu_slots, gpu=GpuState(args.gpu_state))
     try:
-        summary = build_execution_plan_summary(plan, registry, resources, hard_cap=args.hard_cap)
+        summary = preview_plan_payload(
+            payload,
+            cpu_slots=args.cpu_slots,
+            gpu_state=args.gpu_state,
+            hard_cap=args.hard_cap,
+        )
     except PlanError as exc:
         if args.as_json:
             print(json.dumps({"ok": False, "error": str(exc), "code": exc.code}, ensure_ascii=False, indent=2))
