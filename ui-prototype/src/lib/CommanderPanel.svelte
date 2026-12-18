@@ -133,6 +133,34 @@
     }
   }
 
+  async function copyPulseBriefing(): Promise<void> {
+    if (!hostPulse) return;
+    const hp = hostPulse.probe;
+    const qwen = hp.services.qwen4_8081 ? "在线(:8081)" : hp.services.qwen4_8080 ? "在线(旧:8080)" : "离线";
+    const comfy = hp.services.comfyui_8188 ? "在线" : "离线";
+    const scoreText = typeof hostPulse.score === "number" ? ` · 就绪 ${hostPulse.score}/100` : "";
+    const toolsLine = Object.entries(hp.tools).map(([k, ok]) => `${k} ${ok ? "✅" : "❌"}`).join(" / ");
+    const lines = [
+      `## Muse 系统作战简报（${hostPulse.grade}${scoreText}）`,
+      `- **主机环境**：${hp.platform} ${hp.arch} · Python ${hp.python} · 磁盘可用 ${hostPulse.disk.free_gb}/${hostPulse.disk.total_gb} GB`,
+      `- **工具链**：${toolsLine}`,
+      `- **本地服务**：Qwen4 ${qwen} · ComfyUI(:8188) ${comfy}`,
+    ];
+    if (hostPulse.actions?.length) {
+      lines.push("", "### 推荐下一步");
+      for (const act of hostPulse.actions) {
+        lines.push(`- **${act.label}**：${act.summary}（\`${act.command}\`）`);
+      }
+    }
+    const md = lines.join("\n");
+    try {
+      await navigator.clipboard?.writeText(md);
+      message = "已复制 Markdown 系统作战简报到剪贴板。";
+    } catch {
+      message = "当前浏览器环境无法访问剪贴板，请使用 CLI：muse pulse --markdown";
+    }
+  }
+
   $: filteredApprovals = approvals.filter((item) => {
     if (approvalRiskFilter !== "all" && (item.risk ?? "low") !== approvalRiskFilter) return false;
     const q = approvalQuery.trim().toLowerCase();
@@ -337,6 +365,10 @@
           {#if hostPulse.memory.available}
             <span class="probe-pill" class:ok={(hostPulse.memory.pending_count ?? 0) === 0}>记忆 {hostPulse.memory.active_count ?? 0} / 待审 {hostPulse.memory.pending_count ?? 0}</span>
           {/if}
+          <span class="pulse-mini-tools">
+            <button type="button" class="pulse-mini-btn" on:click={fetchHostProbe} title="刷新系统健康脉搏">刷新</button>
+            <button type="button" class="pulse-mini-btn" on:click={copyPulseBriefing} title="复制 Markdown 系统作战简报">复制简报</button>
+          </span>
         </div>
         {#if hostPulse.actions && hostPulse.actions.length > 0}
           <div class="pulse-actions" role="group" aria-label="推荐下一步动作">
@@ -729,7 +761,18 @@
     border: 1px solid rgba(255, 255, 255, 0.1);
     background: rgba(255, 255, 255, 0.03);
   }
-  .pulse-card .probe-strip { margin: 0; }
+  .pulse-card .probe-strip { margin: 0; align-items: center; }
+  .pulse-mini-tools { display: inline-flex; gap: 0.3rem; margin-left: auto; }
+  .pulse-mini-btn {
+    padding: 0.12rem 0.48rem;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: inherit;
+    font-size: 0.68rem;
+    cursor: pointer;
+  }
+  .pulse-mini-btn:hover { background: rgba(255, 255, 255, 0.12); }
   .probe-pill.grade-healthy { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; font-weight: 600; }
   .probe-pill.grade-attention { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; font-weight: 600; }
   .probe-pill.grade-warning { border-color: rgba(239, 68, 68, 0.6); color: #fecaca; font-weight: 600; }

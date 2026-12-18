@@ -609,6 +609,15 @@ def build_execution_plan_summary(
         resources=resources,
         hard_cap=hard_cap,
     )
+    resource_counts: dict[str, int] = {"cpu": 0, "io": 0, "network": 0, "gpu": 0}
+    blocked_steps: list[str] = []
+    for step in plan.steps:
+        spec = registry[step.skill]
+        r_key = spec.resource.value
+        resource_counts[r_key] = resource_counts.get(r_key, 0) + 1
+        if spec.blocked_reason:
+            blocked_steps.append(step.key)
+    risk_tier = "high" if (paid_steps or blocked_steps) else ("medium" if gpu_steps else "low")
     return {
         "plan_id": plan.plan_id,
         "total_steps": len(plan.steps),
@@ -631,6 +640,13 @@ def build_execution_plan_summary(
         "bottlenecks": bottlenecks,
         "redundant_edges": redundant_edges,
         "what_if_gpu_free_rounds": what_if_gpu_free_rounds,
+        "risk_profile": {
+            "tier": risk_tier,
+            "gpu_steps": len(gpu_steps),
+            "paid_steps": len(paid_steps),
+            "blocked_steps": len(blocked_steps),
+            "resource_counts": resource_counts,
+        },
     }
 
 
@@ -693,6 +709,62 @@ def render_mermaid(payload: Mapping[str, Any], *, critical_path: Sequence[str] =
     return "\n".join(lines)
 
 
+def format_plan_brief(
+    summary: Mapping[str, Any],
+    payload: Mapping[str, Any],
+    *,
+    markdown: bool = False,
+    mermaid: bool = False,
+) -> str:
+    """Format a DAG preview summary as compact terminal text or a Markdown briefing."""
+    rp = summary.get("risk_profile") or {}
+    tier = rp.get("tier", "low")
+    crit = " -> ".join(summary["critical_path"]) or "(无)"
+    if markdown:
+        lines = [
+            f"## Muse DAG 作战方案：{summary['plan_id']}（风险 {tier}）",
+            f"- **规模**：{summary['total_steps']} 步 / {summary['wave_count']} 波 · 加速比 `{summary['parallelism_ratio']}x` · 峰值并发 `{summary['max_wave_width']}`",
+            f"- **资源态**：GPU=`{summary['gpu_state']}` · CPU 空闲=`{summary['cpu_slots_free']}` · GPU 串行=`{summary['gpu_serial_rounds']}` 轮 · 预估总轮次=`{summary['estimated_rounds']}`",
+            f"- **风险画像**：GPU {rp.get('gpu_steps', 0)} · 付费 {rp.get('paid_steps', 0)} · 阻断 {rp.get('blocked_steps', 0)}",
+            f"- **关键路径**：`{crit}`",
+            "",
+            "### 波次拆解",
+        ]
+        for idx, wave in enumerate(summary["waves"], 1):
+            lines.append(f"- 第 {idx} 波：{', '.join(f'`{k}`' for k in wave)}")
+        if summary["bottlenecks"]:
+            lines.append("\n### 瓶颈提示")
+            for hint in summary["bottlenecks"]:
+                lines.append(f"- {hint}")
+        if mermaid:
+            lines.extend(["", "```mermaid", render_mermaid(payload, critical_path=summary["critical_path"]), "```"])
+        return "\n".join(lines)
+
+    lines = [
+        f"计划 {summary['plan_id']} [风险 {tier}] — 共 {summary['total_steps']} 步 / {summary['wave_count']} 波",
+        f"资源状态: GPU={summary['gpu_state']} | CPU空闲={summary['cpu_slots_free']} | 上限={summary['hard_cap']}",
+        f"调度指标: 加速比={summary['parallelism_ratio']}x | 峰值并发={summary['max_wave_width']} | GPU串行={summary['gpu_serial_rounds']}轮",
+        f"关键路径: {crit}",
+    ]
+    for idx, wave in enumerate(summary["waves"], 1):
+        lines.append(f"  第 {idx} 波: {', '.join(wave)}")
+    lines.append(f"首波可直接运行: {', '.join(summary['first_runnable_batch']) or '(无)'}")
+    if summary["execution_batches"]:
+        lines.append(f"全程模拟轮次: {summary['estimated_rounds']} 轮")
+        for b in summary["execution_batches"]:
+            tag = " [GPU]" if b["uses_gpu"] else ""
+            lines.append(f"  第 {b['round']} 轮{tag}: {', '.join(b['steps'])}")
+    if summary["deferred_steps"]:
+        lines.append(f"暂缓/阻断步骤: {', '.join(summary['deferred_steps'])}")
+    if summary["bottlenecks"]:
+        lines.append("瓶颈提示:")
+        for hint in summary["bottlenecks"]:
+            lines.append(f"  - {hint}")
+    if mermaid:
+        lines.extend(["```mermaid", render_mermaid(payload, critical_path=summary["critical_path"]), "```"])
+    return "\n".join(lines)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Read-only CLI preview for DAG execution waves and GPU/CPU batch scheduling."""
     import argparse
@@ -711,6 +783,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--use-llm", action="store_true", help="With --goal, try local Qwen4 (fail-safe offline fallback).")
     parser.add_argument("--prune", action="store_true", help="Remove transitive redundant edges before preview.")
     parser.add_argument("--mermaid", action="store_true", help="Print a Mermaid flowchart LR diagram.")
+    parser.add_argument("--markdown", action="store_true", help="Print a shareable Markdown DAG briefing.")
     parser.add_argument("--cpu-slots", type=int, default=4, help="Available CPU/IO/Network slots (default: 4).")
     parser.add_argument(
         "--gpu-state",
@@ -747,30 +820,5 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps({"ok": True, **summary}, ensure_ascii=False, indent=2))
         return 0
 
-    print(f"计划 {summary['plan_id']} — 共 {summary['total_steps']} 步 / {summary['wave_count']} 波")
-    print(f"资源状态: GPU={summary['gpu_state']} | CPU空闲={summary['cpu_slots_free']} | 上限={summary['hard_cap']}")
-    print(
-        f"调度指标: 加速比={summary['parallelism_ratio']}x | "
-        f"峰值并发={summary['max_wave_width']} | "
-        f"GPU串行={summary['gpu_serial_rounds']}轮"
-    )
-    print(f"关键路径: {' -> '.join(summary['critical_path']) or '(无)'}")
-    for idx, wave in enumerate(summary["waves"], 1):
-        print(f"  第 {idx} 波: {', '.join(wave)}")
-    print(f"首波可直接运行: {', '.join(summary['first_runnable_batch']) or '(无)'}")
-    if summary["execution_batches"]:
-        print(f"全程模拟轮次: {summary['estimated_rounds']} 轮")
-        for b in summary["execution_batches"]:
-            tag = " [GPU]" if b["uses_gpu"] else ""
-            print(f"  第 {b['round']} 轮{tag}: {', '.join(b['steps'])}")
-    if summary["deferred_steps"]:
-        print(f"暂缓/阻断步骤: {', '.join(summary['deferred_steps'])}")
-    if summary["bottlenecks"]:
-        print("瓶颈提示:")
-        for hint in summary["bottlenecks"]:
-            print(f"  - {hint}")
-    if args.mermaid:
-        print("```mermaid")
-        print(render_mermaid(payload, critical_path=summary["critical_path"]))
-        print("```")
+    print(format_plan_brief(summary, payload, markdown=args.markdown, mermaid=args.mermaid))
     return 0

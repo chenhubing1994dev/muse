@@ -994,13 +994,23 @@ def create_status_server(
                 except (ValueError, UnicodeDecodeError) as exc:
                     self._send(400, {"error": str(exc)})
                     return
-                from muse.dag_scheduler import PlanError, draft_plan_from_goal, draft_plan_with_local_llm, preview_plan_payload
+                from muse.dag_scheduler import (
+                    PlanError,
+                    draft_plan_from_goal,
+                    draft_plan_with_local_llm,
+                    preview_plan_payload,
+                    prune_redundant_edges,
+                    render_mermaid,
+                )
+                is_draft = parsed.path.endswith("/draft")
                 try:
-                    if parsed.path.endswith("/draft"):
+                    if is_draft:
                         goal_str = str(payload.get("goal", ""))
                         plan_input = draft_plan_with_local_llm(goal_str) if bool(payload.get("use_llm")) else draft_plan_from_goal(goal_str)
                     else:
                         plan_input = payload
+                    if bool(payload.get("prune")):
+                        plan_input = prune_redundant_edges(plan_input)["plan"]
                     summary = preview_plan_payload(
                         plan_input,
                         cpu_slots=int(payload.get("cpu_slots", 4)),
@@ -1008,13 +1018,14 @@ def create_status_server(
                         hard_cap=int(payload.get("hard_cap", 32)),
                     )
                 except (PlanError, ValueError, TypeError) as exc:
-                    code = getattr(exc, "code", "InvalidPlan" if parsed.path.endswith("/preview") else "InvalidGoal")
+                    code = getattr(exc, "code", "InvalidGoal" if is_draft else "InvalidPlan")
                     self._send(400, {"ok": False, "error": str(exc), "code": code})
                     return
-                if parsed.path.endswith("/draft"):
-                    self._send(200, {"api_version": 1, "ok": True, "draft": plan_input, "preview": summary})
+                extra = {"mermaid": render_mermaid(plan_input, critical_path=summary["critical_path"])} if bool(payload.get("include_mermaid")) else {}
+                if is_draft:
+                    self._send(200, {"api_version": 1, "ok": True, "draft": plan_input, "preview": summary, **extra})
                 else:
-                    self._send(200, {"api_version": 1, "ok": True, **summary})
+                    self._send(200, {"api_version": 1, "ok": True, **summary, **extra})
                 return
             if parsed.path == "/api/v1/pipelines/submit":
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
