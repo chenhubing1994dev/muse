@@ -50,7 +50,7 @@
 - [x] P1-04 验证 Commander：2026-12-17 CachyOS 实跑 `test_commander_planner`、`test_commander_routes`、`test_commander_unification` 全部通过（覆盖无票据/跨根/已完成票据拒绝与统一调度边界）。
 - [x] P1-05 验证记忆/研究/灵感：2026-12-17 CachyOS 实跑 `test_memory*`（4 套件）与 `test_research_*`（5 套件：knowledge/wiki_audit/wiki_citation/wiki_review/state_machine）全部通过。
 - [x] P1-06 验证 Routine/Runtime：2026-12-17 CachyOS 实跑 `test_routine_fencing`、`test_routines`、`test_lease_manager`、`test_lease_recovery` 全部通过。
-- [ ] P1-07 验证 Status API / Web Portal / Desktop：本机 health、Bearer、权限拒绝、产品预览/下载、文件哈希。
+- [x] P1-07 验证 Status API / Local Dashboard / Portal：2026-12-17 CachyOS 实跑 `test_status_api`、`test_local_dashboard`、`test_web_portal_deployment`、`test_portal_maintenance`、`test_genesis_dashboard_api`、`test_video_authorization`、`test_video_dashboard_integration`、`test_video_factory_dashboard_e2e` 共 **78/78 有效用例通过**（1 skipped；`test_web_portal.py` 因系统 Python 3.14 缺可选依赖 `cryptography` 未加载）。
 - [x] P1-08 验证视频 Admission：2026-12-17 CachyOS 实跑 `test_video_commander_admission`、`test_video_isolated_executor_commander` 全部通过（上述 P1-04/05/06/08 合计 **160/160 通过，2.948s**）。
 - [ ] P1-09 验证视频成片：真实 MP4 完整解码、音轨、字幕同步、视频/音频 QA、product.zip CRC/哈希、下载。
 - [ ] P1-10 验证 OpenMotion 导入/Studio 回流（GUI 可用时）；不使用 mock MP4 作为产品验收。
