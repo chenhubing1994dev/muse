@@ -117,6 +117,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     research_evidence_audit.add_argument("--limit", type=int, default=100)
 
     commands.add_parser("export", help="export active memories as JSON")
+    stats_cmd = commands.add_parser("stats", help="summarize active memories, pending candidates, and breakdown")
+    stats_cmd.add_argument("--limit", type=int, default=200)
     args = parser.parse_args(argv)
 
     if args.command == "obsidian-search":
@@ -213,6 +215,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "export":
             print(memory.export_json())
+        elif args.command == "stats":
+            from collections import Counter
+            cap = min(200, max(1, args.limit))
+            active = memory.list_memories(limit=cap)
+            pending = memory.list_pending(limit=cap)
+            tracks = Counter(str(item.get("track") or "default") for item in active)
+            kinds = Counter(str(item.get("kind") or "note") for item in active)
+            projects = Counter(str(item.get("project") or "global") for item in active)
+            report = {
+                "active_count": len(active),
+                "pending_count": len(pending),
+                "by_track": dict(tracks.most_common(6)),
+                "by_kind": dict(kinds.most_common(8)),
+                "top_projects": dict(projects.most_common(6)),
+            }
+            print(json.dumps(report, ensure_ascii=False, indent=2))
         elif args.command == "export-obsidian":
             from muse.obsidian_vault import export_approved_memories
             result = export_approved_memories(memory, args.vault, limit=args.limit)
