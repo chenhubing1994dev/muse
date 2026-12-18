@@ -30,6 +30,7 @@
   - `[022]` 修复 `local_dashboard.py` Linux TUN 代理下局域网 IPv4 探测并对齐 `8081` 端口；`TODO.md` 同步 P0-01～P0-08 与 P1-02～P1-09 实测状态（`4bb25e4`、`c51da9a`、`987a9d7`）
   - `[023]` 2026-12-18 DAG 调度预演与编排闭环增强（`2f48065` → `de8075b` → `56838f2` + 本轮）：全程多轮模拟推演、瓶颈与 What-If GPU 解锁分析、冗余依赖检测与一键精简、离线意图编排（`POST /api/v1/plan/draft`）及可选本地 Qwen4 无感回退增强、Mermaid 导出、审批草稿包与 LocalStorage 收藏夹
   - `[024]` 2026-12-18 Commander 驾驶舱联动升级（`750238d` → `2ae5369` + 本轮）：Super Agent 计划一键送入 DAG 预演、本机 GPU 实时同步、审批中心风险筛选与搜索、适配器实连计数、手动刷新、Wan 2.1 显存进度条与单镜头快捷返工芯片
+  - `[025]` 2026-12-18 CLI 同源闭环与跨平台体检（`23c7e77` → `115b121` + 本轮）：新增 `muse plan-draft`（`--use-llm` / `--prune` / `--mermaid`）、抽离 `render_mermaid()`、补齐 `SUBCOMMANDS` 登记、新增 `muse probe [--json]` 秒级工具链与本地服务探针
 - **已回滚待重做**：无
 - **BLOCKED 清单**：无
 - **下一个候选队列**：

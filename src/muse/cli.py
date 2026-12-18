@@ -138,17 +138,26 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{name:<18} [{cat}] {desc} ({mod})")
         return 0
     if cmd == "probe":
-        import platform, shutil, socket
+        import json, platform, shutil, socket
         def _port_open(port: int) -> bool:
             try:
                 with socket.create_connection(("127.0.0.1", port), timeout=0.25):
                     return True
             except OSError:
                 return False
-        tools = {name: bool(shutil.which(name)) for name in ("ffmpeg", "node", "cargo", "git")}
-        print(f"Muse Probe — {platform.system()} {platform.machine()} | Python {sys.version.split()[0]}")
-        print("工具链: " + " | ".join(f"{k}={'OK' if v else '缺失'}" for k, v in tools.items()))
-        print(f"本地服务: Qwen4(:8080)={'在线' if _port_open(8080) else '离线'} | ComfyUI(:8188)={'在线' if _port_open(8188) else '离线'}")
+        info = {
+            "platform": platform.system(),
+            "arch": platform.machine(),
+            "python": sys.version.split()[0],
+            "tools": {name: bool(shutil.which(name)) for name in ("ffmpeg", "node", "cargo", "git")},
+            "services": {"qwen4_8080": _port_open(8080), "comfyui_8188": _port_open(8188)},
+        }
+        if "--json" in rest:
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+            return 0
+        print(f"Muse Probe — {info['platform']} {info['arch']} | Python {info['python']}")
+        print("工具链: " + " | ".join(f"{k}={'OK' if v else '缺失'}" for k, v in info["tools"].items()))
+        print(f"本地服务: Qwen4(:8080)={'在线' if info['services']['qwen4_8080'] else '离线'} | ComfyUI(:8188)={'在线' if info['services']['comfyui_8188'] else '离线'}")
         return 0
     if cmd == "plan-preview":
         return _invoke_module("muse.dag_scheduler", rest)
