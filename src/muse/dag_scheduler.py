@@ -457,10 +457,80 @@ def draft_plan_from_goal(goal: str) -> dict[str, Any]:
     return {
         "plan_id": f"draft-{slug}",
         "goal": text,
+        "engine": "offline",
         "matched_tags": matched_tags,
         "rationale": rationale,
         "steps": steps,
     }
+
+
+def draft_plan_with_local_llm(
+    goal: str,
+    *,
+    endpoint: str = "http://127.0.0.1:8080/v1/chat/completions",
+    timeout: float = 4.0,
+    model: str = "local",
+) -> dict[str, Any]:
+    """Optional local Qwen4 DAG draft enhancer with fail-safe offline fallback.
+
+    Reuses `muse.structured_output.extract_json` to strip `<think>` blocks and validates
+    the resulting graph with `preview_plan_payload` before returning it. Never raises
+    for network/timeout/model issues: seamlessly falls back to `draft_plan_from_goal`.
+    """
+    import json
+    import urllib.request
+
+    text = (goal or "").strip()
+    if not text:
+        raise PlanError("EmptyGoal", "goal must be a non-empty string")
+
+    system_prompt = (
+        "你是 Muse 的 DAG 工作流规划器。只输出一个 JSON 对象，格式为："
+        '{"plan_id":"英文短id","rationale":"一句话中文说明","steps":[{"key":"snake_case","skill":"snake_case","resource":"cpu|io|network|gpu","depends_on":["..."],"cost":"local_free|cloud_paid"}]}。'
+        "要求：步骤 3-8 个，尽量让无依赖分支并行，视频/封面渲染标 gpu，云端付费标 cloud_paid，禁止环路。"
+    )
+    body = json.dumps(
+        {
+            "model": model,
+            "temperature": 0.2,
+            "max_tokens": 768,
+            "chat_template_kwargs": {"enable_thinking": False},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": text},
+            ],
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    try:
+        req = urllib.request.Request(
+            endpoint,
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw_resp = json.loads(resp.read().decode("utf-8"))
+        content = raw_resp["choices"][0]["message"]["content"]
+        from muse.structured_output import extract_json
+
+        parsed = extract_json(content, expect=dict)
+        # Validate DAG structure fail-closed before trusting LLM output.
+        preview_plan_payload(parsed, cpu_slots=4, gpu_state="unknown", hard_cap=32)
+        return {
+            "plan_id": str(parsed.get("plan_id") or "qwen4-draft"),
+            "goal": text,
+            "engine": "local_llm",
+            "matched_tags": ["本地 Qwen4 编排"],
+            "rationale": str(parsed.get("rationale") or "由本地 Qwen4 推理生成的并行工作流草稿。"),
+            "steps": list(parsed["steps"]),
+        }
+    except Exception:
+        fallback = draft_plan_from_goal(text)
+        fallback["engine"] = "offline_fallback"
+        fallback["rationale"] = f"本地模型暂不可用，已无感回退：{fallback['rationale']}"
+        return fallback
 
 
 def build_execution_plan_summary(

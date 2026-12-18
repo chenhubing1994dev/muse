@@ -5266,6 +5266,7 @@ export interface DagPlanDraftResponse {
   draft: {
     plan_id: string;
     goal: string;
+    engine?: "offline" | "local_llm" | "offline_fallback";
     matched_tags: string[];
     rationale: string;
     steps: DagPlanStepInput[];
@@ -5278,6 +5279,7 @@ export async function draftDagPlan(
   token: string,
   payload: {
     goal: string;
+    use_llm?: boolean;
     cpu_slots?: number;
     gpu_state?: "free" | "busy" | "unknown";
     hard_cap?: number;

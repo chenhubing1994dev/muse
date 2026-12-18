@@ -988,9 +988,13 @@ def create_status_server(
                 except (ValueError, UnicodeDecodeError) as exc:
                     self._send(400, {"error": str(exc)})
                     return
-                from muse.dag_scheduler import PlanError, draft_plan_from_goal, preview_plan_payload
+                from muse.dag_scheduler import PlanError, draft_plan_from_goal, draft_plan_with_local_llm, preview_plan_payload
                 try:
-                    plan_input = draft_plan_from_goal(str(payload.get("goal", ""))) if parsed.path.endswith("/draft") else payload
+                    if parsed.path.endswith("/draft"):
+                        goal_str = str(payload.get("goal", ""))
+                        plan_input = draft_plan_with_local_llm(goal_str) if bool(payload.get("use_llm")) else draft_plan_from_goal(goal_str)
+                    else:
+                        plan_input = payload
                     summary = preview_plan_payload(
                         plan_input,
                         cpu_slots=int(payload.get("cpu_slots", 4)),

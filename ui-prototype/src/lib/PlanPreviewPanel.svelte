@@ -271,7 +271,8 @@
 
   let goalText = "";
   let drafting = false;
-  let draftMeta: { matched_tags: string[]; rationale: string } | null = null;
+  let useLocalLlm = false;
+  let draftMeta: { engine?: string; matched_tags: string[]; rationale: string } | null = null;
   let draftPackCopied = false;
 
   async function generateFromGoal(): Promise<void> {
@@ -285,13 +286,14 @@
     try {
       const resp = await draftDagPlan(baseUrl, token, {
         goal,
+        use_llm: useLocalLlm,
         cpu_slots: cpuSlots,
         gpu_state: gpuState,
         hard_cap: hardCap,
       });
       activePresetId = "custom";
       jsonText = JSON.stringify({ plan_id: resp.draft.plan_id, steps: resp.draft.steps }, null, 2);
-      draftMeta = { matched_tags: resp.draft.matched_tags, rationale: resp.draft.rationale };
+      draftMeta = { engine: resp.draft.engine, matched_tags: resp.draft.matched_tags, rationale: resp.draft.rationale };
       result = resp.preview;
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : String(err);
@@ -437,6 +439,10 @@
       bind:value={goalText}
       on:keydown={(e) => e.key === "Enter" && generateFromGoal()}
     />
+    <label class="llm-toggle" title="启用本地 Qwen4 (127.0.0.1:8080) 增强编排，不可用时自动无感回退离线引擎">
+      <input type="checkbox" bind:checked={useLocalLlm} />
+      <span>Qwen4</span>
+    </label>
     <button type="button" class="btn-draft" on:click={generateFromGoal} disabled={drafting}>
       {drafting ? "编排中…" : "智能编排"}
     </button>
@@ -451,6 +457,11 @@
   {#if draftMeta}
     <div class="draft-note">
       <span class="draft-tags">
+        {#if draftMeta.engine === "local_llm"}
+          <span class="d-tag d-tag-llm">本地 Qwen4</span>
+        {:else if draftMeta.engine === "offline_fallback"}
+          <span class="d-tag d-tag-fb">离线回退</span>
+        {/if}
         {#each draftMeta.matched_tags as tag}
           <span class="d-tag">{tag}</span>
         {/each}
@@ -1070,4 +1081,15 @@
     font-weight: 600;
     cursor: pointer;
   }
+  .llm-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.74rem;
+    opacity: 0.86;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .d-tag-llm { background: rgba(168, 85, 247, 0.26); color: #e9d5ff; }
+  .d-tag-fb { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
 </style>

@@ -28,6 +28,7 @@
   - `[020]` `soul_72_transformations.py` 无损瘦身至 4,397 行（拆分 `soul_72_sse.py`、`soul_72_cli.py`、`soul_72_grimoire.py`、`soul_72_release.py` 并修复未定义引用与单测，`b8a7dc7`、`52b37f8`、`b57f31f`）
   - `[021]` `immortal-rust-ui` 三大单文件拆分：`metaphysics.rs`（→158K，清除未使用导出告警）、`cosmos.rs`（→95K）、`creator.rs`（→64K），`73/73` 全绿（`ee7c56a`、`d922dcf`、`f76788d`）
   - `[022]` 修复 `local_dashboard.py` Linux TUN 代理下局域网 IPv4 探测并对齐 `8081` 端口；`TODO.md` 同步 P0-01～P0-08 与 P1-02～P1-09 实测状态（`4bb25e4`、`c51da9a`、`987a9d7`）
+  - `[023]` 2026-12-18 DAG 调度预演与编排闭环增强（`2f48065` → `de8075b` → `56838f2` + 本轮）：全程多轮模拟推演、瓶颈与 What-If GPU 解锁分析、冗余依赖检测与一键精简、离线意图编排（`POST /api/v1/plan/draft`）及可选本地 Qwen4 无感回退增强、Mermaid 导出、审批草稿包与 LocalStorage 收藏夹
 - **已回滚待重做**：无
 - **BLOCKED 清单**：无
 - **下一个候选队列**：
