@@ -35,6 +35,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     cancel.add_argument("--reason", default="")
     list_tasks = subparsers.add_parser("list", help="show queue counts and active task summaries")
     list_tasks.add_argument("--limit", type=int, default=20)
+    stats_cmd = subparsers.add_parser("stats", help="summarize queue status counts, task kinds, and pending approvals")
+    stats_cmd.add_argument("--limit", type=int, default=100)
 
 
     enqueue = subparsers.add_parser("enqueue-transcode", help="preview and queue an AMD AMF FFmpeg transcode")
@@ -69,6 +71,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         except ValueError as exc:
             parser.error(str(exc))
         print(json.dumps(snapshot, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "stats":
+        from collections import Counter
+        try:
+            with TaskQueue(args.db) as queue:
+                snap = queue.snapshot(limit=max(1, min(200, args.limit)))
+        except ValueError as exc:
+            parser.error(str(exc))
+        counts = snap.get("counts") or {}
+        tasks = snap.get("tasks") or []
+        report = {
+            "total": sum(int(v) for v in counts.values()),
+            "counts": counts,
+            "waiting_approval": int(counts.get("waiting_approval", 0)),
+            "sampled_tasks": len(tasks),
+            "by_kind": dict(Counter(str(t.get("kind") or "unknown") for t in tasks).most_common(8)),
+        }
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
 
     from muse.adapter_handlers import enqueue_ffmpeg_task
