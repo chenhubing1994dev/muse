@@ -1,11 +1,17 @@
 # AUTONOMY_STATE — 自主持续优化状态
 
-- **最后更新**：2026-12-05T23:28:30+08:00（执行者：Antigravity-Gemini4）
+- **最后更新**：2026-12-17（CachyOS Linux 跨平台与 P0/P1 基线收口；分支 `main`，`HEAD = 987a9d7`）
+- **历史更新**：2026-12-05T23:28:30+08:00（执行者：Antigravity-Gemini4）
 - **停止信号检查**：`.autonomy/STOP` 不存在（继续运行）
 - **接管实测基线（2026-12-05 18:36）**：`run_all_checks` 3/5 · `pytest` 3,339 passed / 1 failed / 1 skipped / 0 warnings
-- **当前最新全绿基线（#015 后）**：`run_all_checks` **5/5 verified** · `pytest` **3,357 passed / 0 failed / 1 skipped / 0 warnings**
-- **当前任务**：`T7 / 019-B3`（`status_api` 旧灵感接口改走 `workflow_a.py` 票据）
-- **当前阶段**：`实现与验证`
+- **历史 Windows 全绿基线（#015 后）**：`run_all_checks` **5/5 verified** · `pytest` **3,357 passed / 0 failed / 1 skipped / 0 warnings**
+- **当前 CachyOS 实测基线（2026-12-17，`987a9d7`）**：
+  - 全仓 `unittest`（系统 Python 3.14 无额外 pip 依赖）：**3,320 discovered / 3,155 passed / 91 skipped**（其余为缺 `pytest`/`cryptography`/ONNX/视觉依赖/Linux 玄学二进制；2 项真实配置/跨平台问题已清零）
+  - P0/P1 专项回归：TTS/发布门禁 **75/75** · Commander/记忆/研究/租约/视频准入 **160/160** · API/Dashboard/Portal **78/78 有效通过** · 视频 QA/字幕/ZIP **42/42**
+  - `ui-prototype`：`svelte-check` **0 errors / 0 warnings** · `node --test` **106/107**（仅 `vite.config.test.js` 缺 Linux Rollup 原生二进制）
+  - `immortal-rust-ui`：`cargo test --offline` **73/73 通过 / 0 warnings**
+- **当前任务**：软件侧 P0/P1 离线闭环已收口；后续可按需推进外部硬件/账号验收或 `muse-planner`/`muse-scheduler` 实现
+- **当前阶段**：`基线已同步`
 - **已完成清单**：
   - `[000]` STARTUP-BASELINE · `[001]` B0 · `[002]` A1a · `[003]` A1b-1 · `[004]` A1b-2
   - `[000-HANDOFF]` 接管只读核对与断点校验
@@ -18,6 +24,10 @@
   - `[015]` A4（`ignite_live_gates.py` 解释器实测探针 + `README.md` 实测快照同步，Tier A 全清零，5/5 全绿，3,357 passed）
   - `[016]` C1（Rust `SubtitleTimelineSkill`，cargo test 32 passed，5/5 全绿）
   - `[017]` C2（planner/scheduler 设计文档） · `[018]` B2（Tauri 双壳对比文档，待用户确认）
+  - `[019]` 2026-12-17 CachyOS 跨平台配置 profile、`h264_vaapi` 硬件编码探测与 `.cargo/config.toml` / `backup.rs` 路径收敛（`3e3573f` → `c2adc86`）
+  - `[020]` `soul_72_transformations.py` 无损瘦身至 4,397 行（拆分 `soul_72_sse.py`、`soul_72_cli.py`、`soul_72_grimoire.py`、`soul_72_release.py` 并修复未定义引用与单测，`b8a7dc7`、`52b37f8`、`b57f31f`）
+  - `[021]` `immortal-rust-ui` 三大单文件拆分：`metaphysics.rs`（→158K，清除未使用导出告警）、`cosmos.rs`（→95K）、`creator.rs`（→64K），`73/73` 全绿（`ee7c56a`、`d922dcf`、`f76788d`）
+  - `[022]` 修复 `local_dashboard.py` Linux TUN 代理下局域网 IPv4 探测并对齐 `8081` 端口；`TODO.md` 同步 P0-01～P0-08 与 P1-02～P1-09 实测状态（`4bb25e4`、`c51da9a`、`987a9d7`）
 - **已回滚待重做**：无
 - **BLOCKED 清单**：无
 - **下一个候选队列**：
