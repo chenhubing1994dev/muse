@@ -1,9 +1,9 @@
 {
-  "executable": "/home/zll/llama.cpp/build/bin/llama-server",
-  "cwd": "/home/zll/llama.cpp",
+  "executable": "/path/to/llama.cpp/build/bin/llama-server",
+  "cwd": "/path/to/llama.cpp",
   "args": [
     "-m",
-    "/home/zll/models/Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00001-of-00002.gguf",
+    "/path/to/models/Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00001-of-00002.gguf",
     "-ngl",
     "99",
     "--cpu-moe",
@@ -22,7 +22,7 @@
     "8081"
   ],
   "health_url": "http://127.0.0.1:8081/v1",
-  "log_dir": "/home/zll/.local/state/muse/llama-logs",
+  "log_dir": "~/.local/state/muse/llama-logs",
   "startup_timeout_seconds": 240,
   "health_interval_seconds": 30,
   "max_restarts_per_hour": 3
