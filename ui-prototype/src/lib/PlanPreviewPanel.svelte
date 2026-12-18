@@ -183,6 +183,90 @@
   function stepDeps(key: string): string[] {
     return parsedMeta.get(key)?.depends_on || [];
   }
+
+  let viewMode: "waves" | "timeline" = "waves";
+  let mermaidCopied = false;
+  const RESOURCE_ORDER: Array<"cpu" | "io" | "network" | "gpu"> = ["cpu", "io", "network", "gpu"];
+
+  function updatePayload(mutator: (payload: { plan_id?: string; steps: DagPlanStepInput[] }) => boolean): void {
+    let payload: { plan_id?: string; steps: DagPlanStepInput[] };
+    try {
+      payload = JSON.parse(jsonText);
+      if (!Array.isArray(payload.steps)) payload.steps = [];
+    } catch (err) {
+      errorMsg = `JSON 格式有误：${err instanceof Error ? err.message : String(err)}`;
+      return;
+    }
+    if (!mutator(payload)) return;
+    jsonText = JSON.stringify(payload, null, 2);
+    errorMsg = "";
+    void runPreview();
+  }
+
+  function removeStep(key: string): void {
+    updatePayload((payload) => {
+      if (payload.steps.length <= 1) {
+        errorMsg = "至少保留 1 个步骤";
+        return false;
+      }
+      payload.steps = payload.steps
+        .filter((s) => s.key !== key)
+        .map((s) => {
+          if (!Array.isArray(s.depends_on) || !s.depends_on.includes(key)) return s;
+          const nextDeps = s.depends_on.filter((d) => d !== key);
+          return nextDeps.length > 0 ? { ...s, depends_on: nextDeps } : { ...s, depends_on: undefined };
+        });
+      return true;
+    });
+  }
+
+  function cycleStepResource(key: string): void {
+    updatePayload((payload) => {
+      payload.steps = payload.steps.map((s) => {
+        if (s.key !== key) return s;
+        const cur = (s.resource || "cpu") as "cpu" | "io" | "network" | "gpu";
+        const next = RESOURCE_ORDER[(RESOURCE_ORDER.indexOf(cur) + 1) % RESOURCE_ORDER.length];
+        return { ...s, resource: next };
+      });
+      return true;
+    });
+  }
+
+  function toggleStepCost(key: string): void {
+    updatePayload((payload) => {
+      payload.steps = payload.steps.map((s) => {
+        if (s.key !== key) return s;
+        const next = s.cost === "cloud_paid" ? "local_free" : "cloud_paid";
+        return { ...s, cost: next };
+      });
+      return true;
+    });
+  }
+
+  async function copyMermaid(): Promise<void> {
+    try {
+      const payload = JSON.parse(jsonText) as { plan_id?: string; steps?: DagPlanStepInput[] };
+      const crit = new Set(result?.critical_path || []);
+      const lines = ["flowchart LR"];
+      for (const s of payload.steps || []) {
+        const res = (s.resource || "cpu").toUpperCase();
+        const tag = s.cost === "cloud_paid" ? " · 付费" : "";
+        const id = s.key.replace(/[^a-zA-Z0-9_]/g, "_");
+        lines.push(`  ${id}["${s.key} (${res}${tag})"]`);
+        for (const dep of s.depends_on || []) {
+          lines.push(`  ${dep.replace(/[^a-zA-Z0-9_]/g, "_")} --> ${id}`);
+        }
+        if (crit.has(s.key)) {
+          lines.push(`  style ${id} stroke:#f59e0b,stroke-width:2.5px`);
+        }
+      }
+      await navigator.clipboard.writeText(lines.join("\n"));
+      mermaidCopied = true;
+      setTimeout(() => (mermaidCopied = false), 1600);
+    } catch (err) {
+      errorMsg = `无法生成 Mermaid：${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
 </script>
 
 <section class="plan-preview" aria-label="DAG 调度波次预览">
@@ -211,6 +295,9 @@
     {/each}
     <button type="button" class="chip chip-ghost" on:click={copyCliCommand}>
       {copied ? "已复制 CLI" : "复制 CLI 命令"}
+    </button>
+    <button type="button" class="chip chip-ghost" on:click={copyMermaid}>
+      {mermaidCopied ? "已复制流程图" : "复制 Mermaid"}
     </button>
     <button type="button" class="chip chip-ghost-plain" on:click={() => (showEditor = !showEditor)}>
       {showEditor ? "收起 JSON" : "编辑 JSON"}
@@ -288,51 +375,129 @@
       </div>
     </div>
 
+    {#if result.bottlenecks && result.bottlenecks.length > 0}
+      <div class="bottlenecks-box" role="note" aria-label="调度瓶颈诊断">
+        {#each result.bottlenecks as hint}
+          <span>⚡ {hint}</span>
+        {/each}
+      </div>
+    {/if}
+
     <div class="summary-strip">
       <span><strong>{result.plan_id}</strong></span>
       <span>{result.total_steps} 步 / {result.wave_count} 波</span>
-      <span>首波可执行：<strong>{result.first_runnable_batch.join(", ") || "（无）"}</strong></span>
-      {#if result.paid_excluded_steps.length > 0}
-        <span class="paid-note">已排除付费：{result.paid_excluded_steps.join(", ")}</span>
+      {#if typeof result.estimated_rounds === "number"}
+        <span>推演轮次：<strong>{result.estimated_rounds} 轮</strong></span>
       {/if}
+      <span>首波可执行：<strong>{result.first_runnable_batch.join(", ") || "（无）"}</strong></span>
+      <div class="view-toggle" role="tablist" aria-label="视图切换">
+        <button
+          type="button"
+          class="vt-btn"
+          class:active={viewMode === "waves"}
+          on:click={() => (viewMode = "waves")}
+        >拓扑波次</button>
+        <button
+          type="button"
+          class="vt-btn"
+          class:active={viewMode === "timeline"}
+          on:click={() => (viewMode = "timeline")}
+        >模拟轮次</button>
+      </div>
     </div>
 
-    <div class="wave-grid">
-      {#each result.waves as wave, idx}
-        <div class="wave-col">
-          <div class="wave-title">第 {idx + 1} 波</div>
-          <div class="wave-steps">
-            {#each wave as stepKey}
-              {@const badge = resourceBadge(stepKey)}
-              {@const isReady = result.first_runnable_batch.includes(stepKey)}
-              {@const isPaid = result.paid_excluded_steps.includes(stepKey)}
-              {@const isCritical = result.critical_path.includes(stepKey)}
-              <div
-                class="step-card"
-                class:ready={isReady}
-                class:paid={isPaid}
-                class:critical={isCritical}
-                title={isCritical ? "位于关键路径" : undefined}
-              >
-                <span class="step-key">{stepKey}</span>
-                <span class="badge {badge.cls}">{badge.label}</span>
-                {#if isCritical}
-                  <span class="tag-critical">关键</span>
-                {/if}
-                {#if isReady}
-                  <span class="tag-ready">可执行</span>
-                {:else if isPaid}
-                  <span class="tag-paid">已排除</span>
-                {/if}
-                {#if stepDeps(stepKey).length > 0}
-                  <span class="step-deps">← {stepDeps(stepKey).join(", ")}</span>
-                {/if}
+    {#if viewMode === "timeline" && result.execution_batches}
+      <div class="wave-grid">
+        {#if result.execution_batches.length === 0}
+          <div class="timeline-empty">当前资源约束下没有可执行轮次，请将 GPU 切为 free 或提高 CPU 槽位。</div>
+        {:else}
+          {#each result.execution_batches as batch}
+            <div class="wave-col" class:gpu-round={batch.uses_gpu}>
+              <div class="wave-title">
+                第 {batch.round} 轮
+                {#if batch.uses_gpu}<span class="badge badge-gpu">GPU 串行</span>{/if}
               </div>
-            {/each}
+              <div class="wave-steps">
+                {#each batch.steps as stepKey}
+                  {@const badge = resourceBadge(stepKey)}
+                  <div class="step-card ready" class:critical={result.critical_path.includes(stepKey)}>
+                    <span class="step-key">{stepKey}</span>
+                    <span class="badge {badge.cls}">{badge.label}</span>
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/each}
+        {/if}
+        {#if result.deferred_steps && result.deferred_steps.length > 0}
+          <div class="wave-col deferred-col">
+            <div class="wave-title">暂缓 / 阻断</div>
+            <div class="wave-steps">
+              {#each result.deferred_steps as stepKey}
+                {@const badge = resourceBadge(stepKey)}
+                <div class="step-card paid">
+                  <span class="step-key">{stepKey}</span>
+                  <span class="badge {badge.cls}">{badge.label}</span>
+                </div>
+              {/each}
+            </div>
           </div>
-        </div>
-      {/each}
-    </div>
+        {/if}
+      </div>
+    {:else}
+      <div class="wave-grid">
+        {#each result.waves as wave, idx}
+          <div class="wave-col">
+            <div class="wave-title">第 {idx + 1} 波</div>
+            <div class="wave-steps">
+              {#each wave as stepKey}
+                {@const badge = resourceBadge(stepKey)}
+                {@const isReady = result.first_runnable_batch.includes(stepKey)}
+                {@const isPaid = result.paid_excluded_steps.includes(stepKey)}
+                {@const isCritical = result.critical_path.includes(stepKey)}
+                <div
+                  class="step-card"
+                  class:ready={isReady}
+                  class:paid={isPaid}
+                  class:critical={isCritical}
+                  title={isCritical ? "位于关键路径" : undefined}
+                >
+                  <span class="step-key">{stepKey}</span>
+                  <button
+                    type="button"
+                    class="badge badge-btn {badge.cls}"
+                    title="点击切换资源类型 (CPU → IO → NET → GPU)"
+                    on:click={() => cycleStepResource(stepKey)}
+                  >{badge.label}</button>
+                  <button
+                    type="button"
+                    class="mini-btn"
+                    title={isPaid ? "切换为本地免费" : "切换为云端付费（自动排除）"}
+                    on:click={() => toggleStepCost(stepKey)}
+                  >{isPaid ? "付费" : "免费"}</button>
+                  <button
+                    type="button"
+                    class="mini-btn btn-del"
+                    title="移除此步骤并自动清理依赖"
+                    aria-label="移除步骤 {stepKey}"
+                    on:click={() => removeStep(stepKey)}
+                  >×</button>
+                  {#if isCritical}
+                    <span class="tag-critical">关键</span>
+                  {/if}
+                  {#if isReady}
+                    <span class="tag-ready">可执行</span>
+                  {/if}
+                  {#if stepDeps(stepKey).length > 0}
+                    <span class="step-deps">← {stepDeps(stepKey).join(", ")}</span>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/each}
+      </div>
+    {/if}
   {/if}
 </section>
 
@@ -564,4 +729,52 @@
     color: #fde68a;
   }
   .step-deps { width: 100%; font-size: 0.7rem; opacity: 0.68; }
+  .bottlenecks-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.08);
+    color: #fde68a;
+    font-size: 0.78rem;
+  }
+  .view-toggle {
+    margin-left: auto;
+    display: inline-flex;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .vt-btn {
+    padding: 0.18rem 0.55rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 0.74rem;
+    cursor: pointer;
+    opacity: 0.75;
+  }
+  .vt-btn.active {
+    background: rgba(59, 130, 246, 0.32);
+    opacity: 1;
+    font-weight: 600;
+  }
+  .badge-btn { border: 0; cursor: pointer; }
+  .mini-btn {
+    padding: 0.08rem 0.32rem;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: transparent;
+    color: inherit;
+    font-size: 0.66rem;
+    cursor: pointer;
+    opacity: 0.78;
+  }
+  .mini-btn:hover { opacity: 1; }
+  .btn-del:hover { border-color: #f87171; color: #fca5a5; }
+  .gpu-round { border-color: rgba(168, 85, 247, 0.45); }
+  .deferred-col { opacity: 0.72; border-style: dashed; }
+  .timeline-empty { font-size: 0.82rem; opacity: 0.76; padding: 0.6rem; }
 </style>

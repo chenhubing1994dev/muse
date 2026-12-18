@@ -5228,6 +5228,12 @@ export interface DagPlanStepInput {
   blocked_reason?: string;
 }
 
+export interface DagExecutionBatch {
+  round: number;
+  steps: string[];
+  uses_gpu: boolean;
+}
+
 export interface DagPlanPreviewResponse {
   api_version: 1;
   ok: boolean;
@@ -5246,6 +5252,10 @@ export interface DagPlanPreviewResponse {
   max_wave_width: number;
   parallelism_ratio: number;
   gpu_serial_rounds: number;
+  execution_batches?: DagExecutionBatch[];
+  deferred_steps?: string[];
+  estimated_rounds?: number;
+  bottlenecks?: string[];
 }
 
 export async function previewDagPlan(

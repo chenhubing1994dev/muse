@@ -31,6 +31,18 @@ class CostKind(str, Enum):
     CLOUD_PAID = "cloud_paid"
 
 
+_RESOURCE_MAP: dict[str, ResourceKind] = {
+    "cpu": ResourceKind.CPU,
+    "io": ResourceKind.IO,
+    "network": ResourceKind.NETWORK,
+    "gpu": ResourceKind.GPU,
+}
+_COST_MAP: dict[str, CostKind] = {
+    "local_free": CostKind.LOCAL_FREE,
+    "cloud_paid": CostKind.CLOUD_PAID,
+}
+
+
 @dataclass(frozen=True)
 class SkillSpec:
     skill_id: str
@@ -182,6 +194,85 @@ def next_batch(
     return selected
 
 
+def simulate_execution(
+    plan: Plan,
+    registry: Mapping[str, SkillSpec],
+    resources: ResourceSnapshot,
+    hard_cap: int = 32,
+) -> dict[str, Any]:
+    """Simulate full multi-round execution respecting dependencies, GPU-serial, and CPU caps.
+
+    Pure and deterministic: stops cleanly when no further runnable step can make progress
+    (e.g., GPU is busy/unknown, CPU budget is 0, or remaining steps depend on excluded paid steps).
+    """
+    steps_by_key = {step.key: step for step in plan.steps}
+    pending = set(steps_by_key)
+    completed: set[str] = set()
+    batches: list[dict[str, Any]] = []
+
+    while pending:
+        ready = [
+            steps_by_key[k]
+            for k in sorted(pending)
+            if all(dep in completed for dep in steps_by_key[k].depends_on)
+        ]
+        batch_keys = next_batch(ready, registry, resources, hard_cap=hard_cap)
+        if not batch_keys:
+            break
+        gpu_in_batch = [k for k in batch_keys if registry[steps_by_key[k].skill].resource is ResourceKind.GPU]
+        batches.append(
+            {
+                "round": len(batches) + 1,
+                "steps": batch_keys,
+                "uses_gpu": bool(gpu_in_batch),
+            }
+        )
+        for k in batch_keys:
+            pending.remove(k)
+            completed.add(k)
+
+    return {
+        "execution_batches": batches,
+        "deferred_steps": sorted(pending),
+        "estimated_rounds": len(batches),
+    }
+
+
+def _build_bottlenecks(
+    *,
+    waves: Sequence[Sequence[str]],
+    gpu_steps: Sequence[str],
+    paid_steps: Sequence[str],
+    deferred_steps: Sequence[str],
+    critical_path: Sequence[str],
+    total_steps: int,
+    resources: ResourceSnapshot,
+    hard_cap: int,
+) -> list[str]:
+    """Produce concise, actionable scheduling bottleneck hints."""
+    hints: list[str] = []
+    if gpu_steps and resources.gpu is not GpuState.FREE:
+        hints.append(
+            f"GPU 当前为 {resources.gpu.value}，{len(gpu_steps)} 个 GPU 步骤将保持保守阻断"
+        )
+    elif len(gpu_steps) > 1:
+        hints.append(f"存在 {len(gpu_steps)} 个 GPU 步骤，已按串行保护拆为多轮执行")
+    cpu_budget = max(0, min(int(resources.cpu_slots_free), int(hard_cap)))
+    if cpu_budget == 0 and total_steps > len(gpu_steps):
+        hints.append("CPU 可用槽位或单批上限为 0，CPU/IO/NET 步骤无法启动")
+    elif any(len(w) > cpu_budget for w in waves):
+        hints.append(f"部分波次宽度超过单批预算 ({cpu_budget})，将自动分批执行")
+    if paid_steps:
+        hints.append(f"已自动排除 {len(paid_steps)} 个云端付费步骤（需人工授权后单独执行）")
+    if total_steps >= 3 and len(critical_path) / total_steps >= 0.75:
+        hints.append(
+            f"关键路径占总步数 {len(critical_path)}/{total_steps}，建议拆解长串行链路提升并发"
+        )
+    if deferred_steps and not hints:
+        hints.append(f"有 {len(deferred_steps)} 个步骤因前置依赖未满足而暂缓")
+    return hints
+
+
 def build_execution_plan_summary(
     plan: Plan,
     registry: Mapping[str, SkillSpec],
@@ -237,6 +328,17 @@ def build_execution_plan_summary(
 
     first_wave_steps = [steps_by_key[k] for k in waves[0]] if waves else []
     first_batch = next_batch(first_wave_steps, registry, resources, hard_cap=hard_cap)
+    sim = simulate_execution(plan, registry, resources, hard_cap=hard_cap)
+    bottlenecks = _build_bottlenecks(
+        waves=waves,
+        gpu_steps=gpu_steps,
+        paid_steps=paid_steps,
+        deferred_steps=sim["deferred_steps"],
+        critical_path=critical_path,
+        total_steps=len(plan.steps),
+        resources=resources,
+        hard_cap=hard_cap,
+    )
     return {
         "plan_id": plan.plan_id,
         "total_steps": len(plan.steps),
@@ -253,6 +355,10 @@ def build_execution_plan_summary(
         "max_wave_width": max_wave_width,
         "parallelism_ratio": parallelism_ratio,
         "gpu_serial_rounds": gpu_serial_rounds,
+        "execution_batches": sim["execution_batches"],
+        "deferred_steps": sim["deferred_steps"],
+        "estimated_rounds": sim["estimated_rounds"],
+        "bottlenecks": bottlenecks,
     }
 
 
@@ -267,13 +373,8 @@ def preview_plan_payload(
     steps_raw = payload.get("steps")
     if not isinstance(steps_raw, list) or not steps_raw:
         raise PlanError("EmptyPlan", "plan must include a non-empty 'steps' list")
-    res_map = {
-        "cpu": ResourceKind.CPU,
-        "io": ResourceKind.IO,
-        "network": ResourceKind.NETWORK,
-        "gpu": ResourceKind.GPU,
-    }
-    cost_map = {"local_free": CostKind.LOCAL_FREE, "cloud_paid": CostKind.CLOUD_PAID}
+    res_map = _RESOURCE_MAP
+    cost_map = _COST_MAP
     steps: list[PlanStep] = []
     registry: dict[str, SkillSpec] = {}
     for item in steps_raw:
@@ -356,6 +457,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     for idx, wave in enumerate(summary["waves"], 1):
         print(f"  第 {idx} 波: {', '.join(wave)}")
     print(f"首波可直接运行: {', '.join(summary['first_runnable_batch']) or '(无)'}")
-    if summary["paid_excluded_steps"]:
-        print(f"已自动排除付费步骤: {', '.join(summary['paid_excluded_steps'])}")
+    if summary["execution_batches"]:
+        print(f"全程模拟轮次: {summary['estimated_rounds']} 轮")
+        for b in summary["execution_batches"]:
+            tag = " [GPU]" if b["uses_gpu"] else ""
+            print(f"  第 {b['round']} 轮{tag}: {', '.join(b['steps'])}")
+    if summary["deferred_steps"]:
+        print(f"暂缓/阻断步骤: {', '.join(summary['deferred_steps'])}")
+    if summary["bottlenecks"]:
+        print("瓶颈提示:")
+        for hint in summary["bottlenecks"]:
+            print(f"  - {hint}")
     return 0
