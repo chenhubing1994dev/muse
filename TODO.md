@@ -47,11 +47,11 @@
 - [ ] P1-01 全仓 Python unittest 与编译检查：记录发现数、通过数、跳过数、失败/错误完整日志。
 - [ ] P1-02 Node UI：依赖锁定检查、逻辑单测、类型检查、生产构建。（2026-12-17 CachyOS：`svelte-check` **0 errors / 0 warnings**；`node --test` **106/107 通过**，仅 `vite.config.test.js` 因共享 NTFS `node_modules` 缺 Linux 原生 Rollup 二进制未过；不改动共享 `node_modules`，生产构建待在 Linux 独立目录或 Windows 执行。）
 - [ ] P1-03 Rust/Tauri：fmt、test、clippy、check、Windows 可执行文件构建（依赖可用时）。（2026-12-17 CachyOS：`immortal-rust-ui` `cargo test --offline` **73/73 通过、0 warnings**；`metaphysics`/`cosmos`/`creator` 均已模块化拆分；`crates/muse-skill-core` 与 `src-tauri` 离线缓存缺 `ahash v0.8.15` 等依赖，待联网或 Windows 补验。）
-- [ ] P1-04 验证 Commander：submit → waiting_approval → named approval → dispatch → worker → evidence → complete；未批准不可执行。
-- [ ] P1-05 验证记忆/研究/灵感：source provenance、hash、counter-evidence、review、用户轨/Agent 轨写入边界。
-- [ ] P1-06 验证 Routine/Runtime：start/pause/resume/stop、lease heartbeat/TTL/fencing、crash recovery。
+- [x] P1-04 验证 Commander：2026-12-17 CachyOS 实跑 `test_commander_planner`、`test_commander_routes`、`test_commander_unification` 全部通过（覆盖无票据/跨根/已完成票据拒绝与统一调度边界）。
+- [x] P1-05 验证记忆/研究/灵感：2026-12-17 CachyOS 实跑 `test_memory*`（4 套件）与 `test_research_*`（5 套件：knowledge/wiki_audit/wiki_citation/wiki_review/state_machine）全部通过。
+- [x] P1-06 验证 Routine/Runtime：2026-12-17 CachyOS 实跑 `test_routine_fencing`、`test_routines`、`test_lease_manager`、`test_lease_recovery` 全部通过。
 - [ ] P1-07 验证 Status API / Web Portal / Desktop：本机 health、Bearer、权限拒绝、产品预览/下载、文件哈希。
-- [ ] P1-08 验证视频 Admission：审批前拒绝、审批后任务可执行、取消/权限撤销后阻断。
+- [x] P1-08 验证视频 Admission：2026-12-17 CachyOS 实跑 `test_video_commander_admission`、`test_video_isolated_executor_commander` 全部通过（上述 P1-04/05/06/08 合计 **160/160 通过，2.948s**）。
 - [ ] P1-09 验证视频成片：真实 MP4 完整解码、音轨、字幕同步、视频/音频 QA、product.zip CRC/哈希、下载。
 - [ ] P1-10 验证 OpenMotion 导入/Studio 回流（GUI 可用时）；不使用 mock MP4 作为产品验收。
 - [ ] P1-11 验证内容→网站/Lead→社交平台→结算回执的收入闭环；无真实账号/密钥时保持待授权。
