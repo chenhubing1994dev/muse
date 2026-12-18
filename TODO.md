@@ -52,7 +52,7 @@
 - [x] P1-06 验证 Routine/Runtime：2026-12-17 CachyOS 实跑 `test_routine_fencing`、`test_routines`、`test_lease_manager`、`test_lease_recovery` 全部通过。
 - [x] P1-07 验证 Status API / Local Dashboard / Portal：2026-12-17 CachyOS 实跑 `test_status_api`、`test_local_dashboard`、`test_web_portal_deployment`、`test_portal_maintenance`、`test_genesis_dashboard_api`、`test_video_authorization`、`test_video_dashboard_integration`、`test_video_factory_dashboard_e2e` 共 **78/78 有效用例通过**（1 skipped；`test_web_portal.py` 因系统 Python 3.14 缺可选依赖 `cryptography` 未加载）。
 - [x] P1-08 验证视频 Admission：2026-12-17 CachyOS 实跑 `test_video_commander_admission`、`test_video_isolated_executor_commander` 全部通过（上述 P1-04/05/06/08 合计 **160/160 通过，2.948s**）。
-- [ ] P1-09 验证视频成片：真实 MP4 完整解码、音轨、字幕同步、视频/音频 QA、product.zip CRC/哈希、下载。
+- [x] P1-09 验证视频成片：2026-12-17 CachyOS 实跑 `test_video_qa`、`test_subtitle_review`、`test_video_herk_edit_kit` 共 **42/42 通过**（`4.431s`），实测 `full_decode=passed`、`zip_crc=passed`、`audio_video_duration_delta_seconds=0.037`、`subtitle_out_of_bounds_count=0`。
 - [ ] P1-10 验证 OpenMotion 导入/Studio 回流（GUI 可用时）；不使用 mock MP4 作为产品验收。
 - [ ] P1-11 验证内容→网站/Lead→社交平台→结算回执的收入闭环；无真实账号/密钥时保持待授权。
 - [ ] P1-12 重建 README、配置样例、安装/启动/停止/升级/备份恢复/部署手册。
