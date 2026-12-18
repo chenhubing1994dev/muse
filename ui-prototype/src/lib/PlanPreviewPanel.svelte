@@ -325,6 +325,97 @@
       errorMsg = `无法复制草稿包：${err instanceof Error ? err.message : String(err)}`;
     }
   }
+
+  const SAVED_KEY = "muse.dag.saved_drafts.v1";
+  const QUICK_GOALS = [
+    "研究本地大模型量化，做一条带字幕和封面的粤语短视频并打包",
+    "八字九宫灵境配音封面与交付打包，可选云端润色",
+  ];
+
+  interface SavedDraft {
+    id: string;
+    label: string;
+    jsonText: string;
+    steps: number;
+    waves: number;
+  }
+
+  let savedDrafts: SavedDraft[] = [];
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(SAVED_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) savedDrafts = parsed.slice(0, 6);
+      }
+    } catch {
+      savedDrafts = [];
+    }
+  }
+
+  function persistDrafts(next: SavedDraft[]): void {
+    savedDrafts = next.slice(0, 6);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(SAVED_KEY, JSON.stringify(savedDrafts));
+      } catch {
+        // Ignore quota / privacy mode storage errors.
+      }
+    }
+  }
+
+  function saveCurrentDraft(): void {
+    try {
+      const payload = JSON.parse(jsonText) as { plan_id?: string; steps?: DagPlanStepInput[] };
+      const label = (payload.plan_id || "custom").slice(0, 22);
+      const entry: SavedDraft = {
+        id: `${Date.now()}`,
+        label,
+        jsonText,
+        steps: Array.isArray(payload.steps) ? payload.steps.length : 0,
+        waves: result?.wave_count ?? 0,
+      };
+      persistDrafts([entry, ...savedDrafts.filter((d) => d.label !== label)]);
+    } catch (err) {
+      errorMsg = `无法收藏：${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+
+  function loadSavedDraft(draft: SavedDraft): void {
+    activePresetId = "custom";
+    draftMeta = null;
+    jsonText = draft.jsonText;
+    errorMsg = "";
+    void runPreview();
+  }
+
+  function deleteSavedDraft(id: string): void {
+    persistDrafts(savedDrafts.filter((d) => d.id !== id));
+  }
+
+  function useQuickGoal(text: string): void {
+    goalText = text;
+    void generateFromGoal();
+  }
+
+  function pruneRedundantEdges(): void {
+    const edges = result?.redundant_edges;
+    if (!edges || edges.length === 0) return;
+    const dropMap = new Map<string, Set<string>>();
+    for (const [src, dst] of edges) {
+      if (!dropMap.has(dst)) dropMap.set(dst, new Set());
+      dropMap.get(dst)!.add(src);
+    }
+    updatePayload((payload) => {
+      payload.steps = payload.steps.map((s) => {
+        const drop = dropMap.get(s.key);
+        if (!drop || !Array.isArray(s.depends_on)) return s;
+        const kept = s.depends_on.filter((d) => !drop.has(d));
+        return kept.length > 0 ? { ...s, depends_on: kept } : { ...s, depends_on: undefined };
+      });
+      return true;
+    });
+  }
 </script>
 
 <section class="plan-preview" aria-label="DAG 调度波次预览">
@@ -349,6 +440,12 @@
     <button type="button" class="btn-draft" on:click={generateFromGoal} disabled={drafting}>
       {drafting ? "编排中…" : "智能编排"}
     </button>
+  </div>
+
+  <div class="quick-goals" aria-label="灵感示例">
+    {#each QUICK_GOALS as q}
+      <button type="button" class="qg-chip" on:click={() => useQuickGoal(q)}>✨ {q}</button>
+    {/each}
   </div>
 
   {#if draftMeta}
@@ -384,10 +481,27 @@
     <button type="button" class="chip chip-ghost" on:click={copyCommanderDraft}>
       {draftPackCopied ? "已复制草稿包" : "复制审批草稿"}
     </button>
+    <button type="button" class="chip chip-save" on:click={saveCurrentDraft}>
+      ★ 收藏方案
+    </button>
     <button type="button" class="chip chip-ghost-plain" on:click={() => (showEditor = !showEditor)}>
       {showEditor ? "收起 JSON" : "编辑 JSON"}
     </button>
   </div>
+
+  {#if savedDrafts.length > 0}
+    <div class="saved-row" aria-label="本地收藏草稿">
+      <span class="saved-label">已收藏：</span>
+      {#each savedDrafts as d}
+        <span class="saved-pill">
+          <button type="button" class="saved-load" on:click={() => loadSavedDraft(d)}>
+            {d.label} ({d.steps}步/{d.waves}波)
+          </button>
+          <button type="button" class="saved-del" aria-label="删除收藏 {d.label}" on:click={() => deleteSavedDraft(d.id)}>×</button>
+        </span>
+      {/each}
+    </div>
+  {/if}
 
   <div class="controls">
     <label>
@@ -469,7 +583,10 @@
           <span>💡 What-If：若 GPU 切为 free，可解锁 {result.gpu_steps.join(", ")}（预计 {result.what_if_gpu_free_rounds} 轮完成）</span>
         {/if}
         {#if result.redundant_edges && result.redundant_edges.length > 0}
-          <span>🧹 检测到冗余依赖：{result.redundant_edges.map(([a, b]) => `${a}→${b}`).join(", ")}</span>
+          <span class="prune-row">
+            🧹 检测到冗余依赖：{result.redundant_edges.map(([a, b]) => `${a}→${b}`).join(", ")}
+            <button type="button" class="prune-btn" on:click={pruneRedundantEdges}>一键精简</button>
+          </span>
         {/if}
       </div>
     {/if}
@@ -909,5 +1026,48 @@
     background: rgba(56, 189, 248, 0.2);
     color: #7dd3fc;
     font-size: 0.7rem;
+  }
+  .quick-goals { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .qg-chip {
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    border: 1px dashed rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.06);
+    color: #bae6fd;
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+  .qg-chip:hover { background: rgba(56, 189, 248, 0.15); }
+  .chip-save { border-color: rgba(250, 204, 21, 0.45); color: #fde047; }
+  .saved-row { display: flex; flex-wrap: wrap; gap: 0.38rem; align-items: center; font-size: 0.74rem; }
+  .saved-label { opacity: 0.7; }
+  .saved-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+  }
+  .saved-load, .saved-del {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 0.72rem;
+    cursor: pointer;
+    padding: 0.16rem 0.45rem;
+  }
+  .saved-del { padding: 0.16rem 0.38rem; opacity: 0.65; }
+  .saved-del:hover { color: #fca5a5; opacity: 1; }
+  .prune-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+  .prune-btn {
+    padding: 0.12rem 0.45rem;
+    border-radius: 5px;
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    background: rgba(245, 158, 11, 0.2);
+    color: #fef08a;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
   }
 </style>

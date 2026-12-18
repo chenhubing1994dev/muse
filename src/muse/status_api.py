@@ -972,44 +972,15 @@ def create_status_server(
                     self._send(409, {"error": str(routed.get("detail") or routed.get("error_code") or "runtime control refused"),
                                      "commander": commander_info})
                 return
-            if parsed.path == "/api/v1/plan/preview":
+            if parsed.path in ("/api/v1/plan/preview", "/api/v1/plan/draft"):
+                max_bytes = 32768 if parsed.path.endswith("/preview") else 8192
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
                     self._send(415, {"error": "application/json required"})
                     return
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
-                    if not 1 <= length <= 32768:
-                        raise ValueError("request body must be 1-32768 bytes")
-                    raw = self.rfile.read(length)
-                    payload = json.loads(raw.decode("utf-8"))
-                    if not isinstance(payload, dict):
-                        raise ValueError("request body must be a JSON object")
-                    _validate_json_nesting(payload)
-                except (ValueError, UnicodeDecodeError) as exc:
-                    self._send(400, {"error": str(exc)})
-                    return
-                from muse.dag_scheduler import PlanError, preview_plan_payload
-                try:
-                    summary = preview_plan_payload(
-                        payload,
-                        cpu_slots=int(payload.get("cpu_slots", 4)),
-                        gpu_state=str(payload.get("gpu_state", "unknown")),
-                        hard_cap=int(payload.get("hard_cap", 32)),
-                    )
-                except (PlanError, ValueError, TypeError) as exc:
-                    code = getattr(exc, "code", "InvalidPlan")
-                    self._send(400, {"ok": False, "error": str(exc), "code": code})
-                    return
-                self._send(200, {"api_version": 1, "ok": True, **summary})
-                return
-            if parsed.path == "/api/v1/plan/draft":
-                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    self._send(415, {"error": "application/json required"})
-                    return
-                try:
-                    length = int(self.headers.get("Content-Length", "0"))
-                    if not 1 <= length <= 8192:
-                        raise ValueError("request body must be 1-8192 bytes")
+                    if not 1 <= length <= max_bytes:
+                        raise ValueError(f"request body must be 1-{max_bytes} bytes")
                     payload = json.loads(self.rfile.read(length).decode("utf-8"))
                     if not isinstance(payload, dict):
                         raise ValueError("request body must be a JSON object")
@@ -1019,18 +990,21 @@ def create_status_server(
                     return
                 from muse.dag_scheduler import PlanError, draft_plan_from_goal, preview_plan_payload
                 try:
-                    draft = draft_plan_from_goal(str(payload.get("goal", "")))
+                    plan_input = draft_plan_from_goal(str(payload.get("goal", ""))) if parsed.path.endswith("/draft") else payload
                     summary = preview_plan_payload(
-                        draft,
+                        plan_input,
                         cpu_slots=int(payload.get("cpu_slots", 4)),
                         gpu_state=str(payload.get("gpu_state", "unknown")),
                         hard_cap=int(payload.get("hard_cap", 32)),
                     )
                 except (PlanError, ValueError, TypeError) as exc:
-                    code = getattr(exc, "code", "InvalidGoal")
+                    code = getattr(exc, "code", "InvalidPlan" if parsed.path.endswith("/preview") else "InvalidGoal")
                     self._send(400, {"ok": False, "error": str(exc), "code": code})
                     return
-                self._send(200, {"api_version": 1, "ok": True, "draft": draft, "preview": summary})
+                if parsed.path.endswith("/draft"):
+                    self._send(200, {"api_version": 1, "ok": True, "draft": plan_input, "preview": summary})
+                else:
+                    self._send(200, {"api_version": 1, "ok": True, **summary})
                 return
             if parsed.path == "/api/v1/pipelines/submit":
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":

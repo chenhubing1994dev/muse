@@ -299,6 +299,46 @@ def _find_redundant_edges(plan: Plan) -> list[list[str]]:
     return redundant
 
 
+def prune_redundant_edges(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a slimmed copy of a plan payload with transitive redundant edges removed."""
+    steps_raw = payload.get("steps")
+    if not isinstance(steps_raw, list) or not steps_raw:
+        raise PlanError("EmptyPlan", "plan must include a non-empty 'steps' list")
+    plan = Plan(
+        plan_id=str(payload.get("plan_id") or "preview"),
+        steps=tuple(
+            PlanStep(
+                key=str(item.get("key", "")).strip(),
+                skill=str(item.get("skill") or item.get("key", "")),
+                depends_on=tuple(str(d) for d in (item.get("depends_on") or ())),
+            )
+            for item in steps_raw
+            if isinstance(item, Mapping)
+        ),
+    )
+    redundant = _find_redundant_edges(plan)
+    drop_by_target: dict[str, set[str]] = {}
+    for src, dst in redundant:
+        drop_by_target.setdefault(dst, set()).add(src)
+    new_steps: list[dict[str, Any]] = []
+    for item in steps_raw:
+        if not isinstance(item, Mapping):
+            continue
+        copied = dict(item)
+        key = str(copied.get("key", "")).strip()
+        if key in drop_by_target and isinstance(copied.get("depends_on"), (list, tuple)):
+            kept = [d for d in copied["depends_on"] if str(d) not in drop_by_target[key]]
+            if kept:
+                copied["depends_on"] = kept
+            else:
+                copied.pop("depends_on", None)
+        new_steps.append(copied)
+    return {
+        "plan": {**dict(payload), "steps": new_steps},
+        "removed_edges": redundant,
+    }
+
+
 def draft_plan_from_goal(goal: str) -> dict[str, Any]:
     """Deterministically compile a natural-language goal into a parallel Muse DAG draft.
 
