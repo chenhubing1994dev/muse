@@ -77,6 +77,14 @@
   });
 
   $: liveAdapterCount = adapters.filter((row) => row.state === "LIVE_CONNECTED").length;
+  const REWORK_REASONS = ["口型/字幕错位", "画面闪烁重绘", "配色/光影微调", "节奏/时长调整"];
+
+  $: vramUsedPct = ((): number | null => {
+    const free = videoTelemetry?.gpu?.vram_free_gib;
+    const total = videoTelemetry?.gpu?.vram_total_gib;
+    if (typeof free !== "number" || typeof total !== "number" || total <= 0) return null;
+    return Math.min(100, Math.max(0, Math.round(((total - free) / total) * 100)));
+  })();
   let busy = false;
   let message = "";
   let error = "";
@@ -374,6 +382,11 @@
           <div>
             <small>{videoTelemetry.gpu.gpu_model ?? "本机 GPU"}</small>
             <b>可用 {videoTelemetry.gpu.vram_free_gib ?? "—"} / {videoTelemetry.gpu.vram_total_gib ?? "—"} GiB · 推荐 {videoTelemetry.gpu.recommended_tier ?? "S4"}</b>
+            {#if vramUsedPct !== null}
+              <div class="vram-bar" aria-label="显存占用 {vramUsedPct}%">
+                <span class="vram-fill" class:high={vramUsedPct >= 85} style="width:{vramUsedPct}%"></span>
+              </div>
+            {/if}
           </div>
         {/if}
         {#each Object.values(videoTelemetry.wan21_tiers ?? {}) as tier (tier.tier)}
@@ -381,6 +394,29 @@
             <small>{tier.tier} · {tier.target_frames === 0 ? "fallback" : `${tier.target_frames}f`} ({tier.vae_node})</small>
             <b>{tier.hardware_verified_on_host ? "已硬件实测" : (tier.admitted ? "推荐可运行" : "显存不足")} · {tier.verification_status ?? "UNAVAILABLE"}</b>
           </div>
+        {/each}
+      </div>
+      {#if videoTelemetry.video_runs && videoTelemetry.video_runs.length > 0}
+        <div class="quick-chips" aria-label="最近视频计划">
+          <span class="qc-label">最近计划：</span>
+          {#each videoTelemetry.video_runs.slice(0, 4) as run (run.plan_id)}
+            <button
+              type="button"
+              class="qc-chip"
+              class:active={reworkPlanId === run.plan_id}
+              on:click={() => (reworkPlanId = run.plan_id)}
+            >{run.plan_id}</button>
+          {/each}
+        </div>
+      {/if}
+      <div class="quick-chips" aria-label="常用返工原因">
+        <span class="qc-label">快捷原因：</span>
+        {#each REWORK_REASONS as reason}
+          <button
+            type="button"
+            class="qc-chip"
+            on:click={() => (reworkReason = reason)}
+          >{reason}</button>
         {/each}
       </div>
       <div class="commander-rework">
@@ -528,4 +564,41 @@
     width: 9.5rem;
   }
   .adapter-count { font-size: 0.76rem; font-weight: 400; opacity: 0.72; margin-left: 0.35rem; }
+  .vram-bar {
+    height: 4px;
+    margin-top: 0.3rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .vram-fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #34d399, #38bdf8);
+    transition: width 0.25s ease;
+  }
+  .vram-fill.high { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+  .quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0.35rem 0;
+    font-size: 0.74rem;
+  }
+  .qc-label { opacity: 0.7; }
+  .qc-chip {
+    padding: 0.14rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.04);
+    color: inherit;
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+  .qc-chip.active {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+  }
 </style>
