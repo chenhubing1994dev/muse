@@ -180,3 +180,45 @@ def next_batch(
             cpu_used += 1
 
     return selected
+
+
+def build_execution_plan_summary(
+    plan: Plan,
+    registry: Mapping[str, SkillSpec],
+    resources: ResourceSnapshot,
+    hard_cap: int = 32,
+) -> dict[str, Any]:
+    """Return a read-only structured summary of DAG waves, resource mix, and first runnable batch.
+
+    Designed for Commander previews, dashboards, and CLI status output without executing
+    or queuing any work.
+    """
+    waves = validate_plan(plan, registry)
+    steps_by_key = {step.key: step for step in plan.steps}
+    gpu_steps: list[str] = []
+    cpu_steps: list[str] = []
+    paid_steps: list[str] = []
+    for step in sorted(plan.steps, key=lambda item: item.key):
+        spec = registry[step.skill]
+        if spec.cost is CostKind.CLOUD_PAID:
+            paid_steps.append(step.key)
+        if spec.resource is ResourceKind.GPU:
+            gpu_steps.append(step.key)
+        else:
+            cpu_steps.append(step.key)
+
+    first_wave_steps = [steps_by_key[k] for k in waves[0]] if waves else []
+    first_batch = next_batch(first_wave_steps, registry, resources, hard_cap=hard_cap)
+    return {
+        "plan_id": plan.plan_id,
+        "total_steps": len(plan.steps),
+        "wave_count": len(waves),
+        "waves": waves,
+        "gpu_steps": gpu_steps,
+        "cpu_steps": cpu_steps,
+        "paid_excluded_steps": paid_steps,
+        "gpu_state": resources.gpu.value,
+        "cpu_slots_free": int(resources.cpu_slots_free),
+        "hard_cap": int(hard_cap),
+        "first_runnable_batch": first_batch,
+    }
