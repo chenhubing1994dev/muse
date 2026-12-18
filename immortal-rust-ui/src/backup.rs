@@ -18,9 +18,47 @@ fn now_epoch() -> u64 {
 }
 
 pub fn data_dir() -> PathBuf {
-    std::env::var("MUSE_IMMORTAL_DATA_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(r"D:\muse-immortal-rust\test-data"))
+    if let Ok(raw) = std::env::var("MUSE_IMMORTAL_DATA_DIR") {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    #[cfg(windows)]
+    {
+        PathBuf::from(r"D:\muse-immortal-rust\test-data")
+    }
+    #[cfg(not(windows))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+            let trimmed = xdg.trim();
+            if !trimmed.is_empty() {
+                return PathBuf::from(trimmed).join("muse-immortal-rust").join("data");
+            }
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            let trimmed = home.trim();
+            if !trimmed.is_empty() {
+                return PathBuf::from(trimmed)
+                    .join(".local")
+                    .join("share")
+                    .join("muse-immortal-rust")
+                    .join("data");
+            }
+        }
+        std::env::temp_dir().join("muse-immortal-rust-data")
+    }
+}
+
+pub fn tmp_dir() -> PathBuf {
+    #[cfg(windows)]
+    {
+        PathBuf::from(r"D:\muse-immortal-rust\tmp")
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::temp_dir().join("muse-immortal-rust-tmp")
+    }
 }
 
 pub fn backups_dir(base_dir: &Path) -> PathBuf {

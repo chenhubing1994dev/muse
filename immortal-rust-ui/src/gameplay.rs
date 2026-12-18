@@ -29,9 +29,7 @@ pub struct FunState {
 
 impl FunState {
     pub fn storage_path() -> PathBuf {
-        let dir = std::env::var("MUSE_IMMORTAL_DATA_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from(r"D:\muse-immortal-rust\test-data"));
+        let dir = crate::backup::data_dir();
         dir.join("immortal_fun_state.json")
     }
 

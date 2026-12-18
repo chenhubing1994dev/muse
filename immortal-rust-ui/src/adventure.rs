@@ -271,9 +271,7 @@ pub fn builtin_starter_guides() -> Vec<AdventurePost> {
 
 impl AdventureState {
     pub fn storage_dir() -> PathBuf {
-        std::env::var("MUSE_IMMORTAL_DATA_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from(r"D:\muse-immortal-rust\test-data"))
+        crate::backup::data_dir()
     }
 
     pub fn storage_path() -> PathBuf {

@@ -109,12 +109,10 @@ fn find_bundled_fascon_dll() -> Option<PathBuf> {
 }
 
 pub fn start_local_d_drive_backend() -> Result<ManagedBackend, String> {
-    let data_dir = std::env::var("MUSE_IMMORTAL_DATA_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(r"D:\muse-immortal-rust\test-data"));
-    let tmp_dir = PathBuf::from(r"D:\muse-immortal-rust\tmp");
+    let data_dir = crate::backup::data_dir();
+    let tmp_dir = crate::backup::tmp_dir();
     std::fs::create_dir_all(&data_dir)
-        .map_err(|e| format!("无法创建 D 盘数据目录 {}: {e}", data_dir.display()))?;
+        .map_err(|e| format!("无法创建数据目录 {}: {e}", data_dir.display()))?;
     std::fs::create_dir_all(&tmp_dir).ok();
 
     let python = find_python();
