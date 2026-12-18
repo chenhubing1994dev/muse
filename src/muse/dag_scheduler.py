@@ -222,3 +222,76 @@ def build_execution_plan_summary(
         "hard_cap": int(hard_cap),
         "first_runnable_batch": first_batch,
     }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Read-only CLI preview for DAG execution waves and GPU/CPU batch scheduling."""
+    import argparse
+    import json
+    import sys
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(
+        prog="muse plan-preview",
+        description="Preview deterministic DAG execution waves and first runnable batch (read-only).",
+    )
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("plan_file", nargs="?", help="Path to a JSON plan file.")
+    source.add_argument("--stdin", action="store_true", help="Read JSON plan from stdin.")
+    parser.add_argument("--cpu-slots", type=int, default=4, help="Available CPU/IO/Network slots (default: 4).")
+    parser.add_argument(
+        "--gpu-state",
+        choices=("free", "busy", "unknown"),
+        default="unknown",
+        help="Measured GPU state; defaults to unknown (fail-closed).",
+    )
+    parser.add_argument("--hard-cap", type=int, default=32, help="Max CPU-class steps per batch (default: 32).")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
+    raw = sys.stdin.read() if args.stdin else Path(args.plan_file).read_text(encoding="utf-8")
+    payload = json.loads(raw)
+    steps_raw = payload.get("steps") or []
+    res_map = {
+        "cpu": ResourceKind.CPU,
+        "io": ResourceKind.IO,
+        "network": ResourceKind.NETWORK,
+        "gpu": ResourceKind.GPU,
+    }
+    cost_map = {"local_free": CostKind.LOCAL_FREE, "cloud_paid": CostKind.CLOUD_PAID}
+    steps: list[PlanStep] = []
+    registry: dict[str, SkillSpec] = {}
+    for item in steps_raw:
+        key = str(item.get("key", "")).strip()
+        skill_id = str(item.get("skill") or key)
+        deps = tuple(str(d) for d in (item.get("depends_on") or ()))
+        steps.append(PlanStep(key=key, skill=skill_id, depends_on=deps))
+        registry[skill_id] = SkillSpec(
+            skill_id=skill_id,
+            resource=res_map.get(str(item.get("resource", "cpu")).strip().lower(), ResourceKind.CPU),
+            cost=cost_map.get(str(item.get("cost", "local_free")).strip().lower(), CostKind.LOCAL_FREE),
+            blocked_reason=str(item["blocked_reason"]) if item.get("blocked_reason") else None,
+        )
+    plan = Plan(plan_id=str(payload.get("plan_id") or "preview"), steps=tuple(steps))
+    resources = ResourceSnapshot(cpu_slots_free=args.cpu_slots, gpu=GpuState(args.gpu_state))
+    try:
+        summary = build_execution_plan_summary(plan, registry, resources, hard_cap=args.hard_cap)
+    except PlanError as exc:
+        if args.as_json:
+            print(json.dumps({"ok": False, "error": str(exc), "code": exc.code}, ensure_ascii=False, indent=2))
+        else:
+            print(f"计划校验未通过: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(json.dumps({"ok": True, **summary}, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"计划 {summary['plan_id']} — 共 {summary['total_steps']} 步 / {summary['wave_count']} 波")
+    print(f"资源状态: GPU={summary['gpu_state']} | CPU空闲={summary['cpu_slots_free']} | 上限={summary['hard_cap']}")
+    for idx, wave in enumerate(summary["waves"], 1):
+        print(f"  第 {idx} 波: {', '.join(wave)}")
+    print(f"首波可直接运行: {', '.join(summary['first_runnable_batch']) or '(无)'}")
+    if summary["paid_excluded_steps"]:
+        print(f"已自动排除付费步骤: {', '.join(summary['paid_excluded_steps'])}")
+    return 0

@@ -135,6 +135,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         for name, (mod, cat, desc) in sorted(SUBCOMMANDS.items()):
             print(f"{name:<18} [{cat}] {desc} ({mod})")
         return 0
+    if cmd == "plan-preview":
+        return _invoke_module("muse.dag_scheduler", rest)
     if cmd == "run":
         if not rest:
             print("用法: muse run <模块名，例如 one_click_video 或 muse.one_click_video> [参数...]", file=sys.stderr)
