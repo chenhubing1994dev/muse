@@ -110,6 +110,28 @@ class DagSchedulerTests(unittest.TestCase):
             ["v1"],
         )
 
+    def test_commander_planner_fallback_enforces_gpu_serial_and_excludes_paid(self) -> None:
+        from unittest import mock
+        from muse.commander_planner import schedule_next_batch_with_rust
+
+        ready = [
+            {"key": "gpu_2", "skill": "wan_2", "resource": "gpu"},
+            {"key": "gpu_1", "skill": "wan_1", "resource": "gpu"},
+            {"key": "paid_1", "skill": "cloud", "resource": "network", "cost": "cloud_paid"},
+            {"key": "cpu_b", "skill": "tts", "resource": "io"},
+            {"key": "cpu_a", "skill": "script", "resource": "cpu"},
+        ]
+        with mock.patch(
+            "muse.rust_skill_bridge.rust_next_batch",
+            return_value={"available": False, "ok": False, "error": "rust_cli_unavailable"},
+        ):
+            unknown_res = schedule_next_batch_with_rust(ready, cpu_slots_free=2, gpu_state="unknown", hard_cap=1)
+            free_res = schedule_next_batch_with_rust(ready, cpu_slots_free=2, gpu_state="free", hard_cap=1)
+
+        self.assertEqual(unknown_res["backend"], "python_fallback")
+        self.assertEqual(unknown_res["selected"], ["cpu_a"])
+        self.assertEqual(free_res["selected"], ["cpu_a", "gpu_1"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -423,8 +423,50 @@ def schedule_next_batch_with_rust(
             "backend": "rust_muse_skill_core",
             "selected": list(rust_res.get("selected", [])),
         }
-    cap = max(0, min(int(cpu_slots_free), int(hard_cap)))
-    selected = [str(item.get("key", "")) for item in ready[:cap] if isinstance(item, dict) and item.get("key")]
+    from muse.dag_scheduler import (
+        CostKind,
+        GpuState,
+        PlanStep,
+        ResourceKind,
+        ResourceSnapshot,
+        SkillSpec,
+        next_batch,
+    )
+
+    gpu_map = {"free": GpuState.FREE, "busy": GpuState.BUSY, "unknown": GpuState.UNKNOWN}
+    res_map = {
+        "cpu": ResourceKind.CPU,
+        "io": ResourceKind.IO,
+        "network": ResourceKind.NETWORK,
+        "gpu": ResourceKind.GPU,
+    }
+    cost_map = {"local_free": CostKind.LOCAL_FREE, "cloud_paid": CostKind.CLOUD_PAID}
+    steps: list[PlanStep] = []
+    registry: dict[str, SkillSpec] = {}
+    for item in ready:
+        if not isinstance(item, dict):
+            continue
+        key = str(item.get("key", "")).strip()
+        if not key:
+            continue
+        skill_id = str(item.get("skill") or key)
+        resource = res_map.get(str(item.get("resource", "cpu")).strip().lower(), ResourceKind.CPU)
+        cost = cost_map.get(str(item.get("cost", "local_free")).strip().lower(), CostKind.LOCAL_FREE)
+        blocked_reason = item.get("blocked_reason")
+        steps.append(PlanStep(key=key, skill=skill_id))
+        registry[skill_id] = SkillSpec(
+            skill_id=skill_id,
+            resource=resource,
+            cost=cost,
+            blocked_reason=str(blocked_reason) if blocked_reason else None,
+        )
+    resolved_gpu = gpu_map.get(str(gpu_state).strip().lower(), GpuState.UNKNOWN)
+    selected = next_batch(
+        steps,
+        registry,
+        ResourceSnapshot(cpu_slots_free=int(cpu_slots_free), gpu=resolved_gpu),
+        hard_cap=int(hard_cap),
+    )
     return {
         "ok": True,
         "backend": "python_fallback",
