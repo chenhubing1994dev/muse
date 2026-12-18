@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -38,6 +39,26 @@ def _local_ipv4_addresses() -> list[str]:
         probe.close()
     if route_address:
         addresses.add(route_address)
+    if sys.platform.startswith("linux"):
+        try:
+            proc = subprocess.run(
+                ["ip", "-4", "-o", "addr", "show", "scope", "global"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=2,
+                check=False,
+            )
+            if proc.returncode == 0:
+                for line in proc.stdout.splitlines():
+                    parts = line.split()
+                    if "inet" in parts:
+                        idx = parts.index("inet")
+                        if idx + 1 < len(parts):
+                            addresses.add(parts[idx + 1].split("/", 1)[0])
+        except (OSError, subprocess.SubprocessError):
+            pass
     private = []
     for value in addresses:
         try:
