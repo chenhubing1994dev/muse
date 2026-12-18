@@ -341,35 +341,41 @@ class CommanderPlanConsensus:
 
 
 def _python_validate_skill_plan_fallback(plan: dict[str, Any]) -> dict[str, Any]:
-    """Deterministic Python Kahn topological wave validator matching Rust `muse-skill-core`."""
-    steps = plan.get("steps")
-    if not isinstance(steps, list) or not steps:
+    """Deterministic Python Kahn topological wave validator backed by `muse.dag_scheduler`."""
+    from muse.dag_scheduler import Plan, PlanError, PlanStep, SkillSpec, validate_plan
+
+    steps_raw = plan.get("steps")
+    if not isinstance(steps_raw, list) or not steps_raw:
         return {"ok": False, "error": "plan contains no steps"}
-    by_key: dict[str, dict[str, Any]] = {}
-    for step in steps:
+    dag_steps: list[PlanStep] = []
+    registry: dict[str, SkillSpec] = {}
+    for step in steps_raw:
         if not isinstance(step, dict):
             return {"ok": False, "error": "each plan step must be an object"}
         key = str(step.get("key", "")).strip()
-        if not key or key in by_key:
-            return {"ok": False, "error": f"duplicate step key: {key}"}
-        by_key[key] = step
-    for key, step in by_key.items():
         deps = step.get("depends_on") or []
         if not isinstance(deps, list):
             return {"ok": False, "error": f"step '{key}' has non-list depends_on"}
-        for dep in deps:
-            if dep not in by_key:
-                return {"ok": False, "error": f"step '{key}' depends on unknown step '{dep}'"}
-    pending = set(by_key)
-    completed: set[str] = set()
-    waves: list[list[str]] = []
-    while pending:
-        wave = sorted(k for k in pending if set(by_key[k].get("depends_on") or []) <= completed)
-        if not wave:
-            return {"ok": False, "error": f"plan contains a dependency cycle involving: {sorted(pending)}"}
-        waves.append(wave)
-        completed.update(wave)
-        pending.difference_update(wave)
+        skill_id = str(step.get("skill") or key)
+        blocked_reason = step.get("blocked_reason")
+        dag_steps.append(
+            PlanStep(
+                key=key,
+                skill=skill_id,
+                depends_on=tuple(str(d) for d in deps),
+            )
+        )
+        registry[skill_id] = SkillSpec(
+            skill_id=skill_id,
+            blocked_reason=str(blocked_reason) if blocked_reason else None,
+        )
+    try:
+        waves = validate_plan(
+            Plan(plan_id=str(plan.get("plan_id") or "fallback"), steps=tuple(dag_steps)),
+            registry,
+        )
+    except PlanError as exc:
+        return {"ok": False, "error": str(exc)}
     return {"ok": True, "waves": waves}
 
 

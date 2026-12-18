@@ -132,6 +132,33 @@ class DagSchedulerTests(unittest.TestCase):
         self.assertEqual(unknown_res["selected"], ["cpu_a"])
         self.assertEqual(free_res["selected"], ["cpu_a", "gpu_1"])
 
+    def test_validate_skill_plan_fallback_rejects_blocked_and_matches_waves(self) -> None:
+        from unittest import mock
+        from muse.commander_planner import validate_skill_plan_with_rust
+
+        valid = {
+            "plan_id": "v1",
+            "steps": [
+                {"key": "timing", "skill": "skill.storyboard.timing", "depends_on": []},
+                {"key": "subs", "skill": "skill.subtitle.timeline", "depends_on": ["timing"]},
+            ],
+        }
+        blocked = {
+            "plan_id": "b1",
+            "steps": [
+                {"key": "bad", "skill": "skill.broken", "depends_on": [], "blocked_reason": "disabled"},
+            ],
+        }
+        with mock.patch("muse.rust_skill_bridge.resolve_rust_skill_cli", return_value=None):
+            ok_res = validate_skill_plan_with_rust(valid)
+            bad_res = validate_skill_plan_with_rust(blocked)
+
+        self.assertTrue(ok_res["ok"])
+        self.assertEqual(ok_res["backend"], "python_fallback")
+        self.assertEqual(ok_res["waves"], [["timing"], ["subs"]])
+        self.assertFalse(bad_res["ok"])
+        self.assertIn("SkillBlocked", bad_res["error"])
+
 
 if __name__ == "__main__":
     unittest.main()
