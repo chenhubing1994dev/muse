@@ -76,6 +76,13 @@
 - **视频构建与配置回归**：`test_config.py` / `test_model_supervisor.py` / `test_video_product_builder.py` / `test_tts_hyperfusion.py` 共跑 115 项有效测试（排除错误模块名 `tests/test_publish_gate`），其中仅 2 项因 CachyOS 缺可选视觉依赖返回 `visual_quality.status = 'unavailable'`（其余全部通过，1 skipped）。
 - **Rust `immortal-rust-ui`**：`cargo test --offline` **73 passed / 0 failed**。
 
+- **全仓 Python `unittest` 摸底（`747048b`，CachyOS Python 3.14 无额外 pip 依赖）**：共发现 **3,320** 项（`159.409s`），**3,155 通过 / 91 跳过 / 7 失败 / 67 错误**：
+  - 54 错误 + 1 失败：系统 Python 3.14 缺 `pytest`（`unittest` 无法直接加载 pytest 风格模块）。
+  - 8 错误：缺 `cryptography`；2 错误（`ckpt022`/`ckpt023`）：缺 ONNX 运行时（`backend='onnx'`）。
+  - 3 错误 + 2 失败（`test_inspiration`）：`kinliuren` / `qimen-rs` / `ziwei` 无 Linux 可执行二进制。
+  - 2 失败（`test_video_product_builder`）：缺可选视觉依赖（`visual_quality.status = 'unavailable'`）。
+  - 2 待跟进配置/环境项：`test_open_design_local_config`（`muse.toml` `8081` vs Open Design `8080` 端口不一致）；`test_local_dashboard`（`lan_urls == []`）。
+
 - 2026-11-29 B400：共用 TTS 契约、两个适配器、许可证与发布门禁测试已加入；上一轮观察到的定向测试 Job outcome=passed，但 raw log 尚未从 Windows PowerShell 输出中提取精确测试统计。
 - 已读取既有 README、AGENTS、MUSE_FEATURE_DELIVERY_DOCTRINE、MUSE_VIDEO_NARRATION、B399 与 B384 进度。README 自报的 2,475 项全仓测试来自 B385 隔离 Linux 副本，属于历史证据，不是本轮通过。
 - 历史状态（先前会话）：WebCodex 曾报告 Git 不可用；本轮已重新核实 Git 2.56.0 可用，但工作区有其他任务的未提交改动，因此仍不提交。MLX 必须 Apple Silicon；SoulX 固定代码依赖 Linux + CUDA；相关模型真实推理仍需对应硬件验收。
