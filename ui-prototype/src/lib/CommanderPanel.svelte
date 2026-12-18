@@ -67,7 +67,7 @@
   let killArmed = false;
   let approvalRiskFilter: "all" | "high" | "medium" | "low" = "all";
   let approvalQuery = "";
-  let hostProbe: { platform: string; arch: string; python: string; tools: Record<string, boolean>; services: { qwen4_8080: boolean; comfyui_8188: boolean } } | null = null;
+  let hostProbe: { platform: string; arch: string; python: string; tools: Record<string, boolean>; services: { qwen4_8081?: boolean; qwen4_8080: boolean; qwen4_online?: boolean; comfyui_8188: boolean } } | null = null;
 
   async function fetchHostProbe(): Promise<void> {
     if (!_dagBaseUrl) return;
@@ -274,7 +274,7 @@
         {#each Object.entries(hostProbe.tools) as [name, ok]}
           <span class="probe-pill" class:ok class:miss={!ok}>{name}</span>
         {/each}
-        <span class="probe-pill" class:ok={hostProbe.services.qwen4_8080} class:miss={!hostProbe.services.qwen4_8080}>Qwen4 :8080</span>
+        <span class="probe-pill" class:ok={Boolean(hostProbe.services.qwen4_online ?? hostProbe.services.qwen4_8081 ?? hostProbe.services.qwen4_8080)} class:miss={!(hostProbe.services.qwen4_online ?? hostProbe.services.qwen4_8081 ?? hostProbe.services.qwen4_8080)}>{hostProbe.services.qwen4_8081 ? "Qwen4 :8081" : hostProbe.services.qwen4_8080 ? "Qwen4 :8080" : "Qwen4 :8081"}</span>
         <span class="probe-pill" class:ok={hostProbe.services.comfyui_8188} class:miss={!hostProbe.services.comfyui_8188}>ComfyUI :8188</span>
       </div>
     {/if}
