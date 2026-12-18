@@ -140,6 +140,46 @@
     }
   }
 
+  let newStepKey = "";
+  let newStepResource: "cpu" | "io" | "network" | "gpu" = "cpu";
+  let newStepDeps = "";
+
+  function addStep(): void {
+    const key = newStepKey.trim();
+    if (!key) {
+      errorMsg = "请先填写步骤名";
+      return;
+    }
+    let payload: { plan_id?: string; steps: DagPlanStepInput[] };
+    try {
+      payload = JSON.parse(jsonText);
+      if (!Array.isArray(payload.steps)) payload.steps = [];
+    } catch (err) {
+      errorMsg = `JSON 格式有误：${err instanceof Error ? err.message : String(err)}`;
+      return;
+    }
+    if (payload.steps.some((s) => s.key === key)) {
+      errorMsg = `步骤 "${key}" 已存在`;
+      return;
+    }
+    const deps = newStepDeps
+      .split(",")
+      .map((d) => d.trim())
+      .filter(Boolean);
+    const step: DagPlanStepInput = {
+      key,
+      skill: key,
+      resource: newStepResource,
+      ...(deps.length > 0 ? { depends_on: deps } : {}),
+    };
+    payload.steps = [...payload.steps, step];
+    jsonText = JSON.stringify(payload, null, 2);
+    newStepKey = "";
+    newStepDeps = "";
+    errorMsg = "";
+    void runPreview();
+  }
+
   function stepDeps(key: string): string[] {
     return parsedMeta.get(key)?.depends_on || [];
   }
@@ -196,6 +236,30 @@
     </label>
   </div>
 
+  <div class="quick-add" aria-label="快捷添加步骤">
+    <input
+      type="text"
+      class="qa-key"
+      placeholder="新步骤名，如 thumb"
+      bind:value={newStepKey}
+      on:keydown={(e) => e.key === "Enter" && addStep()}
+    />
+    <select bind:value={newStepResource} aria-label="新步骤资源类型">
+      <option value="cpu">CPU</option>
+      <option value="io">IO</option>
+      <option value="network">NET</option>
+      <option value="gpu">GPU</option>
+    </select>
+    <input
+      type="text"
+      class="qa-deps"
+      placeholder="依赖（逗号分隔，可空）"
+      bind:value={newStepDeps}
+      on:keydown={(e) => e.key === "Enter" && addStep()}
+    />
+    <button type="button" class="chip chip-add" on:click={addStep}>+ 添加步骤</button>
+  </div>
+
   {#if showEditor}
     <textarea class="json-editor" rows="8" bind:value={jsonText} spellcheck="false"></textarea>
   {/if}
@@ -205,6 +269,25 @@
   {/if}
 
   {#if result}
+    <div class="metrics-strip" aria-label="调度关键指标">
+      <div class="metric-pill">
+        <span class="metric-label">加速比</span>
+        <strong>{result.parallelism_ratio}x</strong>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">峰值并发</span>
+        <strong>{result.max_wave_width}</strong>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">GPU 串行</span>
+        <strong>{result.gpu_serial_rounds} 轮</strong>
+      </div>
+      <div class="metric-pill metric-path">
+        <span class="metric-label">关键路径</span>
+        <strong>{result.critical_path.join(" → ") || "（无）"}</strong>
+      </div>
+    </div>
+
     <div class="summary-strip">
       <span><strong>{result.plan_id}</strong></span>
       <span>{result.total_steps} 步 / {result.wave_count} 波</span>
@@ -223,9 +306,19 @@
               {@const badge = resourceBadge(stepKey)}
               {@const isReady = result.first_runnable_batch.includes(stepKey)}
               {@const isPaid = result.paid_excluded_steps.includes(stepKey)}
-              <div class="step-card" class:ready={isReady} class:paid={isPaid}>
+              {@const isCritical = result.critical_path.includes(stepKey)}
+              <div
+                class="step-card"
+                class:ready={isReady}
+                class:paid={isPaid}
+                class:critical={isCritical}
+                title={isCritical ? "位于关键路径" : undefined}
+              >
                 <span class="step-key">{stepKey}</span>
                 <span class="badge {badge.cls}">{badge.label}</span>
+                {#if isCritical}
+                  <span class="tag-critical">关键</span>
+                {/if}
                 {#if isReady}
                   <span class="tag-ready">可执行</span>
                 {:else if isPaid}
@@ -416,5 +509,59 @@
   .tag-ready { font-size: 0.68rem; color: #6ee7b7; }
   .tag-paid { font-size: 0.68rem; color: #fcd34d; }
   .chip-ghost-plain { opacity: 0.85; }
+  .quick-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .quick-add input,
+  .quick-add select {
+    padding: 0.34rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(10, 12, 18, 0.85);
+    color: inherit;
+    font-size: 0.8rem;
+  }
+  .qa-key { width: 9.5rem; }
+  .qa-deps { flex: 1 1 10rem; min-width: 8rem; }
+  .chip-add {
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+  }
+  .metrics-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+  .metric-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.34rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    font-size: 0.8rem;
+  }
+  .metric-path {
+    border-color: rgba(245, 158, 11, 0.38);
+    background: rgba(245, 158, 11, 0.08);
+  }
+  .metric-label {
+    opacity: 0.72;
+    font-size: 0.74rem;
+  }
+  .step-card.critical {
+    border-left: 3px solid #f59e0b;
+  }
+  .tag-critical {
+    font-size: 0.66rem;
+    padding: 0.08rem 0.34rem;
+    border-radius: 4px;
+    background: rgba(245, 158, 11, 0.22);
+    color: #fde68a;
+  }
   .step-deps { width: 100%; font-size: 0.7rem; opacity: 0.68; }
 </style>

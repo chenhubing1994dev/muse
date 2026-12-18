@@ -5242,6 +5242,10 @@ export interface DagPlanPreviewResponse {
   cpu_slots_free: number;
   hard_cap: number;
   first_runnable_batch: string[];
+  critical_path: string[];
+  max_wave_width: number;
+  parallelism_ratio: number;
+  gpu_serial_rounds: number;
 }
 
 export async function previewDagPlan(

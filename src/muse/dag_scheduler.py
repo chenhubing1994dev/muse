@@ -207,6 +207,34 @@ def build_execution_plan_summary(
         else:
             cpu_steps.append(step.key)
 
+    # Compute deterministic longest dependency chain (critical path) across validated waves.
+    best_len: dict[str, int] = {}
+    best_prev: dict[str, str | None] = {}
+    for wave in waves:
+        for key in wave:
+            step = steps_by_key[key]
+            cur_len = 1
+            cur_prev: str | None = None
+            for dep in sorted(step.depends_on):
+                cand = best_len.get(dep, 0) + 1
+                if cand > cur_len:
+                    cur_len = cand
+                    cur_prev = dep
+            best_len[key] = cur_len
+            best_prev[key] = cur_prev
+
+    critical_path: list[str] = []
+    if best_len:
+        node: str | None = min(best_len, key=lambda k: (-best_len[k], k))
+        while node is not None:
+            critical_path.append(node)
+            node = best_prev[node]
+        critical_path.reverse()
+
+    max_wave_width = max((len(wave) for wave in waves), default=0)
+    parallelism_ratio = round(len(plan.steps) / len(waves), 2) if waves else 0.0
+    gpu_serial_rounds = len(gpu_steps)
+
     first_wave_steps = [steps_by_key[k] for k in waves[0]] if waves else []
     first_batch = next_batch(first_wave_steps, registry, resources, hard_cap=hard_cap)
     return {
@@ -221,6 +249,10 @@ def build_execution_plan_summary(
         "cpu_slots_free": int(resources.cpu_slots_free),
         "hard_cap": int(hard_cap),
         "first_runnable_batch": first_batch,
+        "critical_path": critical_path,
+        "max_wave_width": max_wave_width,
+        "parallelism_ratio": parallelism_ratio,
+        "gpu_serial_rounds": gpu_serial_rounds,
     }
 
 
@@ -315,6 +347,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(f"计划 {summary['plan_id']} — 共 {summary['total_steps']} 步 / {summary['wave_count']} 波")
     print(f"资源状态: GPU={summary['gpu_state']} | CPU空闲={summary['cpu_slots_free']} | 上限={summary['hard_cap']}")
+    print(
+        f"调度指标: 加速比={summary['parallelism_ratio']}x | "
+        f"峰值并发={summary['max_wave_width']} | "
+        f"GPU串行={summary['gpu_serial_rounds']}轮"
+    )
+    print(f"关键路径: {' -> '.join(summary['critical_path']) or '(无)'}")
     for idx, wave in enumerate(summary["waves"], 1):
         print(f"  第 {idx} 波: {', '.join(wave)}")
     print(f"首波可直接运行: {', '.join(summary['first_runnable_batch']) or '(无)'}")
