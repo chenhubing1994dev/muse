@@ -687,6 +687,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("plan_file", nargs="?", help="Path to a JSON plan file.")
     source.add_argument("--stdin", action="store_true", help="Read JSON plan from stdin.")
+    source.add_argument("--goal", help="Compile a natural-language goal into a DAG draft first.")
+    parser.add_argument("--use-llm", action="store_true", help="With --goal, try local Qwen4 (fail-safe offline fallback).")
+    parser.add_argument("--prune", action="store_true", help="Remove transitive redundant edges before preview.")
+    parser.add_argument("--mermaid", action="store_true", help="Print a Mermaid flowchart LR diagram.")
     parser.add_argument("--cpu-slots", type=int, default=4, help="Available CPU/IO/Network slots (default: 4).")
     parser.add_argument(
         "--gpu-state",
@@ -698,8 +702,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output.")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
-    raw = sys.stdin.read() if args.stdin else Path(args.plan_file).read_text(encoding="utf-8")
-    payload = json.loads(raw)
+    if args.goal:
+        payload = draft_plan_with_local_llm(args.goal) if args.use_llm else draft_plan_from_goal(args.goal)
+    else:
+        raw = sys.stdin.read() if args.stdin else Path(args.plan_file).read_text(encoding="utf-8")
+        payload = json.loads(raw)
+    if args.prune:
+        payload = prune_redundant_edges(payload)["plan"]
     try:
         summary = preview_plan_payload(
             payload,
@@ -740,4 +749,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("瓶颈提示:")
         for hint in summary["bottlenecks"]:
             print(f"  - {hint}")
+    if args.mermaid:
+        crit = set(summary["critical_path"])
+        print("```mermaid")
+        print("flowchart LR")
+        for s in payload.get("steps") or []:
+            key = str(s.get("key", ""))
+            node_id = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in key)
+            res = str(s.get("resource", "cpu")).upper()
+            paid = " · 付费" if s.get("cost") == "cloud_paid" else ""
+            print(f'  {node_id}["{key} ({res}{paid})"]')
+            for dep in s.get("depends_on") or []:
+                dep_id = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in str(dep))
+                print(f"  {dep_id} --> {node_id}")
+            if key in crit:
+                print(f"  style {node_id} stroke:#f59e0b,stroke-width:2.5px")
+        print("```")
     return 0

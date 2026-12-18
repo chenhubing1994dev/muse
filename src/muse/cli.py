@@ -137,6 +137,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if cmd == "plan-preview":
         return _invoke_module("muse.dag_scheduler", rest)
+    if cmd == "plan-draft":
+        if not rest:
+            print("用法: muse plan-draft <目标描述> [--use-llm] [--prune] [--mermaid] [--gpu-state free] [--json]", file=sys.stderr)
+            return 2
+        forwarded = rest if rest[0].startswith("-") else ["--goal", rest[0], *rest[1:]]
+        return _invoke_module("muse.dag_scheduler", forwarded)
     if cmd == "run":
         if not rest:
             print("用法: muse run <模块名，例如 one_click_video 或 muse.one_click_video> [参数...]", file=sys.stderr)
