@@ -1,9 +1,16 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import PlanPreviewPanel from "./PlanPreviewPanel.svelte";
   import type { ApiClient, CommanderAdapterRow, CommanderApproval, CommanderStatusResponse, VideoGenerationTelemetry } from "./api";
 
   export let client: ApiClient | null = null;
   export let connected = false;
+  export let apiBaseUrl = "";
+  export let apiToken = "";
+
+  $: _conn = (typeof window !== "undefined" ? (window as unknown as { __MUSE_LOCAL_CONNECTION__?: { baseUrl?: string; token?: string } }).__MUSE_LOCAL_CONNECTION__ : undefined);
+  $: _dagBaseUrl = (apiBaseUrl || _conn?.baseUrl || "").replace(/\/$/, "");
+  $: _dagToken = apiToken || _conn?.token || "";
 
   let status: CommanderStatusResponse["status"] | null = null;
   let approvals: CommanderApproval[] = [];
@@ -321,6 +328,13 @@
       </button>
     </div>
   {/if}
+
+  <details class="commander-dag-drawer">
+    <summary>DAG 调度波次预演（只读 · 不写入队列）</summary>
+    <div class="commander-dag-body">
+      <PlanPreviewPanel baseUrl={_dagBaseUrl} token={_dagToken} />
+    </div>
+  </details>
   {#if message}<p class="commander-msg" role="status">{message}</p>{/if}
   {#if error}<p class="commander-err" role="alert">{error}</p>{/if}
 </section>
@@ -359,6 +373,9 @@
   .danger { background: #b3261e; color: #fff; font-weight: 700; }
   .commander-err { color: #ff8a80; }
   .commander-msg { color: #b9f6ca; }
+  .commander-dag-drawer { margin-top: 1rem; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: .5rem .7rem; background: rgba(5,15,27,.38); }
+  .commander-dag-drawer > summary { cursor: pointer; font-size: .86rem; font-weight: 600; color: var(--ivory, #eee7d7); }
+  .commander-dag-body { margin-top: .75rem; }
   @media (max-width: 620px) {
     .commander-operator { align-items: stretch; flex-direction: column; }    .commander-panel { width: calc(100% - 16px); }
     .commander-panel .card-h > div { flex-basis: 100%; width: 100%; }

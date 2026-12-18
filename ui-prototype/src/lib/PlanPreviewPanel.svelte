@@ -115,6 +115,34 @@
     if (res === "network") return { label: "NET", cls: "badge-net" };
     return { label: "CPU", cls: "badge-cpu" };
   }
+
+  let copied = false;
+
+  function buildCliCommand(): string {
+    const compact = (() => {
+      try {
+        return JSON.stringify(JSON.parse(jsonText));
+      } catch {
+        return jsonText.replace(/\s+/g, " ").trim();
+      }
+    })();
+    const escaped = compact.replace(/'/g, "'\\''");
+    return `printf '%s' '${escaped}' | PYTHONPATH=src python3 -m muse.cli plan-preview --stdin --gpu-state ${gpuState} --cpu-slots ${cpuSlots} --hard-cap ${hardCap}`;
+  }
+
+  async function copyCliCommand(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(buildCliCommand());
+      copied = true;
+      setTimeout(() => (copied = false), 1600);
+    } catch (err) {
+      errorMsg = `无法复制剪贴板：${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+
+  function stepDeps(key: string): string[] {
+    return parsedMeta.get(key)?.depends_on || [];
+  }
 </script>
 
 <section class="plan-preview" aria-label="DAG 调度波次预览">
@@ -141,7 +169,10 @@
         {preset.label}
       </button>
     {/each}
-    <button type="button" class="chip chip-ghost" on:click={() => (showEditor = !showEditor)}>
+    <button type="button" class="chip chip-ghost" on:click={copyCliCommand}>
+      {copied ? "已复制 CLI" : "复制 CLI 命令"}
+    </button>
+    <button type="button" class="chip chip-ghost-plain" on:click={() => (showEditor = !showEditor)}>
       {showEditor ? "收起 JSON" : "编辑 JSON"}
     </button>
   </div>
@@ -199,6 +230,9 @@
                   <span class="tag-ready">可执行</span>
                 {:else if isPaid}
                   <span class="tag-paid">已排除</span>
+                {/if}
+                {#if stepDeps(stepKey).length > 0}
+                  <span class="step-deps">← {stepDeps(stepKey).join(", ")}</span>
                 {/if}
               </div>
             {/each}
@@ -381,4 +415,6 @@
   .badge-cpu { background: rgba(100, 116, 139, 0.3); color: #e2e8f0; }
   .tag-ready { font-size: 0.68rem; color: #6ee7b7; }
   .tag-paid { font-size: 0.68rem; color: #fcd34d; }
+  .chip-ghost-plain { opacity: 0.85; }
+  .step-deps { width: 100%; font-size: 0.7rem; opacity: 0.68; }
 </style>
