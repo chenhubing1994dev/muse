@@ -5217,3 +5217,53 @@ export async function fetchSoul72AlbumAudio(
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
+
+
+export interface DagPlanStepInput {
+  key: string;
+  skill?: string;
+  depends_on?: string[];
+  resource?: "cpu" | "io" | "network" | "gpu";
+  cost?: "local_free" | "cloud_paid";
+  blocked_reason?: string;
+}
+
+export interface DagPlanPreviewResponse {
+  api_version: 1;
+  ok: boolean;
+  plan_id: string;
+  total_steps: number;
+  wave_count: number;
+  waves: string[][];
+  gpu_steps: string[];
+  cpu_steps: string[];
+  paid_excluded_steps: string[];
+  gpu_state: "free" | "busy" | "unknown";
+  cpu_slots_free: number;
+  hard_cap: number;
+  first_runnable_batch: string[];
+}
+
+export async function previewDagPlan(
+  baseUrl: string,
+  token: string,
+  payload: {
+    plan_id?: string;
+    steps: DagPlanStepInput[];
+    cpu_slots?: number;
+    gpu_state?: "free" | "busy" | "unknown";
+    hard_cap?: number;
+  },
+): Promise<DagPlanPreviewResponse> {
+  const res = await fetch(`${baseUrl}/api/v1/plan/preview`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
