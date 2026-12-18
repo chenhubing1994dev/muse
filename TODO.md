@@ -46,7 +46,7 @@
 
 - [ ] P1-01 全仓 Python unittest 与编译检查：记录发现数、通过数、跳过数、失败/错误完整日志。
 - [ ] P1-02 Node UI：依赖锁定检查、逻辑单测、类型检查、生产构建。（2026-12-17 CachyOS：`svelte-check` **0 errors / 0 warnings**；`node --test` **106/107 通过**，仅 `vite.config.test.js` 因共享 NTFS `node_modules` 缺 Linux 原生 Rollup 二进制未过；不改动共享 `node_modules`，生产构建待在 Linux 独立目录或 Windows 执行。）
-- [ ] P1-03 Rust/Tauri：fmt、test、clippy、check、Windows 可执行文件构建（依赖可用时）。
+- [ ] P1-03 Rust/Tauri：fmt、test、clippy、check、Windows 可执行文件构建（依赖可用时）。（2026-12-17 CachyOS：`immortal-rust-ui` `cargo test --offline` **73/73 通过、0 warnings**；`metaphysics`/`cosmos`/`creator` 均已模块化拆分；`crates/muse-skill-core` 与 `src-tauri` 离线缓存缺 `ahash v0.8.15` 等依赖，待联网或 Windows 补验。）
 - [ ] P1-04 验证 Commander：submit → waiting_approval → named approval → dispatch → worker → evidence → complete；未批准不可执行。
 - [ ] P1-05 验证记忆/研究/灵感：source provenance、hash、counter-evidence、review、用户轨/Agent 轨写入边界。
 - [ ] P1-06 验证 Routine/Runtime：start/pause/resume/stop、lease heartbeat/TTL/fencing、crash recovery。

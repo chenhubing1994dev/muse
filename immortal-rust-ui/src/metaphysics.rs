@@ -3812,7 +3812,7 @@ function downloadDeskPng() {{
 }
 
 mod render;
-pub use render::{MetaphysicsTabOutcome, render_metaphysics_tab};
+pub use render::render_metaphysics_tab;
 
 #[cfg(test)]
 mod tests;
