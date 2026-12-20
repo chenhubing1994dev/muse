@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Muse
+Name[zh_CN]=Muse 智能创作与创富工作台
+GenericName=AI Video, Research & Productivity Studio
+GenericName[zh_CN]=本地优先 AI 视频创作、深研与创富工作台
+Comment=One-click 1080p video creation, dialectical deep research, and digital product studio
+Comment[zh_CN]=一键生成 1080p 短视频、深度研究报告与可售卖数字产品套件
+Exec=muse-desktop
+Icon=muse-desktop
+Terminal=false
+Categories=AudioVideo;Utility;Office;Development;
+Keywords=AI;Video;Research;Productivity;Muse;短视频;研究;创富;
+StartupNotify=true
+StartupWMClass=muse-desktop

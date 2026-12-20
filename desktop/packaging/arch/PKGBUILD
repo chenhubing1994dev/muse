@@ -1,0 +1,75 @@
+# Maintainer: Muse Project <muse@localhost>
+pkgname=muse-desktop
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Muse local-first AI video studio, deep dialectical research, and sovereign wealth workbench (Tauri v2)"
+arch=('x86_64')
+url="https://github.com/chenhubing1994dev/muse"
+license=('Proprietary')
+depends=(
+  'gtk3'
+  'webkit2gtk-4.1'
+  'python'
+  'python-pillow'
+  'ffmpeg'
+  'hicolor-icon-theme'
+)
+optdepends=(
+  'espeak-ng: Offline local neural/prosodic voice synthesis fallback'
+  'noto-fonts-cjk: High-definition CJK typography for 1080p video subtitles and carousels'
+)
+options=('!strip' '!debug')
+
+# Resolve repository root whether invoked in-tree or via MUSEROOT override
+_museroot="${MUSEROOT:-$(cd "${startdir}/../../.." && pwd)}"
+
+build() {
+  if [[ ! -f "${_museroot}/ui-prototype/dist/index.html" ]]; then
+    (cd "${_museroot}/ui-prototype" && npm run build)
+  fi
+  if [[ ! -f "${_museroot}/crates/muse-native-dsp/target/release/libmuse_native_dsp.so" ]]; then
+    cargo build --release --manifest-path "${_museroot}/crates/muse-native-dsp/Cargo.toml"
+  fi
+  if [[ ! -f "${_museroot}/crates/muse-skill-core/target/release/libmuse_skill_core.so" ]]; then
+    cargo build --release --manifest-path "${_museroot}/crates/muse-skill-core/Cargo.toml"
+  fi
+  if [[ ! -x "${_museroot}/desktop/src-tauri/target/release/muse-desktop" ]]; then
+    cargo build --release --manifest-path "${_museroot}/desktop/src-tauri/Cargo.toml"
+  fi
+}
+
+package() {
+  # 1. Native Tauri v2 desktop binary
+  install -Dm755 "${_museroot}/desktop/src-tauri/target/release/muse-desktop" \
+    "${pkgdir}/usr/bin/muse-desktop"
+
+  # 2. Bundled Muse Python runtime & Rust native SIMD/FFI libraries under /usr/lib/Muse
+  install -dm755 "${pkgdir}/usr/lib/Muse/src"
+  install -Dm644 "${_museroot}/pyproject.toml" "${pkgdir}/usr/lib/Muse/pyproject.toml"
+  cp -a "${_museroot}/src/muse" "${pkgdir}/usr/lib/Muse/src/"
+  find "${pkgdir}/usr/lib/Muse/src" -name "__pycache__" -type d -exec rm -rf {} +
+  find "${pkgdir}/usr/lib/Muse/src" -type d -exec chmod 755 {} +
+  find "${pkgdir}/usr/lib/Muse/src" -type f -exec chmod 644 {} +
+
+  if [[ -f "${_museroot}/crates/muse-native-dsp/target/release/libmuse_native_dsp.so" ]]; then
+    install -Dm755 "${_museroot}/crates/muse-native-dsp/target/release/libmuse_native_dsp.so" \
+      "${pkgdir}/usr/lib/Muse/crates/muse-native-dsp/target/release/libmuse_native_dsp.so"
+  fi
+  if [[ -f "${_museroot}/crates/muse-skill-core/target/release/libmuse_skill_core.so" ]]; then
+    install -Dm755 "${_museroot}/crates/muse-skill-core/target/release/libmuse_skill_core.so" \
+      "${pkgdir}/usr/lib/Muse/crates/muse-skill-core/target/release/libmuse_skill_core.so"
+  fi
+  ln -s Muse "${pkgdir}/usr/lib/muse-desktop"
+
+  # 3. Desktop entry & icons
+  install -Dm644 "${_museroot}/desktop/packaging/arch/muse-desktop.desktop" \
+    "${pkgdir}/usr/share/applications/muse-desktop.desktop"
+  install -Dm644 "${_museroot}/desktop/src-tauri/icons/32x32.png" \
+    "${pkgdir}/usr/share/icons/hicolor/32x32/apps/muse-desktop.png"
+  install -Dm644 "${_museroot}/desktop/src-tauri/icons/128x128.png" \
+    "${pkgdir}/usr/share/icons/hicolor/128x128/apps/muse-desktop.png"
+  install -Dm644 "${_museroot}/desktop/src-tauri/icons/128x128@2x.png" \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/muse-desktop.png"
+  install -Dm644 "${_museroot}/desktop/src-tauri/icons/icon.png" \
+    "${pkgdir}/usr/share/pixmaps/muse-desktop.png"
+}
