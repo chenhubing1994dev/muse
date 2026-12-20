@@ -357,8 +357,8 @@
           {#each Object.entries(hp.tools) as [name, ok]}
             <span class="probe-pill" class:ok class:miss={!ok}>{name}</span>
           {/each}
-          <span class="probe-pill" class:ok={qwenOn} class:miss={!qwenOn}>{hp.services.qwen4_8081 ? "Qwen4 :8081" : hp.services.qwen4_8080 ? "Qwen4 :8080" : "Qwen4 :8081"}</span>
-          <span class="probe-pill" class:ok={hp.services.comfyui_8188} class:miss={!hp.services.comfyui_8188}>ComfyUI :8188</span>
+          <span class="probe-pill" class:ok={qwenOn} class:standby={!qwenOn}>{qwenOn ? (hp.services.qwen4_8081 ? "Qwen4 :8081 在线" : "Qwen4 :8080 在线") : "Qwen4 按需启用"}</span>
+          <span class="probe-pill" class:ok={hp.services.comfyui_8188} class:standby={!hp.services.comfyui_8188}>{hp.services.comfyui_8188 ? "ComfyUI 在线" : "ComfyUI 按需启用"}</span>
           {#if hostPulse.tasks.available}
             <span class="probe-pill" class:ok={(hostPulse.tasks.waiting_approval ?? 0) === 0}>待审批 {hostPulse.tasks.waiting_approval ?? 0}/{hostPulse.tasks.total ?? 0}</span>
           {/if}
@@ -753,7 +753,8 @@
     opacity: 0.88;
   }
   .probe-pill.ok { border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
-  .probe-pill.miss { border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; opacity: 0.75; }
+  .probe-pill.standby { border-color: rgba(148, 163, 184, 0.3); color: #cbd5e1; opacity: 0.85; }
+  .probe-pill.miss { border-color: rgba(245, 158, 11, 0.42); color: #fde68a; opacity: 0.88; }
   .pulse-card {
     margin: 0.35rem 0 0.55rem;
     padding: 0.45rem 0.65rem;
@@ -775,7 +776,7 @@
   .pulse-mini-btn:hover { background: rgba(255, 255, 255, 0.12); }
   .probe-pill.grade-healthy { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; font-weight: 600; }
   .probe-pill.grade-attention { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; font-weight: 600; }
-  .probe-pill.grade-warning { border-color: rgba(239, 68, 68, 0.6); color: #fecaca; font-weight: 600; }
+  .probe-pill.grade-warning { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; font-weight: 600; }
   .pulse-actions {
     display: flex;
     flex-wrap: wrap;
@@ -794,7 +795,7 @@
   }
   .pulse-action-chip:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); }
   .pulse-action-chip.sev-attention { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
-  .pulse-action-chip.sev-warning { border-color: rgba(239, 68, 68, 0.6); color: #fecaca; }
+  .pulse-action-chip.sev-warning { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
   .pulse-action-chip.sev-info { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
   .pulse-tips {
     margin: 0.4rem 0 0;

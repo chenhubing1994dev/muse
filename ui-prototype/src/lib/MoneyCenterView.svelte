@@ -272,8 +272,12 @@
   }
 
   onMount(() => {
-    void loadSnapshot();
+    if (connected && baseUrl) void loadSnapshot();
   });
+
+  $: if (connected && baseUrl && !snapshot && !loading) {
+    void loadSnapshot();
+  }
 </script>
 
 <section class="mc-shell">

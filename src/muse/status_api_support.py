@@ -182,6 +182,21 @@ def run_status_api_cli(
     products_dir = args.products_dir or str(task_root / "products")
     gpu_resource_db = args.gpu_resource_db or str(task_root / "gpu-resources.sqlite3")
     memory_db = args.memory_db or str(task_root / "memory" / "muse.sqlite3")
+
+    for db_arg in (args.task_db, args.progress_db, args.capability_db, args.agent_db, args.improvement_db, knowledge_db, gpu_resource_db, memory_db):
+        if db_arg:
+            Path(db_arg).parent.mkdir(parents=True, exist_ok=True)
+    Path(report_dir).mkdir(parents=True, exist_ok=True)
+    Path(products_dir).mkdir(parents=True, exist_ok=True)
+
+    if not Path(knowledge_db).exists():
+        try:
+            from muse.research_knowledge import ResearchKnowledgeStore
+            with ResearchKnowledgeStore(knowledge_db):
+                pass
+        except Exception:
+            pass
+
     server, token = create_status_server_fn(
         task_db=args.task_db, progress_db=args.progress_db,
         capability_db=args.capability_db, agent_db=args.agent_db,
@@ -189,7 +204,7 @@ def run_status_api_cli(
         knowledge_db=knowledge_db if Path(knowledge_db).exists() else None,
         report_dir=report_dir if Path(report_dir).is_dir() else None,
         products_dir=products_dir if Path(products_dir).is_dir() else None,
-        gpu_resource_db=gpu_resource_db if Path(gpu_resource_db).exists() else None,
+        gpu_resource_db=gpu_resource_db,
         memory_db=memory_db,
     )
     print(json.dumps({"address": "127.0.0.1", "port": server.server_address[1], "token": token}))

@@ -38,7 +38,21 @@ export class ApiError extends Error {
 }
 
 export async function call(path, options = {}) {
+  let targetUrl = API + path;
   const init = { credentials: "same-origin", headers: { Accept: "application/json" }, method: options.method || "GET" };
+  const tauriInvoke = globalThis.window?.__TAURI__?.core?.invoke;
+  if (typeof tauriInvoke === "function") {
+    try {
+      const conn = await tauriInvoke("get_status_connection");
+      if (conn && typeof conn.baseUrl === "string" && conn.baseUrl) {
+        targetUrl = conn.baseUrl.replace(/\/$/, "") + API + path;
+        delete init.credentials;
+        if (conn.token) init.headers["Authorization"] = "Bearer " + conn.token;
+      }
+    } catch {
+      // Fall back to same-origin when Tauri backend is still warming up
+    }
+  }
   if (options.body !== undefined) {
     init.method = options.method || "POST";
     init.headers["Content-Type"] = "application/json";
@@ -50,7 +64,7 @@ export async function call(path, options = {}) {
   if (controller) init.signal = controller.signal;
   let response;
   try {
-    response = await fetch(API + path, init);
+    response = await fetch(targetUrl, init);
   } catch (error) {
     const aborted = error && error.name === "AbortError";
     throw new ApiError(0, aborted ? "请求超时（" + Math.round(timeoutMs / 1000) + " 秒），本机引擎可能繁忙或未启动" : "无法连接本机 Muse 引擎：" + (error && error.message || "未知错误"));

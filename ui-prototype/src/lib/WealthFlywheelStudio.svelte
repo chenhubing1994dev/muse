@@ -251,6 +251,12 @@
     }
   }
 
+  let hydratedFromBackend = false;
+  $: if (connected && baseUrl && !hydratedFromBackend) {
+    hydratedFromBackend = true;
+    void refreshFactoryState();
+  }
+
   async function runFactoryBuild(): Promise<void> {
     errorMsg = "";
     statusMsg = "";

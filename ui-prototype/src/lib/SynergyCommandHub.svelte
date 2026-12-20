@@ -92,7 +92,7 @@
   }
 
   async function loadSnapshot(): Promise<void> {
-    if (!connected) return;
+    if (!connected || !baseUrl) return;
     loadingSnapshot = true;
     try {
       const res = await fetchSynergySnapshot(baseUrl, token);
@@ -145,12 +145,12 @@
     return `${baseUrl}${relOrAbs}`;
   }
 
-  $: if (connected && !snapshot && !loadingSnapshot) {
+  $: if (connected && baseUrl && !snapshot && !loadingSnapshot) {
     void loadSnapshot();
   }
 
   onMount(() => {
-    if (connected) {
+    if (connected && baseUrl) {
       void loadSnapshot();
     }
   });
@@ -170,7 +170,7 @@
       {#if snapshot?.native_rust_accelerated}
         <span class="chip is-live">本机高速引擎已就绪</span>
       {/if}
-      <span class={`chip ${connected ? "is-live" : "is-down"}`}>
+      <span class={`chip ${connected ? "is-live" : "is-stale"}`}>
         <i class="dot" aria-hidden="true"></i>{connected ? "服务已连接" : "正在连接本机核心..."}
       </span>
     </div>

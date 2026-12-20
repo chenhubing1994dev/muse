@@ -18,6 +18,21 @@ def _port_open(port: int, timeout: float = 0.25) -> bool:
         return False
 
 
+def _has_tool(name: str) -> bool:
+    if shutil.which(name):
+        return True
+    home = Path.home()
+    suffix = ".exe" if sys.platform.startswith("win") else ""
+    extra_dirs = (
+        home / ".local" / "node" / "bin",
+        home / ".cargo" / "bin",
+        home / ".local" / "bin",
+        Path("/opt/homebrew/bin"),
+        Path("/usr/local/bin"),
+    )
+    return any((d / f"{name}{suffix}").is_file() for d in extra_dirs)
+
+
 def collect_probe() -> dict[str, object]:
     """Return a lightweight cross-platform toolchain and local-service snapshot."""
     qwen_8081 = _port_open(8081)
@@ -26,7 +41,7 @@ def collect_probe() -> dict[str, object]:
         "platform": platform.system(),
         "arch": platform.machine(),
         "python": sys.version.split()[0],
-        "tools": {name: bool(shutil.which(name)) for name in ("ffmpeg", "node", "cargo", "git")},
+        "tools": {name: _has_tool(name) for name in ("ffmpeg", "node", "cargo", "git")},
         "services": {
             "qwen4_8081": qwen_8081,
             "qwen4_8080": qwen_8080,
@@ -154,11 +169,12 @@ def collect_pulse(
     disk_total_gb = round(disk.total / (1024**3), 1)
 
     tasks: dict[str, object] = {"available": False, "total": 0, "waiting_approval": 0, "counts": {}}
-    if Path(task_db).is_file():
+    resolved_task_db = Path(task_db) if Path(task_db).is_file() else Path("data/tasks/muse.sqlite3")
+    if resolved_task_db.is_file():
         try:
             from muse.task_queue import TaskQueue
 
-            with TaskQueue(task_db) as queue:
+            with TaskQueue(resolved_task_db) as queue:
                 snap = queue.snapshot(limit=50)
             counts = snap.get("counts") or {}
             tasks = {
@@ -171,11 +187,12 @@ def collect_pulse(
             tasks = {"available": False, "error": str(exc)}
 
     memory: dict[str, object] = {"available": False, "active_count": 0, "pending_count": 0}
-    if Path(memory_db).is_file():
+    resolved_mem_db = Path(memory_db) if Path(memory_db).is_file() else Path("data/memory/muse.sqlite3")
+    if resolved_mem_db.is_file():
         try:
             from muse.memory import MemoryStore
 
-            with MemoryStore(memory_db) as store:
+            with MemoryStore(resolved_mem_db) as store:
                 active = store.list_memories(limit=200)
                 pending = store.list_pending(limit=200)
             memory = {

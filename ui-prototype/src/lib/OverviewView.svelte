@@ -119,7 +119,7 @@
     >
       {proCockpit ? "切回简洁向导" : "展开专业驾驶舱"}
     </button>
-    <span class={`chip ${connected && !stale ? "is-live" : stale ? "is-stale" : "is-down"}`}>
+    <span class={`chip ${connected && !stale ? "is-live" : "is-stale"}`}>
       <i class="dot" aria-hidden="true"></i>{connectionLabel}
     </span>
   </div>

@@ -158,7 +158,7 @@ def _validate_json_nesting(raw: bytes, *, max_depth: int = 64) -> None:
 def _allowed_origin(origin: str | None) -> bool:
     if origin is None:
         return True
-    if origin in {"tauri://localhost", "http://tauri.localhost"}:
+    if origin in {"tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"}:
         return True
     parsed = urlsplit(origin)
     return (

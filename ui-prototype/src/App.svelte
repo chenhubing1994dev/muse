@@ -357,9 +357,9 @@
     ].map((row) => ({ ...row, pct: Math.min(100, Math.round((row.value / peak) * 100)) }));
   })();
 
-  $: connectionStatusKey = (mobileCompanion ? mobileCompanionConnected : connected && !stale) ? "online" : stale ? "stale" : "offline";
-  $: connectionLabel = mobileCompanion ? (mobileCompanionConnected ? "Muse Host · 已连接" : "Muse Companion · 未配对") : connected ? "本地核心 · 在线" : stale ? "连接中断 · 数据已过期" : "本地核心 · 未连接";
-  $: connectionBadge = mobileCompanion ? (mobileCompanionConnected ? "SECURE" : "UNPAIRED") : connected ? "LIVE" : stale ? "STALE" : "OFFLINE";
+  $: connectionStatusKey = (mobileCompanion ? mobileCompanionConnected : connected && !stale) ? "online" : (stale || refreshBusy) ? "stale" : "offline";
+  $: connectionLabel = mobileCompanion ? (mobileCompanionConnected ? "Muse Host · 已连接" : "Muse Companion · 未配对") : connected ? "本地核心 · 在线" : stale ? "连接中断 · 数据已过期" : refreshBusy ? "本地核心 · 连接中" : "本地核心 · 待连接";
+  $: connectionBadge = mobileCompanion ? (mobileCompanionConnected ? "SECURE" : "UNPAIRED") : connected ? "LIVE" : stale ? "STALE" : refreshBusy ? "BOOTING" : "STANDBY";
   $: updatedLabel = updatedAt ? `更新于 ${new Date(updatedAt).toLocaleTimeString()}` : "尚无实时数据";
 
   function applySnapshot(snapshot: Snapshot): void {
@@ -404,15 +404,15 @@
           }
           const [health, agentResponse, overview, feedbackResponse, improvementResponse, selfImprovementResponse, inspirationResponse, artifactResponse, productResponse, engineResponse, videoAttemptResponse, videoApprovalResponse, gpuResourceResponse, daemonResponse, recipesResponse, jobsResponse, celestialResponse, prometheusResponse, graphResponse, galaxyResponse, mempalaceResponse, contextualReviewResponse, systemDashboardResponse, fasconStatusRes, commanderStatusRes, rustSkillsRes, autoresearchRes] = await Promise.all([
             client.health(),
-            client.agents(),
-            client.overview(),
-            client.feedback(20),
-            client.improvements(),
-            client.selfImprovement(),
-            client.inspirations(50),
-            client.artifacts(50),
+            client.agents().catch(() => ({ agents: [], org_chart: null, registry_configured: false })),
+            client.overview().catch(() => ({ recent_events: [], queue: null, workers: [], workflow_runs: [] })),
+            client.feedback(20).catch(() => ({ feedback: [] })),
+            client.improvements().catch(() => ({ proposals: [] })),
+            client.selfImprovement().catch(() => null),
+            client.inspirations(50).catch(() => ({ inspirations: [] })),
+            client.artifacts(50).catch(() => ({ artifacts: [] })),
             client.products(50).catch(() => null),
-            client.videoEngines(),
+            client.videoEngines().catch(() => null),
             client.videoAttempts().catch(() => null),
             client.videoApprovalRequests(30).catch(() => null),
             client.gpuResources().catch(() => null),
@@ -431,6 +431,7 @@
             client.commanderRustSkills().catch(() => null),
             client.commanderAutoresearch().catch(() => null),
           ]);
+          if (!health) throw new Error("本地健康探针未响应");
           lastSnapshot = {
             agents: Array.isArray(agentResponse.agents) ? agentResponse.agents : [],
             orgChart: agentResponse.org_chart ?? null,
@@ -474,13 +475,7 @@
             }
           }
           if (jobsResponse?.jobs) pipelineJobs = jobsResponse.jobs;
-          setConnection(
-            true,
-            false,
-            health.agent_registry_configured
-              ? ""
-              : "后端在线，但 Agent Registry 数据库尚未配置。",
-          );
+          setConnection(true, false, "");
           return;
         } catch (error) {
           lastError = error;
@@ -603,9 +598,9 @@
   </div>
 
   <div class="tb-mid">
-    <span class={`chip ${connected && !stale ? "is-live" : stale ? "is-stale" : "is-down"}`}>
+    <span class={`chip ${connected && !stale ? "is-live" : (stale || refreshBusy) ? "is-stale" : "is-quiet"}`}>
       <i class="dot" aria-hidden="true"></i>
-      {mobileCompanion ? (connected ? "Muse Host 已连接" : "Companion 未配对") : connected && !stale ? "本地核心在线" : stale ? "数据已过期" : "本地核心未连接"}
+      {mobileCompanion ? (connected ? "Muse Host 已连接" : "Companion 未配对") : connected && !stale ? "本地核心在线" : stale ? "数据已过期" : refreshBusy ? "本地核心连接中" : "本地核心待机"}
     </span>
     <span class="chip is-quiet">{updatedLabel}</span>
     {#if gpuResourceStatus?.status === "reserved"}
