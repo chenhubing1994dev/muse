@@ -255,6 +255,29 @@ jobs:
             for f in "$bundle"/appimage/*.AppImage; do cp "$f" "release-assets/Muse_${ver}_Linux_x86_64.AppImage"; done
             for f in "$bundle"/deb/*.deb; do cp "$f" "release-assets/Muse_${ver}_Linux_ChromeOS_amd64.deb"; done
             for f in "$bundle"/rpm/*.rpm; do cp "$f" "release-assets/Muse_${ver}_Linux_x86_64.rpm"; done
+            if [[ -f "$bundle"/deb/*.deb ]] || ls "$bundle"/deb/*.deb >/dev/null 2>&1; then
+              deb_src=$(ls "$bundle"/deb/*.deb | head -n1)
+              pkg_work=$(mktemp -d)
+              ar x "$deb_src" --output="$pkg_work"
+              mkdir -p "$pkg_work/root"
+              tar -xf "$pkg_work"/data.tar.* -C "$pkg_work/root"
+              cat > "$pkg_work/root/.PKGINFO" <<PKGEOF
+pkgname = muse-desktop
+pkgver = ${ver}-1
+pkgdesc = Muse local-first AI video, research, and sovereign wealth desktop studio
+url = https://github.com/chenhubing1994dev/muse
+builddate = $(date -u +%s)
+packager = Muse Release CI
+size = $(du -sb "$pkg_work/root" | awk '{print $1}')
+arch = x86_64
+license = Proprietary
+depend = gtk3
+depend = webkit2gtk-4.1
+depend = hicolor-icon-theme
+PKGEOF
+              (cd "$pkg_work/root" && tar --owner=0 --group=0 --zstd -cf "$OLDPWD/release-assets/Muse_${ver}_ArchLinux_x86_64.pkg.tar.zst" .PKGINFO usr) || true
+              rm -rf "$pkg_work"
+            fi
           fi
       - uses: actions/upload-artifact@v7
         with:
@@ -311,6 +334,7 @@ jobs:
               "linux-x86_64": pick(".AppImage"),
               "linux-x86_64-deb": pick("amd64.deb"),
               "linux-x86_64-rpm": pick("x86_64.rpm"),
+              "linux-x86_64-arch": pick(".pkg.tar.zst"),
               "linux-aarch64-deb": pick("arm64.deb"),
               "linux-aarch64-rpm": pick("aarch64.rpm"),
           }.items() if v}
@@ -334,6 +358,7 @@ jobs:
           | macOS Apple 芯片 (M1/M2/M3/M4) | \`Muse_${MUSE_VERSION}_macOS_aarch64.dmg\` | 打开 dmg，把 Muse 拖进“应用程序”。首次打开如提示无法验证开发者：右键 Muse →“打开”，或执行 \`xattr -dr com.apple.quarantine /Applications/Muse.app\`。 |
           | macOS Intel | \`Muse_${MUSE_VERSION}_macOS_x64.dmg\` | 同上。 |
           | Linux / ChromeOS (Intel/AMD x86_64) | \`Muse_${MUSE_VERSION}_Linux_ChromeOS_amd64.deb\` / \`.AppImage\` / \`.rpm\` | ChromeOS 文件管理器双击 \`.deb\` 一键安装（Crostini）；Debian/Ubuntu：\`sudo apt install ./Muse_*amd64.deb\`；AppImage：\`chmod +x\` 后双击；Fedora/openSUSE：\`sudo dnf install ./Muse_*x86_64.rpm\`。 |
+          | Arch Linux / Manjaro (x86_64) | \`Muse_${MUSE_VERSION}_ArchLinux_x86_64.pkg.tar.zst\` | \`sudo pacman -U ./Muse_*ArchLinux_x86_64.pkg.tar.zst\` 一键安装并写入桌面菜单。 |
           | Linux / ChromeOS (ARM64 Chromebook) | \`Muse_${MUSE_VERSION}_Linux_ChromeOS_arm64.deb\` / \`aarch64.rpm\` | ARM Chromebook（MediaTek/Snapdragon）双击 \`.deb\` 一键安装，或 \`sudo apt install ./Muse_*arm64.deb\`，原生内嵌 ARM64 Fascon 核心。 |
 
           - 卸载默认 **保留** 用户数据（Windows：\`%LOCALAPPDATA%\\Muse\`；macOS：\`~/Library/Application Support/com.muse.consciousness\`；Linux：\`~/.local/share/muse\`）。

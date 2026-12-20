@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export PATH="/home/zll/.local/node/bin:$PATH"
+export PATH="${HOME}/.local/node/bin:$PATH"
 export PYTHONPATH="${ROOT_DIR}/src${PYTHONPATH:+:$PYTHONPATH}"
 
 if [[ ! -f "${ROOT_DIR}/ui-prototype/dist/index.html" ]]; then
