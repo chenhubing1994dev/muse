@@ -5626,10 +5626,15 @@ export interface SynergyRunReceipt {
       executed: boolean;
       factory_id?: string | null;
       money_product_id?: string | null;
+      product_archetype?: ProductArchetypeMeta | null;
+      primary_app_rel_path?: string | null;
+      primary_app_url?: string | null;
       release_zip_url?: string | null;
       storefront_url?: string | null;
       workbench_url?: string | null;
       carousel_count?: number;
+      carousel_files?: string[];
+      monetization_playbook?: BeginnerMonetizationPlaybook | null;
       monte_carlo?: Record<string, unknown> | null;
       pricing?: Record<string, unknown> | null;
     };
@@ -5764,12 +5769,95 @@ export interface AutonomousCreativeEvolutionResult {
   philosophy_experience_id: string;
 }
 
+export interface ProductArchetypeMeta {
+  id: string;
+  badge: string;
+  name: string;
+  short_desc: string;
+  deliverable_file: string;
+  ideal_for: string;
+  suggested_price_cny: number;
+  suggested_price_usd: number;
+  selection_reason?: string;
+}
+
+export interface MonetizationChannelCopy {
+  id: string;
+  platform: string;
+  recommended_price: string;
+  title: string;
+  copy_text: string;
+}
+
+export interface BeginnerMonetizationPlaybook {
+  schema: string;
+  archetype: ProductArchetypeMeta;
+  beginner_3_step_guide: string[];
+  channels: MonetizationChannelCopy[];
+}
+
+export interface BeginnerOpportunityCard {
+  id: string;
+  category: string;
+  category_label: string;
+  title: string;
+  target_buyer: string;
+  plain_why: string;
+  recommended_archetype: string;
+  archetype_badge: string;
+  archetype_name: string;
+  pain_urgency: number;
+  willingness_to_pay: number;
+  build_feasibility: number;
+  viral_potential: number;
+  blue_ocean_score: number;
+  composite_score: number;
+  suggested_price_cny: number;
+  suggested_price_usd: number;
+  first_sale_channel: string;
+  already_built: boolean;
+}
+
+export interface BeginnerOpportunityBoard {
+  generated_at: string;
+  categories: Array<{ id: string; label: string }>;
+  archetypes: ProductArchetypeMeta[];
+  opportunities: BeginnerOpportunityCard[];
+}
+
+export interface WealthBuildSummary {
+  factory_id: string;
+  created_at: string;
+  mode: string;
+  topic: string;
+  target_buyer: string;
+  archetype_id?: string;
+  archetype_badge?: string;
+  archetype_name?: string;
+  primary_app_rel_path?: string;
+  video_produced: boolean;
+  carousel_count: number;
+  cli_verified: boolean;
+  zip_bytes: number;
+  p50_monthly_usd: number;
+  hourly_yield_usd: number;
+}
+
 export interface SynergyHubSnapshot {
   generated_at: string;
   sole_scheduler: string;
   native_rust_accelerated: boolean;
   cpu_cores: number;
   autopilot_enabled: boolean;
+  autopilot_config?: {
+    enabled: boolean;
+    focus_domain: string;
+    language: string;
+    max_daily_builds: number;
+    enable_live_hunt: boolean;
+    render_promo_video: boolean;
+  } | null;
+  recent_wealth_builds?: WealthBuildSummary[];
   pillars: SynergyPillarSummary[];
   eight_meridians_hub?: EightMeridiansSnapshot | null;
   recent_runs: SynergyRunReceipt[];
@@ -5797,6 +5885,7 @@ export async function runSynergyOmniflow(
     mode?: "smart_auto" | "full_loop" | "research_only" | "video_only" | "wealth_pack";
     target_buyer?: string;
     language?: "zh-CN" | "zh-HK";
+    product_archetype?: string;
     render_video?: boolean;
   },
 ): Promise<{
@@ -5817,6 +5906,105 @@ export async function runSynergyOmniflow(
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
   return data;
+}
+
+export async function fetchOpportunityBoard(
+  baseUrl: string,
+  token: string,
+  category = "all",
+  seed = "",
+  live = false,
+): Promise<{ api_version: 1; ok: boolean; board: BeginnerOpportunityBoard }> {
+  const qs = new URLSearchParams({
+    category,
+    seed,
+    live: live ? "1" : "0",
+  });
+  const res = await fetch(`${baseUrl}/api/v1/money-center/opportunity-board?${qs.toString()}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    cache: "no-store",
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchWealthFactoryManifest(
+  baseUrl: string,
+  token: string,
+  factoryId: string,
+): Promise<{ api_version: 1; ok: boolean; manifest: Record<string, any> }> {
+  const res = await fetch(
+    `${baseUrl}/api/v1/money-center/wealth-factory/manifest?factory_id=${encodeURIComponent(factoryId)}`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function openWealthFactoryFolder(
+  baseUrl: string,
+  token: string,
+  factoryId: string,
+): Promise<{ opened: boolean; folder_path: string }> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/wealth-factory/open-folder`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ factory_id: factoryId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data.result;
+}
+
+export async function configureWealthAutopilotApi(
+  baseUrl: string,
+  token: string,
+  payload: {
+    enabled: boolean;
+    focus_domain?: string;
+    language?: string;
+    max_daily_builds?: number;
+    enable_live_hunt?: boolean;
+    render_promo_video?: boolean;
+  },
+): Promise<Record<string, any>> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/wealth-factory/autopilot`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data.result;
+}
+
+export async function runWealthCruiseTickApi(
+  baseUrl: string,
+  token: string,
+  force = true,
+): Promise<Record<string, any>> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/wealth-factory/cruise-tick`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ force }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data.result;
 }
 
 export async function runAutonomousCreativeEvolution(

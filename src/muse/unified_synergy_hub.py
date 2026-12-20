@@ -378,6 +378,8 @@ def get_synergy_hub_snapshot(workspace_root: str | Path) -> dict[str, Any]:
         "native_kernels": dsp_caps,
         "cpu_cores": os.cpu_count() or 2,
         "autopilot_enabled": bool((wf_status.get("autopilot") or {}).get("enabled")),
+        "autopilot_config": wf_status.get("autopilot"),
+        "recent_wealth_builds": (wf_status.get("recent_builds") or [])[:8],
         "pillars": pillars,
         "eight_meridians_hub": build_eight_meridians_snapshot(ws),
         "recent_runs": recent_runs,
@@ -395,6 +397,7 @@ def run_synergy_omniflow(
     pro_price_usd: float = 79.0,
     language: str = "zh-CN",
     color_grade: str = "obsidian_gold",
+    product_archetype: str = "auto",
     render_video: bool = True,
 ) -> dict[str, Any]:
     """Execute the end-to-end Muse Synergy Omniflow across all active pillars.
@@ -417,15 +420,31 @@ def run_synergy_omniflow(
     mined_opportunity: dict[str, Any] | None = None
 
     if not clean_goal:
-        mined = mine_high_wtp_pain_points(ws, focus_domain="AI 自动化生产力与高转化交付", limit=3)
-        top_opp = (mined.get("opportunities") or mined.get("pain_points") or [{}])[0]
-        clean_goal = str(top_opp.get("recommended_offer_name") or top_opp.get("pain_title") or "AI 自动化工作流增效实战套件")
-        if not clean_buyer:
-            clean_buyer = str(top_opp.get("target_buyer") or "独立创作者、一人公司与知识服务团队")
-        starter_price_usd = float(top_opp.get("suggested_starter_usd") or starter_price_usd)
-        pro_price_usd = float(top_opp.get("suggested_pro_usd") or pro_price_usd)
-        opportunity_source = "autonomous_pain_point_radar"
-        mined_opportunity = top_opp
+        from muse.polymorphic_product_forge import discover_beginner_opportunity_board
+
+        board = discover_beginner_opportunity_board(ws, enable_live_signals=True, limit=6)
+        board_opps = board.get("opportunities") or []
+        if board_opps:
+            picked = board_opps[0]
+            clean_goal = str(picked.get("title") or "AI 自动化工作流增效实战套件")
+            if not clean_buyer:
+                clean_buyer = str(picked.get("target_buyer") or "独立创作者、一人公司与知识服务团队")
+            if str(product_archetype or "auto").strip().lower() == "auto":
+                product_archetype = str(picked.get("recommended_archetype") or "auto")
+            starter_price_usd = float(picked.get("suggested_price_usd") or starter_price_usd)
+            pro_price_usd = round(max(starter_price_usd * 2.2, pro_price_usd), 2)
+            opportunity_source = "autonomous_opportunity_hunter"
+            mined_opportunity = picked
+        else:
+            mined = mine_high_wtp_pain_points(ws, focus_domain="AI 自动化生产力与高转化交付", limit=3)
+            top_opp = (mined.get("opportunities") or mined.get("pain_points") or [{}])[0]
+            clean_goal = str(top_opp.get("recommended_offer_name") or top_opp.get("pain_title") or "AI 自动化工作流增效实战套件")
+            if not clean_buyer:
+                clean_buyer = str(top_opp.get("target_buyer") or "独立创作者、一人公司与知识服务团队")
+            starter_price_usd = float(top_opp.get("suggested_starter_usd") or starter_price_usd)
+            pro_price_usd = float(top_opp.get("suggested_pro_usd") or pro_price_usd)
+            opportunity_source = "autonomous_pain_point_radar"
+            mined_opportunity = top_opp
     elif not clean_buyer:
         clean_buyer = "独立开发者、内容创作者与高增长中小团队"
 
@@ -575,12 +594,19 @@ def run_synergy_omniflow(
             pro_price_usd=pro_price_usd,
             language=language,
             color_grade=color_grade,
+            product_archetype=product_archetype,
             render_promo_video=bool(render_video),
             data_origin="simulation",
         )
         deliv = pkg.get("deliverables") or {}
         vid_asset = deliv.get("promo_video") or {}
         econ = pkg.get("offer_and_monte_carlo") or {}
+        primary_rel = str(deliv.get("primary_app_rel_path") or "03_sellable_product/app/productivity_workbench.html")
+        carousel_files = [
+            f"02_social_carousel/{s['file']}"
+            for s in (deliv.get("carousel_slides") or [])
+            if isinstance(s, dict) and s.get("file")
+        ]
         video_stage = {
             "executed": bool(render_video),
             "produced": bool(vid_asset.get("produced")),
@@ -598,10 +624,15 @@ def run_synergy_omniflow(
             "executed": True,
             "factory_id": pkg.get("factory_id"),
             "money_product_id": pkg.get("registered_money_engine_product_id"),
+            "product_archetype": deliv.get("product_archetype"),
+            "primary_app_rel_path": primary_rel,
+            "primary_app_url": f"/api/v1/money-center/wealth-factory/asset?factory_id={pkg['factory_id']}&file={primary_rel}",
             "release_zip_url": f"/api/v1/money-center/wealth-factory/asset?factory_id={pkg['factory_id']}&file=release_bundle.zip",
             "storefront_url": f"/api/v1/money-center/wealth-factory/asset?factory_id={pkg['factory_id']}&file=04_storefront/index.html",
             "workbench_url": f"/api/v1/money-center/wealth-factory/asset?factory_id={pkg['factory_id']}&file=03_sellable_product/app/productivity_workbench.html",
-            "carousel_count": len(deliv.get("carousel_slides") or []),
+            "carousel_count": len(carousel_files),
+            "carousel_files": carousel_files,
+            "monetization_playbook": pkg.get("beginner_monetization_playbook"),
             "monte_carlo": econ.get("monte_carlo_summary"),
             "pricing": econ.get("pricing_ladder"),
         }

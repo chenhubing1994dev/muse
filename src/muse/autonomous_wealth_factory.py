@@ -988,12 +988,18 @@ def build_sovereign_wealth_package(
     hours_per_month: float = 16.0,
     language: str = "zh-CN",
     color_grade: str = "obsidian_gold",
+    product_archetype: str = "auto",
     data_origin: str = "simulation",
 ) -> dict[str, Any]:
     """One-Click OR Autonomous End-to-End Sovereign Wealth & Productivity Factory builder."""
     from muse.deep_cognition import run_dialectical_tribunal
     from muse.money_engine import MoneyEngine
     from muse.one_click_video import run_one_click_video_via_commander
+    from muse.polymorphic_product_forge import (
+        build_beginner_monetization_playbook,
+        discover_beginner_opportunity_board,
+        forge_polymorphic_product_artifacts,
+    )
     from muse.value_monetization_hub import (
         analyze_offer_and_monte_carlo,
         forge_interactive_lead_magnet,
@@ -1005,16 +1011,30 @@ def build_sovereign_wealth_package(
     clean_topic = " ".join(str(topic or "").split()).strip()[:120]
 
     if autonomous_hunt or not clean_topic:
+        board = discover_beginner_opportunity_board(
+            ws,
+            enable_live_signals=enable_live_hunt,
+            limit=6,
+        )
+        top_board_item = (board.get("opportunities") or [None])[0]
         hunt_meta = hunt_next_wealth_opportunity(
             ws,
             focus_hint=clean_topic,
             enable_live_hunt=enable_live_hunt,
         )
-        sel = hunt_meta["selected_opportunity"]
-        clean_topic = str(sel["niche"])[:120]
-        if not target_buyer.strip():
-            target_buyer = str(sel.get("target_buyer") or "中小团队与独立创作者")
-        saas_equiv = float(sel.get("saas_monthly_equivalent_usd", 280.0))
+        if top_board_item and not clean_topic:
+            clean_topic = str(top_board_item["title"])[:120]
+            if not target_buyer.strip():
+                target_buyer = str(top_board_item.get("target_buyer") or "中小团队与独立创作者")
+            if str(product_archetype or "auto").strip().lower() == "auto":
+                product_archetype = str(top_board_item.get("recommended_archetype") or "auto")
+            saas_equiv = 280.0
+        else:
+            sel = hunt_meta["selected_opportunity"]
+            clean_topic = str(sel["niche"])[:120]
+            if not target_buyer.strip():
+                target_buyer = str(sel.get("target_buyer") or "中小团队与独立创作者")
+            saas_equiv = float(sel.get("saas_monthly_equivalent_usd", 280.0))
     else:
         saas_equiv = 280.0
 
@@ -1064,6 +1084,34 @@ def build_sovereign_wealth_package(
         )
         carousel_slides = fut_carousel.result()
         product_suite = fut_product.result()
+
+    poly_result = forge_polymorphic_product_artifacts(
+        release_root / "03_sellable_product",
+        archetype_id=product_archetype,
+        topic=clean_topic,
+        target_buyer=clean_buyer,
+        pro_price_usd=pro_price_usd,
+        annual_savings_usd=annual_savings,
+    )
+    resolved_archetype = poly_result["archetype"]
+    primary_app_rel_path = poly_result["primary_html"].relative_to(release_root).as_posix()
+    product_suite["archetype"] = resolved_archetype
+    product_suite["primary_app_rel_path"] = primary_app_rel_path
+
+    beginner_playbook = build_beginner_monetization_playbook(
+        topic=clean_topic,
+        target_buyer=clean_buyer,
+        archetype=resolved_archetype,
+        starter_price_usd=starter_price_usd,
+        pro_price_usd=pro_price_usd,
+        annual_savings_usd=annual_savings,
+    )
+    launchpad_dir = release_root / "05_monetization_launchpad"
+    launchpad_dir.mkdir(parents=True, exist_ok=True)
+    (launchpad_dir / "beginner_monetization_playbook.json").write_text(
+        json.dumps(beginner_playbook, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
 
     lead_magnet = forge_interactive_lead_magnet(
         ws,
@@ -1192,6 +1240,8 @@ def build_sovereign_wealth_package(
             "promo_video": video_info,
             "carousel_slides": carousel_slides,
             "product_suite": product_suite,
+            "product_archetype": resolved_archetype,
+            "primary_app_rel_path": primary_app_rel_path,
             "lead_magnet": lead_magnet,
             "storefront_rel_path": f"04_storefront/{storefront_html.name}",
             "release_zip_rel_path": "release_bundle.zip",
@@ -1202,6 +1252,7 @@ def build_sovereign_wealth_package(
         "deep_cognition": tribunal,
         "offer_and_monte_carlo": economics,
         "omnichannel_launch_pack": launch_pack,
+        "beginner_monetization_playbook": beginner_playbook,
     }
 
     (release_root / "factory_manifest.json").write_text(
@@ -1216,6 +1267,10 @@ def build_sovereign_wealth_package(
             "mode": manifest["mode"],
             "topic": clean_topic,
             "target_buyer": clean_buyer,
+            "archetype_id": resolved_archetype["id"],
+            "archetype_badge": resolved_archetype["badge"],
+            "archetype_name": resolved_archetype["name"],
+            "primary_app_rel_path": primary_app_rel_path,
             "video_produced": bool(video_info.get("produced")),
             "carousel_count": len(carousel_slides),
             "cli_verified": bool(product_suite.get("cli_smoke_verified")),
@@ -1314,11 +1369,28 @@ def run_autonomous_wealth_cruise_tick(
         language=str(cfg.get("language") or "zh-CN"),
         data_origin="simulation",
     )
+    try:
+        from muse.eight_meridians_engine import award_cultivation_from_synergy_run
+
+        cultivation = award_cultivation_from_synergy_run(
+            ws,
+            run_id=built["factory_id"],
+            goal=built["topic"],
+            mode="full_loop",
+            report_rel_path=f"data/commerce/wealth_factory/{built['factory_id']}/factory_manifest.json",
+            video_produced=bool((built.get("deliverables") or {}).get("promo_video", {}).get("produced")),
+            video_plan_id=(built.get("deliverables") or {}).get("promo_video", {}).get("plan_id"),
+            factory_id=built["factory_id"],
+            philosophy_exp_id=None,
+        )
+    except Exception:
+        cultivation = None
     return {
         "ran": True,
         "factory_id": built["factory_id"],
         "topic": built["topic"],
         "deliverables": built["deliverables"],
+        "cultivation": cultivation,
         "manifest": built,
     }
 

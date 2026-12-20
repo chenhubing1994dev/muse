@@ -51,6 +51,7 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/wealth-factory/build": "build_sovereign_wealth_package",
     "/api/v1/money-center/wealth-factory/autopilot": "configure_wealth_autopilot",
     "/api/v1/money-center/wealth-factory/cruise-tick": "run_autonomous_wealth_cruise_tick",
+    "/api/v1/money-center/wealth-factory/open-folder": "open_wealth_factory_folder",
     "/api/v1/money-center/synergy/run": "run_synergy_omniflow",
     "/api/v1/money-center/meridians/evolve": "run_autonomous_creative_evolution",
     "/api/v1/money-center/meridians/break-block": "break_heart_demon_and_ignite",
@@ -140,6 +141,37 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
         from muse.autonomous_wealth_factory import run_autonomous_wealth_cruise_tick
 
         return run_autonomous_wealth_cruise_tick(workspace_root, force=bool(payload.get("force", True)))
+    if action == "open_wealth_factory_folder":
+        import os
+        import subprocess
+        import sys
+        from muse.process_utils import no_console_window_kwargs
+
+        fid = str(payload.get("factory_id") or "").strip()
+        if not re.fullmatch(r"swf-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}", fid):
+            raise MoneyEngineError("invalid factory_id")
+        ws = Path(workspace_root).resolve()
+        target_dir = (ws / "data" / "commerce" / "wealth_factory" / fid).resolve()
+        try:
+            target_dir.relative_to(ws / "data" / "commerce" / "wealth_factory")
+        except ValueError as exc:
+            raise MoneyEngineError("path outside wealth_factory") from exc
+        if not target_dir.is_dir():
+            raise MoneyEngineError("factory output directory not found")
+        opened = False
+        try:
+            if os.name == "nt":
+                subprocess.Popen(["explorer", str(target_dir)], **no_console_window_kwargs())
+                opened = True
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(target_dir)])
+                opened = True
+            else:
+                subprocess.Popen(["xdg-open", str(target_dir)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                opened = True
+        except Exception:
+            opened = False
+        return {"opened": opened, "factory_id": fid, "folder_path": str(target_dir)}
     if action == "run_synergy_omniflow":
         from muse.unified_synergy_hub import run_synergy_omniflow
 
@@ -233,6 +265,35 @@ def handle_money_center(
                     "api_version": 1,
                     "ok": True,
                     "meridians": build_eight_meridians_snapshot(workspace_root),
+                }
+            if path == "/api/v1/money-center/opportunity-board":
+                from muse.polymorphic_product_forge import discover_beginner_opportunity_board
+
+                cat = str(qs.get("category", ["all"])[0] or "all")
+                seed = str(qs.get("seed", [""])[0] or "")
+                live = str(qs.get("live", ["0"])[0] or "0") == "1"
+                return 200, {
+                    "api_version": 1,
+                    "ok": True,
+                    "board": discover_beginner_opportunity_board(
+                        workspace_root,
+                        category=cat,
+                        refresh_seed=seed,
+                        enable_live_signals=live,
+                        limit=6,
+                    ),
+                }
+            if path == "/api/v1/money-center/wealth-factory/manifest":
+                fid = str(qs.get("factory_id", [""])[0] or "").strip()
+                if not re.fullmatch(r"swf-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}", fid):
+                    return 400, {"error": "invalid factory_id"}
+                mp = Path(workspace_root).resolve() / "data" / "commerce" / "wealth_factory" / fid / "factory_manifest.json"
+                if not mp.is_file():
+                    return 404, {"error": "manifest not found"}
+                return 200, {
+                    "api_version": 1,
+                    "ok": True,
+                    "manifest": json.loads(mp.read_text(encoding="utf-8")),
                 }
             if path == "/api/v1/money-center/lead-magnet/preview":
                 slug = re.sub(r"[^a-zA-Z0-9_-]", "", str(qs.get("slug", [""])[0] or ""))

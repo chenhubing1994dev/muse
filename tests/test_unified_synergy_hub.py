@@ -110,6 +110,31 @@ class UnifiedSynergyHubTest(unittest.TestCase):
             self.assertEqual(code_evo, 200)
             self.assertEqual(len(evo_resp["result"]["creative_blueprints"]), 3)
 
+            # Verify zero-idea opportunity board & polymorphic forge
+            code_board, board_resp = handle_money_center(
+                "GET",
+                "/api/v1/money-center/opportunity-board",
+                "category=all",
+                b"",
+                ws,
+            )
+            self.assertEqual(code_board, 200)
+            self.assertEqual(len(board_resp["board"]["archetypes"]), 6)
+            self.assertGreaterEqual(len(board_resp["board"]["opportunities"]), 3)
+
+            code_zero, zero_resp = handle_money_center(
+                "POST",
+                "/api/v1/money-center/synergy/run",
+                "",
+                json.dumps({"goal": "", "mode": "full_loop", "render_video": False}).encode("utf-8"),
+                ws,
+            )
+            self.assertEqual(code_zero, 200)
+            z_wealth = zero_resp["result"]["stages"]["wealth"]
+            self.assertTrue(z_wealth["executed"])
+            self.assertIn("product_archetype", z_wealth)
+            self.assertEqual(len(z_wealth["monetization_playbook"]["channels"]), 5)
+
 
 if __name__ == "__main__":
     unittest.main()
