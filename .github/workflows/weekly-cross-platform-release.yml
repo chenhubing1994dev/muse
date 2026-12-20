@@ -261,20 +261,20 @@ jobs:
               ar x "$deb_src" --output="$pkg_work"
               mkdir -p "$pkg_work/root"
               tar -xf "$pkg_work"/data.tar.* -C "$pkg_work/root"
-              cat > "$pkg_work/root/.PKGINFO" <<PKGEOF
-pkgname = muse-desktop
-pkgver = ${ver}-1
-pkgdesc = Muse local-first AI video, research, and sovereign wealth desktop studio
-url = https://github.com/chenhubing1994dev/muse
-builddate = $(date -u +%s)
-packager = Muse Release CI
-size = $(du -sb "$pkg_work/root" | awk '{print $1}')
-arch = x86_64
-license = Proprietary
-depend = gtk3
-depend = webkit2gtk-4.1
-depend = hicolor-icon-theme
-PKGEOF
+              printf '%s\n' \
+                "pkgname = muse-desktop" \
+                "pkgver = ${ver}-1" \
+                "pkgdesc = Muse local-first AI video, research, and sovereign wealth desktop studio" \
+                "url = https://github.com/chenhubing1994dev/muse" \
+                "builddate = $(date -u +%s)" \
+                "packager = Muse Release CI" \
+                "size = $(du -sb "$pkg_work/root" | awk '{print $1}')" \
+                "arch = x86_64" \
+                "license = Proprietary" \
+                "depend = gtk3" \
+                "depend = webkit2gtk-4.1" \
+                "depend = hicolor-icon-theme" \
+                > "$pkg_work/root/.PKGINFO"
               (cd "$pkg_work/root" && tar --owner=0 --group=0 --zstd -cf "$OLDPWD/release-assets/Muse_${ver}_ArchLinux_x86_64.pkg.tar.zst" .PKGINFO usr) || true
               rm -rf "$pkg_work"
             fi
