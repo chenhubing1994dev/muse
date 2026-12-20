@@ -2,11 +2,11 @@
 Type=Application
 Version=1.0
 Name=Muse
-Name[zh_CN]=Muse 智能创作与创富工作台
-GenericName=AI Video, Research & Productivity Studio
-GenericName[zh_CN]=本地优先 AI 视频创作、深研与创富工作台
-Comment=One-click 1080p video creation, dialectical deep research, and digital product studio
-Comment[zh_CN]=一键生成 1080p 短视频、深度研究报告与可售卖数字产品套件
+Name[zh_CN]=Muse 创富修真智能工作台
+GenericName=AI Wealth, Video, Research & Cultivation Studio
+GenericName[zh_CN]=以价值创富为本 · 奇经八脉 AI 创作与修真进化工作台
+Comment=One-click high-value digital products, 1080p video studio, deep research, and reality-grounded cultivation
+Comment[zh_CN]=一键打造利他数字产品、1080p 爆款视频、深度研究与以实修真自我升维
 Exec=muse-desktop
 Icon=muse-desktop
 Terminal=false

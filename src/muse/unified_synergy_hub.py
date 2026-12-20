@@ -37,6 +37,10 @@ from muse.autonomous_wealth_factory import (
 )
 from muse.deep_cognition import run_dialectical_tribunal
 from muse.dual_track_memory import DualTrackMemory
+from muse.eight_meridians_engine import (
+    award_cultivation_from_synergy_run,
+    build_eight_meridians_snapshot,
+)
 from muse.improvement import ImprovementStore
 from muse.money_engine import MoneyEngine
 from muse.native_dsp import native_dsp_backend_info
@@ -375,6 +379,7 @@ def get_synergy_hub_snapshot(workspace_root: str | Path) -> dict[str, Any]:
         "cpu_cores": os.cpu_count() or 2,
         "autopilot_enabled": bool((wf_status.get("autopilot") or {}).get("enabled")),
         "pillars": pillars,
+        "eight_meridians_hub": build_eight_meridians_snapshot(ws),
         "recent_runs": recent_runs,
         "latest_run": recent_runs[0] if recent_runs else None,
     }
@@ -412,8 +417,8 @@ def run_synergy_omniflow(
     mined_opportunity: dict[str, Any] | None = None
 
     if not clean_goal:
-        mined = mine_high_wtp_pain_points(ws, focus_query="AI 自动化生产力与高转化交付", top_k=3)
-        top_opp = (mined.get("opportunities") or [{}])[0]
+        mined = mine_high_wtp_pain_points(ws, focus_domain="AI 自动化生产力与高转化交付", limit=3)
+        top_opp = (mined.get("opportunities") or mined.get("pain_points") or [{}])[0]
         clean_goal = str(top_opp.get("recommended_offer_name") or top_opp.get("pain_title") or "AI 自动化工作流增效实战套件")
         if not clean_buyer:
             clean_buyer = str(top_opp.get("target_buyer") or "独立创作者、一人公司与知识服务团队")
@@ -693,6 +698,19 @@ def run_synergy_omniflow(
             )
             proposal_id = str(prop.get("id") or "")
 
+    # ── Stage 6 (Immortal Meridian Fusion): Award real cultivation XP & companion evolution ──
+    cultivation_stage = award_cultivation_from_synergy_run(
+        ws,
+        run_id=run_id,
+        goal=clean_goal,
+        mode=resolved_mode,
+        report_rel_path=rel_report_path,
+        video_produced=bool(video_stage.get("produced")),
+        video_plan_id=video_stage.get("plan_id"),
+        factory_id=wealth_stage.get("factory_id"),
+        philosophy_exp_id=exp_record["id"],
+    )
+
     elapsed_s = round(time.perf_counter() - t0, 3)
 
     with ProgressEventStore(progress_db) as progress:
@@ -739,6 +757,7 @@ def run_synergy_omniflow(
                 "agent_memory_id": agent_mem["id"],
                 "improvement_proposal_id": proposal_id,
             },
+            "cultivation": cultivation_stage,
         },
         "mined_opportunity": mined_opportunity,
         "human_governance_notice": "所有外部平台发布、真实资金结算与代码变更均保持人工审批门禁；模拟收益预测不计入真实营收账本。",

@@ -442,20 +442,60 @@ def _synthesize_sellable_productivity_suite(
     <p>适用对象：{esc_buyer} · 纯本地离线运行，数据自动保存在浏览器本地存储</p>
   </div>
   <div class="toolbar">
-    <button type="button" class="sec" id="exportJsonBtn">导出工程 JSON</button>
-    <button type="button" class="sec" id="exportCsvBtn">导出报价明细 CSV</button>
-    <button type="button" onclick="window.print()">打印 / 导出客户 PDF 报告</button>
+    <button type="button" class="sec" id="downloadMdBtn">下载完整方案 (.md)</button>
+    <button type="button" class="sec" id="exportJsonBtn">备份进度 (.json)</button>
+    <button type="button" class="sec" id="exportCsvBtn">导出测算 (.csv)</button>
+    <button type="button" onclick="window.print()">导出 PDF</button>
   </div>
 </header>
 
 <main>
-  <div class="tabs" role="tablist">
-    <button type="button" class="active" data-tab="calc">项目报价与毛利精算</button>
-    <button type="button" data-tab="sop">标准交付 SOP 看板</button>
-    <button type="button" data-tab="brief">客户诊断书生成器</button>
+  <div class="tabs" role="tablist" style="flex-wrap:wrap">
+    <button type="button" class="active" data-tab="diag">1. 痛点与效率体检仪</button>
+    <button type="button" data-tab="calc">2. 收益与省时精算台</button>
+    <button type="button" data-tab="sop">3. 落地执行 SOP 看板</button>
+    <button type="button" data-tab="brief">4. 方案/提示词/话术生成器</button>
   </div>
 
-  <section id="tab-calc" class="grid-2">
+  <section id="tab-diag" class="grid-2">
+    <div class="card">
+      <h2>30 秒现状体检：拖动滑块评估当前成熟度</h2>
+      <div class="field">
+        <label>流程标准化程度 <strong id="vD1">45%</strong></label>
+        <input id="iD1" type="range" min="0" max="100" step="5" value="45" />
+      </div>
+      <div class="field">
+        <label>重复环节自动化率 <strong id="vD2">30%</strong></label>
+        <input id="iD2" type="range" min="0" max="100" step="5" value="30" />
+      </div>
+      <div class="field">
+        <label>可复用资产/模板沉淀 <strong id="vD3">40%</strong></label>
+        <input id="iD3" type="range" min="0" max="100" step="5" value="40" />
+      </div>
+      <div class="field">
+        <label>转化与客户沟通效率 <strong id="vD4">50%</strong></label>
+        <input id="iD4" type="range" min="0" max="100" step="5" value="50" />
+      </div>
+      <div class="field">
+        <label>数据复盘与质量核验 <strong id="vD5">35%</strong></label>
+        <input id="iD5" type="range" min="0" max="100" step="5" value="35" />
+      </div>
+    </div>
+    <div class="card">
+      <h2>专属提效处方与每年可释放时间</h2>
+      <div class="kpis">
+        <div class="kpi"><span>综合健康度</span><b id="outDiagScore">40分</b></div>
+        <div class="kpi"><span>每周可省工时</span><b id="outSavedHrs">6.0h</b></div>
+        <div class="kpi"><span>每年释放价值</span><b id="outSavedVal">$0</b></div>
+      </div>
+      <div id="diagPrescription" style="padding:14px;background:#0b0f18;border:1px solid var(--border);border-radius:10px;line-height:1.65;font-size:0.92rem"></div>
+      <div style="margin-top:14px" class="no-print">
+        <button type="button" id="applyPrescriptionBtn">将破局动作一键加入 SOP 看板</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-calc" class="grid-2 hidden">
     <div class="card">
       <h2>输入业务交付与成本参数</h2>
       <div class="field">
@@ -502,14 +542,25 @@ def _synthesize_sellable_productivity_suite(
   </section>
 
   <section id="tab-brief" class="card hidden">
-    <h2>一键生成客户交付摘要与行动建议书</h2>
-    <div class="field">
-      <label>客户/项目名称</label>
-      <input type="text" id="clientName" value="示例重点客户项目" />
+    <h2>一键生成：落地行动书 + AI 提效提示词 + 成单沟通话术</h2>
+    <div class="grid-2" style="margin-bottom:12px">
+      <div class="field">
+        <label>使用者 / 客户项目名称</label>
+        <input type="text" id="clientName" value="实战增效项目" />
+      </div>
+      <div class="field">
+        <label>输出模板类型</label>
+        <select id="briefKind" style="width:100%;background:#0b0f18;border:1px solid var(--border);color:var(--text);border-radius:7px;padding:9px 12px;font:inherit">
+          <option value="plan">完整执行与验收行动方案书</option>
+          <option value="prompt">AI 批量自动化超级提示词模板</option>
+          <option value="pitch">高信任度价值沟通与推广话术</option>
+        </select>
+      </div>
     </div>
-    <textarea id="briefOutput" rows="9" readonly></textarea>
-    <div style="margin-top:12px" class="no-print">
-      <button type="button" id="copyBriefBtn">复制完整客户建议书</button>
+    <textarea id="briefOutput" rows="11" readonly></textarea>
+    <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap" class="no-print">
+      <button type="button" id="copyBriefBtn">一键复制内容</button>
+      <button type="button" class="sec" id="saveBriefMdBtn">下载为 Markdown 文档</button>
     </div>
   </section>
 </main>
@@ -529,11 +580,41 @@ def _synthesize_sellable_productivity_suite(
     btn.addEventListener("click", () => {{
       document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      ["calc", "sop", "brief"].forEach((k) => {{
+      ["diag", "calc", "sop", "brief"].forEach((k) => {{
         document.getElementById("tab-" + k).classList.toggle("hidden", btn.dataset.tab !== k);
       }});
     }});
   }});
+
+  let latestPrescriptionStep = "";
+  function updateDiag() {{
+    const dims = [
+      {{ id: "D1", name: "流程标准化", fix: "梳理高频重复动作，固化为 5 步以内标准核验清单" }},
+      {{ id: "D2", name: "自动化执行", fix: "接入批处理脚本与模板生成，替代手工复制粘贴与人工核算" }},
+      {{ id: "D3", name: "模板资产库", fix: "将每次成功交付沉淀为可一键复用的标准化参数包" }},
+      {{ id: "D4", name: "沟通与转化", fix: "用 30 秒可视化体检结果替代冗长口头解释，降低决策阻力" }},
+      {{ id: "D5", name: "复盘与质检", fix: "交付前执行自动化核验单，确保零返工并沉淀改进指标" }}
+    ];
+    let sum = 0;
+    let weakest = dims[0];
+    let minVal = 101;
+    dims.forEach((d) => {{
+      const v = Number(document.getElementById("i" + d.id).value);
+      document.getElementById("v" + d.id).textContent = v + "%";
+      sum += v;
+      if (v < minVal) {{ minVal = v; weakest = d; }}
+    }});
+    const avg = Math.round(sum / dims.length);
+    const savedWeekly = Math.max(1.5, ((100 - avg) / 100) * 11.5);
+    const savedAnnualUsd = Math.round(savedWeekly * 50 * 35);
+    document.getElementById("outDiagScore").textContent = avg + "分";
+    document.getElementById("outSavedHrs").textContent = savedWeekly.toFixed(1) + "h";
+    document.getElementById("outSavedVal").textContent = "$" + savedAnnualUsd.toLocaleString();
+    latestPrescriptionStep = "【破局优先项 · " + weakest.name + "】" + weakest.fix;
+    document.getElementById("diagPrescription").textContent =
+      "当前首要短板为「" + weakest.name + "」（" + minVal + "%）。建议立即执行：" + weakest.fix +
+      "；完成后预计每周直接省下约 " + savedWeekly.toFixed(1) + " 小时重复劳动。";
+  }}
 
   function updateCalc() {{
     const price = Number(document.getElementById("iPrice").value);
@@ -573,13 +654,32 @@ def _synthesize_sellable_productivity_suite(
       '<polyline fill="none" stroke="#42b896" stroke-width="3" points="' + pts.join(" ") + '"/>' +
       '<text x="40" y="28" fill="#97a3b9" font-size="12">月净利随单量增长曲线（虚线为盈亏平衡线）</text>';
 
-    const cName = document.getElementById("clientName").value || "客户项目";
-    document.getElementById("briefOutput").value =
-      "【" + cName + " · 诊断与交付方案摘要】\\n" +
-      "1. 核心目标：围绕「{esc_topic}」建立标准化自动执行流水线。\\n" +
-      "2. 预期客户侧节省：对标传统外包与公有云订阅，首年预计可节省约 ${int(annual_savings):,}。\\n" +
-      "3. 建议交付配置：标准套餐报价 $" + price + "，单次交付周期约 " + hrs.toFixed(1) + " 小时。\\n" +
-      "4. 验收标准：完成 SOP 看板全部核验项并输出可复现数据报告。";
+    const cName = document.getElementById("clientName").value || "实战增效项目";
+    const kind = document.getElementById("briefKind").value;
+    if (kind === "prompt") {{
+      document.getElementById("briefOutput").value =
+        "# AI 批量提效超级提示词（可直接复制到任意大模型使用）\\n" +
+        "你现在是资深「{esc_topic}」交付架构师，服务对象为：{esc_buyer}。\\n" +
+        "请针对项目【" + cName + "】依次输出：\\n" +
+        "1) 3 个最耗时的流程卡点及立即可用的自动化替代步骤；\\n" +
+        "2) 一份包含输入项、执行标准、验收指标的 SOP 表格；\\n" +
+        "3) 面向终端使用者的极简 3 步操作指南（零术语、拿来即用）。";
+    }} else if (kind === "pitch") {{
+      document.getElementById("briefOutput").value =
+        "【高价值利他沟通话术 · " + cName + "】\\n" +
+        "您好！针对「{esc_topic}」常见的人工耗时与反复返工问题，我们整理了一套开箱即用的离线工作台与核验清单：\\n" +
+        "• 30 秒即可定位当前流程最卡顿的一环；\\n" +
+        "• 单次执行周期可压缩至 " + hrs.toFixed(1) + " 小时左右，对标传统订阅或外包首年预计节省约 ${int(annual_savings):,}；\\n" +
+        "• 支持纯本地运行与一键导出 PDF/Markdown 报告，方便团队随时复用。";
+    }} else {{
+      document.getElementById("briefOutput").value =
+        "# " + cName + " · 诊断与落地执行建议书\\n\\n" +
+        "- **核心目标**：围绕「{esc_topic}」建立省时、可验证、可复用的标准流水线\\n" +
+        "- **适用人群**：{esc_buyer}\\n" +
+        "- **预期节省**：对标传统外包与繁琐订阅，首年预计释放约 ${int(annual_savings):,} 等值成本\\n" +
+        "- **标准配置**：套餐报价 $" + price + " · 单次标准工时 " + hrs.toFixed(1) + " 小时 · 保本线 " + Math.max(1, Math.ceil(fixed / Math.max(1, price - cost))) + " 单/月\\n" +
+        "- **首要破局动作**：" + (latestPrescriptionStep || "完成基线体检并落实 SOP 清单核验");
+    }}
   }}
 
   function renderTasks() {{
@@ -601,9 +701,25 @@ def _synthesize_sellable_productivity_suite(
     const inp = document.getElementById("newTaskInput");
     if (inp.value.trim()) {{ state.tasks.push({{ text: inp.value.trim(), done: false }}); inp.value = ""; save(); renderTasks(); }}
   }});
-  ["iPrice", "iCost", "iUnits", "iFixed", "iHours", "clientName"].forEach((id) =>
+  ["iPrice", "iCost", "iUnits", "iFixed", "iHours", "clientName", "briefKind"].forEach((id) =>
     document.getElementById(id).addEventListener("input", updateCalc)
   );
+  ["iD1", "iD2", "iD3", "iD4", "iD5"].forEach((id) =>
+    document.getElementById(id).addEventListener("input", () => {{ updateDiag(); updateCalc(); }})
+  );
+  document.getElementById("applyPrescriptionBtn").addEventListener("click", () => {{
+    if (latestPrescriptionStep) {{
+      state.tasks.unshift({{ text: latestPrescriptionStep, done: false }});
+      save(); renderTasks();
+      document.querySelector('[data-tab="sop"]').click();
+    }}
+  }});
+  function downloadMarkdownReport() {{
+    const blob = new Blob([document.getElementById("briefOutput").value], {{ type: "text/markdown;charset=utf-8" }});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "action-playbook.md"; a.click();
+  }}
+  document.getElementById("downloadMdBtn").addEventListener("click", downloadMarkdownReport);
+  document.getElementById("saveBriefMdBtn").addEventListener("click", downloadMarkdownReport);
   document.getElementById("copyBriefBtn").addEventListener("click", () => {{
     navigator.clipboard?.writeText(document.getElementById("briefOutput").value);
   }});
@@ -617,6 +733,7 @@ def _synthesize_sellable_productivity_suite(
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "unit-economics.csv"; a.click();
   }});
   renderTasks();
+  updateDiag();
   updateCalc();
 </script>
 </body>

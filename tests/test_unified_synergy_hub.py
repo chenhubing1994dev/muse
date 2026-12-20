@@ -76,6 +76,40 @@ class UnifiedSynergyHubTest(unittest.TestCase):
             self.assertGreaterEqual(pillars["wealth"]["primary_count"], 1)
             self.assertGreaterEqual(pillars["evolution"]["primary_count"], 2)
 
+            # Verify Eight-Meridian + Immortal Cultivation fusion & 4-in-1 high-utility workbench
+            cult = receipt["stages"]["cultivation"]
+            self.assertGreaterEqual(cult["score_gained"], 75)
+            self.assertTrue(cult["realm_breakthrough"])
+            self.assertEqual(cult["spirit_companion"]["name"], "玄金灵狐")
+
+            hub = snap_resp["synergy"]["eight_meridians_hub"]
+            self.assertEqual(hub["lit_meridians_count"], 8)
+            self.assertEqual(hub["meridian_resonance_pct"], 100)
+
+            fid = receipt["stages"]["wealth"]["factory_id"]
+            wb_html = (
+                ws
+                / "data"
+                / "commerce"
+                / "wealth_factory"
+                / fid
+                / "03_sellable_product"
+                / "app"
+                / "productivity_workbench.html"
+            ).read_text(encoding="utf-8")
+            for tab_id in ("tab-diag", "tab-calc", "tab-sop", "tab-brief"):
+                self.assertIn(tab_id, wb_html)
+
+            code_evo, evo_resp = handle_money_center(
+                "POST",
+                "/api/v1/money-center/meridians/evolve",
+                "",
+                json.dumps({"seed_focus": "高便利度效率微工具"}).encode("utf-8"),
+                ws,
+            )
+            self.assertEqual(code_evo, 200)
+            self.assertEqual(len(evo_resp["result"]["creative_blueprints"]), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

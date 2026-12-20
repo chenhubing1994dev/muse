@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import EightMeridiansDeck from "./EightMeridiansDeck.svelte";
   import {
     fetchSynergySnapshot,
     runSynergyOmniflow,
@@ -89,6 +90,15 @@
       goal = card.sampleGoal;
     }
     inputEl?.focus();
+  }
+
+  function handleDeckLaunchGoal(nextGoal: string, nextMode: "full_loop" | "video_only" | "research_only"): void {
+    if (running) return;
+    goal = nextGoal;
+    mode = nextMode;
+    renderVideo = nextMode !== "research_only";
+    inputEl?.focus();
+    inputEl?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   async function loadSnapshot(): Promise<void> {
@@ -314,7 +324,18 @@
             总耗时 {latestReceipt.elapsed_seconds.toFixed(1)} 秒 · 适合人群：{latestReceipt.target_buyer} · 直接点击下方按钮即可查看或下载成果
           </p>
         </div>
-        <span class="receipt-hash">已完成质检</span>
+        <div class="receipt-badges">
+          {#if latestReceipt.stages.cultivation}
+            <span class="receipt-xp">
+              {#if latestReceipt.stages.cultivation.realm_breakthrough}
+                破境晋升：{latestReceipt.stages.cultivation.realm_after} (+{latestReceipt.stages.cultivation.score_gained} 修为)
+              {:else}
+                修为 +{latestReceipt.stages.cultivation.score_gained} · {latestReceipt.stages.cultivation.realm_after}
+              {/if}
+            </span>
+          {/if}
+          <span class="receipt-hash">已完成质检</span>
+        </div>
       </div>
 
       <p class="receipt-thesis">{latestReceipt.stages.cognition.falsifiable_thesis}</p>
@@ -386,6 +407,21 @@
         {/if}
       </div>
     </div>
+  {/if}
+
+  {#if snapshot?.eight_meridians_hub}
+    <EightMeridiansDeck
+      {baseUrl}
+      {token}
+      {connected}
+      runningSynergy={running}
+      hub={snapshot.eight_meridians_hub}
+      onLaunchGoal={handleDeckLaunchGoal}
+      {onNavigate}
+      onRefresh={() => {
+        void loadSnapshot();
+      }}
+    />
   {/if}
 
   <!-- Five-pillar live asset overview cards -->
@@ -854,6 +890,22 @@
     font-size: 12.5px;
     color: #b4d0c5;
     font-variant-numeric: tabular-nums;
+  }
+
+  .receipt-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .receipt-xp {
+    font: 600 11.5px var(--font-ui, sans-serif);
+    color: #fff2c6;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(218, 179, 88, 0.65);
+    background: rgba(200, 162, 74, 0.22);
   }
 
   .receipt-hash {

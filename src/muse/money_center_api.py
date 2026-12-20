@@ -52,6 +52,8 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/wealth-factory/autopilot": "configure_wealth_autopilot",
     "/api/v1/money-center/wealth-factory/cruise-tick": "run_autonomous_wealth_cruise_tick",
     "/api/v1/money-center/synergy/run": "run_synergy_omniflow",
+    "/api/v1/money-center/meridians/evolve": "run_autonomous_creative_evolution",
+    "/api/v1/money-center/meridians/break-block": "break_heart_demon_and_ignite",
 }
 
 
@@ -142,6 +144,14 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
         from muse.unified_synergy_hub import run_synergy_omniflow
 
         return run_synergy_omniflow(workspace_root, **payload)
+    if action == "run_autonomous_creative_evolution":
+        from muse.eight_meridians_engine import run_autonomous_creative_evolution
+
+        return run_autonomous_creative_evolution(workspace_root, **payload)
+    if action == "break_heart_demon_and_ignite":
+        from muse.eight_meridians_engine import break_heart_demon_and_ignite
+
+        return break_heart_demon_and_ignite(workspace_root, **payload)
     raise MoneyEngineError(f"unsupported money center action: {action}")
 
 
@@ -215,6 +225,14 @@ def handle_money_center(
                     "api_version": 1,
                     "ok": True,
                     "synergy": get_synergy_hub_snapshot(workspace_root),
+                }
+            if path == "/api/v1/money-center/meridians/snapshot":
+                from muse.eight_meridians_engine import build_eight_meridians_snapshot
+
+                return 200, {
+                    "api_version": 1,
+                    "ok": True,
+                    "meridians": build_eight_meridians_snapshot(workspace_root),
                 }
             if path == "/api/v1/money-center/lead-magnet/preview":
                 slug = re.sub(r"[^a-zA-Z0-9_-]", "", str(qs.get("slug", [""])[0] or ""))

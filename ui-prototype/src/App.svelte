@@ -139,12 +139,13 @@
   let moreModulesOpen = false;
 
   type ViewKey = "overview" | "immortal" | "soul" | "money" | "cantocast" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
-  const CORE_PILLAR_KEYS: ViewKey[] = ["overview", "knowledge", "studio", "money", "tasks"];
+  const CORE_PILLAR_KEYS: ViewKey[] = ["overview", "knowledge", "studio", "money", "immortal", "tasks"];
   const VIEWS: Array<{ key: ViewKey; label: string; icon: string; hint: string; group?: "core" | "cognition" | "ops" | "special" }> = [
-    { key: "overview", label: "中枢", icon: "core", hint: "全能力一键贯通中枢、调度阵与核心指标", group: "core" },
+    { key: "overview", label: "中枢", icon: "core", hint: "价值创富工作台、奇经八脉与自主创造进化中枢", group: "core" },
     { key: "knowledge", label: "深研", icon: "knowledge", hint: "第一性原理辩证、Research Wiki 星图与报告", group: "core" },
     { key: "studio", label: "创作", icon: "studio", hint: "1080p 留存分镜、字幕合成与视频成果库", group: "core" },
-    { key: "money", label: "创富", icon: "core", hint: "主权创富交付坊、产品报价、订单与真实账本", group: "core" },
+    { key: "money", label: "创富", icon: "core", hint: "利他四合一产品工坊、报价订单与真实账本", group: "core" },
+    { key: "immortal", label: "修真", icon: "flame", hint: "以实修真：境界突破、师尊道场、宗门弟子与成长账本", group: "core" },
     { key: "tasks", label: "调度", icon: "tasks", hint: "唯一 Commander 队列、审批门禁与执行轨迹", group: "core" },
     { key: "soul", label: "灵枢灵魂", icon: "flame", hint: "自主意识脉搏、灵机妙想火花与显存接力", group: "cognition" },
     { key: "memory", label: "记忆库", icon: "memory", hint: "双轨隔离记忆、MemPalace 与灵感池", group: "cognition" },
@@ -155,7 +156,6 @@
     { key: "fusion", label: "超融合", icon: "knowledge", hint: "导入外部能力并桥接至受控工作流", group: "ops" },
     { key: "companion", label: "设备安全", icon: "shield", hint: "Host 配对挑战、设备凭据与安全审计", group: "ops" },
     { key: "reviews", label: "个案审查", icon: "lock", hint: "加密审查结果、人工复核与独立审批", group: "ops" },
-    { key: "immortal", label: "万道仙界", icon: "flame", hint: "现实成长目标追踪与每日复盘账本", group: "special" },
     { key: "cantocast", label: "粤语播客", icon: "studio", hint: "粤语播客增长与短视频交付专席", group: "special" },
   ];
   $: visibleViews = mobileCompanion ? VIEWS.filter((item) => item.key === "companion") : VIEWS;
@@ -578,8 +578,8 @@
   });
 </script>
 <svelte:head>
-  <title>MUSE · 璇玑终端 · 本地优先 Super Agent 指挥中枢</title>
-  <meta name="description" content="Muse 璇玑终端：唯一 Commander 调度阵、任务队列、知识图谱、记忆库与创作工坊" />
+  <title>MUSE · 创富修真智能工作台 · 以实修真与奇经八脉自主进化中枢</title>
+  <meta name="description" content="Muse 创富修真智能工作台：创造真实价值与财富为首，奇经八脉贯通深度研究、高清成片、四合一便民工具铸造与万道修真升维" />
 </svelte:head>
 
 <div class="app">
@@ -634,7 +634,7 @@
         <Icon name="refresh" size={13} />{refreshBusy ? "刷新中" : "刷新"}
       </button>
     </div>
-    <WindowChrome title="MUSE · 璇玑终端" />
+    <WindowChrome title="MUSE · 创富修真智能工作台" />
   </div>
 </header>
 
@@ -867,6 +867,7 @@
         baseUrl={connectionBaseUrl}
         token={connectionToken}
         {connected}
+        onNavigate={setView}
       />
     {/if}
 

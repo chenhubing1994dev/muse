@@ -5639,9 +5639,129 @@ export interface SynergyRunReceipt {
       agent_memory_id: number;
       improvement_proposal_id?: string | null;
     };
+    cultivation?: {
+      profile_id: string;
+      nickname: string;
+      score_before: number;
+      score_after: number;
+      score_gained: number;
+      realm_before: string;
+      realm_after: string;
+      realm_level: number;
+      realm_progress_pct: number;
+      next_realm_name?: string | null;
+      points_to_next?: number | null;
+      realm_breakthrough: boolean;
+      awarded_events: Array<{ dimension: string; delta: number }>;
+      spirit_companion: {
+        stage: number;
+        max_stage: number;
+        name: string;
+        title: string;
+        perk: string;
+        next_evolution_score?: number | null;
+      };
+    };
   };
   human_governance_notice: string;
   receipt_sha256: string;
+}
+
+export interface EightMeridianItem {
+  id: string;
+  meridian: string;
+  title: string;
+  role: string;
+  metric: string;
+  active: boolean;
+  target_view: string;
+}
+
+export interface TieredElevationQuest {
+  tier: string;
+  badge: string;
+  title: string;
+  benefit_self: string;
+  benefit_others: string;
+  mode: "full_loop" | "video_only" | "research_only";
+  suggested_goal: string;
+}
+
+export interface EightMeridiansSnapshot {
+  schema: string;
+  generated_at: string;
+  epistemic_notice: string;
+  cultivator: {
+    profile_id: string;
+    nickname: string;
+    total_score: number;
+    realm: {
+      level: number;
+      key: string;
+      name: string;
+      tagline: string;
+      next_realm_name?: string | null;
+      next_realm_score?: number | null;
+      points_to_next?: number | null;
+      progress_pct: number;
+    };
+    dimensions: Array<{
+      key: string;
+      name: string;
+      theme: string;
+      score: number;
+      event_count: number;
+    }>;
+    spirit_companion: {
+      stage: number;
+      max_stage: number;
+      name: string;
+      title: string;
+      perk: string;
+      next_evolution_score?: number | null;
+    };
+    mentor_review_summary: string;
+  };
+  eight_meridians: EightMeridianItem[];
+  meridian_resonance_pct: number;
+  lit_meridians_count: number;
+  creator_elevation: {
+    strongest_dimension: { name: string; score: number };
+    breakthrough_dimension: { name: string; score: number };
+    mentor_prescription: string;
+    altruistic_impact: {
+      products_helping_others: number;
+      utility_modules_per_product: number;
+      total_utility_tools_forged: number;
+      estimated_hours_saved_per_10_users_yearly: number;
+      merit_title: string;
+    };
+    tiered_quests: TieredElevationQuest[];
+  };
+}
+
+export interface CreativeBlueprintCandidate {
+  rank: number;
+  creative_lens: string;
+  product_title: string;
+  target_beneficiary: string;
+  convenience_for_others: string;
+  suggested_pro_price_usd: number;
+  one_click_goal: string;
+}
+
+export interface AutonomousCreativeEvolutionResult {
+  evolution_run_id: string;
+  created_at: string;
+  seed_focus: string;
+  symbolic_spark: {
+    epistemic_labels: string[];
+    is_evidence: boolean;
+    creative_metaphor: string;
+  };
+  creative_blueprints: CreativeBlueprintCandidate[];
+  self_evolution_proposal_id: string;
+  philosophy_experience_id: string;
 }
 
 export interface SynergyHubSnapshot {
@@ -5651,6 +5771,7 @@ export interface SynergyHubSnapshot {
   cpu_cores: number;
   autopilot_enabled: boolean;
   pillars: SynergyPillarSummary[];
+  eight_meridians_hub?: EightMeridiansSnapshot | null;
   recent_runs: SynergyRunReceipt[];
   latest_run: SynergyRunReceipt | null;
 }
@@ -5686,6 +5807,58 @@ export async function runSynergyOmniflow(
   result: SynergyRunReceipt;
 }> {
   const res = await fetch(`${baseUrl}/api/v1/money-center/synergy/run`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function runAutonomousCreativeEvolution(
+  baseUrl: string,
+  token: string,
+  payload: { seed_focus?: string; execute_top_idea?: boolean },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  ticket_id: string;
+  result: AutonomousCreativeEvolutionResult;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/meridians/evolve`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function breakHeartDemonAndIgnite(
+  baseUrl: string,
+  token: string,
+  payload: { obstacle_kind?: string; note?: string },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  ticket_id: string;
+  result: {
+    ok: boolean;
+    profile_id: string;
+    nickname: string;
+    trial: Record<string, unknown>;
+    instant_starter_goal: string;
+  };
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/meridians/break-block`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

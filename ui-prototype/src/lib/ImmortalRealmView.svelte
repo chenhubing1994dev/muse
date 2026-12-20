@@ -15,6 +15,7 @@
   export let baseUrl = "";
   export let token = "";
   export let connected = false;
+  export let onNavigate: (view: any) => void = () => {};
 
   type TabKey = "realm" | "mentor" | "timeline" | "avatars" | "ecosystem" | "vault";
   const TABS: Array<{ key: TabKey; label: string }> = [
@@ -1171,6 +1172,9 @@
       </p>
     </div>
     <div class="hero-right">
+      <button class="btn-gold" type="button" onclick={() => onNavigate("overview")}>
+        ⚡ 前往一键创富炼器台 →
+      </button>
       <button class="btn-ghost" type="button" onclick={toggleReduceMotion}>
         {reduceMotion ? "已开启省电/低动态" : "减少动态效果"}
       </button>
