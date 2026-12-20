@@ -864,6 +864,7 @@
         token={connectionToken}
         {connected}
         onNavigate={setView}
+        onLaunchOneClick={launchOneClickLine}
       />
     {/if}
 
@@ -888,16 +889,22 @@
         {videoAttemptSummary}
         {videoApprovalRequests}
         {quickLaunchRequest}
+        onLaunchOneClick={launchOneClickLine}
         onRefresh={refresh}
       />
     {/if}
 
     {#if view === "money"}
       <MoneyCenterView
+        {client}
         baseUrl={connectionBaseUrl}
         token={connectionToken}
         {connected}
+        {products}
+        {artifacts}
         onNavigate={setView}
+        onLaunchOneClick={launchOneClickLine}
+        onRefresh={refresh}
       />
     {/if}
 

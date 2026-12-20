@@ -400,6 +400,16 @@ def create_status_server(
         def log_message(self, _format: str, *_args: object) -> None:
             return
 
+        def end_headers(self) -> None:
+            origin = self.headers.get("Origin") if hasattr(self, "headers") and self.headers else None
+            if origin and _allowed_origin(origin):
+                buf = getattr(self, "_headers_buffer", None) or []
+                already = any(line.lower().startswith(b"access-control-allow-origin:") for line in buf)
+                if not already:
+                    self.send_header("Access-Control-Allow-Origin", origin)
+                    self.send_header("Vary", "Origin")
+            super().end_headers()
+
         def _send(self, status: int, payload: dict[str, Any]) -> None:
             if 200 <= status < 300:
                 # B391: every metaphysical response carries 「玄学推演／待验证假设」.

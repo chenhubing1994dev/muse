@@ -6014,6 +6014,35 @@ export async function runWealthCruiseTickApi(
   return data.result;
 }
 
+export async function recordCreatorQuickSaleApi(
+  baseUrl: string,
+  token: string,
+  payload: {
+    product_title: string;
+    buyer_note?: string;
+    channel?: string;
+    currency?: "USD" | "CNY" | "HKD";
+    amount: number;
+  },
+): Promise<{
+  order_id: string;
+  currency: string;
+  amount: number;
+  cultivation_xp_awarded: number;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/quick-sale`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data.result;
+}
+
 export async function runAutonomousCreativeEvolution(
   baseUrl: string,
   token: string,

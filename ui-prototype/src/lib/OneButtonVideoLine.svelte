@@ -16,6 +16,7 @@
     goal: string;
     mode: "full_loop" | "video_only" | "research_only";
   } | null = null;
+  export let onLaunchOneClick: (goal: string, mode: "full_loop" | "video_only" | "research_only") => void = () => {};
   export let onRefresh: () => Promise<void> = async () => {};
 
   const HOT_VIDEO_TOPICS = [
@@ -209,6 +210,13 @@
           </button>
           <button type="button" class="p-sec-btn" onclick={copyActiveCaption}>
             📋 一键复制发布文案与标签
+          </button>
+          <button
+            type="button"
+            class="p-sec-btn"
+            onclick={() => onLaunchOneClick(activeTitle, "full_loop")}
+          >
+            ⚡ 把此视频主题一键做成可卖产品包
           </button>
         </div>
       </div>

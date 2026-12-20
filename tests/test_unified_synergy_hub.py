@@ -135,6 +135,62 @@ class UnifiedSynergyHubTest(unittest.TestCase):
             self.assertIn("product_archetype", z_wealth)
             self.assertEqual(len(z_wealth["monetization_playbook"]["channels"]), 5)
 
+            # Verify quick real-sale bookkeeping + cultivation XP bridge
+            code_sale, sale_resp = handle_money_center(
+                "POST",
+                "/api/v1/money-center/quick-sale",
+                "",
+                json.dumps({
+                    "product_title": zero_resp["result"]["goal"],
+                    "channel": "xiaohongshu",
+                    "currency": "USD",
+                    "amount": 39.0,
+                }).encode("utf-8"),
+                ws,
+            )
+            self.assertEqual(code_sale, 200)
+            self.assertGreater(sale_resp["result"]["cultivation_xp_awarded"], 0)
+
+            # Verify HTTP server sends Access-Control-Allow-Origin on /api/v1/artifacts/* & wealth-factory/asset
+            import threading
+            from urllib.request import Request, urlopen
+            from muse.status_api import create_status_server
+
+            srv, tok = create_status_server(
+                task_db=ws / "data/tasks/muse.sqlite3",
+                progress_db=ws / "data/progress/muse.sqlite3",
+                capability_db=ws / "data/capabilities/muse.sqlite3",
+                agent_db=ws / "data/agents/muse.sqlite3",
+                improvement_db=ws / "data/improvements/muse.sqlite3",
+                knowledge_db=ws / "data/research/knowledge.sqlite3",
+                report_dir=ws / "data/research/reports",
+                products_dir=ws / "data/products",
+                port=0,
+            )
+            th = threading.Thread(target=srv.serve_forever, daemon=True)
+            th.start()
+            try:
+                base = f"http://127.0.0.1:{srv.server_address[1]}"
+                rep_dl = receipt["stages"]["cognition"]["artifact_download_path"]
+                req_rep = Request(
+                    base + rep_dl,
+                    headers={"Authorization": f"Bearer {tok}", "Origin": "tauri://localhost"},
+                )
+                with urlopen(req_rep, timeout=5) as r_rep:
+                    self.assertEqual(r_rep.status, 200)
+                    self.assertEqual(r_rep.headers.get("Access-Control-Allow-Origin"), "tauri://localhost")
+
+                req_asset = Request(
+                    base + z_wealth["primary_app_url"],
+                    headers={"Authorization": f"Bearer {tok}", "Origin": "tauri://localhost"},
+                )
+                with urlopen(req_asset, timeout=5) as r_asset:
+                    self.assertEqual(r_asset.status, 200)
+                    self.assertEqual(r_asset.headers.get("Access-Control-Allow-Origin"), "tauri://localhost")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

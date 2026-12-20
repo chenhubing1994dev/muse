@@ -1,7 +1,7 @@
 # Maintainer: Muse Project <muse@localhost>
 pkgname=muse-desktop
 pkgver=0.1.0
-pkgrel=7
+pkgrel=8
 pkgdesc="Muse unified sovereign wealth, 4-in-1 product forge, video studio, and immortal cultivation workstation (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/muse"

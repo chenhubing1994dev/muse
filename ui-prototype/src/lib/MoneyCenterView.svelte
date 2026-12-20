@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import {
     fetchFactoryAssetBlob,
     fetchMoneyCenterSnapshot,
@@ -7,22 +7,96 @@
     fetchSynergySnapshot,
     openWealthFactoryFolder,
     postMoneyCenterAction,
+    recordCreatorQuickSaleApi,
+    type ApiClient,
+    type ArtifactRecord,
     type MoneyCenterSnapshot,
     type MoneyCenterTimelineEvent,
+    type ProductRecord,
     type WealthBuildSummary,
   } from "./api";
   import ProductDeliveryModal from "./ProductDeliveryModal.svelte";
   import WealthFlywheelStudio from "./WealthFlywheelStudio.svelte";
 
+  export let client: ApiClient | null = null;
   export let baseUrl = "";
   export let token = "";
   export let connected = false;
+  export let products: ProductRecord[] = [];
+  export let artifacts: ArtifactRecord[] = [];
   export let onNavigate: (next: any) => void = () => {};
+  export let onLaunchOneClick: (goal: string, mode: "full_loop" | "video_only" | "research_only") => void = () => {};
+  export let onRefresh: () => Promise<void> = async () => {};
 
   let showAdvancedErp = false;
   let builtVault: WealthBuildSummary[] = [];
   let vaultModalFactoryId = "";
   let vaultModalTab: "app" | "sell" | "media" | "store" = "app";
+
+  // Quick real-sale entry state
+  let saleTitle = "";
+  let saleAmount = 39;
+  let saleChannel = "xiaohongshu";
+  let saleBusy = false;
+
+  // Inline video & report preview modals inside Vault
+  let playingVideoUrl = "";
+  let playingVideoTitle = "";
+  let readingReportText = "";
+  let readingReportTitle = "";
+
+  async function submitQuickSale(): Promise<void> {
+    if (!baseUrl || saleBusy) return;
+    saleBusy = true;
+    errorMsg = "";
+    try {
+      const title = saleTitle.trim() || builtVault[0]?.topic || "Muse 数字生产力工具包";
+      const res = await recordCreatorQuickSaleApi(baseUrl, token, {
+        product_title: title,
+        channel: saleChannel,
+        currency: "USD",
+        amount: Number(saleAmount) || 39,
+      });
+      noticeMsg = `🎉 恭喜开单入账！已记入真实营收账本（$${res.amount.toFixed(2)}），并同步奖励 +${res.cultivation_xp_awarded} 点修真修为！`;
+      saleTitle = "";
+      await loadSnapshot();
+      await onRefresh();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "记账失败";
+    } finally {
+      saleBusy = false;
+    }
+  }
+
+  async function playStandaloneVideo(prod: ProductRecord): Promise<void> {
+    if (!client) return;
+    if (playingVideoUrl) URL.revokeObjectURL(playingVideoUrl);
+    try {
+      const blob = await client.downloadVideo(prod.initiative_id, prod.version_id);
+      playingVideoUrl = URL.createObjectURL(blob);
+      playingVideoTitle = prod.name;
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "视频读取失败";
+    }
+  }
+
+  async function openReportArtifact(art: ArtifactRecord): Promise<void> {
+    if (!baseUrl) return;
+    try {
+      const res = await fetch(`${baseUrl}${art.download_path}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      readingReportText = await res.text();
+      readingReportTitle = art.name;
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "读取报告失败";
+    }
+  }
+
+  onDestroy(() => {
+    if (playingVideoUrl) URL.revokeObjectURL(playingVideoUrl);
+  });
 
   type SectionKey =
     | "flywheel"
@@ -405,7 +479,89 @@
         </button>
       </div>
     {/if}
+
+    <!-- Standalone Videos & Research Reports + 10-Second Real Sale Bookkeeping -->
+    <div class="mc-grid-2" style="margin-top: 8px;">
+      <div class="mc-card">
+        <h3>💰 卖出第一单了？10 秒记一笔真实收入（同步加修真修为）</h3>
+        <p class="mc-muted">把成品发到小红书/闲鱼/微信收款后，在这里记一笔真实入账，同时自动点亮奇经八脉与修为！</p>
+        <div class="quick-sale-row">
+          <input
+            type="text"
+            bind:value={saleTitle}
+            placeholder={builtVault[0]?.topic ?? "卖出的产品名称（不填默认选最新产品）"}
+          />
+          <select bind:value={saleChannel}>
+            <option value="xiaohongshu">小红书成交</option>
+            <option value="xianyu">闲鱼自动发货</option>
+            <option value="wechat">微信私域收款</option>
+            <option value="gumroad">Gumroad 出海</option>
+          </select>
+          <input type="number" min="1" step="1" bind:value={saleAmount} style="max-width: 96px;" title="入账金额 (USD)" />
+          <button type="button" class="v-btn gold" disabled={saleBusy || !connected} onclick={submitQuickSale}>
+            {saleBusy ? "入账中..." : "✓ 确认收款入账"}
+          </button>
+        </div>
+      </div>
+
+      <div class="mc-card">
+        <h3>🎬 独立视频（{products.filter((p) => p.video_path).length} 部）与 📄 调研报告（{artifacts.length} 份）</h3>
+        <div class="mc-list" style="max-height: 180px; overflow: auto;">
+          {#each products.filter((p) => p.video_path).slice(0, 4) as vp (vp.id)}
+            <div class="mc-row">
+              <div>
+                <strong>🎬 {vp.name}</strong>
+                <small>{vp.modified_at?.slice(0, 16).replace("T", " ")}</small>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="v-btn" onclick={() => playStandaloneVideo(vp)}>▶️ 播放</button>
+                <button type="button" class="v-btn gold" onclick={() => onLaunchOneClick(vp.name, "full_loop")}>⚡ 升级成产品包</button>
+              </div>
+            </div>
+          {/each}
+          {#each artifacts.slice(0, 4) as art (art.id)}
+            <div class="mc-row">
+              <div>
+                <strong>📄 {art.name}</strong>
+                <small>{art.modified_at?.slice(0, 16).replace("T", " ")}</small>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="v-btn" onclick={() => openReportArtifact(art)}>阅读报告</button>
+              </div>
+            </div>
+          {/each}
+          {#if products.filter((p) => p.video_path).length === 0 && artifacts.length === 0}
+            <p class="mc-muted">暂无独立视频或报告，在「视频」或「调研」生成后会自动汇总到这里。</p>
+          {/if}
+        </div>
+      </div>
+    </div>
   </div>
+
+  {#if playingVideoUrl}
+    <div class="vault-modal-bg" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) { URL.revokeObjectURL(playingVideoUrl); playingVideoUrl = ""; } }}>
+      <dialog open class="vault-sub-dialog">
+        <div class="vc-top">
+          <b>🎬 {playingVideoTitle}</b>
+          <button type="button" class="v-btn" onclick={() => { URL.revokeObjectURL(playingVideoUrl); playingVideoUrl = ""; }}>关闭</button>
+        </div>
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video controls autoplay playsinline src={playingVideoUrl} style="width:100%;max-height:70vh;border-radius:8px;background:#000;"></video>
+      </dialog>
+    </div>
+  {/if}
+
+  {#if readingReportText}
+    <div class="vault-modal-bg" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) readingReportText = ""; }}>
+      <dialog open class="vault-sub-dialog wide">
+        <div class="vc-top">
+          <b>📄 {readingReportTitle}</b>
+          <button type="button" class="v-btn" onclick={() => (readingReportText = "")}>关闭</button>
+        </div>
+        <pre class="vault-rep-pre">{readingReportText}</pre>
+      </dialog>
+    </div>
+  {/if}
 
   {#if vaultModalFactoryId}
     <ProductDeliveryModal
@@ -854,6 +1010,12 @@
   .v-btn.gold { border-color: rgba(224, 178, 82, 0.8); background: linear-gradient(135deg, #e8be63, #c69130); color: #140f05; font-weight: 700; }
   .v-btn.lg { padding: 12px 22px; font-size: 14.5px; }
   .vault-empty { padding: 40px 20px; text-align: center; border: 1px dashed #2b3850; border-radius: 12px; background: rgba(13, 18, 28, 0.7); display: grid; justify-items: center; gap: 12px; color: #aab4c6; }
+  .quick-sale-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .quick-sale-row input, .quick-sale-row select { flex: 1; min-width: 120px; background: #0c1018; border: 1px solid var(--hair-soft); color: var(--ivory); padding: 8px 10px; border-radius: 7px; font-size: 12.5px; }
+  .vault-modal-bg { position: fixed; inset: 0; z-index: 945; background: rgba(4, 6, 11, 0.82); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .vault-sub-dialog { margin: 0; width: min(440px, 92vw); border: 1px solid rgba(224, 178, 82, 0.5); border-radius: 12px; background: #0e131e; color: #eef2f9; padding: 14px; display: grid; gap: 10px; }
+  .vault-sub-dialog.wide { width: min(900px, 94vw); max-height: 85vh; }
+  .vault-rep-pre { margin: 0; padding: 14px; background: #080b12; border-radius: 8px; max-height: 70vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.6; }
   .mc-shell { display: grid; gap: 14px; }
   .mc-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .mc-controls select, .mc-search { background: #0c1018; border: 1px solid var(--hair-soft); color: var(--ivory); padding: 6px 10px; border-radius: 6px; font-size: 12px; }

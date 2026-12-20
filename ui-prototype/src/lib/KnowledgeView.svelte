@@ -35,7 +35,24 @@
   let busy = false;
   let errorMsg = "";
   let latestResearch: SynergyRunReceipt | null = null;
+  let reportModalText = "";
+  let showReportModal = false;
   let handledQuickId = 0;
+
+  async function viewFullReport(downloadPath: string | undefined): Promise<void> {
+    if (!baseUrl || !downloadPath) return;
+    errorMsg = "";
+    try {
+      const res = await fetch(`${baseUrl}${downloadPath}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      reportModalText = await res.text();
+      showReportModal = true;
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "读取完整报告失败";
+    }
+  }
 
   function cleanNodeTitle(raw: string): string {
     return raw
@@ -193,6 +210,13 @@
           >
             🎬 直接按这个方向一键做视频
           </button>
+          <button
+            type="button"
+            class="r-sec-btn"
+            onclick={() => viewFullReport(latestResearch?.stages.cognition.artifact_download_path)}
+          >
+            📄 查看完整调研报告原文
+          </button>
         </div>
       </div>
 
@@ -276,6 +300,24 @@
       />
     </div>
   </details>
+
+  {#if showReportModal}
+    <div
+      class="rep-backdrop"
+      role="presentation"
+      onclick={(e) => {
+        if (e.target === e.currentTarget) showReportModal = false;
+      }}
+    >
+      <dialog open class="rep-dialog">
+        <div class="rep-head">
+          <b>📄 完整深度研究报告</b>
+          <button type="button" class="r-sec-btn" onclick={() => (showReportModal = false)}>关闭</button>
+        </div>
+        <pre class="rep-pre">{reportModalText}</pre>
+      </dialog>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -545,6 +587,49 @@
     margin-top: 14px;
     display: grid;
     gap: 16px;
+  }
+
+  .rep-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 940;
+    background: rgba(4, 6, 11, 0.82);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .rep-dialog {
+    margin: 0;
+    width: min(920px, 94vw);
+    max-height: 86vh;
+    border: 1px solid rgba(218, 176, 84, 0.5);
+    border-radius: 12px;
+    background: #0d121c;
+    color: #eef2f9;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .rep-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .rep-pre {
+    margin: 0;
+    padding: 14px;
+    background: #080b12;
+    border-radius: 8px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 13.5px;
+    line-height: 1.65;
   }
 
   @media (max-width: 900px) {

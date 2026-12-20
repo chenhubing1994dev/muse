@@ -17,8 +17,8 @@ use tauri::{Manager, RunEvent, WindowEvent};
 #[path = "platform.rs"]
 mod platform;
 
-const HEALTH_INTERVAL: Duration = Duration::from_secs(2);
-const HEALTH_FAILURE_LIMIT: u8 = 3;
+const HEALTH_INTERVAL: Duration = Duration::from_secs(3);
+const HEALTH_FAILURE_LIMIT: u8 = 10;
 const BOOTSTRAP_TIMEOUT: Duration = Duration::from_secs(20);
 const TASK_DB_PATH: &str = "data/tasks/muse.sqlite3";
 const PROGRESS_DB_PATH: &str = "data/progress/muse.sqlite3";
@@ -253,12 +253,12 @@ fn probe_api(connection: &ApiConnection) -> bool {
         None => return false,
     };
     let address = SocketAddr::from(([127, 0, 0, 1], port));
-    let mut stream = match TcpStream::connect_timeout(&address, Duration::from_secs(2)) {
+    let mut stream = match TcpStream::connect_timeout(&address, Duration::from_secs(5)) {
         Ok(stream) => stream,
         Err(_) => return false,
     };
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let request = format!(
         "GET /api/v1/health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {}\r\nConnection: close\r\n\r\n",
         connection.token

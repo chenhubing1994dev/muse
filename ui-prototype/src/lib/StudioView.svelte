@@ -58,6 +58,7 @@
     goal: string;
     mode: "full_loop" | "video_only" | "research_only";
   } | null = null;
+  export let onLaunchOneClick: (goal: string, mode: "full_loop" | "video_only" | "research_only") => void = () => {};
   export let onRefresh: () => Promise<void> = async () => {};
   let showProStudio = false;
 
@@ -870,6 +871,7 @@
   {connected}
   {products}
   {quickLaunchRequest}
+  {onLaunchOneClick}
   {onRefresh}
 />
 

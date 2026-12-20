@@ -52,6 +52,7 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/wealth-factory/autopilot": "configure_wealth_autopilot",
     "/api/v1/money-center/wealth-factory/cruise-tick": "run_autonomous_wealth_cruise_tick",
     "/api/v1/money-center/wealth-factory/open-folder": "open_wealth_factory_folder",
+    "/api/v1/money-center/quick-sale": "record_creator_quick_sale",
     "/api/v1/money-center/synergy/run": "run_synergy_omniflow",
     "/api/v1/money-center/meridians/evolve": "run_autonomous_creative_evolution",
     "/api/v1/money-center/meridians/break-block": "break_heart_demon_and_ignite",
@@ -172,6 +173,109 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
         except Exception:
             opened = False
         return {"opened": opened, "factory_id": fid, "folder_path": str(target_dir)}
+    if action == "record_creator_quick_sale":
+        from datetime import datetime, timezone
+
+        ws = Path(workspace_root).resolve()
+        title = str(payload.get("product_title") or "Muse 数字生产力工具包").strip()[:120]
+        channel = re.sub(r"[^a-zA-Z0-9_-]", "", str(payload.get("channel") or "direct_sale"))[:32] or "direct_sale"
+        buyer_note = str(payload.get("buyer_note") or "实盘成交买家").strip()[:80]
+        curr = str(payload.get("currency") or "USD").strip().upper()
+        if curr not in {"USD", "CNY", "HKD"}:
+            curr = "USD"
+        amount_val = max(0.01, float(payload.get("amount", 39.0)))
+        amount_minor = max(1, int(round(amount_val * 100)))
+
+        receipts_dir = ws / "data" / "commerce" / "creator_receipts"
+        receipts_dir.mkdir(parents=True, exist_ok=True)
+        ext_id = f"sale_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{uuid.uuid4().hex[:6]}"
+        stmt_path = receipts_dir / f"{ext_id}.json"
+        stmt_path.write_text(
+            json.dumps(
+                {
+                    "external_id": ext_id,
+                    "channel": channel,
+                    "product_title": title,
+                    "buyer_note": buyer_note,
+                    "currency": curr,
+                    "amount_minor": amount_minor,
+                    "confirmed_by_creator_at": datetime.now(timezone.utc).isoformat(),
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        with MoneyEngine(ws) as me:
+            cust = me.create_customer(
+                name=buyer_note,
+                contact_channel="wechat",
+                source=channel,
+                needs_summary=title,
+                budget_minor=amount_minor,
+                currency=curr,
+                stage="won",
+                data_origin="real",
+                actor="human:creator",
+            )
+            quote = me.create_quote(
+                tier="standard",
+                billing_model="per_project",
+                currency=curr,
+                cost_items={},
+                quoted_price_minor=amount_minor,
+                customer_id=cust["id"],
+                data_origin="real",
+                actor="human:creator",
+            )
+            order = me.create_order(
+                customer_id=cust["id"],
+                quote_id=quote["id"],
+                approval_credential="creator_manual_sale_confirmation",
+                data_origin="real",
+                actor="human:creator",
+            )
+            reconciled = me.reconcile_order_statement(
+                order_id=order["id"],
+                provider=channel,
+                external_id=ext_id,
+                statement_path=stmt_path,
+                amount_minor=amount_minor,
+                actor="human:creator",
+            )
+
+        cultivation_bonus = 0
+        try:
+            from muse.eight_meridians_engine import ensure_unified_cultivator_profile
+            from muse.immortal_store import ImmortalStore
+
+            prof_info = ensure_unified_cultivator_profile(ws)
+            with ImmortalStore(ws) as store:
+                ev_sale = store.record_growth_event(
+                    profile_id=prof_info["profile_id"],
+                    idempotency_key=f"quick_sale:{ext_id}",
+                    actor_kind="system",
+                    event_type="project_milestone",
+                    source_type="project_milestone",
+                    source_ref=order["id"],
+                    dimension="yangqi",
+                    evidence_ref=str(stmt_path.relative_to(ws).as_posix()),
+                    authorization_ref=f"creator_sale:{ext_id}",
+                    verification_status="external_verified",
+                    reason=f"真实售出「{title[:28]}」入账 {curr} {amount_val:.2f}",
+                )
+                cultivation_bonus = int(ev_sale.get("score_delta", 35))
+        except Exception:
+            cultivation_bonus = 0
+
+        return {
+            "order_id": order["id"],
+            "external_id": ext_id,
+            "currency": curr,
+            "amount": amount_val,
+            "cultivation_xp_awarded": cultivation_bonus,
+            "reconciled": reconciled,
+        }
     if action == "run_synergy_omniflow":
         from muse.unified_synergy_hub import run_synergy_omniflow
 

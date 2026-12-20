@@ -96,14 +96,25 @@ def handle_status_options(handler: Any, *, allowed_origin_fn: Any) -> None:
         if value.strip()
     }
     if requested_method not in {"GET", "POST"} or not requested_headers.issubset(
-        {"authorization", "accept", "content-type", "x-muse-human-review"}
+        {
+            "authorization",
+            "accept",
+            "content-type",
+            "x-muse-human-review",
+            "range",
+            "last-event-id",
+            "cache-control",
+        }
     ):
         handler._send(403, {"error": "preflight request not allowed"})
         return
     handler.send_response(204)
     handler.send_header("Access-Control-Allow-Origin", origin)
     handler.send_header("Access-Control-Allow-Methods", "GET, POST")
-    handler.send_header("Access-Control-Allow-Headers", "Authorization, Accept, Content-Type, X-Muse-Human-Review")
+    handler.send_header(
+        "Access-Control-Allow-Headers",
+        "Authorization, Accept, Content-Type, X-Muse-Human-Review, Range, Last-Event-ID, Cache-Control",
+    )
     handler.send_header("Access-Control-Max-Age", "300")
     handler.send_header("Vary", "Origin")
     handler.send_header("Cache-Control", "no-store")

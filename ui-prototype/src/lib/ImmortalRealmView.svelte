@@ -16,6 +16,7 @@
   export let token = "";
   export let connected = false;
   export let onNavigate: (view: any) => void = () => {};
+  export let onLaunchOneClick: (goal: string, mode: "full_loop" | "video_only" | "research_only") => void = () => {};
 
   type TabKey = "realm" | "mentor" | "timeline" | "avatars" | "ecosystem" | "vault";
   const TABS: Array<{ key: TabKey; label: string }> = [
@@ -1173,13 +1174,13 @@
     </div>
     <div class="hero-right">
       <button class="btn-gold" type="button" onclick={() => onNavigate("overview")}>
-        ⚡ 前往一键创富炼器台 →
+        ⚡ 一键造产品赚修为
       </button>
-      <button class="btn-ghost" type="button" onclick={toggleReduceMotion}>
-        {reduceMotion ? "已开启省电/低动态" : "减少动态效果"}
+      <button class="btn-astral" type="button" onclick={() => onLaunchOneClick("", "video_only")}>
+        🎬 一键拍视频赚修为
       </button>
-      <button class="btn-astral" type="button" onclick={() => loadSnapshot()} disabled={loading || busy}>
-        {loading ? "推演星图中…" : "刷新仙界状态"}
+      <button class="btn-ghost" type="button" onclick={() => loadSnapshot()} disabled={loading || busy}>
+        {loading ? "同步中…" : "刷新修为"}
       </button>
     </div>
   </header>
