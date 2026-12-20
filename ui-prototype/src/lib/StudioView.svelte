@@ -3,6 +3,7 @@
   import { resolveProductAttempt } from "./video-trace.js";
   import { scoreIdea, toInspirationBrief } from "../../value-studio.js";
   import CreativeStudio from "./CreativeStudio.svelte";
+  import OneButtonVideoLine from "./OneButtonVideoLine.svelte";
   import InitiativePerformancePanel from "./InitiativePerformancePanel.svelte";
   import VideoReleaseReview from "./VideoReleaseReview.svelte";
   import VideoVisualReview from "./VideoVisualReview.svelte";
@@ -35,6 +36,8 @@
   } from "./api";
 
   export let client: ApiClient | null = null;
+  export let baseUrl = "";
+  export let token = "";
   export let connected = false;
   export let products: ProductRecord[] = [];
   export let videoEngineStatus: VideoEngineStatus | null = null;
@@ -50,8 +53,13 @@
     execution_status?: string | null;
     approved_by?: string | null;
   }> = [];
+  export let quickLaunchRequest: {
+    id: number;
+    goal: string;
+    mode: "full_loop" | "video_only" | "research_only";
+  } | null = null;
   export let onRefresh: () => Promise<void> = async () => {};
-  export let onNavigate: (next: any) => void = () => {};
+  let showProStudio = false;
 
   // ── 价值创作台：灵感 → 评分 → 研究 → 视频 → 审片反馈闭环 ──
   let studioIdea = "";
@@ -845,17 +853,27 @@
 
 <header class="view-head">
   <div>
-    <h1>创作<em>台</em></h1>
-    <p>从灵感评分到影像成片，再回到审片反馈。评分是排序启发，成片必须人工验收；模型推理与合成全部在本机完成。</p>
+    <h1>第 2 线 · <em>一键做视频</em></h1>
+    <p>不需要准备任何素材和脚本：写一句话（或直接点按钮随机热门选题），全自动完成写稿、配音、上字幕并输出 1080p 高清竖屏视频。</p>
   </div>
   <div class="view-head-meta">
-    <button type="button" class="btn is-sm" onclick={() => onNavigate("knowledge")}>深研星图</button>
-    <button type="button" class="btn is-sm" onclick={() => onNavigate("money")}>创富打包</button>
-    <span class="chip is-quiet">本地渲染</span>
-    <span class="chip is-quiet">{products.length} 件成果</span>
+    <button type="button" class="btn is-sm is-ghost" onclick={() => (showProStudio = !showProStudio)}>
+      {showProStudio ? "收起专业工程面板" : "展开高级剪辑面板"}
+    </button>
   </div>
 </header>
 
+<OneButtonVideoLine
+  {client}
+  {baseUrl}
+  {token}
+  {connected}
+  {products}
+  {quickLaunchRequest}
+  {onRefresh}
+/>
+
+{#if showProStudio}
 <CreativeStudio {client} {connected} />
 
 <!-- ───────────────── 价值创作台 ───────────────── -->
@@ -1524,6 +1542,7 @@
   {/if}
   <small class="artifact-note">产品原件保存在 data/products；视频素材放在 data/video_sources。视频工程 ZIP 包含 MP4、素材顺序清单和说明。所有产品初始为 testing，须人工验收后才能发布。</small>
 </section>
+{/if}
 
 <style>
   .feedback-message {

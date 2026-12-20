@@ -139,25 +139,37 @@
   let moreModulesOpen = false;
 
   type ViewKey = "overview" | "immortal" | "soul" | "money" | "cantocast" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
-  const CORE_PILLAR_KEYS: ViewKey[] = ["overview", "knowledge", "studio", "money", "immortal", "tasks"];
+  const CORE_PILLAR_KEYS: ViewKey[] = ["overview", "studio", "knowledge", "money", "immortal"];
   const VIEWS: Array<{ key: ViewKey; label: string; icon: string; hint: string; group?: "core" | "cognition" | "ops" | "special" }> = [
-    { key: "overview", label: "中枢", icon: "core", hint: "价值创富工作台、奇经八脉与自主创造进化中枢", group: "core" },
-    { key: "knowledge", label: "深研", icon: "knowledge", hint: "第一性原理辩证、Research Wiki 星图与报告", group: "core" },
-    { key: "studio", label: "创作", icon: "studio", hint: "1080p 留存分镜、字幕合成与视频成果库", group: "core" },
-    { key: "money", label: "创富", icon: "core", hint: "利他四合一产品工坊、报价订单与真实账本", group: "core" },
-    { key: "immortal", label: "修真", icon: "flame", hint: "以实修真：境界突破、师尊道场、宗门弟子与成长账本", group: "core" },
-    { key: "tasks", label: "调度", icon: "tasks", hint: "唯一 Commander 队列、审批门禁与执行轨迹", group: "core" },
-    { key: "soul", label: "灵枢灵魂", icon: "flame", hint: "自主意识脉搏、灵机妙想火花与显存接力", group: "cognition" },
-    { key: "memory", label: "记忆库", icon: "memory", hint: "双轨隔离记忆、MemPalace 与灵感池", group: "cognition" },
-    { key: "evolve", label: "进化实验", icon: "evolve", hint: "反馈回流、能力雷达与改进提案", group: "cognition" },
-    { key: "agents", label: "智能体", icon: "agents", hint: "唯一 Commander、八大专家角色与实连状态", group: "cognition" },
-    { key: "runtime", label: "常驻引擎", icon: "flame", hint: "守护进程控制、创作流水线与事件流", group: "ops" },
-    { key: "system", label: "万象系统", icon: "core", hint: "Rust 技能内核、工作区与服务探针", group: "ops" },
-    { key: "fusion", label: "超融合", icon: "knowledge", hint: "导入外部能力并桥接至受控工作流", group: "ops" },
-    { key: "companion", label: "设备安全", icon: "shield", hint: "Host 配对挑战、设备凭据与安全审计", group: "ops" },
-    { key: "reviews", label: "个案审查", icon: "lock", hint: "加密审查结果、人工复核与独立审批", group: "ops" },
-    { key: "cantocast", label: "粤语播客", icon: "studio", hint: "粤语播客增长与短视频交付专席", group: "special" },
+    { key: "overview", label: "造物", icon: "core", hint: "第1线·一键造产品：没想法也能自动找机会，一键出软件+视频+卖货文案", group: "core" },
+    { key: "studio", label: "视频", icon: "studio", hint: "第2线·一键做视频：无需准备素材，一键自动写词配音上字幕生成1080p成片", group: "core" },
+    { key: "knowledge", label: "调研", icon: "knowledge", hint: "第3线·一键做调研：大白话算清能不能做、有什么坑，攒下的点子一键变产品", group: "core" },
+    { key: "money", label: "成品", icon: "core", hint: "第4线·我的成品库：所有做好的软件、视频和卖货文案，直接试用、复制或记账", group: "core" },
+    { key: "immortal", label: "修真", icon: "flame", hint: "第5线·修真成长记：每做出真成果自动涨修为、升境界、进化灵宠，防拖延", group: "core" },
+    { key: "tasks", label: "任务进度", icon: "tasks", hint: "查看后台正在执行的任务与审批记录", group: "ops" },
+    { key: "soul", label: "灵感工坊", icon: "flame", hint: "跨界脑洞激发与创意火花记录", group: "cognition" },
+    { key: "memory", label: "私人记忆", icon: "memory", hint: "记录你的个人偏好与历史灵感卡片", group: "cognition" },
+    { key: "evolve", label: "自我进化", icon: "evolve", hint: "查看软件根据你的使用反馈生成的优化建议", group: "cognition" },
+    { key: "agents", label: "AI员工表", icon: "agents", hint: "查看内置的八位虚拟助手分工状态", group: "cognition" },
+    { key: "runtime", label: "后台巡航", icon: "flame", hint: "控制后台自动运行与定时任务开关", group: "ops" },
+    { key: "system", label: "电脑状态", icon: "core", hint: "查看本机加速引擎与硬件连接健康度", group: "ops" },
+    { key: "fusion", label: "扩展插件", icon: "knowledge", hint: "导入外部扩展工具包", group: "ops" },
+    { key: "companion", label: "手机配对", icon: "shield", hint: "连接手机查看进度与安全授权", group: "ops" },
+    { key: "reviews", label: "安全复核", icon: "lock", hint: "重要操作的人工确认记录", group: "ops" },
+    { key: "cantocast", label: "粤语专席", icon: "studio", hint: "粤语播客与口播视频专项工具", group: "special" },
   ];
+
+  let quickLaunchRequest: { id: number; goal: string; mode: "full_loop" | "video_only" | "research_only" } | null = null;
+  function launchOneClickLine(goal: string, mode: "full_loop" | "video_only" | "research_only"): void {
+    quickLaunchRequest = { id: Date.now(), goal, mode };
+    if (mode === "video_only") {
+      setView("studio");
+    } else if (mode === "research_only") {
+      setView("knowledge");
+    } else {
+      setView("overview");
+    }
+  }
   $: visibleViews = mobileCompanion ? VIEWS.filter((item) => item.key === "companion") : VIEWS;
   $: primaryRailViews = mobileCompanion
     ? visibleViews
@@ -600,15 +612,8 @@
   <div class="tb-mid">
     <span class={`chip ${connected && !stale ? "is-live" : (stale || refreshBusy) ? "is-stale" : "is-quiet"}`}>
       <i class="dot" aria-hidden="true"></i>
-      {mobileCompanion ? (connected ? "Muse Host 已连接" : "Companion 未配对") : connected && !stale ? "本地核心在线" : stale ? "数据已过期" : refreshBusy ? "本地核心连接中" : "本地核心待机"}
+      {mobileCompanion ? (connected ? "已连接" : "未配对") : connected && !stale ? "已就绪 · 打开即用" : stale ? "正在同步..." : refreshBusy ? "正在连接..." : "待机中"}
     </span>
-    <span class="chip is-quiet">{updatedLabel}</span>
-    {#if gpuResourceStatus?.status === "reserved"}
-      <span class="chip is-stale">GPU 占用 · {gpuResourceStatus.lease?.owner_kind ?? "任务"}</span>
-    {:else if gpuResourceStatus?.status === "idle"}
-      <span class="chip is-quiet">GPU 空闲</span>
-    {/if}
-    <span class="chip is-quiet">并发 {prometheusCore ? `${prometheusCore.resource_governor.recommended_workers}/${prometheusCore.resource_governor.maximum_workers}` : "—"}</span>
   </div>
 
   <div class="tb-right">
@@ -617,19 +622,10 @@
       <span>{dateLabel || "本地时间"}</span>
     </div>
     <div class="tb-tools">
-      <button class="btn is-sm is-ghost" type="button" onclick={openCommandPalette} aria-keyshortcuts="Control+K Meta+K" title="快速跳转 Ctrl K">
-        <Icon name="search" size={13} /><span>跳转</span>
+      <button class="btn is-sm is-ghost" type="button" onclick={openCommandPalette} aria-keyshortcuts="Control+K Meta+K" title="快速搜索功能 Ctrl K">
+        <Icon name="search" size={13} /><span>搜索</span>
       </button>
-      <button class="btn is-sm is-ghost" type="button" onclick={openGuide} title="使用指南">指南</button>
-      <button
-        class="btn is-sm is-ghost"
-        type="button"
-        aria-pressed={telemetryOpen}
-        onclick={() => (telemetryOpen = !telemetryOpen)}
-        title="展开或收起右侧实时遥测抽屉"
-      >
-        {telemetryOpen ? "收起遥测" : "遥测"}
-      </button>
+      <button class="btn is-sm is-ghost" type="button" onclick={openGuide} title="30秒新手指南">新手说明</button>
       <button class="btn is-sm" type="button" onclick={refresh} disabled={refreshBusy}>
         <Icon name="refresh" size={13} />{refreshBusy ? "刷新中" : "刷新"}
       </button>
@@ -845,7 +841,6 @@
         token={connectionToken}
         {connected}
         {stale}
-        {connectionLabel}
         {agents}
         {galaxySnapshot}
         {queueSnapshot}
@@ -857,6 +852,7 @@
         {events}
         {pairingCode}
         {lanUrls}
+        {quickLaunchRequest}
         onNavigate={setView}
         onRefresh={refresh}
       />
@@ -883,14 +879,16 @@
     {#if view === "studio"}
       <StudioView
         {client}
+        baseUrl={connectionBaseUrl}
+        token={connectionToken}
         {connected}
         {products}
         {videoEngineStatus}
         {gpuResourceStatus}
         {videoAttemptSummary}
         {videoApprovalRequests}
+        {quickLaunchRequest}
         onRefresh={refresh}
-        onNavigate={setView}
       />
     {/if}
 
@@ -973,10 +971,14 @@
     {#if view === "knowledge"}
       <KnowledgeView
         {client}
+        baseUrl={connectionBaseUrl}
+        token={connectionToken}
         {connected}
         {knowledgeGraph}
         {celestialCatalog}
         {presetLowerBits}
+        {quickLaunchRequest}
+        onLaunchOneClick={launchOneClickLine}
         onQueryGraph={queryKnowledgeGraph}
         onRefresh={refresh}
       />

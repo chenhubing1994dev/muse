@@ -30,7 +30,6 @@
   export let token = "";
   export let connected = false;
   export let stale = false;
-  export let connectionLabel = "";
   export let agents: AgentRecord[] = [];
   export let galaxySnapshot: GalaxyResponse | null = null;
   export let queueSnapshot: QueueSnapshot | null = null;
@@ -42,6 +41,7 @@
   export let events: MuseEvent[] = [];
   export let pairingCode = "";
   export let lanUrls: string[] = [];
+  export let quickLaunchRequest: { id: number; goal: string; mode: "full_loop" | "video_only" | "research_only" } | null = null;
   export let onNavigate: (next: any) => void = () => {};
   export let onRefresh: () => Promise<void> = async () => {};
 
@@ -106,22 +106,18 @@
 
 <header class="view-head">
   <div>
-    <h1>Muse <em>智能创作与创富工作台</em></h1>
-    <p>打开即用：选择你想做的事，一句话生成高清视频、深度研究报告或整套可售卖数字产品；无需配置复杂参数。</p>
+    <h1>第 1 线 · <em>一键造产品</em></h1>
+    <p>不需要任何准备：没想法直接点金色按钮自动找赚钱机会，有想法写一句话，一键生成可交互软件 + 1080p带货视频 + 5张小红书图卡 + 5大平台卖货文案。</p>
   </div>
   <div class="view-head-meta">
     <button
       type="button"
-      class="btn is-sm"
+      class="btn is-sm is-ghost"
       aria-pressed={proCockpit}
       onclick={toggleProCockpit}
-      title="在零门槛向导视图与专业调度视图之间切换"
     >
-      {proCockpit ? "切回简洁向导" : "展开专业驾驶舱"}
+      {proCockpit ? "收起后台监控" : "高级监控"}
     </button>
-    <span class={`chip ${connected && !stale ? "is-live" : "is-stale"}`}>
-      <i class="dot" aria-hidden="true"></i>{connectionLabel}
-    </span>
   </div>
 </header>
 
@@ -129,26 +125,12 @@
   {baseUrl}
   {token}
   {connected}
+  {quickLaunchRequest}
   {onNavigate}
   onComplete={() => {
     void onRefresh();
   }}
 />
-
-<section class="quick-nav-strip" aria-label="常用工作台快捷入口">
-  <button type="button" class="quick-nav-card" onclick={() => onNavigate("studio")}>
-    <b>进入影视创作台</b>
-    <span>手动调整分镜、字幕、配音与成片审阅（当前 {products.length} 部作品）</span>
-  </button>
-  <button type="button" class="quick-nav-card" onclick={() => onNavigate("money")}>
-    <b>进入创富与账本中心</b>
-    <span>管理数字商品、客户报价、订单交付与收支明细</span>
-  </button>
-  <button type="button" class="quick-nav-card" onclick={() => onNavigate("knowledge")}>
-    <b>浏览知识星图与报告</b>
-    <span>查看所有沉淀的研究节点、推理依据与灵感档案</span>
-  </button>
-</section>
 
 <div class="pro-cockpit-wrap" class:is-hidden={!proCockpit}>
 <section class="card">
@@ -328,48 +310,6 @@
 
   .pro-cockpit-wrap.is-hidden {
     display: none;
-  }
-
-  .quick-nav-strip {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .quick-nav-card {
-    text-align: left;
-    padding: 14px 16px;
-    border: 1px solid var(--hair, #202634);
-    border-radius: var(--r-md, 8px);
-    background: rgba(11, 14, 22, 0.82);
-    color: inherit;
-    cursor: pointer;
-    display: grid;
-    gap: 5px;
-    transition: border-color 0.16s ease, background-color 0.16s ease;
-  }
-
-  .quick-nav-card:hover {
-    border-color: rgba(200, 162, 74, 0.55);
-    background: rgba(17, 22, 34, 0.94);
-  }
-
-  .quick-nav-card b {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--ivory, #f3efe6);
-  }
-
-  .quick-nav-card span {
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--ivory-dim, #9ea6b5);
-  }
-
-  @media (max-width: 860px) {
-    .quick-nav-strip {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 
   .deep-diagnostics {

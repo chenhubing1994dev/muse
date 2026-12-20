@@ -1,18 +1,28 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import {
+    fetchFactoryAssetBlob,
     fetchMoneyCenterSnapshot,
     fetchMoneyCenterTimeline,
+    fetchSynergySnapshot,
+    openWealthFactoryFolder,
     postMoneyCenterAction,
     type MoneyCenterSnapshot,
     type MoneyCenterTimelineEvent,
+    type WealthBuildSummary,
   } from "./api";
+  import ProductDeliveryModal from "./ProductDeliveryModal.svelte";
   import WealthFlywheelStudio from "./WealthFlywheelStudio.svelte";
 
   export let baseUrl = "";
   export let token = "";
   export let connected = false;
   export let onNavigate: (next: any) => void = () => {};
+
+  let showAdvancedErp = false;
+  let builtVault: WealthBuildSummary[] = [];
+  let vaultModalFactoryId = "";
+  let vaultModalTab: "app" | "sell" | "media" | "store" = "app";
 
   type SectionKey =
     | "flywheel"
@@ -83,12 +93,16 @@
     loading = true;
     errorMsg = "";
     try {
-      const [res, tl] = await Promise.all([
+      const [res, tl, synRes] = await Promise.all([
         fetchMoneyCenterSnapshot(baseUrl, token, currency),
         fetchMoneyCenterTimeline(baseUrl, token).catch(() => ({ timeline: [] as MoneyCenterTimelineEvent[] })),
+        fetchSynergySnapshot(baseUrl, token).catch(() => null),
       ]);
       snapshot = res.snapshot;
       timeline = Array.isArray(tl.timeline) ? tl.timeline : [];
+      if (synRes?.synergy?.recent_wealth_builds) {
+        builtVault = synRes.synergy.recent_wealth_builds;
+      }
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : "加载 Money Center 数据失败";
     } finally {
@@ -283,10 +297,128 @@
 <section class="mc-shell">
   <header class="view-head">
     <div>
-      <h1>Muse <em>Money Center</em> · 商业驾驶舱</h1>
-      <p>本地优先、单一 Commander 调度、实收与模拟严格隔离的 AI 商业生产与运营中枢。</p>
+      <h1>第 4 线 · <em>我的成品库与卖货台</em></h1>
+      <p>你用 Muse 做出来的所有可交互软件、宣传视频和五大平台卖货文案都存放在这里，随时点开试用、复制文案去发帖，或下载 ZIP 发给买家。</p>
     </div>
     <div class="view-head-meta mc-controls">
+      <button type="button" class="btn is-primary" onclick={() => onNavigate("overview")}>
+        ⚡ 去一键再造一套新产品
+      </button>
+      <button type="button" class="btn is-ghost" onclick={() => (showAdvancedErp = !showAdvancedErp)}>
+        {showAdvancedErp ? "收起高级店铺账本" : "展开高级店铺账本与CRM"}
+      </button>
+    </div>
+  </header>
+
+  {#if errorMsg}
+    <div class="mc-banner is-error">{errorMsg}</div>
+  {/if}
+  {#if noticeMsg}
+    <div class="mc-banner is-ok">{noticeMsg}</div>
+  {/if}
+
+  <!-- Clean Beginner Product Vault -->
+  <div class="vault-box">
+    <div class="mc-kpis" style="margin-bottom: 14px;">
+      <article class="mc-kpi">
+        <span>已做好的全套可卖产品包</span>
+        <strong>{builtVault.length} 套</strong>
+        <small>含离线软件 + 视频 + 5张首图 + 卖货文案</small>
+      </article>
+      <article class="mc-kpi">
+        <span>真实已入账收入</span>
+        <strong>{snapshot?.overview?.real_settled_revenue_formatted ?? "$0.00"}</strong>
+        <small>成交后可在高级账本登记实收订单</small>
+      </article>
+      <article class="mc-kpi">
+        <span>真实净利润</span>
+        <strong>{snapshot?.overview?.real_net_profit_formatted ?? "$0.00"}</strong>
+        <small>数字产品边际复制成本为 0</small>
+      </article>
+    </div>
+
+    {#if builtVault.length > 0}
+      <div class="vault-grid">
+        {#each builtVault as item (item.factory_id)}
+          <div class="vault-card">
+            <div class="vc-top">
+              <span class="mc-badge">{item.archetype_badge ?? "🛠️ 完整套件"}</span>
+              <small>{item.created_at?.slice(0, 16).replace("T", " ")}</small>
+            </div>
+            <h3>{item.topic}</h3>
+            <p class="mc-muted">适合卖给：{item.target_buyer}</p>
+            <div class="vc-btns">
+              <button
+                type="button"
+                class="v-btn gold"
+                onclick={() => {
+                  vaultModalTab = "app";
+                  vaultModalFactoryId = item.factory_id;
+                }}
+              >
+                🖥️ 直接试用软件成品
+              </button>
+              <button
+                type="button"
+                class="v-btn"
+                onclick={() => {
+                  vaultModalTab = "sell";
+                  vaultModalFactoryId = item.factory_id;
+                }}
+              >
+                💰 一键复制卖货文案
+              </button>
+              <button
+                type="button"
+                class="v-btn"
+                onclick={async () => {
+                  const r = await openWealthFactoryFolder(baseUrl, token, item.factory_id);
+                  noticeMsg = `📂 已打开本地文件夹：${r.folder_path}`;
+                }}
+              >
+                📂 打开电脑文件夹
+              </button>
+              <button
+                type="button"
+                class="v-btn"
+                onclick={async () => {
+                  const b = await fetchFactoryAssetBlob(baseUrl, token, item.factory_id, "release_bundle.zip", true);
+                  const u = URL.createObjectURL(b);
+                  const a = document.createElement("a");
+                  a.href = u;
+                  a.download = `${item.factory_id}_完整可卖成品包.zip`;
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(u), 3000);
+                }}
+              >
+                📦 下载发货包 (.zip)
+              </button>
+            </div>
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="vault-empty">
+        <p>你的成品库还是空的，不需要任何准备，现在点一下按钮就能自动生成第 1 套完整产品！</p>
+        <button type="button" class="v-btn gold lg" onclick={() => onNavigate("overview")}>
+          ⚡ 去「造物」一键生成我的第 1 套赚钱产品
+        </button>
+      </div>
+    {/if}
+  </div>
+
+  {#if vaultModalFactoryId}
+    <ProductDeliveryModal
+      {baseUrl}
+      {token}
+      factoryId={vaultModalFactoryId}
+      initialTab={vaultModalTab}
+      onClose={() => (vaultModalFactoryId = "")}
+    />
+  {/if}
+
+  {#if showAdvancedErp}
+    <div class="mc-controls" style="margin-top: 8px;">
       <select bind:value={currency} onchange={() => loadSnapshot()} aria-label="币种">
         <option value="USD">USD</option>
         <option value="HKD">HKD</option>
@@ -303,27 +435,10 @@
         placeholder="搜索商机 / 产品 / 客户 / 订单..."
         class="mc-search"
       />
-      <button type="button" class="btn" onclick={() => onNavigate("knowledge")}>
-        深研星图
-      </button>
-      <button type="button" class="btn" onclick={() => onNavigate("studio")}>
-        影视创作台
-      </button>
       <button type="button" class="btn" onclick={() => loadSnapshot()} disabled={loading}>
-        {loading ? "刷新中..." : "刷新真实数据"}
-      </button>
-      <button type="button" class="btn is-primary" onclick={runAutopilot} disabled={busy || !connected}>
-        {busy ? "调度中..." : "运行 Autopilot 诊断"}
+        {loading ? "刷新中..." : "刷新账本"}
       </button>
     </div>
-  </header>
-
-  {#if errorMsg}
-    <div class="mc-banner is-error">{errorMsg}</div>
-  {/if}
-  {#if noticeMsg}
-    <div class="mc-banner is-ok">{noticeMsg}</div>
-  {/if}
 
   <nav class="mc-tabs" aria-label="Money Center 模块导航">
     {#each SECTIONS as sec (sec.key)}
@@ -725,9 +840,20 @@
       {/if}
     </div>
   {/if}
+  {/if}
 </section>
 
 <style>
+  .vault-box { display: grid; gap: 12px; }
+  .vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+  .vault-card { background: #101623; border: 1px solid #253149; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .vc-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .vault-card h3 { margin: 2px 0; font-size: 15.5px; line-height: 1.4; color: var(--ivory); }
+  .vc-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 8px; }
+  .v-btn { padding: 8px 10px; border-radius: 8px; border: 1px solid #2e3b54; background: #161f31; color: #e8eef8; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .v-btn.gold { border-color: rgba(224, 178, 82, 0.8); background: linear-gradient(135deg, #e8be63, #c69130); color: #140f05; font-weight: 700; }
+  .v-btn.lg { padding: 12px 22px; font-size: 14.5px; }
+  .vault-empty { padding: 40px 20px; text-align: center; border: 1px dashed #2b3850; border-radius: 12px; background: rgba(13, 18, 28, 0.7); display: grid; justify-items: center; gap: 12px; color: #aab4c6; }
   .mc-shell { display: grid; gap: 14px; }
   .mc-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .mc-controls select, .mc-search { background: #0c1018; border: 1px solid var(--hair-soft); color: var(--ivory); padding: 6px 10px; border-radius: 6px; font-size: 12px; }

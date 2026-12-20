@@ -5610,6 +5610,12 @@ export interface SynergyRunReceipt {
       posterior_probability: number;
       kl_information_gain_bits: number;
       falsifiable_thesis: string;
+      plain_summary?: {
+        verdict_zh: string;
+        who_pays_zh: string;
+        first_step_zh: string;
+        pitfall_zh: string;
+      };
       report_rel_path: string;
       artifact_download_path: string;
     };
@@ -5621,6 +5627,7 @@ export interface SynergyRunReceipt {
       version_id?: string | null;
       qa_passed?: boolean;
       asset_url?: string | null;
+      viral_caption?: string | null;
     };
     wealth: {
       executed: boolean;

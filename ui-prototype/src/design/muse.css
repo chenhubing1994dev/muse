@@ -722,6 +722,18 @@ textarea {
   background: linear-gradient(0deg, #070910, #0a0d15);
 }
 
+@media (min-width: 761px) {
+  .app {
+    grid-template-rows: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px)) minmax(0, 1fr);
+  }
+  .dock {
+    display: none;
+  }
+  .stage::before {
+    inset: var(--titlebar-h) 0 0 0;
+  }
+}
+
 .dock-item {
   display: grid;
   justify-items: center;

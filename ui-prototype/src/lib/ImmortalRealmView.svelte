@@ -1165,10 +1165,10 @@
 <section class={`immortal-shell ${reduceMotion ? "reduce-motion" : ""}`}>
   <header class="immortal-hero">
     <div class="hero-left">
-      <div class="eyebrow">MUSE IMMORTAL · 万道纪元 · 天道中枢</div>
-      <h1>现实修行 · 数字成仙</h1>
+      <div class="eyebrow">第 5 线 · 游戏化防拖延成长系统</div>
+      <h1>修真成长记 · 做一件真成果升一阶修为</h1>
       <p class="subtitle">
-        修仙是入口，成长是核心，创造是能力，改变现实是最终目的。所有成长值源自可核验真实行动账本，拒绝虚假打卡与惩罚焦虑。
+        你在「造物 / 视频 / 调研」每做出一件真实产品或视频，这里都会自动给你加修为、突破境界（炼气→筑基→金丹…）并进化灵宠，让努力像打游戏一样上瘾！
       </p>
     </div>
     <div class="hero-right">

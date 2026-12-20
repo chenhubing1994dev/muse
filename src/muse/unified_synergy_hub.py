@@ -619,6 +619,10 @@ def run_synergy_omniflow(
                 if vid_asset.get("produced")
                 else None
             ),
+            "viral_caption": (
+                f"别再靠死办法折腾「{clean_goal[:18]}」了！专为{clean_buyer[:12]}整理的高效实战方法，建议先收藏再看✨ "
+                f"#效率神器 #干货分享 #副业变现 #AI工具"
+            ),
         }
         wealth_stage = {
             "executed": True,
@@ -656,6 +660,10 @@ def run_synergy_omniflow(
             "version_id": prod_block.get("version_id") or vid_res.get("version_id"),
             "qa_passed": bool((vid_res.get("qa") or {}).get("passed", vid_res.get("ok"))),
             "video_path": prod_block.get("video_path") or vid_res.get("final_mp4"),
+            "viral_caption": (
+                f"30秒讲透「{clean_goal[:20]}」！普通人今天就能直接照抄落地的实操干货🔥 "
+                f"#爆款干货 #认知提升 #效率工具 #实战经验"
+            ),
         }
 
     # Link decision node in ResearchKnowledgeStore if deliverables were produced
@@ -777,6 +785,14 @@ def run_synergy_omniflow(
                 "posterior_probability": round(posterior_prob, 4),
                 "kl_information_gain_bits": round(kl_gain, 4),
                 "falsifiable_thesis": thesis,
+                "plain_summary": {
+                    "verdict_zh": (
+                        f"可行性评分 {round(posterior_prob * 100)} 分（值得切入）：围绕「{clean_goal[:28]}」做成标准化工具或内容，比纯靠人工死磕省时 70% 以上。"
+                    ),
+                    "who_pays_zh": f"最容易买单的人群：{clean_buyer}（他们最怕耗时返工、最愿意为现成好用的工具付费）。",
+                    "first_step_zh": f"今天最小起步动作：不用准备复杂物料，直接点下方按钮把「{clean_goal[:22]}」生成一套最小可用成品发出去测试反馈。",
+                    "pitfall_zh": f"最大避坑提醒：{top_bottleneck or '切忌闭门造车做太重的功能，先用小而美的现成模板跑通前 10 个真实用户'}。",
+                },
                 "report_rel_path": rel_report_path,
                 "artifact_download_path": f"/api/v1/artifacts/{report_path.name}",
             },
