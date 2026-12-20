@@ -210,6 +210,7 @@
     moreModulesOpen = false;
     window.setTimeout(() => {
       const target = document.querySelector(selector);
+      target?.closest(".pro-cockpit-wrap")?.classList.remove("is-hidden");
       const fold = target?.closest("details");
       if (fold) fold.open = true;
       target?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1124,23 +1125,33 @@
 </div>
 
 <nav class="dock" aria-label="快捷指令坞">
-  <button type="button" class="dock-item is-key" onclick={openCommandPalette}>
-    <Icon name="search" size={18} /><span>搜索跳转</span>
+  <button type="button" class="dock-item is-key" class:is-active={commandPaletteOpen} onclick={openCommandPalette}>
+    <Icon name="search" size={18} /><span>搜索</span>
   </button>
-  <button type="button" class="dock-item" onclick={() => setView("knowledge")}>
-    <Icon name="knowledge" size={18} /><span>深研星图</span>
+  <button type="button" class="dock-item" class:is-active={view === "knowledge"} onclick={() => setView("knowledge")}>
+    <Icon name="knowledge" size={18} /><span>深研</span>
   </button>
   <div class="dock-key">
-    <button type="button" onclick={() => setView("overview")} aria-label="回到全链路总览中枢">
+    <button type="button" onclick={() => setView("overview")} aria-label="回到主工作台">
       <Icon name="core" size={21} />
     </button>
   </div>
-  <button type="button" class="dock-item" onclick={() => setView("studio")}>
-    <Icon name="studio" size={18} /><span>影视创作</span>
+  <button type="button" class="dock-item" class:is-active={view === "studio"} onclick={() => setView("studio")}>
+    <Icon name="studio" size={18} /><span>视频</span>
   </button>
-  <button type="button" class="dock-item" onclick={() => setView("money")}>
-    <Icon name="core" size={18} /><span>创富变现</span>
+  <button type="button" class="dock-item" class:is-active={view === "money"} onclick={() => setView("money")}>
+    <Icon name="core" size={18} /><span>创富</span>
   </button>
+  {#if secondaryRailViews.length > 0}
+    <button
+      type="button"
+      class="dock-item is-mobile-more"
+      class:is-active={moreModulesOpen || activeSecondaryView !== null}
+      onclick={() => (moreModulesOpen = !moreModulesOpen)}
+    >
+      <Icon name="agents" size={18} /><span>更多</span>
+    </button>
+  {/if}
 </nav>
 </div>
 
@@ -1352,6 +1363,17 @@
     font-size: 11.5px;
     line-height: 1.45;
     color: #8f97a6;
+  }
+  @media (max-width: 768px) {
+    .more-drawer-backdrop {
+      inset: var(--titlebar-h) 0 var(--dock-h) 0;
+    }
+    .more-drawer {
+      width: 100%;
+      margin: 0;
+      border-radius: 0;
+      max-height: 100%;
+    }
   }
 </style>
 

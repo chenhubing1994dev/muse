@@ -15,10 +15,10 @@
       {
         "label": "main",
         "title": "MUSE · 璇玑终端",
-        "width": 1500,
-        "height": 960,
-        "minWidth": 960,
-        "minHeight": 680,
+        "width": 1440,
+        "height": 920,
+        "minWidth": 380,
+        "minHeight": 540,
         "resizable": true,
         "decorations": false,
         "transparent": false,
@@ -27,7 +27,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost http://127.0.0.1:* https:; style-src 'self'; script-src 'self'; img-src 'self' asset: data:; font-src 'self' data:"
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost http://127.0.0.1:* https:; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' asset: blob: http://127.0.0.1:* data:; media-src 'self' blob: http://127.0.0.1:* data:; font-src 'self' data:"
     }
   },
   "bundle": {

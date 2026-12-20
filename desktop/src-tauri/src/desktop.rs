@@ -103,6 +103,17 @@ fn parse_bootstrap(line: &str) -> Result<ApiConnection, String> {
 }
 
 fn start_status_api(root: &Path, data_root: &Path) -> Result<RunningApi, String> {
+    for rel in [
+        "data/tasks",
+        "data/progress",
+        "data/capabilities",
+        "data/agents",
+        "data/improvements",
+        "data/research/reports",
+        "data/products",
+    ] {
+        let _ = std::fs::create_dir_all(data_root.join(rel));
+    }
     let target = if cfg!(target_os = "windows") {
         "windows"
     } else if cfg!(target_os = "macos") {
@@ -510,10 +521,10 @@ pub fn run() {
                 if let Ok(Some(monitor)) = window.current_monitor() {
                     let scale = monitor.scale_factor().max(0.5);
                     let work = monitor.work_area();
-                    let max_w = work.size.width as f64 / scale;
-                    let max_h = work.size.height as f64 / scale;
-                    let target_w = max_w.clamp(960.0, 1500.0);
-                    let target_h = max_h.clamp(640.0, 960.0);
+                    let max_w = (work.size.width as f64 / scale).max(380.0);
+                    let max_h = (work.size.height as f64 / scale).max(540.0);
+                    let target_w = (max_w * 0.92).clamp(380.0, 1440.0).min(max_w);
+                    let target_h = (max_h * 0.92).clamp(540.0, 920.0).min(max_h);
                     let _ = window.set_size(tauri::LogicalSize::new(target_w, target_h));
                     let _ = window.center();
                 }

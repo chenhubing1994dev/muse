@@ -163,8 +163,9 @@ textarea {
 
 .app {
   display: grid;
-  grid-template-rows: var(--titlebar-h) minmax(0, 1fr) var(--dock-h);
-  height: 100%;
+  grid-template-rows: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px)) minmax(0, 1fr) calc(var(--dock-h) + env(safe-area-inset-bottom, 0px));
+  height: 100vh;
+  height: 100dvh;
   background: var(--void);
 }
 
@@ -175,7 +176,7 @@ textarea {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 18px;
-  padding: 0 10px 0 18px;
+  padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) 0 max(18px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--hair);
   background: linear-gradient(180deg, #0b0d15, #070910);
   user-select: none;
@@ -426,10 +427,50 @@ textarea {
   padding-right: 10px;
 }
 
-/* Reserve room for the absolutely positioned window controls; a margin on the
-   last grid column works because the controls sit outside the grid flow. */
+/* Reserve room for frameless caption buttons ONLY on Windows/Linux Tauri desktop;
+   macOS uses left traffic lights, and browsers/tablets/phones need zero right gap. */
 .tb-right {
+  margin-right: 0;
+}
+
+:root[data-host="tauri"][data-os="winlinux"] .tb-right {
   margin-right: 122px;
+}
+
+:root[data-host="tauri"][data-os="macos"] .titlebar {
+  padding-left: 78px;
+}
+
+.tb-mac-lights {
+  position: fixed;
+  top: 0;
+  left: 14px;
+  height: var(--titlebar-h);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 65;
+}
+
+.mac-dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.mac-dot.is-close {
+  background: #ff5f57;
+}
+
+.mac-dot.is-min {
+  background: #febc2e;
+}
+
+.mac-dot.is-max {
+  background: #28c840;
 }
 
 .win-btn {
@@ -1512,11 +1553,56 @@ textarea {
   }
 }
 
-/* Compact the desktop-style titlebar for narrow browser/mobile viewports. */
-@media (max-width: 720px) {
+/* Compact the desktop-style titlebar and switch to single-column bottom-tab layout on mobile/portrait/split viewports. */
+.dock-item.is-mobile-more {
+  display: none;
+}
+
+.dock-item.is-active {
+  color: var(--gold);
+}
+
+@media (max-width: 768px) {
   .tb-window { display: none; }
-  .tb-right { margin-right: 0; gap: 4px; }
+  .tb-right { margin-right: 0 !important; gap: 4px; }
   .tb-mid { display: none; }
-  .tb-tools { gap: 2px; }
-  .tb-tools .btn { padding-inline: 7px; }
+
+  .rail {
+    display: none;
+  }
+
+  .body,
+  .body.is-telemetry-closed {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .dock {
+    padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    gap: 4px;
+  }
+
+  .dock-item.is-mobile-more {
+    display: grid;
+  }
+
+  .dock-item span {
+    display: block !important;
+    font-size: 10.5px;
+  }
+
+  .tb-tools {
+    gap: 2px;
+  }
+
+  .tb-tools .btn {
+    padding-inline: 7px;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .rail-item,
+  .dock-item {
+    min-height: 42px;
+  }
 }

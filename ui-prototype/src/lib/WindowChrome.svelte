@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * Desktop window chrome for the frameless Tauri shell.
-   * Falls back to a no-op in a plain browser so the web build stays usable.
+   * Adaptive desktop window chrome for the frameless Tauri shell across Windows, macOS, and Linux.
+   * Renders native-style left traffic lights on macOS, right caption buttons on Windows/Linux,
+   * and zero wasted chrome space in browsers, tablets, and mobile webviews.
    */
   import { onMount } from "svelte";
 
@@ -30,7 +31,7 @@
 
   let maximized = false;
   let host: "tauri" | "browser" = "browser";
-  let mobileCompanion = false;
+  let isMac = false;
   let invoke: ((cmd: string) => Promise<unknown>) | null = null;
   let appWindow: {
     minimize: () => Promise<void>;
@@ -42,12 +43,21 @@
     onResized: (fn: () => void) => Promise<() => void>;
   } | null = null;
 
+  function syncRootAttributes(nextHost: "tauri" | "browser", mac: boolean): void {
+    if (typeof document === "undefined") return;
+    document.documentElement.dataset.host = nextHost;
+    document.documentElement.dataset.os = mac ? "macos" : "winlinux";
+  }
+
   onMount(() => {
     let unlisten: (() => void) | null = null;
     let disposed = false;
 
+    const ua = typeof navigator !== "undefined" ? `${navigator.platform} ${navigator.userAgent}` : "";
+    isMac = /\b(Mac|Macintosh)\b/i.test(ua) && !/\b(iPhone|iPad|iPod)\b/i.test(ua);
+    syncRootAttributes("browser", isMac);
+
     void (async () => {
-      // The desktop shell injects this API; a plain browser does not.
       const tauri = (window as Window & {
         __TAURI__?: {
           window?: { getCurrentWindow?: () => typeof appWindow };
@@ -57,19 +67,19 @@
       const getCurrentWindow = tauri?.window?.getCurrentWindow;
       if (!getCurrentWindow) return;
       const current = getCurrentWindow();
-      if (!current) return;
-      if (disposed) return;
+      if (!current || disposed) return;
       const invokeCommand = tauri?.core?.invoke ?? null;
       const isMobileCompanion = invokeCommand
         ? await invokeCommand("is_mobile_companion").then((value) => value === true).catch(() => false)
         : false;
       if (isMobileCompanion) {
-        mobileCompanion = true;
+        syncRootAttributes("browser", isMac);
         return;
       }
       appWindow = current;
       invoke = invokeCommand;
       host = "tauri";
+      syncRootAttributes("tauri", isMac);
       maximized = await current.isMaximized().catch(() => false);
       unlisten = await current
         .onResized(async () => {
@@ -87,8 +97,6 @@
 
   function run(action: "minimize" | "maximize" | "close"): void {
     if (!appWindow) return;
-    // Maximize goes through the Rust command so it targets the real work area
-    // instead of overhanging the screen by the hidden resize frame.
     if (action === "maximize" && invoke) {
       void invoke("win_toggle_maximize")
         .then((value) => {
@@ -103,9 +111,8 @@
   }
 
   function startDrag(event: PointerEvent): void {
-    // Only the primary button on the drag surface itself, never on controls.
     if (event.button !== 0 || !appWindow) return;
-    if ((event.target as HTMLElement | null)?.closest("button")) return;
+    if ((event.target as HTMLElement | null)?.closest("button, a, input, select")) return;
     void appWindow.startDragging();
   }
 
@@ -116,38 +123,89 @@
   }
 </script>
 
-<svelte:window on:dblclick={(e) => {
-  if ((e.target as HTMLElement | null)?.closest(".tb-drag")) run("maximize");
-}} />
+<svelte:window
+  on:dblclick={(e) => {
+    if (host === "tauri" && (e.target as HTMLElement | null)?.closest(".tb-drag")) {
+      run("maximize");
+    }
+  }}
+/>
 
 {#if host === "tauri"}
   <div class="frame" aria-hidden="true">
     {#each EDGES as edge (edge.dir)}
-      <span class={`edge ${edge.class}`} role="presentation" onpointerdown={(e) => startResize(e, edge.dir)}></span>
+      <span
+        class={`edge ${edge.class}`}
+        role="presentation"
+        onpointerdown={(e) => startResize(e, edge.dir)}
+      ></span>
     {/each}
   </div>
-{/if}
 
-<div class="tb-drag" role="presentation" onpointerdown={startDrag} aria-label={title}></div>
+  <div class="tb-drag" role="presentation" onpointerdown={startDrag} aria-label={title}></div>
 
-<div class="tb-window">
-  {#if host === "tauri"}
-    <button class="win-btn" type="button" onclick={() => run("minimize")} title="最小化" aria-label="最小化窗口">
-      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" /></svg>
-    </button>
-    <button class="win-btn" type="button" onclick={() => run("maximize")} title={maximized ? "还原" : "最大化"} aria-label={maximized ? "还原窗口" : "最大化窗口"}>
-      {#if maximized}
-        <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.4" y="4.2" width="5.2" height="5.2" /><path d="M4.4 4.2V2.6h5v5H7.8" /></svg>
-      {:else}
-        <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.6" y="2.6" width="6.8" height="6.8" /></svg>
-      {/if}
-    </button>
-    <button class="win-btn is-close" type="button" onclick={() => run("close")} title="关闭" aria-label="关闭窗口">
-      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
-    </button>
-  {:else if !mobileCompanion}
-    <span class="win-btn is-inert" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6h7" /></svg></span>
-    <span class="win-btn is-inert" aria-hidden="true"><svg viewBox="0 0 12 12"><rect x="2.6" y="2.6" width="6.8" height="6.8" /></svg></span>
-    <span class="win-btn is-inert" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" /></svg></span>
+  {#if isMac}
+    <div class="tb-mac-lights" aria-label="窗口控制">
+      <button
+        type="button"
+        class="mac-dot is-close"
+        onclick={() => run("close")}
+        title="关闭"
+        aria-label="关闭窗口"
+      ></button>
+      <button
+        type="button"
+        class="mac-dot is-min"
+        onclick={() => run("minimize")}
+        title="最小化"
+        aria-label="最小化窗口"
+      ></button>
+      <button
+        type="button"
+        class="mac-dot is-max"
+        onclick={() => run("maximize")}
+        title={maximized ? "还原" : "最大化"}
+        aria-label={maximized ? "还原窗口" : "最大化窗口"}
+      ></button>
+    </div>
+  {:else}
+    <div class="tb-window">
+      <button
+        class="win-btn"
+        type="button"
+        onclick={() => run("minimize")}
+        title="最小化"
+        aria-label="最小化窗口"
+      >
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" /></svg>
+      </button>
+      <button
+        class="win-btn"
+        type="button"
+        onclick={() => run("maximize")}
+        title={maximized ? "还原" : "最大化"}
+        aria-label={maximized ? "还原窗口" : "最大化窗口"}
+      >
+        {#if maximized}
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <rect x="2.4" y="4.2" width="5.2" height="5.2" />
+            <path d="M4.4 4.2V2.6h5v5H7.8" />
+          </svg>
+        {:else}
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <rect x="2.6" y="2.6" width="6.8" height="6.8" />
+          </svg>
+        {/if}
+      </button>
+      <button
+        class="win-btn is-close"
+        type="button"
+        onclick={() => run("close")}
+        title="关闭"
+        aria-label="关闭窗口"
+      >
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
+      </button>
+    </div>
   {/if}
-</div>
+{/if}
