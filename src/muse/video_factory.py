@@ -216,7 +216,7 @@ def assemble_video_from_folder(
             audio_stream = next((item for item in streams if item.get("codec_type") == "audio"), None)
             if audio is not None and audio_stream is None:
                 raise RuntimeError("requested audio track is missing from the rendered MP4")
-            return {
+            result: dict[str, object] = {
                 "status": "completed", "output": str(target.resolve()),
                 "scene_count": len(assets), "duration_seconds": round(duration, 3),
                 "width": video_stream.get("width"), "height": video_stream.get("height"),
@@ -227,21 +227,25 @@ def assemble_video_from_folder(
     except subprocess.TimeoutExpired:
         if created_output and target.exists():
             target.unlink()
-        return {"status": "timed_out", "timeout_seconds": timeout_seconds, "output": str(target)}
+        result = {"status": "timed_out", "timeout_seconds": timeout_seconds, "output": str(target)}
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         if created_output and target.exists():
             target.unlink()
-        return {"status": "failed", "stage": "verification_or_setup", "error": str(exc),
-                "output": str(target)}
+        result = {"status": "failed", "stage": "verification_or_setup", "error": str(exc),
+                  "output": str(target)}
     finally:
+        lease_failure: dict[str, object] | None = None
         if gpu_lease is not None:
             try:
                 gpu_lease.__exit__(None, None, None)
             except RuntimeError as exc:
                 if target.exists():
                     target.unlink()
-                return {"status": "failed", "stage": "gpu_resource_lock", "error": str(exc),
-                        "output": str(target)}
+                lease_failure = {"status": "failed", "stage": "gpu_resource_lock", "error": str(exc),
+                                 "output": str(target)}
+    if lease_failure is not None:
+        return lease_failure
+    return result
 
 
 def _probe_encoder_gpu_state(workspace: Path) -> dict[str, str]:

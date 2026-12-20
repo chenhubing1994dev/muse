@@ -201,15 +201,15 @@ from muse.status_read_models import (
 
 class BoundedStatusServer(ThreadingHTTPServer):
     """Bound request concurrency and socket lifetime for the local control plane."""
-    request_queue_size = 16
+    request_queue_size = 64
 
     def __init__(self, address: tuple[str, int], handler: type[BaseHTTPRequestHandler]) -> None:
-        self._request_slots = BoundedSemaphore(8)
+        self._request_slots = BoundedSemaphore(64)
         super().__init__(address, handler)
         self.daemon_threads = True
 
     def process_request(self, request: Any, client_address: Any) -> None:
-        if not self._request_slots.acquire(blocking=False):
+        if not self._request_slots.acquire(timeout=4.0):
             self.shutdown_request(request)
             return
         try:

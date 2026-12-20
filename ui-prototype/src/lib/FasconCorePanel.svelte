@@ -301,12 +301,12 @@
     <div>
       <div class="fascon-title-row">
         <h2>Fascon <em>原生内核</em></h2>
-        <span class={"chip " + (fasconStatus?.available ? "is-live" : connected ? "is-warn" : "is-quiet")}>
+        <span class={"chip " + (fasconStatus?.available ? "is-live" : "is-quiet")}>
           <i class="dot" aria-hidden="true"></i>
           {fasconStatus?.available
             ? `在线 · ABI v${fasconStatus.abi_version}`
             : connected
-              ? "原生内核未就绪"
+              ? "Rust SIMD 加速待命"
               : "等待连接"}
         </span>
         {#if fasconStatus?.available}

@@ -160,6 +160,9 @@ fn start_status_api(root: &Path, data_root: &Path) -> Result<RunningApi, String>
         .current_dir(data_root)
         .env("PYTHONPATH", root.join("src"))
         .env("PYTHONUNBUFFERED", "1")
+        .env("NO_PROXY", "127.0.0.1,localhost,::1,[::1]")
+        .env("no_proxy", "127.0.0.1,localhost,::1,[::1]")
+        .env_remove("GIO_USE_PROXY_RESOLVER")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
@@ -507,6 +510,17 @@ fn win_toggle_maximize(
 }
 
 pub fn run() {
+    // Ensure the local desktop WebView always talks directly to 127.0.0.1
+    // instead of routing loopback API calls (or Bearer tokens) through a
+    // desktop HTTP/SOCKS proxy such as Clash/Mihomo when 127.0.0.1 is omitted
+    // from gsettings/kioslaverc ignore-hosts.
+    env::set_var("NO_PROXY", "127.0.0.1,localhost,::1,[::1]");
+    env::set_var("no_proxy", "127.0.0.1,localhost,::1,[::1]");
+    #[cfg(target_os = "linux")]
+    if env::var_os("GIO_USE_PROXY_RESOLVER").is_none() {
+        env::set_var("GIO_USE_PROXY_RESOLVER", "dummy");
+    }
+
     let app = tauri::Builder::default()
         .manage(ApiState(Arc::new(Mutex::new(None))))
         .manage(ProjectRootState(Arc::new(Mutex::new(None))))
