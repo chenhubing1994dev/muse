@@ -1278,7 +1278,8 @@ export interface ApiClient {
     language?: "zh-HK" | "zh-CN";
     shot_source?: "auto" | "pil" | "comfyui" | "wan21" | "hybrid_hook";
     template_id?: string;
-    color_grade?: "obsidian_gold" | "cinema_teal_orange" | "clean_editorial" | "cyber_emerald" | "none";
+    color_grade?: "obsidian_gold" | "hk_neon_cinema" | "vermilion_ink" | "cinema_teal_orange" | "clean_editorial" | "cyber_emerald" | "none";
+    allow_studio_guide_fallback?: boolean;
     camera_easing?: "ease_in_out_cubic" | "ease_out_expo" | "linear";
     burn_ass_subtitles?: boolean;
     transition_seconds?: number;
@@ -1669,6 +1670,249 @@ export async function postMoneyCenterAction(
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
+}
+
+export interface PainPointOpportunity {
+  niche: string;
+  pain_statement: string;
+  target_buyer: string;
+  wealth_value_score: number;
+  annual_client_saas_savings_usd: number;
+  recommended_lead_magnet: string;
+  validation_48h_step: string;
+}
+
+export interface WealthFlywheelRunDetail {
+  run_id: string;
+  created_at: string;
+  topic: string;
+  target_buyer: string;
+  language: string;
+  pain_radar: {
+    dedup_backend: string;
+    unique_cluster_count: number;
+    opportunities: PainPointOpportunity[];
+  };
+  deep_cognition: {
+    reasoning_mode: string;
+    first_principles: {
+      core_axioms: string[];
+      bottleneck_variables: string[];
+      causal_chain: string;
+      counterfactual_probe: string;
+    };
+    bayesian_posterior: {
+      prior_probability: number;
+      posterior_probability: number;
+      credible_interval_90: [number, number];
+      information_gain_bits: number;
+      epistemic_verdict: string;
+      next_highest_voi_action: string;
+    };
+    dialectical_seats: Array<{
+      seat_id: string;
+      role_zh: string;
+      argument: string;
+    }>;
+    compiled_experiment_spec: {
+      title: string;
+      hypothesis: string;
+      primary_metric: string;
+      target_improvement: string;
+      kill_criteria: string;
+    };
+  };
+  offer_and_monte_carlo: {
+    value_ladder: Array<{
+      rung: string;
+      price_usd: number;
+      deliverable: string;
+      user_value: string;
+      creator_goal: string;
+    }>;
+    client_arbitrage: {
+      replaced_saas_annual_usd: number;
+      pro_tier_price_usd: number;
+      client_net_first_year_savings_usd: number;
+      client_roi_multiple: number;
+    };
+    monte_carlo_summary: {
+      trials_per_tier: number;
+      backend: string;
+      combined_p10_usd: number;
+      combined_p50_usd: number;
+      combined_p90_usd: number;
+      blended_effective_hourly_yield_usd: number;
+    };
+    kill_and_pivot_rules: string[];
+  };
+  lead_magnet: {
+    slug: string;
+    title: string;
+    html_path: string;
+    bytes: number;
+    sha256: string;
+  };
+  omnichannel_launch_pack: {
+    channels: {
+      douyin_shorts: { label: string; hook_3s: string; body_beats: string[] };
+      xiaohongshu_carousel: { label: string; slides: string[] };
+      bilibili_youtube_deep: { label: string; chapters: string[] };
+      public_value_newsletter: { label: string; headline: string; core_gift: string };
+      warm_b2b_outreach: { label: string; dm_template: string };
+    };
+  };
+  ready_video_storyboard: Array<{
+    id: string;
+    title: string;
+    narration: string;
+    visual_archetype?: string;
+    highlight_keywords?: string[];
+  }>;
+}
+
+export interface WealthFlywheelOverview {
+  recent_runs: Array<{
+    run_id: string;
+    created_at: string;
+    topic: string;
+    target_buyer: string;
+    blended_p50_usd: number;
+    hourly_yield_usd: number;
+    lead_magnet_slug: string;
+  }>;
+  latest_run_detail: WealthFlywheelRunDetail | null;
+  live_pain_radar: {
+    dedup_backend: string;
+    unique_cluster_count: number;
+    opportunities: PainPointOpportunity[];
+  };
+}
+
+export async function fetchWealthFlywheelOverview(
+  baseUrl: string,
+  token: string,
+  focus = "",
+): Promise<{ api_version: 1; ok: boolean; overview: WealthFlywheelOverview }> {
+  const qs = focus ? `?focus=${encodeURIComponent(focus)}` : "";
+  const res = await fetch(`${baseUrl}/api/v1/money-center/wealth-flywheel${qs}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchLeadMagnetPreview(
+  baseUrl: string,
+  token: string,
+  slug: string,
+): Promise<{ api_version: 1; ok: boolean; slug: string; html: string }> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/lead-magnet/preview?slug=${encodeURIComponent(slug)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export interface SovereignFactoryManifest {
+  factory_id: string;
+  created_at: string;
+  mode: string;
+  topic: string;
+  target_buyer: string;
+  language: string;
+  registered_money_engine_product_id?: string | null;
+  hunt_metadata?: {
+    selected_opportunity?: PainPointOpportunity;
+    live_public_signals?: Array<{ title: string; points: number; comments: number; url: string }>;
+  } | null;
+  deliverables: {
+    promo_video: {
+      produced: boolean;
+      rel_path?: string;
+      bytes?: number;
+      qa_passed?: boolean;
+    };
+    carousel_slides: Array<{
+      slide_index: number;
+      filename: string;
+      rel_path: string;
+      bytes: number;
+    }>;
+    product_suite: {
+      workbench_rel_path: string;
+      cli_rel_path: string;
+      sow_rel_path: string;
+      cli_smoke_verified: boolean;
+    };
+    lead_magnet: {
+      slug: string;
+      title: string;
+      bytes: number;
+    };
+    storefront_rel_path: string;
+    release_zip_rel_path: string;
+    release_zip_bytes: number;
+    release_zip_sha256: string;
+    total_verified_files: number;
+  };
+  deep_cognition: WealthFlywheelRunDetail["deep_cognition"];
+  offer_and_monte_carlo: WealthFlywheelRunDetail["offer_and_monte_carlo"];
+  omnichannel_launch_pack: WealthFlywheelRunDetail["omnichannel_launch_pack"];
+}
+
+export interface WealthFactoryStatusResponse {
+  autopilot: {
+    enabled: boolean;
+    focus_domain: string;
+    language: string;
+    max_daily_builds: number;
+    enable_live_hunt: boolean;
+    render_promo_video: boolean;
+  };
+  recent_builds: Array<{
+    factory_id: string;
+    created_at: string;
+    mode: string;
+    topic: string;
+    target_buyer: string;
+    video_produced: boolean;
+    carousel_count: number;
+    cli_verified: boolean;
+    zip_bytes: number;
+    p50_monthly_usd: number;
+    hourly_yield_usd: number;
+  }>;
+  latest_manifest: SovereignFactoryManifest | null;
+}
+
+export async function fetchWealthFactoryStatus(
+  baseUrl: string,
+  token: string,
+): Promise<{ api_version: 1; ok: boolean; factory: WealthFactoryStatusResponse }> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/wealth-factory/status`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function fetchFactoryAssetBlob(
+  baseUrl: string,
+  token: string,
+  factoryId: string,
+  relPath: string,
+  download = false,
+): Promise<Blob> {
+  const url = `${baseUrl}/api/v1/money-center/wealth-factory/asset?factory_id=${encodeURIComponent(factoryId)}&file=${encodeURIComponent(relPath)}${download ? "&download=1" : ""}`;
+  const res = await fetch(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.blob();
 }
 
 export interface VideoProduceProgressEvent {
@@ -5319,5 +5563,137 @@ export async function previewDagPlan(
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+
+export interface SynergyPillarSummary {
+  id: "spark" | "cognition" | "studio" | "wealth" | "evolution";
+  step: number;
+  title: string;
+  subtitle: string;
+  target_view: string;
+  primary_count: number;
+  primary_unit: string;
+  detail: string;
+  ready: boolean;
+}
+
+export interface SynergyRunReceipt {
+  synergy_run_id: string;
+  created_at: string;
+  elapsed_seconds: number;
+  goal: string;
+  target_buyer: string;
+  opportunity_source: string;
+  intent: {
+    requested_mode: string;
+    resolved_mode: string;
+    reason: string;
+  };
+  stages: {
+    spark: {
+      inspiration_node_id: string;
+      user_context_recalled: number;
+      symbolic_spark: {
+        epistemic_labels: string[];
+        is_evidence: boolean;
+        is_prediction: boolean;
+        summary: string;
+      };
+    };
+    cognition: {
+      idea_node_id: string;
+      claim_node_id: string;
+      experiment_node_id: string;
+      decision_node_id: string;
+      posterior_probability: number;
+      kl_information_gain_bits: number;
+      falsifiable_thesis: string;
+      report_rel_path: string;
+      artifact_download_path: string;
+    };
+    studio: {
+      executed: boolean;
+      produced: boolean;
+      plan_id?: string | null;
+      initiative_id?: string | null;
+      version_id?: string | null;
+      qa_passed?: boolean;
+      asset_url?: string | null;
+    };
+    wealth: {
+      executed: boolean;
+      factory_id?: string | null;
+      money_product_id?: string | null;
+      release_zip_url?: string | null;
+      storefront_url?: string | null;
+      workbench_url?: string | null;
+      carousel_count?: number;
+      monte_carlo?: Record<string, unknown> | null;
+      pricing?: Record<string, unknown> | null;
+    };
+    evolution: {
+      philosophy_experience_id: string;
+      distilled_principles_count: number;
+      agent_memory_id: number;
+      improvement_proposal_id?: string | null;
+    };
+  };
+  human_governance_notice: string;
+  receipt_sha256: string;
+}
+
+export interface SynergyHubSnapshot {
+  generated_at: string;
+  sole_scheduler: string;
+  native_rust_accelerated: boolean;
+  cpu_cores: number;
+  autopilot_enabled: boolean;
+  pillars: SynergyPillarSummary[];
+  recent_runs: SynergyRunReceipt[];
+  latest_run: SynergyRunReceipt | null;
+}
+
+export async function fetchSynergySnapshot(
+  baseUrl: string,
+  token: string,
+): Promise<{ api_version: 1; ok: boolean; synergy: SynergyHubSnapshot }> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/synergy/snapshot`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    cache: "no-store",
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function runSynergyOmniflow(
+  baseUrl: string,
+  token: string,
+  payload: {
+    goal?: string;
+    mode?: "smart_auto" | "full_loop" | "research_only" | "video_only" | "wealth_pack";
+    target_buyer?: string;
+    language?: "zh-CN" | "zh-HK";
+    render_video?: boolean;
+  },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  ticket_id: string;
+  receipt_sha256: string;
+  result: SynergyRunReceipt;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/synergy/run`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
   return data;
 }

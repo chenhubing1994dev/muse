@@ -64,6 +64,7 @@ SUBCOMMANDS: dict[str, tuple[str, str, str]] = {
     "quotes": ("muse.quote_intelligence", "深度研究与知识", "金句/观点情报提取与结构化入库"),
     "inspire": ("muse.inspiration", "深度研究与知识", "灵感库采集、聚类与创意孵化"),
     # Monetization & Delivery
+    "wealth-factory": ("muse.money_cli", "商业变现与交付", "一键或全自主造富出厂（可售卖Web工作台+验证CLI+1080p视频+5张小红书图卡+落地页+ZIP）"),
     "money": ("muse.money_cli", "商业变现与交付", "Muse Autonomous Money OS 命令行入口（status/research/products/costs/quote/orders/finance/optimize）"),
     "business": ("muse.commercial_workflows", "商业变现与交付", "商业变现工作流统一入口（list/inspect/run/status/review/export/receipt/revenue）"),
     "opportunities": ("muse.business_opportunities", "商业变现与交付", "商业机会扫描、痛点评估与变现方案账本"),
@@ -145,6 +146,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from muse.system_pulse import main as pulse_main
 
         return pulse_main(["--probe", *rest] if cmd == "probe" else rest)
+    if cmd == "wealth-factory":
+        return _invoke_module("muse.money_cli", ["factory", *rest])
+    if cmd == "synergy":
+        return _invoke_module("muse.money_cli", ["synergy", *rest])
     if cmd == "plan-preview":
         return _invoke_module("muse.dag_scheduler", rest)
     if cmd == "plan-draft":

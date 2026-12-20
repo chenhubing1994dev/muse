@@ -19,10 +19,10 @@
   --hair-soft: #171c26;
 
   /* type */
-  --ivory: #e9e4d8;
-  --ivory-2: #c3bfb4;
-  --ivory-dim: #9a978d;
-  --muted: #70767f;
+  --ivory: #efebe0;
+  --ivory-2: #cfc9bc;
+  --ivory-dim: #a6a298;
+  --muted: #8d95a3;
 
   /* accents */
   --gold: #c8a24a;
@@ -478,6 +478,10 @@ textarea {
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   overflow: hidden;
+}
+
+.body.is-telemetry-closed {
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
 }
 
 .body > * {

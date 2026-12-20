@@ -221,6 +221,7 @@ def run_plan_script_stage(
         "profile": profile,
         "language": language,
         "tts_engine": str(payload.get("tts_engine") or "").strip().lower() or None,
+        "allow_studio_guide_fallback": bool(payload.get("allow_studio_guide_fallback", False)),
         "voice_mode": voice_mode,
         "podcast_cast": podcast_cast,
         "voice_persona": str(payload.get("voice_persona") or "").strip().lower() or None,
@@ -339,18 +340,28 @@ def run_synthesize_narration_stage(
         if synth_result is None:
             piper_exe, piper_model = resolve_mandarin_piper_paths_fn(workspace)
             if piper_exe is None or piper_model is None:
-                raise RuntimeError(
-                    f"local Mandarin TTS is not ready (cosyvoice_ready={bool(cosy_paths.get('ready'))}, "
-                    f"piper_executable={piper_exe}, piper_model={piper_model})"
+                if plan_state.get("allow_studio_guide_fallback"):
+                    from muse.resilient_voice_synth import synthesize_resilient_studio_segments
+
+                    synth_result = synthesize_resilient_studio_segments(
+                        segment_payload,
+                        narration_wav,
+                        language=lang_key,
+                    )
+                else:
+                    raise RuntimeError(
+                        f"local Mandarin TTS is not ready (cosyvoice_ready={bool(cosy_paths.get('ready'))}, "
+                        f"piper_executable={piper_exe}, piper_model={piper_model})"
+                    )
+            else:
+                synth_result = synthesize_mandarin_segments_fn(
+                    segment_payload,
+                    narration_wav,
+                    executable=piper_exe,
+                    model_path=piper_model,
+                    cache=video_cache,
+                    max_workers=max_scene_workers,
                 )
-            synth_result = synthesize_mandarin_segments_fn(
-                segment_payload,
-                narration_wav,
-                executable=piper_exe,
-                model_path=piper_model,
-                cache=video_cache,
-                max_workers=max_scene_workers,
-            )
     else:
         import os as _os
         from muse.video_scene_cache import build_narration_cache_key, file_stat_fingerprint
@@ -422,15 +433,25 @@ def run_synthesize_narration_stage(
                 if narration_synthesizer is None:
                     preflight = preflight_cantonese_tts_fn(pkg_dir, mdl_dir)
                     if preflight.get("status") != "ready":
-                        raise RuntimeError(f"local Cantonese TTS runtime is not ready: {preflight}")
+                        if plan_state.get("allow_studio_guide_fallback"):
+                            from muse.resilient_voice_synth import synthesize_resilient_studio_segments
 
-                synth_result = synth_fn(
-                    segment_payload,
-                    narration_wav,
-                    model_dir=mdl_dir,
-                    packages_dir=pkg_dir,
-                    quality="duration_filter",
-                )
+                            synth_result = synthesize_resilient_studio_segments(
+                                segment_payload,
+                                narration_wav,
+                                language=lang_key,
+                            )
+                        else:
+                            raise RuntimeError(f"local Cantonese TTS runtime is not ready: {preflight}")
+
+                if synth_result is None:
+                    synth_result = synth_fn(
+                        segment_payload,
+                        narration_wav,
+                        model_dir=mdl_dir,
+                        packages_dir=pkg_dir,
+                        quality="duration_filter",
+                    )
                 if (
                     narration_synthesizer is None
                     and canto_cache_key

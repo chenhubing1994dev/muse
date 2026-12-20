@@ -7,6 +7,7 @@ All write endpoints (POST) execute strictly inside a MuseCommander ticket via
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,15 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/sales/bundle": "generate_sales_bundle",
     "/api/v1/money-center/orders/package-zip": "build_and_verify_delivery_zip",
     "/api/v1/money-center/optimize": "run_business_optimizer",
+    "/api/v1/money-center/pain-points/mine": "mine_high_wtp_pain_points",
+    "/api/v1/money-center/monte-carlo": "analyze_offer_and_monte_carlo",
+    "/api/v1/money-center/lead-magnet/forge": "forge_interactive_lead_magnet",
+    "/api/v1/money-center/cognition/tribunal": "run_dialectical_cognition_tribunal",
+    "/api/v1/money-center/wealth-flywheel": "run_wealth_flywheel_blueprint",
+    "/api/v1/money-center/wealth-factory/build": "build_sovereign_wealth_package",
+    "/api/v1/money-center/wealth-factory/autopilot": "configure_wealth_autopilot",
+    "/api/v1/money-center/wealth-factory/cruise-tick": "run_autonomous_wealth_cruise_tick",
+    "/api/v1/money-center/synergy/run": "run_synergy_omniflow",
 }
 
 
@@ -89,6 +99,49 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
             return mos.build_and_verify_delivery_zip(**payload)
         if action == "run_business_optimizer":
             return mos.run_business_optimizer(**payload)
+    if action == "mine_high_wtp_pain_points":
+        from muse.value_monetization_hub import mine_high_wtp_pain_points
+
+        return mine_high_wtp_pain_points(workspace_root, **payload)
+    if action == "analyze_offer_and_monte_carlo":
+        from muse.value_monetization_hub import analyze_offer_and_monte_carlo
+
+        return analyze_offer_and_monte_carlo(**payload)
+    if action == "forge_interactive_lead_magnet":
+        from muse.value_monetization_hub import forge_interactive_lead_magnet
+
+        return forge_interactive_lead_magnet(workspace_root, **payload)
+    if action == "run_dialectical_cognition_tribunal":
+        from muse.deep_cognition import run_dialectical_tribunal
+
+        return run_dialectical_tribunal(
+            str(payload.get("question") or payload.get("topic") or ""),
+            context=str(payload.get("context") or ""),
+            prior=float(payload.get("prior", 0.50)),
+            include_symbolic_lens=bool(payload.get("include_symbolic_lens", True)),
+            use_local_llm=bool(payload.get("use_local_llm", True)),
+            workspace=Path(workspace_root).resolve(),
+        )
+    if action == "run_wealth_flywheel_blueprint":
+        from muse.value_monetization_hub import run_wealth_flywheel_blueprint
+
+        return run_wealth_flywheel_blueprint(workspace_root, **payload)
+    if action == "build_sovereign_wealth_package":
+        from muse.autonomous_wealth_factory import build_sovereign_wealth_package
+
+        return build_sovereign_wealth_package(workspace_root, **payload)
+    if action == "configure_wealth_autopilot":
+        from muse.autonomous_wealth_factory import configure_wealth_autopilot
+
+        return configure_wealth_autopilot(workspace_root, **payload)
+    if action == "run_autonomous_wealth_cruise_tick":
+        from muse.autonomous_wealth_factory import run_autonomous_wealth_cruise_tick
+
+        return run_autonomous_wealth_cruise_tick(workspace_root, force=bool(payload.get("force", True)))
+    if action == "run_synergy_omniflow":
+        from muse.unified_synergy_hub import run_synergy_omniflow
+
+        return run_synergy_omniflow(workspace_root, **payload)
     raise MoneyEngineError(f"unsupported money center action: {action}")
 
 
@@ -138,6 +191,42 @@ def handle_money_center(
                     return 200, {"api_version": 1, "ok": True, "report": mos.get_operating_report(currency=currency)}
                 if path == "/api/v1/money-center/timeline":
                     return 200, {"api_version": 1, "ok": True, "timeline": mos.get_commercial_timeline()}
+            if path == "/api/v1/money-center/wealth-flywheel":
+                from muse.value_monetization_hub import get_wealth_flywheel_overview
+
+                focus_q = str(qs.get("focus", [""])[0] or "")
+                return 200, {
+                    "api_version": 1,
+                    "ok": True,
+                    "overview": get_wealth_flywheel_overview(workspace_root, focus_domain=focus_q),
+                }
+            if path == "/api/v1/money-center/wealth-factory/status":
+                from muse.autonomous_wealth_factory import get_wealth_factory_status
+
+                return 200, {
+                    "api_version": 1,
+                    "ok": True,
+                    "factory": get_wealth_factory_status(workspace_root),
+                }
+            if path == "/api/v1/money-center/synergy/snapshot":
+                from muse.unified_synergy_hub import get_synergy_hub_snapshot
+
+                return 200, {
+                    "api_version": 1,
+                    "ok": True,
+                    "synergy": get_synergy_hub_snapshot(workspace_root),
+                }
+            if path == "/api/v1/money-center/lead-magnet/preview":
+                slug = re.sub(r"[^a-zA-Z0-9_-]", "", str(qs.get("slug", [""])[0] or ""))
+                lm_file = Path(workspace_root).resolve() / "data" / "commerce" / "lead_magnets" / slug / "index.html"
+                if not slug or not lm_file.is_file():
+                    return 404, {"error": "lead magnet not found"}
+                return 200, {
+                    "api_version": 1,
+                    "ok": True,
+                    "slug": slug,
+                    "html": lm_file.read_text(encoding="utf-8"),
+                }
             return 404, {"error": f"unknown money-center endpoint: {path}"}
         except MoneyEngineError as exc:
             return 400, {"error": str(exc)}

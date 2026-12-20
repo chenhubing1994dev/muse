@@ -51,6 +51,7 @@
     approved_by?: string | null;
   }> = [];
   export let onRefresh: () => Promise<void> = async () => {};
+  export let onNavigate: (next: any) => void = () => {};
 
   // ── 价值创作台：灵感 → 评分 → 研究 → 视频 → 审片反馈闭环 ──
   let studioIdea = "";
@@ -84,7 +85,7 @@
   let oneClickPlatform: "douyin" | "xiaohongshu" | "bilibili" | "youtube" = "douyin";
   let oneClickLanguage: "zh-HK" | "zh-CN" = "zh-HK";
   let oneClickShotSource: "auto" | "pil" | "comfyui" | "wan21" | "hybrid_hook" = "auto";
-  let oneClickColorGrade: "obsidian_gold" | "cinema_teal_orange" | "clean_editorial" | "cyber_emerald" | "none" = "obsidian_gold";
+  let oneClickColorGrade: "obsidian_gold" | "cinema_teal_orange" | "hk_neon_cinema" | "vermilion_ink" | "clean_editorial" | "cyber_emerald" | "none" = "obsidian_gold";
   let oneClickTemplateId = "";
   let oneClickCameraEasing: "ease_in_out_cubic" | "ease_out_expo" | "linear" = "ease_in_out_cubic";
   let oneClickTransitionSeconds = 0.35;
@@ -281,6 +282,7 @@
         camera_easing: oneClickCameraEasing,
         transition_seconds: oneClickTransitionSeconds,
         burn_ass_subtitles: oneClickBurnAss,
+        allow_studio_guide_fallback: true,
         approved_by: "user:studio-operator",
         async: true,
       });
@@ -847,6 +849,8 @@
     <p>从灵感评分到影像成片，再回到审片反馈。评分是排序启发，成片必须人工验收；模型推理与合成全部在本机完成。</p>
   </div>
   <div class="view-head-meta">
+    <button type="button" class="btn is-sm" onclick={() => onNavigate("knowledge")}>深研星图</button>
+    <button type="button" class="btn is-sm" onclick={() => onNavigate("money")}>创富打包</button>
     <span class="chip is-quiet">本地渲染</span>
     <span class="chip is-quiet">{products.length} 件成果</span>
   </div>
@@ -993,6 +997,8 @@
       <label for="oneclick-color-grade">电影调色预设
         <select id="oneclick-color-grade" bind:value={oneClickColorGrade}>
           <option value="obsidian_gold">黑金编辑风 (obsidian_gold)</option>
+          <option value="hk_neon_cinema">港风霓虹电影感 (hk_neon_cinema)</option>
+          <option value="vermilion_ink">朱砂东方暗调 (vermilion_ink)</option>
           <option value="cinema_teal_orange">青橙电影感 (cinema_teal_orange)</option>
           <option value="clean_editorial">清爽编辑风 (clean_editorial)</option>
           <option value="cyber_emerald">赛博翡翠 (cyber_emerald)</option>

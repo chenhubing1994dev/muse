@@ -6,23 +6,10 @@ from pathlib import Path
 from typing import Any, Sequence
 
 
-def _pick_cjk_font(size: int) -> Any:
-    from PIL import ImageFont
+def _pick_cjk_font(size: int, *, bold: bool = True, serif: bool = False) -> Any:
+    from muse.video_visual_archetypes import pick_cjk_font_cached
 
-    candidates = [
-        r"C:\Windows\Fonts\msyhbd.ttc",
-        r"C:\Windows\Fonts\msyh.ttc",
-        r"C:\Windows\Fonts\simhei.ttf",
-        r"C:\Windows\Fonts\mingliub.ttc",
-        r"C:\Windows\Fonts\arial.ttf",
-    ]
-    for path in candidates:
-        if Path(path).is_file():
-            try:
-                return ImageFont.truetype(path, size=size)
-            except OSError:
-                continue
-    return ImageFont.load_default()
+    return pick_cjk_font_cached(int(size), bold=bold, serif=serif)
 
 
 
@@ -54,6 +41,7 @@ def _render_scene_plate(
     compact_for_ass: bool = False,
     scene_role: str | None = None,
     highlight_keywords: Sequence[str] | None = None,
+    visual_archetype: str | None = None,
 ) -> Path:
     """Render an editorial dark-obsidian + warm-accent studio scene plate using PIL."""
     from muse.video_compose_quality import render_editorial_scene_plate
@@ -72,5 +60,6 @@ def _render_scene_plate(
         compact_for_ass=compact_for_ass,
         scene_role=scene_role,
         highlight_keywords=highlight_keywords,
+        visual_archetype=visual_archetype,
     )
 

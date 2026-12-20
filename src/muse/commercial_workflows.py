@@ -486,6 +486,19 @@ if __name__ == "__main__":
         _write_json_atomic(tpl_dir / "digital_product_brief.json", tpl_digital)
         _write_json_atomic(tpl_dir / "unit_economics_template.json", tpl_ue)
         (ex_dir / "validate_brief_and_simulate.py").write_text(example_script, encoding="utf-8")
+        try:
+            from muse.value_monetization_hub import forge_interactive_lead_magnet_html
+
+            (ex_dir / "interactive_roi_diagnostic.html").write_text(
+                forge_interactive_lead_magnet_html(
+                    title,
+                    target_users=", ".join(str(u) for u in target_users[:3]) if isinstance(target_users, list) else str(target_users),
+                    cta_offer_name=title,
+                ),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
 
         files_meta = []
         for f in sorted(p for p in prod_dir.rglob("*") if p.is_file()):

@@ -37,6 +37,19 @@ fn shared_registry() -> &'static SkillRegistry {
     })
 }
 
+fn shared_ephemeral_context() -> Result<&'static ProjectContext, String> {
+    static EPHEMERAL_CTX: OnceLock<ProjectContext> = OnceLock::new();
+    if let Some(ctx) = EPHEMERAL_CTX.get() {
+        return Ok(ctx);
+    }
+    let fresh = ProjectContext::open_in_memory()
+        .map_err(|e| format!("open in-memory context: {e}"))?;
+    let _ = EPHEMERAL_CTX.set(fresh);
+    EPHEMERAL_CTX
+        .get()
+        .ok_or_else(|| "failed to initialize shared ephemeral context".to_string())
+}
+
 fn dispatch_json(cmd: &str, arg: &str, payload: &str) -> Result<String, String> {
     if payload.len() > MAX_PAYLOAD_BYTES {
         return Err("stdin exceeds 1 MiB limit".to_string());
@@ -72,9 +85,8 @@ fn dispatch_json(cmd: &str, arg: &str, payload: &str) -> Result<String, String> 
                 }))
                 .map_err(|e| format!("serialize error: {e}"));
             };
-            let ctx = ProjectContext::open_in_memory()
-                .map_err(|e| format!("open in-memory context: {e}"))?;
-            match skill.execute_erased(input, &ctx) {
+            let ctx = shared_ephemeral_context()?;
+            match skill.execute_erased(input, ctx) {
                 Ok(output) => json!({
                     "ok": true,
                     "skill_id": arg,

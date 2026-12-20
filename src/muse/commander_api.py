@@ -511,6 +511,7 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
             if camera_easing not in CAMERA_EASING_MODES:
                 return 400, {"error": f"unsupported camera_easing; choose from {list(CAMERA_EASING_MODES)}"}
             burn_ass_subtitles = bool(body.get("burn_ass_subtitles", False))
+            allow_studio_guide_fallback = bool(body.get("allow_studio_guide_fallback", False))
             try:
                 wan21_duration = max(1.0, min(5.0, float(body.get("wan21_duration_seconds", 1.5) or 1.5)))
                 wan21_steps = max(8, min(30, int(body.get("wan21_steps", 10) or 10)))
@@ -551,6 +552,7 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
                             color_grade=color_grade,
                             camera_easing=camera_easing,
                             burn_ass_subtitles=burn_ass_subtitles,
+                            allow_studio_guide_fallback=allow_studio_guide_fallback,
                             transition_seconds=transition_seconds,
                             approved_by=approved_by,
                             plan_id=task_id,
@@ -614,6 +616,7 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
                 color_grade=color_grade,
                 camera_easing=camera_easing,
                 burn_ass_subtitles=burn_ass_subtitles,
+                allow_studio_guide_fallback=allow_studio_guide_fallback,
                 transition_seconds=transition_seconds,
                 approved_by=approved_by,
             )

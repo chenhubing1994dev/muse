@@ -7,12 +7,15 @@
     type MoneyCenterSnapshot,
     type MoneyCenterTimelineEvent,
   } from "./api";
+  import WealthFlywheelStudio from "./WealthFlywheelStudio.svelte";
 
   export let baseUrl = "";
   export let token = "";
   export let connected = false;
+  export let onNavigate: (next: any) => void = () => {};
 
   type SectionKey =
+    | "flywheel"
     | "overview"
     | "opportunities"
     | "products"
@@ -27,6 +30,7 @@
     | "audit";
 
   const SECTIONS: Array<{ key: SectionKey; label: string }> = [
+    { key: "flywheel", label: "创富与价值飞轮" },
     { key: "overview", label: "总览" },
     { key: "opportunities", label: "商机雷达" },
     { key: "products", label: "产品中心" },
@@ -41,7 +45,7 @@
     { key: "audit", label: "审计中心" },
   ];
 
-  let activeSection: SectionKey = "overview";
+  let activeSection: SectionKey = "flywheel";
   let currency = "USD";
   let originFilter: "all" | "real" | "simulation" = "all";
   let searchQuery = "";
@@ -295,6 +299,12 @@
         placeholder="搜索商机 / 产品 / 客户 / 订单..."
         class="mc-search"
       />
+      <button type="button" class="btn" onclick={() => onNavigate("knowledge")}>
+        深研星图
+      </button>
+      <button type="button" class="btn" onclick={() => onNavigate("studio")}>
+        影视创作台
+      </button>
       <button type="button" class="btn" onclick={() => loadSnapshot()} disabled={loading}>
         {loading ? "刷新中..." : "刷新真实数据"}
       </button>
@@ -324,7 +334,11 @@
     {/each}
   </nav>
 
-  {#if !snapshot && loading}
+  {#if activeSection === "flywheel"}
+    <div id="wealth-flywheel">
+      <WealthFlywheelStudio {baseUrl} {token} {connected} />
+    </div>
+  {:else if !snapshot && loading}
     <div class="mc-empty">正在从 Muse Money Engine 加载实时数据...</div>
   {:else if !snapshot}
     <div class="mc-empty">暂未连接到本地 Muse API 服务，请先启动本地后端后点击刷新。</div>

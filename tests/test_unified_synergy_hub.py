@@ -1,0 +1,81 @@
+"""Focused integration tests for Muse Unified Synergy Hub across all five pillars."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from muse.dual_track_memory import DualTrackMemory
+from muse.money_center_api import handle_money_center
+from muse.unified_synergy_hub import classify_synergy_intent
+
+
+class UnifiedSynergyHubTest(unittest.TestCase):
+    def test_intent_classification_routes_modes_cleanly(self) -> None:
+        self.assertEqual(classify_synergy_intent("", "smart_auto")["resolved_mode"], "full_loop")
+        self.assertEqual(
+            classify_synergy_intent("帮我做一条高留存短视频脚本与剪辑", "smart_auto")["resolved_mode"],
+            "video_only",
+        )
+        self.assertEqual(
+            classify_synergy_intent("只做研究：分析本地多智能体协作瓶颈", "smart_auto")["resolved_mode"],
+            "research_only",
+        )
+        self.assertEqual(
+            classify_synergy_intent("任意课题", "wealth_pack")["resolved_mode"],
+            "full_loop",
+        )
+
+    def test_end_to_end_omniflow_preserves_dual_track_and_connects_stores(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            mem_db = ws / "data" / "memory" / "muse.sqlite3"
+            mem_db.parent.mkdir(parents=True, exist_ok=True)
+            with DualTrackMemory(mem_db) as dtm:
+                dtm.remember_user_statement(
+                    "我关注高复利的数字工具产品与自动化内容生产。",
+                    source="test_user_seed",
+                    tag="fact",
+                    kind="preference",
+                )
+
+            payload = json.dumps({
+                "goal": "独立开发者效率工具包与增长漏斗",
+                "mode": "full_loop",
+                "render_video": False,
+            }).encode("utf-8")
+            status_code, resp = handle_money_center(
+                "POST", "/api/v1/money-center/synergy/run", "", payload, ws
+            )
+            self.assertEqual(status_code, 200, resp)
+            self.assertTrue(resp["ok"])
+            self.assertTrue(resp["ticket_id"])
+
+            receipt = resp["result"]
+            spark = receipt["stages"]["spark"]
+            self.assertGreaterEqual(spark["user_context_recalled"], 1)
+            self.assertIs(spark["symbolic_spark"]["is_evidence"], False)
+            self.assertIs(spark["symbolic_spark"]["is_prediction"], False)
+            self.assertIn("symbolic_inspiration", spark["symbolic_spark"]["epistemic_labels"])
+
+            # Verify zero User-Track contamination (User Track still has exact 1 entry; Agent Track gained 1)
+            with DualTrackMemory(mem_db) as dtm:
+                self.assertEqual(len(dtm.store.list_memories(track="user", limit=20)), 1)
+                self.assertGreaterEqual(len(dtm.store.list_memories(track="agent", limit=20)), 1)
+                audit = dtm.contamination_audit()
+                self.assertEqual(audit.get("contaminated_count", 0), 0)
+
+            code_snap, snap_resp = handle_money_center(
+                "GET", "/api/v1/money-center/synergy/snapshot", "", b"", ws
+            )
+            self.assertEqual(code_snap, 200)
+            pillars = {p["id"]: p for p in snap_resp["synergy"]["pillars"]}
+            self.assertGreaterEqual(pillars["spark"]["primary_count"], 2)
+            self.assertGreaterEqual(pillars["cognition"]["primary_count"], 5)
+            self.assertGreaterEqual(pillars["wealth"]["primary_count"], 1)
+            self.assertGreaterEqual(pillars["evolution"]["primary_count"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

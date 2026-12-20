@@ -267,6 +267,21 @@ def make_value_radar_routine_handler(
         radar = build_daily_value_radar(reports, max_candidates=max_candidates)
         execution_context.raise_if_cancelled()
         path = write_daily_value_radar(workspace, radar)
+        # Optional autonomous Sovereign Wealth Factory tick when operator explicitly enabled autopilot
+        try:
+            from muse.autonomous_wealth_factory import (
+                get_wealth_autopilot_config,
+                run_autonomous_wealth_cruise_tick,
+            )
+
+            ap_cfg = get_wealth_autopilot_config(workspace)
+            if ap_cfg.get("enabled"):
+                # Strictly local synthesis in routine mode (no external network calls)
+                ap_cfg_local = Path(workspace).resolve() / "data" / "commerce" / "wealth_factory" / "autopilot_config.json"
+                if ap_cfg_local.is_file():
+                    run_autonomous_wealth_cruise_tick(workspace, force=False)
+        except Exception:
+            pass
         return {
             "status": radar["status"],
             "cycle_id": radar["cycle_id"],

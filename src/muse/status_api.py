@@ -611,6 +611,28 @@ def create_status_server(
                     from muse.omega_api import handle_omega  # B394-B398 Omega routes
                     omega_status, omega_body = handle_omega("GET", parsed.path, parsed.query, b"", workspace_root)
                     self._send(omega_status, omega_body)
+                elif parsed.path == "/api/v1/money-center/wealth-factory/asset":
+                    from urllib.parse import parse_qs as _parse_qs
+                    from muse.autonomous_wealth_factory import resolve_factory_asset_file
+
+                    f_qs = _parse_qs(parsed.query or "")
+                    fid = str(f_qs.get("factory_id", [""])[0] or "")
+                    frel = str(f_qs.get("file", [""])[0] or "")
+                    resolved_asset = resolve_factory_asset_file(workspace_root, fid, frel)
+                    if resolved_asset is None:
+                        self._send(404, {"error": "factory asset not found"})
+                    else:
+                        asset_path, mime_type = resolved_asset
+                        raw_bytes = asset_path.read_bytes()
+                        self.send_response(200)
+                        self.send_header("Content-Type", mime_type)
+                        self.send_header("Content-Length", str(len(raw_bytes)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        if str(f_qs.get("download", ["0"])[0]) == "1":
+                            self.send_header("Content-Disposition", f'attachment; filename="{asset_path.name}"')
+                        self.end_headers()
+                        self.wfile.write(raw_bytes)
                 elif parsed.path.startswith("/api/v1/money-center/"):
                     from muse.money_center_api import handle_money_center  # CP024 Money Center API
                     mc_status, mc_body = handle_money_center("GET", parsed.path, parsed.query, b"", workspace_root)

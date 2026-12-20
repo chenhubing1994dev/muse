@@ -53,6 +53,21 @@ COLOR_GRADE_PRESETS: dict[str, str] = {
         "colorbalance=rs=-0.035:gs=0.025:bs=0.030:rm=-0.010:gm=0.022:bm=0.010:rh=0.010:gh=0.035:bh=0.020,"
         "eq=contrast=1.05:saturation=1.07"
     ),
+    "hk_neon_cinema": (
+        "colorbalance=rs=-0.030:gs=0.018:bs=0.042:rm=0.025:gm=-0.008:bm=0.012:rh=0.048:gh=0.012:bh=-0.028,"
+        "eq=contrast=1.07:saturation=1.10:gamma=0.97"
+    ),
+    "vermilion_ink": (
+        "colorbalance=rs=-0.020:gs=-0.020:bs=0.025:rm=0.028:gm=0.006:bm=-0.018:rh=0.038:gh=0.018:bh=-0.020,"
+        "eq=contrast=1.06:saturation=1.04:gamma=0.98"
+    ),
+}
+
+_CAMERA_MOVE_ALIASES: dict[str, str] = {
+    "zoom_in": "slow_zoom_in",
+    "zoom_out": "slow_zoom_out",
+    "drift_up": "drift_up",
+    "dolly_push": "dolly_push",
 }
 
 XFADE_TRANSITIONS: tuple[str, ...] = (
@@ -71,11 +86,13 @@ BGM_AUDIO_EXTENSIONS = frozenset({".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg
 
 
 def pick_camera_move(scene_index: int, requested: str | None = None) -> str:
-    """Select a deterministic camera move preset, honoring valid per-scene overrides."""
+    """Select a deterministic camera move preset, honoring valid per-scene overrides and director aliases."""
     if requested:
         clean = str(requested).strip().lower()
         if clean in CAMERA_MOVE_PRESETS:
             return clean
+        if clean in _CAMERA_MOVE_ALIASES:
+            return _CAMERA_MOVE_ALIASES[clean]
     idx = max(0, int(scene_index) - 1)
     return CAMERA_MOVE_PRESETS[idx % len(CAMERA_MOVE_PRESETS)]
 
@@ -190,11 +207,13 @@ def build_still_motion_vf(
     """
     w = max(64, int(width))
     h = max(64, int(height))
-    pre_w = int(round(w * 1.25)) + (int(round(w * 1.25)) % 2)
-    pre_h = int(round(h * 1.25)) + (int(round(h * 1.25)) % 2)
+    # 1.65x Lanczos supersampling suppresses integer zoompan coordinate stair-stepping jitter
+    pre_w = int(round(w * 1.65)) + (int(round(w * 1.65)) % 2)
+    pre_h = int(round(h * 1.65)) + (int(round(h * 1.65)) % 2)
     rate = max(1, int(fps))
     total_frames = max(1, int(frames))
-    move = camera_move if camera_move in CAMERA_MOVE_PRESETS else "slow_zoom_in"
+    norm_move = _CAMERA_MOVE_ALIASES.get(str(camera_move).strip().lower(), camera_move)
+    move = norm_move if norm_move in (*CAMERA_MOVE_PRESETS, "drift_up", "dolly_push") else "slow_zoom_in"
     prog = build_eased_progress_expr(total_frames, easing=easing)
 
     if move == "slow_zoom_out":
@@ -213,6 +232,16 @@ def build_still_motion_vf(
             f"zoompan=z='1.06+0.04*({prog})':d={total_frames}:"
             f"x='(iw-iw/zoom)*(1-({prog}))':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={rate}"
         )
+    elif move == "drift_up":
+        zp = (
+            f"zoompan=z='1.07+0.04*({prog})':d={total_frames}:"
+            f"x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*(1-({prog}))':s={w}x{h}:fps={rate}"
+        )
+    elif move == "dolly_push":
+        zp = (
+            f"zoompan=z='min(1.16,1.0+0.14*({prog}))':d={total_frames}:"
+            f"x='iw/2-(iw/zoom/2)':y='ih*0.46-(ih/zoom*0.46)':s={w}x{h}:fps={rate}"
+        )
     else:
         zp = (
             f"zoompan=z='min(1.12,1.0+0.10*({prog}))':d={total_frames}:"
@@ -220,9 +249,15 @@ def build_still_motion_vf(
         )
 
     grade = build_color_grade_vf(color_grade)
-    chain = [f"scale={pre_w}:{pre_h}:flags=lanczos", zp, "unsharp=3:3:0.25:3:3:0.12"]
+    chain = [
+        f"scale={pre_w}:{pre_h}:flags=lanczos",
+        zp,
+        "unsharp=3:3:0.25:3:3:0.12",
+    ]
     if grade:
         chain.append(grade)
+    # Subtle luma-only temporal micro-dither suppresses 8-bit yuv420p dark gradient banding
+    chain.append("noise=c0s=2:c0f=t")
     chain.append("format=yuv420p")
     return ",".join(chain)
 
@@ -298,7 +333,7 @@ def build_hybrid_ducking_audio_filter(
         f"{polish_eq}{energy_eq}"
         "equalizer=f=300:t=q:w=1.2:g=-1.8,equalizer=f=3200:t=q:w=1.4:g=2.2,treble=g=1.4:f=8500,"
         f"{warm_clip}{comp_filter}"
-        f"loudnorm=I=-16:TP=-2.0:LRA={vox_lra}{apad_expr}"
+        f"alimiter=limit=0.89:attack=5:release=50{apad_expr}"
     )
     bgm_pocket = "equalizer=f=2200:t=q:w=0.9:g=-3.5,"
     if enable_sidechain:
@@ -458,13 +493,17 @@ def build_ambient_bgm_lavfi(duration_seconds: float, *, style: str = "classic") 
         )
         return f"aevalsrc={left}|{right}:c=stereo:s=48000:d={dur:.2f}"
     left = (
-        "(0.24*sin(2*PI*110*t)+0.19*sin(2*PI*164.81*t)+0.15*sin(2*PI*220*t)"
-        "+0.10*sin(2*PI*246.94*t)+0.08*sin(2*PI*329.63*t))"
+        "(0.14*sin(2*PI*55*t)*(0.72+0.28*sin(2*PI*0.5*t))"
+        "+0.20*sin(2*PI*110*t)+0.16*sin(2*PI*164.81*t)+0.13*sin(2*PI*220*t)"
+        "+0.09*sin(2*PI*246.94*t)+0.07*sin(2*PI*329.63*t)"
+        "+0.05*sin(2*PI*392.00*t)*(0.5+0.5*sin(2*PI*0.08*t)))"
         "*(0.78+0.22*sin(2*PI*0.125*t))"
     )
     right = (
-        "(0.24*sin(2*PI*110.22*t)+0.19*sin(2*PI*165.16*t)+0.15*sin(2*PI*220.35*t)"
-        "+0.10*sin(2*PI*247.30*t)+0.08*sin(2*PI*330.05*t))"
+        "(0.14*sin(2*PI*55.06*t)*(0.72+0.28*sin(2*PI*0.5*t))"
+        "+0.20*sin(2*PI*110.22*t)+0.16*sin(2*PI*165.16*t)+0.13*sin(2*PI*220.35*t)"
+        "+0.09*sin(2*PI*247.30*t)+0.07*sin(2*PI*330.05*t)"
+        "+0.05*sin(2*PI*392.42*t)*(0.5+0.5*cos(2*PI*0.08*t)))"
         "*(0.78+0.22*cos(2*PI*0.125*t))"
     )
     return f"aevalsrc={left}|{right}:c=stereo:s=48000:d={dur:.2f}"
@@ -512,7 +551,24 @@ def _render_editorial_backdrop_cached(
     from PIL import Image, ImageDraw, ImageFilter
 
     short_side = min(w, h)
-    # Fast path: Fascon Pillar 22b single-pass radial-glow + vertical gradient + Pillar 22a zero-copy vignette scrim
+    # Tier 0 Fast Path: Compiled Rust `muse_native_dsp` single-pass dual-spotlight + grid + vignette
+    try:
+        from muse.native_dsp import render_editorial_backdrop_rgb_fast
+
+        grid_step_native = max(44, int(short_side * 0.055))
+        rust_rgb = render_editorial_backdrop_rgb_fast(
+            w,
+            h,
+            accent_rgb,
+            secondary_rgb=(56, 108, 178),
+            grid_step=grid_step_native,
+        )
+        if rust_rgb is not None:
+            return Image.frombytes("RGB", (w, h), rust_rgb).convert("RGBA")
+    except Exception:
+        pass
+
+    # Fast path 2: Fascon Pillar 22b single-pass radial-glow + vertical gradient + Pillar 22a zero-copy vignette scrim
     try:
         import numpy as np
         from muse.fascon_core import render_radial_backdrop_rgb_fascon, scrim_blend_rgb_fascon
@@ -629,6 +685,7 @@ def render_editorial_scene_plate(
     compact_for_ass: bool = False,
     scene_role: str | None = None,
     highlight_keywords: Sequence[str] | None = None,
+    visual_archetype: str | None = None,
 ) -> Path:
     """Render an editorial dark-obsidian + warm-accent studio scene plate using PIL.
 
@@ -796,7 +853,7 @@ def render_editorial_scene_plate(
         text_y += kw_h + max(14, int(short_side * 0.018))
 
     for bline in wrapped_body[:max_card_lines]:
-        if text_y + line_step > card_bottom - 14:
+        if text_y + line_step > card_bottom - 92:
             break
         _draw_highlighted_line(
             draw,
@@ -807,6 +864,40 @@ def render_editorial_scene_plate(
             accent_fill=(*accent_bright, 255),
         )
         text_y += line_step
+
+    # 8b. Art-Directed Visual Archetype Overlay (telemetry bars / versus split / workflow nodes / orbital reticle)
+    try:
+        from muse.video_visual_archetypes import (
+            render_archetype_graphic_overlay,
+            select_scene_archetype,
+        )
+
+        chosen_arch = select_scene_archetype(
+            scene_index=scene_index,
+            total_scenes=total_scenes,
+            scene_title=scene_title,
+            narration=narration,
+            explicit_archetype=visual_archetype,
+        )
+        render_archetype_graphic_overlay(
+            draw,
+            archetype=chosen_arch,
+            width=w,
+            height=h,
+            margin=margin,
+            zone_top=card_top,
+            zone_bottom=card_bottom,
+            accent_rgb=accent_rgb,
+            accent_bright=accent_bright,
+            topic=topic,
+            scene_title=scene_title,
+            narration=narration,
+            highlight_keywords=highlight_keywords,
+            font_small=font_eyebrow,
+            font_metric=font_badge,
+        )
+    except Exception:
+        pass
 
     # 9. Minimal segmented progress bar (clean safe-zone placement, no internal debug jargon)
     seg_count = max(1, int(total_scenes))

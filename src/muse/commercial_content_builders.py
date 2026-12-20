@@ -45,18 +45,9 @@ def _generate_cover_png(
     )
 
     def _load_font(size: int) -> Any:
-        for cand in (
-            r"C:\Windows\Fonts\msyhbd.ttc",
-            r"C:\Windows\Fonts\msyh.ttc",
-            r"C:\Windows\Fonts\simhei.ttf",
-            r"C:\Windows\Fonts\arialbd.ttf",
-        ):
-            if Path(cand).is_file():
-                try:
-                    return ImageFont.truetype(cand, size=size)
-                except OSError:
-                    continue
-        return ImageFont.load_default()
+        from muse.video_visual_archetypes import pick_cjk_font_cached
+
+        return pick_cjk_font_cached(int(size), bold=True)
 
     font_badge = _load_font(30)
     font_title = _load_font(68 if width >= 1080 else 44)

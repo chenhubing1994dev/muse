@@ -4,6 +4,7 @@
   import Icon from "./Icon.svelte";
   import MemPalacePanel from "./MemPalacePanel.svelte";
   import PrometheusCorePanel from "./PrometheusCorePanel.svelte";
+  import SynergyCommandHub from "./SynergyCommandHub.svelte";
   import {
     aggregateRate,
     eventSource,
@@ -25,6 +26,8 @@
   } from "./api";
 
   export let client: ApiClient | null = null;
+  export let baseUrl = "";
+  export let token = "";
   export let connected = false;
   export let stale = false;
   export let connectionLabel = "";
@@ -39,7 +42,8 @@
   export let events: MuseEvent[] = [];
   export let pairingCode = "";
   export let lanUrls: string[] = [];
-  export let onNavigate: (next: "agents" | "tasks") => void = () => {};
+  export let onNavigate: (next: any) => void = () => {};
+  export let onRefresh: () => Promise<void> = async () => {};
 
   let selectedRole = "";
 
@@ -84,8 +88,8 @@
 
 <header class="view-head">
   <div>
-    <h1>调度<em>阵</em></h1>
-    <p>唯一 Commander 统御八个专家角色；环形节点由本地专家档案真实驱动，连线只在适配器实连时点亮。所有数字来自本机 API，断链会如实标记为过期。</p>
+    <h1>璇玑<em>总览中枢</em></h1>
+    <p>在一个清爽入口统御记忆启发、第一性原理深研、1080p 视频制作与主权创富交付；底层调度与审计明细按需展开，不堆砌打扰。</p>
   </div>
   <div class="view-head-meta">
     <span class={`chip ${connected && !stale ? "is-live" : stale ? "is-stale" : "is-down"}`}>
@@ -94,6 +98,16 @@
     <span class="chip is-quiet">{agents.length} 实连 Agent</span>
   </div>
 </header>
+
+<SynergyCommandHub
+  {baseUrl}
+  {token}
+  {connected}
+  {onNavigate}
+  onComplete={() => {
+    void onRefresh();
+  }}
+/>
 
 <section class="card">
   <div class="card-h">
@@ -194,67 +208,105 @@
   </div>
 </section>
 
-<section class="card" id="commander-control">
-  <CommanderPanel {client} {connected} />
-</section>
+<details class="deep-diagnostics">
+  <summary class="deep-diagnostics-summary">
+    <span>展开底层专家控制面、记忆宫殿与实时事件账本</span>
+    <small>Commander · MemPalace · SSE · Prometheus</small>
+  </summary>
 
-<section class="card" id="mempalace">
-  <MemPalacePanel status={mempalaceStatus} {connected} />
-</section>
+  <div class="deep-diagnostics-body">
+    <section class="card" id="commander-control">
+      <CommanderPanel {client} {connected} />
+    </section>
 
-<div class="split">
-  <section class="card" id="events">
-    <div class="card-h">
-      <div>
-        <h2>星轨<em>事件流</em></h2>
-        <p>SSE 实时推送；断线后自动重连并显示最后一次成功刷新时间。</p>
-      </div>
-      <span class="chip is-quiet">{events.length} 条</span>
+    <section class="card" id="mempalace">
+      <MemPalacePanel status={mempalaceStatus} {connected} />
+    </section>
+
+    <div class="split">
+      <section class="card" id="events">
+        <div class="card-h">
+          <div>
+            <h2>星轨<em>事件流</em></h2>
+            <p>SSE 实时推送；断线后自动重连并显示最后一次成功刷新时间。</p>
+          </div>
+          <span class="chip is-quiet">{events.length} 条</span>
+        </div>
+        {#if events.length === 0}
+          <div class="empty"><b>暂无事件</b><span>后端产生进度事件后会实时出现在这里。</span></div>
+        {:else}
+          <ol class="rows">
+            {#each events.slice(0, 12) as event, index (event.id ?? index)}
+              <li class="row event-row">
+                <span>
+                  <b>{eventTitle(event)}</b>
+                  <small>{eventSource(event) || "本地运行时"}</small>
+                </span>
+                <span class="row-meta">{eventTime(event)}</span>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      </section>
+
+      <section class="card" id="prometheus-core">
+        <div class="card-h">
+          <div>
+            <h2>数据与<em>权限</em></h2>
+            <p>界面只通过回环受限 API 读取状态与提交受控指令，从不直连 SQLite，也不会自动批准提案。</p>
+          </div>
+          <span class="chip is-quiet">本机受限</span>
+        </div>
+        <div class="kv">
+          <div class="kv-row"><span>连接</span><b>127.0.0.1 · Bearer 会话</b></div>
+          <div class="kv-row"><span>事件通道</span><b>SSE / Text-Event-Stream</b></div>
+          <div class="kv-row"><span>写操作</span><b class="is-dim">灵感、反馈、审片、运行控制</b></div>
+          <div class="kv-row"><span>禁止</span><b class="is-dim">自动改码 / 自动发布</b></div>
+        </div>
+        {#if pairingCode && lanUrls.length}
+          <div class="notice is-spaced">
+            <Icon name="lock" size={14} />
+            <span>局域网配对已开启：{lanUrls.join(" · ")} · 配对码 {pairingCode}（12 小时有效）</span>
+          </div>
+        {/if}
+        <p class="side-copy">玄学推演（八卦、星宿、干支）仅作为结构隐喻与假设生成工具，明确标注 symbolic_hypothesis_only，不会写入 User Track 记忆，也不作为事实证据。</p>
+      </section>
     </div>
-    {#if events.length === 0}
-      <div class="empty"><b>暂无事件</b><span>后端产生进度事件后会实时出现在这里。</span></div>
-    {:else}
-      <ol class="rows">
-        {#each events.slice(0, 12) as event, index (event.id ?? index)}
-          <li class="row event-row">
-            <span>
-              <b>{eventTitle(event)}</b>
-              <small>{eventSource(event) || "本地运行时"}</small>
-            </span>
-            <span class="row-meta">{eventTime(event)}</span>
-          </li>
-        {/each}
-      </ol>
-    {/if}
-  </section>
 
-  <section class="card" id="prometheus-core">
-    <div class="card-h">
-      <div>
-        <h2>数据与<em>权限</em></h2>
-        <p>界面只通过回环受限 API 读取状态与提交受控指令，从不直连 SQLite，也不会自动批准提案。</p>
-      </div>
-      <span class="chip is-quiet">本机受限</span>
-    </div>
-    <div class="kv">
-      <div class="kv-row"><span>连接</span><b>127.0.0.1 · Bearer 会话</b></div>
-      <div class="kv-row"><span>事件通道</span><b>SSE / Text-Event-Stream</b></div>
-      <div class="kv-row"><span>写操作</span><b class="is-dim">灵感、反馈、审片、运行控制</b></div>
-      <div class="kv-row"><span>禁止</span><b class="is-dim">自动改码 / 自动发布</b></div>
-    </div>
-    {#if pairingCode && lanUrls.length}
-      <div class="notice is-spaced">
-        <Icon name="lock" size={14} />
-        <span>局域网配对已开启：{lanUrls.join(" · ")} · 配对码 {pairingCode}（12 小时有效）</span>
-      </div>
-    {/if}
-    <p class="side-copy">玄学推演（八卦、星宿、干支）仅作为结构隐喻与假设生成工具，明确标注 symbolic_hypothesis_only，不会写入 User Track 记忆，也不作为事实证据。</p>
-  </section>
-</div>
-
-<PrometheusCorePanel prometheus={prometheusCore} />
+    <PrometheusCorePanel prometheus={prometheusCore} />
+  </div>
+</details>
 
 <style>
+  .deep-diagnostics {
+    border: 1px solid var(--hair-soft, #1a202d);
+    border-radius: var(--r-md, 8px);
+    background: rgba(9, 12, 18, 0.65);
+  }
+
+  .deep-diagnostics-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--ivory-dim, #a7adb8);
+    user-select: none;
+  }
+
+  .deep-diagnostics-summary small {
+    font: 500 10.5px var(--font-data, monospace);
+    color: #6b7382;
+  }
+
+  .deep-diagnostics-body {
+    padding: 0 14px 14px;
+    display: grid;
+    gap: 14px;
+  }
+
   .overview-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(268px, 1fr);

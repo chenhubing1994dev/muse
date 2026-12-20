@@ -418,7 +418,7 @@ def build_cinematic_ass_subtitles(
     *,
     width: int = 1080,
     height: int = 1920,
-    font_family: str = "Microsoft YaHei UI",
+    font_family: str | None = None,
     primary_hex: str = "#FFFDF7",
     highlight_hex: str = "#F5B95F",
     outline_hex: str = "#0B0E14",
@@ -470,7 +470,15 @@ def build_cinematic_ass_subtitles(
         accent_raw = "F5C77A"
     accent_ass_bgr = f"&H{accent_raw[4:6].upper()}{accent_raw[2:4].upper()}{accent_raw[0:2].upper()}&"
 
-    safe_font = _SAFE_FONT_RE.sub("", str(font_family or "Microsoft YaHei")).strip() or "Arial"
+    resolved_family = font_family
+    if not resolved_family:
+        try:
+            from muse.video_visual_archetypes import resolve_default_ass_font_family
+
+            resolved_family = resolve_default_ass_font_family()
+        except Exception:
+            resolved_family = "Microsoft YaHei UI"
+    safe_font = _SAFE_FONT_RE.sub("", str(resolved_family or "Microsoft YaHei")).strip() or "Arial"
     title_font_size = max(24, int(round(20.0 * golden_unit)))
     tag_font_size = max(13, int(round(9.5 * golden_unit)))
     title_margin_v = int(round(h * 0.10))

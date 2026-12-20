@@ -378,7 +378,7 @@ def run_compose_video_stage(
                         f"双人播客 · {sc['speaker_name']}" if sc.get("speaker_name") else None
                     )
                     visual_payload = {
-                        "layout_ver": "editorial_v2",
+                        "layout_ver": "editorial_v3_archetypes",
                         "topic": plan_state["topic"],
                         "scene_index": idx,
                         "total_scenes": len(scenes),
@@ -388,6 +388,7 @@ def run_compose_video_stage(
                         "compact_for_ass": bool(burn_ass_subtitles),
                         "scene_role": card_role,
                         "highlight_keywords": list(sc.get("highlight_keywords") or []),
+                        "visual_archetype": sc.get("visual_archetype"),
                     }
                     render_plate_kwargs = {
                         "width": width,
@@ -401,6 +402,7 @@ def run_compose_video_stage(
                         "compact_for_ass": bool(burn_ass_subtitles),
                         "scene_role": card_role,
                         "highlight_keywords": list(sc.get("highlight_keywords") or []),
+                        "visual_archetype": sc.get("visual_archetype"),
                     }
                 scene_cache_key = build_scene_clip_cache_key(
                     source_kind=used_source,
@@ -496,12 +498,18 @@ def run_compose_video_stage(
                 _render_scene_plate(s_plate, **s_plate_kwargs)
 
             if s_wan is not None:
+                # Ping-pong boomerang loop eliminates jarring hard-cut restarts when AI clips < narration beat
+                boomerang_fc = (
+                    f"[0:v]split=2[wf][wr];[wr]reverse[wrev];"
+                    f"[wf][wrev]concat=n=2:v=1:a=0,{s_vf}[wout]"
+                )
                 s_cmd = [
                     ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                     "-threads", s_threads,
                     "-stream_loop", "-1", "-i", str(s_wan),
                     "-t", f"{s_dur:.3f}",
-                    "-vf", s_vf,
+                    "-filter_complex", boomerang_fc,
+                    "-map", "[wout]",
                     "-an", *primary_vcodec_args,
                     "-r", str(fps), "-pix_fmt", primary_pix_fmt, "-movflags", "+faststart",
                     str(s_out),
@@ -597,7 +605,22 @@ def run_compose_video_stage(
                 .replace(":", r"\:")
                 .replace("'", r"\'")
             )
-            ass_expr = f"ass='{ass_escaped}'"
+            fonts_clause = ""
+            try:
+                from muse.video_visual_archetypes import resolve_bundled_fonts_dir
+
+                b_fonts = resolve_bundled_fonts_dir()
+                if b_fonts is not None:
+                    f_esc = (
+                        b_fonts.as_posix()
+                        .replace("\\", r"\\")
+                        .replace(":", r"\:")
+                        .replace("'", r"\'")
+                    )
+                    fonts_clause = f":fontsdir='{f_esc}'"
+            except Exception:
+                fonts_clause = ""
+            ass_expr = f"ass='{ass_escaped}'{fonts_clause}"
 
         # Overlap audio mastering with fused xfade+ass while honoring strict <=50% CPU thread ceiling
         if overlap_audio:
@@ -632,9 +655,10 @@ def run_compose_video_stage(
                 fused_xfade_ass = True
                 transition_mode = f"{transition_mode}+ass"
         else:
-            # Graceful fallback 1: retry xfade without fused ASS, then attempt separate ASS burn-in
-            if ass_expr is not None:
-                ass_burn_fallback_reason = (concat_proc.stderr or "fused xfade+ass failed")[-200:]
+            # Graceful fallback 1: retry xfade on CPU libx264 (without fused ASS or when HW encoder rejects software filterframes)
+            if ass_expr is not None or list(primary_vcodec_args) != list(DEFAULT_X264_QUALITY_ARGS):
+                if ass_expr is not None:
+                    ass_burn_fallback_reason = (concat_proc.stderr or "fused xfade+ass failed")[-200:]
                 xfade_fc_plain, xfade_out_plain, _ = build_xfade_filter_complex(
                     render_durations,
                     boundary_transitions,
@@ -727,6 +751,16 @@ def run_compose_video_stage(
     for idx, (sc, src_info) in enumerate(zip(scenes, scene_sources), start=1):
         plate_p = render_dir / f"plate_{idx:02d}.png"
         clip_p = render_dir / f"scene_{idx:02d}.mp4"
+        consistency_img_p = plate_p
+        if not consistency_img_p.is_file() and clip_p.is_file():
+            extracted_frame = render_dir / f"wan_frame_{idx:02d}.png"
+            if not extracted_frame.is_file():
+                _run_ffmpeg([
+                    ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                    "-i", str(clip_p), "-frames:v", "1", str(extracted_frame),
+                ], timeout=30)
+            if extracted_frame.is_file():
+                consistency_img_p = extracted_frame
         prov = classify_shot_provenance(
             scene_id=sc["id"],
             actual_source=str(src_info.get("actual_source") or "unknown"),
@@ -745,7 +779,7 @@ def run_compose_video_stage(
         shot_provenance_records.append(prov)
         consistency_inputs.append({
             "scene_id": sc["id"],
-            "image_path": str(plate_p) if plate_p.is_file() else None,
+            "image_path": str(consistency_img_p) if consistency_img_p.is_file() else None,
             "prompt": str(sc.get("visual_prompt") or sc.get("title") or ""),
             "consistency_anchors": sc.get("consistency_anchors") or {},
         })

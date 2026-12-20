@@ -190,6 +190,66 @@ def _load_native_lib() -> ctypes.CDLL | None:
             ]
             lib.muse_compute_energy_mask_i16.restype = ctypes.c_size_t
 
+        if hasattr(lib, "muse_simhash64_utf8"):
+            lib.muse_simhash64_utf8.argtypes = [
+                ctypes.c_char_p,
+                ctypes.c_size_t,
+            ]
+            lib.muse_simhash64_utf8.restype = ctypes.c_uint64
+
+        if hasattr(lib, "muse_hamming_cluster_u64"):
+            lib.muse_hamming_cluster_u64.argtypes = [
+                ctypes.POINTER(ctypes.c_uint64),
+                ctypes.c_size_t,
+                ctypes.c_uint32,
+                ctypes.POINTER(ctypes.c_int32),
+            ]
+            lib.muse_hamming_cluster_u64.restype = ctypes.c_size_t
+
+        if hasattr(lib, "muse_cosine_topk_f32"):
+            lib.muse_cosine_topk_f32.argtypes = [
+                ctypes.POINTER(ctypes.c_float),
+                ctypes.POINTER(ctypes.c_float),
+                ctypes.c_size_t,
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_float),
+            ]
+            lib.muse_cosine_topk_f32.restype = ctypes.c_size_t
+
+        if hasattr(lib, "muse_render_editorial_backdrop_rgb"):
+            lib.muse_render_editorial_backdrop_rgb.argtypes = [
+                ctypes.c_size_t,
+                ctypes.c_size_t,
+                ctypes.c_uint8,
+                ctypes.c_uint8,
+                ctypes.c_uint8,
+                ctypes.c_uint8,
+                ctypes.c_uint8,
+                ctypes.c_uint8,
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_uint8),
+                ctypes.c_size_t,
+            ]
+            lib.muse_render_editorial_backdrop_rgb.restype = ctypes.c_size_t
+
+        if hasattr(lib, "muse_monte_carlo_profit_sweep"):
+            lib.muse_monte_carlo_profit_sweep.argtypes = [
+                ctypes.c_size_t,
+                ctypes.c_uint64,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.c_double,
+                ctypes.POINTER(ctypes.c_double),
+            ]
+            lib.muse_monte_carlo_profit_sweep.restype = ctypes.c_int
+
         _LIB_CACHE = lib
         _LIB_PATH = path
         return lib
@@ -758,3 +818,258 @@ def compute_energy_mask_i16_fast(
         )
     )
     return [bool(v) for v in out[:written].tolist()] if written == needed else None
+
+
+# ---------------------------------------------------------------------------
+# Next-Gen High-Throughput Native Wrappers (SimHash64/POPCNT, SIMD Cosine,
+# Dual-Spotlight Backdrop, and Monte Carlo Unit-Economics Simulator)
+# ---------------------------------------------------------------------------
+
+
+def _splitmix64_py(z: int) -> int:
+    z = (z + 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+    return (z ^ (z >> 31)) & 0xFFFFFFFFFFFFFFFF
+
+
+def simhash64_fast(text: str) -> int:
+    """Compute a 64-bit UTF-8 + CJK 3-shingle SimHash via native Rust cdylib or exact Python fallback."""
+    if not text:
+        return 0
+    raw = text.encode("utf-8", errors="ignore")
+    if not raw:
+        return 0
+    lib = _load_native_lib() if _selected_dsp_backend() in ("auto", "rust", "fascon") else None
+    if lib is not None and hasattr(lib, "muse_simhash64_utf8"):
+        return int(lib.muse_simhash64_utf8(raw, len(raw)))
+
+    weights = [0] * 64
+    ring = [0, 0, 0]
+    count = 0
+    for ch in text:
+        if ch.isspace() or (ch.isascii() and not ch.isalnum()):
+            continue
+        cp = ord(ch.lower()) if ch.isascii() else ord(ch)
+        ring[0], ring[1], ring[2] = ring[1], ring[2], cp
+        count += 1
+        if count >= 3:
+            seed = ((ring[0] << 42) ^ (ring[1] << 21) ^ ring[2]) & 0xFFFFFFFFFFFFFFFF
+        else:
+            seed = (cp * 0x517CC1B727220A95) & 0xFFFFFFFFFFFFFFFF
+        h = _splitmix64_py(seed)
+        for bit in range(64):
+            weights[bit] += 1 if ((h >> bit) & 1) else -1
+    if count == 0:
+        return 0
+    sig = 0
+    for bit, w in enumerate(weights):
+        if w > 0:
+            sig |= 1 << bit
+    return sig
+
+
+def cluster_texts_simhash_fast(
+    texts: Sequence[str],
+    *,
+    max_hamming_distance: int = 10,
+) -> tuple[list[int], list[int], str]:
+    """Cluster near-duplicate texts in O(N*K) using Rust SimHash64 + hardware POPCNT.
+
+    Returns ``(cluster_ids, hashes, backend_used)``.
+    """
+    n = len(texts)
+    if n == 0:
+        return [], [], "empty"
+    hashes = [simhash64_fast(t) for t in texts]
+    max_d = max(0, min(64, int(max_hamming_distance)))
+    lib = _load_native_lib() if _selected_dsp_backend() in ("auto", "rust", "fascon") else None
+    if lib is not None and _np is not None and hasattr(lib, "muse_hamming_cluster_u64"):
+        h_arr = _np.asarray(hashes, dtype=_np.uint64)
+        out_ids = _np.empty(n, dtype=_np.int32)
+        lib.muse_hamming_cluster_u64(
+            h_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint64)),
+            n,
+            ctypes.c_uint32(max_d),
+            out_ids.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+        )
+        return out_ids.tolist(), hashes, "rust_cdylib"
+
+    centroids: list[int] = []
+    cluster_ids: list[int] = []
+    for h in hashes:
+        assigned = -1
+        for c_idx, cent in enumerate(centroids):
+            if (h ^ cent).bit_count() <= max_d:
+                assigned = c_idx
+                break
+        if assigned < 0:
+            assigned = len(centroids)
+            centroids.append(h)
+        cluster_ids.append(assigned)
+    return cluster_ids, hashes, "python_popcnt"
+
+
+def cosine_scores_f32_fast(
+    query: Sequence[float] | Any,
+    matrix: Sequence[Sequence[float]] | Any,
+) -> tuple[list[float], str]:
+    """Compute batch cosine similarities via 8-lane unrolled Rust SIMD kernel or NumPy/Python."""
+    if _np is not None:
+        q_arr = _np.ascontiguousarray(query, dtype=_np.float32).reshape(-1)
+        m_arr = _np.ascontiguousarray(matrix, dtype=_np.float32)
+        if m_arr.ndim == 1:
+            m_arr = m_arr.reshape(1, -1)
+        n_rows, dim = int(m_arr.shape[0]), int(m_arr.shape[1])
+        if n_rows == 0 or dim == 0 or int(q_arr.size) != dim:
+            return [], "empty"
+        lib = _load_native_lib() if _selected_dsp_backend() in ("auto", "rust", "fascon") else None
+        if lib is not None and hasattr(lib, "muse_cosine_topk_f32"):
+            out = _np.empty(n_rows, dtype=_np.float32)
+            written = int(
+                lib.muse_cosine_topk_f32(
+                    q_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                    m_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                    n_rows,
+                    dim,
+                    out.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                )
+            )
+            if written == n_rows:
+                return [float(x) for x in out.tolist()], "rust_cdylib"
+        qn = float(_np.linalg.norm(q_arr))
+        if qn <= 1e-12:
+            return [0.0] * n_rows, "numpy"
+        rn = _np.linalg.norm(m_arr, axis=1)
+        dots = m_arr @ q_arr
+        scores = _np.where(rn > 1e-12, dots / (rn * qn), 0.0)
+        return [float(x) for x in scores.tolist()], "numpy"
+
+    q_list = [float(x) for x in query]
+    qn = math.sqrt(sum(x * x for x in q_list))
+    if qn <= 1e-12:
+        return [0.0 for _ in matrix], "python"
+    out_py: list[float] = []
+    for row in matrix:
+        r_list = [float(x) for x in row]
+        rn = math.sqrt(sum(x * x for x in r_list))
+        dot = sum(a * b for a, b in zip(q_list, r_list))
+        out_py.append(dot / (qn * rn) if rn > 1e-12 else 0.0)
+    return out_py, "python"
+
+
+def render_editorial_backdrop_rgb_fast(
+    width: int,
+    height: int,
+    accent_rgb: tuple[int, int, int],
+    *,
+    secondary_rgb: tuple[int, int, int] = (56, 108, 178),
+    grid_step: int = 56,
+) -> bytes | None:
+    """Render a dual-spotlight + hairline-grid + vignette RGB backdrop in one Rust pass."""
+    w, h = int(width), int(height)
+    if w <= 0 or h <= 0 or _np is None:
+        return None
+    lib = _load_native_lib() if _selected_dsp_backend() in ("auto", "rust", "fascon") else None
+    if lib is None or not hasattr(lib, "muse_render_editorial_backdrop_rgb"):
+        return None
+    needed = w * h * 3
+    buf = _np.empty(needed, dtype=_np.uint8)
+    written = int(
+        lib.muse_render_editorial_backdrop_rgb(
+            w,
+            h,
+            int(max(0, min(255, accent_rgb[0]))),
+            int(max(0, min(255, accent_rgb[1]))),
+            int(max(0, min(255, accent_rgb[2]))),
+            int(max(0, min(255, secondary_rgb[0]))),
+            int(max(0, min(255, secondary_rgb[1]))),
+            int(max(0, min(255, secondary_rgb[2]))),
+            max(0, int(grid_step)),
+            buf.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+            needed,
+        )
+    )
+    return buf.tobytes() if written == needed else None
+
+
+def monte_carlo_profit_sweep_fast(
+    *,
+    trials: int = 10_000,
+    seed: int = 20261220,
+    price: float,
+    unit_cost: float,
+    fixed_cost: float,
+    base_traffic: float,
+    conv_mean: float = 0.025,
+    conv_std: float = 0.008,
+    refund_rate: float = 0.04,
+    cac_per_visitor: float = 0.0,
+    hours_invested: float = 12.0,
+    target_profit: float = 1000.0,
+) -> dict[str, Any]:
+    """Run a 10,000+ trial Monte Carlo unit-economics & hourly-yield simulation via Rust Xoshiro256**."""
+    n = max(64, min(250_000, int(trials)))
+    lib = _load_native_lib() if _selected_dsp_backend() in ("auto", "rust", "fascon") else None
+    if lib is not None and hasattr(lib, "muse_monte_carlo_profit_sweep"):
+        out = (ctypes.c_double * 8)()
+        rc = int(
+            lib.muse_monte_carlo_profit_sweep(
+                n,
+                ctypes.c_uint64(int(seed) & 0xFFFFFFFFFFFFFFFF),
+                float(price),
+                float(unit_cost),
+                float(fixed_cost),
+                float(base_traffic),
+                float(conv_mean),
+                float(conv_std),
+                float(refund_rate),
+                float(cac_per_visitor),
+                float(hours_invested),
+                float(target_profit),
+                out,
+            )
+        )
+        if rc == 0:
+            return {
+                "trials": n,
+                "backend": "rust_cdylib",
+                "epistemic_status": "SIMULATION_NOT_FORECAST",
+                "mean_net_profit": round(float(out[0]), 2),
+                "std_net_profit": round(float(out[1]), 2),
+                "p10_net_profit": round(float(out[2]), 2),
+                "p50_net_profit": round(float(out[3]), 2),
+                "p90_net_profit": round(float(out[4]), 2),
+                "prob_profitable": round(float(out[5]), 4),
+                "prob_target_hit": round(float(out[6]), 4),
+                "expected_hourly_yield": round(float(out[7]), 2),
+            }
+
+    import random
+
+    rng = random.Random(int(seed))
+    profits: list[float] = []
+    safe_hours = max(0.25, float(hours_invested))
+    net_margin = float(price) * (1.0 - max(0.0, min(0.95, float(refund_rate)))) - float(unit_cost)
+    for _ in range(n):
+        visitors = max(0.0, float(base_traffic) * max(0.25, min(2.8, 1.0 + 0.22 * rng.gauss(0.0, 1.0))))
+        conv = max(0.0005, min(0.65, float(conv_mean) + float(conv_std) * rng.gauss(0.0, 1.0)))
+        buyers = round(visitors * conv)
+        net = buyers * net_margin - float(fixed_cost) - visitors * max(0.0, float(cac_per_visitor))
+        profits.append(net)
+    profits.sort()
+    mean_p = sum(profits) / n
+    var_p = sum((x - mean_p) ** 2 for x in profits) / n
+    return {
+        "trials": n,
+        "backend": "python_fallback",
+        "epistemic_status": "SIMULATION_NOT_FORECAST",
+        "mean_net_profit": round(mean_p, 2),
+        "std_net_profit": round(math.sqrt(max(0.0, var_p)), 2),
+        "p10_net_profit": round(profits[(n * 10) // 100], 2),
+        "p50_net_profit": round(profits[n // 2], 2),
+        "p90_net_profit": round(profits[(n * 90) // 100], 2),
+        "prob_profitable": round(sum(1 for x in profits if x > 0.0) / n, 4),
+        "prob_target_hit": round(sum(1 for x in profits if x >= float(target_profit)) / n, 4),
+        "expected_hourly_yield": round(mean_p / safe_hours, 2),
+    }

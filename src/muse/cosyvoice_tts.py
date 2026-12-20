@@ -339,7 +339,16 @@ def resolve_cosyvoice_paths(
         Path(sys.executable),
     ])
 
-    ready = all(x is not None for x in (root_dir, resolved_model, resolved_pkg, resolved_prompt, resolved_py))
+    win_only_pkg = (
+        os.name != "nt"
+        and resolved_pkg is not None
+        and (resolved_pkg / "torch" / "lib" / "torch_cpu.dll").is_file()
+        and not (resolved_pkg / "torch" / "lib" / "libtorch_cpu.so").is_file()
+    )
+    ready = (
+        all(x is not None for x in (root_dir, resolved_model, resolved_pkg, resolved_prompt, resolved_py))
+        and not win_only_pkg
+    )
     return {
         "ready": ready,
         "voice_persona": persona_key,

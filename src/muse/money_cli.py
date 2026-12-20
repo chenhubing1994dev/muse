@@ -93,6 +93,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_opt = sub.add_parser("optimize", help="Run Autonomous Business Optimizer via MuseCommander")
     p_opt.add_argument("--data-origin", choices=["real", "simulation"], default="real")
 
+    p_fac = sub.add_parser("factory", help="Sovereign Wealth & Productivity Factory (one-click or autonomous hunt & build)")
+    p_fac.add_argument("factory_action", choices=["build", "hunt", "status", "autopilot-on", "autopilot-off"], default="build", nargs="?")
+    p_fac.add_argument("--topic", default="", help="Topic/niche to build (omit with `hunt` for autonomous discovery)")
+    p_fac.add_argument("--target", default="中小团队与独立创作者")
+    p_fac.add_argument("--starter-price", type=float, default=49.0)
+    p_fac.add_argument("--pro-price", type=float, default=249.0)
+    p_fac.add_argument("--language", choices=["zh-CN", "zh-HK"], default="zh-CN")
+    p_fac.add_argument("--no-video", action="store_true", help="Skip MP4 promo video render for ultra-fast software-only build")
+    p_fac.add_argument("--data-origin", choices=["real", "simulation"], default="simulation")
+
+    p_syn = sub.add_parser("synergy", help="Unified Five-Pillar Synergy Omniflow (Memory -> Research -> Video -> Wealth -> Evolution)")
+    p_syn.add_argument("synergy_action", choices=["run", "status"], default="run", nargs="?")
+    p_syn.add_argument("--goal", default="", help="Natural language goal/topic (leave empty for autonomous opportunity discovery)")
+    p_syn.add_argument("--mode", choices=["smart_auto", "full_loop", "research_only", "video_only", "wealth_pack"], default="smart_auto")
+    p_syn.add_argument("--target", default="")
+    p_syn.add_argument("--starter-price", type=float, default=29.0)
+    p_syn.add_argument("--pro-price", type=float, default=79.0)
+    p_syn.add_argument("--language", choices=["zh-CN", "zh-HK"], default="zh-CN")
+    p_syn.add_argument("--no-video", action="store_true", help="Skip MP4 render when running full_loop")
+
     return parser
 
 
@@ -225,6 +245,52 @@ def main(argv: Sequence[str] | None = None) -> int:
                 out = mos.get_operating_report(currency=currency)
         elif args.command == "optimize":
             out = _run_commander_action(workspace, "run_business_optimizer", {"data_origin": args.data_origin})
+        elif args.command == "factory":
+            from muse.autonomous_wealth_factory import get_wealth_factory_status
+
+            act = args.factory_action
+            if act == "status":
+                out = get_wealth_factory_status(workspace)
+            elif act in {"autopilot-on", "autopilot-off"}:
+                out = _run_commander_action(
+                    workspace,
+                    "configure_wealth_autopilot",
+                    {"enabled": act == "autopilot-on", "focus_domain": args.topic, "language": args.language},
+                )
+            else:
+                out = _run_commander_action(
+                    workspace,
+                    "build_sovereign_wealth_package",
+                    {
+                        "topic": args.topic,
+                        "target_buyer": args.target,
+                        "autonomous_hunt": (act == "hunt" or not args.topic.strip()),
+                        "render_promo_video": not bool(args.no_video),
+                        "starter_price_usd": args.starter_price,
+                        "pro_price_usd": args.pro_price,
+                        "language": args.language,
+                        "data_origin": args.data_origin,
+                    },
+                )
+        elif args.command == "synergy":
+            from muse.unified_synergy_hub import get_synergy_hub_snapshot
+
+            if args.synergy_action == "status":
+                out = get_synergy_hub_snapshot(workspace)
+            else:
+                out = _run_commander_action(
+                    workspace,
+                    "run_synergy_omniflow",
+                    {
+                        "goal": args.goal,
+                        "mode": args.mode,
+                        "target_buyer": args.target,
+                        "starter_price_usd": args.starter_price,
+                        "pro_price_usd": args.pro_price,
+                        "language": args.language,
+                        "render_video": not bool(args.no_video),
+                    },
+                )
         elif args.command == "audit":
             with MoneyEngine(workspace) as eng:
                 check = verify_chained_file(eng.audit_log_path) if eng.audit_log_path.exists() else {"ok": True, "count": 0}

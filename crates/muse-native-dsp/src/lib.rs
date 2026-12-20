@@ -366,6 +366,16 @@ pub unsafe extern "C" fn muse_detect_adaptive_scene_cuts_f64(
     let scores_out = std::slice::from_raw_parts_mut(out_scores, out_cap);
     let ratios_out = std::slice::from_raw_parts_mut(out_ratios, out_cap);
 
+    let mut prefix = Vec::with_capacity(n + 1);
+    prefix.push(0.0_f64);
+    let mut running = 0.0_f64;
+    for &x in raw {
+        if x > 0.0 {
+            running += x;
+        }
+        prefix.push(running);
+    }
+
     let mut count = 0usize;
     let mut last_cut: isize = -gap;
 
@@ -378,20 +388,8 @@ pub unsafe extern "C" fn muse_detect_adaptive_scene_cuts_f64(
         let hi = (i + w + 1).min(n);
         let cnt = (hi - lo).saturating_sub(1);
         let local_mean = if cnt > 0 {
-            let mut s = 0.0_f64;
-            for j in lo..i {
-                let v = raw[j];
-                if v > 0.0 {
-                    s += v;
-                }
-            }
-            for j in (i + 1)..hi {
-                let v = raw[j];
-                if v > 0.0 {
-                    s += v;
-                }
-            }
-            s / (cnt as f64)
+            let s = (prefix[i] - prefix[lo]) + (prefix[hi] - prefix[i + 1]);
+            (s.max(0.0)) / (cnt as f64)
         } else {
             0.0
         };
@@ -526,13 +524,33 @@ pub unsafe extern "C" fn muse_ebu_r128_integrated_lufs_f64(
         biquad_slice_in_place(&mut work, s_b0, s_b1, s_b2, s_a1, s_a2);
         biquad_slice_in_place(&mut work, h_b0, h_b1, h_b2, h_a1, h_a2);
 
-        for b_idx in 0..n_blocks {
-            let start = b_idx * step;
-            let mut sum_sq = 0.0_f64;
-            for &v in &work[start..start + block] {
-                sum_sq += v * v;
+        if block == step * 4 {
+            let n_sub = n_blocks + 3;
+            let mut sub_sums = vec![0.0_f64; n_sub];
+            for (s_idx, slot) in sub_sums.iter_mut().enumerate() {
+                let start = s_idx * step;
+                let mut s = 0.0_f64;
+                for &v in &work[start..start + step] {
+                    s += v * v;
+                }
+                *slot = s;
             }
-            block_powers[b_idx * n_ch + c] = sum_sq * inv_block;
+            for b_idx in 0..n_blocks {
+                let sum_sq = sub_sums[b_idx]
+                    + sub_sums[b_idx + 1]
+                    + sub_sums[b_idx + 2]
+                    + sub_sums[b_idx + 3];
+                block_powers[b_idx * n_ch + c] = sum_sq * inv_block;
+            }
+        } else {
+            for b_idx in 0..n_blocks {
+                let start = b_idx * step;
+                let mut sum_sq = 0.0_f64;
+                for &v in &work[start..start + block] {
+                    sum_sq += v * v;
+                }
+                block_powers[b_idx * n_ch + c] = sum_sq * inv_block;
+            }
         }
     }
 
@@ -632,4 +650,372 @@ pub unsafe extern "C" fn muse_compute_energy_mask_i16(
         mask[full_wins] = if (s / (rem as f64)) >= thresh_sq { 1 } else { 0 };
     }
     needed
+}
+
+// ---------------------------------------------------------------------------
+// Next-Gen Native Kernels: Visual Backdrop, SimHash64/POPCNT, SIMD Cosine,
+// and Monte Carlo Unit-Economics Simulator
+// ---------------------------------------------------------------------------
+
+#[inline]
+fn splitmix64(mut z: u64) -> u64 {
+    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Zero-allocation UTF-8 + CJK 3-shingle SimHash64 fingerprint.
+#[no_mangle]
+pub unsafe extern "C" fn muse_simhash64_utf8(bytes_ptr: *const u8, len: usize) -> u64 {
+    if bytes_ptr.is_null() || len == 0 {
+        return 0;
+    }
+    let raw = std::slice::from_raw_parts(bytes_ptr, len);
+    let text = match std::str::from_utf8(raw) {
+        Ok(s) => s,
+        Err(_) => return 0,
+    };
+    let mut weights = [0i32; 64];
+    let mut ring = [0u32; 3];
+    let mut count = 0usize;
+
+    for ch in text.chars() {
+        if ch.is_whitespace() || ch.is_ascii_punctuation() {
+            continue;
+        }
+        let cp = ch.to_ascii_lowercase() as u32;
+        ring[0] = ring[1];
+        ring[1] = ring[2];
+        ring[2] = cp;
+        count += 1;
+
+        let seed = if count >= 3 {
+            ((ring[0] as u64) << 42) ^ ((ring[1] as u64) << 21) ^ (ring[2] as u64)
+        } else {
+            (cp as u64).wrapping_mul(0x517C_C1B7_2722_0A95)
+        };
+        let h = splitmix64(seed);
+        for bit in 0..64 {
+            if ((h >> bit) & 1) != 0 {
+                weights[bit] += 1;
+            } else {
+                weights[bit] -= 1;
+            }
+        }
+    }
+    if count == 0 {
+        return 0;
+    }
+    let mut sig = 0u64;
+    for (bit, &w) in weights.iter().enumerate() {
+        if w > 0 {
+            sig |= 1u64 << bit;
+        }
+    }
+    sig
+}
+
+/// Hardware POPCNT greedy near-duplicate clustering over 64-bit SimHashes.
+/// Writes cluster id `0..cluster_count-1` to `out_cluster_ids` and returns `cluster_count`.
+#[no_mangle]
+pub unsafe extern "C" fn muse_hamming_cluster_u64(
+    hashes_ptr: *const u64,
+    n: usize,
+    max_dist: u32,
+    out_cluster_ids: *mut i32,
+) -> usize {
+    if hashes_ptr.is_null() || out_cluster_ids.is_null() || n == 0 {
+        return 0;
+    }
+    let hashes = std::slice::from_raw_parts(hashes_ptr, n);
+    let out = std::slice::from_raw_parts_mut(out_cluster_ids, n);
+    let mut centroids: Vec<u64> = Vec::with_capacity(n.min(256));
+
+    for (idx, &h) in hashes.iter().enumerate() {
+        let mut assigned = -1i32;
+        for (c_idx, &cent) in centroids.iter().enumerate() {
+            if (h ^ cent).count_ones() <= max_dist {
+                assigned = c_idx as i32;
+                break;
+            }
+        }
+        if assigned < 0 {
+            assigned = centroids.len() as i32;
+            centroids.push(h);
+        }
+        out[idx] = assigned;
+    }
+    centroids.len()
+}
+
+/// 8-lane unrolled SIMD-friendly f32 cosine similarity batch scorer.
+#[no_mangle]
+pub unsafe extern "C" fn muse_cosine_topk_f32(
+    query_ptr: *const f32,
+    matrix_ptr: *const f32,
+    n_rows: usize,
+    dim: usize,
+    out_scores_ptr: *mut f32,
+) -> usize {
+    if query_ptr.is_null()
+        || matrix_ptr.is_null()
+        || out_scores_ptr.is_null()
+        || n_rows == 0
+        || dim == 0
+    {
+        return 0;
+    }
+    let q = std::slice::from_raw_parts(query_ptr, dim);
+    let mat = std::slice::from_raw_parts(matrix_ptr, n_rows.saturating_mul(dim));
+    let out = std::slice::from_raw_parts_mut(out_scores_ptr, n_rows);
+
+    let mut q_norm_sq = 0.0_f32;
+    for &qv in q {
+        q_norm_sq += qv * qv;
+    }
+    if q_norm_sq <= 1e-12 {
+        for slot in out.iter_mut() {
+            *slot = 0.0;
+        }
+        return n_rows;
+    }
+    let inv_q_norm = 1.0_f32 / q_norm_sq.sqrt();
+    let chunks8 = dim / 8;
+    let base_tail = chunks8 * 8;
+
+    for r in 0..n_rows {
+        let row = &mat[r * dim..(r + 1) * dim];
+        let mut dot0 = 0.0_f32;
+        let mut dot1 = 0.0_f32;
+        let mut nrm0 = 0.0_f32;
+        let mut nrm1 = 0.0_f32;
+
+        for c in 0..chunks8 {
+            let k = c * 8;
+            dot0 += q[k] * row[k]
+                + q[k + 1] * row[k + 1]
+                + q[k + 2] * row[k + 2]
+                + q[k + 3] * row[k + 3];
+            dot1 += q[k + 4] * row[k + 4]
+                + q[k + 5] * row[k + 5]
+                + q[k + 6] * row[k + 6]
+                + q[k + 7] * row[k + 7];
+            nrm0 += row[k] * row[k]
+                + row[k + 1] * row[k + 1]
+                + row[k + 2] * row[k + 2]
+                + row[k + 3] * row[k + 3];
+            nrm1 += row[k + 4] * row[k + 4]
+                + row[k + 5] * row[k + 5]
+                + row[k + 6] * row[k + 6]
+                + row[k + 7] * row[k + 7];
+        }
+        let mut dot = dot0 + dot1;
+        let mut nrm = nrm0 + nrm1;
+        for k in base_tail..dim {
+            dot += q[k] * row[k];
+            nrm += row[k] * row[k];
+        }
+        out[r] = if nrm > 1e-12 {
+            (dot * inv_q_norm) / nrm.sqrt()
+        } else {
+            0.0
+        };
+    }
+    n_rows
+}
+
+/// Single-pass dual-spotlight cinema editorial RGB backdrop generator (`h * w * 3` bytes).
+#[no_mangle]
+pub unsafe extern "C" fn muse_render_editorial_backdrop_rgb(
+    width: usize,
+    height: usize,
+    accent_r: u8,
+    accent_g: u8,
+    accent_b: u8,
+    secondary_r: u8,
+    secondary_g: u8,
+    secondary_b: u8,
+    grid_step: usize,
+    out_rgb_ptr: *mut u8,
+    out_cap: usize,
+) -> usize {
+    let needed = width.saturating_mul(height).saturating_mul(3);
+    if out_rgb_ptr.is_null() || width == 0 || height == 0 || out_cap < needed {
+        return 0;
+    }
+    let out = std::slice::from_raw_parts_mut(out_rgb_ptr, needed);
+    let wf = width as f32;
+    let hf = height as f32;
+    let short = wf.min(hf);
+
+    let cx1 = wf * 0.84;
+    let cy1 = hf * 0.16;
+    let inv_r1_sq = 1.0_f32 / ((short * 0.68).max(32.0)).powi(2);
+
+    let cx2 = wf * 0.14;
+    let cy2 = hf * 0.84;
+    let inv_r2_sq = 1.0_f32 / ((short * 0.58).max(32.0)).powi(2);
+
+    let ar = accent_r as f32;
+    let ag = accent_g as f32;
+    let ab = accent_b as f32;
+    let sr = secondary_r as f32;
+    let sg = secondary_g as f32;
+    let sb = secondary_b as f32;
+    let vig_h = ((height as f32) * 0.10).max(24.0);
+
+    // Precompute X terms for both spotlights to avoid recomputing per row
+    let mut dx1_sq = Vec::with_capacity(width);
+    let mut dx2_sq = Vec::with_capacity(width);
+    for x in 0..width {
+        let xf = x as f32;
+        dx1_sq.push((xf - cx1) * (xf - cx1) * inv_r1_sq);
+        dx2_sq.push((xf - cx2) * (xf - cx2) * inv_r2_sq);
+    }
+
+    for y in 0..height {
+        let yf = y as f32;
+        let ratio = yf / (hf - 1.0).max(1.0);
+        let warmth = (-((ratio - 0.26) * (ratio - 0.26)) / 0.14).exp();
+        let base_r = 8.0 + ratio * 10.0 + ar * 0.065 * warmth;
+        let base_g = 10.0 + ratio * 12.0 + ag * 0.065 * warmth;
+        let base_b = 16.0 + ratio * 18.0 + ab * 0.075 * warmth;
+
+        let dy1_sq = (yf - cy1) * (yf - cy1) * inv_r1_sq;
+        let dy2_sq = (yf - cy2) * (yf - cy2) * inv_r2_sq;
+
+        let vig_keep = if yf < vig_h {
+            let t = 1.0 - (yf / vig_h);
+            1.0 - 0.26 * t * t
+        } else if yf > hf - 1.0 - vig_h {
+            let t = 1.0 - ((hf - 1.0 - yf) / vig_h);
+            1.0 - 0.28 * t * t
+        } else {
+            1.0
+        };
+
+        let is_grid_row = grid_step >= 16 && y > 0 && (y % grid_step == 0);
+        let row_base = y * width * 3;
+
+        for x in 0..width {
+            let d1 = dx1_sq[x] + dy1_sq;
+            let g1 = if d1 < 3.2 { (-d1 * 1.35).exp() * 0.24 } else { 0.0 };
+            let d2 = dx2_sq[x] + dy2_sq;
+            let g2 = if d2 < 3.2 { (-d2 * 1.45).exp() * 0.16 } else { 0.0 };
+
+            let mut r = (base_r + ar * g1 + sr * g2) * vig_keep;
+            let mut g = (base_g + ag * g1 + sg * g2) * vig_keep;
+            let mut b = (base_b + ab * g1 + sb * g2) * vig_keep;
+
+            if is_grid_row || (grid_step >= 16 && x > 0 && (x % grid_step == 0)) {
+                r = r * 0.96 + 9.0;
+                g = g * 0.96 + 10.0;
+                b = b * 0.96 + 12.0;
+            }
+
+            let idx = row_base + x * 3;
+            out[idx] = r.clamp(0.0, 255.0) as u8;
+            out[idx + 1] = g.clamp(0.0, 255.0) as u8;
+            out[idx + 2] = b.clamp(0.0, 255.0) as u8;
+        }
+    }
+    needed
+}
+
+/// Deterministic Xoshiro256** Monte Carlo unit-economics & hourly-yield simulator.
+/// Writes 8 summary metrics into `out_metrics_ptr`:
+/// `[mean_net, std_net, p10_net, p50_net, p90_net, prob_profitable, prob_target_hit, mean_hourly_yield]`
+#[no_mangle]
+pub unsafe extern "C" fn muse_monte_carlo_profit_sweep(
+    trials: usize,
+    seed: u64,
+    price: f64,
+    unit_cost: f64,
+    fixed_cost: f64,
+    base_traffic: f64,
+    conv_mean: f64,
+    conv_std: f64,
+    refund_rate: f64,
+    cac_per_visitor: f64,
+    hours_invested: f64,
+    target_profit: f64,
+    out_metrics_ptr: *mut f64,
+) -> i32 {
+    if out_metrics_ptr.is_null() || trials < 8 {
+        return -1;
+    }
+    let n = trials.min(250_000);
+    let mut s = [
+        splitmix64(seed),
+        splitmix64(seed.wrapping_add(1)),
+        splitmix64(seed.wrapping_add(2)),
+        splitmix64(seed.wrapping_add(3)),
+    ];
+    let mut next_u64 = || -> u64 {
+        let result = s[1].wrapping_mul(5).rotate_left(7).wrapping_mul(9);
+        let t = s[1] << 17;
+        s[2] ^= s[0];
+        s[3] ^= s[1];
+        s[1] ^= s[2];
+        s[0] ^= s[3];
+        s[2] ^= t;
+        s[3] = s[3].rotate_left(45);
+        result
+    };
+    let mut next_f64 = || -> f64 {
+        ((next_u64() >> 11) as f64) * (1.0 / ((1u64 << 53) as f64))
+    };
+
+    let mut profits = Vec::with_capacity(n);
+    let mut sum = 0.0_f64;
+    let mut sum_sq = 0.0_f64;
+    let mut profitable_cnt = 0usize;
+    let mut target_cnt = 0usize;
+    let safe_hours = hours_invested.max(0.25);
+    let net_margin_per_sale = price * (1.0 - refund_rate.clamp(0.0, 0.95)) - unit_cost;
+
+    for _ in 0..n {
+        let u1 = next_f64().clamp(1e-12, 1.0 - 1e-12);
+        let u2 = next_f64();
+        let z0 = (-2.0 * u1.ln()).sqrt() * (2.0 * PI * u2).cos();
+        let z1 = (-2.0 * u1.ln()).sqrt() * (2.0 * PI * u2).sin();
+
+        let traffic_mult = (1.0 + 0.22 * z0).clamp(0.25, 2.8);
+        let visitors = (base_traffic * traffic_mult).max(0.0);
+        let conv = (conv_mean + conv_std * z1).clamp(0.0005, 0.65);
+        let buyers = (visitors * conv).round();
+        let ad_spend = visitors * cac_per_visitor.max(0.0);
+        let net = buyers * net_margin_per_sale - fixed_cost - ad_spend;
+
+        profits.push(net);
+        sum += net;
+        sum_sq += net * net;
+        if net > 0.0 {
+            profitable_cnt += 1;
+        }
+        if net >= target_profit {
+            target_cnt += 1;
+        }
+    }
+
+    profits.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let nf = n as f64;
+    let mean = sum / nf;
+    let var = ((sum_sq / nf) - mean * mean).max(0.0);
+    let std_dev = var.sqrt();
+    let p10 = profits[(n * 10) / 100];
+    let p50 = profits[n / 2];
+    let p90 = profits[(n * 90) / 100];
+
+    let out = std::slice::from_raw_parts_mut(out_metrics_ptr, 8);
+    out[0] = mean;
+    out[1] = std_dev;
+    out[2] = p10;
+    out[3] = p50;
+    out[4] = p90;
+    out[5] = (profitable_cnt as f64) / nf;
+    out[6] = (target_cnt as f64) / nf;
+    out[7] = mean / safe_hours;
+    0
 }

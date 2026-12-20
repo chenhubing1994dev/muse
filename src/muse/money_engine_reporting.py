@@ -34,14 +34,27 @@ def build_financial_summary(
         fees = 0
         ledger_costs = 0
         ledger_chain_ok = True
-        if ledger_path.exists():
-            with revenue_ledger_cls(ledger_path) as ledger:
+        candidate_ledgers = [ledger_path]
+        if origin == "real":
+            hyphen_ledger = ledger_path.parent / "revenue-ledger.sqlite3"
+            if hyphen_ledger != ledger_path and hyphen_ledger.exists():
+                candidate_ledgers.append(hyphen_ledger)
+        seen_inodes: set[tuple[int, int]] = set()
+        for lp in candidate_ledgers:
+            if not lp.exists():
+                continue
+            st = lp.stat()
+            inode_key = (st.st_dev, st.st_ino)
+            if inode_key in seen_inodes:
+                continue
+            seen_inodes.add(inode_key)
+            with revenue_ledger_cls(lp) as ledger:
                 rep = ledger.summary(currency=currency)
-                settled_rev = int(rep.get("settled_revenue_minor", 0))
-                refunds = int(rep.get("refunds_minor", 0)) + int(rep.get("chargebacks_minor", 0))
-                fees = int(rep.get("platform_and_payment_fees_minor", 0))
-                ledger_costs = int(rep.get("measured_compute_and_tool_costs_minor", 0))
-                ledger_chain_ok = bool(ledger.verify_chain())
+                settled_rev += int(rep.get("settled_revenue_minor", 0))
+                refunds += int(rep.get("refunds_minor", 0)) + int(rep.get("chargebacks_minor", 0))
+                fees += int(rep.get("platform_and_payment_fees_minor", 0))
+                ledger_costs += int(rep.get("measured_compute_and_tool_costs_minor", 0))
+                ledger_chain_ok = ledger_chain_ok and bool(ledger.verify_chain())
 
         total_measured_cost = measured_costs + ledger_costs
         real_gross_profit = settled_rev - refunds - total_measured_cost

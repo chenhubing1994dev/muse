@@ -22,54 +22,9 @@ def build_default_scenes(
     if template_id:
         from muse.video_production_templates import build_template_scenes
         return build_template_scenes(template_id, topic, language=language)
-    clean_topic = topic.strip()[:120]
-    if language == "zh-HK":
-        return [
-            {
-                "id": "scene_hook",
-                "title": "開篇提問",
-                "narration": f"今日同大家拆解一個關鍵主題：{clean_topic}。點解愈來愈多創作者開始重視本地自主流程？",
-                "visual_prompt": f"Obsidian and warm gold editorial title card introducing {clean_topic}",
-                "accent_hex": "#D4A359",
-            },
-            {
-                "id": "scene_core",
-                "title": "核心方法",
-                "narration": "第一步先由統一指揮官規劃分鏡同腳本，第二步用本地粵語引擎配音，再由自動質檢逐幀驗證。",
-                "visual_prompt": "Clean architectural flow diagram showing Commander, local TTS, FFmpeg and QA gate",
-                "accent_hex": "#3FA88C",
-            },
-            {
-                "id": "scene_close",
-                "title": "驗證交付",
-                "narration": "每一條成片都有完整解碼、響度核對同校驗碼，確認合格先至交付，將經驗沉澱返知識庫。",
-                "visual_prompt": "Verified delivery badge with checksum, audio loudness meter and knowledge feedback loop",
-                "accent_hex": "#5E8BFF",
-            },
-        ]
-    return [
-        {
-            "id": "scene_hook",
-            "title": "开篇提问",
-            "narration": f"今天带你拆解一个关键主题：{clean_topic}。为什么越来越多创作者开始重视本地自主工作流？",
-            "visual_prompt": f"Obsidian and warm gold editorial title card introducing {clean_topic}",
-            "accent_hex": "#D4A359",
-        },
-        {
-            "id": "scene_core",
-            "title": "核心方法",
-            "narration": "第一步由统一指挥官规划分镜与脚本，第二步本地语音合成配音，再通过自动质检逐帧验证。",
-            "visual_prompt": "Clean architectural flow diagram showing Commander, local TTS, FFmpeg and QA gate",
-            "accent_hex": "#3FA88C",
-        },
-        {
-            "id": "scene_close",
-            "title": "验证交付",
-            "narration": "每条成片都经过完整解码、响度核对与哈希校验，合格后才交付，并将经验回流知识库。",
-            "visual_prompt": "Verified delivery badge with checksum, audio loudness meter and knowledge feedback loop",
-            "accent_hex": "#5E8BFF",
-        },
-    ]
+    from muse.video_visual_archetypes import craft_domain_retention_scenes
+
+    return craft_domain_retention_scenes(topic, platform=platform, language=language)
 
 
 def classify_qa_failure(qa_report: dict[str, Any]) -> dict[str, Any]:

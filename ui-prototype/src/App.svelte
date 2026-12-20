@@ -135,30 +135,41 @@
   let graphSearchQuery = "";
   let presetLowerBits = "";
   let reducedFx = false;
+  let telemetryOpen = false;
+  let moreModulesOpen = false;
 
   type ViewKey = "overview" | "immortal" | "soul" | "money" | "cantocast" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
-  const VIEWS: Array<{ key: ViewKey; label: string; icon: string; hint: string }> = [
-    { key: "overview", label: "总览", icon: "core", hint: "调度阵、健康度与实时指标" },
-    { key: "immortal", label: "万道仙界", icon: "flame", hint: "Muse Immortal：现实修行、AI 师尊、六维成长账本与每日天命" },
-    { key: "soul", label: "灵枢灵魂", icon: "flame", hint: "自主意识脉搏、灵机妙想火花、12GB 显存接力与自主进化中枢" },
-    { key: "money", label: "商业中枢", icon: "core", hint: "Money Center：商机、产品、报价、CRM、订单与真实账本" },
-    { key: "cantocast", label: "CantoCast", icon: "studio", hint: "粤语播客内容增长与短视频交付工作台" },
-    { key: "fusion", label: "超融合", icon: "knowledge", hint: "一键导入源码，提取能力并连接 Muse 工作流" },
-    { key: "system", label: "万象中枢", icon: "core", hint: "系统文件、工作区、技能与服务连接" },
-    { key: "companion", label: "设备安全", icon: "shield", hint: "Host 配对挑战、设备凭据与安全审计" },
-    { key: "tasks", label: "任务中心", icon: "tasks", hint: "队列、Commander 工作流与执行节点" },
-    { key: "agents", label: "智能体", icon: "agents", hint: "唯一 Commander、专家角色与实连 Agent" },
-    { key: "memory", label: "记忆库", icon: "memory", hint: "双轨记忆、MemPalace 与灵感池" },
-    { key: "knowledge", label: "知识图谱", icon: "knowledge", hint: "Research Wiki 星图与卦象透镜" },
-    { key: "studio", label: "创作台", icon: "studio", hint: "选题评分、影像工坊与成果库" },
-    { key: "evolve", label: "进化", icon: "evolve", hint: "反馈回流、能力雷达与改进提案" },
-    { key: "runtime", label: "运行时", icon: "flame", hint: "常驻引擎、创作流水线与事件流" },
-    { key: "reviews", label: "个案审查", icon: "lock", hint: "加密审查结果、人工复核与独立审批" },
+  const CORE_PILLAR_KEYS: ViewKey[] = ["overview", "knowledge", "studio", "money", "tasks"];
+  const VIEWS: Array<{ key: ViewKey; label: string; icon: string; hint: string; group?: "core" | "cognition" | "ops" | "special" }> = [
+    { key: "overview", label: "中枢", icon: "core", hint: "全能力一键贯通中枢、调度阵与核心指标", group: "core" },
+    { key: "knowledge", label: "深研", icon: "knowledge", hint: "第一性原理辩证、Research Wiki 星图与报告", group: "core" },
+    { key: "studio", label: "创作", icon: "studio", hint: "1080p 留存分镜、字幕合成与视频成果库", group: "core" },
+    { key: "money", label: "创富", icon: "core", hint: "主权创富交付坊、产品报价、订单与真实账本", group: "core" },
+    { key: "tasks", label: "调度", icon: "tasks", hint: "唯一 Commander 队列、审批门禁与执行轨迹", group: "core" },
+    { key: "soul", label: "灵枢灵魂", icon: "flame", hint: "自主意识脉搏、灵机妙想火花与显存接力", group: "cognition" },
+    { key: "memory", label: "记忆库", icon: "memory", hint: "双轨隔离记忆、MemPalace 与灵感池", group: "cognition" },
+    { key: "evolve", label: "进化实验", icon: "evolve", hint: "反馈回流、能力雷达与改进提案", group: "cognition" },
+    { key: "agents", label: "智能体", icon: "agents", hint: "唯一 Commander、八大专家角色与实连状态", group: "cognition" },
+    { key: "runtime", label: "常驻引擎", icon: "flame", hint: "守护进程控制、创作流水线与事件流", group: "ops" },
+    { key: "system", label: "万象系统", icon: "core", hint: "Rust 技能内核、工作区与服务探针", group: "ops" },
+    { key: "fusion", label: "超融合", icon: "knowledge", hint: "导入外部能力并桥接至受控工作流", group: "ops" },
+    { key: "companion", label: "设备安全", icon: "shield", hint: "Host 配对挑战、设备凭据与安全审计", group: "ops" },
+    { key: "reviews", label: "个案审查", icon: "lock", hint: "加密审查结果、人工复核与独立审批", group: "ops" },
+    { key: "immortal", label: "万道仙界", icon: "flame", hint: "现实成长目标追踪与每日复盘账本", group: "special" },
+    { key: "cantocast", label: "粤语播客", icon: "studio", hint: "粤语播客增长与短视频交付专席", group: "special" },
   ];
   $: visibleViews = mobileCompanion ? VIEWS.filter((item) => item.key === "companion") : VIEWS;
+  $: primaryRailViews = mobileCompanion
+    ? visibleViews
+    : visibleViews.filter((item) => CORE_PILLAR_KEYS.includes(item.key));
+  $: secondaryRailViews = mobileCompanion
+    ? []
+    : visibleViews.filter((item) => !CORE_PILLAR_KEYS.includes(item.key));
+  $: activeSecondaryView = secondaryRailViews.find((item) => item.key === view) ?? null;
   const ANCHOR_VIEW: Record<string, ViewKey> = {
 
     "#overview": "overview",
+    "#wealth-flywheel": "money",
     "#immortal": "immortal",
     "#soul-hub": "soul",
     "#celestial-lab": "knowledge",
@@ -189,14 +200,19 @@
 
   function setView(next: ViewKey): void {
     view = next;
+    moreModulesOpen = false;
     document.querySelector(".stage")?.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function focusAnchor(selector: string): void {
     const next = ANCHOR_VIEW[selector] ?? "overview";
     view = next;
+    moreModulesOpen = false;
     window.setTimeout(() => {
-      document.querySelector(selector)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const target = document.querySelector(selector);
+      const fold = target?.closest("details");
+      if (fold) fold.open = true;
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 60);
   }
 
@@ -261,6 +277,7 @@
     jumpToAnchor(targetSelector);
   }
   const quickCommands = [
+    { id: "wealth-flywheel", label: "创富与普惠价值飞轮", description: "痛点雷达、万次蒙特卡洛收益精算、免费HTML引流工具与五端宣发包", keywords: ["赚钱", "变现", "商业", "飞轮", "引流", "roi", "蒙特卡洛"], target: "#wealth-flywheel" },
     { id: "overview", label: "赛博星环浑天仪", description: "查看三重星环、实时状态与算力护栏", keywords: ["总览", "星环", "状态", "主页"], target: "#overview" },
     { id: "celestial", label: "八卦与星宿工坊", description: "易经六十四卦推演、二十八星宿与四体系提问", keywords: ["八卦", "易经", "星宿", "玄学", "假设"], target: "#celestial-lab" },
     { id: "starmap", label: "知识星图", description: "交互式漫游 Research Wiki 星体与治理审计", keywords: ["知识", "星图", "wiki", "图谱", "节点"], target: "#knowledge-starmap" },
@@ -608,8 +625,14 @@
         <Icon name="search" size={13} /><span>跳转</span>
       </button>
       <button class="btn is-sm is-ghost" type="button" onclick={openGuide} title="使用指南">指南</button>
-      <button class="btn is-sm" type="button" onclick={() => (reducedFx = !reducedFx)} title="切换动效强度">
-        {reducedFx ? "静态" : "动效"}
+      <button
+        class="btn is-sm is-ghost"
+        type="button"
+        aria-pressed={telemetryOpen}
+        onclick={() => (telemetryOpen = !telemetryOpen)}
+        title="展开或收起右侧实时遥测抽屉"
+      >
+        {telemetryOpen ? "收起遥测" : "遥测"}
       </button>
       <button class="btn is-sm" type="button" onclick={refresh} disabled={refreshBusy}>
         <Icon name="refresh" size={13} />{refreshBusy ? "刷新中" : "刷新"}
@@ -682,9 +705,9 @@
     </div>
   </div>{/if}
 
-<div class="body">
+<div class="body" class:is-telemetry-closed={!telemetryOpen}>
 <nav class="rail" aria-label="主导航">
-  {#each visibleViews as item (item.key)}
+  {#each primaryRailViews as item (item.key)}
     <button
       class="rail-item"
       type="button"
@@ -695,27 +718,120 @@
       <Icon name={item.icon} size={19} />
       <span>{item.label}</span>
       {#if item.key === "tasks" && pendingAttention > 0}<i aria-hidden="true"></i>{/if}
-      {#if item.key === "evolve" && selfImprovementStatus && selfImprovementStatus.pending_human_review > 0}<i aria-hidden="true"></i>{/if}
-      {#if item.key === "reviews" && contextualReviewTickets.length > 0}<i aria-hidden="true"></i>{/if}
     </button>
   {/each}
-  <div class="rail-sep" aria-hidden="true"></div>
-  <!-- B398 Omega direct entries (static pages, external JS/CSS, CSP-safe) -->
-  <a class="rail-item" href="./review-desk.html" title="待签名审查台"><Icon name="shield" size={19} /><span>审查台</span></a>
-  <a class="rail-item" href="./unit-economics.html" title="单位经济模拟器 · CSV/Excel/PDF 报价识别"><Icon name="tasks" size={19} /><span>经济</span></a>
-  <a class="rail-item" href="./consciousness-map.html" title="十维意识星图"><Icon name="core" size={19} /><span>星图</span></a>
-  <a class="rail-item" href="./xuanshu-lab.html" title="玄枢灵感工坊（仅作灵感）"><Icon name="knowledge" size={19} /><span>玄枢</span></a>
-  <a class="rail-item" href="./evolution-lab.html" title="自我进化实验室 · 熔断与回滚"><Icon name="flame" size={19} /><span>进化</span></a>
-  <a class="rail-item" href="./research-bridge.html" title="深度研究 · 创作反馈回传"><Icon name="search" size={19} /><span>研究</span></a>
-  <a class="rail-item" href="./video-factory.html" title="一键电影级视频工坊"><Icon name="studio" size={19} /><span>出片</span></a>
-  <!-- B391 P2: Prometheus Portal and Super Agent OS -->
-  <a class="rail-item" href="./portal.html" title="普罗米修斯计划品牌门户"><Icon name="core" size={19} /><span>门户</span></a>
-  <a class="rail-item" href="./os.html" title="Muse Super Agent OS 超级智能体调度中心"><Icon name="tasks" size={19} /><span>OS</span></a>
+
+  {#if activeSecondaryView}
+    <div class="rail-sep" aria-hidden="true"></div>
+    <button
+      class="rail-item"
+      type="button"
+      aria-current="page"
+      title={activeSecondaryView.hint}
+      onclick={() => setView(activeSecondaryView.key)}
+    >
+      <Icon name={activeSecondaryView.icon} size={19} />
+      <span>{activeSecondaryView.label.slice(0, 4)}</span>
+    </button>
+  {/if}
+
+  {#if secondaryRailViews.length > 0}
+    <div class="rail-sep" aria-hidden="true"></div>
+    <button
+      class="rail-item"
+      type="button"
+      aria-expanded={moreModulesOpen}
+      title="打开全部专业工作台与实验舱"
+      onclick={() => (moreModulesOpen = !moreModulesOpen)}
+    >
+      <Icon name="agents" size={18} />
+      <span>更多</span>
+      {#if (selfImprovementStatus && selfImprovementStatus.pending_human_review > 0) || contextualReviewTickets.length > 0}
+        <i aria-hidden="true"></i>
+      {/if}
+    </button>
+  {/if}
+
   <div class="rail-foot">
     <b>璇</b>
-    <small>v0.3<br />LOCAL</small>
+    <small>LOCAL<br />FIRST</small>
   </div>
 </nav>
+
+{#if moreModulesOpen}
+  <div
+    class="more-drawer-backdrop"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) moreModulesOpen = false;
+    }}
+  >
+    <aside class="more-drawer" aria-label="专业工作台目录">
+      <div class="more-drawer-head">
+        <div>
+          <b>专业工作台与专席</b>
+          <small>主栏仅保留五大高频核心能力，其余专席收纳于此，按需即达</small>
+        </div>
+        <button type="button" class="btn is-sm is-ghost" onclick={() => (moreModulesOpen = false)}>关闭</button>
+      </div>
+
+      <div class="more-drawer-group">
+        <h4>认知、记忆与自进化</h4>
+        <div class="more-drawer-grid">
+          {#each secondaryRailViews.filter((v) => v.group === "cognition") as item (item.key)}
+            <button
+              type="button"
+              class="more-card"
+              class:is-active={view === item.key}
+              onclick={() => setView(item.key)}
+            >
+              <b>{item.label}</b>
+              <small>{item.hint}</small>
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="more-drawer-group">
+        <h4>工程运行时与安全审计</h4>
+        <div class="more-drawer-grid">
+          {#each secondaryRailViews.filter((v) => v.group === "ops") as item (item.key)}
+            <button
+              type="button"
+              class="more-card"
+              class:is-active={view === item.key}
+              onclick={() => setView(item.key)}
+            >
+              <b>{item.label}</b>
+              <small>{item.hint}</small>
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="more-drawer-group">
+        <h4>垂类专席与独立实验舱</h4>
+        <div class="more-drawer-grid">
+          {#each secondaryRailViews.filter((v) => v.group === "special") as item (item.key)}
+            <button
+              type="button"
+              class="more-card"
+              class:is-active={view === item.key}
+              onclick={() => setView(item.key)}
+            >
+              <b>{item.label}</b>
+              <small>{item.hint}</small>
+            </button>
+          {/each}
+          <a class="more-card" href="./video-factory.html"><b>电影级视频独立舱</b><small>独立全屏成片流水线</small></a>
+          <a class="more-card" href="./unit-economics.html"><b>单位经济模拟器</b><small>报价拆解与盈亏试算</small></a>
+          <a class="more-card" href="./review-desk.html"><b>签名审查台</b><small>待人工复核与加密回执</small></a>
+          <a class="more-card" href="./os.html"><b>Super Agent OS</b><small>全屏多任务控制台</small></a>
+        </div>
+      </div>
+    </aside>
+  </div>
+{/if}
 
 <main class="stage" id="overview">
   <div class="stage-inner">
@@ -729,6 +845,8 @@
     {#if view === "overview"}
       <OverviewView
         {client}
+        baseUrl={connectionBaseUrl}
+        token={connectionToken}
         {connected}
         {stale}
         {connectionLabel}
@@ -744,6 +862,7 @@
         {pairingCode}
         {lanUrls}
         onNavigate={setView}
+        onRefresh={refresh}
       />
     {/if}
 
@@ -774,6 +893,7 @@
         {videoAttemptSummary}
         {videoApprovalRequests}
         onRefresh={refresh}
+        onNavigate={setView}
       />
     {/if}
 
@@ -782,6 +902,7 @@
         baseUrl={connectionBaseUrl}
         token={connectionToken}
         {connected}
+        onNavigate={setView}
       />
     {/if}
 
@@ -936,6 +1057,7 @@
   </div>
 </main>
 
+{#if telemetryOpen}
 <aside class="telemetry" aria-label="系统遥测">
   <div class="tele-head"><b>系统遥测</b><span>LIVE · 5s</span></div>
 
@@ -998,34 +1120,26 @@
     {/if}
   </div>
 </aside>
+{/if}
 </div>
 
 <nav class="dock" aria-label="快捷指令坞">
   <button type="button" class="dock-item is-key" onclick={openCommandPalette}>
-    <Icon name="search" size={18} /><span>指令</span>
+    <Icon name="search" size={18} /><span>搜索跳转</span>
   </button>
-  <button type="button" class="dock-item" onclick={() => setView("tasks")}>
-    <Icon name="tasks" size={18} /><span>任务</span>
-  </button>
-  <button type="button" class="dock-item" onclick={() => setView("agents")}>
-    <Icon name="agents" size={18} /><span>智能体</span>
+  <button type="button" class="dock-item" onclick={() => setView("knowledge")}>
+    <Icon name="knowledge" size={18} /><span>深研星图</span>
   </button>
   <div class="dock-key">
-    <button type="button" onclick={() => setView("overview")} aria-label="回到调度阵">
+    <button type="button" onclick={() => setView("overview")} aria-label="回到全链路总览中枢">
       <Icon name="core" size={21} />
     </button>
   </div>
-  <button type="button" class="dock-item" onclick={() => setView("knowledge")}>
-    <Icon name="knowledge" size={18} /><span>知识</span>
-  </button>
-  <button type="button" class="dock-item" onclick={() => setView("soul")}>
-    <Icon name="flame" size={18} /><span>灵魂</span>
-  </button>
   <button type="button" class="dock-item" onclick={() => setView("studio")}>
-    <Icon name="studio" size={18} /><span>创作</span>
+    <Icon name="studio" size={18} /><span>影视创作</span>
   </button>
-  <button type="button" class="dock-item" onclick={() => setView("runtime")}>
-    <Icon name="flame" size={18} /><span>运行时</span>
+  <button type="button" class="dock-item" onclick={() => setView("money")}>
+    <Icon name="core" size={18} /><span>创富变现</span>
   </button>
 </nav>
 </div>
@@ -1144,6 +1258,100 @@
     letter-spacing: 0;
   }
 
+  .more-drawer-backdrop {
+    position: fixed;
+    inset: var(--titlebar-h) 0 var(--dock-h) var(--rail-w);
+    z-index: 45;
+    background: rgba(4, 6, 10, 0.72);
+    display: flex;
+    align-items: flex-start;
+  }
 
+  .more-drawer {
+    width: min(760px, 92vw);
+    max-height: calc(100vh - var(--titlebar-h) - var(--dock-h) - 24px);
+    margin: 12px;
+    padding: 18px 20px;
+    border: 1px solid var(--hair);
+    border-radius: var(--r-lg, 12px);
+    background: #0b0e16;
+    overflow-y: auto;
+    display: grid;
+    gap: 16px;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+  }
+
+  .more-drawer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--hair-soft);
+  }
+
+  .more-drawer-head b {
+    display: block;
+    font-size: 15px;
+    color: var(--ivory);
+  }
+
+  .more-drawer-head small {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .more-drawer-group {
+    display: grid;
+    gap: 8px;
+  }
+
+  .more-drawer-group h4 {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 0.04em;
+  }
+
+  .more-drawer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px;
+  }
+
+  .more-card {
+    text-align: left;
+    text-decoration: none;
+    padding: 10px 12px;
+    border: 1px solid var(--hair-soft);
+    border-radius: var(--r-md);
+    background: #0f131e;
+    color: inherit;
+    cursor: pointer;
+    display: grid;
+    gap: 4px;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .more-card:hover,
+  .more-card.is-active {
+    border-color: rgba(200, 162, 74, 0.55);
+    background: rgba(200, 162, 74, 0.08);
+  }
+
+  .more-card b {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ivory);
+  }
+
+  .more-card small {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #8f97a6;
+  }
 </style>
 

@@ -361,6 +361,15 @@ def run_once_with_cycle_impl(
             "sha256_present": hashed_sources,
         },
         "domain_diversity_is_not_credibility_or_independence": True,
+        "deep_cognition": (
+            lambda: __import__("muse.deep_cognition", fromlist=["run_dialectical_tribunal"]).run_dialectical_tribunal(
+                topic.get("question") or topic.get("title", ""),
+                sources=research_sources,
+                counter_query=str(topic.get("counter_query") or ""),
+                include_symbolic_lens=True,
+                use_local_llm=False,
+            )
+        )(),
         "sources": [
             {"title": item["title"], "url": item["url"], "query": item["query"],
              "source_kind": item.get("source_kind", "web_source_unspecified"),

@@ -79,7 +79,24 @@ def build_handlers(
 
     def research(ctx: dict[str, Any]) -> dict[str, Any]:
         from muse.research_wiki import ResearchWiki
-        upstream = _read_state(run_dir(ctx), "inspire")
+        try:
+            upstream = _read_state(run_dir(ctx), "inspire")
+        except FileNotFoundError:
+            # Support standalone gap-driven research tickets enqueued via research-gaps/enqueue
+            raw_payload = ctx.get("payload") if isinstance(ctx.get("payload"), dict) else {}
+            nested_p = raw_payload.get("step_payload") if isinstance(raw_payload.get("step_payload"), dict) else {}
+            merged_p = {**raw_payload, **nested_p}
+            explicit_cids = [str(x) for x in (merged_p.get("claim_ids") or []) if str(x).strip()]
+            single_cid = str(merged_p.get("claim_id") or merged_p.get("target_id") or "").strip()
+            if single_cid and single_cid not in explicit_cids:
+                explicit_cids.append(single_cid)
+            if not explicit_cids:
+                with ResearchWiki(data / "research" / "knowledge.sqlite3") as wiki_seed:
+                    q_seed = str(merged_p.get("topic") or merged_p.get("question") or "自主知识缺口补全")[:160]
+                    idea_node = wiki_seed.add_idea(q_seed, summary=q_seed)
+                    claim_node = wiki_seed.propose_claim(idea_node, q_seed)
+                    explicit_cids = [str(claim_node["id"])]
+            upstream = {"claim_ids": explicit_cids}
         verdicts: dict[str, str] = {}
         evidence_counts: dict[str, dict[str, int]] = {}
         with ResearchWiki(data / "research" / "knowledge.sqlite3") as wiki:

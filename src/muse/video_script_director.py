@@ -15,7 +15,8 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable
 
-_VALID_CAMERA_MOVES = frozenset({"zoom_in", "zoom_out", "pan_left", "pan_right", "drift_up"})
+_VALID_CAMERA_MOVES = frozenset({"zoom_in", "zoom_out", "pan_left", "pan_right", "drift_up", "dolly_push"})
+_VALID_ARCHETYPES = frozenset({"hero_monolith", "data_telemetry", "versus_split", "process_blueprint", "manifesto_seal"})
 _DEFAULT_ACCENTS = ("#D4A359", "#3FA88C", "#5E8BFF", "#E07A5F", "#9B7EDE", "#38BDF8")
 _HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 _CANTONESE_MARKERS = ("嘅", "喺", "唔", "咗", "點解", "睇", "講", "我哋", "大家", "其實", "真係", "好")
@@ -105,6 +106,9 @@ def _validate_director_scenes(
         else:
             scene_role = f"核心拆解 {idx - 1}"
 
+        raw_arch = str(item.get("visual_archetype") or "").strip().lower()
+        visual_archetype = raw_arch if raw_arch in _VALID_ARCHETYPES else None
+
         all_narration += narration
         validated.append({
             "id": f"scene_{idx:02d}",
@@ -115,6 +119,7 @@ def _validate_director_scenes(
             "accent_hex": accent_hex,
             "highlight_keywords": keywords,
             "scene_role": scene_role,
+            **({"visual_archetype": visual_archetype} if visual_archetype else {}),
         })
 
     if lang_norm.startswith("zh-hk"):
@@ -146,8 +151,12 @@ def _request_llm_script(
     system_prompt = (
         "你是顶级短视频编剧与分镜导演。请严格只输出一个 JSON 对象，不要输出任何额外解释或 Markdown。"
         'JSON 结构：{"scenes":[{"title":"<=14字标题","narration":"20-55字旁白","visual_prompt":"concise English visual prompt",'
-        '"camera_move":"zoom_in|zoom_out|pan_left|pan_right|drift_up","accent_hex":"#D4A359","highlight_keywords":["关键词1","关键词2"]}]}。'
-        "要求：第1幕必须是反常识或痛点黄金前3秒Hook；中间幕做结构化干货拆解并提炼2-3个简短高亮关键词；最后一幕做金句收束与行动召唤。"
+        '"camera_move":"zoom_in|zoom_out|pan_left|pan_right|drift_up|dolly_push",'
+        '"visual_archetype":"hero_monolith|data_telemetry|versus_split|process_blueprint|manifesto_seal",'
+        '"accent_hex":"#D4A359","highlight_keywords":["关键词1","关键词2"]}]}。'
+        "要求：第1幕必须是反常识冲突或直击痛点的黄金前3秒Hook（visual_archetype=hero_monolith）；"
+        "中间幕使用对比（versus_split）、数据量化（data_telemetry）或步骤蓝图（process_blueprint）拆解干货，提炼2-3个高亮关键词；"
+        "最后一幕做价值收束与行动闭环（manifesto_seal）。"
     )
     user_prompt = (
         f"选题：{topic}\n"

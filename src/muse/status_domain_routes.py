@@ -152,6 +152,11 @@ def dispatch_domain_prefix_post(
         handler._send(mc_status, mc_body)
         return True
     if parsed.path == "/api/v1/immortal/mentor/ask_stream":
+        from muse.commander_gate import check_global_gate
+        gate = check_global_gate(workspace_root)
+        if not gate.get("allowed", True):
+            handler._send(409, {"ok": False, "error": "commander_gate_closed", "gate": gate})
+            return True
         import json as _json
         from muse.immortal_api import MAX_BODY as imm_max_body
         from muse.immortal_mentor import stream_mentor_guidance
@@ -283,6 +288,11 @@ def dispatch_domain_prefix_post(
         handler._send(control_status, control_body)
         return True
     if parsed.path.startswith("/api/v1/fascon/"):
+        from muse.commander_gate import check_global_gate
+        gate = check_global_gate(workspace_root)
+        if not gate.get("allowed", True):
+            handler._send(409, {"ok": False, "error": "commander_gate_closed", "gate": gate})
+            return True
         from muse.fascon_api import MAX_FASCON_API_BODY_BYTES, handle_fascon_post
         raw = read_bounded_json_bytes_fn(handler, MAX_FASCON_API_BODY_BYTES)
         if raw is None:
