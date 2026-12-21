@@ -291,7 +291,22 @@ export function createApiClient({ baseUrl, token, fetchImpl = globalThis.fetch, 
   const fetchCredentials = sameOriginDashboard ? "same-origin" : "omit";
   const authorizationHeader = hasBearerToken ? { Authorization: "Bearer " + token } : {};
   if (typeof fetchImpl !== "function") throw new Error("当前环境不支持 Fetch API");
+  // Deduplicate concurrent identical GET requests to prevent loopback bursts
+  // when multiple dashboard widgets mount or refresh simultaneously.
+  const inflightGets = new Map();
   async function request(path, { method = "GET", body, requestTimeoutMs } = {}) {
+    const isGet = method === "GET" && body === undefined;
+    if (isGet && inflightGets.has(path)) {
+      return inflightGets.get(path);
+    }
+    const run = _executeRequest(path, { method, body, requestTimeoutMs });
+    if (isGet) {
+      inflightGets.set(path, run);
+      run.finally(() => inflightGets.delete(path));
+    }
+    return run;
+  }
+  async function _executeRequest(path, { method = "GET", body, requestTimeoutMs } = {}) {
     const controller = new AbortController();
     const effectiveTimeout = (Number.isInteger(requestTimeoutMs) && requestTimeoutMs >= 100 && requestTimeoutMs <= 120000)
       ? requestTimeoutMs

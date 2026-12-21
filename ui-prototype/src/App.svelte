@@ -341,6 +341,21 @@
       event.preventDefault();
       if (commandPaletteOpen) closeCommandPalette();
       else openCommandPalette();
+      return;
+    }
+    if (!event.altKey || event.ctrlKey || event.metaKey || mobileCompanion) return;
+    const targetEl = event.target as HTMLElement | null;
+    const tag = targetEl?.tagName?.toLowerCase() ?? "";
+    if (tag === "input" || tag === "textarea" || tag === "select" || targetEl?.isContentEditable) return;
+    const idx = ["1", "2", "3", "4", "5"].indexOf(event.key);
+    if (idx !== -1 && CORE_PILLAR_KEYS[idx]) {
+      event.preventDefault();
+      setView(CORE_PILLAR_KEYS[idx]);
+      return;
+    }
+    if (event.key.toLowerCase() === "r") {
+      event.preventDefault();
+      void refresh();
     }
   }
 
@@ -699,12 +714,12 @@
 
 <div class="body" class:is-telemetry-closed={!telemetryOpen}>
 <nav class="rail" aria-label="主导航">
-  {#each primaryRailViews as item (item.key)}
+  {#each primaryRailViews as item, idx (item.key)}
     <button
       class="rail-item"
       type="button"
       aria-current={view === item.key ? "page" : undefined}
-      title={item.hint}
+      title={idx < 5 && !mobileCompanion ? `${item.hint}（Alt+${idx + 1}）` : item.hint}
       onclick={() => setView(item.key)}
     >
       <Icon name={item.icon} size={19} />
