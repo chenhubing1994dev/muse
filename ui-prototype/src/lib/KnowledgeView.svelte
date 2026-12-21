@@ -622,14 +622,17 @@
 
   .rep-pre {
     margin: 0;
-    padding: 14px;
-    background: #080b12;
-    border-radius: 8px;
+    padding: 16px 18px;
+    background: linear-gradient(180deg, rgba(10, 13, 20, 0.96), rgba(7, 10, 16, 0.98));
+    border: 1px solid rgba(200, 162, 74, 0.14);
+    border-radius: 10px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.36);
     overflow: auto;
     white-space: pre-wrap;
     word-break: break-word;
     font-size: 13.5px;
-    line-height: 1.65;
+    line-height: 1.72;
+    color: #e6e3da;
   }
 
   @media (max-width: 900px) {

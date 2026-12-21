@@ -1,6 +1,8 @@
 """Product/artifact GET, CORS OPTIONS, and domain-prefix POST dispatchers for Muse status_api."""
 from __future__ import annotations
 
+from muse.commander_gate import check_global_gate
+
 import re
 from pathlib import Path
 from typing import Any
@@ -163,7 +165,6 @@ def dispatch_domain_prefix_post(
         handler._send(mc_status, mc_body)
         return True
     if parsed.path == "/api/v1/immortal/mentor/ask_stream":
-        from muse.commander_gate import check_global_gate
         gate = check_global_gate(workspace_root)
         if not gate.get("allowed", True):
             handler._send(409, {"ok": False, "error": "commander_gate_closed", "gate": gate})
@@ -299,7 +300,6 @@ def dispatch_domain_prefix_post(
         handler._send(control_status, control_body)
         return True
     if parsed.path.startswith("/api/v1/fascon/"):
-        from muse.commander_gate import check_global_gate
         gate = check_global_gate(workspace_root)
         if not gate.get("allowed", True):
             handler._send(409, {"ok": False, "error": "commander_gate_closed", "gate": gate})
