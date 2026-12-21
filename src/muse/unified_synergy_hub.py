@@ -133,31 +133,65 @@ def _read_recent_synergy_runs(ws: Path, *, limit: int = 12) -> list[dict[str, An
     log_file = ws / "data" / "synergy" / "omniflow_runs.jsonl"
     if not log_file.is_file():
         return []
+    cap = max(1, min(limit, 50))
+    # Tail-read large JSONL logs in reverse blocks so snapshot cost stays O(limit)
+    # instead of parsing the entire run history into memory.
+    chunk_size = 65536
     rows: list[dict[str, Any]] = []
-    for raw in log_file.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        try:
-            obj = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(obj, dict):
-            rows.append(obj)
-    rows.reverse()
-    return rows[: max(1, min(limit, 50))]
+    try:
+        with log_file.open("rb") as fh:
+            fh.seek(0, 2)
+            pos = fh.tell()
+            leftover = b""
+            while pos > 0 and len(rows) < cap:
+                read_len = min(chunk_size, pos)
+                pos -= read_len
+                fh.seek(pos)
+                data = fh.read(read_len) + leftover
+                lines = data.splitlines()
+                if pos > 0:
+                    leftover = lines[0]
+                    lines = lines[1:]
+                else:
+                    leftover = b""
+                for raw_bytes in reversed(lines):
+                    raw = raw_bytes.decode("utf-8", errors="replace").strip()
+                    if not raw:
+                        continue
+                    try:
+                        obj = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(obj, dict):
+                        rows.append(obj)
+                        if len(rows) >= cap:
+                            break
+    except OSError:
+        return []
+    return rows
 
 
 def _count_products_on_disk(products_dir: Path) -> int:
+    import os
     if not products_dir.is_dir():
         return 0
     total = 0
-    for init_dir in products_dir.iterdir():
-        if not init_dir.is_dir():
-            continue
-        for ver_dir in init_dir.iterdir():
-            if ver_dir.is_dir() and (ver_dir / "manifest.json").is_file():
-                total += 1
+    try:
+        with os.scandir(products_dir) as init_it:
+            for init_entry in init_it:
+                if not init_entry.is_dir(follow_symlinks=False):
+                    continue
+                try:
+                    with os.scandir(init_entry.path) as ver_it:
+                        for ver_entry in ver_it:
+                            if ver_entry.is_dir(follow_symlinks=False) and os.path.isfile(
+                                os.path.join(ver_entry.path, "manifest.json")
+                            ):
+                                total += 1
+                except OSError:
+                    continue
+    except OSError:
+        return 0
     return total
 
 
