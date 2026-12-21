@@ -709,12 +709,8 @@ def get_wealth_flywheel_overview(workspace_root: str | Path, *, focus_domain: st
     recent_runs: list[dict[str, Any]] = []
     runs_jsonl = flywheel_dir / "runs.jsonl"
     if runs_jsonl.is_file():
-        lines = [ln.strip() for ln in runs_jsonl.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
-        for ln in reversed(lines[-15:]):
-            try:
-                recent_runs.append(json.loads(ln))
-            except json.JSONDecodeError:
-                continue
+        from muse.jsonl_tail import read_jsonl_tail_dicts
+        recent_runs = read_jsonl_tail_dicts(runs_jsonl, 15, newest_first=True)
     latest_detail = None
     if recent_runs:
         detail_p = flywheel_dir / f"{recent_runs[0]['run_id']}.json"
