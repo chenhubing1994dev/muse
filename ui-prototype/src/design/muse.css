@@ -1753,6 +1753,18 @@ tbody tr:hover {
   background: rgba(200, 162, 74, 0.045);
 }
 
+/* ── Round 8 Telemetry Shell Cohesion ─────────────────────────────────── */
+
+.telemetry {
+  background: linear-gradient(180deg, rgba(10, 13, 21, 0.94), rgba(6, 8, 14, 0.98));
+  box-shadow: inset 1px 0 0 rgba(255, 250, 236, 0.035);
+}
+
+.tele-head {
+  border-bottom: 1px solid transparent;
+  background: linear-gradient(90deg, rgba(200, 162, 74, 0.28), rgba(23, 28, 38, 0.9) 55%, transparent 100%) left bottom / 100% 1px no-repeat;
+}
+
 /* Compact the desktop-style titlebar and switch to single-column bottom-tab layout on mobile/portrait/split viewports. */
 .dock-item.is-mobile-more {
   display: none;

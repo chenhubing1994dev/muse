@@ -1120,12 +1120,22 @@
     white-space: nowrap;
     cursor: pointer;
   }
-  .d-tag-llm { background: rgba(168, 85, 247, 0.26); color: #e9d5ff; }
-  .d-tag-fb { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+  .d-tag-llm {
+    background: linear-gradient(180deg, rgba(168, 85, 247, 0.24), rgba(126, 58, 210, 0.16));
+    border: 1px solid rgba(192, 132, 252, 0.32);
+    color: #efe2ff;
+  }
+  .d-tag-fb {
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.2), rgba(180, 115, 10, 0.14));
+    border: 1px solid rgba(251, 191, 36, 0.34);
+    color: #fde9a6;
+  }
   .chip-live {
     align-self: flex-end;
-    border-color: rgba(52, 211, 153, 0.45);
-    color: #6ee7b7;
+    border-color: rgba(79, 183, 154, 0.48);
+    background: linear-gradient(180deg, rgba(79, 183, 154, 0.14), rgba(40, 110, 92, 0.08));
+    box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.14);
+    color: #8cebd0;
     font-size: 0.74rem;
   }
 </style>
