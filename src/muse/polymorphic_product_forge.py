@@ -305,7 +305,33 @@ def discover_beginner_opportunity_board(
     runs_jsonl = ws / "data" / "commerce" / "wealth_factory" / "runs.jsonl"
     built_topics: set[str] = set()
     if runs_jsonl.is_file():
-        for ln in runs_jsonl.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]:
+        # Tail-read only the final chunk so opportunity ranking stays O(1) as runs grow.
+        tail_lines: list[str] = []
+        try:
+            with runs_jsonl.open("rb") as fh:
+                fh.seek(0, 2)
+                pos = fh.tell()
+                leftover = b""
+                while pos > 0 and len(tail_lines) < 40:
+                    read_len = min(65536, pos)
+                    pos -= read_len
+                    fh.seek(pos)
+                    data = fh.read(read_len) + leftover
+                    lines = data.splitlines()
+                    if pos > 0:
+                        leftover = lines[0]
+                        lines = lines[1:]
+                    else:
+                        leftover = b""
+                    for raw_b in reversed(lines):
+                        s = raw_b.decode("utf-8", errors="replace").strip()
+                        if s:
+                            tail_lines.append(s)
+                            if len(tail_lines) >= 40:
+                                break
+        except OSError:
+            tail_lines = []
+        for ln in tail_lines:
             try:
                 rec = json.loads(ln)
                 if rec.get("topic"):
