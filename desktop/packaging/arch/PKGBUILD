@@ -1,8 +1,8 @@
 # Maintainer: Muse Project <muse@localhost>
 pkgname=muse-desktop
 pkgver=0.1.0
-pkgrel=8
-pkgdesc="Muse unified sovereign wealth, 4-in-1 product forge, video studio, and immortal cultivation workstation (Tauri v2)"
+pkgrel=9
+pkgdesc="Muse unified 5-line AI workstation (product forge, video studio, research, vault, cultivation) with 璇玑 Atelier UI (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/muse"
 license=('Proprietary')
@@ -16,7 +16,9 @@ depends=(
 )
 optdepends=(
   'espeak-ng: Offline local neural/prosodic voice synthesis fallback'
-  'noto-fonts-cjk: High-definition CJK typography for 1080p video subtitles and carousels'
+  'noto-fonts-cjk: High-definition CJK sans/serif typography for 璇玑 Atelier UI, 1080p subtitles, and carousels'
+  'libva-utils: Hardware video encoding diagnostics for h264_vaapi fallback on Linux'
+  'python-cryptography: Optional Web Portal signing and encrypted session support'
 )
 options=('!strip' '!debug')
 
