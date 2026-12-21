@@ -784,16 +784,18 @@
     margin-top: 0.42rem;
   }
   .pulse-action-chip {
-    padding: 0.16rem 0.56rem;
+    padding: 0.2rem 0.62rem;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(200, 162, 74, 0.22);
+    background: linear-gradient(180deg, rgba(24, 30, 44, 0.85), rgba(14, 18, 28, 0.92));
+    box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.06);
     color: inherit;
-    font-size: 0.71rem;
+    font-size: 0.72rem;
     cursor: pointer;
-    transition: transform 0.12s ease, background 0.12s ease;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .pulse-action-chip:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); }
+  .pulse-action-chip:hover { background: rgba(200, 162, 74, 0.12); border-color: rgba(240, 215, 155, 0.48); transform: translateY(-0.5px); }
+  .pulse-action-chip:active { transform: translateY(0) scale(0.97); }
   .pulse-action-chip.sev-attention { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
   .pulse-action-chip.sev-warning { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
   .pulse-action-chip.sev-info { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }

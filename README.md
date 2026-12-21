@@ -41,6 +41,8 @@
 | **控制面与体检极致提效** | 状态 API 模块级导入提升 + 单次 URL 解析 + `>= 1 KB` 透明 `gzip` 压缩（含 `Vary` 精确协商）；`system_pulse` 三端口并发探测 + `lru_cache` + 3s TTL 缓存；前端 `api.js` 并发 GET 在途去重 | 大载荷传输体积直降 70%–85%，高频体检轮询 `< 0.01 ms`，并发请求零重复击穿 |
 | **全平台发行补完** | 新增 Arch Linux `PKGBUILD` 与 `.pkg.tar.zst` 自动发行矩阵，桌面端环回代理直连与 Linux `h264_vaapi` 探测 | 原生覆盖 Windows / macOS / Arch / Debian / Fedora / Android / 鸿蒙 |
 
+> **桌面端全局快捷键**：`Ctrl/Cmd + K` 打开指令面板 · `Alt + 1`～`Alt + 5` 瞬切五大生产力线 · `Alt + R` 全局刷新 · `Esc` 关闭浮层
+
 ---
 
 ## 全球顶尖技术全景榜（按技术含金量与工程突破力排名）
