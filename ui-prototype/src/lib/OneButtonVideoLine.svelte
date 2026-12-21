@@ -514,20 +514,39 @@
 
   .h-btn {
     flex: 1;
-    padding: 6px 10px;
-    border-radius: 7px;
-    border: 1px solid #2f3b54;
-    background: #182133;
-    color: #e6ecf7;
+    padding: 7px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(47, 59, 84, 0.9);
+    background: linear-gradient(180deg, rgba(28, 36, 54, 0.92), rgba(18, 24, 37, 0.96));
+    color: #e8edf6;
     font-size: 12px;
     cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.05);
+    transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .h-btn:hover {
+    border-color: rgba(200, 162, 74, 0.42);
+    transform: translateY(-0.5px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 250, 236, 0.08);
+  }
+
+  .h-btn:active {
+    transform: translateY(0) scale(0.985);
   }
 
   .h-btn.gold {
-    border-color: rgba(224, 178, 82, 0.65);
-    background: rgba(224, 178, 82, 0.16);
-    color: #fae0a2;
+    border-color: rgba(224, 178, 82, 0.58);
+    background: linear-gradient(180deg, rgba(58, 45, 16, 0.92), rgba(32, 25, 10, 0.96));
+    color: #fae3aa;
     font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(248, 224, 162, 0.22);
+  }
+
+  .h-btn.gold:hover {
+    border-color: rgba(248, 224, 162, 0.85);
+    background: linear-gradient(180deg, rgba(72, 56, 20, 0.95), rgba(40, 31, 12, 0.98));
+    box-shadow: 0 8px 20px rgba(200, 162, 74, 0.2), inset 0 1px 0 rgba(255, 244, 212, 0.32);
   }
 
   @media (max-width: 900px) {
