@@ -616,28 +616,45 @@
   }
 
   .slide-item {
-    border: 1px solid #263248;
-    border-radius: 10px;
-    padding: 8px;
-    background: #121826;
+    border: 1px solid rgba(200, 162, 74, 0.16);
+    border-radius: 11px;
+    padding: 9px;
+    background: linear-gradient(180deg, rgba(20, 26, 40, 0.92), rgba(12, 16, 26, 0.96));
+    box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.045);
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
+    transition: border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .slide-item:hover {
+    border-color: rgba(240, 215, 155, 0.42);
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 250, 236, 0.08);
   }
 
   .slide-item img {
     width: 100%;
-    border-radius: 6px;
+    border-radius: 7px;
     display: block;
   }
 
   .slide-dl {
     text-align: center;
     font-size: 11.5px;
-    color: #f3d58d;
+    font-weight: 600;
+    color: #f8e3ab;
     text-decoration: none;
-    padding: 4px;
-    border-radius: 6px;
-    background: rgba(216, 174, 88, 0.12);
+    padding: 6px 8px;
+    border: 1px solid rgba(216, 174, 88, 0.32);
+    border-radius: 7px;
+    background: linear-gradient(180deg, rgba(216, 174, 88, 0.18), rgba(168, 128, 48, 0.12));
+    box-shadow: inset 0 1px 0 rgba(255, 244, 212, 0.16);
+    transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .slide-dl:hover {
+    border-color: rgba(248, 224, 162, 0.65);
+    background: linear-gradient(180deg, rgba(216, 174, 88, 0.28), rgba(168, 128, 48, 0.2));
   }
 </style>
