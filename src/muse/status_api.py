@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import hmac
 import math
@@ -46,7 +47,9 @@ from muse.cyber_cosmos import (
     run_yijing_inquiry,
 )
 from datetime import datetime, timezone
+from muse.api_epistemics import attach_epistemic
 from muse.error_journal import record_suppressed_error
+from muse.metaphysics_label import label_payload, needs_label
 from muse.status_admin_routes import (
     dispatch_admin_get,
     dispatch_admin_post,
@@ -411,25 +414,35 @@ def create_status_server(
             super().end_headers()
 
         def _send(self, status: int, payload: dict[str, Any]) -> None:
-            if 200 <= status < 300:
+            req_path = urlsplit(self.path).path
+            if 200 <= status < 300 and needs_label(req_path):
                 # B391: every metaphysical response carries 「玄学推演／待验证假设」.
-                from muse.metaphysics_label import label_payload, needs_label
-                if needs_label(urlsplit(self.path).path):
-                    payload = label_payload(payload)
+                payload = label_payload(payload)
             # T5: every JSON response carries an epistemic tag from the shared 8-value enum.
-            from muse.api_epistemics import attach_epistemic
-            payload = attach_epistemic(payload, urlsplit(self.path).path)
+            payload = attach_epistemic(payload, req_path)
             body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            accept_encoding = (self.headers.get("Accept-Encoding") or "").lower()
+            use_gzip = len(body) >= 1024 and "gzip" in accept_encoding
+            if use_gzip:
+                body = gzip.compress(body, compresslevel=5)
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
+            if use_gzip:
+                self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             origin = self.headers.get("Origin")
-            if origin and _allowed_origin(origin):
+            cors_ok = bool(origin and _allowed_origin(origin))
+            if cors_ok:
                 self.send_header("Access-Control-Allow-Origin", origin)
+            if cors_ok and use_gzip:
+                self.send_header("Vary", "Origin, Accept-Encoding")
+            elif cors_ok:
                 self.send_header("Vary", "Origin")
+            elif use_gzip:
+                self.send_header("Vary", "Accept-Encoding")
             self.end_headers()
             self.wfile.write(body)
         def _loopback_host_ok(self) -> bool:

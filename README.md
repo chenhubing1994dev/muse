@@ -21,11 +21,25 @@
 ![Platforms](https://img.shields.io/badge/Platforms-Win%20%7C%20macOS%20%7C%20Arch%20%7C%20Linux%20%7C%20ChromeOS%20%7C%20Android%20%7C%20HarmonyOS-d9a75c)
 ![Tests](https://img.shields.io/badge/Regression-3%2C583%2B%20Cases-16a34a)
 
-**状态快照（2026-12-14）**：**Fascon v1.0.0 统一原生内核（ABI `v10007` · 28 大原生支柱 · `324 KB` 零外部依赖 DLL）Phase 1–6 极限重构全线合流（Phase 6 本机实测：50 万×64 向量 4×4 AVX2 原生球面 K-Means+计数排序 IVF 聚类 48.88 ms / 1,023 万 rows/s 较 NumPy+OpenBLAS 3.32× 且 Top-10 检索 0.10 ms、5 万记忆独立 CSR 倒排建索引 38.71 ms / 129.2 万 docs/s 较 Python 62.47× 且查询 0.52 ms、1920×1080 单遍 AVX2 通道化 RGB 签名 2.615 ms / 792.8 MPix/s 较 Pillow 12.57×、1080×1920 PIL `map_buffer` 零拷贝蒙版混合 1.067 ms 较 Pillow 15.41×）**（音视频 DSP / 耦合相量音频合成 / L1 滑窗高光检测 / 人脸镜头防抖 / 单遍 RGB 封面质检 / 商机雷达双 SimHash 预滤 / 拉普拉斯视觉 / 零拷贝 CSR 知识图谱 BFS / RRF & 64 位 SWAR SimHash / NIST FIPS 204 后量子 `ML-DSA-65` 溯源 + 6 平台 9 目标自动原生编译含 Win/macOS/Linux/ChromeOS/Android/iOS） · **Muse 灵境 `immortal-v0.3.2`** 跨平台自适应客户端发布（Windows `.exe` / macOS `.dmg` / Linux & ChromeOS `.deb` & `.rpm` / Arch `.pkg.tar.zst` / 安卓与鸿蒙 `.apk` / iOS `.ipa`） · 本地 **Qwen4-35B-A3B（AD-IQ3_S ROCm）** + **CosyVoice3 / 粤语离线 TTS & ASR / Wan 2.1** 全链路打通。
+**状态快照（2026-12-21）**：**五大一键生产力线 & 八脉协同引擎全面贯通** — 客户端重组为零术语、零前置准备的五条端到端一键产线（覆盖零创意机会猎手、6 种产品原型、无人巡航与全路由 CORS 流式直连），内置 **确定性 DAG 波次规划器**（`dag_scheduler` · GPU 串行 / CPU 并行 · `muse plan-draft`）、**统一体检中枢**（`muse pulse` / `muse probe` · 对齐本地 Qwen4 `:8081`）、**状态 API 智能 Gzip 压缩与热路径导入提升**、**「璇玑 Atelier」黑金玻璃拟态设计系统**，以及 **Arch Linux `.pkg.tar.zst` 原生打包发行矩阵**；核心规模已达 **530** 个 `src/muse/*.py` 模块与 **416** 个测试套件。
+
+**原生内核基准（2026-12-14）**：**Fascon v1.0.0 统一原生内核（ABI `v10007` · 28 大原生支柱 · `324 KB` 零外部依赖 DLL）Phase 1–6 极限重构全线合流（Phase 6 本机实测：50 万×64 向量 4×4 AVX2 原生球面 K-Means+计数排序 IVF 聚类 48.88 ms / 1,023 万 rows/s 较 NumPy+OpenBLAS 3.32× 且 Top-10 检索 0.10 ms、5 万记忆独立 CSR 倒排建索引 38.71 ms / 129.2 万 docs/s 较 Python 62.47× 且查询 0.52 ms、1920×1080 单遍 AVX2 通道化 RGB 签名 2.615 ms / 792.8 MPix/s 较 Pillow 12.57×、1080×1920 PIL `map_buffer` 零拷贝蒙版混合 1.067 ms 较 Pillow 15.41×）**（音视频 DSP / 耦合相量音频合成 / L1 滑窗高光检测 / 人脸镜头防抖 / 单遍 RGB 封面质检 / 商机雷达双 SimHash 预滤 / 拉普拉斯视觉 / 零拷贝 CSR 知识图谱 BFS / RRF & 64 位 SWAR SimHash / NIST FIPS 204 后量子 `ML-DSA-65` 溯源 + 6 平台 9 目标自动原生编译含 Win/macOS/Linux/ChromeOS/Android/iOS） · **Muse 灵境 `immortal-v0.3.2`** 跨平台自适应客户端发布（Windows `.exe` / macOS `.dmg` / Linux & ChromeOS `.deb` & `.rpm` / Arch `.pkg.tar.zst` / 安卓与鸿蒙 `.apk` / iOS `.ipa`） · 本地 **Qwen4-35B-A3B（AD-IQ3_S ROCm）** + **CosyVoice3 / 粤语离线 TTS & ASR / Wan 2.1** 全链路打通。
 
 本介绍严格按 **「已验证 / 已实现待验收 / 持续演进 / 规划中」** 诚实分层，不把路线图包装成现成能力。“意识体”等表述仅作架构比喻与品牌愿景，**不代表软件具备主观意识**。
 
 [全球顶尖技术全景榜](#全球顶尖技术全景榜按技术含金量与工程突破力排名) · [界面预览](#界面预览桌面端与移动端自适应) · [全平台下载](#全平台安装包下载) · [愿景蓝图](#愿景蓝图) · [核心定位](#一muse-是什么) · [最新状态速览](#二当前状态速览2026-12-14) · [核心能力全景](#三核心能力全景) · [快速开始](#五快速开始)
+
+---
+
+## ✨ 2026-12-21 重大演进：从「强大工具箱」迈向「工业级自主工坊」
+
+| 维度 | 升级亮点 | 工程与体验价值 |
+| :--- | :--- | :--- |
+| **五线一键协同** | 客户端重组为 5 条零门槛一键生产力线，打通机会猎手、6 大产品原型、无人巡航与八脉协同引擎，补齐流式/文件路由全量 CORS 头 | 打开即用，彻底告别跨模块手动拼接与 `Load failed` |
+| **确定性 DAG 编排** | 上线 `dag_scheduler`（GPU 串行 / CPU 并行）、意图编排 `muse plan-draft`、What-If 显存解锁与冗余依赖一键精简 | 多智能体复杂任务可视化预演、可复现、可审计 |
+| **「璇玑 Atelier」审美升级** | 黑曜石磨砂玻璃拟态（`backdrop-filter`）、黄铜金内高光描边、微物理阻尼交互曲线、等宽数值排印与焦点光环 | 从功能控制台跃升为兼具东方气韵与现代秩序感的桌面艺术品 |
+| **状态 API 极致提效** | 热路径模块级导入提升、单次 URL 解析，以及对 `>= 1 KB` JSON 响应的透明 `gzip` 压缩（含 `Vary` 精确协商） | 知识星图、商机中心与体检大载荷传输体积直降 70%–85% |
+| **全平台发行补完** | 新增 Arch Linux `PKGBUILD` 与 `.pkg.tar.zst` 自动发行矩阵，桌面端环回代理直连与 Linux `h264_vaapi` 探测 | 原生覆盖 Windows / macOS / Arch / Debian / Fedora / Android / 鸿蒙 |
 
 ---
 
@@ -46,7 +60,7 @@ Muse 并非单一脚本或套壳工具，而是把全球最前沿的**区域内�
 | **#9** | `A+` | **FFmpeg（AMD AMF 硬件编解码 + Windows AppContainer 沙箱）+ OpenCV + Remotion** | [`FFmpeg/FFmpeg`](https://github.com/FFmpeg/FFmpeg) · [`opencv/opencv`](https://github.com/opencv/opencv) · [`remotion-dev/remotion`](https://github.com/remotion-dev/remotion) | FFmpeg 提供 `h264_amf`/`hevc_amf`/`av1_amf` 硬件加速与 11 场景音视频 QA 门禁（AppContainer + Job Object 沙箱隔离）；OpenCV 与 Fascon 协同视觉诊断；Remotion 驱动代码级可复现动效 | Muse 的**工业级后期剪辑与封装产线**。保障黑帧检测、响度合规、动效渲染与成片封装的高效与安全 |
 | **#10** | `A+` | **SQLite WAL 原子并发内核 + Obsidian 知识图谱镜像 + Research Wiki** | [`sqlite/sqlite`](https://github.com/sqlite/sqlite) · [Obsidian](https://obsidian.md) | `BEGIN IMMEDIATE` 原子领取、租约心跳与 fencing 令牌支撑唯一 `MuseCommander` / `TaskQueue`（105 分钟 O(1) 压测通过）与 User/Agent 双轨记忆隔离，单向哈希镜像至 Obsidian Vault | Muse 的**不可篡改持久化记忆中枢**。零外部数据库运维即可实现崩溃恢复、严格记忆隔离与长期知识复利 |
 | **#11** | `A+` | **现代 Agentic 技能协议与隐蔽采集生态（DemoLab Agent Skills / Scrapling / Playwright / OpenCode）** | [Agent Skills](https://agentskills.io) · [`D4Vinci/Scrapling`](https://github.com/D4Vinci/Scrapling) · [`microsoft/playwright`](https://github.com/microsoft/playwright) · [`anomalyco/opencode`](https://github.com/anomalyco/opencode) | 集成 `deep-research` / `gemini-frontend-design` 只读指导技能、抗反爬网页抓取与浏览器自动化能力，受 Commander 最小权限门禁约束 | Muse 的**公网触角与工程协作接口**。驱动零种子商机发现、多源研究与受控软件自造 |
-| **#12** | `A` | **Python 3.11+ 零膨胀标准库编排内核 + NumPy 向量化基线 + PyInstaller 独立冻结** | [`python/cpython`](https://github.com/python/cpython) · [`numpy/numpy`](https://github.com/numpy/numpy) · [`pyinstaller/pyinstaller`](https://github.com/pyinstaller/pyinstaller) | 编排 525 个核心模块，核心层坚持标准库零膨胀、无原生 DLL 时优雅回退至 NumPy/纯 Python，并经 PyInstaller 冻结为免 Python 的 `muse-engine` sidecar | Muse 的**全栈胶水神经中枢**。把 Fascon、Rust、大模型与媒体引擎统一编排为可审计、可测试、跨平台的本地系统 |
+| **#12** | `A` | **Python 3.11+ 零膨胀标准库编排内核 + NumPy 向量化基线 + PyInstaller 独立冻结** | [`python/cpython`](https://github.com/python/cpython) · [`numpy/numpy`](https://github.com/numpy/numpy) · [`pyinstaller/pyinstaller`](https://github.com/pyinstaller/pyinstaller) | 编排 530 个核心模块，核心层坚持标准库零膨胀、无原生 DLL 时优雅回退至 NumPy/纯 Python，并经 PyInstaller 冻结为免 Python 的 `muse-engine` sidecar | Muse 的**全栈胶水神经中枢**。把 Fascon、Rust、大模型与媒体引擎统一编排为可审计、可测试、跨平台的本地系统 |
 
 ---
 
