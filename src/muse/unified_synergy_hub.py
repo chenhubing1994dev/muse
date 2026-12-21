@@ -130,45 +130,9 @@ def classify_synergy_intent(goal: str, requested_mode: str = "smart_auto") -> di
 
 
 def _read_recent_synergy_runs(ws: Path, *, limit: int = 12) -> list[dict[str, Any]]:
+    from muse.jsonl_tail import read_jsonl_tail_dicts
     log_file = ws / "data" / "synergy" / "omniflow_runs.jsonl"
-    if not log_file.is_file():
-        return []
-    cap = max(1, min(limit, 50))
-    # Tail-read large JSONL logs in reverse blocks so snapshot cost stays O(limit)
-    # instead of parsing the entire run history into memory.
-    chunk_size = 65536
-    rows: list[dict[str, Any]] = []
-    try:
-        with log_file.open("rb") as fh:
-            fh.seek(0, 2)
-            pos = fh.tell()
-            leftover = b""
-            while pos > 0 and len(rows) < cap:
-                read_len = min(chunk_size, pos)
-                pos -= read_len
-                fh.seek(pos)
-                data = fh.read(read_len) + leftover
-                lines = data.splitlines()
-                if pos > 0:
-                    leftover = lines[0]
-                    lines = lines[1:]
-                else:
-                    leftover = b""
-                for raw_bytes in reversed(lines):
-                    raw = raw_bytes.decode("utf-8", errors="replace").strip()
-                    if not raw:
-                        continue
-                    try:
-                        obj = json.loads(raw)
-                    except json.JSONDecodeError:
-                        continue
-                    if isinstance(obj, dict):
-                        rows.append(obj)
-                        if len(rows) >= cap:
-                            break
-    except OSError:
-        return []
-    return rows
+    return read_jsonl_tail_dicts(log_file, min(limit, 50), newest_first=True)
 
 
 def _count_products_on_disk(products_dir: Path) -> int:
