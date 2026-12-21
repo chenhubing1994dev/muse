@@ -211,10 +211,36 @@ def _result(artifact_obj: Any, *, role: str, checks: list[str], files: list[Path
     }
 
 
-DEFAULT_X264_QUALITY_ARGS: tuple[str, ...] = (
-    "-c:v", "libx264", "-preset", "fast", "-crf", "18",
-    "-profile:v", "high", "-x264-params", "aq-mode=2:aq-strength=0.9:deblock=-1,-1",
+# Explicit Rec.709 signaling prevents BT.601/BT.709 color drift and washed-out skin tones
+# across QuickTime, Safari, Chrome, and Douyin/Xiaohongshu transcoding pipelines.
+BT709_COLOR_TAGS: tuple[str, ...] = (
+    "-colorspace", "bt709",
+    "-color_primaries", "bt709",
+    "-color_trc", "bt709",
+    "-color_range", "tv",
 )
+
+# Dark-scene-biased adaptive quantization (aq-mode=3) eliminates banding in obsidian/night
+# frames while keeping crisp CJK subtitle edges and fine UI typography intact.
+DEFAULT_X264_QUALITY_ARGS: tuple[str, ...] = (
+    "-c:v", "libx264", "-preset", "medium", "-crf", "17",
+    "-profile:v", "high", "-level:v", "4.1",
+    "-x264-params", "aq-mode=3:aq-strength=0.95:deblock=-1,-1:psy-rd=1.0,0.15:ref=3:bframes=3",
+    *BT709_COLOR_TAGS,
+)
+
+
+def _is_gpu_busy(workspace: Path | None) -> bool:
+    if workspace is None:
+        return False
+    try:
+        from muse.gpu_resources import GpuResourceCoordinator
+
+        coord = GpuResourceCoordinator(Path(workspace) / "data" / "gpu-resources.sqlite3")
+        return coord.active_lease() is not None
+    except Exception as exc:
+        record_suppressed_error("one_click_video.probe_gpu_busy", exc)
+        return False
 
 
 def select_one_click_video_encoder(
@@ -224,7 +250,7 @@ def select_one_click_video_encoder(
     preference: str = "auto",
     workspace: Path | None = None,
 ) -> dict[str, Any]:
-    """Process-cached adaptive hardware/CPU encoder selection (h264_amf -> libx264 fallback)."""
+    """Process-cached adaptive hardware/CPU encoder selection (h264_amf -> h264_vaapi -> libx264)."""
     pref = str(preference or "auto").strip().lower()
     if pref not in {"auto", "h264_amf", "h264_vaapi", "libx264"}:
         pref = "auto"
@@ -243,24 +269,17 @@ def select_one_click_video_encoder(
                 amf_ready = False
             _ENCODER_PROBE_CACHE[cache_key] = amf_ready
 
-        if amf_ready:
-            gpu_busy = False
-            if workspace is not None:
-                try:
-                    from muse.gpu_resources import GpuResourceCoordinator
-
-                    coord = GpuResourceCoordinator(Path(workspace) / "data" / "gpu-resources.sqlite3")
-                    gpu_busy = coord.active_lease() is not None
-                except Exception as exc:
-                    record_suppressed_error("one_click_video.probe_gpu_busy", exc)
-                    gpu_busy = False
-            if not gpu_busy:
-                return {
-                    "encoder": "h264_amf",
-                    "vcodec_args": ["-c:v", "h264_amf", "-rc", "cqp", "-qp_i", "22", "-qp_p", "24", "-quality", "quality"],
-                    "pix_fmt": "nv12",
-                    "hardware_accelerated": True,
-                }
+        if amf_ready and not _is_gpu_busy(workspace):
+            return {
+                "encoder": "h264_amf",
+                "vcodec_args": [
+                    "-c:v", "h264_amf", "-rc", "cqp", "-qp_i", "20", "-qp_p", "22",
+                    "-profile:v", "high", "-level:v", "4.1", "-quality", "quality",
+                    *BT709_COLOR_TAGS,
+                ],
+                "pix_fmt": "nv12",
+                "hardware_accelerated": True,
+            }
 
     import os as _os
     import sys as _sys
@@ -283,25 +302,18 @@ def select_one_click_video_encoder(
                     record_suppressed_error("one_click_video.probe_vaapi_encoder", exc)
                     vaapi_ready = False
                 _ENCODER_PROBE_CACHE[vaapi_key] = vaapi_ready
-            if vaapi_ready:
-                gpu_busy = False
-                if workspace is not None:
-                    try:
-                        from muse.gpu_resources import GpuResourceCoordinator
-
-                        coord = GpuResourceCoordinator(Path(workspace) / "data" / "gpu-resources.sqlite3")
-                        gpu_busy = coord.active_lease() is not None
-                    except Exception as exc:
-                        record_suppressed_error("one_click_video.probe_gpu_busy", exc)
-                        gpu_busy = False
-                if not gpu_busy:
-                    return {
-                        "encoder": "h264_vaapi",
-                        "vcodec_args": ["-c:v", "h264_vaapi", "-qp", "20"],
-                        "pix_fmt": "nv12",
-                        "vaapi_device": vaapi_device,
-                        "hardware_accelerated": True,
-                    }
+            if vaapi_ready and not _is_gpu_busy(workspace):
+                return {
+                    "encoder": "h264_vaapi",
+                    "vcodec_args": [
+                        "-c:v", "h264_vaapi", "-qp", "19",
+                        "-profile:v", "high", "-level:v", "4.1",
+                        *BT709_COLOR_TAGS,
+                    ],
+                    "pix_fmt": "nv12",
+                    "vaapi_device": vaapi_device,
+                    "hardware_accelerated": True,
+                }
 
     return {
         "encoder": "libx264",
