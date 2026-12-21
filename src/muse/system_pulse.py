@@ -6,8 +6,17 @@ import platform
 import shutil
 import socket
 import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 from typing import Sequence
+
+_PROBE_CACHE_TTL_SECS = 3.0
+_probe_cache_lock = threading.Lock()
+_probe_cache_at: float = 0.0
+_probe_cache_val: dict[str, object] | None = None
 
 
 def _port_open(port: int, timeout: float = 0.25) -> bool:
@@ -18,6 +27,7 @@ def _port_open(port: int, timeout: float = 0.25) -> bool:
         return False
 
 
+@lru_cache(maxsize=32)
 def _has_tool(name: str) -> bool:
     if shutil.which(name):
         return True
@@ -33,22 +43,39 @@ def _has_tool(name: str) -> bool:
     return any((d / f"{name}{suffix}").is_file() for d in extra_dirs)
 
 
-def collect_probe() -> dict[str, object]:
-    """Return a lightweight cross-platform toolchain and local-service snapshot."""
-    qwen_8081 = _port_open(8081)
-    qwen_8080 = _port_open(8080)
+def _probe_services_parallel() -> dict[str, bool]:
+    ports = (8081, 8080, 8188)
+    with ThreadPoolExecutor(max_workers=len(ports)) as pool:
+        results = dict(zip(ports, pool.map(_port_open, ports)))
+    qwen_8081 = results[8081]
+    qwen_8080 = results[8080]
     return {
+        "qwen4_8081": qwen_8081,
+        "qwen4_8080": qwen_8080,
+        "qwen4_online": qwen_8081 or qwen_8080,
+        "comfyui_8188": results[8188],
+    }
+
+
+def collect_probe(*, use_cache: bool = True) -> dict[str, object]:
+    """Return a lightweight cross-platform toolchain and local-service snapshot."""
+    global _probe_cache_at, _probe_cache_val
+    now = time.monotonic()
+    if use_cache:
+        with _probe_cache_lock:
+            if _probe_cache_val is not None and (now - _probe_cache_at) < _PROBE_CACHE_TTL_SECS:
+                return _probe_cache_val
+    snapshot: dict[str, object] = {
         "platform": platform.system(),
         "arch": platform.machine(),
         "python": sys.version.split()[0],
         "tools": {name: _has_tool(name) for name in ("ffmpeg", "node", "cargo", "git")},
-        "services": {
-            "qwen4_8081": qwen_8081,
-            "qwen4_8080": qwen_8080,
-            "qwen4_online": qwen_8081 or qwen_8080,
-            "comfyui_8188": _port_open(8188),
-        },
+        "services": _probe_services_parallel(),
     }
+    with _probe_cache_lock:
+        _probe_cache_at = now
+        _probe_cache_val = snapshot
+    return snapshot
 
 
 def _build_actions_and_score(

@@ -1655,6 +1655,58 @@ textarea:focus-visible {
   transition: border-color 0.18s var(--ease-atelier), background 0.18s var(--ease-atelier);
 }
 
+/* ── Round 2 Editorial Typographic & Motion Craft ─────────────────────── */
+
+@keyframes muse-stage-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stage-inner > * {
+  animation: muse-stage-enter 0.34s var(--ease-atelier) both;
+}
+
+.view-head {
+  position: relative;
+  border-bottom: 1px solid transparent;
+  background: linear-gradient(90deg, rgba(200, 162, 74, 0.34), rgba(33, 39, 52, 0.9) 38%, transparent 100%) left bottom / 100% 1px no-repeat;
+}
+
+.view-head h1 {
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.42);
+}
+
+.view-head h1 em {
+  background: linear-gradient(135deg, #f8e6ba 0%, #d4af59 52%, #b08532 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dock-item {
+  transition: color 0.18s var(--ease-atelier), background 0.18s var(--ease-atelier), transform 0.16s var(--ease-atelier);
+}
+
+.dock-item:active {
+  transform: scale(0.95);
+}
+
+.dock-item.is-active {
+  background: radial-gradient(circle at 50% 0%, rgba(200, 162, 74, 0.16), transparent 72%);
+  text-shadow: 0 0 14px rgba(200, 162, 74, 0.35);
+}
+
+.rail-item {
+  transition: color 0.18s var(--ease-atelier), background 0.18s var(--ease-atelier), border-color 0.18s var(--ease-atelier);
+}
+
 /* Compact the desktop-style titlebar and switch to single-column bottom-tab layout on mobile/portrait/split viewports. */
 .dock-item.is-mobile-more {
   display: none;
