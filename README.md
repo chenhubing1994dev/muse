@@ -37,7 +37,7 @@
 | :--- | :--- | :--- |
 | **五线一键协同** | 客户端重组为 5 条零门槛一键生产力线（支持 `Alt+1`–`Alt+5` 瞬切与 `Alt+R` 全局刷新），打通机会猎手、6 大产品原型、无人巡航与八脉协同引擎，补齐全路由 CORS 头 | 打开即用，键盘党毫秒切线，告别跨模块手动拼接与 `Load failed` |
 | **确定性 DAG 编排** | 上线 `dag_scheduler`（GPU 串行 / CPU 并行）、意图编排 `muse plan-draft`、What-If 显存解锁与冗余依赖一键精简 | 多智能体复杂任务可视化预演、可复现、可审计 |
-| **「璇玑 Atelier」审美升级** | 黑曜石磨砂玻璃拟态（`backdrop-filter`）、黄铜金内高光与金缮渐变主标题、入场呼吸动效、微物理阻尼按钮、表单内阴影与空态层次，全面覆盖第 1–4 线（`SynergyCommandHub` / `OneButtonVideoLine` / `KnowledgeView` / `MoneyCenterView`） | 从功能控制台跃升为兼具东方气韵与现代秩序感的桌面艺术品 |
+| **「璇玑 Atelier」审美升级** | 黑曜石磨砂玻璃拟态（`backdrop-filter`）、黄铜金内高光与金缮渐变主标题、入场呼吸动效、微物理阻尼按钮、表单内阴影与空态层次，**5/5 生产力线全面统一**（`SynergyCommandHub` / `OneButtonVideoLine` / `KnowledgeView` / `MoneyCenterView` / `ImmortalRealmView`） | 从功能控制台跃升为兼具东方气韵与现代秩序感的桌面艺术品 |
 | **控制面与体检极致提效** | 状态 API 模块级导入提升 + 单次 URL 解析 + `>= 1 KB` 透明 `gzip` 压缩（含 `Vary` 精确协商）；`system_pulse` 三端口并发探测 + `lru_cache` + 3s TTL 缓存；前端 `api.js` 并发 GET 在途去重 | 大载荷传输体积直降 70%–85%，高频体检轮询 `< 0.01 ms`，并发请求零重复击穿 |
 | **全平台发行补完** | 新增 Arch Linux `PKGBUILD` 与 `.pkg.tar.zst` 自动发行矩阵，桌面端环回代理直连与 Linux `h264_vaapi` 探测 | 原生覆盖 Windows / macOS / Arch / Debian / Fedora / Android / 鸿蒙 |
 

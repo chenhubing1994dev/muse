@@ -3178,17 +3178,26 @@
     justify-content: space-between;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: 8px;
-    background: rgba(20, 28, 54, 0.6);
+    padding: 0.65rem 0.85rem;
+    border-radius: 9px;
+    border: 1px solid rgba(200, 162, 74, 0.12);
+    background: linear-gradient(180deg, rgba(20, 26, 42, 0.72), rgba(12, 16, 28, 0.8));
+    box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.04);
     margin-top: 0.45rem;
+    transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mem-row:hover,
+  .goal-row:hover {
+    border-color: rgba(200, 162, 74, 0.32);
+    background: linear-gradient(180deg, rgba(26, 33, 52, 0.8), rgba(16, 20, 34, 0.86));
   }
   .danger-box {
     margin-top: 1rem;
-    padding: 0.9rem;
+    padding: 0.95rem 1rem;
     border-radius: 10px;
     border: 1px solid rgba(239, 68, 68, 0.38);
-    background: rgba(127, 29, 29, 0.16);
+    background: linear-gradient(180deg, rgba(127, 29, 29, 0.2), rgba(88, 20, 20, 0.14));
+    box-shadow: inset 0 1px 0 rgba(255, 190, 190, 0.06);
   }
   .immortal-shell.reduce-motion *,
   .immortal-shell.reduce-motion *::before,
