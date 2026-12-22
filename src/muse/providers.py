@@ -97,8 +97,14 @@ class ProviderMetricsStore:
         import sqlite3
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self._connection = sqlite3.connect(self.database, timeout=10, check_same_thread=False)
-        self._connection.execute("PRAGMA journal_mode=WAL")
+        from muse.turso_sql import connect_sql
+
+        self._connection = connect_sql(
+            self.database,
+            timeout=10,
+            check_same_thread=False,
+            wal=True,
+        )
         self._connection.execute(
             """CREATE TABLE IF NOT EXISTS provider_runtime_metrics (
                 provider_id TEXT PRIMARY KEY,

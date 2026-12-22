@@ -172,10 +172,15 @@ class RevenueLedger:
     def __init__(self, database: str | Path):
         self.path = Path(database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.path, timeout=10, isolation_level=None)
-        self.connection.row_factory = sqlite3.Row
-        self.connection.execute("PRAGMA busy_timeout=10000")
-        self.connection.execute("PRAGMA journal_mode=WAL")
+        from muse.turso_sql import connect_sql
+
+        self.connection = connect_sql(
+            self.path,
+            timeout=10,
+            isolation_level=None,
+            row_factory=sqlite3.Row,
+            wal=True,
+        )
         kinds = ",".join(f"'{kind}'" for kind in sorted(SIGNAL_KINDS | MONEY_KINDS))
         self.connection.executescript(f"""
             CREATE TABLE IF NOT EXISTS ledger_entries(

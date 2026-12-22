@@ -100,11 +100,16 @@ class UsageLedger:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self._connection = sqlite3.connect(
-            self.database, timeout=15, check_same_thread=False, isolation_level=None
+        from muse.turso_sql import connect_sql
+
+        self._connection = connect_sql(
+            self.database,
+            timeout=15,
+            check_same_thread=False,
+            isolation_level=None,
+            row_factory=sqlite3.Row,
+            wal=True,
         )
-        self._connection.row_factory = sqlite3.Row
-        self._connection.execute("PRAGMA journal_mode=WAL")
         self._connection.execute("PRAGMA busy_timeout=15000")
         self._lock = threading.RLock()
         self._connection.executescript(

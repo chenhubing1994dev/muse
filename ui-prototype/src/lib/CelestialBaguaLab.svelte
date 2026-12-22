@@ -226,7 +226,7 @@
             <svg class="hexagram-lines-svg" viewBox="0 0 120 94" aria-label="六爻阴阳动变图（由初爻至上爻）">
               {#each displayLinesTopDown as line, idx (line.position)}
                 {@const y = 10 + idx * 14}
-                {@const color = line.changing ? "#ffb64a" : "#00f0ff"}
+                {@const color = line.changing ? "#d4af73" : "#6fb8a3"}
                 {#if line.yin_yang === "yang"}
                   <line x1="12" y1={y} x2="88" y2={y} stroke={color} stroke-width="4" stroke-linecap="round" />
                 {:else}

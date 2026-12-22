@@ -284,11 +284,14 @@ class ImmortalStore:
         self.commander_tasks_db = paths["commander_tasks_db"]
 
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(self.db_path, timeout=10)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA busy_timeout=10000")
-        self._conn.execute("PRAGMA synchronous=NORMAL")
-        self._conn.execute("PRAGMA temp_store=MEMORY")
+        from muse.turso_sql import connect_sql
+
+        self._conn = connect_sql(
+            self.db_path,
+            timeout=10,
+            row_factory=sqlite3.Row,
+            wal=True,
+        )
         self._conn.execute("PRAGMA foreign_keys=ON")
 
         db_key = str(self.db_path)

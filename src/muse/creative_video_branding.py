@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from muse.hashing import sha256_file as _sha256_file
 from muse.error_journal import record_suppressed_error
 
 
+@lru_cache(maxsize=8)
 def _resolve_bin(name: str) -> str | None:
     found = shutil.which(name)
     if found:
@@ -48,6 +50,7 @@ def _probe_video(mp4_path: Path, ffprobe: str | None) -> dict[str, Any]:
         stderr=subprocess.PIPE,
         text=True, encoding="utf-8", errors="replace",
         check=False,
+        timeout=15,
     )
     if res.returncode != 0:
         return {"width": 1280, "height": 720, "duration": 30.0}

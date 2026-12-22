@@ -191,7 +191,7 @@
         {/each}
 
         <!-- Center: Muse Commander -->
-        <circle cx={galaxyLayout.center.x} cy={galaxyLayout.center.y} r="36" fill="#0d233d" stroke="#ffb64a" stroke-width="2" />
+        <circle cx={galaxyLayout.center.x} cy={galaxyLayout.center.y} r="36" fill="#141923" stroke="#d4af73" stroke-width="2" />
         <text x={galaxyLayout.center.x} y={galaxyLayout.center.y - 3} class="astro-core-sub">COMMANDER</text>
         <text x={galaxyLayout.center.x} y={galaxyLayout.center.y + 12} class="galaxy-label">唯一调度权威</text>
       </svg>

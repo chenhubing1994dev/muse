@@ -83,9 +83,14 @@ class ReviewStore:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.database, timeout=10)
-        self.connection.row_factory = sqlite3.Row
-        self.connection.execute("PRAGMA journal_mode=WAL")
+        from muse.turso_sql import connect_sql
+
+        self.connection = connect_sql(
+            self.database,
+            timeout=10,
+            row_factory=sqlite3.Row,
+            wal=True,
+        )
         self.connection.execute("""CREATE TABLE IF NOT EXISTS reviews (
             review_id TEXT PRIMARY KEY, artifact_id TEXT NOT NULL,
             builder_id TEXT NOT NULL, reviewer_id TEXT NOT NULL,
