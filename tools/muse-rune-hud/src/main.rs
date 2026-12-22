@@ -15,44 +15,86 @@ struct HudState {
     autopilot: bool,
     sql_engine: String,
     api_online: bool,
+    pulse_grade: String,
+    pulse_score: String,
+    disk_free_gb: String,
     refresh_count: u32,
+}
+
+struct LivePulse {
+    online: bool,
+    sql_engine: String,
+    grade: String,
+    score: String,
+    free_gb: String,
 }
 
 impl Default for HudState {
     fn default() -> Self {
-        let (api_online, sql_engine) = fetch_live_status();
+        let p = fetch_live_status();
         Self {
             autopilot: false,
-            sql_engine,
-            api_online,
+            sql_engine: p.sql_engine,
+            api_online: p.online,
+            pulse_grade: p.grade,
+            pulse_score: p.score,
+            disk_free_gb: p.free_gb,
             refresh_count: 1,
         }
     }
 }
 
-fn fetch_live_status() -> (bool, String) {
+fn fetch_live_status() -> LivePulse {
+    let offline = || LivePulse {
+        online: false,
+        sql_engine: "Turso / WAL 64M".into(),
+        grade: "offline".into(),
+        score: "--".into(),
+        free_gb: "--".into(),
+    };
     let addr_str = std::env::var("MUSE_STATUS_ADDR").unwrap_or_else(|_| "127.0.0.1:8787".into());
     let Ok(addr) = addr_str.parse::<SocketAddr>() else {
-        return (false, "Turso / WAL 64M".into());
+        return offline();
     };
     let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(180)) else {
-        return (false, "Turso / WAL 64M".into());
+        return offline();
     };
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(220)));
-    let req = format!("GET /api/pulse HTTP/1.0\r\nHost: {addr_str}\r\nConnection: close\r\n\r\n");
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(260)));
+    let req = format!(
+        "GET /api/v1/system/pulse HTTP/1.0\r\nHost: {addr_str}\r\nConnection: close\r\n\r\n"
+    );
     if stream.write_all(req.as_bytes()).is_err() {
-        return (false, "Turso / WAL 64M".into());
+        return offline();
     }
-    let mut buf = Vec::with_capacity(2048);
-    let _ = stream.take(8192).read_to_end(&mut buf);
+    let mut buf = Vec::with_capacity(4096);
+    let _ = stream.take(16384).read_to_end(&mut buf);
     let body = String::from_utf8_lossy(&buf);
     if !body.starts_with("HTTP/1.") || !body.contains(" 200") {
-        return (false, "Turso / WAL 64M".into());
+        return offline();
     }
-    let engine = extract_json_str(&body, "active_engine")
+    let sql_engine = extract_json_str(&body, "active_engine")
         .map(|e| format!("{e} (实时)"))
         .unwrap_or_else(|| "sqlite3 (实时)".into());
-    (true, engine)
+    let grade = extract_json_str(&body, "grade").unwrap_or_else(|| "unknown".into());
+    let score = extract_json_num(&body, "score").unwrap_or_else(|| "--".into());
+    let free_gb = extract_json_num(&body, "free_gb").unwrap_or_else(|| "--".into());
+    LivePulse {
+        online: true,
+        sql_engine,
+        grade,
+        score,
+        free_gb,
+    }
+}
+
+fn extract_json_num(haystack: &str, key: &str) -> Option<String> {
+    let needle = format!("\"{key}\"");
+    let start = haystack.find(&needle)? + needle.len();
+    let rest = haystack[start..].trim_start().strip_prefix(':')?.trim_start();
+    let end = rest
+        .find(|ch: char| !(ch.is_ascii_digit() || ch == '.' || ch == '-'))
+        .unwrap_or(rest.len());
+    (end > 0).then(|| rest[..end].to_string())
 }
 
 fn extract_json_str(haystack: &str, key: &str) -> Option<String> {
@@ -105,16 +147,23 @@ fn view(s: &HudState, _: &mut Cx<HudState>) -> El {
     .color(if s.api_online { jade } else { gold });
 
     let title = text("璇玑 Atelier 控制台").font(type_::TITLE).color(ivory);
-    let subtitle = text(format!(
-        "120Hz 原生解析弹簧 · Vulkan 直驱 · 采样 #{}",
-        s.refresh_count
-    ))
+    let subtitle = text(if s.api_online {
+        format!(
+            "脉冲 {} · 就绪 {}/100 · 可用 {} GB · 采样 #{}",
+            s.pulse_grade, s.pulse_score, s.disk_free_gb, s.refresh_count
+        )
+    } else {
+        format!(
+            "120Hz 原生解析弹簧 · Vulkan 直驱 · 采样 #{}",
+            s.refresh_count
+        )
+    })
     .font(type_::LABEL)
     .color(muted);
 
     let row1 = row()
         .gap(10.0)
-        .child(metric_pill("SQL 双引擎 (21 核心库)", &s.sql_engine, jade))
+        .child(metric_pill("SQL 双引擎 (28 核心库)", &s.sql_engine, jade))
         .child(metric_pill("成片母带规格", "Rec.709 · CRF 17", gold));
 
     let row2 = row()
@@ -160,9 +209,12 @@ fn view(s: &HudState, _: &mut Cx<HudState>) -> El {
         .radius(7.0)
         .fill(c(0x232B3B))
         .on_press(|s: &mut HudState| {
-            let (online, engine) = fetch_live_status();
-            s.api_online = online;
-            s.sql_engine = engine;
+            let p = fetch_live_status();
+            s.api_online = p.online;
+            s.sql_engine = p.sql_engine;
+            s.pulse_grade = p.grade;
+            s.pulse_score = p.score;
+            s.disk_free_gb = p.free_gb;
             s.refresh_count += 1;
         })
         .child(text("刷新").font(type_::LABEL).color(gold));

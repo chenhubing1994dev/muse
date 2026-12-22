@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from muse.turso_sql import connect_sql
+
 
 def normalize_public_url(value: str) -> tuple[str, str]:
     if not isinstance(value, str) or not value.strip() or len(value) > 4096:
@@ -64,7 +66,7 @@ class WebsiteKnowledgeCatalog:
     def __init__(self, database: str | Path):
         self.path = Path(database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.path, timeout=10)
+        self.connection = connect_sql(self.path, timeout=10, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA busy_timeout=10000")
         self.connection.execute("PRAGMA journal_mode=WAL")

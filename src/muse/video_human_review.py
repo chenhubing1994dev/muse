@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from muse.turso_sql import connect_sql
+
 CHECKLIST_KEYS = (
     "subject_framing", "shot_continuity", "visual_anomalies",
     "subtitle_visibility", "full_video_playback",
@@ -272,7 +274,7 @@ class VisualReviewLedger:
         if self.path.is_symlink():
             raise VisualReviewError("visual review ledger file cannot be a symlink")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.path, timeout=10)
+        self.connection = connect_sql(self.path, timeout=10, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA journal_mode=WAL")
         self.connection.execute("PRAGMA busy_timeout=10000")

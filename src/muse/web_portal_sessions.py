@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from muse.turso_sql import connect_sql
+
 SESSION_TTL_SECONDS = 8 * 60 * 60
 
 
@@ -31,7 +33,7 @@ class PortalSessionStore:
         if database_path.is_symlink() or (database_path.exists() and not database_path.is_file()):
             raise PortalError("web session database must be a regular non-symlink file")
         database_path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(database_path, timeout=5.0, check_same_thread=False)
+        self.connection = connect_sql(database_path, timeout=5.0, check_same_thread=False, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA busy_timeout=5000")
         self.connection.execute("PRAGMA journal_mode=WAL")

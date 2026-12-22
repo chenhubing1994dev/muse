@@ -26,6 +26,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
 from muse.plugin_platform import RISK_PERMISSION_CEILINGS, RISK_RESOURCE_BUDGETS, PluginError, PluginRegistry
+from muse.turso_sql import connect_sql
 
 GRANT_TTL_SECONDS = 300
 METERED_KEYS = ("cpu_seconds", "wall_time_seconds", "max_output_bytes", "max_network_requests",
@@ -47,7 +48,7 @@ class CapabilityBroker:
         self.ttl = int(ttl_seconds)
         self.path = Path(database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path, timeout=10)
+        self.db = connect_sql(self.path, timeout=10, wal=True)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS capability_grants(

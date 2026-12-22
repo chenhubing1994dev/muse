@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.prompt_engine import PromptTask, build_prompt, evaluate_prompt
+from muse.turso_sql import connect_sql
 
 
 _CAPABILITY_TYPES: dict[str, type | tuple[type, ...]] = {
@@ -63,7 +64,7 @@ class ModelCapabilityStore:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.database, timeout=10, check_same_thread=False)
+        self.connection = connect_sql(self.database, timeout=10, check_same_thread=False, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA busy_timeout=10000")
         self.connection.execute("PRAGMA journal_mode=WAL")

@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 from urllib.parse import urlsplit
 
+from muse.turso_sql import connect_sql
+
 
 PLOID_MCP_ENDPOINT = "https://api.ploid.com/mcp"
 PLOID_TOOL_ALLOWLIST = frozenset({
@@ -89,7 +91,7 @@ class PloidMCPAdapter:
         self.clock = clock
         self.database = Path(run_database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.database, timeout=10)
+        self.connection = connect_sql(self.database, timeout=10, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA busy_timeout=10000")
         self.connection.execute("PRAGMA journal_mode=WAL")
