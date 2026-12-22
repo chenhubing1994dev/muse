@@ -56,6 +56,53 @@ def _extract_json_object(raw_text: str) -> dict[str, Any]:
     return data
 
 
+_MOVE_ROTATION: tuple[str, ...] = ("dolly_push", "pan_right", "zoom_in", "drift_up", "pan_left", "zoom_out")
+_WEAK_OPENER_RE = re.compile(
+    r"^(?:(?:大家好|哈喽大家好|嗨大家好|欢迎来到[^，。！？,!?.]{0,16}|"
+    r"在这个(?:快节奏|瞬息万变|充满变化|AI|人工智能)的时代|"
+    r"随着(?:科技|时代|人工智能|AI)的(?:不断)?发展|"
+    r"今天(?:我们|我)(?:就)?(?:来|一起)?(?:聊聊|讲讲|分享)|"
+    r"话不多说)[，,、。！!：:；;\s]*)+"
+)
+
+
+def _strip_weak_opener(text: str) -> str:
+    cleaned = _WEAK_OPENER_RE.sub("", text.strip()).strip()
+    return cleaned if len(cleaned) >= 6 else text.strip()
+
+
+def score_script_hook(scenes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Deterministically score the golden 3-second opening hook quality (0-100)."""
+    if not scenes:
+        return {"score": 0, "grade": "C", "has_cliche_opener": False, "has_question_or_contrast": False, "has_number": False, "opening_chars": 0}
+    opening = str(scenes[0].get("narration") or "").strip()
+    has_cliche = bool(_WEAK_OPENER_RE.search(opening))
+    has_q_or_contrast = any(tok in opening for tok in ("？", "?", "但", "却", "反", "别再", "其实", "竟然", "居然", "其实", "唔系", "点解"))
+    has_number = bool(re.search(r"\d+(?:\.\d+)?(?:%|秒|倍|万|亿|个|步|元|年|天)?", opening))
+    opening_len = len(opening)
+    score = 62
+    if 12 <= opening_len <= 38:
+        score += 12
+    elif opening_len > 55:
+        score -= 8
+    if has_q_or_contrast:
+        score += 14
+    if has_number:
+        score += 12
+    if has_cliche:
+        score -= 22
+    score = max(0, min(100, score))
+    grade = "S" if score >= 88 else ("A" if score >= 74 else ("B" if score >= 58 else "C"))
+    return {
+        "score": score,
+        "grade": grade,
+        "has_cliche_opener": has_cliche,
+        "has_question_or_contrast": has_q_or_contrast,
+        "has_number": has_number,
+        "opening_chars": opening_len,
+    }
+
+
 def _validate_director_scenes(
     payload: dict[str, Any],
     *,
@@ -77,6 +124,8 @@ def _validate_director_scenes(
             raise ValueError(f"scene {idx} must be an object")
         title = str(item.get("title") or "").strip()
         narration = str(item.get("narration") or "").strip()
+        if idx == 1:
+            narration = _strip_weak_opener(narration)
         visual_prompt = str(item.get("visual_prompt") or "").strip()
         if not (2 <= len(title) <= 48):
             raise ValueError(f"scene {idx} title length out of bounds")
@@ -85,12 +134,11 @@ def _validate_director_scenes(
         if len(visual_prompt) < 8:
             visual_prompt = f"Cinematic obsidian gold editorial studio scene about {topic[:60]}, scene {idx}, ultra clean lighting"
 
-        move_rotation = ("dolly_push", "pan_right", "zoom_in", "drift_up", "pan_left", "zoom_out")
         raw_move = str(item.get("camera_move") or "").strip().lower()
-        camera_move = raw_move if raw_move in _VALID_CAMERA_MOVES else move_rotation[(idx - 1) % len(move_rotation)]
+        camera_move = raw_move if raw_move in _VALID_CAMERA_MOVES else _MOVE_ROTATION[(idx - 1) % len(_MOVE_ROTATION)]
         if validated and validated[-1]["camera_move"] == camera_move:
             camera_move = next(
-                (m for m in move_rotation if m != validated[-1]["camera_move"]),
+                (m for m in _MOVE_ROTATION if m != validated[-1]["camera_move"]),
                 "pan_right",
             )
         default_dur = 3.6 if idx == 1 else (4.5 if idx == len(raw_scenes) else 5.0)
@@ -285,6 +333,7 @@ def plan_dynamic_scenes(
             "endpoint": resolved_endpoint,
             "model_id": model_id,
             "scene_count": len(scenes),
+            "hook_score": score_script_hook(scenes),
         }
     except Exception as exc:
         return _fallback(f"llm_director_error:{type(exc).__name__}:{str(exc)[:160]}", model_id=model_id)
