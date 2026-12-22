@@ -385,12 +385,19 @@ def compile_video_prompt(
     master_lines.extend(f"全片约束：{rule}" for rule in spec.master_constraints)
     master_prompt = "\n".join(master_lines)
 
+    bible_style = bible["style_guide"] if bible is not None else {}
+    capture_guidance = _capture_profile_guidance(spec.capture_profile)
+    clip_lock_lines = _story_bible_clip_lock_lines(bible)
+    constraints_line = f"全局连续性约束：{'；'.join(spec.master_constraints)}" if spec.master_constraints else ""
+    global_negative_prompt = spec.negative_prompt or (
+        CINEMATIC_DEFAULT_NEGATIVE_PROMPT if spec.capture_profile == "cinematic" else ""
+    )
+
     scenes: list[dict[str, Any]] = []
     clip_manifest: list[dict[str, Any]] = []
     audio_cues: list[dict[str, str]] = []
     cursor = 0.0
     for scene_index, scene in enumerate(spec.scenes):
-        bible_style = bible["style_guide"] if bible is not None else {}
         camera = scene.camera or spec.camera_language or bible_style.get("camera_language", "")
         lighting = scene.lighting or spec.lighting or bible_style.get("lighting", "")
         if len(camera) > 160:
@@ -427,9 +434,9 @@ def compile_video_prompt(
         prompt_parts = [
             f"全片统一意图：{spec.creative_intent}",
             f"视觉风格：{spec.visual_style or bible_style.get('visual_style', '遵循全片 Master Prompt')}",
-            f"全局连续性约束：{'；'.join(spec.master_constraints)}" if spec.master_constraints else "",
-            *_capture_profile_guidance(spec.capture_profile),
-            *_story_bible_clip_lock_lines(bible),
+            constraints_line,
+            *capture_guidance,
+            *clip_lock_lines,
             *_scene_continuity_lines(bible, scene.scene_id),
             f"动作与叙事：{scene.action}",
             f"节拍：{scene.beat}" if scene.beat else "",
@@ -440,7 +447,10 @@ def compile_video_prompt(
         clip_prompt = "\n".join(part for part in prompt_parts if part)
         if len(clip_prompt) > MAX_PROMPT_CHARS:
             raise ValueError(f"compiled prompt for {scene.scene_id} exceeds {MAX_PROMPT_CHARS} characters")
-        scene_negative = scene.negative_prompt
+        if scene.negative_prompt and global_negative_prompt and scene.negative_prompt != global_negative_prompt:
+            scene_negative = f"{global_negative_prompt}, {scene.negative_prompt}"[:1000]
+        else:
+            scene_negative = scene.negative_prompt or global_negative_prompt
         scenes.append({
             "id": scene.scene_id,
             "prompt": clip_prompt,
@@ -475,9 +485,6 @@ def compile_video_prompt(
     style = spec.visual_style
     if bible is not None:
         style = bible["style_guide"]["visual_style"] + (f"；{style}" if style else "")
-    global_negative_prompt = spec.negative_prompt or (
-        CINEMATIC_DEFAULT_NEGATIVE_PROMPT if spec.capture_profile == "cinematic" else ""
-    )
     storyboard = validate_storyboard({
         "schema_version": 1,
         "title": spec.title,
