@@ -72,10 +72,6 @@ class MemoryStore:
             "ON memories(project, updated_at DESC)"
         )
         self._connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_memories_track_deleted_updated "
-            "ON memories(track, deleted_at, updated_at DESC)"
-        )
-        self._connection.execute(
             """CREATE TABLE IF NOT EXISTS memory_candidates (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 project TEXT NOT NULL,
@@ -132,6 +128,10 @@ class MemoryStore:
             "ON memory_evidence(memory_id, created_at DESC, id DESC)"
         )
         self._migrate_memory_metadata()
+        self._connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_memories_track_deleted_updated "
+            "ON memories(track, deleted_at, updated_at DESC)"
+        )
         self._bm25_cache: dict[
             tuple[str | None, str | None, str | None],
             tuple[tuple[int, int, int, int], list[int], bytes, Any, Any],
