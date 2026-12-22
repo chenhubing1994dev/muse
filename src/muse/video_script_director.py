@@ -150,13 +150,17 @@ def _request_llm_script(
     tpl_hint = f"风格模板：{template_id}。" if template_id else ""
     system_prompt = (
         "你是顶级短视频编剧与分镜导演。请严格只输出一个 JSON 对象，不要输出任何额外解释或 Markdown。"
-        'JSON 结构：{"scenes":[{"title":"<=14字标题","narration":"20-55字旁白","visual_prompt":"concise English visual prompt",'
+        'JSON 结构：{"scenes":[{"title":"<=14字标题","narration":"20-55字旁白","duration_seconds":4.5,'
+        '"visual_prompt":"concrete English cinematic visual prompt (subject, lighting, lens, mood, no text)",'
         '"camera_move":"zoom_in|zoom_out|pan_left|pan_right|drift_up|dolly_push",'
         '"visual_archetype":"hero_monolith|data_telemetry|versus_split|process_blueprint|manifesto_seal",'
         '"accent_hex":"#D4A359","highlight_keywords":["关键词1","关键词2"]}]}。'
-        "要求：第1幕必须是反常识冲突或直击痛点的黄金前3秒Hook（visual_archetype=hero_monolith）；"
-        "中间幕使用对比（versus_split）、数据量化（data_telemetry）或步骤蓝图（process_blueprint）拆解干货，提炼2-3个高亮关键词；"
-        "最后一幕做价值收束与行动闭环（manifesto_seal）。"
+        "叙事铁律："
+        "1) 严禁使用「大家好」「今天我们来聊聊」「在当今时代」「总而言之」「希望对你有帮助」等AI废话开场或结尾；"
+        "2) 第1幕（3.2-4.0s）必须是反常识冲突、具体数字或直击痛点的黄金前3秒Hook（visual_archetype=hero_monolith）；"
+        "3) 中间幕（4.5-6.5s）交替使用对比（versus_split）、量化（data_telemetry）与步骤蓝图（process_blueprint），每句口语短促有力，提炼2-3个高亮关键词；"
+        "4) 相邻两幕的 camera_move 禁止重复，visual_prompt 必须写出具体主体、光影氛围与景别，禁止出现画面文字；"
+        "5) 最后一幕（4.0-5.5s）用一句可记住的金句收束并给出明确行动闭环（manifesto_seal）。"
     )
     user_prompt = (
         f"选题：{topic}\n"
@@ -177,26 +181,23 @@ def _request_llm_script(
         "chat_template_kwargs": {"enable_thinking": False},
     }
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
+
+    def _post_chat(body: dict[str, Any]) -> dict[str, Any]:
         req = urllib.request.Request(
             f"{base_v1}/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
+            data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
         with opener.open(req, timeout=timeout_seconds) as resp:
-            raw = json.loads(resp.read(512 * 1024).decode("utf-8", errors="replace"))
+            return json.loads(resp.read(512 * 1024).decode("utf-8", errors="replace"))
+
+    try:
+        raw = _post_chat(payload)
     except urllib.error.HTTPError as exc:
         if exc.code in {400, 422}:
             payload.pop("chat_template_kwargs", None)
-            req = urllib.request.Request(
-                f"{base_v1}/chat/completions",
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with opener.open(req, timeout=timeout_seconds) as resp:
-                raw = json.loads(resp.read(512 * 1024).decode("utf-8", errors="replace"))
+            raw = _post_chat(payload)
         else:
             raise
     choices = raw.get("choices") if isinstance(raw, dict) else None
