@@ -27,6 +27,62 @@ CAMERA_MOVE_PRESETS: tuple[str, ...] = (
     "pan_left",
 )
 
+_ARCHETYPE_LABELS: dict[str, str] = {
+    "hero_monolith": "FOCUS",
+    "data_telemetry": "DATA",
+    "versus_split": "VS",
+    "process_blueprint": "FLOW",
+    "manifesto_seal": "SEAL",
+}
+
+_ARCH_CACHE: tuple[Callable[..., str], Callable[..., None]] | bool | None = None
+
+
+def _load_archetype_fns() -> tuple[Callable[..., str], Callable[..., None]] | None:
+    """Lazily load and cache visual archetype functions once per process."""
+    global _ARCH_CACHE
+    if _ARCH_CACHE is False:
+        return None
+    if _ARCH_CACHE is None:
+        try:
+            from muse.video_visual_archetypes import (
+                render_archetype_graphic_overlay,
+                select_scene_archetype,
+            )
+
+            _ARCH_CACHE = (select_scene_archetype, render_archetype_graphic_overlay)
+        except Exception:
+            _ARCH_CACHE = False
+            return None
+    return _ARCH_CACHE  # type: ignore[return-value]
+
+
+_CJK_WRAPPER_CACHE: Callable[..., list[str]] | None = None
+
+
+def _load_cjk_wrapper() -> Callable[..., list[str]]:
+    """Lazily load and cache `split_cjk_balanced_lines` once per process."""
+    global _CJK_WRAPPER_CACHE
+    if _CJK_WRAPPER_CACHE is None:
+        from muse.video_hyperfusion_engine import split_cjk_balanced_lines
+
+        _CJK_WRAPPER_CACHE = split_cjk_balanced_lines
+    return _CJK_WRAPPER_CACHE
+
+
+def _archetype_reserved_bottom_px(chosen_arch: str | None, span_h: int) -> int:
+    """Single source of truth for footer clearance reserved for each visual archetype."""
+    if chosen_arch == "data_telemetry":
+        return min(132, max(84, int(span_h * 0.42))) + 26
+    if chosen_arch == "versus_split":
+        return min(68, max(48, int(span_h * 0.24))) + 28
+    if chosen_arch == "process_blueprint":
+        return 104
+    if chosen_arch == "manifesto_seal":
+        return max(30, min(48, span_h // 5)) * 2 + 26
+    return 36
+
+
 CAMERA_EASING_MODES: tuple[str, ...] = (
     "auto",
     "ease_in_out_cubic",
@@ -61,6 +117,10 @@ COLOR_GRADE_PRESETS: dict[str, str] = {
         "colorbalance=rs=-0.020:gs=-0.020:bs=0.025:rm=0.028:gm=0.006:bm=-0.018:rh=0.038:gh=0.018:bh=-0.020,"
         "eq=contrast=1.06:saturation=1.04:gamma=0.98"
     ),
+    "midnight_slate": (
+        "colorbalance=rs=-0.020:gs=-0.010:bs=0.040:rm=-0.006:gm=0.002:bm=0.014:rh=0.012:gh=0.012:bh=0.016,"
+        "eq=contrast=1.05:saturation=0.94:gamma=0.99"
+    ),
 }
 
 _CAMERA_MOVE_ALIASES: dict[str, str] = {
@@ -85,16 +145,29 @@ CINEMA_XFADE_TRANSITIONS: tuple[str, ...] = (
 BGM_AUDIO_EXTENSIONS = frozenset({".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"})
 
 
-def pick_camera_move(scene_index: int, requested: str | None = None) -> str:
-    """Select a deterministic camera move preset, honoring valid per-scene overrides and director aliases."""
+def pick_camera_move(
+    scene_index: int,
+    requested: str | None = None,
+    *,
+    prev_move: str | None = None,
+) -> str:
+    """Select a deterministic camera move preset, honoring overrides and avoiding adjacent repeats."""
     if requested:
         clean = str(requested).strip().lower()
         if clean in CAMERA_MOVE_PRESETS:
-            return clean
-        if clean in _CAMERA_MOVE_ALIASES:
-            return _CAMERA_MOVE_ALIASES[clean]
+            pick = clean
+        elif clean in _CAMERA_MOVE_ALIASES:
+            pick = _CAMERA_MOVE_ALIASES[clean]
+        else:
+            pick = ""
+        if pick:
+            if not prev_move or pick != prev_move:
+                return pick
     idx = max(0, int(scene_index) - 1)
-    return CAMERA_MOVE_PRESETS[idx % len(CAMERA_MOVE_PRESETS)]
+    candidate = CAMERA_MOVE_PRESETS[idx % len(CAMERA_MOVE_PRESETS)]
+    if prev_move and candidate == prev_move:
+        candidate = CAMERA_MOVE_PRESETS[(idx + 1) % len(CAMERA_MOVE_PRESETS)]
+    return candidate
 
 
 def pick_camera_easing(
@@ -143,6 +216,23 @@ def build_eased_progress_expr(frames: int, easing: str = "ease_in_out_cubic") ->
         return f"(1-cos(PI*min(1,max(0,{u}))))/2"
     # Default: ease_in_out_cubic S-curve: 4*u^3 for u < 0.5 else 1 - (-2*u + 2)^3 / 2
     return f"if(lt({u},0.5),4*{u}*{u}*{u},1-pow(-2*{u}+2,3)/2)"
+
+
+_CINEMA_STYLE_BUNDLES: dict[str, dict[str, str]] = {
+    "obsidian_gold": {"subtitle_style": "editorial", "transition_style": "cinema", "bgm_style": "cinema_warm"},
+    "midnight_slate": {"subtitle_style": "editorial", "transition_style": "auto", "bgm_style": "classic"},
+    "clean_editorial": {"subtitle_style": "editorial", "transition_style": "auto", "bgm_style": "classic"},
+    "cinema_teal_orange": {"subtitle_style": "karaoke", "transition_style": "cinema", "bgm_style": "cinema_warm"},
+    "hk_neon_cinema": {"subtitle_style": "karaoke", "transition_style": "cinema", "bgm_style": "cinema_warm"},
+    "cyber_emerald": {"subtitle_style": "karaoke", "transition_style": "auto", "bgm_style": "classic"},
+    "vermilion_ink": {"subtitle_style": "editorial", "transition_style": "cinema", "bgm_style": "cinema_warm"},
+}
+
+
+def resolve_cinema_style_bundle(color_grade: str | None = "obsidian_gold") -> dict[str, str]:
+    """Return harmonious subtitle/transition/BGM defaults paired with a color grade preset."""
+    key = str(color_grade or "obsidian_gold").strip().lower()
+    return dict(_CINEMA_STYLE_BUNDLES.get(key, _CINEMA_STYLE_BUNDLES["obsidian_gold"]))
 
 
 def build_color_grade_vf(color_grade: str | None = "obsidian_gold") -> str:
@@ -202,14 +292,16 @@ def build_still_motion_vf(
 ) -> str:
     """Build a bounded FFmpeg zoompan filter string with smooth non-linear eased motion.
 
-    Upsamples 1.25x via Lanczos prior to `zoompan` to suppress sub-pixel integer jitter,
+    Upsamples 1.65x via Lanczos prior to `zoompan` to suppress sub-pixel integer jitter,
     and drives zoom/pan along a smooth S-curve (`ease_in_out_cubic` by default).
     """
     w = max(64, int(width))
     h = max(64, int(height))
     # 1.65x Lanczos supersampling suppresses integer zoompan coordinate stair-stepping jitter
-    pre_w = int(round(w * 1.65)) + (int(round(w * 1.65)) % 2)
-    pre_h = int(round(h * 1.65)) + (int(round(h * 1.65)) % 2)
+    rw = int(round(w * 1.65))
+    rh = int(round(h * 1.65))
+    pre_w = rw + (rw & 1)
+    pre_h = rh + (rh & 1)
     rate = max(1, int(fps))
     total_frames = max(1, int(frames))
     norm_move = _CAMERA_MOVE_ALIASES.get(str(camera_move).strip().lower(), camera_move)
@@ -249,6 +341,8 @@ def build_still_motion_vf(
         )
 
     grade = build_color_grade_vf(color_grade)
+    # Explicit BT.709 matrix & TV range right before format=yuv420p guarantees RGB plates
+    # match BT709_COLOR_TAGS instead of silently converting via FFmpeg's default BT.601 matrix.
     chain = [
         f"scale={pre_w}:{pre_h}:flags=lanczos",
         zp,
@@ -258,6 +352,7 @@ def build_still_motion_vf(
         chain.append(grade)
     # Subtle luma-only temporal micro-dither suppresses 8-bit yuv420p dark gradient banding
     chain.append("noise=c0s=2:c0f=t")
+    chain.append("scale=out_color_matrix=bt709:out_range=tv")
     chain.append("format=yuv420p")
     return ",".join(chain)
 
@@ -279,6 +374,7 @@ def build_wan_enhance_vf(
         f"crop={w}:{h},"
         f"unsharp=5:5:0.45:3:3:0.25,"
         f"{grade},"
+        f"scale=out_color_matrix=bt709:out_range=tv,"
         f"fps={rate},format=yuv420p"
     )
 
@@ -416,15 +512,14 @@ def build_xfade_filter_complex(
             raise ValueError("boundary_transitions length must equal len(render_durations) - 1")
         prev = "v0"
         timeline = durations[0]
+        style_key = str(transition_style or "").strip().lower()
+        explicit_trans = style_key if style_key in XFADE_TRANSITIONS else None
+        trans_pool = CINEMA_XFADE_TRANSITIONS if style_key == "cinema" else XFADE_TRANSITIONS
+        pool_len = len(trans_pool)
         for idx in range(1, n):
             t_dur = max(0.05, min(float(boundary_transitions[idx - 1]), min(timeline, durations[idx]) * 0.45))
             offset = max(0.0, round(timeline - t_dur, 3))
-            if transition_style in XFADE_TRANSITIONS:
-                trans_name = transition_style
-            elif str(transition_style).strip().lower() == "cinema":
-                trans_name = CINEMA_XFADE_TRANSITIONS[(idx - 1) % len(CINEMA_XFADE_TRANSITIONS)]
-            else:
-                trans_name = XFADE_TRANSITIONS[(idx - 1) % len(XFADE_TRANSITIONS)]
+            trans_name = explicit_trans if explicit_trans is not None else trans_pool[(idx - 1) % pool_len]
             out_label = f"xf{idx}"
             parts.append(
                 f"[{prev}][v{idx}]xfade=transition={trans_name}:duration={t_dur:.3f}:offset={offset:.3f}[{out_label}]"
@@ -444,6 +539,9 @@ def build_xfade_filter_complex(
             tail_filters.append(f"fade=t=out:st={fade_start:.3f}:d={fout:.3f}")
     if ass_filter_expr:
         tail_filters.append(str(ass_filter_expr).strip())
+    # Explicitly stamp BT.709 VUI params before format=yuv420p so xfade outputs never drop
+    # color_primaries / color_transfer to null, while preserving VAAPI hwupload string replacement.
+    tail_filters.append("setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv")
     tail_filters.append("format=yuv420p")
     parts.append(f"[{prev}]{','.join(tail_filters)}[vout]")
     return ";".join(parts), "[vout]", total_out
@@ -470,43 +568,48 @@ def resolve_bgm_source(workspace: Path, bgm_path: str | Path | None = None) -> t
     return None, "warm_ambient_pad"
 
 
+_AMBIENT_BGM_CINEMA_WARM_PREFIX = (
+    "aevalsrc="
+    "(0.14*sin(2*PI*55*t)+0.22*sin(2*PI*110*t)+0.17*sin(2*PI*164.81*t)"
+    "+0.12*sin(2*PI*220*t)*(0.65+0.35*sin(2*PI*0.07*t))"
+    "+0.08*sin(2*PI*246.94*t)*(0.55+0.45*cos(2*PI*0.09*t))"
+    "+0.05*sin(2*PI*329.63*t)*(0.50+0.50*sin(2*PI*0.05*t)))"
+    "*(0.80+0.20*sin(2*PI*0.11*t))"
+    "|"
+    "(0.14*sin(2*PI*55.08*t)+0.22*sin(2*PI*110.18*t)+0.17*sin(2*PI*165.11*t)"
+    "+0.12*sin(2*PI*220.28*t)*(0.65+0.35*cos(2*PI*0.07*t))"
+    "+0.08*sin(2*PI*247.24*t)*(0.55+0.45*sin(2*PI*0.09*t))"
+    "+0.05*sin(2*PI*329.96*t)*(0.50+0.50*cos(2*PI*0.05*t)))"
+    "*(0.80+0.20*cos(2*PI*0.11*t))"
+    ":c=stereo:s=48000:d="
+)
+_AMBIENT_BGM_CLASSIC_PREFIX = (
+    "aevalsrc="
+    "(0.14*sin(2*PI*55*t)*(0.72+0.28*sin(2*PI*0.5*t))"
+    "+0.20*sin(2*PI*110*t)+0.16*sin(2*PI*164.81*t)+0.13*sin(2*PI*220*t)"
+    "+0.09*sin(2*PI*246.94*t)+0.07*sin(2*PI*329.63*t)"
+    "+0.05*sin(2*PI*392.00*t)*(0.5+0.5*sin(2*PI*0.08*t)))"
+    "*(0.78+0.22*sin(2*PI*0.125*t))"
+    "|"
+    "(0.14*sin(2*PI*55.06*t)*(0.72+0.28*sin(2*PI*0.5*t))"
+    "+0.20*sin(2*PI*110.22*t)+0.16*sin(2*PI*165.16*t)+0.13*sin(2*PI*220.35*t)"
+    "+0.09*sin(2*PI*247.30*t)+0.07*sin(2*PI*330.05*t)"
+    "+0.05*sin(2*PI*392.42*t)*(0.5+0.5*cos(2*PI*0.08*t)))"
+    "*(0.78+0.22*cos(2*PI*0.125*t))"
+    ":c=stereo:s=48000:d="
+)
+
+
 def build_ambient_bgm_lavfi(duration_seconds: float, *, style: str = "classic") -> str:
     """Synthesize a wide stereo, slow-breathing Aadd9 harmonic ambient pad around centered vocals."""
-    dur = max(1.0, float(duration_seconds))
-    if not math.isfinite(dur):
-        dur = 5.0
-    if str(style or "classic").strip().lower() == "cinema_warm":
-        # Lush low-octave warm film bed (A1 sub foundation + Aadd9 evolving fifth/ninth swell)
-        left = (
-            "(0.14*sin(2*PI*55*t)+0.22*sin(2*PI*110*t)+0.17*sin(2*PI*164.81*t)"
-            "+0.12*sin(2*PI*220*t)*(0.65+0.35*sin(2*PI*0.07*t))"
-            "+0.08*sin(2*PI*246.94*t)*(0.55+0.45*cos(2*PI*0.09*t))"
-            "+0.05*sin(2*PI*329.63*t)*(0.50+0.50*sin(2*PI*0.05*t)))"
-            "*(0.80+0.20*sin(2*PI*0.11*t))"
-        )
-        right = (
-            "(0.14*sin(2*PI*55.08*t)+0.22*sin(2*PI*110.18*t)+0.17*sin(2*PI*165.11*t)"
-            "+0.12*sin(2*PI*220.28*t)*(0.65+0.35*cos(2*PI*0.07*t))"
-            "+0.08*sin(2*PI*247.24*t)*(0.55+0.45*sin(2*PI*0.09*t))"
-            "+0.05*sin(2*PI*329.96*t)*(0.50+0.50*cos(2*PI*0.05*t)))"
-            "*(0.80+0.20*cos(2*PI*0.11*t))"
-        )
-        return f"aevalsrc={left}|{right}:c=stereo:s=48000:d={dur:.2f}"
-    left = (
-        "(0.14*sin(2*PI*55*t)*(0.72+0.28*sin(2*PI*0.5*t))"
-        "+0.20*sin(2*PI*110*t)+0.16*sin(2*PI*164.81*t)+0.13*sin(2*PI*220*t)"
-        "+0.09*sin(2*PI*246.94*t)+0.07*sin(2*PI*329.63*t)"
-        "+0.05*sin(2*PI*392.00*t)*(0.5+0.5*sin(2*PI*0.08*t)))"
-        "*(0.78+0.22*sin(2*PI*0.125*t))"
+    raw_dur = float(duration_seconds)
+    dur = max(1.0, raw_dur) if math.isfinite(raw_dur) else 5.0
+    prefix = (
+        _AMBIENT_BGM_CINEMA_WARM_PREFIX
+        if str(style or "classic").strip().lower() == "cinema_warm"
+        else _AMBIENT_BGM_CLASSIC_PREFIX
     )
-    right = (
-        "(0.14*sin(2*PI*55.06*t)*(0.72+0.28*sin(2*PI*0.5*t))"
-        "+0.20*sin(2*PI*110.22*t)+0.16*sin(2*PI*165.16*t)+0.13*sin(2*PI*220.35*t)"
-        "+0.09*sin(2*PI*247.30*t)+0.07*sin(2*PI*330.05*t)"
-        "+0.05*sin(2*PI*392.42*t)*(0.5+0.5*cos(2*PI*0.08*t)))"
-        "*(0.78+0.22*cos(2*PI*0.125*t))"
-    )
-    return f"aevalsrc={left}|{right}:c=stereo:s=48000:d={dur:.2f}"
+    return f"{prefix}{dur:.2f}"
 
 
 _HIGHLIGHT_TOKEN_RE = re.compile(
@@ -696,8 +799,9 @@ def render_editorial_scene_plate(
     - Frosted glass content card with breathable line-height and automatic gold highlight on metrics/quotes.
     - ASS safe-zone coordination (`compact_for_ass=True` leaves the lower third open for karaoke captions).
     """
-    from PIL import Image, ImageDraw, ImageFilter
-    from muse.video_hyperfusion_engine import split_cjk_balanced_lines
+    from PIL import Image, ImageDraw
+
+    split_cjk_balanced_lines = _load_cjk_wrapper()
 
     w, h = max(320, int(width)), max(320, int(height))
     short_side = min(w, h)
@@ -761,10 +865,11 @@ def render_editorial_scene_plate(
     dot_cy = badge_y + pill_h // 2
     draw.ellipse([(dot_cx - dot_r, dot_cy - dot_r), (dot_cx + dot_r, dot_cy + dot_r)], fill=(*accent_bright, 255))
     draw.text(
-        (margin + 38, badge_y + max(6, (pill_h - int(short_side * 0.028)) // 2 - 2)),
+        (margin + 38, badge_y + pill_h / 2),
         badge_text,
         fill=(232, 238, 248, 245),
         font=font_badge,
+        anchor="lm",
     )
 
     # 6. Topic context eyebrow (balanced CJK wrap)
@@ -794,8 +899,10 @@ def render_editorial_scene_plate(
     # 8. Frosted Glass Editorial Card (ASS-safe upper-mid focal layout when ASS captions are burned)
     if compact_for_ass:
         card_top = max(accent_bar_y + int(h * 0.032), int(h * (0.45 if is_portrait else 0.46)))
-        card_bottom = int(h * (0.68 if is_portrait else 0.78))
-        max_card_lines = 3
+        card_bottom = int(h * (0.69 if is_portrait else 0.78))
+        # When ASS subtitles are burned at the bottom, keep the card concise (max 2 lines)
+        # so the viewer never faces two competing full copies of the same narration.
+        max_card_lines = 2
         eyebrow_label = "核心看点  ·  KEY FOCUS"
     else:
         card_top = max(accent_bar_y + int(h * 0.036), int(h * (0.47 if is_portrait else 0.46)))
@@ -803,8 +910,52 @@ def render_editorial_scene_plate(
         max_card_lines = 5 if is_portrait else 4
         eyebrow_label = "要点拆解  ·  INSIGHT"
 
+    # Pre-select archetype via cached loader so we reserve exact non-overlapping footer space
+    # and render ambient background geometry (hero_monolith reticle) behind the frosted card.
+    chosen_arch: str | None = None
+    _arch_renderer: Callable[..., None] | None = None
+    _arch_fns = _load_archetype_fns()
+    if _arch_fns is not None:
+        _arch_selector, _arch_renderer = _arch_fns
+        try:
+            chosen_arch = _arch_selector(
+                scene_index=scene_index,
+                total_scenes=total_scenes,
+                scene_title=scene_title,
+                narration=narration,
+                explicit_archetype=visual_archetype,
+            )
+        except Exception:
+            chosen_arch = None
+
     card_left = margin - 8
     card_right = w - margin + 8
+    span_h = max(0, card_bottom - card_top)
+    reserved_bottom_px = _archetype_reserved_bottom_px(chosen_arch, span_h)
+
+    # Render hero_monolith orbital reticle behind the card so it adds depth without colliding with text
+    if chosen_arch == "hero_monolith" and _arch_renderer is not None:
+        try:
+            _arch_renderer(
+                draw,
+                archetype=chosen_arch,
+                width=w,
+                height=h,
+                margin=margin,
+                zone_top=max(int(h * 0.12), card_top - int(short_side * 0.16)),
+                zone_bottom=card_bottom,
+                accent_rgb=accent_rgb,
+                accent_bright=accent_bright,
+                topic=topic,
+                scene_title=scene_title,
+                narration=narration,
+                highlight_keywords=highlight_keywords,
+                font_small=font_eyebrow,
+                font_metric=font_badge,
+            )
+        except Exception:
+            pass
+
     draw.rounded_rectangle(
         [(card_left, card_top + 10), (card_right, card_bottom + 10)],
         radius=28,
@@ -813,8 +964,14 @@ def render_editorial_scene_plate(
     draw.rounded_rectangle(
         [(card_left, card_top), (card_right, card_bottom)],
         radius=28,
-        fill=(18, 23, 35, 206),
-        outline=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 125),
+        fill=(14, 18, 28, 214),
+        outline=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 132),
+        width=2,
+    )
+    # Subtle top specular rim highlight for refined glass depth (Atelier style)
+    draw.line(
+        [(card_left + 32, card_top + 2), (card_right - 32, card_top + 2)],
+        fill=(255, 246, 224, 62),
         width=2,
     )
     draw.rounded_rectangle(
@@ -826,19 +983,40 @@ def render_editorial_scene_plate(
     inner_x = card_left + 48
     eyebrow_y = card_top + 28
     draw.text((inner_x, eyebrow_y), eyebrow_label, fill=(*accent_bright, 235), font=font_eyebrow)
+    arch_tag = _ARCHETYPE_LABELS.get(chosen_arch or "", "")
+    if arch_tag:
+        tag_w = int(round(draw.textlength(arch_tag, font=font_eyebrow))) + 22
+        tag_h = max(24, int(short_side * 0.028))
+        tag_x1 = card_right - 26
+        tag_x0 = tag_x1 - tag_w
+        tag_y0 = eyebrow_y - 2
+        draw.rounded_rectangle(
+            [(tag_x0, tag_y0), (tag_x1, tag_y0 + tag_h)],
+            radius=tag_h // 2,
+            fill=(accent_rgb[0], accent_rgb[1], accent_rgb[2], 34),
+            outline=(accent_bright[0], accent_bright[1], accent_bright[2], 135),
+            width=1,
+        )
+        draw.text(
+            ((tag_x0 + tag_x1) / 2, tag_y0 + tag_h / 2),
+            arch_tag,
+            fill=(*accent_bright, 235),
+            font=font_eyebrow,
+            anchor="mm",
+        )
 
     body_units = 14.2 if is_portrait else 28.0
     wrapped_body = split_cjk_balanced_lines(narration, max_units_per_line=body_units, max_lines=max_card_lines)
     line_step = max(42, int(short_side * (0.058 if is_portrait else 0.052)))
     text_y = eyebrow_y + max(36, int(short_side * 0.046))
 
-    # Optional keyword highlight badges (rendered above body text when supplied)
+    # Optional keyword highlight badges (rendered above body text with font-metric vertical centering)
     clean_kws = [str(k).strip()[:16] for k in (highlight_keywords or []) if str(k).strip()][:4]
     if clean_kws:
         kw_x = inner_x
-        kw_h = max(30, int(short_side * 0.034))
+        kw_h = max(32, int(short_side * 0.036))
         for kw in clean_kws:
-            kw_w = int(round(draw.textlength(kw, font=font_eyebrow))) + 26
+            kw_w = int(round(draw.textlength(kw, font=font_eyebrow))) + 28
             if kw_x + kw_w > card_right - 24:
                 break
             draw.rounded_rectangle(
@@ -848,13 +1026,31 @@ def render_editorial_scene_plate(
                 outline=(accent_bright[0], accent_bright[1], accent_bright[2], 180),
                 width=1,
             )
-            draw.text((kw_x + 13, text_y + max(3, (kw_h - int(short_side * 0.024)) // 2 - 1)), kw, fill=(*accent_bright, 255), font=font_eyebrow)
+            draw.text(
+                (kw_x + 14, text_y + kw_h / 2),
+                kw,
+                fill=(*accent_bright, 255),
+                font=font_eyebrow,
+                anchor="lm",
+            )
             kw_x += kw_w + 10
         text_y += kw_h + max(14, int(short_side * 0.018))
 
+    # Reserve exact bottom space for archetype infographic so body text never collides with charts/nodes
+    text_max_y = card_bottom - reserved_bottom_px
+    # On manifesto_seal the crest lives strictly in the bottom-right corner; full line fits above it
+    if chosen_arch == "manifesto_seal":
+        text_max_y = card_bottom - max(42, int(short_side * 0.055))
+    body_right_margin = (card_right - max(90, min(140, span_h // 3))) if chosen_arch == "manifesto_seal" else card_right - 24
     for bline in wrapped_body[:max_card_lines]:
-        if text_y + line_step > card_bottom - 92:
+        if text_y + line_step > text_max_y:
             break
+        if chosen_arch == "manifesto_seal" and text_y + line_step > card_bottom - reserved_bottom_px:
+            # Trim overflow only on the line overlapping the bottom-right seal corner
+            while bline and inner_x + draw.textlength(bline, font=font_body) > body_right_margin:
+                bline = bline[:-1]
+            if not bline:
+                break
         _draw_highlighted_line(
             draw,
             (inner_x, text_y),
@@ -865,39 +1061,28 @@ def render_editorial_scene_plate(
         )
         text_y += line_step
 
-    # 8b. Art-Directed Visual Archetype Overlay (telemetry bars / versus split / workflow nodes / orbital reticle)
-    try:
-        from muse.video_visual_archetypes import (
-            render_archetype_graphic_overlay,
-            select_scene_archetype,
-        )
-
-        chosen_arch = select_scene_archetype(
-            scene_index=scene_index,
-            total_scenes=total_scenes,
-            scene_title=scene_title,
-            narration=narration,
-            explicit_archetype=visual_archetype,
-        )
-        render_archetype_graphic_overlay(
-            draw,
-            archetype=chosen_arch,
-            width=w,
-            height=h,
-            margin=margin,
-            zone_top=card_top,
-            zone_bottom=card_bottom,
-            accent_rgb=accent_rgb,
-            accent_bright=accent_bright,
-            topic=topic,
-            scene_title=scene_title,
-            narration=narration,
-            highlight_keywords=highlight_keywords,
-            font_small=font_eyebrow,
-            font_metric=font_badge,
-        )
-    except Exception:
-        pass
+    # 8b. Art-Directed Visual Archetype Overlay (foreground infographics safely inside reserved footer zone)
+    if chosen_arch is not None and chosen_arch != "hero_monolith" and _arch_renderer is not None:
+        try:
+            _arch_renderer(
+                draw,
+                archetype=chosen_arch,
+                width=w,
+                height=h,
+                margin=margin,
+                zone_top=card_top,
+                zone_bottom=card_bottom,
+                accent_rgb=accent_rgb,
+                accent_bright=accent_bright,
+                topic=topic,
+                scene_title=scene_title,
+                narration=narration,
+                highlight_keywords=highlight_keywords,
+                font_small=font_eyebrow,
+                font_metric=font_badge,
+            )
+        except Exception:
+            pass
 
     # 9. Minimal segmented progress bar (clean safe-zone placement, no internal debug jargon)
     seg_count = max(1, int(total_scenes))

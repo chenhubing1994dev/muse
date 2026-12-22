@@ -395,6 +395,9 @@ def run_synergy_omniflow(
     pro_price_usd: float = 79.0,
     language: str = "zh-CN",
     color_grade: str = "obsidian_gold",
+    subtitle_style: str | None = None,
+    transition_style: str | None = None,
+    bgm_style: str | None = None,
     product_archetype: str = "auto",
     render_video: bool = True,
 ) -> dict[str, Any]:
@@ -639,6 +642,24 @@ def run_synergy_omniflow(
             "pricing": econ.get("pricing_ladder"),
         }
     elif resolved_mode == "video_only" and render_video and shutil.which("ffmpeg") and shutil.which("ffprobe"):
+        from muse.video_compose_quality import resolve_cinema_style_bundle
+
+        style_bundle = resolve_cinema_style_bundle(color_grade)
+        norm_sub = (
+            subtitle_style
+            if subtitle_style in {"karaoke", "editorial"}
+            else style_bundle["subtitle_style"]
+        )
+        norm_trans = (
+            transition_style
+            if transition_style in {"auto", "cinema"}
+            else style_bundle["transition_style"]
+        )
+        norm_bgm = (
+            bgm_style
+            if bgm_style in {"classic", "cinema_warm"}
+            else style_bundle["bgm_style"]
+        )
         vid_res = run_one_click_video_via_commander(
             ws,
             topic=clean_goal,
@@ -646,6 +667,9 @@ def run_synergy_omniflow(
             language=language,
             shot_source="pil",
             color_grade=color_grade,
+            subtitle_style=norm_sub,
+            transition_style=norm_trans,
+            bgm_style=norm_bgm,
             burn_ass_subtitles=True,
             allow_studio_guide_fallback=True,
         )
@@ -659,8 +683,12 @@ def run_synergy_omniflow(
             "qa_passed": bool((vid_res.get("qa") or {}).get("passed", vid_res.get("ok"))),
             "video_path": prod_block.get("video_path") or vid_res.get("final_mp4"),
             "viral_caption": (
-                f"30秒讲透「{clean_goal[:20]}」！普通人今天就能直接照抄落地的实操干货🔥 "
-                f"#爆款干货 #认知提升 #效率工具 #实战经验"
+                str(prod_block.get("publish_caption")).strip()
+                if prod_block.get("publish_caption")
+                else (
+                    f"30秒讲透「{clean_goal[:20]}」！普通人今天就能直接照抄落地的实操干货🔥 "
+                    f"#爆款干货 #认知提升 #效率工具 #实战经验"
+                )
             ),
         }
 

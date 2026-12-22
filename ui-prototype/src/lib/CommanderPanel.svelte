@@ -601,7 +601,7 @@
 
 <style>
   .commander-panel { min-width: 0; max-width: 100%; box-sizing: border-box; }
-  .commander-operator { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; margin: .5rem 0; color: var(--ivory-dim, #c0baad); }
+  .commander-operator { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; margin: .5rem 0; color: var(--ivory-dim, var(--ivory-2)); }
   .commander-panel .card-h { flex-wrap: wrap; }
   .commander-panel .card-h > div { min-width: 0; flex: 1 1 220px; }
   .commander-panel .card-h p { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
@@ -620,21 +620,21 @@
   }
   .commander-panel .memory-grid small,
   .commander-panel .memory-grid b { display: block; }
-  .commander-panel .memory-grid small { color: var(--muted, #a5acb7); font-size: .72rem; line-height: 1.4; }
-  .commander-panel .memory-grid b { margin-top: .35rem; color: var(--ivory, #eee7d7); font-size: .88rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .commander-panel .memory-grid small { color: var(--muted, var(--ivory-dim)); font-size: .72rem; line-height: 1.4; }
+  .commander-panel .memory-grid b { margin-top: .35rem; color: var(--ivory, var(--ivory)); font-size: .88rem; line-height: 1.45; overflow-wrap: anywhere; }
   .commander-approvals { list-style: none; padding: 0; display: grid; gap: .5rem; }
   .commander-approvals li { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: .6rem; }
-  .commander-approvals li > small { display: block; margin-top: .35rem; color: var(--muted, #a5acb7); line-height: 1.5; }
+  .commander-approvals li > small { display: block; margin-top: .35rem; color: var(--muted, var(--ivory-dim)); line-height: 1.5; }
   .commander-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
   .commander-kill { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
   .commander-kill input { flex: 1 1 240px; min-width: 0; }
   .commander-rework { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
   .commander-rework input { flex: 1 1 180px; min-width: 0; }
-  .danger { background: #b3261e; color: #fff; font-weight: 700; }
-  .commander-err { color: #ff8a80; }
-  .commander-msg { color: #b9f6ca; }
+  .danger { background: var(--crimson); color: var(--ivory); font-weight: 700; }
+  .commander-err { color: var(--crimson); }
+  .commander-msg { color: var(--jade); }
   .commander-dag-drawer { margin-top: 1rem; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: .5rem .7rem; background: rgba(5,15,27,.38); }
-  .commander-dag-drawer > summary { cursor: pointer; font-size: .86rem; font-weight: 600; color: var(--ivory, #eee7d7); }
+  .commander-dag-drawer > summary { cursor: pointer; font-size: .86rem; font-weight: 600; color: var(--ivory, var(--ivory)); }
   .commander-dag-body { margin-top: .75rem; }
   @media (max-width: 620px) {
     .commander-operator { align-items: stretch; flex-direction: column; }    .commander-panel { width: calc(100% - 16px); }
@@ -655,7 +655,7 @@
     border-radius: 6px;
     border: 1px solid rgba(56, 189, 248, 0.45);
     background: rgba(56, 189, 248, 0.14);
-    color: #7dd3fc;
+    color: var(--cyan);
     font-size: 0.76rem;
     font-weight: 600;
     cursor: pointer;
@@ -716,10 +716,10 @@
   .vram-fill {
     display: block;
     height: 100%;
-    background: linear-gradient(90deg, #34d399, #38bdf8);
+    background: linear-gradient(90deg, var(--jade), var(--cyan));
     transition: width 0.25s ease;
   }
-  .vram-fill.high { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+  .vram-fill.high { background: linear-gradient(90deg, var(--amber), var(--crimson)); }
   .quick-chips {
     display: flex;
     flex-wrap: wrap;
@@ -741,7 +741,7 @@
   .qc-chip.active {
     border-color: rgba(56, 189, 248, 0.55);
     background: rgba(56, 189, 248, 0.16);
-    color: #7dd3fc;
+    color: var(--cyan);
   }
   .probe-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0 0.5rem; }
   .probe-pill {
@@ -752,9 +752,9 @@
     font-size: 0.7rem;
     opacity: 0.88;
   }
-  .probe-pill.ok { border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
-  .probe-pill.standby { border-color: rgba(148, 163, 184, 0.3); color: #cbd5e1; opacity: 0.85; }
-  .probe-pill.miss { border-color: rgba(245, 158, 11, 0.42); color: #fde68a; opacity: 0.88; }
+  .probe-pill.ok { border-color: rgba(52, 211, 153, 0.45); color: var(--jade); }
+  .probe-pill.standby { border-color: rgba(148, 163, 184, 0.3); color: var(--ivory-2); opacity: 0.85; }
+  .probe-pill.miss { border-color: rgba(245, 158, 11, 0.42); color: var(--gold-hi); opacity: 0.88; }
   .pulse-card {
     margin: 0.35rem 0 0.55rem;
     padding: 0.45rem 0.65rem;
@@ -774,9 +774,9 @@
     cursor: pointer;
   }
   .pulse-mini-btn:hover { background: rgba(255, 255, 255, 0.12); }
-  .probe-pill.grade-healthy { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; font-weight: 600; }
-  .probe-pill.grade-attention { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; font-weight: 600; }
-  .probe-pill.grade-warning { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; font-weight: 600; }
+  .probe-pill.grade-healthy { border-color: rgba(52, 211, 153, 0.55); color: var(--jade); font-weight: 600; }
+  .probe-pill.grade-attention { border-color: rgba(245, 158, 11, 0.5); color: var(--gold-hi); font-weight: 600; }
+  .probe-pill.grade-warning { border-color: rgba(245, 158, 11, 0.55); color: var(--gold-hi); font-weight: 600; }
   .pulse-actions {
     display: flex;
     flex-wrap: wrap;
@@ -796,14 +796,23 @@
   }
   .pulse-action-chip:hover { background: rgba(200, 162, 74, 0.12); border-color: rgba(240, 215, 155, 0.48); transform: translateY(-0.5px); }
   .pulse-action-chip:active { transform: translateY(0) scale(0.97); }
-  .pulse-action-chip.sev-attention { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
-  .pulse-action-chip.sev-warning { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
-  .pulse-action-chip.sev-info { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+  .pulse-action-chip.sev-attention { border-color: rgba(245, 158, 11, 0.5); color: var(--gold-hi); }
+  .pulse-action-chip.sev-warning { border-color: rgba(245, 158, 11, 0.55); color: var(--gold-hi); }
+  .pulse-action-chip.sev-info { border-color: rgba(56, 189, 248, 0.45); color: var(--ivory-2); }
   .pulse-tips {
     margin: 0.4rem 0 0;
     padding-left: 1.05rem;
     font-size: 0.72rem;
     line-height: 1.45;
     color: rgba(253, 230, 138, 0.9);
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  a:focus-visible {
+    outline: 1.5px solid var(--gold-hi);
+    outline-offset: 2px;
+    box-shadow: var(--glow-gold);
   }
 </style>

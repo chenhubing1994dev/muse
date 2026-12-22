@@ -13,6 +13,12 @@
     type SynergyHubSnapshot,
     type SynergyRunReceipt,
   } from "./api";
+  import {
+    resolveGradeStyleBundle,
+    type VideoBgmStyle,
+    type VideoSubtitleStyle,
+    type VideoTransitionStyle,
+  } from "./videoStylePresets";
 
   export let baseUrl = "";
   export let token = "";
@@ -26,19 +32,30 @@
   export let onComplete: () => void = () => {};
 
   const ARCHETYPE_OPTIONS = [
-    { id: "auto", label: "🤖 自动匹配最好卖的形态（推荐）" },
-    { id: "interactive_saas_app", label: "🛠️ 微型 SaaS 诊断精算工具" },
-    { id: "automation_agent_pack", label: "⚡ AI 智能体与工作流包" },
-    { id: "viral_media_course_kit", label: "🎬 口播提词器与爆款脚本包" },
-    { id: "client_proposal_kit", label: "💼 接私单报价与合同生成器" },
-    { id: "executive_research_dossier", label: "📊 行业内参与盈亏沙盘" },
-    { id: "micro_academy_course", label: "🎓 7天闯关实战微课系统" },
+    { id: "auto", label: "自动匹配最佳形态（推荐）" },
+    { id: "interactive_saas_app", label: "微型 SaaS 诊断精算工具" },
+    { id: "automation_agent_pack", label: "AI 智能体与工作流包" },
+    { id: "viral_media_course_kit", label: "口播提词器与脚本包" },
+    { id: "client_proposal_kit", label: "报价与合同生成器" },
+    { id: "executive_research_dossier", label: "行业内参与盈亏沙盘" },
+    { id: "micro_academy_course", label: "7天实战微课系统" },
   ] as const;
 
   let goal = "";
   let productArchetype = "auto";
   let renderVideo = true;
   let language: "zh-CN" | "zh-HK" = "zh-CN";
+  let colorGrade = "obsidian_gold";
+  let subtitleStyle: VideoSubtitleStyle = "editorial";
+  let transitionStyle: VideoTransitionStyle = "cinema";
+  let bgmStyle: VideoBgmStyle = "cinema_warm";
+
+  function handleColorGradeChange() {
+    const bundle = resolveGradeStyleBundle(colorGrade);
+    subtitleStyle = bundle.subtitleStyle;
+    transitionStyle = bundle.transitionStyle;
+    bgmStyle = bundle.bgmStyle;
+  }
   let running = false;
   let activeRunStep = 0;
   let runTimer: ReturnType<typeof setInterval> | null = null;
@@ -196,6 +213,10 @@
         target_buyer: customBuyer || undefined,
         product_archetype: productArchetype,
         language,
+        color_grade: colorGrade,
+        subtitle_style: subtitleStyle,
+        transition_style: transitionStyle,
+        bgm_style: bgmStyle,
         render_video: renderVideo,
       });
       activeRunStep = 3;
@@ -262,27 +283,27 @@
         type="text"
         bind:value={goal}
         disabled={running || cruiseBusy}
-        placeholder="写一句话点子（完全不填也可以！直接点右边金色大按钮，软件会自动找赚钱机会直接出成品）"
+        placeholder="输入一句产品灵感；留空则自动发掘高潜机会并生成全套成品"
         aria-label="输入你的产品点子（可留空）"
       />
       <button class="giant-gold-btn" type="submit" disabled={running || cruiseBusy || !connected}>
         {#if running}
-          ⏳ 正在为你全自动打造整套产品...
+          全自动生成中...
         {:else if !goal.trim()}
-          ⚡ 没想法？一键自动找机会并出全套产品
+          自动发掘机会 · 一键出全套
         {:else}
-          ⚡ 一键生成整套可卖产品
+          一键生成全套产品
         {/if}
       </button>
     </div>
 
     <div class="sub-bar">
       <span class="sub-hint">
-        ✅ 点一下自动包办：<b>可交互网页软件</b> + <b>1080p配音视频</b> + <b>5张小红书首图</b> + <b>5大平台卖货文案</b>（做完自动弹窗试用）
+        一次生成：<b>交互网页应用</b> · <b>1080p 母带视频</b> · <b>5 张封面图卡</b> · <b>全平台分发文案</b>
       </span>
 
       <details class="prefs-fold">
-        <summary>⚙️ 可选设置（默认全自动，不用管）</summary>
+        <summary>质感与形态调校</summary>
         <div class="prefs-pop">
           <label>
             <span>指定产品形态：</span>
@@ -299,9 +320,26 @@
               <option value="zh-HK">粤语配音</option>
             </select>
           </label>
+          <label>
+            <span>视频调色：</span>
+            <select bind:value={colorGrade} onchange={handleColorGradeChange} disabled={running || !renderVideo}>
+              <option value="obsidian_gold">黑金 Atelier</option>
+              <option value="midnight_slate">午夜石板</option>
+              <option value="cinema_teal_orange">青橙电影</option>
+              <option value="clean_editorial">清透纪实</option>
+              <option value="hk_neon_cinema">港风霓虹</option>
+            </select>
+          </label>
+          <label>
+            <span>字幕排版：</span>
+            <select bind:value={subtitleStyle} disabled={running || !renderVideo}>
+              <option value="editorial">纪实精排</option>
+              <option value="karaoke">动态卡拉OK</option>
+            </select>
+          </label>
           <label class="chk">
             <input type="checkbox" bind:checked={renderVideo} disabled={running} />
-            <span>同步生成 1080p 带货视频</span>
+            <span>同步生成 1080p 母带视频</span>
           </label>
         </div>
       </details>
@@ -327,7 +365,7 @@
   {#if latestReceipt?.stages?.wealth?.factory_id}
     <div class="latest-ready-strip">
       <div>
-        <span class="ready-tag">🎉 最新做好的成品</span>
+        <span class="ready-tag">最新成品就绪</span>
         <b>{latestReceipt.goal}</b>
       </div>
       <div class="ready-btns">
@@ -336,14 +374,14 @@
           class="btn-gold-sm"
           onclick={() => openDeliveryModal(latestReceipt?.stages.wealth.factory_id, "app")}
         >
-          🖥️ 打开试用软件
+          打开交互预览
         </button>
         <button
           type="button"
           class="btn-outline-sm"
           onclick={() => openDeliveryModal(latestReceipt?.stages.wealth.factory_id, "sell")}
         >
-          💰 一键复制卖货文案
+          复制分发文案
         </button>
         <button
           type="button"
@@ -465,15 +503,15 @@
     min-height: 54px;
     padding: 0 16px;
     border-radius: 10px;
-    border: 1px solid #2d3850;
-    background: #090d15;
-    color: #f4f0e8;
+    border: 1px solid var(--hair, #212734);
+    background: rgba(6, 8, 13, 0.92);
+    color: var(--ivory, #efebe0);
     font-size: 15px;
   }
 
   .idea-input:focus {
     outline: none;
-    border-color: #e2b454;
+    border-color: var(--gold, #c8a24a);
   }
 
   .giant-gold-btn {
@@ -502,11 +540,11 @@
     gap: 12px;
     flex-wrap: wrap;
     font-size: 12.5px;
-    color: #9ea9bc;
+    color: var(--muted, #8d95a3);
   }
 
   .sub-hint b {
-    color: #f3d999;
+    color: var(--gold-hi, #f0d79b);
   }
 
   .prefs-fold {
@@ -515,7 +553,7 @@
 
   .prefs-fold summary {
     cursor: pointer;
-    color: #b8c2d4;
+    color: var(--ivory-dim, #a6a298);
     user-select: none;
   }
 
@@ -523,8 +561,8 @@
     margin-top: 8px;
     padding: 12px;
     border-radius: 10px;
-    border: 1px solid #29344c;
-    background: #101624;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel, #10131c);
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
@@ -541,9 +579,9 @@
   .prefs-pop select {
     padding: 5px 8px;
     border-radius: 6px;
-    border: 1px solid #32405e;
-    background: #0a0e17;
-    color: #eef2f8;
+    border: 1px solid var(--hair, #212734);
+    background: rgba(8, 10, 16, 0.9);
+    color: var(--ivory, #efebe0);
   }
 
   .step-progress {
@@ -555,9 +593,9 @@
   .sp-item {
     padding: 12px 14px;
     border-radius: 10px;
-    border: 1px solid #242e42;
-    background: #0f1420;
-    color: #8792a6;
+    border: 1px solid var(--hair-soft, #171c26);
+    background: rgba(12, 15, 22, 0.9);
+    color: var(--muted, #8d95a3);
     display: flex;
     align-items: center;
     gap: 10px;
@@ -567,7 +605,7 @@
   .sp-item.active {
     border-color: rgba(224, 178, 82, 0.75);
     background: rgba(224, 178, 82, 0.12);
-    color: #f9e3ac;
+    color: var(--gold-hi, #f0d79b);
     font-weight: 600;
   }
 
@@ -587,7 +625,7 @@
     border-radius: 8px;
     background: rgba(220, 120, 90, 0.14);
     border: 1px solid rgba(220, 120, 90, 0.4);
-    color: #f7c5b4;
+    color: #f4b7b0;
     font-size: 13px;
   }
 
@@ -596,7 +634,7 @@
     border-radius: 8px;
     background: rgba(69, 196, 158, 0.12);
     border: 1px solid rgba(69, 196, 158, 0.38);
-    color: #9af0d4;
+    color: var(--jade, #4fb79a);
     font-size: 13px;
   }
 
@@ -618,7 +656,7 @@
     padding: 2px 8px;
     border-radius: 999px;
     background: rgba(69, 196, 158, 0.22);
-    color: #8df2d2;
+    color: var(--jade, #4fb79a);
     font-size: 11.5px;
     font-weight: 700;
   }
@@ -643,9 +681,9 @@
   .btn-outline-sm {
     padding: 7px 13px;
     border-radius: 8px;
-    border: 1px solid #31405c;
-    background: #141c2c;
-    color: #e6ecf7;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel-2, #141824);
+    color: var(--ivory-2, #cfc9bc);
     font-size: 12.5px;
     cursor: pointer;
   }
@@ -653,7 +691,7 @@
   .ideas-section {
     padding: 18px;
     border-radius: 14px;
-    border: 1px solid #222b3e;
+    border: 1px solid var(--hair-soft, #171c26);
     background: rgba(11, 15, 23, 0.88);
     display: grid;
     gap: 14px;
@@ -670,13 +708,13 @@
   .ideas-head h2 {
     margin: 0;
     font-size: 16px;
-    color: #f4efe6;
+    color: var(--ivory, #efebe0);
   }
 
   .ideas-head p {
     margin: 4px 0 0;
     font-size: 12.5px;
-    color: #95a0b4;
+    color: var(--muted, #8d95a3);
   }
 
   .ideas-actions {
@@ -688,9 +726,9 @@
   .autopilot-pill {
     padding: 7px 13px;
     border-radius: 999px;
-    border: 1px solid #2e3b54;
-    background: #141b2a;
-    color: #d6dfef;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel-2, #141824);
+    color: var(--ivory-2, #cfc9bc);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -699,15 +737,15 @@
   .autopilot-pill.on {
     border-color: rgba(69, 196, 158, 0.75);
     background: rgba(69, 196, 158, 0.16);
-    color: #8bf2d1;
+    color: var(--jade, #4fb79a);
   }
 
   .shuffle-btn {
     padding: 7px 12px;
     border-radius: 8px;
-    border: 1px solid #2c3850;
-    background: #141b29;
-    color: #dce4f2;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel-2, #141824);
+    color: var(--ivory-2, #cfc9bc);
     font-size: 12px;
     cursor: pointer;
   }
@@ -721,8 +759,8 @@
   .simple-opp-card {
     padding: 15px;
     border-radius: 11px;
-    border: 1px solid #253047;
-    background: #121826;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel, #10131c);
     display: flex;
     flex-direction: column;
     gap: 9px;
@@ -739,12 +777,12 @@
     padding: 2px 8px;
     border-radius: 999px;
     background: rgba(218, 176, 84, 0.16);
-    color: #f6d996;
+    color: var(--gold-hi, #f0d79b);
     font-weight: 700;
   }
 
   .soc-price {
-    color: #6ce0b8;
+    color: var(--jade, #4fb79a);
     font-weight: 700;
   }
 
@@ -752,14 +790,14 @@
     margin: 0;
     font-size: 14.5px;
     line-height: 1.4;
-    color: #f3efe6;
+    color: var(--ivory, #efebe0);
   }
 
   .simple-opp-card p {
     margin: 0;
     font-size: 12.5px;
     line-height: 1.55;
-    color: #9faab9;
+    color: var(--muted, #8d95a3);
     flex: 1;
   }
 
@@ -769,7 +807,7 @@
     border-radius: 8px;
     border: 1px solid rgba(224, 178, 82, 0.65);
     background: rgba(224, 178, 82, 0.15);
-    color: #fae0a2;
+    color: var(--gold-hi, #f0d79b);
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
@@ -794,7 +832,7 @@
   .cult-mini-strip {
     padding: 12px 16px;
     border-radius: 11px;
-    border: 1px solid #222b3d;
+    border: 1px solid var(--hair-soft, #171c26);
     background: rgba(12, 16, 25, 0.82);
     display: flex;
     justify-content: space-between;
@@ -802,7 +840,7 @@
     gap: 12px;
     flex-wrap: wrap;
     font-size: 13px;
-    color: #aeb8ca;
+    color: var(--ivory-dim, #a6a298);
   }
 
   .cult-lv {
@@ -810,7 +848,7 @@
     padding: 3px 10px;
     border-radius: 999px;
     background: rgba(218, 176, 84, 0.18);
-    color: #f8dda0;
+    color: var(--gold-hi, #f0d79b);
     font-weight: 700;
   }
 
@@ -824,7 +862,7 @@
     border-radius: 999px;
     border: 1px solid rgba(200, 162, 74, 0.24);
     background: rgba(20, 25, 38, 0.6);
-    color: #e8d6a8;
+    color: var(--gold-hi, #f0d79b);
     font-size: 12px;
     cursor: pointer;
     transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
@@ -842,5 +880,12 @@
     .step-progress {
       grid-template-columns: 1fr;
     }
+  }
+
+  .idea-input:focus-visible,
+  .prefs-pop select:focus-visible {
+    outline: none;
+    border-color: rgba(200, 162, 74, 0.72);
+    box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14);
   }
 </style>

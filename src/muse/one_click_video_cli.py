@@ -64,6 +64,37 @@ def run_one_click_video_cli(argv: Sequence[str] | None = None, *, api_mod: Any) 
         action="store_true",
         help="Burn ASS/SRT hard subtitles directly into the composed MP4",
     )
+    p_produce.add_argument(
+        "--subtitle-style",
+        default="auto",
+        choices=["auto", "karaoke", "editorial"],
+        help="ASS subtitle style: auto (paired with color-grade), karaoke, or editorial",
+    )
+    p_produce.add_argument(
+        "--transition-style",
+        default="auto",
+        choices=["auto", "cinema"],
+        help="Scene transition style: auto or cinema (smooth dissolve/fade)",
+    )
+    p_produce.add_argument(
+        "--color-grade",
+        default="obsidian_gold",
+        help="Filmic color grade preset (e.g. obsidian_gold, cinema_teal_orange, clean_editorial, none)",
+    )
+    p_produce.add_argument(
+        "--bgm-style",
+        default="auto",
+        choices=["auto", "classic", "cinema_warm"],
+        help="Built-in ambient BGM pad style: auto (paired with color-grade), classic, or cinema_warm",
+    )
+    p_produce.add_argument(
+        "--video-encoder",
+        default="auto",
+        choices=["auto", "libx264", "h264_vaapi", "h264_amf"],
+        help="Preferred video encoder (default: auto)",
+    )
+    p_produce.add_argument("--title-card", default=None, help="Optional opening title overlay card")
+    p_produce.add_argument("--outro-card", default=None, help="Optional closing CTA overlay card")
     p_produce.add_argument("--workspace", default=default_ws, help="Muse workspace root")
     p_produce.add_argument("--products-dir", default=None, help="Optional output products directory")
     p_produce.add_argument("--commander-root", default=None, help="Optional Commander SQLite state directory")
@@ -163,6 +194,21 @@ def run_one_click_video_cli(argv: Sequence[str] | None = None, *, api_mod: Any) 
                 print(f"  [提示] {hint}")
         return 0 if report["core_ready"] else 2
     if args.command == "produce":
+        from muse.video_compose_quality import resolve_cinema_style_bundle
+
+        resolved_color_grade = (
+            None if str(args.color_grade).strip().lower() in {"none", "off", "raw"} else args.color_grade
+        )
+        style_bundle = resolve_cinema_style_bundle(resolved_color_grade)
+        resolved_subtitle_style = (
+            style_bundle["subtitle_style"] if args.subtitle_style == "auto" else args.subtitle_style
+        )
+        resolved_transition_style = (
+            style_bundle["transition_style"] if args.transition_style == "auto" else args.transition_style
+        )
+        resolved_bgm_style = (
+            style_bundle["bgm_style"] if args.bgm_style == "auto" else args.bgm_style
+        )
         outcome = api_mod.run_one_click_video_via_commander(
             args.workspace,
             topic=args.topic,
@@ -178,7 +224,14 @@ def run_one_click_video_cli(argv: Sequence[str] | None = None, *, api_mod: Any) 
             wan21_duration_seconds=args.wan21_duration,
             wan21_steps=args.wan21_steps,
             wan21_tier=args.wan21_tier,
+            color_grade=resolved_color_grade,
             burn_ass_subtitles=bool(args.burn_ass_subtitles),
+            video_encoder=args.video_encoder,
+            subtitle_style=resolved_subtitle_style,
+            transition_style=resolved_transition_style,
+            bgm_style=resolved_bgm_style,
+            title_card=args.title_card,
+            outro_card=args.outro_card,
             approved_by=args.approved_by,
         )
         if args.json:

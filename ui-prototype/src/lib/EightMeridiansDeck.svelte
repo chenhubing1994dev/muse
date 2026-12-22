@@ -316,12 +316,12 @@
   .realm-lv {
     display: block;
     font: 600 10.5px var(--font-data, monospace);
-    color: #f3d58d;
+    color: var(--gold-hi);
   }
 
   .realm-badge strong {
     font-size: 14px;
-    color: #fff3d1;
+    color: var(--gold-hi);
   }
 
   .realm-progress-wrap {
@@ -337,30 +337,30 @@
     justify-content: space-between;
     gap: 4px 8px;
     font-size: 12px;
-    color: #d9deea;
+    color: var(--ivory-2);
     font-variant-numeric: tabular-nums;
   }
 
   .realm-meta b {
-    color: #f4d894;
+    color: var(--gold-hi);
   }
 
   .realm-meta small {
     font-size: 11px;
-    color: #96a0b2;
+    color: var(--ivory-dim);
   }
 
   .xp-bar {
     height: 7px;
     border-radius: 999px;
-    background: #141a28;
+    background: var(--panel-2);
     overflow: hidden;
   }
 
   .xp-fill {
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #c8a24a, #4fb79a);
+    background: linear-gradient(90deg, var(--gold), var(--jade));
     transition: width 0.25s ease;
   }
 
@@ -370,7 +370,7 @@
     padding: 10px 12px;
     border-radius: 10px;
     background: rgba(14, 19, 30, 0.85);
-    border: 1px solid #20283a;
+    border: 1px solid var(--hair);
     display: grid;
     gap: 3px;
     align-content: center;
@@ -378,21 +378,21 @@
 
   .comp-tag {
     font-size: 10.5px;
-    color: #8c96a8;
+    color: var(--muted);
   }
 
   .companion-block b,
   .merit-block b,
   .meridian-score-block b {
     font-size: 13.5px;
-    color: var(--ivory, #f3efe6);
+    color: var(--ivory);
     font-variant-numeric: tabular-nums;
   }
 
   .companion-block small,
   .merit-block small {
     font-size: 11px;
-    color: #9ba4b5;
+    color: var(--ivory-dim);
     line-height: 1.35;
   }
 
@@ -400,7 +400,7 @@
     padding: 0;
     border: 0;
     background: none;
-    color: #e8c674;
+    color: var(--gold-hi);
     font-size: 11.5px;
     text-align: left;
     cursor: pointer;
@@ -426,10 +426,10 @@
 
   .deck-tabs button {
     padding: 7px 13px;
-    border: 1px solid #242d40;
+    border: 1px solid var(--hair);
     border-radius: 999px;
-    background: #0f1420;
-    color: #a4adbe;
+    background: var(--ink-2);
+    color: var(--ivory-dim);
     font-size: 12.5px;
     cursor: pointer;
     transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
@@ -438,7 +438,7 @@
   .deck-tabs button.is-active {
     border-color: rgba(200, 162, 74, 0.72);
     background: rgba(200, 162, 74, 0.15);
-    color: #f7e4b4;
+    color: var(--gold-hi);
     font-weight: 600;
   }
 
@@ -447,7 +447,7 @@
     border: 1px solid rgba(79, 183, 154, 0.45);
     border-radius: 999px;
     background: rgba(15, 38, 33, 0.55);
-    color: #a6ebd3;
+    color: var(--jade);
     font-size: 12px;
     cursor: pointer;
   }
@@ -457,7 +457,7 @@
     border-radius: 8px;
     border: 1px solid rgba(79, 183, 154, 0.45);
     background: rgba(13, 35, 30, 0.5);
-    color: #d2f5e8;
+    color: var(--jade);
     font-size: 12.5px;
   }
 
@@ -470,7 +470,7 @@
     padding: 11px 14px;
     border-radius: 8px;
     background: rgba(18, 23, 35, 0.78);
-    border: 1px solid #20283a;
+    border: 1px solid var(--hair);
     font-size: 12.5px;
     line-height: 1.5;
   }
@@ -478,11 +478,11 @@
   .mentor-copy {
     flex: 1;
     min-width: 260px;
-    color: #cfd6e4;
+    color: var(--ivory-2);
   }
 
   .mentor-copy b {
-    color: #f0d28a;
+    color: var(--gold-hi);
   }
 
   .six-dims {
@@ -494,15 +494,15 @@
   .dim-pill {
     padding: 3px 9px;
     border-radius: 999px;
-    background: #101521;
-    border: 1px solid #252e42;
+    background: var(--panel);
+    border: 1px solid var(--hair);
     font-size: 11.5px;
-    color: #a7b0c0;
+    color: var(--ivory-dim);
     font-variant-numeric: tabular-nums;
   }
 
   .dim-pill b {
-    color: #f3dfb0;
+    color: var(--gold-hi);
   }
 
   .quest-grid {
@@ -514,7 +514,7 @@
   .quest-card {
     padding: 14px 15px;
     border-radius: 10px;
-    border: 1px solid #222b3e;
+    border: 1px solid var(--hair);
     background: rgba(12, 16, 25, 0.9);
     display: flex;
     flex-direction: column;
@@ -535,19 +535,19 @@
   .quest-tier {
     font-size: 11px;
     font-weight: 600;
-    color: #ebd193;
+    color: var(--gold-hi);
   }
 
   .quest-xp {
     font-size: 11px;
-    color: #7ee2c4;
+    color: var(--jade);
     font-variant-numeric: tabular-nums;
   }
 
   .quest-card h4 {
     margin: 0;
     font-size: 14px;
-    color: var(--ivory, #f3efe6);
+    color: var(--ivory);
     line-height: 1.4;
   }
 
@@ -555,12 +555,12 @@
     margin: 0;
     font-size: 12px;
     line-height: 1.5;
-    color: #a5aebe;
+    color: var(--ivory-dim);
     flex: 1;
   }
 
   .quest-line b {
-    color: #d6deec;
+    color: var(--ivory-2);
   }
 
   .quest-run-btn {
@@ -570,7 +570,7 @@
     border-radius: 7px;
     border: 1px solid rgba(200, 162, 74, 0.52);
     background: rgba(200, 162, 74, 0.13);
-    color: #f6e2b3;
+    color: var(--gold-hi);
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
@@ -578,8 +578,8 @@
   }
 
   .quest-run-btn.is-gold {
-    background: linear-gradient(180deg, #deb95f, #b88e34);
-    color: #090b10;
+    background: linear-gradient(180deg, var(--gold), var(--gold-dim));
+    color: var(--void);
   }
 
   .quest-run-btn:hover:not(:disabled) {
@@ -601,9 +601,9 @@
     min-height: 42px;
     padding: 9px 13px;
     border-radius: 8px;
-    border: 1px solid #283247;
-    background: #0b0f18;
-    color: var(--ivory, #f3efe6);
+    border: 1px solid var(--hair);
+    background: var(--ink-2);
+    color: var(--ivory);
     font-size: 13.5px;
   }
 
@@ -613,7 +613,7 @@
     border-radius: 8px;
     border: 1px solid rgba(94, 200, 216, 0.55);
     background: rgba(16, 42, 52, 0.72);
-    color: #bff0fa;
+    color: var(--cyan);
     font-weight: 600;
     font-size: 13px;
     cursor: pointer;
@@ -624,7 +624,7 @@
     margin: 0;
     font-size: 12.5px;
     line-height: 1.55;
-    color: #9ea8ba;
+    color: var(--ivory-dim);
   }
 
   .meridian-grid {
@@ -637,7 +637,7 @@
     text-align: left;
     padding: 12px 13px;
     border-radius: 9px;
-    border: 1px solid #202738;
+    border: 1px solid var(--hair);
     background: rgba(11, 15, 24, 0.85);
     color: inherit;
     cursor: pointer;
@@ -664,33 +664,33 @@
   .meridian-tag {
     font-size: 11.5px;
     font-weight: 700;
-    color: #f0cf82;
+    color: var(--gold-hi);
   }
 
   .meridian-dot {
     font-size: 10.5px;
-    color: #7fdcc0;
+    color: var(--jade);
   }
 
   .meridian-card:not(.is-lit) .meridian-dot {
-    color: #7c8596;
+    color: var(--muted);
   }
 
   .meridian-card b {
     font-size: 13px;
-    color: var(--ivory, #f3efe6);
+    color: var(--ivory);
   }
 
   .meridian-card p {
     margin: 0;
     font-size: 11.5px;
     line-height: 1.45;
-    color: #959fb0;
+    color: var(--muted);
   }
 
   .meridian-card small {
     font: 500 11px var(--font-data, monospace);
-    color: #d6deec;
+    color: var(--ivory-2);
     font-variant-numeric: tabular-nums;
   }
 
@@ -722,5 +722,12 @@
     .meridian-card {
       transition: none;
     }
+  }
+
+  button:focus-visible,
+  input:focus-visible {
+    outline: 1.5px solid var(--gold-hi);
+    outline-offset: 2px;
+    box-shadow: var(--glow-gold);
   }
 </style>

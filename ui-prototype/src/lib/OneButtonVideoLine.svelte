@@ -5,6 +5,12 @@
     type ApiClient,
     type ProductRecord,
   } from "./api";
+  import {
+    resolveGradeStyleBundle,
+    type VideoBgmStyle,
+    type VideoSubtitleStyle,
+    type VideoTransitionStyle,
+  } from "./videoStylePresets";
 
   export let client: ApiClient | null = null;
   export let baseUrl = "";
@@ -26,8 +32,29 @@
     "每天只需 15 分钟告别拖延内耗的行动法则",
   ] as const;
 
+  const COLOR_GRADES = [
+    { id: "obsidian_gold", label: "黑金 Atelier", swatch: "#c8a24a" },
+    { id: "midnight_slate", label: "午夜石板", swatch: "#5d728a" },
+    { id: "cinema_teal_orange", label: "青橙电影", swatch: "#3d949b" },
+    { id: "clean_editorial", label: "清透纪实", swatch: "#b8c0cc" },
+    { id: "hk_neon_cinema", label: "港风霓虹", swatch: "#d4736c" },
+  ] as const;
+
   let topic = "";
   let language: "zh-CN" | "zh-HK" = "zh-CN";
+  let subtitleStyle: VideoSubtitleStyle = "editorial";
+  let colorGrade: string = "obsidian_gold";
+  let transitionStyle: VideoTransitionStyle = "cinema";
+  let bgmStyle: VideoBgmStyle = "cinema_warm";
+
+  function selectColorGrade(id: string) {
+    colorGrade = id;
+    const bundle = resolveGradeStyleBundle(id);
+    subtitleStyle = bundle.subtitleStyle;
+    transitionStyle = bundle.transitionStyle;
+    bgmStyle = bundle.bgmStyle;
+  }
+
   let busy = false;
   let stepIdx = 0;
   let stepTimer: ReturnType<typeof setInterval> | null = null;
@@ -38,8 +65,10 @@
   let activeCaption = "";
   let activeVideoUrl = "";
   let handledQuickId = 0;
+  let showPresets = false;
 
   $: videoProducts = products.filter((p) => Boolean(p.video_path));
+  $: activeGrade = COLOR_GRADES.find((g) => g.id === colorGrade) ?? COLOR_GRADES[0];
 
   function clearVideoBlob(): void {
     if (activeVideoUrl) {
@@ -48,7 +77,12 @@
     }
   }
 
-  async function loadAndPlayProductVideo(initId: string, verId: string, titleText: string, captionText?: string): Promise<void> {
+  async function loadAndPlayProductVideo(
+    initId: string,
+    verId: string,
+    titleText: string,
+    captionText?: string,
+  ): Promise<void> {
     if (!client) return;
     clearVideoBlob();
     const blob = await client.downloadVideo(initId, verId);
@@ -56,7 +90,7 @@
     activeTitle = titleText;
     activeCaption =
       captionText ||
-      `${titleText} ✨ 建议先收藏慢慢看！ #实用干货 #效率提升 #认知破局 #实战分享`;
+      `${titleText}\n建议先收藏慢看，按步骤直接落地。\n#实用干货 #效率提升 #认知破局 #实战分享`;
   }
 
   async function generateOneButtonVideo(overrideTopic?: string): Promise<void> {
@@ -79,6 +113,10 @@
         goal: chosenTopic,
         mode: "video_only",
         language,
+        color_grade: colorGrade,
+        subtitle_style: subtitleStyle,
+        transition_style: transitionStyle,
+        bgm_style: bgmStyle,
         render_video: true,
       });
       stepIdx = 3;
@@ -91,7 +129,7 @@
           res.result.goal,
           st.viral_caption || undefined,
         );
-        noticeMsg = `🎉 1080p 成片已自动生成完毕！下方可直接播放、下载 MP4 或一键复制发布文案。`;
+        noticeMsg = "1080×1920 母带成片已就绪，可直接预览、下载 MP4 或复制配套文案。";
       } else {
         errorMsg = "视频合成未返回有效文件，请确认本机已安装 ffmpeg。";
       }
@@ -117,7 +155,7 @@
   function copyActiveCaption(): void {
     if (!activeCaption) return;
     navigator.clipboard?.writeText(activeCaption);
-    noticeMsg = "✓ 已复制短视频发布文案与热门标签！可直接发到抖音、视频号或小红书。";
+    noticeMsg = "已复制配套发布文案与标签，可直接粘贴至抖音、视频号或小红书。";
   }
 
   $: if (
@@ -145,44 +183,165 @@
       void generateOneButtonVideo();
     }}
   >
+    <header class="v-head">
+      <div class="v-kicker-wrap">
+        <span class="v-kicker">STUDIO · 02</span>
+        <span class="v-dot" aria-hidden="true"></span>
+        <span class="v-spec">1080×1920 · BT.709 · AAC 256k</span>
+      </div>
+      <button
+        type="button"
+        class="v-preset-toggle"
+        class:open={showPresets}
+        aria-expanded={showPresets}
+        onclick={() => (showPresets = !showPresets)}
+      >
+        <span class="swatch" style="background: {activeGrade.swatch};"></span>
+        <span>{activeGrade.label}</span>
+        <span class="sep">·</span>
+        <span>{subtitleStyle === "editorial" ? "纪实精排" : "动态卡拉OK"}</span>
+        <span class="chev" aria-hidden="true">{showPresets ? "收起" : "调校"}</span>
+      </button>
+    </header>
+
     <div class="v-row">
       <input
         type="text"
         class="v-input"
         bind:value={topic}
         disabled={busy}
-        placeholder="输入你想拍的短视频主题（不填也行！直接点右边按钮自动挑爆款选题出片）"
+        placeholder="输入你想拍摄的主题；留空则自动挑选高潜选题开拍"
       />
       <select class="v-lang" bind:value={language} disabled={busy} aria-label="配音语言">
-        <option value="zh-CN">普通话配音</option>
-        <option value="zh-HK">粤语配音</option>
+        <option value="zh-CN">普通话</option>
+        <option value="zh-HK">粤语</option>
       </select>
       <button type="submit" class="v-cta" disabled={busy || !connected}>
         {#if busy}
-          ⏳ 正在自动写词配音合成...
+          <span class="spinner" aria-hidden="true"></span>
+          <span>合成成片中</span>
         {:else if !topic.trim()}
-          🎬 没选题？随机爆款一键出 1080p 大片
+          <span>随机选题 · 一键成片</span>
         {:else}
-          🎬 一键生成 1080p 配音字幕视频
+          <span>一键生成成片</span>
         {/if}
       </button>
     </div>
 
+    {#if showPresets}
+      <div class="v-presets" role="group" aria-label="成片质感预设">
+        <div class="vp-group">
+          <span class="vp-label">调色方案</span>
+          <div class="vp-pills">
+            {#each COLOR_GRADES as g (g.id)}
+              <button
+                type="button"
+                class="vp-pill"
+                class:active={colorGrade === g.id}
+                disabled={busy}
+                onclick={() => selectColorGrade(g.id)}
+              >
+                <span class="swatch sm" style="background: {g.swatch};"></span>
+                <span>{g.label}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div class="vp-split">
+          <div class="vp-group">
+            <span class="vp-label">字幕排版</span>
+            <div class="vp-seg">
+              <button
+                type="button"
+                class:active={subtitleStyle === "editorial"}
+                disabled={busy}
+                onclick={() => (subtitleStyle = "editorial")}
+              >
+                纪实精排
+              </button>
+              <button
+                type="button"
+                class:active={subtitleStyle === "karaoke"}
+                disabled={busy}
+                onclick={() => (subtitleStyle = "karaoke")}
+              >
+                动态卡拉OK
+              </button>
+            </div>
+          </div>
+
+          <div class="vp-group">
+            <span class="vp-label">镜头转场</span>
+            <div class="vp-seg">
+              <button
+                type="button"
+                class:active={transitionStyle === "cinema"}
+                disabled={busy}
+                onclick={() => (transitionStyle = "cinema")}
+              >
+                电影叠化
+              </button>
+              <button
+                type="button"
+                class:active={transitionStyle === "auto"}
+                disabled={busy}
+                onclick={() => (transitionStyle = "auto")}
+              >
+                自动节奏
+              </button>
+            </div>
+          </div>
+
+          <div class="vp-group">
+            <span class="vp-label">氛围配乐</span>
+            <div class="vp-seg">
+              <button
+                type="button"
+                class:active={bgmStyle === "cinema_warm"}
+                disabled={busy}
+                onclick={() => (bgmStyle = "cinema_warm")}
+              >
+                暖调氛围
+              </button>
+              <button
+                type="button"
+                class:active={bgmStyle === "classic"}
+                disabled={busy}
+                onclick={() => (bgmStyle = "classic")}
+              >
+                经典铺底
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    {/if}
+
     <div class="v-chips">
-      <span>点一下试试热门选题：</span>
+      <span class="v-chips-label">灵感选题</span>
       {#each HOT_VIDEO_TOPICS as item (item)}
         <button type="button" class="v-chip" disabled={busy} onclick={() => generateOneButtonVideo(item)}>
-          ⚡ {item}
+          {item}
         </button>
       {/each}
     </div>
   </form>
 
   {#if busy}
-    <div class="v-steps" role="status">
-      <div class="vs" class:on={stepIdx >= 1}><b>1</b> 自动撰写黄金3秒钩子口播稿</div>
-      <div class="vs" class:on={stepIdx >= 2}><b>2</b> 自动合成语音配音与高清分镜画面</div>
-      <div class="vs" class:on={stepIdx >= 3}><b>3</b> 自动压制精排字幕并输出 1080×1920 MP4</div>
+    <div class="v-steps" role="status" aria-live="polite">
+      <div class="vs" class:on={stepIdx >= 1} class:cur={stepIdx === 1}>
+        <span class="vs-num">01</span>
+        <span class="vs-text">黄金开场与结构化口播脚本</span>
+      </div>
+      <div class="vs" class:on={stepIdx >= 2} class:cur={stepIdx === 2}>
+        <span class="vs-num">02</span>
+        <span class="vs-text">语音合成与五原型分镜渲染</span>
+      </div>
+      <div class="vs" class:on={stepIdx >= 3} class:cur={stepIdx === 3}>
+        <span class="vs-num">03</span>
+        <span class="vs-text">精排字幕压制与 BT.709 母带封装</span>
+      </div>
     </div>
   {/if}
 
@@ -200,23 +359,26 @@
         <video controls autoplay playsinline src={activeVideoUrl}></video>
       </div>
       <div class="player-meta">
-        <span class="done-badge">✓ 1080×1920 竖屏高清成片就绪</span>
+        <div class="meta-top">
+          <span class="done-badge">母带就绪 · 1080×1920</span>
+          <span class="meta-tag">{activeGrade.label}</span>
+        </div>
         <h2>{activeTitle}</h2>
-        <p class="cap-label">已为你写好配套发布文案（可直接发抖音 / 视频号 / 小红书）：</p>
+        <p class="cap-label">配套发行文案（抖音 / 视频号 / 小红书）</p>
         <pre class="cap-box">{activeCaption}</pre>
         <div class="p-btns">
           <button type="button" class="v-cta" onclick={downloadActiveMp4}>
-            ⬇️ 保存高清 MP4 视频到电脑
+            下载高清 MP4
           </button>
           <button type="button" class="p-sec-btn" onclick={copyActiveCaption}>
-            📋 一键复制发布文案与标签
+            复制文案与标签
           </button>
           <button
             type="button"
-            class="p-sec-btn"
+            class="p-sec-btn accent"
             onclick={() => onLaunchOneClick(activeTitle, "full_loop")}
           >
-            ⚡ 把此视频主题一键做成可卖产品包
+            升级为可售产品包
           </button>
         </div>
       </div>
@@ -225,11 +387,14 @@
 
   {#if videoProducts.length > 0}
     <div class="history-box">
-      <h3>🎞️ 我做过的视频库（共 {videoProducts.length} 部 · 点击即可播放或下载）</h3>
+      <header class="history-head">
+        <h3>成片档案馆</h3>
+        <span class="history-count">{videoProducts.length} 部作品</span>
+      </header>
       <div class="history-grid">
         {#each videoProducts.slice(0, 9) as prod (prod.id)}
-          <div class="h-card">
-            <b>{prod.name}</b>
+          <article class="h-card">
+            <b title={prod.name}>{prod.name}</b>
             <small>{prod.modified_at?.slice(0, 16).replace("T", " ") ?? ""}</small>
             <div class="h-btns">
               <button
@@ -237,7 +402,7 @@
                 class="h-btn gold"
                 onclick={() => loadAndPlayProductVideo(prod.initiative_id, prod.version_id, prod.name)}
               >
-                ▶️ 立即播放
+                预览
               </button>
               <button
                 type="button"
@@ -253,10 +418,10 @@
                   setTimeout(() => URL.revokeObjectURL(u), 3000);
                 }}
               >
-                ⬇️ 下载 MP4
+                下载
               </button>
             </div>
-          </div>
+          </article>
         {/each}
       </div>
     </div>
@@ -266,80 +431,297 @@
 <style>
   .video-line {
     display: grid;
-    gap: 16px;
-    margin-bottom: 18px;
+    gap: 18px;
+    margin-bottom: 22px;
+    color: var(--ivory, #efebe0);
   }
 
   .v-composer {
-    padding: 20px;
-    border-radius: 14px;
-    border: 1px solid rgba(218, 176, 84, 0.48);
-    background: linear-gradient(165deg, rgba(20, 25, 38, 0.96), rgba(10, 13, 20, 0.98));
+    padding: 22px 24px 20px;
+    border-radius: var(--r-lg, 14px);
+    border: 1px solid rgba(200, 162, 74, 0.34);
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgba(200, 162, 74, 0.08), transparent 55%),
+      linear-gradient(180deg, rgba(20, 24, 36, 0.92), rgba(10, 13, 20, 0.96));
+    box-shadow:
+      var(--shadow-1, 0 10px 30px rgba(0, 0, 0, 0.45)),
+      inset 0 1px 0 rgba(240, 215, 155, 0.14);
+    backdrop-filter: blur(18px);
     display: grid;
+    gap: 14px;
+  }
+
+  .v-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .v-kicker-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font: 10px/1 var(--font-data, ui-monospace, monospace);
+    letter-spacing: 0.14em;
+    color: var(--muted, #8d95a3);
+  }
+
+  .v-kicker {
+    color: var(--gold, #c8a24a);
+    font-weight: 600;
+  }
+
+  .v-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(200, 162, 74, 0.55);
+  }
+
+  .v-preset-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--hair, #212734);
+    background: rgba(16, 19, 28, 0.85);
+    color: var(--ivory-2, #cfc9bc);
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+  }
+
+  .v-preset-toggle:hover,
+  .v-preset-toggle.open {
+    border-color: rgba(200, 162, 74, 0.48);
+    color: var(--ivory, #efebe0);
+    background: rgba(24, 29, 42, 0.95);
+  }
+
+  .v-preset-toggle .sep {
+    color: var(--hair, #212734);
+  }
+
+  .v-preset-toggle .chev {
+    color: var(--gold, #c8a24a);
+    font-weight: 600;
+    margin-left: 2px;
+  }
+
+  .swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+  }
+
+  .swatch.sm {
+    width: 7px;
+    height: 7px;
   }
 
   .v-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) 108px auto;
     gap: 10px;
   }
 
   .v-input {
-    min-height: 52px;
-    padding: 0 15px;
-    border-radius: 10px;
-    border: 1px solid #2d3850;
-    background: #090d15;
-    color: #f4f0e8;
-    font-size: 15px;
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid var(--hair, #212734);
+    background: rgba(6, 8, 13, 0.92);
+    color: var(--ivory, #efebe0);
+    font-size: 14px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.42);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .v-input::placeholder {
+    color: rgba(141, 149, 163, 0.72);
+  }
+
+  .v-input:focus-visible,
+  .v-lang:focus-visible {
+    outline: none;
+    border-color: rgba(200, 162, 74, 0.72);
+    box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14), inset 0 1px 3px rgba(0, 0, 0, 0.42);
   }
 
   .v-lang {
-    min-height: 52px;
+    min-height: 48px;
     padding: 0 12px;
-    border-radius: 10px;
-    border: 1px solid #2d3850;
-    background: #101624;
-    color: #e9eef7;
-    font-size: 13.5px;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel, #10131c);
+    color: var(--ivory-2, #cfc9bc);
+    font-size: 13px;
+    cursor: pointer;
   }
 
   .v-cta {
-    min-height: 52px;
+    min-height: 48px;
     padding: 0 22px;
-    border-radius: 10px;
-    border: 1px solid rgba(242, 203, 116, 0.9);
-    background: linear-gradient(135deg, #ecc265, #c7912e);
-    color: #140f05;
-    font-size: 15px;
-    font-weight: 800;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid rgba(240, 215, 155, 0.75);
+    background: linear-gradient(135deg, #e7c476 0%, #c8a24a 52%, #a87f2e 100%);
+    color: #120d05;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
     cursor: pointer;
     white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 6px 18px rgba(200, 162, 74, 0.2), inset 0 1px 0 rgba(255, 248, 224, 0.48);
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease;
+  }
+
+  .v-cta:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px rgba(200, 162, 74, 0.28), inset 0 1px 0 rgba(255, 248, 224, 0.56);
+  }
+
+  .v-cta:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+
+  .v-cta:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .spinner {
+    width: 13px;
+    height: 13px;
+    border-radius: 999px;
+    border: 2px solid rgba(18, 13, 5, 0.26);
+    border-top-color: #120d05;
+    animation: muse-spin 0.8s linear infinite;
+  }
+
+  @keyframes muse-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .v-presets {
+    padding: 14px 16px;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid var(--hair-soft, #171c26);
+    background: rgba(8, 10, 16, 0.72);
+    display: grid;
+    gap: 12px;
+  }
+
+  .vp-split {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .vp-group {
+    display: grid;
+    gap: 7px;
+  }
+
+  .vp-label {
+    font: 10px/1 var(--font-data, ui-monospace, monospace);
+    letter-spacing: 0.12em;
+    color: var(--muted, #8d95a3);
+  }
+
+  .vp-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .vp-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel, #10131c);
+    color: var(--ivory-2, #cfc9bc);
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+  }
+
+  .vp-pill.active,
+  .vp-pill:hover:not(:disabled) {
+    border-color: rgba(200, 162, 74, 0.56);
+    color: var(--gold-hi, #f0d79b);
+    background: rgba(200, 162, 74, 0.09);
+  }
+
+  .vp-seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--hair, #212734);
+    background: rgba(6, 8, 13, 0.85);
+    gap: 2px;
+  }
+
+  .vp-seg button {
+    padding: 5px 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted, #8d95a3);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+  }
+
+  .vp-seg button.active {
+    background: rgba(200, 162, 74, 0.16);
+    color: var(--gold-hi, #f0d79b);
+    font-weight: 600;
   }
 
   .v-chips {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: #96a1b5;
+    gap: 7px;
+  }
+
+  .v-chips-label {
+    font: 10px/1 var(--font-data, ui-monospace, monospace);
+    letter-spacing: 0.12em;
+    color: var(--muted, #8d95a3);
+    margin-right: 4px;
   }
 
   .v-chip {
     padding: 5px 11px;
     border-radius: 999px;
-    border: 1px solid #28334a;
-    background: #111725;
-    color: #d6dfef;
-    font-size: 12px;
+    border: 1px solid var(--hair, #212734);
+    background: rgba(16, 19, 28, 0.65);
+    color: var(--ivory-2, #cfc9bc);
+    font-size: 11.5px;
     cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
   }
 
   .v-chip:hover:not(:disabled) {
-    border-color: #dfaf4d;
-    color: #fae0a2;
+    border-color: rgba(200, 162, 74, 0.48);
+    color: var(--gold-hi, #f0d79b);
+    background: rgba(200, 162, 74, 0.06);
   }
 
   .v-steps {
@@ -349,209 +731,287 @@
   }
 
   .vs {
-    padding: 12px;
-    border-radius: 10px;
-    border: 1px solid #242e42;
-    background: #0f1420;
-    color: #8893a7;
-    font-size: 13px;
+    padding: 13px 14px;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid var(--hair-soft, #171c26);
+    background: rgba(12, 15, 22, 0.88);
+    color: var(--muted, #8d95a3);
+    font-size: 12.5px;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
+    transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
+  }
+
+  .vs-num {
+    font: 600 11px/1 var(--font-data, ui-monospace, monospace);
+    padding: 5px 7px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted, #8d95a3);
+    font-variant-numeric: tabular-nums;
   }
 
   .vs.on {
-    border-color: rgba(224, 178, 82, 0.75);
-    background: rgba(224, 178, 82, 0.12);
-    color: #fae3ad;
-    font-weight: 600;
+    border-color: rgba(200, 162, 74, 0.34);
+    color: var(--ivory, #efebe0);
   }
 
-  .vs b {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: rgba(224, 178, 82, 0.25);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11.5px;
+  .vs.on .vs-num {
+    background: rgba(200, 162, 74, 0.16);
+    color: var(--gold-hi, #f0d79b);
+  }
+
+  .vs.cur {
+    border-color: rgba(200, 162, 74, 0.68);
+    background: rgba(200, 162, 74, 0.06);
   }
 
   .v-err {
-    padding: 10px 14px;
-    border-radius: 8px;
-    background: rgba(220, 120, 90, 0.14);
-    border: 1px solid rgba(220, 120, 90, 0.4);
-    color: #f7c5b4;
+    padding: 11px 14px;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid rgba(196, 84, 74, 0.45);
+    background: rgba(196, 84, 74, 0.1);
+    color: #f4b7b0;
+    font-size: 13px;
   }
 
   .v-ok {
-    padding: 10px 14px;
-    border-radius: 8px;
-    background: rgba(69, 196, 158, 0.13);
-    border: 1px solid rgba(69, 196, 158, 0.38);
-    color: #9af0d4;
+    padding: 11px 14px;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid rgba(79, 183, 154, 0.42);
+    background: rgba(79, 183, 154, 0.09);
+    color: #a9e6d5;
+    font-size: 13px;
   }
 
   .player-showcase {
-    padding: 18px;
-    border-radius: 14px;
-    border: 1px solid rgba(69, 196, 158, 0.42);
-    background: #101623;
+    padding: 22px;
+    border-radius: var(--r-lg, 14px);
+    border: 1px solid var(--hair, #212734);
+    background: linear-gradient(180deg, rgba(16, 19, 28, 0.94), rgba(9, 12, 18, 0.98));
+    box-shadow: var(--shadow-2, 0 24px 70px rgba(0, 0, 0, 0.55));
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr);
-    gap: 20px;
+    gap: 24px;
     align-items: start;
+  }
+
+  .player-box {
+    border-radius: 12px;
+    overflow: hidden;
+    background: #000;
+    border: 1px solid rgba(200, 162, 74, 0.28);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
   }
 
   .player-box video {
     width: 100%;
-    max-height: 490px;
-    border-radius: 10px;
-    background: #000;
-    border: 1px solid #2b374e;
+    display: block;
+    aspect-ratio: 9 / 16;
+    object-fit: cover;
+  }
+
+  .player-meta {
+    display: grid;
+    gap: 12px;
+    padding-top: 2px;
+  }
+
+  .meta-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 
   .done-badge {
-    display: inline-block;
-    padding: 3px 10px;
+    font: 600 10.5px/1 var(--font-data, ui-monospace, monospace);
+    letter-spacing: 0.08em;
+    padding: 5px 10px;
     border-radius: 999px;
-    background: rgba(69, 196, 158, 0.18);
-    color: #84efc9;
-    font-size: 12px;
-    font-weight: 700;
+    border: 1px solid rgba(79, 183, 154, 0.45);
+    background: rgba(79, 183, 154, 0.1);
+    color: var(--jade, #4fb79a);
+  }
+
+  .meta-tag {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(200, 162, 74, 0.3);
+    color: var(--gold-hi, #f0d79b);
+    background: rgba(200, 162, 74, 0.08);
   }
 
   .player-meta h2 {
-    margin: 8px 0;
-    font-size: 20px;
+    margin: 0;
+    font: 600 20px/1.38 var(--font-display, Georgia, serif);
+    letter-spacing: 0.02em;
+    color: var(--ivory, #efebe0);
   }
 
   .cap-label {
-    margin: 8px 0 6px;
-    font-size: 12.5px;
-    color: #9aa5b8;
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--muted, #8d95a3);
   }
 
   .cap-box {
-    padding: 12px;
-    border-radius: 8px;
-    background: #090d15;
-    border: 1px solid #243048;
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid var(--hair, #212734);
+    background: rgba(6, 8, 13, 0.85);
+    color: var(--ivory-2, #cfc9bc);
+    font: 13px/1.7 var(--font-ui, system-ui, sans-serif);
     white-space: pre-wrap;
     word-break: break-word;
-    font-size: 13.5px;
-    color: #e6ecf7;
   }
 
   .p-btns {
     display: flex;
-    gap: 10px;
     flex-wrap: wrap;
-    margin-top: 14px;
+    gap: 10px;
+    padding-top: 4px;
   }
 
   .p-sec-btn {
-    min-height: 52px;
+    min-height: 44px;
     padding: 0 18px;
-    border-radius: 10px;
-    border: 1px solid #32405d;
-    background: #172033;
-    color: #edf2fa;
-    font-size: 14px;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel-2, #141824);
+    color: var(--ivory-2, #cfc9bc);
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+  }
+
+  .p-sec-btn:hover {
+    border-color: rgba(200, 162, 74, 0.45);
+    color: var(--ivory, #efebe0);
+  }
+
+  .p-sec-btn.accent {
+    border-color: rgba(200, 162, 74, 0.36);
+    color: var(--gold-hi, #f0d79b);
+    background: rgba(200, 162, 74, 0.08);
   }
 
   .history-box {
-    padding: 16px;
-    border-radius: 12px;
-    border: 1px solid #232d42;
-    background: rgba(11, 15, 23, 0.86);
+    padding: 18px 20px;
+    border-radius: var(--r-lg, 14px);
+    border: 1px solid var(--hair, #212734);
+    background: linear-gradient(180deg, rgba(16, 19, 28, 0.82), rgba(10, 13, 20, 0.9));
     display: grid;
-    gap: 12px;
+    gap: 14px;
   }
 
-  .history-box h3 {
+  .history-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--hair-soft, #171c26);
+    padding-bottom: 10px;
+  }
+
+  .history-head h3 {
     margin: 0;
-    font-size: 15px;
-    color: #f4dca0;
+    font: 600 15px/1.3 var(--font-display, Georgia, serif);
+    letter-spacing: 0.04em;
+    color: var(--gold-hi, #f0d79b);
+  }
+
+  .history-count {
+    font: 11px/1 var(--font-data, ui-monospace, monospace);
+    color: var(--muted, #8d95a3);
+    font-variant-numeric: tabular-nums;
   }
 
   .history-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    gap: 12px;
   }
 
   .h-card {
-    padding: 12px;
-    border-radius: 9px;
-    border: 1px solid #253046;
-    background: #121826;
+    padding: 14px;
+    border-radius: var(--r-md, 10px);
+    border: 1px solid var(--hair, #212734);
+    background: rgba(11, 14, 22, 0.9);
     display: flex;
     flex-direction: column;
     gap: 6px;
+    transition: border-color 0.18s ease, transform 0.18s ease;
+  }
+
+  .h-card:hover {
+    border-color: rgba(200, 162, 74, 0.36);
+    transform: translateY(-1px);
   }
 
   .h-card b {
-    font-size: 13.5px;
-    line-height: 1.4;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ivory, #efebe0);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .h-card small {
-    font-size: 11.5px;
-    color: #8893a7;
+    font: 11px/1.2 var(--font-data, ui-monospace, monospace);
+    color: var(--muted, #8d95a3);
+    font-variant-numeric: tabular-nums;
   }
 
   .h-btns {
     display: flex;
-    gap: 6px;
+    gap: 7px;
     margin-top: auto;
-    padding-top: 6px;
+    padding-top: 8px;
   }
 
   .h-btn {
     flex: 1;
-    padding: 7px 11px;
+    padding: 7px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(47, 59, 84, 0.9);
-    background: linear-gradient(180deg, rgba(28, 36, 54, 0.92), rgba(18, 24, 37, 0.96));
-    color: #e8edf6;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel-2, #141824);
+    color: var(--ivory-2, #cfc9bc);
     font-size: 12px;
+    font-weight: 500;
     cursor: pointer;
-    box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.05);
-    transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.14s ease;
   }
 
   .h-btn:hover {
     border-color: rgba(200, 162, 74, 0.42);
+    color: var(--ivory, #efebe0);
     transform: translateY(-0.5px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 250, 236, 0.08);
-  }
-
-  .h-btn:active {
-    transform: translateY(0) scale(0.985);
   }
 
   .h-btn.gold {
-    border-color: rgba(224, 178, 82, 0.58);
-    background: linear-gradient(180deg, rgba(58, 45, 16, 0.92), rgba(32, 25, 10, 0.96));
-    color: #fae3aa;
-    font-weight: 700;
-    box-shadow: inset 0 1px 0 rgba(248, 224, 162, 0.22);
+    border-color: rgba(200, 162, 74, 0.5);
+    background: linear-gradient(180deg, rgba(60, 46, 17, 0.88), rgba(30, 24, 10, 0.94));
+    color: var(--gold-hi, #f0d79b);
+    font-weight: 600;
   }
 
   .h-btn.gold:hover {
-    border-color: rgba(248, 224, 162, 0.85);
-    background: linear-gradient(180deg, rgba(72, 56, 20, 0.95), rgba(40, 31, 12, 0.98));
-    box-shadow: 0 8px 20px rgba(200, 162, 74, 0.2), inset 0 1px 0 rgba(255, 244, 212, 0.32);
+    border-color: rgba(240, 215, 155, 0.78);
+    background: linear-gradient(180deg, rgba(74, 57, 21, 0.94), rgba(38, 30, 12, 0.98));
   }
 
   @media (max-width: 900px) {
     .v-row,
     .v-steps,
+    .vp-split,
     .player-showcase,
     .history-grid {
       grid-template-columns: 1fr;

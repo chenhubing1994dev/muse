@@ -5892,6 +5892,10 @@ export async function runSynergyOmniflow(
     mode?: "smart_auto" | "full_loop" | "research_only" | "video_only" | "wealth_pack";
     target_buyer?: string;
     language?: "zh-CN" | "zh-HK";
+    color_grade?: string;
+    subtitle_style?: "karaoke" | "editorial";
+    transition_style?: "auto" | "cinema";
+    bgm_style?: "classic" | "cinema_warm";
     product_archetype?: string;
     render_video?: boolean;
   },

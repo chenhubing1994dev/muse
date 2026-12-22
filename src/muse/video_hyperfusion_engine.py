@@ -178,7 +178,9 @@ def _split_cjk_balanced_lines_cached(
             if left_end.isascii() and left_end.isalnum() and right_start.isascii() and right_start.isalnum():
                 continue
             bonus = -2.2 if left_end in natural else (-1.2 if left_end == " " else 0.0)
-            cost = abs(acc - half) + bonus
+            # Discourage single-character orphan heads/tails for balanced editorial rhythm
+            orphan_penalty = 3.5 if (acc < 2.0 or right_units < 2.0) else (1.5 if right_units <= 2.5 else 0.0)
+            cost = abs(acc - half) + bonus + orphan_penalty
             if cost < best_cost:
                 best_cost = cost
                 best_idx = idx
@@ -302,9 +304,14 @@ def _split_segment_chunks_cached(raw_text: str, chunk_limit: float) -> tuple[tup
     if total_units <= chunk_limit:
         w0 = 1.0 if total_units < 1.0 else total_units
         return (raw_text,), (w0,), w0
-    clauses = [c.strip() for c in _SENTENCE_SPLIT_RE.split(raw_text) if c.strip()]
-    if len(clauses) <= 1:
-        clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(raw_text) if c.strip()]
+    raw_clauses = [c.strip() for c in _SENTENCE_SPLIT_RE.split(raw_text) if c.strip()]
+    clauses: list[str] = []
+    for seg_cl in raw_clauses:
+        if measure_visual_units(seg_cl) > chunk_limit:
+            sub = [s.strip() for s in _CLAUSE_SPLIT_RE.split(seg_cl) if s.strip()]
+            clauses.extend(sub if len(sub) > 1 else [seg_cl])
+        else:
+            clauses.append(seg_cl)
     clause_chunks: list[str] = []
     chunk_weights: list[float] = []
     buf = ""
@@ -462,9 +469,9 @@ def build_cinematic_ass_subtitles(
     outline_px = round(max(1.4, (0.72 if is_editorial else 0.90) * golden_unit), 2)
     shadow_px = round(max(1.2, (0.68 if is_editorial else 0.55) * golden_unit), 2)
     spacing_px = round((0.65 if is_editorial else 0.42) * golden_unit, 2)
-    margin_v = int(round(h * (0.125 if is_portrait else (0.088 if is_editorial else 0.075))))
+    margin_v = int(round(h * (0.125 if is_portrait else (0.088 if is_editorial else 0.082))))
     margin_h = int(round(w * (0.080 if is_editorial else 0.075)))
-    max_units = 13.5 if is_portrait else (20.0 if is_editorial else 24.0)
+    max_units = 13.5 if is_portrait else (20.0 if is_editorial else 19.5)
     chunk_limit = max_units * (1.35 if is_editorial else 1.65)
 
     # In ASS \kf karaoke: SecondaryColour is shown BEFORE sweep, PrimaryColour AFTER sweep.

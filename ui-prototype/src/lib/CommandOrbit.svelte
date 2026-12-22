@@ -270,7 +270,7 @@
   }
 
   .co-live-dot {
-    fill: #4fb79a;
+    fill: var(--jade);
     opacity: 0.85;
   }
 
@@ -287,20 +287,20 @@
   }
 
   .co-core-disc {
-    fill: #0d0c0a;
+    fill: var(--void);
     stroke: rgba(240, 215, 155, 0.3);
     stroke-width: 0.8;
   }
 
   .co-core-mark {
-    fill: #f0d79b;
+    fill: var(--gold-hi);
     font: 600 19px "Noto Serif SC", Georgia, serif;
     letter-spacing: 0.05em;
     text-anchor: middle;
   }
 
   .co-core-state {
-    fill: #8d8a80;
+    fill: var(--ivory-dim);
     font: 8.5px "Cascadia Mono", Consolas, monospace;
     letter-spacing: 0.12em;
     text-anchor: middle;
@@ -311,7 +311,7 @@
   }
 
   .co-core.co-offline .co-core-mark {
-    fill: #d9b6ae;
+    fill: var(--ivory-2);
   }
 
   .co-node {
@@ -335,13 +335,13 @@
   }
 
   .co-node-disc {
-    fill: #11131a;
+    fill: var(--panel);
     stroke: rgba(200, 162, 74, 0.5);
     stroke-width: 1;
   }
 
   .co-node-glyph {
-    fill: #e4d7b2;
+    fill: var(--gold-hi);
     font: 600 10px "Noto Serif SC", "Microsoft YaHei", serif;
     text-anchor: middle;
   }
@@ -357,13 +357,13 @@
   }
 
   .co-plate-name {
-    fill: #e9e4d8;
+    fill: var(--ivory);
     font: 500 11px "Noto Sans SC", "Microsoft YaHei", sans-serif;
     letter-spacing: 0.12em;
   }
 
   .co-plate-meta {
-    fill: #7b786e;
+    fill: var(--muted);
     font: 8px "Cascadia Mono", Consolas, monospace;
     letter-spacing: 0.06em;
   }
@@ -375,27 +375,27 @@
     gap: 3px 16px;
     font: 10px "Cascadia Mono", Consolas, monospace;
     letter-spacing: 0.04em;
-    color: #6e6b63;
+    color: var(--muted);
   }
 
   .co-caption span.co-ok {
-    color: #4fb79a;
+    color: var(--jade);
   }
 
   .co-caption span.co-hot {
-    color: #d8a44a;
+    color: var(--amber);
   }
 
   .co-caption span.co-running {
-    color: #5ec8d8;
+    color: var(--cyan);
   }
 
   .co-empty {
     margin: 0;
     padding: 9px 12px;
-    border: 1px dashed #232833;
+    border: 1px dashed var(--hair);
     border-radius: 8px;
-    color: #6e6b63;
+    color: var(--muted);
     font-size: 11px;
     text-align: center;
     line-height: 1.7;

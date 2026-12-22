@@ -86,7 +86,7 @@
     gap: 0.75rem;
     margin: 0.9rem 0;
     padding: 1rem;
-    border: 1px solid var(--line, rgba(160, 180, 210, 0.2));
+    border: 1px solid var(--hair, #212734);
     border-radius: 0.8rem;
     background: rgba(8, 14, 28, 0.62);
   }
@@ -102,7 +102,7 @@
     width: 100%;
     max-height: 38rem;
     object-fit: contain;
-    background: #050811;
+    background: var(--void, #05060a);
     border-radius: 0.55rem;
   }
   .visual-review-workbench ul {
@@ -111,9 +111,9 @@
     margin: 0.25rem 0;
     padding-left: 1.2rem;
   }
-  .visual-review-workbench small { color: var(--muted, #aab4c7); }
+  .visual-review-workbench small { color: var(--muted, #8d95a3); }
   .visual-review-workbench .visual-review-warning {
-    color: #e8c98b;
+    color: var(--gold-hi, #f0d79b);
     border-left: 2px solid rgba(232, 201, 139, 0.6);
     padding-left: 0.7rem;
   }
@@ -122,22 +122,29 @@
   .visual-review-workbench input:not([type="checkbox"]), .visual-review-workbench select,
   .visual-review-workbench textarea {
     width: 100%; box-sizing: border-box; padding: 0.55rem 0.65rem;
-    color: inherit; background: rgba(4, 9, 20, 0.8);
-    border: 1px solid var(--line, rgba(160, 180, 210, 0.25)); border-radius: 0.45rem;
+    color: inherit; background: rgba(6, 8, 13, 0.92);
+    border: 1px solid var(--hair, #212734); border-radius: 0.45rem;
   }
   .visual-review-workbench .review-check { display: flex; align-items: flex-start; gap: 0.5rem; }
   .visual-review-workbench button {
     justify-self: start; padding: 0.55rem 0.9rem; border-radius: 0.45rem;
-    border: 1px solid var(--line, rgba(160, 180, 210, 0.3)); color: inherit;
-    background: rgba(44, 80, 125, 0.35); cursor: pointer;
+    border: 1px solid rgba(200, 162, 74, 0.44); color: inherit;
+    background: rgba(200, 162, 74, 0.14); cursor: pointer;
   }
   .visual-review-workbench button:disabled { opacity: 0.45; cursor: not-allowed; }
-  .review-history { border-top: 1px solid var(--line, rgba(160, 180, 210, 0.2)); padding-top: 0.75rem; }
-  .review-history article { padding: 0.6rem 0; border-bottom: 1px solid var(--line, rgba(160, 180, 210, 0.12)); }
-  .revision-findings, .revision-brief { display: grid; gap: .65rem; border-top: 1px solid var(--line, rgba(160,180,210,.2)); padding-top: .75rem; }
-  .revision-findings fieldset, .revision-brief article { display: grid; gap: .5rem; border: 1px solid var(--line, rgba(160,180,210,.2)); border-radius: .5rem; padding: .7rem; }
-  .revision-findings legend { color: var(--muted, #aab4c7); }
-  .revision-findings small, .revision-brief small { color: var(--muted, #aab4c7); overflow-wrap: anywhere; }
+  .review-history { border-top: 1px solid var(--hair, #212734); padding-top: 0.75rem; }
+  .review-history article { padding: 0.6rem 0; border-bottom: 1px solid var(--hair-soft, #171c26); }
+  .revision-findings, .revision-brief { display: grid; gap: .65rem; border-top: 1px solid var(--hair, #212734); padding-top: .75rem; }
+  .revision-findings fieldset, .revision-brief article { display: grid; gap: .5rem; border: 1px solid var(--hair, #212734); border-radius: .5rem; padding: .7rem; }
+  .revision-findings legend { color: var(--muted, #8d95a3); }
+  .revision-findings small, .revision-brief small { color: var(--muted, #8d95a3); overflow-wrap: anywhere; }
+  .visual-review-workbench input:focus-visible,
+  .visual-review-workbench select:focus-visible,
+  .visual-review-workbench textarea:focus-visible {
+    outline: none;
+    border-color: rgba(200, 162, 74, 0.72);
+    box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14);
+  }
 </style>
 
 <section class="visual-review-workbench" aria-label="视频人工视觉审片工作台">

@@ -354,7 +354,7 @@
     border: 1px solid rgba(216, 174, 88, 0.5);
     border-radius: 14px;
     background: #0d111a;
-    color: #f3efe6;
+    color: var(--ivory, #efebe0);
     padding: 0;
     display: flex;
     flex-direction: column;
@@ -388,24 +388,24 @@
 
   .dm-pill.gold {
     background: rgba(216, 174, 88, 0.18);
-    color: #f7da96;
+    color: var(--gold-hi, #f0d79b);
   }
 
   .dm-pill.ok {
     background: rgba(69, 196, 158, 0.16);
-    color: #79e5c3;
+    color: var(--jade, #4fb79a);
   }
 
   .dm-head h2 {
     margin: 0;
     font-size: 19px;
-    color: #f7f3ea;
+    color: var(--ivory, #efebe0);
   }
 
   .dm-sub {
     margin: 4px 0 0;
     font-size: 12.5px;
-    color: #9ea8ba;
+    color: var(--muted, #8d95a3);
   }
 
   .dm-actions {
@@ -418,9 +418,9 @@
   .dm-btn {
     padding: 8px 13px;
     border-radius: 8px;
-    border: 1px solid #2e3a52;
+    border: 1px solid var(--hair, #212734);
     background: #171f2f;
-    color: #eef2f9;
+    color: var(--ivory, #efebe0);
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
@@ -428,7 +428,7 @@
 
   .dm-btn.gold {
     border-color: rgba(224, 180, 86, 0.8);
-    background: linear-gradient(135deg, #e5ba5f, #c69232);
+    background: linear-gradient(135deg, var(--gold, #c8a24a), #c69232);
     color: #151006;
   }
 
@@ -440,7 +440,7 @@
     padding: 8px 20px;
     background: rgba(69, 196, 158, 0.14);
     border-bottom: 1px solid rgba(69, 196, 158, 0.35);
-    color: #96f2d4;
+    color: var(--jade, #4fb79a);
     font-size: 12.5px;
   }
 
@@ -458,7 +458,7 @@
     border-radius: 8px;
     border: 1px solid transparent;
     background: transparent;
-    color: #a3adbf;
+    color: var(--muted, #8d95a3);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -468,7 +468,7 @@
   .dm-tabs button.is-active {
     background: rgba(216, 174, 88, 0.16);
     border-color: rgba(216, 174, 88, 0.55);
-    color: #f8dea0;
+    color: var(--gold-hi, #f0d79b);
   }
 
   .dm-body {
@@ -482,7 +482,7 @@
     width: 100%;
     height: 100%;
     min-height: 600px;
-    border: 1px solid #253047;
+    border: 1px solid var(--hair, #212734);
     border-radius: 10px;
     background: #0b0e14;
   }
@@ -490,7 +490,7 @@
   .dm-empty {
     padding: 40px;
     text-align: center;
-    color: #9aa4b6;
+    color: var(--muted, #8d95a3);
   }
 
   .sell-layout {
@@ -511,7 +511,7 @@
     padding-left: 20px;
     display: grid;
     gap: 4px;
-    color: #dce6f5;
+    color: var(--ivory-2, #cfc9bc);
   }
 
   .ch-pills {
@@ -523,22 +523,22 @@
   .ch-pill {
     padding: 7px 13px;
     border-radius: 999px;
-    border: 1px solid #2b374f;
+    border: 1px solid var(--hair, #212734);
     background: #131926;
-    color: #c8d2e3;
+    color: var(--ivory-2, #cfc9bc);
     font-size: 12.5px;
     cursor: pointer;
   }
 
   .ch-pill.is-active {
-    border-color: #e0b252;
+    border-color: var(--gold, #c8a24a);
     background: rgba(224, 178, 82, 0.18);
-    color: #fae0a3;
+    color: var(--gold-hi, #f0d79b);
     font-weight: 700;
   }
 
   .ch-card {
-    border: 1px solid #26324a;
+    border: 1px solid var(--hair, #212734);
     border-radius: 12px;
     padding: 16px;
     background: #111724;
@@ -555,7 +555,7 @@
 
   .price-tag {
     font-size: 12px;
-    color: #6ce0b8;
+    color: var(--jade, #4fb79a);
     font-weight: 700;
   }
 
@@ -579,7 +579,7 @@
     word-break: break-word;
     font-size: 13.5px;
     line-height: 1.65;
-    color: #e8edf7;
+    color: var(--ivory-2, #cfc9bc);
   }
 
   .media-layout {
@@ -598,14 +598,14 @@
   .slides-col h3 {
     margin: 0 0 10px;
     font-size: 14.5px;
-    color: #f3d796;
+    color: var(--gold-hi, #f0d79b);
   }
 
   .dm-video {
     width: 100%;
     max-height: 540px;
     border-radius: 10px;
-    border: 1px solid #2b374e;
+    border: 1px solid var(--hair, #212734);
     background: #000;
   }
 
@@ -643,7 +643,7 @@
     text-align: center;
     font-size: 11.5px;
     font-weight: 600;
-    color: #f8e3ab;
+    color: var(--gold-hi, #f0d79b);
     text-decoration: none;
     padding: 6px 8px;
     border: 1px solid rgba(216, 174, 88, 0.32);
@@ -656,5 +656,11 @@
   .slide-dl:hover {
     border-color: rgba(248, 224, 162, 0.65);
     background: linear-gradient(180deg, rgba(216, 174, 88, 0.28), rgba(168, 128, 48, 0.2));
+  }
+
+  button:focus-visible {
+    outline: none;
+    border-color: rgba(200, 162, 74, 0.72);
+    box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14);
   }
 </style>

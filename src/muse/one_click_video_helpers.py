@@ -26,7 +26,7 @@ DEFAULT_COMFYUI_ROCM_SAFE_FLAGS: tuple[str, ...] = (
     "--disable-pinned-memory",
 )
 
-_ENCODER_PROBE_CACHE: dict[tuple[str, str], bool] = {}
+_ENCODER_PROBE_CACHE: dict[tuple[str, ...], bool] = {}
 
 
 def _sha256_file(path: Path) -> str:
@@ -135,6 +135,53 @@ def compute_storyboard_timing_with_rust(
     }
 
 
+def _build_balanced_srt_fallback(
+    timed_segments: Sequence[dict[str, Any]],
+    *,
+    max_chars: int = 24,
+) -> tuple[str, int]:
+    """Split long narration segments into readable, non-overlapping SRT cues in pure Python."""
+    try:
+        from muse.video_hyperfusion_engine import _split_segment_chunks_cached, split_cjk_balanced_lines
+    except Exception:
+        return build_srt_from_segments(timed_segments), len(timed_segments)
+
+    chunk_limit = max(8.0, float(max_chars))
+    lines: list[str] = []
+    cue_index = 0
+    prev_end_ms = 0
+    for seg in timed_segments:
+        text = str(seg.get("text") or "").strip()
+        if not text:
+            continue
+        start_ms = max(prev_end_ms, int(round(float(seg["start_seconds"]) * 1000)))
+        end_ms = max(start_ms + 100, int(round(float(seg["end_seconds"]) * 1000)))
+        chunks, weights, total_w = _split_segment_chunks_cached(text, chunk_limit)
+        if not chunks:
+            continue
+        span_ms = end_ms - start_ms
+        cursor_ms = start_ms
+        last_idx = len(chunks) - 1
+        for idx, chunk in enumerate(chunks):
+            if idx == last_idx:
+                cue_end_ms = end_ms
+            else:
+                share = (weights[idx] / total_w) if total_w > 0 else (1.0 / len(chunks))
+                cue_end_ms = min(end_ms - (last_idx - idx) * 80, max(cursor_ms + 80, int(round(cursor_ms + span_ms * share))))
+            wrapped = split_cjk_balanced_lines(chunk, max_units_per_line=min(chunk_limit, 18.0), max_lines=2)
+            cue_text = "\n".join(wrapped) if wrapped else chunk
+            cue_index += 1
+            lines.append(str(cue_index))
+            lines.append(f"{_format_srt_timestamp(cursor_ms / 1000.0)} --> {_format_srt_timestamp(cue_end_ms / 1000.0)}")
+            lines.append(cue_text)
+            lines.append("")
+            cursor_ms = cue_end_ms
+        prev_end_ms = end_ms
+    if cue_index == 0:
+        return build_srt_from_segments(timed_segments), len(timed_segments)
+    return "\n".join(lines), cue_index
+
+
 def build_srt_with_rust(
     timed_segments: Sequence[dict[str, Any]],
     *,
@@ -142,7 +189,7 @@ def build_srt_with_rust(
     max_duration_ms: int = 4000,
     cli_path: str | Path | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Build deterministic non-overlapping SRT via Rust `skill.subtitle.timeline` with fallback."""
+    """Build deterministic non-overlapping SRT via Rust `skill.subtitle.timeline` with balanced fallback."""
     from muse.rust_skill_bridge import rust_run_skill
 
     words: list[dict[str, Any]] = []
@@ -178,11 +225,12 @@ def build_srt_with_rust(
             "cue_count": len(entries),
             "total_duration_ms": int(res["output"].get("total_duration_ms", 0)),
         }
-    return build_srt_from_segments(timed_segments), {
+    fb_srt, fb_cue_count = _build_balanced_srt_fallback(timed_segments, max_chars=max_chars)
+    return fb_srt, {
         "backend": "python_fallback",
         "fallback_reason": str(res.get("error", "rust_cli_unavailable")),
         "skill_id": "skill.subtitle.timeline",
-        "cue_count": len(timed_segments),
+        "cue_count": fb_cue_count,
     }
 
 
@@ -255,8 +303,21 @@ def select_one_click_video_encoder(
     if pref not in {"auto", "h264_amf", "h264_vaapi", "libx264"}:
         pref = "auto"
 
-    if pref in {"auto", "h264_amf"} and ffprobe_exe:
-        cache_key = (str(ffmpeg_exe), str(ffprobe_exe))
+    import os as _os
+    import sys as _sys
+
+    is_linux = _sys.platform.startswith("linux")
+    gpu_busy: bool | None = None
+
+    def _gpu_busy_cached() -> bool:
+        nonlocal gpu_busy
+        if gpu_busy is None:
+            gpu_busy = _is_gpu_busy(workspace)
+        return gpu_busy
+
+    # Skip AMF probe on Linux auto-mode so we jump straight to VAAPI without wasting up to 15s.
+    if ffprobe_exe and (pref == "h264_amf" or (pref == "auto" and not is_linux)):
+        cache_key = (str(ffmpeg_exe), str(ffprobe_exe), "h264_amf")
         amf_ready = _ENCODER_PROBE_CACHE.get(cache_key)
         if amf_ready is None:
             try:
@@ -269,7 +330,7 @@ def select_one_click_video_encoder(
                 amf_ready = False
             _ENCODER_PROBE_CACHE[cache_key] = amf_ready
 
-        if amf_ready and not _is_gpu_busy(workspace):
+        if amf_ready and not _gpu_busy_cached():
             return {
                 "encoder": "h264_amf",
                 "vcodec_args": [
@@ -281,10 +342,7 @@ def select_one_click_video_encoder(
                 "hardware_accelerated": True,
             }
 
-    import os as _os
-    import sys as _sys
-
-    if pref in {"auto", "h264_vaapi"} and ffprobe_exe and _sys.platform.startswith("linux"):
+    if pref in {"auto", "h264_vaapi"} and ffprobe_exe and is_linux:
         vaapi_device = _os.environ.get("MUSE_VAAPI_DEVICE") or "/dev/dri/renderD128"
         if Path(vaapi_device).exists():
             vaapi_key = (str(ffmpeg_exe), str(ffprobe_exe), f"h264_vaapi:{vaapi_device}")
@@ -302,7 +360,7 @@ def select_one_click_video_encoder(
                     record_suppressed_error("one_click_video.probe_vaapi_encoder", exc)
                     vaapi_ready = False
                 _ENCODER_PROBE_CACHE[vaapi_key] = vaapi_ready
-            if vaapi_ready and not _is_gpu_busy(workspace):
+            if vaapi_ready and not _gpu_busy_cached():
                 return {
                     "encoder": "h264_vaapi",
                     "vcodec_args": [

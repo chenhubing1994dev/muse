@@ -80,6 +80,8 @@ def run_compose_video_stage(
         build_scene_clip_cache_key,
         file_stat_fingerprint,
     )
+    from muse.video_visual_archetypes import select_scene_archetype
+    from muse.voice_emotion_director import strip_expressive_markup
 
     render_dir = run_dir(ctx) / "render"
     render_dir.mkdir(parents=True, exist_ok=True)
@@ -87,6 +89,8 @@ def run_compose_video_stage(
     scene_sources: list[dict[str, Any]] = []
     camera_moves: list[str] = []
     camera_easings: list[str] = []
+    prev_archetype: str | None = None
+    prev_camera_move: str | None = None
     encode_jobs: list[dict[str, Any]] = []
     negative_prompt = str(plan_state["storyboard"].get("negative_prompt", "blurry, corrupted frames"))
     cpu_thread_budget = compute_cpu_thread_budget()
@@ -140,7 +144,7 @@ def run_compose_video_stage(
         bgm_source_kind=bgm_source_kind,
         bgm_fingerprint=file_stat_fingerprint(bgm_file),
         bgm_duration=bgm_duration,
-        filter_version=f"hybrid_ducking_v5_2pass_loudnorm_{bgm_style}",
+        bgm_style=bgm_style,
     )
 
     def _produce_mixed_audio(audio_threads: int) -> dict[str, Any]:
@@ -367,35 +371,32 @@ def run_compose_video_stage(
                         "render_plate_kwargs": None,
                     })
             else:
-                cam_move = pick_camera_move(idx, sc.get("camera_move"))
+                cam_move = pick_camera_move(idx, sc.get("camera_move"), prev_move=prev_camera_move)
+                prev_camera_move = cam_move
                 cam_easing = pick_camera_easing(idx, len(scenes), sc.get("camera_easing") or camera_easing)
                 camera_moves.append(cam_move)
                 camera_easings.append(cam_easing)
                 if used_source == "comfyui":
-                    visual_payload: dict[str, Any] = {"comfyui_plate_sha256": _sha256_file(plate_png)}
+                    visual_payload: dict[str, Any] = {
+                        "comfyui_plate_sha256": _sha256_file(plate_png),
+                        "color_matrix": "bt709",
+                    }
                     render_plate_kwargs = None
                 else:
-                    from muse.voice_emotion_director import strip_expressive_markup
-
                     clean_card_narration = strip_expressive_markup(str(sc["narration"])).strip()
                     card_accent = str(sc.get("speaker_color_hex") or sc.get("accent_hex") or "#D4A359")
                     card_role = sc.get("scene_role") or (
                         f"双人播客 · {sc['speaker_name']}" if sc.get("speaker_name") else None
                     )
-                    visual_payload = {
-                        "layout_ver": "editorial_v4_safezone",
-                        "color_matrix": "bt709",
-                        "topic": plan_state["topic"],
-                        "scene_index": idx,
-                        "total_scenes": len(scenes),
-                        "scene_title": sc["title"],
-                        "narration": clean_card_narration,
-                        "accent_hex": card_accent,
-                        "compact_for_ass": bool(burn_ass_subtitles),
-                        "scene_role": card_role,
-                        "highlight_keywords": list(sc.get("highlight_keywords") or []),
-                        "visual_archetype": sc.get("visual_archetype"),
-                    }
+                    chosen_archetype = select_scene_archetype(
+                        scene_index=idx,
+                        total_scenes=len(scenes),
+                        scene_title=sc["title"],
+                        narration=clean_card_narration,
+                        explicit_archetype=sc.get("visual_archetype"),
+                        prev_archetype=prev_archetype,
+                    )
+                    prev_archetype = chosen_archetype
                     render_plate_kwargs = {
                         "width": width,
                         "height": height,
@@ -408,7 +409,12 @@ def run_compose_video_stage(
                         "compact_for_ass": bool(burn_ass_subtitles),
                         "scene_role": card_role,
                         "highlight_keywords": list(sc.get("highlight_keywords") or []),
-                        "visual_archetype": sc.get("visual_archetype"),
+                        "visual_archetype": chosen_archetype,
+                    }
+                    visual_payload = {
+                        **{k: v for k, v in render_plate_kwargs.items() if k not in {"width", "height"}},
+                        "layout_ver": "editorial_v4_safezone",
+                        "color_matrix": "bt709",
                     }
                 scene_cache_key = build_scene_clip_cache_key(
                     source_kind=used_source,
@@ -421,7 +427,7 @@ def run_compose_video_stage(
                     camera_easing=cam_easing,
                     color_grade=scene_grade,
                     compact_for_ass=bool(burn_ass_subtitles),
-                    visual_payload={**visual_payload, "color_matrix": "bt709"},
+                    visual_payload=visual_payload,
                     encoder_preset="libx264_crf17_bt709",
                     crf=17,
                 )
@@ -624,9 +630,9 @@ def run_compose_video_stage(
             )
             fonts_clause = ""
             try:
-                from muse.video_visual_archetypes import resolve_bundled_fonts_dir
+                from muse.video_visual_archetypes import resolve_ass_fonts_dir
 
-                b_fonts = resolve_bundled_fonts_dir()
+                b_fonts = resolve_ass_fonts_dir()
                 if b_fonts is not None:
                     f_esc = (
                         b_fonts.as_posix()

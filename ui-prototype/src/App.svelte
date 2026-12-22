@@ -1,5 +1,56 @@
 <script lang="ts">
   import { onMount } from "svelte";
+
+  type LazyViewKey =
+    | "immortal"
+    | "soul"
+    | "studio"
+    | "money"
+    | "cantocast"
+    | "knowledge"
+    | "fusion"
+    | "system"
+    | "runtime"
+    | "memory"
+    | "agents"
+    | "tasks"
+    | "evolve"
+    | "reviews";
+  const LAZY_VIEW_LOADERS: Record<LazyViewKey, () => Promise<{ default: any }>> = {
+    immortal: () => import("./lib/ImmortalRealmView.svelte"),
+    soul: () => import("./lib/SoulStudioHubView.svelte"),
+    studio: () => import("./lib/StudioView.svelte"),
+    money: () => import("./lib/MoneyCenterView.svelte"),
+    cantocast: () => import("./lib/CantoCastView.svelte"),
+    knowledge: () => import("./lib/KnowledgeView.svelte"),
+    fusion: () => import("./lib/SkillFusionView.svelte"),
+    system: () => import("./lib/SystemDashboardView.svelte"),
+    runtime: () => import("./lib/AutonomousRuntimeView.svelte"),
+    memory: () => import("./lib/MemoryView.svelte"),
+    agents: () => import("./lib/AgentsView.svelte"),
+    tasks: () => import("./lib/TasksCenterView.svelte"),
+    evolve: () => import("./lib/EvolutionView.svelte"),
+    reviews: () => import("./lib/ContextualReviewsView.svelte"),
+  };
+  const lazyViewPromises: Partial<Record<LazyViewKey, Promise<{ default: any }>>> = {};
+  let lazyViewCache: Partial<Record<LazyViewKey, any>> = {};
+
+  function ensureLazyView(key: LazyViewKey): Promise<{ default: any }> {
+    const existing = lazyViewPromises[key];
+    if (existing) return existing;
+    const p = LAZY_VIEW_LOADERS[key]().then((mod) => {
+      lazyViewCache = { ...lazyViewCache, [key]: mod.default };
+      return mod;
+    });
+    lazyViewPromises[key] = p;
+    return p;
+  }
+
+  function prefetchLazyView(key: ViewKey) {
+    if (key in LAZY_VIEW_LOADERS) {
+      void ensureLazyView(key as LazyViewKey).catch(() => {});
+    }
+  }
   import { filterCommands, isCommandPaletteShortcut } from "../command-palette.js";
   import { USER_GUIDE_STEPS, getGuideProgress, getGuideStep } from "../user-guide.js";
   import "./design/muse.css";
@@ -10,21 +61,7 @@
   import SkillCapabilityView from "./lib/SkillCapabilityView.svelte";
   import CompanionPanel from "./lib/CompanionPanel.svelte";
   import MobileCompanionPanel from "./lib/MobileCompanionPanel.svelte";
-  import SkillFusionView from "./lib/SkillFusionView.svelte";
-  import MoneyCenterView from "./lib/MoneyCenterView.svelte";
-  import CantoCastView from "./lib/CantoCastView.svelte";
-  import SystemDashboardView from "./lib/SystemDashboardView.svelte";
-  import AutonomousRuntimeView from "./lib/AutonomousRuntimeView.svelte";
-  import TasksCenterView from "./lib/TasksCenterView.svelte";
-  import EvolutionView from "./lib/EvolutionView.svelte";
-  import ContextualReviewsView from "./lib/ContextualReviewsView.svelte";
-  import StudioView from "./lib/StudioView.svelte";
-  import SoulStudioHubView from "./lib/SoulStudioHubView.svelte";
-  import ImmortalRealmView from "./lib/ImmortalRealmView.svelte";
   import OverviewView from "./lib/OverviewView.svelte";
-  import MemoryView from "./lib/MemoryView.svelte";
-  import KnowledgeView from "./lib/KnowledgeView.svelte";
-  import AgentsView from "./lib/AgentsView.svelte";
   import {
     eventSource,
     eventTime,
@@ -568,6 +605,16 @@
     }
   }
   onMount(() => {
+    const warmCoreViews = () => {
+      prefetchLazyView("studio");
+      prefetchLazyView("money");
+    };
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number };
+    if (typeof w.requestIdleCallback === "function") {
+      w.requestIdleCallback(warmCoreViews, { timeout: 2500 });
+    } else {
+      window.setTimeout(warmCoreViews, 1500);
+    }
     let disposed = false;
     const localConfig = (window as Window & { __MUSE_LOCAL_CONNECTION__?: { pairingCode?: string | null; lanUrls?: string[] } }).__MUSE_LOCAL_CONNECTION__;
     pairingCode = localConfig?.pairingCode ?? "";
@@ -720,7 +767,9 @@
       type="button"
       aria-current={view === item.key ? "page" : undefined}
       title={idx < 5 && !mobileCompanion ? `${item.hint}（Alt+${idx + 1}）` : item.hint}
-      onclick={() => setView(item.key)}
+      onmouseenter={() => prefetchLazyView(item.key)}
+            onfocus={() => prefetchLazyView(item.key)}
+            onclick={() => setView(item.key)}
     >
       <Icon name={item.icon} size={19} />
       <span>{item.label}</span>
@@ -735,7 +784,9 @@
       type="button"
       aria-current="page"
       title={activeSecondaryView.hint}
-      onclick={() => setView(activeSecondaryView.key)}
+      onmouseenter={() => prefetchLazyView(activeSecondaryView.key)}
+            onfocus={() => prefetchLazyView(activeSecondaryView.key)}
+            onclick={() => setView(activeSecondaryView.key)}
     >
       <Icon name={activeSecondaryView.icon} size={19} />
       <span>{activeSecondaryView.label.slice(0, 4)}</span>
@@ -790,7 +841,9 @@
               type="button"
               class="more-card"
               class:is-active={view === item.key}
-              onclick={() => setView(item.key)}
+              onmouseenter={() => prefetchLazyView(item.key)}
+            onfocus={() => prefetchLazyView(item.key)}
+            onclick={() => setView(item.key)}
             >
               <b>{item.label}</b>
               <small>{item.hint}</small>
@@ -807,7 +860,9 @@
               type="button"
               class="more-card"
               class:is-active={view === item.key}
-              onclick={() => setView(item.key)}
+              onmouseenter={() => prefetchLazyView(item.key)}
+            onfocus={() => prefetchLazyView(item.key)}
+            onclick={() => setView(item.key)}
             >
               <b>{item.label}</b>
               <small>{item.hint}</small>
@@ -824,7 +879,9 @@
               type="button"
               class="more-card"
               class:is-active={view === item.key}
-              onclick={() => setView(item.key)}
+              onmouseenter={() => prefetchLazyView(item.key)}
+            onfocus={() => prefetchLazyView(item.key)}
+            onclick={() => setView(item.key)}
             >
               <b>{item.label}</b>
               <small>{item.hint}</small>
@@ -874,79 +931,101 @@
     {/if}
 
     {#if view === "immortal"}
-      <ImmortalRealmView
-        baseUrl={connectionBaseUrl}
-        token={connectionToken}
-        {connected}
-        onNavigate={setView}
-        onLaunchOneClick={launchOneClickLine}
-      />
+      {#if lazyViewCache.immortal}
+        <svelte:component this={lazyViewCache.immortal} baseUrl={connectionBaseUrl} token={connectionToken} {connected} onNavigate={setView} onLaunchOneClick={launchOneClickLine} />
+      {:else}
+        {#await ensureLazyView("immortal")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} baseUrl={connectionBaseUrl} token={connectionToken} {connected} onNavigate={setView} onLaunchOneClick={launchOneClickLine} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "soul"}
-      <SoulStudioHubView
-        baseUrl={connectionBaseUrl}
-        token={connectionToken}
-        {connected}
-        onRefresh={refresh}
-      />
+      {#if lazyViewCache.soul}
+        <svelte:component this={lazyViewCache.soul} baseUrl={connectionBaseUrl} token={connectionToken} {connected} onRefresh={refresh} />
+      {:else}
+        {#await ensureLazyView("soul")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} baseUrl={connectionBaseUrl} token={connectionToken} {connected} onRefresh={refresh} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "studio"}
-      <StudioView
-        {client}
-        baseUrl={connectionBaseUrl}
-        token={connectionToken}
-        {connected}
-        {products}
-        {videoEngineStatus}
-        {gpuResourceStatus}
-        {videoAttemptSummary}
-        {videoApprovalRequests}
-        {quickLaunchRequest}
-        onLaunchOneClick={launchOneClickLine}
-        onRefresh={refresh}
-      />
+      {#if lazyViewCache.studio}
+        <svelte:component this={lazyViewCache.studio} {client} baseUrl={connectionBaseUrl} token={connectionToken} {connected} {products} {videoEngineStatus} {gpuResourceStatus} {videoAttemptSummary} {videoApprovalRequests} {quickLaunchRequest} onLaunchOneClick={launchOneClickLine} onRefresh={refresh} />
+      {:else}
+        {#await ensureLazyView("studio")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {client} baseUrl={connectionBaseUrl} token={connectionToken} {connected} {products} {videoEngineStatus} {gpuResourceStatus} {videoAttemptSummary} {videoApprovalRequests} {quickLaunchRequest} onLaunchOneClick={launchOneClickLine} onRefresh={refresh} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "money"}
-      <MoneyCenterView
-        {client}
-        baseUrl={connectionBaseUrl}
-        token={connectionToken}
-        {connected}
-        {products}
-        {artifacts}
-        onNavigate={setView}
-        onLaunchOneClick={launchOneClickLine}
-        onRefresh={refresh}
-      />
+      {#if lazyViewCache.money}
+        <svelte:component this={lazyViewCache.money} {client} baseUrl={connectionBaseUrl} token={connectionToken} {connected} {products} {artifacts} onNavigate={setView} onLaunchOneClick={launchOneClickLine} onRefresh={refresh} />
+      {:else}
+        {#await ensureLazyView("money")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {client} baseUrl={connectionBaseUrl} token={connectionToken} {connected} {products} {artifacts} onNavigate={setView} onLaunchOneClick={launchOneClickLine} onRefresh={refresh} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "cantocast"}
-      <CantoCastView />
+      {#if lazyViewCache.cantocast}
+        <svelte:component this={lazyViewCache.cantocast} />
+      {:else}
+        {#await ensureLazyView("cantocast")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "fusion"}
-      <SkillFusionView {client} {connected} />
+      {#if lazyViewCache.fusion}
+        <svelte:component this={lazyViewCache.fusion} {client} {connected} />
+      {:else}
+        {#await ensureLazyView("fusion")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {client} {connected} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "system"}
-      <SystemDashboardView
-        {systemDashboard}
-        rustSkillCore={rustSkillCoreSnapshot}
-        {fasconStatus}
-        {client}
-        onRefreshFascon={refreshFasconStatus}
-        {connected}
-        {agents}
-        {workers}
-        {queueSnapshot}
-        {mempalaceStatus}
-        {daemonStatus}
-        {gpuResourceStatus}
-        {selfImprovementStatus}
-      />
+      {#if lazyViewCache.system}
+        <svelte:component this={lazyViewCache.system} {systemDashboard} rustSkillCore={rustSkillCoreSnapshot} {fasconStatus} {client} onRefreshFascon={refreshFasconStatus} {connected} {agents} {workers} {queueSnapshot} {mempalaceStatus} {daemonStatus} {gpuResourceStatus} {selfImprovementStatus} />
+      {:else}
+        {#await ensureLazyView("system")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {systemDashboard} rustSkillCore={rustSkillCoreSnapshot} {fasconStatus} {client} onRefreshFascon={refreshFasconStatus} {connected} {agents} {workers} {queueSnapshot} {mempalaceStatus} {daemonStatus} {gpuResourceStatus} {selfImprovementStatus} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "companion"}
@@ -965,79 +1044,88 @@
     {/if}
 
     {#if view === "runtime"}
-      <AutonomousRuntimeView
-        {client}
-        {connected}
-        {daemonStatus}
-        {pipelineRecipes}
-        bind:pipelineJobs
-        bind:selectedRecipe
-        onRefresh={refresh}
-      />
+      {#if lazyViewCache.runtime}
+        <svelte:component this={lazyViewCache.runtime} {client} {connected} {daemonStatus} {pipelineRecipes} bind:pipelineJobs bind:selectedRecipe onRefresh={refresh} />
+      {:else}
+        {#await ensureLazyView("runtime")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {client} {connected} {daemonStatus} {pipelineRecipes} bind:pipelineJobs bind:selectedRecipe onRefresh={refresh} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "memory"}
-      <MemoryView
-        {client}
-        {connected}
-        {mempalaceStatus}
-        {inspirations}
-        {artifacts}
-        {pairingCode}
-        {lanUrls}
-        onRefresh={refresh}
-      />
+      {#if lazyViewCache.memory}
+        <svelte:component this={lazyViewCache.memory} {client} {connected} {mempalaceStatus} {inspirations} {artifacts} {pairingCode} {lanUrls} onRefresh={refresh} />
+      {:else}
+        {#await ensureLazyView("memory")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {client} {connected} {mempalaceStatus} {inspirations} {artifacts} {pairingCode} {lanUrls} onRefresh={refresh} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
 
     {#if view === "knowledge"}
-      <KnowledgeView
-        {client}
-        baseUrl={connectionBaseUrl}
-        token={connectionToken}
-        {connected}
-        {knowledgeGraph}
-        {celestialCatalog}
-        {presetLowerBits}
-        {quickLaunchRequest}
-        onLaunchOneClick={launchOneClickLine}
-        onQueryGraph={queryKnowledgeGraph}
-        onRefresh={refresh}
-      />
+      {#if lazyViewCache.knowledge}
+        <svelte:component this={lazyViewCache.knowledge} {client} baseUrl={connectionBaseUrl} token={connectionToken} {connected} {knowledgeGraph} {celestialCatalog} {presetLowerBits} {quickLaunchRequest} onLaunchOneClick={launchOneClickLine} onQueryGraph={queryKnowledgeGraph} onRefresh={refresh} />
+      {:else}
+        {#await ensureLazyView("knowledge")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {client} baseUrl={connectionBaseUrl} token={connectionToken} {connected} {knowledgeGraph} {celestialCatalog} {presetLowerBits} {quickLaunchRequest} onLaunchOneClick={launchOneClickLine} onQueryGraph={queryKnowledgeGraph} onRefresh={refresh} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "agents"}
-      <AgentsView
-        {client}
-        {connected}
-        {agents}
-        {registryConfigured}
-        {agentOrgChart}
-        {galaxySnapshot}
-      />
+      {#if lazyViewCache.agents}
+        <svelte:component this={lazyViewCache.agents} {client} {connected} {agents} {registryConfigured} {agentOrgChart} {galaxySnapshot} />
+      {:else}
+        {#await ensureLazyView("agents")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {client} {connected} {agents} {registryConfigured} {agentOrgChart} {galaxySnapshot} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "tasks"}
-      <TasksCenterView
-        {queueSnapshot}
-        {workflowRuns}
-        {commanderStatusSnapshot}
-        {workers}
-        {connected}
-      />
+      {#if lazyViewCache.tasks}
+        <svelte:component this={lazyViewCache.tasks} {queueSnapshot} {workflowRuns} {commanderStatusSnapshot} {workers} {connected} />
+      {:else}
+        {#await ensureLazyView("tasks")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {queueSnapshot} {workflowRuns} {commanderStatusSnapshot} {workers} {connected} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "evolve"}
-      <EvolutionView
-        {client}
-        {connected}
-        {products}
-        {autoresearchExperiments}
-        {selfImprovementStatus}
-        {feedbackRows}
-        {proposals}
-        onRefresh={refresh}
-      />
+      {#if lazyViewCache.evolve}
+        <svelte:component this={lazyViewCache.evolve} {client} {connected} {products} {autoresearchExperiments} {selfImprovementStatus} {feedbackRows} {proposals} onRefresh={refresh} />
+      {:else}
+        {#await ensureLazyView("evolve")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {client} {connected} {products} {autoresearchExperiments} {selfImprovementStatus} {feedbackRows} {proposals} onRefresh={refresh} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     {#if view === "runtime"}
@@ -1062,13 +1150,17 @@
     {/if}
 
     {#if view === "reviews"}
-      <ContextualReviewsView
-        {client}
-        {connected}
-        {refreshBusy}
-        {contextualReviewTickets}
-        onRefresh={refresh}
-      />
+      {#if lazyViewCache.reviews}
+        <svelte:component this={lazyViewCache.reviews} {client} {connected} {refreshBusy} {contextualReviewTickets} onRefresh={refresh} />
+      {:else}
+        {#await ensureLazyView("reviews")}
+          <div class="view-lazy-shell" role="status" aria-live="polite"><span class="view-lazy-dot"></span><span>正在展开视图…</span></div>
+        {:then mod}
+          <svelte:component this={mod.default} {client} {connected} {refreshBusy} {contextualReviewTickets} onRefresh={refresh} />
+        {:catch}
+          <div class="view-lazy-shell is-error">视图加载失败，请刷新重试。</div>
+        {/await}
+      {/if}
     {/if}
 
     <footer class="stage-foot">
@@ -1148,7 +1240,7 @@
   <button type="button" class="dock-item is-key" class:is-active={commandPaletteOpen} onclick={openCommandPalette}>
     <Icon name="search" size={18} /><span>搜索</span>
   </button>
-  <button type="button" class="dock-item" class:is-active={view === "knowledge"} onclick={() => setView("knowledge")}>
+  <button type="button" class="dock-item" class:is-active={view === "knowledge"} onmouseenter={() => prefetchLazyView("knowledge")} onfocus={() => prefetchLazyView("knowledge")} onclick={() => setView("knowledge")}>
     <Icon name="knowledge" size={18} /><span>深研</span>
   </button>
   <div class="dock-key">
@@ -1156,10 +1248,10 @@
       <Icon name="core" size={21} />
     </button>
   </div>
-  <button type="button" class="dock-item" class:is-active={view === "studio"} onclick={() => setView("studio")}>
+  <button type="button" class="dock-item" class:is-active={view === "studio"} onmouseenter={() => prefetchLazyView("studio")} onfocus={() => prefetchLazyView("studio")} onclick={() => setView("studio")}>
     <Icon name="studio" size={18} /><span>视频</span>
   </button>
-  <button type="button" class="dock-item" class:is-active={view === "money"} onclick={() => setView("money")}>
+  <button type="button" class="dock-item" class:is-active={view === "money"} onmouseenter={() => prefetchLazyView("money")} onfocus={() => prefetchLazyView("money")} onclick={() => setView("money")}>
     <Icon name="core" size={18} /><span>创富</span>
   </button>
   {#if secondaryRailViews.length > 0}
@@ -1394,6 +1486,36 @@
       border-radius: 0;
       max-height: 100%;
     }
+  }
+
+  .view-lazy-shell {
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--ivory-dim);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    border: 1px solid var(--hair-soft);
+    border-radius: var(--r-md);
+    background: linear-gradient(180deg, rgba(20, 24, 36, 0.55), rgba(8, 10, 16, 0.35));
+    backdrop-filter: blur(12px);
+  }
+  .view-lazy-shell.is-error {
+    color: var(--crimson);
+  }
+  .view-lazy-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: var(--glow-gold);
+    animation: view-lazy-pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes view-lazy-pulse {
+    0%, 100% { opacity: 0.4; transform: scale(0.9); }
+    50% { opacity: 1; transform: scale(1.15); }
   }
 </style>
 

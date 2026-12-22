@@ -1002,27 +1002,27 @@
 <style>
   .vault-box { display: grid; gap: 12px; }
   .vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
-  .vault-card { background: #101623; border: 1px solid #253149; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .vault-card { background: var(--panel, #10131c); border: 1px solid var(--hair, #212734); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
   .vc-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); }
   .vault-card h3 { margin: 2px 0; font-size: 15.5px; line-height: 1.4; color: var(--ivory); }
   .vc-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 8px; }
-  .v-btn { padding: 8px 10px; border-radius: 8px; border: 1px solid #2e3b54; background: #161f31; color: #e8eef8; font-size: 12px; font-weight: 600; cursor: pointer; }
-  .v-btn.gold { border-color: rgba(224, 178, 82, 0.8); background: linear-gradient(135deg, #e8be63, #c69130); color: #140f05; font-weight: 700; }
+  .v-btn { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--hair, #212734); background: var(--panel-2, #141824); color: var(--ivory-2, #cfc9bc); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .v-btn.gold { border-color: rgba(224, 178, 82, 0.8); background: linear-gradient(135deg, #e8be63, #c69130); color: #120d05; font-weight: 700; }
   .v-btn.lg { padding: 12px 22px; font-size: 14.5px; }
-  .vault-empty { padding: 40px 20px; text-align: center; border: 1px dashed #2b3850; border-radius: 12px; background: rgba(13, 18, 28, 0.7); display: grid; justify-items: center; gap: 12px; color: #aab4c6; }
+  .vault-empty { padding: 40px 20px; text-align: center; border: 1px dashed var(--hair, #212734); border-radius: 12px; background: rgba(13, 18, 28, 0.7); display: grid; justify-items: center; gap: 12px; color: var(--muted, #8d95a3); }
   .quick-sale-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .quick-sale-row input, .quick-sale-row select { flex: 1; min-width: 120px; background: #0c1018; border: 1px solid var(--hair-soft); color: var(--ivory); padding: 8px 10px; border-radius: 7px; font-size: 12.5px; }
+  .quick-sale-row input, .quick-sale-row select { flex: 1; min-width: 120px; background: rgba(6, 8, 13, 0.92); border: 1px solid var(--hair-soft); color: var(--ivory); padding: 8px 10px; border-radius: 7px; font-size: 12.5px; }
   .vault-modal-bg { position: fixed; inset: 0; z-index: 945; background: rgba(4, 6, 11, 0.82); display: flex; align-items: center; justify-content: center; padding: 20px; }
-  .vault-sub-dialog { margin: 0; width: min(440px, 92vw); border: 1px solid rgba(224, 178, 82, 0.5); border-radius: 12px; background: #0e131e; color: #eef2f9; padding: 14px; display: grid; gap: 10px; }
+  .vault-sub-dialog { margin: 0; width: min(440px, 92vw); border: 1px solid rgba(224, 178, 82, 0.5); border-radius: 12px; background: var(--ink-2, #0b0e16); color: var(--ivory, #efebe0); padding: 14px; display: grid; gap: 10px; }
   .vault-sub-dialog.wide { width: min(900px, 94vw); max-height: 85vh; }
-  .vault-rep-pre { margin: 0; padding: 14px; background: #080b12; border-radius: 8px; max-height: 70vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.6; }
+  .vault-rep-pre { margin: 0; padding: 14px; background: var(--ink, #080a10); border-radius: 8px; max-height: 70vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.6; }
   .mc-shell { display: grid; gap: 14px; }
   .mc-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .mc-controls select, .mc-search { background: #0c1018; border: 1px solid var(--hair-soft); color: var(--ivory); padding: 6px 10px; border-radius: 6px; font-size: 12px; }
+  .mc-controls select, .mc-search { background: rgba(6, 8, 13, 0.92); border: 1px solid var(--hair-soft); color: var(--ivory); padding: 6px 10px; border-radius: 6px; font-size: 12px; }
   .mc-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--hair-soft); padding-bottom: 8px; }
   .mc-tab { background: transparent; border: 1px solid var(--hair-soft); color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 12px; transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
   .mc-tab:hover { border-color: rgba(200, 162, 74, 0.35); color: var(--ivory); }
-  .mc-tab.is-active { background: linear-gradient(180deg, rgba(200, 162, 74, 0.2), rgba(140, 108, 36, 0.12)); border-color: rgba(212, 175, 55, 0.58); color: #f7e4b3; box-shadow: inset 0 1px 0 rgba(255, 244, 212, 0.18); }
+  .mc-tab.is-active { background: linear-gradient(180deg, rgba(200, 162, 74, 0.2), rgba(140, 108, 36, 0.12)); border-color: rgba(212, 175, 55, 0.58); color: var(--gold-hi, #f0d79b); box-shadow: inset 0 1px 0 rgba(255, 244, 212, 0.18); }
   .mc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
   .mc-kpi, .mc-card { background: linear-gradient(180deg, rgba(16, 20, 31, 0.94), rgba(10, 13, 21, 0.97)); border: 1px solid var(--hair-soft); border-radius: 12px; padding: 15px; box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.045); transition: border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
   .mc-kpi:hover, .mc-card:hover { border-color: rgba(200, 162, 74, 0.24); box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 250, 236, 0.06); }
@@ -1035,16 +1035,23 @@
   .mc-row:hover { border-color: rgba(200, 162, 74, 0.28); background: rgba(200, 162, 74, 0.04); }
   .mc-row strong { display: block; color: var(--ivory); font-size: 13px; }
   .mc-row small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
-  .mc-badge { font-size: 10.5px; padding: 3px 8px; border-radius: 99px; border: 1px solid rgba(110, 231, 183, 0.4); color: #6ee7b7; white-space: nowrap; }
-  .mc-badge.is-sim, .mc-sim-tag { border-color: rgba(251, 191, 36, 0.55); color: #fbbf24; }
+  .mc-badge { font-size: 10.5px; padding: 3px 8px; border-radius: 99px; border: 1px solid rgba(110, 231, 183, 0.4); color: var(--jade, #4fb79a); white-space: nowrap; }
+  .mc-badge.is-sim, .mc-sim-tag { border-color: rgba(251, 191, 36, 0.55); color: var(--amber, #d8a44a); }
   .mc-kv { display: grid; gap: 8px; margin-top: 10px; }
   .mc-kv > div { display: flex; justify-content: space-between; font-size: 12.5px; border-bottom: 1px dashed var(--hair-soft); padding-bottom: 4px; }
   .mc-form { display: grid; gap: 8px; margin-top: 10px; }
-  .mc-form input, .mc-form select { background: #0c1018; border: 1px solid var(--hair-soft); color: var(--ivory); padding: 8px 10px; border-radius: 6px; font-size: 12.5px; }
+  .mc-form input, .mc-form select { background: rgba(6, 8, 13, 0.92); border: 1px solid var(--hair-soft); color: var(--ivory); padding: 8px 10px; border-radius: 6px; font-size: 12.5px; }
   .mc-banner { padding: 10px 12px; border-radius: 8px; font-size: 12.5px; }
-  .mc-banner.is-error { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; }
-  .mc-banner.is-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+  .mc-banner.is-error { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #f4b7b0; }
+  .mc-banner.is-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); color: var(--jade, #4fb79a); }
   .mc-empty { color: var(--muted); font-size: 13px; padding: 16px 0; }
   .mc-muted { color: var(--muted); font-size: 12px; margin-top: 4px; }
   .mc-mono { font-family: var(--font-data); }
+  .quick-sale-row input:focus-visible, .quick-sale-row select:focus-visible,
+  .mc-controls select:focus-visible, .mc-search:focus-visible,
+  .mc-form input:focus-visible, .mc-form select:focus-visible {
+    outline: none;
+    border-color: rgba(200, 162, 74, 0.72);
+    box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14);
+  }
 </style>

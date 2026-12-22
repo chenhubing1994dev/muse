@@ -69,10 +69,10 @@
       seen.add(ct);
       const kindLabel =
         n.node_type === "idea"
-          ? "💡 赚钱点子"
+          ? "商业点子"
           : n.node_type === "experiment"
-            ? "🧪 验证方法"
-            : "📌 实战结论";
+            ? "验证方法"
+            : "核心结论";
       out.push({
         id: n.id,
         cleanTitle: ct,
@@ -136,8 +136,8 @@
 
 <header class="view-head">
   <div>
-    <h1>第 3 线 · <em>一键做调研（私人点子大脑）</em></h1>
-    <p>这页就是你的“防失忆商业智囊团”：一句话帮你算清某个方向能不能赚钱、有什么坑；所有攒下的好点子都在下方，点一下就能直接做成产品或视频！</p>
+    <h1>第 3 线 · <em>调研与知识中枢</em></h1>
+    <p>一句话快速拆解商业可行性与潜在风险；所有沉淀洞察均可直接送入产品或视频工坊。</p>
   </div>
   <div class="view-head-meta">
     <span class="chip is-quiet">已积累 {ideaCards.length} 个核心点子</span>
@@ -282,7 +282,7 @@
 
   <!-- Optional Visual Graph & Inspiration Compass -->
   <details class="graph-fold">
-    <summary>🌌 展开点子关系网络图与跨界灵感罗盘（进阶可视化视图）</summary>
+    <summary>展开知识星图与跨界灵感罗盘</summary>
     <div class="graph-fold-body">
       <KnowledgeStarMap
         {client}
@@ -311,7 +311,7 @@
     >
       <dialog open class="rep-dialog">
         <div class="rep-head">
-          <b>📄 完整深度研究报告</b>
+          <b>完整深度研究报告</b>
           <button type="button" class="r-sec-btn" onclick={() => (showReportModal = false)}>关闭</button>
         </div>
         <pre class="rep-pre">{reportModalText}</pre>
@@ -345,9 +345,9 @@
     min-height: 52px;
     padding: 0 15px;
     border-radius: 10px;
-    border: 1px solid #2d3850;
-    background: #090d15;
-    color: #f4f0e8;
+    border: 1px solid var(--hair, #212734);
+    background: rgba(6, 8, 13, 0.92);
+    color: var(--ivory, #efebe0);
     font-size: 15px;
   }
 
@@ -374,9 +374,9 @@
     min-height: 40px;
     padding: 0 15px;
     border-radius: 10px;
-    border: 1px solid #31405c;
-    background: #161f31;
-    color: #e9eef8;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel-2, #141824);
+    color: var(--ivory-2, #cfc9bc);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -388,15 +388,15 @@
     align-items: center;
     gap: 8px;
     font-size: 12px;
-    color: #95a0b4;
+    color: var(--muted, #8d95a3);
   }
 
   .r-chip {
     padding: 5px 11px;
     border-radius: 999px;
-    border: 1px solid #28334a;
-    background: #111725;
-    color: #d6dfef;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel, #10131c);
+    color: var(--ivory-2, #cfc9bc);
     font-size: 12px;
     cursor: pointer;
   }
@@ -406,14 +406,14 @@
     border-radius: 8px;
     background: rgba(220, 120, 90, 0.14);
     border: 1px solid rgba(220, 120, 90, 0.4);
-    color: #f7c5b4;
+    color: #f4b7b0;
   }
 
   .verdict-card {
     padding: 20px;
     border-radius: 14px;
     border: 1px solid rgba(69, 196, 158, 0.45);
-    background: #101724;
+    background: var(--panel, #10131c);
     display: grid;
     gap: 16px;
   }
@@ -431,7 +431,7 @@
     padding: 2px 10px;
     border-radius: 999px;
     background: rgba(69, 196, 158, 0.18);
-    color: #84efc9;
+    color: var(--jade, #4fb79a);
     font-size: 12px;
     font-weight: 700;
   }
@@ -456,8 +456,8 @@
   .vc-item {
     padding: 14px;
     border-radius: 10px;
-    border: 1px solid #243048;
-    background: #0c111b;
+    border: 1px solid var(--hair, #212734);
+    background: rgba(9, 12, 18, 0.92);
   }
 
   .vc-item.warn {
@@ -467,7 +467,7 @@
   .vc-item b {
     display: block;
     margin-bottom: 6px;
-    color: #f5dba0;
+    color: var(--gold-hi, #f0d79b);
     font-size: 14px;
   }
 
@@ -475,13 +475,13 @@
     margin: 0;
     font-size: 13.5px;
     line-height: 1.55;
-    color: #dfe6f2;
+    color: var(--ivory-2, #cfc9bc);
   }
 
   .brain-section {
     padding: 18px;
     border-radius: 14px;
-    border: 1px solid #232d42;
+    border: 1px solid var(--hair, #212734);
     background: rgba(11, 15, 23, 0.88);
     display: grid;
     gap: 14px;
@@ -490,7 +490,7 @@
   .brain-head h2 {
     margin: 0;
     font-size: 16px;
-    color: #f4efe6;
+    color: var(--ivory, #efebe0);
   }
 
   .idea-grid {
@@ -502,8 +502,8 @@
   .idea-card {
     padding: 14px;
     border-radius: 10px;
-    border: 1px solid #253046;
-    background: #121826;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel, #10131c);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -514,7 +514,7 @@
     padding: 2px 8px;
     border-radius: 999px;
     background: rgba(218, 176, 84, 0.16);
-    color: #f6d996;
+    color: var(--gold-hi, #f0d79b);
     font-size: 11.5px;
     font-weight: 700;
   }
@@ -529,7 +529,7 @@
     margin: 0;
     font-size: 12.5px;
     line-height: 1.5;
-    color: #9ba6b8;
+    color: var(--muted, #8d95a3);
     flex: 1;
   }
 
@@ -545,7 +545,7 @@
     border-radius: 7px;
     border: 1px solid rgba(224, 178, 82, 0.7);
     background: rgba(224, 178, 82, 0.16);
-    color: #fae0a2;
+    color: var(--gold-hi, #f0d79b);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
@@ -555,9 +555,9 @@
     flex: 1;
     padding: 7px 10px;
     border-radius: 7px;
-    border: 1px solid #2f3b54;
-    background: #172033;
-    color: #e6ecf7;
+    border: 1px solid var(--hair, #212734);
+    background: var(--panel-2, #141824);
+    color: var(--ivory-2, #cfc9bc);
     font-size: 12px;
     cursor: pointer;
   }
@@ -565,12 +565,12 @@
   .empty-brain {
     padding: 24px;
     text-align: center;
-    color: #95a0b4;
+    color: var(--muted, #8d95a3);
     font-size: 13.5px;
   }
 
   .graph-fold {
-    border: 1px solid #222b3e;
+    border: 1px solid var(--hair-soft, #171c26);
     border-radius: 12px;
     padding: 12px 16px;
     background: rgba(10, 14, 22, 0.8);
@@ -579,7 +579,7 @@
   .graph-fold summary {
     cursor: pointer;
     font-size: 13.5px;
-    color: #c8d2e4;
+    color: var(--ivory-2, #cfc9bc);
     font-weight: 600;
   }
 
@@ -606,8 +606,8 @@
     max-height: 86vh;
     border: 1px solid rgba(218, 176, 84, 0.5);
     border-radius: 12px;
-    background: #0d121c;
-    color: #eef2f9;
+    background: var(--ink-2, #0b0e16);
+    color: var(--ivory, #efebe0);
     padding: 16px;
     display: flex;
     flex-direction: column;
@@ -632,7 +632,7 @@
     word-break: break-word;
     font-size: 13.5px;
     line-height: 1.72;
-    color: #e6e3da;
+    color: var(--ivory-2, #cfc9bc);
   }
 
   @media (max-width: 900px) {
@@ -641,5 +641,11 @@
     .idea-grid {
       grid-template-columns: 1fr;
     }
+  }
+
+  .r-input:focus-visible {
+    outline: none;
+    border-color: rgba(200, 162, 74, 0.72);
+    box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14);
   }
 </style>

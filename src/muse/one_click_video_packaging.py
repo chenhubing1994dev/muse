@@ -32,8 +32,9 @@ def run_quality_gate_stage(
     discover_media_tools_fn: Callable[[], Any],
 ) -> dict[str, Any]:
     """Run automated FFprobe + full decode + audio QA gate on the composed MP4."""
-    plan_state = _read_state(run_dir_fn(ctx), "plan_script")
-    compose_state = _read_state(run_dir_fn(ctx), "compose_video")
+    run_dir = run_dir_fn(ctx)
+    plan_state = _read_state(run_dir, "plan_script")
+    compose_state = _read_state(run_dir, "compose_video")
     final_mp4 = Path(compose_state["final_mp4"])
     profile = plan_state["profile"]
 
@@ -59,7 +60,7 @@ def run_quality_gate_stage(
         "cantonese_pronunciation_naturalness",
         "editorial_accuracy_and_platform_compliance",
     ]
-    qa_path = run_dir_fn(ctx) / "qa-report.json"
+    qa_path = run_dir / "qa-report.json"
     qa_path.write_text(json.dumps(qa_report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     qa_passed = qa_report.get("status") == "passed"
@@ -81,7 +82,7 @@ def run_quality_gate_stage(
         "warnings": qa_report.get("warnings", []),
         "subjective_review_required": True,
     }
-    path = _write_state(run_dir_fn(ctx), "quality_gate", state)
+    path = _write_state(run_dir, "quality_gate", state)
     return _result(state, role="reviewer", checks=["ffprobe_passed", "full_decode_passed", "audio_qa_passed"], files=[path, qa_path])
 
 
@@ -94,10 +95,20 @@ def run_package_product_stage(
     discover_media_tools_fn: Callable[[], Any],
 ) -> dict[str, Any]:
     """Package verified MP4, NLE sidecars, ZIP archive, manifest, visual evidence, and ledger binding."""
-    plan_state = _read_state(run_dir_fn(ctx), "plan_script")
-    narration_state = _read_state(run_dir_fn(ctx), "synthesize_narration")
-    compose_state = _read_state(run_dir_fn(ctx), "compose_video")
-    qa_state = _read_state(run_dir_fn(ctx), "quality_gate")
+    run_dir = run_dir_fn(ctx)
+    plan_state = _read_state(run_dir, "plan_script")
+    narration_state = _read_state(run_dir, "synthesize_narration")
+    compose_state = _read_state(run_dir, "compose_video")
+    qa_state = _read_state(run_dir, "quality_gate")
+    _cached_inventory: Any | None = None
+
+    def _get_media_tools() -> tuple[Any | None, Any | None]:
+        nonlocal _cached_inventory
+        if _cached_inventory is None:
+            _cached_inventory = discover_media_tools_fn()
+        ff_tool = next((t for t in _cached_inventory.tools if t.tool_id == "ffmpeg"), None)
+        fp_tool = next((t for t in _cached_inventory.tools if t.tool_id == "ffprobe"), None)
+        return ff_tool, fp_tool
     if not qa_state.get("passed"):
         raise RuntimeError("refusing to package a video that did not pass QA")
 
@@ -148,18 +159,30 @@ def run_package_product_stage(
         shutil.copyfile(ass_src, ass_dst)
 
     cover_dst = nle_dir / "cover.png"
-    first_plate = run_dir_fn(ctx) / "render" / "plate_01.png"
+    first_plate = run_dir / "render" / "plate_01.png"
     if first_plate.is_file() and first_plate.stat().st_size > 0:
         shutil.copyfile(first_plate, cover_dst)
     else:
         try:
-            inv_cover = discover_media_tools_fn()
-            ff_cover = next((t for t in inv_cover.tools if t.tool_id == "ffmpeg"), None)
+            ff_cover, _ = _get_media_tools()
             if ff_cover is not None:
-                _run_ffmpeg([
+                dur = float(qa_state.get("duration_seconds") or 0.0)
+                # Seek past the 0.20s intro fade-in so fallback covers are properly lit.
+                seek_sec = min(0.80, max(0.35, dur * 0.08)) if dur >= 1.0 else 0.0
+                cover_cmd = [
                     ff_cover.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                ]
+                if seek_sec > 0.0:
+                    cover_cmd.extend(["-ss", f"{seek_sec:.3f}"])
+                cover_cmd.extend([
                     "-i", str(video_dst), "-frames:v", "1", "-f", "image2", "-vcodec", "png", str(cover_dst),
-                ], timeout=60)
+                ])
+                _run_ffmpeg(cover_cmd, timeout=60)
+                if seek_sec > 0.0 and (not cover_dst.is_file() or cover_dst.stat().st_size == 0):
+                    _run_ffmpeg([
+                        ff_cover.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                        "-i", str(video_dst), "-frames:v", "1", "-f", "image2", "-vcodec", "png", str(cover_dst),
+                    ], timeout=60)
         except Exception as exc:
             record_suppressed_error("one_click_video.extract_cover_frame", exc)
 
@@ -207,11 +230,47 @@ def run_package_product_stage(
         nle_export_warnings.append(f"nle_export_fallback: {type(exc).__name__}: {exc}")
 
     storyboard_doc = dict(plan_state["storyboard"])
+    # Backfill measured narration durations & timeline intervals so QA warning mapping
+    # and NLE tools use true audio-aligned timing instead of the pre-TTS 5.0s placeholder.
+    measured_segments = narration_state.get("segments") or []
+    raw_sb_scenes = storyboard_doc.get("scenes") or []
+    if len(measured_segments) == len(raw_sb_scenes):
+        for sc_entry, seg in zip(raw_sb_scenes, measured_segments):
+            if not isinstance(sc_entry, dict) or not isinstance(seg, dict):
+                continue
+            try:
+                seg_start = round(float(seg.get("start_seconds", 0.0)), 3)
+                seg_end = round(float(seg.get("end_seconds", seg_start)), 3)
+                seg_dur = round(max(0.1, float(seg.get("duration_seconds", seg_end - seg_start))), 3)
+            except (TypeError, ValueError):
+                continue
+            sc_entry["duration_seconds"] = seg_dur
+            sc_entry["timeline_start_seconds"] = seg_start
+            sc_entry["timeline_end_seconds"] = round(max(seg_start + 0.1, seg_end), 3)
     if scene_asset_facts:
-        for s_idx, (sc_entry, fact) in enumerate(zip(storyboard_doc.get("scenes", []), scene_asset_facts), start=1):
+        for s_idx, (sc_entry, fact) in enumerate(zip(raw_sb_scenes, scene_asset_facts), start=1):
             sc_entry["order"] = s_idx
             sc_entry["source_file"] = fact["name"]
         storyboard_doc["scene_assets"] = scene_asset_facts
+    # Build grounded publish caption strictly from the actual script title, hook, and keywords.
+    kw_pool: list[str] = []
+    for sc in plan_state.get("scenes") or []:
+        for kw in sc.get("highlight_keywords") or []:
+            clean_kw = str(kw or "").strip().lstrip("#").replace(" ", "")[:14]
+            if clean_kw and clean_kw not in kw_pool:
+                kw_pool.append(clean_kw)
+            if len(kw_pool) >= 5:
+                break
+        if len(kw_pool) >= 5:
+            break
+    hook_title = str((plan_state.get("scenes") or [{}])[0].get("title") or "").strip()
+    hook_line = str((measured_segments[0].get("text") if measured_segments else "") or "").strip()
+    caption_head = hook_title if hook_title else plan_state["topic"][:32]
+    caption_tags = " ".join(f"#{tag}" for tag in (kw_pool[:4] or ["干货分享", "实用方法"]))
+    grounded_caption = (
+        f"{caption_head}\n{hook_line[:90]}\n{caption_tags}" if hook_line else f"{caption_head}\n{caption_tags}"
+    )
+    storyboard_doc["publish_caption"] = grounded_caption
     storyboard_doc["platform"] = plan_state["platform"]
     storyboard_doc["shot_source_requested"] = compose_state.get("shot_source_requested", "pil")
     storyboard_doc["scene_sources"] = compose_state.get("scene_sources", [])
@@ -379,9 +438,7 @@ def run_package_product_stage(
     try:
         from muse.video_visual_evidence import create_visual_review_evidence_pack
 
-        inv_vis = discover_media_tools_fn()
-        ff_vis = next((t for t in inv_vis.tools if t.tool_id == "ffmpeg"), None)
-        fp_vis = next((t for t in inv_vis.tools if t.tool_id == "ffprobe"), None)
+        ff_vis, fp_vis = _get_media_tools()
         visual_evidence_info = create_visual_review_evidence_pack(
             out_products,
             initiative_id,
@@ -452,6 +509,7 @@ def run_package_product_stage(
             "warnings": nle_export_warnings,
         },
         "review_package": review_pkg,
+        "publish_caption": grounded_caption,
         "files_sha256": file_hashes,
         "video_bytes": video_dst.stat().st_size,
         "zip_bytes": zip_dst.stat().st_size,
@@ -466,7 +524,7 @@ def run_package_product_stage(
             "human_review_approve": f"/api/v1/products/{initiative_id}/{version_id}/human-review/approve",
         },
     }
-    path = _write_state(run_dir_fn(ctx), "package_product", state)
+    path = _write_state(run_dir, "package_product", state)
     emit_progress_fn(
         "package_product",
         92,
@@ -484,9 +542,10 @@ def run_record_experience_stage(
     emit_progress_fn: Callable[..., None],
 ) -> dict[str, Any]:
     """Write QA-verified video product outcome back to Agent Track memory and ResearchWiki."""
-    plan_state = _read_state(run_dir_fn(ctx), "plan_script")
-    qa_state = _read_state(run_dir_fn(ctx), "quality_gate")
-    pkg_state = _read_state(run_dir_fn(ctx), "package_product")
+    run_dir = run_dir_fn(ctx)
+    plan_state = _read_state(run_dir, "plan_script")
+    qa_state = _read_state(run_dir, "quality_gate")
+    pkg_state = _read_state(run_dir, "package_product")
     plan_id = str(ctx["payload"]["plan_id"])
 
     audio_lufs = qa_state.get("audio_quality", {}).get("integrated_lufs")
@@ -522,7 +581,7 @@ def run_record_experience_stage(
         "memory_track": saved["track"],
         "wiki_node_id": node["id"],
     }
-    path = _write_state(run_dir_fn(ctx), "record_experience", state)
+    path = _write_state(run_dir, "record_experience", state)
     emit_progress_fn(
         "verify_and_done",
         100,

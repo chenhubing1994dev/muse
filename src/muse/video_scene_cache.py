@@ -118,10 +118,12 @@ def build_scene_clip_cache_key(
     visual_payload: Mapping[str, Any],
     encoder_preset: str = "veryfast",
     crf: int = 20,
+    render_version: str = "atelier_plate_v2_bt709",
 ) -> str:
     return _canonical_sha256({
         "schema": CACHE_SCHEMA_VERSION,
         "kind": "scene_clip",
+        "render_version": str(render_version),
         "source_kind": str(source_kind),
         "width": int(width),
         "height": int(height),
@@ -145,7 +147,8 @@ def build_audio_mix_cache_key(
     bgm_source_kind: str,
     bgm_fingerprint: str,
     bgm_duration: float,
-    filter_version: str = "hybrid_ducking_v4_expressive",
+    bgm_style: str = "classic",
+    filter_version: str = "hybrid_ducking_v5_2pass_loudnorm",
 ) -> str:
     return _canonical_sha256({
         "schema": CACHE_SCHEMA_VERSION,
@@ -154,6 +157,7 @@ def build_audio_mix_cache_key(
         "srt_sha256": str(srt_sha256),
         "bgm_source_kind": str(bgm_source_kind),
         "bgm_fingerprint": str(bgm_fingerprint),
+        "bgm_style": str(bgm_style or "classic").strip().lower(),
         "bgm_duration": round(float(bgm_duration), 3),
         "filter_version": str(filter_version),
     })

@@ -26,6 +26,7 @@ _METRIC_EXTRACT_RE = re.compile(
 )
 
 
+@lru_cache(maxsize=1)
 def resolve_bundled_fonts_dir() -> Path | None:
     """Locate the bundled `assets/fonts` directory inside the Muse repository or frozen bundle."""
     candidates: list[Path] = []
@@ -39,6 +40,43 @@ def resolve_bundled_fonts_dir() -> Path | None:
         if cand.is_dir():
             return cand.resolve()
     return None
+
+
+_ASS_FONT_EXTENSIONS: tuple[str, ...] = (".ttf", ".otf", ".ttc", ".woff", ".woff2")
+
+
+@lru_cache(maxsize=1)
+def resolve_ass_fonts_dir() -> Path | None:
+    """Return a clean fontsdir containing only font files so libass never warns on OFL license .txt files."""
+    bundled = resolve_bundled_fonts_dir()
+    if bundled is None:
+        return None
+    entries = list(bundled.iterdir())
+    font_files = [p for p in entries if p.is_file() and p.suffix.lower() in _ASS_FONT_EXTENSIONS]
+    if not font_files:
+        return None
+    has_non_font = any(p.is_file() and p.suffix.lower() not in _ASS_FONT_EXTENSIONS for p in entries)
+    if not has_non_font:
+        return bundled
+    import shutil
+    import tempfile
+
+    clean_dir = Path(tempfile.gettempdir()) / "muse_ass_fonts"
+    clean_dir.mkdir(parents=True, exist_ok=True)
+    for src in font_files:
+        dst = clean_dir / src.name
+        if dst.exists() or dst.is_symlink():
+            try:
+                if dst.resolve() == src.resolve():
+                    continue
+                dst.unlink()
+            except OSError:
+                continue
+        try:
+            dst.symlink_to(src)
+        except OSError:
+            shutil.copy2(src, dst)
+    return clean_dir
 
 
 @lru_cache(maxsize=8)
@@ -110,6 +148,7 @@ def pick_cjk_font_cached(size: int, bold: bool = True, serif: bool = False) -> A
     return ImageFont.load_default()
 
 
+@lru_cache(maxsize=1)
 def resolve_default_ass_font_family() -> str:
     """Return a platform-appropriate default CJK font family name for libass."""
     if os.name == "nt":
@@ -124,6 +163,19 @@ def resolve_default_ass_font_family() -> str:
     return "Noto Sans CJK HK"
 
 
+_VERSUS_CUES: tuple[str, ...] = (
+    "对比", "對比", "传统", "傳統", "过去", "過去", "误区", "誤區", "vs", "VS", "反而", "痛点", "痛點",
+)
+_TELEMETRY_CUES: tuple[str, ...] = (
+    "数据", "數據", "倍", "%", "效率", "成本", "收益", "增长", "增長", "提速", "指标",
+)
+_MIDDLE_ARCHETYPE_ROTATION: tuple[str, ...] = (
+    "data_telemetry",
+    "process_blueprint",
+    "versus_split",
+)
+
+
 def select_scene_archetype(
     *,
     scene_index: int,
@@ -131,8 +183,9 @@ def select_scene_archetype(
     scene_title: str = "",
     narration: str = "",
     explicit_archetype: str | None = None,
+    prev_archetype: str | None = None,
 ) -> str:
-    """Select one of 5 visual archetypes based on narrative position and semantic cues."""
+    """Select one of 5 visual archetypes based on narrative position, cues, and anti-repeat pacing."""
     if explicit_archetype and str(explicit_archetype).strip().lower() in VISUAL_ARCHETYPES:
         return str(explicit_archetype).strip().lower()
     idx = max(1, int(scene_index))
@@ -143,29 +196,46 @@ def select_scene_archetype(
         return "manifesto_seal"
 
     combined = f"{scene_title} {narration}"
-    if any(k in combined for k in ("对比", "對比", "传统", "傳統", "过去", "過去", "误区", "誤區", "vs", "VS", "反而", "痛点", "痛點")):
-        return "versus_split"
-    if len(_METRIC_EXTRACT_RE.findall(combined)) >= 2 or any(
-        k in combined for k in ("数据", "數據", "倍", "%", "效率", "成本", "收益", "增长", "增長", "提速", "指标")
-    ):
-        return "data_telemetry"
-    return "process_blueprint" if (idx % 2 == 0) else "data_telemetry"
+    if any(k in combined for k in _VERSUS_CUES):
+        pick = "versus_split"
+    elif len(_METRIC_EXTRACT_RE.findall(combined)) >= 2 or any(k in combined for k in _TELEMETRY_CUES):
+        pick = "data_telemetry"
+    else:
+        pick = "process_blueprint" if (idx % 2 == 0) else "data_telemetry"
+
+    # Avoid repeating the exact same middle-scene infographic archetype back-to-back
+    if prev_archetype and pick == prev_archetype:
+        for alt in _MIDDLE_ARCHETYPE_ROTATION:
+            if alt != prev_archetype:
+                return alt
+    return pick
 
 
 def _extract_telemetry_points(
     topic: str,
     narration: str,
     highlight_keywords: Sequence[str] | None,
-) -> list[tuple[str, str, float]]:
-    """Extract or synthesize 3 visual gauge rows `(label, display_val, fill_ratio)`."""
+) -> list[tuple[str, str, float, bool]]:
+    """Extract real numeric metrics from narration; never fabricate fake percentages from hashes.
+
+    Returns ``(label, display_val, fill_ratio, is_measured)`` rows.
+    """
     kws = [str(k).strip()[:10] for k in (highlight_keywords or []) if str(k).strip()]
-    matches = [
-        (m.group(1), m.group(2) or "")
-        for m in _METRIC_EXTRACT_RE.finditer(narration)
-        if m.group(1) not in {"1", "2", "3", "01", "02", "03"}
-    ]
-    digest = hashlib.sha256(f"{topic}:{narration}".encode("utf-8")).digest()
-    rows: list[tuple[str, str, float]] = []
+    matches: list[tuple[str, str]] = []
+    if narration:
+        seen_disp: set[str] = set()
+        for m in _METRIC_EXTRACT_RE.finditer(narration):
+            num_s, unit_s = m.group(1), m.group(2) or ""
+            if not unit_s and num_s in {"1", "2", "3", "01", "02", "03"}:
+                continue
+            disp_key = f"{num_s}{unit_s}".lower()
+            if disp_key in seen_disp:
+                continue
+            seen_disp.add(disp_key)
+            matches.append((num_s, unit_s))
+            if len(matches) >= 3:
+                break
+    rows: list[tuple[str, str, float, bool]] = []
     default_labels = ["核心杠杆", "执行密度", "复利留存"]
     for i in range(3):
         lbl = kws[i] if i < len(kws) else default_labels[i]
@@ -174,13 +244,13 @@ def _extract_telemetry_points(
             disp = f"{num_s}{unit_s}"
             try:
                 fv = abs(float(num_s))
-                ratio = min(0.95, max(0.32, (fv / 100.0) if unit_s == "%" else (0.58 + (fv % 37) / 100.0)))
+                ratio = min(0.95, max(0.28, (fv / 100.0) if unit_s == "%" else 0.78))
             except ValueError:
                 ratio = 0.72
+            rows.append((lbl, disp, ratio, True))
         else:
-            ratio = round(0.64 + (digest[i] % 28) / 100.0, 2)
-            disp = f"{int(ratio * 100)}%"
-        rows.append((lbl, disp, ratio))
+            # Conceptual anchor row (honest non-numeric stage marker instead of fabricated %)
+            rows.append((lbl, f"0{i + 1}", 0.0, False))
     return rows
 
 
@@ -245,7 +315,7 @@ def render_archetype_graphic_overlay(
         draw.ellipse([(orb_cx - dot_r, orb_cy - dot_r), (orb_cx + dot_r, orb_cy + dot_r)], fill=(*accent_bright, 245))
 
     elif archetype == "data_telemetry":
-        # Vector sparkline + 3 comparative metric bars at bottom of card
+        # Honest telemetry bars for measured narration metrics; clean conceptual tracks otherwise
         rows = _extract_telemetry_points(topic, narration, highlight_keywords)
         bar_zone_h = min(132, max(84, int(span_h * 0.42)))
         bar_top = zone_bottom - bar_zone_h - 14
@@ -254,87 +324,142 @@ def render_archetype_graphic_overlay(
         track_x0 = left + 36 + label_w
         track_x1 = right - 110
         if track_x1 > track_x0 + 60:
-            for idx, (lbl, disp, ratio) in enumerate(rows):
-                ry = bar_top + idx * row_step + 8
-                draw.text((left + 36, ry - 4), lbl, fill=(198, 208, 224, 230), font=font_small)
+            track_w = track_x1 - track_x0
+            # Subtle hairline grid ticks at 25% / 50% / 75% for architectural precision
+            for frac in (0.25, 0.50, 0.75):
+                gx = track_x0 + int(track_w * frac)
+                draw.line([(gx, bar_top + 6), (gx, bar_top + bar_zone_h - 6)], fill=(255, 255, 255, 16), width=1)
+            for idx, (lbl, disp, ratio, is_measured) in enumerate(rows):
+                ry = bar_top + idx * row_step + row_step / 2
+                draw.text((left + 36, ry), lbl, fill=(214, 218, 224, 236), font=font_small, anchor="lm")
                 draw.rounded_rectangle(
-                    [(track_x0, ry + 4), (track_x1, ry + 16)],
-                    radius=6,
-                    fill=(255, 255, 255, 28),
+                    [(track_x0, ry - 5), (track_x1, ry + 5)],
+                    radius=5,
+                    fill=(255, 255, 255, 24),
                 )
-                fill_x1 = track_x0 + int((track_x1 - track_x0) * ratio)
-                draw.rounded_rectangle(
-                    [(track_x0, ry + 4), (max(track_x0 + 12, fill_x1), ry + 16)],
-                    radius=6,
-                    fill=(*accent_bright, 235),
-                )
-                draw.text((track_x1 + 14, ry - 6), disp, fill=(*accent_bright, 255), font=font_metric)
+                if is_measured:
+                    fill_x1 = max(track_x0 + 14, track_x0 + int(track_w * ratio))
+                    draw.rounded_rectangle(
+                        [(track_x0, ry - 5), (fill_x1, ry + 5)],
+                        radius=5,
+                        fill=(*accent_bright, 235),
+                    )
+                    # Specular end-cap pip for instant visual lock
+                    draw.ellipse(
+                        [(fill_x1 - 5, ry - 5), (fill_x1 + 5, ry + 5)],
+                        fill=(255, 248, 228, 245),
+                    )
+                    draw.text((track_x1 + 14, ry), disp, fill=(*accent_bright, 255), font=font_metric, anchor="lm")
+                else:
+                    # Subtle non-numeric accent anchor (never fabricate %)
+                    dot_x = track_x0 + max(18, int(track_w * 0.14))
+                    draw.rounded_rectangle(
+                        [(track_x0, ry - 4), (dot_x, ry + 4)],
+                        radius=4,
+                        fill=(*accent_rgb, 138),
+                    )
+                    draw.ellipse(
+                        [(dot_x - 3, ry - 3), (dot_x + 3, ry + 3)],
+                        fill=(*accent_bright, 195),
+                    )
+                    draw.text((track_x1 + 14, ry), disp, fill=(170, 180, 198, 212), font=font_metric, anchor="lm")
 
     elif archetype == "versus_split":
-        # Dual-pill contrast strip at bottom of zone: Bottleneck vs Muse Leverage
+        # Dual-pill contrast strip at bottom of zone: Bottleneck vs Muse Leverage + VS medallion
         strip_h = min(68, max(48, int(span_h * 0.24)))
         sy0 = zone_bottom - strip_h - 16
         mid = (left + right) // 2
-        kws = [str(k).strip()[:10] for k in (highlight_keywords or []) if str(k).strip()]
+        kws = [str(k).strip()[:9] for k in (highlight_keywords or []) if str(k).strip()]
         left_tag = f"× 旧范式：{kws[0]}" if len(kws) >= 2 else "× 传统低效路径"
         right_tag = f"✦ 破局点：{kws[1]}" if len(kws) >= 2 else (f"✦ 破局：{kws[0]}" if kws else "✦ 结构化高维跃迁")
         draw.rounded_rectangle(
-            [(left + 28, sy0), (mid - 14, sy0 + strip_h)],
+            [(left + 28, sy0), (mid - 16, sy0 + strip_h)],
             radius=14,
-            fill=(28, 34, 48, 210),
-            outline=(120, 132, 156, 110),
+            fill=(24, 29, 42, 214),
+            outline=(120, 132, 156, 108),
             width=1,
         )
         draw.rounded_rectangle(
-            [(mid + 14, sy0), (right - 28, sy0 + strip_h)],
+            [(mid + 16, sy0), (right - 28, sy0 + strip_h)],
             radius=14,
-            fill=(accent_rgb[0] // 4 + 14, accent_rgb[1] // 4 + 18, accent_rgb[2] // 4 + 24, 225),
-            outline=(*accent_bright, 200),
+            fill=(accent_rgb[0] // 4 + 16, accent_rgb[1] // 4 + 18, accent_rgb[2] // 4 + 24, 230),
+            outline=(*accent_bright, 205),
             width=2,
         )
-        ty = sy0 + max(8, (strip_h - 26) // 2)
-        draw.text((left + 46, ty), left_tag, fill=(168, 178, 196, 225), font=font_small)
-        draw.text((mid + 32, ty), right_tag, fill=(*accent_bright, 255), font=font_small)
+        ty = sy0 + strip_h / 2
+        draw.text((left + 46, ty), left_tag, fill=(176, 185, 202, 228), font=font_small, anchor="lm")
+        draw.text((mid + 36, ty), right_tag, fill=(*accent_bright, 255), font=font_small, anchor="lm")
+        # Compact center VS emblem linking the contrast halves
+        badge_r = max(16, min(20, strip_h // 2 - 6))
+        draw.ellipse(
+            [(mid - badge_r, ty - badge_r), (mid + badge_r, ty + badge_r)],
+            fill=(12, 15, 22, 250),
+            outline=(*accent_bright, 215),
+            width=2,
+        )
+        draw.text((mid, ty), "VS", fill=(*accent_bright, 250), font=font_metric, anchor="mm")
 
     elif archetype == "process_blueprint":
-        # 3-node connected vector workflow bus
-        kws = [str(k).strip()[:9] for k in (highlight_keywords or []) if str(k).strip()]
+        # 3-node connected vector workflow bus with exact full-label centering
+        kws = [str(k).strip()[:8] for k in (highlight_keywords or []) if str(k).strip()]
         nodes = (kws + ["信号捕获", "结构拆解", "闭环验证"])[:3]
-        bus_y = zone_bottom - 44
+        bus_y = zone_bottom - 40
         xs = [
-            left + int(span_w * 0.18),
+            left + int(span_w * 0.19),
             left + int(span_w * 0.50),
-            left + int(span_w * 0.82),
+            left + int(span_w * 0.81),
         ]
-        draw.line([(xs[0], bus_y), (xs[2], bus_y)], fill=(*accent_rgb, 130), width=3)
+        draw.line([(xs[0], bus_y), (xs[2], bus_y)], fill=(*accent_rgb, 132), width=3)
+        # Subtle directional midpoint pips between nodes
+        for seg_i in range(2):
+            mx = (xs[seg_i] + xs[seg_i + 1]) // 2
+            draw.ellipse([(mx - 3, bus_y - 3), (mx + 3, bus_y + 3)], fill=(*accent_bright, 190))
         for idx, (nx, nlabel) in enumerate(zip(xs, nodes), start=1):
-            r = 15
+            r = 16
             draw.ellipse(
                 [(nx - r, bus_y - r), (nx + r, bus_y + r)],
-                fill=(16, 22, 34, 245),
-                outline=(*accent_bright, 235),
-                width=3,
+                fill=(14, 18, 28, 248),
+                outline=(*accent_bright, 240),
+                width=2,
             )
-            tw = int(round(draw.textlength(nlabel, font=font_small)))
-            draw.text((nx - tw // 2, bus_y - r - 30), f"0{idx} {nlabel}", fill=(228, 236, 248, 235), font=font_small)
+            draw.text((nx, bus_y), str(idx), fill=(*accent_bright, 255), font=font_metric, anchor="mm")
+            full_lbl = f"0{idx} · {nlabel}"
+            draw.text((nx, bus_y - r - 12), full_lbl, fill=(236, 238, 242, 240), font=font_small, anchor="mb")
 
     elif archetype == "manifesto_seal":
-        # Editorial verification crest in bottom-right corner of card
+        # Editorial verification crest in bottom-right corner of card (double ring + 8-point star)
         seal_r = max(30, min(48, span_h // 5))
         scx = right - seal_r - 32
         scy = zone_bottom - seal_r - 22
         draw.ellipse(
             [(scx - seal_r, scy - seal_r), (scx + seal_r, scy + seal_r)],
-            fill=(accent_rgb[0] // 5 + 12, accent_rgb[1] // 5 + 16, accent_rgb[2] // 5 + 24, 220),
-            outline=(*accent_bright, 210),
+            fill=(accent_rgb[0] // 5 + 10, accent_rgb[1] // 5 + 14, accent_rgb[2] // 5 + 22, 228),
+            outline=(*accent_bright, 215),
             width=2,
+        )
+        inner_r = max(18, int(seal_r * 0.78))
+        draw.ellipse(
+            [(scx - inner_r, scy - inner_r), (scx + inner_r, scy + inner_r)],
+            outline=(*accent_rgb, 130),
+            width=1,
         )
         pts = []
         for k in range(8):
             ang = k * (math.pi / 4.0)
-            rad = seal_r * (0.58 if k % 2 == 0 else 0.28)
+            rad = seal_r * (0.58 if k % 2 == 0 else 0.24)
             pts.append((scx + math.cos(ang) * rad, scy + math.sin(ang) * rad))
-        draw.polygon(pts, outline=(*accent_bright, 220), fill=(*accent_bright, 70))
+        # Four cardinal horology ticks between outer and inner ring for crisp closing-crest precision
+        tick_outer = seal_r - 2
+        tick_inner = inner_r + 2
+        for k in range(4):
+            ang = k * (math.pi / 2.0)
+            ca, sa = math.cos(ang), math.sin(ang)
+            draw.line(
+                [(scx + ca * tick_inner, scy + sa * tick_inner), (scx + ca * tick_outer, scy + sa * tick_outer)],
+                fill=(*accent_bright, 185),
+                width=1,
+            )
+        draw.polygon(pts, outline=(*accent_bright, 232), fill=(*accent_bright, 82))
 
 
 def craft_domain_retention_scenes(

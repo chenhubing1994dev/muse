@@ -7486,7 +7486,7 @@
   .soul-banner.is-err {
     background: rgba(244, 92, 92, 0.14);
     border-color: rgba(244, 92, 92, 0.42);
-    color: #ffd7d7;
+    color: var(--ivory-2);
   }
 
   .soul-hero {
@@ -7807,7 +7807,7 @@
 
   .vram-fill {
     height: 100%;
-    background: linear-gradient(90deg, #44ce9b, #d4af37, #f45c5c);
+    background: linear-gradient(90deg, var(--jade), var(--gold), var(--crimson));
     transition: width 0.3s ease;
   }
 
@@ -7867,7 +7867,7 @@
   .mat-note {
     margin: 0 0 10px;
     font-size: 12px;
-    color: #9be8c7;
+    color: var(--jade);
   }
 
   .evo-list,
@@ -8174,7 +8174,7 @@
   }
 
   .star-edge.is-collision {
-    stroke: #f472b6;
+    stroke: var(--violet);
     stroke-width: 2;
     opacity: 0.9;
   }
@@ -8191,7 +8191,7 @@
 
   .collision-halo {
     fill: none;
-    stroke: #f472b6;
+    stroke: var(--violet);
     stroke-width: 2;
     stroke-dasharray: 4 3;
   }
@@ -8206,7 +8206,7 @@
   .mini-btn.is-hot {
     border-color: rgba(244, 114, 182, 0.65);
     background: rgba(244, 114, 182, 0.18);
-    color: #ffd6ec;
+    color: var(--ivory-2);
   }
 
   .dream-item-card {
@@ -8311,7 +8311,7 @@
     padding: 11px 12px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.03);
-    border: 1px solid color-mix(in srgb, var(--vcolor, #d4af37) 42%, transparent);
+    border: 1px solid color-mix(in srgb, var(--vcolor, var(--gold)) 42%, transparent);
     display: grid;
     gap: 6px;
   }
@@ -8395,7 +8395,7 @@
   }
 
   .star-node.is-selected circle:last-of-type {
-    stroke: #ffffff;
+    stroke: var(--ivory);
     stroke-width: 2;
   }
 
@@ -8457,7 +8457,7 @@
   .soul-btn.is-wake-live {
     background: rgba(68, 206, 155, 0.22);
     border-color: rgba(68, 206, 155, 0.72);
-    color: #b7ffdf;
+    color: var(--jade);
     box-shadow: 0 0 12px rgba(68, 206, 155, 0.28);
   }
 
@@ -8517,7 +8517,7 @@
 
   .radar-shape {
     fill: rgba(212, 175, 55, 0.24);
-    stroke: #d4af37;
+    stroke: var(--gold);
     stroke-width: 2;
   }
 
@@ -8604,7 +8604,7 @@
     padding: 2px 6px;
     border-radius: 999px;
     background: rgba(212, 175, 55, 0.22);
-    color: #f6dc82;
+    color: var(--gold-hi);
   }
 
   .act-top small {
@@ -8696,7 +8696,7 @@
 
   .score-row b {
     text-align: right;
-    color: #f6dc82;
+    color: var(--gold-hi);
   }
 
   .score-track {
@@ -8709,7 +8709,7 @@
   .score-fill {
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #48d1cc, #d4af37);
+    background: linear-gradient(90deg, var(--cyan), var(--gold));
   }
 
   .mutation-list {
@@ -8742,12 +8742,12 @@
     padding: 7px 10px;
     border-radius: 9px;
     background: rgba(244, 114, 182, 0.09);
-    border-left: 2px solid #f472b6;
+    border-left: 2px solid var(--violet);
   }
 
   .podcast-turn.is-side-b {
     background: rgba(212, 175, 55, 0.09);
-    border-left-color: #d4af37;
+    border-left-color: var(--gold);
   }
 
   .turn-speaker {
@@ -8825,8 +8825,8 @@
 
   .realm-pill:hover,
   .realm-pill.is-active {
-    border-color: var(--rcolor, #f5c542);
-    color: #fff;
+    border-color: var(--rcolor, var(--gold));
+    color: var(--ivory);
     background: rgba(245, 197, 66, 0.16);
   }
 
@@ -8861,7 +8861,7 @@
     border-radius: 999px;
     border: 1px solid rgba(167, 139, 250, 0.45);
     background: rgba(167, 139, 250, 0.14);
-    color: #f3e8ff;
+    color: var(--ivory-2);
     font-size: 11.5px;
     cursor: pointer;
   }
@@ -8903,7 +8903,7 @@
   }
 
   .skill72-lv {
-    color: #f5c542;
+    color: var(--gold);
     font-weight: 700;
   }
 
@@ -8937,7 +8937,7 @@
     padding: 9px 11px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.03);
-    border-left: 3px solid var(--acolor, #f5c542);
+    border-left: 3px solid var(--acolor, var(--gold));
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -9044,7 +9044,7 @@
   .radar-bar-fill {
     height: 100%;
     border-radius: 999px;
-    background: var(--rcolor, #f5c542);
+    background: var(--rcolor, var(--gold));
     transition: width 0.25s ease;
   }
 
@@ -9116,7 +9116,7 @@
     height: 460px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 8px;
-    background: #0b0d12;
+    background: var(--void);
   }
 
   .spirit-realm-pane {
@@ -9280,5 +9280,14 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 1.5px solid var(--gold-hi);
+    outline-offset: 2px;
+    box-shadow: var(--glow-gold);
   }
 </style>

@@ -779,14 +779,14 @@
     padding: 0.48rem 0.95rem;
     border: 0;
     border-radius: 8px;
-    background: #3b82f6;
-    color: #fff;
+    background: var(--cyan);
+    color: var(--ivory);
     font-weight: 600;
     cursor: pointer;
     transition: background-color 0.15s ease;
   }
   .btn-primary:hover:not(:disabled) {
-    background: #2563eb;
+    background: var(--cyan);
   }
   .btn-primary:disabled {
     opacity: 0.6;
@@ -808,7 +808,7 @@
     transition: border-color 0.15s ease, background-color 0.15s ease;
   }
   .chip.active {
-    border-color: #60a5fa;
+    border-color: var(--cyan);
     background: rgba(59, 130, 246, 0.22);
   }
   .chip-ghost {
@@ -841,7 +841,7 @@
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: rgba(10, 12, 18, 0.9);
-    color: #e2e8f0;
+    color: var(--ivory-2);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.8rem;
   }
@@ -850,7 +850,7 @@
     border-radius: 8px;
     background: rgba(239, 68, 68, 0.16);
     border: 1px solid rgba(239, 68, 68, 0.45);
-    color: #fecaca;
+    color: var(--ivory-2);
     font-size: 0.85rem;
   }
   .summary-strip {
@@ -863,7 +863,7 @@
     background: rgba(255, 255, 255, 0.05);
   }
   .paid-note {
-    color: #fcd34d;
+    color: var(--gold-hi);
   }
   .wave-grid {
     display: grid;
@@ -899,7 +899,7 @@
     font-size: 0.82rem;
   }
   .step-card.ready {
-    border-color: #34d399;
+    border-color: var(--jade);
     box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25);
   }
   .step-card.paid {
@@ -916,12 +916,12 @@
     font-size: 0.68rem;
     font-weight: 700;
   }
-  .badge-gpu { background: rgba(168, 85, 247, 0.28); color: #e9d5ff; }
-  .badge-io { background: rgba(14, 165, 233, 0.28); color: #bae6fd; }
-  .badge-net { background: rgba(245, 158, 11, 0.28); color: #fde68a; }
-  .badge-cpu { background: rgba(100, 116, 139, 0.3); color: #e2e8f0; }
-  .tag-ready { font-size: 0.68rem; color: #6ee7b7; }
-  .tag-paid { font-size: 0.68rem; color: #fcd34d; }
+  .badge-gpu { background: rgba(168, 85, 247, 0.28); color: var(--ivory-2); }
+  .badge-io { background: rgba(14, 165, 233, 0.28); color: var(--ivory-2); }
+  .badge-net { background: rgba(245, 158, 11, 0.28); color: var(--gold-hi); }
+  .badge-cpu { background: rgba(100, 116, 139, 0.3); color: var(--ivory-2); }
+  .tag-ready { font-size: 0.68rem; color: var(--jade); }
+  .tag-paid { font-size: 0.68rem; color: var(--gold-hi); }
   .chip-ghost-plain { opacity: 0.85; }
   .quick-add {
     display: flex;
@@ -942,7 +942,7 @@
   .qa-deps { flex: 1 1 10rem; min-width: 8rem; }
   .chip-add {
     border-color: rgba(56, 189, 248, 0.45);
-    color: #7dd3fc;
+    color: var(--cyan);
   }
   .metrics-strip {
     display: flex;
@@ -968,14 +968,14 @@
     font-size: 0.74rem;
   }
   .step-card.critical {
-    border-left: 3px solid #f59e0b;
+    border-left: 3px solid var(--amber);
   }
   .tag-critical {
     font-size: 0.66rem;
     padding: 0.08rem 0.34rem;
     border-radius: 4px;
     background: rgba(245, 158, 11, 0.22);
-    color: #fde68a;
+    color: var(--gold-hi);
   }
   .step-deps { width: 100%; font-size: 0.7rem; opacity: 0.68; }
   .bottlenecks-box {
@@ -986,7 +986,7 @@
     border-radius: 8px;
     border: 1px solid rgba(245, 158, 11, 0.35);
     background: rgba(245, 158, 11, 0.08);
-    color: #fde68a;
+    color: var(--gold-hi);
     font-size: 0.78rem;
   }
   .view-toggle {
@@ -1022,7 +1022,7 @@
     opacity: 0.78;
   }
   .mini-btn:hover { opacity: 1; }
-  .btn-del:hover { border-color: #f87171; color: #fca5a5; }
+  .btn-del:hover { border-color: var(--crimson); color: var(--crimson); }
   .gpu-round { border-color: rgba(168, 85, 247, 0.45); }
   .deferred-col { opacity: 0.72; border-style: dashed; }
   .timeline-empty { font-size: 0.82rem; opacity: 0.76; padding: 0.6rem; }
@@ -1044,8 +1044,8 @@
     padding: 0.45rem 0.9rem;
     border: 0;
     border-radius: 8px;
-    background: linear-gradient(135deg, #0ea5e9, #6366f1);
-    color: #fff;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    color: var(--ivory);
     font-weight: 600;
     font-size: 0.84rem;
     cursor: pointer;
@@ -1065,7 +1065,7 @@
     padding: 0.1rem 0.4rem;
     border-radius: 999px;
     background: rgba(56, 189, 248, 0.2);
-    color: #7dd3fc;
+    color: var(--cyan);
     font-size: 0.7rem;
   }
   .quick-goals { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -1074,12 +1074,12 @@
     border-radius: 999px;
     border: 1px dashed rgba(56, 189, 248, 0.35);
     background: rgba(56, 189, 248, 0.06);
-    color: #bae6fd;
+    color: var(--ivory-2);
     font-size: 0.72rem;
     cursor: pointer;
   }
   .qg-chip:hover { background: rgba(56, 189, 248, 0.15); }
-  .chip-save { border-color: rgba(250, 204, 21, 0.45); color: #fde047; }
+  .chip-save { border-color: rgba(250, 204, 21, 0.45); color: var(--gold-hi); }
   .saved-row { display: flex; flex-wrap: wrap; gap: 0.38rem; align-items: center; font-size: 0.74rem; }
   .saved-label { opacity: 0.7; }
   .saved-pill {
@@ -1099,14 +1099,14 @@
     padding: 0.16rem 0.45rem;
   }
   .saved-del { padding: 0.16rem 0.38rem; opacity: 0.65; }
-  .saved-del:hover { color: #fca5a5; opacity: 1; }
+  .saved-del:hover { color: var(--crimson); opacity: 1; }
   .prune-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
   .prune-btn {
     padding: 0.12rem 0.45rem;
     border-radius: 5px;
     border: 1px solid rgba(245, 158, 11, 0.55);
     background: rgba(245, 158, 11, 0.2);
-    color: #fef08a;
+    color: var(--gold-hi);
     font-size: 0.7rem;
     font-weight: 600;
     cursor: pointer;
@@ -1123,19 +1123,28 @@
   .d-tag-llm {
     background: linear-gradient(180deg, rgba(168, 85, 247, 0.24), rgba(126, 58, 210, 0.16));
     border: 1px solid rgba(192, 132, 252, 0.32);
-    color: #efe2ff;
+    color: var(--ivory-2);
   }
   .d-tag-fb {
     background: linear-gradient(180deg, rgba(245, 158, 11, 0.2), rgba(180, 115, 10, 0.14));
     border: 1px solid rgba(251, 191, 36, 0.34);
-    color: #fde9a6;
+    color: var(--gold-hi);
   }
   .chip-live {
     align-self: flex-end;
     border-color: rgba(79, 183, 154, 0.48);
     background: linear-gradient(180deg, rgba(79, 183, 154, 0.14), rgba(40, 110, 92, 0.08));
     box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.14);
-    color: #8cebd0;
+    color: var(--jade);
     font-size: 0.74rem;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 1.5px solid var(--gold-hi);
+    outline-offset: 2px;
+    box-shadow: var(--glow-gold);
   }
 </style>
