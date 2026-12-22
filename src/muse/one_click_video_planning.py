@@ -194,23 +194,49 @@ def run_plan_script_stage(
                 energy_profile=payload.get("energy_profile"),
             )
 
+    camera_descriptions = {
+        "zoom_in": "smooth cinematic push-in toward focal subject",
+        "zoom_out": "measured pull-back reveal with balanced headroom",
+        "pan_left": "gentle horizontal track left across composition",
+        "pan_right": "gentle horizontal track right across composition",
+        "drift_up": "calm upward pedestal drift emphasizing depth",
+        "dolly_push": "subtle forward dolly move for hook tension",
+    }
+    arc_fallback = ("dolly_push", "pan_right", "zoom_in", "drift_up", "pan_left", "zoom_out")
+    storyboard_scenes: list[dict[str, Any]] = []
+    for idx, sc in enumerate(scenes):
+        raw_move = str(sc.get("camera_move") or sc.get("camera") or "").strip().lower()
+        if raw_move in camera_descriptions:
+            camera_label = camera_descriptions[raw_move]
+        elif raw_move and raw_move != "subtle slow zoom-in":
+            camera_label = raw_move
+        else:
+            camera_label = camera_descriptions[arc_fallback[idx % len(arc_fallback)]]
+        try:
+            raw_dur = float(sc.get("duration_seconds", 5.0))
+        except (TypeError, ValueError):
+            raw_dur = 5.0
+        bounded_dur = round(max(2.0, min(12.0, raw_dur)), 2)
+        storyboard_scenes.append({
+            "id": sc["id"],
+            "prompt": sc["visual_prompt"],
+            "duration_seconds": bounded_dur,
+            "camera": camera_label,
+            "depends_on": [],
+        })
+
     storyboard_raw = {
         "schema_version": 1,
         "title": topic[:160],
         "aspect_ratio": profile["aspect_ratio"],
         "fps": profile["fps"],
         "style": f"Muse editorial {profile['label']} ({language})",
-        "negative_prompt": "blurry, corrupted frames, clipped audio, watermark",
-        "scenes": [
-            {
-                "id": sc["id"],
-                "prompt": sc["visual_prompt"],
-                "duration_seconds": 5.0,
-                "camera": "subtle slow zoom-in",
-                "depends_on": [],
-            }
-            for sc in scenes
-        ],
+        "negative_prompt": (
+            "blurry, soft focus, corrupted frames, flicker, color banding, "
+            "overexposed highlights, crushed blacks, garbled text, watermark, "
+            "logo, distorted anatomy, clipped audio"
+        ),
+        "scenes": storyboard_scenes,
     }
     validated = validate_storyboard_fn(storyboard_raw)
     state = {
@@ -226,6 +252,9 @@ def run_plan_script_stage(
         "podcast_cast": podcast_cast,
         "voice_persona": str(payload.get("voice_persona") or "").strip().lower() or None,
         "energy_profile": str(payload.get("energy_profile") or "").strip().lower() or None,
+        "subtitle_style": str(payload.get("subtitle_style") or "karaoke").strip().lower(),
+        "title_card": str(payload.get("title_card") or "").strip() or None,
+        "outro_card": str(payload.get("outro_card") or "").strip() or None,
         "scenes": scenes,
         "director_provenance": director_provenance,
         "storyboard": validated,
@@ -556,11 +585,18 @@ def run_synthesize_narration_stage(
         )
 
         profile_cfg = plan_state.get("profile") or {}
+        sub_style = str(plan_state.get("subtitle_style") or "karaoke").strip().lower()
+        if sub_style not in {"karaoke", "editorial"}:
+            sub_style = "karaoke"
         ass_text = build_cinematic_ass_subtitles(
             timed_segments,
             width=int(profile_cfg.get("width", 1080)),
             height=int(profile_cfg.get("height", 1920)),
-            karaoke=True,
+            karaoke=(sub_style == "karaoke"),
+            subtitle_style=sub_style,
+            title_card=plan_state.get("title_card"),
+            outro_card=plan_state.get("outro_card"),
+            total_duration_seconds=total_duration,
         )
         ass_path.write_text(ass_text, encoding="utf-8")
         ass_available = True
