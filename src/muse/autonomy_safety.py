@@ -50,8 +50,14 @@ class SafetyController:
         self.kill_switch_file = Path(kill_switch_file) if kill_switch_file else None
         self.path = Path(database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path, timeout=10)
-        self.db.row_factory = sqlite3.Row
+        from muse.turso_sql import connect_sql
+
+        self.db = connect_sql(
+            self.path,
+            timeout=10,
+            row_factory=sqlite3.Row,
+            wal=True,
+        )
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS supervisor_safety(
                 singleton INTEGER PRIMARY KEY CHECK(singleton=1), mode TEXT NOT NULL

@@ -302,9 +302,14 @@ class MediaAssetStore:
     def __init__(self, database: str | Path) -> None:
         self.path = Path(database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.path, timeout=10)
-        self.connection.row_factory = sqlite3.Row
-        self.connection.execute("PRAGMA busy_timeout=10000")
+        from muse.turso_sql import connect_sql
+
+        self.connection = connect_sql(
+            self.path,
+            timeout=10,
+            row_factory=sqlite3.Row,
+            wal=True,
+        )
         self.connection.executescript(
             """CREATE TABLE IF NOT EXISTS media_manifests (
                    manifest_id TEXT PRIMARY KEY, query TEXT NOT NULL, style TEXT NOT NULL,

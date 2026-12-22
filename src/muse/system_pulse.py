@@ -254,9 +254,20 @@ def collect_pulse(
         "disk": {"free_gb": disk_free_gb, "total_gb": disk_total_gb},
         "tasks": tasks,
         "memory": memory,
+        "sql_engine": _collect_sql_engine_status(),
         "tips": tips,
         "actions": actions,
     }
+
+
+
+def _collect_sql_engine_status() -> dict[str, object]:
+    try:
+        from muse.turso_sql import get_sql_engine_status
+
+        return get_sql_engine_status()
+    except Exception:
+        return {"active_engine": "sqlite3", "turso_available": False, "mvcc_concurrent_writes": False}
 
 
 def _qwen_label(services: dict[str, bool], *, include_port_when_offline: bool = False) -> str:

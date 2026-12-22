@@ -127,10 +127,15 @@ class TriggerStore:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.database, timeout=10)
+        from muse.turso_sql import connect_sql
+
+        self.connection = connect_sql(
+            self.database,
+            timeout=10,
+            row_factory=sqlite3.Row,
+            wal=True,
+        )
         try:
-            self.connection.row_factory = sqlite3.Row
-            self.connection.execute("PRAGMA busy_timeout=10000")
             self.connection.execute("PRAGMA foreign_keys=ON")
             # Two first-use connections can race while switching a new database to WAL.
             # Retry only this idempotent journal-mode transition; all other errors fail closed.

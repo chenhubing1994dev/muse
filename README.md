@@ -21,7 +21,7 @@
 ![Platforms](https://img.shields.io/badge/Platforms-Win%20%7C%20macOS%20%7C%20Arch%20%7C%20Linux%20%7C%20ChromeOS%20%7C%20Android%20%7C%20HarmonyOS-d9a75c)
 ![Tests](https://img.shields.io/badge/Regression-3%2C583%2B%20Cases-16a34a)
 
-**状态快照（2026-12-21）**：**五大一键生产力线 & 八脉协同引擎全面贯通** — 客户端重组为零术语、零前置准备的五条端到端一键产线（覆盖零创意机会猎手、6 种产品原型、无人巡航与全路由 CORS 流式直连），内置 **确定性 DAG 波次规划器**（`dag_scheduler` · GPU 串行 / CPU 并行 · `muse plan-draft`）、**统一体检中枢**（`muse pulse` / `muse probe` · 对齐本地 Qwen4 `:8081`）、**状态 API 智能 Gzip 压缩与热路径导入提升**、**「璇玑 Atelier」黑金玻璃拟态设计系统**，以及 **Arch Linux `.pkg.tar.zst` 原生打包发行矩阵**；核心规模已达 **530** 个 `src/muse/*.py` 模块与 **416** 个测试套件。
+**状态快照（2026-12-22）**：**五大一键生产力线 & 八脉协同引擎全面贯通** — 客户端重组为零术语、零前置准备的五条端到端一键产线（覆盖零创意机会猎手、6 种产品原型、无人巡航与全路由 CORS 流式直连），内置 **确定性 DAG 波次规划器**（`dag_scheduler` · GPU 串行 / CPU 并行 · `muse plan-draft`）、**统一体检中枢**（`muse pulse` / `muse probe` · 对齐本地 Qwen4 `:8081`）、**状态 API 智能 Gzip 压缩与热路径导入提升**、**「璇玑 Atelier」黑金玻璃拟态设计系统**，以及 **Arch Linux `.pkg.tar.zst` 原生打包发行矩阵**；核心规模已达 **530** 个 `src/muse/*.py` 模块与 **416** 个测试套件。
 
 **原生内核基准（2026-12-14）**：**Fascon v1.0.0 统一原生内核（ABI `v10007` · 28 大原生支柱 · `324 KB` 零外部依赖 DLL）Phase 1–6 极限重构全线合流（Phase 6 本机实测：50 万×64 向量 4×4 AVX2 原生球面 K-Means+计数排序 IVF 聚类 48.88 ms / 1,023 万 rows/s 较 NumPy+OpenBLAS 3.32× 且 Top-10 检索 0.10 ms、5 万记忆独立 CSR 倒排建索引 38.71 ms / 129.2 万 docs/s 较 Python 62.47× 且查询 0.52 ms、1920×1080 单遍 AVX2 通道化 RGB 签名 2.615 ms / 792.8 MPix/s 较 Pillow 12.57×、1080×1920 PIL `map_buffer` 零拷贝蒙版混合 1.067 ms 较 Pillow 15.41×）**（音视频 DSP / 耦合相量音频合成 / L1 滑窗高光检测 / 人脸镜头防抖 / 单遍 RGB 封面质检 / 商机雷达双 SimHash 预滤 / 拉普拉斯视觉 / 零拷贝 CSR 知识图谱 BFS / RRF & 64 位 SWAR SimHash / NIST FIPS 204 后量子 `ML-DSA-65` 溯源 + 6 平台 9 目标自动原生编译含 Win/macOS/Linux/ChromeOS/Android/iOS） · **Muse 灵境 `immortal-v0.3.2`** 跨平台自适应客户端发布（Windows `.exe` / macOS `.dmg` / Linux & ChromeOS `.deb` & `.rpm` / Arch `.pkg.tar.zst` / 安卓与鸿蒙 `.apk` / iOS `.ipa`） · 本地 **Qwen4-35B-A3B（AD-IQ3_S ROCm）** + **CosyVoice3 / 粤语离线 TTS & ASR / Wan 2.1** 全链路打通。
 
@@ -31,7 +31,7 @@
 
 ---
 
-## ✨ 2026-12-21 重大演进：从「强大工具箱」迈向「工业级自主工坊」
+## ✨ 2026-12-22 重大演进：从「强大工具箱」迈向「工业级自主工坊」
 
 | 维度 | 升级亮点 | 工程与体验价值 |
 | :--- | :--- | :--- |
@@ -41,6 +41,8 @@
 | **控制面与体检极致提效** | 状态 API 模块级导入提升 + 单次 URL 解析 + `>= 1 KB` 透明 `gzip` 压缩（含 `Vary` 精确协商）；`system_pulse` 三端口并发探测 + `lru_cache` + 3s TTL 缓存；前端 `api.js` 并发 GET 在途去重 | 大载荷传输体积直降 70%–85%，高频体检轮询 `< 0.01 ms`，并发请求零重复击穿，运行与商机日志倒序分块尾读保持 **O(limit)** |
 | **全平台发行补完** | 新增 Arch Linux `PKGBUILD` 与 `.pkg.tar.zst` 自动发行矩阵，桌面端环回代理直连与 Linux `h264_vaapi` 探测 | 原生覆盖 Windows / macOS / Arch / Debian / Fedora / Android / 鸿蒙 |
 | **成片母带级画质升级** | 全编码器统一注入 **Rec.709** 色彩元数据（防平台转码发灰偏色）；`libx264` 升级为 `medium / CRF 17 / aq-mode=3 / psy-rd`（单镜头返工同规格对齐），`h264_amf`（`qp 20/22`）与 `h264_vaapi`（`qp 19`）同步 High@L4.1；兜底缩放启用 `lanczos`；母带音频升至 **AAC `256 kbps / 48 kHz`** | 消除暗场色带与返工色差，人声通透、字幕边缘更锐利；分镜保留导演动态运镜与弹性节奏，强化防伪影负面约束 |
+| **视频内容质量全链路升级** | 黄金前 3 秒套话剥离与 `0–100` 钩子评分（`video_script_director`）、相邻不重复运镜轮换、电影级分镜负向词自动继承（`video_prompt_composer`）、说话人样式保持的克制金 ASS 字幕高亮与防越界钳制（`video_hyperfusion_engine`）、广播级 `CPS` / 闪屏 / 行宽可读性遥测（`subtitle_review`）、双人播客换人标点停顿节奏（`podcast_dialogue_director`）及连续同情绪反平淡微调（`voice_emotion_director`） | 从脚本留存、画面稳定、字幕可读到人声呼吸感全面拉齐工业级短片标准 |
+| **Turso (`pyturso`) 双引擎 SQL 加速** | 新增 `src/muse/turso_sql.py`（支持 `MUSE_SQL_ENGINE=auto|turso|sqlite`、MVCC `BEGIN CONCURRENT` 并发写与 `system_pulse` 实时状态遥测），已迁移 **17 个核心库**（注册表、双轨记忆、运行时、供应商、账本、任务、主动引擎、灵境存储、媒体合成等）并补齐复合覆盖索引与冗余回查消除；回退 `sqlite3` 自动启用 `WAL / 64 MiB cache / 256 MiB mmap / NORMAL` | 零依赖即刻提速读写并降低锁争用，安装 `pyturso` 后自动零改代码启用 Rust MVCC 引擎 |
 
 > **桌面端全局快捷键**：`Ctrl/Cmd + K` 打开指令面板 · `Alt + 1`～`Alt + 5` 瞬切五大生产力线 · `Alt + R` 全局刷新 · `Esc` 关闭浮层
 
