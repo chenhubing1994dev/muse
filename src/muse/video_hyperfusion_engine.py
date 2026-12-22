@@ -251,19 +251,22 @@ _CLAUSE_SPLIT_RE = re.compile(r"(?<=[，、,:：])")
 _ASS_BREATH_TAG = r"{\blur0.8\fad(110,120)\fscx97\fscy97\t(0,130,\fscx100\fscy100)}"
 _ASS_EDITORIAL_TAG = r"{\blur1.2\fad(140,120)}"
 _ASS_EDITORIAL_ACCENT_RE = re.compile(
-    r"(「[^」]{1,16}」|“[^”]{1,16}”|【[^】]{1,16}】|Muse|Wan\s*2\.1|OK|\d+(?:\.\d+)?(?:%|秒|分鐘|分钟|倍|kHz|LUFS|fps)?)"
+    r"(「[^」]{1,16}」|“[^”]{1,16}”|【[^】]{1,16}】|《[^》]{1,16}》|"
+    r"Muse|Wan\s*2\.1|CosyVoice\d*|Qwen\d*|OK|v\d+(?:\.\d+)+|"
+    r"\d+(?:\.\d+)?(?:%|秒|分鐘|分钟|小时|小時|年|天|倍|元|万|萬|亿|億|美元|USD|CNY|GB|TB|ms|px|Hz|kHz|dB|LUFS|fps|°C)?)"
 )
 
 
 @lru_cache(maxsize=4096)
-def _format_editorial_line(line: str, accent_ass_bgr: str) -> str:
+def _format_editorial_line(line: str, accent_ass_bgr: str, reset_style: str = "MuseMain") -> str:
     """Highlight key metrics, brand names, and quoted terms in restrained editorial gold."""
     out: list[str] = []
     pos = 0
+    reset_tag = f"{{\\r{reset_style}}}" if reset_style else r"{\r}"
     for m in _ASS_EDITORIAL_ACCENT_RE.finditer(line):
         if m.start() > pos:
             out.append(_escape_ass_text(line[pos : m.start()]))
-        out.append(f"{{\\c{accent_ass_bgr}}}{_escape_ass_text(m.group(0))}{{\\r}}")
+        out.append(f"{{\\c{accent_ass_bgr}}}{_escape_ass_text(m.group(0))}{reset_tag}")
         pos = m.end()
     if pos < len(line):
         out.append(_escape_ass_text(line[pos:]))
@@ -317,8 +320,12 @@ def _split_segment_chunks_cached(raw_text: str, chunk_limit: float) -> tuple[tup
             buf = f"{buf}{cl}" if buf else cl
             buf_units = round(buf_units + cl_units, 3) if buf != cl else cl_units
     if buf:
-        clause_chunks.append(buf)
-        chunk_weights.append(1.0 if buf_units < 1.0 else buf_units)
+        if clause_chunks and buf_units < 2.0 and (chunk_weights[-1] + buf_units) <= chunk_limit * 1.25:
+            clause_chunks[-1] = f"{clause_chunks[-1]}{buf}"
+            chunk_weights[-1] = round(chunk_weights[-1] + buf_units, 3)
+        else:
+            clause_chunks.append(buf)
+            chunk_weights.append(1.0 if buf_units < 1.0 else buf_units)
     return tuple(clause_chunks), tuple(chunk_weights), sum(chunk_weights)
 
 
@@ -603,11 +610,11 @@ def build_cinematic_ass_subtitles(
         for idx in range(last_chunk_idx + 1):
             chunk = clause_chunks[idx]
             if idx == last_chunk_idx:
-                sub_end = end_s
+                sub_end = max(cursor + 0.08, end_s)
             else:
-                sub_end = round(cursor + seg_dur * (chunk_weights[idx] / weight_total), 3)
-            if sub_end < cursor + 0.08:
-                sub_end = cursor + 0.08
+                remaining_floor = (last_chunk_idx - idx) * 0.08
+                raw_end = round(cursor + seg_dur * (chunk_weights[idx] / weight_total), 3)
+                sub_end = min(end_s - remaining_floor, max(cursor + 0.08, raw_end))
             lines = split_lines_cached(chunk, max_units, 2)
             total_cs = int(round((sub_end - cursor) * 100))
             if total_cs < 8:
@@ -621,7 +628,7 @@ def build_cinematic_ass_subtitles(
             if use_karaoke:
                 ass_body = breath_tag + spk_prefix + karaoke_cached(lines, total_cs)
             elif is_editorial:
-                ass_body = breath_tag + spk_prefix + r"\N".join(_format_editorial_line(ln, cue_bgr) for ln in lines)
+                ass_body = breath_tag + spk_prefix + r"\N".join(_format_editorial_line(ln, cue_bgr, cue_style) for ln in lines)
             else:
                 ass_body = breath_tag + spk_prefix + r"\N".join(esc_fn(ln) for ln in lines)
 
