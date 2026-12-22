@@ -1,6 +1,8 @@
 """Selective stage and single-shot video rework workflows (extracted from one_click_video)."""
 from __future__ import annotations
 
+from muse.one_click_video_helpers import DEFAULT_X264_QUALITY_ARGS
+
 from datetime import datetime, timezone
 import json
 import math
@@ -261,7 +263,7 @@ def rework_single_shot_via_commander(
         proc = _run_ffmpeg([
             ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
             "-i", str(new_plate), "-vf", vf, "-t", f"{dur:.3f}",
-            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-an", *DEFAULT_X264_QUALITY_ARGS,
             "-r", str(fps), "-pix_fmt", "yuv420p", "-movflags", "+faststart",
             str(new_clip),
         ], timeout=300)

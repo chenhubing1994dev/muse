@@ -40,7 +40,7 @@
 | **「璇玑 Atelier」审美升级** | 黑曜石磨砂玻璃拟态（`backdrop-filter`）、黄铜金内高光与金缮渐变主标题、入场呼吸动效、微物理阻尼按钮、表单内阴影与空态层次，**5/5 生产力线全面统一**（`SynergyCommandHub` / `OneButtonVideoLine` / `KnowledgeView` / `MoneyCenterView` / `ImmortalRealmView`） | 从功能控制台跃升为兼具东方气韵与现代秩序感的桌面艺术品 |
 | **控制面与体检极致提效** | 状态 API 模块级导入提升 + 单次 URL 解析 + `>= 1 KB` 透明 `gzip` 压缩（含 `Vary` 精确协商）；`system_pulse` 三端口并发探测 + `lru_cache` + 3s TTL 缓存；前端 `api.js` 并发 GET 在途去重 | 大载荷传输体积直降 70%–85%，高频体检轮询 `< 0.01 ms`，并发请求零重复击穿，运行与商机日志倒序分块尾读保持 **O(limit)** |
 | **全平台发行补完** | 新增 Arch Linux `PKGBUILD` 与 `.pkg.tar.zst` 自动发行矩阵，桌面端环回代理直连与 Linux `h264_vaapi` 探测 | 原生覆盖 Windows / macOS / Arch / Debian / Fedora / Android / 鸿蒙 |
-| **成片母带级画质升级** | 全编码器统一注入 **Rec.709** 色彩元数据（防平台转码发灰偏色）；`libx264` 升级为 `medium / CRF 17 / aq-mode=3 / psy-rd`，`h264_amf`（`qp 20/22`）与 `h264_vaapi`（`qp 19`）同步 High@L4.1 | 消除暗场色带，中文硬字幕与细小 UI 边缘更锐利 |
+| **成片母带级画质升级** | 全编码器统一注入 **Rec.709** 色彩元数据（防平台转码发灰偏色）；`libx264` 升级为 `medium / CRF 17 / aq-mode=3 / psy-rd`（单镜头返工同规格对齐），`h264_amf`（`qp 20/22`）与 `h264_vaapi`（`qp 19`）同步 High@L4.1；兜底缩放启用 `lanczos`；母带音频升至 **AAC `256 kbps / 48 kHz`** | 消除暗场色带与返工色差，人声通透、字幕边缘更锐利 |
 
 > **桌面端全局快捷键**：`Ctrl/Cmd + K` 打开指令面板 · `Alt + 1`～`Alt + 5` 瞬切五大生产力线 · `Alt + R` 全局刷新 · `Esc` 关闭浮层
 

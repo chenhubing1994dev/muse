@@ -29,6 +29,8 @@ def run_compose_video_stage(
     burn_ass_subtitles: bool,
     max_scene_workers: int | None,
     video_encoder: str,
+    transition_style: str = "auto",
+    bgm_style: str = "classic",
     SHOT_SOURCES: tuple[str, ...],
     _emit_progress: Callable[..., None],
     _read_state: Callable[..., dict[str, Any]],
@@ -138,6 +140,7 @@ def run_compose_video_stage(
         bgm_source_kind=bgm_source_kind,
         bgm_fingerprint=file_stat_fingerprint(bgm_file),
         bgm_duration=bgm_duration,
+        filter_version=f"hybrid_ducking_v5_2pass_loudnorm_{bgm_style}",
     )
 
     def _produce_mixed_audio(audio_threads: int) -> dict[str, Any]:
@@ -155,7 +158,7 @@ def run_compose_video_stage(
             narration_wav=narration_wav,
             ffmpeg_executable=ffmpeg_tool.executable,
             run_ffmpeg_fn=_run_ffmpeg,
-            build_ambient_bgm_lavfi_fn=build_ambient_bgm_lavfi,
+            build_ambient_bgm_lavfi_fn=lambda d: build_ambient_bgm_lavfi(d, style=bgm_style),
             build_hybrid_ducking_audio_filter_fn=build_hybrid_ducking_audio_filter,
         )
 
@@ -335,7 +338,9 @@ def run_compose_video_stage(
                     camera_easing=cam_easing,
                     color_grade=scene_grade,
                     compact_for_ass=bool(burn_ass_subtitles),
-                    visual_payload={"raw_wan_sha256": raw_wan_sha},
+                    visual_payload={"raw_wan_sha256": raw_wan_sha, "color_matrix": "bt709"},
+                    encoder_preset="libx264_crf17_bt709",
+                    crf=17,
                 )
                 cached_scene = video_cache.get(
                     "scene_clips",
@@ -378,7 +383,8 @@ def run_compose_video_stage(
                         f"双人播客 · {sc['speaker_name']}" if sc.get("speaker_name") else None
                     )
                     visual_payload = {
-                        "layout_ver": "editorial_v3_archetypes",
+                        "layout_ver": "editorial_v4_safezone",
+                        "color_matrix": "bt709",
                         "topic": plan_state["topic"],
                         "scene_index": idx,
                         "total_scenes": len(scenes),
@@ -415,7 +421,9 @@ def run_compose_video_stage(
                     camera_easing=cam_easing,
                     color_grade=scene_grade,
                     compact_for_ass=bool(burn_ass_subtitles),
-                    visual_payload=visual_payload,
+                    visual_payload={**visual_payload, "color_matrix": "bt709"},
+                    encoder_preset="libx264_crf17_bt709",
+                    crf=17,
                 )
                 cached_scene = video_cache.get(
                     "scene_clips",
@@ -475,8 +483,11 @@ def run_compose_video_stage(
             preference=video_encoder,
             workspace=ws,
         )
+        primary_encoder_name: str = str(encoder_info["encoder"])
         primary_vcodec_args: list[str] = list(encoder_info["vcodec_args"])
         primary_pix_fmt: str = str(encoder_info["pix_fmt"])
+        vaapi_device: str | None = str(encoder_info["vaapi_device"]) if encoder_info.get("vaapi_device") else None
+        use_vaapi = primary_encoder_name == "h264_vaapi" and bool(vaapi_device)
         scene_worker_count = compute_bounded_scene_workers(len(encode_jobs), max_scene_workers) if encode_jobs else 0
         ffmpeg_threads_per_worker = (
             allocate_ffmpeg_threads(scene_worker_count, video_thread_budget)
@@ -497,32 +508,38 @@ def run_compose_video_stage(
             if s_plate_kwargs is not None:
                 _render_scene_plate(s_plate, **s_plate_kwargs)
 
+            hw_init_args: list[str] = ["-vaapi_device", vaapi_device] if (use_vaapi and vaapi_device) else []
+            effective_vf = f"{s_vf},format=nv12,hwupload" if use_vaapi else s_vf
+            pix_fmt_args: list[str] = [] if use_vaapi else ["-pix_fmt", primary_pix_fmt]
+
             if s_wan is not None:
                 # Ping-pong boomerang loop eliminates jarring hard-cut restarts when AI clips < narration beat
                 boomerang_fc = (
                     f"[0:v]split=2[wf][wr];[wr]reverse[wrev];"
-                    f"[wf][wrev]concat=n=2:v=1:a=0,{s_vf}[wout]"
+                    f"[wf][wrev]concat=n=2:v=1:a=0,{effective_vf}[wout]"
                 )
                 s_cmd = [
                     ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                     "-threads", s_threads,
+                    *hw_init_args,
                     "-stream_loop", "-1", "-i", str(s_wan),
                     "-t", f"{s_dur:.3f}",
                     "-filter_complex", boomerang_fc,
                     "-map", "[wout]",
                     "-an", *primary_vcodec_args,
-                    "-r", str(fps), "-pix_fmt", primary_pix_fmt, "-movflags", "+faststart",
+                    "-r", str(fps), *pix_fmt_args, "-movflags", "+faststart",
                     str(s_out),
                 ]
             else:
                 s_cmd = [
                     ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                     "-threads", s_threads,
+                    *hw_init_args,
                     "-i", str(s_plate),
-                    "-vf", s_vf,
+                    "-vf", effective_vf,
                     "-t", f"{s_dur:.3f}",
                     "-an", *primary_vcodec_args,
-                    "-r", str(fps), "-pix_fmt", primary_pix_fmt, "-movflags", "+faststart",
+                    "-r", str(fps), *pix_fmt_args, "-movflags", "+faststart",
                     str(s_out),
                 ]
 
@@ -530,7 +547,7 @@ def run_compose_video_stage(
             if proc.returncode != 0 or not s_out.is_file() or s_out.stat().st_size == 0:
                 # Deterministic baseline fallback: if advanced easing/colorgrade filter fails, re-encode cleanly
                 safe_vf = (
-                    f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                    f"scale={width}:{height}:force_original_aspect_ratio=decrease:flags=lanczos,"
                     f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=#0B1020,"
                     f"fps={fps},format=yuv420p"
                 )
@@ -633,11 +650,15 @@ def run_compose_video_stage(
             render_durations,
             boundary_transitions,
             fps=fps,
+            transition_style=transition_style,
             ass_filter_expr=ass_expr,
         )
+        if use_vaapi and vaapi_device:
+            xfade_fc = xfade_fc.replace(f"format=yuv420p{xfade_out}", f"format=nv12,hwupload{xfade_out}")
         xfade_cmd: list[str] = [
             ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
             "-threads", xfade_threads,
+            *(["-vaapi_device", vaapi_device] if (use_vaapi and vaapi_device) else []),
         ]
         for clip_path in scene_clips:
             xfade_cmd.extend(["-i", str(clip_path)])
@@ -645,7 +666,7 @@ def run_compose_video_stage(
             "-filter_complex", xfade_fc,
             "-map", xfade_out,
             "-an", *primary_vcodec_args,
-            "-r", str(fps), "-pix_fmt", primary_pix_fmt, "-movflags", "+faststart",
+            "-r", str(fps), *([] if use_vaapi else ["-pix_fmt", primary_pix_fmt]), "-movflags", "+faststart",
             str(video_only),
         ])
         concat_proc = _run_ffmpeg(xfade_cmd, timeout=300)
@@ -663,6 +684,7 @@ def run_compose_video_stage(
                     render_durations,
                     boundary_transitions,
                     fps=fps,
+                    transition_style=transition_style,
                 )
                 plain_cmd: list[str] = [
                     ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
@@ -720,6 +742,7 @@ def run_compose_video_stage(
             audio_meta = _produce_mixed_audio(cpu_thread_budget)
         bgm_ducking_mode = str(audio_meta["audio_mix_mode"])
         sidechain_active = bool(audio_meta["sidechain_active"])
+        two_pass_loudnorm = bool(audio_meta.get("two_pass_loudnorm", False))
         audio_cache_hit = bool(audio_meta["cache_hit"])
         substage_seconds["audio_mix_wall"] = float(audio_meta["seconds"])
     finally:
@@ -822,8 +845,11 @@ def run_compose_video_stage(
         "shot_consistency": shot_consistency,
         "audio_mix_mode": bgm_ducking_mode,
         "sidechain_ducking_active": sidechain_active,
+        "two_pass_loudnorm": two_pass_loudnorm,
         "bgm_source": bgm_source_kind,
+        "bgm_style": bgm_style,
         "transition_mode": transition_mode,
+        "transition_style": transition_style,
         "camera_moves": camera_moves,
     }
     path = _write_state(run_dir(ctx), "compose_video", state)
