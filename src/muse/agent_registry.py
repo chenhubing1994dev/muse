@@ -13,6 +13,8 @@ from typing import Iterable
 from functools import wraps
 from threading import RLock
 
+from muse.turso_sql import connect_sql
+
 
 def _serialized(method):
     @wraps(method)
@@ -29,10 +31,13 @@ class AgentRegistry:
         self.database = Path(database)
         self._lock = RLock()
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.database, timeout=10, check_same_thread=False)
-        self.connection.row_factory = sqlite3.Row
-        self.connection.execute("PRAGMA busy_timeout=10000")
-        self.connection.execute("PRAGMA journal_mode=WAL")
+        self.connection = connect_sql(
+            self.database,
+            timeout=10,
+            check_same_thread=False,
+            row_factory=sqlite3.Row,
+            wal=True,
+        )
         self.connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS agents (

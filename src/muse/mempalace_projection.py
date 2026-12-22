@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.memory import MemoryStore
+from muse.turso_sql import connect_sql
 
 PROJECTABLE_KINDS = frozenset({"skill", "case", "foresight"})
 MAX_PROJECTED_CONTENT_CHARS = 16_000
@@ -25,10 +26,13 @@ class MemPalaceProjectionOutbox:
         self.database.parent.mkdir(parents=True, exist_ok=True)
         with MemoryStore(self.database):
             pass
-        self._connection = sqlite3.connect(self.database, timeout=10)
-        self._connection.row_factory = sqlite3.Row
-        self._connection.execute("PRAGMA foreign_keys=ON")
-        self._connection.execute("PRAGMA journal_mode=WAL")
+        self._connection = connect_sql(
+            self.database,
+            timeout=10,
+            row_factory=sqlite3.Row,
+            foreign_keys=True,
+            wal=True,
+        )
         self._connection.execute(
             """CREATE TABLE IF NOT EXISTS mempalace_projection_outbox (
                 outbox_id TEXT PRIMARY KEY,
