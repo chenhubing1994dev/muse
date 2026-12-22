@@ -230,14 +230,30 @@ def normalize_dialogue_scenes(
         color_hex = str(sc.get("speaker_color_hex") or sc.get("accent_hex") or host["color_hex"]).strip()
         role_key = str(sc.get("role") or ("hook" if idx == 0 else ("cta" if idx == total - 1 else "insight"))).strip()
 
-        # Tighter conversational turn-taking pause between alternating hosts; deeper pause at climax/outro
+        # Turn-taking & punctuation-aware conversational cadence between hosts
         if "pause_after_ms" not in sc or sc["pause_after_ms"] is None:
+            narration_tail = str(sc.get("narration") or sc.get("text") or "").rstrip()
+            next_slot = (
+                normalize_speaker_slot(
+                    scenes[idx + 1].get("speaker") or scenes[idx + 1].get("speaker_gender"),
+                    fallback_index=idx + 1,
+                )
+                if idx + 1 < total
+                else None
+            )
+            is_handoff = next_slot is not None and next_slot != slot
             if idx == total - 1:
-                pause_ms = 260
+                pause_ms = 280
+            elif narration_tail.endswith(("……", "...", "—")):
+                pause_ms = 240
+            elif narration_tail.endswith(("？", "?")):
+                pause_ms = 110 if is_handoff else 160
+            elif narration_tail.endswith(("！", "!")):
+                pause_ms = 195 if role_key in {"insight", "proof", "climax"} else 150
             elif role_key in {"insight", "proof"}:
-                pause_ms = 170
+                pause_ms = 185 if is_handoff else 160
             else:
-                pause_ms = 135
+                pause_ms = 125 if is_handoff else 155
         else:
             pause_ms = max(0, int(sc["pause_after_ms"]))
 

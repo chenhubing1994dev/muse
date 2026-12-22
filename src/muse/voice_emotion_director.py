@@ -573,6 +573,8 @@ def direct_scene_beats(
     contrast_scale = float(profile.get("contrast_scale", 1.25))
     directed: list[dict[str, Any]] = []
     beat_count = len(beats_raw)
+    prev_intent: str | None = None
+    same_intent_streak = 0
     for b_idx, beat_raw in enumerate(beats_raw):
         intent = classify_beat_intent(
             beat_raw,
@@ -602,9 +604,17 @@ def direct_scene_beats(
             persona_style_hint=persona_style_hint,
             custom_instruct=custom_instruct,
         )
-        raw_speed = 1.0 + (float(spec["speed"]) - 1.0) * speed_contrast + float(profile["speed_offset"])
+        if intent == prev_intent:
+            same_intent_streak += 1
+        else:
+            same_intent_streak = 0
+            prev_intent = intent
+        # Subtle anti-monotony crescendo/tempo nudge so adjacent same-intent beats never sound flat
+        streak_speed_nudge = (0.018 if same_intent_streak % 2 == 1 else -0.012) if same_intent_streak > 0 else 0.0
+        streak_gain_nudge = (0.35 if same_intent_streak % 2 == 1 else -0.25) if same_intent_streak > 0 else 0.0
+        raw_speed = 1.0 + (float(spec["speed"]) - 1.0) * speed_contrast + float(profile["speed_offset"]) + streak_speed_nudge
         speed = round(max(0.84, min(1.18, raw_speed)), 3)
-        raw_gain = float(spec["gain_db"]) * contrast_scale + float(profile["gain_offset_db"])
+        raw_gain = float(spec["gain_db"]) * contrast_scale + float(profile["gain_offset_db"]) + streak_gain_nudge
         gain_db = round(max(-2.8, min(3.2, raw_gain)), 2)
         if b_idx < beat_count - 1:
             base_pause = int(round(float(spec["pause_ms"]) * float(profile["pause_scale"])))
