@@ -150,7 +150,7 @@
   .badge.ok { color: #3fa88c; }
   .badge.warn { color: #d4a359; }
   .badge.sign-alert {
-    color: #ffd580;
+    color: var(--gold, #d4af73);
     border: 1px solid rgba(255, 213, 128, 0.5);
     padding: 0.15rem 0.5rem;
     border-radius: 999px;
@@ -166,6 +166,6 @@
     font-size: 0.82rem;
   }
   .signed-review-callout strong { display: block; margin-bottom: 0.4rem; }
-  .sign-link { color: #ffd580; text-decoration: underline; }
+  .sign-link { color: var(--gold, #d4af73); text-decoration: underline; }
   .empty-state { font-size: 0.85rem; opacity: 0.75; margin: 0; }
 </style>

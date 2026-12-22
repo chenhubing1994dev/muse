@@ -265,10 +265,10 @@
   .sm-btn.run { border-color: rgba(63, 168, 140, 0.6); }
   .decision { font-size: 0.75rem; font-weight: 600; padding: 0.15rem 0.4rem; border-radius: 4px; background: rgba(255, 255, 255, 0.07); }
   .dec-keep { color: #3fa88c; }
-  .dec-discard { color: #ff8a80; }
+  .dec-discard { color: var(--danger, #e27d73); }
   .status { opacity: 0.85; font-size: 0.78rem; }
   .cli-hint { font-size: 0.76rem; opacity: 0.8; margin: 0; }
   .ok-msg { font-size: 0.8rem; color: #b9f6ca; margin: 0.35rem 0; }
-  .err-msg { font-size: 0.8rem; color: #ff8a80; margin: 0.35rem 0; }
+  .err-msg { font-size: 0.8rem; color: var(--danger, #e27d73); margin: 0.35rem 0; }
   .empty-state { font-size: 0.84rem; opacity: 0.75; margin: 0.3rem 0; }
 </style>

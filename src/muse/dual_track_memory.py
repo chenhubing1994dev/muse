@@ -22,6 +22,7 @@ from muse.epistemics import (
     assert_user_track_admissible, normalize_tag,
 )
 from muse.memory import MemoryStore
+from muse.turso_sql import connect_sql
 
 USER_KINDS = frozenset({"profile", "preference", "fact", "task", "interest", "atomic_fact"})
 AGENT_KINDS = frozenset({"episode", "case", "skill", "foresight", "atomic_fact", "fact"})
@@ -32,8 +33,12 @@ class DualTrackMemory:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database).resolve()
         self.store = MemoryStore(self.database)
-        self._db = sqlite3.connect(self.database, timeout=10)
-        self._db.row_factory = sqlite3.Row
+        self._db = connect_sql(
+            self.database,
+            timeout=10,
+            row_factory=sqlite3.Row,
+            wal=True,
+        )
         self._db.execute(
             """CREATE TABLE IF NOT EXISTS memory_epistemics (
                 ref_kind TEXT NOT NULL CHECK(ref_kind IN ('memory','candidate')),
@@ -45,6 +50,10 @@ class DualTrackMemory:
                 approved_by TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
                 PRIMARY KEY(ref_kind, ref_id))""")
+        self._db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_memory_epistemics_track_status "
+            "ON memory_epistemics(track, approval_status)"
+        )
         self._db.commit()
 
     def close(self) -> None:
@@ -64,11 +73,23 @@ class DualTrackMemory:
         return time.strftime("%Y-%m-%dT%H:%M:%S%z")
 
     def _stamp(self, ref_kind: str, ref_id: int, track: str, tag: str, origin: str,
-               status: str, approved_by: str = "") -> None:
+               status: str, approved_by: str = "") -> dict[str, Any]:
+        created_at = self._now()
+        row_id = int(ref_id)
         self._db.execute(
             "INSERT OR REPLACE INTO memory_epistemics VALUES (?,?,?,?,?,?,?,?)",
-            (ref_kind, int(ref_id), track, tag, origin, status, approved_by, self._now()))
+            (ref_kind, row_id, track, tag, origin, status, approved_by, created_at))
         self._db.commit()
+        return {
+            "ref_kind": ref_kind,
+            "ref_id": row_id,
+            "track": track,
+            "epistemic_tag": tag,
+            "origin": origin,
+            "approval_status": status,
+            "approved_by": approved_by,
+            "created_at": created_at,
+        }
 
     def stamp_of(self, memory_id: int) -> dict[str, Any] | None:
         row = self._db.execute(
@@ -85,8 +106,8 @@ class DualTrackMemory:
             raise EpistemicTagError(f"kind {kind!r} is not a User Track kind")
         resolved = assert_user_track_admissible(tag=tag, origin=origin)
         saved = self.store.add(content, project=project, source=source, confidence=confidence, kind=kind, track="user")
-        self._stamp("memory", saved["id"], "user", resolved, origin, "user_confirmed")
-        return {**saved, "epistemic": self.stamp_of(saved["id"])}
+        epistemic = self._stamp("memory", saved["id"], "user", resolved, origin, "user_confirmed")
+        return {**saved, "epistemic": epistemic}
 
     # ---- Agent Track ------------------------------------------------------------------
     def record_agent_experience(self, content: str, *, source: str, tag: str = "experience", kind: str = "episode",
@@ -98,8 +119,8 @@ class DualTrackMemory:
             raise EpistemicTagError(f"kind {kind!r} is not an Agent Track kind")
         resolved = normalize_tag(tag)
         saved = self.store.add(content, project=project, source=source, confidence=confidence, kind=kind, track="agent")
-        self._stamp("memory", saved["id"], "agent", resolved, origin, "agent_recorded")
-        return {**saved, "epistemic": self.stamp_of(saved["id"])}
+        epistemic = self._stamp("memory", saved["id"], "agent", resolved, origin, "agent_recorded")
+        return {**saved, "epistemic": epistemic}
 
     def write(self, content: str, *, track: str, source: str, tag: str, origin: str, **kwargs: Any) -> dict[str, Any]:
         """Generic entry point used by other modules; enforces the contamination rule."""

@@ -237,7 +237,7 @@
   button { border: 1px solid var(--line, rgba(160,180,210,.24)); border-radius: 8px; padding: 10px 13px; background: rgba(12,22,38,.78); color: inherit; cursor: pointer; }
   button:disabled { opacity: .45; cursor: not-allowed; }
   button.primary { border-color: rgba(104,205,186,.5); color: var(--jade, #79e3c1); }
-  button.danger { color: #ff9a9a; }
+  button.danger { color: var(--danger, #e27d73); }
   .request-card, .metric, .events, .memory-boundary { border: 1px solid var(--line, rgba(160,180,210,.18)); border-radius: 10px; background: rgba(8,18,34,.56); padding: 13px; }
   .request-card small, .metric small, .events header small { display: block; color: var(--text-muted, #91a0b4); font-size: 10px; }
   .request-card b { display: block; margin-top: 5px; font: 600 13px ui-monospace, monospace; overflow-wrap: anywhere; }
@@ -256,5 +256,5 @@
   .memory-boundary p { margin-bottom: 0; }
   .notice { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 12px; line-height: 1.5; }
   .notice.success { color: var(--jade, #79e3c1); background: rgba(52,150,122,.1); }
-  .notice.error { color: #ff9a9a; background: rgba(160,55,65,.12); }
+  .notice.error { color: var(--danger, #e27d73); background: rgba(160,55,65,.12); }
 </style>

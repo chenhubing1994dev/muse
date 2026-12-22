@@ -114,21 +114,21 @@
     <svg class="astrolabe-svg" viewBox="0 0 520 520" role="img" aria-label="三重星环：二十八星宿、八卦阵盘与普罗米修斯五阶核心">
       <defs>
         <radialGradient id="prometheusCoreGrad" cx="40%" cy="35%" r="65%">
-          <stop offset="0%" stop-color="#ffb64a" stop-opacity="0.48" />
+          <stop offset="0%" stop-color="#d4af73" stop-opacity="0.48" />
           <stop offset="55%" stop-color="#112b4f" stop-opacity="0.96" />
           <stop offset="100%" stop-color="#040814" stop-opacity="1" />
         </radialGradient>
         <linearGradient id="cyberBarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#00f0ff" />
+          <stop offset="0%" stop-color="#6fb8a3" />
           <stop offset="100%" stop-color="#3bf5c4" />
         </linearGradient>
       </defs>
 
       <!-- Quadrant background arcs for 28 Mansions -->
-      <path d={describeArcPath(260, 260, 242, 0, 88)} class="astro-ring-track" stroke="#00f0ff" stroke-opacity="0.35" />
+      <path d={describeArcPath(260, 260, 242, 0, 88)} class="astro-ring-track" stroke="#6fb8a3" stroke-opacity="0.35" />
       <path d={describeArcPath(260, 260, 242, 90, 178)} class="astro-ring-track" stroke="#7aa6ff" stroke-opacity="0.35" />
       <path d={describeArcPath(260, 260, 242, 180, 268)} class="astro-ring-track" stroke="#e3ecff" stroke-opacity="0.35" />
-      <path d={describeArcPath(260, 260, 242, 270, 358)} class="astro-ring-track" stroke="#ffb64a" stroke-opacity="0.35" />
+      <path d={describeArcPath(260, 260, 242, 270, 358)} class="astro-ring-track" stroke="#d4af73" stroke-opacity="0.35" />
 
       <!-- Rotating cyber orbital tracks -->
       <g class="ring-spin-slow">

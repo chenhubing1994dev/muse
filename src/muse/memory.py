@@ -26,14 +26,14 @@ class MemoryStore:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self._connection = sqlite3.connect(self.database, timeout=10)
-        self._connection.row_factory = sqlite3.Row
-        self._connection.execute("PRAGMA busy_timeout=10000")
-        self._connection.execute("PRAGMA journal_mode=WAL")
-        self._connection.execute("PRAGMA synchronous=NORMAL")
-        self._connection.execute("PRAGMA temp_store=MEMORY")
-        self._connection.execute("PRAGMA cache_size=-16000")
-        self._connection.execute("PRAGMA mmap_size=67108864")
+        from muse.turso_sql import connect_sql
+
+        self._connection = connect_sql(
+            self.database,
+            timeout=10,
+            row_factory=sqlite3.Row,
+            wal=True,
+        )
         self._connection.execute(
             """CREATE TABLE IF NOT EXISTS memories (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,6 +70,10 @@ class MemoryStore:
         self._connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_memories_project_updated "
             "ON memories(project, updated_at DESC)"
+        )
+        self._connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_memories_track_deleted_updated "
+            "ON memories(track, deleted_at, updated_at DESC)"
         )
         self._connection.execute(
             """CREATE TABLE IF NOT EXISTS memory_candidates (

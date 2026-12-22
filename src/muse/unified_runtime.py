@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import json
 import os
 import sqlite3
+from muse.turso_sql import connect_sql
 import uuid
 from muse.video_reviewer_attestation import verify_and_consume_video_reviewer_attestation
 from threading import BoundedSemaphore
@@ -151,7 +152,7 @@ class MuseRuntime:
                 # not prevent queue inspection, health checks or local execution.
                 self.desktop_error = str(exc)
                 self.desktop = _UnavailableDesktopAdapter(self.desktop_error)
-        db = sqlite3.connect(self.database, timeout=10)
+        db = connect_sql(self.database, timeout=10, wal=True)
         try:
             db.execute("PRAGMA busy_timeout=10000")
             db.execute("CREATE TABLE IF NOT EXISTS muse_runtime_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
@@ -159,7 +160,7 @@ class MuseRuntime:
         finally:
             db.close()
     def _state(self, key: str) -> str | None:
-        db = sqlite3.connect(self.database, timeout=10)
+        db = connect_sql(self.database, timeout=10, wal=True)
         try:
             row = db.execute("SELECT value FROM muse_runtime_state WHERE key=?", (key,)).fetchone()
             return str(row[0]) if row else None
@@ -189,7 +190,7 @@ class MuseRuntime:
 
 
     def _set_state(self, key: str, value: str) -> None:
-        db = sqlite3.connect(self.database, timeout=10)
+        db = connect_sql(self.database, timeout=10, wal=True)
         try:
             db.execute("INSERT INTO muse_runtime_state(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP", (key, value))
             db.commit()
