@@ -1,14 +1,68 @@
-//! Muse「璇玑 Atelier」Native GPU Companion HUD Prototype powered by anomalyco/rune.
-//! Run headless snapshot: `./target/debug/hello --snap /tmp/muse-atelier-hud.png --scene active`
+//! Muse「璇玑 Atelier」Native GPU Companion HUD (live-connected to Muse Status API).
+//! Zero extra crate deps: uses std::net::TcpStream for fast local health polling.
+//! Run headless snapshot: `./target/debug/hello --snap /tmp/muse-atelier-hud-live.png --scene active`
 
 #![forbid(unsafe_code)]
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::time::Duration;
 
 use rune::tok::{motion, type_};
 use rune::{AppSpec, Color, Cx, El, col, el, row, text};
 
-#[derive(Default)]
 struct HudState {
     autopilot: bool,
+    sql_engine: String,
+    api_online: bool,
+    refresh_count: u32,
+}
+
+impl Default for HudState {
+    fn default() -> Self {
+        let (api_online, sql_engine) = fetch_live_status();
+        Self {
+            autopilot: false,
+            sql_engine,
+            api_online,
+            refresh_count: 1,
+        }
+    }
+}
+
+fn fetch_live_status() -> (bool, String) {
+    let addr_str = std::env::var("MUSE_STATUS_ADDR").unwrap_or_else(|_| "127.0.0.1:8787".into());
+    let Ok(addr) = addr_str.parse::<SocketAddr>() else {
+        return (false, "Turso / WAL 64M".into());
+    };
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(180)) else {
+        return (false, "Turso / WAL 64M".into());
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(220)));
+    let req = format!("GET /api/pulse HTTP/1.0\r\nHost: {addr_str}\r\nConnection: close\r\n\r\n");
+    if stream.write_all(req.as_bytes()).is_err() {
+        return (false, "Turso / WAL 64M".into());
+    }
+    let mut buf = Vec::with_capacity(2048);
+    let _ = stream.take(8192).read_to_end(&mut buf);
+    let body = String::from_utf8_lossy(&buf);
+    if !body.starts_with("HTTP/1.") || !body.contains(" 200") {
+        return (false, "Turso / WAL 64M".into());
+    }
+    let engine = extract_json_str(&body, "active_engine")
+        .map(|e| format!("{e} (实时)"))
+        .unwrap_or_else(|| "sqlite3 (实时)".into());
+    (true, engine)
+}
+
+fn extract_json_str(haystack: &str, key: &str) -> Option<String> {
+    let needle = format!("\"{key}\"");
+    let start = haystack.find(&needle)? + needle.len();
+    let rest = haystack[start..].trim_start();
+    let rest = rest.strip_prefix(':')?.trim_start();
+    let rest = rest.strip_prefix('"')?;
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
 }
 
 fn c(hex: u32) -> Color {
@@ -42,19 +96,25 @@ fn view(s: &HudState, _: &mut Cx<HudState>) -> El {
     let muted = c(0x8C95A6);
     let track_off = c(0x2A3140);
 
-    let eyebrow = text("MUSE STUDIO · RUNE GPU HUD")
-        .font(type_::MONO_CAPTION)
-        .color(gold);
-    let title = text("璇玑 Atelier 控制台")
-        .font(type_::TITLE)
-        .color(ivory);
-    let subtitle = text("120Hz 原生解析弹簧 · 零 Chromium · Vulkan 直驱")
-        .font(type_::LABEL)
-        .color(muted);
+    let eyebrow = text(if s.api_online {
+        "MUSE STUDIO · LIVE PULSE CONNECTED"
+    } else {
+        "MUSE STUDIO · RUNE GPU HUD (OFFLINE)"
+    })
+    .font(type_::MONO_CAPTION)
+    .color(if s.api_online { jade } else { gold });
+
+    let title = text("璇玑 Atelier 控制台").font(type_::TITLE).color(ivory);
+    let subtitle = text(format!(
+        "120Hz 原生解析弹簧 · Vulkan 直驱 · 采样 #{}",
+        s.refresh_count
+    ))
+    .font(type_::LABEL)
+    .color(muted);
 
     let row1 = row()
         .gap(10.0)
-        .child(metric_pill("SQL 双引擎 (17 核心库)", "Turso MVCC / WAL 64M", jade))
+        .child(metric_pill("SQL 双引擎 (21 核心库)", &s.sql_engine, jade))
         .child(metric_pill("成片母带规格", "Rec.709 · CRF 17", gold));
 
     let row2 = row()
@@ -90,11 +150,29 @@ fn view(s: &HudState, _: &mut Cx<HudState>) -> El {
         .on_press(|s: &mut HudState| s.autopilot = !s.autopilot)
         .child(knob);
 
+    let refresh_btn = el()
+        .key("refresh_btn")
+        .role("button")
+        .label("Refresh status")
+        .focusable(true)
+        .size(64.0, 24.0)
+        .center()
+        .radius(7.0)
+        .fill(c(0x232B3B))
+        .on_press(|s: &mut HudState| {
+            let (online, engine) = fetch_live_status();
+            s.api_online = online;
+            s.sql_engine = engine;
+            s.refresh_count += 1;
+        })
+        .child(text("刷新").font(type_::LABEL).color(gold));
+
     let footer = row()
         .gap(14.0)
         .center()
         .child(status_text)
-        .child(switch);
+        .child(switch)
+        .child(refresh_btn);
 
     let panel = col()
         .gap(12.0)
@@ -109,17 +187,16 @@ fn view(s: &HudState, _: &mut Cx<HudState>) -> El {
         .child(row2)
         .child(footer);
 
-    col()
-        .w_full()
-        .h_full()
-        .center()
-        .fill(bg)
-        .child(panel)
+    col().w_full().h_full().center().fill(bg).child(panel)
 }
 
 fn main() {
     rune::run(AppSpec::<HudState> {
-        scenes: &[("active", |s| s.autopilot = true)],
+        scenes: &[("active", |s| {
+            s.autopilot = true;
+            s.api_online = true;
+            s.sql_engine = "turso (实时)".into();
+        })],
         ..AppSpec::new("Muse Atelier HUD", (520.0, 320.0), HudState::default, view)
     });
 }

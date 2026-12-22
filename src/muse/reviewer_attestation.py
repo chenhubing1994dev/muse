@@ -395,9 +395,14 @@ class ReviewAttestationVerifier:
         self.clock = clock
         self.path = Path(nonce_database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.path, timeout=10, isolation_level=None)
-        self.connection.execute("PRAGMA busy_timeout=10000")
-        self.connection.execute("PRAGMA journal_mode=WAL")
+        from muse.turso_sql import connect_sql
+
+        self.connection = connect_sql(
+            self.path,
+            timeout=10,
+            isolation_level=None,
+            wal=True,
+        )
         self.connection.executescript("""
             CREATE TABLE IF NOT EXISTS reviewer_attestation_receipts(
                 nonce TEXT PRIMARY KEY,

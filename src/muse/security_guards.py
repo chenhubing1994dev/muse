@@ -164,8 +164,15 @@ def safe_extract_zip(archive_path: str | Path, destination: str | Path, *, max_t
 class LeaseFence:
     def __init__(self, database: str | Path, *, clock: Callable[[], float] = time.time) -> None:
         self.clock = clock
-        self.db = sqlite3.connect(Path(database), timeout=10, isolation_level=None, check_same_thread=False)
-        self.db.execute("PRAGMA busy_timeout=10000")
+        from muse.turso_sql import connect_sql
+
+        self.db = connect_sql(
+            Path(database),
+            timeout=10,
+            isolation_level=None,
+            check_same_thread=False,
+            wal=True,
+        )
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS lease_fence(resource TEXT PRIMARY KEY, owner TEXT, token INTEGER NOT NULL,
                 expires_at REAL NOT NULL);

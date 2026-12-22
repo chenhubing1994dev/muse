@@ -54,9 +54,15 @@ class EvolutionJournal:
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.database, timeout=10.0)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys=ON")
+        from muse.turso_sql import connect_sql
+
+        connection = connect_sql(
+            self.database,
+            timeout=10.0,
+            row_factory=sqlite3.Row,
+            foreign_keys=True,
+            wal=True,
+        )
         try:
             yield connection
             connection.commit()
