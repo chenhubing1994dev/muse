@@ -43,6 +43,33 @@ def parse_srt_cues(srt_text: str) -> list[dict[str, Any]]:
     return cues
 
 
+def _score_cue_readability(text: str, duration_seconds: float) -> dict[str, Any]:
+    """Compute broadcast-grade subtitle readability telemetry (CPS, line width, flash cues)."""
+    lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
+    line_count = len(lines)
+    max_line_chars = max((len(ln) for ln in lines), default=0)
+    visible_chars = sum(len(re.sub(r"\s+", "", ln)) for ln in lines)
+    dur = max(0.001, float(duration_seconds))
+    cps = round(visible_chars / dur, 2)
+    warnings: list[str] = []
+    if dur < 0.7:
+        warnings.append("flash_cue")
+    if cps > 17.0:
+        warnings.append("fast_cps")
+    if max_line_chars > 22:
+        warnings.append("long_line")
+    if line_count > 2:
+        warnings.append("too_many_lines")
+    return {
+        "duration_seconds": round(dur, 3),
+        "chars": visible_chars,
+        "cps": cps,
+        "line_count": line_count,
+        "max_line_chars": max_line_chars,
+        "warnings": warnings,
+    }
+
+
 def build_subtitle_review(
     narration_script: str, narration_asr: dict[str, Any], *,
     subtitle_file: str = "narration-subtitles.srt",
@@ -128,16 +155,19 @@ def build_subtitle_review(
             if not available:
                 return None
             return sum(float(value) * weight for value, weight in available) / sum(weight for _, weight in available)
+        clean_cue_text = cue_text.strip()
+        readability = _score_cue_readability(clean_cue_text, float(end) - float(start))
         reviewed_segments.append({
             "index": expected_index,
             "start_seconds": round(float(start), 3),
             "end_seconds": round(float(end), 3),
-            "asr_text": cue_text.strip(),
+            "asr_text": clean_cue_text,
             "avg_logprob": weighted_confidence("avg_logprob"),
             "no_speech_prob": weighted_confidence("no_speech_prob"),
             "source_asr_segment_indexes": [item["index"] for item in overlaps],
             "review_status": "pending",
             "corrected_text": None,
+            "readability": readability,
         })
         previous_end = float(end)
 
@@ -160,6 +190,17 @@ def build_subtitle_review(
         },
         "segments": reviewed_segments,
         "subtitle_cue_count": len(reviewed_segments),
+        "readability_summary": {
+            "max_cps": max((s["readability"]["cps"] for s in reviewed_segments), default=0.0),
+            "avg_cps": round(
+                sum(s["readability"]["cps"] for s in reviewed_segments) / max(1, len(reviewed_segments)), 2
+            ),
+            "warning_cue_count": sum(1 for s in reviewed_segments if s["readability"]["warnings"]),
+            "flash_cue_count": sum(1 for s in reviewed_segments if "flash_cue" in s["readability"]["warnings"]),
+            "fast_cps_count": sum(1 for s in reviewed_segments if "fast_cps" in s["readability"]["warnings"]),
+            "long_line_count": sum(1 for s in reviewed_segments if "long_line" in s["readability"]["warnings"]),
+            "passed": all(not s["readability"]["warnings"] for s in reviewed_segments),
+        },
         "corrections": [],
         "review_instructions": [
             "Listen to the original narration audio; do not rely on CER alone.",
