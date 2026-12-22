@@ -85,8 +85,20 @@ def _validate_director_scenes(
         if len(visual_prompt) < 8:
             visual_prompt = f"Cinematic obsidian gold editorial studio scene about {topic[:60]}, scene {idx}, ultra clean lighting"
 
+        move_rotation = ("dolly_push", "pan_right", "zoom_in", "drift_up", "pan_left", "zoom_out")
         raw_move = str(item.get("camera_move") or "").strip().lower()
-        camera_move = raw_move if raw_move in _VALID_CAMERA_MOVES else ("zoom_in" if idx == 1 else "pan_right")
+        camera_move = raw_move if raw_move in _VALID_CAMERA_MOVES else move_rotation[(idx - 1) % len(move_rotation)]
+        if validated and validated[-1]["camera_move"] == camera_move:
+            camera_move = next(
+                (m for m in move_rotation if m != validated[-1]["camera_move"]),
+                "pan_right",
+            )
+        default_dur = 3.6 if idx == 1 else (4.5 if idx == len(raw_scenes) else 5.0)
+        try:
+            raw_dur = float(item.get("duration_seconds", default_dur))
+        except (TypeError, ValueError):
+            raw_dur = default_dur
+        duration_seconds = round(max(2.0, min(12.0, raw_dur)), 2)
 
         raw_accent = str(item.get("accent_hex") or "").strip()
         accent_hex = raw_accent if _HEX_COLOR_RE.match(raw_accent) else _DEFAULT_ACCENTS[(idx - 1) % len(_DEFAULT_ACCENTS)]
@@ -116,6 +128,7 @@ def _validate_director_scenes(
             "narration": narration,
             "visual_prompt": visual_prompt[:400],
             "camera_move": camera_move,
+            "duration_seconds": duration_seconds,
             "accent_hex": accent_hex,
             "highlight_keywords": keywords,
             "scene_role": scene_role,
