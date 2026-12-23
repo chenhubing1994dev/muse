@@ -1,0 +1,151 @@
+"""Unified Omni Create & Monetize orchestrator for Muse.
+
+Connects dual idea sources (user-provided OR autonomous TrendRadar discovery)
+-> STORM-style multi-perspective brief
+-> one-click multi-format asset & monetization pack generation.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Sequence
+
+DEFAULT_FORMATS: tuple[str, ...] = ("carousel", "podcast", "video_assets", "report")
+
+
+def run_omni_create_and_monetize(
+    *,
+    user_idea: str | None = None,
+    auto_research: bool = True,
+    formats: Sequence[str] | None = None,
+    output_dir: str | Path,
+    color_grade: str = "obsidian_gold",
+    enable_network_radar: bool = False,
+    local_documents: Sequence[str] | None = None,
+    cookies_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Run the full dual-source -> multi-format creation & monetization bundle pipeline."""
+    from muse.autonomous_brief_engine import build_multi_perspective_brief, render_brief_markdown
+    from muse.carousel_card_engine import export_carousel_cards
+    from muse.hyperframes_motion import export_hyperframe_storyboard
+    from muse.multi_platform_publish import (
+        build_publish_manifest,
+        evaluate_platform_session_state,
+        generate_dual_covers,
+    )
+    from muse.one_click_podcast import build_dual_speaker_podcast_script
+    from muse.one_click_video_packaging import build_multi_platform_distribution_pack
+    from muse.trend_idea_radar import scan_trend_ideas
+    from muse.video_visual_archetypes import plan_director_scene_directives
+
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    chosen_formats = [str(f).strip().lower() for f in (formats or DEFAULT_FORMATS) if str(f).strip()]
+
+    # Step 1: Dual-source idea selection
+    cleaned_user_idea = str(user_idea or "").strip()
+    radar_result: dict[str, Any] | None = None
+    if cleaned_user_idea:
+        idea_source = "user_input"
+        selected_topic = cleaned_user_idea
+        hook_angle = ""
+    elif auto_research:
+        radar_result = scan_trend_ideas(enable_network=enable_network_radar, top_k=5)
+        top_idea = (radar_result.get("ideas") or [{}])[0]
+        idea_source = f"auto_radar:{top_idea.get('source', 'offline_seed')}"
+        selected_topic = str(top_idea.get("topic") or "实用效率方法与闭环复盘")
+        hook_angle = str(top_idea.get("hook_angle") or "")
+    else:
+        raise ValueError("user_idea is empty and auto_research is False")
+
+    # Step 2: Multi-perspective brief
+    brief = build_multi_perspective_brief(
+        selected_topic,
+        idea_source=idea_source,
+        hook_angle=hook_angle,
+        local_documents=local_documents,
+    )
+    brief_json_path = out / "brief.json"
+    brief_json_path.write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    outputs: dict[str, Any] = {}
+    carousel_info: dict[str, Any] | None = None
+
+    # Step 3: Multi-format asset generation
+    if "carousel" in chosen_formats:
+        carousel_info = export_carousel_cards(brief, out / "carousel", color_grade=color_grade)
+        outputs["carousel"] = carousel_info
+
+    if "report" in chosen_formats:
+        report_md = render_brief_markdown(brief)
+        report_path = out / "brief-report.md"
+        report_path.write_text(report_md, encoding="utf-8")
+        outputs["report"] = {"path": str(report_path), "bytes": report_path.stat().st_size}
+
+    if "podcast" in chosen_formats:
+        pod_path = out / "podcast-script.json"
+        pod = build_dual_speaker_podcast_script(brief, mode="short", output_path=pod_path)
+        outputs["podcast"] = {"path": str(pod_path), "turns": len(pod["turns"]), "estimated_total_seconds": pod["estimated_total_seconds"]}
+
+    if "video_assets" in chosen_formats:
+        directives = plan_director_scene_directives(brief["scenes"])
+        hf = export_hyperframe_storyboard(
+            brief["scenes"],
+            out / "hyperframes",
+            color_grade=color_grade,
+            aspect="9:16",
+            directives=directives,
+        )
+        dist_pack = build_multi_platform_distribution_pack(
+            topic=brief["topic"],
+            scenes=brief["scenes"],
+            emphasis_tokens=brief["emphasis_tokens"],
+            pacing_tempo=str((directives[0] or {}).get("pacing_tempo") or "steady") if directives else "steady",
+            color_grade=color_grade,
+        )
+        dist_path = out / "distribution-pack.json"
+        dist_path.write_text(json.dumps(dist_pack, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        covers_info: dict[str, Any] = {"status": "skipped", "covers": {}, "spec_only": True}
+        cover_src = Path(carousel_info["png_files"][0]) if (carousel_info and carousel_info.get("png_files")) else None
+        if cover_src and cover_src.is_file():
+            covers_info = generate_dual_covers(
+                cover_src,
+                out / "covers",
+                title=brief["topic"],
+                subtitle=" · ".join(brief["emphasis_tokens"][:2]),
+                color_grade=color_grade,
+            )
+
+        sess_states = evaluate_platform_session_state(cookies_dir or (out / "publish_cookies"))
+        manifest_path = out / "publish-manifest.json"
+        manifest = build_publish_manifest(
+            dist_pack,
+            video_path=out / "video.mp4",
+            covers=covers_info.get("covers") or {},
+            session_states=sess_states,
+            output_path=manifest_path,
+        )
+        outputs["video_assets"] = {
+            "hyperframes": hf,
+            "distribution_pack_path": str(dist_path),
+            "covers": covers_info,
+            "publish_manifest_path": str(manifest_path),
+            "publish_ready_count": manifest["ready_count"],
+            "publish_blocked_count": manifest["blocked_count"],
+        }
+
+    bundle = {
+        "schema": "muse.omni_bundle.v1",
+        "topic": brief["topic"],
+        "idea_source": idea_source,
+        "formats": chosen_formats,
+        "color_grade": color_grade,
+        "brief_path": str(brief_json_path),
+        "radar_mode": radar_result.get("mode") if radar_result else None,
+        "outputs": outputs,
+    }
+    bundle_path = out / "omni-bundle.json"
+    bundle_path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2), encoding="utf-8")
+    bundle["bundle_path"] = str(bundle_path)
+    return bundle
