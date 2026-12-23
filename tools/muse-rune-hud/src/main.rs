@@ -199,7 +199,7 @@ fn view(s: &HudState, _: &mut Cx<HudState>) -> El {
 
     let row1 = row()
         .gap(10.0)
-        .child(metric_pill("SQL 双引擎 (54 核心库)", &s.sql_engine, jade))
+        .child(metric_pill("SQL 双引擎 (62 核心库)", &s.sql_engine, jade))
         .child(metric_pill("本地推理与渲染", &s.services_label, if s.api_online { ivory } else { muted }));
 
     let row2 = row()

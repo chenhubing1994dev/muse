@@ -19,6 +19,8 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
+from muse.turso_sql import connect_sql
+
 
 PROTOCOL_VERSION = "muse-companion-v1"
 PAIRING_MIN_TTL_SECONDS = 60
@@ -129,8 +131,8 @@ class CompanionDeviceStore:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self._lock = RLock()
-        self.connection = sqlite3.connect(
-            self.database, timeout=10, isolation_level=None, check_same_thread=False,
+        self.connection = connect_sql(
+            self.database, timeout=10, isolation_level=None, check_same_thread=False, wal=True, foreign_keys=True,
         )
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA busy_timeout=10000")

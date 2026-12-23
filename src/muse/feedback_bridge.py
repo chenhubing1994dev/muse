@@ -29,6 +29,8 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
+from muse.turso_sql import connect_sql
+
 from muse.research_closed_loop import ClaimDossierStore
 from muse.xuanshu_fusion import XuanshuLabelError, validate_labels
 
@@ -170,7 +172,7 @@ class FeedbackBridge:
         self.claims, self.clock = claims, clock
         path = Path(database)
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path, timeout=10)
+        self.db = connect_sql(path, timeout=10, wal=True)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS feedback_uploads(

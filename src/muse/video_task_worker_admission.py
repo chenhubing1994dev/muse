@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from muse.turso_sql import connect_sql
+
 from muse.initiative_engine import InitiativeStore
 from muse.task_queue import TaskQueue
 from muse.video_commander_admission import VideoAdmissionBlocked, VideoAdmissionRequest
@@ -521,7 +523,7 @@ def finalize_approved_ticket_impl(
     if attestation_sha256 != completion.get("reviewer_attestation_sha256"):
         raise VideoAdmissionBlocked("Runtime finalization Reviewer attestation digest mismatch")
     nonce_sha256 = hashlib.sha256(attestation["nonce"].encode("utf-8")).hexdigest()
-    connection = sqlite3.connect(worker.task_database, timeout=10)
+    connection = connect_sql(worker.task_database, timeout=10, wal=True)
     try:
         row = connection.execute(
             "SELECT task_id, attestation_sha256 FROM muse_video_reviewer_attestation_nonces WHERE nonce_sha256=?",

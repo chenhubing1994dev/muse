@@ -10,6 +10,8 @@ import sqlite3
 import time
 from typing import Any
 
+from muse.turso_sql import connect_sql
+
 
 def load_video_reviewer_public_keys_from_environment() -> dict[str, dict[str, Any]]:
     """Load explicitly pinned production Reviewer public keys; absent config means no trust."""
@@ -166,7 +168,7 @@ def verify_and_consume_video_reviewer_attestation(
     )
     nonce = attestation["nonce"]
     nonce_sha256 = hashlib.sha256(nonce.encode("utf-8")).hexdigest()
-    connection = sqlite3.connect(runtime.database, timeout=10)
+    connection = connect_sql(runtime.database, timeout=10, wal=True)
     try:
         connection.execute("PRAGMA busy_timeout=10000")
         connection.execute(

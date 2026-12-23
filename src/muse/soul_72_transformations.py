@@ -29,6 +29,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Sequence
 
+from muse.turso_sql import connect_sql
+
 from muse.error_journal import record_suppressed_error
 
 SCHEMA_VERSION = "muse_soul_72_transformations_v1"
@@ -744,7 +746,7 @@ def _run_sovereign_audit(ws: Path, skill: dict[str, Any]) -> dict[str, Any]:
     if db_path.is_file():
         import sqlite3
 
-        conn = sqlite3.connect(str(db_path))
+        conn = connect_sql(str(db_path), wal=True)
         try:
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
             for t in tables:

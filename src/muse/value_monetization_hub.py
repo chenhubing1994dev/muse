@@ -29,6 +29,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Sequence
 
+from muse.turso_sql import connect_sql
+
 
 _CURATED_HIGH_VALUE_SIGNALS: tuple[dict[str, Any], ...] = (
     {
@@ -94,7 +96,7 @@ def _collect_local_workspace_signals(workspace_root: Path) -> list[dict[str, Any
     imp_db = workspace_root / "data" / "improvements" / "muse.sqlite3"
     if imp_db.is_file():
         try:
-            with sqlite3.connect(imp_db, timeout=3) as conn:
+            with connect_sql(imp_db, timeout=3, wal=True) as conn:
                 rows = conn.execute(
                     "SELECT title, problem, priority FROM improvement_proposals ORDER BY updated_at DESC LIMIT 8"
                 ).fetchall()
