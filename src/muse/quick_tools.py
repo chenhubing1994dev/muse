@@ -43,6 +43,13 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "social_pop",
         "copy_text": "刚刚抽到一张灵光卡：把眼前的问题倒过来想——如果非要 10 分钟做完，最该砍掉哪一半？",
     },
+    "rush": {
+        "title": "一键开冲",
+        "kicker": "神奇的按钮",
+        "subtitle": "犯困、磨蹭、没状态时点一下，15 秒反应力点燃大脑，冲完直接干大事。",
+        "default_theme": "night_soft",
+        "copy_text": "刚完成「一键开冲」热身，状态已经拉满，准备直接拿下今天最难的那件事！",
+    },
     "today_meal": {
         "title": "今天吃啥",
         "kicker": "生活小帮手",
@@ -312,6 +319,88 @@ function cp(){
   const b=document.getElementById("scp");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制这条灵感",1600);
 }
 draw();
+""",
+    ),
+    "rush": (
+        """<div class="card" id="arena" style="text-align:center;padding:24px 18px;transition:transform .08s ease">
+  <div class="row" style="justify-content:center;gap:16px;margin-bottom:12px">
+    <span class="badge" id="st">准备点火</span>
+    <span class="badge" id="sc">命中：0</span>
+    <span class="badge" id="rt">反应：-- ms</span>
+    <span class="badge" id="tm">15.0s</span>
+  </div>
+  <div id="stage" style="position:relative;height:260px;border-radius:14px;background:var(--panel);border:1px solid var(--hair);overflow:hidden;margin:0 auto 14px;display:grid;place-items:center;user-select:none">
+    <div id="msg" style="font-size:20px;font-weight:700;padding:0 16px">点下方「点火开冲」，15 秒内疯狂击中能量靶</div>
+    <button id="tgt" type="button" onclick="hit(event)" style="display:none;position:absolute;width:62px;height:62px;border-radius:999px;border:3px solid #fff;background:#ef5b47;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 0 24px rgba(239,91,71,.7);transform:translate(-50%,-50%)">冲!</button>
+  </div>
+  <div class="row" style="justify-content:center">
+    <button class="btn" id="go" style="padding:12px 26px;font-size:16px" onclick="startRush()">点火开冲</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制战绩</button>
+  </div>
+</div>""",
+        r"""const arena=document.getElementById("arena"),stage=document.getElementById("stage"),tgt=document.getElementById("tgt"),msg=document.getElementById("msg");
+const st=document.getElementById("st"),sc=document.getElementById("sc"),rt=document.getElementById("rt"),tm=document.getElementById("tm"),go=document.getElementById("go");
+let hits=0,bestMs=9999,lastMs=0,spawnAt=0,left=150,tickId=null,playing=false,lastReport="刚完成「一键开冲」热身，状态拉满！",ac=null;
+function beep(f,d=0.09,type="sawtooth",vol=0.07){
+  try{ac=ac||new (AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d+0.02);}catch{}
+}
+function place(){
+  const pad=42,w=stage.clientWidth-pad*2,h=stage.clientHeight-pad*2;
+  const x=pad+Math.random()*Math.max(40,w),y=pad+Math.random()*Math.max(40,h);
+  tgt.style.left=x+"px";tgt.style.top=y+"px";tgt.style.display="block";
+  const hue=(hits*38)%360;
+  tgt.style.background=`hsl(${hue},85%,56%)`;
+  tgt.style.boxShadow=`0 0 28px hsla(${hue},90%,60%,0.85)`;
+  spawnAt=performance.now();
+}
+function hit(e){
+  if(!playing)return;
+  e.stopPropagation();
+  const d=Math.round(performance.now()-spawnAt);
+  lastMs=d;if(d<bestMs)bestMs=d;
+  hits++;
+  sc.textContent=`命中：${hits}`;
+  rt.textContent=`反应：${d} ms`;
+  st.textContent=d<360?"封神手速！":d<520?"超燃连击！":"稳步加速！";
+  beep(320+Math.min(hits*35,680),0.08,"triangle",0.12);
+  arena.style.transform=`scale(1.015) translate(${(Math.random()-0.5)*6}px,${(Math.random()-0.5)*4}px)`;
+  setTimeout(()=>arena.style.transform="",70);
+  place();
+}
+function startRush(){
+  if(tickId)clearInterval(tickId);
+  hits=0;bestMs=9999;lastMs=0;left=150;playing=false;
+  sc.textContent="命中：0";rt.textContent="反应：-- ms";tm.textContent="15.0s";
+  tgt.style.display="none";go.disabled=true;
+  const cd=["3","2","1","冲！"];
+  let ci=0;
+  const step=()=>{
+    msg.style.display="block";msg.style.fontSize="48px";msg.textContent=cd[ci];
+    beep(ci<3?260+ci*90:780,ci<3?0.12:0.22,"sawtooth",0.08);
+    ci++;
+    if(ci<cd.length)return setTimeout(step,460);
+    setTimeout(()=>{
+      msg.style.display="none";playing=true;place();
+      tickId=setInterval(()=>{
+        left--;tm.textContent=(left/10).toFixed(1)+"s";
+        if(left<=0){
+          clearInterval(tickId);tickId=null;playing=false;tgt.style.display="none";go.disabled=false;go.textContent="再冲一局";
+          const grade=hits>=28?"SSS 战神":hits>=20?"S 级火力":hits>=13?"A 级状态":"B 级热身";
+          msg.style.display="block";msg.style.fontSize="22px";
+          msg.textContent=`结束！命中 ${hits} 次 · 最快 ${bestMs===9999?"--":bestMs} ms · ${grade}`;
+          st.textContent=grade;
+          lastReport=`刚在「神奇的按钮 · 一键开冲」15 秒打出 ${hits} 连击，最快反应 ${bestMs===9999?"--":bestMs} ms（${grade}），大脑已点燃！`;
+          beep(523,0.18,"triangle",0.12);setTimeout(()=>beep(784,0.28,"triangle",0.14),120);
+        }
+      },100);
+    },320);
+  };
+  step();
+}
+function cp(){
+  navigator.clipboard?.writeText(lastReport);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制战绩";setTimeout(()=>b.textContent="一键复制战绩",1600);
+}
 """,
     ),
     "today_meal": (

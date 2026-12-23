@@ -486,7 +486,7 @@
     report: { slug: "daily_review", title: "今日复盘战报", theme: "calm_warm", copy: "今日 3 句复盘：稳稳推进了手头最要紧的事，明天只盯唯一优先。" },
   };
 
-  function openMagic(slug: "unworry" | "super_joy" | "liftoff" | "spark", title: string, theme: string, copyText: string) {
+  function openMagic(slug: "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (!connected || !baseUrl) return;
     const url = `${baseUrl}/api/v1/money-center/quick-tool/${slug}?theme=${encodeURIComponent(theme)}`;
     openKitModal([{ id: slug, slug, title, theme, url, copyText }], 0);
@@ -908,6 +908,7 @@
       <button type="button" class="uh-btn uh-joy" disabled={!connected} onclick={() => openMagic("super_joy", "一键暴爽", "social_pop", "刚刚按下「一键暴爽」，今天稳稳又赢了一局，心情瞬间回满！")}>一键暴爽</button>
       <button type="button" class="uh-btn uh-fly" disabled={!connected} onclick={() => openMagic("liftoff", "一键起飞", "trust_light", "今日起飞计划：先花 5 分钟完成最简单的一步，动起来就已经赢了大半！")}>一键起飞</button>
       <button type="button" class="uh-btn uh-spark" disabled={!connected} onclick={() => openMagic("spark", "一键灵光", "social_pop", "刚刚抽到一张灵光卡：把眼前的问题倒过来想——如果非要 10 分钟做完，最该砍掉哪一半？")}>一键灵光</button>
+      <button type="button" class="uh-btn uh-rush" disabled={!connected} onclick={() => openMagic("rush", "一键开冲", "night_soft", "刚完成「一键开冲」热身，状态拉满，准备直接拿下今天最难的那件事！")}>一键开冲</button>
     </div>
   </div>
 
@@ -1811,6 +1812,10 @@
   .uh-spark {
     background: #7c3aed;
     box-shadow: 0 6px 18px rgba(124, 58, 237, 0.24);
+  }
+  .uh-rush {
+    background: linear-gradient(135deg, #111827, #dc2626);
+    box-shadow: 0 6px 18px rgba(220, 38, 38, 0.34);
   }
   .uh-btn:disabled {
     opacity: 0.5;
