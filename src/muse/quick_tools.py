@@ -15,6 +15,13 @@ from typing import Any
 from muse.scene_themes import THEME_LABELS, get_theme_css, normalize_theme
 
 QUICK_TOOL_META: dict[str, dict[str, str]] = {
+    "unworry": {
+        "title": "一键解忧",
+        "kicker": "神奇的按钮",
+        "subtitle": "把此刻压在心里的那件事写下来，先松一口气，再拿到一个 2 分钟就能动起来的小办法。",
+        "default_theme": "calm_warm",
+        "copy_text": "我现在先停下来松一口气，把最烦的那件事拆成一个 2 分钟能完成的小步，其他先放一放。",
+    },
     "today_meal": {
         "title": "今天吃啥",
         "kicker": "生活小帮手",
@@ -60,6 +67,61 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
 }
 
 _BODY_MAP: dict[str, tuple[str, str]] = {
+    "unworry": (
+        """<div class="card">
+  <label class="muted" for="worry">写一句你此刻最烦的事（不上传，只在本机帮你理顺）：</label>
+  <textarea id="worry" rows="3" placeholder="比如：怕钱不够花 / 不知道怎么拒绝同事 / 一直拖延不想动 / 心里堵得慌…" style="width:100%;margin:8px 0 10px"></textarea>
+  <div class="row" style="justify-content:flex-start;margin-bottom:12px">
+    <button class="btn" onclick="solve()">一键解忧</button>
+    <button class="btn btn-ghost" onclick="pick('没钱花很焦虑')">钱不够焦虑</button>
+    <button class="btn btn-ghost" onclick="pick('不知道怎么拒绝别人')">不好意思拒绝</button>
+    <button class="btn btn-ghost" onclick="pick('事情太多不想动')">太累拖延</button>
+    <button class="btn btn-ghost" onclick="pick('心里莫名堵得慌')">心里堵</button>
+  </div>
+  <div id="ans" style="display:none;border-top:1px solid var(--hair);padding-top:14px">
+    <span class="badge" id="cat"></span>
+    <p id="comfort" style="font-size:15px;font-weight:600;margin:10px 0 6px;line-height:1.6"></p>
+    <p id="step" class="muted" style="margin:0 0 10px;line-height:1.65"></p>
+    <div id="replyBox" class="card" style="background:var(--panel);box-shadow:none;padding:12px;margin:8px 0 12px">
+      <div class="muted" style="font-size:12px;margin-bottom:4px">可直接拿去用的一句话：</div>
+      <div id="reply" style="line-height:1.6"></div>
+    </div>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn" id="cpBtn" onclick="cp()">一键复制这句话</button>
+      <a class="btn btn-ghost" id="nextTool" href="#">打开配套小工具</a>
+    </div>
+  </div>
+</div>""",
+        r"""const RULES=[
+  {keys:["钱","穷","花","工资","账单","亏","贵","债务","房租"],cat:"钱与安全感",comfort:"手头紧时人最容易把“眼前难”想成“永远完蛋”，其实先看清数字就能拿回一半掌控感。",step:"马上做 2 分钟小动作：只列出下个月必须付的 3 笔钱，把非刚需的 1 个自动续费先停掉。",reply:"这笔先放进冷静清单 7 天，只把最要紧的刚需安排妥当，其他慢慢来。",tool:"value_check",toolName:"去算这东西值不值"},
+  {keys:["拒绝","借","同事","领导","朋友","催","尴尬","吵","关系","对象","伴侣","家人","回消息"],cat:"人际与边界",comfort:"你不是冷漠，只是精力有限。温和地守住边界，反而比勉强答应后互相埋怨更长久。",step:"马上做 2 分钟小动作：不要长篇解释原因，直接挑下面那句短话复制发出去。",reply:"谢谢想到我呀，不过这周安排得比较满，怕接了做不好耽误你。下次有空我一定优先找你！",tool:"eq_reply",toolName:"去看更多高情商回复"},
+  {keys:["累","困","烦","焦虑","慌","堵","崩溃","哭","难受","压力","睡"],cat:"情绪与电量",comfort:"情绪发烫时强行想道理只会越想越乱，先让身体慢下来 90 秒，脑子自然会清醒。",step:"马上做 2 分钟小动作：喝半杯温水，跟着呼吸光圈慢做 3 轮 4-4-4 深呼吸，别的先不管。",reply:"今天先允许自己慢一点，我只需要把身体照顾好，明天再继续。",tool:"breath_relax",toolName:"打开呼吸解压光圈"},
+  {keys:["拖","不想动","选择","纠结","迷茫","方向","工作","任务","做不完","考试"],cat:"行动与卡点",comfort:"真正拖住你的往往不是事难，而是第一口太大。把目标缩到“只做 5 分钟草稿”，阻力就会塌掉。",step:"马上做 2 分钟小动作：打开空白页只写 3 个最糙的关键词，写完就算今天赢了。",reply:"我现在不求一次做到满分，只用 5 分钟把第一小步落到纸上。",tool:"daily_review",toolName:"打开今日 3 句复盘"},
+  {keys:["吃","饿","外卖","做饭"],cat:"日常照顾",comfort:"纠结吃什么最容易耗掉最后一点力气，随便选一道热乎的先垫饱肚子再说。",step:"马上做 2 分钟小动作：点开「今天吃啥」随机转一道，照着点外卖或买 3 样菜。",reply:"今天先吃点热乎顺口的，好好喂饱自己比什么都强。",tool:"today_meal",toolName:"打开今天吃啥"}
+];
+const DEF={cat:"先松一口气",comfort:"你此刻已经很努力在扛了。不用一口气解决所有问题，先从最小、最稳的一小步开始。",step:"马上做 2 分钟小动作：写下“此刻唯一能马上完成的一件小事”，做完就给自己一个小奖励。",reply:"我不需要一次想明白全部，先把眼前这一小步稳稳做好。",tool:"moments_copy",toolName:"写一句给自己打气的话"};
+let cur=DEF;
+function pick(t){document.getElementById("worry").value=t;solve();}
+function solve(){
+  const w=(document.getElementById("worry").value||"").trim();
+  cur=RULES.find(r=>r.keys.some(k=>w.includes(k)))||DEF;
+  document.getElementById("cat").textContent=cur.cat;
+  document.getElementById("comfort").textContent=cur.comfort;
+  document.getElementById("step").textContent=cur.step;
+  document.getElementById("reply").textContent=cur.reply;
+  const a=document.getElementById("nextTool");
+  a.textContent=cur.toolName+" →";
+  a.href="/api/v1/money-center/quick-tool/"+cur.tool;
+  document.getElementById("ans").style.display="block";
+  const K="muse_unworry_last_v1";try{localStorage.setItem(K,w);}catch{}
+}
+function cp(){
+  navigator.clipboard?.writeText(cur.reply);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制这句话",1600);
+}
+try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.getElementById("worry").value=prev;}}catch{}
+""",
+    ),
     "today_meal": (
         """<div class="card">
   <div class="row" style="margin-bottom:10px">

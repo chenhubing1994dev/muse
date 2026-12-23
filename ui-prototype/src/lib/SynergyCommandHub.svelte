@@ -486,6 +486,19 @@
     report: { slug: "daily_review", title: "今日复盘战报", theme: "calm_warm", copy: "今日 3 句复盘：稳稳推进了手头最要紧的事，明天只盯唯一优先。" },
   };
 
+  function openUnworry() {
+    if (!connected || !baseUrl) return;
+    const url = `${baseUrl}/api/v1/money-center/quick-tool/unworry?theme=calm_warm`;
+    openKitModal([{
+      id: "unworry",
+      slug: "unworry",
+      title: "一键解忧",
+      theme: "calm_warm",
+      url,
+      copyText: "我现在先停下来松一口气，把最烦的那件事拆成一个 2 分钟能完成的小步，其他先放一放。",
+    }], 0);
+  }
+
   async function quickShortcut(kind: "meal" | "eq" | "worth" | "relax" | "promo" | "report") {
     if (!connected || !baseUrl) return;
     omniError = "";
@@ -892,6 +905,16 @@
   </div>
 
   <!-- Compact Omni Create & Monetize Panel -->
+  <div class="unworry-hero">
+    <div class="uh-copy">
+      <strong>心里有事？点一下就好</strong>
+      <span>不用找功能、不用学操作，说一句烦心事立刻给你安慰、小办法和能直接发的话。</span>
+    </div>
+    <button type="button" class="uh-btn" disabled={!connected} onclick={openUnworry}>
+      一键解忧
+    </button>
+  </div>
+
   <div class="quick-ready-bar" aria-label="拿来即用高频快捷栏">
     <span class="qr-label">拿来即用</span>
     <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("meal")}>🍽 今天吃啥</button>
@@ -1729,6 +1752,56 @@
     background: var(--accent, #2563eb);
     color: #fff;
     border-color: var(--accent, #2563eb);
+  }
+  .unworry-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 16px 18px;
+    margin: 6px 0 12px;
+    border-radius: 16px;
+    background: #f7f2e8;
+    border: 1px solid #e2d7c3;
+    color: #342a21;
+  }
+  .uh-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .uh-copy strong {
+    font-size: 16px;
+    color: #342a21;
+  }
+  .uh-copy span {
+    font-size: 13px;
+    color: #6e6052;
+  }
+  .uh-btn {
+    border: none;
+    border-radius: 12px;
+    padding: 12px 26px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    background: #c26a3d;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(194, 106, 61, 0.28);
+    transition: transform 0.12s ease, opacity 0.15s ease;
+  }
+  .uh-btn:hover:not(:disabled) {
+    opacity: 0.94;
+    transform: translateY(-1px);
+  }
+  .uh-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .uh-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
   .omni-fold {
     margin: 10px 0 12px;
