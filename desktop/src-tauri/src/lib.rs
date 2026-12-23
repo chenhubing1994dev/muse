@@ -1,3 +1,5 @@
+pub mod magic_studios;
+
 #[cfg(any(mobile, test))]
 mod mobile;
 

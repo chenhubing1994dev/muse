@@ -602,6 +602,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            crate::magic_studios::render_magic_studio,
             get_status_connection,
             is_mobile_companion,
             win_minimize,

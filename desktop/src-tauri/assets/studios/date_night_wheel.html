@@ -1,0 +1,175 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>一键约会神策</title><style>
+:root{--bg:#fff4ec;--card:#ffffff;--panel:#ffe9df;--hair:#f7cfc0;--accent:#ef5b47;--accent-hi:#d6412d;--accent-soft:#fff0eb;--ink:#1f1b2e;--ivory:#1f1b2e;--muted:#615a72;--gold:#ef5b47;--gold-hi:#c83420;--ok:#10b981;--shadow:0 12px 32px rgba(239,91,71,.12)}
+
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:28px 18px 56px;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.6}
+.wrap{max-width:880px;margin:0 auto}
+.kicker{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:700;text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 8px;color:var(--ink);line-height:1.25}
+h2{font-size:18px;margin:22px 0 10px;color:var(--ink)}
+.sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.badge{display:inline-block;width:fit-content;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--hair);color:var(--accent-hi);background:var(--accent-soft)}
+.price{font-size:26px;font-weight:800;color:var(--ink)}
+.muted{color:var(--muted);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 15px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;text-decoration:none;text-align:center;font-weight:600;font-size:13.5px;cursor:pointer;transition:opacity .15s ease,transform .12s ease}
+.btn:hover{opacity:.92}
+.btn:active{transform:scale(.97)}
+.btn-ghost{background:var(--card);color:var(--ink);border:1px solid var(--hair)}
+.btn-ghost:hover{background:var(--panel)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=text],input[type=number],select,textarea{background:var(--card);color:var(--ink);border:1px solid var(--hair);border-radius:9px;padding:9px 11px;font-family:inherit;font-size:13.5px}
+footer{margin-top:26px;color:var(--muted);font-size:12px;border-top:1px solid var(--hair);padding-top:12px}
+</style></head><body><div class='wrap'><span class='badge'>男女 · 破冰 · 升温</span><h1 style='margin:10px 0 6px'>一键约会神策</h1><p class='muted' style='margin:0 0 18px'>不知道今晚去哪、聊什么？真旋转约会转盘 + 3D 翻牌真心话抽卡机 + 一键导出约会路线卡 PNG 直接发给 TA。</p>
+<style>
+.dw-grid{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.15fr);gap:14px}
+@media(max-width:740px){.dw-grid{grid-template-columns:1fr}}
+.dw-wheel-wrap{position:relative;width:270px;height:270px;margin:10px auto}
+.dw-ptr{position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:20px solid var(--accent);z-index:5}
+#dwWheel{width:270px;height:270px;transition:transform 3.2s cubic-bezier(.15,.85,.2,1)}
+.dw-flip-card{perspective:900px;height:170px;cursor:pointer;margin-top:10px}
+.dw-flip-inner{position:relative;width:100%;height:100%;transition:transform .55s;transform-style:preserve-3d}
+.dw-flip-card.flipped .dw-flip-inner{transform:rotateY(180deg)}
+.dw-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:16px;padding:18px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border:1px solid var(--hair);box-shadow:var(--shadow)}
+.dw-front{background:linear-gradient(135deg,var(--accent),var(--accent-hi));color:#fff;font-weight:800;font-size:18px}
+.dw-back{background:var(--card);color:var(--ink);transform:rotateY(180deg);font-size:16px;font-weight:700;line-height:1.55}
+.dw-plan{background:var(--panel);border:1px solid var(--hair);border-radius:14px;padding:14px;margin-top:10px;font-size:13.5px;line-height:1.7}
+</style>
+
+<div class="dw-grid">
+  <div class="card">
+    <strong style="font-size:15px">约会命运转盘（点一下真转）</strong>
+    <div class="row" style="margin-top:6px">
+      <select id="dwStage">
+        <option value="crush">刚认识 / 暧昧升温</option>
+        <option value="love">热恋期 / 纪念日</option>
+        <option value="old">老夫老妻 / 找回火花</option>
+        <option value="bro">闺蜜 / 死党聚会</option>
+      </select>
+      <button type="button" class="btn" id="dwSpinBtn">转动命运转盘</button>
+    </div>
+    <div class="dw-wheel-wrap">
+      <div class="dw-ptr"></div>
+      <canvas id="dwWheel" width="320" height="320"></canvas>
+    </div>
+    <div class="dw-plan" id="dwResult">点「转动命运转盘」，帮你拍板今晚怎么玩，还能导出路线卡发给 TA。</div>
+    <button type="button" class="btn btn-ghost" style="margin-top:8px" id="dwExportPng">导出约会路线卡 PNG</button>
+  </div>
+
+  <div class="card">
+    <strong style="font-size:15px">双人破冰 · 3D 翻牌真心话</strong>
+    <span class="muted">氛围冷场时点一下翻牌，挑一档直接开玩</span>
+    <div class="row" style="margin-top:6px">
+      <select id="dwDeck">
+        <option value="sweet">微甜暧昧</option>
+        <option value="deep">走心升温</option>
+        <option value="fun">爆笑整活</option>
+      </select>
+      <button type="button" class="btn" id="dwNextCard">换一张新牌</button>
+    </div>
+    <div class="dw-flip-card" id="dwFlip">
+      <div class="dw-flip-inner">
+        <div class="dw-face dw-front">点我翻开今晚的悄悄话</div>
+        <div class="dw-face dw-back" id="dwCardText">第一眼看到我时，你心里真实在想什么？</div>
+      </div>
+    </div>
+    <div class="dw-plan" style="margin-top:14px">
+      <strong>不冷场万能节奏</strong><br>
+      1. 开场前 15 分钟：先聊环境/美食，别查户口。<br>
+      2. 中场高潮：掏出上面的翻牌卡互问 3 轮。<br>
+      3. 结尾钩子：分别前顺口埋下“下次带你去那家店”的伏笔。
+    </div>
+    <canvas id="dwPoster" width="760" height="520" style="display:none"></canvas>
+  </div>
+</div>
+</div><script>
+(function(){
+  const PLANS={
+    crush:["日落江边散步","小众书店盲挑","猫咖/狗咖互动","夜市边走边吃","手作香薰/陶艺","微醺清吧拼桌"],
+    love:["私房菜+天台吹风","双人沉浸展","复刻初遇路线","居家烛光电影","凌晨开车看日出","双人SPA放松"],
+    old:["关手机约会2小时","换新城市短途住","一起逛菜场做大餐","重新拍一组情侣照","KTV老歌回忆杀","公园野餐躺平"],
+    bro:["剧本杀/密室冲刺","街头大排档撸串","电玩城抓娃娃","通宵桌游/麻将","深夜便利店干杯","城市骑行夜游"]
+  };
+  const COLORS=["#ef5b47","#f59e0b","#10b981","#3b82f6","#8b5cf6","#ec4899"];
+  const CARDS={
+    sweet:[
+      "第一眼看到我时，你心里真实在想什么？",
+      "如果现在给你一个不用解释的拥抱机会，你会怎么用？",
+      "说说你觉得我今天最顺眼的一个细节。",
+      "你最想和我一起完成的 3 件小事是什么？",
+      "上次你偷偷心动，是因为哪一个瞬间？"
+    ],
+    deep:[
+      "这几年里，哪一件事彻底改变了你看世界的方式？",
+      "你最怕在亲密关系里遇到什么情况？",
+      "如果你现在有绝对的安全感，你最想辞掉/改变什么？",
+      "最近一次让你觉得“活着挺值”的时刻是什么？",
+      "理想中的五年后，你希望身边过着怎样的日常？"
+    ],
+    fun:[
+      "用 3 个表情或动作模仿你生气时的样子。",
+      "讲一件你这辈子干过最社死、现在想起来还脚趾抠地的事。",
+      "如果突然中了 500 万，你今晚第一笔钱怎么花？",
+      "给对面的人起一个只能你们俩懂的专属外号。",
+      "打开手机相册倒数第 10 张，敢不敢讲它背后的故事？"
+    ]
+  };
+  const $=id=>document.getElementById(id);
+  const wcv=$("dwWheel"), wctx=wcv.getContext("2d");
+  let rot=0, curPick="日落江边散步";
+
+  function drawWheel(){
+    const list=PLANS[$("dwStage").value]||PLANS.crush;
+    const n=list.length, r=154, cx=160, cy=160;
+    wctx.clearRect(0,0,320,320);
+    for(let i=0;i<n;i++){
+      const a0=(i*2*Math.PI/n)-Math.PI/2, a1=((i+1)*2*Math.PI/n)-Math.PI/2;
+      wctx.beginPath(); wctx.moveTo(cx,cy); wctx.arc(cx,cy,r,a0,a1); wctx.closePath();
+      wctx.fillStyle=COLORS[i%COLORS.length]; wctx.fill();
+      wctx.strokeStyle="#fff"; wctx.lineWidth=3; wctx.stroke();
+      wctx.save(); wctx.translate(cx,cy); wctx.rotate((a0+a1)/2);
+      wctx.fillStyle="#fff"; wctx.font="700 15px -apple-system,'PingFang SC',sans-serif";
+      wctx.textAlign="right"; wctx.fillText(list[i], r-16, 6); wctx.restore();
+    }
+    wctx.beginPath(); wctx.arc(cx,cy,22,0,Math.PI*2); wctx.fillStyle="#fff"; wctx.fill();
+  }
+  $("dwStage").onchange=drawWheel;
+  $("dwSpinBtn").onclick=()=>{
+    const list=PLANS[$("dwStage").value]||PLANS.crush;
+    const idx=Math.floor(Math.random()*list.length);
+    const slice=360/list.length;
+    const target=360*5 + (360 - idx*slice - slice/2);
+    rot = rot + (target - (rot%360)) + 360*4;
+    wcv.style.transform=`rotate(${rot}deg)`;
+    curPick=list[idx];
+    setTimeout(()=>{
+      $("dwResult").innerHTML=`<strong>今晚就定这个：${curPick}</strong><br>节奏建议：18:30 碰面 → 轻松吃点 → ${curPick} → 21:00 翻 3 张真心话牌收尾。`;
+    }, 3250);
+  };
+  $("dwFlip").onclick=()=>$("dwFlip").classList.toggle("flipped");
+  $("dwNextCard").onclick=()=>{
+    const list=CARDS[$("dwDeck").value]||CARDS.sweet;
+    const txt=list[Math.floor(Math.random()*list.length)];
+    $("dwFlip").classList.remove("flipped");
+    setTimeout(()=>{ $("dwCardText").textContent=txt; $("dwFlip").classList.add("flipped"); }, 180);
+  };
+  $("dwExportPng").onclick=()=>{
+    const cv=$("dwPoster"), ctx=cv.getContext("2d");
+    const g=ctx.createLinearGradient(0,0,760,520); g.addColorStop(0,"#fff1f2"); g.addColorStop(1,"#ffedd5");
+    ctx.fillStyle=g; ctx.fillRect(0,0,760,520);
+    ctx.fillStyle="#ffffff"; ctx.strokeStyle="#ef5b47"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.roundRect(36,36,688,448,26); ctx.fill(); ctx.stroke();
+    ctx.fillStyle="#ef5b47"; ctx.font="700 22px sans-serif"; ctx.fillText("TONIGHT PLAN · 今晚约会拍板卡", 76, 102);
+    ctx.fillStyle="#1f1b2e"; ctx.font="800 44px sans-serif"; ctx.fillText(curPick, 76, 182);
+    ctx.fillStyle="#475569"; ctx.font="500 24px sans-serif";
+    ctx.fillText("18:30 碰面开聊  →  轻松吃饭蓄能量", 76, 260);
+    ctx.fillText("19:45 核心体验  →  "+curPick, 76, 310);
+    ctx.fillText("21:00 彩蛋环节  →  翻 3 张真心话牌", 76, 360);
+    ctx.fillStyle="#ef5b47"; ctx.font="600 20px sans-serif"; ctx.fillText("别纠结了，今晚就按这张卡走！", 76, 434);
+    const a=document.createElement("a"); a.href=cv.toDataURL("image/png"); a.download="date-night-plan.png"; a.click();
+  };
+  drawWheel();
+})();
+</script></body></html>

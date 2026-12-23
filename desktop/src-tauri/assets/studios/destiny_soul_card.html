@@ -1,0 +1,164 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>一键人格高光卡</title><style>
+:root{--bg:#f7f2e8;--card:#fffdf8;--panel:#efe7d8;--hair:#e2d7c3;--accent:#c26a3d;--accent-hi:#9f5129;--accent-soft:#f8ebe2;--ink:#342a21;--ivory:#342a21;--muted:#6e6052;--gold:#b45e33;--gold-hi:#8f441f;--ok:#2f855a;--shadow:0 8px 26px rgba(52,42,33,.07)}
+
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:28px 18px 56px;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.6}
+.wrap{max-width:880px;margin:0 auto}
+.kicker{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:700;text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 8px;color:var(--ink);line-height:1.25}
+h2{font-size:18px;margin:22px 0 10px;color:var(--ink)}
+.sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.badge{display:inline-block;width:fit-content;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--hair);color:var(--accent-hi);background:var(--accent-soft)}
+.price{font-size:26px;font-weight:800;color:var(--ink)}
+.muted{color:var(--muted);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 15px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;text-decoration:none;text-align:center;font-weight:600;font-size:13.5px;cursor:pointer;transition:opacity .15s ease,transform .12s ease}
+.btn:hover{opacity:.92}
+.btn:active{transform:scale(.97)}
+.btn-ghost{background:var(--card);color:var(--ink);border:1px solid var(--hair)}
+.btn-ghost:hover{background:var(--panel)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=text],input[type=number],select,textarea{background:var(--card);color:var(--ink);border:1px solid var(--hair);border-radius:9px;padding:9px 11px;font-family:inherit;font-size:13.5px}
+footer{margin-top:26px;color:var(--muted);font-size:12px;border-top:1px solid var(--hair);padding-top:12px}
+</style></head><body><div class='wrap'><span class='badge'>自我探索 · 炫耀海报</span><h1 style='margin:10px 0 6px'>一键人格高光卡</h1><p class='muted' style='margin:0 0 18px'>5 道直觉速测生成你的专属灵魂原型与五维 SVG 雷达图，导出高颜值 1080×1440 朋友圈海报 PNG，外加摇签筒。</p>
+<style>
+.sc-grid{display:grid;grid-template-columns:minmax(260px,1fr) minmax(290px,1.15fr);gap:14px}
+@media(max-width:740px){.sc-grid{grid-template-columns:1fr}}
+.sc-q{border-bottom:1px dashed var(--hair);padding:10px 0}
+.sc-q strong{display:block;font-size:13.5px;margin-bottom:6px}
+.sc-opt{display:flex;gap:8px;flex-wrap:wrap}
+.sc-btn{padding:6px 12px;border-radius:999px;border:1px solid var(--hair);background:var(--panel);color:var(--ink);font-size:12.5px;cursor:pointer;font-weight:600}
+.sc-btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.sc-cv{width:100%;max-width:390px;border-radius:16px;border:1px solid var(--hair);box-shadow:var(--shadow);display:block;margin:0 auto}
+.sc-lot{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:12px;margin-top:12px;text-align:center}
+</style>
+
+<div class="sc-grid">
+  <div class="card">
+    <strong style="font-size:15px">5 秒直觉测出你的高光灵魂原型</strong>
+    <label class="muted">海报昵称</label>
+    <input type="text" id="scName" value="我">
+    <div id="scQs"></div>
+    <div class="row" style="margin-top:12px">
+      <button type="button" class="btn" id="scDl">导出高清朋友圈海报 PNG</button>
+    </div>
+
+    <div class="sc-lot">
+      <strong style="font-size:14px">今日好运摇签筒</strong>
+      <div id="scLotTxt" style="margin:8px 0;font-weight:700;color:var(--accent-hi)">点下面摇一摇，抽今日上上签</div>
+      <button type="button" class="btn btn-ghost" style="padding:6px 14px;font-size:12.5px" id="scShake">摇一支签</button>
+    </div>
+  </div>
+
+  <div class="card" style="justify-content:center">
+    <strong style="font-size:14px;margin-bottom:8px">专属五维雷达海报（1080 × 1440）</strong>
+    <canvas id="scCv" class="sc-cv" width="1080" height="1440"></canvas>
+  </div>
+</div>
+</div><script>
+(function(){
+  const QS=[
+    {t:"1. 突然多出一天完全自由的假期：",a:"在家拉窗帘躺平充电",b:"临时起意出门瞎逛探店",k:0},
+    {t:"2. 朋友半夜吐槽遇到烂事：",a:"先陪TA情绪共鸣骂完",b:"帮TA迅速理出3条反击方案",k:1},
+    {t:"3. 恋爱里最让你上头的一刻：",a:"被细腻记住随口提过的小事",b:"两个势均力敌的灵魂并肩冲锋",k:2},
+    {t:"4. 面对不确定但很心动的机会：",a:"先算清退路稳步试水",b:"直觉说冲就先干了再说",k:3},
+    {t:"5. 你更像哪一种夜间状态：",a:"温柔松弛的微醺独处家",b:"越夜越清醒的灵感制造机",k:4}
+  ];
+  const TYPES=[
+    {name:"温柔破局者",tag:"外柔内刚 · 情绪稳如锚",quote:"看起来随和好说话，关键时刻永远是全场最靠得住的那张底牌。",match:"清醒浪漫派",s:[84,88,76,72,92]},
+    {name:"直觉冒险家",tag:"越难越燃 · 天生主角感",quote:"你从不等万事俱备才出发，你的魅力就在那股敢把想法变成现实的劲儿。",match:"温柔破局者",s:[68,80,94,85,84]},
+    {name:"清醒浪漫派",tag:"嘴硬心软 · 极致反差萌",quote:"你看得穿所有套路，却依然愿意为真正值得的人保留一份热烈和真诚。",match:"松弛享乐家",s:[88,92,70,95,86]},
+    {name:"松弛享乐家",tag:"人间清醒 · 自带治愈场",quote:"你从不内耗没意义的关系，靠近你的人都会不自觉把呼吸放慢。",match:"直觉冒险家",s:[95,78,66,86,90]}
+  ];
+  const LOTS=[
+    "【上上签】你担心的那件事，接下来会有比预期更温柔的转机。",
+    "【大吉签】今天适合主动迈出半步，那个你在等的人也在等你开口。",
+    "【好运签】把纠结放下 2 小时，好灵感和好消息会在放松时撞上门。",
+    "【财气签】近期偏爱踏实有眼光的人，一笔意料之外的省钱/收益在路上。",
+    "【心动签】记得多抬头看一眼，这周会收到一句让你嘴角上扬很久的话。"
+  ];
+  const DIMS=["松弛感","洞察力","行动力","浪漫值","反差萌"];
+  const ans=[0,0,0,0,0];
+  const $=id=>document.getElementById(id);
+  const cv=$("scCv"), ctx=cv.getContext("2d");
+
+  function renderQs(){
+    $("scQs").innerHTML = QS.map((q,i)=>`
+      <div class="sc-q"><strong>${q.t}</strong>
+        <div class="sc-opt">
+          <button type="button" class="sc-btn ${ans[i]===0?'on':''}" data-i="${i}" data-v="0">${q.a}</button>
+          <button type="button" class="sc-btn ${ans[i]===1?'on':''}" data-i="${i}" data-v="1">${q.b}</button>
+        </div>
+      </div>`).join("");
+    $("scQs").querySelectorAll(".sc-btn").forEach(b=>b.onclick=()=>{
+      ans[+b.dataset.i]=+b.dataset.v; renderQs(); draw();
+    });
+  }
+  function pickType(){
+    const sum = ans[0]*1 + ans[1]*2 + ans[3]*1 + ans[4]*1;
+    if(ans[2]===0 && ans[0]===0) return TYPES[0];
+    if(ans[3]===1 && ans[1]===1) return TYPES[1];
+    if(ans[2]===0 && ans[4]===1) return TYPES[2];
+    return TYPES[sum % TYPES.length];
+  }
+  function wrap(text,x,y,maxW,lh){
+    let line="",yy=y;
+    for(const ch of text){ if(ctx.measureText(line+ch).width>maxW&&line){ctx.fillText(line,x,yy);line=ch;yy+=lh;} else line+=ch; }
+    if(line) ctx.fillText(line,x,yy);
+  }
+  function draw(){
+    const tp=pickType();
+    const g=ctx.createLinearGradient(0,0,1080,1440);
+    g.addColorStop(0,"#f7f2e8"); g.addColorStop(1,"#eadbc8");
+    ctx.fillStyle=g; ctx.fillRect(0,0,1080,1440);
+    ctx.fillStyle="#fffdf8"; ctx.strokeStyle="#c26a3d"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.roundRect(72,88,936,1264,38); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle="#c26a3d"; ctx.font="700 28px sans-serif";
+    ctx.fillText("SOUL PORTRAIT · "+($("scName").value||"我")+"的灵魂高光卡", 136, 186);
+    ctx.fillStyle="#342a21"; ctx.font="800 76px sans-serif";
+    ctx.fillText(tp.name, 136, 290);
+    ctx.fillStyle="#9f5129"; ctx.font="700 32px sans-serif";
+    ctx.fillText(tp.tag, 136, 352);
+
+    // 5D Radar
+    const cx=540, cy=690, R=240;
+    for(let ring=1;ring<=4;ring++){
+      ctx.beginPath();
+      for(let i=0;i<5;i++){
+        const a=i*2*Math.PI/5 - Math.PI/2, rr=R*ring/4;
+        const px=cx+Math.cos(a)*rr, py=cy+Math.sin(a)*rr;
+        if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.closePath(); ctx.strokeStyle="rgba(194,106,61,.22)"; ctx.lineWidth=2; ctx.stroke();
+    }
+    ctx.beginPath();
+    tp.s.forEach((v,i)=>{
+      const a=i*2*Math.PI/5 - Math.PI/2, rr=R*(v/100);
+      const px=cx+Math.cos(a)*rr, py=cy+Math.sin(a)*rr;
+      if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    });
+    ctx.closePath(); ctx.fillStyle="rgba(194,106,61,.28)"; ctx.fill(); ctx.strokeStyle="#c26a3d"; ctx.lineWidth=4; ctx.stroke();
+    ctx.fillStyle="#342a21"; ctx.font="700 28px sans-serif"; ctx.textAlign="center";
+    DIMS.forEach((d,i)=>{
+      const a=i*2*Math.PI/5 - Math.PI/2;
+      ctx.fillText(d+" "+tp.s[i], cx+Math.cos(a)*(R+56), cy+Math.sin(a)*(R+56)+10);
+    });
+    ctx.textAlign="left";
+    ctx.fillStyle="#342a21"; ctx.font="600 34px sans-serif";
+    wrap("“"+tp.quote+"”", 136, 1080, 808, 56);
+    ctx.fillStyle="#6e6052"; ctx.font="700 28px sans-serif";
+    ctx.fillText("最佳灵魂搭档："+tp.match, 136, 1264);
+  }
+  $("scName").oninput=draw;
+  $("scShake").onclick=()=>{
+    $("scLotTxt").textContent=LOTS[Math.floor(Math.random()*LOTS.length)];
+  };
+  $("scDl").onclick=()=>{
+    const a=document.createElement("a"); a.href=cv.toDataURL("image/png"); a.download="soul-portrait.png"; a.click();
+  };
+  renderQs(); draw();
+})();
+</script></body></html>

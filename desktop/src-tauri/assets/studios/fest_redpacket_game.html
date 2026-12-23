@@ -1,0 +1,138 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>一键节日炸场</title><style>
+:root{--bg:#fff4ec;--card:#ffffff;--panel:#ffe9df;--hair:#f7cfc0;--accent:#ef5b47;--accent-hi:#d6412d;--accent-soft:#fff0eb;--ink:#1f1b2e;--ivory:#1f1b2e;--muted:#615a72;--gold:#ef5b47;--gold-hi:#c83420;--ok:#10b981;--shadow:0 12px 32px rgba(239,91,71,.12)}
+
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:28px 18px 56px;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.6}
+.wrap{max-width:880px;margin:0 auto}
+.kicker{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:700;text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 8px;color:var(--ink);line-height:1.25}
+h2{font-size:18px;margin:22px 0 10px;color:var(--ink)}
+.sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.badge{display:inline-block;width:fit-content;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--hair);color:var(--accent-hi);background:var(--accent-soft)}
+.price{font-size:26px;font-weight:800;color:var(--ink)}
+.muted{color:var(--muted);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 15px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;text-decoration:none;text-align:center;font-weight:600;font-size:13.5px;cursor:pointer;transition:opacity .15s ease,transform .12s ease}
+.btn:hover{opacity:.92}
+.btn:active{transform:scale(.97)}
+.btn-ghost{background:var(--card);color:var(--ink);border:1px solid var(--hair)}
+.btn-ghost:hover{background:var(--panel)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=text],input[type=number],select,textarea{background:var(--card);color:var(--ink);border:1px solid var(--hair);border-radius:9px;padding:9px 11px;font-family:inherit;font-size:13.5px}
+footer{margin-top:26px;color:var(--muted);font-size:12px;border-top:1px solid var(--hair);padding-top:12px}
+</style></head><body><div class='wrap'><span class='badge'>过节 · 聚会 · 爽感</span><h1 style='margin:10px 0 6px'>一键节日炸场</h1><p class='muted' style='margin:0 0 18px'>冷场终结者：真实手刮涂层红包刮刮乐 + 丝滑物理聚会转盘，支持自定义奖池并导出发给 TA 或群里直接玩。</p>
+<style>
+.fg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
+.fg-slot{position:relative;height:112px;border-radius:14px;overflow:hidden;border:2px solid #f59e0b;background:linear-gradient(135deg,#991b1b,#7f1d1d);box-shadow:var(--shadow);user-select:none}
+.fg-prize{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fef3c7;font-weight:800;font-size:17px;padding:10px;text-align:center}
+.fg-prize small{font-size:11.5px;font-weight:500;opacity:.85;margin-top:4px}
+.fg-mask{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+</style>
+
+<div class="card">
+  <div class="row">
+    <div>
+      <strong style="font-size:16px">手刮涂层 · 节日幸运刮刮乐红包墙</strong>
+      <div class="muted">真的能用鼠标/手指刮开银色涂层！改下面奖池再点「重置」，或导出独立网页发给 TA / 群里玩。</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn btn-ghost" id="fgRevealAll">一键全开</button>
+      <button type="button" class="btn" id="fgReset">重新洗牌盖上</button>
+      <button type="button" class="btn btn-ghost" id="fgExport">导出互动网页发给TA</button>
+    </div>
+  </div>
+  <div class="fg-grid" id="fgWall"></div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <strong style="font-size:15px">自定义你的奖池（每行一个，想放浪漫券/免洗碗券/现金红包都行）</strong>
+  <textarea id="fgPrizes" rows="4" style="width:100%">现金红包 ¥88.88
+免洗碗/做饭特权 1 次
+请你喝大杯想喝的奶茶
+无条件答应一个小愿望
+今晚电影+夜宵全包
+隐藏大奖：神秘惊喜一份</textarea>
+  <div class="row" style="margin-top:6px">
+    <span class="muted">预设主题：</span>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" data-fgp="love">情侣甜蜜券</button>
+      <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" data-fgp="fest">过年/节日红包</button>
+      <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" data-fgp="party">聚会整活惩奖</button>
+    </div>
+  </div>
+</div>
+</div><script>
+(function(){
+  const PRESETS={
+    love:"无条件亲亲抱抱 1 分钟\n今晚电影我选片我请客\n周末双人约会大餐\n免做家务金牌券 1 张\n随时召唤专属按摩 20 分钟\n隐藏大奖：清空你一个购物车",
+    fest:"开门红红包 ¥66.66\n大吉大利 ¥88.88\n暴富幸运金 ¥18.88\n新年第一杯奶茶我包了\n压岁小彩蛋 ¥52.00\n头奖：新年锦鲤大红包 ¥168",
+    party:"真挚夸奖右边的人30秒\n清唱副歌最拿手的一句\n在群里发个拼手气红包\n讲一个今年最爽的高光时刻\n免喝/免罚金牌一次\n全场一起为你鼓掌欢呼"
+  };
+  const $=id=>document.getElementById(id);
+  function burst(){
+    for(let i=0;i<22;i++){
+      const d=document.createElement("div");
+      d.style.cssText=`position:fixed;top:-10px;left:${Math.random()*100}vw;width:9px;height:9px;border-radius:2px;background:${["#f43f5e","#f59e0b","#10b981","#3b82f6"][i%4]};transition:transform 1.8s ease,opacity 1.8s ease;z-index:999`;
+      document.body.appendChild(d);
+      setTimeout(()=>{d.style.transform=`translateY(105vh) rotate(${Math.random()*720}deg)`;d.style.opacity="0"},20);
+      setTimeout(()=>d.remove(),1900);
+    }
+  }
+  function buildWall(){
+    const lines=($("fgPrizes").value||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const pool=[];
+    for(let i=0;i<6;i++) pool.push(lines[i%lines.length]||"好运加倍");
+    pool.sort(()=>Math.random()-0.5);
+    const wall=$("fgWall");
+    wall.innerHTML="";
+    pool.forEach((txt,idx)=>{
+      const slot=document.createElement("div");
+      slot.className="fg-slot";
+      slot.innerHTML=`<div class="fg-prize">${txt}<small>第 ${idx+1} 号幸运格</small></div><canvas class="fg-mask" width="260" height="120"></canvas>`;
+      wall.appendChild(slot);
+      const cv=slot.querySelector("canvas"), ctx=cv.getContext("2d");
+      const g=ctx.createLinearGradient(0,0,260,120); g.addColorStop(0,"#cbd5e1"); g.addColorStop(0.5,"#e2e8f0"); g.addColorStop(1,"#94a3b8");
+      ctx.fillStyle=g; ctx.fillRect(0,0,260,120);
+      ctx.fillStyle="#475569"; ctx.font="700 18px sans-serif"; ctx.textAlign="center";
+      ctx.fillText("按住这里刮开好运", 130, 66);
+      let down=false, done=false;
+      const scratch=e=>{
+        if(!down||done) return;
+        const rect=cv.getBoundingClientRect();
+        const cx=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+        const cy=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
+        const x=cx*(cv.width/rect.width), y=cy*(cv.height/rect.height);
+        ctx.globalCompositeOperation="destination-out";
+        ctx.beginPath(); ctx.arc(x,y,24,0,Math.PI*2); ctx.fill();
+        if(!done && Math.random()<0.08){
+          const px=ctx.getImageData(0,0,260,120).data; let clear=0;
+          for(let i=3;i<px.length;i+=16) if(px[i]===0) clear++;
+          if(clear/(px.length/16)>0.42){ done=true; cv.style.opacity="0"; burst(); }
+        }
+      };
+      cv.addEventListener("pointerdown",e=>{down=true;scratch(e);});
+      window.addEventListener("pointerup",()=>down=false);
+      cv.addEventListener("pointermove",scratch);
+      cv.addEventListener("touchstart",e=>{down=true;scratch(e);},{passive:true});
+      cv.addEventListener("touchmove",scratch,{passive:true});
+      cv.addEventListener("touchend",()=>down=false);
+    });
+  }
+  $("fgReset").onclick=buildWall;
+  $("fgRevealAll").onclick=()=>{
+    document.querySelectorAll(".fg-mask").forEach(c=>{c.style.transition="opacity .35s";c.style.opacity="0";});
+    burst();
+  };
+  document.querySelectorAll("[data-fgp]").forEach(b=>b.onclick=()=>{
+    $("fgPrizes").value=PRESETS[b.dataset.fgp]; buildWall();
+  });
+  $("fgExport").onclick=()=>{
+    const list=JSON.stringify(($("fgPrizes").value||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean).slice(0,6));
+    const out=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>节日幸运刮刮乐</title><style>body{margin:0;padding:24px 16px;background:#fff4ec;font-family:-apple-system,"PingFang SC",sans-serif;text-align:center}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;max-width:640px;margin:20px auto}.s{position:relative;height:110px;border-radius:14px;overflow:hidden;border:2px solid #f59e0b;background:linear-gradient(135deg,#991b1b,#7f1d1d)}.p{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fef3c7;font-weight:800;font-size:16px;padding:8px}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}</style></head><body><h1>送你一墙节日幸运刮刮乐</h1><p>用手指或鼠标刮开银色涂层</p><div class="g" id="g"></div><script>const pool=${list}.sort(()=>Math.random()-.5);pool.forEach(t=>{const s=document.createElement("div");s.className="s";s.innerHTML='<div class="p">'+t+'</div><canvas width="260" height="120"></canvas>';document.getElementById("g").appendChild(s);const c=s.querySelector("canvas"),x=c.getContext("2d");x.fillStyle="#cbd5e1";x.fillRect(0,0,260,120);x.fillStyle="#475569";x.font="700 18px sans-serif";x.textAlign="center";x.fillText("刮开好运",130,66);let d=false;const m=e=>{if(!d)return;const r=c.getBoundingClientRect(),p=e.touches?e.touches[0]:e;x.globalCompositeOperation="destination-out";x.beginPath();x.arc((p.clientX-r.left)*(260/r.width),(p.clientY-r.top)*(120/r.height),24,0,7);x.fill();};c.onpointerdown=e=>{d=true;m(e)};window.onpointerup=()=>d=false;c.onpointermove=m;c.ontouchstart=e=>{d=true;m(e)};c.ontouchmove=m;c.ontouchend=()=>d=false;});<\/script></body></html>`;
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([out],{type:"text/html;charset=utf-8"})); a.download="holiday-scratch-cards.html"; a.click();
+  };
+  buildWall();
+})();
+</script></body></html>

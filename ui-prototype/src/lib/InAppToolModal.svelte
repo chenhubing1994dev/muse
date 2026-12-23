@@ -7,6 +7,7 @@
     copyText?: string;
     slug?: string;
     theme?: string;
+    html?: string;
   }
 
   const THEMES: Array<{ id: string; label: string }> = [
@@ -139,7 +140,8 @@
         </div>
       </header>
       <div class="iat-body">
-        <iframe title={current.title} src={current.url} class="iat-frame"></iframe>
+        <iframe title={current.title} src={current.html ? undefined : current.url}
+            srcdoc={current.html ?? undefined} class="iat-frame"></iframe>
         {#if toast}
           <div class="iat-toast" role="status" aria-live="polite">{toast}</div>
         {/if}

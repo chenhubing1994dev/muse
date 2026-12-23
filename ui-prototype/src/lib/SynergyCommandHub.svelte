@@ -486,7 +486,30 @@
     report: { slug: "daily_review", title: "今日复盘战报", theme: "calm_warm", copy: "今日 3 句复盘：稳稳推进了手头最要紧的事，明天只盯唯一优先。" },
   };
 
-  function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+  const RUST_MAGIC_SLUGS = new Set(["gift_card_studio", "date_night_wheel", "fest_redpacket_game", "destiny_soul_card"]);
+
+  async function invokeRustMagicStudio(slug: string, theme: string): Promise<{ html: string; title: string; copy_text: string } | null> {
+    try {
+      const tauriInvoke = (window as unknown as { __TAURI__?: { core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } } })?.__TAURI__?.core?.invoke;
+      if (typeof tauriInvoke !== "function") return null;
+      const res = await tauriInvoke("render_magic_studio", { slug, theme });
+      if (res && typeof res === "object" && "html" in res) {
+        return res as { html: string; title: string; copy_text: string };
+      }
+    } catch {
+      // Fallback to HTTP preview only outside desktop shell
+    }
+    return null;
+  }
+
+  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+    if (RUST_MAGIC_SLUGS.has(slug)) {
+      const rustPayload = await invokeRustMagicStudio(slug, theme);
+      if (rustPayload) {
+        openKitModal([{ id: slug, slug, title: rustPayload.title || title, theme, url: "", html: rustPayload.html, copyText: rustPayload.copy_text || copyText }], 0);
+        return;
+      }
+    }
     if (!connected || !baseUrl) return;
     const url = `${baseUrl}/api/v1/money-center/quick-tool/${slug}?theme=${encodeURIComponent(theme)}`;
     openKitModal([{ id: slug, slug, title, theme, url, copyText }], 0);

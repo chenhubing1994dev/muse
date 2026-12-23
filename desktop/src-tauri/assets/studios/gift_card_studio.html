@@ -1,0 +1,187 @@
+<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>一键送礼神卡</title><style>
+:root{--bg:#fff4ec;--card:#ffffff;--panel:#ffe9df;--hair:#f7cfc0;--accent:#ef5b47;--accent-hi:#d6412d;--accent-soft:#fff0eb;--ink:#1f1b2e;--ivory:#1f1b2e;--muted:#615a72;--gold:#ef5b47;--gold-hi:#c83420;--ok:#10b981;--shadow:0 12px 32px rgba(239,91,71,.12)}
+
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:28px 18px 56px;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.6}
+.wrap{max-width:880px;margin:0 auto}
+.kicker{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:700;text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 8px;color:var(--ink);line-height:1.25}
+h2{font-size:18px;margin:22px 0 10px;color:var(--ink)}
+.sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.badge{display:inline-block;width:fit-content;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--hair);color:var(--accent-hi);background:var(--accent-soft)}
+.price{font-size:26px;font-weight:800;color:var(--ink)}
+.muted{color:var(--muted);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 15px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;text-decoration:none;text-align:center;font-weight:600;font-size:13.5px;cursor:pointer;transition:opacity .15s ease,transform .12s ease}
+.btn:hover{opacity:.92}
+.btn:active{transform:scale(.97)}
+.btn-ghost{background:var(--card);color:var(--ink);border:1px solid var(--hair)}
+.btn-ghost:hover{background:var(--panel)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=text],input[type=number],select,textarea{background:var(--card);color:var(--ink);border:1px solid var(--hair);border-radius:9px;padding:9px 11px;font-family:inherit;font-size:13.5px}
+footer{margin-top:26px;color:var(--muted);font-size:12px;border-top:1px solid var(--hair);padding-top:12px}
+</style></head><body><div class='wrap'><span class='badge'>节日 · 关系 · 惊喜</span><h1 style='margin:10px 0 6px'>一键送礼神卡</h1><p class='muted' style='margin:0 0 18px'>过节、纪念日、生日、道歉或感谢：直接生成 1080×1440 高清贺卡 PNG、可拆信封互动网页与防踩雷送礼转盘。</p>
+<style>
+.gc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.gc-tab{padding:7px 13px;border-radius:999px;border:1px solid var(--hair);background:var(--card);color:var(--ink);font-size:12.5px;font-weight:700;cursor:pointer}
+.gc-tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.gc-grid{display:grid;grid-template-columns:minmax(250px,1fr) minmax(280px,1.15fr);gap:14px}
+@media(max-width:740px){.gc-grid{grid-template-columns:1fr}}
+.gc-cv{width:100%;max-width:390px;border-radius:16px;border:1px solid var(--hair);box-shadow:var(--shadow);display:block;margin:0 auto}
+.gc-sw{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.gc-dot{width:24px;height:24px;border-radius:999px;border:2px solid #fff;cursor:pointer;box-shadow:0 0 0 1px var(--hair)}
+.gc-dot.on{box-shadow:0 0 0 2px var(--ink)}
+.gc-gift-box{background:var(--panel);border:1px solid var(--hair);border-radius:14px;padding:14px;margin-top:12px}
+.gc-pick{font-size:18px;font-weight:800;color:var(--accent-hi);margin:6px 0}
+</style>
+
+<div class="gc-tabs" id="gcScenes">
+  <button type="button" class="gc-tab on" data-s="love">男女心动/纪念日</button>
+  <button type="button" class="gc-tab" data-s="fest">节日祝福（春节/圣诞）</button>
+  <button type="button" class="gc-tab" data-s="bday">生日惊喜</button>
+  <button type="button" class="gc-tab" data-s="sorry">哄人/道歉求和</button>
+  <button type="button" class="gc-tab" data-s="thanks">感谢贵人/长辈</button>
+</div>
+
+<div class="gc-grid">
+  <div class="card">
+    <strong style="font-size:15px">定制专属贺卡 &amp; 互动信封</strong>
+    <label class="muted">送给谁</label>
+    <input type="text" id="gcTo" value="亲爱的你">
+    <label class="muted">卡片大标题</label>
+    <input type="text" id="gcHead" value="和你在一起的每一天都算数">
+    <label class="muted">隐藏彩蛋（对方拆信封才看得到）</label>
+    <textarea id="gcBody" rows="3">今晚别做饭了，我订好了你最爱的那家店，顺便把欠你很久的小愿望一起兑现。</textarea>
+    <div class="row">
+      <div style="flex:1"><label class="muted">落款</label><input type="text" id="gcFrom" value="一直站在你这边的人" style="width:100%"></div>
+      <div style="flex:1"><label class="muted">日期</label><input type="text" id="gcDate" value="2026-12-23" style="width:100%"></div>
+    </div>
+    <div class="gc-sw">
+      <span class="muted">卡面氛围：</span>
+      <button type="button" class="gc-dot on" data-st="rose" style="background:linear-gradient(135deg,#fb7185,#be123c)" title="樱粉晚霞"></button>
+      <button type="button" class="gc-dot" data-st="redgold" style="background:linear-gradient(135deg,#dc2626,#b45309)" title="朱砂红金"></button>
+      <button type="button" class="gc-dot" data-st="champagne" style="background:linear-gradient(135deg,#f5efe6,#b08968)" title="清透香槟"></button>
+      <button type="button" class="gc-dot" data-st="night" style="background:linear-gradient(135deg,#1e293b,#4f46e5)" title="微醺夜色"></button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button type="button" class="btn" id="gcDlPng">导出高清贺卡 PNG</button>
+      <button type="button" class="btn btn-ghost" id="gcDlHtml">导出可拆信封网页</button>
+    </div>
+
+    <div class="gc-gift-box">
+      <strong style="font-size:14px">防踩雷送礼转盘</strong>
+      <div class="row" style="margin-top:8px">
+        <select id="gcWho">
+          <option value="gf">女友/老婆</option>
+          <option value="bf">男友/老公</option>
+          <option value="parents">爸妈/长辈</option>
+          <option value="friend">死党/同事</option>
+        </select>
+        <select id="gcBud">
+          <option value="low">¥150 以内</option>
+          <option value="mid" selected>¥150 - ¥500</option>
+          <option value="high">¥500 以上</option>
+        </select>
+        <button type="button" class="btn" style="padding:7px 14px;font-size:12.5px" id="gcSpin">帮我抽一个</button>
+      </div>
+      <div class="gc-pick" id="gcPick">点「帮我抽一个」秒出不踩雷方案</div>
+      <div class="muted" id="gcPickWhy"></div>
+    </div>
+  </div>
+
+  <div class="card" style="justify-content:center">
+    <strong style="font-size:14px;margin-bottom:8px">高清竖版预览（1080 × 1440 可直发朋友圈）</strong>
+    <canvas id="gcCv" class="gc-cv" width="1080" height="1440"></canvas>
+  </div>
+</div>
+</div><script>
+(function(){
+  const SCENES={
+    love:{to:"亲爱的你",head:"和你在一起的每一天都算数",body:"今晚别做饭了，我订好了你最爱的那家店，顺便把欠你很久的小愿望一起兑现。",from:"一直站在你这边的人",st:"rose"},
+    fest:{to:"最珍视的家人与朋友",head:"岁末平安喜乐，万事皆可期",body:"愿你新的一年吃得香、睡得稳、钱包鼓鼓，所有奔赴都有回响，所有心愿都顺遂。",from:"真心祝福你的我",st:"redgold"},
+    bday:{to:"今天的寿星",head:"生日快乐，愿你自由且热烈",body:"又长大一岁，不用事事周全，只管先把自己宠开心。你想要的，都会慢慢来到你身边。",from:"准备了小惊喜的人",st:"champagne"},
+    sorry:{to:"还在生气的你",head:"这次确实是我做得不够好",body:"我认真复盘了刚才的事，没有借口。给你准备了道歉小礼物，等你消气了随时来找我兑现。",from:"诚恳认错的我",st:"night"},
+    thanks:{to:"值得敬佩的您",head:"谢谢这一路上的提点与关照",body:"很多关键时刻多亏有您托底指路，这份心意不重，只愿您健康顺心、万事舒展。",from:"心怀感激的晚辈",st:"champagne"}
+  };
+  const STYLES={
+    rose:{bg1:"#fff1f2",bg2:"#fecdd3",ink:"#4c0519",acc:"#e11d48",card:"#ffffff",sub:"#881337"},
+    redgold:{bg1:"#991b1b",bg2:"#450a0a",ink:"#fef3c7",acc:"#f59e0b",card:"rgba(255,251,235,0.10)",sub:"#fde68a"},
+    champagne:{bg1:"#faf6f0",bg2:"#e7d8c5",ink:"#2d241c",acc:"#b45309",card:"#fffdf9",sub:"#6b5846"},
+    night:{bg1:"#0f172a",bg2:"#312e81",ink:"#f8fafc",acc:"#fbbf24",card:"rgba(255,255,255,0.08)",sub:"#cbd5e1"}
+  };
+  const GIFTS={
+    gf:{low:["定制姓名香薰蜡烛","高颜值保温吸管杯","手写心意券（洗碗+按摩+看电影）"],mid:["小众香水礼盒","珍珠/细链日常首饰","双人私房菜+拍立得相片"],high:["吹风机/美容仪","周末短途温泉民宿","轻奢包袋/真丝睡衣"]},
+    bf:{low:["质感磁吸卡包","精品挂耳咖啡礼盒","金属桌面解压陀螺"],mid:["机械键盘/无线鼠标","运动降噪耳机","简约双肩包"],high:["智能手表","品质露营/球鞋","双人自驾短途旅行"]},
+    parents:{low:["软糯纯棉居家袜礼盒","养生花茶/陈皮礼盒","大字清晰体检备忘本"],mid:["颈椎/腰部热敷按摩仪","智能足浴桶","体检加项卡"],high:["舒适软底健步鞋+羽绒背心","高端体检套餐","带爸妈去周边舒心住两晚"]},
+    friend:{low:["有梗盲盒/解压摆件","网红烘焙伴手礼","精品茶叶/咖啡"],mid:["复古蓝牙音箱","露营折叠椅","双人餐饮/密室兑票"],high:["微醺威士忌/礼酒","高品质床上四件套","机票/酒店心意基金"]}
+  };
+  const $=id=>document.getElementById(id);
+  let curSt="rose";
+  const cv=$("gcCv"), ctx=cv.getContext("2d");
+  function wrap(text, x, y, maxW, lh){
+    let line="", yy=y;
+    for(const ch of text){
+      const test=line+ch;
+      if(ctx.measureText(test).width>maxW && line){ ctx.fillText(line,x,yy); line=ch; yy+=lh; }
+      else line=test;
+    }
+    if(line) ctx.fillText(line,x,yy);
+    return yy+lh;
+  }
+  function draw(){
+    const s=STYLES[curSt]||STYLES.rose;
+    const g=ctx.createLinearGradient(0,0,1080,1440);
+    g.addColorStop(0,s.bg1); g.addColorStop(1,s.bg2);
+    ctx.fillStyle=g; ctx.fillRect(0,0,1080,1440);
+    ctx.save(); ctx.strokeStyle=s.acc; ctx.globalAlpha=0.22; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.arc(920,160,220,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(140,1280,180,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle=s.card; ctx.strokeStyle=s.acc; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.roundRect(76,96,928,1248,40); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=s.acc; ctx.font="700 30px -apple-system,'PingFang SC',sans-serif";
+    ctx.fillText("FOR · "+($("gcTo").value||"你"), 148, 224);
+    ctx.fillStyle=s.ink; ctx.font="800 66px -apple-system,'PingFang SC',sans-serif";
+    let ny=wrap($("gcHead").value||"愿你一切顺遂", 148, 360, 780, 92);
+    ctx.fillStyle=s.acc; ctx.fillRect(148, ny+20, 140, 8);
+    ctx.fillStyle=s.sub; ctx.font="500 40px -apple-system,'PingFang SC',sans-serif";
+    wrap($("gcBody").value||"", 148, ny+110, 780, 68);
+    ctx.fillStyle=s.ink; ctx.font="700 34px -apple-system,'PingFang SC',sans-serif";
+    ctx.fillText("— "+($("gcFrom").value||""), 148, 1180);
+    ctx.fillStyle=s.sub; ctx.font="500 28px -apple-system,'PingFang SC',sans-serif";
+    ctx.fillText($("gcDate").value||"", 148, 1236);
+  }
+  function setSt(st){
+    curSt=st;
+    document.querySelectorAll(".gc-dot").forEach(d=>d.classList.toggle("on",d.dataset.st===st));
+    draw();
+  }
+  document.querySelectorAll("#gcScenes .gc-tab").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll("#gcScenes .gc-tab").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");
+    const sc=SCENES[b.dataset.s]; if(!sc) return;
+    $("gcTo").value=sc.to; $("gcHead").value=sc.head; $("gcBody").value=sc.body; $("gcFrom").value=sc.from;
+    setSt(sc.st);
+  });
+  document.querySelectorAll(".gc-dot").forEach(d=>d.onclick=()=>setSt(d.dataset.st));
+  ["gcTo","gcHead","gcBody","gcFrom","gcDate"].forEach(id=>$(id).oninput=draw);
+  $("gcDlPng").onclick=()=>{
+    const a=document.createElement("a"); a.href=cv.toDataURL("image/png"); a.download="surprise-card.png"; a.click();
+  };
+  $("gcDlHtml").onclick=()=>{
+    const s=STYLES[curSt]||STYLES.rose;
+    const to=$("gcTo").value, head=$("gcHead").value, body=$("gcBody").value, fr=$("gcFrom").value, dt=$("gcDate").value;
+    const out=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>给 ${to} 的惊喜信封</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(135deg,${s.bg1},${s.bg2});font-family:-apple-system,"PingFang SC",sans-serif;color:${s.ink}}.env{max-width:460px;width:100%;background:${curSt==='redgold'||curSt==='night'?'rgba(15,23,42,.55)':'#fff'};border:2px solid ${s.acc};border-radius:24px;padding:34px 28px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.15)}.btn{background:${s.acc};color:#fff;border:0;border-radius:999px;padding:12px 26px;font-size:16px;font-weight:700;cursor:pointer;margin-top:16px}#msg{display:none;margin-top:20px;line-height:1.7;text-align:left;border-top:1px dashed ${s.acc};padding-top:18px}</style></head><body><div class="env"><div style="font-size:13px;letter-spacing:.12em;color:${s.acc};font-weight:700">TO · ${to}</div><h1 style="margin:12px 0">${head}</h1><button class="btn" id="openBtn">点我拆开信封</button><div id="msg"><p>${body}</p><p style="text-align:right;font-weight:700">— ${fr}<br><span style="font-size:12px;opacity:.7">${dt}</span></p></div></div><script>document.getElementById("openBtn").onclick=function(){this.style.display="none";document.getElementById("msg").style.display="block";for(let i=0;i<28;i++){const d=document.createElement("div");d.style.cssText="position:fixed;top:-10px;left:"+Math.random()*100+"vw;width:10px;height:10px;border-radius:2px;background:"+["#f43f5e","#f59e0b","#10b981","#3b82f6"][i%4]+";transition:transform 2.2s ease,opacity 2.2s ease;z-index:99";document.body.appendChild(d);setTimeout(()=>{d.style.transform="translateY(105vh) rotate("+(Math.random()*720)+"deg)";d.style.opacity="0"},20);setTimeout(()=>d.remove(),2300);}};<\/script></body></html>`;
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([out],{type:"text/html;charset=utf-8"})); a.download="surprise-envelope.html"; a.click();
+  };
+  $("gcSpin").onclick=()=>{
+    const list=(GIFTS[$("gcWho").value]||{})[$("gcBud").value]||["心意礼盒"];
+    const pick=list[Math.floor(Math.random()*list.length)];
+    $("gcPick").textContent="推荐："+pick;
+    $("gcPickWhy").textContent="搭配上面的「导出高清贺卡 PNG」一起送，仪式感直接拉满。";
+  };
+  draw();
+})();
+</script></body></html>
