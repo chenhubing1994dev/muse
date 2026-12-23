@@ -7,6 +7,7 @@
     fetchOpportunityBoard,
     fetchSynergySnapshot,
     openWealthFactoryFolder,
+    buildDailyLifeSuite,
     buildHabitExperiment,
     buildHobbyMonetizeSuite,
     buildJoyBoostSuite,
@@ -16,6 +17,7 @@
     runSynergyOmniflow,
     runWealthCruiseTickApi,
     type BeginnerOpportunityBoard,
+    type DailyLifeSuiteResult,
     type FollowupRadarResult,
     type HabitExperimentResult,
     type HobbySuiteResult,
@@ -318,6 +320,27 @@
   let habitResult: HabitExperimentResult | null = null;
   let radarBusy = false;
   let radarResult: FollowupRadarResult | null = null;
+  let dlTheme = "";
+  let dlCat = "全部";
+  let dlBusy = false;
+  let dlResult: DailyLifeSuiteResult | null = null;
+
+  async function triggerDailyLifeSuite() {
+    if (!connected || !baseUrl || dlBusy) return;
+    dlBusy = true;
+    omniError = "";
+    try {
+      const res = await buildDailyLifeSuite(baseUrl, token, {
+        theme: dlTheme || null,
+      });
+      dlResult = res.result;
+      dlCat = "全部";
+    } catch (err) {
+      omniError = err instanceof Error ? err.message : String(err);
+    } finally {
+      dlBusy = false;
+    }
+  }
 
   async function copyText(text: string, label: string) {
     try {
@@ -1078,6 +1101,61 @@
         {#if habitResult.svg_path}
           <small class="omni-path">热力图 SVG：{habitResult.svg_path}</small>
         {/if}
+      {/if}
+    </div>
+
+    <div class="hobby-suite-panel" aria-label="日常刚需 20 合 1 一站式总台">
+      <div class="hobby-suite-head">
+        <div>
+          <span class="omni-kicker">DAILY LIFE 20-IN-1 · ALL-IN-ONE COCKPIT</span>
+          <strong>日常刚需 20 合 1（生活 / 财务 / 效率 / 健康 / 社交 / 安全 · 离线总控台 + ZIP）</strong>
+        </div>
+        <div class="hobby-suite-controls">
+          <select class="hs-mini-sel" aria-label="日常工具皮肤" bind:value={dlTheme}>
+            <option value="">按场景自动配色</option>
+            {#each SCENE_THEMES as th (th.id)}
+              <option value={th.id}>{th.label}</option>
+            {/each}
+          </select>
+          <button
+            type="button"
+            class="hobby-suite-btn"
+            disabled={!connected || dlBusy}
+            onclick={triggerDailyLifeSuite}
+          >
+            {dlBusy ? "正在生成 20 合 1…" : "一键生成 20 合 1"}
+          </button>
+        </div>
+      </div>
+      {#if dlResult}
+        <div class="omni-formats">
+          {#each ["全部", ...dlResult.categories] as c (c)}
+            <button type="button" class="omni-chip" class:active={dlCat === c} onclick={() => (dlCat = c)}>{c}</button>
+          {/each}
+        </div>
+        <div class="hobby-suite-meta">
+          <span>工具数：{dlResult.tool_count} 个离线可用</span>
+          <span>总控默认皮肤：{dlResult.theme_label}</span>
+          <span>ZIP：{Math.max(1, Math.round(dlResult.zip_bytes / 1024))} KB</span>
+        </div>
+        <div class="hobby-suite-grid">
+          {#each dlResult.tools.filter((t) => dlCat === "全部" || t.category === dlCat) as tool (tool.id)}
+            <div class="hs-card">
+              <div class="hs-card-top">
+                <span class="hs-num">#{String(tool.id).padStart(2, "0")}</span>
+                <strong class="hs-title">{tool.name}</strong>
+                <span class="hs-size">{tool.category}</span>
+              </div>
+              <p class="hs-desc">{tool.pain} · {tool.highlight}</p>
+              <div class="hs-foot">
+                <span class="hs-file">{tool.theme_label}</span>
+                <a href={tool.github_url} target="_blank" rel="noreferrer">{tool.github_ref}</a>
+              </div>
+            </div>
+          {/each}
+        </div>
+        <small class="omni-path">总控入口：{dlResult.cockpit_path}</small>
+        <small class="omni-path">ZIP 总包：{dlResult.zip_path}</small>
       {/if}
     </div>
   </div>

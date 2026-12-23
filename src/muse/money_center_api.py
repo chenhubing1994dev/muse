@@ -62,6 +62,7 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/wow-universe/build": "build_wow_universe",
     "/api/v1/money-center/habit/build": "build_habit_experiment",
     "/api/v1/money-center/followup/scan": "scan_followup_radar",
+    "/api/v1/money-center/daily-life/build": "build_daily_life_suite",
 }
 
 
@@ -369,6 +370,15 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
         res = scan_followup_radar(records, sla_days=int(payload.get("sla_days") or 3))
         res["demo_sample"] = demo_sample
         return res
+    if action == "build_daily_life_suite":
+        from muse.daily_life_suite import build_daily_life_suite
+
+        t_arg = str(payload.get("theme") or "").strip() or None
+        return build_daily_life_suite(
+            workspace_root,
+            theme=t_arg,
+            owner_name=str(payload.get("owner_name") or "我"),
+        )
     raise MoneyEngineError(f"unsupported money center action: {action}")
 
 

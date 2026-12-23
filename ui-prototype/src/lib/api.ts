@@ -6471,3 +6471,57 @@ export async function scanFollowupRadarApi(
   if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
   return data;
 }
+
+export interface DailyLifeTool {
+  id: number;
+  category: string;
+  file: string;
+  path: string;
+  bytes: number;
+  name: string;
+  pain: string;
+  github_ref: string;
+  github_url: string;
+  theme: string;
+  theme_label: string;
+  highlight: string;
+}
+
+export interface DailyLifeSuiteResult {
+  schema: string;
+  run_id: string;
+  theme: string;
+  theme_label: string;
+  output_dir: string;
+  cockpit_path: string;
+  cockpit_bytes: number;
+  tool_count: number;
+  total_bytes: number;
+  categories: string[];
+  tools: DailyLifeTool[];
+  manifest_path: string;
+  zip_path: string;
+  zip_bytes: number;
+}
+
+export async function buildDailyLifeSuite(
+  baseUrl: string,
+  token: string,
+  payload?: { theme?: string | null; owner_name?: string },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  result: DailyLifeSuiteResult;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/daily-life/build`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload ?? {}),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}
