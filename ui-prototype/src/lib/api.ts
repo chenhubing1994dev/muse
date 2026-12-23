@@ -6134,6 +6134,19 @@ export interface OmniBundleSummary {
     landing_geo?: { landing_page_path?: string; llms_txt_path?: string };
     newsletter?: { html_path?: string; sequence_count?: number };
     affiliate_compare?: { html_path?: string; offer_count?: number };
+    product_kit?: {
+      sop_step_count?: number;
+      sop_md_path?: string;
+      sop_csv_path?: string;
+      roi_calculator_path?: string;
+      offer_stack_path?: string;
+      offer_tier_count?: number;
+      launch_gate_path?: string;
+      sales_page_path?: string;
+      readiness_score?: number;
+      ready_to_list?: boolean;
+      missing_before_launch_count?: number;
+    };
   };
 }
 
@@ -6165,7 +6178,7 @@ export async function runOmniCreate(
   payload: {
     user_idea?: string | null;
     auto_research?: boolean;
-    formats?: Array<"carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare">;
+    formats?: Array<"carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit">;
     color_grade?: string;
   },
 ): Promise<{

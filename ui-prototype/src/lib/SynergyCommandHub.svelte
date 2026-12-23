@@ -272,10 +272,10 @@
   });
 
   // --- Omni Create & Monetize Hub (TrendRadar -> STORM Brief -> Multi-Format) ---
-  type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare";
+  type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit";
   let omniIdea = "";
   let omniAutoResearch = true;
-  let omniFormats: OmniFormatKey[] = ["carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare"];
+  let omniFormats: OmniFormatKey[] = ["carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare", "product_kit"];
   let omniRadarIdeas: OmniRadarIdea[] = [];
   let omniRadarBusy = false;
   let omniCreateBusy = false;
@@ -542,6 +542,7 @@
       <button type="button" class="omni-chip" class:active={omniFormats.includes("landing_geo")} onclick={() => toggleOmniFormat("landing_geo")}>GEO 落地页</button>
       <button type="button" class="omni-chip" class:active={omniFormats.includes("newsletter")} onclick={() => toggleOmniFormat("newsletter")}>邮件漏斗</button>
       <button type="button" class="omni-chip" class:active={omniFormats.includes("affiliate_compare")} onclick={() => toggleOmniFormat("affiliate_compare")}>对比评测</button>
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("product_kit")} onclick={() => toggleOmniFormat("product_kit")}>可售产品包</button>
     </div>
 
     {#if omniRadarIdeas.length > 0}
@@ -596,6 +597,12 @@
           {/if}
           {#if omniResult.outputs?.affiliate_compare}
             <span>对比方案 {omniResult.outputs.affiliate_compare.offer_count ?? 0} 档</span>
+          {/if}
+          {#if omniResult.outputs?.product_kit}
+            <span>SOP {omniResult.outputs.product_kit.sop_step_count ?? 0} 步</span>
+            <span>ROI 测算器就绪</span>
+            <span>报价 {omniResult.outputs.product_kit.offer_tier_count ?? 3} 档</span>
+            <span>自检分 {omniResult.outputs.product_kit.readiness_score ?? 0}/100</span>
           {/if}
         </div>
         <small class="omni-path">{omniResult.bundle_path}</small>

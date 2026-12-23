@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any, Sequence
 
-DEFAULT_FORMATS: tuple[str, ...] = ("carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare")
+DEFAULT_FORMATS: tuple[str, ...] = ("carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare", "product_kit")
 
 
 def run_omni_create_and_monetize(
@@ -173,6 +173,15 @@ def run_omni_create_and_monetize(
         from muse.affiliate_compare_engine import export_affiliate_compare_pack
 
         outputs["affiliate_compare"] = export_affiliate_compare_pack(brief, out / "affiliate_compare")
+
+    if "product_kit" in chosen_formats:
+        from muse.sellable_product_kit import generate_sellable_product_kit
+
+        outputs["product_kit"] = generate_sellable_product_kit(
+            brief,
+            out / "product_kit",
+            color_grade=color_grade,
+        )
 
     bundle = {
         "schema": "muse.omni_bundle.v1",
