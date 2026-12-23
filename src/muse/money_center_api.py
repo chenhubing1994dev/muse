@@ -58,6 +58,7 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/meridians/break-block": "break_heart_demon_and_ignite",
     "/api/v1/money-center/omni/create": "run_omni_create_and_monetize",
     "/api/v1/money-center/hobby-suite/build": "build_hobby_monetize_suite",
+    "/api/v1/money-center/joy-suite/build": "build_joy_boost_suite",
 }
 
 
@@ -317,6 +318,15 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
             monthly_sales=int(payload.get("monthly_sales") or 30),
             domain=str(payload.get("domain") or "https://your-domain.example"),
             currency=str(payload.get("currency") or "USD"),
+        )
+    if action == "build_joy_boost_suite":
+        from muse.joy_boost_suite import build_joy_boost_suite
+
+        return build_joy_boost_suite(
+            workspace_root,
+            mood=str(payload.get("mood") or "累了想回血"),
+            focus_note=str(payload.get("focus_note") or ""),
+            wheel_items=payload.get("wheel_items") if isinstance(payload.get("wheel_items"), list) else None,
         )
     raise MoneyEngineError(f"unsupported money center action: {action}")
 

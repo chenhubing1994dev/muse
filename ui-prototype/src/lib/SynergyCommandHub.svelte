@@ -8,11 +8,13 @@
     fetchSynergySnapshot,
     openWealthFactoryFolder,
     buildHobbyMonetizeSuite,
+    buildJoyBoostSuite,
     runOmniCreate,
     runSynergyOmniflow,
     runWealthCruiseTickApi,
     type BeginnerOpportunityBoard,
     type HobbySuiteResult,
+    type JoySuiteResult,
     type OmniBundleSummary,
     type OmniRadarIdea,
     type BeginnerOpportunityCard,
@@ -294,6 +296,53 @@
   let hobbySuitePrice = 29;
   let hobbySuiteSales = 30;
   let hobbySuiteResult: HobbySuiteResult | null = null;
+  let joyMood = "累了想回血";
+  let joyBusy = false;
+  let joyResult: JoySuiteResult | null = null;
+  let joyPulse = false;
+
+  function playJoyChime() {
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      const ac = new AC();
+      const now = ac.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = "triangle";
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.06, now + i * 0.045);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.32);
+        o.connect(g);
+        g.connect(ac.destination);
+        o.start(now + i * 0.045);
+        o.stop(now + i * 0.045 + 0.36);
+      });
+    } catch {
+      // Ignore blocked audio context in headless/autoplay-restricted browsers.
+    }
+  }
+
+  async function triggerJoySuite() {
+    if (!connected || !baseUrl || joyBusy) return;
+    joyBusy = true;
+    joyPulse = true;
+    omniError = "";
+    playJoyChime();
+    setTimeout(() => (joyPulse = false), 700);
+    try {
+      const res = await buildJoyBoostSuite(baseUrl, token, {
+        mood: joyMood,
+        focus_note: omniIdea.trim() || undefined,
+      });
+      joyResult = res.result;
+    } catch (err) {
+      omniError = err instanceof Error ? err.message : String(err);
+    } finally {
+      joyBusy = false;
+    }
+  }
 
   async function triggerHobbySuite() {
     if (!connected || !baseUrl || hobbySuiteBusy) return;
@@ -760,6 +809,54 @@
         {/if}
       </div>
     {/if}
+
+    <div class="hobby-suite-panel" class:joy-pulse={joyPulse} aria-label="一键包爽">
+      <div class="hobby-suite-head">
+        <div>
+          <span class="omni-kicker">INSTANT JOY SUITE · DOPAMINE &amp; FLOW</span>
+          <strong>一键包爽（10 个真实离线交互模块 + 庆祝音效 + ZIP 总包）</strong>
+        </div>
+        <div class="hobby-suite-controls">
+          <button
+            type="button"
+            class="hobby-suite-btn"
+            disabled={!connected || joyBusy}
+            onclick={triggerJoySuite}
+          >
+            {joyBusy ? "正在装配爽感…" : "✨ 一键包爽"}
+          </button>
+        </div>
+      </div>
+      <div class="omni-formats">
+        {#each ["累了想回血", "想立刻进心流", "刚搞定大事", "焦虑想解压"] as m (m)}
+          <button type="button" class="omni-chip" class:active={joyMood === m} onclick={() => (joyMood = m)}>{m}</button>
+        {/each}
+      </div>
+      {#if joyResult}
+        <div class="hobby-suite-meta">
+          <span>状态：{joyResult.mood}</span>
+          <span>模块：{joyResult.module_count} 个离线可开</span>
+          <span>总包：{Math.max(1, Math.round(joyResult.zip_bytes / 1024))} KB</span>
+        </div>
+        <div class="hobby-suite-grid">
+          {#each joyResult.modules as mod (mod.id)}
+            <div class="hs-card">
+              <div class="hs-card-top">
+                <span class="hs-num">#{String(mod.id).padStart(2, "0")}</span>
+                <strong class="hs-title">{mod.name}</strong>
+                <span class="hs-size">{Math.max(1, Math.round(mod.bytes / 1024))} KB</span>
+              </div>
+              <p class="hs-desc">爽点：{mod.pain_joy} · {mod.summary}</p>
+              <div class="hs-foot">
+                <span class="hs-file">{mod.file}</span>
+                <a href={mod.github_url} target="_blank" rel="noreferrer">{mod.github_ref}</a>
+              </div>
+            </div>
+          {/each}
+        </div>
+        <small class="omni-path">{joyResult.zip_path}</small>
+      {/if}
+    </div>
   </div>
 
   <!-- Compact 1-Line Cultivation & Built Count Strip -->
@@ -1034,6 +1131,11 @@
   }
   .hs-foot a:hover {
     text-decoration: underline;
+  }
+  .joy-pulse {
+    box-shadow: 0 0 28px rgba(218, 176, 84, 0.36);
+    border-color: rgba(242, 216, 155, 0.72);
+    transition: box-shadow 0.35s ease, border-color 0.35s ease;
   }
 
   .forge-hero {

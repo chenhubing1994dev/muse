@@ -6297,3 +6297,56 @@ export async function buildHobbyMonetizeSuite(
   if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
   return data;
 }
+
+export interface JoySuiteModule {
+  id: number;
+  pain_joy: string;
+  name: string;
+  github_ref: string;
+  github_url: string;
+  file: string;
+  path: string;
+  bytes: number;
+  summary: string;
+}
+
+export interface JoySuiteResult {
+  schema: string;
+  run_id: string;
+  mood: string;
+  output_dir: string;
+  module_count: number;
+  total_bytes: number;
+  modules: JoySuiteModule[];
+  manifest_path: string;
+  zip_path: string;
+  zip_bytes: number;
+}
+
+export async function buildJoyBoostSuite(
+  baseUrl: string,
+  token: string,
+  payload: {
+    mood?: string;
+    focus_note?: string;
+    wheel_items?: string[];
+  },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  ticket_id: string;
+  receipt_sha256: string;
+  result: JoySuiteResult;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/joy-suite/build`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}
