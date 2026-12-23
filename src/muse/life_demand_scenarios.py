@@ -567,6 +567,202 @@ def _build_solo_stage_scenario(params: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+_CLARITY_BLOCKER_PRESETS: dict[str, dict[str, Any]] = {
+    "no_direction": {
+        "label": "不知道做什么",
+        "topic_tpl": "迷茫破局：{focus}72 小时低成本试错与止损指南",
+        "hook": "先用 2 小时最小实验拿到真实反馈，再决定要不要继续投入",
+        "experiments": [
+            {
+                "direction": "把「{focus}」拆成 1 页避坑清单",
+                "audience": "刚遇到同类问题、不想自己翻几十篇帖子的上班族或新手",
+                "action_2h": "用 2 小时整理自己踩过的 5 个真实坑和对应做法，排成 1 页可截图转发的清单",
+                "positive_signal": "发出后 48 小时内有人收藏、追问细节，或表示直接省了时间",
+                "stop_loss_signal": "无人提问且你自己也完全不想继续补第 2 页，直接收工换题",
+            },
+            {
+                "direction": "做一次「20 分钟匿名小答疑」收集真痛点",
+                "audience": "在相关群、朋友圈或评论区刚问过类似问题的朋友",
+                "action_2h": "整理 3 个高频疑问，发一条克制不硬广的征集，挑 2 个问题认真回复并记录卡点",
+                "positive_signal": "至少 2 人主动发来具体场景，并愿意继续聊后续怎么落地",
+                "stop_loss_signal": "发出后 72 小时零有效回复，说明切口太泛或不是眼前急事",
+            },
+            {
+                "direction": "写一篇「真实踩坑对比记录」",
+                "audience": "在两个方案之间犹豫、需要真实体验参考的人",
+                "action_2h": "选两个你亲测过的工具或方法，按耗时、门槛、踩坑点写清对比结论",
+                "positive_signal": "评论区出现“我也纠结这个”或有人请教你的取舍标准",
+                "stop_loss_signal": "自己写起来干瘪、缺乏真实细节，先回到实际使用再写",
+            },
+        ],
+        "plan_72h": {
+            "tonight_30m": "写下过去半年别人主动问过你最多的 3 件小事，圈出最顺手的 1 件（围绕「{focus}」），不再多想。",
+            "tomorrow_1h": "用 1 小时做出最糙但能看懂的 1 页清单或对比笔记，只追求讲清楚，不抠排版。",
+            "day3_external_action": "选 1 个真实渠道（朋友圈/小群/笔记平台）发出去，只问一句：这里哪一点最卡你？",
+        },
+        "stop_loss_rules": [
+            {"trigger": "连续查资料超过 2 小时仍没写下第一行", "action": "立刻关掉新标签页，用现有认知写出 3 条大白话"},
+            {"trigger": "还没对外发过就想买课、买设备或注册新账号", "action": "强制暂停 7 天，零花钱先验证需求"},
+            {"trigger": "纠结“完美选题”超过 1 晚", "action": "直接选当前最顺手的 1 个先发，错的选题也是数据"},
+        ],
+        "first_output_suggestion": "《关于「{focus}」的 5 个真实避坑点（1 页速查卡）》",
+    },
+    "side_hustle": {
+        "label": "想副业没方向",
+        "topic_tpl": "迷茫破局：围绕「{focus}」的 72 小时轻副业验证包",
+        "hook": "不辞职、不囤货、不交学费，先看有没有人愿意为你的整理和经验停下来",
+        "experiments": [
+            {
+                "direction": "可复用模板 / 点检表试水",
+                "audience": "想直接抄作业省时间的同圈层新手",
+                "action_2h": "把「{focus}」里你每次都重复做的步骤，压缩成 1 张可填空模板或自检表",
+                "positive_signal": "有人主动问“能不能发我一份”或询问适用场景",
+                "stop_loss_signal": "只有礼貌点赞、没人想实际拿走用，说明省时价值不够明显",
+            },
+            {
+                "direction": "微诊断 / 1v1 轻复盘体验",
+                "audience": "卡在具体一步、愿意花 20 分钟听实话的人",
+                "action_2h": "写清你能帮对方看什么、不承诺什么，在熟人圈或垂直社区开放 2 个免费试看名额",
+                "positive_signal": "有人提交具体材料，并在聊完后给出明确的“下一步我这么改”反馈",
+                "stop_loss_signal": "一周内零有效报名，先缩小问题范围或换更刚需的人群",
+            },
+            {
+                "direction": "实操拆解短帖（过程公开）",
+                "audience": "喜欢看真实过程而非空谈概念的同行或初学者",
+                "action_2h": "记录你完成「{focus}」某一个小任务的真实步骤、耗时和踩过的坑",
+                "positive_signal": "有人追问你用的方法，或把内容转给同样需要的朋友",
+                "stop_loss_signal": "连着发 3 条都无人互动且你觉得消耗大，果断换切口",
+            },
+        ],
+        "plan_72h": {
+            "tonight_30m": "列出 3 个你下班后 1 小时内能独立完成、且零资金投入的「{focus}」小交付物，只留 1 个。",
+            "tomorrow_1h": "做完 1 个最小样品（1 页清单、1 张模板或 1 篇实操拆解），附上“不承诺结果、仅作参考”说明。",
+            "day3_external_action": "发给 2 个可能有需要的人或发到 1 个精准小圈子，收集 1 条真实修改意见。",
+        },
+        "stop_loss_rules": [
+            {"trigger": "看到“保底月入”“零门槛躺赚”等宣传心动想掏钱", "action": "立刻退出，零囤货零加盟是底线"},
+            {"trigger": "还没拿到 1 个真实好评就想搭官网或做品牌", "action": "砍掉包装动作，先用纯文字或表格完成首轮验证"},
+            {"trigger": "影响主业睡眠或连续 3 天情绪焦虑", "action": "立刻降频到每周 2 小时，保住基本盘"},
+        ],
+        "first_output_suggestion": "《「{focus}」1 小时可落地自检模板（零成本试水版）》",
+    },
+    "career_pivot": {
+        "label": "想转行怕踩坑",
+        "topic_tpl": "迷茫破局：目标「{focus}」的 72 小时低风险转行探路包",
+        "hook": "先用 2 小时做一次微体验和真信息核验，不凭想象盲目裸辞",
+        "experiments": [
+            {
+                "direction": "可迁移能力对照表",
+                "audience": "想评估自己和目标方向差距有多大的在职转型者",
+                "action_2h": "拿 5 条目标岗位真实 JD，逐条对照你已有经验，标注“直接能用 / 差半步 / 需补课”",
+                "positive_signal": "发现至少一半核心要求能迁移，且缺口能拆成 4 周内可验证的小练习",
+                "stop_loss_signal": "核心门槛全是硬性资质或你看完工作日常明显排斥，及时止损",
+            },
+            {
+                "direction": "1 个迷你行业作业（不报班先试做）",
+                "audience": "怕“听起来光鲜、做起来崩溃”的观望者",
+                "action_2h": "围绕「{focus}」模拟完成一件该岗位最常见的日常小任务，记录自己是否耐得住",
+                "positive_signal": "做完后不觉得折磨，反而愿意继续优化细节",
+                "stop_loss_signal": "2 小时都极其抗拒且无成就感，直接划掉该备选",
+            },
+            {
+                "direction": "2 份真实从业者访谈提纲",
+                "audience": "想避开滤镜、了解真实加班/薪资区间/日常碎事的人",
+                "action_2h": "列出 5 个只问事实的问题（最耗时的琐事、最常见踩坑、入门最看重什么），联系 1~2 位一线从业者",
+                "positive_signal": "对方给出了你网上查不到的具体劝退点与务实入门路径",
+                "stop_loss_signal": "盲目只看成功故事或焦虑视频而不核验一线事实，立即停刷",
+            },
+        ],
+        "plan_72h": {
+            "tonight_30m": "写下你想离开现状的 2 个真实原因，以及对「{focus}」最不确定的 2 个问题。",
+            "tomorrow_1h": "按 5 条真实招聘要求完成 1 张可迁移能力对照表，标出 1 个最该先补的小技能。",
+            "day3_external_action": "联系 1 位做过相关工作的熟人或同行，发送 3 个简洁问题，请求 15 分钟真实反馈。",
+        },
+        "stop_loss_rules": [
+            {"trigger": "冲动想立刻裸辞“先歇着再想”", "action": "至少先完成 2 次周末迷你作业和 2 次一线访谈再评估"},
+            {"trigger": "一上来花几千上万买全套转行课", "action": "先用免费公开资料和真实任务试做 1 周确认不排斥"},
+            {"trigger": "只问“前景好不好”不看具体工作内容", "action": "把问题改成“一天里 70% 时间在干嘛”"},
+        ],
+        "first_output_suggestion": "《「{focus}」转行可行性 1 页核验表（能力对照 + 劝退点清单）》",
+    },
+    "procrastination": {
+        "label": "有想法总拖延",
+        "topic_tpl": "迷茫破局：治好「{focus}」拖延的 72 小时启动包",
+        "hook": "不是懒，是第一步太大太模糊；把任务砍到 15 分钟就能开动",
+        "experiments": [
+            {
+                "direction": "把大想法砍成「丑陋初稿」",
+                "audience": "一想到要做完美就卡在原地的人",
+                "action_2h": "给「{focus}」定硬闹钟 25 分钟，只允许写最粗的提纲或框架，禁止美化排版和查资料",
+                "positive_signal": "闹钟响时屏幕上已经有了能改的草稿，启动阻力明显下降",
+                "stop_loss_signal": "如果 25 分钟还在纠结标题，立刻改成手写 3 条关键词拍照收工",
+            },
+            {
+                "direction": "设定公开但低压力的「小截止线」",
+                "audience": "一个人默默计划总无限延期的人",
+                "action_2h": "发一条简短预告给 1 位靠谱朋友：“明晚 9 点前我把「{focus}」的 1 页草稿发你帮忙看一眼”",
+                "positive_signal": "有具体交付对象后，反而能在 1 小时内做完 60 分版本",
+                "stop_loss_signal": "连续改期 2 次仍没动手，说明这件事当下根本不是真优先级，直接搁置 2 周",
+            },
+            {
+                "direction": "能量分级清单（低电量也能动）",
+                "audience": "下班累到不想动、一拖就自责内耗的人",
+                "action_2h": "把「{focus}」拆成 3 分钟（建文档写标题）、15 分钟（列 3 条要点）、45 分钟（补完内容）三档",
+                "positive_signal": "即使很累也能完成 3 分钟档，不断链且没有强烈愧疚感",
+                "stop_loss_signal": "连 3 分钟档都不想碰，先睡一觉或散步，不要熬夜硬撑",
+            },
+        ],
+        "plan_72h": {
+            "tonight_30m": "只做 1 件小事：打开空白文档，写下「{focus}」的 3 条要点，到点立刻合上电脑。",
+            "tomorrow_1h": "开启 2 个 25 分钟番茄钟，把这 3 条扩成能让人看懂的 60 分草稿，不许返工挑刺。",
+            "day3_external_action": "把 60 分版本发给 1 位朋友或公开平台，写一句“先发出来边做边改”。",
+        },
+        "stop_loss_rules": [
+            {"trigger": "发现自己在折腾笔记软件、换字体、调配色", "action": "立刻切回纯文本，先有内容再谈好看"},
+            {"trigger": "因昨天没做到而自责半天、索性整周摆烂", "action": "跳过补账，直接做今天的 3 分钟最小动作"},
+            {"trigger": "同时开了超过 3 个新计划", "action": "只留 1 个本周必动，其余写进“以后再说”清单封存"},
+        ],
+        "first_output_suggestion": "《「{focus}」60 分启动草稿（3 条要点 + 1 个外部反馈）》",
+    },
+}
+
+
+def _build_clarity_compass_scenario(params: Mapping[str, Any]) -> dict[str, Any]:
+    raw_blocker = str(params.get("blocker") or "no_direction").strip().lower()
+    blocker = raw_blocker if raw_blocker in _CLARITY_BLOCKER_PRESETS else "no_direction"
+    preset = _CLARITY_BLOCKER_PRESETS[blocker]
+    focus = str(params.get("keyword") or "").strip()
+    focus_display = focus or "当前最顺手的经验或日常小事"
+    focus_label = f"「{focus}」" if focus else ""
+
+    def _render(obj: Any) -> Any:
+        return json.loads(json.dumps(obj, ensure_ascii=False).replace("{focus}", focus_display))
+
+    experiments = _render(preset["experiments"])
+    plan_72h = _render(preset["plan_72h"])
+    stop_loss_rules = _render(preset["stop_loss_rules"])
+    first_output_suggestion = str(preset["first_output_suggestion"]).replace("{focus}", focus_display)
+    topic = preset["topic_tpl"].format(focus=focus_label)
+
+    return {
+        "scenario_type": "clarity_compass",
+        "topic": topic,
+        "hook_angle": preset["hook"],
+        "summary": f"迷茫破局 · {preset['label']}" + (f"（{focus}）" if focus else ""),
+        "scenario_payload": {
+            "schema": f"{SCHEMA_VERSION}.clarity_compass",
+            "blocker": blocker,
+            "blocker_label": preset["label"],
+            "keyword": focus,
+            "experiments": experiments,
+            "plan_72h": plan_72h,
+            "stop_loss_rules": stop_loss_rules,
+            "first_output_suggestion": first_output_suggestion,
+            "honesty_note": "健康务实、零鸡汤、零虚假收益承诺；所有试错均以零辞职、零囤货、低成本验证真实反馈为前提。",
+        },
+    }
+
+
 def build_scenario_brief_seed(
     scenario_type: str,
     params: Mapping[str, Any] | None = None,
@@ -588,4 +784,6 @@ def build_scenario_brief_seed(
         return _build_family_study_scenario(p)
     if stype in {"solo_stage", "solo"}:
         return _build_solo_stage_scenario(p)
+    if stype in {"clarity_compass", "clarity", "compass"}:
+        return _build_clarity_compass_scenario(p)
     raise ValueError(f"unsupported scenario_type: {scenario_type!r}")
