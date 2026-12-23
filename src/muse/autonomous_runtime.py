@@ -21,6 +21,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Sequence
+
+from muse.turso_sql import connect_sql
 from urllib.parse import urlsplit
 
 from muse.capability_radar import scan_capabilities
@@ -92,7 +94,7 @@ class RuntimeStateStore:
     def __init__(self, database: str | Path) -> None:
         self.path = Path(database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path, timeout=10)
+        self.db = connect_sql(self.path, timeout=10, wal=True)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA busy_timeout=10000")
 
@@ -1014,7 +1016,7 @@ class AutonomousSupervisor:
                 "approval_required": True, "automatic_code_changes": False,
             }
         try:
-            connection = sqlite3.connect(self.improvement_db, timeout=2)
+            connection = connect_sql(self.improvement_db, timeout=2, wal=True)
             try:
                 rows = connection.execute(
                     "SELECT status, COUNT(*) FROM improvement_proposals GROUP BY status"

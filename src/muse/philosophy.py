@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from muse.turso_sql import connect_sql
+
 CORE_PRINCIPLES = {
  "evidence_before_confidence": ("事实与想象分层，不以证据门槛扼杀探索","观察、解释、经验、假设和已验证结论各有位置；证据用于校准置信度与落地风险，不用于禁止提出大胆构想。","先允许提出高想象力方案，再标注其性质；高风险落地前才提高验证要求。",("evidence","research","claim","counter","证据","研究","主张","反证","验证")),
  "reversible_progress": ("可逆地持续进化","优先小步、可回滚、可比较的改进，让每次进化都留下可学习轨迹。","代码改进记录基线、验收指标、结果和回滚条件。",("rollback","recovery","failure","regression","回滚","恢复","失败","回归","版本")),
@@ -22,7 +24,7 @@ CORE_PRINCIPLES = {
 class PhilosophyStore:
  def __init__(self, database: str | Path) -> None:
   self.path=Path(database); self.path.parent.mkdir(parents=True,exist_ok=True)
-  self.connection=sqlite3.connect(self.path,timeout=10); self.connection.row_factory=sqlite3.Row
+  self.connection=connect_sql(self.path,timeout=10,wal=True); self.connection.row_factory=sqlite3.Row
   self.connection.execute("PRAGMA busy_timeout=10000"); self.connection.execute("PRAGMA journal_mode=WAL")
   self.connection.executescript("""
             CREATE TABLE IF NOT EXISTS philosophy_experiences(

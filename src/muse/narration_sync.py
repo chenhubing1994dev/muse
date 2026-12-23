@@ -15,6 +15,8 @@ from pathlib import Path
 import uuid
 from typing import Any, Iterable
 
+from muse.turso_sql import connect_sql
+
 
 def wav_duration_seconds(path: str | Path) -> float:
     """Read a PCM WAV duration with the standard library ``wave`` module."""
@@ -55,7 +57,7 @@ class NarrationSyncStore:
     def __init__(self, database: str | Path) -> None:
         self.path = Path(database).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(str(self.path), timeout=10)
+        self.connection = connect_sql(str(self.path), timeout=10, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA busy_timeout=10000")
         self.connection.execute("PRAGMA journal_mode=WAL")

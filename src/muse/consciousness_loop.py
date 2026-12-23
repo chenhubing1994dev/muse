@@ -46,6 +46,8 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
+
+from muse.turso_sql import connect_sql
 from urllib.parse import urlsplit
 
 from muse.inner_state import InnerStateStore, read_snapshot
@@ -313,7 +315,7 @@ class MindJournal:
             db.commit()
 
     def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=10)
+        db = connect_sql(self.path, timeout=10, wal=True)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA busy_timeout=10000")
         db.execute("PRAGMA journal_mode=WAL")

@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable
+
+from muse.turso_sql import connect_sql
 from muse.resource_governor import ResourcePolicy, probe_host_resources
 
 AgentCall = Callable[[str], str]
@@ -27,7 +29,7 @@ class AgentRoleRegistry:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.database, timeout=10)
+        self.connection = connect_sql(self.database, timeout=10, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA journal_mode=WAL")
         self.connection.executescript(
@@ -212,7 +214,7 @@ class OrchestrationStore:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.database, timeout=10)
+        self.connection = connect_sql(self.database, timeout=10, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA journal_mode=WAL")
         self.connection.executescript(

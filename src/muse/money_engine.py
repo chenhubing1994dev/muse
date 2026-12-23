@@ -33,6 +33,8 @@ from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from muse.turso_sql import connect_sql
+
 from muse.artifact_evidence import ArtifactEvidenceError, LocalArtifactEvidenceVerifier
 from muse.audit import append_chained, verify_chained_file
 from muse.business_opportunities import BusinessOpportunityStore
@@ -193,7 +195,7 @@ class MoneyEngine:
         self.improvements_db = self.workspace_root / "data" / "improvements" / "muse.sqlite3"
         self.philosophy_db = self.workspace_root / "data" / "philosophy" / "muse.sqlite3"
 
-        self.connection = sqlite3.connect(self.db_path, timeout=15)
+        self.connection = connect_sql(self.db_path, timeout=15, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA busy_timeout=15000")
         self.connection.execute("PRAGMA foreign_keys=ON")

@@ -18,6 +18,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from muse.turso_sql import connect_sql
+
 from muse.task_queue_contextual_inquiry import (
     authorize_contextual_inquiry_review_only as _authorize_contextual_inquiry_review_only,
     claim_contextual_inquiry_review_only as _claim_contextual_inquiry_review_only,
@@ -33,7 +35,7 @@ class TaskQueue:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self._connection = sqlite3.connect(self.database, timeout=10)
+        self._connection = connect_sql(self.database, timeout=10, wal=True)
         try:
             self._connection.row_factory = sqlite3.Row
             self._human_decision_capability = object()
@@ -41,8 +43,6 @@ class TaskQueue:
             self._enable_wal_mode()
             self._connection.execute("PRAGMA synchronous=NORMAL")
             self._connection.execute("PRAGMA temp_store=MEMORY")
-            self._connection.execute("PRAGMA cache_size=-16000")
-            self._connection.execute("PRAGMA mmap_size=67108864")
             self._connection.execute("BEGIN IMMEDIATE")
             init_task_queue_schema(
                 self._connection,
