@@ -486,7 +486,7 @@
     report: { slug: "daily_review", title: "今日复盘战报", theme: "calm_warm", copy: "今日 3 句复盘：稳稳推进了手头最要紧的事，明天只盯唯一优先。" },
   };
 
-  function openMagic(slug: "quote_deal" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+  function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (!connected || !baseUrl) return;
     const url = `${baseUrl}/api/v1/money-center/quick-tool/${slug}?theme=${encodeURIComponent(theme)}`;
     openKitModal([{ id: slug, slug, title, theme, url, copyText }], 0);
@@ -900,14 +900,14 @@
   <!-- Compact Omni Create & Monetize Panel -->
   <div class="unworry-hero">
     <div class="uh-copy">
-      <strong>神奇的按钮 · 点一下直接出能用的成品</strong>
-      <span>少讲道理、少玩特效。谈单报价、改简历、写脚本、扫合同坑，一步出结果直接发。</span>
+      <strong>神奇的按钮 · 节日、男女与人类爽点工坊</strong>
+      <span>不做枯燥表格和工具。送礼神卡、约会转盘、刮刮乐炸场、灵魂高光海报，点开直接玩直接发。</span>
     </div>
     <div class="uh-btns">
-      <button type="button" class="uh-btn uh-fly" disabled={!connected} onclick={() => openMagic("quote_deal", "一键报价成交", "trust_light", "你好，我整理了 3 档方案（基础版/推荐版/全包版），你可以按这次最在乎的结果来选，确定后我今天就能排期开工。")}>一键报价成交</button>
-      <button type="button" class="uh-btn uh-spark" disabled={!connected} onclick={() => openMagic("resume_star", "一键简历重写", "trust_light", "我过去最核心的价值不是做了多少杂事，而是把关键流程理顺、用可验证的结果降低了返工和等待成本。")}>一键简历重写</button>
-      <button type="button" class="uh-btn uh-joy" disabled={!connected} onclick={() => openMagic("viral_script", "一键爆款脚本", "social_pop", "别再硬憋文案了，先把前 3 秒痛点讲透，再给 1 个马上能照做的动作，最后引导评论区领模板。")}>一键爆款脚本</button>
-      <button type="button" class="uh-btn" disabled={!connected} onclick={() => openMagic("risk_check", "一键合同避坑", "calm_warm", "整体方案没问题，为了双方后面省心，我想再书面确认 3 个细节：交付验收标准、修改次数上限、以及付款与退款节点。")}>一键合同避坑</button>
+      <button type="button" class="uh-btn uh-joy" disabled={!connected} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>一键送礼神卡</button>
+      <button type="button" class="uh-btn uh-fly" disabled={!connected} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>一键约会神策</button>
+      <button type="button" class="uh-btn uh-spark" disabled={!connected} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>一键节日炸场</button>
+      <button type="button" class="uh-btn" disabled={!connected} onclick={() => openMagic("destiny_soul_card", "一键人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>一键人格高光卡</button>
     </div>
   </div>
 

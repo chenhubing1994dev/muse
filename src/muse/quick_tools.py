@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.scene_themes import THEME_LABELS, get_theme_css, normalize_theme
+from muse.value_workbenches import WORKBENCH_BODY_MAP, WORKBENCH_META
 
 QUICK_TOOL_META: dict[str, dict[str, str]] = {
     "unworry": {
@@ -726,6 +727,10 @@ function cp(){navigator.clipboard?.writeText(txt());document.getElementById("st"
 function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt()],{type:"text/plain;charset=utf-8"}));a.download="今日复盘.txt";a.click();}""",
     ),
 }
+
+
+QUICK_TOOL_META.update(WORKBENCH_META)
+_BODY_MAP.update(WORKBENCH_BODY_MAP)
 
 
 def render_quick_tool(slug: str, theme_id: str | None = None) -> dict[str, Any] | None:
