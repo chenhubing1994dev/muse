@@ -35,6 +35,11 @@ mod tests {
         assert!(page.html.contains("magic-buttons:merchant-orders:v1"));
         assert!(page.html.contains("已付款"));
         assert!(page.html.contains("导出订单 CSV"));
+        assert!(page.html.contains("下载顾客需求表单"));
+        assert!(page.html.contains("导入顾客订单 JSON"));
+        assert!(page.html.contains("magic-buttons.customer-inquiry.v1"));
+        assert!(page.html.contains("备份订单 JSON"));
+        assert!(page.html.contains("恢复订单备份 JSON"));
         assert!(page.html.contains("复制报价回复"));
         assert!(page
             .html
