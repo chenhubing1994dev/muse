@@ -6350,3 +6350,54 @@ export async function buildJoyBoostSuite(
   if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
   return data;
 }
+
+export interface WowUniverseModule {
+  id: number;
+  name: string;
+  github_ref: string;
+  github_url: string;
+  file: string;
+  path: string;
+  bytes: number;
+  summary: string;
+}
+
+export interface WowUniverseResult {
+  schema: string;
+  run_id: string;
+  topic: string;
+  goal: string;
+  output_dir: string;
+  cockpit_path: string;
+  cockpit_bytes: number;
+  module_count: number;
+  total_bytes: number;
+  modules: WowUniverseModule[];
+  manifest_path: string;
+  zip_path: string;
+  zip_bytes: number;
+}
+
+export async function buildWowUniverse(
+  baseUrl: string,
+  token: string,
+  payload: { topic?: string; goal?: string },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  ticket_id: string;
+  receipt_sha256: string;
+  result: WowUniverseResult;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/wow-universe/build`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}

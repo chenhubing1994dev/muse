@@ -9,6 +9,7 @@
     openWealthFactoryFolder,
     buildHobbyMonetizeSuite,
     buildJoyBoostSuite,
+    buildWowUniverse,
     runOmniCreate,
     runSynergyOmniflow,
     runWealthCruiseTickApi,
@@ -16,6 +17,7 @@
     type HobbySuiteResult,
     type JoySuiteResult,
     type OmniBundleSummary,
+    type WowUniverseResult,
     type OmniRadarIdea,
     type BeginnerOpportunityCard,
     type SynergyHubSnapshot,
@@ -300,6 +302,26 @@
   let joyBusy = false;
   let joyResult: JoySuiteResult | null = null;
   let joyPulse = false;
+  let wowTopic = "";
+  let wowBusy = false;
+  let wowResult: WowUniverseResult | null = null;
+
+  async function triggerWowUniverse() {
+    if (!connected || !baseUrl || wowBusy) return;
+    wowBusy = true;
+    omniError = "";
+    playJoyChime();
+    try {
+      const res = await buildWowUniverse(baseUrl, token, {
+        topic: wowTopic.trim() || omniIdea.trim() || "AI Agent",
+      });
+      wowResult = res.result;
+    } catch (err) {
+      omniError = err instanceof Error ? err.message : String(err);
+    } finally {
+      wowBusy = false;
+    }
+  }
 
   function playJoyChime() {
     try {
@@ -855,6 +877,57 @@
           {/each}
         </div>
         <small class="omni-path">{joyResult.zip_path}</small>
+      {/if}
+    </div>
+
+    <div class="hobby-suite-panel" aria-label="一念造界交互宝藏舱">
+      <div class="hobby-suite-head">
+        <div>
+          <span class="omni-kicker">ONE-WORD UNIVERSE FORGE</span>
+          <strong>一念造界 · 交互宝藏舱（1 个词 → 9 大神器 + 总控星舰舱 index.html + ZIP）</strong>
+        </div>
+        <div class="hobby-suite-controls">
+          <input
+            type="text"
+            class="omni-input"
+            style="width:190px;padding:6px 10px"
+            bind:value={wowTopic}
+            placeholder="输入任意词，如 量子计算 / 咖啡创业"
+          />
+          <button
+            type="button"
+            class="hobby-suite-btn"
+            disabled={!connected || wowBusy}
+            onclick={triggerWowUniverse}
+          >
+            {wowBusy ? "正在造界…" : "⚡ 一念造界"}
+          </button>
+        </div>
+      </div>
+      {#if wowResult}
+        <div class="hobby-suite-meta">
+          <span>主题：{wowResult.topic}</span>
+          <span>神器：{wowResult.module_count} 个 + 星舰总控台</span>
+          <span>总包：{Math.max(1, Math.round(wowResult.zip_bytes / 1024))} KB</span>
+        </div>
+        <div class="hobby-suite-grid">
+          {#each wowResult.modules as mod (mod.id)}
+            <div class="hs-card">
+              <div class="hs-card-top">
+                <span class="hs-num">#{String(mod.id).padStart(2, "0")}</span>
+                <strong class="hs-title">{mod.name}</strong>
+                <span class="hs-size">{Math.max(1, Math.round(mod.bytes / 1024))} KB</span>
+              </div>
+              <p class="hs-desc">{mod.summary}</p>
+              <div class="hs-foot">
+                <span class="hs-file">{mod.file}</span>
+                <a href={mod.github_url} target="_blank" rel="noreferrer">{mod.github_ref}</a>
+              </div>
+            </div>
+          {/each}
+        </div>
+        <small class="omni-path">总控入口：{wowResult.cockpit_path}</small>
+        <small class="omni-path">ZIP 总包：{wowResult.zip_path}</small>
       {/if}
     </div>
   </div>

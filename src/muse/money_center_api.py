@@ -59,6 +59,7 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/omni/create": "run_omni_create_and_monetize",
     "/api/v1/money-center/hobby-suite/build": "build_hobby_monetize_suite",
     "/api/v1/money-center/joy-suite/build": "build_joy_boost_suite",
+    "/api/v1/money-center/wow-universe/build": "build_wow_universe",
 }
 
 
@@ -327,6 +328,14 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
             mood=str(payload.get("mood") or "累了想回血"),
             focus_note=str(payload.get("focus_note") or ""),
             wheel_items=payload.get("wheel_items") if isinstance(payload.get("wheel_items"), list) else None,
+        )
+    if action == "build_wow_universe":
+        from muse.wow_studio_suite import build_wow_universe
+
+        return build_wow_universe(
+            workspace_root,
+            topic=str(payload.get("topic") or "AI Agent"),
+            goal=str(payload.get("goal") or "从零构建震撼级认知与作品"),
         )
     raise MoneyEngineError(f"unsupported money center action: {action}")
 
