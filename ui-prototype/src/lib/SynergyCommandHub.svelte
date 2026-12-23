@@ -488,6 +488,11 @@
 
   const RUST_MAGIC_SLUGS = new Set(["gift_card_studio", "date_night_wheel", "fest_redpacket_game", "destiny_soul_card"]);
 
+  function canOpenMagicStudio(): boolean {
+    const tauriInvoke = (window as unknown as { __TAURI__?: { core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } } })?.__TAURI__?.core?.invoke;
+    return typeof tauriInvoke === "function" || (connected && Boolean(baseUrl));
+  }
+
   async function invokeRustMagicStudio(slug: string, theme: string): Promise<{ html: string; title: string; copy_text: string } | null> {
     try {
       const tauriInvoke = (window as unknown as { __TAURI__?: { core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } } })?.__TAURI__?.core?.invoke;
@@ -924,13 +929,14 @@
   <div class="unworry-hero">
     <div class="uh-copy">
       <strong>神奇的按钮 · 节日、男女与人类爽点工坊</strong>
-      <span>不做枯燥表格和工具。送礼神卡、约会转盘、刮刮乐炸场、灵魂高光海报，点开直接玩直接发。</span>
+      <span>四款互动成品可直接玩、直接发；设置微信和报价后，还能一键导出带品牌水印的展示版与无水印客户交付版。</span>
     </div>
     <div class="uh-btns">
-      <button type="button" class="uh-btn uh-joy" disabled={!connected} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>一键送礼神卡</button>
-      <button type="button" class="uh-btn uh-fly" disabled={!connected} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>一键约会神策</button>
-      <button type="button" class="uh-btn uh-spark" disabled={!connected} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>一键节日炸场</button>
-      <button type="button" class="uh-btn" disabled={!connected} onclick={() => openMagic("destiny_soul_card", "一键人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>一键人格高光卡</button>
+      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>开启接单变现</button>
+      <button type="button" class="uh-btn uh-joy" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>一键送礼神卡</button>
+      <button type="button" class="uh-btn uh-fly" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>一键约会神策</button>
+      <button type="button" class="uh-btn uh-spark" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>一键节日炸场</button>
+      <button type="button" class="uh-btn" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "一键人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>一键人格高光卡</button>
     </div>
   </div>
 
@@ -1834,6 +1840,10 @@
   .uh-spark {
     background: #7c3aed;
     box-shadow: 0 6px 18px rgba(124, 58, 237, 0.24);
+  }
+  .uh-monetize {
+    background: #0f766e;
+    box-shadow: 0 6px 18px rgba(15, 118, 110, 0.28);
   }
   .uh-btn:disabled {
     opacity: 0.5;
