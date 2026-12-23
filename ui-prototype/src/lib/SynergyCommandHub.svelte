@@ -272,10 +272,10 @@
   });
 
   // --- Omni Create & Monetize Hub (TrendRadar -> STORM Brief -> Multi-Format) ---
-  type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit";
+  type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit" | "chat_delivery";
   let omniIdea = "";
   let omniAutoResearch = true;
-  let omniFormats: OmniFormatKey[] = ["carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare", "product_kit"];
+  let omniFormats: OmniFormatKey[] = ["carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare", "product_kit", "chat_delivery"];
   let omniRadarIdeas: OmniRadarIdea[] = [];
   let omniRadarBusy = false;
   let omniCreateBusy = false;
@@ -543,6 +543,7 @@
       <button type="button" class="omni-chip" class:active={omniFormats.includes("newsletter")} onclick={() => toggleOmniFormat("newsletter")}>邮件漏斗</button>
       <button type="button" class="omni-chip" class:active={omniFormats.includes("affiliate_compare")} onclick={() => toggleOmniFormat("affiliate_compare")}>对比评测</button>
       <button type="button" class="omni-chip" class:active={omniFormats.includes("product_kit")} onclick={() => toggleOmniFormat("product_kit")}>可售产品包</button>
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("chat_delivery")} onclick={() => toggleOmniFormat("chat_delivery")}>群发与交付</button>
     </div>
 
     {#if omniRadarIdeas.length > 0}
@@ -603,6 +604,11 @@
             <span>ROI 测算器就绪</span>
             <span>报价 {omniResult.outputs.product_kit.offer_tier_count ?? 3} 档</span>
             <span>自检分 {omniResult.outputs.product_kit.readiness_score ?? 0}/100</span>
+          {/if}
+          {#if omniResult.outputs?.chat_delivery}
+            <span>微信/飞书/钉钉就绪</span>
+            <span>话术 {omniResult.outputs.chat_delivery.script_count ?? 0} 条</span>
+            <span>交付台账 {omniResult.outputs.chat_delivery.table_row_count ?? 0} 行</span>
           {/if}
         </div>
         <small class="omni-path">{omniResult.bundle_path}</small>

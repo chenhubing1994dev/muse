@@ -6147,6 +6147,18 @@ export interface OmniBundleSummary {
       ready_to_list?: boolean;
       missing_before_launch_count?: number;
     };
+    chat_delivery?: {
+      wechat_brief_path?: string;
+      feishu_card_path?: string;
+      dingtalk_markdown_path?: string;
+      dm_scripts_path?: string;
+      weekly_report_path?: string;
+      delivery_table_csv_path?: string;
+      script_count?: number;
+      table_row_count?: number;
+      channels_ready?: string[];
+      auto_sent?: boolean;
+    };
   };
 }
 
@@ -6178,7 +6190,7 @@ export async function runOmniCreate(
   payload: {
     user_idea?: string | null;
     auto_research?: boolean;
-    formats?: Array<"carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit">;
+    formats?: Array<"carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit" | "chat_delivery">;
     color_grade?: string;
   },
 ): Promise<{

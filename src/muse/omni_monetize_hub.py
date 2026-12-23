@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any, Sequence
 
-DEFAULT_FORMATS: tuple[str, ...] = ("carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare", "product_kit")
+DEFAULT_FORMATS: tuple[str, ...] = ("carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare", "product_kit", "chat_delivery")
 
 
 def run_omni_create_and_monetize(
@@ -182,6 +182,11 @@ def run_omni_create_and_monetize(
             out / "product_kit",
             color_grade=color_grade,
         )
+
+    if "chat_delivery" in chosen_formats:
+        from muse.chat_delivery_pack import generate_chat_delivery_pack
+
+        outputs["chat_delivery"] = generate_chat_delivery_pack(brief, out / "chat_delivery")
 
     bundle = {
         "schema": "muse.omni_bundle.v1",
