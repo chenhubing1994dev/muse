@@ -277,6 +277,7 @@
   }
 
   onMount(() => {
+    void refreshRecentKits();
     if (connected && baseUrl) void loadSnapshot();
   });
 
@@ -906,8 +907,7 @@
   <div class="omni-atelier-card" aria-label="一键全形态变现创作">
     <div class="omni-head">
       <div>
-        <span class="omni-kicker">OMNI ATELIER</span>
-        <h3>一键全形态变现创作</h3>
+                <h3>一键全形态变现创作</h3>
       </div>
       <div class="omni-head-actions">
         <button type="button" class="link-pill" disabled={!connected || omniRadarBusy} onclick={refreshOmniRadar}>
@@ -1061,8 +1061,7 @@
       <div class="hobby-suite-panel" aria-label="爱好变现 10 件套">
         <div class="hobby-suite-head">
           <div>
-            <span class="omni-kicker">GITHUB 10-MODULE SUITE</span>
-            <strong>爱好变现一键 10 件套（真实可运行文件 + ZIP 总包）</strong>
+                        <strong>爱好变现一键 10 件套（真实可运行文件 + ZIP 总包）</strong>
           </div>
           <div class="hobby-suite-controls">
             <select class="hs-mini-sel" aria-label="爱好变现皮肤" bind:value={hobbyTheme}>
@@ -1143,8 +1142,7 @@
     <div class="hobby-suite-panel" class:joy-pulse={joyPulse} aria-label="一键包爽">
       <div class="hobby-suite-head">
         <div>
-          <span class="omni-kicker">INSTANT JOY SUITE · DOPAMINE &amp; FLOW</span>
-          <strong>一键包爽（10 个真实离线交互模块 + 庆祝音效 + ZIP 总包）</strong>
+                    <strong>一键包爽（10 个真实离线交互模块 + 庆祝音效 + ZIP 总包）</strong>
         </div>
         <div class="hobby-suite-controls">
           <select class="hs-mini-sel" aria-label="一键包爽皮肤" bind:value={joyTheme}>
@@ -1204,8 +1202,7 @@
     <div class="hobby-suite-panel" aria-label="一念造界交互宝藏舱">
       <div class="hobby-suite-head">
         <div>
-          <span class="omni-kicker">ONE-WORD UNIVERSE FORGE</span>
-          <strong>一念造界 · 交互宝藏舱（1 个词 → 9 大神器 + 总控星舰舱 index.html + ZIP）</strong>
+                    <strong>一念造界 · 交互宝藏舱（1 个词 → 9 大神器 + 总控星舰舱 index.html + ZIP）</strong>
         </div>
         <div class="hobby-suite-controls">
           <select class="hs-mini-sel" aria-label="一念造界皮肤" bind:value={wowTheme}>
@@ -1267,8 +1264,7 @@
     <div class="hobby-suite-panel" aria-label="不漏单跟进雷达与宽容习惯热力图">
       <div class="hobby-suite-head">
         <div>
-          <span class="omni-kicker">HUMAN LOOP · FOLLOW-UP &amp; FORGIVING HABIT</span>
-          <strong>不漏单跟进雷达 &amp; 宽容习惯热力图（断一天不算失败）</strong>
+                    <strong>不漏单跟进雷达 &amp; 宽容习惯热力图（断一天不算失败）</strong>
         </div>
         <div class="hobby-suite-controls">
           <button type="button" class="hobby-suite-btn" disabled={!connected || radarBusy} onclick={triggerFollowupRadar}>
@@ -1324,8 +1320,7 @@
     <div class="hobby-suite-panel" aria-label="日常刚需 20 合 1 一站式总台">
       <div class="hobby-suite-head">
         <div>
-          <span class="omni-kicker">DAILY LIFE 20-IN-1 · ALL-IN-ONE COCKPIT</span>
-          <strong>日常刚需 20 合 1（生活 / 财务 / 效率 / 健康 / 社交 / 安全 · 离线总控台 + ZIP）</strong>
+                    <strong>日常刚需 20 合 1（生活 / 财务 / 效率 / 健康 / 社交 / 安全 · 离线总控台 + ZIP）</strong>
         </div>
         <div class="hobby-suite-controls">
           <select class="hs-mini-sel" aria-label="日常工具皮肤" bind:value={dlTheme}>

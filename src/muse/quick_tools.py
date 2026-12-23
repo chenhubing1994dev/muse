@@ -84,6 +84,7 @@ let cur=0;
 function show(i){cur=i;const [n,ing,t]=M[i];document.getElementById("meal").textContent=n;document.getElementById("ing").textContent="备料："+ing;document.getElementById("tip").textContent="亮点："+t;}
 function roll(){let n=Math.floor(Math.random()*M.length);if(n===cur&&M.length>1)n=(n+1)%M.length;show(n);}
 function copyList(){const [n,ing]=M[cur];const tx=`今天吃：${n}\n买菜清单：${ing}`;navigator.clipboard?.writeText(tx);document.getElementById("tip").textContent="✓ 已复制，直接去微信粘贴就行";}
+document.addEventListener("keydown",e=>{if((e.key==="r"||e.key==="R")&&e.target.tagName!=="INPUT")roll();});
 show(Math.floor(Math.random()*M.length));""",
     ),
     "eq_reply": (
