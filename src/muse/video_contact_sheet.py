@@ -16,7 +16,7 @@ def _signature(path: Path) -> tuple[int, int, int]:
     return stat.st_size, stat.st_mtime_ns, stat.st_ino
 
 
-def _probe(path: Path, ffprobe_path: str, runner: Callable) -> dict:
+def _probe_with_format(path: Path, ffprobe_path: str, runner: Callable) -> tuple[dict, float]:
     result = runner([ffprobe_path, "-v", "error", "-show_streams", "-show_format",
                      "-of", "json", str(path)], capture_output=True, text=True,
                     timeout=30, check=False)
@@ -29,7 +29,16 @@ def _probe(path: Path, ffprobe_path: str, runner: Callable) -> dict:
     streams = [item for item in payload.get("streams", []) if item.get("codec_type") == "video"]
     if len(streams) != 1:
         raise RuntimeError("contact sheet must contain exactly one video stream")
-    return streams[0]
+    try:
+        format_duration = float((payload.get("format") or {}).get("duration") or 0)
+    except (TypeError, ValueError):
+        format_duration = 0.0
+    return streams[0], format_duration
+
+
+def _probe(path: Path, ffprobe_path: str, runner: Callable) -> dict:
+    stream, _ = _probe_with_format(path, ffprobe_path, runner)
+    return stream
 
 
 def build_contact_sheet_command(source: str | Path, output: str | Path, *,
@@ -71,20 +80,14 @@ def create_contact_sheet(source: str | Path, output: str | Path, *,
     if not ffprobe:
         raise RuntimeError("ffprobe executable is unavailable")
     signature = _signature(source_path)
-    stream = _probe(source_path, ffprobe, runner)
+    stream, format_duration = _probe_with_format(source_path, ffprobe, runner)
     if _signature(source_path) != signature:
         raise RuntimeError("source changed during contact sheet probe")
     try:
         duration = float(stream.get("duration") or 0)
         if duration <= 0:
-            format_duration = None
-            # Some containers expose duration only at format level.
-            probed = runner([ffprobe, "-v", "error", "-show_format", "-of", "json",
-                             str(source_path)], capture_output=True, text=True, timeout=30, check=False)
-            if probed.returncode == 0:
-                format_duration = float((json.loads(probed.stdout or "{}").get("format") or {}).get("duration") or 0)
-            duration = float(format_duration or 0)
-    except (TypeError, ValueError, json.JSONDecodeError):
+            duration = format_duration
+    except (TypeError, ValueError):
         duration = 0
     if not math.isfinite(duration) or duration <= 0:
         raise ValueError("source duration is unavailable")
