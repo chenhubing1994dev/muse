@@ -10,6 +10,7 @@ import json
 import math
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path
 from typing import Callable
@@ -392,9 +393,51 @@ def inspect_video_file(
         if audio_streams:
             decode_command.extend(["-af", f"silencedetect=n=-50dB:d={silence_detect_seconds:g},ebur128=peak=true,astats=metadata=0:reset=0"])
         decode_command.extend(["-f", "null", "-"])
-        decoded = runner(
-            decode_command, capture_output=True, text=True, timeout=timeout_seconds, check=False,
-        )
+        need_noise_pass = bool(audio_streams and normalized_speech_windows and non_speech_windows)
+        noise_command: list[str] | None = None
+        if need_noise_pass:
+            selection = "not(" + "+".join(
+                f"between(t,{start:.6f},{end:.6f})" for start, end in normalized_speech_windows
+            ) + ")"
+            noise_command = [
+                str(ffmpeg_path), "-hide_banner", "-v", "info", "-nostdin", "-i", str(source),
+                "-vn", "-af", f"aselect='{selection}',asetpts=N/SR/TB,astats=metadata=0:reset=0",
+                "-f", "null", "-",
+            ]
+
+        def _hash_source() -> hashlib._Hash:
+            h = hashlib.sha256()
+            with source.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    h.update(chunk)
+            return h
+
+        def _run_noise() -> Any:
+            assert noise_command is not None
+            try:
+                return runner(
+                    noise_command, capture_output=True, text=True, timeout=timeout_seconds, check=False,
+                )
+            except (OSError, subprocess.SubprocessError):
+                return None
+
+        if runner is subprocess.run:
+            with ThreadPoolExecutor(max_workers=3 if need_noise_pass else 2) as pool:
+                decode_fut = pool.submit(
+                    runner, decode_command, capture_output=True, text=True, timeout=timeout_seconds, check=False,
+                )
+                hash_fut = pool.submit(_hash_source)
+                noise_fut = pool.submit(_run_noise) if need_noise_pass else None
+                decoded = decode_fut.result()
+                noise_result = noise_fut.result() if noise_fut is not None else None
+                digest = hash_fut.result()
+        else:
+            decoded = runner(
+                decode_command, capture_output=True, text=True, timeout=timeout_seconds, check=False,
+            )
+            noise_result = _run_noise() if need_noise_pass else None
+            digest = _hash_source()
+
         checks["full_decode"] = _check(decoded.returncode == 0, "full decode completed" if decoded.returncode == 0 else (decoded.stderr or "ffmpeg decode failed")[-1200:])
         quality_signals, warnings = _quality_signal_report(
             decoded.stderr or "", has_audio=bool(audio_streams),
@@ -407,21 +450,7 @@ def inspect_video_file(
         noise_floor_scope = "full_audio_fallback"
         noise_floor_window_count = 0
         noise_floor_duration = duration
-        if audio_streams and normalized_speech_windows and non_speech_windows:
-            selection = "not(" + "+".join(
-                f"between(t,{start:.6f},{end:.6f})" for start, end in normalized_speech_windows
-            ) + ")"
-            noise_command = [
-                str(ffmpeg_path), "-hide_banner", "-v", "info", "-nostdin", "-i", str(source),
-                "-vn", "-af", f"aselect='{selection}',asetpts=N/SR/TB,astats=metadata=0:reset=0",
-                "-f", "null", "-",
-            ]
-            try:
-                noise_result = runner(
-                    noise_command, capture_output=True, text=True, timeout=timeout_seconds, check=False,
-                )
-            except (OSError, subprocess.SubprocessError):
-                noise_result = None
+        if need_noise_pass:
             if noise_result is not None and noise_result.returncode == 0 and "Noise floor dB:" in (noise_result.stderr or ""):
                 noise_floor_stderr = noise_result.stderr or ""
                 noise_floor_scope = "non_speech_windows"
@@ -439,10 +468,6 @@ def inspect_video_file(
             noise_floor_duration_seconds=noise_floor_duration,
         )
         warnings.extend(audio_warnings)
-        digest = hashlib.sha256()
-        with source.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(chunk)
         passed = all(item["passed"] for item in checks.values())
         return {"status": "passed" if passed else "failed", "path": str(source), "missing_tools": [],
                 "checks": checks, "metadata": metadata, "quality_signals": quality_signals,
