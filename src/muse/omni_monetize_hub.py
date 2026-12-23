@@ -23,6 +23,8 @@ def run_omni_create_and_monetize(
     enable_network_radar: bool = False,
     local_documents: Sequence[str] | None = None,
     cookies_dir: str | Path | None = None,
+    scenario_type: str | None = None,
+    scenario_params: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run the full dual-source -> multi-format creation & monetization bundle pipeline."""
     from muse.autonomous_brief_engine import build_multi_perspective_brief, render_brief_markdown
@@ -42,10 +44,22 @@ def run_omni_create_and_monetize(
     out.mkdir(parents=True, exist_ok=True)
     chosen_formats = [str(f).strip().lower() for f in (formats or DEFAULT_FORMATS) if str(f).strip()]
 
-    # Step 1: Dual-source idea selection
+    # Step 1: Life-demand scenario / Dual-source idea selection
     cleaned_user_idea = str(user_idea or "").strip()
+    cleaned_scenario = str(scenario_type or "").strip().lower()
+    scenario_seed: dict[str, Any] | None = None
     radar_result: dict[str, Any] | None = None
-    if cleaned_user_idea:
+    if cleaned_scenario and cleaned_scenario not in {"auto", "free", "none"}:
+        from muse.life_demand_scenarios import build_scenario_brief_seed
+
+        merged_params = dict(scenario_params or {})
+        if cleaned_user_idea and not merged_params.get("keyword"):
+            merged_params["keyword"] = cleaned_user_idea
+        scenario_seed = build_scenario_brief_seed(cleaned_scenario, merged_params)
+        idea_source = f"scenario:{scenario_seed['scenario_type']}"
+        selected_topic = scenario_seed["topic"]
+        hook_angle = scenario_seed["hook_angle"]
+    elif cleaned_user_idea:
         idea_source = "user_input"
         selected_topic = cleaned_user_idea
         hook_angle = ""
@@ -82,6 +96,16 @@ def run_omni_create_and_monetize(
     brief["emphasis_tokens"] = unified_emphasis_tokens[:5]
     brief["pacing_tempo"] = dominant_tempo
     brief["director_directives"] = directives
+
+    scenario_plan_path: Path | None = None
+    if scenario_seed is not None:
+        scenario_plan_path = out / "scenario-plan.json"
+        scenario_plan_path.write_text(
+            json.dumps(scenario_seed["scenario_payload"], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        brief["scenario_type"] = scenario_seed["scenario_type"]
+        brief["scenario_summary"] = scenario_seed["summary"]
 
     brief_json_path = out / "brief.json"
     brief_json_path.write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -198,6 +222,9 @@ def run_omni_create_and_monetize(
         "pacing_tempo": dominant_tempo,
         "emphasis_tokens": brief["emphasis_tokens"],
         "radar_mode": radar_result.get("mode") if radar_result else None,
+        "scenario_type": scenario_seed["scenario_type"] if scenario_seed else None,
+        "scenario_summary": scenario_seed["summary"] if scenario_seed else None,
+        "scenario_plan_path": str(scenario_plan_path) if scenario_plan_path else None,
         "outputs": outputs,
     }
     try:

@@ -6120,6 +6120,9 @@ export interface OmniBundleSummary {
   emphasis_tokens?: string[];
   bundle_path: string;
   brief_path: string;
+  scenario_type?: string | null;
+  scenario_summary?: string | null;
+  scenario_plan_path?: string | null;
   outputs: {
     carousel?: { card_count?: number; png_files?: string[]; html_files?: string[] };
     podcast?: { path?: string; turns?: number; estimated_total_seconds?: number };
@@ -6186,6 +6189,7 @@ export async function fetchOmniRadar(
   api_version: 1;
   ok: boolean;
   radar: { schema: string; mode: string; ideas: OmniRadarIdea[] };
+  upcoming_holidays?: Array<{ date: string; name: string; days_until: number; angle: string; countdown_label: string }>;
 }> {
   const qs = new URLSearchParams();
   if (params?.limit) qs.set("limit", String(params.limit));
@@ -6208,6 +6212,8 @@ export async function runOmniCreate(
     auto_research?: boolean;
     formats?: Array<"carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit" | "chat_delivery">;
     color_grade?: string;
+    scenario_type?: string | null;
+    scenario_params?: Record<string, unknown> | null;
   },
 ): Promise<{
   api_version: 1;

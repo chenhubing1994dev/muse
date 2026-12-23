@@ -303,6 +303,8 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
             enable_network_radar=bool(payload.get("enable_network_radar", False)),
             local_documents=payload.get("local_documents"),
             cookies_dir=Path(workspace_root).resolve() / "data" / "publish_cookies",
+            scenario_type=payload.get("scenario_type"),
+            scenario_params=payload.get("scenario_params") if isinstance(payload.get("scenario_params"), dict) else None,
         )
     raise MoneyEngineError(f"unsupported money center action: {action}")
 
@@ -362,10 +364,13 @@ def handle_money_center(
                 except ValueError:
                     top_k = 5
                 kw = str(qs.get("keyword", qs.get("niche", [""]))[0] or "").strip()
+                from muse.life_demand_scenarios import list_upcoming_holidays
+
                 return 200, {
                     "api_version": 1,
                     "ok": True,
                     "radar": scan_trend_ideas(keyword_filter=kw, top_k=top_k, enable_network=False),
+                    "upcoming_holidays": list_upcoming_holidays(limit=5),
                 }
             if path == "/api/v1/money-center/wealth-flywheel":
                 from muse.value_monetization_hub import get_wealth_flywheel_overview

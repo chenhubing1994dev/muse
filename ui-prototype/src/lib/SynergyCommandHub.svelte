@@ -273,6 +273,9 @@
 
   // --- Omni Create & Monetize Hub (TrendRadar -> STORM Brief -> Multi-Format) ---
   type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit" | "chat_delivery";
+  type OmniScenarioKey = "free" | "holiday" | "relationship_gift" | "hobby_monetize";
+  let omniScenario: OmniScenarioKey = "free";
+  let omniScenarioKeyword = "";
   let omniIdea = "";
   let omniAutoResearch = true;
   let omniFormats: OmniFormatKey[] = ["carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare", "product_kit", "chat_delivery"];
@@ -311,11 +314,14 @@
     omniError = "";
     try {
       const trimmed = omniIdea.trim();
+      const sKw = omniScenarioKeyword.trim();
       const res = await runOmniCreate(baseUrl, token, {
         user_idea: omniAutoResearch && !trimmed ? null : trimmed || null,
         auto_research: omniAutoResearch || !trimmed,
         formats: omniFormats,
         color_grade: "obsidian_gold",
+        scenario_type: omniScenario === "free" ? null : omniScenario,
+        scenario_params: omniScenario === "free" ? null : (sKw ? { keyword: sKw } : {}),
       });
       omniResult = res.result;
     } catch (err) {
@@ -521,13 +527,29 @@
       </div>
     </div>
 
+    <div class="omni-formats">
+      <button type="button" class="omni-chip" class:active={omniScenario === "free"} onclick={() => (omniScenario = "free")}>自由 / 热榜</button>
+      <button type="button" class="omni-chip" class:active={omniScenario === "holiday"} onclick={() => (omniScenario = "holiday")}>节日节点</button>
+      <button type="button" class="omni-chip" class:active={omniScenario === "relationship_gift"} onclick={() => (omniScenario = "relationship_gift")}>送礼约会</button>
+      <button type="button" class="omni-chip" class:active={omniScenario === "hobby_monetize"} onclick={() => (omniScenario = "hobby_monetize")}>爱好变现</button>
+    </div>
+
     <div class="omni-input-row">
-      <input
-        type="text"
-        class="omni-input"
-        bind:value={omniIdea}
-        placeholder={omniAutoResearch ? "留空则自动选热榜 Top 1，也可直接填入灵感覆盖…" : "输入你的选题或变现灵感…"}
-      />
+      {#if omniScenario !== "free"}
+        <input
+          type="text"
+          class="omni-input"
+          bind:value={omniScenarioKeyword}
+          placeholder={omniScenario === "holiday" ? "输入节日名（如 元旦 / 情人节 / 母亲节，可留空）" : omniScenario === "relationship_gift" ? "输入送礼对象（如 伴侣 / 父母 / 客户）" : "输入爱好名（如 咖啡 / 摄影 / 露营 / 烘焙）"}
+        />
+      {:else}
+        <input
+          type="text"
+          class="omni-input"
+          bind:value={omniIdea}
+          placeholder={omniAutoResearch ? "留空则自动选热榜 Top 1，也可直接填入灵感覆盖…" : "输入你的选题或变现灵感…"}
+        />
+      {/if}
       <button type="button" class="omni-go" disabled={!connected || omniCreateBusy} onclick={triggerOmniCreate}>
         {omniCreateBusy ? "生成中…" : "一键产出资产包"}
       </button>

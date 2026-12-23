@@ -97,9 +97,27 @@ def scan_trend_ideas(
     timeout_sec: float = 4.0,
     top_k: int = 5,
     extra_local_topics: Sequence[Mapping[str, Any]] | None = None,
+    include_holidays: bool = True,
 ) -> dict[str, Any]:
     """Return ranked structured idea candidates from local seeds and optional RSS feeds."""
     pool: list[dict[str, Any]] = [dict(item) for item in _OFFLINE_SEED_IDEAS]
+    if include_holidays:
+        try:
+            from muse.life_demand_scenarios import list_upcoming_holidays
+
+            for h in list_upcoming_holidays(limit=2):
+                h_topic = f"{h['name']}（{h['countdown_label']}）节点营销与实用清单"
+                pool.append({
+                    "topic": h_topic,
+                    "source": f"holiday_calendar:{h['date']}",
+                    "heat_score": 89.0 if h["days_until"] <= 14 else 82.0,
+                    "monetization_fit": 91.0,
+                    "hook_angle": str(h.get("angle") or "倒计时 7 天预热 + 刚需清单"),
+                    "recommended_formats": ["carousel", "chat_delivery", "product_kit", "video_assets"],
+                    "keywords": [h["name"], "节日", "倒计时", "清单"],
+                })
+        except Exception:
+            pass
     if extra_local_topics:
         for item in extra_local_topics:
             topic = str(item.get("topic") or "").strip()
