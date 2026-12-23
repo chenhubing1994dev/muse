@@ -62,6 +62,7 @@ def run_compose_video_stage(
     import time as _time
     from muse.one_click_video_helpers import DEFAULT_X264_QUALITY_ARGS
     from muse.video_compose_quality import (
+        adapt_filter_for_vaapi_zero_copy,
         allocate_ffmpeg_threads,
         build_ambient_bgm_lavfi,
         build_hybrid_ducking_audio_filter,
@@ -515,7 +516,7 @@ def run_compose_video_stage(
                 _render_scene_plate(s_plate, **s_plate_kwargs)
 
             hw_init_args: list[str] = ["-vaapi_device", vaapi_device] if (use_vaapi and vaapi_device) else []
-            effective_vf = f"{s_vf},format=nv12,hwupload" if use_vaapi else s_vf
+            effective_vf = adapt_filter_for_vaapi_zero_copy(s_vf) if use_vaapi else s_vf
             pix_fmt_args: list[str] = [] if use_vaapi else ["-pix_fmt", primary_pix_fmt]
 
             if s_wan is not None:
@@ -652,15 +653,30 @@ def run_compose_video_stage(
 
         xfade_threads = str(max(1, cpu_thread_budget - 1) if overlap_audio else cpu_thread_budget)
         transition_mode = "xfade" if len(scene_clips) > 1 else "single_fade"
+        director_directives: list[dict[str, Any]] = []
+        director_transitions: list[str] | None = None
+        if len(scene_clips) > 1 and scenes:
+            try:
+                from muse.video_visual_archetypes import plan_director_scene_directives
+
+                director_directives = plan_director_scene_directives(scenes[: len(scene_clips)])
+                cands = [str(d.get("transition_to_next") or "") for d in director_directives[:-1]]
+                if len(cands) == len(render_durations) - 1 and all(cands):
+                    director_transitions = cands
+            except Exception:
+                director_directives = []
+                director_transitions = None
+
         xfade_fc, xfade_out, _expected_dur = build_xfade_filter_complex(
             render_durations,
             boundary_transitions,
             fps=fps,
             transition_style=transition_style,
             ass_filter_expr=ass_expr,
+            transition_names=director_transitions,
         )
         if use_vaapi and vaapi_device:
-            xfade_fc = xfade_fc.replace(f"format=yuv420p{xfade_out}", f"format=nv12,hwupload{xfade_out}")
+            xfade_fc = adapt_filter_for_vaapi_zero_copy(xfade_fc, out_label=xfade_out)
         xfade_cmd: list[str] = [
             ffmpeg_tool.executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
             "-threads", xfade_threads,
@@ -829,12 +845,19 @@ def run_compose_video_stage(
         "ffmpeg_threads_per_worker": ffmpeg_threads_per_worker,
         "fused_xfade_ass": fused_xfade_ass,
         "audio_overlap_parallel": overlap_audio,
+        "vaapi_zero_copy": bool(use_vaapi),
+        "director_transitions": list(director_transitions or []),
+        "director_directives": director_directives,
         "cache_stats": {
             "enabled": video_cache.enabled,
             "tts_hit": bool((narration_state.get("synthesis", {}).get("cache_stats") or {}).get("hits", 0) > 0),
             "scene_hits": scene_cache_hits,
             "scene_misses": scene_cache_misses,
+            "scene_hit_rate": round(
+                scene_cache_hits / (scene_cache_hits + scene_cache_misses), 4
+            ) if (scene_cache_hits + scene_cache_misses) > 0 else 0.0,
             "audio_mix_hit": audio_cache_hit,
+            "store": video_cache.stats_snapshot() if hasattr(video_cache, "stats_snapshot") else {},
         },
         "substage_seconds": substage_seconds,
         "camera_easing": camera_easing,

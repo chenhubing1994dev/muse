@@ -486,6 +486,7 @@ def build_xfade_filter_complex(
     fade_in_seconds: float = 0.20,
     fade_out_seconds: float = 0.25,
     ass_filter_expr: str | None = None,
+    transition_names: Sequence[str] | None = None,
 ) -> tuple[str, str, float]:
     """Build an FFmpeg filter_complex string chaining normalized inputs via xfade + intro/outro fade.
 
@@ -519,7 +520,12 @@ def build_xfade_filter_complex(
         for idx in range(1, n):
             t_dur = max(0.05, min(float(boundary_transitions[idx - 1]), min(timeline, durations[idx]) * 0.45))
             offset = max(0.0, round(timeline - t_dur, 3))
-            trans_name = explicit_trans if explicit_trans is not None else trans_pool[(idx - 1) % pool_len]
+            planned_trans = None
+            if transition_names is not None and (idx - 1) < len(transition_names):
+                cand = str(transition_names[idx - 1] or "").strip().lower()
+                if cand in XFADE_TRANSITIONS:
+                    planned_trans = cand
+            trans_name = planned_trans or explicit_trans or trans_pool[(idx - 1) % pool_len]
             out_label = f"xf{idx}"
             parts.append(
                 f"[{prev}][v{idx}]xfade=transition={trans_name}:duration={t_dur:.3f}:offset={offset:.3f}[{out_label}]"
@@ -545,6 +551,45 @@ def build_xfade_filter_complex(
     tail_filters.append("format=yuv420p")
     parts.append(f"[{prev}]{','.join(tail_filters)}[vout]")
     return ";".join(parts), "[vout]", total_out
+
+
+
+def adapt_filter_for_vaapi_zero_copy(filter_expr: str, *, out_label: str = "") -> str:
+    """Adapt a software FFmpeg video filter string for zero-redundant-copy VAAPI upload.
+
+    Replaces ``format=yuv420p`` directly with ``format=nv12`` (avoiding a wasted
+    ``yuv420p -> nv12`` software swscale pass before GPU upload) while preserving
+    BT.709 ``setparams`` metadata and appending ``hwupload`` exactly once before
+    ``out_label`` (or at the end of the chain).
+    """
+    expr = str(filter_expr or "").strip()
+    if not expr:
+        return "format=nv12,hwupload" + out_label
+
+    if out_label and expr.endswith(out_label):
+        body = expr[: -len(out_label)]
+        suffix = out_label
+    else:
+        body = expr
+        suffix = ""
+
+    # Replace tail format=yuv420p directly with format=nv12 so CPU doesn't convert twice.
+    if body.endswith("format=yuv420p"):
+        body = body[: -len("format=yuv420p")] + "format=nv12"
+    elif "format=yuv420p" in body and "hwupload" not in body:
+        # Only convert the last format=yuv420p right before upload so xfade inputs stay uniform.
+        head, tail = body.rsplit("format=yuv420p", 1)
+        body = f"{head}format=nv12{tail}"
+
+    if "hwupload" not in body:
+        if "format=nv12" in body.split(",")[-1]:
+            body = f"{body},hwupload"
+        elif "format=nv12" in body.rsplit(",", 2)[-1]:
+            body = f"{body},hwupload"
+        else:
+            body = f"{body},format=nv12,hwupload"
+
+    return f"{body}{suffix}"
 
 
 def resolve_bgm_source(workspace: Path, bgm_path: str | Path | None = None) -> tuple[Path | None, str]:

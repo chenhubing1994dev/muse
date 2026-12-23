@@ -180,6 +180,10 @@ class ContentHashVideoCache:
         self.max_entries = max(8, int(max_entries))
         self._lock = threading.Lock()
         self._prune_counter = 0
+        self._hits = 0
+        self._misses = 0
+        self._writes = 0
+        self._bytes_saved = 0
 
     def _entry_paths(self, namespace: str, key: str, primary_ext: str, companion_ext: str | None = None) -> tuple[Path, Path, Path | None]:
         safe_ns = "".join(c for c in namespace if c.isalnum() or c in {"_", "-"}) or "misc"
@@ -207,6 +211,8 @@ class ContentHashVideoCache:
             return None
         primary, meta_path, companion = self._entry_paths(namespace, key, primary_ext, companion_ext)
         if not primary.is_file() or not meta_path.is_file():
+            with self._lock:
+                self._misses += 1
             return None
         try:
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -244,6 +250,10 @@ class ContentHashVideoCache:
                     os.utime(companion, (now, now))
             except OSError:
                 pass
+            saved = int(meta.get("primary_bytes") or 0) + int(meta.get("companion_bytes") or 0)
+            with self._lock:
+                self._hits += 1
+                self._bytes_saved += max(0, saved)
             return dict(meta.get("metadata") or {})
         except Exception as exc:
             record_suppressed_error("video_scene_cache.get", exc, namespace=namespace)
@@ -299,6 +309,7 @@ class ContentHashVideoCache:
             os.replace(tmp_meta, meta_path)
 
             with self._lock:
+                self._writes += 1
                 self._prune_counter += 1
                 if self._prune_counter % 8 == 0:
                     self._evict_if_needed_locked()
@@ -306,6 +317,32 @@ class ContentHashVideoCache:
         except Exception as exc:
             record_suppressed_error("video_scene_cache.put", exc, namespace=namespace)
             return False
+
+    def stats_snapshot(self) -> dict[str, Any]:
+        """Return a thread-safe observability snapshot of cache hits/misses/bytes saved."""
+        with self._lock:
+            hits = self._hits
+            misses = self._misses
+            writes = self._writes
+            bytes_saved = self._bytes_saved
+        total = hits + misses
+        return {
+            "enabled": self.enabled,
+            "hits": hits,
+            "misses": misses,
+            "writes": writes,
+            "total_lookups": total,
+            "hit_rate": round(hits / total, 4) if total > 0 else 0.0,
+            "bytes_saved": bytes_saved,
+        }
+
+    def reset_stats(self) -> None:
+        """Reset in-memory cache telemetry counters."""
+        with self._lock:
+            self._hits = 0
+            self._misses = 0
+            self._writes = 0
+            self._bytes_saved = 0
 
     def _evict_if_needed_locked(self) -> None:
         if not self.root_dir.is_dir():

@@ -25,6 +25,132 @@ from muse.video_qa import inspect_video_file
 from muse.video_review_crypto import build_human_review_package
 
 
+
+def build_multi_platform_distribution_pack(
+    *,
+    topic: str,
+    scenes: list[dict[str, Any]] | None = None,
+    emphasis_tokens: list[str] | None = None,
+    pacing_tempo: str = "steady",
+    color_grade: str = "obsidian_gold",
+) -> dict[str, Any]:
+    """Generate zero-LLM deterministic distribution copy packs for 4 video platforms."""
+    clean_topic = str(topic or "").strip() or "实用效率方法"
+    tokens = [str(x).strip() for x in (emphasis_tokens or []) if str(x).strip()][:3]
+    key_hint = " · ".join(tokens) if tokens else "可立即落地的实操框架"
+    tempo_label = {
+        "punchy": "高密度快节奏",
+        "contemplative": "克制沉稳叙事",
+    }.get(str(pacing_tempo or "").strip().lower(), "稳健清晰节奏")
+    scene_count = len(scenes or [])
+    summary_line = f"{clean_topic}（{scene_count} 镜结构 · {tempo_label}）" if scene_count else clean_topic
+
+    hook_a = f"别再靠硬撑了：{clean_topic}，真正有效的做法只有这几步。"
+    hook_b = f"花 30 秒看懂「{key_hint}」，把{clean_topic}一次做对。"
+
+    platforms = [
+        {
+            "id": "douyin",
+            "platform": "抖音",
+            "title": f"{clean_topic}｜{key_hint}"[:30],
+            "hook_a": hook_a,
+            "hook_b": hook_b,
+            "tags": ["#实用干货", "#效率提升", "#方法论", "#认知破局"],
+            "pinned_comment": f"想要这份「{clean_topic}」执行清单的朋友，评论区扣【清单】，我按步骤整理好了。",
+            "cta": "先收藏对照执行，关注持续更新实战模板。",
+        },
+        {
+            "id": "wechat_channels",
+            "platform": "视频号",
+            "title": f"普通人也能直接照做的：{clean_topic}"[:32],
+            "hook_a": f"越忙越要留出时间看这条：{clean_topic}的核心其实很简单。",
+            "hook_b": hook_b,
+            "tags": ["#自我提升", "#时间管理", "#实战经验", "#长期主义"],
+            "pinned_comment": f"完整步骤已沉淀为图文版，私信或评论区回复【要点】获取「{clean_topic}」对照表。",
+            "cta": "转发给正在做这件事的朋友，一起把动作跑顺。",
+        },
+        {
+            "id": "bilibili",
+            "platform": "B站",
+            "title": f"【拆解】{summary_line}：从思路到落地完整复盘"[:48],
+            "hook_a": f"这期不讲虚的，直接拆解{clean_topic}里最关键的 {key_hint}。",
+            "hook_b": hook_a,
+            "tags": ["#知识分享", "#效率工具", "#深度拆解", "#行动指南"],
+            "pinned_comment": "视频涉及的关键指标与步骤已放在简介时间轴，觉得有用欢迎一键三连或留言你的卡点。",
+            "cta": "订阅频道看后续同系列实战复盘。",
+        },
+        {
+            "id": "youtube_shorts",
+            "platform": "YouTube Shorts",
+            "title": f"{clean_topic} | {key_hint} #Shorts"[:60],
+            "hook_a": f"Stop guessing — here is the simple structure behind {clean_topic}.",
+            "hook_b": hook_b,
+            "tags": ["#Shorts", "#Productivity", "#Workflow", "#PracticalTips"],
+            "pinned_comment": f"Key takeaways ({key_hint}). Comment which step you want broken down next.",
+            "cta": "Save this Short and subscribe for concise practical breakdowns.",
+        },
+    ]
+
+    for ch in platforms:
+        tags_line = " ".join(ch["tags"])
+        ch["copy_text"] = (
+            f"【标题】{ch['title']}\n"
+            f"【前3秒钩子A】{ch['hook_a']}\n"
+            f"【前3秒钩子B】{ch['hook_b']}\n"
+            f"【置顶评论】{ch['pinned_comment']}\n"
+            f"【行动号召】{ch['cta']}\n"
+            f"【标签】{tags_line}"
+        )
+
+    return {
+        "schema": "muse.distribution_pack.v1",
+        "topic": clean_topic,
+        "color_grade": str(color_grade or "obsidian_gold"),
+        "pacing_tempo": str(pacing_tempo or "steady"),
+        "emphasis_tokens": tokens,
+        "channels": platforms,
+    }
+
+
+def build_style_roi_profile(
+    compose_state: dict[str, Any] | None,
+    qa_report: dict[str, Any] | None = None,
+    *,
+    subtitle_style: str | None = None,
+) -> dict[str, Any]:
+    """Build an honest production-efficiency & preset-attribution summary (no fake revenue)."""
+    cs = compose_state if isinstance(compose_state, dict) else {}
+    qr = qa_report if isinstance(qa_report, dict) else {}
+    cache_stats = cs.get("cache_stats") if isinstance(cs.get("cache_stats"), dict) else {}
+    store = cache_stats.get("store") if isinstance(cache_stats.get("store"), dict) else {}
+    digest = qr.get("alert_digest") if isinstance(qr.get("alert_digest"), dict) else {}
+    counts = digest.get("counts") if isinstance(digest.get("counts"), dict) else {}
+    directives = cs.get("director_directives") if isinstance(cs.get("director_directives"), list) else []
+    tempos = [str(d.get("pacing_tempo")) for d in directives if isinstance(d, dict) and d.get("pacing_tempo")]
+    dominant_tempo = max(set(tempos), key=tempos.count) if tempos else "steady"
+
+    return {
+        "schema": "muse.style_roi_profile.v1",
+        "color_grade": str(cs.get("color_grade") or "obsidian_gold"),
+        "subtitle_style": str(subtitle_style or cs.get("subtitle_style") or "editorial"),
+        "transition_style": str(cs.get("transition_style") or "cinema"),
+        "pacing_tempo": dominant_tempo,
+        "encoder": str(cs.get("encoder") or "unknown"),
+        "hardware_accelerated": bool(cs.get("hardware_accelerated", False)),
+        "vaapi_zero_copy": bool(cs.get("vaapi_zero_copy", False)),
+        "cache_hit_rate": float(cache_stats.get("scene_hit_rate", store.get("hit_rate", 0.0)) or 0.0),
+        "bytes_saved": int(store.get("bytes_saved", 0) or 0),
+        "qa_passed": qr.get("status") == "passed" if qr else None,
+        "qa_alert_counts": {
+            "critical": int(counts.get("critical", 0) or 0),
+            "warning": int(counts.get("warning", 0) or 0),
+            "info": int(counts.get("info", 0) or 0),
+            "total": int(counts.get("total", 0) or 0),
+        },
+        "substage_seconds": dict(cs.get("substage_seconds") or {}),
+    }
+
+
 def run_quality_gate_stage(
     ctx: dict[str, Any],
     *,
@@ -53,6 +179,19 @@ def run_quality_gate_stage(
         min_duration_seconds=1.0,
         require_audio=True,
     )
+    # Structured UI-ready alert digest (safe-zone checks + FFmpeg QA warnings)
+    try:
+        from muse.video_qa import build_qa_alert_digest
+
+        storyboard_scenes = plan_state.get("scenes") if isinstance(plan_state, dict) else None
+        alert_digest = build_qa_alert_digest(
+            qa_report,
+            storyboard_scenes=storyboard_scenes if isinstance(storyboard_scenes, list) else None,
+        )
+    except Exception:
+        alert_digest = {"counts": {"critical": 0, "warning": 0, "info": 0, "total": 0}, "alerts": []}
+    qa_report["alert_digest"] = alert_digest
+
     # Honest boundary: automated technical QA does not fake subjective human aesthetic review
     qa_report["subjective_review_required"] = True
     qa_report["human_review_items"] = [
@@ -80,6 +219,7 @@ def run_quality_gate_stage(
         "checks": qa_report.get("checks", {}),
         "audio_quality": qa_report.get("audio_quality", {}),
         "warnings": qa_report.get("warnings", []),
+        "alert_digest": alert_digest,
         "subjective_review_required": True,
     }
     path = _write_state(run_dir, "quality_gate", state)
@@ -491,6 +631,72 @@ def run_package_product_stage(
         record_suppressed_error("one_click_video.register_creator_initiative", exc)
         creator_initiative_id = None
 
+    # Build deterministic multi-platform distribution pack & honest ROI attribution profile
+    try:
+        _dir_directives = compose_state.get("director_directives") if isinstance(compose_state.get("director_directives"), list) else []
+        _emp_tokens: list[str] = []
+        for _d in _dir_directives:
+            if isinstance(_d, dict):
+                for _tok in (_d.get("emphasis_tokens") or []):
+                    if _tok and _tok not in _emp_tokens:
+                        _emp_tokens.append(str(_tok))
+        _qa_for_roi = qa_state if isinstance(qa_state, dict) else {}
+        if "status" not in _qa_for_roi and _qa_for_roi.get("passed"):
+            _qa_for_roi = {**_qa_for_roi, "status": "passed"}
+        _dominant_tempo = str((_dir_directives[0] or {}).get("pacing_tempo") or "steady") if _dir_directives else "steady"
+        distribution_pack = build_multi_platform_distribution_pack(
+            topic=str(plan_state.get("topic") or plan_state.get("title") or ""),
+            scenes=plan_state.get("scenes") if isinstance(plan_state.get("scenes"), list) else None,
+            emphasis_tokens=_emp_tokens[:3],
+            pacing_tempo=_dominant_tempo,
+            color_grade=str(compose_state.get("color_grade") or "obsidian_gold"),
+        )
+        (product_dir / "distribution-pack.json").write_text(
+            json.dumps(distribution_pack, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        style_roi_profile = build_style_roi_profile(
+            compose_state,
+            _qa_for_roi,
+            subtitle_style=str(plan_state.get("subtitle_style") or ""),
+        )
+    except Exception:
+        distribution_pack = {"schema": "muse.distribution_pack.v1", "channels": []}
+        style_roi_profile = {"schema": "muse.style_roi_profile.v1"}
+
+    # Auto-emit 3:4 & 4:3 dual covers + honest publish-manifest.json (non-blocking graceful fallback)
+    dual_covers_info: dict[str, Any] = {"status": "skipped", "covers": {}, "spec_only": True}
+    publish_manifest: dict[str, Any] = {"schema": "muse.publish_manifest.v1", "tasks": []}
+    hyperframes_render_mode = "html_ready_fallback_pillow"
+    try:
+        from muse.hyperframes_motion import detect_headless_browser_mode
+        from muse.multi_platform_publish import (
+            build_publish_manifest,
+            evaluate_platform_session_state,
+            generate_dual_covers,
+        )
+
+        hyperframes_render_mode = str(detect_headless_browser_mode().get("render_mode") or "html_ready_fallback_pillow")
+        _cover_src = cover_dst if cover_dst.is_file() else video_dst
+        if _cover_src.is_file():
+            dual_covers_info = generate_dual_covers(
+                _cover_src,
+                product_dir / "covers",
+                title=str(plan_state.get("title") or plan_state.get("topic") or ""),
+                subtitle=" · ".join(distribution_pack.get("emphasis_tokens") or [])[:32],
+                color_grade=str(compose_state.get("color_grade") or "obsidian_gold"),
+            )
+        _cookies_dir = out_products.parent / "publish_cookies"
+        _session_states = evaluate_platform_session_state(_cookies_dir)
+        publish_manifest = build_publish_manifest(
+            distribution_pack,
+            video_path=video_dst,
+            covers=dual_covers_info.get("covers") or {},
+            session_states=_session_states,
+            output_path=product_dir / "publish-manifest.json",
+        )
+    except Exception as _pub_exc:
+        record_suppressed_error("one_click_video.auto_publish_bundle", _pub_exc)
+
     state = {
         "initiative_id": initiative_id,
         "version_id": version_id,
@@ -510,6 +716,11 @@ def run_package_product_stage(
         },
         "review_package": review_pkg,
         "publish_caption": grounded_caption,
+        "distribution_pack": distribution_pack,
+        "style_roi_profile": style_roi_profile,
+        "dual_covers": dual_covers_info,
+        "publish_manifest": publish_manifest,
+        "hyperframes_render_mode": hyperframes_render_mode,
         "files_sha256": file_hashes,
         "video_bytes": video_dst.stat().st_size,
         "zip_bytes": zip_dst.stat().st_size,

@@ -484,6 +484,151 @@ def inspect_video_file(
                                   "missing_metrics": []},
                 "warnings": []}
 
+
+
+def probe_audio_envelope_pcm16_fast(
+    source: str | Path,
+    *,
+    ffmpeg_path: str = "ffmpeg",
+    sample_rate: int = 16000,
+    window_ms: int = 100,
+    silence_threshold_dbfs: float = -42.0,
+    timeout_seconds: float = 20.0,
+    runner=subprocess.run,
+) -> dict[str, object]:
+    """Decode audio to mono PCM16 and analyze RMS/peak/noise-floor via Rust DSP kernel.
+
+    Falls back automatically to the exact pure-Python path inside
+    ``compute_audio_envelope_i16_fast`` when the native library is unavailable.
+    """
+    src = Path(source)
+    if not src.is_file():
+        return {"status": "unavailable", "detail": "source file missing"}
+    sr = max(8000, int(sample_rate))
+    samples_per_win = max(1, (sr * max(10, int(window_ms))) // 1000)
+    cmd = [
+        ffmpeg_path, "-hide_banner", "-loglevel", "error", "-nostdin",
+        "-i", str(src), "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-",
+    ]
+    try:
+        proc = runner(cmd, capture_output=True, timeout=timeout_seconds, check=False)
+        if proc.returncode != 0 or not proc.stdout:
+            return {"status": "unavailable", "detail": "audio decode failed or empty"}
+        from muse.native_dsp import compute_audio_envelope_i16_fast
+
+        env = compute_audio_envelope_i16_fast(
+            proc.stdout,
+            samples_per_win,
+            silence_threshold_dbfs=silence_threshold_dbfs,
+        )
+        return {
+            "status": "observed",
+            "backend": env["backend"],
+            "noise_floor_dbfs": env["noise_floor_dbfs"],
+            "silence_runs": env["silence_runs"],
+            "window_count": len(env["window_rms_dbfs"]),
+            "duration_seconds": round((len(proc.stdout) // 2) / sr, 3),
+        }
+    except Exception as exc:
+        return {"status": "unavailable", "detail": f"{type(exc).__name__}: {exc}"}
+
+
+def detect_storyboard_subtitle_safe_zone_risks(
+    scenes: list[dict[str, object]],
+    *,
+    max_chars_per_line: int = 18,
+    max_lines: int = 2,
+) -> list[dict[str, object]]:
+    """Flag storyboard scenes whose narration exceeds comfortable subtitle safe-zone density."""
+    risks: list[dict[str, object]] = []
+    limit = max(1, int(max_chars_per_line)) * max(1, int(max_lines))
+    for idx, scene in enumerate(scenes, start=1):
+        if not isinstance(scene, dict):
+            continue
+        text = str(scene.get("narration") or "").strip()
+        if not text:
+            continue
+        # Split into natural clauses to inspect longest single display segment
+        clauses = [c.strip() for c in re.split(r"[，。！？；、,.!?;\n]+", text) if c.strip()]
+        longest = max((len(c) for c in clauses), default=len(text))
+        if longest > limit:
+            risks.append({
+                "kind": "subtitle_safe_zone_risk",
+                "severity": "warning",
+                "scene_id": scene.get("id", f"scene_{idx:02d}"),
+                "scene_index": idx,
+                "start_seconds": scene.get("timeline_start_seconds"),
+                "duration_seconds": scene.get("duration_seconds"),
+                "longest_clause_chars": longest,
+                "limit_chars": limit,
+                "detail": f"分镜 {idx} 单句字幕偏长（{longest} 字，建议 ≤{limit} 字以免遮挡主体或安全区）",
+                "action_hint": "拆分长句或开启纪实精排双行换行",
+            })
+    return risks
+
+
+_QA_ALERT_HINTS: dict[str, tuple[str, str]] = {
+    "black_frame": ("critical", "检查转场淡入淡出或素材空帧"),
+    "blackdetect": ("critical", "检查转场淡入淡出或素材空帧"),
+    "freeze_frame": ("warning", "检查静帧持续时长，建议补充轻度推拉运镜"),
+    "freezedetect": ("warning", "检查静帧持续时长，建议补充轻度推拉运镜"),
+    "silence_gap": ("warning", "检查配音停顿或背景音乐衔接"),
+    "silencedetect": ("warning", "检查配音停顿或背景音乐衔接"),
+    "clipping_risk": ("critical", "降低峰值增益并重新执行响度限幅"),
+    "noise_floor_high": ("warning", "启用人声降噪或在无声段压低底噪"),
+    "loudness_drift": ("info", "执行双遍 loudnorm 校准至 -14~-16 LUFS"),
+    "subtitle_safe_zone_risk": ("warning", "拆分长句或调高字幕底部安全边距"),
+}
+
+
+def build_qa_alert_digest(
+    qa_report: dict[str, object],
+    *,
+    storyboard_scenes: list[dict[str, object]] | None = None,
+) -> dict[str, object]:
+    """Build a deterministic, UI-ready structured QA alert digest from a QA report."""
+    raw_warnings = qa_report.get("warnings") if isinstance(qa_report, dict) else []
+    alerts: list[dict[str, object]] = []
+    if isinstance(raw_warnings, list):
+        for w in raw_warnings:
+            if not isinstance(w, dict):
+                continue
+            code = str(w.get("kind") or w.get("type") or w.get("detector") or "quality_warning").strip().lower()
+            default_sev, hint = _QA_ALERT_HINTS.get(code, ("warning", "建议在审片台逐帧复核"))
+            sev = str(w.get("severity") or default_sev).strip().lower()
+            if sev not in ("critical", "warning", "info"):
+                sev = default_sev
+            alerts.append({
+                "code": code,
+                "severity": sev,
+                "start_seconds": w.get("start_seconds"),
+                "duration_seconds": w.get("duration_seconds"),
+                "scene_id": w.get("scene_id"),
+                "detail": str(w.get("detail") or w.get("message") or code),
+                "action_hint": str(w.get("action_hint") or hint),
+            })
+
+    if storyboard_scenes:
+        for risk in detect_storyboard_subtitle_safe_zone_risks(storyboard_scenes):
+            alerts.append({
+                "code": str(risk["kind"]),
+                "severity": str(risk["severity"]),
+                "start_seconds": risk.get("start_seconds"),
+                "duration_seconds": risk.get("duration_seconds"),
+                "scene_id": risk.get("scene_id"),
+                "detail": str(risk["detail"]),
+                "action_hint": str(risk["action_hint"]),
+            })
+
+    counts = {"critical": 0, "warning": 0, "info": 0}
+    for a in alerts:
+        counts[str(a["severity"])] = counts.get(str(a["severity"]), 0) + 1
+    return {
+        "counts": {**counts, "total": len(alerts)},
+        "alerts": alerts,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Muse's fail-closed MP4 technical QA gate")
     parser.add_argument("video", help="MP4 file to inspect")

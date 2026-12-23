@@ -659,3 +659,105 @@ def craft_domain_retention_scenes(
             "highlight_keywords": ["证据驱动", "最小闭环", "立即行动"],
         },
     ]
+
+
+_ARCHETYPE_TO_TRANSITION: dict[str, tuple[str, ...]] = {
+    "hero_monolith": ("fade", "dissolve"),
+    "process_blueprint": ("smoothleft", "dissolve"),
+    "data_telemetry": ("smoothright", "dissolve"),
+    "versus_split": ("smoothleft", "smoothright", "fade"),
+    "manifesto_seal": ("dissolve", "fade"),
+}
+
+_EMPHASIS_TOKEN_RE = re.compile(
+    r"(?:\d+(?:\.\d+)?(?:%|倍|万|亿|分钟|小时|天|步|个|条|元|美元)?|「[^」]{2,8}」|“[^”]{2,8}”)"
+)
+
+
+def plan_director_scene_directives(
+    scenes: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Compute deterministic AI-director cues for each storyboard scene.
+
+    Builds on the 5 visual archetypes with:
+    - anti-repeat semantic xfade transition selection into each subsequent scene
+    - up to 3 extracted emphasis tokens (numbers/metrics/quoted terms) for highlight cues
+    - pacing tempo (``punchy`` / ``steady`` / ``contemplative``) from narration density
+    - recommended subtitle safe-zone bottom margin ratio per archetype
+    """
+    directives: list[dict[str, Any]] = []
+    total = len(scenes)
+    prev_archetype: str | None = None
+    prev_transition: str | None = None
+
+    for idx, scene in enumerate(scenes, start=1):
+        title = str(scene.get("title") or "")
+        narration = str(scene.get("narration") or "")
+        duration = float(scene.get("duration_seconds") or 4.0)
+        safe_dur = max(0.5, duration)
+        archetype = select_scene_archetype(
+            scene_index=idx,
+            total_scenes=total,
+            scene_title=title,
+            narration=narration,
+            explicit_archetype=scene.get("archetype"),
+            prev_archetype=prev_archetype,
+        )
+        prev_archetype = archetype
+
+        # Pick transition into the NEXT scene without back-to-back duplication
+        trans_to_next: str | None = None
+        if idx < total:
+            next_scene = scenes[idx]
+            next_arch = select_scene_archetype(
+                scene_index=idx + 1,
+                total_scenes=total,
+                scene_title=str(next_scene.get("title") or ""),
+                narration=str(next_scene.get("narration") or ""),
+                explicit_archetype=next_scene.get("archetype"),
+                prev_archetype=archetype,
+            )
+            pool = _ARCHETYPE_TO_TRANSITION.get(next_arch, ("dissolve", "fade"))
+            chosen = pool[0]
+            if chosen == prev_transition:
+                for cand in pool[1:]:
+                    if cand != prev_transition:
+                        chosen = cand
+                        break
+            trans_to_next = chosen
+            prev_transition = chosen
+
+        # Extract high-signal emphasis tokens (deduplicated, max 3)
+        raw_tokens = _EMPHASIS_TOKEN_RE.findall(f"{title} {narration}")
+        emphasis_tokens: list[str] = []
+        seen: set[str] = set()
+        for tok in raw_tokens:
+            cleaned = tok.strip("「」“” ")
+            if not cleaned or cleaned in seen:
+                continue
+            seen.add(cleaned)
+            emphasis_tokens.append(cleaned)
+            if len(emphasis_tokens) >= 3:
+                break
+
+        chars_per_sec = len(narration.strip()) / safe_dur
+        if archetype in ("versus_split", "data_telemetry") or chars_per_sec >= 5.5:
+            tempo = "punchy"
+        elif archetype == "manifesto_seal" or chars_per_sec <= 3.0:
+            tempo = "contemplative"
+        else:
+            tempo = "steady"
+
+        safe_zone_ratio = 0.19 if archetype in ("data_telemetry", "process_blueprint") else 0.15
+
+        directives.append({
+            "scene_index": idx,
+            "scene_id": scene.get("id", f"scene_{idx:02d}"),
+            "archetype": archetype,
+            "transition_to_next": trans_to_next,
+            "emphasis_tokens": emphasis_tokens,
+            "pacing_tempo": tempo,
+            "chars_per_second": round(chars_per_sec, 2),
+            "suggested_safe_zone_ratio": safe_zone_ratio,
+        })
+    return directives

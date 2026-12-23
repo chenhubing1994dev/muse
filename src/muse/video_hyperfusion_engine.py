@@ -275,6 +275,43 @@ def _format_editorial_line(line: str, accent_ass_bgr: str, reset_style: str = "M
     return "".join(out)
 
 
+
+def apply_emphasis_tokens_ass(
+    line: str,
+    emphasis_tokens: Sequence[str] | None,
+    accent_ass_bgr: str,
+    reset_style: str = "MuseMain",
+) -> str:
+    """Highlight director-selected emphasis tokens using restrained ASS inline color tags.
+
+    Escapes all text safely for ASS, avoids nested tags, and preserves line breaks.
+    """
+    raw = str(line or "")
+    if not raw:
+        return ""
+    tokens = [
+        str(tok).strip()
+        for tok in (emphasis_tokens or ())
+        if str(tok).strip()
+    ]
+    if not tokens:
+        return _escape_ass_text(raw)
+    # Match longest tokens first so overlapping terms stay clean
+    unique_sorted = sorted(set(tokens), key=len, reverse=True)
+    pattern = re.compile("|".join(re.escape(tok) for tok in unique_sorted))
+    reset_tag = f"{{\\r{reset_style}}}" if reset_style else r"{\r}"
+    out: list[str] = []
+    pos = 0
+    for m in pattern.finditer(raw):
+        if m.start() > pos:
+            out.append(_escape_ass_text(raw[pos : m.start()]))
+        out.append(f"{{\\c{accent_ass_bgr}}}{_escape_ass_text(m.group(0))}{reset_tag}")
+        pos = m.end()
+    if pos < len(raw):
+        out.append(_escape_ass_text(raw[pos:]))
+    return "".join(out)
+
+
 def hex_to_ass_color(hex_rgb: str, *, alpha: int = 0) -> str:
     """Convert `#RRGGBB` + alpha (0=opaque .. 255=transparent) into ASS `&HAABBGGRR`."""
     raw = str(hex_rgb or "#FFFFFF").strip().lstrip("#")
