@@ -200,6 +200,13 @@ def run_omni_create_and_monetize(
         "radar_mode": radar_result.get("mode") if radar_result else None,
         "outputs": outputs,
     }
+    try:
+        from muse.delivery_zip_packager import build_delivery_zip_package
+
+        bundle["delivery_package"] = build_delivery_zip_package(out, bundle)
+    except Exception as exc:  # pragma: no cover - graceful degradation
+        bundle["delivery_package"] = {"schema": "muse.delivery_zip_packager.v1", "error": str(exc)}
+
     bundle_path = out / "omni-bundle.json"
     bundle_path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2), encoding="utf-8")
     bundle["bundle_path"] = str(bundle_path)

@@ -610,6 +610,11 @@
             <span>话术 {omniResult.outputs.chat_delivery.script_count ?? 0} 条</span>
             <span>交付台账 {omniResult.outputs.chat_delivery.table_row_count ?? 0} 行</span>
           {/if}
+          {#if omniResult.delivery_package?.zip_path}
+            <span>总包 {omniResult.delivery_package.zip_file_count ?? 0} 文件 · {Math.max(1, Math.round((omniResult.delivery_package.zip_bytes ?? 0) / 1024))}KB</span>
+            <span>7天排期就绪</span>
+            <span>体检：风险 {omniResult.delivery_package.compliance_summary?.risk_hit_count ?? 0} / 占位 {omniResult.delivery_package.compliance_summary?.placeholder_hit_count ?? 0}</span>
+          {/if}
         </div>
         <small class="omni-path">{omniResult.bundle_path}</small>
       </div>

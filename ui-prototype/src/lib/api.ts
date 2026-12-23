@@ -6160,6 +6160,22 @@ export interface OmniBundleSummary {
       auto_sent?: boolean;
     };
   };
+  delivery_package?: {
+    zip_path?: string;
+    zip_bytes?: number;
+    zip_file_count?: number;
+    start_here_path?: string;
+    execution_csv_path?: string;
+    execution_days?: number;
+    compliance_check_path?: string;
+    safe_to_publish_raw?: boolean;
+    compliance_summary?: {
+      risk_hit_count?: number;
+      placeholder_hit_count?: number;
+      status?: string;
+    };
+    error?: string;
+  };
 }
 
 export async function fetchOmniRadar(
