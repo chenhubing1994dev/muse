@@ -13,6 +13,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from muse.turso_sql import connect_sql
+
 from muse.lease_recovery import MigrationError, _backup_database, _pid_alive, _process_identity
 
 
@@ -84,7 +86,7 @@ class LeaseManager:
     def _connect(self) -> sqlite3.Connection:
         if not self.path.is_file():
             raise FileNotFoundError(self.path)
-        db = sqlite3.connect(self.path, timeout=10)
+        db = connect_sql(self.path, timeout=10, wal=True)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA busy_timeout=10000")
         return db

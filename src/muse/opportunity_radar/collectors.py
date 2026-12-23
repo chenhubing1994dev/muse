@@ -28,6 +28,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Protocol, Sequence, runtime_checkable
+
+from muse.turso_sql import connect_sql
 from urllib.parse import quote, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
@@ -234,7 +236,7 @@ class FetchCache:
         self._thread_lock = threading.RLock()
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            connection = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
+            connection = connect_sql(self.path, timeout=10, check_same_thread=False, wal=True)
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA busy_timeout=10000")
             connection.execute("PRAGMA journal_mode=WAL")

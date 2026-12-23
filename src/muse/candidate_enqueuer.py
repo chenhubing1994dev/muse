@@ -17,6 +17,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from muse.turso_sql import connect_sql
+
 from muse.lease_recovery import MigrationError, _backup_database, _integrity
 from muse.task_queue import TaskQueue
 
@@ -454,7 +456,7 @@ class CandidateEnqueuer:
         self, candidate: CandidatePlan, child_ids: dict[str, str],
         parent_id: str, *, allow_failed: bool,
     ) -> None:
-        db = sqlite3.connect(self.knowledge_db, timeout=10)
+        db = connect_sql(self.knowledge_db, timeout=10, wal=True)
         try:
             db.execute("PRAGMA busy_timeout=10000")
             db.execute("BEGIN IMMEDIATE")

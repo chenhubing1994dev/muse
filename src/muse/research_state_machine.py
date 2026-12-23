@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from muse.turso_sql import connect_sql
+
 from muse.lease_recovery import MigrationError, _backup_database, _integrity
 from muse.research_knowledge import ResearchKnowledgeStore
 
@@ -96,7 +98,7 @@ class ResearchStateMachine:
         if updates.get("research_status", new_state) != new_state:
             raise ValueError("metadata_updates cannot override research_status")
 
-        db = sqlite3.connect(self.path, timeout=10)
+        db = connect_sql(self.path, timeout=10, wal=True)
         db.row_factory = sqlite3.Row
         try:
             db.execute("PRAGMA busy_timeout=10000")

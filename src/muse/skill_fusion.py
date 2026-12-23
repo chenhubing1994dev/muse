@@ -25,6 +25,8 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from muse.turso_sql import connect_sql
+
 from muse.capabilities import CapabilityRegistry
 
 MAX_ARCHIVE_BYTES = 8 * 1024 * 1024
@@ -252,7 +254,7 @@ class SkillFusionService:
         if not self.archive_dir.resolve().is_relative_to(self.workspace_root):
             raise FusionError("fusion archive storage must remain inside the Muse workspace")
         self.capability_db = Path(capability_db)
-        with closing(sqlite3.connect(self.database, timeout=10)) as connection:
+        with closing(connect_sql(self.database, timeout=10, wal=True)) as connection:
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS fusion_submissions (
                     fusion_id TEXT PRIMARY KEY, source_kind TEXT NOT NULL, source_label TEXT NOT NULL,
@@ -348,7 +350,7 @@ class SkillFusionService:
                 source_label = "uploaded-source.zip"
             source_kind = "archive"
         digest = hashlib.sha256(archive_bytes).hexdigest()
-        with closing(sqlite3.connect(self.database, timeout=10)) as connection:
+        with closing(connect_sql(self.database, timeout=10, wal=True)) as connection:
             connection.row_factory = sqlite3.Row
             existing = connection.execute(
                 "SELECT * FROM fusion_submissions WHERE source_sha256=?", (digest,),
@@ -442,7 +444,7 @@ class SkillFusionService:
         report["activation"] = "blocked_until_tests_and_trust_review"
         created_at = datetime.now(timezone.utc).isoformat()
         try:
-            with closing(sqlite3.connect(self.database, timeout=10)) as connection:
+            with closing(connect_sql(self.database, timeout=10, wal=True)) as connection:
                 connection.execute(
                     """INSERT INTO fusion_submissions
                        (fusion_id,source_kind,source_label,source_sha256,status,report_json,created_at)
@@ -464,7 +466,7 @@ class SkillFusionService:
     def get(self, fusion_id: str) -> dict[str, Any] | None:
         if not isinstance(fusion_id, str) or not re.fullmatch(r"[a-f0-9]{32}", fusion_id):
             raise FusionError("fusion id is invalid")
-        with closing(sqlite3.connect(self.database, timeout=10)) as connection:
+        with closing(connect_sql(self.database, timeout=10, wal=True)) as connection:
             row = connection.execute(
                 "SELECT report_json FROM fusion_submissions WHERE fusion_id=?", (fusion_id,),
             ).fetchone()
@@ -473,7 +475,7 @@ class SkillFusionService:
     def list_recent(self, *, limit: int = 20) -> list[dict[str, Any]]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
             raise FusionError("limit must be between 1 and 50")
-        with closing(sqlite3.connect(self.database, timeout=10)) as connection:
+        with closing(connect_sql(self.database, timeout=10, wal=True)) as connection:
             rows = connection.execute(
                 "SELECT report_json FROM fusion_submissions ORDER BY created_at DESC LIMIT ?", (limit,),
             ).fetchall()
@@ -516,7 +518,7 @@ class SkillFusionService:
         report["approved_by"] = approved_by.strip()
         report["approved_at"] = approved_at
         report["activation"] = "blocked_until_tests_and_trust_review"
-        with closing(sqlite3.connect(self.database, timeout=10)) as connection:
+        with closing(connect_sql(self.database, timeout=10, wal=True)) as connection:
             connection.execute(
                 "UPDATE fusion_submissions SET status=?,report_json=?,approved_at=?,approved_by=? WHERE fusion_id=?",
                 ("approved_unverified", json.dumps(report, ensure_ascii=False, sort_keys=True),
@@ -547,7 +549,7 @@ class SkillFusionService:
         report["rolled_back_by"] = rolled_back_by.strip()
         report["rolled_back_at"] = now
         report["activation"] = "rolled_back_disabled"
-        with closing(sqlite3.connect(self.database, timeout=10)) as connection:
+        with closing(connect_sql(self.database, timeout=10, wal=True)) as connection:
             connection.execute(
                 "UPDATE fusion_submissions SET status=?,report_json=? WHERE fusion_id=?",
                 ("rolled_back", json.dumps(report, ensure_ascii=False, sort_keys=True), fusion_id),

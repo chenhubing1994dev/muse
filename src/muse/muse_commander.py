@@ -25,6 +25,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable
 
+from muse.turso_sql import connect_sql
+
 from muse.adapter_hub import AdapterHub
 from muse.autonomy_safety import SafetyController
 from muse.consciousness_loop import assess_risk
@@ -209,7 +211,7 @@ class MuseCommander:
     # ---- full-table reads (TaskQueue.list_tasks is paged to 200 by design) ------------
     def _task_rows(self, statuses: tuple[str, ...] | None = None) -> list[tuple[str, str]]:
         import sqlite3
-        con = sqlite3.connect(self.task_db, timeout=10)
+        con = connect_sql(self.task_db, timeout=10, wal=True)
         try:
             if statuses:
                 marks = ",".join("?" for _ in statuses)

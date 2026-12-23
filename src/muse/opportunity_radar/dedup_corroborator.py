@@ -21,6 +21,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping
+
+from muse.turso_sql import connect_sql
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from muse.source_identity import (
@@ -190,7 +192,7 @@ class CorroborationStore:
         self._simhash_t_buf: Any = None
         self._simhash_b_buf: Any = None
         self._simhash_count: int = 0
-        self.connection = sqlite3.connect(self.path, timeout=busy_timeout_ms / 1000, check_same_thread=False)
+        self.connection = connect_sql(self.path, timeout=busy_timeout_ms / 1000, check_same_thread=False, wal=True)
         self.connection.row_factory = sqlite3.Row
         try:
             self.connection.execute("PRAGMA foreign_keys=ON")
