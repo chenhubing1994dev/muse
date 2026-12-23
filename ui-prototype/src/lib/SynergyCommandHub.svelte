@@ -486,17 +486,10 @@
     report: { slug: "daily_review", title: "今日复盘战报", theme: "calm_warm", copy: "今日 3 句复盘：稳稳推进了手头最要紧的事，明天只盯唯一优先。" },
   };
 
-  function openUnworry() {
+  function openMagic(slug: "unworry" | "super_joy" | "liftoff", title: string, theme: string, copyText: string) {
     if (!connected || !baseUrl) return;
-    const url = `${baseUrl}/api/v1/money-center/quick-tool/unworry?theme=calm_warm`;
-    openKitModal([{
-      id: "unworry",
-      slug: "unworry",
-      title: "一键解忧",
-      theme: "calm_warm",
-      url,
-      copyText: "我现在先停下来松一口气，把最烦的那件事拆成一个 2 分钟能完成的小步，其他先放一放。",
-    }], 0);
+    const url = `${baseUrl}/api/v1/money-center/quick-tool/${slug}?theme=${encodeURIComponent(theme)}`;
+    openKitModal([{ id: slug, slug, title, theme, url, copyText }], 0);
   }
 
   async function quickShortcut(kind: "meal" | "eq" | "worth" | "relax" | "promo" | "report") {
@@ -907,12 +900,14 @@
   <!-- Compact Omni Create & Monetize Panel -->
   <div class="unworry-hero">
     <div class="uh-copy">
-      <strong>心里有事？点一下就好</strong>
-      <span>不用找功能、不用学操作，说一句烦心事立刻给你安慰、小办法和能直接发的话。</span>
+      <strong>神奇的按钮 · 点一下就管用</strong>
+      <span>烦了点解忧，闷了点暴爽，想动起来点起飞。不用找、不用学。</span>
     </div>
-    <button type="button" class="uh-btn" disabled={!connected} onclick={openUnworry}>
-      一键解忧
-    </button>
+    <div class="uh-btns">
+      <button type="button" class="uh-btn" disabled={!connected} onclick={() => openMagic("unworry", "一键解忧", "calm_warm", "我现在先停下来松一口气，把最烦的那件事拆成一个 2 分钟能完成的小步。")}>一键解忧</button>
+      <button type="button" class="uh-btn uh-joy" disabled={!connected} onclick={() => openMagic("super_joy", "一键暴爽", "social_pop", "刚刚按下「一键暴爽」，今天稳稳又赢了一局，心情瞬间回满！")}>一键暴爽</button>
+      <button type="button" class="uh-btn uh-fly" disabled={!connected} onclick={() => openMagic("liftoff", "一键起飞", "trust_light", "今日起飞计划：先花 5 分钟完成最简单的一步，动起来就已经赢了大半！")}>一键起飞</button>
+    </div>
   </div>
 
   <div class="quick-ready-bar" aria-label="拿来即用高频快捷栏">
@@ -1798,6 +1793,19 @@
   }
   .uh-btn:active:not(:disabled) {
     transform: scale(0.97);
+  }
+  .uh-btns {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .uh-joy {
+    background: #ef5b47;
+    box-shadow: 0 6px 18px rgba(239, 91, 71, 0.28);
+  }
+  .uh-fly {
+    background: #2563eb;
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.26);
   }
   .uh-btn:disabled {
     opacity: 0.5;

@@ -22,6 +22,20 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "calm_warm",
         "copy_text": "我现在先停下来松一口气，把最烦的那件事拆成一个 2 分钟能完成的小步，其他先放一放。",
     },
+    "super_joy": {
+        "title": "一键暴爽",
+        "kicker": "神奇的按钮",
+        "subtitle": "点一下，礼花炸开、和弦响起，再顺手领一个立刻能开心起来的小奖励。",
+        "default_theme": "social_pop",
+        "copy_text": "刚刚按下「一键暴爽」，今天稳稳又赢了一局，心情瞬间回满！",
+    },
+    "liftoff": {
+        "title": "一键起飞",
+        "kicker": "神奇的按钮",
+        "subtitle": "写下一个想启动的目标，立刻拿到 5 分钟起步动作、今日里程碑和内置倒计时。",
+        "default_theme": "trust_light",
+        "copy_text": "今日起飞计划：先花 5 分钟完成最简单的一步，动起来就已经赢了大半！",
+    },
     "today_meal": {
         "title": "今天吃啥",
         "kicker": "生活小帮手",
@@ -120,6 +134,130 @@ function cp(){
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制这句话",1600);
 }
 try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.getElementById("worry").value=prev;}}catch{}
+""",
+    ),
+    "super_joy": (
+        """<canvas id="fx" style="position:fixed;inset:0;pointer-events:none;z-index:20"></canvas>
+<div class="card" style="text-align:center;padding:30px 20px;position:relative;z-index:2">
+  <div id="boomText" class="price" style="margin:6px 0 8px">准备好开心一下了吗？</div>
+  <div id="reward" class="muted" style="font-size:15px;margin-bottom:16px;min-height:24px">点下面按钮直接释放好心情</div>
+  <div id="cnt" class="badge" style="margin:0 auto 18px">连爽次数：0</div>
+  <div class="row" style="justify-content:center">
+    <button class="btn" style="padding:12px 26px;font-size:16px" onclick="blast()">再来一次暴爽</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制战报</button>
+  </div>
+</div>""",
+        r"""const LINES=[
+  "太棒了，这一刻你就是主角！","又稳稳拿下一局，真带劲！","能量拉满，烦心事靠边站！",
+  "别管明天多远，现在先爽一把！","你比自己以为的更能打！","好心情已到账，请查收！"
+];
+const REWARDS=[
+  "小奖励：站起来伸个大懒腰，喝口温水或冰可乐","小奖励：放一首你最爱的歌，闭眼跟着晃 1 分钟",
+  "小奖励：发一句消息给最信任的朋友，分享一件小开心","小奖励：去窗边看看天或绿植，让眼睛彻底歇 2 分钟",
+  "小奖励：今天下班/收工后，允许自己心安理得吃顿好的","小奖励：截图夸自己一句，明天继续稳稳起飞"
+];
+const cv=document.getElementById("fx"),ctx=cv.getContext("2d");
+let ps=[],combo=0,lastCopy="刚刚按下「一键暴爽」，今天心情瞬间回满！",ac=null;
+function sz(){cv.width=innerWidth;cv.height=innerHeight;}sz();addEventListener("resize",sz);
+function chime(){
+  try{
+    ac=ac||new (AudioContext||webkitAudioContext)();
+    const notes=[523.25,659.25,783.99,1046.5];
+    notes.forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type="triangle";o.frequency.value=f;
+      const t=ac.currentTime+i*0.055;
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.11,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.36);
+      o.connect(g).connect(ac.destination);o.start(t);o.stop(t+0.38);
+    });
+  }catch{}
+}
+function spawn(){
+  const cols=["#ef5b47","#f59e0b","#2563eb","#10b981","#ec4899","#facc15"];
+  const cx=innerWidth*0.5,cy=innerHeight*0.38;
+  for(let i=0;i<75;i++){
+    const a=Math.random()*Math.PI*2,sp=4+Math.random()*9;
+    ps.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,r:4+Math.random()*5,c:cols[i%cols.length],life:1});
+  }
+}
+function tick(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ps=ps.filter(p=>p.life>0.02);
+  ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.22;p.life*=0.975;ctx.globalAlpha=p.life;ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.r,p.r*0.7);});
+  ctx.globalAlpha=1;
+  requestAnimationFrame(tick);
+}
+tick();
+function blast(){
+  combo++;
+  const l=LINES[Math.floor(Math.random()*LINES.length)];
+  const r=REWARDS[Math.floor(Math.random()*REWARDS.length)];
+  document.getElementById("boomText").textContent=l;
+  document.getElementById("reward").textContent=r;
+  document.getElementById("cnt").textContent=`连爽次数：${combo}`;
+  lastCopy=`${l} ${r}（连爽 ${combo} 次）`;
+  spawn();chime();
+}
+function cp(){
+  navigator.clipboard?.writeText(lastCopy);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制战报",1600);
+}
+setTimeout(blast,120);
+""",
+    ),
+    "liftoff": (
+        """<div class="card">
+  <label class="muted" for="goal">你此刻最想「起飞」的一个目标：</label>
+  <input id="goal" type="text" placeholder="比如：副业赚第一笔钱 / 开始跑步 / 写完方案…" style="width:100%;margin:8px 0 10px">
+  <div class="row" style="justify-content:flex-start;margin-bottom:14px">
+    <button class="btn" onclick="launch()">一键起飞</button>
+    <button class="btn btn-ghost" onclick="pick('副业赚到第一笔钱')">副业搞钱</button>
+    <button class="btn btn-ghost" onclick="pick('把身体练轻盈')">健康减脂</button>
+    <button class="btn btn-ghost" onclick="pick('把手头方案推进完')">搞定项目</button>
+    <button class="btn btn-ghost" onclick="pick('学会一个新技能')">学新技能</button>
+  </div>
+  <div id="plan" style="display:none;border-top:1px solid var(--hair);padding-top:14px">
+    <div class="grid" style="margin-bottom:14px">
+      <div class="card" style="background:var(--panel);box-shadow:none;padding:12px"><span class="badge">第 1 步 · 现在 5 分钟</span><div id="s1" style="margin-top:6px;line-height:1.55"></div></div>
+      <div class="card" style="background:var(--panel);box-shadow:none;padding:12px"><span class="badge">第 2 步 · 今天赢一局</span><div id="s2" style="margin-top:6px;line-height:1.55"></div></div>
+      <div class="card" style="background:var(--panel);box-shadow:none;padding:12px"><span class="badge">第 3 步 · 7 天滚雪球</span><div id="s3" style="margin-top:6px;line-height:1.55"></div></div>
+    </div>
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+      <div class="price" id="tm" style="font-size:24px">05:00</div>
+      <div class="row">
+        <button class="btn" id="tBtn" onclick="toggleT()">开始 5 分钟起步</button>
+        <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制起飞计划</button>
+      </div>
+    </div>
+  </div>
+</div>""",
+        r"""let lastTxt="",sec=300,running=false,timer=null;
+function pick(t){document.getElementById("goal").value=t;launch();}
+function launch(){
+  const g=(document.getElementById("goal").value||"眼前最重要的那件事").trim();
+  const s1=`打开空白页或工具，花 5 分钟为「${g}」写出最糙的第一步（不追求完美）。`;
+  const s2=`今天只交付 1 个看得见的结果：能给别人看、能存下来、能打钩的那种。`;
+  const s3=`未来 7 天每天只保底投入 15 分钟，允许休息 1 天，稳稳不断线。`;
+  document.getElementById("s1").textContent=s1;
+  document.getElementById("s2").textContent=s2;
+  document.getElementById("s3").textContent=s3;
+  lastTxt=`起飞目标：${g}\n1. 现在5分钟：${s1}\n2. 今日赢一局：${s2}\n3. 7天滚雪球：${s3}`;
+  document.getElementById("plan").style.display="block";
+  try{localStorage.setItem("muse_liftoff_goal_v1",g);}catch{}
+}
+function fmt(n){return `${String(Math.floor(n/60)).padStart(2,"0")}:${String(n%60).padStart(2,"0")}`;}
+function toggleT(){
+  running=!running;
+  document.getElementById("tBtn").textContent=running?"暂停倒计时":"继续 5 分钟";
+  if(running){
+    timer=setInterval(()=>{sec=Math.max(0,sec-1);document.getElementById("tm").textContent=fmt(sec);if(sec===0){clearInterval(timer);running=false;document.getElementById("tBtn").textContent="✓ 起飞成功！";}},1000);
+  }else{clearInterval(timer);}
+}
+function cp(){
+  navigator.clipboard?.writeText(lastTxt);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制起飞计划",1600);
+}
+try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.getElementById("goal").value=prev;launch();}}catch{}
 """,
     ),
     "today_meal": (
