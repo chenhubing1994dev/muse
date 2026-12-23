@@ -154,7 +154,8 @@ function step(){
   t=setTimeout(step,ms);
 }
 function toggle(){run=!run;tg.textContent=run?"暂停":"继续呼吸";if(run)step();else{clearTimeout(t);orb.textContent="已暂停";orb.style.transform="scale(1)";}}
-function resetB(){run=false;clearTimeout(t);si=0;rounds=0;tg.textContent="开始呼吸";orb.textContent="准备";orb.style.transform="scale(1)";cnt.textContent="已完成 0 轮 · 建议做 3 轮";}""",
+function resetB(){run=false;clearTimeout(t);si=0;rounds=0;tg.textContent="开始呼吸";orb.textContent="准备";orb.style.transform="scale(1)";cnt.textContent="已完成 0 轮 · 建议做 3 轮";}
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!=="INPUT"&&e.target.tagName!=="TEXTAREA"){e.preventDefault();toggle();}});""",
     ),
     "moments_copy": (
         """<div class="card">

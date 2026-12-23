@@ -317,6 +317,7 @@
   let hobbySuiteSales = 30;
   let hobbySuiteResult: HobbySuiteResult | null = null;
   let copyNotice = "";
+  let suiteTab: "none" | "daily" | "hobby" | "joy" | "wow" | "loop" = "none";
   let modalOpen = false;
   let modalItems: ModalToolItem[] = [];
   let modalIndex = 0;
@@ -1057,11 +1058,11 @@
       </div>
     {/if}
 
-    {#if omniScenario === "hobby_monetize" || hobbySuiteResult}
+    {#if suiteTab === "hobby" || hobbySuiteResult}
       <div class="hobby-suite-panel" aria-label="爱好变现 10 件套">
         <div class="hobby-suite-head">
           <div>
-                        <strong>爱好变现一键 10 件套（真实可运行文件 + ZIP 总包）</strong>
+                        <strong>爱好变现一键 10 件套</strong>
           </div>
           <div class="hobby-suite-controls">
             <select class="hs-mini-sel" aria-label="爱好变现皮肤" bind:value={hobbyTheme}>
@@ -1139,6 +1140,16 @@
       </div>
     {/if}
 
+    <div class="suite-switcher" role="tablist" aria-label="更多工具箱">
+      <span class="qr-label">更多</span>
+      <button type="button" role="tab" aria-selected={suiteTab === "daily"} class="qr-btn" class:qr-active={suiteTab === "daily"} onclick={() => (suiteTab = suiteTab === "daily" ? "none" : "daily")}>日常 20 合 1</button>
+      <button type="button" role="tab" aria-selected={suiteTab === "hobby"} class="qr-btn" class:qr-active={suiteTab === "hobby"} onclick={() => (suiteTab = suiteTab === "hobby" ? "none" : "hobby")}>爱好变现</button>
+      <button type="button" role="tab" aria-selected={suiteTab === "joy"} class="qr-btn" class:qr-active={suiteTab === "joy"} onclick={() => (suiteTab = suiteTab === "joy" ? "none" : "joy")}>解压爽感</button>
+      <button type="button" role="tab" aria-selected={suiteTab === "wow"} class="qr-btn" class:qr-active={suiteTab === "wow"} onclick={() => (suiteTab = suiteTab === "wow" ? "none" : "wow")}>一念造界</button>
+      <button type="button" role="tab" aria-selected={suiteTab === "loop"} class="qr-btn" class:qr-active={suiteTab === "loop"} onclick={() => (suiteTab = suiteTab === "loop" ? "none" : "loop")}>跟进与习惯</button>
+    </div>
+
+    {#if suiteTab === "joy" || joyResult}
     <div class="hobby-suite-panel" class:joy-pulse={joyPulse} aria-label="一键包爽">
       <div class="hobby-suite-head">
         <div>
@@ -1199,6 +1210,9 @@
       {/if}
     </div>
 
+    {/if}
+
+    {#if suiteTab === "wow" || wowResult}
     <div class="hobby-suite-panel" aria-label="一念造界交互宝藏舱">
       <div class="hobby-suite-head">
         <div>
@@ -1261,6 +1275,9 @@
       {/if}
     </div>
 
+    {/if}
+
+    {#if suiteTab === "loop" || radarResult || habitResult}
     <div class="hobby-suite-panel" aria-label="不漏单跟进雷达与宽容习惯热力图">
       <div class="hobby-suite-head">
         <div>
@@ -1317,6 +1334,9 @@
       {/if}
     </div>
 
+    {/if}
+
+    {#if suiteTab === "daily" || dlResult}
     <div class="hobby-suite-panel" aria-label="日常刚需 20 合 1 一站式总台">
       <div class="hobby-suite-head">
         <div>
@@ -1377,6 +1397,7 @@
         <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if dlResult.download_url}<a href={fullUrl(dlResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{dlResult.zip_path}</small></details>
       {/if}
     </div>
+    {/if}
   </div>
 
   <!-- Compact 1-Line Cultivation & Built Count Strip -->
@@ -1674,6 +1695,18 @@
     color: var(--gold-hi, #f0d79b);
     font-size: 10.5px;
     cursor: pointer;
+  }
+  .suite-switcher {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 10px 0 6px;
+  }
+  .qr-btn.qr-active {
+    background: var(--accent, #2563eb);
+    color: #fff;
+    border-color: var(--accent, #2563eb);
   }
   .quick-ready-bar {
     display: flex;
