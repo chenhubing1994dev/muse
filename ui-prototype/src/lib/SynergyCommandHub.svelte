@@ -272,10 +272,10 @@
   });
 
   // --- Omni Create & Monetize Hub (TrendRadar -> STORM Brief -> Multi-Format) ---
-  type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report";
+  type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare";
   let omniIdea = "";
   let omniAutoResearch = true;
-  let omniFormats: OmniFormatKey[] = ["carousel", "podcast", "video_assets", "report"];
+  let omniFormats: OmniFormatKey[] = ["carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare"];
   let omniRadarIdeas: OmniRadarIdea[] = [];
   let omniRadarBusy = false;
   let omniCreateBusy = false;
@@ -538,6 +538,10 @@
       <button type="button" class="omni-chip" class:active={omniFormats.includes("podcast")} onclick={() => toggleOmniFormat("podcast")}>双人播客</button>
       <button type="button" class="omni-chip" class:active={omniFormats.includes("video_assets")} onclick={() => toggleOmniFormat("video_assets")}>视频资产包</button>
       <button type="button" class="omni-chip" class:active={omniFormats.includes("report")} onclick={() => toggleOmniFormat("report")}>深度简报</button>
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("ebook")} onclick={() => toggleOmniFormat("ebook")}>EPUB 电子书</button>
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("landing_geo")} onclick={() => toggleOmniFormat("landing_geo")}>GEO 落地页</button>
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("newsletter")} onclick={() => toggleOmniFormat("newsletter")}>邮件漏斗</button>
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("affiliate_compare")} onclick={() => toggleOmniFormat("affiliate_compare")}>对比评测</button>
     </div>
 
     {#if omniRadarIdeas.length > 0}
@@ -580,6 +584,18 @@
           {/if}
           {#if typeof omniResult.outputs?.video_assets?.publish_blocked_count === "number" && omniResult.outputs.video_assets.publish_blocked_count > 0}
             <span>待扫码平台 {omniResult.outputs.video_assets.publish_blocked_count} 个</span>
+          {/if}
+          {#if omniResult.outputs?.ebook}
+            <span>EPUB {omniResult.outputs.ebook.chapter_count ?? 0} 章</span>
+          {/if}
+          {#if omniResult.outputs?.landing_geo}
+            <span>GEO 落地页 + llms.txt</span>
+          {/if}
+          {#if omniResult.outputs?.newsletter}
+            <span>邮件漏斗 {omniResult.outputs.newsletter.sequence_count ?? 0} 封</span>
+          {/if}
+          {#if omniResult.outputs?.affiliate_compare}
+            <span>对比方案 {omniResult.outputs.affiliate_compare.offer_count ?? 0} 档</span>
           {/if}
         </div>
         <small class="omni-path">{omniResult.bundle_path}</small>

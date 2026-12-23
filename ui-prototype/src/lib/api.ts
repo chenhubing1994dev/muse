@@ -6130,6 +6130,10 @@ export interface OmniBundleSummary {
       publish_ready_count?: number;
       publish_blocked_count?: number;
     };
+    ebook?: { epub_path?: string; chapter_count?: number; epub_bytes?: number };
+    landing_geo?: { landing_page_path?: string; llms_txt_path?: string };
+    newsletter?: { html_path?: string; sequence_count?: number };
+    affiliate_compare?: { html_path?: string; offer_count?: number };
   };
 }
 
@@ -6161,7 +6165,7 @@ export async function runOmniCreate(
   payload: {
     user_idea?: string | null;
     auto_research?: boolean;
-    formats?: Array<"carousel" | "podcast" | "video_assets" | "report">;
+    formats?: Array<"carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare">;
     color_grade?: string;
   },
 ): Promise<{

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any, Sequence
 
-DEFAULT_FORMATS: tuple[str, ...] = ("carousel", "podcast", "video_assets", "report")
+DEFAULT_FORMATS: tuple[str, ...] = ("carousel", "podcast", "video_assets", "report", "ebook", "landing_geo", "newsletter", "affiliate_compare")
 
 
 def run_omni_create_and_monetize(
@@ -151,6 +151,28 @@ def run_omni_create_and_monetize(
             "publish_ready_count": manifest["ready_count"],
             "publish_blocked_count": manifest["blocked_count"],
         }
+
+
+    if "ebook" in chosen_formats:
+        from muse.ebook_product_engine import export_ebook_product
+
+        cover_src = Path(carousel_info["png_files"][0]) if (carousel_info and carousel_info.get("png_files")) else None
+        outputs["ebook"] = export_ebook_product(brief, out / "ebook", cover_image_path=cover_src)
+
+    if "landing_geo" in chosen_formats:
+        from muse.geo_landing_engine import export_geo_landing_pack
+
+        outputs["landing_geo"] = export_geo_landing_pack(brief, out / "geo_landing")
+
+    if "newsletter" in chosen_formats:
+        from muse.newsletter_funnel_engine import export_newsletter_funnel
+
+        outputs["newsletter"] = export_newsletter_funnel(brief, out / "newsletter")
+
+    if "affiliate_compare" in chosen_formats:
+        from muse.affiliate_compare_engine import export_affiliate_compare_pack
+
+        outputs["affiliate_compare"] = export_affiliate_compare_pack(brief, out / "affiliate_compare")
 
     bundle = {
         "schema": "muse.omni_bundle.v1",
