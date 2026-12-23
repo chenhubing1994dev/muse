@@ -6098,3 +6098,88 @@ export async function breakHeartDemonAndIgnite(
   if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
   return data;
 }
+
+
+export interface OmniRadarIdea {
+  topic: string;
+  source: string;
+  heat_score: number;
+  monetization_fit: number;
+  composite_score: number;
+  hook_angle: string;
+  recommended_formats: string[];
+}
+
+export interface OmniBundleSummary {
+  schema: string;
+  topic: string;
+  idea_source: string;
+  formats: string[];
+  color_grade: string;
+  pacing_tempo?: string;
+  emphasis_tokens?: string[];
+  bundle_path: string;
+  brief_path: string;
+  outputs: {
+    carousel?: { card_count?: number; png_files?: string[]; html_files?: string[] };
+    podcast?: { path?: string; turns?: number; estimated_total_seconds?: number };
+    report?: { path?: string; bytes?: number };
+    video_assets?: {
+      hyperframes?: { scene_count?: number; render_mode?: string };
+      covers?: { status?: string };
+      publish_ready_count?: number;
+      publish_blocked_count?: number;
+    };
+  };
+}
+
+export async function fetchOmniRadar(
+  baseUrl: string,
+  token: string,
+  params?: { limit?: number; keyword?: string },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  radar: { schema: string; mode: string; ideas: OmniRadarIdea[] };
+}> {
+  const qs = new URLSearchParams();
+  if (params?.limit) qs.set("limit", String(params.limit));
+  if (params?.keyword?.trim()) qs.set("keyword", params.keyword.trim());
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const res = await fetch(`${baseUrl}/api/v1/money-center/omni/radar${suffix}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    cache: "no-store",
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function runOmniCreate(
+  baseUrl: string,
+  token: string,
+  payload: {
+    user_idea?: string | null;
+    auto_research?: boolean;
+    formats?: Array<"carousel" | "podcast" | "video_assets" | "report">;
+    color_grade?: string;
+  },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  ticket_id: string;
+  receipt_sha256: string;
+  result: OmniBundleSummary;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/omni/create`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}

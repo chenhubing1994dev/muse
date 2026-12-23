@@ -65,6 +65,24 @@ def run_omni_create_and_monetize(
         hook_angle=hook_angle,
         local_documents=local_documents,
     )
+    # Single source of truth: compute director directives once and unify emphasis_tokens / pacing_tempo
+    directives = plan_director_scene_directives(brief["scenes"])
+    unified_emphasis_tokens: list[str] = []
+    for _tok in list(brief.get("emphasis_tokens") or []):
+        _s = str(_tok).strip()
+        if _s and _s not in unified_emphasis_tokens:
+            unified_emphasis_tokens.append(_s)
+    for _d in directives:
+        for _tok in (_d.get("emphasis_tokens") or []):
+            _s = str(_tok).strip()
+            if _s and _s not in unified_emphasis_tokens:
+                unified_emphasis_tokens.append(_s)
+    tempos = [str(_d.get("pacing_tempo")) for _d in directives if _d.get("pacing_tempo")]
+    dominant_tempo = max(set(tempos), key=tempos.count) if tempos else "steady"
+    brief["emphasis_tokens"] = unified_emphasis_tokens[:5]
+    brief["pacing_tempo"] = dominant_tempo
+    brief["director_directives"] = directives
+
     brief_json_path = out / "brief.json"
     brief_json_path.write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -88,7 +106,6 @@ def run_omni_create_and_monetize(
         outputs["podcast"] = {"path": str(pod_path), "turns": len(pod["turns"]), "estimated_total_seconds": pod["estimated_total_seconds"]}
 
     if "video_assets" in chosen_formats:
-        directives = plan_director_scene_directives(brief["scenes"])
         hf = export_hyperframe_storyboard(
             brief["scenes"],
             out / "hyperframes",
@@ -100,7 +117,7 @@ def run_omni_create_and_monetize(
             topic=brief["topic"],
             scenes=brief["scenes"],
             emphasis_tokens=brief["emphasis_tokens"],
-            pacing_tempo=str((directives[0] or {}).get("pacing_tempo") or "steady") if directives else "steady",
+            pacing_tempo=dominant_tempo,
             color_grade=color_grade,
         )
         dist_path = out / "distribution-pack.json"
@@ -142,6 +159,8 @@ def run_omni_create_and_monetize(
         "formats": chosen_formats,
         "color_grade": color_grade,
         "brief_path": str(brief_json_path),
+        "pacing_tempo": dominant_tempo,
+        "emphasis_tokens": brief["emphasis_tokens"],
         "radar_mode": radar_result.get("mode") if radar_result else None,
         "outputs": outputs,
     }

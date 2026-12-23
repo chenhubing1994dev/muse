@@ -3,12 +3,16 @@
   import ProductDeliveryModal from "./ProductDeliveryModal.svelte";
   import {
     configureWealthAutopilotApi,
+    fetchOmniRadar,
     fetchOpportunityBoard,
     fetchSynergySnapshot,
     openWealthFactoryFolder,
+    runOmniCreate,
     runSynergyOmniflow,
     runWealthCruiseTickApi,
     type BeginnerOpportunityBoard,
+    type OmniBundleSummary,
+    type OmniRadarIdea,
     type BeginnerOpportunityCard,
     type SynergyHubSnapshot,
     type SynergyRunReceipt,
@@ -266,6 +270,60 @@
     if (runTimer) clearInterval(runTimer);
     if (cruiseLoopTimer) clearInterval(cruiseLoopTimer);
   });
+
+  // --- Omni Create & Monetize Hub (TrendRadar -> STORM Brief -> Multi-Format) ---
+  type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report";
+  let omniIdea = "";
+  let omniAutoResearch = true;
+  let omniFormats: OmniFormatKey[] = ["carousel", "podcast", "video_assets", "report"];
+  let omniRadarIdeas: OmniRadarIdea[] = [];
+  let omniRadarBusy = false;
+  let omniCreateBusy = false;
+  let omniError = "";
+  let omniResult: OmniBundleSummary | null = null;
+
+  function toggleOmniFormat(key: OmniFormatKey) {
+    if (omniFormats.includes(key)) {
+      if (omniFormats.length <= 1) return;
+      omniFormats = omniFormats.filter((f) => f !== key);
+    } else {
+      omniFormats = [...omniFormats, key];
+    }
+  }
+
+  async function refreshOmniRadar() {
+    if (!connected || !baseUrl || omniRadarBusy) return;
+    omniRadarBusy = true;
+    omniError = "";
+    try {
+      const res = await fetchOmniRadar(baseUrl, token, { limit: 5 });
+      omniRadarIdeas = res.radar?.ideas ?? [];
+    } catch (err) {
+      omniError = err instanceof Error ? err.message : String(err);
+    } finally {
+      omniRadarBusy = false;
+    }
+  }
+
+  async function triggerOmniCreate() {
+    if (!connected || !baseUrl || omniCreateBusy) return;
+    omniCreateBusy = true;
+    omniError = "";
+    try {
+      const trimmed = omniIdea.trim();
+      const res = await runOmniCreate(baseUrl, token, {
+        user_idea: omniAutoResearch && !trimmed ? null : trimmed || null,
+        auto_research: omniAutoResearch || !trimmed,
+        formats: omniFormats,
+        color_grade: "obsidian_gold",
+      });
+      omniResult = res.result;
+    } catch (err) {
+      omniError = err instanceof Error ? err.message : String(err);
+    } finally {
+      omniCreateBusy = false;
+    }
+  }
 </script>
 
 <section class="forge-hero" aria-label="一键造产品主工作台">
@@ -446,6 +504,89 @@
     {/if}
   </div>
 
+  <!-- Compact Omni Create & Monetize Panel -->
+  <div class="omni-atelier-card" aria-label="一键全形态变现创作">
+    <div class="omni-head">
+      <div>
+        <span class="omni-kicker">OMNI ATELIER</span>
+        <h3>一键全形态变现创作</h3>
+      </div>
+      <div class="omni-head-actions">
+        <button type="button" class="link-pill" disabled={!connected || omniRadarBusy} onclick={refreshOmniRadar}>
+          {omniRadarBusy ? "调研中…" : "刷新自主热榜"}
+        </button>
+        <button type="button" class="link-pill" onclick={() => (omniAutoResearch = !omniAutoResearch)}>
+          {omniAutoResearch ? "模式：自主调研" : "模式：自填灵感"}
+        </button>
+      </div>
+    </div>
+
+    <div class="omni-input-row">
+      <input
+        type="text"
+        class="omni-input"
+        bind:value={omniIdea}
+        placeholder={omniAutoResearch ? "留空则自动选热榜 Top 1，也可直接填入灵感覆盖…" : "输入你的选题或变现灵感…"}
+      />
+      <button type="button" class="omni-go" disabled={!connected || omniCreateBusy} onclick={triggerOmniCreate}>
+        {omniCreateBusy ? "生成中…" : "一键产出资产包"}
+      </button>
+    </div>
+
+    <div class="omni-formats">
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("carousel")} onclick={() => toggleOmniFormat("carousel")}>图文卡片 (3:4)</button>
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("podcast")} onclick={() => toggleOmniFormat("podcast")}>双人播客</button>
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("video_assets")} onclick={() => toggleOmniFormat("video_assets")}>视频资产包</button>
+      <button type="button" class="omni-chip" class:active={omniFormats.includes("report")} onclick={() => toggleOmniFormat("report")}>深度简报</button>
+    </div>
+
+    {#if omniRadarIdeas.length > 0}
+      <div class="omni-radar-list">
+        {#each omniRadarIdeas as idea (idea.topic)}
+          <button
+            type="button"
+            class="omni-radar-pill"
+            onclick={() => {
+              omniIdea = idea.topic;
+              omniAutoResearch = false;
+            }}
+          >
+            <span class="omni-score">{idea.composite_score.toFixed(0)}</span>
+            <span>{idea.topic}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    {#if omniError}
+      <div class="omni-error" role="alert">{omniError}</div>
+    {/if}
+
+    {#if omniResult}
+      <div class="omni-summary">
+        <b>已生成：{omniResult.topic}</b>
+        <div class="omni-metrics">
+          {#if omniResult.outputs?.carousel}
+            <span>图文卡片 {omniResult.outputs.carousel.card_count ?? 0} 张</span>
+          {/if}
+          {#if omniResult.outputs?.podcast}
+            <span>播客 {omniResult.outputs.podcast.turns ?? 0} 轮 · {Math.round(omniResult.outputs.podcast.estimated_total_seconds ?? 0)}s</span>
+          {/if}
+          {#if omniResult.outputs?.video_assets?.hyperframes}
+            <span>动态分镜 {omniResult.outputs.video_assets.hyperframes.scene_count ?? 0} 个</span>
+          {/if}
+          {#if omniResult.outputs?.video_assets?.covers}
+            <span>双封面 {omniResult.outputs.video_assets.covers.status === "generated" ? "已就绪" : "规格就绪"}</span>
+          {/if}
+          {#if typeof omniResult.outputs?.video_assets?.publish_blocked_count === "number" && omniResult.outputs.video_assets.publish_blocked_count > 0}
+            <span>待扫码平台 {omniResult.outputs.video_assets.publish_blocked_count} 个</span>
+          {/if}
+        </div>
+        <small class="omni-path">{omniResult.bundle_path}</small>
+      </div>
+    {/if}
+  </div>
+
   <!-- Compact 1-Line Cultivation & Built Count Strip -->
   {#if snapshot?.eight_meridians_hub}
     {@const cult = snapshot.eight_meridians_hub.cultivator}
@@ -477,6 +618,117 @@
 </section>
 
 <style>
+
+  .omni-atelier-card {
+    margin: 14px 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(200, 162, 74, 0.24);
+    background: rgba(10, 14, 22, 0.72);
+    display: grid;
+    gap: 10px;
+  }
+  .omni-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .omni-head h3 {
+    margin: 2px 0 0;
+    font-size: 14px;
+    color: var(--ivory, #ece6d9);
+  }
+  .omni-kicker {
+    font: 10px/1 var(--font-data, ui-monospace, monospace);
+    letter-spacing: 0.16em;
+    color: var(--gold-hi, #f0d79b);
+  }
+  .omni-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .omni-input-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .omni-input {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--hair, #212734);
+    background: rgba(6, 8, 13, 0.9);
+    color: var(--ivory, #ece6d9);
+    font-size: 12.5px;
+  }
+  .omni-go {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(200, 162, 74, 0.56);
+    background: rgba(200, 162, 74, 0.16);
+    color: var(--gold-hi, #f0d79b);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .omni-go:disabled { opacity: 0.5; cursor: not-allowed; }
+  .omni-formats, .omni-radar-list, .omni-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .omni-chip, .omni-radar-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--hair, #212734);
+    background: rgba(16, 19, 28, 0.8);
+    color: var(--ivory-2, #cfc9bc);
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .omni-chip.active, .omni-radar-pill:hover {
+    border-color: rgba(200, 162, 74, 0.55);
+    background: rgba(200, 162, 74, 0.12);
+    color: var(--gold-hi, #f0d79b);
+  }
+  .omni-score {
+    font: 10px/1 var(--font-data, ui-monospace, monospace);
+    color: var(--gold-hi, #f0d79b);
+  }
+  .omni-error {
+    font-size: 12px;
+    color: #f29d94;
+  }
+  .omni-summary {
+    display: grid;
+    gap: 5px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(200, 162, 74, 0.22);
+    background: rgba(6, 8, 13, 0.65);
+    font-size: 12px;
+    color: var(--ivory, #ece6d9);
+  }
+  .omni-metrics span {
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--hair-soft, #171c26);
+    background: rgba(16, 19, 28, 0.72);
+    font-size: 11px;
+    color: var(--ivory-2, #cfc9bc);
+  }
+  .omni-path {
+    color: var(--muted, #8d95a3);
+    font: 10.5px/1.3 var(--font-data, ui-monospace, monospace);
+    overflow-wrap: anywhere;
+  }
+
   .forge-hero {
     display: grid;
     gap: 16px;

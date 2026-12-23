@@ -56,6 +56,7 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/synergy/run": "run_synergy_omniflow",
     "/api/v1/money-center/meridians/evolve": "run_autonomous_creative_evolution",
     "/api/v1/money-center/meridians/break-block": "break_heart_demon_and_ignite",
+    "/api/v1/money-center/omni/create": "run_omni_create_and_monetize",
 }
 
 
@@ -288,6 +289,21 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
         from muse.eight_meridians_engine import break_heart_demon_and_ignite
 
         return break_heart_demon_and_ignite(workspace_root, **payload)
+    if action == "run_omni_create_and_monetize":
+        from muse.omni_monetize_hub import run_omni_create_and_monetize
+
+        run_id = uuid.uuid4().hex[:10]
+        safe_out = Path(workspace_root).resolve() / "data" / "omni_bundles" / f"omni_{run_id}"
+        return run_omni_create_and_monetize(
+            user_idea=payload.get("user_idea"),
+            auto_research=bool(payload.get("auto_research", True)),
+            formats=payload.get("formats"),
+            output_dir=safe_out,
+            color_grade=str(payload.get("color_grade") or "obsidian_gold"),
+            enable_network_radar=bool(payload.get("enable_network_radar", False)),
+            local_documents=payload.get("local_documents"),
+            cookies_dir=Path(workspace_root).resolve() / "data" / "publish_cookies",
+        )
     raise MoneyEngineError(f"unsupported money center action: {action}")
 
 
@@ -337,6 +353,20 @@ def handle_money_center(
                     return 200, {"api_version": 1, "ok": True, "report": mos.get_operating_report(currency=currency)}
                 if path == "/api/v1/money-center/timeline":
                     return 200, {"api_version": 1, "ok": True, "timeline": mos.get_commercial_timeline()}
+            if path == "/api/v1/money-center/omni/radar":
+                from muse.trend_idea_radar import scan_trend_ideas
+
+                limit_raw = (qs.get("limit", ["5"])[0] or "5").strip()
+                try:
+                    top_k = max(1, min(12, int(limit_raw)))
+                except ValueError:
+                    top_k = 5
+                kw = str(qs.get("keyword", qs.get("niche", [""]))[0] or "").strip()
+                return 200, {
+                    "api_version": 1,
+                    "ok": True,
+                    "radar": scan_trend_ideas(keyword_filter=kw, top_k=top_k, enable_network=False),
+                }
             if path == "/api/v1/money-center/wealth-flywheel":
                 from muse.value_monetization_hub import get_wealth_flywheel_overview
 
