@@ -12,6 +12,8 @@ import json
 import re
 import shutil
 import subprocess
+import threading
+import time
 import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -77,13 +79,43 @@ _CODEC_ENCODERS = {
 }
 
 
+_MEDIA_DISCOVERY_TTL_SECS = 30.0
+_media_cache_lock = threading.Lock()
+_media_cache_at: float = 0.0
+_media_cache_key: tuple[str, ...] = ()
+_media_cache_val: MediaInventory | None = None
+
+
+def clear_media_discovery_cache() -> None:
+    """Invalidate the cached default media tool inventory."""
+    global _media_cache_at, _media_cache_key, _media_cache_val
+    with _media_cache_lock:
+        _media_cache_at = 0.0
+        _media_cache_key = ()
+        _media_cache_val = None
+
+
 def discover_media_tools(
     *,
     which: Callable[[str], str | None] | None = None,
     exists: Callable[[str], bool] | None = None,
     runner: Callable = subprocess.run,
+    use_cache: bool = True,
 ) -> MediaInventory:
     """Discover known installed tools and query FFmpeg's advertised AMF encoders."""
+    global _media_cache_at, _media_cache_key, _media_cache_val
+    is_default = use_cache and which is None and exists is None and runner is subprocess.run
+    cache_key: tuple[str, ...] = ()
+    if is_default:
+        cache_key = (
+            os.getenv("PATH", ""),
+            os.getenv("MUSE_MEDIA_FFMPEG_FALLBACK_PATH", ""),
+            *(os.getenv(f"MUSE_MEDIA_TOOL_PATH_{tid.upper()}", "") for tid, _, _, _ in _TOOL_CANDIDATES),
+        )
+        now = time.monotonic()
+        with _media_cache_lock:
+            if _media_cache_val is not None and _media_cache_key == cache_key and (now - _media_cache_at) < _MEDIA_DISCOVERY_TTL_SECS:
+                return _media_cache_val
     which = which or shutil.which
     exists = exists or (lambda value: Path(value).is_file())
     tools: list[MediaTool] = []
@@ -131,11 +163,17 @@ def discover_media_tools(
             # Discovery remains useful even when FFmpeg cannot be queried.
             pass
 
-    return MediaInventory(
+    inventory = MediaInventory(
         tools=tuple(tools),
         ffmpeg_version=version,
         hardware_encoders=tuple(sorted(encoders)),
     )
+    if is_default:
+        with _media_cache_lock:
+            _media_cache_at = time.monotonic()
+            _media_cache_key = cache_key
+            _media_cache_val = inventory
+    return inventory
 
 
 _TASK_ROUTES = {

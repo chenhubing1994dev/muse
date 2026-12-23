@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 import tempfile
 from pathlib import Path
 from typing import Any, Callable
@@ -127,13 +128,24 @@ def probe_ffmpeg_encoders(
     ffmpeg_path: str, ffprobe_path: str, *, runner: Callable = subprocess.run,
     timeout_seconds: int = 45,
 ) -> dict[str, dict[str, Any]]:
-    """Probe AMD AMF and CPU H.264 independently; listing an encoder is not proof."""
-    return {
-        encoder: probe_ffmpeg_encoder(
-            ffmpeg_path, ffprobe_path, encoder, runner=runner, timeout_seconds=timeout_seconds,
-        )
-        for encoder in ("h264_amf", "hevc_amf", "av1_amf", "libx264")
-    }
+    """Probe AMD AMF and CPU H.264 independently; run concurrently for real subprocesses."""
+    encoders = ("h264_amf", "hevc_amf", "av1_amf", "libx264")
+    if runner is not subprocess.run or not ffmpeg_path or not ffprobe_path:
+        return {
+            encoder: probe_ffmpeg_encoder(
+                ffmpeg_path, ffprobe_path, encoder, runner=runner, timeout_seconds=timeout_seconds,
+            )
+            for encoder in encoders
+        }
+    with ThreadPoolExecutor(max_workers=len(encoders)) as pool:
+        futures = {
+            encoder: pool.submit(
+                probe_ffmpeg_encoder,
+                ffmpeg_path, ffprobe_path, encoder, runner=runner, timeout_seconds=timeout_seconds,
+            )
+            for encoder in encoders
+        }
+        return {encoder: futures[encoder].result() for encoder in encoders}
 
 
 def _service(health: dict[str, Any], capability: dict[str, Any]) -> dict[str, Any]:
