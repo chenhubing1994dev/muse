@@ -31,6 +31,7 @@ from muse.resource_governor import ResourcePolicy, probe_host_resources
 from muse.review_gate import ReviewStore
 from muse.task_queue import TaskQueue
 from muse.error_journal import record_suppressed_error
+from muse.turso_sql import connect_sql
 
 HUMAN_ISSUER_PREFIXES = ("user:", "human:")
 
@@ -260,7 +261,7 @@ class GenesisDashboardService:
     def _read_journal(self) -> list[dict[str, Any]]:
         if not self.paths.journal_db.is_file():
             return []
-        conn = sqlite3.connect(self.paths.journal_db, timeout=5)
+        conn = connect_sql(self.paths.journal_db, timeout=5, wal=True)
         conn.row_factory = sqlite3.Row
         try:
             tables = {

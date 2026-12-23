@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from muse.turso_sql import connect_sql
+
 
 STATUSES = frozenset({"ready", "missing", "unverified", "disabled", "needs_approval"})
 LIFECYCLE_STAGES = ("discovered", "installed", "registered", "tested", "runnable", "production")
@@ -22,7 +24,7 @@ class CapabilityRegistry:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self._connection = sqlite3.connect(self.database, timeout=10)
+        self._connection = connect_sql(self.database, timeout=10, wal=True)
         self._connection.row_factory = sqlite3.Row
         self._connection.execute("PRAGMA journal_mode=WAL")
         self._connection.execute(

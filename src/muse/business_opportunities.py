@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from muse.turso_sql import connect_sql
+
 DIMENSIONS=("demand_signal","willingness_to_pay","delivery_fit","competition_gap","repeatability","risk")
 WEIGHTS={"demand_signal":25,"willingness_to_pay":25,"delivery_fit":20,"competition_gap":15,"repeatability":15}
 EVIDENCE_TYPES={"official_source","customer_interview","market_data","competitor_analysis","creator_observation","estimate"}
@@ -43,7 +45,7 @@ class BusinessOpportunityStore:
     """SQLite ledger for opportunity candidates, evidence and lifecycle events."""
     def __init__(self,database):
         path=Path(database); path.parent.mkdir(parents=True,exist_ok=True)
-        self.connection=sqlite3.connect(path,timeout=10)
+        self.connection=connect_sql(path,timeout=10,wal=True)
         self.connection.row_factory=sqlite3.Row
         self.connection.execute("PRAGMA busy_timeout=10000")
         self.connection.execute("PRAGMA foreign_keys=ON")

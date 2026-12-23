@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from muse.research_knowledge_schema import init_research_knowledge_schema
+from muse.turso_sql import connect_sql
 import re
 
 _SEARCH_TOKEN_RE = re.compile(r"[a-z0-9_]+|[\u3400-\u9fff]")
@@ -50,15 +51,13 @@ class ResearchKnowledgeStore:
     def __init__(self, database: str | Path) -> None:
         self.path = Path(database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.path, timeout=10)
+        self.connection = connect_sql(self.path, timeout=10, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA foreign_keys=ON")
         self.connection.execute("PRAGMA busy_timeout=10000")
         self.connection.execute("PRAGMA journal_mode=WAL")
         self.connection.execute("PRAGMA synchronous=NORMAL")
         self.connection.execute("PRAGMA temp_store=MEMORY")
-        self.connection.execute("PRAGMA cache_size=-16000")
-        self.connection.execute("PRAGMA mmap_size=67108864")
         init_research_knowledge_schema(
             self.connection,
             schema_version=self.SCHEMA_VERSION,

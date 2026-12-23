@@ -14,6 +14,8 @@ from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler
 from pathlib import Path
 from typing import Any
+
+from muse.turso_sql import connect_sql
 from urllib.parse import urlsplit
 
 MAX_REQUEST_BYTES = 8192
@@ -90,7 +92,7 @@ class LeadStore:
         self.prune_expired()
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.database_path, timeout=5)
+        connection = connect_sql(self.database_path, timeout=5, wal=True)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
         return connection

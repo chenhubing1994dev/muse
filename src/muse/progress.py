@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from muse.turso_sql import connect_sql
+
 
 CATEGORIES = frozenset({"task", "agent", "research", "test", "review", "system", "evolution"})
 EVENTS = frozenset({"started", "progress", "waiting_approval", "completed", "failed", "cancelled", "interrupted"})
@@ -19,7 +21,7 @@ class ProgressEventStore:
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self._connection = sqlite3.connect(self.database, timeout=10)
+        self._connection = connect_sql(self.database, timeout=10, wal=True)
         self._connection.row_factory = sqlite3.Row
         self._connection.execute("PRAGMA busy_timeout=10000")
         journal_mode = self._connection.execute("PRAGMA journal_mode").fetchone()[0]

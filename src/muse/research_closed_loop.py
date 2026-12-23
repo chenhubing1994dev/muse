@@ -26,6 +26,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
+
+from muse.turso_sql import connect_sql
 from urllib.parse import urlsplit, urlunsplit
 
 COUNTER_TEMPLATES = ("{claim} 反驳", "{claim} evidence against", "{claim} debunked OR false OR misleading",
@@ -166,7 +168,7 @@ class ClaimDossierStore:
     def __init__(self, database: str | Path) -> None:
         path = Path(database)
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path, timeout=10)
+        self.db = connect_sql(path, timeout=10, wal=True)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS claim_dossiers(

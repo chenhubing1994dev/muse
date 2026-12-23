@@ -13,6 +13,8 @@ import html
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable, Sequence
+
+from muse.turso_sql import connect_sql
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlparse, urlsplit
 from xml.etree import ElementTree
@@ -476,7 +478,7 @@ class ResearchNotebook:
     def __init__(self, database: str | Path) -> None:
         self.path = Path(database)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(self.path, timeout=10)
+        self.connection = connect_sql(self.path, timeout=10, wal=True)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA busy_timeout=10000")
         self.connection.execute("PRAGMA journal_mode=WAL")

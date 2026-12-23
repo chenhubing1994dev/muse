@@ -18,6 +18,8 @@ struct HudState {
     pulse_grade: String,
     pulse_score: String,
     disk_free_gb: String,
+    services_label: String,
+    approval_label: String,
     refresh_count: u32,
 }
 
@@ -27,6 +29,8 @@ struct LivePulse {
     grade: String,
     score: String,
     free_gb: String,
+    services_label: String,
+    approval_label: String,
 }
 
 impl Default for HudState {
@@ -39,6 +43,8 @@ impl Default for HudState {
             pulse_grade: p.grade,
             pulse_score: p.score,
             disk_free_gb: p.free_gb,
+            services_label: p.services_label,
+            approval_label: p.approval_label,
             refresh_count: 1,
         }
     }
@@ -51,6 +57,8 @@ fn fetch_live_status() -> LivePulse {
         grade: "offline".into(),
         score: "--".into(),
         free_gb: "--".into(),
+        services_label: "Qwen4 / ComfyUI 待连接".into(),
+        approval_label: "AAC 256k / 48kHz".into(),
     };
     let addr_str = std::env::var("MUSE_STATUS_ADDR").unwrap_or_else(|_| "127.0.0.1:8787".into());
     let Ok(addr) = addr_str.parse::<SocketAddr>() else {
@@ -78,12 +86,40 @@ fn fetch_live_status() -> LivePulse {
     let grade = extract_json_str(&body, "grade").unwrap_or_else(|| "unknown".into());
     let score = extract_json_num(&body, "score").unwrap_or_else(|| "--".into());
     let free_gb = extract_json_num(&body, "free_gb").unwrap_or_else(|| "--".into());
+    let qwen_up = extract_json_bool(&body, "qwen4_online").unwrap_or(false);
+    let comfy_up = extract_json_bool(&body, "comfyui_8188").unwrap_or(false);
+    let waiting = extract_json_num(&body, "waiting_approval").unwrap_or_else(|| "0".into());
+    let services_label = format!(
+        "Qwen4 {} · Comfy {}",
+        if qwen_up { "在线" } else { "离线" },
+        if comfy_up { "在线" } else { "离线" }
+    );
+    let approval_label = if waiting == "0" {
+        "队列畅通 · 无待审批".into()
+    } else {
+        format!("{waiting} 项待审批")
+    };
     LivePulse {
         online: true,
         sql_engine,
         grade,
         score,
         free_gb,
+        services_label,
+        approval_label,
+    }
+}
+
+fn extract_json_bool(haystack: &str, key: &str) -> Option<bool> {
+    let needle = format!("\"{key}\"");
+    let start = haystack.find(&needle)? + needle.len();
+    let rest = haystack[start..].trim_start().strip_prefix(':')?.trim_start();
+    if rest.starts_with("true") {
+        Some(true)
+    } else if rest.starts_with("false") {
+        Some(false)
+    } else {
+        None
     }
 }
 
@@ -163,13 +199,13 @@ fn view(s: &HudState, _: &mut Cx<HudState>) -> El {
 
     let row1 = row()
         .gap(10.0)
-        .child(metric_pill("SQL 双引擎 (28 核心库)", &s.sql_engine, jade))
-        .child(metric_pill("成片母带规格", "Rec.709 · CRF 17", gold));
+        .child(metric_pill("SQL 双引擎 (37 核心库)", &s.sql_engine, jade))
+        .child(metric_pill("本地推理与渲染", &s.services_label, if s.api_online { ivory } else { muted }));
 
     let row2 = row()
         .gap(10.0)
-        .child(metric_pill("音频与对谈", "AAC 256k / 48kHz", ivory))
-        .child(metric_pill("字幕与脚本门禁", "Hook S 级 · CPS 遥测", jade));
+        .child(metric_pill("任务审批状态", &s.approval_label, if s.approval_label.contains("项待审批") { gold } else { jade }))
+        .child(metric_pill("成片母带规格", "Rec.709 · CRF 17", gold));
 
     let status_text = text(if s.autopilot {
         "自主巡航：已开启"
@@ -215,6 +251,8 @@ fn view(s: &HudState, _: &mut Cx<HudState>) -> El {
             s.pulse_grade = p.grade;
             s.pulse_score = p.score;
             s.disk_free_gb = p.free_gb;
+            s.services_label = p.services_label;
+            s.approval_label = p.approval_label;
             s.refresh_count += 1;
         })
         .child(text("刷新").font(type_::LABEL).color(gold));
