@@ -1812,10 +1812,6 @@
     background: #7c3aed;
     box-shadow: 0 6px 18px rgba(124, 58, 237, 0.24);
   }
-  .uh-rush {
-    background: linear-gradient(135deg, #111827, #dc2626);
-    box-shadow: 0 6px 18px rgba(220, 38, 38, 0.34);
-  }
   .uh-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
