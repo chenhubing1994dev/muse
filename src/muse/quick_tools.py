@@ -63,8 +63,8 @@ _BODY_MAP: dict[str, tuple[str, str]] = {
     "today_meal": (
         """<div class="card">
   <div class="row" style="margin-bottom:10px">
-    <button class="btn" onclick="roll()">🎲 再换一道</button>
-    <button class="btn btn-ghost" onclick="copyList()">复制买菜清单</button>
+    <button class="btn" onclick="roll()">🎲 换一道菜</button>
+    <button class="btn btn-ghost" onclick="copyList()">📋 一键复制买菜清单</button>
   </div>
   <div id="meal" class="price" style="margin:6px 0"></div>
   <div id="ing" class="muted" style="line-height:1.7"></div>
@@ -115,7 +115,7 @@ ITEMS.forEach(([k,v],idx)=>{
   </div>
   <div class="price" id="out" style="margin:12px 0 6px"></div>
   <div id="tip" class="muted" style="line-height:1.7"></div>
-  <div class="row" style="margin-top:12px"><button class="btn" onclick="cp()">复制判断结论</button></div>
+  <div class="row" style="margin-top:12px"><button class="btn" onclick="cp()">📋 一键复制买不买结论</button></div>
 </div>""",
         """let last="";
 function c(){
@@ -186,7 +186,7 @@ gen();""",
   <label>2. 今天学到的一个小洞察：</label><textarea id="j2" rows="2" oninput="sv()"></textarea>
   <label>3. 明天唯一优先的事：</label><textarea id="j3" rows="2" oninput="sv()"></textarea>
   <div class="row" style="margin-top:12px">
-    <button class="btn" onclick="cp()">一键复制复盘</button>
+    <button class="btn" onclick="cp()">📋 一键复制发备忘录/微信</button>
     <button class="btn btn-ghost" onclick="dl()">保存文本</button>
   </div>
   <div id="st" class="muted" style="margin-top:8px;font-size:13px">内容自动保存在本地</div>

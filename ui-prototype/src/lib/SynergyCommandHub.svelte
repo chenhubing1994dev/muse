@@ -904,6 +904,9 @@
 
   {#if favTools.length > 0 || recentTools.length > 0 || serverRecentKits.length > 0}
     <div class="quick-ready-bar quick-saved-bar" aria-label="常用收藏与最近打开">
+      {#if recentTools.length > 0}
+        <button type="button" class="qr-btn qr-active" onclick={() => { const rt = recentTools[0]; openKitModal([{ id: rt.id, slug: rt.slug, title: rt.title, theme: rt.theme, url: fullUrl(rt.url), copyText: rt.copyText }], 0); }}>接着用：{recentTools[0].title}</button>
+      {/if}
       {#if favTools.length > 0}
         <span class="qr-label">★ 常用</span>
         {#each favTools as ft (ft.id)}

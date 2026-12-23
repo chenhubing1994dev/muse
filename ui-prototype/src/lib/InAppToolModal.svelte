@@ -129,7 +129,7 @@
             <button type="button" class="iat-btn" disabled={activeIndex >= items.length - 1} onclick={() => onSelect(activeIndex + 1)}>→</button>
           {/if}
           {#if current.copyText}
-            <button type="button" class="iat-btn iat-primary" onclick={copyCurrent}>一键复制</button>
+            <button type="button" class="iat-btn iat-primary" onclick={copyCurrent}>📋 一键复制结果</button>
           {/if}
           {#if current.downloadUrl}
             <a class="iat-btn" href={current.downloadUrl} download>保存</a>
