@@ -57,6 +57,7 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/meridians/evolve": "run_autonomous_creative_evolution",
     "/api/v1/money-center/meridians/break-block": "break_heart_demon_and_ignite",
     "/api/v1/money-center/omni/create": "run_omni_create_and_monetize",
+    "/api/v1/money-center/hobby-suite/build": "build_hobby_monetize_suite",
 }
 
 
@@ -305,6 +306,17 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
             cookies_dir=Path(workspace_root).resolve() / "data" / "publish_cookies",
             scenario_type=payload.get("scenario_type"),
             scenario_params=payload.get("scenario_params") if isinstance(payload.get("scenario_params"), dict) else None,
+        )
+    if action == "build_hobby_monetize_suite":
+        from muse.hobby_monetize_suite import build_hobby_monetize_suite
+
+        return build_hobby_monetize_suite(
+            workspace_root,
+            hobby=str(payload.get("hobby") or "咖啡"),
+            unit_price=float(payload.get("unit_price") or 29.0),
+            monthly_sales=int(payload.get("monthly_sales") or 30),
+            domain=str(payload.get("domain") or "https://your-domain.example"),
+            currency=str(payload.get("currency") or "USD"),
         )
     raise MoneyEngineError(f"unsupported money center action: {action}")
 

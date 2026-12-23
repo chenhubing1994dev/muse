@@ -7,10 +7,12 @@
     fetchOpportunityBoard,
     fetchSynergySnapshot,
     openWealthFactoryFolder,
+    buildHobbyMonetizeSuite,
     runOmniCreate,
     runSynergyOmniflow,
     runWealthCruiseTickApi,
     type BeginnerOpportunityBoard,
+    type HobbySuiteResult,
     type OmniBundleSummary,
     type OmniRadarIdea,
     type BeginnerOpportunityCard,
@@ -288,6 +290,30 @@
   let omniCreateBusy = false;
   let omniError = "";
   let omniResult: OmniBundleSummary | null = null;
+  let hobbySuiteBusy = false;
+  let hobbySuitePrice = 29;
+  let hobbySuiteSales = 30;
+  let hobbySuiteResult: HobbySuiteResult | null = null;
+
+  async function triggerHobbySuite() {
+    if (!connected || !baseUrl || hobbySuiteBusy) return;
+    hobbySuiteBusy = true;
+    omniError = "";
+    try {
+      const hobbyName = omniScenarioKeyword.trim() || "咖啡";
+      const res = await buildHobbyMonetizeSuite(baseUrl, token, {
+        hobby: hobbyName,
+        unit_price: Number(hobbySuitePrice) || 29,
+        monthly_sales: Number(hobbySuiteSales) || 30,
+        currency: "USD",
+      });
+      hobbySuiteResult = res.result;
+    } catch (err) {
+      omniError = err instanceof Error ? err.message : String(err);
+    } finally {
+      hobbySuiteBusy = false;
+    }
+  }
 
   function toggleOmniFormat(key: OmniFormatKey) {
     if (omniFormats.includes(key)) {
@@ -677,6 +703,63 @@
         <small class="omni-path">{omniResult.bundle_path}</small>
       </div>
     {/if}
+
+    {#if omniScenario === "hobby_monetize" || hobbySuiteResult}
+      <div class="hobby-suite-panel" aria-label="爱好变现 10 件套">
+        <div class="hobby-suite-head">
+          <div>
+            <span class="omni-kicker">GITHUB 10-MODULE SUITE</span>
+            <strong>爱好变现一键 10 件套（真实可运行文件 + ZIP 总包）</strong>
+          </div>
+          <div class="hobby-suite-controls">
+            <label class="hs-mini">
+              客单 $
+              <input type="number" min="1" max="9999" bind:value={hobbySuitePrice} />
+            </label>
+            <label class="hs-mini">
+              月单
+              <input type="number" min="1" max="99999" bind:value={hobbySuiteSales} />
+            </label>
+            <button
+              type="button"
+              class="hobby-suite-btn"
+              disabled={!connected || hobbySuiteBusy}
+              onclick={triggerHobbySuite}
+            >
+              {hobbySuiteBusy ? "正在生成 10 个模块…" : "一键生成 10 件套"}
+            </button>
+          </div>
+        </div>
+
+        {#if hobbySuiteResult}
+          <div class="hobby-suite-meta">
+            <span>爱好：{hobbySuiteResult.hobby}</span>
+            <span>产物：{hobbySuiteResult.module_count} 个真实模块</span>
+            <span>
+              净到手最高：{hobbySuiteResult.best_payment_platform.platform}（${hobbySuiteResult.best_payment_platform.monthly_net.toFixed(2)}/月 · 综合费率 {hobbySuiteResult.best_payment_platform.effective_fee_pct}%）
+            </span>
+            <span>总包：{Math.max(1, Math.round(hobbySuiteResult.zip_bytes / 1024))} KB</span>
+          </div>
+          <div class="hobby-suite-grid">
+            {#each hobbySuiteResult.modules as mod (mod.id)}
+              <div class="hs-card">
+                <div class="hs-card-top">
+                  <span class="hs-num">#{String(mod.id).padStart(2, "0")}</span>
+                  <strong class="hs-title">{mod.name}</strong>
+                  <span class="hs-size">{Math.max(1, Math.round(mod.bytes / 1024))} KB</span>
+                </div>
+                <p class="hs-desc">{mod.summary}</p>
+                <div class="hs-foot">
+                  <span class="hs-file">{mod.file}</span>
+                  <a href={mod.github_url} target="_blank" rel="noreferrer">{mod.github_ref}</a>
+                </div>
+              </div>
+            {/each}
+          </div>
+          <small class="omni-path">{hobbySuiteResult.zip_path}</small>
+        {/if}
+      </div>
+    {/if}
   </div>
 
   <!-- Compact 1-Line Cultivation & Built Count Strip -->
@@ -819,6 +902,138 @@
     color: var(--muted, #8d95a3);
     font: 10.5px/1.3 var(--font-data, ui-monospace, monospace);
     overflow-wrap: anywhere;
+  }
+
+  .hobby-suite-panel {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(212, 175, 55, 0.34);
+    background: linear-gradient(165deg, rgba(16, 20, 30, 0.92), rgba(8, 10, 16, 0.92));
+  }
+  .hobby-suite-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .hobby-suite-head strong {
+    display: block;
+    font-size: 13px;
+    color: var(--gold-hi, #f0d79b);
+  }
+  .hobby-suite-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .hs-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--muted, #8d95a3);
+  }
+  .hs-mini input {
+    width: 64px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--hair-soft, #171c26);
+    background: rgba(6, 8, 13, 0.85);
+    color: var(--ivory, #ece6d9);
+    font-size: 12px;
+  }
+  .hobby-suite-btn {
+    padding: 6px 13px;
+    border-radius: 8px;
+    border: 1px solid rgba(218, 176, 84, 0.65);
+    background: linear-gradient(180deg, rgba(200, 162, 74, 0.28), rgba(140, 108, 36, 0.16));
+    color: var(--gold-hi, #f0d79b);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background 0.18s ease;
+  }
+  .hobby-suite-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgba(218, 176, 84, 0.38), rgba(155, 120, 42, 0.24));
+  }
+  .hobby-suite-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .hobby-suite-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hobby-suite-meta span {
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(200, 162, 74, 0.26);
+    background: rgba(200, 162, 74, 0.08);
+    font-size: 11px;
+    color: var(--ivory-2, #cfc9bc);
+  }
+  .hobby-suite-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+  }
+  .hs-card {
+    display: grid;
+    gap: 5px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--hair-soft, #171c26);
+    background: rgba(12, 15, 22, 0.8);
+  }
+  .hs-card-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hs-num {
+    font: 700 10.5px/1 var(--font-data, ui-monospace, monospace);
+    color: var(--gold, #c8a24a);
+  }
+  .hs-title {
+    font-size: 12px;
+    color: var(--ivory, #ece6d9);
+    flex: 1;
+    min-width: 0;
+  }
+  .hs-size {
+    font: 10px/1 var(--font-data, ui-monospace, monospace);
+    color: var(--muted, #8d95a3);
+  }
+  .hs-desc {
+    margin: 0;
+    font-size: 11px;
+    color: var(--muted, #9aa3b2);
+    line-height: 1.4;
+  }
+  .hs-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 10px;
+  }
+  .hs-file {
+    color: var(--ivory-2, #cfc9bc);
+    font-family: var(--font-data, ui-monospace, monospace);
+  }
+  .hs-foot a {
+    color: var(--gold, #c8a24a);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hs-foot a:hover {
+    text-decoration: underline;
   }
 
   .forge-hero {

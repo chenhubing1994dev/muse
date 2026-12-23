@@ -6234,3 +6234,66 @@ export async function runOmniCreate(
   if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
   return data;
 }
+
+export interface HobbySuiteModule {
+  id: number;
+  name: string;
+  github_ref: string;
+  github_url: string;
+  file: string;
+  path: string;
+  bytes: number;
+  summary: string;
+}
+
+export interface HobbySuiteResult {
+  schema: string;
+  run_id: string;
+  hobby: string;
+  currency: string;
+  unit_price: number;
+  monthly_sales: number;
+  output_dir: string;
+  module_count: number;
+  total_bytes: number;
+  best_payment_platform: {
+    platform: string;
+    monthly_net: number;
+    effective_fee_pct: number;
+  };
+  modules: HobbySuiteModule[];
+  manifest_path: string;
+  zip_path: string;
+  zip_bytes: number;
+  honesty_note: string;
+}
+
+export async function buildHobbyMonetizeSuite(
+  baseUrl: string,
+  token: string,
+  payload: {
+    hobby?: string;
+    unit_price?: number;
+    monthly_sales?: number;
+    domain?: string;
+    currency?: string;
+  },
+): Promise<{
+  api_version: 1;
+  ok: boolean;
+  ticket_id: string;
+  receipt_sha256: string;
+  result: HobbySuiteResult;
+}> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/hobby-suite/build`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}
