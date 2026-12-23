@@ -36,6 +36,13 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "trust_light",
         "copy_text": "今日起飞计划：先花 5 分钟完成最简单的一步，动起来就已经赢了大半！",
     },
+    "spark": {
+        "title": "一键灵光",
+        "kicker": "神奇的按钮",
+        "subtitle": "灵感卡壳、越想越死胡同时点一下，借一张侧向思考卡把思路打开。",
+        "default_theme": "social_pop",
+        "copy_text": "刚刚抽到一张灵光卡：把眼前的问题倒过来想——如果非要 10 分钟做完，最该砍掉哪一半？",
+    },
     "today_meal": {
         "title": "今天吃啥",
         "kicker": "生活小帮手",
@@ -102,6 +109,7 @@ _BODY_MAP: dict[str, tuple[str, str]] = {
     </div>
     <div class="row" style="justify-content:flex-start">
       <button class="btn" id="cpBtn" onclick="cp()">一键复制这句话</button>
+      <button class="btn btn-ghost" onclick="shredWorry()">撕碎这件烦恼</button>
       <a class="btn btn-ghost" id="nextTool" href="#">打开配套小工具</a>
     </div>
   </div>
@@ -129,6 +137,7 @@ function solve(){
   document.getElementById("ans").style.display="block";
   const K="muse_unworry_last_v1";try{localStorage.setItem(K,w);}catch{}
 }
+function shredWorry(){const ta=document.getElementById("worry");ta.value="";try{localStorage.removeItem("muse_unworry_last_v1");}catch{}document.getElementById("comfort").textContent="已把这件烦恼撕碎放下了，深呼吸一口，今天轻装上阵。";document.getElementById("step").textContent="不用再反复琢磨它了，去做点让自己舒服的小事吧。";}
 function cp(){
   navigator.clipboard?.writeText(cur.reply);
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制这句话",1600);
@@ -142,8 +151,9 @@ try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.ge
   <div id="boomText" class="price" style="margin:6px 0 8px">准备好开心一下了吗？</div>
   <div id="reward" class="muted" style="font-size:15px;margin-bottom:16px;min-height:24px">点下面按钮直接释放好心情</div>
   <div id="cnt" class="badge" style="margin:0 auto 18px">连爽次数：0</div>
+  <div id="bubbles" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:300px;margin:0 auto 18px"></div>
   <div class="row" style="justify-content:center">
-    <button class="btn" style="padding:12px 26px;font-size:16px" onclick="blast()">再来一次暴爽</button>
+    <button class="btn" style="padding:12px 26px;font-size:16px" onclick="blast();resetBubbles()">再来一次暴爽</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制战报</button>
   </div>
 </div>""",
@@ -202,6 +212,9 @@ function cp(){
   navigator.clipboard?.writeText(lastCopy);
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制战报",1600);
 }
+function popSound(){try{ac=ac||new (AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.setValueAtTime(520+Math.random()*220,ac.currentTime);o.frequency.exponentialRampToValueAtTime(140,ac.currentTime+0.07);g.gain.setValueAtTime(0.14,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.08);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+0.09);}catch{}}
+function resetBubbles(){const box=document.getElementById("bubbles");if(!box)return;box.innerHTML="";for(let i=0;i<18;i++){const b=document.createElement("button");b.type="button";b.textContent="○";b.style.cssText="height:40px;border-radius:999px;border:1px solid var(--hair);background:var(--accent-soft);color:var(--accent);font-size:16px;cursor:pointer;transition:transform .1s";b.onclick=()=>{if(b.disabled)return;b.disabled=true;b.textContent="·";b.style.opacity="0.35";b.style.transform="scale(0.84)";popSound();combo++;document.getElementById("cnt").textContent=`连爽次数：${combo}`;};box.appendChild(b);}}
+resetBubbles();
 setTimeout(blast,120);
 """,
     ),
@@ -258,6 +271,47 @@ function cp(){
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制起飞计划",1600);
 }
 try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.getElementById("goal").value=prev;launch();}}catch{}
+""",
+    ),
+    "spark": (
+        """<div class="card" style="text-align:center;padding:28px 20px">
+  <span class="badge" id="sk">侧向思考</span>
+  <h2 id="stxt" style="font-size:22px;margin:16px 0 10px;line-height:1.45"></h2>
+  <p id="sact" class="muted" style="max-width:520px;margin:0 auto 18px;line-height:1.65"></p>
+  <input id="ctx" type="text" placeholder="可选：写下你正卡住的事，自动套进去…" style="width:min(460px,100%);margin:0 auto 14px;display:block">
+  <div class="row" style="justify-content:center">
+    <button class="btn" onclick="draw()">再抽一张灵光卡</button>
+    <button class="btn btn-ghost" id="scp" onclick="cp()">一键复制这条灵感</button>
+  </div>
+</div>""",
+        r"""const CARDS=[
+  ["做减法","如果必须砍掉一半，你会先留下哪一件？","把剩下的全部先放一边，只把留下来的这一件做到顺眼。"],
+  ["倒过来想","如果专门想把这件事搞砸，你会怎么做？","避开这 3 个蠢办法，你就已经赢了大多数人。"],
+  ["借外行眼光","如果是一个 10 岁小孩或跨行朋友来做，他会从哪下手？","把专业词全换成大白话，往往会冒出最惊艳的点子。"],
+  ["10 分钟草稿","假设 10 分钟后就得交差，现在能拿出的最简版本是什么？","先做出 60 分能看的版本，比在脑子里打磨 100 分强十倍。"],
+  ["反差组合","把你手头的事和一个完全无关的日常小事拼在一起看看。","比如：像发朋友圈一样写方案，像聊天一样做介绍。"],
+  ["把缺点变卖点","当前最让你头疼的那个限制，能不能变成你的特色？","没预算就主打极简快做，没经验就记录真实新手踩坑。"],
+  ["换个受益人","这件事做完后，第一个觉得“真省心”的人是谁？","直接去问那个人最嫌哪一步麻烦，答案就在他嘴里。"]
+];
+let cur=CARDS[0];
+function draw(){
+  let n=Math.floor(Math.random()*CARDS.length);
+  if(CARDS[n]===cur&&CARDS.length>1)n=(n+1)%CARDS.length;
+  cur=CARDS[n];render();
+}
+function render(){
+  const c=(document.getElementById("ctx").value||"").trim();
+  document.getElementById("sk").textContent=cur[0];
+  document.getElementById("stxt").textContent=c?`关于「${c}」：${cur[1]}`:cur[1];
+  document.getElementById("sact").textContent="马上去试："+cur[2];
+}
+document.getElementById("ctx").addEventListener("input",render);
+function cp(){
+  const tx=`${document.getElementById("stxt").textContent}\n${document.getElementById("sact").textContent}`;
+  navigator.clipboard?.writeText(tx);
+  const b=document.getElementById("scp");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制这条灵感",1600);
+}
+draw();
 """,
     ),
     "today_meal": (
