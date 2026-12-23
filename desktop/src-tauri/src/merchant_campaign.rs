@@ -31,5 +31,12 @@ mod tests {
         assert!(page.html.contains("navigator.clipboard"));
         assert!(page.html.contains("localStorage"));
         assert!(page.html.contains("不收集顾客个人资料"));
+        assert!(page.html.contains("订单工作台"));
+        assert!(page.html.contains("magic-buttons:merchant-orders:v1"));
+        assert!(page.html.contains("导出订单 CSV"));
+        assert!(page.html.contains("复制报价回复"));
+        assert!(page
+            .html
+            .contains("clone.querySelector(\"#order-desk\")?.remove()"));
     }
 }
