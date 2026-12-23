@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InAppToolModal, { type ModalToolItem } from "./InAppToolModal.svelte";
   import { onDestroy, onMount } from "svelte";
   import ProductDeliveryModal from "./ProductDeliveryModal.svelte";
   import {
@@ -315,6 +316,112 @@
   let hobbySuiteSales = 30;
   let hobbySuiteResult: HobbySuiteResult | null = null;
   let copyNotice = "";
+  let modalOpen = false;
+  let modalItems: ModalToolItem[] = [];
+  let modalIndex = 0;
+
+  function fullUrl(rel?: string): string {
+    if (!rel) return "";
+    return rel.startsWith("http") ? rel : `${baseUrl}${rel}`;
+  }
+
+  function openKitModal(items: ModalToolItem[], startIndex = 0) {
+    if (!items.length) return;
+    modalItems = items;
+    modalIndex = Math.max(0, Math.min(items.length - 1, startIndex));
+    modalOpen = true;
+  }
+
+  function openSingleUrl(title: string, relUrl?: string, copyTextStr?: string, relDl?: string) {
+    const u = fullUrl(relUrl);
+    if (!u) return;
+    openKitModal([{ title, url: u, downloadUrl: relDl ? fullUrl(relDl) : undefined, copyText: copyTextStr }], 0);
+  }
+
+  function openHobbyList(startIdx = 0) {
+    if (!hobbySuiteResult) return;
+    const list: ModalToolItem[] = hobbySuiteResult.modules
+      .filter((m) => m.preview_url)
+      .map((m) => ({
+        title: m.name,
+        url: fullUrl(m.preview_url),
+        downloadUrl: m.download_url ? fullUrl(m.download_url) : undefined,
+        copyText: hobbySuiteResult?.copy_text,
+      }));
+    openKitModal(list, startIdx);
+  }
+
+  function openJoyList(startIdx = 0) {
+    if (!joyResult) return;
+    const list: ModalToolItem[] = joyResult.modules
+      .filter((m) => m.preview_url)
+      .map((m) => ({
+        title: m.name,
+        url: fullUrl(m.preview_url),
+        downloadUrl: m.download_url ? fullUrl(m.download_url) : undefined,
+        copyText: joyResult?.copy_text,
+      }));
+    openKitModal(list, startIdx);
+  }
+
+  function openWowList(startIdx = 0) {
+    if (!wowResult) return;
+    const list: ModalToolItem[] = wowResult.modules
+      .filter((m) => m.preview_url)
+      .map((m) => ({
+        title: m.name,
+        url: fullUrl(m.preview_url),
+        downloadUrl: m.download_url ? fullUrl(m.download_url) : undefined,
+        copyText: wowResult?.copy_text,
+      }));
+    openKitModal(list, startIdx);
+  }
+
+  function openDailyList(startIdx = 0) {
+    if (!dlResult) return;
+    const list: ModalToolItem[] = dlResult.tools
+      .filter((t) => t.preview_url)
+      .map((t) => ({
+        title: t.name,
+        url: fullUrl(t.preview_url),
+        downloadUrl: t.download_url ? fullUrl(t.download_url) : undefined,
+        copyText: dlResult?.copy_text,
+      }));
+    openKitModal(list, startIdx);
+  }
+
+  async function quickShortcut(kind: "meal" | "eq" | "worth" | "relax" | "promo" | "report") {
+    if (!connected || !baseUrl) return;
+    omniError = "";
+    if (kind === "promo") {
+      if (!hobbySuiteResult) await triggerHobbySuite();
+      const t = hobbySuiteResult?.promo_copies?.[1]?.text || hobbySuiteResult?.copy_text || "";
+      if (t) await copyText(t, "朋友圈文案");
+      return;
+    }
+    if (kind === "report") {
+      if (!radarResult) await triggerFollowupRadar();
+      if (radarResult) {
+        await copyText(
+          `今日进展战报（${radarResult.reference_date}）：已逾期 ${radarResult.counts.overdue} / 即将到期 ${radarResult.counts.due_soon} / 正常推进 ${radarResult.counts.on_track}。今天也稳稳推进了一步！`,
+          "今日复盘战报",
+        );
+      }
+      return;
+    }
+    if (kind === "relax") {
+      if (!joyResult) {
+        joyMood = "焦虑想解压";
+        await triggerJoySuite();
+      }
+      if (joyResult) openJoyList(3); // 呼吸解压仪
+      return;
+    }
+    if (!dlResult) await triggerDailyLifeSuite();
+    if (!dlResult) return;
+    const idxMap = { meal: 0, worth: 6, eq: 15 };
+    openDailyList(idxMap[kind]);
+  }
   let habitGoal = "每天 20 分钟最小行动";
   let habitBusy = false;
   let habitResult: HabitExperimentResult | null = null;
@@ -335,6 +442,7 @@
       });
       dlResult = res.result;
       dlCat = "全部";
+      if (res.result.preview_url) openSingleUrl("日常刚需 20 合 1 总控台", res.result.preview_url, res.result.copy_text, res.result.download_url);
     } catch (err) {
       omniError = err instanceof Error ? err.message : String(err);
     } finally {
@@ -402,6 +510,7 @@
         theme: wowTheme,
       });
       wowResult = res.result;
+      if (res.result.preview_url) openSingleUrl(`总控星舰舱 · ${res.result.topic}`, res.result.preview_url, res.result.copy_text, res.result.download_url);
     } catch (err) {
       omniError = err instanceof Error ? err.message : String(err);
     } finally {
@@ -446,6 +555,7 @@
         theme: joyTheme,
       });
       joyResult = res.result;
+      if (res.result.preview_url) openJoyList(0);
     } catch (err) {
       omniError = err instanceof Error ? err.message : String(err);
     } finally {
@@ -467,6 +577,7 @@
         theme: hobbyTheme,
       });
       hobbySuiteResult = res.result;
+      if (res.result.preview_url) openHobbyList(0);
     } catch (err) {
       omniError = err instanceof Error ? err.message : String(err);
     } finally {
@@ -709,6 +820,16 @@
   </div>
 
   <!-- Compact Omni Create & Monetize Panel -->
+  <div class="quick-ready-bar" aria-label="拿来即用高频快捷栏">
+    <span class="qr-label">拿来即用</span>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("meal")}>🍽 今天吃啥</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("eq")}>💬 高情商回消息</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("worth")}>💸 算这东西值不值</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("relax")}>🌿 我要解压一下</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("promo")}>✨ 发朋友圈文案</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("report")}>📊 今日复盘战报</button>
+  </div>
+
   <div class="omni-atelier-card" aria-label="一键全形态变现创作">
     <div class="omni-head">
       <div>
@@ -914,8 +1035,8 @@
                 </div>
                 <p class="hs-desc">{mod.summary}</p>
                 <div class="hs-foot">
-                  <span class="hs-file">{mod.file}</span>
-                  <a href={mod.github_url} target="_blank" rel="noreferrer">{mod.github_ref}</a>
+                  <span class="hs-file">{Math.max(1, Math.round(mod.bytes / 1024))} KB</span>
+                  {#if mod.preview_url}<button type="button" class="hs-copy-btn" onclick={() => openSingleUrl(mod.name, mod.preview_url, hobbySuiteResult?.copy_text, mod.download_url)}>打开就能用</button>{/if}
                 </div>
               </div>
             {/each}
@@ -933,7 +1054,15 @@
               {/each}
             </div>
           {/if}
-          <small class="omni-path">{hobbySuiteResult.zip_path}</small>
+          <div class="row-actions">
+            {#if hobbySuiteResult.preview_url}
+              <button type="button" class="hs-copy-btn" onclick={() => openHobbyList(0)}>立即打开使用</button>
+            {/if}
+            {#if hobbySuiteResult.copy_text}
+              <button type="button" class="hs-copy-btn" onclick={() => copyText(hobbySuiteResult?.copy_text || "", "推广文案")}>一键复制结果</button>
+            {/if}
+          </div>
+          <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if hobbySuiteResult.download_url}<a href={fullUrl(hobbySuiteResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{hobbySuiteResult.zip_path}</small></details>
         {/if}
       </div>
     {/if}
@@ -987,7 +1116,15 @@
             </div>
           {/each}
         </div>
-        <small class="omni-path">{joyResult.zip_path}</small>
+        <div class="row-actions">
+          {#if joyResult.preview_url}
+            <button type="button" class="hs-copy-btn" onclick={() => openJoyList(0)}>立即打开体验</button>
+          {/if}
+          {#if joyResult.copy_text}
+            <button type="button" class="hs-copy-btn" onclick={() => copyText(joyResult?.copy_text || "", "今日放松小结")}>一键复制结果</button>
+          {/if}
+        </div>
+        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if joyResult.download_url}<a href={fullUrl(joyResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{joyResult.zip_path}</small></details>
       {/if}
     </div>
 
@@ -1042,8 +1179,15 @@
             </div>
           {/each}
         </div>
-        <small class="omni-path">总控入口：{wowResult.cockpit_path}</small>
-        <small class="omni-path">ZIP 总包：{wowResult.zip_path}</small>
+        <div class="row-actions">
+          {#if wowResult.preview_url}
+            <button type="button" class="hs-copy-btn" onclick={() => openSingleUrl(`总控星舰舱 · ${wowResult?.topic}`, wowResult?.preview_url, wowResult?.copy_text, wowResult?.download_url)}>在软件内打开总控台</button>
+          {/if}
+          {#if wowResult.copy_text}
+            <button type="button" class="hs-copy-btn" onclick={() => copyText(wowResult?.copy_text || "", "主题分享语")}>一键复制结果</button>
+          {/if}
+        </div>
+        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if wowResult.download_url}<a href={fullUrl(wowResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{wowResult.zip_path}</small></details>
       {/if}
     </div>
 
@@ -1149,13 +1293,20 @@
               <p class="hs-desc">{tool.pain} · {tool.highlight}</p>
               <div class="hs-foot">
                 <span class="hs-file">{tool.theme_label}</span>
-                <a href={tool.github_url} target="_blank" rel="noreferrer">{tool.github_ref}</a>
+                {#if tool.preview_url}<button type="button" class="hs-copy-btn" onclick={() => openSingleUrl(tool.name, tool.preview_url, dlResult?.copy_text, tool.download_url)}>打开就能用</button>{/if}
               </div>
             </div>
           {/each}
         </div>
-        <small class="omni-path">总控入口：{dlResult.cockpit_path}</small>
-        <small class="omni-path">ZIP 总包：{dlResult.zip_path}</small>
+        <div class="row-actions">
+          {#if dlResult.preview_url}
+            <button type="button" class="hs-copy-btn" onclick={() => openSingleUrl("日常刚需 20 合 1 总控台", dlResult?.preview_url, dlResult?.copy_text, dlResult?.download_url)}>在软件内打开总台</button>
+          {/if}
+          {#if dlResult.copy_text}
+            <button type="button" class="hs-copy-btn" onclick={() => copyText(dlResult?.copy_text || "", "日常工具总结")}>一键复制结果</button>
+          {/if}
+        </div>
+        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if dlResult.download_url}<a href={fullUrl(dlResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{dlResult.zip_path}</small></details>
       {/if}
     </div>
   </div>
@@ -1189,6 +1340,14 @@
     />
   {/if}
 </section>
+
+<InAppToolModal
+  open={modalOpen}
+  items={modalItems}
+  activeIndex={modalIndex}
+  onClose={() => (modalOpen = false)}
+  onSelect={(idx) => (modalIndex = idx)}
+/>
 
 <style>
 
@@ -1449,6 +1608,56 @@
     color: var(--gold-hi, #f0d79b);
     font-size: 10.5px;
     cursor: pointer;
+  }
+  .quick-ready-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(200, 162, 74, 0.28);
+    background: rgba(18, 23, 35, 0.72);
+  }
+  .qr-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--gold-hi, #f0d79b);
+    letter-spacing: 0.06em;
+  }
+  .qr-btn {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(212, 175, 55, 0.36);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ivory, #ece6d9);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .qr-btn:hover:not(:disabled) {
+    background: rgba(200, 162, 74, 0.24);
+    border-color: rgba(242, 216, 155, 0.68);
+  }
+  .qr-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .adv-details {
+    font-size: 11px;
+    color: var(--muted, #8d95a3);
+  }
+  .adv-details summary {
+    cursor: pointer;
+    user-select: none;
+  }
+  .adv-details a {
+    color: var(--gold-hi, #f0d79b);
   }
   .joy-pulse {
     box-shadow: 0 0 28px rgba(218, 176, 84, 0.36);

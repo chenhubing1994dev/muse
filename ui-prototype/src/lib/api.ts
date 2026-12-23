@@ -6244,6 +6244,8 @@ export interface HobbySuiteModule {
   path: string;
   bytes: number;
   summary: string;
+  preview_url?: string;
+  download_url?: string;
 }
 
 export interface HobbySuiteResult {
@@ -6265,6 +6267,9 @@ export interface HobbySuiteResult {
   manifest_path: string;
   zip_path: string;
   zip_bytes: number;
+  preview_url?: string;
+  download_url?: string;
+  copy_text?: string;
   theme?: string;
   theme_label?: string;
   promo_copy_path?: string;
@@ -6313,6 +6318,8 @@ export interface JoySuiteModule {
   path: string;
   bytes: number;
   summary: string;
+  preview_url?: string;
+  download_url?: string;
 }
 
 export interface JoySuiteResult {
@@ -6326,6 +6333,9 @@ export interface JoySuiteResult {
   manifest_path: string;
   zip_path: string;
   zip_bytes: number;
+  preview_url?: string;
+  download_url?: string;
+  copy_text?: string;
 }
 
 export async function buildJoyBoostSuite(
@@ -6366,6 +6376,8 @@ export interface WowUniverseModule {
   path: string;
   bytes: number;
   summary: string;
+  preview_url?: string;
+  download_url?: string;
 }
 
 export interface WowUniverseResult {
@@ -6382,6 +6394,9 @@ export interface WowUniverseResult {
   manifest_path: string;
   zip_path: string;
   zip_bytes: number;
+  preview_url?: string;
+  download_url?: string;
+  copy_text?: string;
 }
 
 export async function buildWowUniverse(
@@ -6485,6 +6500,8 @@ export interface DailyLifeTool {
   theme: string;
   theme_label: string;
   highlight: string;
+  preview_url?: string;
+  download_url?: string;
 }
 
 export interface DailyLifeSuiteResult {
@@ -6502,6 +6519,9 @@ export interface DailyLifeSuiteResult {
   manifest_path: string;
   zip_path: string;
   zip_bytes: number;
+  preview_url?: string;
+  download_url?: string;
+  copy_text?: string;
 }
 
 export async function buildDailyLifeSuite(

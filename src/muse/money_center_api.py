@@ -66,6 +66,88 @@ _POST_ACTION_MAP: dict[str, str] = {
 }
 
 
+
+KIT_TYPE_DIRS: dict[str, str] = {
+    "hobby": "hobby_monetize_kits",
+    "joy": "joy_boost_kits",
+    "wow": "wow_universes",
+    "daily": "daily_life_kits",
+}
+
+KIT_ALLOWED_MIMES: dict[str, str] = {
+    ".html": "text/html; charset=utf-8",
+    ".svg": "image/svg+xml; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/markdown; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+    ".ics": "text/calendar; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".mmd": "text/plain; charset=utf-8",
+    ".zip": "application/zip",
+    ".png": "image/png",
+}
+
+KIT_ATTACHMENT_EXTS = {".zip", ".ics", ".csv"}
+
+
+def resolve_kit_preview_asset(
+    workspace_root: str | Path,
+    kit_type: str,
+    run_id: str,
+    filename: str,
+) -> tuple[Path, str, bool] | None:
+    """Safely resolve a kit asset inside ``data/<kit_dir>/<run_id>/<filename>``."""
+    subdir = KIT_TYPE_DIRS.get(str(kit_type or "").strip().lower())
+    if not subdir:
+        return None
+    rid = str(run_id or "").strip()
+    fn = str(filename or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{4,64}", rid):
+        return None
+    if not fn or "/" in fn or "\\" in fn or ".." in fn or "\x00" in fn:
+        return None
+    base_dir = (Path(workspace_root).resolve() / "data" / subdir / rid).resolve()
+    target = (base_dir / fn).resolve()
+    try:
+        target.relative_to(base_dir)
+    except ValueError:
+        return None
+    if not target.is_file():
+        return None
+    ext = target.suffix.lower()
+    mime = KIT_ALLOWED_MIMES.get(ext)
+    if not mime:
+        return None
+    return target, mime, (ext in KIT_ATTACHMENT_EXTS)
+
+
+def _kit_url(kit_type: str, run_id: str, filename: str, *, download: bool = False) -> str:
+    from urllib.parse import quote
+    base = f"/api/v1/money-center/kit-preview/{kit_type}/{run_id}/{quote(filename)}"
+    return f"{base}?download=1" if download else base
+
+
+def _attach_kit_urls(result: dict[str, Any], kit_type: str, list_key: str, copy_text: str) -> dict[str, Any]:
+    run_id = str(result.get("run_id") or "")
+    items = result.get(list_key) or []
+    for item in items:
+        fn = str(item.get("file") or "")
+        if fn and run_id:
+            item["preview_url"] = _kit_url(kit_type, run_id, fn)
+            item["download_url"] = _kit_url(kit_type, run_id, fn, download=True)
+    cockpit = result.get("cockpit_path")
+    if cockpit and run_id:
+        result["preview_url"] = _kit_url(kit_type, run_id, Path(str(cockpit)).name)
+    elif items and run_id:
+        result["preview_url"] = items[0].get("preview_url")
+    zip_p = result.get("zip_path")
+    if zip_p and run_id:
+        result["download_url"] = _kit_url(kit_type, run_id, Path(str(zip_p)).name, download=True)
+    result["kit_type"] = kit_type
+    result["copy_text"] = copy_text
+    return result
+
+
 def dispatch_money_center_action(workspace_root: str | Path, action: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Execute one MoneyEngine action (called exclusively from commander_routes.money_center_action_core)."""
     with MoneyEngine(workspace_root) as engine:
@@ -315,7 +397,7 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
     if action == "build_hobby_monetize_suite":
         from muse.hobby_monetize_suite import build_hobby_monetize_suite
 
-        return build_hobby_monetize_suite(
+        res = build_hobby_monetize_suite(
             workspace_root,
             hobby=str(payload.get("hobby") or "咖啡"),
             unit_price=float(payload.get("unit_price") or 29.0),
@@ -324,25 +406,33 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
             currency=str(payload.get("currency") or "USD"),
             theme=str(payload.get("theme") or "trust_light"),
         )
+        best = res.get("best_payment_platform") or {}
+        promos = res.get("promo_copies") or []
+        ct = promos[1]["text"] if len(promos) > 1 else f"已整理好「{res.get('hobby')}」全套工具，净到手最高：{best.get('platform', '')}。"
+        return _attach_kit_urls(res, "hobby", "modules", ct)
     if action == "build_joy_boost_suite":
         from muse.joy_boost_suite import build_joy_boost_suite
 
-        return build_joy_boost_suite(
+        res = build_joy_boost_suite(
             workspace_root,
             mood=str(payload.get("mood") or "累了想回血"),
             focus_note=str(payload.get("focus_note") or ""),
             wheel_items=payload.get("wheel_items") if isinstance(payload.get("wheel_items"), list) else None,
             theme=str(payload.get("theme") or "calm_warm"),
         )
+        ct = f"今天的自我照顾已就位（状态：{res.get('mood')}）：先深呼吸、听一会儿雨声，再给自己点一次庆祝～"
+        return _attach_kit_urls(res, "joy", "modules", ct)
     if action == "build_wow_universe":
         from muse.wow_studio_suite import build_wow_universe
 
-        return build_wow_universe(
+        res = build_wow_universe(
             workspace_root,
             topic=str(payload.get("topic") or "AI Agent"),
             goal=str(payload.get("goal") or "从零构建震撼级认知与作品"),
             theme=str(payload.get("theme") or "trust_light"),
         )
+        ct = f"我刚把「{res.get('topic')}」拆成了一整套互动指南（含全景导图、演讲稿、时间轴和雷达评分），打开就能一步步看懂！"
+        return _attach_kit_urls(res, "wow", "modules", ct)
     if action == "build_habit_experiment":
         from muse.habit_experiment_engine import build_habit_experiment_plan
 
@@ -374,11 +464,13 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
         from muse.daily_life_suite import build_daily_life_suite
 
         t_arg = str(payload.get("theme") or "").strip() or None
-        return build_daily_life_suite(
+        res = build_daily_life_suite(
             workspace_root,
             theme=t_arg,
             owner_name=str(payload.get("owner_name") or "我"),
         )
+        ct = "已备好 20 个日常省心小工具（今天吃啥、算预算、查订阅、高情商回消息、打包清单、密码体检等），打开就能直接用。"
+        return _attach_kit_urls(res, "daily", "tools", ct)
     raise MoneyEngineError(f"unsupported money center action: {action}")
 
 

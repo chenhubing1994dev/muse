@@ -656,6 +656,34 @@ def create_status_server(
                             self.send_header("Content-Disposition", f'attachment; filename="{asset_path.name}"')
                         self.end_headers()
                         self.wfile.write(raw_bytes)
+                elif parsed.path.startswith("/api/v1/money-center/kit-preview/"):
+                    from urllib.parse import unquote
+                    from muse.money_center_api import resolve_kit_preview_asset
+                    kp_parts = parsed.path[len("/api/v1/money-center/kit-preview/"):].split("/", 2)
+                    if len(kp_parts) != 3:
+                        self._send(400, {"error": "invalid kit preview path"})
+                    else:
+                        resolved_kit = resolve_kit_preview_asset(
+                            workspace_root,
+                            unquote(kp_parts[0]),
+                            unquote(kp_parts[1]),
+                            unquote(kp_parts[2]),
+                        )
+                        if resolved_kit is None:
+                            self._send(404, {"error": "kit asset not found"})
+                        else:
+                            asset_path, mime_type, force_dl = resolved_kit
+                            raw_bytes = asset_path.read_bytes()
+                            k_qs = parse_qs(parsed.query or "")
+                            self.send_response(200)
+                            self.send_header("Content-Type", mime_type)
+                            self.send_header("Content-Length", str(len(raw_bytes)))
+                            self.send_header("Cache-Control", "no-store")
+                            self.send_header("X-Content-Type-Options", "nosniff")
+                            if force_dl or str(k_qs.get("download", ["0"])[0]) == "1":
+                                self.send_header("Content-Disposition", f'attachment; filename="{asset_path.name}"')
+                            self.end_headers()
+                            self.wfile.write(raw_bytes)
                 elif parsed.path.startswith("/api/v1/money-center/"):
                     from muse.money_center_api import handle_money_center  # CP024 Money Center API
                     mc_status, mc_body = handle_money_center("GET", parsed.path, parsed.query, b"", workspace_root)
