@@ -422,7 +422,7 @@
   })();
 
   $: connectionStatusKey = (mobileCompanion ? mobileCompanionConnected : connected && !stale) ? "online" : (stale || refreshBusy) ? "stale" : "offline";
-  $: connectionLabel = mobileCompanion ? (mobileCompanionConnected ? "Muse Host · 已连接" : "Muse Companion · 未配对") : connected ? "本地核心 · 在线" : stale ? "连接中断 · 数据已过期" : refreshBusy ? "本地核心 · 连接中" : "本地核心 · 待连接";
+  $: connectionLabel = mobileCompanion ? (mobileCompanionConnected ? "神奇的按钮 · 已连接" : "手机端 · 未配对") : connected ? "本地核心 · 在线" : stale ? "连接中断 · 数据已过期" : refreshBusy ? "本地核心 · 连接中" : "本地核心 · 待连接";
   $: connectionBadge = mobileCompanion ? (mobileCompanionConnected ? "SECURE" : "UNPAIRED") : connected ? "LIVE" : stale ? "STALE" : refreshBusy ? "BOOTING" : "STANDBY";
   $: updatedLabel = updatedAt ? `更新于 ${new Date(updatedAt).toLocaleTimeString()}` : "尚无实时数据";
 
@@ -652,8 +652,8 @@
   });
 </script>
 <svelte:head>
-  <title>MUSE · 创富修真智能工作台 · 以实修真与奇经八脉自主进化中枢</title>
-  <meta name="description" content="Muse 创富修真智能工作台：创造真实价值与财富为首，奇经八脉贯通深度研究、高清成片、四合一便民工具铸造与万道修真升维" />
+  <title>神奇的按钮</title>
+  <meta name="description" content="神奇的按钮：一键搞定日常刚需、解压回血、社交文案与副业变现" />
 </svelte:head>
 
 <div class="app">
@@ -692,7 +692,7 @@
         <Icon name="refresh" size={13} />{refreshBusy ? "刷新中" : "刷新"}
       </button>
     </div>
-    <WindowChrome title="MUSE · 创富修真智能工作台" />
+    <WindowChrome title="神奇的按钮" />
   </div>
 </header>
 
@@ -700,7 +700,7 @@
   <div class="guide-backdrop" role="presentation" onclick={(event) => { if (event.target === event.currentTarget) closeGuide(); }}>
     <dialog open class="guide-dialog" aria-labelledby="guide-title" aria-describedby="guide-purpose">
       <header class="guide-header">
-        <div><small>MUSE FIELD MANUAL / 操作手册</small><h2 id="guide-title">一步一步认识 Muse 赛博玄枢</h2><p>每一页都告诉你这个模块做什么、怎么操作，以及当前真实能力边界。</p></div>
+        <div><small>神奇的按钮 / 使用说明</small><h2 id="guide-title">一分钟上手神奇的按钮</h2><p>每一页都告诉你这个模块做什么、怎么操作，以及当前真实能力边界。</p></div>
         <button type="button" class="command-close" onclick={closeGuide} aria-label="关闭使用指南">关闭</button>
       </header>
       <svg class="svg-bar-guide" viewBox="0 0 100 5" preserveAspectRatio="none" aria-label="指南进度">
@@ -734,7 +734,7 @@
 {#if commandPaletteOpen}
   <div class="command-backdrop" role="presentation" onclick={(event) => { if (event.target === event.currentTarget) closeCommandPalette(); }}>
     <div class="command-dialog" role="dialog" aria-modal="true" aria-labelledby="command-title" tabindex="-1">
-      <div class="command-title-row">        <div><small>MUSE COMMAND / 快速操作</small><h2 id="command-title">你现在要去哪里？</h2></div>
+      <div class="command-title-row">        <div><small>神奇的按钮 / 快速跳转</small><h2 id="command-title">你现在要去哪里？</h2></div>
         <button type="button" class="command-close" onclick={closeCommandPalette} aria-label="关闭快速跳转">Esc</button>
       </div>
       <input bind:this={commandInput} bind:value={commandQuery} class="command-search" type="search" placeholder="搜索星环、八卦、星图、Agent、普罗米修斯、视频、任务…" aria-label="搜索功能" />

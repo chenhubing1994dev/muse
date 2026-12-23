@@ -1,11 +1,11 @@
 # MUSE — 本地优先的自主智能体与内容创作系统
 
 <p align="center">
-  <img src="docs/assets/muse-cover.png" alt="Muse 万道灵境封面" width="100%" />
+  <img src="docs/assets/muse-cover.png" alt="神奇的按钮封面" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/assets/muse-icon.png" alt="Muse 灵境图标" width="72" />
+  <img src="docs/assets/muse-icon.png" alt="神奇的按钮图标" width="72" />
 </p>
 
 > **让灵感成为问题，让研究沉淀为知识，让知识推动创造与进化。**
