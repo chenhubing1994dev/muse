@@ -603,6 +603,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             crate::magic_studios::render_magic_studio,
+            crate::merchant_campaign::render_merchant_campaign,
             get_status_connection,
             is_mobile_companion,
             win_minimize,

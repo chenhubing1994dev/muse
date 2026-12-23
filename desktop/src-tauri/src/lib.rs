@@ -1,4 +1,5 @@
 pub mod magic_studios;
+pub mod merchant_campaign;
 
 #[cfg(any(mobile, test))]
 mod mobile;

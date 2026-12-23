@@ -507,6 +507,25 @@
     return null;
   }
 
+  async function openMerchantCampaign() {
+    const tauriInvoke = (window as unknown as { __TAURI__?: { core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } } })?.__TAURI__?.core?.invoke;
+    if (typeof tauriInvoke !== "function") return;
+    try {
+      const res = await tauriInvoke("render_merchant_campaign");
+      if (res && typeof res === "object" && "html" in res) {
+        const payload = res as { html: string; title: string; copy_text: string };
+        openKitModal([{ id: "merchant_campaign_studio", slug: "merchant_campaign_studio", title: payload.title, url: "", html: payload.html, copyText: payload.copy_text }], 0);
+      }
+    } catch (error) {
+      console.error("打开小商家活动页失败", error);
+    }
+  }
+
+  function canOpenMerchantCampaign(): boolean {
+    const tauriInvoke = (window as unknown as { __TAURI__?: { core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } } })?.__TAURI__?.core?.invoke;
+    return typeof tauriInvoke === "function";
+  }
+
   async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (RUST_MAGIC_SLUGS.has(slug)) {
       const rustPayload = await invokeRustMagicStudio(slug, theme);
@@ -933,6 +952,7 @@
     </div>
     <div class="uh-btns">
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>开启接单变现</button>
+      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>小商家活动页</button>
       <button type="button" class="uh-btn uh-joy" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>一键送礼神卡</button>
       <button type="button" class="uh-btn uh-fly" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>一键约会神策</button>
       <button type="button" class="uh-btn uh-spark" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>一键节日炸场</button>
