@@ -16,7 +16,7 @@ from __future__ import annotations
 import csv
 import json
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 from urllib.parse import urlparse
 
 SCHEMA_VERSION = "muse.chat_delivery_pack.v1"
@@ -421,3 +421,21 @@ def generate_chat_delivery_pack(
         "channels_ready": ["wechat", "feishu", "dingtalk"],
         "auto_sent": False,
     }
+
+
+def build_chat_followup_radar(
+    source: str | Path | Sequence[Mapping[str, Any]],
+    *,
+    output_path: str | Path | None = None,
+    sla_days: int = 3,
+    reference_date: str | None = None,
+) -> dict[str, Any]:
+    """Run the zero-dependency client follow-up radar on a CSV/JSON ledger."""
+    from muse.followup_radar import scan_followup_radar
+
+    return scan_followup_radar(
+        source,
+        reference_date=reference_date,
+        sla_days=sla_days,
+        output_path=output_path,
+    )

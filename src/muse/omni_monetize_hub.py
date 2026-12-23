@@ -212,6 +212,26 @@ def run_omni_create_and_monetize(
 
         outputs["chat_delivery"] = generate_chat_delivery_pack(brief, out / "chat_delivery")
 
+    if scenario_seed is not None:
+        stype = scenario_seed["scenario_type"]
+        spayload = scenario_seed.get("scenario_payload") or {}
+        if stype == "clarity_compass" or (
+            stype == "solo_stage" and spayload.get("stage") in {"self_upgrade", "solo_living"}
+        ):
+            from muse.habit_experiment_engine import build_habit_experiment_plan
+
+            exp_goal = str(
+                spayload.get("first_output_suggestion")
+                or scenario_seed.get("topic")
+                or "每天 20 分钟最小行动"
+            )
+            outputs["habit_experiment"] = build_habit_experiment_plan(
+                exp_goal,
+                days=14,
+                freeze_days=2,
+                output_dir=out,
+            )
+
     bundle = {
         "schema": "muse.omni_bundle.v1",
         "topic": brief["topic"],

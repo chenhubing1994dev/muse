@@ -63,6 +63,165 @@ _HOBBY_PRESETS: dict[str, dict[str, Any]] = {
 }
 
 
+# Approximate Gregorian dates for the 24 solar terms (late 2026 & full 2027)
+# used only as a zero-dependency fallback when lunar_python / tyme4py are absent.
+_SOLAR_TERMS_2026_2027: tuple[tuple[str, str], ...] = (
+    ("2026-12-07", "大雪"),
+    ("2026-12-22", "冬至"),
+    ("2027-01-05", "小寒"),
+    ("2027-01-20", "大寒"),
+    ("2027-02-04", "立春"),
+    ("2027-02-19", "雨水"),
+    ("2027-03-06", "惊蛰"),
+    ("2027-03-21", "春分"),
+    ("2027-04-05", "清明"),
+    ("2027-04-20", "谷雨"),
+    ("2027-05-06", "立夏"),
+    ("2027-05-21", "小满"),
+    ("2027-06-06", "芒种"),
+    ("2027-06-21", "夏至"),
+    ("2027-07-07", "小暑"),
+    ("2027-07-23", "大暑"),
+    ("2027-08-07", "立秋"),
+    ("2027-08-23", "处暑"),
+    ("2027-09-08", "白露"),
+    ("2027-09-23", "秋分"),
+    ("2027-10-08", "寒露"),
+    ("2027-10-23", "霜降"),
+    ("2027-11-07", "立冬"),
+    ("2027-11-22", "小雪"),
+    ("2027-12-07", "大雪"),
+    ("2027-12-22", "冬至"),
+)
+
+_BUILTIN_LUNAR_FESTIVALS: dict[str, str] = {
+    "2026-12-25": "圣诞节（公历）",
+    "2027-01-01": "元旦（公历）",
+    "2027-02-06": "春节（农历正月初一）",
+    "2027-02-20": "元宵节（农历正月十五）",
+    "2027-04-05": "清明节",
+    "2027-06-09": "端午节（农历五月初五）",
+    "2027-08-08": "七夕（农历七月初七）",
+    "2027-09-15": "中秋节（农历八月十五）",
+    "2027-10-08": "重阳节（农历九月初九）",
+}
+
+
+def resolve_lunar_solar_context(date_str: str | date | datetime | None = None) -> dict[str, Any]:
+    """Resolve lunar date, solar term, and holiday/workday status for a date.
+
+    Prefers installed exact libraries (``lunar_python`` / ``tyme4py`` /
+    ``chinese_calendar``) and gracefully falls back to the built-in 2026-2027
+    solar-term and milestone table when none are installed.
+    """
+    ref = _parse_ref_date(date_str)
+    iso = ref.isoformat()
+    engines_used: list[str] = []
+    lunar_date: str | None = None
+    lunar_festival: str | None = None
+    solar_term: str | None = None
+    next_solar_term: str | None = None
+    next_solar_term_date: str | None = None
+    days_to_next_solar_term: int | None = None
+    holiday_status: str = "weekend" if ref.weekday() >= 5 else "workday"
+    holiday_detail: str | None = None
+
+    # 1) Try lunar_python for exact lunar date / solar term / festival
+    try:
+        from lunar_python import Solar  # type: ignore[import-not-found]
+
+        solar = Solar.fromYmd(ref.year, ref.month, ref.day)
+        lunar = solar.getLunar()
+        engines_used.append("lunar_python")
+        lunar_date = f"{lunar.getYearInGanZhi()}年{lunar.getMonthInChinese()}月{lunar.getDayInChinese()}"
+        fests = list(lunar.getFestivals() or []) + list(lunar.getOtherFestivals() or [])
+        if fests:
+            lunar_festival = " / ".join(str(x) for x in fests[:3])
+        jq = lunar.getJieQi()
+        if jq:
+            solar_term = str(jq)
+        nxt = lunar.getNextJieQi()
+        if nxt is not None:
+            next_solar_term = str(nxt.getName())
+            ns = nxt.getSolar()
+            nd = date(ns.getYear(), ns.getMonth(), ns.getDay())
+            next_solar_term_date = nd.isoformat()
+            days_to_next_solar_term = (nd - ref).days
+    except Exception:
+        pass
+
+    # 2) Try tyme4py if lunar_date still missing
+    if lunar_date is None:
+        try:
+            from tyme4py.solar import SolarDay  # type: ignore[import-not-found]
+
+            sd = SolarDay.from_ymd(ref.year, ref.month, ref.day)
+            ld = sd.get_lunar_day()
+            engines_used.append("tyme4py")
+            lunar_date = str(ld)
+            term = sd.get_term()
+            if term is not None and solar_term is None:
+                solar_term = str(term.get_name())
+            fest = ld.get_festival()
+            if fest is not None and lunar_festival is None:
+                lunar_festival = str(fest.get_name())
+        except Exception:
+            pass
+
+    # 3) Try chinese_calendar for statutory holiday / makeup workday status
+    try:
+        import chinese_calendar  # type: ignore[import-not-found]
+
+        engines_used.append("chinese_calendar")
+        is_holiday, name = chinese_calendar.get_holiday_detail(ref)
+        if is_holiday:
+            holiday_status = "holiday" if name else "weekend"
+            holiday_detail = str(name) if name else None
+        else:
+            holiday_status = "makeup_workday" if ref.weekday() >= 5 else "workday"
+            holiday_detail = str(name) if name else None
+    except Exception:
+        pass
+
+    # 4) Built-in lightweight fallback for any unresolved fields
+    if not next_solar_term or solar_term is None:
+        for t_iso, t_name in _SOLAR_TERMS_2026_2027:
+            td = date.fromisoformat(t_iso)
+            diff = (td - ref).days
+            if diff == 0 and solar_term is None:
+                solar_term = t_name
+            elif diff > 0 and next_solar_term is None:
+                next_solar_term = t_name
+                next_solar_term_date = t_iso
+                days_to_next_solar_term = diff
+                break
+
+    if lunar_festival is None and iso in _BUILTIN_LUNAR_FESTIVALS:
+        lunar_festival = _BUILTIN_LUNAR_FESTIVALS[iso]
+
+    if not engines_used:
+        engine = "builtin_fallback"
+        if iso in {"2027-01-01", "2027-02-06", "2027-04-05", "2027-09-15"}:
+            holiday_status = "holiday"
+            holiday_detail = _BUILTIN_LUNAR_FESTIVALS.get(iso)
+    else:
+        engine = "+".join(engines_used)
+
+    return {
+        "date": iso,
+        "engine": engine,
+        "lunar_date": lunar_date,
+        "lunar_festival": lunar_festival,
+        "solar_term": solar_term,
+        "next_solar_term": next_solar_term,
+        "next_solar_term_date": next_solar_term_date,
+        "days_to_next_solar_term": days_to_next_solar_term,
+        "holiday_status": holiday_status,
+        "holiday_detail": holiday_detail,
+        "is_exact": engine != "builtin_fallback",
+    }
+
+
 def _parse_ref_date(reference_date: str | date | datetime | None) -> date:
     if isinstance(reference_date, datetime):
         return reference_date.date()
@@ -92,6 +251,7 @@ def list_upcoming_holidays(
                 "days_until": delta,
                 "angle": entry["angle"],
                 "countdown_label": "就是今天" if delta == 0 else f"还有 {delta} 天",
+                "lunar_solar_context": resolve_lunar_solar_context(entry["date"]),
             }
         )
     items.sort(key=lambda x: (x["days_until"], x["date"]))
@@ -165,6 +325,8 @@ def _build_holiday_scenario(params: Mapping[str, Any]) -> dict[str, Any]:
         "scenario_payload": {
             "schema": f"{SCHEMA_VERSION}.holiday",
             "milestone": chosen,
+            "lunar_solar_context": chosen.get("lunar_solar_context") or resolve_lunar_solar_context(chosen["date"]),
+            "reference_date_context": resolve_lunar_solar_context(ref),
             "countdown_7d_topics": countdown_topics,
             "blessing_templates": blessings,
             "merchant_schedule": merchant_schedule,
