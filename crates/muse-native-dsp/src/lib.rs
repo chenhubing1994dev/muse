@@ -1019,3 +1019,225 @@ pub unsafe extern "C" fn muse_monte_carlo_profit_sweep(
     out[7] = mean / safe_hours;
     0
 }
+
+
+/// Compute per-window RMS dBFS and peak dBFS over interleaved/mono PCM16 samples
+/// in a single linear pass, along with a p10 noise-floor estimate written to
+/// `out_noise_floor_dbfs` (when non-null).
+/// Returns the number of windows written, or 0 on invalid arguments.
+#[no_mangle]
+pub unsafe extern "C" fn muse_audio_envelope_i16(
+    pcm_ptr: *const i16,
+    total_samples: usize,
+    samples_per_win: usize,
+    out_rms_dbfs: *mut f32,
+    out_peak_dbfs: *mut f32,
+    out_cap: usize,
+    out_noise_floor_dbfs: *mut f64,
+) -> usize {
+    if pcm_ptr.is_null()
+        || out_rms_dbfs.is_null()
+        || out_peak_dbfs.is_null()
+        || total_samples == 0
+        || samples_per_win == 0
+        || out_cap == 0
+    {
+        return 0;
+    }
+    let pcm = std::slice::from_raw_parts(pcm_ptr, total_samples);
+    let rms_out = std::slice::from_raw_parts_mut(out_rms_dbfs, out_cap);
+    let peak_out = std::slice::from_raw_parts_mut(out_peak_dbfs, out_cap);
+    let full_wins = total_samples / samples_per_win;
+    let rem = total_samples % samples_per_win;
+    let needed = full_wins + if rem > 0 { 1 } else { 0 };
+    if needed > out_cap {
+        return 0;
+    }
+    const INV_FULL_SCALE: f64 = 1.0 / 32768.0;
+    const FLOOR_DB: f64 = -120.0;
+    let to_dbfs = |amp: f64| -> f64 {
+        if amp <= 1e-6 {
+            FLOOR_DB
+        } else {
+            (20.0 * amp.log10()).max(FLOOR_DB)
+        }
+    };
+
+    let mut rms_sorted: Vec<f64> = if !out_noise_floor_dbfs.is_null() {
+        Vec::with_capacity(needed)
+    } else {
+        Vec::new()
+    };
+
+    let process_window = |slice: &[i16]| -> (f64, f64) {
+        let mut sum_sq = 0.0_f64;
+        let mut max_abs = 0_i32;
+        for &s in slice {
+            let v = s as i32;
+            let av = v.abs();
+            if av > max_abs {
+                max_abs = av;
+            }
+            let vf = (s as f64) * INV_FULL_SCALE;
+            sum_sq += vf * vf;
+        }
+        let rms = (sum_sq / (slice.len() as f64)).sqrt();
+        let peak = (max_abs as f64) * INV_FULL_SCALE;
+        (to_dbfs(rms), to_dbfs(peak))
+    };
+
+    for w in 0..full_wins {
+        let base = w * samples_per_win;
+        let (r_db, p_db) = process_window(&pcm[base..base + samples_per_win]);
+        rms_out[w] = r_db as f32;
+        peak_out[w] = p_db as f32;
+        if !out_noise_floor_dbfs.is_null() {
+            rms_sorted.push(r_db);
+        }
+    }
+    if rem > 0 {
+        let base = full_wins * samples_per_win;
+        let (r_db, p_db) = process_window(&pcm[base..total_samples]);
+        rms_out[full_wins] = r_db as f32;
+        peak_out[full_wins] = p_db as f32;
+        if !out_noise_floor_dbfs.is_null() {
+            rms_sorted.push(r_db);
+        }
+    }
+    if !out_noise_floor_dbfs.is_null() {
+        rms_sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let p10_idx = (rms_sorted.len() * 10) / 100;
+        *out_noise_floor_dbfs = rms_sorted[p10_idx];
+    }
+    needed
+}
+
+
+/// Compute grayscale (Y-plane u8) luminance & contrast QA statistics in a single pass.
+/// Writes 6 f64 values into `out_stats_ptr`:
+/// [0] mean_luma, [1] stddev_contrast, [2] black_fraction (<= black_thresh),
+/// [3] highlight_fraction (>= white_thresh), [4] min_luma, [5] max_luma.
+/// Returns 0 on success, -1 on invalid arguments.
+#[no_mangle]
+pub unsafe extern "C" fn muse_luma_stats_u8(
+    luma_ptr: *const u8,
+    n: usize,
+    black_thresh: u8,
+    white_thresh: u8,
+    out_stats_ptr: *mut f64,
+) -> i32 {
+    if luma_ptr.is_null() || out_stats_ptr.is_null() || n == 0 {
+        return -1;
+    }
+    let data = std::slice::from_raw_parts(luma_ptr, n);
+    let mut hist = [0u64; 256];
+    for &px in data {
+        hist[px as usize] += 1;
+    }
+    let nf = n as f64;
+    let mut sum = 0.0_f64;
+    let mut sum_sq = 0.0_f64;
+    let mut black_cnt = 0_u64;
+    let mut white_cnt = 0_u64;
+    let mut min_v = 255_u8;
+    let mut max_v = 0_u8;
+    for (val, &cnt) in hist.iter().enumerate() {
+        if cnt == 0 {
+            continue;
+        }
+        let v = val as u8;
+        if v < min_v {
+            min_v = v;
+        }
+        if v > max_v {
+            max_v = v;
+        }
+        if v <= black_thresh {
+            black_cnt += cnt;
+        }
+        if v >= white_thresh {
+            white_cnt += cnt;
+        }
+        let vf = val as f64;
+        let cf = cnt as f64;
+        sum += vf * cf;
+        sum_sq += vf * vf * cf;
+    }
+    let mean = sum / nf;
+    let var = ((sum_sq / nf) - mean * mean).max(0.0);
+    let out = std::slice::from_raw_parts_mut(out_stats_ptr, 6);
+    out[0] = mean;
+    out[1] = var.sqrt();
+    out[2] = (black_cnt as f64) / nf;
+    out[3] = (white_cnt as f64) / nf;
+    out[4] = min_v as f64;
+    out[5] = max_v as f64;
+    0
+}
+
+
+/// Find top-K non-overlapping peak-energy sliding windows over per-window RMS dBFS values.
+/// Writes selected window start indices into `out_starts` and mean-energy scores (0..100)
+/// into `out_scores`. Returns the number of peaks written.
+#[no_mangle]
+pub unsafe extern "C" fn muse_energy_peak_windows(
+    rms_dbfs_ptr: *const f32,
+    n: usize,
+    win_len: usize,
+    min_gap: usize,
+    top_k: usize,
+    out_starts: *mut usize,
+    out_scores: *mut f32,
+) -> usize {
+    if rms_dbfs_ptr.is_null()
+        || out_starts.is_null()
+        || out_scores.is_null()
+        || n == 0
+        || win_len == 0
+        || win_len > n
+        || top_k == 0
+    {
+        return 0;
+    }
+    let rms = std::slice::from_raw_parts(rms_dbfs_ptr, n);
+    let num_pos = n - win_len + 1;
+    let mut prefix = Vec::with_capacity(n + 1);
+    prefix.push(0.0_f64);
+    for &v in rms {
+        let clamped = (v as f64).clamp(-90.0, 0.0);
+        // Normalize [-90, 0] dBFS -> [0, 1] linear energy score
+        let norm = (clamped + 90.0) / 90.0;
+        prefix.push(prefix[prefix.len() - 1] + norm);
+    }
+
+    let inv_w = 1.0 / (win_len as f64);
+    let mut candidates: Vec<(usize, f64)> = Vec::with_capacity(num_pos);
+    for s in 0..num_pos {
+        let mean_norm = (prefix[s + win_len] - prefix[s]) * inv_w;
+        candidates.push((s, mean_norm * 100.0));
+    }
+    candidates.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+
+    let starts_out = std::slice::from_raw_parts_mut(out_starts, top_k);
+    let scores_out = std::slice::from_raw_parts_mut(out_scores, top_k);
+    let gap = min_gap.max(win_len);
+    let mut chosen: Vec<usize> = Vec::with_capacity(top_k);
+    let mut count = 0_usize;
+
+    for (start, score) in candidates {
+        if count >= top_k {
+            break;
+        }
+        let overlaps = chosen.iter().any(|&c| {
+            if c > start { c - start < gap } else { start - c < gap }
+        });
+        if overlaps {
+            continue;
+        }
+        chosen.push(start);
+        starts_out[count] = start;
+        scores_out[count] = score as f32;
+        count += 1;
+    }
+    count
+}

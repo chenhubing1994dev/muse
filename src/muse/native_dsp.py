@@ -250,6 +250,40 @@ def _load_native_lib() -> ctypes.CDLL | None:
             ]
             lib.muse_monte_carlo_profit_sweep.restype = ctypes.c_int
 
+        if hasattr(lib, "muse_audio_envelope_i16"):
+            lib.muse_audio_envelope_i16.argtypes = [
+                ctypes.POINTER(ctypes.c_int16),
+                ctypes.c_size_t,
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_float),
+                ctypes.POINTER(ctypes.c_float),
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_double),
+            ]
+            lib.muse_audio_envelope_i16.restype = ctypes.c_size_t
+
+        if hasattr(lib, "muse_luma_stats_u8"):
+            lib.muse_luma_stats_u8.argtypes = [
+                ctypes.POINTER(ctypes.c_uint8),
+                ctypes.c_size_t,
+                ctypes.c_uint8,
+                ctypes.c_uint8,
+                ctypes.POINTER(ctypes.c_double),
+            ]
+            lib.muse_luma_stats_u8.restype = ctypes.c_int32
+
+        if hasattr(lib, "muse_energy_peak_windows"):
+            lib.muse_energy_peak_windows.argtypes = [
+                ctypes.POINTER(ctypes.c_float),
+                ctypes.c_size_t,
+                ctypes.c_size_t,
+                ctypes.c_size_t,
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_size_t),
+                ctypes.POINTER(ctypes.c_float),
+            ]
+            lib.muse_energy_peak_windows.restype = ctypes.c_size_t
+
         _LIB_CACHE = lib
         _LIB_PATH = path
         return lib
@@ -1073,3 +1107,259 @@ def monte_carlo_profit_sweep_fast(
         "prob_target_hit": round(sum(1 for x in profits if x >= float(target_profit)) / n, 4),
         "expected_hourly_yield": round(mean_p / safe_hours, 2),
     }
+
+
+def compute_audio_envelope_i16_fast(
+    raw_pcm_bytes: bytes | bytearray | memoryview,
+    samples_per_win: int,
+    *,
+    silence_threshold_dbfs: float = -42.0,
+    min_silence_windows: int = 1,
+) -> dict[str, Any]:
+    """Compute per-window RMS/peak dBFS, p10 noise floor, and silence runs over PCM16.
+
+    Uses the zero-dependency Rust `muse_audio_envelope_i16` kernel when loaded,
+    with an exact pure-Python fallback so callers never fail on missing binaries.
+    """
+    if samples_per_win <= 0:
+        raise ValueError("samples_per_win must be positive")
+    total_samples = len(raw_pcm_bytes) // 2
+    if total_samples <= 0:
+        return {
+            "window_rms_dbfs": [],
+            "window_peak_dbfs": [],
+            "noise_floor_dbfs": -120.0,
+            "silence_runs": [],
+            "backend": "empty",
+        }
+
+    rms_vals: list[float] | None = None
+    peak_vals: list[float] | None = None
+    noise_floor = -120.0
+    backend = "python"
+
+    lib = _load_native_lib() if (_np is not None and _selected_dsp_backend() in ("auto", "rust", "fascon")) else None
+    if lib is not None and hasattr(lib, "muse_audio_envelope_i16") and _np is not None:
+        arr = _np.frombuffer(raw_pcm_bytes, dtype="<i2", count=total_samples)
+        if not arr.flags["C_CONTIGUOUS"]:
+            arr = _np.ascontiguousarray(arr)
+        needed = (total_samples // samples_per_win) + (1 if (total_samples % samples_per_win) else 0)
+        out_rms = _np.empty(needed, dtype=_np.float32)
+        out_peak = _np.empty(needed, dtype=_np.float32)
+        nf_c = ctypes.c_double(-120.0)
+        written = int(
+            lib.muse_audio_envelope_i16(
+                arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)),
+                total_samples,
+                int(samples_per_win),
+                out_rms.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                out_peak.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                needed,
+                ctypes.byref(nf_c),
+            )
+        )
+        if written == needed:
+            rms_vals = [round(float(v), 3) for v in out_rms[:written].tolist()]
+            peak_vals = [round(float(v), 3) for v in out_peak[:written].tolist()]
+            noise_floor = round(float(nf_c.value), 3)
+            backend = "rust"
+
+    if rms_vals is None or peak_vals is None:
+        import array as _array
+
+        pcm = _array.array("h")
+        pcm.frombytes(bytes(raw_pcm_bytes[: total_samples * 2]))
+        inv_fs = 1.0 / 32768.0
+        rms_vals = []
+        peak_vals = []
+        for start in range(0, total_samples, samples_per_win):
+            chunk = pcm[start : start + samples_per_win]
+            if not chunk:
+                continue
+            sum_sq = 0.0
+            max_abs = 0
+            for s in chunk:
+                av = -s if s < 0 else s
+                if av > max_abs:
+                    max_abs = av
+                vf = s * inv_fs
+                sum_sq += vf * vf
+            rms = math.sqrt(sum_sq / len(chunk))
+            peak = max_abs * inv_fs
+            r_db = -120.0 if rms <= 1e-6 else max(-120.0, 20.0 * math.log10(rms))
+            p_db = -120.0 if peak <= 1e-6 else max(-120.0, 20.0 * math.log10(peak))
+            rms_vals.append(round(r_db, 3))
+            peak_vals.append(round(p_db, 3))
+        s_sorted = sorted(rms_vals)
+        noise_floor = round(s_sorted[(len(s_sorted) * 10) // 100], 3)
+
+    silence_runs: list[dict[str, int]] = []
+    min_run = max(1, int(min_silence_windows))
+    run_start: int | None = None
+    for idx, r_db in enumerate(rms_vals):
+        if r_db <= silence_threshold_dbfs:
+            if run_start is None:
+                run_start = idx
+        elif run_start is not None:
+            if idx - run_start >= min_run:
+                silence_runs.append({"start_window": run_start, "end_window": idx, "window_count": idx - run_start})
+            run_start = None
+    if run_start is not None and (len(rms_vals) - run_start) >= min_run:
+        silence_runs.append({"start_window": run_start, "end_window": len(rms_vals), "window_count": len(rms_vals) - run_start})
+
+    return {
+        "window_rms_dbfs": rms_vals,
+        "window_peak_dbfs": peak_vals,
+        "noise_floor_dbfs": noise_floor,
+        "silence_runs": silence_runs,
+        "backend": backend,
+    }
+
+
+def compute_luma_stats_u8_fast(
+    luma_bytes: bytes | bytearray | memoryview,
+    *,
+    black_thresh: int = 16,
+    white_thresh: int = 235,
+) -> dict[str, Any]:
+    """Compute Y-plane luminance/contrast/black/overexposure stats for QA frames.
+
+    Uses the zero-dependency Rust histogram kernel `muse_luma_stats_u8` when loaded,
+    with an exact pure-Python fallback.
+    """
+    n = len(luma_bytes)
+    if n <= 0:
+        return {
+            "mean_luma": 0.0,
+            "stddev_contrast": 0.0,
+            "black_fraction": 0.0,
+            "highlight_fraction": 0.0,
+            "min_luma": 0,
+            "max_luma": 0,
+            "backend": "empty",
+        }
+    bt = max(0, min(255, int(black_thresh)))
+    wt = max(0, min(255, int(white_thresh)))
+    lib = _load_native_lib() if (_np is not None and _selected_dsp_backend() in ("auto", "rust", "fascon")) else None
+    if lib is not None and hasattr(lib, "muse_luma_stats_u8") and _np is not None:
+        arr = _np.frombuffer(luma_bytes, dtype=_np.uint8, count=n)
+        if not arr.flags["C_CONTIGUOUS"]:
+            arr = _np.ascontiguousarray(arr)
+        out = (ctypes.c_double * 6)()
+        rc = int(
+            lib.muse_luma_stats_u8(
+                arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+                n,
+                bt,
+                wt,
+                out,
+            )
+        )
+        if rc == 0:
+            return {
+                "mean_luma": round(float(out[0]), 4),
+                "stddev_contrast": round(float(out[1]), 4),
+                "black_fraction": round(float(out[2]), 6),
+                "highlight_fraction": round(float(out[3]), 6),
+                "min_luma": int(out[4]),
+                "max_luma": int(out[5]),
+                "backend": "rust",
+            }
+
+    # Exact pure-Python histogram fallback
+    hist = [0] * 256
+    for b in luma_bytes:
+        hist[b] += 1
+    total = 0.0
+    total_sq = 0.0
+    black_cnt = 0
+    white_cnt = 0
+    min_v = 255
+    max_v = 0
+    for val, cnt in enumerate(hist):
+        if not cnt:
+            continue
+        if val < min_v:
+            min_v = val
+        if val > max_v:
+            max_v = val
+        if val <= bt:
+            black_cnt += cnt
+        if val >= wt:
+            white_cnt += cnt
+        total += val * cnt
+        total_sq += val * val * cnt
+    mean = total / n
+    var = max(0.0, (total_sq / n) - mean * mean)
+    return {
+        "mean_luma": round(mean, 4),
+        "stddev_contrast": round(math.sqrt(var), 4),
+        "black_fraction": round(black_cnt / n, 6),
+        "highlight_fraction": round(white_cnt / n, 6),
+        "min_luma": min_v,
+        "max_luma": max_v,
+        "backend": "python",
+    }
+
+
+def find_energy_peak_windows_fast(
+    rms_dbfs: list[float] | tuple[float, ...],
+    win_len: int,
+    *,
+    top_k: int = 5,
+    min_gap: int | None = None,
+) -> dict[str, Any]:
+    """Find top-K non-overlapping peak-energy sliding windows over RMS dBFS values.
+
+    Uses Rust `muse_energy_peak_windows` when available, with an exact pure-Python fallback.
+    """
+    n = len(rms_dbfs)
+    if n == 0 or win_len <= 0 or win_len > n or top_k <= 0:
+        return {"windows": [], "backend": "empty"}
+    gap = max(win_len, int(min_gap) if min_gap is not None else win_len)
+    k = max(1, int(top_k))
+
+    lib = _load_native_lib() if (_np is not None and _selected_dsp_backend() in ("auto", "rust", "fascon")) else None
+    if lib is not None and hasattr(lib, "muse_energy_peak_windows") and _np is not None:
+        arr = _np.asarray(rms_dbfs, dtype=_np.float32)
+        if not arr.flags["C_CONTIGUOUS"]:
+            arr = _np.ascontiguousarray(arr)
+        out_starts = (ctypes.c_size_t * k)()
+        out_scores = (ctypes.c_float * k)()
+        count = int(
+            lib.muse_energy_peak_windows(
+                arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                n,
+                int(win_len),
+                int(gap),
+                int(k),
+                out_starts,
+                out_scores,
+            )
+        )
+        return {
+            "windows": [
+                {"start_idx": int(out_starts[i]), "end_idx": int(out_starts[i]) + int(win_len), "score": round(float(out_scores[i]), 3)}
+                for i in range(count)
+            ],
+            "backend": "rust",
+        }
+
+    # Exact pure-Python fallback
+    prefix = [0.0]
+    for v in rms_dbfs:
+        clamped = max(-90.0, min(0.0, float(v)))
+        prefix.append(prefix[-1] + (clamped + 90.0) / 90.0)
+    cands = [
+        (s, ((prefix[s + win_len] - prefix[s]) / win_len) * 100.0)
+        for s in range(n - win_len + 1)
+    ]
+    cands.sort(key=lambda item: item[1], reverse=True)
+    chosen: list[dict[str, Any]] = []
+    for start, score in cands:
+        if len(chosen) >= k:
+            break
+        if any(abs(item["start_idx"] - start) < gap for item in chosen):
+            continue
+        chosen.append({"start_idx": start, "end_idx": start + win_len, "score": round(score, 3)})
+    return {"windows": chosen, "backend": "python"}
