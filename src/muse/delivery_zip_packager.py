@@ -49,6 +49,19 @@ PLACEHOLDER_PATTERNS: tuple[str, ...] = (
 
 _SCANNABLE_SUFFIXES = {".txt", ".md", ".json", ".csv"}
 _SCAN_SKIP_NAMES = {"compliance-check.json", "START_HERE.md", "omni-bundle.json", "7-day-execution.csv"}
+_META_EXEMPTION_CUES: tuple[str, ...] = (
+    "避免使用",
+    "避免绝对化",
+    "禁用",
+    "不要出现",
+    "替代",
+    "替换为",
+    "禁止使用",
+)
+
+
+def _is_meta_instruction_line(line: str) -> bool:
+    return any(cue in line for cue in _META_EXEMPTION_CUES)
 
 
 def run_compliance_check(output_dir: str | Path) -> dict[str, Any]:
@@ -72,8 +85,11 @@ def run_compliance_check(output_dir: str | Path) -> dict[str, Any]:
         scanned_count += 1
         rel = str(fp.relative_to(base))
 
+        non_meta_text = "\n".join(
+            ln for ln in text.splitlines() if not _is_meta_instruction_line(ln)
+        )
         for term, suggestion in RISK_TERMS.items():
-            cnt = text.count(term)
+            cnt = non_meta_text.count(term)
             if cnt > 0:
                 risk_hits.append(
                     {

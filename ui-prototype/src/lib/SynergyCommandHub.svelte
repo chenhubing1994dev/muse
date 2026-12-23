@@ -273,7 +273,7 @@
 
   // --- Omni Create & Monetize Hub (TrendRadar -> STORM Brief -> Multi-Format) ---
   type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit" | "chat_delivery";
-  type OmniScenarioKey = "free" | "holiday" | "relationship_gift" | "hobby_monetize";
+  type OmniScenarioKey = "free" | "holiday" | "relationship_gift" | "hobby_monetize" | "career_resume" | "local_biz_promo" | "family_study";
   let omniScenario: OmniScenarioKey = "free";
   let omniScenarioKeyword = "";
   let omniIdea = "";
@@ -532,6 +532,9 @@
       <button type="button" class="omni-chip" class:active={omniScenario === "holiday"} onclick={() => (omniScenario = "holiday")}>节日节点</button>
       <button type="button" class="omni-chip" class:active={omniScenario === "relationship_gift"} onclick={() => (omniScenario = "relationship_gift")}>送礼约会</button>
       <button type="button" class="omni-chip" class:active={omniScenario === "hobby_monetize"} onclick={() => (omniScenario = "hobby_monetize")}>爱好变现</button>
+      <button type="button" class="omni-chip" class:active={omniScenario === "career_resume"} onclick={() => (omniScenario = "career_resume")}>求职面试</button>
+      <button type="button" class="omni-chip" class:active={omniScenario === "local_biz_promo"} onclick={() => (omniScenario = "local_biz_promo")}>小店获客</button>
+      <button type="button" class="omni-chip" class:active={omniScenario === "family_study"} onclick={() => (omniScenario = "family_study")}>家庭学习</button>
     </div>
 
     <div class="omni-input-row">
@@ -540,7 +543,7 @@
           type="text"
           class="omni-input"
           bind:value={omniScenarioKeyword}
-          placeholder={omniScenario === "holiday" ? "输入节日名（如 元旦 / 情人节 / 母亲节，可留空）" : omniScenario === "relationship_gift" ? "输入送礼对象（如 伴侣 / 父母 / 客户）" : "输入爱好名（如 咖啡 / 摄影 / 露营 / 烘焙）"}
+          placeholder={omniScenario === "holiday" ? "输入节日名（如 元旦 / 情人节 / 母亲节，可留空）" : omniScenario === "relationship_gift" ? "输入送礼对象（如 伴侣 / 父母 / 客户）" : omniScenario === "career_resume" ? "输入目标岗位（如 产品经理 / 运营 / 前端）" : omniScenario === "local_biz_promo" ? "输入店类（如 咖啡店 / 美业 / 健身 / 维修）" : omniScenario === "family_study" ? "输入年级或目标（如 初一 / 习惯打卡）" : "输入爱好名（如 咖啡 / 摄影 / 露营 / 烘焙）"}
         />
       {:else}
         <input

@@ -302,6 +302,144 @@ def _build_hobby_monetize_scenario(params: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+
+
+def _build_career_resume_scenario(params: Mapping[str, Any]) -> dict[str, Any]:
+    role = str(params.get("role") or params.get("keyword") or "产品经理 / 运营").strip()
+    experience = str(params.get("experience") or "待填真实年限与行业背景").strip()
+
+    star_template = [
+        {"part": "S · 情境（Situation）", "prompt": "当时面临什么业务/团队背景？规模或约束是什么？（填写真实事实，不夸大）"},
+        {"part": "T · 任务（Task）", "prompt": "你个人直接负责的目标与交付边界是什么？（区分「团队做」与「我做」）"},
+        {"part": "A · 行动（Action）", "prompt": "你做了哪 2-3 个关键决策或推进动作？为什么选这个方案而不是另一个？"},
+        {"part": "R · 结果（Result）", "prompt": "客观可验证的结果是什么？（若无精确百分比，用定性事实描述，严禁编造数字）"},
+    ]
+    interview_qa = [
+        {
+            "question": f"为什么考虑从当前阶段转向「{role}」？",
+            "structure": "过往积累交集 → 当前业务阶段局限 → 与目标岗位的 1-2 个匹配点。",
+        },
+        {
+            "question": "讲一个你推进最难但最终落地的项目。",
+            "structure": "直接套用 STAR 模板，重点讲清一次冲突取舍与复盘教训。",
+        },
+        {
+            "question": "如果入职前 90 天要尽快产出价值，你会怎么安排？",
+            "structure": "D1-30 摸清现状与对齐指标 → D31-60 跑通 1 个高杠杆闭环 → D61-90 沉淀可复用流程。",
+        },
+    ]
+    jd_checklist = [
+        "核对 JD 中重复出现 2 次以上的核心技能词，在简历首屏一一对应",
+        "删掉与目标岗位无关的流水账职责，每条经历尽量用「动作 + 产物/结果」表述",
+        "逐项自查时间线、项目角色与个人贡献是否经得起追问",
+    ]
+    salary_scripts = {
+        "expectation": "我目前主要看岗位发展空间和职责匹配度；结合市场区间与我的过往经验，期望范围在【待填真实区间】，也想先听听贵司这个岗位的预算范围。",
+        "counter_offer": "非常感谢认可，我对团队和方向都很期待。基于岗位实际承担的职责范围，想确认下总包是否有空间调整到【待填目标金额】？",
+    }
+    return {
+        "scenario_type": "career_resume",
+        "topic": f"「{role}」求职面试与跳槽谈薪实操包",
+        "hook_angle": "STAR 故事结构 + 高频问法拆解 + 稳妥谈薪话术（零虚构履历）",
+        "summary": f"{role} · STAR 模板 + JD 自查 + 谈薪话术",
+        "scenario_payload": {
+            "schema": f"{SCHEMA_VERSION}.career_resume",
+            "target_role": role,
+            "experience_note": experience,
+            "star_story_template": star_template,
+            "interview_qa_structures": interview_qa,
+            "jd_keyword_checklist": jd_checklist,
+            "salary_negotiation_scripts": salary_scripts,
+            "honesty_note": "本模板不编造虚假薪资、头衔或项目数据，面试前请逐项替换为真实可核验经历。",
+        },
+    }
+
+
+def _build_local_biz_promo_scenario(params: Mapping[str, Any]) -> dict[str, Any]:
+    shop_type = str(params.get("shop_type") or params.get("keyword") or "咖啡店").strip()
+    hooks_7d = [
+        {"day": "D1", "hook": f"开{shop_type}第 N 年，劝你别再乱花冤枉钱的 1 个细节", "channel": "同城短视频 / 视频号"},
+        {"day": "D2", "hook": f"今天帮一位回头客解决的小问题（真实日常实拍）", "channel": "朋友圈 / 小红书同城"},
+        {"day": "D3", "hook": f"同样是{shop_type}，为什么老客总爱认准这 3 件事？", "channel": "短视频口播"},
+        {"day": "D4", "hook": "到店前提前问清这 2 个点，体验直接省一半时间", "channel": "大众点评 / 朋友圈"},
+        {"day": "D5", "hook": "周末预约/排期提醒：提前留位避免白跑一趟", "channel": "微信私域 / 社群"},
+        {"day": "D6", "hook": "新手第一次来怎么选最不踩雷？店长直说版", "channel": "图文卡片 / 置顶笔记"},
+        {"day": "D7", "hook": "本周老客专属回馈入口（【待填真实活动规则与有效期】）", "channel": "微信私聊 / 社群"},
+    ]
+    groupbuy_template = {
+        "title": f"【占位活动名】{shop_type}新客体验卡 / 组合套餐",
+        "price_note": "【待填真实门市价与活动价，严禁虚标原价】",
+        "validity": "【待填可用时段与有效期】",
+        "rules": "【待填是否需提前预约、是否可叠加其他优惠】",
+        "is_placeholder": True,
+    }
+    reactivation_dm = (
+        f"哈喽，有阵子没见你来啦。最近{shop_type}这边上/调了【待填真实新品或服务优化】，"
+        "顺手给你留了张老客专享的小福利（【待填真实券面/折扣】，【待填截止日期】内有效）。最近有空路过的话提前跟我说一声就行。"
+    )
+    review_guide = (
+        "如果今天体验还不错，方便的话可以在平台帮我们留句真实评价（不用刻意夸，说说你最喜欢哪一点或哪儿还能改得更好就行），对小店挺有帮助的。"
+    )
+    return {
+        "scenario_type": "local_biz_promo",
+        "topic": f"同城「{shop_type}」7 天获客与老客激活全案",
+        "hook_angle": "低成本日常实拍钩子 + 老客微信召回 + 真诚评价引导",
+        "summary": f"{shop_type} · 7 天同城钩子 + 团购模板 + 老客召回",
+        "scenario_payload": {
+            "schema": f"{SCHEMA_VERSION}.local_biz_promo",
+            "shop_type": shop_type,
+            "local_hooks_7d": hooks_7d,
+            "groupbuy_promo_template": groupbuy_template,
+            "dormant_customer_reactivation_dm": reactivation_dm,
+            "review_guide_copy": review_guide,
+            "honesty_note": "所有活动价格、折扣、券面与有效期均为显式占位符，发布前必须替换为门店真实条款。",
+        },
+    }
+
+
+def _build_family_study_scenario(params: Mapping[str, Any]) -> dict[str, Any]:
+    grade = str(params.get("grade") or params.get("keyword") or "小学高年级 / 初中").strip()
+    goal = str(params.get("goal") or "稳住基础、养成自主打卡习惯").strip()
+
+    weekly_schedule = [
+        {"day": "周一 ~ 周四", "focus": "先校内作业再 20 分钟薄弱点复盘，留足户外活动与早睡时间"},
+        {"day": "周五", "focus": "轻复盘：把本周错题分类整理，不熬夜刷题"},
+        {"day": "周六", "focus": "上午集中攻克 1 个专题（45 分钟+休息），下午完全放松运动"},
+        {"day": "周日", "focus": "下午 30 分钟准备下周清单与书包，晚上轻松收心"},
+    ]
+    positive_scripts = [
+        {"replace": "「怎么还不去写作业！」", "with": "「你打算先从最轻松的那科开始，还是先花 20 分钟搞定最难的？」"},
+        {"replace": "「这么简单的题都能错！」", "with": "「这题卡在哪一步啦？你讲给我听听看，我们一起标个提醒。」"},
+        {"replace": "「你看人家考得多好。」", "with": "「这周你比上周更主动开始打卡了，这个节奏很稳。」"},
+    ]
+    exam_7d_lightening = [
+        "D-7 ~ D-5：只回看课本概念与已做过的错题本，不新开整套偏题怪题",
+        "D-4 ~ D-2：按考试时间做 1-2 次轻节奏计时练习，其余时间正常作息",
+        "D-1：提前装好证件文具、准备常吃食物，保证充足睡眠比多背两页更重要",
+    ]
+    reward_mechanism = [
+        "连续打卡 3 天：孩子自选一次 30 分钟家庭桌游 / 散步 / 听喜欢的故事",
+        "连续打卡 7 天：兑换一次周末小活动（公园野餐、博物馆、自选一本课外书）",
+        "原则：奖励过程与坚持习惯，不把单一分数作为唯一奖惩标准",
+    ]
+    return {
+        "scenario_type": "family_study",
+        "topic": f"「{grade}」家庭学习规划与温和习惯打卡包",
+        "hook_angle": f"围绕「{goal}」：用选择权代替催促，用轻复盘代替内耗",
+        "summary": f"{grade} · 一周排期 + 正向沟通 + 考前 7 天减负",
+        "scenario_payload": {
+            "schema": f"{SCHEMA_VERSION}.family_study",
+            "grade": grade,
+            "goal": goal,
+            "weekly_schedule_template": weekly_schedule,
+            "positive_communication_scripts": positive_scripts,
+            "exam_7d_lightening_checklist": exam_7d_lightening,
+            "reward_mechanism": reward_mechanism,
+            "honesty_note": "规划以规律作息与可持续习惯为优先，可根据孩子实际情况灵活减量。",
+        },
+    }
+
+
 def build_scenario_brief_seed(
     scenario_type: str,
     params: Mapping[str, Any] | None = None,
@@ -315,4 +453,10 @@ def build_scenario_brief_seed(
         return _build_relationship_gift_scenario(p)
     if stype in {"hobby_monetize", "hobby"}:
         return _build_hobby_monetize_scenario(p)
+    if stype in {"career_resume", "career", "resume"}:
+        return _build_career_resume_scenario(p)
+    if stype in {"local_biz_promo", "local_biz", "shop"}:
+        return _build_local_biz_promo_scenario(p)
+    if stype in {"family_study", "study", "family"}:
+        return _build_family_study_scenario(p)
     raise ValueError(f"unsupported scenario_type: {scenario_type!r}")
