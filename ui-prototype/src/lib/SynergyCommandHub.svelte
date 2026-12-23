@@ -1,3 +1,5 @@
+<svelte:window onkeydown={handleGlobalQuickKey} />
+
 <script lang="ts">
   import InAppToolModal, { type ModalToolItem } from "./InAppToolModal.svelte";
   import { onDestroy, onMount } from "svelte";
@@ -337,6 +339,20 @@
   let favTools: SavedToolRef[] = [];
   let recentTools: SavedToolRef[] = [];
   let serverRecentKits: Array<{ title: string; label: string; updated_at: string; preview_url: string }> = [];
+
+  function handleGlobalQuickKey(e: KeyboardEvent) {
+    if (!e.altKey || (e.key !== "q" && e.key !== "Q")) return;
+    if (!connected || !baseUrl) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    e.preventDefault();
+    if (favTools.length > 0) {
+      const ft = favTools[0];
+      openKitModal([{ id: ft.id, slug: ft.slug, title: ft.title, theme: ft.theme, url: fullUrl(ft.url), copyText: ft.copyText }], 0);
+    } else {
+      void quickShortcut("relax");
+    }
+  }
 
   function loadSavedTools() {
     if (typeof localStorage === "undefined") return;

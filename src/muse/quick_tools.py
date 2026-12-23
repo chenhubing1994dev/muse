@@ -195,7 +195,7 @@ gen();""",
 const d=JSON.parse(localStorage.getItem(K)||"{}");
 ["j1","j2","j3"].forEach(id=>{if(d[id])document.getElementById(id).value=d[id];});
 function txt(){return `今日 3 句复盘（${new Date().toLocaleDateString()}）\n1. 做得不错：${document.getElementById("j1").value||"-"}\n2. 小洞察：${document.getElementById("j2").value||"-"}\n3. 明天唯一优先：${document.getElementById("j3").value||"-"}`;}
-function sv(){const o={};["j1","j2","j3"].forEach(id=>o[id]=document.getElementById(id).value);localStorage.setItem(K,JSON.stringify(o));document.getElementById("st").textContent="✓ 已自动保存";}
+function sv(){const o={};["j1","j2","j3"].forEach(id=>o[id]=document.getElementById(id).value);localStorage.setItem(K,JSON.stringify(o));const n=new Date();document.getElementById("st").textContent=`✓ 已自动保存 · ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;}
 function cp(){navigator.clipboard?.writeText(txt());document.getElementById("st").textContent="✓ 已复制，可直接粘贴到备忘录或微信";}
 function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt()],{type:"text/plain;charset=utf-8"}));a.download="今日复盘.txt";a.click();}""",
     ),

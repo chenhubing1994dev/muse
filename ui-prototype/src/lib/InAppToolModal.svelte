@@ -60,6 +60,10 @@
     }
     if (e.key === "ArrowLeft" && activeIndex > 0) onSelect(activeIndex - 1);
     if (e.key === "ArrowRight" && activeIndex < items.length - 1) onSelect(activeIndex + 1);
+    if (e.altKey && (e.key === "c" || e.key === "C") && current?.copyText) {
+      e.preventDefault();
+      void copyCurrent();
+    }
   }
 
   async function copyCurrent() {
@@ -90,7 +94,7 @@
 <svelte:window onkeydown={handleKeydown} />
 
 {#if open && current}
-  <div class="iat-backdrop" role="dialog" aria-modal="true" aria-label={current.title}>
+  <div class="iat-backdrop" role="dialog" aria-modal="true" aria-label={current.title} tabindex="-1" onclick={(e) => { if (e.target === e.currentTarget) onClose(); }} onkeydown={() => {}}>
     <div class="iat-shell">
       <header class="iat-bar">
         <div class="iat-title-wrap">
