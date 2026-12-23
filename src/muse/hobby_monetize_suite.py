@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from muse.life_demand_scenarios import _build_hobby_monetize_scenario
+from muse.scene_themes import EDITABLE_TOOLBAR_HTML, THEME_LABELS, build_promo_copy_pack, get_theme_css, normalize_theme
 
 SCHEMA_VERSION = "muse.hobby_monetize_suite.v1"
 
@@ -161,8 +162,11 @@ def build_hobby_monetize_suite(
     monthly_sales: int = 30,
     domain: str = "https://your-domain.example",
     currency: str = "USD",
+    theme: str = "trust_light",
 ) -> dict[str, Any]:
     """Generate all 10 GitHub-inspired hobby monetization assets in one click."""
+    theme_id = normalize_theme(theme, default="trust_light")
+    css = get_theme_css(theme_id)
     hobby_name = str(hobby or "咖啡").strip() or "咖啡"
     price = max(1.0, round(float(unit_price or 29.0), 2))
     sales = max(1, int(monthly_sales or 30))
@@ -211,8 +215,9 @@ def build_hobby_monetize_suite(
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc_hobby} · 零抽成静态橱窗</title>
 <script type="application/ld+json">{ld_json}</script>
-<style>{_ATELIER_CSS}</style></head><body><div class="wrap">
-<div class="kicker">ZERO-FEE STOREFRONT · 璇玑 ATELIER</div>
+<style>{css}</style></head><body><div class="wrap">
+{EDITABLE_TOOLBAR_HTML}
+<div class="kicker">ZERO-FEE STOREFRONT · {THEME_LABELS[theme_id]}</div>
 <h1>{esc_hobby} 爱好者专属数字产品橱窗</h1>
 <p class="sub">面向：{esc_audience}。零平台抽成、无数据库依赖，直接托管于 GitHub Pages / Cloudflare Pages，把按钮链接替换为你的收款链接即可上线。</p>
 <div class="grid">
@@ -236,12 +241,13 @@ def build_hobby_monetize_suite(
     bio_html = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc_hobby} · 自有 Link-in-Bio 主页</title>
-<style>{_ATELIER_CSS}
+<style>{css}
 .bio-wrap{{max-width:480px;margin:0 auto;text-align:center}}
-.avatar{{width:76px;height:76px;border-radius:999px;border:2px solid var(--gold);margin:0 auto 12px;display:grid;place-items:center;font-size:28px;background:rgba(200,162,74,.14)}}
+.avatar{{width:76px;height:76px;border-radius:999px;border:2px solid var(--gold);margin:0 auto 12px;display:grid;place-items:center;font-size:28px;background:var(--accent-soft)}}
 .bio-link{{display:block;padding:13px 16px;margin:10px 0;border-radius:12px;border:1px solid var(--hair);background:var(--card);color:var(--ivory);text-decoration:none;font-weight:600}}
-.bio-link.primary{{border-color:rgba(218,176,84,.68);background:rgba(200,162,74,.16);color:var(--gold-hi)}}
+.bio-link.primary{{border-color:rgba(218,176,84,.68);background:var(--accent-soft);color:var(--accent-hi)}}
 </style></head><body><div class="bio-wrap">
+{EDITABLE_TOOLBAR_HTML}
 <div class="avatar">✦</div>
 <div class="kicker">OWNED LINK-IN-BIO</div>
 <h1 style="font-size:24px">{esc_hobby} 实操笔记</h1>
@@ -265,7 +271,7 @@ def build_hobby_monetize_suite(
     calc_html = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc_hobby} · 透明分层定价与 ROI 测算器</title>
-<style>{_ATELIER_CSS}</style></head><body><div class="wrap">
+<style>{css}</style></head><body><div class="wrap">
 <div class="kicker">TRANSPARENT PRICING CALCULATOR</div>
 <h1>{esc_hobby} 产品定价与月收益测算器</h1>
 <p class="sub">透明公式：月净收入 = (月访客 × 转化率 × 客单价) × (1 − 平台费率) − 固定月费。</p>
@@ -326,7 +332,7 @@ Object.values(els).forEach(e=>e.addEventListener('input',upd));upd();
     quiz_html = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc_hobby} · 需求自测与产品匹配问卷</title>
-<style>{_ATELIER_CSS}</style></head><body><div class="wrap">
+<style>{css}</style></head><body><div class="wrap">
 <div class="kicker">QUIZ FUNNEL · LEAD QUALIFIER</div>
 <h1>1 分钟自测：你现在适合哪一档「{esc_hobby}」方案？</h1>
 <p class="sub">无代码交互问卷，根据 4 个选择自动推荐 L1/L2/L3 入口并支持导出本地 CSV 记录。</p>
@@ -495,7 +501,8 @@ function calcQuiz(){{
     booking_html = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc_hobby} · 1v1 选型诊断预约卡</title>
-<style>{_ATELIER_CSS}</style></head><body><div class="wrap">
+<style>{css}</style></head><body><div class="wrap">
+{EDITABLE_TOOLBAR_HTML}
 <div class="kicker">DIAGNOSTIC BOOKING · CAL.COM PATTERN</div>
 <h1>{esc_hobby} 1v1 选型诊断（30 分钟）</h1>
 <p class="sub">避免无准备空聊：先填写下方 3 项背景，再点击预约日历链接锁定时间。</p>
@@ -541,10 +548,24 @@ function calcQuiz(){{
         "summary": f"按 {curr_sym}{price:.0f}×{sales}单/月测算：净到手最高为 {best_row['platform']}（{curr_sym}{best_row['monthly_net']:.2f}）",
     })
 
+    promo_copies = build_promo_copy_pack(hobby_name, l2_price, sp["target_audience"], curr_sym)
+    promo_html = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc_hobby} · 人话推广文案包</title><style>{css}</style></head><body><div class="wrap">
+<div class="kicker">HUMAN PROMO COPY · {THEME_LABELS[theme_id]}</div>
+<h1>{esc_hobby} · 3 版人话推广文案（不尴尬、直接复制发）</h1>
+<div class="grid">{"".join(f'<div class="card"><span class="badge">{html.escape(c["channel"])}</span><p style="white-space:pre-line;margin:4px 0">{html.escape(c["text"])}</p><button class="btn" type="button" onclick="navigator.clipboard?.writeText(this.previousElementSibling.textContent);this.textContent=\'✓ 已复制\'">复制文案</button></div>' for c in promo_copies)}</div>
+</div></body></html>"""
+    p_promo = out_dir / "promo_copy_pack.html"
+    _write_text(p_promo, promo_html)
+
     manifest = {
         "schema": SCHEMA_VERSION,
         "run_id": run_id,
         "hobby": hobby_name,
+        "theme": theme_id,
+        "theme_label": THEME_LABELS[theme_id],
+        "promo_copy_path": str(p_promo),
+        "promo_copies": promo_copies,
         "currency": curr,
         "unit_price": price,
         "monthly_sales": sales,

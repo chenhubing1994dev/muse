@@ -6265,6 +6265,10 @@ export interface HobbySuiteResult {
   manifest_path: string;
   zip_path: string;
   zip_bytes: number;
+  theme?: string;
+  theme_label?: string;
+  promo_copy_path?: string;
+  promo_copies?: Array<{ channel: string; text: string }>;
   honesty_note: string;
 }
 
@@ -6277,6 +6281,7 @@ export async function buildHobbyMonetizeSuite(
     monthly_sales?: number;
     domain?: string;
     currency?: string;
+    theme?: string;
   },
 ): Promise<{
   api_version: 1;
@@ -6330,6 +6335,7 @@ export async function buildJoyBoostSuite(
     mood?: string;
     focus_note?: string;
     wheel_items?: string[];
+    theme?: string;
   },
 ): Promise<{
   api_version: 1;
@@ -6381,7 +6387,7 @@ export interface WowUniverseResult {
 export async function buildWowUniverse(
   baseUrl: string,
   token: string,
-  payload: { topic?: string; goal?: string },
+  payload: { topic?: string; goal?: string; theme?: string },
 ): Promise<{
   api_version: 1;
   ok: boolean;
@@ -6396,6 +6402,70 @@ export async function buildWowUniverse(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+export type SceneThemeId = "trust_light" | "calm_warm" | "social_pop" | "night_soft";
+
+export interface HabitExperimentResult {
+  schema: string;
+  goal: string;
+  days: number;
+  freeze_days: number;
+  start_date: string;
+  csv_path?: string;
+  svg_path?: string;
+  forgiving_rule: string;
+}
+
+export interface FollowupRadarItem {
+  client: string;
+  stage: string;
+  last_contact_date: string | null;
+  days_since_contact: number | null;
+  status: "overdue" | "due_soon" | "on_track" | "missing_date";
+  note: string;
+  followup_draft: string;
+  auto_sent: boolean;
+}
+
+export interface FollowupRadarResult {
+  schema: string;
+  reference_date: string;
+  sla_days: number;
+  total: number;
+  demo_sample?: boolean;
+  counts: { overdue: number; due_soon: number; on_track: number; missing_date: number };
+  items: FollowupRadarItem[];
+}
+
+export async function buildHabitExperiment(
+  baseUrl: string,
+  token: string,
+  payload: { goal?: string; days?: number; freeze_days?: number },
+): Promise<{ api_version: 1; ok: boolean; result: HabitExperimentResult }> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/habit/build`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function scanFollowupRadarApi(
+  baseUrl: string,
+  token: string,
+  payload?: { records?: Array<Record<string, unknown>>; sla_days?: number },
+): Promise<{ api_version: 1; ok: boolean; result: FollowupRadarResult }> {
+  const res = await fetch(`${baseUrl}/api/v1/money-center/followup/scan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(payload ?? {}),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);

@@ -19,6 +19,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from muse.scene_themes import THEME_LABELS, get_theme_css, normalize_theme
+
 SCHEMA_VERSION = "muse.joy_boost_suite.v1"
 
 _ATELIER_CSS = """
@@ -65,8 +67,12 @@ def build_joy_boost_suite(
     mood: str = "累了想回血",
     focus_note: str = "",
     wheel_items: list[str] | None = None,
+    theme: str = "calm_warm",
 ) -> dict[str, Any]:
     """Generate all 10 offline-interactive joy & flow boost modules + ZIP."""
+    theme_id = normalize_theme(theme, default="calm_warm")
+    css = get_theme_css(theme_id)
+    social_css = get_theme_css("social_pop")
     mood_name = str(mood or "累了想回血").strip() or "累了想回血"
     note_text = str(focus_note or "").strip() or f"已完成：{mood_name} 的一次自我照顾与启动"
     items = [str(x).strip() for x in (wheel_items or _DEFAULT_WHEEL_ITEMS.get(mood_name, _DEFAULT_WHEEL_ITEMS["累了想回血"])) if str(x).strip()]
@@ -83,7 +89,7 @@ def build_joy_boost_suite(
 
     # 1. Confetti Burst & Chime (catdad/canvas-confetti)
     m1 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>即时狂喜庆祝器 · 璇玑 Atelier</title><style>{_ATELIER_CSS}
+<title>即时狂喜庆祝器 · 璇玑 Atelier</title><style>{css}
 .big-count{{font-size:46px;font-weight:800;color:var(--gold-hi);margin:8px 0}}
 </style></head><body><canvas id="c" class="fx"></canvas><div class="wrap">
 <div class="kicker">INSTANT CELEBRATION · DOPAMINE HIT</div>
@@ -110,7 +116,7 @@ function loop(){{ctx.clearRect(0,0,cv.width,cv.height);parts=parts.filter(p=>p.l
 
     # 2. Ambient Soundscape Mixer (remvze/moodist)
     m2 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>离线声景混音台 · 璇玑 Atelier</title><style>{_ATELIER_CSS}
+<title>离线声景混音台 · 璇玑 Atelier</title><style>{css}
 .trk{{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)}}
 </style></head><body><div class="wrap">
 <div class="kicker">AMBIENT SOUNDSCAPE · 100% OFFLINE</div>
@@ -141,7 +147,7 @@ upd();
 
     # 3. Mechanical Keyboard Sound Simulator (hainguyents13/mechvibes)
     m3 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>机械键盘敲击爽感器 · 璇玑 Atelier</title><style>{_ATELIER_CSS}
+<title>机械键盘敲击爽感器 · 璇玑 Atelier</title><style>{css}
 .kpi{{font-size:32px;font-weight:700;color:var(--gold-hi)}}
 </style></head><body><div class="wrap">
 <div class="kicker">TACTILE KEYBOARD AUDIO · MECHVIBES PATTERN</div>
@@ -167,7 +173,7 @@ function tap(e){{cnt++;document.getElementById('kcnt').textContent=cnt;try{{ac=a
 
     # 4. Breathing Pacer (natebru/PauseState)
     m4 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>呼吸解压仪 · 璇玑 Atelier</title><style>{_ATELIER_CSS}
+<title>呼吸解压仪 · 璇玑 Atelier</title><style>{css}
 .orb-wrap{{height:240px;display:grid;place-items:center}}
 .orb{{width:110px;height:110px;border-radius:999px;background:radial-gradient(circle,rgba(242,216,155,.55),rgba(200,162,74,.14));border:2px solid var(--gold);display:grid;place-items:center;font-size:18px;font-weight:700;color:var(--gold-hi);transition:transform 4s ease-in-out}}
 </style></head><body><div class="wrap">
@@ -194,7 +200,7 @@ function stopPat(){{clearTimeout(tmr);pat=[];orb.style.transitionDuration='0.6s'
 
     # 5. Fluid Glow Particle Canvas (PavelDoGreat/WebGL-Fluid-Simulation)
     m5 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>指尖黑金流光画布 · 璇玑 Atelier</title><style>{_ATELIER_CSS}
+<title>指尖黑金流光画布 · 璇玑 Atelier</title><style>{css}
 body{{overflow:hidden;padding:18px}}
 #cv{{position:fixed;inset:0;width:100vw;height:100vh;cursor:crosshair}}
 </style></head><body><canvas id="cv"></canvas>
@@ -212,7 +218,7 @@ function draw(){{ctx.fillStyle='rgba(9,11,16,0.14)';ctx.fillRect(0,0,cv.width,cv
 
     # 6. Flow Pomodoro Timer (Zen-Focus/Zen-Focus-Web)
     m6 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>心流番茄钟 · 璇玑 Atelier</title><style>{_ATELIER_CSS}
+<title>心流番茄钟 · 璇玑 Atelier</title><style>{css}
 .time{{font-size:52px;font-weight:800;color:var(--gold-hi);font-variant-numeric:tabular-nums;margin:8px 0}}
 </style></head><body><div class="wrap">
 <div class="kicker">FLOW TIMER · ZEN-FOCUS PATTERN</div>
@@ -241,7 +247,7 @@ function stopT(){{clearInterval(iv);iv=null}}
     # 7. Joy Spin Wheel (CrazyTim/spin-wheel)
     items_json = json.dumps(items, ensure_ascii=False)
     m7 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>小确幸幸运转盘 · 璇玑 Atelier</title><style>{_ATELIER_CSS}
+<title>小确幸幸运转盘 · 璇玑 Atelier</title><style>{css}
 #wbox{{display:grid;place-items:center;margin:10px 0}}
 canvas#w{{max-width:100%;height:auto}}
 </style></head><body><div class="wrap">
@@ -265,7 +271,7 @@ draw();
 
     # 8. Zero-Inbox Task Shredder (super-productivity/super-productivity)
     m8 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>一键清零减负清单 · 璇玑 Atelier</title><style>{_ATELIER_CSS}
+<title>一键清零减负清单 · 璇玑 Atelier</title><style>{css}
 .item{{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;margin:8px 0;border-radius:10px;border:1px solid var(--hair);background:#0d111a;transition:all .28s ease}}
 .item.done{{opacity:0;transform:translateX(40px) scale(.95)}}
 </style></head><body><div class="wrap">
@@ -297,6 +303,8 @@ render();
     presets = {
         "schema": f"{SCHEMA_VERSION}.sound_presets",
         "mood": mood_name,
+        "theme": theme_id,
+        "theme_label": THEME_LABELS[theme_id],
         "recipes": [
             {"name": "深度写作", "rain": 0.35, "pink": 0.45, "brown": 0.15, "drone": 0.12, "duration_min": 50},
             {"name": "午后回血", "rain": 0.15, "pink": 0.55, "brown": 0.40, "drone": 0.08, "duration_min": 20},
@@ -310,24 +318,42 @@ render();
     b9 = _write_text(p9_json, json.dumps(presets, ensure_ascii=False, indent=2)) + _write_text(p9_md, quick_md)
     modules.append({"id": 9, "pain_joy": "一键套用低决策成本配方", "name": "4 组科学声景配方包", "github_ref": "codybrom/blankie", "github_url": "https://github.com/codybrom/blankie", "file": p9_json.name, "path": str(p9_json), "bytes": b9, "summary": "深度写作 / 午后回血 / 深夜降压 / 灵感暴走 4 套配方"})
 
-    # 10. Shareable Daily Win Badge Card (tsparticles/tsparticles)
+    # 10. Shareable Daily Win Badge Card (social_pop + Canvas PNG export)
     m10 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>今日高光勋章卡 · 璇玑 Atelier</title><style>{_ATELIER_CSS}
-.badge-card{{text-align:center;padding:34px 24px;border-radius:18px;border:1px solid rgba(242,216,155,.55);background:radial-gradient(circle at top,rgba(200,162,74,.24),rgba(10,13,20,.96) 65%)}}
-.medal{{font-size:48px;margin-bottom:8px}}
+<title>今日高光战报卡 · 鲜活社交版</title><style>{social_css}
+.badge-card{{text-align:center;padding:36px 26px;border-radius:20px;border:2px solid var(--hair);background:linear-gradient(155deg,#fff8f3,#ffe7dc)}}
+.medal{{font-size:50px;margin-bottom:8px}}
 </style></head><body><div class="wrap">
-<div class="kicker">DAILY WIN BADGE · SELF-REWARD</div>
-<h1>今日高光成就卡（直接截图留念）</h1>
-<p class="sub">把今天做到的小事变成一枚黑金勋章，记忆留痕带来持久满足感。</p>
+<div class="kicker">SOCIAL SHARE CARD · 一键保存发朋友圈/小红书</div>
+<h1>今日高光战报卡</h1>
+<p class="sub">改好一句话，点击「保存为 PNG 图片」即可直接发出去分享喜悦。</p>
 <div class="row" style="margin-bottom:14px">
   <input id="win" type="text" style="flex:1" value="{esc_note}" oninput="out.textContent=this.value">
+  <button class="btn" type="button" onclick="savePng()">⬇ 保存为 PNG 图片</button>
 </div>
 <div class="badge-card">
-  <div class="medal">🏆</div>
-  <div class="kicker">MUSE DAILY HONOR · {date.today().isoformat()}</div>
-  <h2 id="out" style="color:var(--gold-hi);margin:12px 0">{esc_note}</h2>
-  <div class="muted">状态标记：{esc_mood} · 已为自己完成一次高质量正反馈</div>
-</div></div></body></html>"""
+  <div class="medal">🎉</div>
+  <div class="kicker">TODAY'S WIN · {date.today().isoformat()}</div>
+  <h2 id="out" style="color:var(--ink);margin:12px 0;font-size:24px">{esc_note}</h2>
+  <div class="muted">此刻状态：{esc_mood} · 给自己点个赞</div>
+</div></div>
+<script>
+function savePng(){{
+  const text=document.getElementById('win').value||'今天也很棒';
+  const cv=document.createElement('canvas');cv.width=1080;cv.height=1080;const ctx=cv.getContext('2d');
+  const g=ctx.createLinearGradient(0,0,1080,1080);g.addColorStop(0,'#fff6ef');g.addColorStop(1,'#ffdcd0');
+  ctx.fillStyle=g;ctx.fillRect(0,0,1080,1080);
+  ctx.strokeStyle='#ef5b47';ctx.lineWidth=10;ctx.strokeRect(48,48,984,984);
+  ctx.textAlign='center';ctx.fillStyle='#ef5b47';ctx.font='700 32px sans-serif';
+  ctx.fillText('TODAY WIN · {date.today().isoformat()}',540,210);
+  ctx.font='120px sans-serif';ctx.fillText('🎉',540,380);
+  ctx.fillStyle='#1f1b2e';ctx.font='700 54px sans-serif';
+  const line=text.slice(0,18);ctx.fillText(line,540,560);
+  if(text.length>18)ctx.fillText(text.slice(18,36),540,636);
+  ctx.fillStyle='#615a72';ctx.font='30px sans-serif';ctx.fillText('状态：{esc_mood} · 由 Muse 生成',540,860);
+  const a=document.createElement('a');a.download='today-win.png';a.href=cv.toDataURL('image/png');a.click();
+}}
+</script></body></html>"""
     p10 = out_dir / "win_card.html"
     modules.append({"id": 10, "pain_joy": "成就感与记忆留痕", "name": "今日高光勋章卡", "github_ref": "tsparticles/tsparticles", "github_url": "https://github.com/tsparticles/tsparticles", "file": p10.name, "path": str(p10), "bytes": _write_text(p10, m10), "summary": "实时编辑文字生成黑金可截图高光荣誉勋章卡"})
 
@@ -335,6 +361,8 @@ render();
         "schema": SCHEMA_VERSION,
         "run_id": run_id,
         "mood": mood_name,
+        "theme": theme_id,
+        "theme_label": THEME_LABELS[theme_id],
         "output_dir": str(out_dir),
         "module_count": len(modules),
         "total_bytes": sum(m["bytes"] for m in modules),

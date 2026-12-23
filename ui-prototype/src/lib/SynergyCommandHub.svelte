@@ -7,15 +7,20 @@
     fetchOpportunityBoard,
     fetchSynergySnapshot,
     openWealthFactoryFolder,
+    buildHabitExperiment,
     buildHobbyMonetizeSuite,
     buildJoyBoostSuite,
     buildWowUniverse,
+    scanFollowupRadarApi,
     runOmniCreate,
     runSynergyOmniflow,
     runWealthCruiseTickApi,
     type BeginnerOpportunityBoard,
+    type FollowupRadarResult,
+    type HabitExperimentResult,
     type HobbySuiteResult,
     type JoySuiteResult,
+    type SceneThemeId,
     type OmniBundleSummary,
     type WowUniverseResult,
     type OmniRadarIdea,
@@ -295,9 +300,66 @@
   let omniError = "";
   let omniResult: OmniBundleSummary | null = null;
   let hobbySuiteBusy = false;
+  const SCENE_THEMES: Array<{ id: SceneThemeId; label: string }> = [
+    { id: "trust_light", label: "清透白昼" },
+    { id: "calm_warm", label: "温暖纸感" },
+    { id: "social_pop", label: "鲜活社交" },
+    { id: "night_soft", label: "护眼深色" },
+  ];
+  let hobbyTheme: SceneThemeId = "trust_light";
+  let joyTheme: SceneThemeId = "calm_warm";
+  let wowTheme: SceneThemeId = "trust_light";
   let hobbySuitePrice = 29;
   let hobbySuiteSales = 30;
   let hobbySuiteResult: HobbySuiteResult | null = null;
+  let copyNotice = "";
+  let habitGoal = "每天 20 分钟最小行动";
+  let habitBusy = false;
+  let habitResult: HabitExperimentResult | null = null;
+  let radarBusy = false;
+  let radarResult: FollowupRadarResult | null = null;
+
+  async function copyText(text: string, label: string) {
+    try {
+      await navigator.clipboard?.writeText(text);
+      copyNotice = `已复制：${label}`;
+      setTimeout(() => (copyNotice = ""), 2200);
+    } catch {
+      copyNotice = "请手动选中文本复制";
+    }
+  }
+
+  async function triggerHabitExperiment() {
+    if (!connected || !baseUrl || habitBusy) return;
+    habitBusy = true;
+    omniError = "";
+    try {
+      const res = await buildHabitExperiment(baseUrl, token, {
+        goal: habitGoal.trim() || "每天 20 分钟最小行动",
+        days: 14,
+        freeze_days: 2,
+      });
+      habitResult = res.result;
+    } catch (err) {
+      omniError = err instanceof Error ? err.message : String(err);
+    } finally {
+      habitBusy = false;
+    }
+  }
+
+  async function triggerFollowupRadar() {
+    if (!connected || !baseUrl || radarBusy) return;
+    radarBusy = true;
+    omniError = "";
+    try {
+      const res = await scanFollowupRadarApi(baseUrl, token, { sla_days: 3 });
+      radarResult = res.result;
+    } catch (err) {
+      omniError = err instanceof Error ? err.message : String(err);
+    } finally {
+      radarBusy = false;
+    }
+  }
   let joyMood = "累了想回血";
   let joyBusy = false;
   let joyResult: JoySuiteResult | null = null;
@@ -314,6 +376,7 @@
     try {
       const res = await buildWowUniverse(baseUrl, token, {
         topic: wowTopic.trim() || omniIdea.trim() || "AI Agent",
+        theme: wowTheme,
       });
       wowResult = res.result;
     } catch (err) {
@@ -357,6 +420,7 @@
       const res = await buildJoyBoostSuite(baseUrl, token, {
         mood: joyMood,
         focus_note: omniIdea.trim() || undefined,
+        theme: joyTheme,
       });
       joyResult = res.result;
     } catch (err) {
@@ -377,6 +441,7 @@
         unit_price: Number(hobbySuitePrice) || 29,
         monthly_sales: Number(hobbySuiteSales) || 30,
         currency: "USD",
+        theme: hobbyTheme,
       });
       hobbySuiteResult = res.result;
     } catch (err) {
@@ -783,6 +848,11 @@
             <strong>爱好变现一键 10 件套（真实可运行文件 + ZIP 总包）</strong>
           </div>
           <div class="hobby-suite-controls">
+            <select class="hs-mini-sel" aria-label="爱好变现皮肤" bind:value={hobbyTheme}>
+              {#each SCENE_THEMES as th (th.id)}
+                <option value={th.id}>{th.label}</option>
+              {/each}
+            </select>
             <label class="hs-mini">
               客单 $
               <input type="number" min="1" max="9999" bind:value={hobbySuitePrice} />
@@ -827,6 +897,19 @@
               </div>
             {/each}
           </div>
+          {#if hobbySuiteResult.promo_copies?.length}
+            <div class="hobby-suite-grid">
+              {#each hobbySuiteResult.promo_copies as pc (pc.channel)}
+                <div class="hs-card">
+                  <div class="hs-card-top">
+                    <strong class="hs-title">{pc.channel}</strong>
+                    <button type="button" class="hs-copy-btn" onclick={() => copyText(pc.text, pc.channel)}>复制</button>
+                  </div>
+                  <p class="hs-desc" style="white-space:pre-line">{pc.text}</p>
+                </div>
+              {/each}
+            </div>
+          {/if}
           <small class="omni-path">{hobbySuiteResult.zip_path}</small>
         {/if}
       </div>
@@ -839,6 +922,11 @@
           <strong>一键包爽（10 个真实离线交互模块 + 庆祝音效 + ZIP 总包）</strong>
         </div>
         <div class="hobby-suite-controls">
+          <select class="hs-mini-sel" aria-label="一键包爽皮肤" bind:value={joyTheme}>
+            {#each SCENE_THEMES as th (th.id)}
+              <option value={th.id}>{th.label}</option>
+            {/each}
+          </select>
           <button
             type="button"
             class="hobby-suite-btn"
@@ -887,6 +975,11 @@
           <strong>一念造界 · 交互宝藏舱（1 个词 → 9 大神器 + 总控星舰舱 index.html + ZIP）</strong>
         </div>
         <div class="hobby-suite-controls">
+          <select class="hs-mini-sel" aria-label="一念造界皮肤" bind:value={wowTheme}>
+            {#each SCENE_THEMES as th (th.id)}
+              <option value={th.id}>{th.label}</option>
+            {/each}
+          </select>
           <input
             type="text"
             class="omni-input"
@@ -928,6 +1021,63 @@
         </div>
         <small class="omni-path">总控入口：{wowResult.cockpit_path}</small>
         <small class="omni-path">ZIP 总包：{wowResult.zip_path}</small>
+      {/if}
+    </div>
+
+    <div class="hobby-suite-panel" aria-label="不漏单跟进雷达与宽容习惯热力图">
+      <div class="hobby-suite-head">
+        <div>
+          <span class="omni-kicker">HUMAN LOOP · FOLLOW-UP &amp; FORGIVING HABIT</span>
+          <strong>不漏单跟进雷达 &amp; 宽容习惯热力图（断一天不算失败）</strong>
+        </div>
+        <div class="hobby-suite-controls">
+          <button type="button" class="hobby-suite-btn" disabled={!connected || radarBusy} onclick={triggerFollowupRadar}>
+            {radarBusy ? "扫描中…" : "扫描跟进雷达"}
+          </button>
+          <button type="button" class="hobby-suite-btn" disabled={!connected || habitBusy} onclick={triggerHabitExperiment}>
+            {habitBusy ? "生成中…" : "生成 14 天宽容习惯"}
+          </button>
+        </div>
+      </div>
+      {#if copyNotice}
+        <small class="omni-path" style="color:#59c08e">{copyNotice}</small>
+      {/if}
+      {#if radarResult}
+        <div class="hobby-suite-meta">
+          <span>{radarResult.demo_sample ? "示例台账演示" : "真实台账"}</span>
+          <span>已逾期：{radarResult.counts.overdue}</span>
+          <span>即将到期：{radarResult.counts.due_soon}</span>
+          <span>正常推进：{radarResult.counts.on_track}</span>
+          <button
+            type="button"
+            class="hs-copy-btn"
+            onclick={() => copyText(`今日跟进战报（${radarResult?.reference_date}）：已逾期 ${radarResult?.counts.overdue} / 即将到期 ${radarResult?.counts.due_soon} / 正常推进 ${radarResult?.counts.on_track}。今天也稳稳推进了一步！`, "今日跟进战报")}
+          >复制今日战报</button>
+        </div>
+        <div class="hobby-suite-grid">
+          {#each radarResult.items as it (it.client + it.stage)}
+            <div class="hs-card">
+              <div class="hs-card-top">
+                <strong class="hs-title">{it.client}</strong>
+                <span class="hs-size">{it.status === "overdue" ? "已逾期" : it.status === "due_soon" ? "即将到期" : "正常"}</span>
+              </div>
+              <p class="hs-desc">{it.stage}{it.days_since_contact !== null ? ` · ${it.days_since_contact} 天未联系` : ""}</p>
+              {#if it.followup_draft}
+                <button type="button" class="hs-copy-btn" onclick={() => copyText(it.followup_draft, `${it.client}跟进草稿`)}>复制温柔跟进话术</button>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+      {#if habitResult}
+        <div class="hobby-suite-meta">
+          <span>目标：{habitResult.goal}</span>
+          <span>周期：{habitResult.days} 天（含 {habitResult.freeze_days} 个缓冲日）</span>
+        </div>
+        <small class="omni-path">{habitResult.forgiving_rule}</small>
+        {#if habitResult.svg_path}
+          <small class="omni-path">热力图 SVG：{habitResult.svg_path}</small>
+        {/if}
       {/if}
     </div>
   </div>
@@ -1204,6 +1354,23 @@
   }
   .hs-foot a:hover {
     text-decoration: underline;
+  }
+  .hs-mini-sel {
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--hair-soft, #171c26);
+    background: rgba(12, 15, 22, 0.9);
+    color: var(--ivory, #ece6d9);
+    font-size: 11.5px;
+  }
+  .hs-copy-btn {
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(200, 162, 74, 0.45);
+    background: rgba(200, 162, 74, 0.14);
+    color: var(--gold-hi, #f0d79b);
+    font-size: 10.5px;
+    cursor: pointer;
   }
   .joy-pulse {
     box-shadow: 0 0 28px rgba(218, 176, 84, 0.36);

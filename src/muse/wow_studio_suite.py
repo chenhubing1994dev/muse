@@ -16,6 +16,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from muse.scene_themes import THEME_LABELS, get_theme_css, normalize_theme
+
 SCHEMA_VERSION = "muse.wow_studio_suite.v1"
 
 _ATELIER_CSS = """
@@ -50,8 +52,11 @@ def build_wow_universe(
     *,
     topic: str = "AI Agent",
     goal: str = "从零构建震撼级认知与作品",
+    theme: str = "trust_light",
 ) -> dict[str, Any]:
     """Forge a 9-module interactive universe + cockpit ``index.html`` + ZIP."""
+    theme_id = normalize_theme(theme, default="trust_light")
+    css = get_theme_css(theme_id)
     t_raw = str(topic or "AI Agent").strip() or "AI Agent"
     g_raw = str(goal or "从零构建震撼级认知与作品").strip() or "从零构建震撼级认知与作品"
     esc_t = html.escape(t_raw)
@@ -78,7 +83,7 @@ def build_wow_universe(
     ]
     nodes_json = json.dumps(nodes, ensure_ascii=False)
     m1 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc_t} · 3D 星系知识力场</title><style>{_ATELIER_CSS}
+<title>{esc_t} · 3D 星系知识力场</title><style>{css}
 body{{overflow:hidden}}
 canvas#g{{position:fixed;inset:0;width:100vw;height:100vh;cursor:grab}}
 .hud{{position:fixed;left:18px;top:16px;pointer-events:none}}
@@ -118,7 +123,7 @@ requestAnimationFrame(draw)}}draw();
     ]
     slides_json = json.dumps(slides, ensure_ascii=False)
     m2 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc_t} · 电影级演讲 Deck</title><style>{_ATELIER_CSS}
+<title>{esc_t} · 电影级演讲 Deck</title><style>{css}
 body{{display:grid;place-items:center;padding:20px}}
 .stage{{width:min(880px,96vw);min-height:460px;padding:48px 44px;border-radius:20px;border:1px solid var(--hair);background:linear-gradient(155deg,rgba(20,26,40,.96),rgba(8,11,18,.98));display:flex;flex-direction:column;justify-content:center;gap:14px;position:relative;overflow:hidden}}
 .bar{{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--gold),var(--gold-hi));transition:width .3s ease}}
@@ -137,7 +142,7 @@ addEventListener('keydown',e=>{{if(e.key==='ArrowRight'||e.key===' ')go(1);if(e.
 
     # 3. Collapsible Mindmap (markmap/markmap)
     m3 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc_t} · 交互式思维导图</title><style>{_ATELIER_CSS}
+<title>{esc_t} · 交互式思维导图</title><style>{css}
 ul{{list-style:none;padding-left:22px;border-left:1px solid var(--hair);margin:6px 0}}
 li{{margin:8px 0}}
 details>summary{{cursor:pointer;padding:6px 12px;border-radius:8px;border:1px solid var(--hair);background:rgba(16,20,31,.86);color:var(--gold-hi);font-weight:600;display:inline-block}}
@@ -157,7 +162,7 @@ details>summary{{cursor:pointer;padding:6px 12px;border-radius:8px;border:1px so
 
     # 4. Sketch Whiteboard Canvas (excalidraw/excalidraw)
     m4 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc_t} · 黑金灵感白板</title><style>{_ATELIER_CSS}
+<title>{esc_t} · 黑金灵感白板</title><style>{css}
 #wb{{display:block;width:100%;height:420px;border-radius:14px;border:1px solid var(--hair);background:#0c1018;cursor:crosshair}}
 </style></head><body><div class="wrap">
 <div class="kicker">WHITEBOARD CANVAS · EXCALIDRAW PATTERN</div>
@@ -191,7 +196,7 @@ function dl(){{const a=document.createElement('a');a.download='sketch.png';a.hre
     ]
     steps_json = json.dumps(steps, ensure_ascii=False)
     m5 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc_t} · 故事时间轴</title><style>{_ATELIER_CSS}
+<title>{esc_t} · 故事时间轴</title><style>{css}
 .tl{{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px}}
 .nd{{min-width:150px;padding:12px;border-radius:12px;border:1px solid var(--hair);background:var(--panel);cursor:pointer;text-align:left;color:var(--ivory)}}
 .nd.act{{border-color:var(--gold-hi);background:rgba(200,162,74,.18)}}
@@ -209,7 +214,7 @@ function r(){{tl.innerHTML=S.map((s,i)=>'<button class="nd '+(i===act?'act':'')+
 
     # 6. Dynamic Radar Dashboard (apache/echarts & d3/d3)
     m6 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc_t} · 六维潜力雷达仪表盘</title><style>{_ATELIER_CSS}
+<title>{esc_t} · 六维潜力雷达仪表盘</title><style>{css}
 .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:center}}
 </style></head><body><div class="wrap">
 <div class="kicker">DYNAMIC RADAR DASHBOARD · ECHARTS / D3 PATTERN</div>
@@ -240,7 +245,7 @@ draw();
   E --> B
 """
     m7 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc_t} · 自动化流水线蓝图</title><style>{_ATELIER_CSS}
+<title>{esc_t} · 自动化流水线蓝图</title><style>{css}
 .pipe{{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}}
 .box{{padding:10px 14px;border-radius:10px;border:1px solid var(--gold);background:rgba(200,162,74,.12);font-weight:600}}
 pre{{background:#0b0e16;border:1px solid var(--hair);border-radius:10px;padding:12px;overflow-x:auto;color:var(--gold-hi)}}
@@ -259,7 +264,7 @@ pre{{background:#0b0e16;border:1px solid var(--hair);border-radius:10px;padding:
 
     # 8. Interactive Quiz Arena
     m8 = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc_t} · 互动闯关测验沙盒</title><style>{_ATELIER_CSS}</style></head><body><div class="wrap">
+<title>{esc_t} · 互动闯关测验沙盒</title><style>{css}</style></head><body><div class="wrap">
 <div class="kicker">INTERACTIVE QUIZ ARENA</div>
 <h1>{esc_t} · 三关快速校准挑战</h1>
 <div class="card" id="qbox"></div></div>
@@ -326,6 +331,8 @@ pick(0);
         "run_id": run_id,
         "topic": t_raw,
         "goal": g_raw,
+        "theme": theme_id,
+        "theme_label": THEME_LABELS[theme_id],
         "output_dir": str(out_dir),
         "cockpit_path": str(cockpit_path),
         "cockpit_bytes": cockpit_bytes,

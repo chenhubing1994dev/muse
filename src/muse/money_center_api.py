@@ -60,6 +60,8 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/hobby-suite/build": "build_hobby_monetize_suite",
     "/api/v1/money-center/joy-suite/build": "build_joy_boost_suite",
     "/api/v1/money-center/wow-universe/build": "build_wow_universe",
+    "/api/v1/money-center/habit/build": "build_habit_experiment",
+    "/api/v1/money-center/followup/scan": "scan_followup_radar",
 }
 
 
@@ -319,6 +321,7 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
             monthly_sales=int(payload.get("monthly_sales") or 30),
             domain=str(payload.get("domain") or "https://your-domain.example"),
             currency=str(payload.get("currency") or "USD"),
+            theme=str(payload.get("theme") or "trust_light"),
         )
     if action == "build_joy_boost_suite":
         from muse.joy_boost_suite import build_joy_boost_suite
@@ -328,6 +331,7 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
             mood=str(payload.get("mood") or "累了想回血"),
             focus_note=str(payload.get("focus_note") or ""),
             wheel_items=payload.get("wheel_items") if isinstance(payload.get("wheel_items"), list) else None,
+            theme=str(payload.get("theme") or "calm_warm"),
         )
     if action == "build_wow_universe":
         from muse.wow_studio_suite import build_wow_universe
@@ -336,7 +340,35 @@ def dispatch_money_center_action(workspace_root: str | Path, action: str, payloa
             workspace_root,
             topic=str(payload.get("topic") or "AI Agent"),
             goal=str(payload.get("goal") or "从零构建震撼级认知与作品"),
+            theme=str(payload.get("theme") or "trust_light"),
         )
+    if action == "build_habit_experiment":
+        from muse.habit_experiment_engine import build_habit_experiment_plan
+
+        out_dir = Path(workspace_root).resolve() / "data" / "habit_experiments"
+        return build_habit_experiment_plan(
+            str(payload.get("goal") or "每天 20 分钟最小行动"),
+            days=int(payload.get("days") or 14),
+            freeze_days=int(payload.get("freeze_days") or 2),
+            output_dir=out_dir,
+        )
+    if action == "scan_followup_radar":
+        from datetime import date, timedelta
+        from muse.followup_radar import scan_followup_radar
+
+        records = payload.get("records")
+        demo_sample = False
+        if not isinstance(records, list) or not records:
+            demo_sample = True
+            today = date.today()
+            records = [
+                {"client": "示例客户 A（咖啡入门）", "stage": "已发 L1 免费卡", "last_contact_date": (today - timedelta(days=5)).isoformat(), "note": "待轻声确认"},
+                {"client": "示例客户 B（副业选品）", "stage": "沟通 L2 工具包", "last_contact_date": (today - timedelta(days=2)).isoformat(), "note": "明天温和跟进"},
+                {"client": "示例客户 C（1v1 诊断）", "stage": "已约时间", "last_contact_date": today.isoformat(), "note": "正常推进"},
+            ]
+        res = scan_followup_radar(records, sla_days=int(payload.get("sla_days") or 3))
+        res["demo_sample"] = demo_sample
+        return res
     raise MoneyEngineError(f"unsupported money center action: {action}")
 
 
