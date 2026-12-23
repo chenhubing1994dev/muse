@@ -138,6 +138,13 @@
     noticeMsg = `✓ 已复制【${ch.platform}】${full ? "完整上架标题与文案" : "标题"}！直接去粘贴发布即可。`;
   }
 
+  function copyHookLine(ch: MonetizationChannelCopy): void {
+    const lines = ch.copy_text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const hook = lines.find((l) => l.includes("钩子") || l.includes("置顶")) ?? lines[0] ?? ch.title;
+    navigator.clipboard?.writeText(hook);
+    noticeMsg = `✓ 已复制【${ch.platform}】钩子 / 置顶评论！`;
+  }
+
   onMount(() => {
     void loadAllAssets();
   });
@@ -277,6 +284,13 @@
                       onclick={() => copyChannelText(activeChannel, false)}
                     >
                       仅复制标题
+                    </button>
+                    <button
+                      type="button"
+                      class="dm-btn"
+                      onclick={() => copyHookLine(activeChannel)}
+                    >
+                      复制钩子/置顶
                     </button>
                     <button
                       type="button"

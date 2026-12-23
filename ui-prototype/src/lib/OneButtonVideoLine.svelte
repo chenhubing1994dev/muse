@@ -66,6 +66,45 @@
   let activeVideoUrl = "";
   let handledQuickId = 0;
   let showPresets = false;
+  let showSafeZone = true;
+  let previewAspect: "9:16" | "16:9" = "9:16";
+  let cacheTelemetry: { hitRatePct: number; bytesSavedKb: number } | null = null;
+
+  const GRADE_PREVIEW_STYLES: Record<string, { bg: string; accent: string; filter: string; subGlow: string }> = {
+    obsidian_gold: {
+      bg: "radial-gradient(circle at 28% 24%, rgba(200,162,74,0.28), rgba(11,14,22,0.96) 66%)",
+      accent: "#e8c87a",
+      filter: "contrast(1.06) saturate(0.95)",
+      subGlow: "rgba(200,162,74,0.22)",
+    },
+    midnight_slate: {
+      bg: "radial-gradient(circle at 30% 22%, rgba(93,114,138,0.34), rgba(9,13,20,0.96) 68%)",
+      accent: "#b7c9de",
+      filter: "contrast(1.04) saturate(0.88)",
+      subGlow: "rgba(93,114,138,0.24)",
+    },
+    cinema_teal_orange: {
+      bg: "radial-gradient(circle at 75% 24%, rgba(224,142,84,0.28), transparent 52%), radial-gradient(circle at 22% 70%, rgba(61,148,155,0.32), rgba(7,12,18,0.96) 70%)",
+      accent: "#f0b07a",
+      filter: "contrast(1.1) saturate(1.12)",
+      subGlow: "rgba(61,148,155,0.25)",
+    },
+    clean_editorial: {
+      bg: "radial-gradient(circle at 30% 25%, rgba(184,192,204,0.24), rgba(16,19,26,0.94) 68%)",
+      accent: "#e6ebf2",
+      filter: "contrast(1.02) brightness(1.04)",
+      subGlow: "rgba(184,192,204,0.2)",
+    },
+    hk_neon_cinema: {
+      bg: "radial-gradient(circle at 78% 22%, rgba(212,115,108,0.32), transparent 52%), radial-gradient(circle at 22% 78%, rgba(84,174,168,0.26), rgba(9,10,16,0.96) 70%)",
+      accent: "#f29d94",
+      filter: "contrast(1.12) saturate(1.16)",
+      subGlow: "rgba(212,115,108,0.24)",
+    },
+  };
+
+  $: previewTone = GRADE_PREVIEW_STYLES[colorGrade] ?? GRADE_PREVIEW_STYLES.obsidian_gold;
+  $: previewHeadline = topic.trim() ? topic.trim().slice(0, 14) : "每日 15 分钟行动法则";
 
   $: videoProducts = products.filter((p) => Boolean(p.video_path));
   $: activeGrade = COLOR_GRADES.find((g) => g.id === colorGrade) ?? COLOR_GRADES[0];
@@ -122,6 +161,21 @@
       stepIdx = 3;
       await onRefresh();
       const st = res.result?.stages?.studio;
+      const rawCache = (st as Record<string, any> | undefined)?.cache_stats;
+      if (rawCache && typeof rawCache === "object") {
+        const rate = typeof rawCache.scene_hit_rate === "number"
+          ? rawCache.scene_hit_rate
+          : typeof rawCache.store?.hit_rate === "number"
+            ? rawCache.store.hit_rate
+            : null;
+        const savedBytes = typeof rawCache.store?.bytes_saved === "number" ? rawCache.store.bytes_saved : 0;
+        if (rate !== null) {
+          cacheTelemetry = {
+            hitRatePct: Math.round(rate * 100),
+            bytesSavedKb: Math.round(savedBytes / 1024),
+          };
+        }
+      }
       if (st?.produced && st?.initiative_id && st?.version_id && client) {
         await loadAndPlayProductVideo(
           st.initiative_id,
@@ -312,6 +366,72 @@
               >
                 经典铺底
               </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="vp-preview-row" aria-label="即时风格预览">
+          <div
+            class="vp-preview-stage"
+            class:is-portrait={previewAspect === "9:16"}
+            style="background: {previewTone.bg}; filter: {previewTone.filter};"
+          >
+            <div class="vp-preview-grain"></div>
+            {#if showSafeZone}
+              <div class="vp-safe-top" aria-hidden="true"><span>顶栏安全区</span></div>
+              <div class="vp-safe-bottom" aria-hidden="true"><span>交互安全区</span></div>
+            {/if}
+            <div class="vp-preview-kicker" style="color: {previewTone.accent};">
+              {transitionStyle === "cinema" ? "电影叠化" : "自动节奏"} · {bgmStyle === "cinema_warm" ? "暖调氛围" : "经典铺底"}
+            </div>
+            <div
+              class="vp-preview-sub"
+              class:is-karaoke={subtitleStyle === "karaoke"}
+              style="--accent: {previewTone.accent}; --sub-glow: {previewTone.subGlow};"
+            >
+              {#if subtitleStyle === "karaoke"}
+                <span>{previewHeadline.slice(0, 4)}</span><mark>{previewHeadline.slice(4, 9) || "核心节奏"}</mark><span>{previewHeadline.slice(9)}</span>
+              {:else}
+                {previewHeadline}
+              {/if}
+            </div>
+          </div>
+
+          <div class="vp-preview-meta">
+            <div class="vp-preview-title">即时风格预览</div>
+            <p class="vp-preview-desc">
+              无需等待 FFmpeg 渲染，切换调色、字幕排版与安全区即刻核对构图比例。
+            </p>
+            <div class="vp-preview-actions">
+              <button
+                type="button"
+                class="vp-pill"
+                class:active={previewAspect === "9:16"}
+                onclick={() => (previewAspect = "9:16")}
+              >
+                <span>9:16</span>
+              </button>
+              <button
+                type="button"
+                class="vp-pill"
+                class:active={previewAspect === "16:9"}
+                onclick={() => (previewAspect = "16:9")}
+              >
+                <span>16:9</span>
+              </button>
+              <button
+                type="button"
+                class="vp-pill"
+                class:active={showSafeZone}
+                onclick={() => (showSafeZone = !showSafeZone)}
+              >
+                <span>{showSafeZone ? "隐藏安全区" : "显示安全区"}</span>
+              </button>
+              {#if cacheTelemetry}
+                <span class="vp-cache-pill">
+                  缓存命中 {cacheTelemetry.hitRatePct}%{#if cacheTelemetry.bytesSavedKb > 0} · 省 {cacheTelemetry.bytesSavedKb} KB{/if}
+                </span>
+              {/if}
             </div>
           </div>
         </div>
@@ -664,6 +784,161 @@
     border-color: rgba(200, 162, 74, 0.56);
     color: var(--gold-hi, #f0d79b);
     background: rgba(200, 162, 74, 0.09);
+  }
+
+
+  .vp-preview-row {
+    display: grid;
+    grid-template-columns: 196px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .vp-preview-stage {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 12px 22px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: background 0.25s ease, filter 0.25s ease;
+  }
+
+  .vp-preview-grain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), transparent 36%, rgba(0, 0, 0, 0.44));
+  }
+
+  .vp-safe-top,
+  .vp-safe-bottom {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    border: 1px dashed rgba(240, 215, 155, 0.34);
+    pointer-events: none;
+    display: flex;
+    justify-content: flex-end;
+    padding: 1px 4px;
+  }
+
+  .vp-safe-top {
+    top: 4px;
+    height: 15%;
+    border-bottom-style: dashed;
+    align-items: flex-start;
+  }
+
+  .vp-safe-bottom {
+    bottom: 4px;
+    height: 20%;
+    align-items: flex-end;
+  }
+
+  .vp-safe-top span,
+  .vp-safe-bottom span {
+    font: 9px/1 var(--font-data, ui-monospace, monospace);
+    color: rgba(240, 215, 155, 0.72);
+    letter-spacing: 0.04em;
+  }
+
+  .vp-preview-kicker {
+    position: relative;
+    z-index: 1;
+    font: 9px/1.2 var(--font-data, ui-monospace, monospace);
+    letter-spacing: 0.08em;
+    opacity: 0.88;
+    margin-bottom: 5px;
+  }
+
+  .vp-preview-sub {
+    position: relative;
+    z-index: 1;
+    max-width: 92%;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.3;
+    letter-spacing: 0.04em;
+    color: #f4efe3;
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: rgba(8, 10, 16, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 2px 10px var(--sub-glow, rgba(0, 0, 0, 0.35));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .vp-preview-sub.is-karaoke {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    background: rgba(6, 8, 14, 0.68);
+  }
+
+  .vp-preview-stage.is-portrait {
+    aspect-ratio: 9 / 16;
+    max-width: 118px;
+    justify-self: center;
+    padding: 18px 8px 28px;
+  }
+
+  .vp-preview-sub mark {
+    background: transparent;
+    color: var(--accent, #f0d79b);
+    text-shadow: 0 0 10px var(--sub-glow, rgba(200, 162, 74, 0.35));
+    animation: atelierBeat 2.4s ease-in-out infinite;
+  }
+
+  @keyframes atelierBeat {
+    0%, 100% { opacity: 0.92; filter: brightness(1); }
+    50% { opacity: 1; filter: brightness(1.18); }
+  }
+
+  .vp-cache-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font: 10px/1.2 var(--font-data, ui-monospace, monospace);
+    border: 1px solid rgba(200, 162, 74, 0.36);
+    background: rgba(200, 162, 74, 0.08);
+    color: var(--gold-hi, #f0d79b);
+  }
+
+  .vp-preview-meta {
+    display: grid;
+    gap: 6px;
+  }
+
+  .vp-preview-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ivory, #ece6d9);
+    letter-spacing: 0.03em;
+  }
+
+  .vp-preview-desc {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--muted, #8d95a3);
+  }
+
+  .vp-preview-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-top: 2px;
   }
 
   .vp-seg {

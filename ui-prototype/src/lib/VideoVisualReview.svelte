@@ -8,6 +8,44 @@
   export let reviews: VisualReviewRecord[] = [];
   export let revisionBrief: VisualRevisionBrief | null = null;
   export let visualQuality: VideoVisualQualityReport | null = null;
+  export let alertDigest: {
+    counts?: { critical?: number; warning?: number; info?: number; total?: number };
+    alerts?: Array<{
+      code: string;
+      severity: string;
+      start_seconds?: number | null;
+      duration_seconds?: number | null;
+      scene_id?: string | null;
+      detail: string;
+      action_hint?: string;
+    }>;
+  } | null = null;
+
+  function alertSeverityLabel(severity: string): string {
+    if (severity === "critical") return "严重";
+    if (severity === "warning") return "提示";
+    return "参考";
+  }
+
+  let rerunSceneIds: string[] = [];
+  let rerunCopied = false;
+
+  function toggleRerunScene(sceneId: string | null | undefined) {
+    if (!sceneId) return;
+    rerunCopied = false;
+    rerunSceneIds = rerunSceneIds.includes(sceneId)
+      ? rerunSceneIds.filter((id) => id !== sceneId)
+      : [...rerunSceneIds, sceneId];
+  }
+
+  function copyRerunList() {
+    if (rerunSceneIds.length === 0) return;
+    const text = `需重跑分镜清单（共 ${rerunSceneIds.length} 镜）：${rerunSceneIds.join(", ")}`;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    rerunCopied = true;
+  }
 
   const dispatch = createEventDispatcher<{ submit: VisualReviewPayload }>();
   let reviewer = "";
@@ -97,6 +135,44 @@
   }
   .visual-quality-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; }
   .visual-quality-signals { margin: 0; padding-left: 1.1rem; }
+  .qa-alert-panel {
+    display: grid; gap: 0.5rem; padding: 0.75rem 0.85rem;
+    border: 1px solid var(--hair, #212734); border-radius: 0.6rem;
+    background: rgba(10, 14, 24, 0.55);
+  }
+  .qa-alert-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.45rem; }
+  .qa-alert-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .qa-badge {
+    display: inline-flex; align-items: center; gap: 0.25rem;
+    padding: 0.14rem 0.48rem; border-radius: 999px;
+    font: 11px/1.3 var(--font-data, ui-monospace, monospace);
+    border: 1px solid var(--hair, #212734); color: var(--ivory-2, #cfc9bc);
+    background: rgba(16, 19, 28, 0.75);
+  }
+  .qa-badge.sev-critical { border-color: rgba(212, 115, 108, 0.55); color: #f29d94; background: rgba(212, 115, 108, 0.12); }
+  .qa-badge.sev-warning { border-color: rgba(200, 162, 74, 0.52); color: #f0d79b; background: rgba(200, 162, 74, 0.1); }
+  .qa-badge.sev-info { border-color: rgba(93, 114, 138, 0.48); color: #b7c9de; background: rgba(93, 114, 138, 0.1); }
+  .qa-alert-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; }
+  .qa-alert-item {
+    display: grid; gap: 0.15rem; padding: 0.45rem 0.6rem;
+    border-radius: 0.45rem; border: 1px solid var(--hair-soft, #171c26);
+    background: rgba(6, 8, 13, 0.56);
+    font-size: 12px;
+  }
+  .qa-alert-item small { color: var(--muted, #8d95a3); overflow-wrap: anywhere; }
+  .qa-alert-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.45rem; }
+  .qa-rerun-btn {
+    padding: 0.16rem 0.5rem; border-radius: 999px;
+    font: 11px/1.3 var(--font-data, ui-monospace, monospace);
+    border: 1px solid var(--hair, #212734);
+    background: rgba(16, 19, 28, 0.72); color: var(--ivory-2, #cfc9bc);
+    cursor: pointer;
+  }
+  .qa-rerun-btn.is-active {
+    border-color: rgba(200, 162, 74, 0.6);
+    background: rgba(200, 162, 74, 0.14);
+    color: var(--gold-hi, #f0d79b);
+  }
   .visual-review-workbench img {
     display: block;
     width: 100%;
@@ -193,6 +269,54 @@
     </div>
   {:else}
     <small role="status">此版本尚无可核验的自动视觉诊断报告。</small>
+  {/if}
+  {#if alertDigest && (alertDigest.alerts?.length ?? 0) > 0}
+    <div class="qa-alert-panel" aria-label="智能审片告警清单">
+      <div class="qa-alert-head">
+        <b>智能审片告警 · 共 {alertDigest.counts?.total ?? alertDigest.alerts?.length ?? 0} 项</b>
+        <div class="qa-alert-badges">
+          {#if (alertDigest.counts?.critical ?? 0) > 0}
+            <span class="qa-badge sev-critical">严重 {alertDigest.counts?.critical}</span>
+          {/if}
+          {#if (alertDigest.counts?.warning ?? 0) > 0}
+            <span class="qa-badge sev-warning">提示 {alertDigest.counts?.warning}</span>
+          {/if}
+          {#if (alertDigest.counts?.info ?? 0) > 0}
+            <span class="qa-badge sev-info">参考 {alertDigest.counts?.info}</span>
+          {/if}
+          {#if rerunSceneIds.length > 0}
+            <button type="button" class="qa-rerun-btn is-active" on:click={copyRerunList}>
+              {rerunCopied ? "已复制重跑清单" : `复制重跑清单 (${rerunSceneIds.length})`}
+            </button>
+          {/if}
+        </div>
+      </div>
+      <ul class="qa-alert-list">
+        {#each (alertDigest.alerts ?? []).slice(0, 12) as item}
+          <li class="qa-alert-item">
+            <div class="qa-alert-row">
+              <div>
+                <span class="qa-badge sev-{item.severity}">{alertSeverityLabel(item.severity)}</span>
+                <span>{item.detail}</span>
+              </div>
+              {#if item.scene_id}
+                <button
+                  type="button"
+                  class="qa-rerun-btn"
+                  class:is-active={rerunSceneIds.includes(item.scene_id)}
+                  on:click={() => toggleRerunScene(item.scene_id)}
+                >
+                  {rerunSceneIds.includes(item.scene_id) ? "已标记重跑" : "标记需重跑"}
+                </button>
+              {/if}
+            </div>
+            <small>
+              {#if item.scene_id}分镜 {item.scene_id} · {/if}{#if typeof item.start_seconds === "number"}{formatVisualSeconds(item.start_seconds)} · {/if}{item.action_hint ?? "建议在审片台逐帧核对"}
+            </small>
+          </li>
+        {/each}
+      </ul>
+    </div>
   {/if}
   {#if imageUrl}
     <img src={imageUrl} alt="已通过本地产品证据校验的视频关键帧联系表" loading="lazy" />
