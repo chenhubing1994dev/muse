@@ -261,6 +261,17 @@ def collect_pulse(
 
 
 
+def _sql_label(sql_info: object) -> str:
+    if not isinstance(sql_info, dict):
+        return "sqlite3 (WAL)"
+    eng = str(sql_info.get("active_engine") or "sqlite3")
+    mode = "MVCC" if sql_info.get("mvcc_concurrent_writes") else "WAL"
+    cache_n = int(sql_info.get("wal_cache_entries") or 0)
+    stats = sql_info.get("stats") if isinstance(sql_info.get("stats"), dict) else {}
+    hits = int(stats.get("wal_cache_hits") or 0)
+    return f"{eng} ({mode}) · 缓存库 {cache_n} / 命中 {hits}"
+
+
 def _collect_sql_engine_status() -> dict[str, object]:
     try:
         from muse.turso_sql import get_sql_engine_status
@@ -325,6 +336,7 @@ def format_pulse(
             f"- **本地服务**：Qwen4 {qwen_label} · ComfyUI(:8188) {comfy_label}",
             f"- **任务队列**：{task_label}",
             f"- **记忆库**：{mem_label}",
+            f"- **SQL 引擎**：{_sql_label(snap.get('sql_engine'))}",
             "",
             "### 推荐下一步",
         ]
@@ -337,6 +349,7 @@ def format_pulse(
         f"服务: Qwen4={qwen_label} | ComfyUI(:8188)={comfy_label}",
         f"队列: {task_label}",
         f"记忆: {mem_label}",
+        f"SQL: {_sql_label(snap.get('sql_engine'))}",
     ]
     if snap.get("tips"):
         lines.append("建议:")

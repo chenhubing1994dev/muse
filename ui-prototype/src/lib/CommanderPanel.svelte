@@ -89,6 +89,13 @@
     disk: { free_gb: number; total_gb: number };
     tasks: { available: boolean; total?: number; waiting_approval?: number };
     memory: { available: boolean; active_count?: number; pending_count?: number };
+    sql_engine?: {
+      active_engine: string;
+      turso_available?: boolean;
+      mvcc_concurrent_writes?: boolean;
+      wal_cache_entries?: number;
+      stats?: { turso_opens?: number; sqlite3_opens?: number; wal_cache_hits?: number };
+    };
     tips: string[];
     actions?: PulseAction[];
   }
@@ -145,6 +152,9 @@
       `- **主机环境**：${hp.platform} ${hp.arch} · Python ${hp.python} · 磁盘可用 ${hostPulse.disk.free_gb}/${hostPulse.disk.total_gb} GB`,
       `- **工具链**：${toolsLine}`,
       `- **本地服务**：Qwen4 ${qwen} · ComfyUI(:8188) ${comfy}`,
+      ...(hostPulse.sql_engine
+        ? [`- **SQL 引擎**：${hostPulse.sql_engine.active_engine}${hostPulse.sql_engine.mvcc_concurrent_writes ? " (MVCC)" : " (WAL)"} · 缓存库 ${hostPulse.sql_engine.wal_cache_entries ?? 0} / 命中 ${hostPulse.sql_engine.stats?.wal_cache_hits ?? 0}`]
+        : []),
     ];
     if (hostPulse.actions?.length) {
       lines.push("", "### 推荐下一步");
@@ -364,6 +374,13 @@
           {/if}
           {#if hostPulse.memory.available}
             <span class="probe-pill" class:ok={(hostPulse.memory.pending_count ?? 0) === 0}>记忆 {hostPulse.memory.active_count ?? 0} / 待审 {hostPulse.memory.pending_count ?? 0}</span>
+          {/if}
+          {#if hostPulse.sql_engine}
+            {@const se = hostPulse.sql_engine}
+            <span
+              class="probe-pill ok"
+              title={`WAL 缓存库 ${se.wal_cache_entries ?? 0} · 缓存命中 ${se.stats?.wal_cache_hits ?? 0}`}
+            >SQL {se.active_engine}{se.mvcc_concurrent_writes ? " · MVCC" : " · WAL"}</span>
           {/if}
           <span class="pulse-mini-tools">
             <button type="button" class="pulse-mini-btn" on:click={fetchHostProbe} title="刷新系统健康脉搏">刷新</button>
