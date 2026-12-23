@@ -273,8 +273,10 @@
 
   // --- Omni Create & Monetize Hub (TrendRadar -> STORM Brief -> Multi-Format) ---
   type OmniFormatKey = "carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit" | "chat_delivery";
-  type OmniScenarioKey = "free" | "holiday" | "relationship_gift" | "hobby_monetize" | "career_resume" | "local_biz_promo" | "family_study";
+  type OmniScenarioKey = "free" | "holiday" | "relationship_gift" | "hobby_monetize" | "career_resume" | "local_biz_promo" | "family_study" | "solo_stage";
+  type SoloStageKey = "icebreak" | "dating_prep" | "self_upgrade" | "solo_living";
   let omniScenario: OmniScenarioKey = "free";
+  let omniSoloStage: SoloStageKey = "icebreak";
   let omniScenarioKeyword = "";
   let omniIdea = "";
   let omniAutoResearch = true;
@@ -321,7 +323,14 @@
         formats: omniFormats,
         color_grade: "obsidian_gold",
         scenario_type: omniScenario === "free" ? null : omniScenario,
-        scenario_params: omniScenario === "free" ? null : (sKw ? { keyword: sKw } : {}),
+        scenario_params:
+          omniScenario === "free"
+            ? null
+            : omniScenario === "solo_stage"
+              ? { stage: omniSoloStage, ...(sKw ? { keyword: sKw } : {}) }
+              : sKw
+                ? { keyword: sKw }
+                : {},
       });
       omniResult = res.result;
     } catch (err) {
@@ -535,7 +544,17 @@
       <button type="button" class="omni-chip" class:active={omniScenario === "career_resume"} onclick={() => (omniScenario = "career_resume")}>求职面试</button>
       <button type="button" class="omni-chip" class:active={omniScenario === "local_biz_promo"} onclick={() => (omniScenario = "local_biz_promo")}>小店获客</button>
       <button type="button" class="omni-chip" class:active={omniScenario === "family_study"} onclick={() => (omniScenario = "family_study")}>家庭学习</button>
+      <button type="button" class="omni-chip" class:active={omniScenario === "solo_stage"} onclick={() => (omniScenario = "solo_stage")}>单身阶段</button>
     </div>
+
+    {#if omniScenario === "solo_stage"}
+      <div class="omni-formats">
+        <button type="button" class="omni-chip" class:active={omniSoloStage === "icebreak"} onclick={() => (omniSoloStage = "icebreak")}>破冰拓圈</button>
+        <button type="button" class="omni-chip" class:active={omniSoloStage === "dating_prep"} onclick={() => (omniSoloStage = "dating_prep")}>约会急救</button>
+        <button type="button" class="omni-chip" class:active={omniSoloStage === "self_upgrade"} onclick={() => (omniSoloStage = "self_upgrade")}>独处搞钱</button>
+        <button type="button" class="omni-chip" class:active={omniSoloStage === "solo_living"} onclick={() => (omniSoloStage = "solo_living")}>独居省心</button>
+      </div>
+    {/if}
 
     <div class="omni-input-row">
       {#if omniScenario !== "free"}
@@ -543,7 +562,7 @@
           type="text"
           class="omni-input"
           bind:value={omniScenarioKeyword}
-          placeholder={omniScenario === "holiday" ? "输入节日名（如 元旦 / 情人节 / 母亲节，可留空）" : omniScenario === "relationship_gift" ? "输入送礼对象（如 伴侣 / 父母 / 客户）" : omniScenario === "career_resume" ? "输入目标岗位（如 产品经理 / 运营 / 前端）" : omniScenario === "local_biz_promo" ? "输入店类（如 咖啡店 / 美业 / 健身 / 维修）" : omniScenario === "family_study" ? "输入年级或目标（如 初一 / 习惯打卡）" : "输入爱好名（如 咖啡 / 摄影 / 露营 / 烘焙）"}
+          placeholder={omniScenario === "holiday" ? "输入节日名（如 元旦 / 情人节 / 母亲节，可留空）" : omniScenario === "relationship_gift" ? "输入送礼对象（如 伴侣 / 父母 / 客户）" : omniScenario === "career_resume" ? "输入目标岗位（如 产品经理 / 运营 / 前端）" : omniScenario === "local_biz_promo" ? "输入店类（如 咖啡店 / 美业 / 健身 / 维修）" : omniScenario === "family_study" ? "输入年级或目标（如 初一 / 习惯打卡）" : omniScenario === "solo_stage" ? "可选补充关键词（如 城市 / 兴趣 / 技能方向，可留空）" : "输入爱好名（如 咖啡 / 摄影 / 露营 / 烘焙）"}
         />
       {:else}
         <input

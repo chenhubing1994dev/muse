@@ -6212,7 +6212,7 @@ export async function runOmniCreate(
     auto_research?: boolean;
     formats?: Array<"carousel" | "podcast" | "video_assets" | "report" | "ebook" | "landing_geo" | "newsletter" | "affiliate_compare" | "product_kit" | "chat_delivery">;
     color_grade?: string;
-    scenario_type?: "holiday" | "relationship_gift" | "hobby_monetize" | "career_resume" | "local_biz_promo" | "family_study" | string | null;
+    scenario_type?: "holiday" | "relationship_gift" | "hobby_monetize" | "career_resume" | "local_biz_promo" | "family_study" | "solo_stage" | string | null;
     scenario_params?: Record<string, unknown> | null;
   },
 ): Promise<{

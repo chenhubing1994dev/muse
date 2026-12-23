@@ -6,6 +6,7 @@ or revenue guarantees. Outputs plug directly into ``run_omni_create_and_monetize
 """
 from __future__ import annotations
 
+import json
 from datetime import date, datetime
 from typing import Any, Mapping
 
@@ -440,6 +441,132 @@ def _build_family_study_scenario(params: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+
+
+_SOLO_STAGE_PRESETS: dict[str, dict[str, Any]] = {
+    "icebreak": {
+        "label": "破冰拓圈",
+        "topic_tpl": "单身破冰拓圈：{focus}自然社交与开场包",
+        "hook": "零油腻、低压力、先展示真实生活再聊共同兴趣",
+        "details": {
+            "bio_options": [
+                "【克制松弛版】平日忙{focus}，周末喜欢散步/喝杯手冲。慢热但真诚，期待遇到能聊到一块的朋友。",
+                "【直接清晰版】作息规律、爱收拾屋子也爱探索好吃的。不搞套路，合得来就一起把周末过舒服。",
+                "【轻松幽默版】擅长把生活小事排成清单，缺点是对好咖啡和好天气没有抵抗力。",
+            ],
+            "moments_topics": [
+                "一次真实的周末小记录（干净构图 + 一句平实感受）",
+                "自己最近在学或坚持的小习惯（展现稳定生活节奏）",
+                "一次踩雷或好玩的小日常（比硬凹人设更容易引发自然评论）",
+            ],
+            "openers": [
+                "看到你上次发的那家店/活动，感觉光线和氛围挺舒服的，你去过觉得哪道或哪个时间段最好？",
+                "刚看你也在关注这块，顺便问一句——新手入门有没有你觉得最不踩雷的小建议？",
+            ],
+            "weekend_activities": [
+                "同城小型兴趣局（手冲体验 / 城市徒步 / 读书分享会 / 桌游）",
+                "先从 2-3 人轻松聚会或公开体验课开始，降低一对一压力",
+            ],
+        },
+    },
+    "dating_prep": {
+        "label": "约会急救",
+        "topic_tpl": "约会急救：{focus}半天动线与不冷场话题卡",
+        "hook": "留出松弛空间 + 雨天/冷场备选方案 + 见面后自然收尾",
+        "details": {
+            "half_day_route": [
+                {"slot": "14:00 - 15:00", "plan": "安静、光线好的咖啡馆开场，座位尽量选 90° 或并排减少面试感"},
+                {"slot": "15:00 - 17:00", "plan": "轻互动体验（逛小展 / 公园漫步 / 独立书店），边走边聊更自然"},
+                {"slot": "17:30 - 19:00", "plan": "提前预订口碑稳定且不用久等的晚餐，控制好整体时长在 3-4 小时"},
+            ],
+            "backup_plans": {
+                "rainy_day": "将公园散步替换为室内美术馆、书店或安静手作体验，提前备一把宽伞",
+                "awkward_silence": "直接借眼前环境开启话题（音乐、菜单、店面设计），或提议先走 5 分钟换个场景",
+            },
+            "topic_cards": [
+                "最近有没有哪件很小但让你突然觉得「今天挺值」的事？",
+                "如果下个月突然多出 3 天完全自由的假期，你最想怎么度过？",
+                "你小时候最喜欢、现在想起来还觉得好笑的一件小事是什么？",
+            ],
+            "followup_message": "今天挺开心的，跟你聊天很放松。到家记得早点休息，下次要是有空我们再去你刚才提到的那家店。",
+        },
+    },
+    "self_upgrade": {
+        "label": "独处搞钱",
+        "topic_tpl": "独处搞钱：{focus}30 天微习惯与技能行动包",
+        "hook": "先稳精力与形象，再每天 45 分钟推进一个可复用产出",
+        "details": {
+            "micro_habits_30d": [
+                "晚间固定 45 分钟专注做 1 个可沉淀小作品/技能练习（手机放远）",
+                "睡前 10 分钟写下明天唯一的 1 件头号任务，减少早上内耗",
+                "每周日做一次 15 分钟复盘：哪些动作带来真实反馈，哪些直接砍掉",
+            ],
+            "energy_and_image": [
+                "低成本形象升级：合身基础款 + 干净发型/鞋面 + 规律作息",
+                "精力管理优先顺序：睡眠 > 喝水与轻运动 > 信息断食 > 工具折腾",
+            ],
+            "weekly_side_plan": [
+                {"day": "周一 ~ 周二", "task": "梳理自己已会但别人常卡住的 3 个小问题，写成清晰笔记"},
+                {"day": "周三 ~ 周四", "task": "把其中一个问题封装成可直接照做的清单/模板"},
+                {"day": "周五 ~ 周日", "task": "公开分享实操过程，根据真实提问迭代下一版"},
+            ],
+        },
+    },
+    "solo_living": {
+        "label": "独居省心",
+        "topic_tpl": "独居省心：{focus}一人食与周末松弛指南",
+        "hook": "吃好饭、睡好觉、把一个人住的日子过得省心又有温度",
+        "details": {
+            "quick_solo_meals": [
+                "番茄鸡蛋拌面（10 分钟，少洗锅）：备好挂面、鸡蛋、熟番茄或番茄酱",
+                "香菇鸡腿焖饭（电饭煲一键）：米、去骨鸡腿块、香菇、生抽蚝油一次搞定",
+                "蒜蓉西兰花 + 煎三文鱼/豆腐（15 分钟）：高蛋白低负担，适合工作日晚上",
+            ],
+            "grocery_basics": [
+                "常备耐久底料：鸡蛋、冷冻虾仁/鸡胸、洋葱、土豆、面条、基础酱油蚝油",
+                "原则：每次采购只买 3 天内确定会吃的绿叶菜，避免坏在冰箱里",
+            ],
+            "weekend_relax_route": [
+                "周六上午：洗晒床单 + 15 分钟桌面微整理 + 买束喜欢的小花或水果",
+                "周六下午：去附近公园晒太阳 / 看场电影 / 做一顿认真吃饭的晚饭",
+                "周日晚上：提前配好周一晨起衣物与出门包，安心早睡",
+            ],
+            "ritual_and_low_mood": [
+                "节点仪式感：生日或节假日哪怕独自一人，也认真点一道喜欢的菜或写下今年 3 个小进步",
+                "低谷期舒缓卡：先喝一杯温水 → 洗个热水澡 → 出去楼下走 10 分钟 → 明天再做大决定",
+            ],
+        },
+    },
+}
+
+
+def _build_solo_stage_scenario(params: Mapping[str, Any]) -> dict[str, Any]:
+    raw_stage = str(params.get("stage") or "icebreak").strip().lower()
+    stage = raw_stage if raw_stage in _SOLO_STAGE_PRESETS else "icebreak"
+    preset = _SOLO_STAGE_PRESETS[stage]
+    focus = str(params.get("keyword") or "").strip()
+    focus_label = f"「{focus}」" if focus else ""
+
+    details_rendered = json.loads(
+        json.dumps(preset["details"], ensure_ascii=False).replace("{focus}", focus or "日常工作与兴趣")
+    )
+    topic = preset["topic_tpl"].format(focus=focus_label)
+    return {
+        "scenario_type": "solo_stage",
+        "topic": topic,
+        "hook_angle": preset["hook"],
+        "summary": f"单身 · {preset['label']}" + (f"（{focus}）" if focus else ""),
+        "scenario_payload": {
+            "schema": f"{SCHEMA_VERSION}.solo_stage",
+            "stage": stage,
+            "stage_label": preset["label"],
+            "keyword": focus,
+            "pack": details_rendered,
+            "honesty_note": "健康务实建议，不含情感操控话术、虚假商品价或收益承诺。",
+        },
+    }
+
+
 def build_scenario_brief_seed(
     scenario_type: str,
     params: Mapping[str, Any] | None = None,
@@ -459,4 +586,6 @@ def build_scenario_brief_seed(
         return _build_local_biz_promo_scenario(p)
     if stype in {"family_study", "study", "family"}:
         return _build_family_study_scenario(p)
+    if stype in {"solo_stage", "solo"}:
+        return _build_solo_stage_scenario(p)
     raise ValueError(f"unsupported scenario_type: {scenario_type!r}")
