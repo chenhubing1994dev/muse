@@ -1443,11 +1443,6 @@
     font-size: 14px;
     color: var(--ivory, #ece6d9);
   }
-  .omni-kicker {
-    font: 10px/1 var(--font-data, ui-monospace, monospace);
-    letter-spacing: 0.16em;
-    color: var(--gold-hi, #f0d79b);
-  }
   .omni-head-actions {
     display: flex;
     flex-wrap: wrap;
