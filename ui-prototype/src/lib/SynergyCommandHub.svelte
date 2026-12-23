@@ -924,6 +924,8 @@
     </div>
   {/if}
 
+  <details class="omni-fold">
+    <summary class="omni-fold-sum">需要整套生成？点这里展开（变现 / 解压 / 造界 / 日常 20 合 1）</summary>
   <div class="omni-atelier-card" aria-label="一键全形态变现创作">
     <div class="omni-head">
       <div>
@@ -1418,6 +1420,7 @@
     </div>
     {/if}
   </div>
+  </details>
 
   <!-- Compact 1-Line Cultivation & Built Count Strip -->
   {#if snapshot?.eight_meridians_hub}
@@ -1726,6 +1729,23 @@
     background: var(--accent, #2563eb);
     color: #fff;
     border-color: var(--accent, #2563eb);
+  }
+  .omni-fold {
+    margin: 10px 0 12px;
+  }
+  .omni-fold-sum {
+    cursor: pointer;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--hair, rgba(148, 163, 184, 0.25));
+    background: var(--card, rgba(255, 255, 255, 0.04));
+    font-size: 13px;
+    font-weight: 600;
+    list-style: none;
+    user-select: none;
+  }
+  .omni-fold[open] .omni-fold-sum {
+    margin-bottom: 10px;
   }
   .quick-ready-bar {
     display: flex;
