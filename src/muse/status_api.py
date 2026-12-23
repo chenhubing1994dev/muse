@@ -656,6 +656,30 @@ def create_status_server(
                             self.send_header("Content-Disposition", f'attachment; filename="{asset_path.name}"')
                         self.end_headers()
                         self.wfile.write(raw_bytes)
+                elif parsed.path.startswith("/api/v1/money-center/quick-tool/"):
+                    from urllib.parse import unquote
+                    from muse.quick_tools import render_quick_tool
+                    qt_slug = unquote(parsed.path[len("/api/v1/money-center/quick-tool/"):]).strip().strip("/")
+                    qt_qs = parse_qs(parsed.query or "")
+                    qt_theme = str(qt_qs.get("theme", [""])[0] or "").strip() or None
+                    qt_res = render_quick_tool(qt_slug, theme_id=qt_theme)
+                    if qt_res is None:
+                        self._send(404, {"error": "quick tool not found"})
+                    else:
+                        if str(qt_qs.get("format", ["html"])[0]) == "json":
+                            self._send(200, {"ok": True, **qt_res})
+                        else:
+                            raw_bytes = qt_res["html"].encode("utf-8")
+                            self.send_response(200)
+                            self.send_header("Content-Type", "text/html; charset=utf-8")
+                            self.send_header("Content-Length", str(len(raw_bytes)))
+                            self.send_header("Cache-Control", "no-store")
+                            self.send_header("X-Content-Type-Options", "nosniff")
+                            self.end_headers()
+                            self.wfile.write(raw_bytes)
+                elif parsed.path == "/api/v1/money-center/kits/recent":
+                    from muse.quick_tools import list_recent_kits
+                    self._send(200, {"ok": True, "items": list_recent_kits(workspace_root)})
                 elif parsed.path.startswith("/api/v1/money-center/kit-preview/"):
                     from urllib.parse import unquote
                     from muse.money_center_api import resolve_kit_preview_asset

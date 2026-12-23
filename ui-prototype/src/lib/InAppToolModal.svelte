@@ -1,31 +1,63 @@
 <script lang="ts">
   export interface ModalToolItem {
+    id?: string;
     title: string;
     url: string;
     downloadUrl?: string;
     copyText?: string;
+    slug?: string;
+    theme?: string;
   }
+
+  const THEMES: Array<{ id: string; label: string }> = [
+    { id: "trust_light", label: "清透白" },
+    { id: "calm_warm", label: "温暖纸" },
+    { id: "social_pop", label: "鲜活" },
+    { id: "night_soft", label: "护眼暗" },
+  ];
 
   let {
     open = false,
     items = [] as ModalToolItem[],
     activeIndex = 0,
+    favoriteIds = [] as string[],
     onClose = () => {},
     onSelect = (_idx: number) => {},
+    onToggleFavorite = (_item: ModalToolItem) => {},
+    onThemeChange = (_theme: string, _item: ModalToolItem) => {},
   }: {
     open: boolean;
     items: ModalToolItem[];
     activeIndex: number;
+    favoriteIds?: string[];
     onClose: () => void;
     onSelect: (idx: number) => void;
+    onToggleFavorite?: (item: ModalToolItem) => void;
+    onThemeChange?: (theme: string, item: ModalToolItem) => void;
   } = $props();
 
-  let copied = $state(false);
+  let toast = $state("");
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
   const current = $derived(items[activeIndex] ?? items[0] ?? null);
+  const currentKey = $derived(current ? (current.id || current.slug || current.url) : "");
+  const isFav = $derived(Boolean(currentKey && favoriteIds.includes(currentKey)));
+
+  function showToast(msg: string) {
+    toast = msg;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast = "";
+      toastTimer = null;
+    }, 1800);
+  }
 
   function handleKeydown(e: KeyboardEvent) {
     if (!open) return;
-    if (e.key === "Escape") onClose();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    }
     if (e.key === "ArrowLeft" && activeIndex > 0) onSelect(activeIndex - 1);
     if (e.key === "ArrowRight" && activeIndex < items.length - 1) onSelect(activeIndex + 1);
   }
@@ -35,11 +67,23 @@
     if (!text) return;
     try {
       await navigator.clipboard?.writeText(text);
-      copied = true;
-      setTimeout(() => (copied = false), 1800);
+      showToast("已复制，直接去微信粘贴就行");
     } catch {
-      copied = false;
+      showToast("复制失败，请手动选中");
     }
+  }
+
+  function toggleFav() {
+    if (!current) return;
+    onToggleFavorite(current);
+    showToast(isFav ? "已移出常用" : "已加入常用");
+  }
+
+  function pickTheme(themeId: string) {
+    if (!current) return;
+    onThemeChange(themeId, current);
+    const label = THEMES.find((t) => t.id === themeId)?.label ?? themeId;
+    showToast(`已切换：${label}`);
   }
 </script>
 
@@ -50,40 +94,51 @@
     <div class="iat-shell">
       <header class="iat-bar">
         <div class="iat-title-wrap">
+          <button
+            type="button"
+            class="iat-star"
+            class:on={isFav}
+            title={isFav ? "取消常用" : "加入常用"}
+            aria-pressed={isFav}
+            onclick={toggleFav}
+          >{isFav ? "★" : "☆"}</button>
           <strong class="iat-title">{current.title}</strong>
           {#if items.length > 1}
             <span class="iat-count">{activeIndex + 1} / {items.length}</span>
           {/if}
         </div>
         <div class="iat-actions">
+          {#if current.slug}
+            <div class="iat-themes" role="group" aria-label="切换皮肤">
+              {#each THEMES as th (th.id)}
+                <button
+                  type="button"
+                  class="iat-chip"
+                  class:active={current.theme === th.id}
+                  onclick={() => pickTheme(th.id)}
+                >{th.label}</button>
+              {/each}
+            </div>
+          {/if}
           {#if items.length > 1}
-            <button
-              type="button"
-              class="iat-btn"
-              disabled={activeIndex <= 0}
-              onclick={() => onSelect(activeIndex - 1)}
-            >← 上一项</button>
-            <button
-              type="button"
-              class="iat-btn"
-              disabled={activeIndex >= items.length - 1}
-              onclick={() => onSelect(activeIndex + 1)}
-            >下一项 →</button>
+            <button type="button" class="iat-btn" disabled={activeIndex <= 0} onclick={() => onSelect(activeIndex - 1)}>←</button>
+            <button type="button" class="iat-btn" disabled={activeIndex >= items.length - 1} onclick={() => onSelect(activeIndex + 1)}>→</button>
           {/if}
           {#if current.copyText}
-            <button type="button" class="iat-btn iat-primary" onclick={copyCurrent}>
-              {copied ? "✓ 已复制" : "一键复制"}
-            </button>
+            <button type="button" class="iat-btn iat-primary" onclick={copyCurrent}>一键复制</button>
           {/if}
           {#if current.downloadUrl}
-            <a class="iat-btn" href={current.downloadUrl} download>保存/下载</a>
+            <a class="iat-btn" href={current.downloadUrl} download>保存</a>
           {/if}
-          <a class="iat-btn" href={current.url} target="_blank" rel="noreferrer">全屏打开</a>
+          <a class="iat-btn" href={current.url} target="_blank" rel="noreferrer">新窗</a>
           <button type="button" class="iat-btn iat-close" onclick={onClose}>关闭</button>
         </div>
       </header>
       <div class="iat-body">
         <iframe title={current.title} src={current.url} class="iat-frame"></iframe>
+        {#if toast}
+          <div class="iat-toast" role="status" aria-live="polite">{toast}</div>
+        {/if}
       </div>
     </div>
   </div>
@@ -101,24 +156,22 @@
     padding: 16px;
   }
   .iat-shell {
-    width: min(1180px, 96vw);
-    height: min(860px, 92vh);
+    width: min(1160px, 100%);
+    height: min(88vh, 880px);
     background: #ffffff;
-    color: #0f172a;
     border-radius: 16px;
     overflow: hidden;
     display: grid;
     grid-template-rows: auto 1fr;
     box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
-    border: 1px solid #e2e8f0;
   }
   .iat-bar {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 10px 16px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
     background: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
   }
@@ -128,39 +181,78 @@
     gap: 8px;
     min-width: 0;
   }
+  .iat-star {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #94a3b8;
+    font-size: 16px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .iat-star.on {
+    color: #d97706;
+    border-color: #f59e0b;
+    background: #fffbeb;
+  }
   .iat-title {
-    font-size: 15px;
     color: #0f172a;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .iat-count {
     font-size: 12px;
     color: #64748b;
-    padding: 2px 8px;
-    border-radius: 999px;
     background: #e2e8f0;
+    padding: 2px 7px;
+    border-radius: 999px;
   }
   .iat-actions {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    flex-wrap: wrap;
+  }
+  .iat-themes {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px;
+    border-radius: 9px;
+    background: #e2e8f0;
+  }
+  .iat-chip {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .iat-chip.active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
   }
   .iat-btn {
-    padding: 6px 11px;
+    padding: 6px 10px;
     border-radius: 8px;
     border: 1px solid #cbd5e1;
     background: #ffffff;
-    color: #0f172a;
-    font-size: 12.5px;
+    color: #1e293b;
+    font-size: 12px;
     font-weight: 600;
-    cursor: pointer;
     text-decoration: none;
-  }
-  .iat-btn:hover:not(:disabled) {
-    background: #f1f5f9;
+    cursor: pointer;
   }
   .iat-btn:disabled {
-    opacity: 0.4;
+    opacity: 0.45;
     cursor: not-allowed;
   }
   .iat-primary {
@@ -168,22 +260,40 @@
     border-color: #2563eb;
     color: #ffffff;
   }
-  .iat-primary:hover {
-    background: #1d4ed8 !important;
-  }
   .iat-close {
-    border-color: #fca5a5;
-    color: #b91c1c;
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
   }
   .iat-body {
-    width: 100%;
-    height: 100%;
-    background: #f6f8fb;
+    position: relative;
+    background: #f8fafc;
+    min-height: 0;
   }
   .iat-frame {
     width: 100%;
     height: 100%;
-    border: 0;
+    border: none;
     background: #ffffff;
+  }
+  .iat-toast {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.88);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+    pointer-events: none;
+  }
+  @media (max-width: 640px) {
+    .iat-backdrop { padding: 6px; }
+    .iat-shell { height: 94vh; border-radius: 12px; }
+    .iat-themes { order: 10; width: 100%; justify-content: space-between; }
+    .iat-chip { flex: 1; text-align: center; }
   }
 </style>

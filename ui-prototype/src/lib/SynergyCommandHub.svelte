@@ -320,6 +320,74 @@
   let modalItems: ModalToolItem[] = [];
   let modalIndex = 0;
 
+  interface SavedToolRef {
+    id: string;
+    title: string;
+    url: string;
+    slug?: string;
+    theme?: string;
+    copyText?: string;
+    updatedAt?: string;
+  }
+
+  const FAV_KEY = "muse_quick_favs_v1";
+  const REC_KEY = "muse_quick_recents_v1";
+  let favTools: SavedToolRef[] = [];
+  let recentTools: SavedToolRef[] = [];
+  let serverRecentKits: Array<{ title: string; label: string; updated_at: string; preview_url: string }> = [];
+
+  function loadSavedTools() {
+    if (typeof localStorage === "undefined") return;
+    try { favTools = JSON.parse(localStorage.getItem(FAV_KEY) || "[]"); } catch { favTools = []; }
+    try { recentTools = JSON.parse(localStorage.getItem(REC_KEY) || "[]"); } catch { recentTools = []; }
+  }
+
+  function recordRecent(item: ModalToolItem) {
+    const id = item.id || item.slug || item.url;
+    if (!id) return;
+    const entry: SavedToolRef = {
+      id,
+      title: item.title,
+      url: item.url,
+      slug: item.slug,
+      theme: item.theme,
+      copyText: item.copyText,
+    };
+    recentTools = [entry, ...recentTools.filter((r) => r.id !== id)].slice(0, 6);
+    try { localStorage.setItem(REC_KEY, JSON.stringify(recentTools)); } catch {}
+  }
+
+  function handleToggleFav(item: ModalToolItem) {
+    const id = item.id || item.slug || item.url;
+    if (!id) return;
+    if (favTools.some((f) => f.id === id)) {
+      favTools = favTools.filter((f) => f.id !== id);
+    } else {
+      favTools = [{ id, title: item.title, url: item.url, slug: item.slug, theme: item.theme, copyText: item.copyText }, ...favTools].slice(0, 8);
+    }
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(favTools)); } catch {}
+  }
+
+  function handleModalThemeChange(theme: string, item: ModalToolItem) {
+    if (!item.slug || !baseUrl) return;
+    const nextUrl = `${baseUrl}/api/v1/money-center/quick-tool/${item.slug}?theme=${encodeURIComponent(theme)}`;
+    modalItems = modalItems.map((m, i) => (i === modalIndex ? { ...m, theme, url: nextUrl } : m));
+  }
+
+  async function refreshRecentKits() {
+    if (!connected || !baseUrl) return;
+    try {
+      const r = await fetch(`${baseUrl}/api/v1/money-center/kits/recent`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (Array.isArray(data?.items)) serverRecentKits = data.items.slice(0, 6);
+    } catch {}
+  }
+
+  loadSavedTools();
+
   function fullUrl(rel?: string): string {
     if (!rel) return "";
     return rel.startsWith("http") ? rel : `${baseUrl}${rel}`;
@@ -330,6 +398,7 @@
     modalItems = items;
     modalIndex = Math.max(0, Math.min(items.length - 1, startIndex));
     modalOpen = true;
+    recordRecent(items[modalIndex]);
   }
 
   function openSingleUrl(title: string, relUrl?: string, copyTextStr?: string, relDl?: string) {
@@ -390,37 +459,22 @@
     openKitModal(list, startIdx);
   }
 
+  const QUICK_SLUGS: Record<"meal" | "eq" | "worth" | "relax" | "promo" | "report", { slug: string; title: string; theme: string; copy: string }> = {
+    meal: { slug: "today_meal", title: "今天吃啥", theme: "social_pop", copy: "今天吃番茄滑蛋拌饭，备料：鸡蛋2个、番茄2个、葱花、生抽、白米饭。" },
+    eq: { slug: "eq_reply", title: "高情商回消息", theme: "social_pop", copy: "谢谢想到我呀，这周安排得比较满，怕接了做不好耽误你，下次有空我一定优先找你！" },
+    worth: { slug: "value_check", title: "算这东西值不值", theme: "trust_light", copy: "买前先算时薪成本，未来 3 个月会用超过 10 次再下单。" },
+    relax: { slug: "breath_relax", title: "我要解压一下", theme: "calm_warm", copy: "停下来做了 3 轮深呼吸，整个人松下来不少。" },
+    promo: { slug: "moments_copy", title: "发朋友圈文案", theme: "social_pop", copy: "今天把一件拖了好久的小事悄悄理顺了，先做出 60 分的草稿再改，真的轻松一半。" },
+    report: { slug: "daily_review", title: "今日复盘战报", theme: "calm_warm", copy: "今日 3 句复盘：稳稳推进了手头最要紧的事，明天只盯唯一优先。" },
+  };
+
   async function quickShortcut(kind: "meal" | "eq" | "worth" | "relax" | "promo" | "report") {
     if (!connected || !baseUrl) return;
     omniError = "";
-    if (kind === "promo") {
-      if (!hobbySuiteResult) await triggerHobbySuite();
-      const t = hobbySuiteResult?.promo_copies?.[1]?.text || hobbySuiteResult?.copy_text || "";
-      if (t) await copyText(t, "朋友圈文案");
-      return;
-    }
-    if (kind === "report") {
-      if (!radarResult) await triggerFollowupRadar();
-      if (radarResult) {
-        await copyText(
-          `今日进展战报（${radarResult.reference_date}）：已逾期 ${radarResult.counts.overdue} / 即将到期 ${radarResult.counts.due_soon} / 正常推进 ${radarResult.counts.on_track}。今天也稳稳推进了一步！`,
-          "今日复盘战报",
-        );
-      }
-      return;
-    }
-    if (kind === "relax") {
-      if (!joyResult) {
-        joyMood = "焦虑想解压";
-        await triggerJoySuite();
-      }
-      if (joyResult) openJoyList(3); // 呼吸解压仪
-      return;
-    }
-    if (!dlResult) await triggerDailyLifeSuite();
-    if (!dlResult) return;
-    const idxMap = { meal: 0, worth: 6, eq: 15 };
-    openDailyList(idxMap[kind]);
+    const q = QUICK_SLUGS[kind];
+    const url = `${baseUrl}/api/v1/money-center/quick-tool/${q.slug}?theme=${encodeURIComponent(q.theme)}`;
+    openKitModal([{ id: q.slug, slug: q.slug, title: q.title, theme: q.theme, url, copyText: q.copy }], 0);
+    void refreshRecentKits();
   }
   let habitGoal = "每天 20 分钟最小行动";
   let habitBusy = false;
@@ -829,6 +883,25 @@
     <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("promo")}>✨ 发朋友圈文案</button>
     <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("report")}>📊 今日复盘战报</button>
   </div>
+
+  {#if favTools.length > 0 || recentTools.length > 0 || serverRecentKits.length > 0}
+    <div class="quick-ready-bar quick-saved-bar" aria-label="常用收藏与最近打开">
+      {#if favTools.length > 0}
+        <span class="qr-label">★ 常用</span>
+        {#each favTools as ft (ft.id)}
+          <button type="button" class="qr-btn" onclick={() => openKitModal([{ id: ft.id, slug: ft.slug, title: ft.title, theme: ft.theme, url: fullUrl(ft.url), copyText: ft.copyText }], 0)}>{ft.title}</button>
+        {/each}
+      {:else if recentTools.length > 0}
+        <span class="qr-label">最近</span>
+        {#each recentTools.slice(0, 4) as rt (rt.id)}
+          <button type="button" class="qr-btn" onclick={() => openKitModal([{ id: rt.id, slug: rt.slug, title: rt.title, theme: rt.theme, url: fullUrl(rt.url), copyText: rt.copyText }], 0)}>{rt.title}</button>
+        {/each}
+      {/if}
+      {#if serverRecentKits.length > 0}
+        <button type="button" class="qr-btn" onclick={() => openKitModal(serverRecentKits.map((k) => ({ id: `${k.title}-${k.updated_at}`, title: `${k.title}（${k.updated_at}）`, url: fullUrl(k.preview_url) })), 0)}>历史生成 ({serverRecentKits.length})</button>
+      {/if}
+    </div>
+  {/if}
 
   <div class="omni-atelier-card" aria-label="一键全形态变现创作">
     <div class="omni-head">
@@ -1345,8 +1418,11 @@
   open={modalOpen}
   items={modalItems}
   activeIndex={modalIndex}
+  favoriteIds={favTools.map((f) => f.id)}
   onClose={() => (modalOpen = false)}
-  onSelect={(idx) => (modalIndex = idx)}
+  onSelect={(idx) => { modalIndex = idx; if (modalItems[idx]) recordRecent(modalItems[idx]); }}
+  onToggleFavorite={handleToggleFav}
+  onThemeChange={handleModalThemeChange}
 />
 
 <style>
