@@ -50,6 +50,34 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "night_soft",
         "copy_text": "刚完成「一键开冲」热身，状态已经拉满，准备直接拿下今天最难的那件事！",
     },
+    "quote_deal": {
+        "title": "一键报价成交",
+        "kicker": "直接赚钱",
+        "subtitle": "填你做什么和预算，立刻出 3 档体面报价方案、可打印报价页和微信成交话术。",
+        "default_theme": "trust_light",
+        "copy_text": "你好，我整理了 3 档方案（基础版/推荐版/全包版），你可以按这次最在乎的结果来选，确定后我今天就能排期开工。",
+    },
+    "resume_star": {
+        "title": "一键简历重写",
+        "kicker": "求职加薪",
+        "subtitle": "贴一段大白话经历，立刻改成招聘方爱看的结果导向亮点、60 秒自我介绍和面试追问应答。",
+        "default_theme": "trust_light",
+        "copy_text": "我过去最核心的价值不是做了多少杂事，而是把关键流程理顺、用可验证的结果降低了返工和等待成本。",
+    },
+    "viral_script": {
+        "title": "一键爆款脚本",
+        "kicker": "内容获客",
+        "subtitle": "填一个主题和人群，直接出前 3 秒钩子、60 秒口播稿、5 个标题和评论区引导话术。",
+        "default_theme": "social_pop",
+        "copy_text": "别再硬憋文案了，先把前 3 秒痛点讲透，再给 1 个马上能照做的动作，最后引导评论区领模板。",
+    },
+    "risk_check": {
+        "title": "一键合同避坑",
+        "kicker": "守住钱包",
+        "subtitle": "粘贴租房、外包、合作或采购条款，本地秒扫高频坑点，直接给你礼貌追问话术。",
+        "default_theme": "calm_warm",
+        "copy_text": "整体方案没问题，为了双方后面省心，我想再书面确认 3 个细节：交付验收标准、修改次数上限、以及付款与退款节点。",
+    },
     "today_meal": {
         "title": "今天吃啥",
         "kicker": "生活小帮手",
@@ -401,6 +429,161 @@ function cp(){
   navigator.clipboard?.writeText(lastReport);
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制战绩";setTimeout(()=>b.textContent="一键复制战绩",1600);
 }
+""",
+    ),
+    "quote_deal": (
+        """<div class="card">
+  <div class="grid" style="margin-bottom:10px">
+    <label class="muted">你提供的服务/产品<input id="svc" type="text" value="短视频剪辑与脚本包装" style="width:100%;margin-top:4px" oninput="gen()"></label>
+    <label class="muted">目标客户/场景<input id="cli" type="text" value="本地餐饮小店" style="width:100%;margin-top:4px" oninput="gen()"></label>
+    <label class="muted">心里基准价（元）<input id="base" type="number" value="1800" min="1" style="width:100%;margin-top:4px" oninput="gen()"></label>
+    <label class="muted">预计交付周期<input id="days" type="text" value="5 天内交付" style="width:100%;margin-top:4px" oninput="gen()"></label>
+  </div>
+  <div class="grid" id="tiers" style="margin:12px 0"></div>
+  <div class="card" style="background:var(--panel);box-shadow:none;padding:12px;margin-bottom:12px">
+    <div class="muted" style="font-size:12px;margin-bottom:4px">直接发微信的成交话术：</div>
+    <div id="wx" style="line-height:1.65;white-space:pre-line"></div>
+  </div>
+  <div class="row" style="justify-content:flex-start">
+    <button class="btn" id="cpBtn" onclick="cp()">一键复制整份报价+话术</button>
+    <button class="btn btn-ghost" onclick="dl()">保存可发客户的报价单</button>
+  </div>
+</div>""",
+        r"""let fullCopy="",quoteHtml="";
+function gen(){
+  const svc=(document.getElementById("svc").value||"定制服务").trim();
+  const cli=(document.getElementById("cli").value||"客户").trim();
+  const b=Math.max(100,+document.getElementById("base").value||1000);
+  const days=(document.getElementById("days").value||"5 天内").trim();
+  const t1=Math.round(b*0.7/10)*10,t2=Math.round(b/10)*10,t3=Math.round(b*1.6/10)*10;
+  const arr=[
+    ["基础启动版",t1,"解决眼前急需：核心交付物 + 1 轮细节调整"],
+    ["推荐成交版",t2,"最稳性价比：完整交付 + 2 轮调整 + 落地使用说明"],
+    ["省心全包版",t3,"一步到位：优先加急 + 3 轮调整 + 30 天内复盘优化"]
+  ];
+  const box=document.getElementById("tiers");box.innerHTML="";
+  arr.forEach(([n,p,d],i)=>{
+    const el=document.createElement("div");el.className="card";
+    if(i===1)el.style.borderColor="var(--accent)";
+    el.innerHTML=`<span class="badge">${i===1?"主推 · ":""}${n}</span><div class="price" style="font-size:24px;margin:6px 0">¥${p}</div><div class="muted" style="line-height:1.55">${d}</div>`;
+    box.appendChild(el);
+  });
+  const wx=`${cli}你好，关于「${svc}」，我按不同投入程度整理了 3 档方案（${days}）：\n1）基础启动版 ¥${t1}：先把核心结果跑通\n2）推荐成交版 ¥${t2}：完整交付+2轮调整，绝大多数客户选这档\n3）省心全包版 ¥${t3}：优先加急+后续复盘\n\n你看看这次更看重哪一档？确认后我先发简洁确认单，马上帮你排期。`;
+  document.getElementById("wx").textContent=wx;
+  fullCopy=wx;
+  quoteHtml=`<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>${svc} 报价方案</title><body style='font-family:sans-serif;max-width:720px;margin:40px auto;padding:0 18px;color:#0f172a'><h1>${svc} · 报价方案</h1><p style='color:#475569'>适用对象：${cli} · 交付周期：${days}</p><hr>${arr.map(([n,p,d])=>`<div style='border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin:12px 0'><h3>${n} — ¥${p}</h3><p>${d}</p></div>`).join("")}<p style='color:#64748b;font-size:13px'>付款建议：确认方案付 50% 启动金，验收满意付 50% 尾款。</p></body></html>`;
+}
+function cp(){navigator.clipboard?.writeText(fullCopy);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制整份报价+话术",1600);}
+function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([quoteHtml],{type:"text/html;charset=utf-8"}));a.download="报价方案.html";a.click();}
+gen();
+""",
+    ),
+    "resume_star": (
+        """<div class="card">
+  <label class="muted">目标岗位<input id="role" type="text" value="运营专员 / 项目统筹" style="width:100%;margin:6px 0 10px" oninput="gen()"></label>
+  <label class="muted">贴一段你原来写的大白话经历：</label>
+  <textarea id="raw" rows="3" style="width:100%;margin:6px 0 10px">负责跟进客户需求、整理报表和协调团队进度，把事情按时做完。</textarea>
+  <div class="row" style="justify-content:flex-start;margin-bottom:12px">
+    <button class="btn" onclick="gen()">一键重写成招聘方爱看的</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制全部亮点</button>
+  </div>
+  <div id="out" class="grid"></div>
+</div>""",
+        r"""let last="";
+function gen(){
+  const role=(document.getElementById("role").value||"目标岗位").trim();
+  const raw=(document.getElementById("raw").value||"负责核心业务推进").trim().replace(/\s+/g," ");
+  const core=raw.slice(0,36);
+  const cards=[
+    ["结果导向版（推荐放第一条）",`围绕「${role}」核心目标，重构「${core}」流程，将原本分散的口头沟通沉淀为标准化清单，返工率下降 [填%]、平均交付周期缩短 [填] 天。`],
+    ["数字提效版（适合复试细聊）",`独立承接 ${core} 全链路协同，对接 [填] 个关键角色并建立节点预警机制，确保关键任务按期达成率稳定在 [填95%] 以上。`],
+    ["60 秒面试自我介绍",`面试官您好，我申请的是${role}。过去我主要负责「${core}」这类需要把混乱变清晰的工作，擅长先拆节点、用数据和结果推进落地。今天来最想听听团队目前最急需解决哪一块。`],
+    ["高频追问：你最大的优势是什么？",`面对多方拉扯、需求模糊的任务时，我不会等所有条件完美才动，而是先定验收标准、列清风险点，确保事情能稳稳落地不掉链子。`]
+  ];
+  const box=document.getElementById("out");box.innerHTML="";
+  last=cards.map(([k,v])=>`【${k}】\n${v}`).join("\n\n");
+  cards.forEach(([k,v])=>{
+    const d=document.createElement("div");d.className="card";d.style.background="var(--panel)";d.style.boxShadow="none";
+    d.innerHTML=`<span class="badge">${k}</span><p style="margin:8px 0 10px;line-height:1.65">${v}</p><button class="btn btn-ghost">复制这一条</button>`;
+    d.querySelector("button").onclick=()=>{navigator.clipboard?.writeText(v);const b=d.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制这一条",1400);};
+    box.appendChild(d);
+  });
+}
+function cp(){navigator.clipboard?.writeText(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制全部亮点",1600);}
+gen();
+""",
+    ),
+    "viral_script": (
+        """<div class="card">
+  <div class="grid" style="margin-bottom:10px">
+    <label class="muted">视频/图文主题<input id="tp" type="text" value="普通人下班后多赚一份钱" style="width:100%;margin-top:4px" oninput="gen()"></label>
+    <label class="muted">给谁看<input id="aud" type="text" value="想改变现状的上班族" style="width:100%;margin-top:4px" oninput="gen()"></label>
+  </div>
+  <div class="row" style="justify-content:flex-start;margin-bottom:12px">
+    <button class="btn" onclick="gen()">一键生成完整脚本</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制整篇脚本</button>
+  </div>
+  <div id="out" class="card" style="background:var(--panel);box-shadow:none;white-space:pre-line;line-height:1.75"></div>
+</div>""",
+        r"""let last="";
+function gen(){
+  const tp=(document.getElementById("tp").value||"这个痛点").trim();
+  const aud=(document.getElementById("aud").value||"普通人").trim();
+  last=`【5 个高点击标题备选】
+1. 别再瞎折腾了！关于「${tp}」，90% 的${aud}都踩过这 1 个坑
+2. 如果早点知道「${tp}」的正确顺序，我至少少走 1 年弯路
+3. 为什么越努力越没结果？讲透「${tp}」最狠的一招
+4. 花 60 秒看完，${aud}也能立刻上手「${tp}」
+5. 亲测有效的极简办法：把「${tp}」拆成 3 步就能启动
+
+【60 秒口播正文】
+[0-3 秒钩子] 你是不是也卡在「${tp}」里，越想越焦虑？先别划走，错不在你，是方法太重了。
+[4-18 秒痛点共鸣] 绝大多数${aud}一上来就想做到满分，结果准备三天、放弃在第一步。
+[19-45 秒核心干货] 其实只做 3 件小事：第一，砍掉 80% 没必要的准备；第二，今天先交出 1 个能给别人看的小结果；第三，用反馈代替空想。
+[46-60 秒行动引导] 你现在卡在哪一步？打在评论区，我按你的情况直接回你第一步怎么动。
+
+【置顶评论】
+想直接抄作业的，评论「开始」我把自查清单发你。`;
+  document.getElementById("out").textContent=last;
+}
+function cp(){navigator.clipboard?.writeText(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制整篇脚本",1600);}
+gen();
+""",
+    ),
+    "risk_check": (
+        """<div class="card">
+  <label class="muted">粘贴租房/外包/合作/采购条款或聊天承诺（纯本地扫描，不上传）：</label>
+  <textarea id="txt" rows="5" style="width:100%;margin:8px 0 10px">乙方需先全额垫付，甲方不满意可无限次修改，且所有版权无偿归甲方；合同自动续费，提前退租不退押金，违约金按合同总额 50% 计算。</textarea>
+  <div class="row" style="justify-content:flex-start;margin-bottom:12px">
+    <button class="btn" onclick="scan()">一键扫坑</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制追问话术</button>
+  </div>
+  <div id="res"></div>
+</div>""",
+        r"""const RISKS=[
+  {k:["无限次修改","修改至满意","不限次数"],lv:"高风险",why:"容易陷入无底洞返工，时间成本失控。",ask:"我们把免费修改明确为 2 轮以内，超出部分按工作量另计可以吗？"},
+  {k:["全额预付","先全额","垫付"],lv:"高风险",why:"资金单边暴露，对方拖延或反悔很难追回。",ask:"能否改成阶段付款：启动 50%，验收满意付 50%？"},
+  {k:["不退押金","押金不退","概不退还"],lv:"高风险",why:"退出成本极高，一旦有变动直接损失本金。",ask:"正常履约或提前 30 天通知退出的情况下，押金退还条件麻烦写清楚。"},
+  {k:["自动续费","默认续期"],lv:"中风险",why:"到期容易被默默扣款，维权费劲。",ask:"可以改成到期双方确认再续费，或者续费前 7 天邮件/微信提醒吗？"},
+  {k:["违约金","50%","100%","双倍"],lv:"高风险",why:"违约比例过高，容易被单方拿捏。",ask:"违约金比例建议对等并控制在合同金额 10%-20% 以内，您看方便调整吗？"},
+  {k:["版权","著作权","无偿归","全部归甲方"],lv:"中风险",why:"尾款未付或废稿都被拿走，失去谈判筹码。",ask:"能否约定“结清全部款项后，对应成品的使用权/著作权转移给甲方”？"},
+  {k:["口头","到时候再说","大概","尽快"],lv:"中风险",why:"措辞太虚，真出纠纷没有判断标准。",ask:"这几个时间点和验收标准，咱们补一句具体日期和量化说明吧？"}
+];
+let askTxt="整体没问题，咱们把交付标准、修改次数和付款退款节点书面确认一下就可以推进啦。";
+function scan(){
+  const s=(document.getElementById("txt").value||"").trim();
+  const hits=RISKS.filter(r=>r.k.some(kw=>s.includes(kw)));
+  const box=document.getElementById("res");
+  if(!hits.length){
+    box.innerHTML=`<div class="card" style="background:var(--panel);box-shadow:none">未扫到常见高频坑词，但签字前仍建议逐条核对：付款节点、交付日期、违约责任是否对等。</div>`;
+    askTxt="整体条款看下来挺清晰，我们再核对一遍付款日期和验收标准就可以定下来。";
+    return;
+  }
+  askTxt="整体合作很期待，为了让双方后面都省心，签字前我想再书面确认这几点：\n"+hits.map((h,i)=>`${i+1}. ${h.ask}`).join("\n");
+  box.innerHTML=`<div class="badge" style="margin-bottom:10px">共扫出 ${hits.length} 处需确认风险</div>`+hits.map(h=>`<div class="card" style="background:var(--panel);box-shadow:none;margin-bottom:8px;padding:12px"><strong>[${h.lv}] ${h.k[0]}类条款</strong><div class="muted" style="margin:4px 0">${h.why}</div><div style="font-size:13.5px">建议追问：${h.ask}</div></div>`).join("")+`<div class="muted" style="margin-top:8px;font-size:12px">提示：本工具为常见条款关键字辅助自查，不构成正式法律意见。</div>`;
+}
+function cp(){navigator.clipboard?.writeText(askTxt);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制追问话术";setTimeout(()=>b.textContent="一键复制追问话术",1600);}
+scan();
 """,
     ),
     "today_meal": (
