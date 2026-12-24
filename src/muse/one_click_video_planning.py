@@ -395,17 +395,37 @@ def run_synthesize_narration_stage(
         import os as _os
         from muse.video_scene_cache import build_narration_cache_key, file_stat_fingerprint
 
-        canto_preferred = (
-            str(plan_state.get("tts_engine") or _os.environ.get("MUSE_CANTONESE_TTS_ENGINE") or "auto")
-            .strip()
-            .lower()
+        from muse.tts_fusion_router import (
+            normalize_engine_preference,
+            resolve_engine_preference,
+            synthesize_with_fusion_router,
         )
+
+        canto_preferred = resolve_engine_preference(plan_state, is_cantonese=True)
         is_canto_podcast = plan_state.get("voice_mode") == "podcast_dialogue"
+        want_fusion_layer = canto_preferred in {"auto", "fusion", "moss_vd", "voxcpm2"}
         want_canto_cosyvoice = canto_preferred in {"cosyvoice", "cosyvoice3"} or (
             canto_preferred == "auto" and is_canto_podcast
         )
         synth_result = None
-        if narration_synthesizer is None and want_canto_cosyvoice:
+        if narration_synthesizer is None and want_fusion_layer:
+            from muse.error_journal import record_suppressed_error
+
+            try:
+                synth_result = synthesize_with_fusion_router(
+                    expressive_segment_payload,
+                    narration_wav,
+                    workspace=workspace,
+                    language=lang_key,
+                    preference=canto_preferred,
+                )
+            except Exception as exc:
+                if canto_preferred in {"moss_vd", "voxcpm2"}:
+                    raise
+                record_suppressed_error("one_click_video.tts_fusion_cantonese_fallback", exc)
+                narration_wav.unlink(missing_ok=True)
+                synth_result = None
+        if narration_synthesizer is None and synth_result is None and want_canto_cosyvoice:
             from muse.cosyvoice_tts import resolve_cosyvoice_paths, synthesize_segments_with_cosyvoice3
             from muse.error_journal import record_suppressed_error
 

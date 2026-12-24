@@ -191,6 +191,7 @@ from muse.status_self_improvement import (
 
 from muse.status_video_post_routes import handle_video_post_routes
 from muse.status_media_routes import (
+    handle_commander_tts_file_get,
     handle_commander_video_media_get,
     handle_product_asset_get,
 )
@@ -626,6 +627,8 @@ def create_status_server(
                     return
                 if parsed.path == "/api/v1/commander/video-media":
                     handle_commander_video_media_get(self, parsed, workspace_root=workspace_root)
+                elif parsed.path.startswith("/api/v1/commander/tts-file/"):
+                    handle_commander_tts_file_get(self, parsed, workspace_root=workspace_root)
                 elif parsed.path.startswith("/api/v1/commander/"):
                     from muse.commander_api import handle_commander  # Muse Commander control plane
                     commander_status, commander_body = handle_commander("GET", parsed.path, b"", workspace_root)

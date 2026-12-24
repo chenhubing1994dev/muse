@@ -264,6 +264,24 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
         if route == "video-telemetry":
             from muse.one_click_video import read_video_generation_telemetry
             return 200, {"api_version": 1, "telemetry": read_video_generation_telemetry(workspace_root)}
+        if route == "tts-status":
+            from muse.tts_fusion_router import probe_fusion_engines, resolve_tts_cache_dir
+            engines = probe_fusion_engines(workspace_root)
+            cdir = resolve_tts_cache_dir()
+            cache_files = list(cdir.glob("*.wav")) if cdir.is_dir() else []
+            cache_bytes = sum(f.stat().st_size for f in cache_files if f.is_file())
+            return 200, {
+                "api_version": 1,
+                "tts_status": {
+                    "engines": engines,
+                    "ready_any": any(bool(v.get("ready")) for v in engines.values()),
+                    "cache": {
+                        "dir": str(cdir),
+                        "entries": len(cache_files),
+                        "total_bytes": cache_bytes,
+                    },
+                },
+            }
         if route.startswith("video-produce/"):
             task_id = route[len("video-produce/"):].strip("/")
             if not _TASK_ID_RE.fullmatch(task_id):
@@ -745,6 +763,72 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
                     "approval_status": res.get("approval_status", "approved"),
                     "execution_status": res.get("execution_status", "succeeded"),
                     "record": rec,
+                },
+            }
+
+        if route == "tts-preview":
+            import hashlib as _hashlib
+            import time as _time
+            from muse.tts_fusion_router import (
+                normalize_engine_preference,
+                synthesize_with_fusion_router,
+            )
+            text = str(body.get("text") or "").strip()
+            if not text or len(text) > 1200:
+                return 400, {"error": "text is required and must be <= 1200 chars"}
+            language = str(body.get("language") or "zh-HK").strip()
+            if language not in {"zh-HK", "zh-CN", "en-US", "yue"}:
+                language = "zh-HK"
+            engine = normalize_engine_preference(str(body.get("engine") or "auto"))
+            if engine not in {"auto", "fusion", "voxcpm2", "moss_vd"}:
+                engine = "auto"
+            voice_desc = str(body.get("voice_desc") or "").strip()[:300]
+            seg: dict[str, Any] = {"text": text, "pause_after_ms": 0}
+            if voice_desc:
+                seg["voice_desc"] = voice_desc
+            ws = Path(workspace_root).resolve()
+            out_dir = ws / "outputs" / "tts_preview"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            digest = _hashlib.sha256(
+                f"{engine}|{language}|{voice_desc}|{text}".encode("utf-8")
+            ).hexdigest()[:16]
+            filename = f"tts_{digest}.wav"
+            out_wav = out_dir / filename
+            t0 = _time.perf_counter()
+            try:
+                res = synthesize_with_fusion_router(
+                    [seg],
+                    out_wav,
+                    workspace=ws,
+                    language=language,
+                    preference=engine,
+                    enable_cache=True,
+                )
+            except Exception as exc:
+                return 503, {"error": f"tts synthesis failed: {exc}"}
+            if not res or not out_wav.is_file():
+                return 503, {"error": "no local TTS engine is ready"}
+            elapsed_ms = float(res.get("elapsed_ms") or round((_time.perf_counter() - t0) * 1000.0, 2))
+            url = f"/api/v1/commander/tts-file/{filename}"
+            return 200, {
+                "api_version": 1,
+                "tts_preview": {
+                    "ok": True,
+                    "filename": filename,
+                    "url": url,
+                    "download_url": f"{url}?download=1",
+                    "engine": res.get("engine"),
+                    "engines_used": res.get("engines_used") or [],
+                    "fusion_mode": res.get("fusion_mode") or engine,
+                    "language": language,
+                    "sample_rate": res.get("sample_rate") or 48000,
+                    "duration_seconds": res.get("duration_seconds") or 0.0,
+                    "elapsed_ms": elapsed_ms,
+                    "rtf": res.get("rtf") or 0.0,
+                    "cache_hits": int(res.get("cache_hits") or 0),
+                    "cache_misses": int(res.get("cache_misses") or 0),
+                    "precision": res.get("precision"),
+                    "device": res.get("device"),
                 },
             }
 

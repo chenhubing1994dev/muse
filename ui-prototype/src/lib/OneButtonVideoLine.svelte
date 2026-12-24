@@ -46,6 +46,24 @@
   let colorGrade: string = "obsidian_gold";
   let transitionStyle: VideoTransitionStyle = "cinema";
   let bgmStyle: VideoBgmStyle = "cinema_warm";
+  type DirectorMode = "launch" | "explainer" | "talking_head" | "drama";
+  let directorMode: DirectorMode = "launch";
+  const DIRECTOR_MODES: Array<{ id: DirectorMode; label: string; hint: string }> = [
+    { id: "launch", label: "产品发布片", hint: "节奏音乐 · 视觉冲击 · 产品卖点" },
+    { id: "explainer", label: "知识讲解", hint: "数据叙事 · 图形动效 · 章节推进" },
+    { id: "talking_head", label: "口播精剪", hint: "语音对齐 · 去冗剪辑 · 重点字幕" },
+    { id: "drama", label: "剧情短片", hint: "角色连续性 · 场景调度 · 情绪节拍" },
+  ];
+
+  function buildDirectorBrief(subject: string): string {
+    const briefs: Record<DirectorMode, string> = {
+      launch: "制作商业级产品发布短片：前三秒强钩子，先展示真实使用场景，再逐项呈现核心卖点，最后给出明确行动号召。用节奏表驱动镜头、音乐落点与音效，避免静态图片轮播。",
+      explainer: "制作有信息密度的知识讲解片：先提出问题，再用逐步展开的图表、标注、示意动画和章节卡解释结论；每个数字必须有来源或标注为示例，不得编造数据。",
+      talking_head: "制作口播精剪片：以语音内容为主时间轴，按语义切分，保留自然停顿，去除明显口误和冗余；关键词字幕与画面重点逐词/逐句对齐，B-roll 必须服务当前语义。",
+      drama: "制作剧情短片：先建立角色/场景/道具连续性表，再生成有景别变化的镜头；每个镜头明确人物动作、情绪、机位与转场，跨镜头保持角色外观和道具一致。",
+    };
+    return `${subject}\n\n【导演模式：${DIRECTOR_MODES.find((item) => item.id === directorMode)?.label ?? "产品发布片"}】\n${briefs[directorMode]}\n\n【统一制作要求】\n1. 先输出可执行分镜：镜头编号、画面主体、景别、机位/运镜、时长、旁白、字幕、音效/音乐落点。\n2. 采用可编辑的多轨思路组织画面、旁白、音乐、字幕和动效；镜头不是一张图配一段字幕的机械轮播。\n3. 动效优先采用可确定时间轴的 HTML/GSAP 或现有 Remotion 场景能力；最终由现有本地渲染链路输出 MP4。\n4. 角色/产品/视觉风格跨镜头保持一致；镜头节奏跟随旁白和音乐节拍。\n5. 输出可直接渲染的内容，不要只交付 ZIP、计划或空壳工程.`;
+  }
 
   function selectColorGrade(id: string) {
     colorGrade = id;
@@ -69,6 +87,29 @@
   let showSafeZone = true;
   let previewAspect: "9:16" | "16:9" = "9:16";
   let cacheTelemetry: { hitRatePct: number; bytesSavedKb: number } | null = null;
+
+  type VideoShot = { scene_id: string; scene_name: string; shot_source?: string; provenance_category?: string; prompt?: string; actual_frames?: number; resolution?: string | null; generation_time_seconds?: number | null; vram_peak_gib?: number | null; qa_passed?: boolean | null; clip_sha256?: string | null; preview_url?: string | null };
+  type VideoReworkRecord = { version: number; scene_id: string; revision_reason?: string; revision_prompt?: string; preview_url?: string | null; download_url?: string | null; untouched_scenes_preserved?: boolean; untouched_scene_count?: number; full_decode_rc?: number | null; ffprobe_summary?: { width?: number; height?: number; duration_seconds?: number; codec_name?: string }; created_at?: string };
+  type VideoRun = { plan_id: string; topic?: string; platform?: string; created_at?: string; version_count?: number; scene_count?: number; duration_seconds?: number; width?: number; height?: number; fps?: number; preview_url?: string | null; download_url?: string | null; shots: VideoShot[]; rework_versions?: VideoReworkRecord[] };
+  type VideoTelemetryResponse = { api_version: number; telemetry?: { video_runs?: VideoRun[] } };
+  type VideoReworkResponse = { api_version: number; rework?: { ok: boolean; status?: string; commander_task_id?: string; execution_status?: string; approval_status?: string; record?: VideoReworkRecord } };
+
+  let videoRuns: VideoRun[] = [];
+  let videoRunsLoaded = false;
+  let videoRunsLoading = false;
+  let videoRunsError = "";
+  let selectedPlanId = "";
+  let selectedSceneId = "";
+  let selectedRun: VideoRun | null = null;
+  let selectedShot: VideoShot | null = null;
+  let latestRework: VideoReworkRecord | null = null;
+  let shotRevisionInstruction = "";
+  let shotSource: "auto" | "comfyui" | "pil" = "auto";
+  let wan21Frames = 9;
+  let operatorIdentity = "user:local-operator";
+  let shotReworkBusy = false;
+  let shotReworkError = "";
+  let shotReworkNotice = "";
 
   const GRADE_PREVIEW_STYLES: Record<string, { bg: string; accent: string; filter: string; subGlow: string }> = {
     obsidian_gold: {
@@ -132,6 +173,161 @@
       `${titleText}\n建议先收藏慢看，按步骤直接落地。\n#实用干货 #效率提升 #认知破局 #实战分享`;
   }
 
+  function commanderMediaUrl(path?: string | null): string {
+    if (!path) return "";
+    if (/^https?:\/\//i.test(path)) return path;
+    const root = baseUrl.replace(/\/+$/, "");
+    return root + (path.startsWith("/") ? path : "/" + path);
+  }
+
+  async function commanderRequest<T>(route: string, payload?: Record<string, unknown>): Promise<T> {
+    const root = baseUrl.replace(/\/+$/, "");
+    const response = await fetch(root + "/api/v1/commander/" + route, {
+      method: payload ? "POST" : "GET",
+      headers: {
+        ...(payload ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      },
+      body: payload ? JSON.stringify(payload) : undefined,
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = data && typeof data === "object" ? (data.error || data.detail) : null;
+      throw new Error(typeof detail === "string" ? detail : "Commander 请求失败：HTTP " + response.status);
+    }
+    return data as T;
+  }
+
+  type TtsEngineMode = "fusion" | "voxcpm2" | "moss_vd";
+  interface TtsPreviewPayload {
+    ok: boolean;
+    filename: string;
+    url: string;
+    download_url: string;
+    engine: string;
+    engines_used: string[];
+    fusion_mode: string;
+    language: string;
+    sample_rate: number;
+    duration_seconds: number;
+    elapsed_ms: number;
+    rtf: number;
+    cache_hits: number;
+    cache_misses: number;
+    precision?: Record<string, string> | string | null;
+    device?: Record<string, string> | string | null;
+  }
+  let ttsEngine: TtsEngineMode = "fusion";
+  let ttsVoiceDesc = "";
+  let ttsText = "大家好，今日用璇玑试下本地粤语配音效果，唔使联网，直出高清音质！";
+  let ttsBusy = false;
+  let ttsError = "";
+  let ttsResult: TtsPreviewPayload | null = null;
+  let ttsAudioUrl = "";
+  let ttsDownloadUrl = "";
+
+  function formatTtsEngineLabel(id?: string): string {
+    if (id === "voxcpm2") return "VoxCPM 2";
+    if (id === "moss_voice_generator" || id === "moss_vd") return "MOSS-VG";
+    if (id === "tts_fusion") return "双引擎超融合";
+    return id || "本地引擎";
+  }
+
+  async function runTtsPreview(): Promise<void> {
+    const cleanText = ttsText.trim();
+    if (!cleanText || ttsBusy || !connected || !baseUrl) return;
+    ttsBusy = true;
+    ttsError = "";
+    try {
+      const res = await commanderRequest<{ api_version: number; tts_preview: TtsPreviewPayload }>(
+        "tts-preview",
+        {
+          text: cleanText,
+          language,
+          engine: ttsEngine,
+          voice_desc: ttsVoiceDesc.trim(),
+        }
+      );
+      const data = res.tts_preview;
+      if (!data?.ok || !data.url) {
+        throw new Error("配音合成未返回有效音频");
+      }
+      ttsResult = data;
+      const bust = `?t=${Date.now()}`;
+      ttsAudioUrl = commanderMediaUrl(data.url) + bust;
+      ttsDownloadUrl = commanderMediaUrl(data.download_url);
+    } catch (err) {
+      ttsError = err instanceof Error ? err.message : "配音试听失败";
+    } finally {
+      ttsBusy = false;
+    }
+  }
+
+  async function loadVideoRuns(preferredPlanId = ""): Promise<void> {
+    if (!connected || !baseUrl || videoRunsLoading) return;
+    videoRunsLoading = true;
+    videoRunsError = "";
+    try {
+      const response = await commanderRequest<VideoTelemetryResponse>("video-telemetry");
+      const rows = Array.isArray(response.telemetry?.video_runs) ? response.telemetry.video_runs : [];
+      videoRuns = rows;
+      const preferred = preferredPlanId || selectedPlanId;
+      selectedPlanId = rows.some((run) => run.plan_id === preferred)
+        ? preferred
+        : (rows[0]?.plan_id ?? "");
+      const run = rows.find((item) => item.plan_id === selectedPlanId);
+      if (!run?.shots?.some((shot) => shot.scene_id === selectedSceneId)) {
+        selectedSceneId = run?.shots?.[0]?.scene_id ?? "";
+      }
+      videoRunsLoaded = true;
+    } catch (err) {
+      videoRunsError = err instanceof Error ? err.message : "镜头档案读取失败";
+      videoRunsLoaded = true;
+    } finally {
+      videoRunsLoading = false;
+    }
+  }
+
+  async function reworkSelectedShot(): Promise<void> {
+    if (!selectedRun || !selectedShot || shotReworkBusy) return;
+    const instruction = shotRevisionInstruction.trim();
+    if (!instruction || instruction.length > 500) {
+      shotReworkError = "写下这一个镜头要怎样改变（1–500 字）。";
+      return;
+    }
+    if (!/^(user|human):[\w.@-]{1,64}$/.test(operatorIdentity.trim())) {
+      shotReworkError = "请使用有效的人工操作身份（user: 或 human: 前缀）。";
+      return;
+    }
+    shotReworkBusy = true;
+    shotReworkError = "";
+    shotReworkNotice = "";
+    try {
+      const response = await commanderRequest<VideoReworkResponse>("video-rework", {
+        plan_id: selectedRun.plan_id,
+        scene_id: selectedShot.scene_id,
+        revision_reason: instruction,
+        revision_prompt: instruction,
+        shot_source: shotSource,
+        wan21_num_frames: wan21Frames,
+        approved_by: operatorIdentity.trim(),
+        confirmation: "REWORK-VIDEO-SHOT",
+      });
+      const result = response.rework;
+      if (!result?.ok || !result.record) {
+        throw new Error(result?.status || "单镜头返工未成功；原视频保持不变。请检查生成环境和 Commander 返回状态。");
+      }
+      shotReworkNotice = "镜头 " + selectedShot.scene_id + " 已生成 v" + result.record.version + "；原始 v0 与其他镜头保留。";
+      shotRevisionInstruction = "";
+      await loadVideoRuns(selectedRun.plan_id);
+    } catch (err) {
+      shotReworkError = err instanceof Error ? err.message : "单镜头返工失败";
+    } finally {
+      shotReworkBusy = false;
+    }
+  }
+
   async function generateOneButtonVideo(overrideTopic?: string): Promise<void> {
     if (busy || !connected || !baseUrl) return;
     if (overrideTopic !== undefined) topic = overrideTopic;
@@ -149,7 +345,7 @@
         topic.trim() ||
         HOT_VIDEO_TOPICS[Math.floor(Math.random() * HOT_VIDEO_TOPICS.length)];
       const res = await runSynergyOmniflow(baseUrl, token, {
-        goal: chosenTopic,
+        goal: buildDirectorBrief(chosenTopic),
         mode: "video_only",
         language,
         color_grade: colorGrade,
@@ -161,6 +357,8 @@
       stepIdx = 3;
       await onRefresh();
       const st = res.result?.stages?.studio;
+      const studioPlanId = typeof st?.plan_id === "string" ? st.plan_id : "";
+      await loadVideoRuns(studioPlanId);
       const rawCache = (st as Record<string, any> | undefined)?.cache_stats;
       if (rawCache && typeof rawCache === "object") {
         const rate = typeof rawCache.scene_hit_rate === "number"
@@ -180,7 +378,7 @@
         await loadAndPlayProductVideo(
           st.initiative_id,
           st.version_id,
-          res.result.goal,
+          chosenTopic,
           st.viral_caption || undefined,
         );
         noticeMsg = "1080×1920 母带成片已就绪，可直接预览、下载 MP4 或复制配套文案。";
@@ -223,6 +421,15 @@
     void generateOneButtonVideo(quickLaunchRequest.goal);
   }
 
+  $: selectedRun = videoRuns.find((run) => run.plan_id === selectedPlanId) ?? null;
+  $: if (selectedRun && !selectedRun.shots.some((shot) => shot.scene_id === selectedSceneId)) {
+    selectedSceneId = selectedRun.shots[0]?.scene_id ?? "";
+  }
+  $: selectedShot = selectedRun?.shots.find((shot) => shot.scene_id === selectedSceneId) ?? selectedRun?.shots[0] ?? null;
+  $: latestRework = selectedRun?.rework_versions?.[selectedRun.rework_versions.length - 1] ?? null;
+  $: if (!connected || !baseUrl) videoRunsLoaded = false;
+  $: if (connected && baseUrl && !videoRunsLoaded && !videoRunsLoading) void loadVideoRuns();
+
   onDestroy(() => {
     if (stepTimer) clearInterval(stepTimer);
     clearVideoBlob();
@@ -257,6 +464,44 @@
         <span class="chev" aria-hidden="true">{showPresets ? "收起" : "调校"}</span>
       </button>
     </header>
+
+    <div class="director-console" aria-label="AI 导演模式">
+      <div class="director-console-head">
+        <div>
+          <span class="director-kicker">AI DIRECTOR · 7 OPEN-SOURCE IDEAS</span>
+          <strong>先选成片类型，导演自动安排镜头语言</strong>
+        </div>
+        <span class="director-live">本地工作流 · FFmpeg 输出</span>
+      </div>
+      <div class="director-reference">
+        <img src="/inspiration/ai-video-open-source-hotlist.webp" alt="本项目采用的七个 AI 视频开源项目参考清单" loading="lazy" />
+        <div><strong>开源灵感已进入项目</strong><span>参考原图 · 七条能力路线映射到导演工作流与逐镜编辑</span></div>
+      </div>
+      <div class="director-mode-grid">
+        {#each DIRECTOR_MODES as mode (mode.id)}
+          <button
+            type="button"
+            class="director-mode"
+            class:active={directorMode === mode.id}
+            disabled={busy}
+            aria-pressed={directorMode === mode.id}
+            onclick={() => (directorMode = mode.id)}
+          >
+            <span class="director-mode-title">{mode.label}</span>
+            <span class="director-mode-hint">{mode.hint}</span>
+          </button>
+        {/each}
+      </div>
+      <div class="director-capabilities" aria-label="开源项目能力方向参考">
+        <span>花叔 Motion：节奏配乐与逐帧修改</span>
+        <span>OpenMontage：Agent 制片流程</span>
+        <span>OpenChatCut：多轨可编辑</span>
+        <span>HyperFrames：HTML 动效</span>
+        <span>Shotcraft：镜头配方与节拍</span>
+        <span>ArcReel：角色连续性</span>
+        <span>Talkcraft：口播语音对齐</span>
+      </div>
+    </div>
 
     <div class="v-row">
       <input
@@ -505,6 +750,157 @@
     </div>
   {/if}
 
+  <section class="shot-workbench" aria-label="逐镜头导演工作台">
+    <header class="shot-workbench-head">
+      <div>
+        <span class="director-kicker">SCENE DIRECTOR · COMMANDER REWORK</span>
+        <h3>逐镜头导演台</h3>
+        <p>预览本地视频工程中的真实镜头。修改只作用于选中的镜头，生成独立新版本，不覆盖原片和其他镜头。</p>
+      </div>
+      <div class="shot-workbench-tools">
+        <select aria-label="选择视频工程" bind:value={selectedPlanId} disabled={videoRunsLoading || videoRuns.length === 0}>
+          {#if videoRuns.length === 0}
+            <option value="">暂无可返工的视频工程</option>
+          {:else}
+            {#each videoRuns as run (run.plan_id)}
+              <option value={run.plan_id}>{run.topic || run.plan_id} · {run.plan_id.slice(0, 12)}</option>
+            {/each}
+          {/if}
+        </select>
+        <button type="button" class="shot-refresh" onclick={() => loadVideoRuns(selectedPlanId)} disabled={!connected || videoRunsLoading}>
+          {videoRunsLoading ? "读取中…" : "刷新镜头"}
+        </button>
+      </div>
+    </header>
+
+    {#if videoRunsError}
+      <p class="shot-inline-error" role="alert">{videoRunsError}</p>
+    {:else if !videoRunsLoading && videoRuns.length === 0}
+      <div class="shot-empty-state">
+        <strong>还没有可编辑的 Commander 视频工程</strong>
+        <span>一键出片完成后，这里会出现真实镜头预览与局部返工入口。不会拿展示图冒充生成素材。</span>
+      </div>
+    {:else if selectedRun}
+      <div class="shot-run-meta">
+        <span>{selectedRun.scene_count ?? selectedRun.shots.length} 个镜头</span>
+        <span>{selectedRun.width && selectedRun.height ? selectedRun.width + "×" + selectedRun.height : "分辨率待记录"}</span>
+        <span>{selectedRun.fps ? selectedRun.fps + " FPS" : "帧率待记录"}</span>
+        <span>{selectedRun.version_count ?? 1} 个版本</span>
+      </div>
+
+      <div class="shot-strip" aria-label="选择要编辑的镜头">
+        {#each selectedRun.shots as shot, index (shot.scene_id)}
+          <button
+            type="button"
+            class="shot-thumb"
+            class:active={selectedShot?.scene_id === shot.scene_id}
+            aria-pressed={selectedShot?.scene_id === shot.scene_id}
+            onclick={() => (selectedSceneId = shot.scene_id)}
+          >
+            {#if shot.preview_url}
+              <!-- svelte-ignore a11y_media_has_caption -->
+              <video src={commanderMediaUrl(shot.preview_url)} muted loop autoplay playsinline preload="metadata"></video>
+            {:else}
+              <div class="shot-thumb-empty">镜头 {String(index + 1).padStart(2, "0")}</div>
+            {/if}
+            <span>{String(index + 1).padStart(2, "0")} · {shot.scene_name}</span>
+            <small>{shot.shot_source || "本地素材"} · {shot.qa_passed === true ? "质检通过" : shot.qa_passed === false ? "需检查" : "待检查"}</small>
+          </button>
+        {/each}
+      </div>
+
+      {#if selectedShot}
+        <div class="shot-editor-grid">
+          <div class="shot-preview-card">
+            <div class="shot-preview-title">
+              <strong>{selectedShot.scene_name}</strong>
+              <span>{selectedShot.scene_id}</span>
+            </div>
+            {#if selectedShot.preview_url}
+              <!-- svelte-ignore a11y_media_has_caption -->
+              <video class="shot-main-preview" controls playsinline preload="metadata" src={commanderMediaUrl(selectedShot.preview_url)}></video>
+            {:else}
+              <div class="shot-main-empty">此镜头暂无独立预览文件</div>
+            {/if}
+            <div class="shot-facts">
+              <span>来源：{selectedShot.shot_source || "未知"}</span>
+              <span>帧数：{selectedShot.actual_frames ?? "—"}</span>
+              <span>显存峰值：{typeof selectedShot.vram_peak_gib === "number" ? selectedShot.vram_peak_gib.toFixed(2) + " GiB" : "未记录"}</span>
+            </div>
+          </div>
+
+          <div class="shot-edit-card">
+            <div class="shot-edit-title">
+              <strong>给这个镜头下新指令</strong>
+              <span>只重做当前镜头</span>
+            </div>
+            <label class="shot-field-label" for="shot-revision-instruction">修改要求</label>
+            <textarea id="shot-revision-instruction" bind:value={shotRevisionInstruction} maxlength="500" rows="4" placeholder="例如：保留人物和场景，把镜头改为低机位缓慢推进，增加逆光轮廓，主体放在画面右侧。"></textarea>
+            <div class="shot-edit-options">
+              <label>
+                <span>渲染来源</span>
+                <select bind:value={shotSource}>
+                  <option value="auto">自动选择（优先可用引擎）</option>
+                  <option value="comfyui">ComfyUI 扩散镜头</option>
+                  <option value="pil">本地确定性镜头</option>
+                </select>
+              </label>
+              {#if shotSource === "comfyui" || shotSource === "auto"}
+                <label>
+                  <span>扩散视频帧数</span>
+                  <select bind:value={wan21Frames}>
+                    <option value={1}>1 帧 · 静态</option>
+                    <option value={5}>5 帧 · 轻动态</option>
+                    <option value={9}>9 帧 · 动态</option>
+                    <option value={17}>17 帧 · 高动态</option>
+                  </select>
+                </label>
+              {/if}
+            </div>
+            <label class="shot-field-label" for="shot-operator">人工操作身份</label>
+            <input id="shot-operator" class="shot-operator-input" bind:value={operatorIdentity} maxlength="72" placeholder="user:你的操作标识" />
+            <p class="shot-approval-note">点击返工会向 Commander 提交一次明确的人工确认。系统保留原始 v0，并只重做这个镜头。</p>
+            <button type="button" class="shot-rework-cta" onclick={reworkSelectedShot} disabled={!connected || !selectedRun || !selectedShot || !shotRevisionInstruction.trim() || !/^(user|human):[\w.@-]{1,64}$/.test(operatorIdentity.trim()) || shotReworkBusy}>
+              {#if shotReworkBusy}<span class="spinner" aria-hidden="true"></span> Commander 正在重做镜头…{:else}只重做这个镜头 · 保留原片{/if}
+            </button>
+            {#if shotReworkError}<p class="shot-inline-error" role="alert">{shotReworkError}</p>{/if}
+            {#if shotReworkNotice}<p class="shot-inline-success" role="status">{shotReworkNotice}</p>{/if}
+          </div>
+        </div>
+
+        {#if latestRework}
+          <div class="shot-version-compare">
+            <div class="shot-version-head">
+              <strong>原片与最新返工版本</strong>
+              <span>v0 原片保留 · v{latestRework.version} 新版本</span>
+            </div>
+            <div class="shot-compare-grid">
+              <div>
+                <span>原始成片 · v0</span>
+                {#if selectedRun.preview_url}
+                  <!-- svelte-ignore a11y_media_has_caption -->
+                  <video controls playsinline preload="metadata" src={commanderMediaUrl(selectedRun.preview_url)}></video>
+                {/if}
+              </div>
+              <div>
+                <span>局部返工后 · v{latestRework.version}</span>
+                {#if latestRework.preview_url}
+                  <!-- svelte-ignore a11y_media_has_caption -->
+                  <video controls playsinline preload="metadata" src={commanderMediaUrl(latestRework.preview_url)}></video>
+                {/if}
+              </div>
+            </div>
+            <div class="shot-version-facts">
+              <span>修改镜头：{latestRework.scene_id}</span>
+              <span>未改镜头：{latestRework.untouched_scenes_preserved ? "SHA-256 保持一致（" + (latestRework.untouched_scene_count ?? "其余") + " 个）" : "需要检查"}</span>
+              <span>完整解码：{latestRework.full_decode_rc === 0 ? "通过" : "待验证"}</span>
+            </div>
+          </div>
+        {/if}
+      {/if}
+    {/if}
+  </section>
+
   {#if videoProducts.length > 0}
     <div class="history-box">
       <header class="history-head">
@@ -546,6 +942,99 @@
       </div>
     </div>
   {/if}
+  <div class="tts-studio" aria-label="粤语与超融合配音台">
+    <div class="tts-head">
+      <div class="tts-title-wrap">
+        <span class="tts-title">粤语 & 超融合配音台</span>
+        <span class="tts-chip">{language === "zh-HK" ? "粤语 · 48kHz" : "普通话 · 48kHz"}</span>
+      </div>
+      <div class="tts-modes" role="group" aria-label="配音引擎模式">
+        <button
+          type="button"
+          class:active={ttsEngine === "fusion"}
+          disabled={ttsBusy}
+          onclick={() => (ttsEngine = "fusion")}
+        >
+          双引擎超融合
+        </button>
+        <button
+          type="button"
+          class:active={ttsEngine === "voxcpm2"}
+          disabled={ttsBusy}
+          onclick={() => (ttsEngine = "voxcpm2")}
+        >
+          粤语 · VoxCPM 2
+        </button>
+        <button
+          type="button"
+          class:active={ttsEngine === "moss_vd"}
+          disabled={ttsBusy}
+          onclick={() => (ttsEngine = "moss_vd")}
+        >
+          音色设计 · MOSS-VG
+        </button>
+      </div>
+    </div>
+
+    <div class="tts-grid">
+      <input
+        type="text"
+        class="v-input"
+        bind:value={ttsVoiceDesc}
+        disabled={ttsBusy}
+        placeholder="音色描述（可选，如：温柔知性港风女声、沉稳纪录片男声）"
+      />
+      <div class="tts-action-row">
+        <input
+          type="text"
+          class="v-input tts-text-input"
+          bind:value={ttsText}
+          disabled={ttsBusy}
+          placeholder="输入试听文本，一键直出 48 kHz 高清配音"
+        />
+        <button
+          type="button"
+          class="v-cta tts-btn"
+          disabled={ttsBusy || !connected || !ttsText.trim()}
+          onclick={runTtsPreview}
+        >
+          {#if ttsBusy}
+            <span class="spinner" aria-hidden="true"></span>
+            <span>合成中</span>
+          {:else}
+            <span>一键试听配音</span>
+          {/if}
+        </button>
+      </div>
+    </div>
+
+    {#if ttsError}
+      <div class="v-err" role="alert">{ttsError}</div>
+    {/if}
+
+    {#if ttsResult && ttsAudioUrl}
+      <div class="tts-output">
+        <div class="tts-player-row">
+          <audio controls preload="metadata" src={ttsAudioUrl}></audio>
+          <a
+            class="p-sec-btn tts-dl"
+            href={ttsDownloadUrl}
+            download={ttsResult.filename}
+          >
+            另存配音 (.wav)
+          </a>
+        </div>
+        <div class="tts-stats">
+          <span>引擎：{formatTtsEngineLabel(ttsResult.engine)}</span>
+          <span>耗时：{ttsResult.cache_hits > 0 && ttsResult.cache_misses === 0 ? `缓存秒出 ${Math.round(ttsResult.elapsed_ms)} ms` : `${Math.round(ttsResult.elapsed_ms)} ms`}</span>
+          <span>RTF：{Number(ttsResult.rtf || 0).toFixed(2)}</span>
+          <span>时长：{Number(ttsResult.duration_seconds || 0).toFixed(2)}s</span>
+          <span>缓存：{ttsResult.cache_hits} 命中 / {ttsResult.cache_misses} 未中</span>
+        </div>
+      </div>
+    {/if}
+  </div>
+
 </section>
 
 <style>
@@ -642,6 +1131,33 @@
     width: 7px;
     height: 7px;
   }
+
+  .director-console {
+    display: grid;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid rgba(105, 145, 255, 0.28);
+    border-radius: 11px;
+    background: linear-gradient(115deg, rgba(31, 55, 105, 0.28), rgba(9, 14, 25, 0.58));
+  }
+  .director-console-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .director-console-head > div { display: grid; gap: 4px; }
+  .director-kicker { color: #8eafff; font: 10px/1 var(--font-data, ui-monospace, monospace); letter-spacing: .13em; }
+  .director-console-head strong { color: var(--ivory, #efebe0); font-size: 12px; }
+  .director-live { color: #91c9b1; font: 10px/1.3 var(--font-data, ui-monospace, monospace); }
+  .director-reference { display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid rgba(255,255,255,.08); border-radius:9px; background:rgba(5,8,15,.42); }
+  .director-reference img { width:48px; height:62px; object-fit:cover; object-position:top; border-radius:5px; border:1px solid rgba(255,255,255,.14); }
+  .director-reference div { display:grid; gap:4px; }
+  .director-reference strong { color:#dce6ff; font-size:11px; }
+  .director-reference span { color:var(--muted,#8d95a3); font-size:10px; line-height:1.5; }
+
+  .director-mode-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  .director-mode { display: grid; gap: 5px; min-width: 0; padding: 10px 11px; text-align: left; border: 1px solid var(--hair, #212734); border-radius: 8px; background: rgba(7, 10, 18, .76); color: var(--ivory-2, #cfc9bc); cursor: pointer; transition: .16s ease; }
+  .director-mode:hover:not(:disabled), .director-mode.active { border-color: rgba(125, 160, 255, .72); background: rgba(57, 83, 153, .24); color: #dce6ff; }
+  .director-mode-title { font-size: 12px; font-weight: 700; }
+  .director-mode-hint { color: var(--muted, #8d95a3); font-size: 10px; line-height: 1.4; }
+  .director-capabilities { display: flex; flex-wrap: wrap; gap: 5px; }
+  .director-capabilities span { padding: 3px 7px; border: 1px solid rgba(255,255,255,.08); border-radius: 999px; color: #aab5cb; font-size: 9px; }
 
   .v-row {
     display: grid;
@@ -1175,6 +1691,52 @@
     background: rgba(200, 162, 74, 0.08);
   }
 
+  .shot-workbench { display:grid; gap:14px; padding:18px 20px; border:1px solid rgba(113,151,238,.28); border-radius:14px; background:linear-gradient(145deg,rgba(14,23,42,.94),rgba(8,12,20,.96)); box-shadow:inset 0 1px 0 rgba(255,255,255,.04); color:var(--ivory,#efebe0); }
+  .shot-workbench-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  .shot-workbench-head h3 { margin:5px 0 4px; font:600 18px/1.3 var(--font-display,Georgia,serif); color:#e9efff; }
+  .shot-workbench-head p { margin:0; max-width:620px; color:var(--muted,#8d95a3); font-size:11px; line-height:1.55; }
+  .shot-workbench-tools { display:flex; gap:8px; align-items:center; min-width:min(100%,360px); }
+  .shot-workbench-tools select,.shot-edit-options select { min-height:38px; min-width:0; flex:1; padding:0 10px; border:1px solid var(--hair,#30394b); border-radius:8px; background:#090e18; color:var(--ivory-2,#cfc9bc); font-size:11px; }
+  .shot-refresh { min-height:38px; padding:0 13px; border:1px solid rgba(127,160,235,.4); border-radius:8px; background:rgba(55,84,145,.22); color:#dbe7ff; font-size:11px; cursor:pointer; }
+  .shot-refresh:disabled { opacity:.5; cursor:wait; }
+  .shot-run-meta { display:flex; flex-wrap:wrap; gap:7px; }
+  .shot-run-meta span { padding:4px 8px; border:1px solid rgba(255,255,255,.08); border-radius:999px; color:#aebbd3; font:10px/1.2 var(--font-data,ui-monospace,monospace); }
+  .shot-strip { display:grid; grid-auto-flow:column; grid-auto-columns:150px; gap:8px; overflow-x:auto; padding:2px 0 7px; }
+  .shot-thumb { display:grid; gap:6px; min-width:0; padding:7px; border:1px solid var(--hair,#252e3c); border-radius:10px; background:rgba(5,9,16,.84); color:var(--ivory-2,#cfc9bc); text-align:left; cursor:pointer; }
+  .shot-thumb.active { border-color:#91b5ff; background:rgba(65,99,165,.2); box-shadow:0 0 0 1px rgba(117,157,239,.15); }
+  .shot-thumb video,.shot-thumb-empty { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:6px; background:#05080e; }
+  .shot-thumb-empty { display:grid; place-items:center; color:#7285aa; font-size:11px; }
+  .shot-thumb > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:700; }
+  .shot-thumb small { color:var(--muted,#8d95a3); font-size:9px; }
+  .shot-editor-grid { display:grid; grid-template-columns:minmax(0,.95fr) minmax(320px,1.05fr); gap:12px; align-items:start; }
+  .shot-preview-card,.shot-edit-card { display:grid; gap:10px; padding:12px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(5,9,16,.76); }
+  .shot-preview-title,.shot-edit-title,.shot-version-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .shot-preview-title strong,.shot-edit-title strong,.shot-version-head strong { color:#e7edfb; font-size:12px; }
+  .shot-preview-title span,.shot-edit-title span,.shot-version-head span { color:#91a8d4; font:10px/1.3 var(--font-data,ui-monospace,monospace); }
+  .shot-main-preview { width:100%; max-height:420px; aspect-ratio:16/9; object-fit:contain; background:#03060b; border-radius:7px; }
+  .shot-main-empty { display:grid; place-items:center; min-height:180px; border-radius:7px; background:#03060b; color:#7e899c; font-size:11px; }
+  .shot-facts,.shot-version-facts { display:flex; flex-wrap:wrap; gap:7px; }
+  .shot-facts span,.shot-version-facts span { color:#aeb8c9; font-size:9px; }
+  .shot-field-label { color:#9caccb; font-size:10px; font-weight:600; }
+  .shot-edit-card textarea { width:100%; min-height:96px; resize:vertical; padding:10px 11px; border:1px solid #2a3548; border-radius:8px; background:#070c15; color:#e8edf7; font:12px/1.6 var(--font-ui,system-ui,sans-serif); }
+  .shot-edit-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .shot-edit-options label { display:grid; gap:5px; min-width:0; color:#9caccb; font-size:10px; }
+  .shot-operator-input { min-height:36px; padding:0 10px; border:1px solid #2a3548; border-radius:8px; background:#070c15; color:#e8edf7; font-size:11px; }
+  .shot-approval-note { margin:0; color:#8291aa; font-size:9px; line-height:1.5; }
+  .shot-rework-cta { min-height:42px; display:flex; justify-content:center; align-items:center; gap:8px; padding:0 14px; border:1px solid rgba(144,180,255,.72); border-radius:8px; background:linear-gradient(120deg,#b9d2ff,#7298df); color:#07101f; font-size:12px; font-weight:800; cursor:pointer; }
+  .shot-rework-cta:disabled { opacity:.42; cursor:not-allowed; }
+  .shot-inline-error,.shot-inline-success { margin:0; padding:8px 10px; border-radius:7px; font-size:10px; line-height:1.5; }
+  .shot-inline-error { border:1px solid rgba(224,115,115,.3); background:rgba(130,35,35,.14); color:#ffaaaa; }
+  .shot-inline-success { border:1px solid rgba(102,195,145,.3); background:rgba(35,110,72,.14); color:#a8edc6; }
+  .shot-empty-state { display:grid; gap:5px; padding:18px; border:1px dashed rgba(133,157,204,.28); border-radius:9px; color:#cad5e8; }
+  .shot-empty-state strong { font-size:12px; }
+  .shot-empty-state span { color:var(--muted,#8d95a3); font-size:10px; line-height:1.5; }
+  .shot-version-compare { display:grid; gap:10px; padding-top:12px; border-top:1px solid rgba(255,255,255,.08); }
+  .shot-compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .shot-compare-grid > div { display:grid; gap:6px; padding:8px; border:1px solid rgba(255,255,255,.07); border-radius:8px; background:#060a12; }
+  .shot-compare-grid span { color:#9eacc5; font-size:10px; }
+  .shot-compare-grid video { width:100%; max-height:320px; aspect-ratio:16/9; object-fit:contain; background:#03060b; border-radius:6px; }
+
   .history-box {
     padding: 18px 20px;
     border-radius: var(--r-lg, 14px);
@@ -1284,6 +1846,10 @@
   }
 
   @media (max-width: 900px) {
+    .director-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .shot-editor-grid,.shot-compare-grid,.shot-edit-options { grid-template-columns:1fr; }
+    .shot-workbench-tools { width:100%; }
+
     .v-row,
     .v-steps,
     .vp-split,
@@ -1292,4 +1858,114 @@
       grid-template-columns: 1fr;
     }
   }
+
+  .tts-studio {
+    margin-top: 18px;
+    padding: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.025);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .tts-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .tts-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tts-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink, #f4f1ea);
+  }
+  .tts-chip {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(200, 162, 74, 0.14);
+    color: #e4c97a;
+    border: 1px solid rgba(200, 162, 74, 0.3);
+  }
+  .tts-modes {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .tts-modes button {
+    border: 0;
+    background: transparent;
+    color: rgba(244, 241, 234, 0.68);
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .tts-modes button.active {
+    background: rgba(200, 162, 74, 0.22);
+    color: #f6e3a1;
+    font-weight: 500;
+  }
+  .tts-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tts-action-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .tts-text-input {
+    flex: 1;
+    min-width: 0;
+  }
+  .tts-btn {
+    white-space: nowrap;
+  }
+  .tts-output {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .tts-player-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tts-player-row audio {
+    flex: 1;
+    min-width: 220px;
+    height: 36px;
+  }
+  .tts-dl {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .tts-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+    color: rgba(244, 241, 234, 0.72);
+  }
+
 </style>

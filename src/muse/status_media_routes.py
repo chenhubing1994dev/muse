@@ -422,3 +422,68 @@ def handle_product_asset_get(
                     break
                 self.wfile.write(chunk)
                 remaining -= len(chunk)
+
+
+def handle_commander_tts_file_get(
+    self: Any,
+    parsed: Any,
+    *,
+    workspace_root: Path | None,
+) -> None:
+    """Serve `/api/v1/commander/tts-file/<filename>.wav` inline or as download with HTTP Range."""
+    if workspace_root is None:
+        self._send(503, {"error": "workspace root is not configured"})
+        return
+    prefix = "/api/v1/commander/tts-file/"
+    raw_name = parsed.path[len(prefix):].strip() if parsed.path.startswith(prefix) else ""
+    if not re.fullmatch(r"[a-zA-Z0-9._-]{4,96}\.wav", raw_name) or ".." in raw_name:
+        self._send(400, {"error": "invalid wav filename"})
+        return
+    qs = parse_qs(parsed.query)
+    as_download = (qs.get("download") or ["0"])[0].strip() in {"1", "true", "yes"}
+    ws = Path(workspace_root).resolve()
+    search_roots = [
+        (ws / "outputs" / "tts_preview").resolve(),
+        (ws / "outputs").resolve(),
+    ]
+    media_path: Path | None = None
+    for sroot in search_roots:
+        cand = (sroot / raw_name).resolve()
+        if cand.is_relative_to(sroot) and cand.is_file():
+            media_path = cand
+            break
+    if media_path is None:
+        self._send(404, {"error": "tts wav not found"})
+        return
+    size = media_path.stat().st_size
+    byte_range = parse_byte_range(self.headers.get("Range"), size)
+    if byte_range == "unsatisfiable":
+        self.send_response(416)
+        self.send_header("Content-Range", f"bytes */{size}")
+        self.send_header("Content-Length", "0")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        return
+    start, end = (byte_range if isinstance(byte_range, tuple) else (0, max(0, size - 1)))
+    self.send_response(206 if isinstance(byte_range, tuple) else 200)
+    self.send_header("Content-Type", "audio/wav")
+    self.send_header("Content-Length", str(max(0, end - start + 1) if size else 0))
+    self.send_header("Accept-Ranges", "bytes")
+    if isinstance(byte_range, tuple):
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+    disp = "attachment" if as_download else "inline"
+    self.send_header("Content-Disposition", f'{disp}; filename="{raw_name}"')
+    self.send_header("Cache-Control", "no-store")
+    self.send_header("X-Content-Type-Options", "nosniff")
+    self.end_headers()
+    if size > 0:
+        with media_path.open("rb") as fh:
+            fh.seek(start)
+            remaining = end - start + 1
+            while remaining > 0:
+                chunk = fh.read(min(65536, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
