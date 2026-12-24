@@ -122,7 +122,7 @@
     <div>
       <div class="cyber-kicker">03 / COMMANDER &amp; AI AGENT GALAXY</div>
       <h2>AI Agent 星系 · 唯一 Commander 与专家拓扑</h2>
-      <p>唯一调度权威 Muse Commander 统御专家角色模型、角色安全策略、实连 Agent 与本机工具能力；绝不把未连模板伪装成在线进程。</p>
+      <p>唯一调度权威 璇玑 Commander 统御专家角色模型、角色安全策略、实连 Agent 与本机工具能力；绝不把未连模板伪装成在线进程。</p>
     </div>
     <div class="cyber-badge-row">
       <span class="cyber-pill cyan">竞态调度器：{galaxy?.commander?.competing_schedulers ?? 0}</span>
@@ -190,7 +190,7 @@
           </g>
         {/each}
 
-        <!-- Center: Muse Commander -->
+        <!-- Center: 璇玑 Commander -->
         <circle cx={galaxyLayout.center.x} cy={galaxyLayout.center.y} r="36" fill="#141923" stroke="#d4af73" stroke-width="2" />
         <text x={galaxyLayout.center.x} y={galaxyLayout.center.y - 3} class="astro-core-sub">COMMANDER</text>
         <text x={galaxyLayout.center.x} y={galaxyLayout.center.y + 12} class="galaxy-label">唯一调度权威</text>

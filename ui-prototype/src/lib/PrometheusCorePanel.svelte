@@ -116,10 +116,10 @@
       {/each}
     </div>
 
-    <!-- 12 Muse Evolution Philosophy Principles -->
+    <!-- 12 璇玑 Evolution Philosophy Principles -->
     {#if prometheus.principles?.length}
       <div class="worker-heading">
-        <b>Muse 演化哲学原则共振矩阵（来自 philosophy/muse.sqlite3）</b>
+        <b>璇玑 演化哲学原则共振矩阵（来自 philosophy/muse.sqlite3）</b>
         <span>共 {prometheus.principles.length} 项活跃核心准则</span>
       </div>
       <div class="principles-grid">

@@ -192,12 +192,12 @@
   });
 </script>
 
-<section class="studio" id="creative-studio" aria-label="Muse 视频创作工作室">
+<section class="studio" id="creative-studio" aria-label="璇玑 视频创作工作室">
   <div class="studio-head">
     <div>
       <div class="studio-kicker">STYLE · VOICE · FILM / 视频创作工作室</div>
       <h2>把灵感编译成一部有风格的短片</h2>
-      <p>选一种视觉语言，交给 Muse 编写粤语解说、生成分镜制作包并提交 Commander 审批。人工批准后才会申请 GPU；默认不调用付费云服务，也不会自动发布。</p>
+      <p>选一种视觉语言，交给 璇玑 编写粤语解说、生成分镜制作包并提交 Commander 审批。人工批准后才会申请 GPU；默认不调用付费云服务，也不会自动发布。</p>
     </div>
     <button class="studio-reload" type="button" onclick={loadStyles} disabled={!connected}>刷新风格目录</button>
   </div>
@@ -240,7 +240,7 @@
 
       <label for="studio-research">研究资料（可选）</label>
       <textarea id="studio-research" rows="3" maxlength="8000" bind:value={researchText}
-        placeholder="粘贴已核实的资料要点，Muse 会据此组织解说，不联网、不虚构来源。"></textarea>
+        placeholder="粘贴已核实的资料要点，璇玑 会据此组织解说，不联网、不虚构来源。"></textarea>
 
       <label for="studio-inspiration">灵感底色（可选）</label>
       <input id="studio-inspiration" type="text" bind:value={inspiration} maxlength="2000" placeholder="想融入的情绪、象征或哲学问题" />
@@ -278,14 +278,14 @@
         <button class="primary" type="button" onclick={submitRender} disabled={renderBusy || !connected}>{renderBusy ? "提交中…" : "一键成片"}</button>
       </div>
       {#if renderMessage}<p class="studio-message" role="status">{renderMessage}</p>{/if}
-      {#if museNote}<p class="muse-note">Muse 手记：{museNote}</p>{/if}
+      {#if museNote}<p class="muse-note">璇玑 手记：{museNote}</p>{/if}
     </div>
 
     <div class="studio-preview">
       <div class="preview-frame frame-{selectedStyle}">
         <div class="preview-scanline" aria-hidden="true"></div>
         <div class="preview-content">
-          <span class="preview-kicker">{preset?.sub_label ?? "MUSE"}</span>
+          <span class="preview-kicker">{preset?.sub_label ?? "璇玑"}</span>
           <strong>{topic || "你的片名会出现在这里"}</strong>
           <span class="preview-sub">{selectedNarration === "none" ? "纯 BGM" : (styles?.narration_styles.find((item) => item.id === selectedNarration)?.label ?? "粤语御姐")}</span>
         </div>

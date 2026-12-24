@@ -148,7 +148,7 @@
     const scoreText = typeof hostPulse.score === "number" ? ` · 就绪 ${hostPulse.score}/100` : "";
     const toolsLine = Object.entries(hp.tools).map(([k, ok]) => `${k} ${ok ? "✅" : "❌"}`).join(" / ");
     const lines = [
-      `## Muse 系统作战简报（${hostPulse.grade}${scoreText}）`,
+      `## 璇玑 系统作战简报（${hostPulse.grade}${scoreText}）`,
       `- **主机环境**：${hp.platform} ${hp.arch} · Python ${hp.python} · 磁盘可用 ${hostPulse.disk.free_gb}/${hostPulse.disk.total_gb} GB`,
       `- **工具链**：${toolsLine}`,
       `- **本地服务**：Qwen4 ${qwen} · ComfyUI(:8188) ${comfy}`,
@@ -339,7 +339,7 @@
   $: if (connected && client) refresh();
 </script>
 
-<section class="commander-panel" id="commander" aria-label="Muse Commander 统帅控制">
+<section class="commander-panel" id="commander" aria-label="璇玑 Commander 统帅控制">
   <div class="card-h">
     <div>
       <h2>统帅<em>控制台</em></h2>

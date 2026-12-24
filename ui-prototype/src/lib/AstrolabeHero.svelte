@@ -88,13 +88,13 @@
       case "synthesis":
         return {
           title: "03 · 融合 (Synthesis)",
-          summary: "将跨界线索织成关系边并沉淀为 Muse 哲学原则与可证伪实验假设。",
+          summary: "将跨界线索织成关系边并沉淀为 璇玑 哲学原则与可证伪实验假设。",
           metrics: `星图连边 ${s.synthesis.knowledge_edges_total} · 哲学经验 ${s.synthesis.philosophy_experiences_count} · 原则 ${s.synthesis.philosophy_principles_count}`,
         };
       case "creation":
         return {
           title: "04 · 创造 (Creation)",
-          summary: "由唯一 Muse Commander 编排专家与本地视频/工程流水线，产出真实可检作品。",
+          summary: "由唯一 璇玑 Commander 编排专家与本地视频/工程流水线，产出真实可检作品。",
           metrics: `产物 ${s.creation.products_count} · 报告 ${s.creation.artifacts_count} · 编排 ${s.creation.orchestration_runs_count} · 视频尝试 ${s.creation.video_attempts_total}`,
         };
       default:
@@ -109,7 +109,7 @@
   $: activeStageInfo = stageDetail(selectedStageKey);
 </script>
 
-<section class="astrolabe-hero" aria-label="Muse 赛博玄枢浑天仪">
+<section class="astrolabe-hero" aria-label="璇玑 赛博玄枢浑天仪">
   <div class="astrolabe-svg-wrap">
     <svg class="astrolabe-svg" viewBox="0 0 520 520" role="img" aria-label="三重星环：二十八星宿、八卦阵盘与普罗米修斯五阶核心">
       <defs>
@@ -245,7 +245,7 @@
       <div class="cyber-kicker">MUSE CELESTIAL ENGINE / 星环 · 八卦 · 星宿 · 普罗米修斯核心</div>
       <h2>万象超融合，<em>让灵感长成作品。</em></h2>
       <p>
-        以唯一 Muse Commander 为枢轴，将文化符号（星环、八卦、二十八星宿）、研究星图（Research Wiki）、
+        以唯一 璇玑 Commander 为枢轴，将文化符号（星环、八卦、二十八星宿）、研究星图（Research Wiki）、
         多智能体协作与普罗米修斯五阶创造闭环统合于本地可审计秩序之中。
       </p>
       <div class="cyber-badge-row">

@@ -262,12 +262,12 @@
     statusMsg = "";
     if (!baseUrl || !connected) {
       activeManifest = buildOfflinePreviewManifest();
-      statusMsg = "当前未连接本地 Muse 后端，已生成离线精算预览；启动后端后点击即可真实渲染 1080p MP4、5张小红书PNG、可售卖Web软件与ZIP工程包。";
+      statusMsg = "当前未连接本地 璇玑 后端，已生成离线精算预览；启动后端后点击即可真实渲染 1080p MP4、5张小红书PNG、可售卖Web软件与ZIP工程包。";
       return;
     }
     busy = true;
     statusMsg = buildMode === "autonomous"
-      ? "Muse 正在自主寻猎高价值痛点，并全链路编译 1080p 成片视频、5 张小红书高清图卡、可售卖 Web 软件、验证 CLI 与商业交付包…"
+      ? "璇玑 正在自主寻猎高价值痛点，并全链路编译 1080p 成片视频、5 张小红书高清图卡、可售卖 Web 软件、验证 CLI 与商业交付包…"
       : "MuseCommander 正在全自动出厂您的专属软件套件、1080p 宣发视频、5 张视觉图卡与成交落地页…";
     try {
       const res = await postMoneyCenterAction(baseUrl, token, "/api/v1/money-center/wealth-factory/build", {
@@ -395,7 +395,7 @@
           <input type="text" bind:value={topic} maxlength="120" placeholder="例如：跨境独立站选品与广告ROI工作台" />
         </label>
       {:else}
-        <p class="wf-dim">全自主模式下无需输入题目：Muse 将自动扫描公网需求热点与本地缺口，通过 Rust 万次蒙特卡洛筛出最高时薪赛道并避开已建重复项。</p>
+        <p class="wf-dim">全自主模式下无需输入题目：璇玑 将自动扫描公网需求热点与本地缺口，通过 Rust 万次蒙特卡洛筛出最高时薪赛道并避开已建重复项。</p>
       {/if}
 
       <label class="wf-field">
@@ -514,7 +514,7 @@
               </video>
             {:else}
               <div class="wf-placeholder">
-                <p>点击右上角出厂按钮后，Muse 将自动渲染带硬烧中文字幕、5大动态信息图版式与 EBU R128 广播级混音的 1080p MP4 实片并在此处直接播放。</p>
+                <p>点击右上角出厂按钮后，璇玑 将自动渲染带硬烧中文字幕、5大动态信息图版式与 EBU R128 广播级混音的 1080p MP4 实片并在此处直接播放。</p>
               </div>
             {/if}
           </div>

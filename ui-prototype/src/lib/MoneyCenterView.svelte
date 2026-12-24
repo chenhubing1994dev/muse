@@ -50,7 +50,7 @@
     saleBusy = true;
     errorMsg = "";
     try {
-      const title = saleTitle.trim() || builtVault[0]?.topic || "Muse 数字生产力工具包";
+      const title = saleTitle.trim() || builtVault[0]?.topic || "璇玑 数字生产力工具包";
       const res = await recordCreatorQuickSaleApi(baseUrl, token, {
         product_title: title,
         channel: saleChannel,
@@ -372,7 +372,7 @@
   <header class="view-head">
     <div>
       <h1>第 4 线 · <em>我的成品库与卖货台</em></h1>
-      <p>你用 Muse 做出来的所有可交互软件、宣传视频和五大平台卖货文案都存放在这里，随时点开试用、复制文案去发帖，或下载 ZIP 发给买家。</p>
+      <p>你用 璇玑 做出来的所有可交互软件、宣传视频和五大平台卖货文案都存放在这里，随时点开试用、复制文案去发帖，或下载 ZIP 发给买家。</p>
     </div>
     <div class="view-head-meta mc-controls">
       <button type="button" class="btn is-primary" onclick={() => onNavigate("overview")}>
@@ -614,9 +614,9 @@
       <WealthFlywheelStudio {baseUrl} {token} {connected} />
     </div>
   {:else if !snapshot && loading}
-    <div class="mc-empty">正在从 Muse Money Engine 加载实时数据...</div>
+    <div class="mc-empty">正在从 璇玑 Money Engine 加载实时数据...</div>
   {:else if !snapshot}
-    <div class="mc-empty">暂未连接到本地 Muse API 服务，请先启动本地后端后点击刷新。</div>
+    <div class="mc-empty">暂未连接到本地 璇玑 API 服务，请先启动本地后端后点击刷新。</div>
   {:else if activeSection === "overview"}
     <div class="mc-kpis">
       <article class="mc-kpi">

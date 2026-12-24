@@ -40,13 +40,13 @@
 <svelte:head><title>CantoCast · 粤语播客内容增长工作台</title><meta name="description" content="把一集粤语播客变成一周可发布的短视频内容。" /></svelte:head>
 <div class="cc-page">
   <header class="cc-masthead">
-    <a class="cc-brand" href="#cantocast"><span class="cc-mark">C</span><span><strong>CantoCast</strong><small>BY MUSE · CREATOR WORKFLOW</small></span></a>
+    <a class="cc-brand" href="#cantocast"><span class="cc-mark">C</span><span><strong>CantoCast</strong><small>BY 璇玑 · CREATOR WORKFLOW</small></span></a>
     <nav><a href="#workflow">制作流程</a><a href="#deliverables">交付样例</a><a href="#pricing">套餐价格</a></nav>
     <span class="cc-local">本地演示</span>
   </header>
   <section class="cc-hero" id="cantocast">
     <div><p class="cc-overline">CANTONESE PODCAST → SHORT-FORM CONTENT</p><h1>让每一集粤语节目，<em>持续被看见。</em></h1>
-      <p class="cc-lead">把一集长播客，整理成三条有重点、有字幕、有品牌感的短视频。让创作者专注表达，把繁琐制作交给 Muse。</p>
+      <p class="cc-lead">把一集长播客，整理成三条有重点、有字幕、有品牌感的短视频。让创作者专注表达，把繁琐制作交给 璇玑。</p>
       <div class="cc-actions"><a class="cc-primary" href="#intake">创建演示项目 <b>↗</b></a><span>标准交付目标：72 小时</span></div>
       <div class="cc-proof"><b>3</b> 条竖屏短片 <i></i> 粤语字幕 <i></i> 封面与发布文案</div>
     </div>
@@ -93,7 +93,7 @@
   <section class="cc-pricing" id="pricing"><div><h2>从一次体验，开始长期内容合作。</h2><p>先用一集节目验证风格和交付质量，再决定是否进入月度合作。</p></div>
     <aside><small>内部单位经济示例 · 非实测</small><b>HK$ {selectedPlan.price.toLocaleString("en-HK")}</b><span>当前选择：{selectedPlan.name}</span><dl><div><dt>人工制作估算</dt><dd>HK$ {estimatedHumanCost.toLocaleString("en-HK")}</dd></div><div><dt>工具与存储估算</dt><dd>HK$ {estimatedToolCost.toLocaleString("en-HK")}</dd></div><div><dt>估算毛利率</dt><dd>{estimatedMargin}%</dd></div></dl><p>按每集约 140 分钟人工 × HK$120/小时，加每集 HK$30 工具与存储假设估算；月度套餐按 4 集计算。未包含获客、沟通、返工、税费；实际数据须由订单记录校准。</p></aside>
   </section>
-  <footer class="cc-footer"><b>CantoCast</b><span>Powered by Muse · 粤语内容生产工作流</span><span>不保证播放量 · 发布前由客户最终确认</span></footer>
+  <footer class="cc-footer"><b>CantoCast</b><span>Powered by 璇玑 · 粤语内容生产工作流</span><span>不保证播放量 · 发布前由客户最终确认</span></footer>
 </div>
 <style>
 .cc-page{--p:var(--panel);--line:var(--hair);--text:var(--ivory);--mint:var(--jade);color:var(--text);font-family:var(--font-ui,Inter,"Noto Sans SC",sans-serif);padding:18px 26px 38px;max-width:1500px;margin:auto}

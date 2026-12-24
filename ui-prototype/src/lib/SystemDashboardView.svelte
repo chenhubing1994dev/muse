@@ -34,7 +34,7 @@
 <header class="view-head">
   <div>
     <h1>万象<em>中枢</em></h1>
-    <p>把 Muse 本机运行状态、能力注册表、文件资产与外部 Runner 观察汇总到一个只读控制台。每项都标明数据来源和新鲜度。</p>
+    <p>把 璇玑 本机运行状态、能力注册表、文件资产与外部 Runner 观察汇总到一个只读控制台。每项都标明数据来源和新鲜度。</p>
   </div>
   <div class="view-head-meta">
     <span class={"chip " + (systemDashboard?.runner.status === "fresh" ? "is-live" : systemDashboard?.runner.status === "stale" ? "is-stale" : "is-quiet")}>
@@ -51,7 +51,7 @@
   <div class="stat"><small>Runner Skills</small><b>{systemDashboard?.runner.skill_count ?? "—"}</b><em>{systemDashboard?.runner.invalid_skill_count ?? "—"} 项定义异常</em></div>
   <div class="stat"><small>本地 Agent</small><b>{agents.length}</b><em>Agent Registry</em></div>
   <div class="stat"><small>执行中任务</small><b class="is-jade">{queueSnapshot?.counts.running ?? "—"}</b><em>本地 Commander 队列</em></div>
-  <div class="stat"><small>本地能力</small><b>{systemDashboard?.local_capabilities.count ?? "—"}</b><em>Muse Capability Registry</em></div>
+  <div class="stat"><small>本地能力</small><b>{systemDashboard?.local_capabilities.count ?? "—"}</b><em>璇玑 Capability Registry</em></div>
   <div class="stat"><small>Fascon 原生内核</small><b class={fasconStatus?.available ? "is-jade" : ""}>{fasconStatus?.available ? `v${fasconStatus.abi_version}` : "—"}</b><em>{fasconStatus?.available ? `${Object.values(fasconStatus.pillars).filter(Boolean).length}/${Object.keys(fasconStatus.pillars).length} 核在线` : "原生加速核心"}</em></div>
   <div class="stat"><small>工作区文件</small><b>{systemDashboard?.files.count ?? "—"}</b><em>安全白名单目录</em></div>
 </section>
@@ -81,7 +81,7 @@
   </section>
 
   <section class="card">
-    <div class="card-h"><div><h2>本机<em>运行态势</em></h2><p>来自 Muse 本地状态 API，不把已安装误判为正在运行。</p></div></div>
+    <div class="card-h"><div><h2>本机<em>运行态势</em></h2><p>来自 璇玑 本地状态 API，不把已安装误判为正在运行。</p></div></div>
     <div class="kv">
       <div class="kv-row"><span>MemPalace</span><b>{mempalaceStatus?.enabled ? "已启用" : mempalaceStatus?.connection_state === "disabled" ? "已关闭" : mempalaceStatus?.connection_state ?? "未读取"}</b></div>
       <div class="kv-row"><span>记忆存储</span><b>{mempalaceStatus?.memory_store_state === "ready" ? "可用" : mempalaceStatus?.memory_store_state ?? "未读取"}</b></div>
@@ -111,7 +111,7 @@
 
 <div class="cols-2">
   <section class="card">
-    <div class="card-h"><div><h2>Runner <em>项目空间</em></h2><p>外部 WebCodex 控制面只读快照，不等同于 Muse 本地 Space。</p></div><span class="chip is-quiet">{systemDashboard?.runner.status === "fresh" ? "快照新鲜" : systemDashboard?.runner.status === "stale" ? "快照过期" : "未同步"}</span></div>
+    <div class="card-h"><div><h2>Runner <em>项目空间</em></h2><p>外部 WebCodex 控制面只读快照，不等同于 璇玑 本地 Space。</p></div><span class="chip is-quiet">{systemDashboard?.runner.status === "fresh" ? "快照新鲜" : systemDashboard?.runner.status === "stale" ? "快照过期" : "未同步"}</span></div>
     {#if systemDashboard?.runner.projects.length}
       <div class="feedback-list">
         {#each systemDashboard.runner.projects as project (project.name)}
@@ -137,7 +137,7 @@
     {:else}
       <div class="empty"><b>尚无 Runner 快照</b><span>外部项目清单尚未同步到本地仪表盘。</span></div>
     {/if}
-    <div class="worker-heading"><b>Muse Space</b><span>{systemDashboard?.spaces.status ?? "未读取"}</span></div>
+    <div class="worker-heading"><b>璇玑 Space</b><span>{systemDashboard?.spaces.status ?? "未读取"}</span></div>
     <p class="side-copy">{systemDashboard?.spaces.note ?? "Space 注册表状态未知。"}</p>
   </section>
 
@@ -152,7 +152,7 @@
       {#if systemDashboard.runner.skill_sources.length}
         <div class="kv">
           {#each systemDashboard.runner.skill_sources as source (source.name)}
-            <div class="kv-row"><span>{source.name === "project" ? "Muse 项目内" : source.name === "configured_runner_roots" ? "Runner 配置目录" : source.name === "managed_runner_store" ? "Runner 托管库" : source.name}</span><b>{source.count} 项 · 异常 {source.invalid_count}</b></div>
+            <div class="kv-row"><span>{source.name === "project" ? "璇玑 项目内" : source.name === "configured_runner_roots" ? "Runner 配置目录" : source.name === "managed_runner_store" ? "Runner 托管库" : source.name}</span><b>{source.count} 项 · 异常 {source.invalid_count}</b></div>
           {/each}
         </div>
       {/if}
@@ -160,14 +160,14 @@
         <p class="side-copy is-warn">{systemDashboard.runner.invalid_skill_count} 项技能定义存在异常；当前目录摘要没有提供异常项名称，故不猜测是哪几项。</p>
       {/if}
     {:else}
-      <div class="empty"><b>技能目录未同步</b><span>Runner 技能不在 Muse 本地 API 的直接读取范围内。</span></div>
+      <div class="empty"><b>技能目录未同步</b><span>Runner 技能不在 璇玑 本地 API 的直接读取范围内。</span></div>
     {/if}
   </section>
 </div>
 
 <div class="cols-2">
   <section class="card">
-    <div class="card-h"><div><h2>Muse <em>本地能力注册表</em></h2><p>这是本机能力元数据，与 Runner Skills 分开统计。</p></div><span class="chip is-quiet">{systemDashboard?.local_capabilities.count ?? 0} 项</span></div>
+    <div class="card-h"><div><h2>璇玑 <em>本地能力注册表</em></h2><p>这是本机能力元数据，与 Runner Skills 分开统计。</p></div><span class="chip is-quiet">{systemDashboard?.local_capabilities.count ?? 0} 项</span></div>
     {#if systemDashboard?.local_capabilities.items.length}
       <div class="feedback-list">
         {#each systemDashboard.local_capabilities.items.slice(0, 24) as capability (capability.capability_id)}

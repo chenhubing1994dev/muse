@@ -119,7 +119,7 @@
 </script>
 
 <div class="co">
-  <svg viewBox="0 38 720 442" role="img" aria-label="调度阵：Muse 核心与专家角色节点">
+  <svg viewBox="0 38 720 442" role="img" aria-label="调度阵：璇玑 核心与专家角色节点">
     <defs>
       <radialGradient id="coCoreGlow" cx="50%" cy="46%" r="52%">
         <stop offset="0%" stop-color="#f6e4b4" stop-opacity="0.42" />

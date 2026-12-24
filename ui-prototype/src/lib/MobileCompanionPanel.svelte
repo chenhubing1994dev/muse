@@ -10,7 +10,7 @@
   let hostUrl = client?.baseUrl ?? "";
   let challengeId = "";
   let challengeCode = "";
-  let deviceName = "Muse Companion";
+  let deviceName = "璇玑 Companion";
   let requestId = client?.pendingRequestId ?? "";
   let busy = "";
   let message = "";
@@ -55,7 +55,7 @@
         deviceName: deviceName.trim(),
       });
       requestId = result.requestId;
-      message = "配对申请已送达。请在 Muse Host 的「设备安全」页面人工批准，再回来领取设备凭据。";
+      message = "配对申请已送达。请在 璇玑 Host 的「设备安全」页面人工批准，再回来领取设备凭据。";
     } catch (cause) {
       errorMessage = cause instanceof Error ? cause.message : "无法提交配对申请";
     } finally {
@@ -136,7 +136,7 @@
   <header class="mobile-head">
     <div>
       <small>REMOTE COMPANION / DEVICE SESSION</small>
-      <h2>连接 Muse Host</h2>
+      <h2>连接 璇玑 Host</h2>
     </div>
     <span class:live={paired} class="state-pill">{paired ? "只读设备已连接" : requestId ? "等待 Host 审批" : "尚未配对"}</span>
   </header>
@@ -162,7 +162,7 @@
       </label>
       <label>
         <span>设备名称</span>
-        <input bind:value={deviceName} maxlength="64" autocomplete="off" placeholder="Muse Companion" disabled={!!requestId} />
+        <input bind:value={deviceName} maxlength="64" autocomplete="off" placeholder="璇玑 Companion" disabled={!!requestId} />
       </label>
       <div class="actions">
         {#if !requestId}

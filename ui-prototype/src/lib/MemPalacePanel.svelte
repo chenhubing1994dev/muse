@@ -17,7 +17,7 @@
     <div>
       <div class="memory-kicker">MEMORY PALACE / LOCAL SEMANTIC RECALL</div>
       <h2>记忆殿堂 · MemPalace</h2>
-      <p>辅助语义回忆层 · Muse MemoryStore 与 Research Wiki 仍是权威数据源</p>
+      <p>辅助语义回忆层 · 璇玑 MemoryStore 与 Research Wiki 仍是权威数据源</p>
     </div>
     <span class="memory-local">LOCAL ONLY</span>
   </div>

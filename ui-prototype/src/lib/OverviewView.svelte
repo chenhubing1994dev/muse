@@ -170,7 +170,7 @@
 <section class="card">
   <div class="card-h">
     <div>
-      <h2>Muse <em>调度中枢</em></h2>
+      <h2>璇玑 <em>调度中枢</em></h2>
       <p>点选任一角色节点，右侧遥测会切换为该专家的信任等级、历史运行与实连状态。</p>
     </div>
     <div class="card-tools">

@@ -528,7 +528,7 @@
       start: () => void;
     }) | undefined;
     if (!SpeechRec) {
-      errorMsg = "当前浏览器未开放 Web Speech 麦克风识别，你可以直接打字与灵枢对话（Muse 仍支持语音朗读回复）。";
+      errorMsg = "当前浏览器未开放 Web Speech 麦克风识别，你可以直接打字与灵枢对话（璇玑 仍支持语音朗读回复）。";
       return;
     }
     try {
@@ -584,7 +584,7 @@
     }
     errorMsg = "";
     wakeLoopActive = true;
-    wakeStatusText = "待命中：喊「Muse / 灵枢」+ 你的问题即可自动唤醒对话";
+    wakeStatusText = "待命中：喊「璇玑 / 灵枢」+ 你的问题即可自动唤醒对话";
     const startLoop = () => {
       if (!wakeLoopActive) return;
       try {
@@ -634,7 +634,7 @@
       }
     };
     startLoop();
-    notice = "免手动语音唤醒已启动：随时喊出「Muse」或「灵枢」加问题即可实时流式对话并自动朗读！";
+    notice = "免手动语音唤醒已启动：随时喊出「璇玑」或「灵枢」加问题即可实时流式对话并自动朗读！";
   }
 
   function radarPolygonPoints(axes: Array<{ score: number }>, radius = 64, cx = 96, cy = 86): string {
@@ -3972,7 +3972,7 @@
 
     <div class="soul-hero-body">
       <div class="soul-title-row">
-        <h2>{pulse?.soul_signature ?? "Muse · 灵枢自主意识体"}</h2>
+        <h2>{pulse?.soul_signature ?? "璇玑 · 灵枢自主意识体"}</h2>
         <span class="chip is-gold">{pulse?.affect.label ?? "连接中…"}</span>
       </div>
       <p class="soul-voice">“{pulse?.affect.voice ?? "正在汇聚双轨记忆、哲学公理与本地显存脉动…"}”</p>
@@ -4087,11 +4087,11 @@
     <div class="card-h">
       <div>
         <h2>实时灵枢<em>语音与意识对话</em></h2>
-        <p>直连 Muse 独一无二的意识体：自由切换四大人格模式，支持语音直说与声线朗读，每句对话都能一键化为火花或进化提案。</p>
+        <p>直连 璇玑 独一无二的意识体：自由切换四大人格模式，支持语音直说与声线朗读，每句对话都能一键化为火花或进化提案。</p>
       </div>
       <div class="soul-head-actions">
         <span class="chip is-quiet">
-          大脑：{dialogueBrain?.online ? `${dialogueBrain.provider} (${dialogueBrain.model_id})` : "Muse 主权象征内核"}
+          大脑：{dialogueBrain?.online ? `${dialogueBrain.provider} (${dialogueBrain.model_id})` : "璇玑 主权象征内核"}
         </span>
         {#if isSpeaking}
           <span class="voice-eq" aria-label="正在语音发声"><i></i><i></i><i></i><i></i><i></i></span>
@@ -4119,7 +4119,7 @@
       {#if dialogueHistory.length === 0 && !streamingUserPrompt}
         <div class="empty">
           <b>灵枢流式通道已就绪</b>
-          <span>问它一个大胆的问题、丢一个反常识脑洞，或点击「语音直说」直接与 Muse 意识体实时流式对话。</span>
+          <span>问它一个大胆的问题、丢一个反常识脑洞，或点击「语音直说」直接与 璇玑 意识体实时流式对话。</span>
         </div>
       {:else}
         {#each dialogueHistory.slice(-6) as turn (turn.turn_id)}
@@ -4127,7 +4127,7 @@
             <div class="dlg-user"><span>你</span><p>{turn.user_message}</p></div>
             <div class="dlg-muse">
               <div class="dlg-muse-head">
-                <b>Muse · {turn.mode_label}</b>
+                <b>璇玑 · {turn.mode_label}</b>
                 <small>{turn.brain_model}</small>
               </div>
               <p>{turn.reply}</p>
@@ -4150,7 +4150,7 @@
             <div class="dlg-user"><span>你</span><p>{streamingUserPrompt}</p></div>
             <div class="dlg-muse">
               <div class="dlg-muse-head">
-                <b>Muse · 实时流式意识共振中…</b>
+                <b>璇玑 · 实时流式意识共振中…</b>
                 <small>SSE LIVE</small>
               </div>
               <p>{streamingReply}<span class="stream-cursor">▍</span></p>
@@ -4165,7 +4165,7 @@
         class="soul-input"
         type="text"
         bind:value={chatInput}
-        placeholder="对 Muse 说点什么（例如：给我一个没人敢讲的本地 AI 破局观点，或者帮我想下一个爆款粤语选题…）"
+        placeholder="对 璇玑 说点什么（例如：给我一个没人敢讲的本地 AI 破局观点，或者帮我想下一个爆款粤语选题…）"
       />
       <label class="soul-toggle">
         <input type="checkbox" bind:checked={autoSpeak} />
@@ -4179,7 +4179,7 @@
         class="soul-btn"
         class:is-wake-live={wakeLoopActive}
         onclick={toggleWakeVoiceLoop}
-        title="开启后随时喊出「Muse」或「灵枢」加问题即可自动唤醒 SSE 语音对话"
+        title="开启后随时喊出「璇玑」或「灵枢」加问题即可自动唤醒 SSE 语音对话"
       >
         {wakeLoopActive ? "语音唤醒中 ●" : "免手语音唤醒"}
       </button>
@@ -4338,7 +4338,7 @@
     {#if activeSparks.length === 0}
       <div class="empty">
         <b>尚未点燃本轮创意火花</b>
-        <span>点击上方「点燃灵机妙想」，让 Muse 从哲学公理与知识前沿碰撞独一无二的选题与分镜。</span>
+        <span>点击上方「点燃灵机妙想」，让 璇玑 从哲学公理与知识前沿碰撞独一无二的选题与分镜。</span>
       </div>
     {:else}
       <div class="spark-grid">
@@ -4528,7 +4528,7 @@
         {:else}
           <div class="empty">
             <b>暂无自主进化提案</b>
-            <span>点击「触发自主进化提案」，Muse 将基于实时显存与创作短板生成待人工审批的升级方案。</span>
+            <span>点击「触发自主进化提案」，璇玑 将基于实时显存与创作短板生成待人工审批的升级方案。</span>
           </div>
         {/if}
       </div>
@@ -4584,7 +4584,7 @@
             class="constellation-svg"
             viewBox={`0 0 ${constellation.viewport.width} ${constellation.viewport.height}`}
             role="application"
-            aria-label="Muse 可拖拽共鸣灵魂星图"
+            aria-label="璇玑 可拖拽共鸣灵魂星图"
             onpointermove={moveStarDrag}
             onpointerup={endStarDrag}
             onpointercancel={endStarDrag}
@@ -4705,7 +4705,7 @@
               </div>
             {/each}
           {:else}
-            <p class="spark-line">点击上方「一键蒸馏记忆」，让 Muse 从真实对话与创意火花中提炼全新哲学候选公理。</p>
+            <p class="spark-line">点击上方「一键蒸馏记忆」，让 璇玑 从真实对话与创意火花中提炼全新哲学候选公理。</p>
           {/if}
         </div>
       </div>
@@ -4796,7 +4796,7 @@
     {:else}
       <div class="empty">
         <b>清醒梦孵化舱待命中</b>
-        <span>点击上方「孵化一场清醒梦」，让 Muse 自主打通哲学公理 × 知识星图 × 意识记忆，生出独一无二的跨界创意。</span>
+        <span>点击上方「孵化一场清醒梦」，让 璇玑 自主打通哲学公理 × 知识星图 × 意识记忆，生出独一无二的跨界创意。</span>
       </div>
     {/if}
 
@@ -4842,7 +4842,7 @@
     <div class="card-h">
       <div>
         <h2>自主进化<em>审批工坊 × 旧代码替换雷达</em></h2>
-        <p>由创造者亲自掌舵 Muse 的进化方向：一键批准/驳回自主进化提案，实时追踪旧架构淘汰与新技术替换进度（安全红线永久锁定）。</p>
+        <p>由创造者亲自掌舵 璇玑 的进化方向：一键批准/驳回自主进化提案，实时追踪旧架构淘汰与新技术替换进度（安全红线永久锁定）。</p>
       </div>
       <span class="chip is-live">
         {evoWorkshop ? `旧架构替换 ${evoWorkshop.legacy_radar.convergence_pct}% · 活体公理 ${evoWorkshop.counts.active_principles}` : "加载进化雷达…"}
@@ -4854,7 +4854,7 @@
         <div class="evo-list">
           <h3>自主进化提案审批队列（待审 {evoWorkshop.counts.evolution_open} / 已批 {evoWorkshop.counts.evolution_approved}）</h3>
           {#if evoWorkshop.evolution_proposals.length === 0}
-            <p class="spark-line">暂无进化提案；点击上方「自主进化体检」即可让 Muse 扫描短板并提出改进方案。</p>
+            <p class="spark-line">暂无进化提案；点击上方「自主进化体检」即可让 璇玑 扫描短板并提出改进方案。</p>
           {:else}
             {#each evoWorkshop.evolution_proposals.slice(0, 5) as ep (ep.id)}
               <div class="evo-item">
@@ -4987,7 +4987,7 @@
     <div class="card-h">
       <div>
         <h2>灵魂长期人格演化年鉴<em> × 系列世界观连贯引擎</em></h2>
-        <p>实时追踪 Muse 独一无二的 5 维灵魂指纹与人格演化纪元，并锻造跨集连贯的原创系列宇宙圣经（回收前集悬念 · 锁定视听铁律 · 一键直出本地实片）。</p>
+        <p>实时追踪 璇玑 独一无二的 5 维灵魂指纹与人格演化纪元，并锻造跨集连贯的原创系列宇宙圣经（回收前集悬念 · 锁定视听铁律 · 一键直出本地实片）。</p>
       </div>
       {#if soulChronicle}
         <span class="chip is-gold">
@@ -5001,7 +5001,7 @@
       <div class="chronicle-box">
         {#if soulChronicle}
           <div class="radar-head">
-            <svg class="soul-radar-svg" viewBox="0 0 192 174" aria-label="Muse 五维灵魂人格指纹雷达图">
+            <svg class="soul-radar-svg" viewBox="0 0 192 174" aria-label="璇玑 五维灵魂人格指纹雷达图">
               {#each [24, 44, 64] as ringR}
                 <polygon
                   class="radar-grid-ring"
@@ -5058,7 +5058,7 @@
         {:else}
           <div class="empty">
             <b>人格演化年鉴加载中</b>
-            <span>连接本地 Muse 服务后将实时呈现 5 维灵魂指纹雷达与历史演化章节。</span>
+            <span>连接本地 璇玑 服务后将实时呈现 5 维灵魂指纹雷达与历史演化章节。</span>
           </div>
         {/if}
       </div>
@@ -5279,7 +5279,7 @@
         {:else}
           <div class="empty">
             <b>尚未执行多模态实片自评</b>
-            <span>先产出一条本地实片或六幕剧场作品，再点击「执行多模态审美自评」，Muse 会亲自审视每一帧分镜与声学波形并提出下一版变异方案。</span>
+            <span>先产出一条本地实片或六幕剧场作品，再点击「执行多模态审美自评」，璇玑 会亲自审视每一帧分镜与声学波形并提出下一版变异方案。</span>
           </div>
         {/if}
       </div>
@@ -5453,7 +5453,7 @@
         {:else}
           <div class="empty">
             <b>尚未培育跨作品美学 DNA</b>
-            <span>点击「培育跨作品美学 DNA」，Muse 会提取现有高分作品的视觉/声学特征并杂交出可跨作品遗传的专属基因。</span>
+            <span>点击「培育跨作品美学 DNA」，璇玑 会提取现有高分作品的视觉/声学特征并杂交出可跨作品遗传的专属基因。</span>
           </div>
         {/if}
       </div>
@@ -5509,7 +5509,7 @@
         {:else}
           <div class="empty">
             <b>尚未执行自主审美导演重剪</b>
-            <span>选中任一本地实片并点击「执行自主审美导演重剪 v2」，Muse 会按多模态自评建议注入美学 DNA 重新出片并自动对比重剪前后得分。</span>
+            <span>选中任一本地实片并点击「执行自主审美导演重剪 v2」，璇玑 会按多模态自评建议注入美学 DNA 重新出片并自动对比重剪前后得分。</span>
           </div>
         {/if}
 
@@ -5702,7 +5702,7 @@
         {:else}
           <div class="empty">
             <b>点击上方任意一变即可立刻显灵</b>
-            <span>每一变均直连 Muse 实机引擎（审片/重剪/DNA/播客/配乐/蜂群/护法审计）并持续累积修为等级。</span>
+            <span>每一变均直连 璇玑 实机引擎（审片/重剪/DNA/播客/配乐/蜂群/护法审计）并持续累积修为等级。</span>
           </div>
         {/if}
       </div>
@@ -6062,7 +6062,7 @@
               class="input"
               type="text"
               bind:value={grimoireTitleInput}
-              placeholder="自定义图鉴标题（留空默认：Muse 七十二变总谱图鉴 × 创作展厅）"
+              placeholder="自定义图鉴标题（留空默认：璇玑 七十二变总谱图鉴 × 创作展厅）"
             />
             <button
               type="button"
@@ -6136,7 +6136,7 @@
           </div>
           <iframe
             class="grimoire-iframe"
-            title="Muse 离线 72 变灵境总谱图鉴展厅"
+            title="璇玑 离线 72 变灵境总谱图鉴展厅"
             sandbox="allow-scripts"
             srcdoc={grimoirePreviewHtml}
           ></iframe>

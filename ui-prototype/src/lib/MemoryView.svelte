@@ -39,7 +39,7 @@
         source: "muse_local_dashboard",
       });
       inspirationMessage = allowExternalResearch
-        ? "灵感已保存，并进入 Muse 自主研究候选池。联网检索只会在你明确勾选后使用这段内容。"
+        ? "灵感已保存，并进入 璇玑 自主研究候选池。联网检索只会在你明确勾选后使用这段内容。"
         : "灵感已保存到本地历史。默认不联网检索，也不会把内容发送给外部服务。";
       inspirationContent = "";
       inspirationTags = "";
@@ -118,11 +118,11 @@
       <div><b>局域网共享已开启</b><small>同一 Wi-Fi / 局域网的设备可打开以下地址；首次访问需要输入此配对码。</small></div>
       {#each lanUrls as lanUrl}<a href={lanUrl} target="_blank" rel="noreferrer">{lanUrl}</a>{/each}
       <div class="pair-code"><span>设备配对码：<strong>{pairingCode}</strong></span><button type="button" class="radar-scan" onclick={() => navigator.clipboard.writeText(pairingCode)}>复制配对码</button></div>
-      <small>配对授权有效 12 小时；Muse 重启后会生成新配对码。</small>
+      <small>配对授权有效 12 小时；璇玑 重启后会生成新配对码。</small>
     </div>
   {/if}
 
-  <p class="panel-intro">把你的灵感、问题、故事种子或产品构想交给 Muse。先保存到本地；只有勾选联网研究，Muse 才会把相关内容用于公开资料检索。</p>
+  <p class="panel-intro">把你的灵感、问题、故事种子或产品构想交给 璇玑。先保存到本地；只有勾选联网研究，璇玑 才会把相关内容用于公开资料检索。</p>
   <div class="inspiration-form">
     <label for="inspiration-content">写下你的灵感</label>
     <textarea id="inspiration-content" bind:value={inspirationContent} maxlength="2000" rows="4" placeholder="例如：我想把易经的变化观与多智能体协作结合，做成一个能自我复盘、不断创造新工具的系统……"></textarea>
@@ -130,10 +130,10 @@
     <input id="inspiration-tags" type="text" bind:value={inspirationTags} maxlength="500" placeholder="例如：跨领域、产品创意、自动化" />
     <label for="inspiration-domains">研究领域（逗号分隔）</label>
     <input id="inspiration-domains" type="text" bind:value={inspirationDomains} maxlength="500" placeholder="例如：知识图谱、创意 AI、视频生成" />
-    <label class="privacy-option"><input type="checkbox" bind:checked={allowExternalResearch} /> 允许 Muse 使用这段灵感进行联网研究（不勾选则仅本地保存）</label>
+    <label class="privacy-option"><input type="checkbox" bind:checked={allowExternalResearch} /> 允许 璇玑 使用这段灵感进行联网研究（不勾选则仅本地保存）</label>
     <div class="inspiration-actions">
       <small>{inspirationContent.length}/2000 字</small>
-      <button type="button" class="feedback-submit" onclick={submitInspiration} disabled={!connected || inspirationBusy || !inspirationContent.trim()}>{inspirationBusy ? "正在保存…" : "保存灵感并交给 Muse"}</button>
+      <button type="button" class="feedback-submit" onclick={submitInspiration} disabled={!connected || inspirationBusy || !inspirationContent.trim()}>{inspirationBusy ? "正在保存…" : "保存灵感并交给 璇玑"}</button>
     </div>
   </div>
   {#if inspirationMessage}<p class="feedback-message" role="status">{inspirationMessage}</p>{/if}
@@ -180,9 +180,9 @@
           {/each}
         </div>
       {:else}
-        <div class="empty-state compact">目前没有可下载的研究报告。Muse 生成报告后会自动出现在这里。</div>
+        <div class="empty-state compact">目前没有可下载的研究报告。璇玑 生成报告后会自动出现在这里。</div>
       {/if}
-      <small class="artifact-note">报告原件保存在 Muse 项目目录的 data/research/reports；下载后可用 Markdown 阅读器或编辑器打开。</small>
+      <small class="artifact-note">报告原件保存在 璇玑 项目目录的 data/research/reports；下载后可用 Markdown 阅读器或编辑器打开。</small>
     </div>
   </div>
 </section>

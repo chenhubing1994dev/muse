@@ -264,8 +264,8 @@
         }),
         client.fasconSimhashDedup({
           texts: [
-            "Fascon 原生内核加速 Muse 音视频与记忆检索",
-            "Fascon 原生内核加速 Muse 音视频与记忆检索流程",
+            "Fascon 原生内核加速 璇玑 音视频与记忆检索",
+            "Fascon 原生内核加速 璇玑 音视频与记忆检索流程",
             "完全不相关的另一条远古天文观测日志",
           ],
           max_hamming: 18,
@@ -337,7 +337,7 @@
 
   {#if !connected && !fasconStatus}
     <div class="empty">
-      <b>尚未连接到本地 Muse API</b>
+      <b>尚未连接到本地 璇玑 API</b>
       <span>建立本地连接后将每 5 秒同步 Fascon 原生内核、True-SoA 帧遥测与调度器实时计数。</span>
     </div>
   {:else if !fasconStatus}

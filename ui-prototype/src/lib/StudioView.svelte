@@ -206,7 +206,7 @@
     const text = studioCompose();
     if (!text.trim()) {
       studioResult = null;
-      studioMessage = "先写下你想创作的题目，Muse 才会做启发式评估。";
+      studioMessage = "先写下你想创作的题目，璇玑 才会做启发式评估。";
       return;
     }
     studioResult = scoreIdea(text);
@@ -219,7 +219,7 @@
 
   function useStudioAsVideo(): void {
     if (!studioResult || !studioCompose().trim()) return;
-    const shortTitle = studioIdea.trim().slice(0, 80) || studioAudience.trim().slice(0, 80) || "Muse 创作短片";
+    const shortTitle = studioIdea.trim().slice(0, 80) || studioAudience.trim().slice(0, 80) || "璇玑 创作短片";
     oneClickTopic = shortTitle;
     videoMode = "prompt_to_video";
     videoTitle = shortTitle;
@@ -719,7 +719,7 @@
   }
 
   async function waitForVideoJob(jobId: string, aiMode: boolean): Promise<void> {
-    if (!client) throw new Error("Muse API 尚未连接");
+    if (!client) throw new Error("璇玑 API 尚未连接");
     for (let attempt = 0; attempt < 1800; attempt += 1) {
       await new Promise<void>((resolve) => window.setTimeout(resolve, 2000));
       const response = await client.videoJob(jobId);
@@ -968,7 +968,7 @@
         <div class="vs-empty">
           <span>◇</span>
           <b>等待你的第一个题目</b>
-          <p>写下选题，Muse 会从六个维度给出结构化评估与制作建议。所有评分只在本机计算。</p>
+          <p>写下选题，璇玑 会从六个维度给出结构化评估与制作建议。所有评分只在本机计算。</p>
         </div>
       {/if}
     </div>
@@ -1168,7 +1168,7 @@
       <label for="video-source-key">素材文件夹名</label>
       <input id="video-source-key" bind:value={videoSourceKey} maxlength="64" placeholder="例如 demo" />
       <label for="video-narration-script-local">粤语旁白稿（必填）</label>
-      <textarea id="video-narration-script-local" bind:value={videoNarrationScript} rows="4" maxlength="12000" placeholder="写下这条视频的粤语旁白内容；Muse 会用本地 CantoTTS 合成，并用粤语 ASR 校验字幕。"></textarea>
+      <textarea id="video-narration-script-local" bind:value={videoNarrationScript} rows="4" maxlength="12000" placeholder="写下这条视频的粤语旁白内容；璇玑 会用本地 CantoTTS 合成，并用粤语 ASR 校验字幕。"></textarea>
       <label for="video-audio-name">背景音乐文件名（可选）</label>
       <input id="video-audio-name" bind:value={videoAudioName} maxlength="180" placeholder="例如 music.mp3" />
       <small>支持 PNG/JPG/WebP 与 MP4/MOV/MKV/WebM；最多 100 个镜头素材。素材放在 data/video_sources/素材文件夹名。留空旁白稿不会启动本地配音路径；同时添加音频文件时请将用途设为背景音乐。</small>
@@ -1485,7 +1485,7 @@
             {:else if initiativeTimeline}
               {#if product.kind === "video_creator" && product.creator_feedback_enabled && product.creator_initiative_id}
                 <section class="product-review-form" aria-label="创作审片反馈">
-                  <b>成片审片 · 回流到 Muse 知识与进化系统</b>
+                  <b>成片审片 · 回流到 璇玑 知识与进化系统</b>
                   <label>审片意见
                     <textarea bind:value={productReviewText} rows="3" maxlength="8000" placeholder="例如：第二个镜头切换突兀；主体运动不连贯；旁白与画面不同步…"></textarea>
                   </label>

@@ -137,7 +137,7 @@
             class="cyber-input"
             bind:value={goal}
             maxlength="1000"
-            placeholder="例如：如何为 Muse 打造低耦合、资源安全的多 Agent 自演化闭环？"
+            placeholder="例如：如何为 璇玑 打造低耦合、资源安全的多 Agent 自演化闭环？"
           />
         </label>
 
@@ -342,7 +342,7 @@
       {/if}
 
       <div>
-        <small>可选本地术数排盘引擎真实探测（未安装时诚实标记 unavailable，不影响 Muse 核心）</small>
+        <small>可选本地术数排盘引擎真实探测（未安装时诚实标记 unavailable，不影响 璇玑 核心）</small>
         <div class="engine-probe-grid">
           {#each Object.entries(celestial?.optional_engines ?? {}) as [key, info]}
             <div class="engine-probe-item">

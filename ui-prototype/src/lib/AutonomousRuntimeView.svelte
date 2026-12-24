@@ -124,7 +124,7 @@
       <div><small>ONE-CLICK PIPELINE / 创作流水线</small><h2>一键创作流水线</h2></div>
       <span class="tag">可复现配方</span>
     </div>
-    <p class="panel-intro">选择一个经过验证的本地配方，Muse 会在后台运行并生成可下载交付包；进度实时刷新，产物仍需人工审片。</p>
+    <p class="panel-intro">选择一个经过验证的本地配方，璇玑 会在后台运行并生成可下载交付包；进度实时刷新，产物仍需人工审片。</p>
     <div class="pipeline-form">
       <label for="pipeline-recipe">创作配方</label>
       <select id="pipeline-recipe" bind:value={selectedRecipe}>

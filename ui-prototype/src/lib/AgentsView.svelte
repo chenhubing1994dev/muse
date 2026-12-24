@@ -18,7 +18,7 @@
 <header class="view-head">
   <div>
     <h1>智能<em>体</em></h1>
-    <p>唯一调度权威 Muse Commander 统御专家角色、角色安全策略与本机能力；模板元数据与实连进程在界面上严格区分。</p>
+    <p>唯一调度权威 璇玑 Commander 统御专家角色、角色安全策略与本机能力；模板元数据与实连进程在界面上严格区分。</p>
   </div>
   <div class="view-head-meta">
     <span class="chip is-quiet">{galaxySnapshot?.specialist_profiles.length ?? 0} 专家席</span>

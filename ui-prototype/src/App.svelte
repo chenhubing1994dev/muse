@@ -453,7 +453,7 @@
 
   function handleMobileConnectionChange(isConnected: boolean): void {
     mobileCompanionConnected = isConnected;
-    message = isConnected ? "Muse Companion 已建立安全只读连接。" : "Muse Companion 尚未配对。";
+    message = isConnected ? "璇玑 Companion 已建立安全只读连接。" : "璇玑 Companion 尚未配对。";
   }
 
   async function refresh(): Promise<void> {
@@ -638,7 +638,7 @@
       if (disposed) return;
       if (mobileCompanion) {
         setView("companion");
-        setConnection(false, false, "Muse Companion 尚未配对。请使用 HTTPS Host 地址发起设备配对。");
+        setConnection(false, false, "璇玑 Companion 尚未配对。请使用 HTTPS Host 地址发起设备配对。");
         return;
       }
       void refresh();
@@ -656,7 +656,7 @@
   });
 </script>
 <svelte:head>
-  <title>神奇的按钮</title>
+  <title>璇玑</title>
   <meta name="description" content="神奇的按钮：一键搞定日常刚需、解压回血、社交文案与副业变现" />
 </svelte:head>
 
@@ -696,7 +696,7 @@
         <Icon name="refresh" size={13} />{refreshBusy ? "刷新中" : "刷新"}
       </button>
     </div>
-    <WindowChrome title="神奇的按钮" />
+    <WindowChrome title="璇玑" />
   </div>
 </header>
 
@@ -1037,7 +1037,7 @@
       <header class="view-head">
         <div>
           <h1>跨端<em>设备安全</em></h1>
-          <p>Host 本机设备信任中心。配对审批与凭据撤销留在 Muse Host；移动端不会获得桌面 Bearer，也不会绕过唯一 Commander。</p>
+          <p>Host 本机设备信任中心。配对审批与凭据撤销留在 璇玑 Host；移动端不会获得桌面 Bearer，也不会绕过唯一 Commander。</p>
         </div>
         <div class="view-head-meta"><span class="chip is-quiet">{mobileCompanion ? "HTTPS · DEVICE HMAC · READ-ONLY" : "LOOPBACK · BEARER · READ-ONLY DEVICE SCOPE"}</span></div>
       </header>

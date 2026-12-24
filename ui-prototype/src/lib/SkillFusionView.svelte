@@ -68,7 +68,7 @@
   async function approveFusion(): Promise<void> {
     if (!client || !fusionResult || fusionBusy || fusionResult.status !== "integrated_unverified") return;
     fusionBusy = true;
-    fusionMessage = "正在将已审阅的能力关系写入 Muse 能力图…";
+    fusionMessage = "正在将已审阅的能力关系写入 璇玑 能力图…";
     try {
       const response = await client.approveFusion(fusionResult.fusion_id);
       fusionResult = response.fusion;
@@ -105,7 +105,7 @@
 <header class="view-head">
   <div>
     <h1>万象<em>超融合</em></h1>
-    <p>提交一个源码地址或 ZIP。Muse 会拆解项目、识别能力，并寻找与现有技能和工作流的连接点。</p>
+    <p>提交一个源码地址或 ZIP。璇玑 会拆解项目、识别能力，并寻找与现有技能和工作流的连接点。</p>
   </div>
   <div class="view-head-meta"><span class="chip is-live">本地分析 · 不执行外部代码</span></div>
 </header>
@@ -137,7 +137,7 @@
   </section>
 
   <section class="card fusion-result-card">
-    <div class="card-h"><div><h2>能力<em>融合图谱</em></h2><p>显示新项目能为 Muse 带来什么，以及可以连接哪些现有能力。</p></div></div>
+    <div class="card-h"><div><h2>能力<em>融合图谱</em></h2><p>显示新项目能为 璇玑 带来什么，以及可以连接哪些现有能力。</p></div></div>
     {#if fusionResult}
       <div class="fusion-result-head">
         <span class="chip {fusionResult.status === "approved_unverified" ? "is-stale" : fusionResult.status === "rolled_back" ? "is-quiet" : "is-live"}">{fusionResult.status === "integrated_unverified" ? "已自动接入候选图" : fusionResult.status === "approved_unverified" ? "已审阅 · 未激活" : fusionResult.status === "rolled_back" ? "已回滚" : "无候选能力"}</span>
@@ -164,7 +164,7 @@
         <div class="worker-heading"><b>跨技能连接建议</b><span>{fusionResult.analysis.integration_edges.length} 条</span></div>
         <div class="feedback-list">
           {#each fusionResult.analysis.integration_edges as edge, index (index)}
-            <div class="artifact-row"><span><b>{edge.from.replace("external:", "新能力 · ")}</b><small>连接到 {edge.to.replace("muse:", "Muse · ")}</small></span><span class="chip is-quiet">{edge.relationship === "overlap" ? "能力重叠" : "领域关联"}</span></div>
+            <div class="artifact-row"><span><b>{edge.from.replace("external:", "新能力 · ")}</b><small>连接到 {edge.to.replace("muse:", "璇玑 · ")}</small></span><span class="chip is-quiet">{edge.relationship === "overlap" ? "能力重叠" : "领域关联"}</span></div>
           {/each}
         </div>
       {:else}
@@ -175,7 +175,7 @@
         <span>源码已检查 · 未执行代码 · 未安装依赖 · 许可证：{fusionResult.analysis.license_status}</span>
       </div>
       {#if fusionResult.status === "integrated_unverified"}
-        <p class="fusion-note">候选能力及跨技能关系已自动写入 Muse 能力图；仍为 unverified，不能被 Commander 调度或执行。</p>
+        <p class="fusion-note">候选能力及跨技能关系已自动写入 璇玑 能力图；仍为 unverified，不能被 Commander 调度或执行。</p>
         <button type="button" class="vs-btn" onclick={approveFusion} disabled={fusionBusy}>标记为已审阅</button>
         <button type="button" class="vs-btn" onclick={rollbackFusion} disabled={fusionBusy}>回滚本次融合</button>
       {:else if fusionResult.status === "approved_unverified"}
@@ -187,7 +187,7 @@
         <p class="fusion-note">没有识别到可安全注册的候选能力；源码和分析报告仍保留供复核。</p>
       {/if}
     {:else}
-      <div class="empty fusion-empty"><b>等待第一个融合项目</b><span>提交一个源码仓库或 ZIP，Muse 会生成能力清单和跨技能连接建议。</span></div>
+      <div class="empty fusion-empty"><b>等待第一个融合项目</b><span>提交一个源码仓库或 ZIP，璇玑 会生成能力清单和跨技能连接建议。</span></div>
     {/if}
   </section>
 </div>

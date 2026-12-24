@@ -10,7 +10,7 @@
   <header class="muse-panel-header">
     <div>
       <h3>技能与能力中心 · Python 6 阶段生命周期 & Rust 强契约</h3>
-      <p class="sub">统一展示 Muse 本地能力注册表与 Rust `muse-skill-core` 实时健康探测</p>
+      <p class="sub">统一展示 璇玑 本地能力注册表与 Rust `muse-skill-core` 实时健康探测</p>
     </div>
     <span class="badge {rustSkillCore?.available && rustSkillCore?.ok ? 'ok' : 'warn'}">
       Rust 引擎: {rustSkillCore?.available ? (rustSkillCore.ok ? "在线" : "异常") : "未探测"}

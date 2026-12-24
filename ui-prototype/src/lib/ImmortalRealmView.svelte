@@ -284,7 +284,7 @@
     successText: string,
   ): Promise<Record<string, unknown> | null> {
     if (!baseUrl) {
-      errorMsg = "尚未连接 Muse 本地 API";
+      errorMsg = "尚未连接 璇玑 本地 API";
       return null;
     }
     busy = true;
@@ -442,8 +442,8 @@
         risk_level: chosenRisk,
       },
       chosenRisk === "low"
-        ? "已提交至 Muse Commander 任务队列"
-        : "已提交至 Muse Commander（中高风险，已进入待人工审批队列）",
+        ? "已提交至 璇玑 Commander 任务队列"
+        : "已提交至 璇玑 Commander（中高风险，已进入待人工审批队列）",
     );
   }
 
@@ -584,7 +584,7 @@
         node_type: knowType,
         evidence_ref: knowEvidence.trim(),
       },
-      "已收录至 Muse ResearchKnowledgeStore 藏经阁",
+      "已收录至 璇玑 ResearchKnowledgeStore 藏经阁",
     );
     if (res) {
       knowTitle = "";

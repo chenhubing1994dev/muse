@@ -36,7 +36,7 @@
   </header>
 
   {#if !connected}
-    <p class="empty-state">未连接到本机 Muse Status API（仅展示空态，不伪造运行状态）。</p>
+    <p class="empty-state">未连接到本机 璇玑 Status API（仅展示空态，不伪造运行状态）。</p>
   {:else}
     <div class="metrics-grid">
       <div class="metric-card">

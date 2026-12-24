@@ -6,7 +6,7 @@
    */
   import { onMount } from "svelte";
 
-  export let title = "MUSE · 璇玑终端";
+  export let title = "璇玑 · 璇玑终端";
 
   type ResizeDirection =
     | "East"
