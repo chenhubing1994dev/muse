@@ -397,6 +397,8 @@
     { id: "wave", label: "声波流", src: "/assets/xuanji_voice_wave.jpg" },
     { id: "gift", label: "火漆礼卡", src: "/assets/xuanji_gift_card.jpg" },
     { id: "wheel", label: "星盘罗盘", src: "/assets/xuanji_destiny_wheel.jpg" },
+    { id: "poster34", label: "星环竖版", src: "/assets/xuanji_poster_3x4.jpg" },
+    { id: "festival", label: "红金节日", src: "/assets/xuanji_festival_redpacket.jpg" },
   ];
   let posterRatio: PosterRatioId = "3:4";
   let posterBgId = "astrolabe";
@@ -608,6 +610,102 @@
       posterCopiedName = itemName;
       setTimeout(() => {
         if (posterCopiedName === itemName) posterCopiedName = "";
+      }, 2000);
+    } catch {
+      // Fallback ignored if clipboard blocked
+    }
+  }
+
+  type CopyPlatformId = "xhs" | "douyin" | "moments";
+  const COPY_PLATFORMS: ReadonlyArray<{ id: CopyPlatformId; label: string }> = [
+    { id: "xhs", label: "小红书" },
+    { id: "douyin", label: "抖音/视频号" },
+    { id: "moments", label: "朋友圈私域" },
+  ];
+  let copyPlatform: CopyPlatformId = "xhs";
+  let platformCopyCopied = false;
+
+  function buildPlatformCopy(
+    platform: CopyPlatformId,
+    title: string,
+    subtitle: string,
+    badge: string,
+    script: string,
+    lang: "zh-CN" | "zh-HK",
+  ): string {
+    const t = title.trim() || "本地超融合直出，零等待出成品";
+    const s = subtitle.trim() || "高清母带画质 · 离线直出";
+    const b = badge.trim() || (lang === "zh-HK" ? "粤语直出" : "高清直出");
+    const body = script.trim() || t;
+    const isCantonese = lang === "zh-HK";
+
+    if (platform === "xhs") {
+      const hook = isCantonese ? `【${b}】唔使再等！${t}` : `【${b}】真的绝了！${t}`;
+      const cta = isCantonese
+        ? "想要原片同款模板？评论区留【666】或直接私信我发你。"
+        : "想拿同款封面与配音模板？评论区留【666】或直接私信我。";
+      const tags = isCantonese
+        ? "#粤语配音 #本地AI #效率神器 #自媒体工具 #高清直出"
+        : "#自媒体工具 #高效创作 #配音神器 #爆款封面 #本地直出";
+      return `${hook}
+
+这波直接把门槛打下来：
+• ${s}
+• 封面/文案/配音一站直出，不用来回倒腾
+• 口播参考：「${body}」
+
+${cta}
+
+${tags}`;
+    }
+
+    if (platform === "douyin") {
+      const hook3s = isCantonese
+        ? `前3秒钩子：仲喺度逐个剪封面同配音？睇下我呢套${b}！`
+        : `前3秒钩子：还在花半天做封面和配音？看我这套${b}！`;
+      const endCta = isCantonese
+        ? "结尾引导：觉得顺耳顺眼就点个赞，想要同款直接喺评论区打【想要】！"
+        : "结尾引导：觉得质感在线就点个赞，想要同款评论区扣【想要】！";
+      return `${hook3s}
+
+口播正文：
+${body}
+
+画面卖点：${t} ｜ ${s}
+
+${endCta}`;
+    }
+
+    const offerLine = isCantonese ? `今日先开放【${b}】名额，先到先得。` : `今天开放【${b}】体验名额，先到先得。`;
+    const dmLine = isCantonese
+      ? "直接私信我「配音」或「封面」，马上发你实测成品。"
+      : "直接私信我「配音」或「封面」，马上把实测成品发你。";
+    return `${t}
+
+${s}
+
+实测口播：「${body}」
+${offerLine}
+
+${dmLine}`;
+  }
+
+  $: generatedPlatformCopy = buildPlatformCopy(
+    copyPlatform,
+    posterTitle,
+    posterSubtitle,
+    posterBadge,
+    ttsText,
+    language,
+  );
+
+  async function copyCurrentPlatformText(): Promise<void> {
+    if (!generatedPlatformCopy.trim()) return;
+    try {
+      await navigator.clipboard.writeText(generatedPlatformCopy);
+      platformCopyCopied = true;
+      setTimeout(() => {
+        platformCopyCopied = false;
       }, 2000);
     } catch {
       // Fallback ignored if clipboard blocked
@@ -1619,6 +1717,37 @@
         ></canvas>
       </div>
     </div>
+  </div>
+
+  <div class="copy-studio" aria-label="三平台文案直出">
+    <div class="dw-head">
+      <div class="tts-title-wrap">
+        <span class="tts-title">三平台文案直出</span>
+        <span class="tts-chip">实时联动封面与台词 · 0 ms 切换</span>
+      </div>
+      <button type="button" class="v-cta copy-action-btn" onclick={copyCurrentPlatformText}>
+        {platformCopyCopied ? "已复制" : "一键复制本平台文案"}
+      </button>
+    </div>
+
+    <div class="tts-modes" role="tablist" aria-label="文案发布平台">
+      {#each COPY_PLATFORMS as p (p.id)}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={copyPlatform === p.id}
+          class:active={copyPlatform === p.id}
+          onclick={() => {
+            copyPlatform = p.id;
+            platformCopyCopied = false;
+          }}
+        >
+          {p.label}
+        </button>
+      {/each}
+    </div>
+
+    <pre class="copy-preview">{generatedPlatformCopy}</pre>
   </div>
 
 </section>
@@ -2717,6 +2846,35 @@
     object-fit: contain;
     border-radius: 8px;
     display: block;
+  }
+  .copy-studio {
+    margin-top: 14px;
+    padding: 16px;
+    border: 1px solid rgba(230, 190, 108, 0.22);
+    border-radius: 14px;
+    background: linear-gradient(165deg, rgba(14, 19, 29, 0.92), rgba(8, 11, 18, 0.96));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .copy-action-btn {
+    padding: 6px 14px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .copy-preview {
+    margin: 0;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(0, 0, 0, 0.36);
+    color: rgba(244, 241, 234, 0.92);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
   }
 
 </style>

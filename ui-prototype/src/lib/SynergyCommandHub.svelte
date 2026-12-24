@@ -970,7 +970,7 @@
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>小商家活动页</button>
       <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>一键送礼神卡</button>
       <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>一键约会神策</button>
-      <button type="button" class="uh-btn uh-spark" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>一键节日炸场</button>
+      <button type="button" class="uh-btn uh-spark uh-cover-festival" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>一键节日炸场</button>
       <button type="button" class="uh-btn uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "一键人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>一键人格高光卡</button>
     </div>
   </div>
@@ -2408,8 +2408,18 @@
     border: 1px solid rgba(152, 186, 210, 0.36);
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
   }
+  .uh-btn.uh-cover-festival {
+    background:
+      linear-gradient(180deg, rgba(28, 8, 10, 0.50) 0%, rgba(18, 6, 8, 0.86) 100%),
+      url("/assets/xuanji_festival_redpacket.jpg") center / cover no-repeat,
+      linear-gradient(135deg, #3b1014, #18080a);
+    color: #ffe3a8;
+    border: 1px solid rgba(226, 174, 82, 0.52);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.78);
+  }
   .uh-btn.uh-cover-gift:hover:not(:disabled),
-  .uh-btn.uh-cover-destiny:hover:not(:disabled) {
+  .uh-btn.uh-cover-destiny:hover:not(:disabled),
+  .uh-btn.uh-cover-festival:hover:not(:disabled) {
     filter: brightness(1.12);
   }
 
