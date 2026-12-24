@@ -436,9 +436,18 @@ def handle_commander_tts_file_get(
         return
     prefix = "/api/v1/commander/tts-file/"
     raw_name = parsed.path[len(prefix):].strip() if parsed.path.startswith(prefix) else ""
-    if not re.fullmatch(r"[a-zA-Z0-9._-]{4,96}\.wav", raw_name) or ".." in raw_name:
-        self._send(400, {"error": "invalid wav filename"})
+    if not re.fullmatch(r"[a-zA-Z0-9._-]{4,96}\.(?:wav|mp4|png|jpe?g)", raw_name, re.IGNORECASE) or ".." in raw_name:
+        self._send(400, {"error": "invalid media filename"})
         return
+    ext = Path(raw_name).suffix.lower()
+    mime_map = {
+        ".wav": "audio/wav",
+        ".mp4": "video/mp4",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+    }
+    media_mime = mime_map.get(ext, "application/octet-stream")
     qs = parse_qs(parsed.query)
     as_download = (qs.get("download") or ["0"])[0].strip() in {"1", "true", "yes"}
     ws = Path(workspace_root).resolve()
@@ -467,7 +476,7 @@ def handle_commander_tts_file_get(
         return
     start, end = (byte_range if isinstance(byte_range, tuple) else (0, max(0, size - 1)))
     self.send_response(206 if isinstance(byte_range, tuple) else 200)
-    self.send_header("Content-Type", "audio/wav")
+    self.send_header("Content-Type", media_mime)
     self.send_header("Content-Length", str(max(0, end - start + 1) if size else 0))
     self.send_header("Accept-Ranges", "bytes")
     if isinstance(byte_range, tuple):

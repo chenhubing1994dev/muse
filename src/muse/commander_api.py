@@ -264,6 +264,33 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
         if route == "video-telemetry":
             from muse.one_click_video import read_video_generation_telemetry
             return 200, {"api_version": 1, "telemetry": read_video_generation_telemetry(workspace_root)}
+        if route == "showcase-outputs":
+            import datetime as _dt
+            out_root = Path(workspace_root).resolve() / "outputs"
+            allowed_exts = {".mp4": "video", ".wav": "audio", ".jpg": "image", ".jpeg": "image", ".png": "image"}
+            items: list[dict[str, Any]] = []
+            if out_root.is_dir():
+                for fp in out_root.iterdir():
+                    if not fp.is_file():
+                        continue
+                    ext = fp.suffix.lower()
+                    if ext not in allowed_exts:
+                        continue
+                    st = fp.stat()
+                    if st.st_size <= 0:
+                        continue
+                    url = f"/api/v1/commander/tts-file/{fp.name}"
+                    items.append({
+                        "name": fp.name,
+                        "kind": allowed_exts[ext],
+                        "size_bytes": st.st_size,
+                        "mtime_epoch": st.st_mtime,
+                        "mtime_iso": _dt.datetime.fromtimestamp(st.st_mtime, tz=_dt.timezone.utc).isoformat(),
+                        "url": url,
+                        "download_url": f"{url}?download=1",
+                    })
+            items.sort(key=lambda x: x["mtime_epoch"], reverse=True)
+            return 200, {"api_version": 1, "outputs": items[:12]}
         if route == "tts-status":
             from muse.tts_fusion_router import probe_fusion_engines, resolve_tts_cache_dir
             engines = probe_fusion_engines(workspace_root)

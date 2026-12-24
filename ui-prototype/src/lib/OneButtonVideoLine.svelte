@@ -351,6 +351,41 @@
     return id || "本地引擎";
   }
 
+  interface ShowcaseOutputItem {
+    name: string;
+    kind: "video" | "audio" | "image";
+    size_bytes: number;
+    mtime_iso: string;
+    url: string;
+    download_url: string;
+  }
+  let showcaseOutputs: ShowcaseOutputItem[] = [];
+  let showcaseLoading = false;
+  let showcaseLoadedOnce = false;
+
+  function formatBytesCompact(bytes: number): string {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  async function loadShowcaseOutputs(): Promise<void> {
+    if (!connected || !baseUrl || showcaseLoading) return;
+    showcaseLoading = true;
+    try {
+      const res = await commanderRequest<{ api_version: number; outputs: ShowcaseOutputItem[] }>("showcase-outputs");
+      showcaseOutputs = Array.isArray(res.outputs) ? res.outputs : [];
+      showcaseLoadedOnce = true;
+    } catch {
+      showcaseOutputs = [];
+    } finally {
+      showcaseLoading = false;
+    }
+  }
+
+  $: if (connected && baseUrl && !showcaseLoadedOnce && !showcaseLoading) {
+    void loadShowcaseOutputs();
+  }
+
   async function runTtsPreview(): Promise<void> {
     const cleanText = ttsText.trim();
     if (!cleanText || ttsBusy || !connected || !baseUrl) return;
@@ -374,6 +409,7 @@
       const bust = `?t=${Date.now()}`;
       ttsAudioUrl = commanderMediaUrl(data.url) + bust;
       ttsDownloadUrl = commanderMediaUrl(data.download_url);
+      void loadShowcaseOutputs();
     } catch (err) {
       ttsError = err instanceof Error ? err.message : "配音试听失败";
     } finally {
@@ -1213,6 +1249,46 @@
       </div>
     {/if}
   </div>
+
+  {#if showcaseOutputs.length > 0}
+    <div class="direct-wall" aria-label="直出成果预览墙">
+      <div class="dw-head">
+        <div class="tts-title-wrap">
+          <span class="tts-title">直出成果预览墙</span>
+          <span class="tts-chip">零 ZIP · 即看即听即存</span>
+        </div>
+        <button
+          type="button"
+          class="p-sec-btn dw-refresh"
+          disabled={showcaseLoading || !connected}
+          onclick={loadShowcaseOutputs}
+        >
+          {showcaseLoading ? "刷新中…" : "刷新"}
+        </button>
+      </div>
+      <div class="dw-grid">
+        {#each showcaseOutputs as item (item.name)}
+          <article class="dw-card">
+            <div class="dw-card-top">
+              <span class="dw-name" title={item.name}>{item.name}</span>
+              <span class="dw-size">{formatBytesCompact(item.size_bytes)}</span>
+            </div>
+            {#if item.kind === "video"}
+              <!-- svelte-ignore a11y_media_has_caption -->
+              <video class="dw-video" controls preload="metadata" src={commanderMediaUrl(item.url)}></video>
+            {:else if item.kind === "audio"}
+              <audio class="dw-audio" controls preload="metadata" src={commanderMediaUrl(item.url)}></audio>
+            {:else}
+              <img class="dw-img" src={commanderMediaUrl(item.url)} alt={item.name} loading="lazy" />
+            {/if}
+            <a class="p-sec-btn dw-save" href={commanderMediaUrl(item.download_url)} download={item.name}>
+              {item.kind === "video" ? "另存视频 (.mp4)" : item.kind === "audio" ? "另存配音 (.wav)" : "另存图片"}
+            </a>
+          </article>
+        {/each}
+      </div>
+    </div>
+  {/if}
 
 </section>
 
@@ -2156,6 +2232,83 @@
     gap: 14px;
     font-size: 12px;
     color: rgba(244, 241, 234, 0.72);
+  }
+
+
+  .direct-wall {
+    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid rgba(218, 176, 84, 0.2);
+    border-radius: 14px;
+    background: rgba(11, 16, 25, 0.82);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .dw-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .dw-refresh {
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+  .dw-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .dw-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .dw-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .dw-name {
+    font-size: 12px;
+    color: var(--ink, #f4f1ea);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dw-size {
+    font-size: 11px;
+    color: rgba(244, 241, 234, 0.56);
+    white-space: nowrap;
+  }
+  .dw-video {
+    width: 100%;
+    max-height: 280px;
+    border-radius: 8px;
+    background: #070a10;
+  }
+  .dw-audio {
+    width: 100%;
+    height: 36px;
+  }
+  .dw-img {
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #070a10;
+  }
+  .dw-save {
+    text-decoration: none;
+    text-align: center;
+    font-size: 12px;
+    padding: 6px 10px;
   }
 
 </style>
