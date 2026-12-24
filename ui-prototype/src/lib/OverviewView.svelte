@@ -5,6 +5,7 @@
   import MemPalacePanel from "./MemPalacePanel.svelte";
   import PrometheusCorePanel from "./PrometheusCorePanel.svelte";
   import SynergyCommandHub from "./SynergyCommandHub.svelte";
+  import LifeActionWorkbench from "./LifeActionWorkbench.svelte";
   import {
     aggregateRate,
     eventSource,
@@ -42,11 +43,19 @@
   export let pairingCode = "";
   export let lanUrls: string[] = [];
   export let quickLaunchRequest: { id: number; goal: string; mode: "full_loop" | "video_only" | "research_only" } | null = null;
+  export let lifeMode = false;
   export let onNavigate: (next: any) => void = () => {};
   export let onRefresh: () => Promise<void> = async () => {};
 
   let selectedRole = "";
   let proCockpit = false;
+  let suiteLaunchRequest: { id: number } | null = null;
+  let suiteDetails: HTMLDetailsElement | null = null;
+
+  function openFullLifeSuite(): void {
+    suiteLaunchRequest = { id: Date.now() };
+    if (suiteDetails) suiteDetails.open = true;
+  }
 
   if (typeof window !== "undefined") {
     try {
@@ -106,31 +115,56 @@
 
 <header class="view-head">
   <div>
-    <h1>第 1 线 · <em>一键造产品</em></h1>
-    <p>不需要任何准备：没想法直接点金色按钮自动找赚钱机会，有想法写一句话，一键生成可交互软件 + 1080p带货视频 + 5张小红书图卡 + 5大平台卖货文案。</p>
+    {#if lifeMode}
+      <h1>今天有什么事，我帮你直接搞定。</h1>
+      <p>一句念头，直接变成精美图片、可分享文案和短视频成品。</p>
+    {:else}
+      <h1>第 1 线 · <em>一键造产品</em></h1>
+      <p>不需要任何准备：没想法直接点金色按钮自动找赚钱机会，有想法写一句话，一键生成可交互软件 + 1080p带货视频 + 5张小红书图卡 + 5大平台卖货文案。</p>
+    {/if}
   </div>
   <div class="view-head-meta">
-    <button
-      type="button"
-      class="btn is-sm is-ghost"
-      aria-pressed={proCockpit}
-      onclick={toggleProCockpit}
-    >
-      {proCockpit ? "收起后台监控" : "高级监控"}
-    </button>
+    {#if !lifeMode}
+      <button
+        type="button"
+        class="btn is-sm is-ghost"
+        aria-pressed={proCockpit}
+        onclick={toggleProCockpit}
+      >
+        {proCockpit ? "收起后台监控" : "高级监控"}
+      </button>
+    {/if}
   </div>
 </header>
 
-<SynergyCommandHub
-  {baseUrl}
-  {token}
-  {connected}
-  {quickLaunchRequest}
-  {onNavigate}
-  onComplete={() => {
-    void onRefresh();
-  }}
-/>
+{#if lifeMode}
+  <LifeActionWorkbench onOpenFullSuite={openFullLifeSuite} {client} {baseUrl} {token} {connected} {products} {onRefresh} />
+  <details class="full-life-suite" bind:this={suiteDetails}>
+    <summary>打开完整 20 项离线工具箱</summary>
+    <SynergyCommandHub
+      {baseUrl}
+      {token}
+      {connected}
+      lifeMode={true}
+      dailyLifeLaunchRequest={suiteLaunchRequest}
+      {onNavigate}
+      onComplete={() => {
+        void onRefresh();
+      }}
+    />
+  </details>
+{:else}
+  <SynergyCommandHub
+    {baseUrl}
+    {token}
+    {connected}
+    {quickLaunchRequest}
+    {onNavigate}
+    onComplete={() => {
+      void onRefresh();
+    }}
+  />
+{/if}
 
 <div class="pro-cockpit-wrap" class:is-hidden={!proCockpit}>
 <section class="card">
@@ -413,6 +447,9 @@
     align-items: baseline;
   }
 
+  .full-life-suite { max-width:1120px; margin:20px auto 36px; border-top:1px solid var(--hair-soft); padding-top:14px; }
+  .full-life-suite > summary { color:var(--ivory-dim); cursor:pointer; padding:8px 0; font-weight:650; }
+  .full-life-suite[open] > summary { margin-bottom:12px; }
   @media (max-width: 1240px) {
     .overview-grid {
       grid-template-columns: minmax(0, 1fr);

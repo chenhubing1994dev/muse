@@ -48,6 +48,8 @@
     goal: string;
     mode: "full_loop" | "video_only" | "research_only";
   } | null = null;
+  export let dailyLifeLaunchRequest: { id: number } | null = null;
+  export let lifeMode = false;
   export let onNavigate: (view: any) => void = () => {};
   export let onComplete: () => void = () => {};
 
@@ -556,6 +558,7 @@
   let dlCat = "全部";
   let dlBusy = false;
   let dlResult: DailyLifeSuiteResult | null = null;
+  let lastDailyLifeLaunchId = 0;
 
   async function triggerDailyLifeSuite() {
     if (!connected || !baseUrl || dlBusy) return;
@@ -573,6 +576,18 @@
     } finally {
       dlBusy = false;
     }
+  }
+
+  $: if (dailyLifeLaunchRequest && dailyLifeLaunchRequest.id !== lastDailyLifeLaunchId) {
+    lastDailyLifeLaunchId = dailyLifeLaunchRequest.id;
+    suiteTab = "daily";
+    if (connected && baseUrl) void triggerDailyLifeSuite();
+    window.setTimeout(() => {
+      const panel = document.getElementById("daily-life-suite");
+      const fold = panel?.closest("details");
+      if (fold instanceof HTMLDetailsElement) fold.open = true;
+      panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 0);
   }
 
   async function copyText(text: string, label: string) {
@@ -766,7 +781,7 @@
   }
 </script>
 
-<section class="forge-hero" aria-label="一键造产品主工作台">
+<section class="forge-hero" class:life-mode={lifeMode} aria-label={lifeMode ? "日常生活一键总台" : "一键造产品主工作台"}>
   <!-- Single Pure 1-Button Action Card -->
   <form
     class="one-button-box"
@@ -1426,7 +1441,7 @@
     {/if}
 
     {#if suiteTab === "daily" || dlResult}
-    <div class="hobby-suite-panel" aria-label="日常刚需 20 合 1 一站式总台">
+    <div id="daily-life-suite" class="hobby-suite-panel" aria-label="日常刚需 20 合 1 一站式总台">
       <div class="hobby-suite-head">
         <div>
                     <strong>日常刚需 20 合 1（生活 / 财务 / 效率 / 健康 / 社交 / 安全 · 离线总控台 + ZIP）</strong>
@@ -1448,6 +1463,9 @@
           </button>
         </div>
       </div>
+      {#if !connected}
+        <p class="hs-desc">请先启动本地服务；连接成功后，点击「生活」入口即可生成20个离线工具和完整下载包。</p>
+      {/if}
       {#if dlResult}
         <div class="omni-formats">
           {#each ["全部", ...dlResult.categories] as c (c)}
@@ -1533,6 +1551,21 @@
 
 <style>
 
+  .forge-hero.life-mode > :not(.omni-fold) {
+    display: none !important;
+  }
+  .forge-hero.life-mode .omni-fold > summary,
+  .forge-hero.life-mode .suite-switcher,
+  .forge-hero.life-mode .hobby-suite-panel:not([aria-label="日常刚需 20 合 1 一站式总台"]) {
+    display: none !important;
+  }
+  .forge-hero.life-mode .omni-fold {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
   .omni-atelier-card {
     margin: 14px 0;
     padding: 14px 16px;

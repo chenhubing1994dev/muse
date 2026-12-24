@@ -248,6 +248,11 @@
   let podcastPairKey = "rebel_vs_philosopher";
   let activePodcastAudioUrl = "";
   let activePodcastAudioId = "";
+  let podcastSpeechEpisodeId = "";
+  let activePodcastTurn = -1;
+  let podcastSpeechPaused = false;
+  let podcastCardDataUrl = "";
+  let podcastCardEpisodeId = "";
 
   // Phase 12: Cross-Film Aesthetic DNA Genetics, Critic-Driven Director's Cut & Sovereign Soul Archive
   let dnaVault: DnaDirectorVaultSnapshot | null = null;
@@ -474,6 +479,9 @@
   let wakeRecognition: WakeRecognitionHandle | null = null;
 
   function stopVoicePlayback(): void {
+    podcastSpeechEpisodeId = "";
+    activePodcastTurn = -1;
+    podcastSpeechPaused = false;
     if (activeAudio) {
       activeAudio.pause();
       activeAudio = null;
@@ -840,6 +848,7 @@
         }
         if (!activePodcast && aesResp.hub.podcasts?.length) {
           activePodcast = aesResp.hub.podcasts[0];
+          void loadPodcastAudio(activePodcast.podcast_id);
         }
       }
       if (dnaResp?.vault) {
@@ -1668,6 +1677,8 @@
       );
       if (resp.result?.podcast) {
         activePodcast = resp.result.podcast;
+        podcastCardDataUrl = "";
+        podcastCardEpisodeId = "";
         podcastTopicInput = "";
         notice = `双人格灵魂圆桌播客直出完成：《${activePodcast.topic}》（${activePodcast.pair_label} · WAV ${activePodcast.audio.duration_sec}s），可点击直接收听！`;
         await loadPodcastAudio(activePodcast.podcast_id);
@@ -1691,22 +1702,87 @@
     }
   }
 
-  function speakPodcastRoundtable(pod: SoulPodcastEpisode): void {
-    stopVoicePlayback();
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    const lang = pod.language?.toLowerCase().startsWith("zh-hk") ? "zh-HK" : "zh-CN";
-    isSpeaking = true;
-    pod.turns.forEach((turn, idx) => {
-      const utter = new SpeechSynthesisUtterance(`${turn.speaker}：${turn.text}`);
-      utter.lang = lang;
-      utter.pitch = turn.side === "A" ? 1.12 : 0.88;
-      utter.rate = turn.side === "A" ? 1.07 : 0.96;
-      if (idx === pod.turns.length - 1) {
-        utter.onend = () => { isSpeaking = false; };
-        utter.onerror = () => { isSpeaking = false; };
+  function escapePodcastSvg(value: string): string {
+    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;");
+  }
+
+  function buildPodcastShareCard(pod: SoulPodcastEpisode): string {
+    const title = escapePodcastSvg(pod.topic.slice(0, 48));
+    const hosts = escapePodcastSvg(pod.hosts.map((host) => host.name).join(" × ") || pod.pair_label);
+    const excerpt = escapePodcastSvg((pod.turns[0]?.text ?? "一场关于灵感、选择与可能性的双人格对谈。").slice(0, 76));
+    const bars = [22, 34, 48, 29, 64, 43, 78, 37, 56, 25, 72, 46, 88, 32, 61, 40, 76, 27, 53, 35, 69, 44, 82, 31, 58, 39, 73, 24, 49, 34, 65, 42, 86, 28, 55, 38, 71, 30, 60, 45];
+    const wave = bars.map((height, index) => '<rect x="' + (100 + index * 22) + '" y="' + (920 - height) + '" width="9" height="' + (height * 2) + '" rx="4.5" fill="url(#wave)" opacity="0.7"/>').join("");
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101722"/><stop offset=".58" stop-color="#172b32"/><stop offset="1" stop-color="#35251f"/></linearGradient><linearGradient id="wave" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f3d48a"/><stop offset="1" stop-color="#58c2a4"/></linearGradient><radialGradient id="glow"><stop stop-color="#58c2a4" stop-opacity=".28"/><stop offset="1" stop-color="#58c2a4" stop-opacity="0"/></radialGradient></defs><rect width="1080" height="1350" fill="url(#bg)"/><circle cx="880" cy="240" r="390" fill="url(#glow)"/><ellipse cx="850" cy="250" rx="360" ry="190" fill="none" stroke="#d8b56c" stroke-opacity=".28" stroke-width="2" transform="rotate(-24 850 250)"/><ellipse cx="850" cy="250" rx="260" ry="340" fill="none" stroke="#d8b56c" stroke-opacity=".2" stroke-width="2" transform="rotate(32 850 250)"/><text x="92" y="116" fill="#e8c77f" font-family="Arial,sans-serif" font-size="27" letter-spacing="7">神奇的按钮 · ORIGINAL PODCAST</text><text x="92" y="410" fill="#fff6df" font-family="Arial,sans-serif" font-size="76" font-weight="700">' + title + '</text><text x="96" y="486" fill="#c6d5d0" font-family="Arial,sans-serif" font-size="30">' + hosts + '</text><path d="M92 560 H988" stroke="#e8c77f" stroke-opacity=".4" stroke-width="2"/><text x="96" y="650" fill="#e8c77f" font-family="Arial,sans-serif" font-size="22" letter-spacing="5">本期精彩观点</text><text x="96" y="735" fill="#fff6df" font-family="Arial,sans-serif" font-size="34">' + excerpt + '</text>' + wave + '<text x="96" y="1080" fill="#fff6df" font-family="Arial,sans-serif" font-size="26">双人格 · 多视角 · 一场值得听完的对话</text><text x="96" y="1220" fill="#e8c77f" font-family="Arial,sans-serif" font-size="22" letter-spacing="4">LISTEN · THINK · CREATE</text><text x="988" y="1220" text-anchor="end" fill="#c6d5d0" font-family="Arial,sans-serif" font-size="22">' + Math.floor(pod.audio.duration_sec / 60) + ':' + String(Math.floor(pod.audio.duration_sec % 60)).padStart(2, "0") + '</text><path d="M92 1260 H988" stroke="#e8c77f" stroke-opacity=".25"/></svg>';
+  }
+
+  function createPodcastShareCard(pod: SoulPodcastEpisode): void {
+    podcastCardDataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(buildPodcastShareCard(pod));
+    podcastCardEpisodeId = pod.podcast_id;
+  }
+
+  function savePodcastShareCard(): void {
+    if (!activePodcast || podcastCardEpisodeId !== activePodcast.podcast_id || !podcastCardDataUrl) return;
+    const anchor = document.createElement("a");
+    anchor.href = podcastCardDataUrl;
+    anchor.download = "神奇的按钮-播客分享卡-" + activePodcast.podcast_id + ".svg";
+    anchor.click();
+  }
+
+  async function sharePodcastEpisode(pod: SoulPodcastEpisode): Promise<void> {
+    const text = "《" + pod.topic + "》\n" + (pod.hosts.map((host) => host.name).join(" × ") || pod.pair_label) + "\n\n" + (pod.turns[0]?.text ?? "一场值得听完的双人格对谈。");
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try { await navigator.share({ title: "神奇的按钮 · " + pod.topic, text }); return; }
+      catch (err) { if (err instanceof Error && err.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(text); notice = "节目介绍已复制，可以直接粘贴分享。"; }
+    catch { errorMsg = "当前环境不支持系统分享或剪贴板，请保存分享卡后手动分享。"; }
+  }
+
+  function speakPodcastTurn(pod: SoulPodcastEpisode, index: number, lang: string): void {
+    if (podcastSpeechEpisodeId !== pod.podcast_id) return;
+    if (index >= pod.turns.length) {
+      podcastSpeechEpisodeId = "";
+      activePodcastTurn = -1;
+      isSpeaking = false;
+      return;
+    }
+    const turn = pod.turns[index];
+    const utter = new SpeechSynthesisUtterance(`${turn.speaker}：${turn.text}`);
+    utter.lang = lang;
+    utter.pitch = turn.side === "A" ? 1.12 : 0.88;
+    utter.rate = turn.side === "A" ? 1.07 : 0.96;
+    activePodcastTurn = index;
+    utter.onend = () => speakPodcastTurn(pod, index + 1, lang);
+    utter.onerror = () => {
+      if (podcastSpeechEpisodeId === pod.podcast_id) {
+        podcastSpeechEpisodeId = "";
+        activePodcastTurn = -1;
+        isSpeaking = false;
       }
-      window.speechSynthesis.speak(utter);
-    });
+    };
+    window.speechSynthesis.speak(utter);
+  }
+
+  function speakPodcastRoundtable(pod: SoulPodcastEpisode): void {
+    if (isSpeaking && podcastSpeechEpisodeId === pod.podcast_id) {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+        podcastSpeechPaused = false;
+      } else {
+        window.speechSynthesis.pause();
+        podcastSpeechPaused = true;
+      }
+      return;
+    }
+    stopVoicePlayback();
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      errorMsg = "当前浏览器不支持语音朗读，请使用上方 WAV 播放器收听节目。";
+      return;
+    }
+    const lang = pod.language?.toLowerCase().startsWith("zh-hk") ? "zh-HK" : "zh-CN";
+    podcastSpeechEpisodeId = pod.podcast_id;
+    isSpeaking = true;
+    speakPodcastTurn(pod, 0, lang);
   }
 
   async function breedDnaNow(): Promise<void> {
@@ -5245,31 +5321,61 @@
 
         {#if activePodcast}
           <div class="podcast-stage">
+            <div class="podcast-cover">
+              <div class="podcast-cover-orbit orbit-one"></div>
+              <div class="podcast-cover-orbit orbit-two"></div>
+              <div class="podcast-cover-copy">
+                <span>神奇的按钮 · ORIGINAL PODCAST</span>
+                <h4>{activePodcast.topic}</h4>
+                <p>{activePodcast.hosts.map((host) => host.name).join(" × ") || activePodcast.pair_label}</p>
+              </div>
+              <div class="podcast-wave" aria-hidden="true">
+                {#each [18, 32, 48, 27, 66, 42, 82, 35, 58, 24, 74, 43, 92, 30, 62, 38, 70, 25, 52, 34, 78] as height, i}
+                  <i style={`--bar:${height}%`}></i>
+                {/each}
+              </div>
+              <div class="podcast-cover-footer"><span>STEREO · ROUND TABLE</span><b>{Math.floor(activePodcast.audio.duration_sec / 60)}:{String(Math.floor(activePodcast.audio.duration_sec % 60)).padStart(2, "0")}</b></div>
+            </div>
             <div class="spark-top">
               <b>《{activePodcast.topic}》</b>
               <div class="spark-btns">
-                <button
-                  type="button"
-                  class="mini-btn is-hot"
-                  onclick={() => activePodcast && loadPodcastAudio(activePodcast.podcast_id)}
-                >
-                  {activePodcastAudioId === activePodcast.podcast_id && activePodcastAudioUrl ? "已载入 WAV" : "载入播放本地 WAV"}
-                </button>
+                <button type="button" class="mini-btn is-hot" onclick={() => activePodcast && createPodcastShareCard(activePodcast)}>生成节目分享卡</button>
+                <button type="button" class="mini-btn" onclick={() => activePodcast && sharePodcastEpisode(activePodcast)}>分享节目介绍</button>
+                {#if activePodcastAudioId !== activePodcast.podcast_id || !activePodcastAudioUrl}
+                  <button
+                    type="button"
+                    class="mini-btn is-hot"
+                    onclick={() => activePodcast && loadPodcastAudio(activePodcast.podcast_id)}
+                  >
+                    重新载入节目音频
+                  </button>
+                {:else}
+                  <a class="mini-btn is-hot podcast-download" href={activePodcastAudioUrl} download={`神奇的按钮-播客-${activePodcast.podcast_id}.wav`}>保存 WAV 成品</a>
+                {/if}
                 <button
                   type="button"
                   class="mini-btn"
                   onclick={() => activePodcast && speakPodcastRoundtable(activePodcast)}
                 >
-                  双声线朗读对谈
+                  {isSpeaking && podcastSpeechEpisodeId === activePodcast.podcast_id ? (podcastSpeechPaused ? "继续双声线朗读" : "暂停双声线朗读") : "双声线朗读对谈"}
                 </button>
+                {#if isSpeaking && podcastSpeechEpisodeId === activePodcast.podcast_id}
+                  <button type="button" class="mini-btn" onclick={stopVoicePlayback}>停止朗读</button>
+                {/if}
               </div>
             </div>
             {#if activePodcastAudioId === activePodcast.podcast_id && activePodcastAudioUrl}
               <audio class="podcast-player" controls src={activePodcastAudioUrl}></audio>
             {/if}
+            {#if podcastCardEpisodeId === activePodcast.podcast_id && podcastCardDataUrl}
+              <div class="podcast-share-preview">
+                <img src={podcastCardDataUrl} alt={`《${activePodcast.topic}》播客分享卡预览`} />
+                <button type="button" class="mini-btn is-hot" onclick={savePodcastShareCard}>保存分享卡 SVG</button>
+              </div>
+            {/if}
             <div class="podcast-turns">
               {#each activePodcast.turns as turn (turn.turn)}
-                <div class="podcast-turn" class:is-side-b={turn.side === "B"}>
+                <div class="podcast-turn" class:is-side-b={turn.side === "B"} class:is-speaking={activePodcastTurn === turn.turn - 1 && podcastSpeechEpisodeId === activePodcast.podcast_id}>
                   <span class="turn-speaker">{turn.speaker}</span>
                   <p>{turn.text}</p>
                 </div>
@@ -8723,10 +8829,142 @@
     color: var(--ivory);
   }
 
+  .podcast-cover {
+    min-height: 194px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    padding: 19px 20px 13px;
+    border: 1px solid rgba(212, 175, 55, 0.28);
+    border-radius: 13px;
+    background: radial-gradient(ellipse at 82% 12%, rgba(79, 183, 154, 0.2), transparent 42%), linear-gradient(135deg, #171a25 0%, #10131c 58%, #211a17 100%);
+    isolation: isolate;
+  }
+
+  .podcast-cover-orbit {
+    position: absolute;
+    z-index: -1;
+    border: 1px solid rgba(212, 175, 55, 0.2);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .podcast-cover-orbit.orbit-one {
+    width: 280px;
+    height: 170px;
+    right: -62px;
+    top: -72px;
+    transform: rotate(-24deg);
+  }
+
+  .podcast-cover-orbit.orbit-two {
+    width: 210px;
+    height: 230px;
+    right: -22px;
+    top: -35px;
+    transform: rotate(42deg);
+  }
+
+  .podcast-cover-copy {
+    position: relative;
+    z-index: 1;
+    max-width: 78%;
+  }
+
+  .podcast-cover-copy > span,
+  .podcast-cover-footer > span {
+    color: var(--gold);
+    font-size: 9px;
+    letter-spacing: 0.16em;
+  }
+
+  .podcast-cover-copy h4 {
+    margin: 9px 0 6px;
+    color: var(--ivory);
+    font-size: clamp(19px, 2.4vw, 27px);
+    line-height: 1.22;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+  }
+
+  .podcast-cover-copy p {
+    margin: 0;
+    color: var(--ivory-dim);
+    font-size: 10px;
+  }
+
+  .podcast-wave {
+    position: absolute;
+    right: 20px;
+    bottom: 42px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 54px;
+    opacity: 0.72;
+  }
+
+  .podcast-wave i {
+    display: block;
+    width: 3px;
+    height: var(--bar);
+    min-height: 5px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, var(--gold-hi), var(--jade));
+  }
+
+  .podcast-cover-footer {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .podcast-cover-footer b {
+    color: var(--ivory);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
   .podcast-player {
     width: 100%;
-    height: 36px;
+    height: 42px;
     border-radius: 8px;
+  }
+
+  .podcast-download {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .podcast-share-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid rgba(212, 175, 55, 0.22);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.025);
+  }
+
+  .podcast-share-preview img {
+    display: block;
+    width: 100%;
+    max-height: 320px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #101722;
+  }
+
+  @media (max-width: 560px) {
+    .podcast-share-preview { grid-template-columns: 1fr; }
   }
 
   .podcast-turns {
@@ -8748,6 +8986,12 @@
   .podcast-turn.is-side-b {
     background: rgba(212, 175, 55, 0.09);
     border-left-color: var(--gold);
+  }
+
+  .podcast-turn.is-speaking {
+    background: rgba(79, 183, 154, 0.16);
+    border-left-color: var(--jade);
+    box-shadow: inset 0 0 0 1px rgba(79, 183, 154, 0.22);
   }
 
   .turn-speaker {

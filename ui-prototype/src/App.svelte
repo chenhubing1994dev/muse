@@ -175,10 +175,11 @@
   let telemetryOpen = false;
   let moreModulesOpen = false;
 
-  type ViewKey = "overview" | "immortal" | "soul" | "money" | "cantocast" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
+  type ViewKey = "overview" | "life" | "immortal" | "soul" | "money" | "cantocast" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
   const CORE_PILLAR_KEYS: ViewKey[] = ["overview", "studio", "knowledge", "money", "immortal"];
   const VIEWS: Array<{ key: ViewKey; label: string; icon: string; hint: string; group?: "core" | "cognition" | "ops" | "special" }> = [
     { key: "overview", label: "造物", icon: "core", hint: "第1线·一键造产品：没想法也能自动找机会，一键出软件+视频+卖货文案", group: "core" },
+    { key: "life", label: "生活", icon: "spark", hint: "一键处理吃饭、预算、日程、沟通、文件等20个高频生活问题", group: "core" },
     { key: "studio", label: "视频", icon: "studio", hint: "第2线·一键做视频：无需准备素材，一键自动写词配音上字幕生成1080p成片", group: "core" },
     { key: "knowledge", label: "调研", icon: "knowledge", hint: "第3线·一键做调研：大白话算清能不能做、有什么坑，攒下的点子一键变产品", group: "core" },
     { key: "money", label: "成品", icon: "core", hint: "第4线·我的成品库：所有做好的软件、视频和卖货文案，直接试用、复制或记账", group: "core" },
@@ -210,14 +211,16 @@
   $: visibleViews = mobileCompanion ? VIEWS.filter((item) => item.key === "companion") : VIEWS;
   $: primaryRailViews = mobileCompanion
     ? visibleViews
-    : visibleViews.filter((item) => CORE_PILLAR_KEYS.includes(item.key));
+    : visibleViews.filter((item) => CORE_PILLAR_KEYS.includes(item.key) || item.key === "life");
   $: secondaryRailViews = mobileCompanion
     ? []
-    : visibleViews.filter((item) => !CORE_PILLAR_KEYS.includes(item.key));
+    : visibleViews.filter((item) => !CORE_PILLAR_KEYS.includes(item.key) && item.key !== "life");
   $: activeSecondaryView = secondaryRailViews.find((item) => item.key === view) ?? null;
   const ANCHOR_VIEW: Record<string, ViewKey> = {
 
     "#overview": "overview",
+    "#daily-life-suite": "life",
+    "#life-action-workbench": "life",
     "#wealth-flywheel": "money",
     "#immortal": "immortal",
     "#soul-hub": "soul",
@@ -329,6 +332,7 @@
   const quickCommands = [
     { id: "wealth-flywheel", label: "创富与普惠价值飞轮", description: "痛点雷达、万次蒙特卡洛收益精算、免费HTML引流工具与五端宣发包", keywords: ["赚钱", "变现", "商业", "飞轮", "引流", "roi", "蒙特卡洛"], target: "#wealth-flywheel" },
     { id: "overview", label: "赛博星环浑天仪", description: "查看三重星环、实时状态与算力护栏", keywords: ["总览", "星环", "状态", "主页"], target: "#overview" },
+    { id: "daily-life", label: "日常生活总台", description: "一键回消息、发内容、报价收钱、给小店获客；完整20项工具按需打开", keywords: ["生活", "日常", "吃饭", "预算", "日程", "文件", "家庭", "社交", "赚钱", "报价"], target: "#life-action-workbench" },
     { id: "celestial", label: "八卦与星宿工坊", description: "易经六十四卦推演、二十八星宿与四体系提问", keywords: ["八卦", "易经", "星宿", "玄学", "假设"], target: "#celestial-lab" },
     { id: "starmap", label: "知识星图", description: "交互式漫游 Research Wiki 星体与治理审计", keywords: ["知识", "星图", "wiki", "图谱", "节点"], target: "#knowledge-starmap" },
     { id: "agents", label: "AI Agent 星系", description: "唯一 Commander、专家行星与路由沙盒预演", keywords: ["agent", "智能体", "星系", "commander", "路由"], target: "#agents" },
@@ -761,12 +765,12 @@
 
 <div class="body" class:is-telemetry-closed={!telemetryOpen}>
 <nav class="rail" aria-label="主导航">
-  {#each primaryRailViews as item, idx (item.key)}
+  {#each primaryRailViews as item (item.key)}
     <button
       class="rail-item"
       type="button"
       aria-current={view === item.key ? "page" : undefined}
-      title={idx < 5 && !mobileCompanion ? `${item.hint}（Alt+${idx + 1}）` : item.hint}
+      title={CORE_PILLAR_KEYS.includes(item.key) && !mobileCompanion ? `${item.hint}（Alt+${CORE_PILLAR_KEYS.indexOf(item.key) + 1}）` : item.hint}
       onmouseenter={() => prefetchLazyView(item.key)}
             onfocus={() => prefetchLazyView(item.key)}
             onclick={() => setView(item.key)}
@@ -906,7 +910,7 @@
       </div>
     {/if}
 
-    {#if view === "overview"}
+    {#if view === "overview" || view === "life"}
       <OverviewView
         {client}
         baseUrl={connectionBaseUrl}
@@ -925,6 +929,7 @@
         {pairingCode}
         {lanUrls}
         {quickLaunchRequest}
+        lifeMode={view === "life"}
         onNavigate={setView}
         onRefresh={refresh}
       />
