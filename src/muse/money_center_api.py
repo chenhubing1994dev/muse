@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
-from muse.commander_routes import HANDLER_MONEY_CENTER, submit_and_wait
+from muse.commander_routes import DEFAULT_WAIT_SECONDS, HANDLER_MONEY_CENTER, submit_and_wait
 from muse.live_market_research import run_live_opportunity_research
 from muse.local_llm_advisor import run_live_research_with_local_synthesis
 from muse.money_engine import MoneyEngine, MoneyEngineError
@@ -63,6 +63,25 @@ _POST_ACTION_MAP: dict[str, str] = {
     "/api/v1/money-center/habit/build": "build_habit_experiment",
     "/api/v1/money-center/followup/scan": "scan_followup_radar",
     "/api/v1/money-center/daily-life/build": "build_daily_life_suite",
+}
+
+# Heavy Money Center actions (video rendering, cover cards, local LLM tribunal, live web research)
+# routinely exceed Commander's 30s default handler timeout; give them bounded task-specific budgets.
+_ACTION_WAIT_SECONDS: dict[str, float] = {
+    "run_synergy_omniflow": 300.0,
+    "build_sovereign_wealth_package": 300.0,
+    "run_omni_create_and_monetize": 240.0,
+    "run_autonomous_creative_evolution": 180.0,
+    "run_autonomous_wealth_cruise_tick": 180.0,
+    "run_live_research_with_local_synthesis": 120.0,
+    "run_live_opportunity_research": 90.0,
+    "run_dialectical_cognition_tribunal": 90.0,
+    "break_heart_demon_and_ignite": 90.0,
+    "build_hobby_monetize_suite": 90.0,
+    "build_joy_boost_suite": 90.0,
+    "build_wow_universe": 90.0,
+    "build_daily_life_suite": 90.0,
+    "build_and_verify_delivery_zip": 90.0,
 }
 
 
@@ -635,6 +654,7 @@ def handle_money_center(
             title=f"Money Center: {action}",
             objective=f"Execute Money Center action '{action}' under MuseCommander governance",
             request_key=request_key,
+            wait_seconds=_ACTION_WAIT_SECONDS.get(action, DEFAULT_WAIT_SECONDS),
         )
         if outcome["status"] == "succeeded":
             return 200, {
