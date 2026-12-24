@@ -670,7 +670,7 @@
       <path d="M12 6.6c2.4 0 4.3 2.4 4.3 5.4S14.4 17.4 12 17.4 7.7 15 7.7 12s1.9-5.4 4.3-5.4z" />
     </svg>
     <div class="tb-word">
-      <b>MUSE</b>
+      <b>璇玑</b>
       <span>COMMAND CENTER</span>
     </div>
   </div>
@@ -1169,7 +1169,7 @@
     {/if}
 
     <footer class="stage-foot">
-      <span>MUSE · LOCAL-FIRST SUPER AGENT COMMAND CENTER</span>
+      <span>璇玑 · LOCAL-FIRST SUPER AGENT COMMAND CENTER</span>
       <span>所有状态来自本地 API；玄学推演仅作启发假设，绝不冒充事实证据。</span>
     </footer>
   </div>

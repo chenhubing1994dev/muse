@@ -83,6 +83,14 @@ fn find_project_root(resource_dir: Option<&Path>) -> Result<PathBuf, String> {
     if let Some(root) = bundled_project_root(resource_dir) {
         candidates.push(root);
     }
+    for fixed in [
+        "/usr/lib/Muse",
+        "/usr/lib/muse-desktop",
+        "/usr/lib/神奇的按钮",
+        "/usr/lib/璇玑",
+    ] {
+        candidates.push(PathBuf::from(fixed));
+    }
     candidates
         .into_iter()
         .find(|candidate| is_muse_root(candidate))
