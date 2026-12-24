@@ -402,6 +402,56 @@
   ];
   let posterRatio: PosterRatioId = "3:4";
   let posterBgId = "astrolabe";
+  let posterCustomBgUrl = "";
+  let posterCustomBgName = "";
+  type PosterThemeId = "gold" | "crimson" | "jade" | "mono";
+  const POSTER_THEMES: Array<{
+    id: PosterThemeId;
+    label: string;
+    accent: string;
+    border: string;
+    tint: string;
+    badgeBg: string;
+    footer: string;
+  }> = [
+    {
+      id: "gold",
+      label: "黑金经典",
+      accent: "#f2cf7e",
+      border: "rgba(230, 190, 108, 0.55)",
+      tint: "rgba(11, 16, 25, 0.58)",
+      badgeBg: "rgba(230, 190, 108, 0.16)",
+      footer: "rgba(230, 190, 108, 0.88)",
+    },
+    {
+      id: "crimson",
+      label: "红金贺岁",
+      accent: "#ffd28a",
+      border: "rgba(220, 72, 68, 0.62)",
+      tint: "rgba(42, 10, 14, 0.55)",
+      badgeBg: "rgba(196, 46, 48, 0.34)",
+      footer: "rgba(255, 210, 138, 0.90)",
+    },
+    {
+      id: "jade",
+      label: "翡翠清冷",
+      accent: "#7ce6c4",
+      border: "rgba(79, 209, 165, 0.55)",
+      tint: "rgba(8, 28, 28, 0.55)",
+      badgeBg: "rgba(79, 209, 165, 0.18)",
+      footer: "rgba(124, 230, 196, 0.90)",
+    },
+    {
+      id: "mono",
+      label: "极简曜石",
+      accent: "#f4f6fa",
+      border: "rgba(226, 232, 240, 0.42)",
+      tint: "rgba(8, 10, 14, 0.66)",
+      badgeBg: "rgba(255, 255, 255, 0.12)",
+      footer: "rgba(226, 232, 240, 0.82)",
+    },
+  ];
+  let posterThemeId: PosterThemeId = "gold";
   let posterBadge = "粤语直出";
   let posterTitle = "本地粤语超融合配音台，唔使联网直出高清音质";
   let posterSubtitle = "VoxCPM 2 · RX 6750 GRE 48kHz 母带级直出";
@@ -418,7 +468,25 @@
   }
 
   function getPosterBgSrc() {
+    if (posterBgId === "custom" && posterCustomBgUrl) return posterCustomBgUrl;
     return (POSTER_BACKGROUNDS.find((b) => b.id === posterBgId) ?? POSTER_BACKGROUNDS[0]).src;
+  }
+
+  function getPosterTheme() {
+    return POSTER_THEMES.find((t) => t.id === posterThemeId) ?? POSTER_THEMES[0];
+  }
+
+  function handleCustomBgUpload(ev: Event): void {
+    const input = ev.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (posterCustomBgUrl) {
+      try { URL.revokeObjectURL(posterCustomBgUrl); } catch {}
+    }
+    posterCustomBgUrl = URL.createObjectURL(file);
+    posterCustomBgName = file.name.length > 14 ? file.name.slice(0, 12) + "…" : file.name;
+    posterBgId = "custom";
+    renderPosterCanvas();
   }
 
   function wrapCanvasLines(
@@ -472,6 +540,7 @@
   function renderPosterCanvas(): void {
     if (!posterCanvas) return;
     const spec = getPosterRatioSpec();
+    const theme = getPosterTheme();
     const W = spec.width;
     const H = spec.height;
     posterCanvas.width = W;
@@ -525,7 +594,7 @@
       const tw = ctx.measureText(badgeText).width;
       const bw = Math.min(maxTextW, tw + badgeSize * 1.4);
       const bh = badgeSize * 1.85;
-      ctx.fillStyle = "rgba(230, 190, 108, 0.16)";
+      ctx.fillStyle = theme.badgeBg;
       ctx.strokeStyle = "rgba(230, 190, 108, 0.72)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -561,7 +630,7 @@
     ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
     ctx.shadowBlur = 16;
     titleLines.forEach((line, idx) => {
-      ctx.fillStyle = idx === titleLines.length - 1 && titleLines.length > 1 ? "#f2cf7e" : "#f7f3eb";
+      ctx.fillStyle = idx === titleLines.length - 1 && titleLines.length > 1 ? theme.accent : "#f7f3eb";
       ctx.fillText(line, innerX, curY);
       curY += lineH;
     });
@@ -609,7 +678,7 @@
     // 8. Brand watermark footer
     const footSize = Math.round(Math.min(W, H) * 0.028);
     ctx.font = `500 ${footSize}px "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif`;
-    ctx.fillStyle = "rgba(230, 190, 108, 0.88)";
+    ctx.fillStyle = theme.footer;
     ctx.textBaseline = "bottom";
     const footY = H - pad - Math.round(H * 0.04);
     ctx.fillText("璇玑工坊", innerX, footY);
@@ -808,6 +877,8 @@ ${dmLine}`;
     void posterTitle;
     void posterSubtitle;
     void posterContact;
+    void posterThemeId;
+    void posterCustomBgUrl;
     renderPosterCanvas();
   }
 
@@ -1767,6 +1838,28 @@ ${dmLine}`;
               </button>
             {/each}
           </div>
+        </div>
+
+        <div class="poster-theme-row" role="tablist" aria-label="海报氛围预设">
+          {#each POSTER_THEMES as th (th.id)}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={posterThemeId === th.id}
+              class="theme-pill"
+              class:active={posterThemeId === th.id}
+              onclick={() => {
+                posterThemeId = th.id;
+              }}
+            >
+              <span class="theme-dot" style={`background:${th.accent}`}></span>
+              <span>{th.label}</span>
+            </button>
+          {/each}
+          <label class="theme-pill upload-pill">
+            <input type="file" accept="image/*" hidden onchange={handleCustomBgUpload} />
+            <span>{posterCustomBgName ? `已选: ${posterCustomBgName}` : "上传底图"}</span>
+          </label>
         </div>
 
         <input
@@ -3077,5 +3170,40 @@ ${dmLine}`;
   .nine-grid-cell:hover .nine-grid-dl,
   .nine-grid-cell:focus-within .nine-grid-dl {
     opacity: 1;
+  }
+  .poster-theme-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .theme-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(235, 238, 244, 0.85);
+    background: rgba(14, 18, 28, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .theme-pill.active {
+    border-color: rgba(230, 190, 108, 0.72);
+    color: #f6e3b4;
+    background: rgba(230, 190, 108, 0.12);
+  }
+  .theme-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .upload-pill {
+    border-style: dashed;
+    border-color: rgba(230, 190, 108, 0.45);
+    color: #f2cf7e;
   }
 </style>
