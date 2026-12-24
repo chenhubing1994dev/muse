@@ -968,10 +968,10 @@
     <div class="uh-btns">
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>开启接单变现</button>
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>小商家活动页</button>
-      <button type="button" class="uh-btn uh-joy" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>一键送礼神卡</button>
-      <button type="button" class="uh-btn uh-fly" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>一键约会神策</button>
+      <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>一键送礼神卡</button>
+      <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>一键约会神策</button>
       <button type="button" class="uh-btn uh-spark" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>一键节日炸场</button>
-      <button type="button" class="uh-btn" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "一键人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>一键人格高光卡</button>
+      <button type="button" class="uh-btn uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "一键人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>一键人格高光卡</button>
     </div>
   </div>
 
@@ -1981,13 +1981,16 @@
   }
 
   .one-button-box {
-    padding: 20px;
+    padding: 22px;
     border-radius: 14px;
-    border: 1px solid rgba(218, 176, 84, 0.48);
-    background: linear-gradient(165deg, rgba(20, 25, 38, 0.96), rgba(10, 13, 20, 0.98));
+    border: 1px solid rgba(218, 176, 84, 0.5);
+    background:
+      linear-gradient(102deg, rgba(10, 13, 20, 0.94) 0%, rgba(10, 13, 20, 0.80) 56%, rgba(10, 13, 20, 0.36) 100%),
+      url("/assets/xuanji_hero_astrolabe.jpg") right center / cover no-repeat,
+      linear-gradient(165deg, rgba(20, 25, 38, 0.96), rgba(10, 13, 20, 0.98));
     display: grid;
     gap: 12px;
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
   }
 
   .input-and-btn {
@@ -2386,4 +2389,28 @@
     border-color: rgba(200, 162, 74, 0.72);
     box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14);
   }
+
+  .uh-btn.uh-cover-gift {
+    background:
+      linear-gradient(180deg, rgba(12, 14, 20, 0.56) 0%, rgba(12, 14, 20, 0.86) 100%),
+      url("/assets/xuanji_gift_card.jpg") center / cover no-repeat,
+      linear-gradient(135deg, #2b2315, #14110c);
+    color: #f6e3a1;
+    border: 1px solid rgba(218, 176, 84, 0.45);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
+  }
+  .uh-btn.uh-cover-destiny {
+    background:
+      linear-gradient(180deg, rgba(10, 14, 22, 0.58) 0%, rgba(10, 14, 22, 0.88) 100%),
+      url("/assets/xuanji_destiny_wheel.jpg") center / cover no-repeat,
+      linear-gradient(135deg, #162231, #0e131d);
+    color: #e9eef7;
+    border: 1px solid rgba(152, 186, 210, 0.36);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+  }
+  .uh-btn.uh-cover-gift:hover:not(:disabled),
+  .uh-btn.uh-cover-destiny:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
+
 </style>

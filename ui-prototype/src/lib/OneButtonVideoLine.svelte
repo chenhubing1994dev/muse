@@ -100,10 +100,29 @@
   let videoRunsError = "";
   let selectedPlanId = "";
   let selectedSceneId = "";
+  let selectedVersion = -1;
   let selectedRun: VideoRun | null = null;
   let selectedShot: VideoShot | null = null;
-  let latestRework: VideoReworkRecord | null = null;
+  let selectedVersionRecord: VideoReworkRecord | null = null;
+  let activeVersionPreviewPath = "";
+  let activeVersionDownloadPath = "";
+  let shotPreviewUrl = "";
+  let shotPreviewPath = "";
+  let shotPreviewLoading = false;
+  let shotPreviewError = "";
+  let shotPreviewRequest = 0;
+  let versionPreviewUrl = "";
+  let versionPreviewPath = "";
+  let versionPreviewLoading = false;
+  let versionPreviewError = "";
+  let versionPreviewRequest = 0;
+  let versionDownloadBusy = false;
+  let versionDownloadError = "";
   let shotRevisionInstruction = "";
+  let shotCameraMove = "slow_push_in";
+  let shotFraming = "medium";
+  let shotLighting = "soft_backlight";
+  let shotComposition = "preserve_subject";
   let shotSource: "auto" | "comfyui" | "pil" = "auto";
   let wan21Frames = 9;
   let operatorIdentity = "user:local-operator";
@@ -199,6 +218,104 @@
     return data as T;
   }
 
+  async function fetchCommanderMediaBlob(path: string): Promise<Blob> {
+    if (!path.startsWith("/api/v1/commander/video-media?")) {
+      throw new Error("拒绝读取非本机 Commander 视频媒体地址");
+    }
+    const response = await fetch(commanderMediaUrl(path), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw new Error(body.slice(0, 220) || `媒体读取失败：HTTP ${response.status}`);
+    }
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("媒体文件为空，无法预览");
+    return blob;
+  }
+
+  async function loadShotPreview(path: string): Promise<void> {
+    if (path === shotPreviewPath && (shotPreviewUrl || shotPreviewLoading)) return;
+    shotPreviewPath = path;
+    const request = ++shotPreviewRequest;
+    if (shotPreviewUrl) URL.revokeObjectURL(shotPreviewUrl);
+    shotPreviewUrl = "";
+    shotPreviewError = "";
+    shotPreviewLoading = Boolean(path);
+    if (!path) return;
+    try {
+      const blob = await fetchCommanderMediaBlob(path);
+      const nextUrl = URL.createObjectURL(blob);
+      if (request !== shotPreviewRequest) {
+        URL.revokeObjectURL(nextUrl);
+        return;
+      }
+      shotPreviewUrl = nextUrl;
+    } catch (err) {
+      if (request === shotPreviewRequest) shotPreviewError = err instanceof Error ? err.message : "镜头预览读取失败";
+    } finally {
+      if (request === shotPreviewRequest) shotPreviewLoading = false;
+    }
+  }
+
+  async function loadVersionPreview(path: string): Promise<void> {
+    if (path === versionPreviewPath && (versionPreviewUrl || versionPreviewLoading)) return;
+    versionPreviewPath = path;
+    const request = ++versionPreviewRequest;
+    if (versionPreviewUrl) URL.revokeObjectURL(versionPreviewUrl);
+    versionPreviewUrl = "";
+    versionPreviewError = "";
+    versionPreviewLoading = Boolean(path);
+    if (!path) return;
+    try {
+      const blob = await fetchCommanderMediaBlob(path);
+      const nextUrl = URL.createObjectURL(blob);
+      if (request !== versionPreviewRequest) {
+        URL.revokeObjectURL(nextUrl);
+        return;
+      }
+      versionPreviewUrl = nextUrl;
+    } catch (err) {
+      if (request === versionPreviewRequest) versionPreviewError = err instanceof Error ? err.message : "成片预览读取失败";
+    } finally {
+      if (request === versionPreviewRequest) versionPreviewLoading = false;
+    }
+  }
+
+  async function downloadSelectedVersion(): Promise<void> {
+    const path = activeVersionDownloadPath;
+    if (!path || versionDownloadBusy) return;
+    versionDownloadBusy = true;
+    versionDownloadError = "";
+    const downloadName = `${(selectedRun?.topic || selectedRun?.plan_id || "video").slice(0, 32)}_v${selectedVersion}.mp4`;
+    try {
+      const blob = await fetchCommanderMediaBlob(path);
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = downloadName;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
+    } catch (err) {
+      versionDownloadError = err instanceof Error ? err.message : "成片下载失败";
+    } finally {
+      versionDownloadBusy = false;
+    }
+  }
+
+  function selectVideoPlan(planId: string): void {
+    const run = videoRuns.find((item) => item.plan_id === planId);
+    selectedPlanId = planId;
+    selectedSceneId = run?.shots?.[0]?.scene_id ?? "";
+    selectedVersion = Math.max(0, ...(run?.rework_versions ?? []).map((record) => record.version));
+    shotRevisionInstruction = "";
+    shotReworkError = "";
+    shotReworkNotice = "";
+  }
+
   type TtsEngineMode = "fusion" | "voxcpm2" | "moss_vd";
   interface TtsPreviewPayload {
     ok: boolean;
@@ -272,13 +389,22 @@
       const response = await commanderRequest<VideoTelemetryResponse>("video-telemetry");
       const rows = Array.isArray(response.telemetry?.video_runs) ? response.telemetry.video_runs : [];
       videoRuns = rows;
+      const previousPlanId = selectedPlanId;
       const preferred = preferredPlanId || selectedPlanId;
       selectedPlanId = rows.some((run) => run.plan_id === preferred)
         ? preferred
         : (rows[0]?.plan_id ?? "");
       const run = rows.find((item) => item.plan_id === selectedPlanId);
-      if (!run?.shots?.some((shot) => shot.scene_id === selectedSceneId)) {
+      const latestVersion = Math.max(0, ...(run?.rework_versions ?? []).map((record) => record.version));
+      if (selectedPlanId !== previousPlanId) {
         selectedSceneId = run?.shots?.[0]?.scene_id ?? "";
+        selectedVersion = latestVersion;
+      } else {
+        if (!run?.shots?.some((shot) => shot.scene_id === selectedSceneId)) {
+          selectedSceneId = run?.shots?.[0]?.scene_id ?? "";
+        }
+        const availableVersions = [0, ...(run?.rework_versions ?? []).map((record) => record.version)];
+        if (!availableVersions.includes(selectedVersion)) selectedVersion = latestVersion;
       }
       videoRunsLoaded = true;
     } catch (err) {
@@ -290,7 +416,9 @@
   }
 
   async function reworkSelectedShot(): Promise<void> {
-    if (!selectedRun || !selectedShot || shotReworkBusy) return;
+    const targetRun = selectedRun;
+    const targetShot = selectedShot;
+    if (!targetRun || !targetShot || shotReworkBusy || videoRunsLoading) return;
     const instruction = shotRevisionInstruction.trim();
     if (!instruction || instruction.length > 500) {
       shotReworkError = "写下这一个镜头要怎样改变（1–500 字）。";
@@ -305,8 +433,8 @@
     shotReworkNotice = "";
     try {
       const response = await commanderRequest<VideoReworkResponse>("video-rework", {
-        plan_id: selectedRun.plan_id,
-        scene_id: selectedShot.scene_id,
+        plan_id: targetRun.plan_id,
+        scene_id: targetShot.scene_id,
         revision_reason: instruction,
         revision_prompt: instruction,
         shot_source: shotSource,
@@ -318,14 +446,27 @@
       if (!result?.ok || !result.record) {
         throw new Error(result?.status || "单镜头返工未成功；原视频保持不变。请检查生成环境和 Commander 返回状态。");
       }
-      shotReworkNotice = "镜头 " + selectedShot.scene_id + " 已生成 v" + result.record.version + "；原始 v0 与其他镜头保留。";
+      shotReworkNotice = "镜头 " + targetShot.scene_id + " 已生成 v" + result.record.version + "；原始 v0 与其他镜头保留。";
       shotRevisionInstruction = "";
-      await loadVideoRuns(selectedRun.plan_id);
+      selectedSceneId = targetShot.scene_id;
+      selectedVersion = result.record.version;
+      await loadVideoRuns(targetRun.plan_id);
     } catch (err) {
       shotReworkError = err instanceof Error ? err.message : "单镜头返工失败";
     } finally {
       shotReworkBusy = false;
     }
+  }
+
+  function appendShotDirection(): void {
+    const directions = [
+      `运镜：${({ fixed: "固定机位", slow_push_in: "缓慢推进", pull_out: "缓慢拉远", lateral: "平稳横移", orbit: "围绕主体轻微环绕" } as Record<string, string>)[shotCameraMove]}`,
+      `景别：${({ close: "特写", medium_close: "中近景", medium: "中景", wide: "全景" } as Record<string, string>)[shotFraming]}`,
+      `光线：${({ natural: "自然柔光", soft_backlight: "柔和逆光并保留面部细节", dramatic: "明暗反差明显的电影光", warm: "温暖侧光" } as Record<string, string>)[shotLighting]}`,
+      `主体与构图：${({ preserve_subject: "保持人物/产品身份、服装与场景连续，主体位置稳定", left_space: "保持主体一致并在左侧留出字幕安全空间", right_space: "保持主体一致并在右侧留出字幕安全空间", clean_frame: "保持主体一致，减少背景干扰并突出视觉焦点" } as Record<string, string>)[shotComposition]}`,
+    ].join("；");
+    shotRevisionInstruction = [shotRevisionInstruction.trim(), directions].filter(Boolean).join("\n");
+    shotReworkError = "";
   }
 
   async function generateOneButtonVideo(overrideTopic?: string): Promise<void> {
@@ -426,13 +567,33 @@
     selectedSceneId = selectedRun.shots[0]?.scene_id ?? "";
   }
   $: selectedShot = selectedRun?.shots.find((shot) => shot.scene_id === selectedSceneId) ?? selectedRun?.shots[0] ?? null;
-  $: latestRework = selectedRun?.rework_versions?.[selectedRun.rework_versions.length - 1] ?? null;
-  $: if (!connected || !baseUrl) videoRunsLoaded = false;
+  $: selectedVersionRecord = selectedRun?.rework_versions?.find((record) => record.version === selectedVersion) ?? null;
+  $: activeVersionPreviewPath = selectedVersion === 0
+    ? (selectedRun?.preview_url ?? "")
+    : (selectedVersionRecord?.preview_url ?? "");
+  $: activeVersionDownloadPath = selectedVersion === 0
+    ? (selectedRun?.download_url ?? "")
+    : (selectedVersionRecord?.download_url ?? "");
+  $: if (connected && baseUrl) {
+    if (selectedShot?.preview_url) void loadShotPreview(selectedShot.preview_url);
+    else if (shotPreviewPath) void loadShotPreview("");
+    if (activeVersionPreviewPath) void loadVersionPreview(activeVersionPreviewPath);
+    else if (versionPreviewPath) void loadVersionPreview("");
+  }
+  $: if (!connected || !baseUrl) {
+    if (shotPreviewPath) void loadShotPreview("");
+    if (versionPreviewPath) void loadVersionPreview("");
+    videoRunsLoaded = false;
+  }
   $: if (connected && baseUrl && !videoRunsLoaded && !videoRunsLoading) void loadVideoRuns();
 
   onDestroy(() => {
     if (stepTimer) clearInterval(stepTimer);
+    shotPreviewRequest += 1;
+    versionPreviewRequest += 1;
     clearVideoBlob();
+    if (shotPreviewUrl) URL.revokeObjectURL(shotPreviewUrl);
+    if (versionPreviewUrl) URL.revokeObjectURL(versionPreviewUrl);
   });
 </script>
 
@@ -758,7 +919,7 @@
         <p>预览本地视频工程中的真实镜头。修改只作用于选中的镜头，生成独立新版本，不覆盖原片和其他镜头。</p>
       </div>
       <div class="shot-workbench-tools">
-        <select aria-label="选择视频工程" bind:value={selectedPlanId} disabled={videoRunsLoading || videoRuns.length === 0}>
+        <select aria-label="选择视频工程" value={selectedPlanId} onchange={(event) => selectVideoPlan(event.currentTarget.value)} disabled={videoRunsLoading || shotReworkBusy || videoRuns.length === 0}>
           {#if videoRuns.length === 0}
             <option value="">暂无可返工的视频工程</option>
           {:else}
@@ -767,7 +928,13 @@
             {/each}
           {/if}
         </select>
-        <button type="button" class="shot-refresh" onclick={() => loadVideoRuns(selectedPlanId)} disabled={!connected || videoRunsLoading}>
+        <select class="shot-version-select" aria-label="选择成片版本" bind:value={selectedVersion} disabled={!selectedRun || shotReworkBusy}>
+          <option value={0}>v0 · 原片</option>
+          {#each selectedRun?.rework_versions ?? [] as version (version.version)}
+            <option value={version.version}>v{version.version} · {version.scene_id}</option>
+          {/each}
+        </select>
+        <button type="button" class="shot-refresh" onclick={() => loadVideoRuns(selectedPlanId)} disabled={!connected || videoRunsLoading || shotReworkBusy}>
           {videoRunsLoading ? "读取中…" : "刷新镜头"}
         </button>
       </div>
@@ -795,14 +962,13 @@
             class="shot-thumb"
             class:active={selectedShot?.scene_id === shot.scene_id}
             aria-pressed={selectedShot?.scene_id === shot.scene_id}
+            disabled={shotReworkBusy}
             onclick={() => (selectedSceneId = shot.scene_id)}
           >
-            {#if shot.preview_url}
-              <!-- svelte-ignore a11y_media_has_caption -->
-              <video src={commanderMediaUrl(shot.preview_url)} muted loop autoplay playsinline preload="metadata"></video>
-            {:else}
-              <div class="shot-thumb-empty">镜头 {String(index + 1).padStart(2, "0")}</div>
-            {/if}
+            <div class="shot-thumb-empty" aria-hidden="true">
+              <strong>{String(index + 1).padStart(2, "0")}</strong>
+              <span>{shot.preview_url ? "有真实片段" : "暂无片段"}</span>
+            </div>
             <span>{String(index + 1).padStart(2, "0")} · {shot.scene_name}</span>
             <small>{shot.shot_source || "本地素材"} · {shot.qa_passed === true ? "质检通过" : shot.qa_passed === false ? "需检查" : "待检查"}</small>
           </button>
@@ -816,9 +982,13 @@
               <strong>{selectedShot.scene_name}</strong>
               <span>{selectedShot.scene_id}</span>
             </div>
-            {#if selectedShot.preview_url}
+            {#if shotPreviewLoading}
+              <div class="shot-main-empty">正在安全读取真实镜头…</div>
+            {:else if shotPreviewError}
+              <div class="shot-main-empty shot-media-error">{shotPreviewError}</div>
+            {:else if shotPreviewUrl}
               <!-- svelte-ignore a11y_media_has_caption -->
-              <video class="shot-main-preview" controls playsinline preload="metadata" src={commanderMediaUrl(selectedShot.preview_url)}></video>
+              <video class="shot-main-preview" controls playsinline preload="metadata" src={shotPreviewUrl}></video>
             {:else}
               <div class="shot-main-empty">此镜头暂无独立预览文件</div>
             {/if}
@@ -836,6 +1006,13 @@
             </div>
             <label class="shot-field-label" for="shot-revision-instruction">修改要求</label>
             <textarea id="shot-revision-instruction" bind:value={shotRevisionInstruction} maxlength="500" rows="4" placeholder="例如：保留人物和场景，把镜头改为低机位缓慢推进，增加逆光轮廓，主体放在画面右侧。"></textarea>
+            <div class="shot-direction-builder" aria-label="镜头导演快捷设置">
+              <label><span>运镜</span><select bind:value={shotCameraMove}><option value="fixed">固定机位</option><option value="slow_push_in">缓慢推进</option><option value="pull_out">缓慢拉远</option><option value="lateral">平稳横移</option><option value="orbit">轻微环绕</option></select></label>
+              <label><span>景别</span><select bind:value={shotFraming}><option value="close">特写</option><option value="medium_close">中近景</option><option value="medium">中景</option><option value="wide">全景</option></select></label>
+              <label><span>光线</span><select bind:value={shotLighting}><option value="natural">自然柔光</option><option value="soft_backlight">柔和逆光</option><option value="dramatic">电影明暗光</option><option value="warm">温暖侧光</option></select></label>
+              <label><span>构图与连续性</span><select bind:value={shotComposition}><option value="preserve_subject">保持主体与场景连续</option><option value="left_space">左侧留字幕空间</option><option value="right_space">右侧留字幕空间</option><option value="clean_frame">简化背景突出主体</option></select></label>
+              <button type="button" class="shot-direction-apply" onclick={appendShotDirection} disabled={shotReworkBusy}>把导演设置加入返工指令</button>
+            </div>
             <div class="shot-edit-options">
               <label>
                 <span>渲染来源</span>
@@ -860,7 +1037,7 @@
             <label class="shot-field-label" for="shot-operator">人工操作身份</label>
             <input id="shot-operator" class="shot-operator-input" bind:value={operatorIdentity} maxlength="72" placeholder="user:你的操作标识" />
             <p class="shot-approval-note">点击返工会向 Commander 提交一次明确的人工确认。系统保留原始 v0，并只重做这个镜头。</p>
-            <button type="button" class="shot-rework-cta" onclick={reworkSelectedShot} disabled={!connected || !selectedRun || !selectedShot || !shotRevisionInstruction.trim() || !/^(user|human):[\w.@-]{1,64}$/.test(operatorIdentity.trim()) || shotReworkBusy}>
+            <button type="button" class="shot-rework-cta" onclick={reworkSelectedShot} disabled={!connected || videoRunsLoading || !selectedRun || !selectedShot || !shotRevisionInstruction.trim() || !/^(user|human):[\w.@-]{1,64}$/.test(operatorIdentity.trim()) || shotReworkBusy}>
               {#if shotReworkBusy}<span class="spinner" aria-hidden="true"></span> Commander 正在重做镜头…{:else}只重做这个镜头 · 保留原片{/if}
             </button>
             {#if shotReworkError}<p class="shot-inline-error" role="alert">{shotReworkError}</p>{/if}
@@ -868,33 +1045,35 @@
           </div>
         </div>
 
-        {#if latestRework}
+        {#if activeVersionPreviewPath}
           <div class="shot-version-compare">
             <div class="shot-version-head">
-              <strong>原片与最新返工版本</strong>
-              <span>v0 原片保留 · v{latestRework.version} 新版本</span>
+              <strong>直接预览成片</strong>
+              <span>{selectedVersion === 0 ? "原始版本 v0" : "返工版本 v" + selectedVersion}</span>
             </div>
-            <div class="shot-compare-grid">
-              <div>
-                <span>原始成片 · v0</span>
-                {#if selectedRun.preview_url}
-                  <!-- svelte-ignore a11y_media_has_caption -->
-                  <video controls playsinline preload="metadata" src={commanderMediaUrl(selectedRun.preview_url)}></video>
-                {/if}
+            {#if versionPreviewLoading}
+              <div class="shot-main-empty">正在读取成片并校验本地会话权限…</div>
+            {:else if versionPreviewError}
+              <div class="shot-main-empty shot-media-error">{versionPreviewError}</div>
+            {:else if versionPreviewUrl}
+              <!-- svelte-ignore a11y_media_has_caption -->
+              <video class="shot-master-preview" controls playsinline preload="metadata" src={versionPreviewUrl}></video>
+            {:else}
+              <div class="shot-main-empty">当前版本暂无可播放的 MP4</div>
+            {/if}
+            {#if selectedVersionRecord}
+              <div class="shot-version-facts">
+                <span>修改镜头：{selectedVersionRecord.scene_id}</span>
+                <span>未改镜头：{selectedVersionRecord.untouched_scenes_preserved ? "SHA-256 保持一致（" + (selectedVersionRecord.untouched_scene_count ?? "其余") + " 个）" : "需要检查"}</span>
+                <span>完整解码：{selectedVersionRecord.full_decode_rc === 0 ? "通过" : "待验证"}</span>
               </div>
-              <div>
-                <span>局部返工后 · v{latestRework.version}</span>
-                {#if latestRework.preview_url}
-                  <!-- svelte-ignore a11y_media_has_caption -->
-                  <video controls playsinline preload="metadata" src={commanderMediaUrl(latestRework.preview_url)}></video>
-                {/if}
-              </div>
-            </div>
-            <div class="shot-version-facts">
-              <span>修改镜头：{latestRework.scene_id}</span>
-              <span>未改镜头：{latestRework.untouched_scenes_preserved ? "SHA-256 保持一致（" + (latestRework.untouched_scene_count ?? "其余") + " 个）" : "需要检查"}</span>
-              <span>完整解码：{latestRework.full_decode_rc === 0 ? "通过" : "待验证"}</span>
-            </div>
+            {:else}
+              <p class="shot-approval-note">这是最初成片，所有后续返工版本都单独保留，可在上方版本选择器切换。</p>
+            {/if}
+            <button type="button" class="shot-download-cta" onclick={downloadSelectedVersion} disabled={!activeVersionDownloadPath || versionDownloadBusy}>
+              {versionDownloadBusy ? "准备下载…" : "下载当前版本 MP4"}
+            </button>
+            {#if versionDownloadError}<p class="shot-inline-error" role="alert">{versionDownloadError}</p>{/if}
           </div>
         {/if}
       {/if}
@@ -1697,6 +1876,7 @@
   .shot-workbench-head p { margin:0; max-width:620px; color:var(--muted,#8d95a3); font-size:11px; line-height:1.55; }
   .shot-workbench-tools { display:flex; gap:8px; align-items:center; min-width:min(100%,360px); }
   .shot-workbench-tools select,.shot-edit-options select { min-height:38px; min-width:0; flex:1; padding:0 10px; border:1px solid var(--hair,#30394b); border-radius:8px; background:#090e18; color:var(--ivory-2,#cfc9bc); font-size:11px; }
+  .shot-version-select { max-width:180px; min-height:38px; padding:0 9px; border:1px solid var(--hair,#30394b); border-radius:8px; background:#090e18; color:var(--ivory-2,#cfc9bc); font-size:11px; }
   .shot-refresh { min-height:38px; padding:0 13px; border:1px solid rgba(127,160,235,.4); border-radius:8px; background:rgba(55,84,145,.22); color:#dbe7ff; font-size:11px; cursor:pointer; }
   .shot-refresh:disabled { opacity:.5; cursor:wait; }
   .shot-run-meta { display:flex; flex-wrap:wrap; gap:7px; }
@@ -1704,8 +1884,9 @@
   .shot-strip { display:grid; grid-auto-flow:column; grid-auto-columns:150px; gap:8px; overflow-x:auto; padding:2px 0 7px; }
   .shot-thumb { display:grid; gap:6px; min-width:0; padding:7px; border:1px solid var(--hair,#252e3c); border-radius:10px; background:rgba(5,9,16,.84); color:var(--ivory-2,#cfc9bc); text-align:left; cursor:pointer; }
   .shot-thumb.active { border-color:#91b5ff; background:rgba(65,99,165,.2); box-shadow:0 0 0 1px rgba(117,157,239,.15); }
-  .shot-thumb video,.shot-thumb-empty { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:6px; background:#05080e; }
-  .shot-thumb-empty { display:grid; place-items:center; color:#7285aa; font-size:11px; }
+  .shot-thumb-empty { display:grid; place-items:center; align-content:center; gap:3px; width:100%; aspect-ratio:16/9; border-radius:6px; background:radial-gradient(circle at 50% 42%,rgba(82,117,182,.2),rgba(5,8,14,.96) 70%); color:#9db4dc; }
+  .shot-thumb-empty strong { font:700 22px/1 var(--font-data,ui-monospace,monospace); letter-spacing:.04em; }
+  .shot-thumb-empty span { color:#71809b; font-size:9px; }
   .shot-thumb > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:700; }
   .shot-thumb small { color:var(--muted,#8d95a3); font-size:9px; }
   .shot-editor-grid { display:grid; grid-template-columns:minmax(0,.95fr) minmax(320px,1.05fr); gap:12px; align-items:start; }
@@ -1714,10 +1895,20 @@
   .shot-preview-title strong,.shot-edit-title strong,.shot-version-head strong { color:#e7edfb; font-size:12px; }
   .shot-preview-title span,.shot-edit-title span,.shot-version-head span { color:#91a8d4; font:10px/1.3 var(--font-data,ui-monospace,monospace); }
   .shot-main-preview { width:100%; max-height:420px; aspect-ratio:16/9; object-fit:contain; background:#03060b; border-radius:7px; }
+  .shot-master-preview { width:100%; max-height:560px; aspect-ratio:16/9; object-fit:contain; background:#03060b; border-radius:7px; }
+  .shot-media-error { color:#ffaaaa; border:1px solid rgba(224,115,115,.28); background:rgba(130,35,35,.12); padding:14px; text-align:left; }
+  .shot-download-cta { justify-self:start; min-height:38px; padding:0 14px; border:1px solid rgba(144,180,255,.5); border-radius:8px; background:rgba(55,84,145,.22); color:#dbe7ff; font-size:11px; font-weight:700; cursor:pointer; }
+  .shot-download-cta:disabled { opacity:.42; cursor:not-allowed; }
   .shot-main-empty { display:grid; place-items:center; min-height:180px; border-radius:7px; background:#03060b; color:#7e899c; font-size:11px; }
   .shot-facts,.shot-version-facts { display:flex; flex-wrap:wrap; gap:7px; }
   .shot-facts span,.shot-version-facts span { color:#aeb8c9; font-size:9px; }
   .shot-field-label { color:#9caccb; font-size:10px; font-weight:600; }
+  .shot-direction-builder { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:10px; border:1px solid rgba(123,157,224,.18); border-radius:8px; background:rgba(33,49,78,.2); }
+  .shot-direction-builder label { display:grid; gap:5px; min-width:0; color:#9caccb; font-size:10px; }
+  .shot-direction-builder select { min-height:36px; min-width:0; padding:0 9px; border:1px solid #2a3548; border-radius:7px; background:#070c15; color:#e8edf7; font-size:11px; }
+  .shot-direction-apply { grid-column:1/-1; min-height:36px; border:1px solid rgba(144,180,255,.35); border-radius:7px; background:rgba(55,84,145,.18); color:#dbe7ff; font-size:11px; font-weight:700; cursor:pointer; }
+  .shot-direction-apply:disabled { opacity:.45; cursor:not-allowed; }
+  @media (max-width:560px) { .shot-direction-builder { grid-template-columns:1fr; } .shot-direction-apply { grid-column:auto; } }
   .shot-edit-card textarea { width:100%; min-height:96px; resize:vertical; padding:10px 11px; border:1px solid #2a3548; border-radius:8px; background:#070c15; color:#e8edf7; font:12px/1.6 var(--font-ui,system-ui,sans-serif); }
   .shot-edit-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .shot-edit-options label { display:grid; gap:5px; min-width:0; color:#9caccb; font-size:10px; }
@@ -1732,10 +1923,6 @@
   .shot-empty-state strong { font-size:12px; }
   .shot-empty-state span { color:var(--muted,#8d95a3); font-size:10px; line-height:1.5; }
   .shot-version-compare { display:grid; gap:10px; padding-top:12px; border-top:1px solid rgba(255,255,255,.08); }
-  .shot-compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .shot-compare-grid > div { display:grid; gap:6px; padding:8px; border:1px solid rgba(255,255,255,.07); border-radius:8px; background:#060a12; }
-  .shot-compare-grid span { color:#9eacc5; font-size:10px; }
-  .shot-compare-grid video { width:100%; max-height:320px; aspect-ratio:16/9; object-fit:contain; background:#03060b; border-radius:6px; }
 
   .history-box {
     padding: 18px 20px;
@@ -1847,7 +2034,7 @@
 
   @media (max-width: 900px) {
     .director-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .shot-editor-grid,.shot-compare-grid,.shot-edit-options { grid-template-columns:1fr; }
+    .shot-editor-grid,.shot-edit-options { grid-template-columns:1fr; }
     .shot-workbench-tools { width:100%; }
 
     .v-row,
@@ -1862,9 +2049,12 @@
   .tts-studio {
     margin-top: 18px;
     padding: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(218, 176, 84, 0.24);
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.025);
+    background:
+      linear-gradient(180deg, rgba(10, 13, 20, 0.80) 0%, rgba(10, 13, 20, 0.90) 100%),
+      url("/assets/xuanji_voice_wave.jpg") center / cover no-repeat,
+      rgba(255, 255, 255, 0.025);
     display: flex;
     flex-direction: column;
     gap: 12px;
