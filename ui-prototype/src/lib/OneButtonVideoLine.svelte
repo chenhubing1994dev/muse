@@ -405,6 +405,9 @@
   let posterBadge = "粤语直出";
   let posterTitle = "本地粤语超融合配音台，唔使联网直出高清音质";
   let posterSubtitle = "VoxCPM 2 · RX 6750 GRE 48kHz 母带级直出";
+  let posterContact = "";
+  let gridShowIndex = true;
+  let gridTiles: Array<{ index: number; label: string; url: string }> = [];
   let posterCanvas: HTMLCanvasElement | null = null;
   let posterDataUrl = "";
   let posterCopiedName = "";
@@ -576,6 +579,33 @@
     }
     ctx.shadowBlur = 0;
 
+    // 7b. Optional merchant contact / lead-gen pill badge
+    const contactText = posterContact.trim();
+    if (contactText) {
+      const cSize = Math.round(Math.min(W, H) * 0.025);
+      ctx.font = `600 ${cSize}px "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif`;
+      const maxCW = W - pad * 2 - innerX * 1.1;
+      const shown =
+        ctx.measureText(contactText).width <= maxCW
+          ? contactText
+          : contactText.slice(0, 26) + "…";
+      const cw = ctx.measureText(shown).width + 32;
+      const ch = Math.round(cSize * 1.9);
+      const cx = W - innerX - cw;
+      const cy = H - pad - Math.round(H * 0.04) - ch - Math.round(cSize * 1.85);
+      const r = Math.round(ch / 2);
+      ctx.beginPath();
+      ctx.roundRect(cx, cy, cw, ch, r);
+      ctx.fillStyle = "rgba(18, 22, 32, 0.82)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(230, 190, 108, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#f2cf7e";
+      ctx.textBaseline = "middle";
+      ctx.fillText(shown, cx + 16, cy + ch / 2 + 1);
+    }
+
     // 8. Brand watermark footer
     const footSize = Math.round(Math.min(W, H) * 0.028);
     ctx.font = `500 ${footSize}px "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif`;
@@ -600,6 +630,65 @@
     if (srcTitle) posterTitle = srcTitle;
     if (ttsVoiceDesc.trim()) posterSubtitle = ttsVoiceDesc.trim();
     posterBadge = language === "zh-HK" ? "粤语直出" : "高清母带";
+  }
+
+  function generateNineGrid(): void {
+    if (!posterCanvas) return;
+    const sw = posterCanvas.width;
+    const sh = posterCanvas.height;
+    if (!sw || !sh) return;
+    const side = Math.min(sw, sh);
+    const sx0 = Math.round((sw - side) / 2);
+    const sy0 = Math.round((sh - side) / 2);
+    const cellSrc = side / 3;
+    const tilePx = 360;
+    const out: Array<{ index: number; label: string; url: string }> = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const idx = r * 3 + c + 1;
+        const label = `${String(idx).padStart(2, "0")}/09`;
+        const tile = document.createElement("canvas");
+        tile.width = tilePx;
+        tile.height = tilePx;
+        const tctx = tile.getContext("2d");
+        if (!tctx) continue;
+        tctx.drawImage(
+          posterCanvas,
+          sx0 + c * cellSrc,
+          sy0 + r * cellSrc,
+          cellSrc,
+          cellSrc,
+          0,
+          0,
+          tilePx,
+          tilePx
+        );
+        if (gridShowIndex) {
+          tctx.strokeStyle = "rgba(230, 190, 108, 0.35)";
+          tctx.lineWidth = 2;
+          tctx.strokeRect(1, 1, tilePx - 2, tilePx - 2);
+          tctx.font = '600 18px "Noto Sans CJK SC", system-ui, sans-serif';
+          const tw = tctx.measureText(label).width + 18;
+          const th = 28;
+          tctx.beginPath();
+          tctx.roundRect(tilePx - tw - 12, 12, tw, th, 6);
+          tctx.fillStyle = "rgba(11, 16, 25, 0.78)";
+          tctx.fill();
+          tctx.strokeStyle = "rgba(230, 190, 108, 0.65)";
+          tctx.lineWidth = 1;
+          tctx.stroke();
+          tctx.fillStyle = "#f2cf7e";
+          tctx.textBaseline = "middle";
+          tctx.fillText(label, tilePx - tw - 3, 12 + th / 2 + 0.5);
+        }
+        try {
+          out.push({ index: idx, label, url: tile.toDataURL("image/png") });
+        } catch {
+          // ignore export failure
+        }
+      }
+    }
+    gridTiles = out;
   }
 
   async function copyShowcaseScript(itemName: string): Promise<void> {
@@ -718,6 +807,7 @@ ${dmLine}`;
     void posterBadge;
     void posterTitle;
     void posterSubtitle;
+    void posterContact;
     renderPosterCanvas();
   }
 
@@ -1697,6 +1787,12 @@ ${dmLine}`;
           bind:value={posterSubtitle}
           placeholder="副标题 / 核心卖点"
         />
+        <input
+          type="text"
+          class="v-input"
+          bind:value={posterContact}
+          placeholder="底部联系/引流口令（可选，如：加V: xuanji888 · 到店立减 ¥10）"
+        />
 
         {#if posterDataUrl}
           <a
@@ -1717,6 +1813,47 @@ ${dmLine}`;
         ></canvas>
       </div>
     </div>
+  </div>
+
+  <div class="grid-studio" aria-label="朋友圈九宫格一键切图">
+    <div class="dw-head">
+      <div class="tts-title-wrap">
+        <span class="tts-title">朋友圈九宫格一键切图</span>
+        <span class="tts-chip">当前封面直切 9 张正方形 PNG · 零 ZIP</span>
+      </div>
+      <div class="grid-actions">
+        <label class="grid-toggle">
+          <input
+            type="checkbox"
+            bind:checked={gridShowIndex}
+            onchange={() => {
+              if (gridTiles.length) generateNineGrid();
+            }}
+          />
+          <span>金边序号角标</span>
+        </label>
+        <button type="button" class="v-cta copy-action-btn" onclick={generateNineGrid}>
+          {gridTiles.length ? "重新切分九宫格" : "生成九宫格"}
+        </button>
+      </div>
+    </div>
+
+    {#if gridTiles.length}
+      <div class="nine-grid-wrap">
+        {#each gridTiles as tile (tile.index)}
+          <div class="nine-grid-cell">
+            <img src={tile.url} alt={`九宫格第 ${tile.index} 张`} class="nine-grid-img" />
+            <a
+              class="nine-grid-dl"
+              href={tile.url}
+              download={`xuanji_grid_${tile.index}.png`}
+            >
+              另存第 {tile.index} 张
+            </a>
+          </div>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   <div class="copy-studio" aria-label="三平台文案直出">
@@ -2877,4 +3014,68 @@ ${dmLine}`;
     user-select: text;
   }
 
+  .grid-studio {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(230, 190, 108, 0.24);
+    background: linear-gradient(155deg, rgba(14, 18, 28, 0.94), rgba(10, 13, 21, 0.96));
+  }
+  .grid-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .grid-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: rgba(236, 232, 222, 0.86);
+    cursor: pointer;
+    user-select: none;
+  }
+  .nine-grid-wrap {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-width: 540px;
+  }
+  .nine-grid-cell {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(230, 190, 108, 0.22);
+    background: #0b1019;
+  }
+  .nine-grid-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .nine-grid-dl {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 6px;
+    border-radius: 6px;
+    color: #f6e3b4;
+    background: rgba(11, 16, 25, 0.82);
+    border: 1px solid rgba(230, 190, 108, 0.45);
+    text-decoration: none;
+    opacity: 0;
+    transition: opacity 0.16s ease;
+  }
+  .nine-grid-cell:hover .nine-grid-dl,
+  .nine-grid-cell:focus-within .nine-grid-dl {
+    opacity: 1;
+  }
 </style>
