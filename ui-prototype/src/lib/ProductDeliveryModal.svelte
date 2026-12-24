@@ -177,9 +177,6 @@
       </div>
 
       <div class="dm-actions">
-        <button type="button" class="dm-btn gold" onclick={handleDownloadZip} disabled={downloadingZip}>
-          {downloadingZip ? "打包下载中..." : "📦 下载完整成品包 (.zip)"}
-        </button>
         <button type="button" class="dm-btn" onclick={handleOpenFolder}>
           📂 打开电脑本地文件夹
         </button>
@@ -315,17 +312,19 @@
             {#if videoObjectUrl}
               <!-- svelte-ignore a11y_media_has_caption -->
               <video class="dm-video" controls playsinline src={videoObjectUrl}></video>
+              <a href={videoObjectUrl} download={`${factoryId || "video"}.mp4`} class="slide-dl">另存视频 (.mp4)</a>
+              <p class="dm-sub">可直接右键视频选择“另存为”</p>
             {:else}
               <div class="dm-empty">本次构建未勾选生成视频，或仅生成了软件与图文包。</div>
             {/if}
           </div>
           <div class="slides-col">
-            <h3>🖼️ 5 张小红书 / 朋友圈 3:4 高清首图与轮播卡（右键或点下方可保存）</h3>
+            <h3>🖼️ 5 张小红书 / 朋友圈 3:4 高清首图与轮播卡（可直接右键另存或点下方按钮）</h3>
             <div class="slides-grid">
               {#each slideUrls as sl (sl.name)}
                 <div class="slide-item">
                   <img src={sl.url} alt={sl.name} />
-                  <a href={sl.url} download={sl.name} class="slide-dl">保存 {sl.name}</a>
+                  <a href={sl.url} download={sl.name} class="slide-dl">另存图片 {sl.name}</a>
                 </div>
               {/each}
             </div>

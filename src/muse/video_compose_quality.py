@@ -70,6 +70,39 @@ def _load_cjk_wrapper() -> Callable[..., list[str]]:
     return _CJK_WRAPPER_CACHE
 
 
+
+def _wrap_text_to_pixel_width(
+    draw: Any,
+    text: str,
+    font: Any,
+    max_width_px: int,
+    max_lines: int = 4,
+) -> list[str]:
+    """Wrap CJK/mixed text strictly by rendered pixel width so lines never overflow a card."""
+    clean = " ".join(str(text or "").split())
+    if not clean:
+        return []
+    lines: list[str] = []
+    cur = ""
+    for ch in clean:
+        cand = cur + ch
+        if draw.textlength(cand, font=font) > max_width_px and cur:
+            lines.append(cur)
+            cur = ch.lstrip()
+            if len(lines) >= max_lines:
+                break
+        else:
+            cur = cand
+    if cur and len(lines) < max_lines:
+        lines.append(cur)
+    elif cur and lines:
+        last = lines[-1]
+        while last and draw.textlength(last + "…", font=font) > max_width_px:
+            last = last[:-1]
+        lines[-1] = last + "…" if last else lines[-1]
+    return lines
+
+
 def _archetype_reserved_bottom_px(chosen_arch: str | None, span_h: int) -> int:
     """Single source of truth for footer clearance reserved for each visual archetype."""
     if chosen_arch == "data_telemetry":
@@ -1051,7 +1084,8 @@ def render_editorial_scene_plate(
         )
 
     body_units = 14.2 if is_portrait else 28.0
-    wrapped_body = split_cjk_balanced_lines(narration, max_units_per_line=body_units, max_lines=max_card_lines)
+    body_max_px = max(120, int((card_right - 36) - inner_x))
+    wrapped_body = _wrap_text_to_pixel_width(draw, narration, font_body, body_max_px, max_lines=max_card_lines)
     line_step = max(42, int(short_side * (0.058 if is_portrait else 0.052)))
     text_y = eyebrow_y + max(36, int(short_side * 0.046))
 
