@@ -1,7 +1,7 @@
 # Maintainer: Muse Project <muse@localhost>
 pkgname=muse-desktop
 pkgver=0.1.0
-pkgrel=19
+pkgrel=20
 pkgdesc="璇玑 unified 5-line AI workstation (product forge, video studio, research, vault, cultivation) with 璇玑 Atelier UI (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/muse"

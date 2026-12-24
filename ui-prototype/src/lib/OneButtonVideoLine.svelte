@@ -386,6 +386,243 @@
     void loadShowcaseOutputs();
   }
 
+  type PosterRatioId = "3:4" | "9:16" | "16:9";
+  const POSTER_RATIOS: ReadonlyArray<{ id: PosterRatioId; label: string; width: number; height: number }> = [
+    { id: "3:4", label: "3:4 小红书/朋友圈", width: 900, height: 1200 },
+    { id: "9:16", label: "9:16 抖音/视频号", width: 1080, height: 1920 },
+    { id: "16:9", label: "16:9 横屏海报", width: 1280, height: 720 },
+  ];
+  const POSTER_BACKGROUNDS: ReadonlyArray<{ id: string; label: string; src: string }> = [
+    { id: "astrolabe", label: "浑天仪", src: "/assets/xuanji_hero_astrolabe.jpg" },
+    { id: "wave", label: "声波流", src: "/assets/xuanji_voice_wave.jpg" },
+    { id: "gift", label: "火漆礼卡", src: "/assets/xuanji_gift_card.jpg" },
+    { id: "wheel", label: "星盘罗盘", src: "/assets/xuanji_destiny_wheel.jpg" },
+  ];
+  let posterRatio: PosterRatioId = "3:4";
+  let posterBgId = "astrolabe";
+  let posterBadge = "粤语直出";
+  let posterTitle = "本地粤语超融合配音台，唔使联网直出高清音质";
+  let posterSubtitle = "VoxCPM 2 · RX 6750 GRE 48kHz 母带级直出";
+  let posterCanvas: HTMLCanvasElement | null = null;
+  let posterDataUrl = "";
+  let posterCopiedName = "";
+  const posterImgCache = new Map<string, HTMLImageElement>();
+
+  function getPosterRatioSpec() {
+    return POSTER_RATIOS.find((r) => r.id === posterRatio) ?? POSTER_RATIOS[0];
+  }
+
+  function getPosterBgSrc() {
+    return (POSTER_BACKGROUNDS.find((b) => b.id === posterBgId) ?? POSTER_BACKGROUNDS[0]).src;
+  }
+
+  function wrapCanvasLines(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxWidth: number,
+    maxLines: number
+  ): string[] {
+    const clean = text.trim();
+    if (!clean) return [];
+    const lines: string[] = [];
+    let current = "";
+    for (const ch of clean) {
+      if (ch === "\n") {
+        if (current) lines.push(current);
+        current = "";
+        if (lines.length >= maxLines) break;
+        continue;
+      }
+      const next = current + ch;
+      if (ctx.measureText(next).width > maxWidth && current) {
+        lines.push(current);
+        current = ch;
+        if (lines.length >= maxLines) {
+          lines[maxLines - 1] = lines[maxLines - 1].slice(0, -1) + "…";
+          return lines;
+        }
+      } else {
+        current = next;
+      }
+    }
+    if (current && lines.length < maxLines) lines.push(current);
+    return lines;
+  }
+
+  function drawCoverImage(
+    ctx: CanvasRenderingContext2D,
+    img: HTMLImageElement,
+    W: number,
+    H: number
+  ): void {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return;
+    const scale = Math.max(W / iw, H / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  }
+
+  function renderPosterCanvas(): void {
+    if (!posterCanvas) return;
+    const spec = getPosterRatioSpec();
+    const W = spec.width;
+    const H = spec.height;
+    posterCanvas.width = W;
+    posterCanvas.height = H;
+    const ctx = posterCanvas.getContext("2d");
+    if (!ctx) return;
+
+    // 1. Base obsidian gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, "#0b1019");
+    bgGrad.addColorStop(1, "#141a26");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Background artwork if loaded
+    const src = getPosterBgSrc();
+    const cached = posterImgCache.get(src);
+    if (cached && cached.complete && cached.naturalWidth > 0) {
+      drawCoverImage(ctx, cached, W, H);
+    } else if (!cached && typeof Image !== "undefined") {
+      const im = new Image();
+      im.onload = () => renderPosterCanvas();
+      im.src = src;
+      posterImgCache.set(src, im);
+    }
+
+    // 3. Dark obsidian scrim for guaranteed readability
+    const scrim = ctx.createLinearGradient(0, 0, 0, H);
+    scrim.addColorStop(0, "rgba(8, 11, 18, 0.56)");
+    scrim.addColorStop(0.5, "rgba(8, 11, 18, 0.68)");
+    scrim.addColorStop(1, "rgba(8, 11, 18, 0.92)");
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, W, H);
+
+    // 4. Champagne gold Atelier frame
+    const pad = Math.round(Math.min(W, H) * 0.055);
+    ctx.strokeStyle = "rgba(230, 190, 108, 0.55)";
+    ctx.lineWidth = Math.max(2, Math.round(W * 0.0028));
+    ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+
+    const innerX = pad + Math.round(W * 0.055);
+    const maxTextW = W - innerX * 2;
+    const isWide = posterRatio === "16:9";
+
+    // 5. Badge pill
+    const badgeText = posterBadge.trim();
+    const badgeY = pad + Math.round(H * (isWide ? 0.08 : 0.065));
+    if (badgeText) {
+      const badgeSize = Math.round(Math.min(W, H) * 0.036);
+      ctx.font = `600 ${badgeSize}px "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif`;
+      const tw = ctx.measureText(badgeText).width;
+      const bw = Math.min(maxTextW, tw + badgeSize * 1.4);
+      const bh = badgeSize * 1.85;
+      ctx.fillStyle = "rgba(230, 190, 108, 0.16)";
+      ctx.strokeStyle = "rgba(230, 190, 108, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(innerX, badgeY, bw, bh, bh / 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f4d78e";
+      ctx.textBaseline = "middle";
+      ctx.fillText(badgeText, innerX + badgeSize * 0.7, badgeY + bh / 2 + 1);
+    }
+
+    // 6. Auto-wrapped main title (strict pixel-width guard)
+    const titleSize = Math.round(
+      isWide ? H * 0.095 : posterRatio === "9:16" ? W * 0.082 : W * 0.086
+    );
+    ctx.font = `700 ${titleSize}px "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif`;
+    const titleLines = wrapCanvasLines(ctx, posterTitle, maxTextW, isWide ? 3 : 4);
+    const lineH = titleSize * 1.32;
+    const subSize = Math.round(Math.min(W, H) * (isWide ? 0.044 : 0.036));
+    const subLines = posterSubtitle.trim()
+      ? (() => {
+          ctx.font = `400 ${subSize}px "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif`;
+          return wrapCanvasLines(ctx, posterSubtitle, maxTextW, 2);
+        })()
+      : [];
+
+    const totalBlockH =
+      titleLines.length * lineH + (subLines.length ? subSize * 1.4 * subLines.length + 28 : 0);
+    let curY = Math.round((H - totalBlockH) / 2 + (isWide ? 14 : 24));
+
+    ctx.font = `700 ${titleSize}px "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif`;
+    ctx.textBaseline = "top";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = 16;
+    titleLines.forEach((line, idx) => {
+      ctx.fillStyle = idx === titleLines.length - 1 && titleLines.length > 1 ? "#f2cf7e" : "#f7f3eb";
+      ctx.fillText(line, innerX, curY);
+      curY += lineH;
+    });
+
+    // 7. Subtitle
+    if (subLines.length) {
+      curY += 20;
+      ctx.shadowBlur = 8;
+      ctx.font = `400 ${subSize}px "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif`;
+      ctx.fillStyle = "rgba(232, 236, 244, 0.86)";
+      subLines.forEach((line) => {
+        ctx.fillText(line, innerX, curY);
+        curY += subSize * 1.42;
+      });
+    }
+    ctx.shadowBlur = 0;
+
+    // 8. Brand watermark footer
+    const footSize = Math.round(Math.min(W, H) * 0.028);
+    ctx.font = `500 ${footSize}px "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif`;
+    ctx.fillStyle = "rgba(230, 190, 108, 0.88)";
+    ctx.textBaseline = "bottom";
+    const footY = H - pad - Math.round(H * 0.04);
+    ctx.fillText("璇玑工坊", innerX, footY);
+    const meta = `${spec.id} · ${spec.width}×${spec.height}`;
+    ctx.fillStyle = "rgba(220, 224, 232, 0.58)";
+    const mw = ctx.measureText(meta).width;
+    ctx.fillText(meta, W - innerX - mw, footY);
+
+    try {
+      posterDataUrl = posterCanvas.toDataURL("image/png");
+    } catch {
+      posterDataUrl = "";
+    }
+  }
+
+  function syncPosterFromActiveCopy(): void {
+    const srcTitle = topic.trim() || activeTitle.trim() || ttsText.trim();
+    if (srcTitle) posterTitle = srcTitle;
+    if (ttsVoiceDesc.trim()) posterSubtitle = ttsVoiceDesc.trim();
+    posterBadge = language === "zh-HK" ? "粤语直出" : "高清母带";
+  }
+
+  async function copyShowcaseScript(itemName: string): Promise<void> {
+    const textToCopy = (ttsText.trim() || activeCaption.trim() || activeTitle.trim() || topic.trim());
+    if (!textToCopy) return;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      posterCopiedName = itemName;
+      setTimeout(() => {
+        if (posterCopiedName === itemName) posterCopiedName = "";
+      }, 2000);
+    } catch {
+      // Fallback ignored if clipboard blocked
+    }
+  }
+
+  $: if (posterCanvas) {
+    void posterRatio;
+    void posterBgId;
+    void posterBadge;
+    void posterTitle;
+    void posterSubtitle;
+    renderPosterCanvas();
+  }
+
   async function runTtsPreview(): Promise<void> {
     const cleanText = ttsText.trim();
     if (!cleanText || ttsBusy || !connected || !baseUrl) return;
@@ -1281,14 +1518,108 @@
             {:else}
               <img class="dw-img" src={commanderMediaUrl(item.url)} alt={item.name} loading="lazy" />
             {/if}
-            <a class="p-sec-btn dw-save" href={commanderMediaUrl(item.download_url)} download={item.name}>
-              {item.kind === "video" ? "另存视频 (.mp4)" : item.kind === "audio" ? "另存配音 (.wav)" : "另存图片"}
-            </a>
+            <div class="dw-actions">
+              <a class="p-sec-btn dw-save" href={commanderMediaUrl(item.download_url)} download={item.name}>
+                {item.kind === "video" ? "另存视频 (.mp4)" : item.kind === "audio" ? "另存配音 (.wav)" : "另存图片"}
+              </a>
+              {#if item.kind !== "image"}
+                <button
+                  type="button"
+                  class="p-sec-btn dw-copy"
+                  onclick={() => copyShowcaseScript(item.name)}
+                >
+                  {posterCopiedName === item.name ? "已复制" : "复制当前台词"}
+                </button>
+              {/if}
+            </div>
           </article>
         {/each}
       </div>
     </div>
   {/if}
+
+  <div class="poster-studio" aria-label="爆款封面直出工坊">
+    <div class="dw-head">
+      <div class="tts-title-wrap">
+        <span class="tts-title">爆款封面直出工坊</span>
+        <span class="tts-chip">纯前端 Canvas · 零等待直出 PNG</span>
+      </div>
+      <button type="button" class="p-sec-btn dw-refresh" onclick={syncPosterFromActiveCopy}>
+        带入当前台词
+      </button>
+    </div>
+
+    <div class="poster-layout">
+      <div class="poster-controls">
+        <div class="poster-row-group">
+          <span class="poster-label">尺寸比例</span>
+          <div class="tts-modes" role="group" aria-label="封面尺寸比例">
+            {#each POSTER_RATIOS as r (r.id)}
+              <button
+                type="button"
+                class:active={posterRatio === r.id}
+                onclick={() => (posterRatio = r.id)}
+              >
+                {r.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div class="poster-row-group">
+          <span class="poster-label">黑金底图</span>
+          <div class="tts-modes" role="group" aria-label="封面黑金底图">
+            {#each POSTER_BACKGROUNDS as bg (bg.id)}
+              <button
+                type="button"
+                class:active={posterBgId === bg.id}
+                onclick={() => (posterBgId = bg.id)}
+              >
+                {bg.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <input
+          type="text"
+          class="v-input"
+          bind:value={posterBadge}
+          placeholder="角标标签（如：粤语直出 / 限时 ¥39）"
+        />
+        <input
+          type="text"
+          class="v-input"
+          bind:value={posterTitle}
+          placeholder="主标题（自动像素换行防溢框）"
+        />
+        <input
+          type="text"
+          class="v-input"
+          bind:value={posterSubtitle}
+          placeholder="副标题 / 核心卖点"
+        />
+
+        {#if posterDataUrl}
+          <a
+            class="v-cta poster-dl"
+            href={posterDataUrl}
+            download={`xuanji_cover_${posterRatio.replace(":", "x")}.png`}
+          >
+            另存高清封面 (.png)
+          </a>
+        {/if}
+      </div>
+
+      <div class="poster-preview-wrap">
+        <canvas
+          bind:this={posterCanvas}
+          class="poster-canvas"
+          aria-label="封面实时预览画布（可右键另存图片）"
+        ></canvas>
+      </div>
+    </div>
+  </div>
 
 </section>
 
@@ -2309,6 +2640,83 @@
     text-align: center;
     font-size: 12px;
     padding: 6px 10px;
+  }
+
+
+  .dw-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .dw-actions .dw-save {
+    flex: 1;
+  }
+  .dw-copy {
+    font-size: 12px;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+  .poster-studio {
+    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid rgba(230, 190, 108, 0.26);
+    border-radius: 14px;
+    background: linear-gradient(165deg, rgba(16, 21, 32, 0.92), rgba(9, 12, 19, 0.96));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .poster-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 820px) {
+    .poster-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+  .poster-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .poster-row-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .poster-label {
+    font-size: 12px;
+    color: rgba(244, 241, 234, 0.65);
+    min-width: 52px;
+  }
+  .poster-dl {
+    text-decoration: none;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+  }
+  .poster-preview-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .poster-canvas {
+    width: 100%;
+    max-height: 360px;
+    height: auto;
+    object-fit: contain;
+    border-radius: 8px;
+    display: block;
   }
 
 </style>
