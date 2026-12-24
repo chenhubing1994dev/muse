@@ -565,9 +565,16 @@ pub fn run() {
 
             match find_project_root(resource_dir.as_deref()) {
                 Ok(root) => {
-                    if bundled_root.as_ref() != Some(&root)
-                        || env::var_os("MUSE_PROJECT_ROOT").is_some()
-                    {
+                    let is_system_install = bundled_root.as_ref() == Some(&root)
+                        || [
+                            "/usr/lib/Muse",
+                            "/usr/lib/muse-desktop",
+                            "/usr/lib/神奇的按钮",
+                            "/usr/lib/璇玑",
+                        ]
+                        .iter()
+                        .any(|p| root == Path::new(p));
+                    if !is_system_install || env::var_os("MUSE_PROJECT_ROOT").is_some() {
                         data_root = root.clone();
                     }
                     std::fs::create_dir_all(&data_root)?;
