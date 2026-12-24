@@ -401,7 +401,7 @@ def discover_beginner_opportunity_board(
 
 def _shared_dark_gold_shell_css() -> str:
     return """
-:root{--bg:#0b0e14;--panel:#131926;--line:#263248;--gold:#e0b252;--emerald:#45c49e;--text:#f3efe6;--muted:#9aa5b8}
+:root{color-scheme:dark;--bg:#0b0e14;--panel:#131926;--line:#263248;--gold:#e0b252;--emerald:#45c49e;--text:#f3efe6;--muted:#9aa5b8}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(circle at 15% 0%,#1a2338 0%,#0b0e14 60%);color:var(--text);font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;padding:24px;line-height:1.6}
 .wrap{max-width:1120px;margin:0 auto}
@@ -414,7 +414,9 @@ h1{margin:8px 0 4px;font-size:26px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
 .card h2{margin:0 0 12px;font-size:18px;color:#f7d992}
 label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
-input,select,textarea{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #31405c;background:#0c111b;color:var(--text);font-size:14px;font-family:inherit}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #31405c;background:#0c111b;color:#f3efe6;font-size:14px;font-family:inherit;color-scheme:dark}
+select{appearance:auto;-webkit-appearance:menulist;background-color:#0c111b!important;color:#f3efe6!important}
+select option,select optgroup{background-color:#0c111b;color:#f3efe6}
 button{padding:10px 16px;border-radius:8px;border:none;background:linear-gradient(135deg,#e8be63,#c99635);color:#141008;font-weight:700;cursor:pointer;font-size:13.5px}
 button.sec{background:#1b2436;color:var(--text);border:1px solid #334361}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}

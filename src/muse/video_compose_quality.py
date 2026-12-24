@@ -73,7 +73,7 @@ def _load_cjk_wrapper() -> Callable[..., list[str]]:
 def _archetype_reserved_bottom_px(chosen_arch: str | None, span_h: int) -> int:
     """Single source of truth for footer clearance reserved for each visual archetype."""
     if chosen_arch == "data_telemetry":
-        return min(132, max(84, int(span_h * 0.42))) + 26
+        return min(180, max(124, int(span_h * 0.46))) + 42
     if chosen_arch == "versus_split":
         return min(68, max(48, int(span_h * 0.24))) + 28
     if chosen_arch == "process_blueprint":
@@ -619,13 +619,13 @@ _AMBIENT_BGM_CINEMA_WARM_PREFIX = (
     "+0.12*sin(2*PI*220*t)*(0.65+0.35*sin(2*PI*0.07*t))"
     "+0.08*sin(2*PI*246.94*t)*(0.55+0.45*cos(2*PI*0.09*t))"
     "+0.05*sin(2*PI*329.63*t)*(0.50+0.50*sin(2*PI*0.05*t)))"
-    "*(0.80+0.20*sin(2*PI*0.11*t))"
+    "*(0.20+0.05*sin(2*PI*0.11*t))"
     "|"
     "(0.14*sin(2*PI*55.08*t)+0.22*sin(2*PI*110.18*t)+0.17*sin(2*PI*165.11*t)"
     "+0.12*sin(2*PI*220.28*t)*(0.65+0.35*cos(2*PI*0.07*t))"
     "+0.08*sin(2*PI*247.24*t)*(0.55+0.45*sin(2*PI*0.09*t))"
     "+0.05*sin(2*PI*329.96*t)*(0.50+0.50*cos(2*PI*0.05*t)))"
-    "*(0.80+0.20*cos(2*PI*0.11*t))"
+    "*(0.20+0.05*cos(2*PI*0.11*t))"
     ":c=stereo:s=48000:d="
 )
 _AMBIENT_BGM_CLASSIC_PREFIX = (
@@ -634,13 +634,13 @@ _AMBIENT_BGM_CLASSIC_PREFIX = (
     "+0.20*sin(2*PI*110*t)+0.16*sin(2*PI*164.81*t)+0.13*sin(2*PI*220*t)"
     "+0.09*sin(2*PI*246.94*t)+0.07*sin(2*PI*329.63*t)"
     "+0.05*sin(2*PI*392.00*t)*(0.5+0.5*sin(2*PI*0.08*t)))"
-    "*(0.78+0.22*sin(2*PI*0.125*t))"
+    "*(0.18+0.05*sin(2*PI*0.125*t))"
     "|"
     "(0.14*sin(2*PI*55.06*t)*(0.72+0.28*sin(2*PI*0.5*t))"
     "+0.20*sin(2*PI*110.22*t)+0.16*sin(2*PI*165.16*t)+0.13*sin(2*PI*220.35*t)"
     "+0.09*sin(2*PI*247.30*t)+0.07*sin(2*PI*330.05*t)"
     "+0.05*sin(2*PI*392.42*t)*(0.5+0.5*cos(2*PI*0.08*t)))"
-    "*(0.78+0.22*cos(2*PI*0.125*t))"
+    "*(0.18+0.05*cos(2*PI*0.125*t))"
     ":c=stereo:s=48000:d="
 )
 
@@ -893,7 +893,7 @@ def render_editorial_scene_plate(
             role_label = "总结收束"
         else:
             role_label = "核心拆解"
-    badge_text = f"MUSE STUDIO  ·  {int(scene_index):02d}/{int(total_scenes):02d}  ·  {role_label}"
+    badge_text = f"璇玑工坊  ·  {int(scene_index):02d}/{int(total_scenes):02d}  ·  {role_label}"
     badge_y = int(h * (0.068 if is_portrait else 0.075))
     badge_tw = int(round(draw.textlength(badge_text, font=font_badge)))
     pill_h = max(44, int(short_side * 0.048))
