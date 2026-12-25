@@ -12,6 +12,7 @@
   type ThemeId = "obsidian" | "crimson" | "jade" | "paper";
   type TemplateId = "quote" | "promo" | "lead" | "daily";
   type RatioId = "3x4" | "9x16" | "1x1";
+  type WatermarkMode = "clean" | "proof";
 
   interface DealState {
     theme: ThemeId;
@@ -104,6 +105,8 @@
   let qrImage = $state<HTMLImageElement | null>(null);
   let qrName = $state("");
   let savedTpls = $state<SavedDealTpl[]>(loadSavedTpls());
+  let watermarkMode = $state<WatermarkMode>("clean");
+  let watermarkText = $state("样稿预览 · 付尾款去水印");
 
   const dims = $derived(RATIOS[state.ratio] ?? RATIOS["3x4"]);
 
@@ -343,6 +346,27 @@
       ctx.fillText(sealText, sx + sBox / 2, sy + sBox / 2 + 2);
       ctx.restore();
     }
+
+    if (watermarkMode === "proof") {
+      const wm = (watermarkText || "样稿预览 · 付尾款去水印").trim();
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate((-24 * Math.PI) / 180);
+      ctx.font = `700 ${isSquare ? 34 : 38}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const isLight = state.theme === "paper";
+      ctx.fillStyle = isLight ? "rgba(43,33,24,0.12)" : "rgba(247,239,220,0.13)";
+      const stepX = isSquare ? 420 : 460;
+      const stepY = isSquare ? 220 : 240;
+      for (let y = -H; y <= H; y += stepY) {
+        const offset = Math.round(y / stepY) % 2 === 0 ? 0 : stepX / 2;
+        for (let x = -W; x <= W; x += stepX) {
+          ctx.fillText(wm, x + offset, y);
+        }
+      }
+      ctx.restore();
+    }
   }
 
   $effect(() => {
@@ -361,6 +385,8 @@
     void state.qrCaption;
     void bgImage;
     void qrImage;
+    void watermarkMode;
+    void watermarkText;
     drawCard();
     persist();
   });
@@ -459,7 +485,8 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = `xuanji-deal-${r}-${Date.now()}.png`;
+            const tag = watermarkMode === "proof" ? "样稿" : "交付";
+            a.download = `xuanji-deal-${tag}-${r}-${Date.now()}.png`;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -486,7 +513,8 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `xuanji-deal-${state.ratio}-${Date.now()}.png`;
+      const tag = watermarkMode === "proof" ? "样稿" : "交付";
+      a.download = `xuanji-deal-${tag}-${state.ratio}-${Date.now()}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -638,6 +666,21 @@
               {/each}
             </div>
           </div>
+
+          <div class="dc-row">
+            <span class="dc-label">水印</span>
+            <div class="dc-chips">
+              <button type="button" class="dc-chip" class:active={watermarkMode === "clean"} onclick={() => (watermarkMode = "clean")}>无水印交付</button>
+              <button type="button" class="dc-chip" class:active={watermarkMode === "proof"} onclick={() => (watermarkMode = "proof")}>防白嫖样稿</button>
+            </div>
+          </div>
+
+          {#if watermarkMode === "proof"}
+            <label class="dc-field">
+              <span>水印文字（发客户确认初稿用）</span>
+              <input type="text" maxlength="24" bind:value={watermarkText} />
+            </label>
+          {/if}
 
           <label class="dc-field">
             <span>主标题（可换行）</span>
