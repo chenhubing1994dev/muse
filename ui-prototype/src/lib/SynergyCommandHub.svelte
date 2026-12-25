@@ -885,7 +885,7 @@
   }
 </script>
 
-<section class="forge-hero" class:life-mode={lifeMode} aria-label={lifeMode ? "日常生活一键总台" : "一键造产品主工作台"}>
+<section class="forge-hero" class:life-mode={lifeMode} aria-label={lifeMode ? "日常生活总台" : "造物主工作台"}>
   <!-- Single Pure 1-Button Action Card -->
   <form
     class="one-button-box"
@@ -1070,7 +1070,6 @@
       <span>四款互动成品即点即发；填好微信与报价即可直出展示版与交付版。</span>
     </div>
     <div class="uh-btns">
-      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>接单变现</button>
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
       <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
       <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
@@ -1113,10 +1112,10 @@
 
   <details class="omni-fold">
     <summary class="omni-fold-sum">需要整套生成？点这里展开（变现 / 解压 / 造界 / 日常 20 合 1）</summary>
-  <div class="omni-atelier-card" aria-label="一键全形态变现创作">
+  <div class="omni-atelier-card" aria-label="全形态创作">
     <div class="omni-head">
       <div>
-                <h3>一键全形态变现创作</h3>
+                <h3>全形态创作</h3>
       </div>
       <div class="omni-head-actions">
         <button type="button" class="link-pill" disabled={!connected || omniRadarBusy} onclick={refreshOmniRadar}>
@@ -1270,7 +1269,7 @@
       <div class="hobby-suite-panel" aria-label="爱好变现 10 件套">
         <div class="hobby-suite-head">
           <div>
-                        <strong>爱好变现一键 10 件套</strong>
+                        <strong>爱好变现 10 件</strong>
           </div>
           <div class="hobby-suite-controls">
             <select class="hs-mini-sel" aria-label="爱好变现皮肤" bind:value={hobbyTheme}>
@@ -1358,13 +1357,13 @@
     </div>
 
     {#if suiteTab === "joy" || joyResult}
-    <div class="hobby-suite-panel" class:joy-pulse={joyPulse} aria-label="一键包爽">
+    <div class="hobby-suite-panel" class:joy-pulse={joyPulse} aria-label="解压包爽">
       <div class="hobby-suite-head">
         <div>
-                    <strong>一键包爽（10 个真实离线交互模块 + 庆祝音效 + ZIP 总包）</strong>
+                    <strong>解压包爽（10 个离线交互模块）</strong>
         </div>
         <div class="hobby-suite-controls">
-          <select class="hs-mini-sel" aria-label="一键包爽皮肤" bind:value={joyTheme}>
+          <select class="hs-mini-sel" aria-label="解压包爽皮肤" bind:value={joyTheme}>
             {#each SCENE_THEMES as th (th.id)}
               <option value={th.id}>{th.label}</option>
             {/each}
@@ -2071,9 +2070,6 @@
   .adv-details summary {
     cursor: pointer;
     user-select: none;
-  }
-  .adv-details a {
-    color: var(--gold-hi, #f0d79b);
   }
   .joy-pulse {
     box-shadow: 0 0 28px rgba(218, 176, 84, 0.36);

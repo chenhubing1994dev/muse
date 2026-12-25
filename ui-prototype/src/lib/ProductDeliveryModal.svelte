@@ -161,7 +161,7 @@
     if (e.target === e.currentTarget) onClose();
   }}
 >
-  <dialog open class="delivery-modal" aria-label="成品试用与一键变现交付舱">
+  <dialog open class="delivery-modal" aria-label="成品试用与交付舱">
     <header class="dm-head">
       <div>
         <div class="dm-badges">
@@ -178,7 +178,7 @@
 
       <div class="dm-actions">
         <button type="button" class="dm-btn" onclick={handleOpenFolder}>
-          📂 打开电脑本地文件夹
+          打开本地目录
         </button>
         <button type="button" class="dm-btn ghost" onclick={onClose}>关闭 ✕</button>
       </div>
@@ -195,7 +195,7 @@
         class:is-active={activeTab === "app"}
         onclick={() => (activeTab = "app")}
       >
-        🖥️ 直接试用刚做好的软件成品
+        试用成品
       </button>
       <button
         type="button"
@@ -203,7 +203,7 @@
         class:is-active={activeTab === "sell"}
         onclick={() => (activeTab = "sell")}
       >
-        💰 一键复制搞钱上架文案（5大平台）
+        上架文案
       </button>
       <button
         type="button"
@@ -211,7 +211,7 @@
         class:is-active={activeTab === "media"}
         onclick={() => (activeTab = "media")}
       >
-        🎬 1080p 视频与 5 张小红书图卡
+        视频图卡
       </button>
       <button
         type="button"
@@ -220,7 +220,7 @@
         class:is-active={activeTab === "store"}
         onclick={() => (activeTab = "store")}
       >
-        🛍️ 独立售卖网页预览
+        售卖网页
       </button>
     </div>
 
@@ -294,7 +294,7 @@
                       class="dm-btn gold"
                       onclick={() => copyChannelText(activeChannel, true)}
                     >
-                      📋 一键复制整篇上架文案
+                      复制整篇文案
                     </button>
                   </div>
                 </div>
