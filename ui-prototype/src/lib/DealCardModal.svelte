@@ -9,10 +9,12 @@
 
   type ThemeId = "obsidian" | "crimson" | "jade" | "paper";
   type TemplateId = "quote" | "promo" | "lead" | "daily";
+  type RatioId = "3x4" | "9x16" | "1x1";
 
   interface DealState {
     theme: ThemeId;
     template: TemplateId;
+    ratio: RatioId;
     badge: string;
     title: string;
     subtitle: string;
@@ -20,74 +22,48 @@
     price: string;
     contact: string;
     brand: string;
+    seal: string;
+    qrCaption: string;
   }
 
-  const STORAGE_KEY = "xuanji_deal_card_v1";
+  const STORAGE_KEY = "xuanji_deal_card_v2";
+
+  const RATIOS: Record<RatioId, { label: string; w: number; h: number }> = {
+    "3x4": { label: "3:4 小红书", w: 1080, h: 1440 },
+    "9x16": { label: "9:16 竖屏", w: 1080, h: 1920 },
+    "1x1": { label: "1:1 方图", w: 1080, h: 1080 },
+  };
 
   const THEMES: Record<ThemeId, { label: string; bg1: string; bg2: string; accent: string; accentSoft: string; ink: string; muted: string; border: string; pillText: string }> = {
-    obsidian: { label: "黑金经典", bg1: "#0c1018", bg2: "#19150d", accent: "#e2be6c", accentSoft: "rgba(226,190,108,0.16)", ink: "#f7efdc", muted: "#b7ab93", border: "rgba(226,190,108,0.48)", pillText: "#161209" },
-    crimson: { label: "红金贺岁", bg1: "#2a0c0f", bg2: "#140709", accent: "#f0c975", accentSoft: "rgba(240,201,117,0.18)", ink: "#fff4de", muted: "#dec2a6", border: "rgba(240,201,117,0.52)", pillText: "#230a0c" },
+    obsidian: { label: "黑金经典", bg1: "#0c1018", bg2: "#1a150c", accent: "#e2be6c", accentSoft: "rgba(226,190,108,0.15)", ink: "#f7efdc", muted: "#b7ab93", border: "rgba(226,190,108,0.48)", pillText: "#161209" },
+    crimson: { label: "红金贺岁", bg1: "#2a0c0f", bg2: "#140709", accent: "#f0c975", accentSoft: "rgba(240,201,117,0.16)", ink: "#fff4de", muted: "#dec2a6", border: "rgba(240,201,117,0.52)", pillText: "#230a0c" },
     jade: { label: "翡翠清冷", bg1: "#091b18", bg2: "#0c1317", accent: "#6ee7b7", accentSoft: "rgba(110,231,183,0.14)", ink: "#ecfdf5", muted: "#9cc4b8", border: "rgba(110,231,183,0.42)", pillText: "#052019" },
     paper: { label: "暖纸人文", bg1: "#f7f1e5", bg2: "#ece2cf", accent: "#9e5c2c", accentSoft: "rgba(158,92,44,0.12)", ink: "#2b2118", muted: "#6c5c4c", border: "rgba(158,92,44,0.38)", pillText: "#fffaf2" },
   };
 
-  const TEMPLATES: Array<{ id: TemplateId; label: string; defaultBadge: string }> = [
-    { id: "quote", label: "黑金报价", defaultBadge: "定制报价" },
-    { id: "promo", label: "限时活动", defaultBadge: "限时福利" },
-    { id: "lead", label: "私域引流", defaultBadge: "加微领券" },
-    { id: "daily", label: "日签金句", defaultBadge: "今日灵感" },
+  const TEMPLATES: Array<{ id: TemplateId; label: string; defaultBadge: string; defaultSeal: string }> = [
+    { id: "quote", label: "黑金报价", defaultBadge: "定制报价", defaultSeal: "璇玑" },
+    { id: "promo", label: "限时活动", defaultBadge: "限时福利", defaultSeal: "特惠" },
+    { id: "lead", label: "私域引流", defaultBadge: "加微领券", defaultSeal: "福利" },
+    { id: "daily", label: "日签金句", defaultBadge: "今日灵感", defaultSeal: "日签" },
   ];
 
   const PRESETS: DealState[] = [
-    {
-      theme: "obsidian",
-      template: "quote",
-      badge: "定制报价",
-      title: "高端海报与短视频\n当天直出交付",
-      subtitle: "不用等排期 · 改到满意为止",
-      points: "3:4 爆款封面 + 九宫格切图\n粤语/普通话本地高清配音\n可直接发小红书、抖音与朋友圈",
-      price: "¥99 起",
-      contact: "微信：xuanji_studio",
-      brand: "璇玑造物局",
-    },
-    {
-      theme: "crimson",
-      template: "promo",
-      badge: "节日特惠",
-      title: "进店即享惊喜价\n前 20 名再送礼",
-      subtitle: "活动仅限本周末 · 先到先得",
-      points: "全场热门套餐立减 30%\n转发海报到朋友圈再减 20 元\n私信预约锁定专属时段",
-      price: "¥59 抢购",
-      contact: "到店/微信：门店主理人",
-      brand: "诚意好店",
-    },
-    {
-      theme: "jade",
-      template: "lead",
-      badge: "私域福利",
-      title: "领一份拿来即用的\n行业避坑清单",
-      subtitle: "真实踩坑总结 · 少走 90% 弯路",
-      points: "高频成交话术 12 条\n报价防白嫖 3 条底线模板\n发朋友圈直接涨信任的排版法",
-      price: "免费领",
-      contact: "加微备注：清单",
-      brand: "个人品牌手记",
-    },
-    {
-      theme: "paper",
-      template: "daily",
-      badge: "今日日签",
-      title: "先把 60 分作品\n端到用户面前",
-      subtitle: "完美主义最容易耽误赚钱",
-      points: "每天完成一件小而完整的交付\n美感与可用永远排在复杂前面\n能直接看到、听到、存下来的才是成果",
-      price: "2026",
-      contact: "早安 · 保持松弛与锋芒",
-      brand: "璇玑日签",
-    },
+    { theme: "obsidian", template: "quote", ratio: "3x4", badge: "定制报价", seal: "璇玑", qrCaption: "扫码预约", title: "高端海报与短视频\n当天直出交付", subtitle: "不用等排期 · 改到满意为止", points: "3:4 爆款封面 + 九宫格切图\n粤语/普通话本地高清配音\n可直接发小红书、抖音与朋友圈", price: "¥99 起", contact: "微信：xuanji_studio", brand: "璇玑造物局" },
+    { theme: "crimson", template: "promo", ratio: "3x4", badge: "开业特惠", seal: "开业", qrCaption: "扫码领券", title: "新店开业三日狂欢\n全场套餐立减", subtitle: "前 50 桌赠送招牌小菜一份", points: "双人招牌餐低至 5.8 折\n转发海报到朋友圈再减 20 元\n到店出示即可核销使用", price: "¥68 抢", contact: "地址/预约：门店主理人", brand: "风味小馆" },
+    { theme: "jade", template: "lead", ratio: "3x4", badge: "私域福利", seal: "福利", qrCaption: "扫码领取", title: "免费领一份拿来即用\n行业避坑清单", subtitle: "真实踩坑总结 · 少走 90% 弯路", points: "高频成交话术 12 条\n报价防白嫖 3 条底线模板\n发朋友圈直接涨信任的排版法", price: "免费领", contact: "加微备注：清单", brand: "个人品牌手记" },
+    { theme: "paper", template: "daily", ratio: "3x4", badge: "今日日签", seal: "日签", qrCaption: "扫码同行", title: "先把 60 分作品\n端到用户面前", subtitle: "完美主义最容易耽误赚钱", points: "每天完成一件小而完整的交付\n美感与可用永远排在复杂前面\n能直接看到、听到、存下来的才是成果", price: "2026", contact: "早安 · 保持松弛与锋芒", brand: "璇玑日签" },
+    { theme: "obsidian", template: "promo", ratio: "3x4", badge: "美业预约", seal: "焕新", qrCaption: "扫码锁档", title: "节前焕肤美甲档期\n最后 8 个名额", subtitle: "老客带新客各享 50 元抵扣", points: "单人精致护理含全套卸护\n全程一对一不推销不办卡\n支持晚间 20:00 前加时预约", price: "¥128 起", contact: "预约微信：beauty_desk", brand: "星河美学" },
+    { theme: "crimson", template: "quote", ratio: "3x4", badge: "知识付费", seal: "私教", qrCaption: "扫码咨询", title: "AI 实战陪跑营\n21 天跑通变现", subtitle: "零代码上手 · 交付可卖成品", points: "手把手搭建个人数字工具箱\n每周 2 次作品点评与改稿\n优秀学员直接对接接单渠道", price: "¥299/期", contact: "咨询备注：陪跑", brand: "独立造物社" },
+    { theme: "jade", template: "promo", ratio: "3x4", badge: "健身私教", seal: "燃脂", qrCaption: "扫码体验", title: "28 天塑形体验课\n不满意全额退", subtitle: "科学减脂不节食 · 含体测报告", points: "一对一动作纠正与饮食拆解\n每周定制训练打卡清单\n前 10 名报名赠筋膜放松一次", price: "¥39.9", contact: "教练微信：fit_coach", brand: "曜石训练室" },
+    { theme: "paper", template: "lead", ratio: "3x4", badge: "本地探店", seal: "推荐", qrCaption: "扫码拿券", title: "藏在老街里的\n宝藏手冲咖啡馆", subtitle: "安静好拍 · 适合办公一下午", points: "每日现烘耶加雪菲与招牌拿铁\n靠窗位配有电源与高速 Wi-Fi\n凭海报到店享第二杯半价", price: "¥22 起", contact: "营业 09:00 - 21:00", brand: "慢时光咖啡" },
+    { theme: "obsidian", template: "quote", ratio: "1x1", badge: "设计接单", seal: "精选", qrCaption: "扫码发需求", title: "品牌主视觉与\n活动海报快出", subtitle: "24 小时初稿 · 源文件直交", points: "电商主图、详情页与活动页\n小红书封面套组与九宫格切图\n支持急单加急与按月包干", price: "¥199 起", contact: "微信：design_pro", brand: "曜金设计" },
+    { theme: "crimson", template: "promo", ratio: "9x16", badge: "年终回馈", seal: "答谢", qrCaption: "扫码抢购", title: "老客户年度专属\n隐藏福利开放", subtitle: "仅限微信好友 · 售完即止", points: "全场精选好物享年度底价\n满 299 元顺丰包邮再送礼袋\n私信回复「福利」优先发货", price: "5 折起", contact: "主理人微信：vip_club", brand: "臻选百货" },
   ];
 
   function loadInitial(): DealState {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("xuanji_deal_card_v1");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed.title === "string") {
@@ -105,6 +81,10 @@
   let canvasEl = $state<HTMLCanvasElement | null>(null);
   let bgImage = $state<HTMLImageElement | null>(null);
   let bgName = $state("");
+  let qrImage = $state<HTMLImageElement | null>(null);
+  let qrName = $state("");
+
+  const dims = $derived(RATIOS[state.ratio] ?? RATIOS["3x4"]);
 
   function showToast(msg: string) {
     toast = msg;
@@ -112,7 +92,7 @@
     toastTimer = setTimeout(() => {
       toast = "";
       toastTimer = null;
-    }, 2000);
+    }, 2100);
   }
 
   function persist() {
@@ -141,13 +121,28 @@
     return out;
   }
 
+  function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
   function drawCard() {
     if (!canvasEl) return;
+    const W = dims.w;
+    const H = dims.h;
+    if (canvasEl.width !== W) canvasEl.width = W;
+    if (canvasEl.height !== H) canvasEl.height = H;
     const ctx = canvasEl.getContext("2d");
     if (!ctx) return;
-    const W = 1080;
-    const H = 1440;
+
     const th = THEMES[state.theme];
+    const isSquare = state.ratio === "1x1";
+    const isTall = state.ratio === "9x16";
 
     // Background gradient
     const grad = ctx.createLinearGradient(0, 0, W, H);
@@ -159,90 +154,94 @@
     // Optional uploaded image overlay
     if (bgImage) {
       ctx.save();
-      ctx.globalAlpha = 0.28;
+      ctx.globalAlpha = 0.30;
       const scale = Math.max(W / bgImage.width, H / bgImage.height);
       const dw = bgImage.width * scale;
       const dh = bgImage.height * scale;
       ctx.drawImage(bgImage, (W - dw) / 2, (H - dh) / 2, dw, dh);
       ctx.restore();
       const scrim = ctx.createLinearGradient(0, 0, 0, H);
-      scrim.addColorStop(0, "rgba(0,0,0,0.52)");
-      scrim.addColorStop(1, "rgba(0,0,0,0.72)");
+      scrim.addColorStop(0, "rgba(0,0,0,0.48)");
+      scrim.addColorStop(1, "rgba(0,0,0,0.74)");
       ctx.fillStyle = scrim;
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Subtle astrolabe corner arcs
+    // Astrolabe corner rings
     ctx.save();
     ctx.strokeStyle = th.border;
     ctx.lineWidth = 2;
     ctx.globalAlpha = 0.32;
     ctx.beginPath();
-    ctx.arc(W - 90, 120, 290, 0, Math.PI * 2);
+    ctx.arc(W - 90, 120, isTall ? 340 : 270, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(W - 90, 120, 210, 0, Math.PI * 2);
+    ctx.arc(W - 90, 120, isTall ? 250 : 195, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(90, H - 140, 220, 0, Math.PI * 2);
+    ctx.arc(90, H - 140, 210, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
-    // Outer frame
+    // Double gold border
     ctx.save();
     ctx.strokeStyle = th.border;
     ctx.lineWidth = 3;
-    ctx.strokeRect(56, 56, W - 112, H - 112);
+    ctx.strokeRect(52, 52, W - 104, H - 104);
     ctx.lineWidth = 1;
     ctx.globalAlpha = 0.45;
-    ctx.strokeRect(70, 70, W - 140, H - 140);
+    ctx.strokeRect(66, 66, W - 132, H - 132);
     ctx.restore();
 
-    // Top badge pill
-    const padX = 112;
-    ctx.font = "700 32px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+    const padX = isSquare ? 96 : 108;
+    const topY = isTall ? 150 : isSquare ? 104 : 124;
+
+    // Badge pill
+    ctx.font = "700 30px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
     const badgeText = (state.badge || "精选").trim();
-    const bw = Math.max(170, ctx.measureText(badgeText).width + 64);
+    const bw = Math.max(164, ctx.measureText(badgeText).width + 60);
     ctx.fillStyle = th.accent;
-    roundRect(ctx, padX, 128, bw, 62, 31);
+    roundRect(ctx, padX, topY, bw, 58, 29);
     ctx.fill();
     ctx.fillStyle = th.pillText;
     ctx.textBaseline = "middle";
     ctx.textAlign = "center";
-    ctx.fillText(badgeText, padX + bw / 2, 160);
+    ctx.fillText(badgeText, padX + bw / 2, topY + 30);
 
     // Brand top right
     ctx.textAlign = "right";
     ctx.fillStyle = th.muted;
-    ctx.font = "600 30px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
-    ctx.fillText((state.brand || "璇玑").trim(), W - padX, 160);
+    ctx.font = "600 28px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+    ctx.fillText((state.brand || "璇玑").trim(), W - padX, topY + 30);
 
-    // Main title
+    // Headline
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillStyle = th.ink;
-    ctx.font = "800 84px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+    const titleSize = isSquare ? 72 : isTall ? 92 : 84;
+    const lineStep = isSquare ? 94 : isTall ? 120 : 108;
+    ctx.font = `800 ${titleSize}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
     const titleLines = wrapLines(ctx, state.title || "输入主标题", W - padX * 2).slice(0, 3);
-    let y = 264;
+    let y = topY + (isTall ? 140 : isSquare ? 106 : 128);
     for (const line of titleLines) {
       ctx.fillText(line, padX, y);
-      y += 110;
+      y += lineStep;
     }
 
-    // Accent rule
-    y += 18;
+    // Accent bar
+    y += isSquare ? 12 : 18;
     ctx.fillStyle = th.accent;
     roundRect(ctx, padX, y, 120, 8, 4);
     ctx.fill();
-    y += 42;
+    y += isSquare ? 28 : 40;
 
     // Subtitle
     ctx.fillStyle = th.accent;
-    ctx.font = "600 38px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+    ctx.font = `600 ${isSquare ? 32 : 38}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
     const subLines = wrapLines(ctx, state.subtitle || "", W - padX * 2).slice(0, 2);
     for (const line of subLines) {
       ctx.fillText(line, padX, y);
-      y += 56;
+      y += isSquare ? 46 : 54;
     }
 
     // Points panel
@@ -250,10 +249,11 @@
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean)
-      .slice(0, 4);
+      .slice(0, isSquare ? 3 : 4);
     if (pts.length > 0) {
-      const panelTop = Math.max(y + 44, 710);
-      const panelH = pts.length * 86 + 68;
+      const rowH = isSquare ? 68 : isTall ? 96 : 84;
+      const panelTop = Math.max(y + (isSquare ? 24 : 44), isTall ? 880 : isSquare ? 530 : 700);
+      const panelH = pts.length * rowH + (isSquare ? 46 : 64);
       ctx.fillStyle = th.accentSoft;
       ctx.strokeStyle = th.border;
       ctx.lineWidth = 2;
@@ -261,62 +261,74 @@
       ctx.fill();
       ctx.stroke();
 
-      let py = panelTop + 42;
-      ctx.font = "600 34px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+      let py = panelTop + (isSquare ? 30 : 40);
+      ctx.font = `600 ${isSquare ? 30 : 34}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
       for (const pt of pts) {
         ctx.fillStyle = th.accent;
         ctx.beginPath();
-        ctx.arc(padX + 44, py + 22, 8, 0, Math.PI * 2);
+        ctx.arc(padX + 42, py + 20, 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = th.ink;
-        const clipped = pt.length > 22 ? pt.slice(0, 22) + "…" : pt;
-        ctx.fillText(clipped, padX + 74, py);
-        py += 86;
+        const maxChars = isSquare ? 20 : 22;
+        const clipped = pt.length > maxChars ? pt.slice(0, maxChars) + "…" : pt;
+        ctx.fillText(clipped, padX + 70, py);
+        py += rowH;
       }
     }
 
-    // Bottom price / highlight bar
+    // Bottom price & contact
+    const footBottom = isSquare ? H - 104 : H - 122;
     ctx.textAlign = "left";
     ctx.textBaseline = "bottom";
     ctx.fillStyle = th.accent;
-    ctx.font = "800 88px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
-    ctx.fillText((state.price || "").trim(), padX, H - 188);
+    ctx.font = `800 ${isSquare ? 72 : 86}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
+    ctx.fillText((state.price || "").trim(), padX, footBottom - (isSquare ? 56 : 66));
 
-    // Contact pill
     ctx.fillStyle = th.ink;
-    ctx.font = "600 32px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
-    ctx.fillText((state.contact || "").trim(), padX, H - 122);
+    ctx.font = `600 ${isSquare ? 28 : 32}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
+    ctx.fillText((state.contact || "").trim(), padX, footBottom);
 
-    // Decorative seal right bottom
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.strokeStyle = th.accent;
-    ctx.lineWidth = 3;
-    roundRect(ctx, W - padX - 112, H - 224, 112, 112, 20);
-    ctx.stroke();
-    ctx.fillStyle = th.accent;
-    ctx.font = "800 38px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
-    const sealText = state.template === "daily" ? "日签" : state.template === "promo" ? "特惠" : state.template === "lead" ? "福利" : "璇玑";
-    ctx.fillText(sealText, W - padX - 56, H - 168);
-    ctx.restore();
-  }
-
-  function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
+    // Bottom right: real QR code if uploaded, otherwise custom stamp seal
+    if (qrImage) {
+      const box = isSquare ? 150 : 186;
+      const qx = W - padX - box;
+      const qy = footBottom - box - 26;
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 3;
+      roundRect(ctx, qx, qy, box, box, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.drawImage(qrImage, qx + 12, qy + 12, box - 24, box - 24);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = th.muted;
+      ctx.font = "600 22px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+      ctx.fillText((state.qrCaption || "扫码咨询").slice(0, 8), qx + box / 2, footBottom + 2);
+    } else {
+      const sBox = isSquare ? 104 : 114;
+      const sx = W - padX - sBox;
+      const sy = footBottom - sBox;
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 3;
+      roundRect(ctx, sx, sy, sBox, sBox, 20);
+      ctx.stroke();
+      ctx.fillStyle = th.accent;
+      ctx.font = `800 ${isSquare ? 34 : 38}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
+      const sealText = (state.seal || "璇玑").trim().slice(0, 2);
+      ctx.fillText(sealText, sx + sBox / 2, sy + sBox / 2 + 2);
+      ctx.restore();
+    }
   }
 
   $effect(() => {
     if (!open || !canvasEl) return;
-    // Track reactive state fields
     void state.theme;
     void state.template;
+    void state.ratio;
     void state.badge;
     void state.title;
     void state.subtitle;
@@ -324,7 +336,10 @@
     void state.price;
     void state.contact;
     void state.brand;
+    void state.seal;
+    void state.qrCaption;
     void bgImage;
+    void qrImage;
     drawCard();
     persist();
   });
@@ -332,17 +347,20 @@
   function applyTemplate(tpl: TemplateId) {
     state.template = tpl;
     const hit = TEMPLATES.find((t) => t.id === tpl);
-    if (hit) state.badge = hit.defaultBadge;
+    if (hit) {
+      state.badge = hit.defaultBadge;
+      state.seal = hit.defaultSeal;
+    }
   }
 
   function cyclePreset() {
     presetIdx = (presetIdx + 1) % PRESETS.length;
     const next = PRESETS[presetIdx];
     state = { ...next };
-    showToast(`已切换灵感：${next.badge}`);
+    showToast(`已切换灵感 ${presetIdx + 1}/${PRESETS.length}：${next.badge}`);
   }
 
-  function onBgUpload(e: Event) {
+  function loadImageFile(e: Event, kind: "bg" | "qr") {
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
@@ -350,19 +368,19 @@
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        bgImage = img;
-        bgName = file.name;
-        showToast("已应用自定义底图");
+        if (kind === "bg") {
+          bgImage = img;
+          bgName = file.name;
+          showToast("已应用自定义底图");
+        } else {
+          qrImage = img;
+          qrName = file.name;
+          showToast("已嵌入二维码");
+        }
       };
       img.src = String(reader.result || "");
     };
     reader.readAsDataURL(file);
-  }
-
-  function clearBg() {
-    bgImage = null;
-    bgName = "";
-    showToast("已恢复默认背景");
   }
 
   function downloadPng() {
@@ -376,12 +394,32 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `xuanji-deal-${Date.now()}.png`;
+      a.download = `xuanji-deal-${state.ratio}-${Date.now()}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      showToast("已保存 1080×1440 高清海报");
+      showToast(`已保存 ${dims.w}×${dims.h} 高清海报`);
+    }, "image/png");
+  }
+
+  async function copyImage() {
+    if (!canvasEl) return;
+    drawCard();
+    canvasEl.toBlob(async (blob) => {
+      if (!blob) {
+        showToast("图片复制失败");
+        return;
+      }
+      try {
+        if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          showToast("海报已复制，直接去微信粘贴");
+          return;
+        }
+      } catch {}
+      showToast("当前环境不支持直拷图片，已改用保存海报");
+      downloadPng();
     }, "image/png");
   }
 
@@ -393,7 +431,7 @@
       .filter(Boolean)
       .map((s) => `· ${s}`)
       .join("\n");
-    return `${t}\n${state.subtitle}\n\n${pts}\n\n${state.price ? `参考：${state.price}` : ""}\n${state.contact}\n#${state.brand.replace(/\s+/g, "")} #高质感海报`;
+    return `${t}\n${state.subtitle}\n\n${pts}\n\n${state.price ? `参考：${state.price}` : ""}\n${state.contact}\n#${state.brand.replace(/\s+/g, "")} #${state.badge.replace(/\s+/g, "")}`;
   }
 
   async function copyPost() {
@@ -401,7 +439,7 @@
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
-        showToast("已复制配套文案，去发朋友圈/小红书吧");
+        showToast("文案已复制，去发小红书/朋友圈");
         return;
       }
     } catch {}
@@ -414,7 +452,7 @@
       ta.select();
       const ok = document.execCommand("copy");
       ta.remove();
-      showToast(ok ? "已复制配套文案" : "复制失败，请重试");
+      showToast(ok ? "文案已复制" : "复制失败，请重试");
     } catch {
       showToast("复制失败，请重试");
     }
@@ -435,11 +473,12 @@
       <header class="dc-bar">
         <div>
           <strong>成交卡工坊</strong>
-          <span>1080×1440 高清直出 · 离线即用</span>
+          <span>{dims.w}×{dims.h} 离线直出 · 10 套商用灵感</span>
         </div>
         <div class="dc-bar-actions">
           <button type="button" class="dc-btn" onclick={cyclePreset}>换个灵感</button>
           <button type="button" class="dc-btn" onclick={copyPost}>复制文案</button>
+          <button type="button" class="dc-btn" onclick={copyImage}>复制图片</button>
           <button type="button" class="dc-btn dc-primary" onclick={downloadPng}>保存海报</button>
           <button type="button" class="dc-btn dc-close" onclick={onClose}>关闭</button>
         </div>
@@ -447,13 +486,22 @@
 
       <div class="dc-grid">
         <div class="dc-preview-pane">
-          <canvas bind:this={canvasEl} width={1080} height={1440} class="dc-canvas"></canvas>
+          <canvas bind:this={canvasEl} width={dims.w} height={dims.h} class="dc-canvas"></canvas>
           {#if toast}
             <div class="dc-toast">{toast}</div>
           {/if}
         </div>
 
         <div class="dc-controls">
+          <div class="dc-row">
+            <span class="dc-label">画幅</span>
+            <div class="dc-chips">
+              {#each Object.entries(RATIOS) as [id, meta] (id)}
+                <button type="button" class="dc-chip" class:active={state.ratio === id} onclick={() => (state.ratio = id as RatioId)}>{meta.label}</button>
+              {/each}
+            </div>
+          </div>
+
           <div class="dc-row">
             <span class="dc-label">版式</span>
             <div class="dc-chips">
@@ -483,11 +531,11 @@
           </label>
 
           <label class="dc-field">
-            <span>核心卖点（每行一条，最多 4 条）</span>
+            <span>核心卖点（每行一条）</span>
             <textarea rows="3" bind:value={state.points}></textarea>
           </label>
 
-          <div class="dc-two">
+          <div class="dc-three">
             <label class="dc-field">
               <span>价格/年份</span>
               <input type="text" bind:value={state.price} />
@@ -495,6 +543,10 @@
             <label class="dc-field">
               <span>顶部角标</span>
               <input type="text" bind:value={state.badge} />
+            </label>
+            <label class="dc-field">
+              <span>印章字</span>
+              <input type="text" maxlength="2" bind:value={state.seal} />
             </label>
           </div>
 
@@ -509,18 +561,39 @@
             </label>
           </div>
 
-          <div class="dc-row">
-            <span class="dc-label">自定义底图</span>
-            <div class="dc-upload">
-              <label class="dc-btn dc-file">
-                {bgName ? `已选：${bgName.slice(0, 14)}` : "上传底图"}
-                <input type="file" accept="image/*" hidden onchange={onBgUpload} />
-              </label>
-              {#if bgImage}
-                <button type="button" class="dc-btn" onclick={clearBg}>清除底图</button>
-              {/if}
+          <div class="dc-two">
+            <div class="dc-row">
+              <span class="dc-label">底图（可选）</span>
+              <div class="dc-upload">
+                <label class="dc-btn dc-file">
+                  {bgName ? bgName.slice(0, 10) : "上传底图"}
+                  <input type="file" accept="image/*" hidden onchange={(e) => loadImageFile(e, "bg")} />
+                </label>
+                {#if bgImage}
+                  <button type="button" class="dc-btn" onclick={() => { bgImage = null; bgName = ""; }}>清除</button>
+                {/if}
+              </div>
+            </div>
+            <div class="dc-row">
+              <span class="dc-label">二维码（替换印章）</span>
+              <div class="dc-upload">
+                <label class="dc-btn dc-file">
+                  {qrName ? qrName.slice(0, 10) : "上传二维码"}
+                  <input type="file" accept="image/*" hidden onchange={(e) => loadImageFile(e, "qr")} />
+                </label>
+                {#if qrImage}
+                  <button type="button" class="dc-btn" onclick={() => { qrImage = null; qrName = ""; }}>清除</button>
+                {/if}
+              </div>
             </div>
           </div>
+
+          {#if qrImage}
+            <label class="dc-field">
+              <span>二维码引导词</span>
+              <input type="text" maxlength="8" bind:value={state.qrCaption} />
+            </label>
+          {/if}
         </div>
       </div>
     </div>
@@ -539,7 +612,7 @@
     padding: 16px;
   }
   .dc-shell {
-    width: min(1120px, 100%);
+    width: min(1140px, 100%);
     max-height: 92vh;
     background: #0e131d;
     border: 1px solid rgba(226, 190, 108, 0.42);
@@ -598,7 +671,7 @@
   }
   .dc-grid {
     display: grid;
-    grid-template-columns: minmax(300px, 430px) 1fr;
+    grid-template-columns: minmax(290px, 420px) 1fr;
     gap: 16px;
     padding: 16px;
     overflow: auto;
@@ -613,8 +686,9 @@
     border: 1px solid rgba(226, 190, 108, 0.18);
   }
   .dc-canvas {
-    width: 100%;
-    max-width: 390px;
+    max-width: 100%;
+    max-height: 70vh;
+    width: auto;
     height: auto;
     border-radius: 10px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
@@ -632,10 +706,11 @@
     font-size: 12px;
     font-weight: 600;
     pointer-events: none;
+    white-space: nowrap;
   }
   .dc-controls {
     display: grid;
-    gap: 12px;
+    gap: 10px;
     align-content: start;
   }
   .dc-row {
@@ -672,6 +747,11 @@
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
+  .dc-three {
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.7fr;
+    gap: 10px;
+  }
   .dc-field {
     display: grid;
     gap: 5px;
@@ -684,7 +764,7 @@
     border: 1px solid rgba(226, 190, 108, 0.28);
     border-radius: 8px;
     color: #f6eedb;
-    padding: 8px 10px;
+    padding: 7px 10px;
     font-size: 13px;
     font-family: inherit;
     resize: vertical;
@@ -696,7 +776,7 @@
   }
   .dc-upload {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
   }
   .dc-file {
@@ -705,6 +785,9 @@
   @media (max-width: 820px) {
     .dc-grid {
       grid-template-columns: 1fr;
+    }
+    .dc-three {
+      grid-template-columns: 1fr 1fr;
     }
   }
 </style>
