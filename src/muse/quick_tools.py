@@ -17,63 +17,63 @@ from muse.value_workbenches import WORKBENCH_BODY_MAP, WORKBENCH_META
 
 QUICK_TOOL_META: dict[str, dict[str, str]] = {
     "unworry": {
-        "title": "一键解忧",
+        "title": "解忧",
         "kicker": "神奇的按钮",
         "subtitle": "把此刻压在心里的那件事写下来，先松一口气，再拿到一个 2 分钟就能动起来的小办法。",
         "default_theme": "calm_warm",
         "copy_text": "我现在先停下来松一口气，把最烦的那件事拆成一个 2 分钟能完成的小步，其他先放一放。",
     },
     "super_joy": {
-        "title": "一键暴爽",
+        "title": "暴爽",
         "kicker": "神奇的按钮",
         "subtitle": "点一下，礼花炸开、和弦响起，再顺手领一个立刻能开心起来的小奖励。",
         "default_theme": "social_pop",
-        "copy_text": "刚刚按下「一键暴爽」，今天稳稳又赢了一局，心情瞬间回满！",
+        "copy_text": "刚刚按下「暴爽」，今天稳稳又赢了一局，心情瞬间回满！",
     },
     "liftoff": {
-        "title": "一键起飞",
+        "title": "起飞",
         "kicker": "神奇的按钮",
         "subtitle": "写下一个想启动的目标，立刻拿到 5 分钟起步动作、今日里程碑和内置倒计时。",
         "default_theme": "trust_light",
         "copy_text": "今日起飞计划：先花 5 分钟完成最简单的一步，动起来就已经赢了大半！",
     },
     "spark": {
-        "title": "一键灵光",
+        "title": "灵光",
         "kicker": "神奇的按钮",
         "subtitle": "灵感卡壳、越想越死胡同时点一下，借一张侧向思考卡把思路打开。",
         "default_theme": "social_pop",
         "copy_text": "刚刚抽到一张灵光卡：把眼前的问题倒过来想——如果非要 10 分钟做完，最该砍掉哪一半？",
     },
     "rush": {
-        "title": "一键开冲",
+        "title": "开冲",
         "kicker": "神奇的按钮",
         "subtitle": "犯困、磨蹭、没状态时点一下，15 秒反应力点燃大脑，冲完直接干大事。",
         "default_theme": "night_soft",
-        "copy_text": "刚完成「一键开冲」热身，状态已经拉满，准备直接拿下今天最难的那件事！",
+        "copy_text": "刚完成「开冲」热身，状态已经拉满，准备直接拿下今天最难的那件事！",
     },
     "quote_deal": {
-        "title": "一键报价成交",
+        "title": "报价成交",
         "kicker": "直接赚钱",
         "subtitle": "填你做什么和预算，立刻出 3 档体面报价方案、可打印报价页和微信成交话术。",
         "default_theme": "trust_light",
         "copy_text": "你好，我整理了 3 档方案（基础版/推荐版/全包版），你可以按这次最在乎的结果来选，确定后我今天就能排期开工。",
     },
     "resume_star": {
-        "title": "一键简历重写",
+        "title": "简历重写",
         "kicker": "求职加薪",
         "subtitle": "贴一段大白话经历，立刻改成招聘方爱看的结果导向亮点、60 秒自我介绍和面试追问应答。",
         "default_theme": "trust_light",
         "copy_text": "我过去最核心的价值不是做了多少杂事，而是把关键流程理顺、用可验证的结果降低了返工和等待成本。",
     },
     "viral_script": {
-        "title": "一键爆款脚本",
+        "title": "爆款脚本",
         "kicker": "内容获客",
         "subtitle": "填一个主题和人群，直接出前 3 秒钩子、60 秒口播稿、5 个标题和评论区引导话术。",
         "default_theme": "social_pop",
         "copy_text": "别再硬憋文案了，先把前 3 秒痛点讲透，再给 1 个马上能照做的动作，最后引导评论区领模板。",
     },
     "risk_check": {
-        "title": "一键合同避坑",
+        "title": "合同避坑",
         "kicker": "守住钱包",
         "subtitle": "粘贴租房、外包、合作或采购条款，本地秒扫高频坑点，直接给你礼貌追问话术。",
         "default_theme": "calm_warm",
@@ -117,7 +117,7 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
     "daily_review": {
         "title": "今日复盘战报",
         "kicker": "晚间收尾",
-        "subtitle": "记下 3 句话就够，不内耗、不焦虑，一键复制发备忘录或朋友圈。",
+        "subtitle": "记下 3 句话就够，不内耗、不焦虑，复制发备忘录或朋友圈。",
         "default_theme": "calm_warm",
         "copy_text": "今日 3 句复盘：\n1. 做得不错的小事：稳稳推进了手头最要紧的事\n2. 今天的小收获：先开始比想完美更重要\n3. 明天唯一优先：把最核心的一件事先完成",
     },
@@ -129,7 +129,7 @@ _BODY_MAP: dict[str, tuple[str, str]] = {
   <label class="muted" for="worry">写一句你此刻最烦的事（不上传，只在本机帮你理顺）：</label>
   <textarea id="worry" rows="3" placeholder="比如：怕钱不够花 / 不知道怎么拒绝同事 / 一直拖延不想动 / 心里堵得慌…" style="width:100%;margin:8px 0 10px"></textarea>
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
-    <button class="btn" onclick="solve()">一键解忧</button>
+    <button class="btn" onclick="solve()">解忧</button>
     <button class="btn btn-ghost" onclick="pick('没钱花很焦虑')">钱不够焦虑</button>
     <button class="btn btn-ghost" onclick="pick('不知道怎么拒绝别人')">不好意思拒绝</button>
     <button class="btn btn-ghost" onclick="pick('事情太多不想动')">太累拖延</button>
@@ -144,7 +144,7 @@ _BODY_MAP: dict[str, tuple[str, str]] = {
       <div id="reply" style="line-height:1.6"></div>
     </div>
     <div class="row" style="justify-content:flex-start">
-      <button class="btn" id="cpBtn" onclick="cp()">一键复制这句话</button>
+      <button class="btn" id="cpBtn" onclick="cp()">复制这句话</button>
       <button class="btn btn-ghost" onclick="shredWorry()">撕碎这件烦恼</button>
       <a class="btn btn-ghost" id="nextTool" href="#">打开配套小工具</a>
     </div>
@@ -191,7 +191,7 @@ try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.ge
   <div id="bubbles" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:300px;margin:0 auto 18px"></div>
   <div class="row" style="justify-content:center">
     <button class="btn" style="padding:12px 26px;font-size:16px" onclick="blast();resetBubbles()">再来一次暴爽</button>
-    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制战报</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制战报</button>
   </div>
 </div>""",
         r"""const LINES=[
@@ -204,7 +204,7 @@ const REWARDS=[
   "小奖励：今天下班/收工后，允许自己心安理得吃顿好的","小奖励：截图夸自己一句，明天继续稳稳起飞"
 ];
 const cv=document.getElementById("fx"),ctx=cv.getContext("2d");
-let ps=[],combo=0,lastCopy="刚刚按下「一键暴爽」，今天心情瞬间回满！",ac=null;
+let ps=[],combo=0,lastCopy="刚刚按下「暴爽」，今天心情瞬间回满！",ac=null;
 function sz(){cv.width=innerWidth;cv.height=innerHeight;}sz();addEventListener("resize",sz);
 function chime(){
   try{
@@ -247,7 +247,7 @@ function blast(){
 }
 function cp(){
   navigator.clipboard?.writeText(lastCopy);
-  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制战报",1600);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制战报",1600);
 }
 function popSound(){try{ac=ac||new (AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.setValueAtTime(520+Math.random()*220,ac.currentTime);o.frequency.exponentialRampToValueAtTime(140,ac.currentTime+0.07);g.gain.setValueAtTime(0.14,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.08);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+0.09);}catch{}}
 function resetBubbles(){const box=document.getElementById("bubbles");if(!box)return;box.innerHTML="";for(let i=0;i<18;i++){const b=document.createElement("button");b.type="button";b.textContent="○";b.style.cssText="height:40px;border-radius:999px;border:1px solid var(--hair);background:var(--accent-soft);color:var(--accent);font-size:16px;cursor:pointer;transition:transform .1s";b.onclick=()=>{if(b.disabled)return;b.disabled=true;b.textContent="·";b.style.opacity="0.35";b.style.transform="scale(0.84)";popSound();combo++;document.getElementById("cnt").textContent=`连爽次数：${combo}`;};box.appendChild(b);}}
@@ -260,7 +260,7 @@ setTimeout(blast,120);
   <label class="muted" for="goal">你此刻最想「起飞」的一个目标：</label>
   <input id="goal" type="text" placeholder="比如：副业赚第一笔钱 / 开始跑步 / 写完方案…" style="width:100%;margin:8px 0 10px">
   <div class="row" style="justify-content:flex-start;margin-bottom:14px">
-    <button class="btn" onclick="launch()">一键起飞</button>
+    <button class="btn" onclick="launch()">起飞</button>
     <button class="btn btn-ghost" onclick="pick('副业赚到第一笔钱')">副业搞钱</button>
     <button class="btn btn-ghost" onclick="pick('把身体练轻盈')">健康减脂</button>
     <button class="btn btn-ghost" onclick="pick('把手头方案推进完')">搞定项目</button>
@@ -276,7 +276,7 @@ setTimeout(blast,120);
       <div class="price" id="tm" style="font-size:24px">05:00</div>
       <div class="row">
         <button class="btn" id="tBtn" onclick="toggleT()">开始 5 分钟起步</button>
-        <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制起飞计划</button>
+        <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制计划</button>
       </div>
     </div>
   </div>
@@ -318,7 +318,7 @@ try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.ge
   <input id="ctx" type="text" placeholder="可选：写下你正卡住的事，自动套进去…" style="width:min(460px,100%);margin:0 auto 14px;display:block">
   <div class="row" style="justify-content:center">
     <button class="btn" onclick="draw()">再抽一张灵光卡</button>
-    <button class="btn btn-ghost" id="scp" onclick="cp()">一键复制这条灵感</button>
+    <button class="btn btn-ghost" id="scp" onclick="cp()">复制灵感</button>
   </div>
 </div>""",
         r"""const CARDS=[
@@ -346,7 +346,7 @@ document.getElementById("ctx").addEventListener("input",render);
 function cp(){
   const tx=`${document.getElementById("stxt").textContent}\n${document.getElementById("sact").textContent}`;
   navigator.clipboard?.writeText(tx);
-  const b=document.getElementById("scp");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制这条灵感",1600);
+  const b=document.getElementById("scp");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制灵感",1600);
 }
 draw();
 """,
@@ -365,12 +365,12 @@ draw();
   </div>
   <div class="row" style="justify-content:center">
     <button class="btn" id="go" style="padding:12px 26px;font-size:16px" onclick="startRush()">点火开冲</button>
-    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制战绩</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制战绩</button>
   </div>
 </div>""",
         r"""const arena=document.getElementById("arena"),stage=document.getElementById("stage"),tgt=document.getElementById("tgt"),msg=document.getElementById("msg");
 const st=document.getElementById("st"),sc=document.getElementById("sc"),rt=document.getElementById("rt"),tm=document.getElementById("tm"),go=document.getElementById("go");
-let hits=0,bestMs=9999,lastMs=0,spawnAt=0,left=150,tickId=null,playing=false,lastReport="刚完成「一键开冲」热身，状态拉满！",ac=null;
+let hits=0,bestMs=9999,lastMs=0,spawnAt=0,left=150,tickId=null,playing=false,lastReport="刚完成「开冲」热身，状态拉满！",ac=null;
 function beep(f,d=0.09,type="sawtooth",vol=0.07){
   try{ac=ac||new (AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d+0.02);}catch{}
 }
@@ -419,7 +419,7 @@ function startRush(){
           msg.style.display="block";msg.style.fontSize="22px";
           msg.textContent=`结束！命中 ${hits} 次 · 最快 ${bestMs===9999?"--":bestMs} ms · ${grade}`;
           st.textContent=grade;
-          lastReport=`刚在「神奇的按钮 · 一键开冲」15 秒打出 ${hits} 连击，最快反应 ${bestMs===9999?"--":bestMs} ms（${grade}），大脑已点燃！`;
+          lastReport=`刚在「璇玑 · 开冲」15 秒打出 ${hits} 连击，最快反应 ${bestMs===9999?"--":bestMs} ms（${grade}），大脑已点燃！`;
           beep(523,0.18,"triangle",0.12);setTimeout(()=>beep(784,0.28,"triangle",0.14),120);
         }
       },100);
@@ -429,7 +429,7 @@ function startRush(){
 }
 function cp(){
   navigator.clipboard?.writeText(lastReport);
-  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制战绩";setTimeout(()=>b.textContent="一键复制战绩",1600);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制战绩";setTimeout(()=>b.textContent="复制战绩",1600);
 }
 """,
     ),
@@ -447,7 +447,7 @@ function cp(){
     <div id="wx" style="line-height:1.65;white-space:pre-line"></div>
   </div>
   <div class="row" style="justify-content:flex-start">
-    <button class="btn" id="cpBtn" onclick="cp()">一键复制整份报价+话术</button>
+    <button class="btn" id="cpBtn" onclick="cp()">复制报价</button>
     <button class="btn btn-ghost" onclick="dl()">保存可发客户的报价单</button>
   </div>
 </div>""",
@@ -475,7 +475,7 @@ function gen(){
   fullCopy=wx;
   quoteHtml=`<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>${svc} 报价方案</title><body style='font-family:sans-serif;max-width:720px;margin:40px auto;padding:0 18px;color:#0f172a'><h1>${svc} · 报价方案</h1><p style='color:#475569'>适用对象：${cli} · 交付周期：${days}</p><hr>${arr.map(([n,p,d])=>`<div style='border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin:12px 0'><h3>${n} — ¥${p}</h3><p>${d}</p></div>`).join("")}<p style='color:#64748b;font-size:13px'>付款建议：确认方案付 50% 启动金，验收满意付 50% 尾款。</p></body></html>`;
 }
-function cp(){navigator.clipboard?.writeText(fullCopy);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制整份报价+话术",1600);}
+function cp(){navigator.clipboard?.writeText(fullCopy);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制报价",1600);}
 function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([quoteHtml],{type:"text/html;charset=utf-8"}));a.download="报价方案.html";a.click();}
 gen();
 """,
@@ -486,8 +486,8 @@ gen();
   <label class="muted">贴一段你原来写的大白话经历：</label>
   <textarea id="raw" rows="3" style="width:100%;margin:6px 0 10px">负责跟进客户需求、整理报表和协调团队进度，把事情按时做完。</textarea>
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
-    <button class="btn" onclick="gen()">一键重写成招聘方爱看的</button>
-    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制全部亮点</button>
+    <button class="btn" onclick="gen()">重写亮点</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制亮点</button>
   </div>
   <div id="out" class="grid"></div>
 </div>""",
@@ -511,7 +511,7 @@ function gen(){
     box.appendChild(d);
   });
 }
-function cp(){navigator.clipboard?.writeText(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制全部亮点",1600);}
+function cp(){navigator.clipboard?.writeText(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制亮点",1600);}
 gen();
 """,
     ),
@@ -522,8 +522,8 @@ gen();
     <label class="muted">给谁看<input id="aud" type="text" value="想改变现状的上班族" style="width:100%;margin-top:4px" oninput="gen()"></label>
   </div>
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
-    <button class="btn" onclick="gen()">一键生成完整脚本</button>
-    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制整篇脚本</button>
+    <button class="btn" onclick="gen()">生成脚本</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制脚本</button>
   </div>
   <div id="out" class="card" style="background:var(--panel);box-shadow:none;white-space:pre-line;line-height:1.75"></div>
 </div>""",
@@ -548,7 +548,7 @@ function gen(){
 想直接抄作业的，评论「开始」我把自查清单发你。`;
   document.getElementById("out").textContent=last;
 }
-function cp(){navigator.clipboard?.writeText(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制整篇脚本",1600);}
+function cp(){navigator.clipboard?.writeText(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制脚本",1600);}
 gen();
 """,
     ),
@@ -557,8 +557,8 @@ gen();
   <label class="muted">粘贴租房/外包/合作/采购条款或聊天承诺（纯本地扫描，不上传）：</label>
   <textarea id="txt" rows="5" style="width:100%;margin:8px 0 10px">乙方需先全额垫付，甲方不满意可无限次修改，且所有版权无偿归甲方；合同自动续费，提前退租不退押金，违约金按合同总额 50% 计算。</textarea>
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
-    <button class="btn" onclick="scan()">一键扫坑</button>
-    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">一键复制追问话术</button>
+    <button class="btn" onclick="scan()">扫坑</button>
+    <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制话术</button>
   </div>
   <div id="res"></div>
 </div>""",
@@ -584,7 +584,7 @@ function scan(){
   askTxt="整体合作很期待，为了让双方后面都省心，签字前我想再书面确认这几点：\n"+hits.map((h,i)=>`${i+1}. ${h.ask}`).join("\n");
   box.innerHTML=`<div class="badge" style="margin-bottom:10px">共扫出 ${hits.length} 处需确认风险</div>`+hits.map(h=>`<div class="card" style="background:var(--panel);box-shadow:none;margin-bottom:8px;padding:12px"><strong>[${h.lv}] ${h.k[0]}类条款</strong><div class="muted" style="margin:4px 0">${h.why}</div><div style="font-size:13.5px">建议追问：${h.ask}</div></div>`).join("")+`<div class="muted" style="margin-top:8px;font-size:12px">提示：本工具为常见条款关键字辅助自查，不构成正式法律意见。</div>`;
 }
-function cp(){navigator.clipboard?.writeText(askTxt);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制追问话术";setTimeout(()=>b.textContent="一键复制追问话术",1600);}
+function cp(){navigator.clipboard?.writeText(askTxt);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制追问话术";setTimeout(()=>b.textContent="复制话术",1600);}
 scan();
 """,
     ),
@@ -592,7 +592,7 @@ scan();
         """<div class="card">
   <div class="row" style="margin-bottom:10px">
     <button class="btn" onclick="roll()">🎲 换一道菜</button>
-    <button class="btn btn-ghost" onclick="copyList()">📋 一键复制买菜清单</button>
+    <button class="btn btn-ghost" onclick="copyList()">复制清单</button>
   </div>
   <div id="meal" class="price" style="margin:6px 0"></div>
   <div id="ing" class="muted" style="line-height:1.7"></div>
@@ -701,8 +701,8 @@ document.addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!==
   const box=document.getElementById("out");box.innerHTML="";
   list.forEach(([k,v])=>{
     const d=document.createElement("div");d.className="card";
-    d.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><button class="btn">一键复制</button>`;
-    d.querySelector("button").onclick=()=>{navigator.clipboard?.writeText(v);const b=d.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制",1500);};
+    d.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><button class="btn">复制</button>`;
+    d.querySelector("button").onclick=()=>{navigator.clipboard?.writeText(v);const b=d.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制",1500);};
     box.appendChild(d);
   });
 }
@@ -714,7 +714,7 @@ gen();""",
   <label>2. 今天学到的一个小洞察：</label><textarea id="j2" rows="2" oninput="sv()"></textarea>
   <label>3. 明天唯一优先的事：</label><textarea id="j3" rows="2" oninput="sv()"></textarea>
   <div class="row" style="margin-top:12px">
-    <button class="btn" onclick="cp()">📋 一键复制发备忘录/微信</button>
+    <button class="btn" onclick="cp()">📋 复制发备忘录/微信</button>
     <button class="btn btn-ghost" onclick="dl()">保存文本</button>
   </div>
   <div id="st" class="muted" style="margin-top:8px;font-size:13px">内容自动保存在本地</div>
