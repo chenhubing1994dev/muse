@@ -2,6 +2,8 @@
 
 <script lang="ts">
   import InAppToolModal, { type ModalToolItem } from "./InAppToolModal.svelte";
+  import DealCardModal from "./DealCardModal.svelte";
+  let dealCardOpen = false;
   import { onDestroy, onMount } from "svelte";
   import ProductDeliveryModal from "./ProductDeliveryModal.svelte";
   import {
@@ -1070,6 +1072,7 @@
       <span>四款互动成品即点即发；填好微信与报价即可直出展示版与交付版。</span>
     </div>
     <div class="uh-btns">
+      <button type="button" class="uh-btn uh-monetize" onclick={() => (dealCardOpen = true)}>成交卡</button>
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
       <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
       <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
@@ -1652,6 +1655,8 @@
   onThemeChange={handleModalThemeChange}
   authToken={token}
 />
+
+<DealCardModal open={dealCardOpen} onClose={() => (dealCardOpen = false)} />
 
 <style>
 
