@@ -88,8 +88,9 @@
   let previewAspect: "9:16" | "16:9" = "9:16";
   let cacheTelemetry: { hitRatePct: number; bytesSavedKb: number } | null = null;
 
-  type VideoShot = { scene_id: string; scene_name: string; shot_source?: string; provenance_category?: string; prompt?: string; actual_frames?: number; resolution?: string | null; generation_time_seconds?: number | null; vram_peak_gib?: number | null; qa_passed?: boolean | null; clip_sha256?: string | null; preview_url?: string | null };
-  type VideoReworkRecord = { version: number; scene_id: string; revision_reason?: string; revision_prompt?: string; preview_url?: string | null; download_url?: string | null; untouched_scenes_preserved?: boolean; untouched_scene_count?: number; full_decode_rc?: number | null; ffprobe_summary?: { width?: number; height?: number; duration_seconds?: number; codec_name?: string }; created_at?: string };
+  type VideoShot = { scene_id: string; scene_name: string; shot_source?: string; provenance_category?: string; prompt?: string; actual_frames?: number; resolution?: string | null; generation_time_seconds?: number | null; vram_peak_gib?: number | null; qa_passed?: boolean | null; clip_sha256?: string | null; preview_url?: string | null; start_seconds?: number; end_seconds?: number; duration_seconds?: number; narration_text?: string; subtitle_text?: string };
+  type VideoReworkRecord = { version: number; scene_id: string; revision_type?: string; edited_scene_count?: number; revision_reason?: string; revision_prompt?: string; preview_url?: string | null; download_url?: string | null; untouched_scenes_preserved?: boolean; untouched_scene_count?: number; full_decode_rc?: number | null; ffprobe_summary?: { width?: number; height?: number; duration_seconds?: number; codec_name?: string }; created_at?: string };
+  type VideoTimelineResponse = { api_version: number; timeline?: { ok: boolean; status?: string; commander_task_id?: string; execution_status?: string; approval_status?: string; record?: VideoReworkRecord } };
   type VideoRun = { plan_id: string; topic?: string; platform?: string; created_at?: string; version_count?: number; scene_count?: number; duration_seconds?: number; width?: number; height?: number; fps?: number; preview_url?: string | null; download_url?: string | null; shots: VideoShot[]; rework_versions?: VideoReworkRecord[] };
   type VideoTelemetryResponse = { api_version: number; telemetry?: { video_runs?: VideoRun[] } };
   type VideoReworkResponse = { api_version: number; rework?: { ok: boolean; status?: string; commander_task_id?: string; execution_status?: string; approval_status?: string; record?: VideoReworkRecord } };
@@ -129,6 +130,10 @@
   let shotReworkBusy = false;
   let shotReworkError = "";
   let shotReworkNotice = "";
+  let timelineDrafts: Record<string, string> = {};
+  let timelineSaveBusy = false;
+  let timelineSaveError = "";
+  let timelineSaveNotice = "";
 
   const GRADE_PREVIEW_STYLES: Record<string, { bg: string; accent: string; filter: string; subGlow: string }> = {
     obsidian_gold: {
@@ -311,6 +316,7 @@
     selectedPlanId = planId;
     selectedSceneId = run?.shots?.[0]?.scene_id ?? "";
     selectedVersion = Math.max(0, ...(run?.rework_versions ?? []).map((record) => record.version));
+    resetTimelineDrafts(run ?? null);
     shotRevisionInstruction = "";
     shotReworkError = "";
     shotReworkNotice = "";
@@ -931,6 +937,7 @@ ${dmLine}`;
       if (selectedPlanId !== previousPlanId) {
         selectedSceneId = run?.shots?.[0]?.scene_id ?? "";
         selectedVersion = latestVersion;
+        resetTimelineDrafts(run ?? null);
       } else {
         if (!run?.shots?.some((shot) => shot.scene_id === selectedSceneId)) {
           selectedSceneId = run?.shots?.[0]?.scene_id ?? "";
@@ -990,7 +997,77 @@ ${dmLine}`;
     }
   }
 
-  function appendShotDirection(): void {
+
+  function formatVideoTime(seconds?: number): string {
+    const safe = Number.isFinite(seconds) ? Math.max(0, Number(seconds)) : 0;
+    const minutes = Math.floor(safe / 60);
+    const rest = (safe - minutes * 60).toFixed(1).padStart(4, "0");
+    return String(minutes).padStart(2, "0") + ":" + rest;
+  }
+
+  function resetTimelineDrafts(run: VideoRun | null): void {
+    timelineDrafts = Object.fromEntries(
+      (run?.shots ?? []).map((shot) => [
+        shot.scene_id,
+        shot.subtitle_text ?? shot.narration_text ?? "",
+      ]),
+    );
+    timelineSaveError = "";
+    timelineSaveNotice = "";
+  }
+
+  async function renderEditedTimeline(): Promise<void> {
+    const targetRun = selectedRun;
+    if (!targetRun || timelineSaveBusy || shotReworkBusy || !connected || videoRunsLoading) return;
+    if (!/^(user|human):[\w.@-]{1,64}$/.test(operatorIdentity.trim())) {
+      timelineSaveError = "请先填写有效的人工操作身份（user: 或 human: 前缀）。";
+      return;
+    }
+    const subtitles = targetRun.shots.map((shot) => ({
+      scene_id: shot.scene_id,
+      subtitle_text: timelineDrafts[shot.scene_id] ?? shot.subtitle_text ?? shot.narration_text ?? "",
+    }));
+    const changed = subtitles.filter((item) =>
+      item.subtitle_text !== (targetRun.shots.find((shot) => shot.scene_id === item.scene_id)?.subtitle_text
+        ?? targetRun.shots.find((shot) => shot.scene_id === item.scene_id)?.narration_text
+        ?? ""),
+    ).length;
+    if (!changed) {
+      timelineSaveNotice = "字幕没有变化，无需重新渲染。";
+      timelineSaveError = "";
+      return;
+    }
+    if (subtitles.some((item) => item.subtitle_text.length > 180)) {
+      timelineSaveError = "单镜头屏幕字幕最多 180 个字符。";
+      return;
+    }
+    timelineSaveBusy = true;
+    timelineSaveError = "";
+    timelineSaveNotice = "";
+    try {
+      const response = await commanderRequest<VideoTimelineResponse>("video-timeline", {
+        plan_id: targetRun.plan_id,
+        subtitles,
+        approved_by: operatorIdentity.trim(),
+        confirmation: "RENDER-VIDEO-TIMELINE",
+      });
+      const result = response.timeline;
+      if (!result?.ok || !result.record) {
+        throw new Error(result?.execution_status || "字幕时间轴渲染失败；原片保持不变。");
+      }
+      await loadVideoRuns(targetRun.plan_id);
+      const refreshed = videoRuns.find((run) => run.plan_id === targetRun.plan_id);
+      if (refreshed) resetTimelineDrafts(refreshed);
+      selectedVersion = result.record.version;
+      timelineSaveNotice = "字幕时间轴已完成 v" + result.record.version + "，已生成可播放 MP4。";
+    } catch (err) {
+      timelineSaveError = err instanceof Error ? err.message : "字幕时间轴渲染失败";
+    } finally {
+      timelineSaveBusy = false;
+    }
+  }
+
+    function appendShotDirection(): void {
     const directions = [
       `运镜：${({ fixed: "固定机位", slow_push_in: "缓慢推进", pull_out: "缓慢拉远", lateral: "平稳横移", orbit: "围绕主体轻微环绕" } as Record<string, string>)[shotCameraMove]}`,
       `景别：${({ close: "特写", medium_close: "中近景", medium: "中景", wide: "全景" } as Record<string, string>)[shotFraming]}`,
@@ -1154,17 +1231,17 @@ ${dmLine}`;
         <span>{activeGrade.label}</span>
         <span class="sep">·</span>
         <span>{subtitleStyle === "editorial" ? "纪实精排" : "动态卡拉OK"}</span>
-        <span class="chev" aria-hidden="true">{showPresets ? "收起" : "调校"}</span>
+        <span class="chev" aria-hidden="true">{showPresets ? "收起" : "风格"}</span>
       </button>
     </header>
 
     <div class="director-console" aria-label="AI 导演模式">
       <div class="director-console-head">
         <div>
-          <span class="director-kicker">AI DIRECTOR · 7 OPEN-SOURCE IDEAS</span>
+          <span class="director-kicker">创作工坊</span>
           <strong>先选成片类型，导演自动安排镜头语言</strong>
         </div>
-        <span class="director-live">本地工作流 · FFmpeg 输出</span>
+        <span class="director-live">本地制作</span>
       </div>
       <div class="director-reference">
         <img src="/inspiration/ai-video-open-source-hotlist.webp" alt="本项目采用的七个 AI 视频开源项目参考清单" loading="lazy" />
@@ -1213,9 +1290,9 @@ ${dmLine}`;
           <span class="spinner" aria-hidden="true"></span>
           <span>合成成片中</span>
         {:else if !topic.trim()}
-          <span>随机选题 · 一键成片</span>
+          <span>随机成片</span>
         {:else}
-          <span>一键生成成片</span>
+          <span>生成成片</span>
         {/if}
       </button>
     </div>
@@ -1418,7 +1495,7 @@ ${dmLine}`;
       </div>
       <div class="player-meta">
         <div class="meta-top">
-          <span class="done-badge">母带就绪 · 1080×1920</span>
+          <span class="done-badge">成片已生成</span>
           <span class="meta-tag">{activeGrade.label}</span>
         </div>
         <h2>{activeTitle}</h2>
@@ -1426,17 +1503,17 @@ ${dmLine}`;
         <pre class="cap-box">{activeCaption}</pre>
         <div class="p-btns">
           <button type="button" class="v-cta" onclick={downloadActiveMp4}>
-            下载高清 MP4
+            下载 MP4
           </button>
           <button type="button" class="p-sec-btn" onclick={copyActiveCaption}>
-            复制文案与标签
+            复制文案
           </button>
           <button
             type="button"
             class="p-sec-btn accent"
             onclick={() => onLaunchOneClick(activeTitle, "full_loop")}
           >
-            升级为可售产品包
+            产品交付
           </button>
         </div>
       </div>
@@ -1451,7 +1528,7 @@ ${dmLine}`;
         <p>预览本地视频工程中的真实镜头。修改只作用于选中的镜头，生成独立新版本，不覆盖原片和其他镜头。</p>
       </div>
       <div class="shot-workbench-tools">
-        <select aria-label="选择视频工程" value={selectedPlanId} onchange={(event) => selectVideoPlan(event.currentTarget.value)} disabled={videoRunsLoading || shotReworkBusy || videoRuns.length === 0}>
+        <select aria-label="选择视频工程" value={selectedPlanId} onchange={(event) => selectVideoPlan(event.currentTarget.value)} disabled={videoRunsLoading || shotReworkBusy || timelineSaveBusy || videoRuns.length === 0}>
           {#if videoRuns.length === 0}
             <option value="">暂无可返工的视频工程</option>
           {:else}
@@ -1460,13 +1537,13 @@ ${dmLine}`;
             {/each}
           {/if}
         </select>
-        <select class="shot-version-select" aria-label="选择成片版本" bind:value={selectedVersion} disabled={!selectedRun || shotReworkBusy}>
+        <select class="shot-version-select" aria-label="选择成片版本" bind:value={selectedVersion} disabled={!selectedRun || shotReworkBusy || timelineSaveBusy}>
           <option value={0}>v0 · 原片</option>
           {#each selectedRun?.rework_versions ?? [] as version (version.version)}
-            <option value={version.version}>v{version.version} · {version.scene_id}</option>
+            <option value={version.version}>v{version.version} · {version.revision_type === "subtitle_timeline" ? "字幕时间轴" : version.scene_id}</option>
           {/each}
         </select>
-        <button type="button" class="shot-refresh" onclick={() => loadVideoRuns(selectedPlanId)} disabled={!connected || videoRunsLoading || shotReworkBusy}>
+        <button type="button" class="shot-refresh" onclick={() => loadVideoRuns(selectedPlanId)} disabled={!connected || videoRunsLoading || shotReworkBusy || timelineSaveBusy}>
           {videoRunsLoading ? "读取中…" : "刷新镜头"}
         </button>
       </div>
@@ -1477,7 +1554,7 @@ ${dmLine}`;
     {:else if !videoRunsLoading && videoRuns.length === 0}
       <div class="shot-empty-state">
         <strong>还没有可编辑的 Commander 视频工程</strong>
-        <span>一键出片完成后，这里会出现真实镜头预览与局部返工入口。不会拿展示图冒充生成素材。</span>
+        <span>视频完成后，这里会出现真实镜头预览与局部返工入口。不会拿展示图冒充生成素材。</span>
       </div>
     {:else if selectedRun}
       <div class="shot-run-meta">
@@ -1485,7 +1562,61 @@ ${dmLine}`;
         <span>{selectedRun.width && selectedRun.height ? selectedRun.width + "×" + selectedRun.height : "分辨率待记录"}</span>
         <span>{selectedRun.fps ? selectedRun.fps + " FPS" : "帧率待记录"}</span>
         <span>{selectedRun.version_count ?? 1} 个版本</span>
+        <span>原配音与音乐保持同步</span>
       </div>
+
+      <section class="shot-timeline-panel" aria-label="屏幕字幕时间轴">
+        <div class="shot-timeline-head">
+          <div>
+            <strong>真实剪辑时间轴</strong>
+            <span>宽度按原片镜头时长比例 · 点击片段定位字幕</span>
+          </div>
+          <b>{formatVideoTime(selectedRun.duration_seconds)}</b>
+        </div>
+        <div class="shot-timeline-track">
+          {#each selectedRun.shots as shot, index (shot.scene_id)}
+            <button
+              type="button"
+              class="shot-timeline-clip"
+              class:active={selectedShot?.scene_id === shot.scene_id}
+              style={"flex-grow:" + Math.max(1, Number(shot.duration_seconds) || 4)}
+              onclick={() => (selectedSceneId = shot.scene_id)}
+              disabled={shotReworkBusy || timelineSaveBusy}
+              aria-label={"定位镜头 " + (index + 1) + " " + shot.scene_name}
+            >
+              <b>{String(index + 1).padStart(2, "0")} · {shot.scene_name}</b>
+              <small>{formatVideoTime(shot.start_seconds)} — {formatVideoTime(shot.end_seconds)}</small>
+              <span>{(timelineDrafts[shot.scene_id] ?? shot.subtitle_text ?? shot.narration_text ?? "").slice(0, 26) || "无屏幕字幕"}</span>
+            </button>
+          {/each}
+        </div>
+        {#if selectedShot}
+          <div class="shot-timeline-caption">
+            <div class="shot-timeline-caption-title">
+              <label for="timeline-caption-edit">镜头 {selectedShot.scene_id} · 屏幕字幕</label>
+              <small>{(timelineDrafts[selectedShot.scene_id] ?? "").length}/180</small>
+            </div>
+            <textarea
+              id="timeline-caption-edit"
+              maxlength="180"
+              rows="2"
+              value={timelineDrafts[selectedShot.scene_id] ?? selectedShot.subtitle_text ?? selectedShot.narration_text ?? ""}
+              oninput={(event) => (timelineDrafts = { ...timelineDrafts, [selectedShot.scene_id]: event.currentTarget.value })}
+              disabled={timelineSaveBusy || shotReworkBusy}
+              placeholder="输入这段画面要显示的字幕；留空则不显示字幕。"
+            ></textarea>
+            <p>此处编辑的是画面字幕，不会伪装成重新配音。原旁白、BGM、镜头顺序与时码全部保持不变。</p>
+          </div>
+        {/if}
+        <div class="shot-timeline-actions">
+          <span>只重渲染字幕与转场母带；原始镜头、配音和音乐均保留。</span>
+          <button type="button" class="shot-timeline-render" onclick={renderEditedTimeline} disabled={!connected || !selectedRun || timelineSaveBusy || shotReworkBusy || !/^(user|human):[\w.@-]{1,64}$/.test(operatorIdentity.trim())}>
+            {#if timelineSaveBusy}<span class="spinner" aria-hidden="true"></span> Commander 正在输出 MP4…{:else}生成新版MP4{/if}
+          </button>
+        </div>
+        {#if timelineSaveError}<p class="shot-inline-error" role="alert">{timelineSaveError}</p>{/if}
+        {#if timelineSaveNotice}<p class="shot-inline-success" role="status">{timelineSaveNotice}</p>{/if}
+      </section>
 
       <div class="shot-strip" aria-label="选择要编辑的镜头">
         {#each selectedRun.shots as shot, index (shot.scene_id)}
@@ -1494,7 +1625,7 @@ ${dmLine}`;
             class="shot-thumb"
             class:active={selectedShot?.scene_id === shot.scene_id}
             aria-pressed={selectedShot?.scene_id === shot.scene_id}
-            disabled={shotReworkBusy}
+            disabled={shotReworkBusy || timelineSaveBusy}
             onclick={() => (selectedSceneId = shot.scene_id)}
           >
             <div class="shot-thumb-empty" aria-hidden="true">
@@ -1569,7 +1700,7 @@ ${dmLine}`;
             <label class="shot-field-label" for="shot-operator">人工操作身份</label>
             <input id="shot-operator" class="shot-operator-input" bind:value={operatorIdentity} maxlength="72" placeholder="user:你的操作标识" />
             <p class="shot-approval-note">点击返工会向 Commander 提交一次明确的人工确认。系统保留原始 v0，并只重做这个镜头。</p>
-            <button type="button" class="shot-rework-cta" onclick={reworkSelectedShot} disabled={!connected || videoRunsLoading || !selectedRun || !selectedShot || !shotRevisionInstruction.trim() || !/^(user|human):[\w.@-]{1,64}$/.test(operatorIdentity.trim()) || shotReworkBusy}>
+            <button type="button" class="shot-rework-cta" onclick={reworkSelectedShot} disabled={!connected || videoRunsLoading || !selectedRun || !selectedShot || !shotRevisionInstruction.trim() || !/^(user|human):[\w.@-]{1,64}$/.test(operatorIdentity.trim()) || shotReworkBusy || timelineSaveBusy}>
               {#if shotReworkBusy}<span class="spinner" aria-hidden="true"></span> Commander 正在重做镜头…{:else}只重做这个镜头 · 保留原片{/if}
             </button>
             {#if shotReworkError}<p class="shot-inline-error" role="alert">{shotReworkError}</p>{/if}
@@ -1596,7 +1727,7 @@ ${dmLine}`;
             {#if selectedVersionRecord}
               <div class="shot-version-facts">
                 <span>修改镜头：{selectedVersionRecord.scene_id}</span>
-                <span>未改镜头：{selectedVersionRecord.untouched_scenes_preserved ? "SHA-256 保持一致（" + (selectedVersionRecord.untouched_scene_count ?? "其余") + " 个）" : "需要检查"}</span>
+                <span>{selectedVersionRecord.revision_type === "subtitle_timeline" ? "时间轴：字幕更新，原配音/音乐与镜头保留" : "未改镜头：" + (selectedVersionRecord.untouched_scenes_preserved ? "SHA-256 保持一致（" + (selectedVersionRecord.untouched_scene_count ?? "其余") + " 个）" : "需要检查")}</span>
                 <span>完整解码：{selectedVersionRecord.full_decode_rc === 0 ? "通过" : "待验证"}</span>
               </div>
             {:else}
@@ -1656,7 +1787,7 @@ ${dmLine}`;
   <div class="tts-studio" aria-label="粤语与超融合配音台">
     <div class="tts-head">
       <div class="tts-title-wrap">
-        <span class="tts-title">粤语 & 超融合配音台</span>
+        <span class="tts-title">本地配音</span>
         <span class="tts-chip">{language === "zh-HK" ? "粤语 · 48kHz" : "普通话 · 48kHz"}</span>
       </div>
       <div class="tts-modes" role="group" aria-label="配音引擎模式">
@@ -1666,7 +1797,7 @@ ${dmLine}`;
           disabled={ttsBusy}
           onclick={() => (ttsEngine = "fusion")}
         >
-          双引擎超融合
+          双引擎
         </button>
         <button
           type="button"
@@ -1674,7 +1805,7 @@ ${dmLine}`;
           disabled={ttsBusy}
           onclick={() => (ttsEngine = "voxcpm2")}
         >
-          粤语 · VoxCPM 2
+          粤语音色
         </button>
         <button
           type="button"
@@ -1682,7 +1813,7 @@ ${dmLine}`;
           disabled={ttsBusy}
           onclick={() => (ttsEngine = "moss_vd")}
         >
-          音色设计 · MOSS-VG
+          定制音色
         </button>
       </div>
     </div>
@@ -1701,7 +1832,7 @@ ${dmLine}`;
           class="v-input tts-text-input"
           bind:value={ttsText}
           disabled={ttsBusy}
-          placeholder="输入试听文本，一键直出 48 kHz 高清配音"
+          placeholder="写下一句，生成本地配音"
         />
         <button
           type="button"
@@ -1713,7 +1844,7 @@ ${dmLine}`;
             <span class="spinner" aria-hidden="true"></span>
             <span>合成中</span>
           {:else}
-            <span>一键试听配音</span>
+            <span>试听配音</span>
           {/if}
         </button>
       </div>
@@ -1732,16 +1863,19 @@ ${dmLine}`;
             href={ttsDownloadUrl}
             download={ttsResult.filename}
           >
-            另存配音 (.wav)
+            保存音频
           </a>
         </div>
-        <div class="tts-stats">
-          <span>引擎：{formatTtsEngineLabel(ttsResult.engine)}</span>
-          <span>耗时：{ttsResult.cache_hits > 0 && ttsResult.cache_misses === 0 ? `缓存秒出 ${Math.round(ttsResult.elapsed_ms)} ms` : `${Math.round(ttsResult.elapsed_ms)} ms`}</span>
-          <span>RTF：{Number(ttsResult.rtf || 0).toFixed(2)}</span>
-          <span>时长：{Number(ttsResult.duration_seconds || 0).toFixed(2)}s</span>
-          <span>缓存：{ttsResult.cache_hits} 命中 / {ttsResult.cache_misses} 未中</span>
-        </div>
+        <details class="tts-details">
+          <summary>声音信息</summary>
+          <div class="tts-stats">
+            <span>引擎：{formatTtsEngineLabel(ttsResult.engine)}</span>
+            <span>耗时：{ttsResult.cache_hits > 0 && ttsResult.cache_misses === 0 ? `缓存秒出 ${Math.round(ttsResult.elapsed_ms)} ms` : `${Math.round(ttsResult.elapsed_ms)} ms`}</span>
+            <span>RTF：{Number(ttsResult.rtf || 0).toFixed(2)}</span>
+            <span>时长：{Number(ttsResult.duration_seconds || 0).toFixed(2)}s</span>
+            <span>缓存：{ttsResult.cache_hits} 命中 / {ttsResult.cache_misses} 未中</span>
+          </div>
+        </details>
       </div>
     {/if}
   </div>
@@ -1751,7 +1885,7 @@ ${dmLine}`;
       <div class="dw-head">
         <div class="tts-title-wrap">
           <span class="tts-title">直出成果预览墙</span>
-          <span class="tts-chip">零 ZIP · 即看即听即存</span>
+          <span class="tts-chip">图片 · 视频 · 音频</span>
         </div>
         <button
           type="button"
@@ -1779,7 +1913,7 @@ ${dmLine}`;
             {/if}
             <div class="dw-actions">
               <a class="p-sec-btn dw-save" href={commanderMediaUrl(item.download_url)} download={item.name}>
-                {item.kind === "video" ? "另存视频 (.mp4)" : item.kind === "audio" ? "另存配音 (.wav)" : "另存图片"}
+                {item.kind === "video" ? "保存视频" : item.kind === "audio" ? "保存音频" : "保存图片"}
               </a>
               {#if item.kind !== "image"}
                 <button
@@ -1787,7 +1921,7 @@ ${dmLine}`;
                   class="p-sec-btn dw-copy"
                   onclick={() => copyShowcaseScript(item.name)}
                 >
-                  {posterCopiedName === item.name ? "已复制" : "复制当前台词"}
+                  {posterCopiedName === item.name ? "已复制" : "复制台词"}
                 </button>
               {/if}
             </div>
@@ -1804,7 +1938,7 @@ ${dmLine}`;
         <span class="tts-chip">纯前端 Canvas · 零等待直出 PNG</span>
       </div>
       <button type="button" class="p-sec-btn dw-refresh" onclick={syncPosterFromActiveCopy}>
-        带入当前台词
+        带入台词
       </button>
     </div>
 
@@ -1893,7 +2027,7 @@ ${dmLine}`;
             href={posterDataUrl}
             download={`xuanji_cover_${posterRatio.replace(":", "x")}.png`}
           >
-            另存高清封面 (.png)
+            另存封面
           </a>
         {/if}
       </div>
@@ -1908,10 +2042,10 @@ ${dmLine}`;
     </div>
   </div>
 
-  <div class="grid-studio" aria-label="朋友圈九宫格一键切图">
+  <div class="grid-studio" aria-label="朋友圈九宫格切图">
     <div class="dw-head">
       <div class="tts-title-wrap">
-        <span class="tts-title">朋友圈九宫格一键切图</span>
+        <span class="tts-title">九宫格切图</span>
         <span class="tts-chip">当前封面直切 9 张正方形 PNG · 零 ZIP</span>
       </div>
       <div class="grid-actions">
@@ -1926,7 +2060,7 @@ ${dmLine}`;
           <span>金边序号角标</span>
         </label>
         <button type="button" class="v-cta copy-action-btn" onclick={generateNineGrid}>
-          {gridTiles.length ? "重新切分九宫格" : "生成九宫格"}
+          {gridTiles.length ? "重新切图" : "切九宫格"}
         </button>
       </div>
     </div>
@@ -1956,7 +2090,7 @@ ${dmLine}`;
         <span class="tts-chip">实时联动封面与台词 · 0 ms 切换</span>
       </div>
       <button type="button" class="v-cta copy-action-btn" onclick={copyCurrentPlatformText}>
-        {platformCopyCopied ? "已复制" : "一键复制本平台文案"}
+        {platformCopyCopied ? "已复制" : "复制文案"}
       </button>
     </div>
 
@@ -2081,24 +2215,24 @@ ${dmLine}`;
     display: grid;
     gap: 10px;
     padding: 14px 16px;
-    border: 1px solid rgba(105, 145, 255, 0.28);
+    border: 1px solid rgba(143, 215, 176, 0.22);
     border-radius: 11px;
-    background: linear-gradient(115deg, rgba(31, 55, 105, 0.28), rgba(9, 14, 25, 0.58));
+    background: linear-gradient(115deg, rgba(39, 72, 57, 0.24), rgba(9, 14, 25, 0.58));
   }
   .director-console-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
   .director-console-head > div { display: grid; gap: 4px; }
-  .director-kicker { color: #8eafff; font: 10px/1 var(--font-data, ui-monospace, monospace); letter-spacing: .13em; }
+  .director-kicker { color: #a8d4b7; font: 10px/1 var(--font-data, ui-monospace, monospace); letter-spacing: .08em; }
   .director-console-head strong { color: var(--ivory, #efebe0); font-size: 12px; }
   .director-live { color: #91c9b1; font: 10px/1.3 var(--font-data, ui-monospace, monospace); }
   .director-reference { display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid rgba(255,255,255,.08); border-radius:9px; background:rgba(5,8,15,.42); }
   .director-reference img { width:48px; height:62px; object-fit:cover; object-position:top; border-radius:5px; border:1px solid rgba(255,255,255,.14); }
   .director-reference div { display:grid; gap:4px; }
-  .director-reference strong { color:#dce6ff; font-size:11px; }
+  .director-reference strong { color:#dce9e0; font-size:11px; }
   .director-reference span { color:var(--muted,#8d95a3); font-size:10px; line-height:1.5; }
 
   .director-mode-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
   .director-mode { display: grid; gap: 5px; min-width: 0; padding: 10px 11px; text-align: left; border: 1px solid var(--hair, #212734); border-radius: 8px; background: rgba(7, 10, 18, .76); color: var(--ivory-2, #cfc9bc); cursor: pointer; transition: .16s ease; }
-  .director-mode:hover:not(:disabled), .director-mode.active { border-color: rgba(125, 160, 255, .72); background: rgba(57, 83, 153, .24); color: #dce6ff; }
+  .director-mode:hover:not(:disabled), .director-mode.active { border-color: rgba(143, 215, 176, .58); background: rgba(75, 111, 91, .2); color: #e0f0e5; }
   .director-mode-title { font-size: 12px; font-weight: 700; }
   .director-mode-hint { color: var(--muted, #8d95a3); font-size: 10px; line-height: 1.4; }
   .director-capabilities { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -2129,8 +2263,8 @@ ${dmLine}`;
   .v-input:focus-visible,
   .v-lang:focus-visible {
     outline: none;
-    border-color: rgba(200, 162, 74, 0.72);
-    box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14), inset 0 1px 3px rgba(0, 0, 0, 0.42);
+    border-color: rgba(143, 215, 176, 0.62);
+    box-shadow: 0 0 0 3px rgba(143, 215, 176, 0.12), inset 0 1px 3px rgba(0, 0, 0, 0.42);
   }
 
   .v-lang {
@@ -2148,9 +2282,9 @@ ${dmLine}`;
     min-height: 48px;
     padding: 0 22px;
     border-radius: var(--r-md, 10px);
-    border: 1px solid rgba(240, 215, 155, 0.75);
-    background: linear-gradient(135deg, #e7c476 0%, #c8a24a 52%, #a87f2e 100%);
-    color: #120d05;
+    border: 1px solid rgba(169, 211, 184, 0.72);
+    background: linear-gradient(135deg, #c8dfcf 0%, #91bba0 58%, #6f9e81 100%);
+    color: #14231a;
     font-size: 13.5px;
     font-weight: 700;
     letter-spacing: 0.03em;
@@ -2160,14 +2294,14 @@ ${dmLine}`;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    box-shadow: 0 6px 18px rgba(200, 162, 74, 0.2), inset 0 1px 0 rgba(255, 248, 224, 0.48);
+    box-shadow: 0 6px 18px rgba(73, 116, 89, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.48);
     transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease;
   }
 
   .v-cta:hover:not(:disabled) {
     filter: brightness(1.06);
     transform: translateY(-1px);
-    box-shadow: 0 10px 24px rgba(200, 162, 74, 0.28), inset 0 1px 0 rgba(255, 248, 224, 0.56);
+    box-shadow: 0 10px 24px rgba(73, 116, 89, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.56);
   }
 
   .v-cta:active:not(:disabled) {
@@ -2242,9 +2376,9 @@ ${dmLine}`;
 
   .vp-pill.active,
   .vp-pill:hover:not(:disabled) {
-    border-color: rgba(200, 162, 74, 0.56);
-    color: var(--gold-hi, #f0d79b);
-    background: rgba(200, 162, 74, 0.09);
+    border-color: rgba(143, 215, 176, 0.52);
+    color: #bde4ca;
+    background: rgba(75, 111, 91, 0.14);
   }
 
 
@@ -2812,13 +2946,143 @@ ${dmLine}`;
     }
   }
 
+  .shot-timeline-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 14px 0 16px;
+    padding: 16px;
+    border: 1px solid rgba(200, 162, 74, 0.28);
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(17, 22, 33, 0.96), rgba(8, 12, 20, 0.96));
+  }
+  .shot-timeline-head,
+  .shot-timeline-caption-title,
+  .shot-timeline-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .shot-timeline-head > div { display: grid; gap: 4px; }
+  .shot-timeline-head strong { color: var(--ivory, #efebe0); font-size: 14px; }
+  .shot-timeline-head span,
+  .shot-timeline-actions > span,
+  .shot-timeline-caption p {
+    color: var(--muted, #8d95a3);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .shot-timeline-head > b {
+    color: var(--gold-hi, #f0d79b);
+    font: 600 13px/1 var(--font-data, ui-monospace, monospace);
+    font-variant-numeric: tabular-nums;
+  }
+  .shot-timeline-track {
+    display: flex;
+    gap: 5px;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 4px 1px 8px;
+  }
+  .shot-timeline-clip {
+    flex: 1 1 0;
+    min-width: 96px;
+    min-height: 86px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 5px;
+    padding: 9px 10px;
+    border: 1px solid rgba(141, 149, 163, 0.22);
+    border-radius: 9px;
+    background: linear-gradient(180deg, rgba(33, 42, 58, 0.86), rgba(17, 23, 34, 0.92));
+    color: var(--ivory-2, #cfc9bc);
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .shot-timeline-clip.active {
+    border-color: rgba(232, 200, 122, 0.9);
+    background: linear-gradient(180deg, rgba(82, 63, 28, 0.65), rgba(24, 25, 31, 0.98));
+    box-shadow: inset 0 0 0 1px rgba(232, 200, 122, 0.14);
+  }
+  .shot-timeline-clip b {
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .shot-timeline-clip small {
+    color: var(--gold-hi, #f0d79b);
+    font: 10px/1.2 var(--font-data, ui-monospace, monospace);
+    white-space: nowrap;
+  }
+  .shot-timeline-clip span {
+    max-width: 100%;
+    color: var(--muted, #a5adba);
+    font-size: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shot-timeline-caption {
+    display: grid;
+    gap: 7px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .shot-timeline-caption label { color: var(--ivory, #efebe0); font-size: 12px; font-weight: 600; }
+  .shot-timeline-caption small {
+    color: var(--muted, #8d95a3);
+    font: 10px/1 var(--font-data, ui-monospace, monospace);
+  }
+  .shot-timeline-caption textarea {
+    width: 100%;
+    min-height: 64px;
+    resize: vertical;
+    padding: 10px 12px;
+    border: 1px solid rgba(200, 162, 74, 0.24);
+    border-radius: 9px;
+    background: rgba(3, 6, 12, 0.72);
+    color: var(--ivory, #efebe0);
+    font: 13px/1.6 var(--font-ui, system-ui, sans-serif);
+  }
+  .shot-timeline-caption textarea:focus {
+    outline: 2px solid rgba(200, 162, 74, 0.32);
+    border-color: rgba(232, 200, 122, 0.72);
+  }
+  .shot-timeline-caption p { margin: 0; }
+  .shot-timeline-render {
+    min-height: 42px;
+    padding: 0 16px;
+    border: 1px solid rgba(143, 215, 176, 0.58);
+    border-radius: 9px;
+    background: linear-gradient(180deg, rgba(47, 83, 62, 0.88), rgba(22, 43, 33, 0.96));
+    color: #d9f0e1;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .shot-timeline-render:disabled { opacity: 0.5; cursor: not-allowed; }
+  .shot-timeline-actions > span { flex: 1 1 220px; }
+  @media (max-width: 640px) {
+    .shot-timeline-panel { padding: 12px; }
+    .shot-timeline-clip { min-width: 118px; }
+    .shot-timeline-actions { align-items: stretch; }
+    .shot-timeline-render { width: 100%; }
+  }
+
   .tts-studio {
     margin-top: 18px;
     padding: 16px;
-    border: 1px solid rgba(218, 176, 84, 0.24);
+    border: 1px solid rgba(143, 215, 176, 0.22);
     border-radius: 14px;
     background:
-      linear-gradient(180deg, rgba(10, 13, 20, 0.80) 0%, rgba(10, 13, 20, 0.90) 100%),
+      linear-gradient(180deg, rgba(13, 31, 26, 0.82) 0%, rgba(10, 19, 20, 0.94) 100%),
       url("/assets/xuanji_voice_wave.jpg") center / cover no-repeat,
       rgba(255, 255, 255, 0.025);
     display: flex;
@@ -2869,8 +3133,8 @@ ${dmLine}`;
     transition: background 0.15s ease, color 0.15s ease;
   }
   .tts-modes button.active {
-    background: rgba(200, 162, 74, 0.22);
-    color: #f6e3a1;
+    background: rgba(92, 137, 113, 0.28);
+    color: #d8eee1;
     font-weight: 500;
   }
   .tts-grid {
@@ -2916,10 +3180,14 @@ ${dmLine}`;
     align-items: center;
     white-space: nowrap;
   }
+  .tts-details { color: rgba(244, 241, 234, 0.68); font-size: 12px; }
+  .tts-details summary { width: fit-content; cursor: pointer; color: #b9d5c4; transition: color 160ms ease-out; }
+  .tts-details summary:hover { color: #e3eee6; }
   .tts-stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 14px;
+    gap: 8px 14px;
+    margin-top: 9px;
     font-size: 12px;
     color: rgba(244, 241, 234, 0.72);
   }

@@ -519,7 +519,7 @@
         openKitModal([{ id: "merchant_campaign_studio", slug: "merchant_campaign_studio", title: payload.title, url: "", html: payload.html, copyText: payload.copy_text }], 0);
       }
     } catch (error) {
-      console.error("打开小商家活动页失败", error);
+      console.error("打开商家活动失败", error);
     }
   }
 
@@ -803,9 +803,9 @@
         {#if running}
           全自动生成中...
         {:else if !goal.trim()}
-          自动发掘机会 · 一键出全套
+          发掘并生成
         {:else}
-          一键生成全套产品
+          生成全套
         {/if}
       </button>
     </div>
@@ -911,7 +911,7 @@
   <div class="ideas-section">
     <div class="ideas-head">
       <div>
-        <h2>🧭 不知道做什么？点下面任意一张卡片，一键直接做成产品</h2>
+        <h2>🧭 选一张卡片，直接做成成品</h2>
         <p>也可以打开右侧「无人值守自动连造」，让软件在后台自己找机会帮你攒成品。</p>
       </div>
       <div class="ideas-actions">
@@ -951,7 +951,7 @@
               disabled={running || cruiseBusy || !connected}
               onclick={() => launchFromCard(card)}
             >
-              ⚡ 一键做成整套产品
+              做成全套
             </button>
           </div>
         {/each}
@@ -963,15 +963,15 @@
   <div class="unworry-hero">
     <div class="uh-copy">
       <strong>神奇的按钮 · 节日、男女与人类爽点工坊</strong>
-      <span>四款互动成品可直接玩、直接发；设置微信和报价后，还能一键导出带品牌水印的展示版与无水印客户交付版。</span>
+      <span>四款互动成品即点即发；填好微信与报价即可直出展示版与交付版。</span>
     </div>
     <div class="uh-btns">
-      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>开启接单变现</button>
-      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>小商家活动页</button>
-      <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>一键送礼神卡</button>
-      <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>一键约会神策</button>
-      <button type="button" class="uh-btn uh-spark uh-cover-festival" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>一键节日炸场</button>
-      <button type="button" class="uh-btn uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "一键人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>一键人格高光卡</button>
+      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>接单变现</button>
+      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
+      <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
+      <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
+      <button type="button" class="uh-btn uh-spark uh-cover-festival" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>节日炸场</button>
+      <button type="button" class="uh-btn uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "一键人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>人格高光</button>
     </div>
   </div>
 
@@ -1071,7 +1071,7 @@
         />
       {/if}
       <button type="button" class="omni-go" disabled={!connected || omniCreateBusy} onclick={triggerOmniCreate}>
-        {omniCreateBusy ? "生成中…" : "一键产出资产包"}
+        {omniCreateBusy ? "生成中…" : "产出资产"}
       </button>
     </div>
 
@@ -1188,7 +1188,7 @@
               disabled={!connected || hobbySuiteBusy}
               onclick={triggerHobbySuite}
             >
-              {hobbySuiteBusy ? "正在生成 10 个模块…" : "一键生成 10 件套"}
+              {hobbySuiteBusy ? "正在生成 10 个模块…" : "生成10件套"}
             </button>
           </div>
         </div>
@@ -1236,7 +1236,7 @@
               <button type="button" class="hs-copy-btn" onclick={() => openHobbyList(0)}>立即打开使用</button>
             {/if}
             {#if hobbySuiteResult.copy_text}
-              <button type="button" class="hs-copy-btn" onclick={() => copyText(hobbySuiteResult?.copy_text || "", "推广文案")}>一键复制结果</button>
+              <button type="button" class="hs-copy-btn" onclick={() => copyText(hobbySuiteResult?.copy_text || "", "推广文案")}>复制结果</button>
             {/if}
           </div>
           <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if hobbySuiteResult.download_url}<a href={fullUrl(hobbySuiteResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{hobbySuiteResult.zip_path}</small></details>
@@ -1271,7 +1271,7 @@
             disabled={!connected || joyBusy}
             onclick={triggerJoySuite}
           >
-            {joyBusy ? "正在装配爽感…" : "✨ 一键包爽"}
+            {joyBusy ? "正在装配爽感…" : "开启爽感"}
           </button>
         </div>
       </div>
@@ -1307,7 +1307,7 @@
             <button type="button" class="hs-copy-btn" onclick={() => openJoyList(0)}>立即打开体验</button>
           {/if}
           {#if joyResult.copy_text}
-            <button type="button" class="hs-copy-btn" onclick={() => copyText(joyResult?.copy_text || "", "今日放松小结")}>一键复制结果</button>
+            <button type="button" class="hs-copy-btn" onclick={() => copyText(joyResult?.copy_text || "", "今日放松小结")}>复制结果</button>
           {/if}
         </div>
         <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if joyResult.download_url}<a href={fullUrl(joyResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{joyResult.zip_path}</small></details>
@@ -1372,7 +1372,7 @@
             <button type="button" class="hs-copy-btn" onclick={() => openSingleUrl(`总控星舰舱 · ${wowResult?.topic}`, wowResult?.preview_url, wowResult?.copy_text, wowResult?.download_url)}>在软件内打开总控台</button>
           {/if}
           {#if wowResult.copy_text}
-            <button type="button" class="hs-copy-btn" onclick={() => copyText(wowResult?.copy_text || "", "主题分享语")}>一键复制结果</button>
+            <button type="button" class="hs-copy-btn" onclick={() => copyText(wowResult?.copy_text || "", "主题分享语")}>复制结果</button>
           {/if}
         </div>
         <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if wowResult.download_url}<a href={fullUrl(wowResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{wowResult.zip_path}</small></details>
@@ -1459,7 +1459,7 @@
             disabled={!connected || dlBusy}
             onclick={triggerDailyLifeSuite}
           >
-            {dlBusy ? "正在生成 20 合 1…" : "一键生成 20 合 1"}
+            {dlBusy ? "正在生成 20 合 1…" : "生成20合1"}
           </button>
         </div>
       </div>
@@ -1498,7 +1498,7 @@
             <button type="button" class="hs-copy-btn" onclick={() => openSingleUrl("日常刚需 20 合 1 总控台", dlResult?.preview_url, dlResult?.copy_text, dlResult?.download_url)}>在软件内打开总台</button>
           {/if}
           {#if dlResult.copy_text}
-            <button type="button" class="hs-copy-btn" onclick={() => copyText(dlResult?.copy_text || "", "日常工具总结")}>一键复制结果</button>
+            <button type="button" class="hs-copy-btn" onclick={() => copyText(dlResult?.copy_text || "", "日常工具总结")}>复制结果</button>
           {/if}
         </div>
         <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if dlResult.download_url}<a href={fullUrl(dlResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{dlResult.zip_path}</small></details>
@@ -2423,4 +2423,25 @@
     filter: brightness(1.12);
   }
 
+
+  /* 0.1.0-24: Harmonious obsidian-gold palette for studio buttons */
+  .uh-btn.uh-monetize,
+  .uh-btn.uh-joy,
+  .uh-btn.uh-fly,
+  .uh-btn.uh-spark {
+    background-color: rgba(18, 23, 34, 0.90);
+    color: #f3e4bd;
+    border-color: rgba(230, 190, 108, 0.34);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  }
+  .uh-btn.uh-monetize {
+    background: linear-gradient(135deg, rgba(230, 190, 108, 0.22), rgba(18, 23, 34, 0.92));
+    border-color: rgba(230, 190, 108, 0.56);
+    color: #f8e9c4;
+  }
+  .uh-btn:hover:not(:disabled) {
+    border-color: rgba(242, 207, 126, 0.78);
+    color: #fff6de;
+    transform: translateY(-1px);
+  }
 </style>
