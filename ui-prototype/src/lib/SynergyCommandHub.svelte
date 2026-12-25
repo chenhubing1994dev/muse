@@ -421,12 +421,18 @@
     const targetUrl = fullUrl(item.url);
     if (!targetUrl || !targetUrl.startsWith(baseUrl)) return;
     const payload = await fetchAuthorizedQuickHtml(targetUrl);
-    if (!payload) return;
+    if (!payload) {
+      modalItems = modalItems.map((m, i) =>
+        i === index && m.url === item.url ? { ...m, error: "本地接口未返回内容，请点重试或确认后端已就绪。" } : m
+      );
+      return;
+    }
     modalItems = modalItems.map((m, i) => {
       if (i !== index || m.url !== item.url) return m;
       return {
         ...m,
         html: payload.html,
+        error: undefined,
         title: m.title || payload.title || m.title,
         copyText: m.copyText || payload.copy_text,
       };

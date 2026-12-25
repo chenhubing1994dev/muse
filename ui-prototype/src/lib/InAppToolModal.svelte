@@ -8,6 +8,7 @@
     slug?: string;
     theme?: string;
     html?: string;
+    error?: string;
   }
 
   const THEMES: Array<{ id: string; label: string }> = [
@@ -71,8 +72,22 @@
     const text = current?.copyText?.trim();
     if (!text) return;
     try {
-      await navigator.clipboard?.writeText(text);
-      showToast("已复制，直接去微信粘贴就行");
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        showToast("已复制，直接去微信粘贴就行");
+        return;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      showToast(ok ? "已复制，直接去微信粘贴就行" : "复制失败，请手动选中");
     } catch {
       showToast("复制失败，请手动选中");
     }
@@ -159,7 +174,15 @@
       </header>
       <div class="iat-body">
         {#if needsAuthHydration}
-          <div class="iat-loading">正在打开「{current.title}」…</div>
+          <div class="iat-loading">
+            <div class="iat-loading-box">
+              <strong>{current.error ? "加载失败" : `正在打开「${current.title}」…`}</strong>
+              {#if current.error}
+                <p>{current.error}</p>
+                <button type="button" class="iat-btn iat-primary" onclick={() => onThemeChange(current.theme || "social_pop", current)}>重试加载</button>
+              {/if}
+            </div>
+          </div>
         {:else}
           <iframe title={current.title} src={current.html ? undefined : current.url}
               srcdoc={current.html ?? undefined} class="iat-frame"></iframe>
@@ -307,6 +330,20 @@
     color: #e6c678;
     font-size: 14px;
     font-weight: 600;
+  }
+  .iat-loading-box {
+    text-align: center;
+    max-width: 420px;
+    padding: 20px;
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+  }
+  .iat-loading-box p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 400;
   }
   .iat-frame {
     width: 100%;

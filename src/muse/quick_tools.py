@@ -177,7 +177,7 @@ function solve(){
 function shredWorry(){const ta=document.getElementById("worry");ta.value="";try{localStorage.removeItem("muse_unworry_last_v1");}catch{}document.getElementById("comfort").textContent="已把这件烦恼撕碎放下了，深呼吸一口，今天轻装上阵。";document.getElementById("step").textContent="不用再反复琢磨它了，去做点让自己舒服的小事吧。";}
 function cp(){
   navigator.clipboard?.writeText(cur.reply);
-  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制这句话",1600);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制这句话",1600);
 }
 try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.getElementById("worry").value=prev;}}catch{}
 """,
@@ -305,7 +305,7 @@ function toggleT(){
 }
 function cp(){
   navigator.clipboard?.writeText(lastTxt);
-  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制起飞计划",1600);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制起飞计划",1600);
 }
 try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.getElementById("goal").value=prev;launch();}}catch{}
 """,
@@ -628,8 +628,8 @@ show(Math.floor(Math.random()*M.length));""",
 const eg=document.getElementById("eg");
 ITEMS.forEach(([k,v],idx)=>{
   const c=document.createElement("div");c.className="card";
-  c.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><button class="btn" id="cp-${idx}">一键复制发微信</button>`;
-  c.querySelector("button").onclick=()=>{navigator.clipboard?.writeText(v);const b=c.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="一键复制发微信",1600);};
+  c.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><button class="btn" id="cp-${idx}">复制发微信</button>`;
+  c.querySelector("button").onclick=()=>{navigator.clipboard?.writeText(v);const b=c.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制发微信",1600);};
   eg.appendChild(c);
 });""",
     ),
@@ -643,7 +643,7 @@ ITEMS.forEach(([k,v],idx)=>{
   </div>
   <div class="price" id="out" style="margin:12px 0 6px"></div>
   <div id="tip" class="muted" style="line-height:1.7"></div>
-  <div class="row" style="margin-top:12px"><button class="btn" onclick="cp()">📋 一键复制买不买结论</button></div>
+  <div class="row" style="margin-top:12px"><button class="btn" onclick="cp()">复制结论</button></div>
 </div>""",
         """let last="";
 function c(){
@@ -720,10 +720,10 @@ gen();""",
   <div id="st" class="muted" style="margin-top:8px;font-size:13px">内容自动保存在本地</div>
 </div>""",
         """const K="muse_quick_review_v1";
-const d=JSON.parse(localStorage.getItem(K)||"{}");
+let d={};try{d=JSON.parse(localStorage.getItem(K)||"{}");}catch{d={};}
 ["j1","j2","j3"].forEach(id=>{if(d[id])document.getElementById(id).value=d[id];});
 function txt(){return `今日 3 句复盘（${new Date().toLocaleDateString()}）\n1. 做得不错：${document.getElementById("j1").value||"-"}\n2. 小洞察：${document.getElementById("j2").value||"-"}\n3. 明天唯一优先：${document.getElementById("j3").value||"-"}`;}
-function sv(){const o={};["j1","j2","j3"].forEach(id=>o[id]=document.getElementById(id).value);localStorage.setItem(K,JSON.stringify(o));const n=new Date();document.getElementById("st").textContent=`✓ 已自动保存 · ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;}
+function sv(){const o={};["j1","j2","j3"].forEach(id=>o[id]=document.getElementById(id).value);try{localStorage.setItem(K,JSON.stringify(o));}catch{}const n=new Date();document.getElementById("st").textContent=`✓ 已保存 · ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;}
 function cp(){navigator.clipboard?.writeText(txt());document.getElementById("st").textContent="✓ 已复制，可直接粘贴到备忘录或微信";}
 function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt()],{type:"text/plain;charset=utf-8"}));a.download="今日复盘.txt";a.click();}""",
     ),
