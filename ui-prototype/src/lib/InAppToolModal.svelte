@@ -90,6 +90,24 @@
     const label = THEMES.find((t) => t.id === themeId)?.label ?? themeId;
     showToast(`已切换：${label}`);
   }
+
+  function openExternal() {
+    if (!current) return;
+    if (current.html) {
+      const blob = new Blob([current.html], { type: "text/html;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      return;
+    }
+    if (current.url) {
+      window.open(current.url, "_blank", "noopener,noreferrer");
+    }
+  }
+
+  const needsAuthHydration = $derived(
+    Boolean(current && !current.html && current.url && current.url.includes("/api/v1/money-center/"))
+  );
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -130,18 +148,22 @@
             <button type="button" class="iat-btn" disabled={activeIndex >= items.length - 1} onclick={() => onSelect(activeIndex + 1)}>→</button>
           {/if}
           {#if current.copyText}
-            <button type="button" class="iat-btn iat-primary" onclick={copyCurrent}>📋 一键复制结果</button>
+            <button type="button" class="iat-btn iat-primary" onclick={copyCurrent}>复制结果</button>
           {/if}
           {#if current.downloadUrl}
             <a class="iat-btn" href={current.downloadUrl} download>保存</a>
           {/if}
-          <a class="iat-btn" href={current.url} target="_blank" rel="noreferrer">新窗</a>
+          <button type="button" class="iat-btn" disabled={!current.html && !current.url} onclick={openExternal}>新窗</button>
           <button type="button" class="iat-btn iat-close" onclick={onClose}>关闭</button>
         </div>
       </header>
       <div class="iat-body">
-        <iframe title={current.title} src={current.html ? undefined : current.url}
-            srcdoc={current.html ?? undefined} class="iat-frame"></iframe>
+        {#if needsAuthHydration}
+          <div class="iat-loading">正在打开「{current.title}」…</div>
+        {:else}
+          <iframe title={current.title} src={current.html ? undefined : current.url}
+              srcdoc={current.html ?? undefined} class="iat-frame"></iframe>
+        {/if}
         {#if toast}
           <div class="iat-toast" role="status" aria-live="polite">{toast}</div>
         {/if}
@@ -275,6 +297,16 @@
     position: relative;
     background: #f8fafc;
     min-height: 0;
+  }
+  .iat-loading {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    background: #0f131d;
+    color: #e6c678;
+    font-size: 14px;
+    font-weight: 600;
   }
   .iat-frame {
     width: 100%;

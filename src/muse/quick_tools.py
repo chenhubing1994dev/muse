@@ -169,7 +169,8 @@ function solve(){
   document.getElementById("reply").textContent=cur.reply;
   const a=document.getElementById("nextTool");
   a.textContent=cur.toolName+" →";
-  a.href="/api/v1/money-center/quick-tool/"+cur.tool;
+  a.href="#";
+  a.onclick=(e)=>{e.preventDefault();window.parent?.postMessage({type:"muse-open-quick-tool",slug:cur.tool},"*");};
   document.getElementById("ans").style.display="block";
   const K="muse_unworry_last_v1";try{localStorage.setItem(K,w);}catch{}
 }

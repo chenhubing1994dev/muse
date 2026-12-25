@@ -388,10 +388,65 @@
     try { localStorage.setItem(FAV_KEY, JSON.stringify(favTools)); } catch {}
   }
 
-  function handleModalThemeChange(theme: string, item: ModalToolItem) {
-    if (!item.slug || !baseUrl) return;
+  async function fetchAuthorizedQuickHtml(url: string): Promise<{ html: string; title?: string; copy_text?: string } | null> {
+    if (!url || !baseUrl) return null;
+    try {
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      if (url.includes("/api/v1/money-center/quick-tool/")) {
+        const sep = url.includes("?") ? "&" : "?";
+        const r = await fetch(url.includes("format=json") ? url : `${url}${sep}format=json`, { headers });
+        if (!r.ok) return null;
+        const data = await r.json();
+        if (typeof data?.html === "string" && data.html.trim()) {
+          return { html: data.html, title: data.title, copy_text: data.copy_text };
+        }
+        return null;
+      }
+      if (url.startsWith(baseUrl)) {
+        const r = await fetch(url, { headers });
+        if (!r.ok) return null;
+        const ctype = (r.headers.get("content-type") || "").toLowerCase();
+        if (ctype.includes("text/html")) {
+          return { html: await r.text() };
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  async function hydrateModalItemHtml(index: number, item: ModalToolItem) {
+    if (item.html) return;
+    const targetUrl = fullUrl(item.url);
+    if (!targetUrl || !targetUrl.startsWith(baseUrl)) return;
+    const payload = await fetchAuthorizedQuickHtml(targetUrl);
+    if (!payload) return;
+    modalItems = modalItems.map((m, i) => {
+      if (i !== index || m.url !== item.url) return m;
+      return {
+        ...m,
+        html: payload.html,
+        title: m.title || payload.title || m.title,
+        copyText: m.copyText || payload.copy_text,
+      };
+    });
+  }
+
+  async function handleModalThemeChange(theme: string, item: ModalToolItem) {
+    if (!item.slug) return;
+    if (RUST_MAGIC_SLUGS.has(item.slug)) {
+      const rustPayload = await invokeRustMagicStudio(item.slug as any, theme);
+      if (rustPayload?.html) {
+        modalItems = modalItems.map((m, i) => (i === modalIndex ? { ...m, theme, html: rustPayload.html, copyText: rustPayload.copy_text || m.copyText } : m));
+        return;
+      }
+    }
+    if (!baseUrl) return;
     const nextUrl = `${baseUrl}/api/v1/money-center/quick-tool/${item.slug}?theme=${encodeURIComponent(theme)}`;
-    modalItems = modalItems.map((m, i) => (i === modalIndex ? { ...m, theme, url: nextUrl } : m));
+    const nextItem: ModalToolItem = { ...item, theme, url: nextUrl, html: undefined };
+    modalItems = modalItems.map((m, i) => (i === modalIndex ? nextItem : m));
+    await hydrateModalItemHtml(modalIndex, nextItem);
   }
 
   async function refreshRecentKits() {
@@ -408,6 +463,21 @@
 
   loadSavedTools();
 
+  onMount(() => {
+    const onMsg = (ev: MessageEvent) => {
+      const d = ev?.data;
+      if (d && d.type === "muse-open-quick-tool" && typeof d.slug === "string" && baseUrl) {
+        const hit = Object.values(QUICK_SLUGS).find((q) => q.slug === d.slug);
+        const title = hit?.title || d.slug;
+        const theme = hit?.theme || "calm_warm";
+        const url = `${baseUrl}/api/v1/money-center/quick-tool/${encodeURIComponent(d.slug)}?theme=${encodeURIComponent(theme)}`;
+        openKitModal([{ id: d.slug, slug: d.slug, title, theme, url, copyText: hit?.copy }], 0);
+      }
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  });
+
   function fullUrl(rel?: string): string {
     if (!rel) return "";
     return rel.startsWith("http") ? rel : `${baseUrl}${rel}`;
@@ -418,7 +488,11 @@
     modalItems = items;
     modalIndex = Math.max(0, Math.min(items.length - 1, startIndex));
     modalOpen = true;
-    recordRecent(items[modalIndex]);
+    const cur = items[modalIndex];
+    recordRecent(cur);
+    if (!cur.html && cur.url) {
+      void hydrateModalItemHtml(modalIndex, cur);
+    }
   }
 
   function openSingleUrl(title: string, relUrl?: string, copyTextStr?: string, relDl?: string) {
@@ -1544,7 +1618,7 @@
   activeIndex={modalIndex}
   favoriteIds={favTools.map((f) => f.id)}
   onClose={() => (modalOpen = false)}
-  onSelect={(idx) => { modalIndex = idx; if (modalItems[idx]) recordRecent(modalItems[idx]); }}
+  onSelect={(idx) => { modalIndex = idx; const cur = modalItems[idx]; if (cur) { recordRecent(cur); if (!cur.html && cur.url) void hydrateModalItemHtml(idx, cur); } }}
   onToggleFavorite={handleToggleFav}
   onThemeChange={handleModalThemeChange}
 />
@@ -1827,9 +1901,10 @@
     margin: 10px 0 6px;
   }
   .qr-btn.qr-active {
-    background: var(--accent, #2563eb);
-    color: #fff;
-    border-color: var(--accent, #2563eb);
+    background: linear-gradient(135deg, #c9a24b, #9f792c);
+    color: #12100b;
+    border-color: rgba(242, 207, 126, 0.72);
+    font-weight: 700;
   }
   .unworry-hero {
     display: flex;
@@ -2435,8 +2510,8 @@
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
   }
   .uh-btn.uh-monetize {
-    background: linear-gradient(135deg, rgba(230, 190, 108, 0.22), rgba(18, 23, 34, 0.92));
-    border-color: rgba(230, 190, 108, 0.56);
+    background: linear-gradient(135deg, #3a2f19, #171b26);
+    border-color: rgba(230, 190, 108, 0.58);
     color: #f8e9c4;
   }
   .uh-btn:hover:not(:disabled) {
