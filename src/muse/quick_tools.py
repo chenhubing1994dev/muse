@@ -176,7 +176,7 @@ function solve(){
 }
 function shredWorry(){const ta=document.getElementById("worry");ta.value="";try{localStorage.removeItem("muse_unworry_last_v1");}catch{}document.getElementById("comfort").textContent="已把这件烦恼撕碎放下了，深呼吸一口，今天轻装上阵。";document.getElementById("step").textContent="不用再反复琢磨它了，去做点让自己舒服的小事吧。";}
 function cp(){
-  navigator.clipboard?.writeText(cur.reply);
+  __museCopy(cur.reply);
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制这句话",1600);
 }
 try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.getElementById("worry").value=prev;}}catch{}
@@ -246,7 +246,7 @@ function blast(){
   spawn();chime();
 }
 function cp(){
-  navigator.clipboard?.writeText(lastCopy);
+  __museCopy(lastCopy);
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制战报",1600);
 }
 function popSound(){try{ac=ac||new (AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.setValueAtTime(520+Math.random()*220,ac.currentTime);o.frequency.exponentialRampToValueAtTime(140,ac.currentTime+0.07);g.gain.setValueAtTime(0.14,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.08);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+0.09);}catch{}}
@@ -304,7 +304,7 @@ function toggleT(){
   }else{clearInterval(timer);}
 }
 function cp(){
-  navigator.clipboard?.writeText(lastTxt);
+  __museCopy(lastTxt);
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制起飞计划",1600);
 }
 try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.getElementById("goal").value=prev;launch();}}catch{}
@@ -345,7 +345,7 @@ function render(){
 document.getElementById("ctx").addEventListener("input",render);
 function cp(){
   const tx=`${document.getElementById("stxt").textContent}\n${document.getElementById("sact").textContent}`;
-  navigator.clipboard?.writeText(tx);
+  __museCopy(tx);
   const b=document.getElementById("scp");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制灵感",1600);
 }
 draw();
@@ -428,7 +428,7 @@ function startRush(){
   step();
 }
 function cp(){
-  navigator.clipboard?.writeText(lastReport);
+  __museCopy(lastReport);
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制战绩";setTimeout(()=>b.textContent="复制战绩",1600);
 }
 """,
@@ -475,7 +475,7 @@ function gen(){
   fullCopy=wx;
   quoteHtml=`<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>${svc} 报价方案</title><body style='font-family:sans-serif;max-width:720px;margin:40px auto;padding:0 18px;color:#0f172a'><h1>${svc} · 报价方案</h1><p style='color:#475569'>适用对象：${cli} · 交付周期：${days}</p><hr>${arr.map(([n,p,d])=>`<div style='border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin:12px 0'><h3>${n} — ¥${p}</h3><p>${d}</p></div>`).join("")}<p style='color:#64748b;font-size:13px'>付款建议：确认方案付 50% 启动金，验收满意付 50% 尾款。</p></body></html>`;
 }
-function cp(){navigator.clipboard?.writeText(fullCopy);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制报价",1600);}
+function cp(){__museCopy(fullCopy);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制报价",1600);}
 function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([quoteHtml],{type:"text/html;charset=utf-8"}));a.download="报价方案.html";a.click();}
 gen();
 """,
@@ -507,11 +507,11 @@ function gen(){
   cards.forEach(([k,v])=>{
     const d=document.createElement("div");d.className="card";d.style.background="var(--panel)";d.style.boxShadow="none";
     d.innerHTML=`<span class="badge">${k}</span><p style="margin:8px 0 10px;line-height:1.65">${v}</p><button class="btn btn-ghost">复制这一条</button>`;
-    d.querySelector("button").onclick=()=>{navigator.clipboard?.writeText(v);const b=d.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制这一条",1400);};
+    d.querySelector("button").onclick=()=>{__museCopy(v);const b=d.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制这一条",1400);};
     box.appendChild(d);
   });
 }
-function cp(){navigator.clipboard?.writeText(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制亮点",1600);}
+function cp(){__museCopy(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制亮点",1600);}
 gen();
 """,
     ),
@@ -548,7 +548,7 @@ function gen(){
 想直接抄作业的，评论「开始」我把自查清单发你。`;
   document.getElementById("out").textContent=last;
 }
-function cp(){navigator.clipboard?.writeText(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制脚本",1600);}
+function cp(){__museCopy(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制脚本",1600);}
 gen();
 """,
     ),
@@ -584,7 +584,7 @@ function scan(){
   askTxt="整体合作很期待，为了让双方后面都省心，签字前我想再书面确认这几点：\n"+hits.map((h,i)=>`${i+1}. ${h.ask}`).join("\n");
   box.innerHTML=`<div class="badge" style="margin-bottom:10px">共扫出 ${hits.length} 处需确认风险</div>`+hits.map(h=>`<div class="card" style="background:var(--panel);box-shadow:none;margin-bottom:8px;padding:12px"><strong>[${h.lv}] ${h.k[0]}类条款</strong><div class="muted" style="margin:4px 0">${h.why}</div><div style="font-size:13.5px">建议追问：${h.ask}</div></div>`).join("")+`<div class="muted" style="margin-top:8px;font-size:12px">提示：本工具为常见条款关键字辅助自查，不构成正式法律意见。</div>`;
 }
-function cp(){navigator.clipboard?.writeText(askTxt);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制追问话术";setTimeout(()=>b.textContent="复制话术",1600);}
+function cp(){__museCopy(askTxt);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制追问话术";setTimeout(()=>b.textContent="复制话术",1600);}
 scan();
 """,
     ),
@@ -611,7 +611,7 @@ scan();
 let cur=0;
 function show(i){cur=i;const [n,ing,t]=M[i];document.getElementById("meal").textContent=n;document.getElementById("ing").textContent="备料："+ing;document.getElementById("tip").textContent="亮点："+t;}
 function roll(){let n=Math.floor(Math.random()*M.length);if(n===cur&&M.length>1)n=(n+1)%M.length;show(n);}
-function copyList(){const [n,ing]=M[cur];const tx=`今天吃：${n}\n买菜清单：${ing}`;navigator.clipboard?.writeText(tx);document.getElementById("tip").textContent="✓ 已复制，直接去微信粘贴就行";}
+function copyList(){const [n,ing]=M[cur];const tx=`今天吃：${n}\n买菜清单：${ing}`;__museCopy(tx);document.getElementById("tip").textContent="✓ 已复制，直接去微信粘贴就行";}
 document.addEventListener("keydown",e=>{if((e.key==="r"||e.key==="R")&&e.target.tagName!=="INPUT")roll();});
 show(Math.floor(Math.random()*M.length));""",
     ),
@@ -629,7 +629,7 @@ const eg=document.getElementById("eg");
 ITEMS.forEach(([k,v],idx)=>{
   const c=document.createElement("div");c.className="card";
   c.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><button class="btn" id="cp-${idx}">复制发微信</button>`;
-  c.querySelector("button").onclick=()=>{navigator.clipboard?.writeText(v);const b=c.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制发微信",1600);};
+  c.querySelector("button").onclick=()=>{__museCopy(v);const b=c.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制发微信",1600);};
   eg.appendChild(c);
 });""",
     ),
@@ -659,7 +659,7 @@ function c(){
   document.getElementById("tip").textContent=`时薪约 ¥${wage.toFixed(1)} · 建议：${verdict}`;
   last=`商品 ¥${pr}，按时薪 ¥${wage.toFixed(1)} 算要干 ${needH.toFixed(1)} 小时，预计用 ${us} 次（每次 ¥${perUse.toFixed(1)}）。结论：${verdict}`;
 }
-function cp(){navigator.clipboard?.writeText(last);document.getElementById("tip").textContent+=" · ✓ 已复制";}
+function cp(){__museCopy(last);document.getElementById("tip").textContent+=" · ✓ 已复制";}
 c();""",
     ),
     "breath_relax": (
@@ -702,7 +702,7 @@ document.addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!==
   list.forEach(([k,v])=>{
     const d=document.createElement("div");d.className="card";
     d.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><button class="btn">复制</button>`;
-    d.querySelector("button").onclick=()=>{navigator.clipboard?.writeText(v);const b=d.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制",1500);};
+    d.querySelector("button").onclick=()=>{__museCopy(v);const b=d.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制",1500);};
     box.appendChild(d);
   });
 }
@@ -724,7 +724,7 @@ let d={};try{d=JSON.parse(localStorage.getItem(K)||"{}");}catch{d={};}
 ["j1","j2","j3"].forEach(id=>{if(d[id])document.getElementById(id).value=d[id];});
 function txt(){return `今日 3 句复盘（${new Date().toLocaleDateString()}）\n1. 做得不错：${document.getElementById("j1").value||"-"}\n2. 小洞察：${document.getElementById("j2").value||"-"}\n3. 明天唯一优先：${document.getElementById("j3").value||"-"}`;}
 function sv(){const o={};["j1","j2","j3"].forEach(id=>o[id]=document.getElementById(id).value);try{localStorage.setItem(K,JSON.stringify(o));}catch{}const n=new Date();document.getElementById("st").textContent=`✓ 已保存 · ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;}
-function cp(){navigator.clipboard?.writeText(txt());document.getElementById("st").textContent="✓ 已复制，可直接粘贴到备忘录或微信";}
+function cp(){__museCopy(txt());document.getElementById("st").textContent="✓ 已复制，可直接粘贴到备忘录或微信";}
 function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt()],{type:"text/plain;charset=utf-8"}));a.download="今日复盘.txt";a.click();}""",
     ),
 }
@@ -750,7 +750,7 @@ def render_quick_tool(slug: str, theme_id: str | None = None) -> dict[str, Any] 
         f"<div class='wrap'><span class='badge'>{escape(meta['kicker'])}</span>"
         f"<h1 style='margin:10px 0 6px'>{escape(meta['title'])}</h1>"
         f"<p class='muted' style='margin:0 0 18px'>{escape(meta['subtitle'])}</p>"
-        f"{body_html}</div><script>{script_js}</script></body></html>"
+        f"{body_html}</div><script>" + """function __museCopyFallback(t){try{const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();return ok;}catch{return false;}}function __museCopy(text){const t=String(text??"");if(!t)return Promise.resolve(false);try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true).catch(()=>__museCopyFallback(t));}catch{}return Promise.resolve(__museCopyFallback(t));}""" + f"{script_js}</script></body></html>"
     )
     return {
         "slug": slug,
