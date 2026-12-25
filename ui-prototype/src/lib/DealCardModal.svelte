@@ -27,6 +27,24 @@
   }
 
   const STORAGE_KEY = "xuanji_deal_card_v2";
+  const TPL_KEY = "xuanji_deal_saved_tpls_v1";
+
+  interface SavedDealTpl {
+    id: string;
+    name: string;
+    state: DealState;
+  }
+
+  function loadSavedTpls(): SavedDealTpl[] {
+    try {
+      const raw = localStorage.getItem(TPL_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr.slice(0, 12);
+      }
+    } catch {}
+    return [];
+  }
 
   const RATIOS: Record<RatioId, { label: string; w: number; h: number }> = {
     "3x4": { label: "3:4 小红书", w: 1080, h: 1440 },
@@ -83,6 +101,7 @@
   let bgName = $state("");
   let qrImage = $state<HTMLImageElement | null>(null);
   let qrName = $state("");
+  let savedTpls = $state<SavedDealTpl[]>(loadSavedTpls());
 
   const dims = $derived(RATIOS[state.ratio] ?? RATIOS["3x4"]);
 
@@ -353,6 +372,47 @@
     }
   }
 
+  function saveAsTemplate() {
+    const label = (state.badge || state.title.split("\n")[0] || "我的模板").trim().slice(0, 10);
+    const id = `${Date.now()}`;
+    const entry: SavedDealTpl = { id, name: label, state: { ...state } };
+    savedTpls = [entry, ...savedTpls.filter((t) => t.name !== label)].slice(0, 12);
+    try { localStorage.setItem(TPL_KEY, JSON.stringify(savedTpls)); } catch {}
+    showToast(`已存为模板：${label}`);
+  }
+
+  function applySavedTpl(tpl: SavedDealTpl) {
+    state = { ...PRESETS[0], ...tpl.state };
+    showToast(`已载入：${tpl.name}`);
+  }
+
+  function deleteSavedTpl(id: string) {
+    savedTpls = savedTpls.filter((t) => t.id !== id);
+    try { localStorage.setItem(TPL_KEY, JSON.stringify(savedTpls)); } catch {}
+    showToast("已删除模板");
+  }
+
+  function pickPreset(idx: number) {
+    presetIdx = idx;
+    const next = PRESETS[idx];
+    if (!next) return;
+    state = { ...next };
+    showToast(`已切换：${next.badge}`);
+  }
+
+  function handleWindowKey(e: KeyboardEvent) {
+    if (!open) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
+      e.preventDefault();
+      downloadPng();
+    }
+  }
+
   function cyclePreset() {
     presetIdx = (presetIdx + 1) % PRESETS.length;
     const next = PRESETS[presetIdx];
@@ -459,6 +519,8 @@
   }
 </script>
 
+<svelte:window onkeydown={handleWindowKey} />
+
 {#if open}
   <div
     class="dc-backdrop"
@@ -476,6 +538,7 @@
           <span>{dims.w}×{dims.h} 离线直出 · 10 套商用灵感</span>
         </div>
         <div class="dc-bar-actions">
+          <button type="button" class="dc-btn" onclick={saveAsTemplate}>存为模板</button>
           <button type="button" class="dc-btn" onclick={cyclePreset}>换个灵感</button>
           <button type="button" class="dc-btn" onclick={copyPost}>复制文案</button>
           <button type="button" class="dc-btn" onclick={copyImage}>复制图片</button>
@@ -493,6 +556,29 @@
         </div>
 
         <div class="dc-controls">
+          <div class="dc-row">
+            <span class="dc-label">商用模板（点一下即套用）</span>
+            <div class="dc-chips">
+              {#each PRESETS as p, idx (p.badge)}
+                <button type="button" class="dc-chip" class:active={presetIdx === idx && state.badge === p.badge} onclick={() => pickPreset(idx)}>{p.badge}</button>
+              {/each}
+            </div>
+          </div>
+
+          {#if savedTpls.length > 0}
+            <div class="dc-row">
+              <span class="dc-label">我的模板库（最多 12 个）</span>
+              <div class="dc-chips">
+                {#each savedTpls as tpl (tpl.id)}
+                  <span class="dc-saved-pill">
+                    <button type="button" class="dc-saved-load" onclick={() => applySavedTpl(tpl)}>{tpl.name}</button>
+                    <button type="button" class="dc-saved-del" aria-label={`删除 ${tpl.name}`} onclick={() => deleteSavedTpl(tpl.id)}>×</button>
+                  </span>
+                {/each}
+              </div>
+            </div>
+          {/if}
+
           <div class="dc-row">
             <span class="dc-label">画幅</span>
             <div class="dc-chips">
@@ -778,6 +864,35 @@
     display: flex;
     gap: 6px;
     align-items: center;
+  }
+  .dc-saved-pill {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(226, 190, 108, 0.42);
+    border-radius: 8px;
+    background: #1a2130;
+    overflow: hidden;
+  }
+  .dc-saved-load {
+    border: none;
+    background: transparent;
+    color: #f3e2ba;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 8px 5px 10px;
+    cursor: pointer;
+  }
+  .dc-saved-del {
+    border: none;
+    border-left: 1px solid rgba(226, 190, 108, 0.25);
+    background: transparent;
+    color: #b7ab93;
+    font-size: 13px;
+    padding: 5px 7px;
+    cursor: pointer;
+  }
+  .dc-saved-del:hover {
+    color: #fda4af;
   }
   .dc-file {
     display: inline-block;
