@@ -501,6 +501,30 @@
     }
   }
 
+  async function downloadAuthorizedFile(relUrl: string | undefined, fallbackName: string) {
+    const u = fullUrl(relUrl);
+    if (!u) return;
+    try {
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      const r = await fetch(u, { headers });
+      if (!r.ok) {
+        omniError = `保存失败（HTTP ${r.status}）`;
+        return;
+      }
+      const blob = await r.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = fallbackName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    } catch {
+      omniError = "保存失败，请确认本地后端已启动。";
+    }
+  }
+
   function openSingleUrl(title: string, relUrl?: string, copyTextStr?: string, relDl?: string) {
     const u = fullUrl(relUrl);
     if (!u) return;
@@ -1046,12 +1070,12 @@
       <span>四款互动成品即点即发；填好微信与报价即可直出展示版与交付版。</span>
     </div>
     <div class="uh-btns">
-      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>接单变现</button>
+      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>接单变现</button>
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
-      <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "一键送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
-      <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "一键约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
-      <button type="button" class="uh-btn uh-spark uh-cover-festival" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "一键节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>节日炸场</button>
-      <button type="button" class="uh-btn uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "一键人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>人格高光</button>
+      <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
+      <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
+      <button type="button" class="uh-btn uh-spark uh-cover-festival" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>节日炸场</button>
+      <button type="button" class="uh-btn uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>人格高光</button>
     </div>
   </div>
 
@@ -1319,7 +1343,7 @@
               <button type="button" class="hs-copy-btn" onclick={() => copyText(hobbySuiteResult?.copy_text || "", "推广文案")}>复制结果</button>
             {/if}
           </div>
-          <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if hobbySuiteResult.download_url}<a href={fullUrl(hobbySuiteResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{hobbySuiteResult.zip_path}</small></details>
+          <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if hobbySuiteResult.download_url}<button type="button" class="hs-copy-btn" onclick={() => downloadAuthorizedFile(hobbySuiteResult?.download_url, "爱好变现套件.zip")}>本地备份</button> · {/if}<small class="omni-path">{hobbySuiteResult.zip_path}</small></details>
         {/if}
       </div>
     {/if}
@@ -1390,7 +1414,7 @@
             <button type="button" class="hs-copy-btn" onclick={() => copyText(joyResult?.copy_text || "", "今日放松小结")}>复制结果</button>
           {/if}
         </div>
-        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if joyResult.download_url}<a href={fullUrl(joyResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{joyResult.zip_path}</small></details>
+        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if joyResult.download_url}<button type="button" class="hs-copy-btn" onclick={() => downloadAuthorizedFile(joyResult?.download_url, "解压爽感套件.zip")}>本地备份</button> · {/if}<small class="omni-path">{joyResult.zip_path}</small></details>
       {/if}
     </div>
 
@@ -1455,7 +1479,7 @@
             <button type="button" class="hs-copy-btn" onclick={() => copyText(wowResult?.copy_text || "", "主题分享语")}>复制结果</button>
           {/if}
         </div>
-        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if wowResult.download_url}<a href={fullUrl(wowResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{wowResult.zip_path}</small></details>
+        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if wowResult.download_url}<button type="button" class="hs-copy-btn" onclick={() => downloadAuthorizedFile(wowResult?.download_url, "一念造界套件.zip")}>本地备份</button> · {/if}<small class="omni-path">{wowResult.zip_path}</small></details>
       {/if}
     </div>
 
@@ -1581,7 +1605,7 @@
             <button type="button" class="hs-copy-btn" onclick={() => copyText(dlResult?.copy_text || "", "日常工具总结")}>复制结果</button>
           {/if}
         </div>
-        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if dlResult.download_url}<a href={fullUrl(dlResult.download_url)} download>下载打包文件</a> · {/if}<small class="omni-path">{dlResult.zip_path}</small></details>
+        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if dlResult.download_url}<button type="button" class="hs-copy-btn" onclick={() => downloadAuthorizedFile(dlResult?.download_url, "日常刚需套件.zip")}>本地备份</button> · {/if}<small class="omni-path">{dlResult.zip_path}</small></details>
       {/if}
     </div>
     {/if}
@@ -1627,6 +1651,7 @@
   onSelect={(idx) => { modalIndex = idx; const cur = modalItems[idx]; if (cur) { recordRecent(cur); if (!cur.html && cur.url) void hydrateModalItemHtml(idx, cur); } }}
   onToggleFavorite={handleToggleFav}
   onThemeChange={handleModalThemeChange}
+  authToken={token}
 />
 
 <style>

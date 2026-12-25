@@ -27,6 +27,7 @@
     onSelect = (_idx: number) => {},
     onToggleFavorite = (_item: ModalToolItem) => {},
     onThemeChange = (_theme: string, _item: ModalToolItem) => {},
+    authToken = "",
   }: {
     open: boolean;
     items: ModalToolItem[];
@@ -36,6 +37,7 @@
     onSelect: (idx: number) => void;
     onToggleFavorite?: (item: ModalToolItem) => void;
     onThemeChange?: (theme: string, item: ModalToolItem) => void;
+    authToken?: string;
   } = $props();
 
   let toast = $state("");
@@ -106,6 +108,45 @@
     showToast(`已切换：${label}`);
   }
 
+  async function saveCurrent() {
+    if (!current) return;
+    const safeName = (current.title || "xuanji-tool").replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 48) || "xuanji-tool";
+    if (current.html) {
+      const blob = new Blob([current.html], { type: "text/html;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `${safeName}.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      showToast("已保存离线网页");
+      return;
+    }
+    if (!current.downloadUrl) return;
+    try {
+      const headers: Record<string, string> = authToken ? { Authorization: `Bearer ${authToken}` } : {};
+      const r = await fetch(current.downloadUrl, { headers });
+      if (!r.ok) {
+        showToast(`保存失败（HTTP ${r.status}）`);
+        return;
+      }
+      const blob = await r.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = safeName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      showToast("已开始保存");
+    } catch {
+      showToast("保存失败，请稍后重试");
+    }
+  }
+
   function openExternal() {
     if (!current) return;
     if (current.html) {
@@ -165,8 +206,8 @@
           {#if current.copyText}
             <button type="button" class="iat-btn iat-primary" onclick={copyCurrent}>复制结果</button>
           {/if}
-          {#if current.downloadUrl}
-            <a class="iat-btn" href={current.downloadUrl} download>保存</a>
+          {#if current.html || current.downloadUrl}
+            <button type="button" class="iat-btn" onclick={saveCurrent}>保存</button>
           {/if}
           <button type="button" class="iat-btn" disabled={!current.html && !current.url} onclick={openExternal}>新窗</button>
           <button type="button" class="iat-btn iat-close" onclick={onClose}>关闭</button>
