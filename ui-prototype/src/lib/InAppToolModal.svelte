@@ -250,12 +250,13 @@
   .iat-shell {
     width: min(1160px, 100%);
     height: min(88vh, 880px);
-    background: #ffffff;
+    background: #0e131d;
+    border: 1px solid rgba(226, 190, 108, 0.42);
     border-radius: 16px;
     overflow: hidden;
     display: grid;
     grid-template-rows: auto 1fr;
-    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
   }
   .iat-bar {
     display: flex;
@@ -264,8 +265,8 @@
     gap: 10px;
     flex-wrap: wrap;
     padding: 10px 14px;
-    background: #f8fafc;
-    border-bottom: 1px solid #e2e8f0;
+    background: #131926;
+    border-bottom: 1px solid rgba(226, 190, 108, 0.26);
   }
   .iat-title-wrap {
     display: flex;
@@ -290,7 +291,7 @@
     background: #fffbeb;
   }
   .iat-title {
-    color: #0f172a;
+    color: #f3e2ba;
     font-size: 14px;
     white-space: nowrap;
     overflow: hidden;
@@ -315,12 +316,13 @@
     gap: 4px;
     padding: 2px;
     border-radius: 9px;
-    background: #e2e8f0;
+    background: #0b0f18;
+    border: 1px solid rgba(226, 190, 108, 0.22);
   }
   .iat-chip {
     border: none;
     background: transparent;
-    color: #475569;
+    color: #b7ab93;
     font-size: 11px;
     font-weight: 600;
     padding: 4px 8px;
@@ -328,16 +330,16 @@
     cursor: pointer;
   }
   .iat-chip.active {
-    background: #ffffff;
-    color: #0f172a;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    background: linear-gradient(135deg, #c9a24b, #9f792c);
+    color: #141009;
+    box-shadow: none;
   }
   .iat-btn {
     padding: 6px 10px;
     border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1e293b;
+    border: 1px solid rgba(226, 190, 108, 0.34);
+    background: #1a2130;
+    color: #f3e2ba;
     font-size: 12px;
     font-weight: 600;
     text-decoration: none;
@@ -348,14 +350,14 @@
     cursor: not-allowed;
   }
   .iat-primary {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: #ffffff;
+    background: linear-gradient(135deg, #dfbc68, #b58c36);
+    border-color: #f0d793;
+    color: #151109;
   }
   .iat-close {
-    background: #0f172a;
-    border-color: #0f172a;
-    color: #ffffff;
+    background: #232837;
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
   }
   .iat-body {
     position: relative;

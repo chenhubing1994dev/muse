@@ -1083,12 +1083,12 @@
 
   <div class="quick-ready-bar" aria-label="拿来即用高频快捷栏">
     <span class="qr-label">拿来即用</span>
-    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("meal")}>🍽 今天吃啥</button>
-    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("eq")}>💬 高情商回消息</button>
-    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("worth")}>💸 算这东西值不值</button>
-    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("relax")}>🌿 我要解压一下</button>
-    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("promo")}>✨ 发朋友圈文案</button>
-    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("report")}>📊 今日复盘战报</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("meal")}>今天吃啥</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("eq")}>高情商回</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("worth")}>值不值</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("relax")}>解压呼吸</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("promo")}>发圈文案</button>
+    <button type="button" class="qr-btn" disabled={!connected} onclick={() => quickShortcut("report")}>今日复盘</button>
   </div>
 
   {#if favTools.length > 0 || recentTools.length > 0 || serverRecentKits.length > 0}

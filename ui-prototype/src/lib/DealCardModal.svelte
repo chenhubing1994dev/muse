@@ -1,3 +1,5 @@
+<svelte:options runes={true} />
+
 <script lang="ts">
   let {
     open = false,
@@ -443,6 +445,36 @@
     reader.readAsDataURL(file);
   }
 
+  async function exportAllRatios() {
+    if (!canvasEl) return;
+    const orig = state.ratio;
+    const list: RatioId[] = ["3x4", "9x16", "1x1"];
+    for (const r of list) {
+      state.ratio = r;
+      await new Promise((res) => setTimeout(res, 60));
+      drawCard();
+      await new Promise<void>((resolve) => {
+        canvasEl!.toBlob((blob) => {
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `xuanji-deal-${r}-${Date.now()}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+          }
+          resolve();
+        }, "image/png");
+      });
+    }
+    state.ratio = orig;
+    await new Promise((res) => setTimeout(res, 40));
+    drawCard();
+    showToast("已直出 3:4 / 9:16 / 1:1 三张高清图");
+  }
+
   function downloadPng() {
     if (!canvasEl) return;
     drawCard();
@@ -542,6 +574,7 @@
           <button type="button" class="dc-btn" onclick={cyclePreset}>换个灵感</button>
           <button type="button" class="dc-btn" onclick={copyPost}>复制文案</button>
           <button type="button" class="dc-btn" onclick={copyImage}>复制图片</button>
+          <button type="button" class="dc-btn" onclick={exportAllRatios}>存三尺寸</button>
           <button type="button" class="dc-btn dc-primary" onclick={downloadPng}>保存海报</button>
           <button type="button" class="dc-btn dc-close" onclick={onClose}>关闭</button>
         </div>
