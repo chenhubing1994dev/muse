@@ -4,6 +4,35 @@
   import InAppToolModal, { type ModalToolItem } from "./InAppToolModal.svelte";
   import DealCardModal from "./DealCardModal.svelte";
   let dealCardOpen = false;
+  let dealCardPrefillSeq = 0;
+  let dealCardPrefill: Record<string, unknown> | null = null;
+
+  function openDealCardWithPrefill(raw: Record<string, unknown> | null | undefined) {
+    dealCardPrefillSeq += 1;
+    dealCardPrefill = { ...(raw || {}), seq: dealCardPrefillSeq };
+    modalOpen = false;
+    dealCardOpen = true;
+  }
+
+  function handleSendToolToDealCard(item: ModalToolItem) {
+    const text = (item.copyText || "").trim();
+    const lines = text.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    const priceMatch = text.match(/¥\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*元/);
+    const title = (item.title || lines[0] || "定制方案").slice(0, 28);
+    const subtitle = lines.length > 0 ? lines[0].slice(0, 32) : "离线直出 · 当天可交付";
+    const points = (lines.length > 1 ? lines.slice(1, 4) : lines.slice(0, 3))
+      .map((s) => s.slice(0, 36))
+      .join("\n");
+    openDealCardWithPrefill({
+      sourceTitle: item.title || "工坊",
+      title,
+      subtitle,
+      points: points || undefined,
+      price: priceMatch ? priceMatch[0].replace(/\s+/g, "") : undefined,
+      badge: "精选成品",
+      seal: "璇玑",
+    });
+  }
   import { onDestroy, onMount } from "svelte";
   import ProductDeliveryModal from "./ProductDeliveryModal.svelte";
   import {
@@ -480,6 +509,9 @@
         const theme = hit?.theme || "calm_warm";
         const url = `${baseUrl}/api/v1/money-center/quick-tool/${encodeURIComponent(d.slug)}?theme=${encodeURIComponent(theme)}`;
         openKitModal([{ id: d.slug, slug: d.slug, title, theme, url, copyText: hit?.copy }], 0);
+      }
+      if (d && d.type === "muse-send-to-deal-card") {
+        openDealCardWithPrefill((d.payload && typeof d.payload === "object") ? d.payload : {});
       }
     };
     window.addEventListener("message", onMsg);
@@ -1653,10 +1685,11 @@
   onSelect={(idx) => { modalIndex = idx; const cur = modalItems[idx]; if (cur) { recordRecent(cur); if (!cur.html && cur.url) void hydrateModalItemHtml(idx, cur); } }}
   onToggleFavorite={handleToggleFav}
   onThemeChange={handleModalThemeChange}
+  onSendToDealCard={handleSendToolToDealCard}
   authToken={token}
 />
 
-<DealCardModal open={dealCardOpen} onClose={() => (dealCardOpen = false)} />
+<DealCardModal open={dealCardOpen} prefill={dealCardPrefill} onClose={() => (dealCardOpen = false)} />
 
 <style>
 

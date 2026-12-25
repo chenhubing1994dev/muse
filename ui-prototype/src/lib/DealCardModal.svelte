@@ -1,11 +1,32 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+  import { tick } from "svelte";
+
+  interface DealPrefill {
+    seq?: number;
+    sourceTitle?: string;
+    theme?: ThemeId;
+    template?: TemplateId;
+    ratio?: RatioId;
+    badge?: string;
+    title?: string;
+    subtitle?: string;
+    points?: string;
+    price?: string;
+    contact?: string;
+    brand?: string;
+    seal?: string;
+    qrCaption?: string;
+  }
+
   let {
     open = false,
+    prefill = null,
     onClose = () => {},
   }: {
     open: boolean;
+    prefill?: DealPrefill | null;
     onClose: () => void;
   } = $props();
 
@@ -107,6 +128,33 @@
   let savedTpls = $state<SavedDealTpl[]>(loadSavedTpls());
   let watermarkMode = $state<WatermarkMode>("clean");
   let watermarkText = $state("样稿预览 · 付尾款去水印");
+  let lastPrefillSeq = -1;
+
+  $effect(() => {
+    const p = prefill;
+    if (!p) return;
+    const seq = typeof p.seq === "number" ? p.seq : 0;
+    if (seq === lastPrefillSeq) return;
+    lastPrefillSeq = seq;
+    const patch: Partial<DealState> = {};
+    if (typeof p.title === "string" && p.title.trim()) patch.title = p.title.trim();
+    if (typeof p.subtitle === "string" && p.subtitle.trim()) patch.subtitle = p.subtitle.trim();
+    if (typeof p.points === "string" && p.points.trim()) patch.points = p.points.trim();
+    if (typeof p.price === "string") patch.price = p.price.trim();
+    if (typeof p.badge === "string" && p.badge.trim()) patch.badge = p.badge.trim();
+    if (typeof p.seal === "string" && p.seal.trim()) patch.seal = p.seal.trim();
+    if (typeof p.brand === "string" && p.brand.trim()) patch.brand = p.brand.trim();
+    if (typeof p.contact === "string" && p.contact.trim()) patch.contact = p.contact.trim();
+    if (typeof p.qrCaption === "string" && p.qrCaption.trim()) patch.qrCaption = p.qrCaption.trim();
+    if (p.theme && p.theme in THEMES) patch.theme = p.theme;
+    if (p.ratio && p.ratio in RATIOS) patch.ratio = p.ratio;
+    if (p.template) patch.template = p.template;
+    if (Object.keys(patch).length > 0) {
+      state = { ...state, ...patch };
+      persist();
+      showToast(`已从「${p.sourceTitle || "工坊"}」预填内容`);
+    }
+  });
 
   const dims = $derived(RATIOS[state.ratio] ?? RATIOS["3x4"]);
 
@@ -432,6 +480,7 @@
     if (!open) return;
     if (e.key === "Escape") {
       e.preventDefault();
+      e.stopPropagation();
       onClose();
       return;
     }
@@ -475,9 +524,12 @@
     if (!canvasEl) return;
     const orig = state.ratio;
     const list: RatioId[] = ["3x4", "9x16", "1x1"];
+    const tag = watermarkMode === "proof" ? "样稿" : "交付";
     for (const r of list) {
       state.ratio = r;
-      await new Promise((res) => setTimeout(res, 60));
+      canvasEl.width = RATIOS[r].w;
+      canvasEl.height = RATIOS[r].h;
+      await tick();
       drawCard();
       await new Promise<void>((resolve) => {
         canvasEl!.toBlob((blob) => {
@@ -485,7 +537,6 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            const tag = watermarkMode === "proof" ? "样稿" : "交付";
             a.download = `xuanji-deal-${tag}-${r}-${Date.now()}.png`;
             document.body.appendChild(a);
             a.click();
@@ -497,9 +548,11 @@
       });
     }
     state.ratio = orig;
-    await new Promise((res) => setTimeout(res, 40));
+    canvasEl.width = RATIOS[orig].w;
+    canvasEl.height = RATIOS[orig].h;
+    await tick();
     drawCard();
-    showToast("已直出 3:4 / 9:16 / 1:1 三张高清图");
+    showToast(`已存 3 张${tag}图（3:4 / 9:16 / 1:1）`);
   }
 
   function downloadPng() {
@@ -556,6 +609,10 @@
 
   async function copyPost() {
     const text = buildCopy().trim();
+    if (!text) {
+      showToast("请先填写海报标题或卖点");
+      return;
+    }
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
@@ -589,7 +646,7 @@
     aria-label="成交卡工坊"
     tabindex="-1"
     onclick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    onkeydown={(e) => { if (e.key === "Escape") onClose(); }}
+    onkeydown={() => {}}
   >
     <div class="dc-shell">
       <header class="dc-bar">

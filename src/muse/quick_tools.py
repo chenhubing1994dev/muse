@@ -448,10 +448,11 @@ function cp(){
   </div>
   <div class="row" style="justify-content:flex-start">
     <button class="btn" id="cpBtn" onclick="cp()">复制报价</button>
-    <button class="btn btn-ghost" onclick="dl()">保存可发客户的报价单</button>
+    <button class="btn" onclick="toDeal()">转成交卡</button>
+    <button class="btn btn-ghost" onclick="dl()">保存报价单</button>
   </div>
 </div>""",
-        r"""let fullCopy="",quoteHtml="";
+        r"""let fullCopy="",quoteHtml="",lastDeal={};
 function gen(){
   const svc=(document.getElementById("svc").value||"定制服务").trim();
   const cli=(document.getElementById("cli").value||"客户").trim();
@@ -473,10 +474,12 @@ function gen(){
   const wx=`${cli}你好，关于「${svc}」，我按不同投入程度整理了 3 档方案（${days}）：\n1）基础启动版 ¥${t1}：先把核心结果跑通\n2）推荐成交版 ¥${t2}：完整交付+2轮调整，绝大多数客户选这档\n3）省心全包版 ¥${t3}：优先加急+后续复盘\n\n你看看这次更看重哪一档？确认后我先发简洁确认单，马上帮你排期。`;
   document.getElementById("wx").textContent=wx;
   fullCopy=wx;
+  lastDeal={sourceTitle:"报价单",badge:"定制报价",seal:"报价",title:svc,subtitle:`${cli} · ${days}`,points:arr.map(([n,p,d])=>`${n} ¥${p}：${d.replace(/：/g," ")}`).join("\n"),price:`¥${t2}`};
   quoteHtml=`<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>${svc} 报价方案</title><body style='font-family:sans-serif;max-width:720px;margin:40px auto;padding:0 18px;color:#0f172a'><h1>${svc} · 报价方案</h1><p style='color:#475569'>适用对象：${cli} · 交付周期：${days}</p><hr>${arr.map(([n,p,d])=>`<div style='border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin:12px 0'><h3>${n} — ¥${p}</h3><p>${d}</p></div>`).join("")}<p style='color:#64748b;font-size:13px'>付款建议：确认方案付 50% 启动金，验收满意付 50% 尾款。</p></body></html>`;
 }
 function cp(){__museCopy(fullCopy);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制报价",1600);}
-function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([quoteHtml],{type:"text/html;charset=utf-8"}));a.download="报价方案.html";a.click();}
+function toDeal(){__museToDealCard(lastDeal);}
+function dl(){const url=URL.createObjectURL(new Blob([quoteHtml],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="报价方案.html";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 gen();
 """,
     ),
@@ -487,6 +490,7 @@ gen();
   <textarea id="raw" rows="3" style="width:100%;margin:6px 0 10px">负责跟进客户需求、整理报表和协调团队进度，把事情按时做完。</textarea>
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
     <button class="btn" onclick="gen()">重写亮点</button>
+    <button class="btn" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制亮点</button>
   </div>
   <div id="out" class="grid"></div>
@@ -511,6 +515,7 @@ function gen(){
     box.appendChild(d);
   });
 }
+function toDeal(){const role=(document.getElementById("role").value||"核心岗位").trim();const raw=(document.getElementById("raw").value||"").trim().replace(/\s+/g," ").slice(0,48);__museToDealCard({sourceTitle:"简历亮点",badge:"个人名片",seal:"精选",title:`${role}\n能力亮点`,subtitle:raw||"结果导向 · 稳步交付",points:last.split("\n").filter(Boolean).slice(0,3).join("\n").slice(0,120),price:""});}
 function cp(){__museCopy(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制亮点",1600);}
 gen();
 """,
@@ -523,6 +528,7 @@ gen();
   </div>
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
     <button class="btn" onclick="gen()">生成脚本</button>
+    <button class="btn" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制脚本</button>
   </div>
   <div id="out" class="card" style="background:var(--panel);box-shadow:none;white-space:pre-line;line-height:1.75"></div>
@@ -548,6 +554,7 @@ function gen(){
 想直接抄作业的，评论「开始」我把自查清单发你。`;
   document.getElementById("out").textContent=last;
 }
+function toDeal(){const tp=(document.getElementById("tp").value||"干货分享").trim();const aud=(document.getElementById("aud").value||"目标读者").trim();__museToDealCard({sourceTitle:"爆款脚本",badge:"精选内容",seal:"爆款",title:tp,subtitle:`专为${aud}整理`,points:`砍掉无效准备，先跑通最小结果\n用真实反馈代替空想与焦虑\n评论「开始」领完整自查清单`,price:""});}
 function cp(){__museCopy(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制脚本",1600);}
 gen();
 """,
@@ -558,6 +565,7 @@ gen();
   <textarea id="txt" rows="5" style="width:100%;margin:8px 0 10px">乙方需先全额垫付，甲方不满意可无限次修改，且所有版权无偿归甲方；合同自动续费，提前退租不退押金，违约金按合同总额 50% 计算。</textarea>
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
     <button class="btn" onclick="scan()">扫坑</button>
+    <button class="btn" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制话术</button>
   </div>
   <div id="res"></div>
@@ -584,6 +592,7 @@ function scan(){
   askTxt="整体合作很期待，为了让双方后面都省心，签字前我想再书面确认这几点：\n"+hits.map((h,i)=>`${i+1}. ${h.ask}`).join("\n");
   box.innerHTML=`<div class="badge" style="margin-bottom:10px">共扫出 ${hits.length} 处需确认风险</div>`+hits.map(h=>`<div class="card" style="background:var(--panel);box-shadow:none;margin-bottom:8px;padding:12px"><strong>[${h.lv}] ${h.k[0]}类条款</strong><div class="muted" style="margin:4px 0">${h.why}</div><div style="font-size:13.5px">建议追问：${h.ask}</div></div>`).join("")+`<div class="muted" style="margin-top:8px;font-size:12px">提示：本工具为常见条款关键字辅助自查，不构成正式法律意见。</div>`;
 }
+function toDeal(){const s=(document.getElementById("txt").value||"").trim();const hits=RISKS.filter(r=>r.k.some(kw=>s.includes(kw)));__museToDealCard({sourceTitle:"避坑自查",badge:"合作清单",seal:"自查",title:`合作前必看\n${hits.length?hits.length+" 条避坑确认":"条款安全核对"}`,subtitle:"签字前书面确认 · 少踩返工大坑",points:hits.length?hits.slice(0,3).map(h=>h.ask).join("\n"):"明确交付标准与时间节点\n确认修改轮次与超额费用\n约定阶段付款与验收规则",price:""});}
 function cp(){__museCopy(askTxt);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制追问话术";setTimeout(()=>b.textContent="复制话术",1600);}
 scan();
 """,
@@ -750,7 +759,7 @@ def render_quick_tool(slug: str, theme_id: str | None = None) -> dict[str, Any] 
         f"<div class='wrap'><span class='badge'>{escape(meta['kicker'])}</span>"
         f"<h1 style='margin:10px 0 6px'>{escape(meta['title'])}</h1>"
         f"<p class='muted' style='margin:0 0 18px'>{escape(meta['subtitle'])}</p>"
-        f"{body_html}</div><script>" + """function __museCopyFallback(t){try{const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();return ok;}catch{return false;}}function __museCopy(text){const t=String(text??"");if(!t)return Promise.resolve(false);try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true).catch(()=>__museCopyFallback(t));}catch{}return Promise.resolve(__museCopyFallback(t));}""" + f"{script_js}</script></body></html>"
+        f"{body_html}</div><script>" + """function __museCopyFallback(t){try{const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();return ok;}catch{return false;}}function __museCopy(text){const t=String(text??"");if(!t)return Promise.resolve(false);try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true).catch(()=>__museCopyFallback(t));}catch{}return Promise.resolve(__museCopyFallback(t));}function __museToDealCard(p){try{window.parent?.postMessage({type:"muse-send-to-deal-card",payload:p||{}},"*");}catch{}}""" + f"{script_js}</script></body></html>"
     )
     return {
         "slug": slug,

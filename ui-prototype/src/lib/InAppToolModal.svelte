@@ -27,6 +27,7 @@
     onSelect = (_idx: number) => {},
     onToggleFavorite = (_item: ModalToolItem) => {},
     onThemeChange = (_theme: string, _item: ModalToolItem) => {},
+    onSendToDealCard = undefined,
     authToken = "",
   }: {
     open: boolean;
@@ -37,6 +38,7 @@
     onSelect: (idx: number) => void;
     onToggleFavorite?: (item: ModalToolItem) => void;
     onThemeChange?: (theme: string, item: ModalToolItem) => void;
+    onSendToDealCard?: (item: ModalToolItem) => void;
     authToken?: string;
   } = $props();
 
@@ -61,12 +63,25 @@
       e.preventDefault();
       e.stopPropagation();
       onClose();
+      return;
     }
-    if (e.key === "ArrowLeft" && activeIndex > 0) onSelect(activeIndex - 1);
-    if (e.key === "ArrowRight" && activeIndex < items.length - 1) onSelect(activeIndex + 1);
+    const el = e.target as HTMLElement | null;
+    const inField = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+    if (!inField && e.key === "ArrowLeft" && activeIndex > 0) {
+      e.preventDefault();
+      onSelect(activeIndex - 1);
+    }
+    if (!inField && e.key === "ArrowRight" && activeIndex < items.length - 1) {
+      e.preventDefault();
+      onSelect(activeIndex + 1);
+    }
     if (e.altKey && (e.key === "c" || e.key === "C") && current?.copyText) {
       e.preventDefault();
       void copyCurrent();
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S") && (current?.html || current?.downloadUrl)) {
+      e.preventDefault();
+      void saveCurrent();
     }
   }
 
@@ -206,6 +221,9 @@
           {#if current.copyText}
             <button type="button" class="iat-btn iat-primary" onclick={copyCurrent}>复制结果</button>
           {/if}
+          {#if onSendToDealCard && (current.copyText || current.title)}
+            <button type="button" class="iat-btn iat-gold-outline" onclick={() => onSendToDealCard(current)}>转成交卡</button>
+          {/if}
           {#if current.html || current.downloadUrl}
             <button type="button" class="iat-btn" onclick={saveCurrent}>保存</button>
           {/if}
@@ -222,6 +240,13 @@
                 <p>{current.error}</p>
                 <button type="button" class="iat-btn iat-primary" onclick={() => onThemeChange(current.theme || "social_pop", current)}>重试加载</button>
               {/if}
+            </div>
+          </div>
+        {:else if !current.html && !current.url}
+          <div class="iat-loading">
+            <div class="iat-loading-box">
+              <strong>暂无可预览内容</strong>
+              <p>请重新选择左侧工坊或返回列表重试。</p>
             </div>
           </div>
         {:else}
@@ -278,17 +303,17 @@
     width: 30px;
     height: 30px;
     border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #94a3b8;
+    border: 1px solid rgba(226, 190, 108, 0.28);
+    background: #1a2130;
+    color: #9c8f73;
     font-size: 16px;
     cursor: pointer;
     line-height: 1;
   }
   .iat-star.on {
-    color: #d97706;
-    border-color: #f59e0b;
-    background: #fffbeb;
+    color: #f3d27a;
+    border-color: rgba(226, 190, 108, 0.72);
+    background: rgba(226, 190, 108, 0.16);
   }
   .iat-title {
     color: #f3e2ba;
@@ -299,8 +324,9 @@
   }
   .iat-count {
     font-size: 12px;
-    color: #64748b;
-    background: #e2e8f0;
+    color: #e6c678;
+    background: rgba(226, 190, 108, 0.14);
+    border: 1px solid rgba(226, 190, 108, 0.28);
     padding: 2px 7px;
     border-radius: 999px;
   }
@@ -348,6 +374,11 @@
   .iat-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+  .iat-gold-outline {
+    border-color: rgba(226, 190, 108, 0.58);
+    color: #f7df9c;
+    background: rgba(226, 190, 108, 0.14);
   }
   .iat-primary {
     background: linear-gradient(135deg, #dfbc68, #b58c36);
