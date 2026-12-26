@@ -48,8 +48,12 @@
     brand: string;
     seal: string;
     qrCaption: string;
+    watermarkMode?: WatermarkMode;
+    watermarkText?: string;
   }
 
+  const DEFAULT_WATERMARK_MODE: WatermarkMode = "clean";
+  const DEFAULT_WATERMARK_TEXT = "样稿预览 · 付尾款去水印";
   const STORAGE_KEY = "xuanji_deal_card_v2";
   const TPL_KEY = "xuanji_deal_saved_tpls_v1";
 
@@ -116,7 +120,12 @@
     return { ...PRESETS[0] };
   }
 
-  let state = $state<DealState>(loadInitial());
+  let state = $state<DealState>((() => {
+    const base = loadInitial();
+    delete base.watermarkMode;
+    delete base.watermarkText;
+    return base;
+  })());
   let presetIdx = $state(0);
   let toast = $state("");
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -125,9 +134,16 @@
   let bgName = $state("");
   let qrImage = $state<HTMLImageElement | null>(null);
   let qrName = $state("");
+  const initialFull = loadInitial();
   let savedTpls = $state<SavedDealTpl[]>(loadSavedTpls());
-  let watermarkMode = $state<WatermarkMode>("clean");
-  let watermarkText = $state("样稿预览 · 付尾款去水印");
+  let watermarkMode = $state<WatermarkMode>(
+    initialFull.watermarkMode === "proof" ? "proof" : DEFAULT_WATERMARK_MODE
+  );
+  let watermarkText = $state<string>(
+    typeof initialFull.watermarkText === "string" && initialFull.watermarkText.trim()
+      ? initialFull.watermarkText
+      : DEFAULT_WATERMARK_TEXT
+  );
   let lastPrefillSeq = -1;
 
   $effect(() => {
@@ -169,7 +185,10 @@
 
   function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ ...state, watermarkMode, watermarkText })
+      );
     } catch {}
   }
 
@@ -451,14 +470,27 @@
   function saveAsTemplate() {
     const label = (state.badge || state.title.split("\n")[0] || "我的模板").trim().slice(0, 10);
     const id = `${Date.now()}`;
-    const entry: SavedDealTpl = { id, name: label, state: { ...state } };
+    const entry: SavedDealTpl = {
+      id,
+      name: label,
+      state: { ...state, watermarkMode, watermarkText },
+    };
     savedTpls = [entry, ...savedTpls.filter((t) => t.name !== label)].slice(0, 12);
     try { localStorage.setItem(TPL_KEY, JSON.stringify(savedTpls)); } catch {}
     showToast(`已存为模板：${label}`);
   }
 
   function applySavedTpl(tpl: SavedDealTpl) {
-    state = { ...PRESETS[0], ...tpl.state };
+    const nextState = { ...PRESETS[0], ...tpl.state };
+    watermarkMode =
+      nextState.watermarkMode === "proof" ? "proof" : DEFAULT_WATERMARK_MODE;
+    watermarkText =
+      typeof nextState.watermarkText === "string" && nextState.watermarkText.trim()
+        ? nextState.watermarkText
+        : DEFAULT_WATERMARK_TEXT;
+    delete nextState.watermarkMode;
+    delete nextState.watermarkText;
+    state = nextState;
     showToast(`已载入：${tpl.name}`);
   }
 
@@ -495,6 +527,19 @@
     const next = PRESETS[presetIdx];
     state = { ...next };
     showToast(`已切换灵感 ${presetIdx + 1}/${PRESETS.length}：${next.badge}`);
+  }
+
+  function resetDefault() {
+    presetIdx = 0;
+    state = { ...PRESETS[0] };
+    watermarkMode = DEFAULT_WATERMARK_MODE;
+    watermarkText = DEFAULT_WATERMARK_TEXT;
+    bgImage = null;
+    bgName = "";
+    qrImage = null;
+    qrName = "";
+    persist();
+    showToast("已恢复默认设置");
   }
 
   function loadImageFile(e: Event, kind: "bg" | "qr") {
@@ -657,6 +702,7 @@
         <div class="dc-bar-actions">
           <button type="button" class="dc-btn" onclick={saveAsTemplate}>存为模板</button>
           <button type="button" class="dc-btn" onclick={cyclePreset}>换个灵感</button>
+          <button type="button" class="dc-btn" onclick={resetDefault}>恢复默认</button>
           <button type="button" class="dc-btn" onclick={copyPost}>复制文案</button>
           <button type="button" class="dc-btn" onclick={copyImage}>复制图片</button>
           <button type="button" class="dc-btn" onclick={exportAllRatios}>存三尺寸</button>

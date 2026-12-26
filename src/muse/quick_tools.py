@@ -652,9 +652,9 @@ ITEMS.forEach(([k,v],idx)=>{
   </div>
   <div class="price" id="out" style="margin:12px 0 6px"></div>
   <div id="tip" class="muted" style="line-height:1.7"></div>
-  <div class="row" style="margin-top:12px"><button class="btn" onclick="cp()">复制结论</button></div>
+  <div class="row" style="margin-top:12px;justify-content:flex-start"><button class="btn" id="cpBtn" onclick="cp()">复制结论</button><button class="btn btn-ghost" onclick="toDeal()">转成交卡</button></div>
 </div>""",
-        """let last="";
+        """let last="",lastDeal={};
 function c(){
   const sal=Math.max(1,+document.getElementById("sal").value||1);
   const hrs=Math.max(1,+document.getElementById("hrs").value||1);
@@ -667,8 +667,10 @@ function c(){
   document.getElementById("out").textContent=`要工作 ${needH.toFixed(1)} 小时（单次成本 ¥${perUse.toFixed(1)}）`;
   document.getElementById("tip").textContent=`时薪约 ¥${wage.toFixed(1)} · 建议：${verdict}`;
   last=`商品 ¥${pr}，按时薪 ¥${wage.toFixed(1)} 算要干 ${needH.toFixed(1)} 小时，预计用 ${us} 次（每次 ¥${perUse.toFixed(1)}）。结论：${verdict}`;
+  lastDeal={sourceTitle:"值不值测算",badge:"理性消费",seal:"算账",title:`值不值\n工作 ${needH.toFixed(1)} 小时`,subtitle:`时薪 ¥${wage.toFixed(1)} · ${verdict}`,points:`商品价格 ¥${pr}\n预计使用 ${us} 次（每次 ¥${perUse.toFixed(1)}）\n结论：${verdict}`,price:`¥${pr}`};
 }
-function cp(){__museCopy(last);document.getElementById("tip").textContent+=" · ✓ 已复制";}
+function cp(){__museCopy(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制结论",1500);}
+function toDeal(){__museToDealCard(lastDeal);}
 c();""",
     ),
     "breath_relax": (
@@ -710,8 +712,10 @@ document.addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!==
   const box=document.getElementById("out");box.innerHTML="";
   list.forEach(([k,v])=>{
     const d=document.createElement("div");d.className="card";
-    d.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><button class="btn">复制</button>`;
-    d.querySelector("button").onclick=()=>{__museCopy(v);const b=d.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制",1500);};
+    d.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><div class="row" style="justify-content:flex-start"><button class="btn">复制</button><button class="btn btn-ghost">转成交卡</button></div>`;
+    const btns=d.querySelectorAll("button");
+    btns[0].onclick=()=>{__museCopy(v);btns[0].textContent="✓ 已复制";setTimeout(()=>btns[0].textContent="复制",1500);};
+    btns[1].onclick=()=>{__museToDealCard({sourceTitle:"朋友圈文案",badge:"今日动态",seal:"日签",title:t,subtitle:k,points:v,price:""});};
     box.appendChild(d);
   });
 }
