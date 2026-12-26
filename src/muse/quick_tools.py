@@ -599,9 +599,10 @@ scan();
     ),
     "today_meal": (
         """<div class="card">
-  <div class="row" style="margin-bottom:10px">
-    <button class="btn" onclick="roll()">🎲 换一道菜</button>
+  <div class="row" style="margin-bottom:10px;justify-content:flex-start">
+    <button class="btn" onclick="roll()">换一道菜</button>
     <button class="btn btn-ghost" onclick="copyList()">复制清单</button>
+    <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
   </div>
   <div id="meal" class="price" style="margin:6px 0"></div>
   <div id="ing" class="muted" style="line-height:1.7"></div>
@@ -621,6 +622,7 @@ let cur=0;
 function show(i){cur=i;const [n,ing,t]=M[i];document.getElementById("meal").textContent=n;document.getElementById("ing").textContent="备料："+ing;document.getElementById("tip").textContent="亮点："+t;}
 function roll(){let n=Math.floor(Math.random()*M.length);if(n===cur&&M.length>1)n=(n+1)%M.length;show(n);}
 function copyList(){const [n,ing]=M[cur];const tx=`今天吃：${n}\n买菜清单：${ing}`;__museCopy(tx);document.getElementById("tip").textContent="✓ 已复制，直接去微信粘贴就行";}
+function toDeal(){const [n,ing,t]=M[cur];__museToDealCard({sourceTitle:"今天吃啥",badge:"今日食谱",seal:"开饭",title:n,subtitle:t,points:`备料：${ing}\n${t}`,price:""});}
 document.addEventListener("keydown",e=>{if((e.key==="r"||e.key==="R")&&e.target.tagName!=="INPUT")roll();});
 show(Math.floor(Math.random()*M.length));""",
     ),
@@ -637,8 +639,10 @@ show(Math.floor(Math.random()*M.length));""",
 const eg=document.getElementById("eg");
 ITEMS.forEach(([k,v],idx)=>{
   const c=document.createElement("div");c.className="card";
-  c.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><button class="btn" id="cp-${idx}">复制发微信</button>`;
-  c.querySelector("button").onclick=()=>{__museCopy(v);const b=c.querySelector("button");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制发微信",1600);};
+  c.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><div class="row" style="justify-content:flex-start"><button class="btn" id="cp-${idx}">复制发微信</button><button class="btn btn-ghost">转成交卡</button></div>`;
+  const btns=c.querySelectorAll("button");
+  btns[0].onclick=()=>{__museCopy(v);btns[0].textContent="✓ 已复制";setTimeout(()=>btns[0].textContent="复制发微信",1600);};
+  btns[1].onclick=()=>{__museToDealCard({sourceTitle:"高情商回复",badge:"沟通话术",seal:"体面",title:k,subtitle:"温和守边界 · 直接照着用",points:v,price:""});};
   eg.appendChild(c);
 });""",
     ),
@@ -726,8 +730,9 @@ gen();""",
   <label>1. 今天做得不错的一件小事：</label><textarea id="j1" rows="2" oninput="sv()"></textarea>
   <label>2. 今天学到的一个小洞察：</label><textarea id="j2" rows="2" oninput="sv()"></textarea>
   <label>3. 明天唯一优先的事：</label><textarea id="j3" rows="2" oninput="sv()"></textarea>
-  <div class="row" style="margin-top:12px">
-    <button class="btn" onclick="cp()">📋 复制发备忘录/微信</button>
+  <div class="row" style="margin-top:12px;justify-content:flex-start">
+    <button class="btn" onclick="cp()">复制复盘</button>
+    <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" onclick="dl()">保存文本</button>
   </div>
   <div id="st" class="muted" style="margin-top:8px;font-size:13px">内容自动保存在本地</div>
@@ -738,6 +743,7 @@ let d={};try{d=JSON.parse(localStorage.getItem(K)||"{}");}catch{d={};}
 function txt(){return `今日 3 句复盘（${new Date().toLocaleDateString()}）\n1. 做得不错：${document.getElementById("j1").value||"-"}\n2. 小洞察：${document.getElementById("j2").value||"-"}\n3. 明天唯一优先：${document.getElementById("j3").value||"-"}`;}
 function sv(){const o={};["j1","j2","j3"].forEach(id=>o[id]=document.getElementById(id).value);try{localStorage.setItem(K,JSON.stringify(o));}catch{}const n=new Date();document.getElementById("st").textContent=`✓ 已保存 · ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;}
 function cp(){__museCopy(txt());document.getElementById("st").textContent="✓ 已复制，可直接粘贴到备忘录或微信";}
+function toDeal(){const j1=(document.getElementById("j1").value||"稳稳推进手头最要紧的事").trim();const j2=(document.getElementById("j2").value||"先开始比想完美更重要").trim();const j3=(document.getElementById("j3").value||"把最核心的一件事先完成").trim();__museToDealCard({sourceTitle:"今日复盘",badge:"今日日签",seal:"复盘",title:`今日 3 句复盘\n${new Date().toLocaleDateString()}`,subtitle:"不内耗 · 轻装迎接明天",points:`1. 做得不错：${j1}\n2. 小洞察：${j2}\n3. 明天优先：${j3}`,price:""});}
 function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt()],{type:"text/plain;charset=utf-8"}));a.download="今日复盘.txt";a.click();}""",
     ),
 }
