@@ -1338,7 +1338,7 @@
             <span>
               净到手最高：{hobbySuiteResult.best_payment_platform.platform}（${hobbySuiteResult.best_payment_platform.monthly_net.toFixed(2)}/月 · 综合费率 {hobbySuiteResult.best_payment_platform.effective_fee_pct}%）
             </span>
-            <span>总包：{Math.max(1, Math.round(hobbySuiteResult.zip_bytes / 1024))} KB</span>
+            <span>体积：{Math.max(1, Math.round(hobbySuiteResult.zip_bytes / 1024))} KB</span>
           </div>
           <div class="hobby-suite-grid">
             {#each hobbySuiteResult.modules as mod (mod.id)}
@@ -1422,7 +1422,7 @@
         <div class="hobby-suite-meta">
           <span>状态：{joyResult.mood}</span>
           <span>模块：{joyResult.module_count} 个离线可开</span>
-          <span>总包：{Math.max(1, Math.round(joyResult.zip_bytes / 1024))} KB</span>
+          <span>体积：{Math.max(1, Math.round(joyResult.zip_bytes / 1024))} KB</span>
         </div>
         <div class="hobby-suite-grid">
           {#each joyResult.modules as mod (mod.id)}
@@ -1458,7 +1458,7 @@
     <div class="hobby-suite-panel" aria-label="一念造界交互宝藏舱">
       <div class="hobby-suite-head">
         <div>
-                    <strong>一念造界 · 交互宝藏舱（1 个词 → 9 大神器 + 总控星舰舱 index.html + ZIP）</strong>
+                    <strong>一念造界 · 9 个互动小工具</strong>
         </div>
         <div class="hobby-suite-controls">
           <select class="hs-mini-sel" aria-label="一念造界皮肤" bind:value={wowTheme}>
@@ -1487,7 +1487,7 @@
         <div class="hobby-suite-meta">
           <span>主题：{wowResult.topic}</span>
           <span>神器：{wowResult.module_count} 个 + 星舰总控台</span>
-          <span>总包：{Math.max(1, Math.round(wowResult.zip_bytes / 1024))} KB</span>
+          <span>体积：{Math.max(1, Math.round(wowResult.zip_bytes / 1024))} KB</span>
         </div>
         <div class="hobby-suite-grid">
           {#each wowResult.modules as mod (mod.id)}
@@ -1582,7 +1582,7 @@
     <div id="daily-life-suite" class="hobby-suite-panel" aria-label="日常刚需 20 合 1 一站式总台">
       <div class="hobby-suite-head">
         <div>
-                    <strong>日常刚需 20 合 1（生活 / 财务 / 效率 / 健康 / 社交 / 安全 · 离线总控台 + ZIP）</strong>
+                    <strong>日常刚需 · 20 个实用小工具</strong>
         </div>
         <div class="hobby-suite-controls">
           <select class="hs-mini-sel" aria-label="日常工具皮肤" bind:value={dlTheme}>
