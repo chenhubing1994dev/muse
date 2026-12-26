@@ -124,7 +124,7 @@
       a.download = `${factoryId}_完整可售卖成品包.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      noticeMsg = "已开始下载完整交付压缩包 (.zip)！";
+      noticeMsg = "已开始保存完整交付包";
     } catch (err) {
       noticeMsg = err instanceof Error ? err.message : "下载压缩包失败";
     } finally {
@@ -178,9 +178,9 @@
 
       <div class="dm-actions">
         <button type="button" class="dm-btn" onclick={handleOpenFolder}>
-          打开本地目录
+          打开目录
         </button>
-        <button type="button" class="dm-btn ghost" onclick={onClose}>关闭 ✕</button>
+        <button type="button" class="dm-btn ghost" onclick={onClose}>关闭</button>
       </div>
     </header>
 

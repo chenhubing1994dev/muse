@@ -76,7 +76,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
 </header>
 <div class="grid">
   <section class="card">
-    <h2>一键自主创作与交付生成</h2>
+    <h2>自主创作与交付生成</h2>
     <label>核心主题（粤语 / 普通话均可）</label>
     <input id="topic" placeholder="例如：本地工作流點樣幫創作者雙倍提速" value="本地工作流點樣幫創作者雙倍提速">
     <label>核心要点（每行一条，可选）</label>
@@ -109,7 +109,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
     <div id="radarBox" style="margin-top:10px;font-size:12px;"></div>
   </section>
   <section class="card">
-    <h2>历史交付包与一键操作（artifacts/）</h2>
+    <h2>历史交付包与快捷操作</h2>
     <div id="runsList">加载中...</div>
     <h2 style="margin-top:18px;">分镜与口播直编器（点击任务“编辑分镜/文案”载入）</h2>
     <div id="editorBox" style="font-size:12px;color:#97a3b7;">未载入交付包。可从上方任务列表点击“编辑分镜/文案”直接修改口播稿、分镜提示词并查看实景镜头替换进度。</div>
@@ -189,7 +189,7 @@ async function loadRuns() {
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/brand-video', '${item.rel_dir}')">频道品牌包装</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/bumper', '${item.rel_dir}')">片头片尾封装</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/bgm-mix', '${item.rel_dir}')">智能闪避配乐</button>` : ''}
-        ${item.has_video ? `<button onclick="callOp('/api/produce', '${item.rel_dir}')">按频道一键精制</button>` : ''}
+        ${item.has_video ? `<button onclick="callOp('/api/produce', '${item.rel_dir}')">按频道精制</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/matrix', '${item.rel_dir}')">多频道矩阵派生</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/review-pack', '${item.rel_dir}')">离线审片批注包</button>` : ''}
         <button class="sec" onclick="callOp('/api/gate', '${item.rel_dir}')">发布前总闸门</button>
@@ -198,15 +198,15 @@ async function loadRuns() {
         <button class="sec" onclick="settleSponsor('${item.rel_dir}')">商单结算单</button>
         <button class="sec" onclick="callOp('/api/rights-audit', '${item.rel_dir}')">版权合规清单</button>
         <button onclick="callOp('/api/client-portal', '${item.rel_dir}')">客户交付门户</button>
-        <button onclick="callOp('/api/closeout', '${item.rel_dir}')">一键商业收官</button>
+        <button onclick="callOp('/api/closeout', '${item.rel_dir}')">商业收官</button>
         <button class="sec" onclick="diffDelivery('${item.rel_dir}')">改稿版本对比</button>
         <button class="sec" onclick="saveTemplate('${item.rel_dir}')">存为复用模板</button>
-        ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">一键全渠道大满贯</button>` : ''}
-        ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">一键批量出片+合集</button>` : ''}
+        ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">全渠道发布</button>` : ''}
+        ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">批量出片合集</button>` : ''}
         <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
         <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
         <button class="sec" onclick="callOp('/api/archive-export', '${item.rel_dir}')">可验证归档包</button>
-        <button class="sec" onclick="callOp('/api/zip', '${item.rel_dir}')">打包ZIP</button>
+        <button class="sec" onclick="callOp('/api/zip', '${item.rel_dir}')">导出归档</button>
       </div>
     </div>
   `).join('');
@@ -361,7 +361,7 @@ async function runRadar() {
         <span class="pill ok">${p.opportunity_score}分</span> <strong>${esc(p.recommended_title)}</strong>
         <div style="color:var(--muted);margin-top:2px;">${esc(p.angle_type)} · <code>${esc(p.style)}</code> · ${esc(p.hook_formula)}</div>
       </div>
-      <button class="sec" onclick="applyRadarTopic('${esc(p.recommended_title).replace(/'/g, '&#39;')}', '${esc(p.style)}')">一键选用</button>
+      <button class="sec" onclick="applyRadarTopic('${esc(p.recommended_title).replace(/'/g, '&#39;')}', '${esc(p.style)}')">选用</button>
     </div>
   `).join('');
   const diag = (data.title_diagnostics || []).map(d =>

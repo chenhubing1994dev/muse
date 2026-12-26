@@ -1613,7 +1613,7 @@
         <div class="hobby-suite-meta">
           <span>工具数：{dlResult.tool_count} 个离线可用</span>
           <span>总控默认皮肤：{dlResult.theme_label}</span>
-          <span>ZIP：{Math.max(1, Math.round(dlResult.zip_bytes / 1024))} KB</span>
+          <span>体积：{Math.max(1, Math.round(dlResult.zip_bytes / 1024))} KB</span>
         </div>
         <div class="hobby-suite-grid">
           {#each dlResult.tools.filter((t) => dlCat === "全部" || t.category === dlCat) as tool (tool.id)}
@@ -1633,7 +1633,7 @@
         </div>
         <div class="row-actions">
           {#if dlResult.preview_url}
-            <button type="button" class="hs-copy-btn" onclick={() => openSingleUrl("日常刚需 20 合 1 总控台", dlResult?.preview_url, dlResult?.copy_text, dlResult?.download_url)}>在软件内打开总台</button>
+            <button type="button" class="hs-copy-btn" onclick={() => openSingleUrl("日常刚需 20 合 1 总控台", dlResult?.preview_url, dlResult?.copy_text, dlResult?.download_url)}>打开总台</button>
           {/if}
           {#if dlResult.copy_text}
             <button type="button" class="hs-copy-btn" onclick={() => copyText(dlResult?.copy_text || "", "日常工具总结")}>复制结果</button>
