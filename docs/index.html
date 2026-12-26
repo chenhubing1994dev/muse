@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>璇玑 · 接单报价与成交卡（离线体验版）</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #131722;
+      --panel-2: #1a2030;
+      --line: rgba(212, 175, 55, 0.24);
+      --line-soft: rgba(255, 255, 255, 0.08);
+      --gold: #d4af37;
+      --gold-hi: #f3d779;
+      --ink: #f4f1ea;
+      --muted: #9aa3b2;
+      --ok: #34d399;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(212, 175, 55, 0.14), transparent 60%),
+        radial-gradient(700px 420px at 90% 10%, rgba(212, 175, 55, 0.08), transparent 55%),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 18px 60px; }
+    header {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      gap: 16px; flex-wrap: wrap; margin-bottom: 24px; padding-bottom: 20px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .kicker {
+      display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+      color: var(--gold-hi); background: rgba(212, 175, 55, 0.12); border: 1px solid var(--line);
+      padding: 4px 12px; border-radius: 999px; margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 6px; font-size: clamp(24px, 4vw, 34px); letter-spacing: -0.02em; }
+    .sub { margin: 0; color: var(--muted); font-size: 15px; max-width: 600px; }
+    .status-pill {
+      font-size: 12.5px; color: var(--ok); border: 1px solid rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.1); padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+    }
+    .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0)) var(--panel);
+      border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 20px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+    }
+    .card h2 {
+      margin: 0 0 14px; font-size: 17px; display: flex;
+      justify-content: space-between; align-items: center; color: var(--gold-hi);
+    }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    @media (max-width: 520px) { .fields { grid-template-columns: 1fr; } }
+    .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; }
+    input, textarea {
+      width: 100%; background: var(--panel-2); color: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px;
+      padding: 10px 12px; font: inherit; font-size: 14px; outline: none; transition: border-color 0.15s;
+    }
+    input:focus, textarea:focus { border-color: var(--gold); }
+    .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+    @media (max-width: 560px) { .tiers { grid-template-columns: 1fr; } }
+    .tier { border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.02); border-radius: 12px; padding: 12px; }
+    .tier.rec { border-color: var(--gold); background: rgba(212, 175, 55, 0.08); }
+    .tier-tag { font-size: 11px; font-weight: 700; color: var(--gold-hi); letter-spacing: 0.04em; }
+    .tier-price { font-size: 22px; font-weight: 800; margin: 4px 0; color: var(--ink); }
+    .tier-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .wx-box {
+      background: #0d111a; border: 1px solid var(--line-soft); border-radius: 12px;
+      padding: 12px 14px; font-size: 13.5px; white-space: pre-line; color: #e6e3db; margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      appearance: none; border: 1px solid var(--line); background: rgba(212, 175, 55, 0.14);
+      color: var(--gold-hi); font: inherit; font-size: 13.5px; font-weight: 700;
+      padding: 9px 16px; border-radius: 10px; cursor: pointer; transition: transform 0.1s, background 0.15s;
+    }
+    .btn:hover { background: rgba(212, 175, 55, 0.24); }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, #d4af37, #f0cf6b); color: #14120c; border-color: transparent; }
+    .btn-primary:hover { filter: brightness(1.05); }
+    .btn-ghost { background: transparent; border-color: rgba(255, 255, 255, 0.16); color: var(--ink); }
+    .chip {
+      padding: 6px 12px; font-size: 12.5px; border-radius: 999px;
+      border: 1px solid var(--line-soft); background: var(--panel-2); color: var(--muted);
+      cursor: pointer; font-weight: 600;
+    }
+    .chip.active { border-color: var(--gold); color: var(--gold-hi); background: rgba(212, 175, 55, 0.15); }
+    .preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    canvas {
+      width: 100%; max-width: 390px; height: auto; border-radius: 14px;
+      border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); background: #0d1017;
+    }
+    .toast { font-size: 12.5px; color: var(--ok); min-height: 18px; }
+    footer {
+      margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line-soft);
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <span class="kicker">璇玑 · 公开体验版</span>
+        <h1>接单报价与成交卡</h1>
+        <p class="sub">给靠手艺和效率揾食的普通人：填三格算出 3 档报价、复制微信话术，右边直接生成高清成交卡发给客户确认。纯本地运行，不上传任何数据。</p>
+      </div>
+      <div class="status-pill">离线可用 · 点开即用</div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2><span>1. 填报价信息</span><span style="font-size:12px;color:var(--muted);font-weight:500;">改字即时更新</span></h2>
+        <div class="fields">
+          <div class="full">
+            <label for="svc">你帮客户做的事</label>
+            <input id="svc" type="text" value="活动海报与短视频套装" />
+          </div>
+          <div>
+            <label for="cli">客户称呼</label>
+            <input id="cli" type="text" value="王姐" />
+          </div>
+          <div>
+            <label for="days">交付周期</label>
+            <input id="days" type="text" value="3 天内" />
+          </div>
+          <div>
+            <label for="base">心里预期主推价（元）</label>
+            <input id="base" type="number" min="10" step="10" value="380" />
+          </div>
+          <div>
+            <label for="contact">联系方式</label>
+            <input id="contact" type="text" value="微信：xuanji_studio" />
+          </div>
+          <div class="full">
+            <label for="brand">你的署名 / 小店名</label>
+            <input id="brand" type="text" value="璇玑造物局" />
+          </div>
+        </div>
+        <div class="tiers" id="tiers"></div>
+        <label>发给客户的微信报价话术</label>
+        <div class="wx-box" id="wx"></div>
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="copyWxBtn">复制话术</button>
+          <button type="button" class="btn btn-ghost" id="dlQuoteBtn">存报价页</button>
+          <span class="toast" id="toastLeft"></span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>2. 成交卡海报</span>
+          <span class="row" style="gap:6px;">
+            <button type="button" class="chip active" id="wmClean">高清无水印</button>
+            <button type="button" class="chip" id="wmProof">样稿水印</button>
+          </span>
+        </h2>
+        <div class="preview-wrap">
+          <canvas id="poster" width="900" height="1200"></canvas>
+          <div class="row" style="justify-content:center;">
+            <button type="button" class="btn btn-primary" id="dlPngBtn">保存海报</button>
+            <button type="button" class="btn" id="copyImgBtn">复制图片</button>
+            <button type="button" class="btn btn-ghost" id="resetBtn">恢复默认</button>
+          </div>
+          <div class="toast" id="toastRight"></div>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      <span>基于 <strong>璇玑 (muse-desktop)</strong> 真实模块制作 · 零联网 · 零广告</span>
+      <span>先出街，畀同类人用起来，再慢慢打磨。</span>
+    </footer>
+  </div>
+
+  <script>
+    const DEFAULTS = {
+      svc: "活动海报与短视频套装", cli: "王姐", days: "3 天内",
+      base: 380, contact: "微信：xuanji_studio", brand: "璇玑造物局", wm: "clean"
+    };
+    let wmMode = DEFAULTS.wm, lastWx = "", lastQuoteHtml = "";
+    const $ = (id) => document.getElementById(id);
+    const round10 = (n) => Math.max(10, Math.round(n / 10) * 10);
+    function showToast(id, msg) {
+      const el = $(id); el.textContent = msg;
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 2000);
+    }
+    function wrapText(ctx, text, maxW) {
+      const lines = [];
+      for (const para of String(text || "").split("\n")) {
+        let cur = "";
+        for (const ch of para) {
+          const next = cur + ch;
+          if (ctx.measureText(next).width > maxW && cur) { lines.push(cur); cur = ch; }
+          else { cur = next; }
+        }
+        if (cur) lines.push(cur);
+      }
+      return lines;
+    }
+    function drawPoster(svc, cli, days, contact, brand, tiers) {
+      const c = $("poster"), ctx = c.getContext("2d"), W = c.width, H = c.height;
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#10141f"); grad.addColorStop(0.55, "#0b0e16"); grad.addColorStop(1, "#18140d");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      const glow = ctx.createRadialGradient(W * 0.8, H * 0.14, 30, W * 0.8, H * 0.14, 460);
+      glow.addColorStop(0, "rgba(212,175,55,0.22)"); glow.addColorStop(1, "rgba(212,175,55,0)");
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "rgba(212,175,55,0.42)"; ctx.lineWidth = 3; ctx.strokeRect(42, 42, W - 84, H - 84);
+      ctx.fillStyle = "rgba(212,175,55,0.16)"; ctx.strokeStyle = "rgba(212,175,55,0.55)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(84, 96, 178, 52, 26); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f3d779"; ctx.font = "700 24px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("定制报价", 173, 122);
+      ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 3; ctx.strokeRect(W - 166, 92, 82, 82);
+      ctx.fillStyle = "#d4af37"; ctx.font = "700 28px 'Noto Sans CJK SC', 'PingFang SC', serif";
+      ctx.fillText((brand || "璇玑").slice(0, 2), W - 125, 134);
+      ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillStyle = "#f7f3e8";
+      ctx.font = "800 56px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+      const titleLines = wrapText(ctx, svc, W - 170).slice(0, 2);
+      let y = 216;
+      for (const line of titleLines) { ctx.fillText(line, 84, y); y += 76; }
+      ctx.fillStyle = "#b7b2a6"; ctx.font = "500 28px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+      ctx.fillText(`${cli}专属方案 · ${days}`, 84, y + 10);
+      y += 76; ctx.strokeStyle = "rgba(212,175,55,0.35)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(84, y); ctx.lineTo(W - 84, y); ctx.stroke();
+      y += 42;
+      tiers.forEach((t, i) => {
+        const isRec = i === 1;
+        ctx.fillStyle = isRec ? "rgba(212,175,55,0.14)" : "rgba(255,255,255,0.035)";
+        ctx.strokeStyle = isRec ? "#d4af37" : "rgba(255,255,255,0.12)";
+        ctx.lineWidth = isRec ? 3 : 2;
+        ctx.beginPath(); ctx.roundRect(84, y, W - 168, 138, 18); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = isRec ? "#f3d779" : "#d9d4c7";
+        ctx.font = "700 28px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+        ctx.fillText((isRec ? "主推 · " : "") + t.name, 118, y + 28);
+        ctx.fillStyle = "#9aa3b2"; ctx.font = "400 22px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+        ctx.fillText(t.desc, 118, y + 80);
+        ctx.textAlign = "right"; ctx.fillStyle = isRec ? "#f3d779" : "#ffffff";
+        ctx.font = "800 40px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+        ctx.fillText(`¥${t.price}`, W - 118, y + 44); ctx.textAlign = "left";
+        y += 164;
+      });
+      ctx.fillStyle = "#d4af37"; ctx.font = "700 26px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+      ctx.fillText(brand, 84, H - 148);
+      ctx.fillStyle = "#d9d4c7"; ctx.font = "500 24px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+      ctx.fillText(contact, 84, H - 106);
+      ctx.textAlign = "right"; ctx.fillStyle = "#7d8594";
+      ctx.font = "500 20px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+      ctx.fillText("确认后排期 · 50% 启动 / 50% 验收", W - 84, H - 104); ctx.textAlign = "left";
+      if (wmMode === "proof") {
+        ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-24 * Math.PI / 180);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "700 36px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
+        ctx.fillStyle = "rgba(255,255,255,0.16)";
+        for (let oy = -360; oy <= 360; oy += 180) ctx.fillText("样稿预览 · 付尾款去水印", 0, oy);
+        ctx.restore();
+      }
+    }
+    function update() {
+      const svc = ($("svc").value || DEFAULTS.svc).trim();
+      const cli = ($("cli").value || "朋友").trim();
+      const days = ($("days").value || "3 天内").trim();
+      const base = Math.max(10, Number($("base").value) || DEFAULTS.base);
+      const contact = ($("contact").value || "").trim();
+      const brand = ($("brand").value || "璇玑造物局").trim();
+      const tiers = [
+        { name: "基础启动版", price: round10(base * 0.7), desc: "核心交付物 + 1 轮细节调整" },
+        { name: "推荐成交版", price: round10(base), desc: "完整交付 + 2 轮调整 + 使用说明" },
+        { name: "省心全包版", price: round10(base * 1.6), desc: "优先加急 + 3 轮调整 + 复盘优化" }
+      ];
+      $("tiers").innerHTML = tiers.map((t, i) => `
+        <div class="tier ${i === 1 ? "rec" : ""}">
+          <div class="tier-tag">${i === 1 ? "主推 · " : ""}${t.name}</div>
+          <div class="tier-price">¥${t.price}</div>
+          <div class="tier-desc">${t.desc}</div>
+        </div>`).join("");
+      lastWx = `${cli}你好，关于「${svc}」，我整理了 3 档方案（${days}交付）：\n1）基础启动版 ¥${tiers[0].price}：${tiers[0].desc}\n2）推荐成交版 ¥${tiers[1].price}：${tiers[1].desc}（多数客户选这档）\n3）省心全包版 ¥${tiers[2].price}：${tiers[2].desc}\n\n你看看哪一档最合适？确认后我先发确认单，马上帮你排期。`;
+      $("wx").textContent = lastWx;
+      lastQuoteHtml = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${svc} · 报价方案</title><body style="font-family:'PingFang SC',sans-serif;max-width:680px;margin:40px auto;padding:0 18px;color:#111827"><h1>${svc} · 报价方案</h1><p style="color:#4b5563">适用对象：${cli} · 交付周期：${days}</p>${tiers.map((t, i) => `<div style="border:${i === 1 ? "2px solid #b45309" : "1px solid #cbd5e1"};border-radius:12px;padding:16px;margin:12px 0"><h3>${i === 1 ? "【主推】" : ""}${t.name} — ¥${t.price}</h3><p>${t.desc}</p></div>`).join("")}<p style="color:#6b7280;font-size:13px">${brand} · ${contact}</p></body></html>`;
+      drawPoster(svc, cli, days, contact, brand, tiers);
+    }
+    ["svc", "cli", "days", "base", "contact", "brand"].forEach((id) => $(id).addEventListener("input", update));
+    $("wmClean").onclick = () => { wmMode = "clean"; $("wmClean").classList.add("active"); $("wmProof").classList.remove("active"); update(); };
+    $("wmProof").onclick = () => { wmMode = "proof"; $("wmProof").classList.add("active"); $("wmClean").classList.remove("active"); update(); };
+    $("copyWxBtn").onclick = async () => {
+      try { await navigator.clipboard.writeText(lastWx); }
+      catch { const ta = document.createElement("textarea"); ta.value = lastWx; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+      showToast("toastLeft", "✓ 已复制，可直接发微信");
+    };
+    $("dlQuoteBtn").onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([lastQuoteHtml], { type: "text/html;charset=utf-8" }));
+      a.download = "报价方案.html"; a.click();
+      showToast("toastLeft", "✓ 已保存报价页");
+    };
+    $("dlPngBtn").onclick = () => {
+      $("poster").toBlob((blob) => {
+        if (!blob) return showToast("toastRight", "导出失败");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `璇玑成交卡-${wmMode === "proof" ? "样稿" : "交付"}.png`; a.click();
+        showToast("toastRight", "✓ 已保存高清海报");
+      }, "image/png");
+    };
+    $("copyImgBtn").onclick = () => {
+      $("poster").toBlob(async (blob) => {
+        if (!blob || !navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+          return showToast("toastRight", "当前环境不支持直接复制图片，请点保存海报");
+        }
+        try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); showToast("toastRight", "✓ 图片已复制，去微信粘贴"); }
+        catch { showToast("toastRight", "复制失败，请点保存海报"); }
+      }, "image/png");
+    };
+    $("resetBtn").onclick = () => {
+      $("svc").value = DEFAULTS.svc; $("cli").value = DEFAULTS.cli; $("days").value = DEFAULTS.days;
+      $("base").value = DEFAULTS.base; $("contact").value = DEFAULTS.contact; $("brand").value = DEFAULTS.brand;
+      wmMode = DEFAULTS.wm; $("wmClean").classList.add("active"); $("wmProof").classList.remove("active");
+      update(); showToast("toastRight", "✓ 已恢复默认");
+    };
+    update();
+  </script>
+</body>
+</html>
