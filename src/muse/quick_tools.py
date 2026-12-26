@@ -121,6 +121,13 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "calm_warm",
         "copy_text": "今日 3 句复盘：\n1. 做得不错的小事：稳稳推进了手头最要紧的事\n2. 今天的小收获：先开始比想完美更重要\n3. 明天唯一优先：把最核心的一件事先完成",
     },
+    "profit_lab": {
+        "title": "利润定价器",
+        "kicker": "算清再报价",
+        "subtitle": "输入成本、平台抽成和售价，一眼看出实际到手净利润和回本单量。",
+        "default_theme": "trust_light",
+        "copy_text": "算清再报价：输入成本、人工、平台抽成和售价，马上算出单件净利、净利率和回本单量。",
+    },
 }
 
 _BODY_MAP: dict[str, tuple[str, str]] = {
@@ -755,6 +762,123 @@ function sv(){const o={};["j1","j2","j3"].forEach(id=>o[id]=document.getElementB
 function cp(){__museCopy(txt());document.getElementById("st").textContent="✓ 已复制，可直接粘贴到备忘录或微信";}
 function toDeal(){const j1=(document.getElementById("j1").value||"稳稳推进手头最要紧的事").trim();const j2=(document.getElementById("j2").value||"先开始比想完美更重要").trim();const j3=(document.getElementById("j3").value||"把最核心的一件事先完成").trim();__museToDealCard({sourceTitle:"今日复盘",badge:"今日日签",seal:"复盘",title:`今日 3 句复盘\n${new Date().toLocaleDateString()}`,subtitle:"不内耗 · 轻装迎接明天",points:`1. 做得不错：${j1}\n2. 小洞察：${j2}\n3. 明天优先：${j3}`,price:""});}
 function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt()],{type:"text/plain;charset=utf-8"}));a.download="今日复盘.txt";a.click();}""",
+    ),
+    "profit_lab": (
+        """<div class="card">
+  <div class="grid" style="margin-bottom:10px">
+    <label class="muted">商品/服务名<input id="pName" type="text" value="手工烘焙礼盒" style="width:100%;margin-top:4px" oninput="calc()"></label>
+    <label class="muted">单件成本（元）<input id="pCost" type="number" value="38" min="0" step="0.1" style="width:100%;margin-top:4px" oninput="calc()"></label>
+    <label class="muted">人工/包装（元）<input id="pLabor" type="number" value="12" min="0" step="0.1" style="width:100%;margin-top:4px" oninput="calc()"></label>
+    <label class="muted">平台抽成（%）<input id="pFee" type="number" value="8" min="0" max="90" step="0.5" style="width:100%;margin-top:4px" oninput="calc()"></label>
+    <label class="muted">固定投入/月租（元）<input id="pFixed" type="number" value="3000" min="0" step="10" style="width:100%;margin-top:4px" oninput="calc()"></label>
+    <label class="muted">售价（元）<input id="pPrice" type="number" value="128" min="0" step="1" style="width:100%;margin-top:4px" oninput="syncSlider()"></label>
+  </div>
+  <div style="margin:6px 0 14px">
+    <div class="row muted" style="justify-content:space-between;font-size:12px">
+      <span class="muted">调价模拟滑块</span>
+      <span id="pSliderLabel" style="font-weight:700;color:var(--accent)">¥128</span>
+    </div>
+    <input id="pSlider" type="range" min="1" max="500" step="1" value="128" style="width:100%;margin-top:6px" oninput="syncPrice()">
+  </div>
+  <div class="grid" id="pKpis" style="margin:12px 0"></div>
+  <div class="card" style="background:var(--panel);box-shadow:none;padding:12px;margin-bottom:12px">
+    <div class="muted" style="font-size:12px;margin-bottom:4px">定价结论：</div>
+    <div id="pAdvice" style="line-height:1.65;white-space:pre-line"></div>
+  </div>
+  <div class="row" style="justify-content:flex-start">
+    <button class="btn" id="pCpBtn" onclick="cp()">复制结论</button>
+    <button class="btn" onclick="toDeal()">转成交卡</button>
+    <button class="btn btn-ghost" onclick="resetAll()">恢复默认</button>
+  </div>
+  <div id="pSt" class="muted" style="margin-top:8px;font-size:13px">数值自动保存在本地</div>
+</div>""",
+        r"""const PK="muse_profit_lab_v1";
+const DEF={pName:"手工烘焙礼盒",pCost:38,pLabor:12,pFee:8,pFixed:3000,pPrice:128};
+let lastText="",lastDeal={};
+function loadSaved(){
+  let d={};try{d=JSON.parse(localStorage.getItem(PK)||"{}");}catch{d={};}
+  Object.keys(DEF).forEach(k=>{
+    const el=document.getElementById(k);
+    if(el)el.value=(d[k]!==undefined&&d[k]!=="")?d[k]:DEF[k];
+  });
+  adjustSliderRange(+document.getElementById("pPrice").value||DEF.pPrice);
+  document.getElementById("pSlider").value=Math.max(1,+document.getElementById("pPrice").value||1);
+}
+function saveState(){
+  const o={};Object.keys(DEF).forEach(k=>{o[k]=document.getElementById(k).value;});
+  try{localStorage.setItem(PK,JSON.stringify(o));}catch{}
+}
+function adjustSliderRange(p){
+  const sl=document.getElementById("pSlider");
+  const base=Math.max(100,Math.ceil(p*2.2/10)*10);
+  if(p> +sl.max || +sl.max<base){sl.max=String(base);}
+}
+function syncSlider(){
+  const p=Math.max(0,+document.getElementById("pPrice").value||0);
+  adjustSliderRange(p);
+  document.getElementById("pSlider").value=Math.max(1,Math.round(p));
+  calc();
+}
+function syncPrice(){
+  const v=document.getElementById("pSlider").value;
+  document.getElementById("pPrice").value=v;
+  calc();
+}
+function fmtMoney(n){return (n<0?"-":"")+"¥"+Math.abs(n).toFixed(2);}
+function calc(){
+  const name=(document.getElementById("pName").value||"商品/服务").trim();
+  const cost=Math.max(0,+document.getElementById("pCost").value||0);
+  const labor=Math.max(0,+document.getElementById("pLabor").value||0);
+  const feePct=Math.min(90,Math.max(0,+document.getElementById("pFee").value||0));
+  const fixed=Math.max(0,+document.getElementById("pFixed").value||0);
+  const price=Math.max(0,+document.getElementById("pPrice").value||0);
+  const unitCost=cost+labor;
+  const feeAmt=price*(feePct/100);
+  const net=price-feeAmt-unitCost;
+  const marginPct=price>0?(net/price)*100:0;
+  const grossPct=price>0?((price-cost)/price)*100:0;
+  const minPrice=(1-feePct/100)>0?unitCost/(1-feePct/100):unitCost;
+  const beUnits=net>0?Math.ceil(fixed/net):null;
+  document.getElementById("pSliderLabel").textContent="¥"+price.toFixed(price%1===0?0:2);
+  const netColor=net>0?"var(--accent)":"#dc2626";
+  const kpis=[
+    ["单件到手净利",fmtMoney(net),`扣平台抽成 ¥${feeAmt.toFixed(2)} 与成本人工 ¥${unitCost.toFixed(2)}`,netColor],
+    ["净利率 / 毛利率",`${marginPct.toFixed(1)}% / ${grossPct.toFixed(1)}%`,marginPct>=30?"利润空间较健康":marginPct>0?"利润偏薄，注意控本":"当前处于亏损",netColor],
+    ["回本需卖单量",beUnits!==null?`${beUnits} 单`:"无法回本",fixed>0?`覆盖固定投入 ¥${fixed.toFixed(0)}`:"无固定投入，卖即赚","inherit"],
+    ["保本最低售价",fmtMoney(minPrice),`低于此价每单必亏`,"inherit"],
+  ];
+  const box=document.getElementById("pKpis");box.innerHTML="";
+  kpis.forEach(([t,v,s,c])=>{
+    const el=document.createElement("div");el.className="card";el.style.padding="12px";
+    el.innerHTML=`<div class="muted" style="font-size:12px">${t}</div><div class="price" style="font-size:21px;margin:4px 0;color:${c}">${v}</div><div class="muted" style="font-size:12px;line-height:1.45">${s}</div>`;
+    box.appendChild(el);
+  });
+  let tip=net<=0?`⚠️ 当前定价亏钱，建议至少提高到 ¥${Math.ceil(minPrice)} 以上再卖。`:marginPct<20?`利润偏薄（${marginPct.toFixed(1)}%），建议把售价拉到 ¥${Math.ceil(unitCost/(1-feePct/100)/0.7)} 左右留出推广与售后空间。`:marginPct<40?`定价稳健（净利率 ${marginPct.toFixed(1)}%），适合作为主推款成交。`:`毛利充裕（净利率 ${marginPct.toFixed(1)}%），可配满减或赠品拉高转化。`;
+  const text=`【${name} · 利润定价】
+售价：¥${price.toFixed(2)} | 成本+人工：¥${unitCost.toFixed(2)} | 平台抽成：${feePct}%
+单件到手净利：${fmtMoney(net)}（净利率 ${marginPct.toFixed(1)}%）
+保本最低价：${fmtMoney(minPrice)} | ${beUnits!==null?`回本需卖 ${beUnits} 单`:"当前无法回本"}
+建议：${tip}`;
+  document.getElementById("pAdvice").textContent=text;
+  lastText=text;
+  lastDeal={sourceTitle:"利润定价",badge:"定价测算",seal:"利润",title:name,subtitle:`单件净利 ${fmtMoney(net)} · 净利率 ${marginPct.toFixed(1)}%`,points:`售价 ¥${price.toFixed(2)}（平台抽成 ${feePct}%）
+成本+人工 ¥${unitCost.toFixed(2)}
+保本最低价 ${fmtMoney(minPrice)} · ${beUnits!==null?`回本 ${beUnits} 单`:"需调高售价"}`,price:`¥${price.toFixed(price%1===0?0:2)}`};
+  saveState();
+}
+function cp(){__museCopy(lastText);const b=document.getElementById("pCpBtn");b.textContent="✓ 已复制";document.getElementById("pSt").textContent="✓ 已复制定价结论";setTimeout(()=>b.textContent="复制结论",1600);}
+function toDeal(){__museToDealCard(lastDeal);}
+function resetAll(){
+  Object.keys(DEF).forEach(k=>{document.getElementById(k).value=DEF[k];});
+  document.getElementById("pSlider").max="500";
+  document.getElementById("pSlider").value=String(DEF.pPrice);
+  try{localStorage.removeItem(PK);}catch{}
+  calc();
+  document.getElementById("pSt").textContent="✓ 已恢复默认测算参数";
+}
+loadSaved();
+calc();
+""",
     ),
 }
 
