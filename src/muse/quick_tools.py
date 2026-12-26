@@ -145,6 +145,7 @@ _BODY_MAP: dict[str, tuple[str, str]] = {
     </div>
     <div class="row" style="justify-content:flex-start">
       <button class="btn" id="cpBtn" onclick="cp()">复制这句话</button>
+      <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
       <button class="btn btn-ghost" onclick="shredWorry()">撕碎烦恼</button>
       <a class="btn btn-ghost" id="nextTool" href="#">打开配套小工具</a>
     </div>
@@ -179,6 +180,7 @@ function cp(){
   __museCopy(cur.reply);
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制这句话",1600);
 }
+function toDeal(){if(!cur)return;__museToDealCard({sourceTitle:"解忧锦囊",badge:"今日解忧",seal:"宽心",title:cur.cat,subtitle:cur.comfort,points:`${cur.step}\n${cur.reply}`,price:""});}
 try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.getElementById("worry").value=prev;}}catch{}
 """,
     ),
@@ -191,6 +193,7 @@ try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.ge
   <div id="bubbles" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:300px;margin:0 auto 18px"></div>
   <div class="row" style="justify-content:center">
     <button class="btn" style="padding:12px 26px;font-size:16px" onclick="blast();resetBubbles()">再爽一次</button>
+    <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制战报</button>
   </div>
 </div>""",
@@ -249,6 +252,7 @@ function cp(){
   __museCopy(lastCopy);
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制战报",1600);
 }
+function toDeal(){const l=document.getElementById("boomText").textContent;const r=document.getElementById("reward").textContent;__museToDealCard({sourceTitle:"暴爽战报",badge:"元气满格",seal:"开心",title:l,subtitle:`连爽次数：${combo}`,points:`${r}\n好心情已到账，今天继续稳稳发光`,price:""});}
 function popSound(){try{ac=ac||new (AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.setValueAtTime(520+Math.random()*220,ac.currentTime);o.frequency.exponentialRampToValueAtTime(140,ac.currentTime+0.07);g.gain.setValueAtTime(0.14,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.08);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+0.09);}catch{}}
 function resetBubbles(){const box=document.getElementById("bubbles");if(!box)return;box.innerHTML="";for(let i=0;i<18;i++){const b=document.createElement("button");b.type="button";b.textContent="○";b.style.cssText="height:40px;border-radius:999px;border:1px solid var(--hair);background:var(--accent-soft);color:var(--accent);font-size:16px;cursor:pointer;transition:transform .1s";b.onclick=()=>{if(b.disabled)return;b.disabled=true;b.textContent="·";b.style.opacity="0.35";b.style.transform="scale(0.84)";popSound();combo++;document.getElementById("cnt").textContent=`连爽次数：${combo}`;};box.appendChild(b);}}
 resetBubbles();
@@ -276,6 +280,7 @@ setTimeout(blast,120);
       <div class="price" id="tm" style="font-size:24px">05:00</div>
       <div class="row">
         <button class="btn" id="tBtn" onclick="toggleT()">开始5分钟</button>
+        <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
         <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制计划</button>
       </div>
     </div>
@@ -305,8 +310,9 @@ function toggleT(){
 }
 function cp(){
   __museCopy(lastTxt);
-  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制起飞计划",1600);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制计划",1600);
 }
+function toDeal(){const g=(document.getElementById("goal").value||"今天先起飞一步").trim();__museToDealCard({sourceTitle:"起飞计划",badge:"行动清单",seal:"起飞",title:g,subtitle:"三步破局 · 先赢下今天 5 分钟",points:`1. ${document.getElementById("s1").textContent}\n2. ${document.getElementById("s2").textContent}\n3. ${document.getElementById("s3").textContent}`,price:""});}
 try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.getElementById("goal").value=prev;launch();}}catch{}
 """,
     ),
@@ -318,6 +324,7 @@ try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.ge
   <input id="ctx" type="text" placeholder="可选：写下你正卡住的事，自动套进去…" style="width:min(460px,100%);margin:0 auto 14px;display:block">
   <div class="row" style="justify-content:center">
     <button class="btn" onclick="draw()">再抽灵光</button>
+    <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" id="scp" onclick="cp()">复制灵感</button>
   </div>
 </div>""",
@@ -348,6 +355,7 @@ function cp(){
   __museCopy(tx);
   const b=document.getElementById("scp");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制灵感",1600);
 }
+function toDeal(){__museToDealCard({sourceTitle:"灵光卡",badge:cur[0],seal:"灵光",title:document.getElementById("stxt").textContent,subtitle:"换个角度，思路瞬间打开",points:document.getElementById("sact").textContent,price:""});}
 draw();
 """,
     ),
@@ -365,6 +373,7 @@ draw();
   </div>
   <div class="row" style="justify-content:center">
     <button class="btn" id="go" style="padding:12px 26px;font-size:16px" onclick="startRush()">点火开冲</button>
+    <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制战绩</button>
   </div>
 </div>""",
@@ -429,8 +438,9 @@ function startRush(){
 }
 function cp(){
   __museCopy(lastReport);
-  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制战绩";setTimeout(()=>b.textContent="复制战绩",1600);
+  const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制战绩",1600);
 }
+function toDeal(){const grade=document.getElementById("st").textContent;__museToDealCard({sourceTitle:"开冲战绩",badge:"状态点火",seal:"开冲",title:`${grade}\n15 秒 ${hits} 连击`,subtitle:`最快反应 ${bestMs===9999?"--":bestMs} ms`,points:lastReport,price:""});}
 """,
     ),
     "quote_deal": (
