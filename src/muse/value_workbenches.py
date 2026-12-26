@@ -10,14 +10,14 @@ WORKBENCH_META: dict[str, dict[str, str]] = {
     "gift_card_studio": {
         "title": "送礼神卡",
         "kicker": "节日 · 关系 · 惊喜",
-        "subtitle": "过节、纪念日、生日、道歉或感谢：直接生成 1080×1440 高清贺卡 PNG、可拆信封互动网页与防踩雷送礼转盘。",
+        "subtitle": "过节、纪念日、生日、道歉或感谢：直接做好高清贺卡图片、可拆信封小网页和防踩雷送礼转盘。",
         "default_theme": "social_pop",
         "copy_text": "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。",
     },
     "date_night_wheel": {
         "title": "约会神策",
         "kicker": "男女 · 破冰 · 升温",
-        "subtitle": "不知道今晚去哪、聊什么？真旋转约会转盘 + 3D 翻牌真心话抽卡机 + 导出约会路线卡 PNG 直接发给 TA。",
+        "subtitle": "不知道今晚去哪、聊什么？转一下定去哪玩，翻牌聊真心话，存好路线卡直接发给 TA。",
         "default_theme": "social_pop",
         "copy_text": "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！",
     },
@@ -31,7 +31,7 @@ WORKBENCH_META: dict[str, dict[str, str]] = {
     "destiny_soul_card": {
         "title": "人格高光卡",
         "kicker": "自我探索 · 炫耀海报",
-        "subtitle": "5 道直觉速测生成你的专属灵魂原型与五维 SVG 雷达图，导出高颜值 1080×1440 朋友圈海报 PNG，外加摇签筒。",
+        "subtitle": "5 道直觉小测试生成你的专属雷达图和朋友圈海报，还能顺手摇一支今日好签。",
         "default_theme": "calm_warm",
         "copy_text": "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。",
     },

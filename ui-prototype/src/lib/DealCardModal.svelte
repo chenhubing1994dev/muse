@@ -697,7 +697,7 @@
       <header class="dc-bar">
         <div>
           <strong>成交卡工坊</strong>
-          <span>{dims.w}×{dims.h} 离线直出 · 10 套商用灵感</span>
+          <span>选一套就能直接改字存图 · 10 套精选模板</span>
         </div>
         <div class="dc-bar-actions">
           <button type="button" class="dc-btn" onclick={saveAsTemplate}>存为模板</button>
@@ -773,8 +773,8 @@
           <div class="dc-row">
             <span class="dc-label">水印</span>
             <div class="dc-chips">
-              <button type="button" class="dc-chip" class:active={watermarkMode === "clean"} onclick={() => (watermarkMode = "clean")}>无水印交付</button>
-              <button type="button" class="dc-chip" class:active={watermarkMode === "proof"} onclick={() => (watermarkMode = "proof")}>防白嫖样稿</button>
+              <button type="button" class="dc-chip" class:active={watermarkMode === "clean"} onclick={() => (watermarkMode = "clean")}>高清无水印</button>
+              <button type="button" class="dc-chip" class:active={watermarkMode === "proof"} onclick={() => (watermarkMode = "proof")}>样稿水印</button>
             </div>
           </div>
 

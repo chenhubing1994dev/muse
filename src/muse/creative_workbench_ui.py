@@ -86,11 +86,11 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
       <div><label>创作者人设预设</label><select id="persona"><option value="">默认 Muse Studio</option></select></div>
     </div>
     <div class="row2">
-      <div><label>语言</label><select id="lang"><option value="zh-HK">粤语 (zh-HK)</option><option value="zh-CN">普通话 (zh-CN)</option></select></div>
-      <div><label>风格 / 视角数</label><select id="style"><option value="editorial">editorial（杂志拆解）</option><option value="contrarian">contrarian（反常识避坑）</option><option value="tutorial">tutorial（步骤实操）</option><option value="story">story（城市叙事）</option></select></div>
+      <div><label>语言</label><select id="lang"><option value="zh-HK">粤语</option><option value="zh-CN">普通话</option></select></div>
+      <div><label>风格 / 视角数</label><select id="style"><option value="editorial">杂志拆解</option><option value="contrarian">反常识避坑</option><option value="tutorial">步骤实操</option><option value="story">城市叙事</option></select></div>
     </div>
     <div class="row2">
-      <div><label>封面视觉主题</label><select id="theme"><option value="obsidian_gold">暗金杂志 Obsidian Gold</option><option value="cinema_crimson">港风影院 Cinema Crimson</option><option value="emerald_tech">极客翡翠 Emerald Tech</option><option value="ivory_minimal">冷白专栏 Ivory Minimal</option></select></div>
+      <div><label>封面视觉主题</label><select id="theme"><option value="obsidian_gold">暗金杂志</option><option value="cinema_crimson">港风影院</option><option value="emerald_tech">极客翡翠</option><option value="ivory_minimal">冷白专栏</option></select></div>
       <div><label>批量切角数（仅批量模式）</label><input id="angles" type="number" min="1" max="4" value="3"></div>
     </div>
     <div class="checks">
@@ -127,7 +127,7 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
         <input id="fbLikes" type="number" min="0" value="320" placeholder="点赞数">
       </div>
       <div class="row2" style="margin-top:6px;">
-        <select id="fbStyle"><option value="editorial">editorial</option><option value="contrarian">contrarian</option><option value="tutorial">tutorial</option><option value="story">story</option></select>
+        <select id="fbStyle"><option value="editorial">杂志拆解</option><option value="contrarian">反常识避坑</option><option value="tutorial">步骤实操</option><option value="story">城市叙事</option></select>
         <select id="fbCover"><option value="A">封面 A 版</option><option value="B">封面 B 版</option></select>
       </div>
       <button class="sec" style="margin-top:8px;" onclick="submitFeedback()">录入发布数据并刷新洞察</button>
@@ -185,27 +185,27 @@ async function loadRuns() {
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/slice', '${item.rel_dir}')">高光切竖屏切片</button>` : ''}
         ${item.has_video ? `<button class="sec" onclick="callOp('/api/audio-master', '${item.rel_dir}')">音频母带+播客</button>` : ''}
         ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/checklist', '${item.rel_dir}')">发布勾选清单</button>` : ''}
-        ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/glossary-check', '${item.rel_dir}')">术语词典质检</button>` : ''}
-        ${item.has_video ? `<button class="sec" onclick="callOp('/api/brand-video', '${item.rel_dir}')">频道品牌包装</button>` : ''}
-        ${item.has_video ? `<button class="sec" onclick="callOp('/api/bumper', '${item.rel_dir}')">片头片尾封装</button>` : ''}
-        ${item.has_video ? `<button class="sec" onclick="callOp('/api/bgm-mix', '${item.rel_dir}')">智能闪避配乐</button>` : ''}
+        ${item.kind==='single' ? `<button class="sec" onclick="callOp('/api/glossary-check', '${item.rel_dir}')">术语检查</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/brand-video', '${item.rel_dir}')">品牌包装</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/bumper', '${item.rel_dir}')">片头片尾</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/bgm-mix', '${item.rel_dir}')">自动配乐</button>` : ''}
         ${item.has_video ? `<button onclick="callOp('/api/produce', '${item.rel_dir}')">按频道精制</button>` : ''}
-        ${item.has_video ? `<button class="sec" onclick="callOp('/api/matrix', '${item.rel_dir}')">多频道矩阵派生</button>` : ''}
-        ${item.has_video ? `<button class="sec" onclick="callOp('/api/review-pack', '${item.rel_dir}')">离线审片批注包</button>` : ''}
-        <button class="sec" onclick="callOp('/api/gate', '${item.rel_dir}')">发布前总闸门</button>
-        <button class="sec" onclick="callOp('/api/sign-issue', '${item.rel_dir}')">防篡改验收证书</button>
-        <button class="sec" onclick="recordReceipt('${item.rel_dir}')">登记发布回执</button>
-        <button class="sec" onclick="settleSponsor('${item.rel_dir}')">商单结算单</button>
-        <button class="sec" onclick="callOp('/api/rights-audit', '${item.rel_dir}')">版权合规清单</button>
-        <button onclick="callOp('/api/client-portal', '${item.rel_dir}')">客户交付门户</button>
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/matrix', '${item.rel_dir}')">多端适配</button>` : ''}
+        ${item.has_video ? `<button class="sec" onclick="callOp('/api/review-pack', '${item.rel_dir}')">审片批注</button>` : ''}
+        <button class="sec" onclick="callOp('/api/gate', '${item.rel_dir}')">发布检查</button>
+        <button class="sec" onclick="callOp('/api/sign-issue', '${item.rel_dir}')">验收证书</button>
+        <button class="sec" onclick="recordReceipt('${item.rel_dir}')">登记回执</button>
+        <button class="sec" onclick="settleSponsor('${item.rel_dir}')">结算单</button>
+        <button class="sec" onclick="callOp('/api/rights-audit', '${item.rel_dir}')">版权检查</button>
+        <button onclick="callOp('/api/client-portal', '${item.rel_dir}')">客户页</button>
         <button onclick="callOp('/api/closeout', '${item.rel_dir}')">商业收官</button>
-        <button class="sec" onclick="diffDelivery('${item.rel_dir}')">改稿版本对比</button>
-        <button class="sec" onclick="saveTemplate('${item.rel_dir}')">存为复用模板</button>
+        <button class="sec" onclick="diffDelivery('${item.rel_dir}')">版本对比</button>
+        <button class="sec" onclick="saveTemplate('${item.rel_dir}')">存为模板</button>
         ${item.has_video ? `<button onclick="callOp('/api/omni', '${item.rel_dir}')">全渠道发布</button>` : ''}
         ${item.kind==='campaign' ? `<button class="sec" onclick="callOp('/api/render-campaign', '${item.rel_dir}')">批量出片合集</button>` : ''}
-        <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">导出Wan2.1队列</button>
-        <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">SHA256合规校验</button>
-        <button class="sec" onclick="callOp('/api/archive-export', '${item.rel_dir}')">可验证归档包</button>
+        <button class="sec" onclick="callOp('/api/wan-queue', '${item.rel_dir}')">视频队列</button>
+        <button class="sec" onclick="callOp('/api/verify', '${item.rel_dir}')">文件校验</button>
+        <button class="sec" onclick="callOp('/api/archive-export', '${item.rel_dir}')">安全归档</button>
         <button class="sec" onclick="callOp('/api/zip', '${item.rel_dir}')">导出归档</button>
       </div>
     </div>
