@@ -131,7 +131,7 @@ _BODY_MAP: dict[str, tuple[str, str]] = {
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
     <button class="btn" onclick="solve()">解忧</button>
     <button class="btn btn-ghost" onclick="pick('没钱花很焦虑')">钱不够焦虑</button>
-    <button class="btn btn-ghost" onclick="pick('不知道怎么拒绝别人')">不好意思拒绝</button>
+    <button class="btn btn-ghost" onclick="pick('不知道怎么拒绝别人')">难开口拒绝</button>
     <button class="btn btn-ghost" onclick="pick('事情太多不想动')">太累拖延</button>
     <button class="btn btn-ghost" onclick="pick('心里莫名堵得慌')">心里堵</button>
   </div>
@@ -145,7 +145,7 @@ _BODY_MAP: dict[str, tuple[str, str]] = {
     </div>
     <div class="row" style="justify-content:flex-start">
       <button class="btn" id="cpBtn" onclick="cp()">复制这句话</button>
-      <button class="btn btn-ghost" onclick="shredWorry()">撕碎这件烦恼</button>
+      <button class="btn btn-ghost" onclick="shredWorry()">撕碎烦恼</button>
       <a class="btn btn-ghost" id="nextTool" href="#">打开配套小工具</a>
     </div>
   </div>
@@ -190,7 +190,7 @@ try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.ge
   <div id="cnt" class="badge" style="margin:0 auto 18px">连爽次数：0</div>
   <div id="bubbles" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:300px;margin:0 auto 18px"></div>
   <div class="row" style="justify-content:center">
-    <button class="btn" style="padding:12px 26px;font-size:16px" onclick="blast();resetBubbles()">再来一次暴爽</button>
+    <button class="btn" style="padding:12px 26px;font-size:16px" onclick="blast();resetBubbles()">再爽一次</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制战报</button>
   </div>
 </div>""",
@@ -275,7 +275,7 @@ setTimeout(blast,120);
     <div class="row" style="justify-content:space-between;flex-wrap:wrap">
       <div class="price" id="tm" style="font-size:24px">05:00</div>
       <div class="row">
-        <button class="btn" id="tBtn" onclick="toggleT()">开始 5 分钟起步</button>
+        <button class="btn" id="tBtn" onclick="toggleT()">开始5分钟</button>
         <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制计划</button>
       </div>
     </div>
@@ -317,7 +317,7 @@ try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.ge
   <p id="sact" class="muted" style="max-width:520px;margin:0 auto 18px;line-height:1.65"></p>
   <input id="ctx" type="text" placeholder="可选：写下你正卡住的事，自动套进去…" style="width:min(460px,100%);margin:0 auto 14px;display:block">
   <div class="row" style="justify-content:center">
-    <button class="btn" onclick="draw()">再抽一张灵光卡</button>
+    <button class="btn" onclick="draw()">再抽灵光</button>
     <button class="btn btn-ghost" id="scp" onclick="cp()">复制灵感</button>
   </div>
 </div>""",

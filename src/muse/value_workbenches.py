@@ -8,28 +8,28 @@ from __future__ import annotations
 
 WORKBENCH_META: dict[str, dict[str, str]] = {
     "gift_card_studio": {
-        "title": "一键送礼神卡",
+        "title": "送礼神卡",
         "kicker": "节日 · 关系 · 惊喜",
         "subtitle": "过节、纪念日、生日、道歉或感谢：直接生成 1080×1440 高清贺卡 PNG、可拆信封互动网页与防踩雷送礼转盘。",
         "default_theme": "social_pop",
         "copy_text": "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。",
     },
     "date_night_wheel": {
-        "title": "一键约会神策",
+        "title": "约会神策",
         "kicker": "男女 · 破冰 · 升温",
-        "subtitle": "不知道今晚去哪、聊什么？真旋转约会转盘 + 3D 翻牌真心话抽卡机 + 一键导出约会路线卡 PNG 直接发给 TA。",
+        "subtitle": "不知道今晚去哪、聊什么？真旋转约会转盘 + 3D 翻牌真心话抽卡机 + 导出约会路线卡 PNG 直接发给 TA。",
         "default_theme": "social_pop",
         "copy_text": "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！",
     },
     "fest_redpacket_game": {
-        "title": "一键节日炸场",
+        "title": "节日炸场",
         "kicker": "过节 · 聚会 · 爽感",
         "subtitle": "冷场终结者：真实手刮涂层红包刮刮乐 + 丝滑物理聚会转盘，支持自定义奖池并导出发给 TA 或群里直接玩。",
         "default_theme": "social_pop",
         "copy_text": "来刮一张节日幸运卡，看看今晚谁手气最旺！",
     },
     "destiny_soul_card": {
-        "title": "一键人格高光卡",
+        "title": "人格高光卡",
         "kicker": "自我探索 · 炫耀海报",
         "subtitle": "5 道直觉速测生成你的专属灵魂原型与五维 SVG 雷达图，导出高颜值 1080×1440 朋友圈海报 PNG，外加摇签筒。",
         "default_theme": "calm_warm",
@@ -37,7 +37,7 @@ WORKBENCH_META: dict[str, dict[str, str]] = {
     },
 }
 
-# ── 1. 一键送礼神卡 ──────────────────────────────────────────────────────────
+# ── 1. 送礼神卡 ──────────────────────────────────────────────────────────
 _GIFT_CARD_HTML = r"""
 <style>
 .gc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
@@ -82,8 +82,8 @@ _GIFT_CARD_HTML = r"""
       <button type="button" class="gc-dot" data-st="night" style="background:linear-gradient(135deg,#1e293b,#4f46e5)" title="微醺夜色"></button>
     </div>
     <div class="row" style="margin-top:6px">
-      <button type="button" class="btn" id="gcDlPng">导出高清贺卡 PNG</button>
-      <button type="button" class="btn btn-ghost" id="gcDlHtml">导出可拆信封网页</button>
+      <button type="button" class="btn" id="gcDlPng">保存贺卡</button>
+      <button type="button" class="btn btn-ghost" id="gcDlHtml">存信封页</button>
     </div>
 
     <div class="gc-gift-box">
@@ -198,13 +198,13 @@ _GIFT_CARD_JS = r"""
     const list=(GIFTS[$("gcWho").value]||{})[$("gcBud").value]||["心意礼盒"];
     const pick=list[Math.floor(Math.random()*list.length)];
     $("gcPick").textContent="推荐："+pick;
-    $("gcPickWhy").textContent="搭配上面的「导出高清贺卡 PNG」一起送，仪式感直接拉满。";
+    $("gcPickWhy").textContent="点上面的「保存贺卡」即可导出，仪式感直接拉满。";
   };
   draw();
 })();
 """
 
-# ── 2. 一键约会神策 ──────────────────────────────────────────────────────────
+# ── 2. 约会神策 ──────────────────────────────────────────────────────────
 _DATE_WHEEL_HTML = r"""
 <style>
 .dw-grid{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1.15fr);gap:14px}
@@ -231,14 +231,14 @@ _DATE_WHEEL_HTML = r"""
         <option value="old">老夫老妻 / 找回火花</option>
         <option value="bro">闺蜜 / 死党聚会</option>
       </select>
-      <button type="button" class="btn" id="dwSpinBtn">转动命运转盘</button>
+      <button type="button" class="btn" id="dwSpinBtn">转一下</button>
     </div>
     <div class="dw-wheel-wrap">
       <div class="dw-ptr"></div>
       <canvas id="dwWheel" width="320" height="320"></canvas>
     </div>
-    <div class="dw-plan" id="dwResult">点「转动命运转盘」，帮你拍板今晚怎么玩，还能导出路线卡发给 TA。</div>
-    <button type="button" class="btn btn-ghost" style="margin-top:8px" id="dwExportPng">导出约会路线卡 PNG</button>
+    <div class="dw-plan" id="dwResult">点「转一下」，帮你拍板今晚怎么玩，还能导出路线卡发给 TA。</div>
+    <button type="button" class="btn btn-ghost" style="margin-top:8px" id="dwExportPng">存路线卡</button>
   </div>
 
   <div class="card">
@@ -359,7 +359,7 @@ _DATE_WHEEL_JS = r"""
 })();
 """
 
-# ── 3. 一键节日炸场 ──────────────────────────────────────────────────────────
+# ── 3. 节日炸场 ──────────────────────────────────────────────────────────
 _FEST_GAME_HTML = r"""
 <style>
 .fg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
@@ -376,9 +376,9 @@ _FEST_GAME_HTML = r"""
       <div class="muted">真的能用鼠标/手指刮开银色涂层！改下面奖池再点「重置」，或导出独立网页发给 TA / 群里玩。</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button type="button" class="btn btn-ghost" id="fgRevealAll">一键全开</button>
-      <button type="button" class="btn" id="fgReset">重新洗牌盖上</button>
-      <button type="button" class="btn btn-ghost" id="fgExport">导出互动网页发给TA</button>
+      <button type="button" class="btn btn-ghost" id="fgRevealAll">全部刮开</button>
+      <button type="button" class="btn" id="fgReset">重新洗牌</button>
+      <button type="button" class="btn btn-ghost" id="fgExport">存互动页</button>
     </div>
   </div>
   <div class="fg-grid" id="fgWall"></div>
@@ -477,7 +477,7 @@ _FEST_GAME_JS = r"""
 })();
 """
 
-# ── 4. 一键人格高光卡 ────────────────────────────────────────────────────────
+# ── 4. 人格高光卡 ────────────────────────────────────────────────────────
 _SOUL_CARD_HTML = r"""
 <style>
 .sc-grid{display:grid;grid-template-columns:minmax(260px,1fr) minmax(290px,1.15fr);gap:14px}
@@ -498,7 +498,7 @@ _SOUL_CARD_HTML = r"""
     <input type="text" id="scName" value="我">
     <div id="scQs"></div>
     <div class="row" style="margin-top:12px">
-      <button type="button" class="btn" id="scDl">导出高清朋友圈海报 PNG</button>
+      <button type="button" class="btn" id="scDl">保存海报</button>
     </div>
 
     <div class="sc-lot">
