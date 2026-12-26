@@ -136,17 +136,33 @@ pre { background:#0b0e14; border:1px solid var(--line); border-radius:8px; paddi
 </div>
 </div>
 <script>
+function renderResult(elId, data, linkHtml = '', okTitle = '已完成') {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const bad = data && (data.ok === false || Boolean(data.error));
+  const badge = bad ? '<span class="pill off">需要检查</span>' : `<span class="pill ok">${esc(okTitle)}</span>`;
+  const lines = [];
+  if (data && data.error) lines.push(`原因：${esc(String(data.error))}`);
+  else if (data && data.message) lines.push(esc(String(data.message)));
+  else if (data && data.summary && typeof data.summary === 'string') lines.push(esc(data.summary));
+  else if (data && data.title) lines.push(`内容：${esc(String(data.title))}`);
+  if (data && typeof data.file_count === 'number') lines.push(`生成文件：${data.file_count} 个`);
+  if (data && typeof data.count === 'number') lines.push(`数量：${data.count}`);
+  const summary = lines.length ? `<div style="margin-top:6px;font-size:13px;line-height:1.6;">${lines.join(' · ')}</div>` : '';
+  const raw = `<details style="margin-top:8px;"><summary style="cursor:pointer;color:#97a3b7;font-size:12px;">查看详情</summary><pre style="margin-top:6px;">${esc(JSON.stringify(data, null, 2))}</pre></details>`;
+  el.innerHTML = `<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#0d111a;">${badge}${linkHtml ? ' ' + linkHtml : ''}${summary}${raw}</div>`;
+}
 async function loadDoctor() {
   const r = await fetch('/api/doctor');
   const d = await r.json();
   const c = d.checks || {};
-  const llm = d.active_llm ? (d.active_llm.service + ': ' + d.active_llm.model_id) : 'LLM离线(离线引擎就绪)';
+  const llm = d.active_llm ? `对话引擎：已连接` : '本地引擎：就绪';
   document.getElementById('statusBar').innerHTML =
-    `<span class="pill ${c.ffmpeg_ready?'ok':'off'}">FFmpeg: ${c.ffmpeg_ready?'READY':'MISSING'}</span>` +
-    `<span class="pill ${c.cantonese_tts_ready?'ok':'off'}">粤语TTS/ASR: ${c.cantonese_tts_ready&&c.cantonese_asr_ready?'READY':'CHECK'}</span>` +
-    `<span class="pill ${c.live_llm_online?'ok':'off'}">${llm}</span>` +
-    `<span class="pill ${c.comfyui_online?'ok':'off'}">ComfyUI: ${c.comfyui_online?'ONLINE':'OFFLINE'}</span>` +
-    `<span class="pill ok">剩余磁盘 ${d.workspace.free_gb} GB</span>`;
+    `<span class="pill ${c.ffmpeg_ready?'ok':'off'}">视频引擎：${c.ffmpeg_ready?'就绪':'缺少组件'}</span>` +
+    `<span class="pill ${c.cantonese_tts_ready?'ok':'off'}">粤语配音：${c.cantonese_tts_ready&&c.cantonese_asr_ready?'就绪':'待检查'}</span>` +
+    `<span class="pill ok">${llm}</span>` +
+    `<span class="pill ${c.comfyui_online?'ok':'off'}">生图引擎：${c.comfyui_online?'在线':'离线'}</span>` +
+    `<span class="pill ok">可用空间 ${d.workspace.free_gb} GB</span>`;
 }
 async function loadPersonas() {
   const r = await fetch('/api/personas');
@@ -231,7 +247,7 @@ async function runGenerate() {
     const r = await fetch('/api/generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     const data = await r.json();
     const link = data.preview_url ? `<p><a href="${data.preview_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开生成的 studio_preview.html</a></p>` : '';
-    document.getElementById('genResult').innerHTML = link + '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+    renderResult('genResult', data, link);
     await loadRuns();
   } finally {
     btn.disabled = false; btn.textContent = '立即生成交付包';
@@ -246,7 +262,7 @@ async function openEditor(relDir) {
   const r = await fetch('/api/inspect?rel_dir=' + encodeURIComponent(relDir));
   const data = await r.json();
   if (!data.creative_pack) {
-    document.getElementById('editorBox').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+    renderResult('editorBox', data, '', '未载入');
     return;
   }
   const p = data.creative_pack;
@@ -300,14 +316,14 @@ async function savePackEdits(refreshCovers) {
   };
   const r = await fetch('/api/save-pack', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
   const data = await r.json();
-  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data);
   await loadRuns();
 }
 async function runBackfillRecompose() {
   if (!activeEditRelDir) return;
   const r = await fetch('/api/backfill', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({rel_dir: activeEditRelDir, recompose: true}) });
   const data = await r.json();
-  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data);
   await loadJobs();
 }
 async function loadJobs() {
@@ -330,13 +346,13 @@ async function submitFeedback() {
   };
   const r = await fetch('/api/feedback', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
   const data = await r.json();
-  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data);
   await loadFeedback();
 }
 async function callOp(endpoint, relDir) {
   const r = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({rel_dir: relDir}) });
   const data = await r.json();
-  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data);
   await loadRuns();
   await loadJobs();
 }
@@ -373,43 +389,43 @@ async function openDigest() {
   const r = await fetch('/api/digest', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.digest_url ? `<p><a href="${data.digest_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开离线运营周报 STUDIO_WEEKLY_DIGEST.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data.kpis || data, null, 2)) + '</pre>';
+  renderResult('genResult', data.kpis || data, link);
 }
 async function openCalendar() {
   const r = await fetch('/api/calendar', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.calendar_url ? `<p><a href="${data.calendar_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开发布排期日历 STUDIO_RELEASE_CALENDAR.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openChecklist() {
   const r = await fetch('/api/checklist', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.checklist_url ? `<p><a href="${data.checklist_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开多平台发布勾选清单 PUBLISH_CHECKLIST.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openTelemetry() {
   const r = await fetch('/api/telemetry', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.telemetry_url ? `<p><a href="${data.telemetry_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开硬件吞吐遥测看板 STUDIO_TELEMETRY.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openPodcastRss() {
   const r = await fetch('/api/rss', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.hub_url ? `<p><a href="${data.hub_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开播客试听与 RSS 中心 PODCAST_HUB.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openAuditAll() {
   const r = await fetch('/api/audit-all', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.matrix_url ? `<p><a href="${data.matrix_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开全库发布就绪矩阵 STUDIO_READINESS_MATRIX.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openStudioRoi() {
   const r = await fetch('/api/roi', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.roi_url ? `<p><a href="${data.roi_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开跨期内容 ROI 复盘报告 STUDIO_ROI_REPORT.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function recordReceipt(relDir) {
   const platform = prompt('发布平台 (douyin / xiaohongshu / bilibili / youtube / wechat_channels / podcast):', 'douyin');
@@ -424,14 +440,14 @@ async function recordReceipt(relDir) {
   });
   const data = await r.json();
   const link = data.ledger_url ? `<p><a href="${data.ledger_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开发布回执账本 PUBLISH_RECEIPT_LEDGER.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openBlueprint() {
   const niche = document.getElementById('radarNiche')?.value?.trim() || '本地 AI 内容工作室提效实战';
   const r = await fetch('/api/blueprint', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ niche, episodes: 4 }) });
   const data = await r.json();
   const link = data.blueprint_url ? `<p><a href="${data.blueprint_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开下期选题蓝图 SPRINT_BLUEPRINT.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function settleSponsor(relDir) {
   const sponsor_name = prompt('品牌 / 客户名称:', 'Brand Partner Ltd.');
@@ -444,55 +460,55 @@ async function settleSponsor(relDir) {
   });
   const data = await r.json();
   const link = data.settlement_url ? `<p><a href="${data.settlement_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开商单验收结算单 SPONSOR_SETTLEMENT.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openRevenue() {
   const r = await fetch('/api/revenue', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.revenue_url ? `<p><a href="${data.revenue_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开营收与商单回款台账 STUDIO_REVENUE_LEDGER.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openCockpit() {
   const r = await fetch('/api/cockpit', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.cockpit_url ? `<p><a href="${data.cockpit_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开工作室高管总控驾驶舱 STUDIO_COCKPIT.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function runStudioBackup() {
   const r = await fetch('/api/studio-backup-export', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.backup_url ? `<p><a href="${data.backup_url}" target="_blank" style="color:#d4a359;font-weight:700;">下载工作室冷备包 ${esc(data.backup_file)}</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function runStudioWatch() {
   const r = await fetch('/api/studio-watch', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.watch_url ? `<p><a href="${data.watch_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开巡检告警快照 STUDIO_WATCH_REPORT.html (${esc(data.watch_status)})</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openClientCrm() {
   const r = await fetch('/api/client-crm', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.crm_url ? `<p><a href="${data.crm_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开客户与赞助商 CRM 档案库 CLIENT_CRM_HUB.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function runRetentionAudit() {
   const r = await fetch('/api/retention', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ apply: false }) });
   const data = await r.json();
   const link = data.retention_url ? `<p><a href="${data.retention_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开分层归档与瘦身审计 RETENTION_AUDIT.html (Dry-Run)</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openRatecard() {
   const r = await fetch('/api/ratecard', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.ratecard_url ? `<p><a href="${data.ratecard_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开对外媒体刊例与报价单 MEDIA_RATECARD.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openExecBrief() {
   const r = await fetch('/api/exec-brief', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ period: 'all' }) });
   const data = await r.json();
   const link = data.brief_url ? `<p><a href="${data.brief_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开管理层经营简报 EXECUTIVE_BRIEF.html (评级 ${esc(data.scorecard && data.scorecard.health_grade)})</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function createProposal() {
   const client_name = prompt('目标客户 / 赞助商名称:', 'Brand Partner Ltd.');
@@ -506,32 +522,32 @@ async function createProposal() {
   });
   const data = await r.json();
   const link = data.proposal_url ? `<p><a href="${data.proposal_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开客户定制商单提案 SPONSOR_PROPOSAL.html (${esc(data.proposal_code)})</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openSchedule() {
   const r = await fetch('/api/schedule', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ max_concurrent: 2 }) });
   const data = await r.json();
   const link = data.schedule_url ? `<p><a href="${data.schedule_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开商单排期甘特看板 PRODUCTION_SCHEDULE.html (${esc(data.summary && data.summary.schedule_health)})</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openReceivables() {
   const r = await fetch('/api/receivables', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.receivables_url ? `<p><a href="${data.receivables_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开应收账款回款台账 RECEIVABLES_LEDGER.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openProjectPnl() {
   const r = await fetch('/api/pnl', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
   const data = await r.json();
   const link = data.pnl_url ? `<p><a href="${data.pnl_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开单项目成本与净利润台账 PROJECT_PNL_REPORT.html</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function openTaxPack() {
   const quarter = prompt('输入财税季度 (如 2026-Q4，留空则汇总全周期):', 'all') || 'all';
   const r = await fetch('/api/tax-pack', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ quarter }) });
   const data = await r.json();
   const link = data.tax_pack_url ? `<p><a href="${data.tax_pack_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开季度财税与发票备查包 QUARTERLY_TAX_PACK.html (${esc(data.quarter)})</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function saveTemplate(relDir) {
   const template_name = prompt('输入复用模板 ID（字母/数字/下划线）:', relDir.replace(/[^a-zA-Z0-9_-]/g, '_'));
@@ -541,7 +557,7 @@ async function saveTemplate(relDir) {
     body:JSON.stringify({ rel_dir: relDir, template_name })
   });
   const data = await r.json();
-  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data);
 }
 async function diffDelivery(revisedRelDir) {
   const base_dir = prompt('请输入基准版本目录（相对 artifacts/ 路径，例如 v1_dir）:', revisedRelDir);
@@ -552,12 +568,12 @@ async function diffDelivery(revisedRelDir) {
   });
   const data = await r.json();
   const link = data.diff_url ? `<p><a href="${data.diff_url}" target="_blank" style="color:#d4a359;font-weight:700;">打开改稿验收对比单 REVISION_DIFF.html (${esc(data.revision_verdict)})</a></p>` : '';
-  document.getElementById('genResult').innerHTML = link + '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data, link);
 }
 async function loadStorageAudit() {
   const r = await fetch('/api/storage');
   const data = await r.json();
-  document.getElementById('genResult').innerHTML = '<pre>' + esc(JSON.stringify(data, null, 2)) + '</pre>';
+  renderResult('genResult', data);
 }
 async function loadFeedback() {
   const r = await fetch('/api/feedback');
