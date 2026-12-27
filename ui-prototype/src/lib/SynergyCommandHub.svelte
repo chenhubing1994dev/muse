@@ -666,7 +666,7 @@
     return typeof tauriInvoke === "function";
   }
 
-  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (RUST_MAGIC_SLUGS.has(slug)) {
       const rustPayload = await invokeRustMagicStudio(slug, theme);
       if (rustPayload) {
@@ -1107,6 +1107,7 @@
       <button type="button" class="uh-btn uh-monetize" onclick={() => (dealCardOpen = true)}>成交卡</button>
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("profit_lab", "利润定价器", "trust_light", "算清再报价：输入成本、人工、平台抽成和售价，马上算出单件净利、净利率和回本单量。")}>利润定价</button>
+      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("client_followup", "客户跟进板", "trust_light", "记下意向客户、报价和跟进日期，到期提醒配对应阶段话术，复制即发微信。")}>客户跟进</button>
       <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
       <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
       <button type="button" class="uh-btn uh-spark uh-cover-festival" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>节日炸场</button>

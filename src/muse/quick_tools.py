@@ -128,6 +128,13 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "trust_light",
         "copy_text": "算清再报价：输入成本、人工、平台抽成和售价，马上算出单件净利、净利率和回本单量。",
     },
+    "client_followup": {
+        "title": "客户跟进板",
+        "kicker": "单子不漏掉",
+        "subtitle": "记下意向客户、报价和跟进日期，到期提醒配对应阶段话术，复制即发微信。",
+        "default_theme": "trust_light",
+        "copy_text": "你好，前几天聊的需求我这边帮你留着档期，这两天有空的话我们可以把细节定下来。",
+    },
 }
 
 _BODY_MAP: dict[str, tuple[str, str]] = {
@@ -878,6 +885,171 @@ function resetAll(){
 }
 loadSaved();
 calc();
+""",
+    ),
+    "client_followup": (
+        """<div class="card">
+  <div class="grid" id="cfStats" style="margin-bottom:12px"></div>
+  <div class="grid" style="margin-bottom:8px">
+    <label class="muted">客户称呼<input id="cfName" type="text" placeholder="如：王姐烘焙 / 李总" style="width:100%;margin-top:4px"></label>
+    <label class="muted">需求/项目<input id="cfNeed" type="text" placeholder="如：开业短视频 5 条" style="width:100%;margin-top:4px"></label>
+    <label class="muted">预估金额（元）<input id="cfAmt" type="number" min="0" step="10" placeholder="1800" style="width:100%;margin-top:4px"></label>
+    <label class="muted">跟进阶段<select id="cfStage" style="width:100%;margin-top:4px">
+      <option value="待沟通">待沟通</option>
+      <option value="已报价">已报价</option>
+      <option value="待回款">待回款</option>
+      <option value="已成交">已成交</option>
+    </select></label>
+    <label class="muted">下次跟进日<input id="cfDate" type="date" style="width:100%;margin-top:4px"></label>
+    <label class="muted">一句话备注<input id="cfNote" type="text" placeholder="如：怕贵，可先推基础版" style="width:100%;margin-top:4px"></label>
+  </div>
+  <div class="row" style="justify-content:flex-start;margin-bottom:12px">
+    <button class="btn" id="cfAddBtn" onclick="addLead()">添加客户</button>
+    <button class="btn btn-ghost" onclick="copyReport()">复制清单</button>
+    <button class="btn btn-ghost" onclick="filterMode('all')" id="fAll">全部</button>
+    <button class="btn btn-ghost" onclick="filterMode('due')" id="fDue">今日待办</button>
+    <button class="btn btn-ghost" onclick="filterMode('open')" id="fOpen">进行中</button>
+  </div>
+  <div id="cfList" style="display:flex;flex-direction:column;gap:10px"></div>
+  <div id="cfSt" class="muted" style="margin-top:10px;font-size:13px">记录自动保存在本地，不上传任何客户信息</div>
+</div>""",
+        r"""const CFK="muse_client_followup_v1";
+let cfFilter="all";
+function todayStr(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function addDays(n){const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+const SEED=[
+  {id:"s1",name:"城东咖啡小店",need:"开业宣传片 3 条",amt:2400,stage:"已报价",date:todayStr(),note:"对方关注出片速度"},
+  {id:"s2",name:"林小姐工作室",need:"月度朋友圈文案与配图",amt:1500,stage:"待沟通",date:addDays(2),note:"朋友转介绍，先问预算"},
+  {id:"s3",name:"老陈汽修",need:"本地团购套餐策划",amt:3200,stage:"待回款",date:todayStr(),note:"方案已确认，等付尾款"}
+];
+function loadLeads(){
+  try{
+    const raw=localStorage.getItem(CFK);
+    if(raw){const arr=JSON.parse(raw);if(Array.isArray(arr))return arr;}
+  }catch{}
+  return SEED.map(x=>({...x}));
+}
+let leads=loadLeads();
+function saveLeads(){try{localStorage.setItem(CFK,JSON.stringify(leads));}catch{}}
+function esc(s){return String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));}
+function scriptFor(l){
+  const nm=l.name||"你好";
+  const nd=l.need||"之前聊的项目";
+  const am=l.amt?`（¥${l.amt}）`:"";
+  if(l.stage==="待沟通")return `${nm}你好，之前提到想做「${nd}」，我整理了个简单思路，方便的话今天发你看看，不合适也没关系。`;
+  if(l.stage==="已报价")return `${nm}你好，关于「${nd}」${am}，我这边把这周档期先帮你留着。你看看哪块还有顾虑，我可以直接帮你微调方案。`;
+  if(l.stage==="待回款")return `${nm}你好，「${nd}」这边已按确认内容准备收尾，方便的时候安排一下款项${am}，收到后我马上把最终版发你。`;
+  return `${nm}你好，上次的「${nd}」用着还顺手吗？如果后续有新需求或需要微调，随时找我，老客户优先排期。`;
+}
+function nextStage(s){
+  const order=["待沟通","已报价","待回款","已成交"];
+  const i=order.indexOf(s);
+  return order[(i+1)%order.length];
+}
+function renderStats(){
+  const td=todayStr();
+  const open=leads.filter(l=>l.stage!=="已成交");
+  const due=open.filter(l=>l.date&&l.date<=td);
+  const done=leads.filter(l=>l.stage==="已成交");
+  const pipeAmt=open.reduce((a,l)=>a+(+l.amt||0),0);
+  const doneAmt=done.reduce((a,l)=>a+(+l.amt||0),0);
+  const stats=[
+    ["待跟进客户",`${open.length} 位`,`今日到期或逾期 ${due.length} 位`,due.length>0?"#d97706":"inherit"],
+    ["跟进中金额",`¥${pipeAmt.toLocaleString()}`,"待沟通/已报价/待回款合计","var(--accent)"],
+    ["已成交金额",`¥${doneAmt.toLocaleString()}`,`共成交 ${done.length} 单`,"inherit"]
+  ];
+  const box=document.getElementById("cfStats");box.innerHTML="";
+  stats.forEach(([t,v,s,c])=>{
+    const el=document.createElement("div");el.className="card";el.style.padding="12px";
+    el.innerHTML=`<div class="muted" style="font-size:12px">${t}</div><div class="price" style="font-size:21px;margin:4px 0;color:${c}">${v}</div><div class="muted" style="font-size:12px">${s}</div>`;
+    box.appendChild(el);
+  });
+}
+function renderList(){
+  renderStats();
+  const td=todayStr();
+  let arr=leads.slice();
+  if(cfFilter==="due")arr=arr.filter(l=>l.stage!=="已成交"&&l.date&&l.date<=td);
+  if(cfFilter==="open")arr=arr.filter(l=>l.stage!=="已成交");
+  arr.sort((a,b)=>(a.stage==="已成交"?1:0)-(b.stage==="已成交"?1:0)||String(a.date||"9999").localeCompare(String(b.date||"9999")));
+  ["fAll","fDue","fOpen"].forEach(id=>{
+    const btn=document.getElementById(id);
+    const active=(id==="fAll"&&cfFilter==="all")||(id==="fDue"&&cfFilter==="due")||(id==="fOpen"&&cfFilter==="open");
+    btn.style.borderColor=active?"var(--accent)":"";
+    btn.style.color=active?"var(--accent)":"";
+  });
+  const box=document.getElementById("cfList");box.innerHTML="";
+  if(!arr.length){
+    box.innerHTML=`<div class="card muted" style="text-align:center;padding:20px;box-shadow:none">当前筛选下没有客户，换个筛选或先在上方添加一条。</div>`;
+    return;
+  }
+  arr.forEach(l=>{
+    const isOver=l.stage!=="已成交"&&l.date&&l.date<td;
+    const isToday=l.stage!=="已成交"&&l.date&&l.date===td;
+    const badgeColor=isOver?"#dc2626":isToday?"#d97706":"var(--accent)";
+    const dueTxt=l.stage==="已成交"?"已完成":isOver?`已逾期 · ${l.date}`:isToday?"今天跟进":(l.date?`跟进日 ${l.date}`:"未设日期");
+    const el=document.createElement("div");el.className="card";el.style.padding="12px";
+    el.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+      <div>
+        <div style="font-weight:700;font-size:15px">${esc(l.name)} <span class="badge" style="margin-left:6px">${esc(l.stage)}</span></div>
+        <div class="muted" style="font-size:13px;margin-top:4px">${esc(l.need)}${l.amt?` · <strong>¥${l.amt}</strong>`:""}${l.note?` · ${esc(l.note)}`:""}</div>
+      </div>
+      <div style="font-size:12px;font-weight:600;color:${badgeColor}">${esc(dueTxt)}</div>
+    </div>
+    <div class="row" style="justify-content:flex-start;gap:6px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn" style="padding:6px 12px;font-size:13px" onclick="copyScript('${l.id}')">复制话术</button>
+      <button class="btn btn-ghost" style="padding:6px 12px;font-size:13px" onclick="stepStage('${l.id}')">下一阶段</button>
+      <button class="btn btn-ghost" style="padding:6px 12px;font-size:13px" onclick="toDeal('${l.id}')">转成交卡</button>
+      <button class="btn btn-ghost" style="padding:6px 12px;font-size:13px" onclick="delLead('${l.id}')">删除</button>
+    </div>`;
+    box.appendChild(el);
+  });
+}
+function filterMode(m){cfFilter=m;renderList();}
+function addLead(){
+  const name=document.getElementById("cfName").value.trim();
+  const need=document.getElementById("cfNeed").value.trim();
+  const amt=Math.max(0,+document.getElementById("cfAmt").value||0);
+  const stage=document.getElementById("cfStage").value;
+  const date=document.getElementById("cfDate").value||todayStr();
+  const note=document.getElementById("cfNote").value.trim();
+  if(!name||!need){document.getElementById("cfSt").textContent="请先填写客户称呼和需求";return;}
+  leads.unshift({id:"l_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),name,need,amt,stage,date,note});
+  saveLeads();
+  ["cfName","cfNeed","cfAmt","cfNote"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("cfDate").value=todayStr();
+  renderList();
+  document.getElementById("cfSt").textContent=`✓ 已添加「${name}」`;
+}
+function stepStage(id){
+  const l=leads.find(x=>x.id===id);if(!l)return;
+  l.stage=nextStage(l.stage);
+  if(l.stage!=="已成交")l.date=addDays(2);
+  saveLeads();renderList();
+  document.getElementById("cfSt").textContent=`✓ 「${l.name}」已切到「${l.stage}」`;
+}
+function copyScript(id){
+  const l=leads.find(x=>x.id===id);if(!l)return;
+  __museCopy(scriptFor(l));
+  document.getElementById("cfSt").textContent=`✓ 已复制给「${l.name}」的跟进话术`;
+}
+function toDeal(id){
+  const l=leads.find(x=>x.id===id);if(!l)return;
+  __museToDealCard({sourceTitle:"客户跟进",badge:l.stage,seal:"成交",title:l.need,subtitle:`客户：${l.name}`,points:`当前阶段：${l.stage}\n跟进日期：${l.date||"待定"}\n备注：${l.note||"按约定推进交付"}`,price:l.amt?`¥${l.amt}`:""});
+}
+function delLead(id){
+  leads=leads.filter(x=>x.id!==id);
+  saveLeads();renderList();
+  document.getElementById("cfSt").textContent="✓ 已删除该条记录";
+}
+function copyReport(){
+  const lines=leads.map((l,i)=>`${i+1}. [${l.stage}] ${l.name}｜${l.need}${l.amt?` ¥${l.amt}`:""}${l.date?`｜跟进:${l.date}`:""}${l.note?`｜${l.note}`:""}`);
+  const txt=`客户跟进清单（${todayStr()}）\n`+(lines.length?lines.join("\n"):"暂无记录");
+  __museCopy(txt);
+  document.getElementById("cfSt").textContent="✓ 已复制全部跟进清单";
+}
+document.getElementById("cfDate").value=todayStr();
+renderList();
 """,
     ),
 }
