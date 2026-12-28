@@ -144,10 +144,17 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
     },
     "delivery_check": {
         "title": "交付验收单",
-        "kicker": "勾项听声验收",
+        "kicker": "听声核验单",
         "subtitle": "按场景选清单，逐项勾选带轻柔提示音，全部通过直接发客户验收或转成交卡。",
         "default_theme": "calm_warm",
         "copy_text": "本次交付已逐项核对通过，请确认查收；后续如需微调随时告诉我。",
+    },
+    "voice_prompter": {
+        "title": "口播提词台",
+        "kicker": "提词录回听",
+        "subtitle": "写好台词调好语速，倒计时听声开滚，边看边录并当场回听。",
+        "default_theme": "calm_warm",
+        "copy_text": "大家好，今天用 30 秒讲清楚这件事：先看痛点、再看做法、最后直接看结果。",
     },
 }
 
@@ -1437,6 +1444,220 @@ if(!dcState.items.length){
   dcState.items=DC_SCENES.video.map((t,i)=>({id:"d_"+i,text:t,done:i<2}));
 }
 dcRender();
+""",
+    ),
+    "voice_prompter": (
+        """<div class="card">
+  <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      <button class="btn" id="vpPlayBtn" onclick="vpTogglePlay()">开滚提词</button>
+      <button class="btn btn-ghost" id="vpRecBtn" onclick="vpToggleRec()">开始录音</button>
+      <button class="btn btn-ghost" id="vpMirrorBtn" onclick="vpToggleMirror()">镜像：关</button>
+      <button class="btn btn-ghost" id="vpSoundBtn" onclick="vpToggleSound()">倒计音：开</button>
+    </div>
+    <span id="vpMeta" class="muted" style="font-size:13px">0 字 · 约 0 秒</span>
+  </div>
+  <div class="grid" style="margin-bottom:10px">
+    <label class="muted">滚动速度：<strong id="vpSpdVal">36</strong>
+      <input id="vpSpeed" type="range" min="14" max="90" value="36" style="width:100%;margin-top:4px" oninput="vpSyncCtrl()">
+    </label>
+    <label class="muted">提词字号：<strong id="vpSzVal">28</strong>px
+      <input id="vpSize" type="range" min="20" max="44" value="28" style="width:100%;margin-top:4px" oninput="vpSyncCtrl()">
+    </label>
+  </div>
+  <div id="vpStage" style="position:relative;height:210px;overflow-y:auto;border-radius:14px;background:#1b2320;color:#f7f2e8;padding:24px 20px;margin-bottom:10px;border:1px solid rgba(169,135,76,0.45);scroll-behavior:auto">
+    <div style="position:sticky;top:36%;left:0;right:0;height:2px;background:rgba(169,135,76,0.55);pointer-events:none;margin-bottom:-2px"></div>
+    <div id="vpText" style="font-size:28px;line-height:1.75;white-space:pre-wrap;padding:56px 0 110px;letter-spacing:0.02em"></div>
+  </div>
+  <label class="muted" style="display:block;margin-bottom:10px">编辑台词（自动保存）
+    <textarea id="vpInput" rows="4" style="width:100%;margin-top:4px" oninput="vpOnInput()"></textarea>
+  </label>
+  <div id="vpAudioWrap" style="display:none;margin-bottom:10px">
+    <div class="muted" style="font-size:12px;margin-bottom:4px">刚录好的声音（仅存本机，可当场回听）：</div>
+    <audio id="vpAudio" controls style="width:100%"></audio>
+  </div>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <button class="btn" onclick="vpCopy()">复制台词</button>
+    <button class="btn" onclick="vpToDeal()">转成交卡</button>
+    <button class="btn btn-ghost" onclick="vpResetPos()">回到开头</button>
+    <button class="btn btn-ghost" onclick="vpResetDef()">恢复示例</button>
+  </div>
+  <div id="vpSt" class="muted" style="font-size:13px">点击「开滚提词」会先响 3 声轻柔倒计时再匀速滚动</div>
+</div>""",
+        r"""const VPK="muse_voice_prompter_v1";
+const VP_DEF="大家好，今天用 30 秒讲清楚一个接单小习惯。\n\n以前给客户报价，总是发一大段干巴巴的文字，客户看两眼就没下文了。\n\n现在我只做三步：先算清自己的到手净利，再把方案做成一张清清楚楚的确认卡，最后按清单勾项交付。\n\n不花哨、不绕弯，客户觉得省心，成交自然顺得多。";
+let vpPlaying=false,vpRaf=0,vpLastTs=0,vpMirror=false,vpSound=true,vpCounting=false;
+let vpRec=null,vpChunks=[],vpAudioUrl="",vpActx=null;
+function vpBeep(freq,dur){
+  if(!vpSound)return;
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    if(!vpActx)vpActx=new AC();
+    const now=vpActx.currentTime;
+    const o=vpActx.createOscillator(),g=vpActx.createGain();
+    o.type="sine";o.frequency.value=freq;
+    g.gain.setValueAtTime(0.001,now);
+    g.gain.exponentialRampToValueAtTime(0.08,now+0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001,now+dur);
+    o.connect(g);g.connect(vpActx.destination);
+    o.start(now);o.stop(now+dur+0.02);
+  }catch{}
+}
+function vpSave(){
+  try{
+    localStorage.setItem(VPK,JSON.stringify({
+      text:document.getElementById("vpInput").value,
+      speed:+document.getElementById("vpSpeed").value,
+      size:+document.getElementById("vpSize").value,
+      sound:vpSound
+    }));
+  }catch{}
+}
+function vpSyncCtrl(){
+  const spd=+document.getElementById("vpSpeed").value;
+  const sz=+document.getElementById("vpSize").value;
+  document.getElementById("vpSpdVal").textContent=spd;
+  document.getElementById("vpSzVal").textContent=sz;
+  const txtEl=document.getElementById("vpText");
+  txtEl.style.fontSize=sz+"px";
+  txtEl.style.transform=vpMirror?"scaleX(-1)":"none";
+  const raw=document.getElementById("vpInput").value;
+  const chars=raw.replace(/\s+/g,"").length;
+  const cps=Math.max(2.2,spd/10);
+  const secs=Math.round(chars/cps);
+  document.getElementById("vpMeta").textContent=`${chars} 字 · 约 ${secs} 秒`;
+  vpSave();
+}
+function vpOnInput(){
+  document.getElementById("vpText").textContent=document.getElementById("vpInput").value||"请先在下方输入口播台词…";
+  vpSyncCtrl();
+}
+function vpLoop(ts){
+  if(!vpPlaying)return;
+  if(!vpLastTs)vpLastTs=ts;
+  const dt=(ts-vpLastTs)/1000;
+  vpLastTs=ts;
+  const st=document.getElementById("vpStage");
+  const spd=+document.getElementById("vpSpeed").value;
+  st.scrollTop+=spd*dt;
+  if(st.scrollTop+st.clientHeight>=st.scrollHeight-2){
+    vpStopPlay();
+    vpBeep(880,0.35);
+    document.getElementById("vpSt").textContent="✓ 提词已滚到底部";
+    return;
+  }
+  vpRaf=requestAnimationFrame(vpLoop);
+}
+function vpStopPlay(){
+  vpPlaying=false;vpCounting=false;vpLastTs=0;
+  if(vpRaf)cancelAnimationFrame(vpRaf);
+  document.getElementById("vpPlayBtn").textContent="开滚提词";
+}
+function vpTogglePlay(){
+  if(vpPlaying||vpCounting){vpStopPlay();document.getElementById("vpSt").textContent="已暂停滚动";return;}
+  vpCounting=true;
+  const btn=document.getElementById("vpPlayBtn");
+  const st=document.getElementById("vpSt");
+  let n=3;
+  btn.textContent="倒计时 3";
+  st.textContent="准备开讲… 3";
+  vpBeep(523.25,0.16);
+  const iv=setInterval(()=>{
+    if(!vpCounting){clearInterval(iv);return;}
+    n--;
+    if(n>0){
+      btn.textContent="倒计时 "+n;
+      st.textContent="准备开讲… "+n;
+      vpBeep(523.25,0.16);
+    }else{
+      clearInterval(iv);
+      vpCounting=false;vpPlaying=true;vpLastTs=0;
+      btn.textContent="暂停滚动";
+      st.textContent="正在匀速提词…";
+      vpBeep(783.99,0.26);
+      vpRaf=requestAnimationFrame(vpLoop);
+    }
+  },700);
+}
+async function vpToggleRec(){
+  const btn=document.getElementById("vpRecBtn");
+  const st=document.getElementById("vpSt");
+  if(vpRec&&vpRec.state==="recording"){
+    vpRec.stop();
+    btn.textContent="开始录音";
+    st.textContent="✓ 录音已停止，下方可直接回听";
+    return;
+  }
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==="undefined"){
+    st.textContent="当前窗口不支持麦克风录音，可继续使用提词滚动";
+    return;
+  }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    vpChunks=[];
+    vpRec=new MediaRecorder(stream);
+    vpRec.ondataavailable=e=>{if(e.data&&e.data.size>0)vpChunks.push(e.data);};
+    vpRec.onstop=()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      if(vpAudioUrl)URL.revokeObjectURL(vpAudioUrl);
+      const blob=new Blob(vpChunks,{type:"audio/webm"});
+      vpAudioUrl=URL.createObjectURL(blob);
+      const au=document.getElementById("vpAudio");
+      au.src=vpAudioUrl;
+      document.getElementById("vpAudioWrap").style.display="block";
+    };
+    vpRec.start();
+    btn.textContent="停止录音";
+    st.textContent="● 正在录音，讲完点「停止录音」即可回听";
+  }catch{
+    st.textContent="未获得麦克风权限，可继续使用提词滚动";
+  }
+}
+function vpToggleMirror(){
+  vpMirror=!vpMirror;
+  document.getElementById("vpMirrorBtn").textContent=vpMirror?"镜像：开":"镜像：关";
+  vpSyncCtrl();
+}
+function vpToggleSound(){
+  vpSound=!vpSound;
+  document.getElementById("vpSoundBtn").textContent=vpSound?"倒计音：开":"倒计音：关";
+  if(vpSound)vpBeep(659.25,0.16);
+  vpSave();
+}
+function vpResetPos(){
+  document.getElementById("vpStage").scrollTop=0;
+  document.getElementById("vpSt").textContent="已回到台词开头";
+}
+function vpResetDef(){
+  vpStopPlay();
+  document.getElementById("vpInput").value=VP_DEF;
+  document.getElementById("vpStage").scrollTop=0;
+  vpOnInput();
+  document.getElementById("vpSt").textContent="✓ 已恢复默认口播示例";
+}
+function vpCopy(){
+  __museCopy(document.getElementById("vpInput").value.trim()||VP_DEF);
+  document.getElementById("vpSt").textContent="✓ 已复制口播台词";
+}
+function vpToDeal(){
+  const raw=document.getElementById("vpInput").value.trim()||VP_DEF;
+  const lines=raw.split(/\n+/).filter(Boolean);
+  __museToDealCard({sourceTitle:"口播提词台",badge:"口播稿",seal:"开讲",title:lines[0]?.slice(0,22)||"口播脚本",subtitle:document.getElementById("vpMeta").textContent,points:lines.slice(1,4).join("\n")||raw.slice(0,80),price:"即刻开拍"});
+}
+try{
+  const s=JSON.parse(localStorage.getItem(VPK)||"null");
+  if(s){
+    document.getElementById("vpInput").value=s.text||VP_DEF;
+    if(s.speed)document.getElementById("vpSpeed").value=s.speed;
+    if(s.size)document.getElementById("vpSize").value=s.size;
+    if(typeof s.sound==="boolean")vpSound=s.sound;
+    document.getElementById("vpSoundBtn").textContent=vpSound?"倒计音：开":"倒计音：关";
+  }else{
+    document.getElementById("vpInput").value=VP_DEF;
+  }
+}catch{document.getElementById("vpInput").value=VP_DEF;}
+vpOnInput();
 """,
     ),
 }

@@ -666,7 +666,7 @@
     return typeof tauriInvoke === "function";
   }
 
-  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (RUST_MAGIC_SLUGS.has(slug)) {
       const rustPayload = await invokeRustMagicStudio(slug, theme);
       if (rustPayload) {
@@ -1100,13 +1100,13 @@
   <!-- Compact Omni Create & Monetize Panel -->
   <div class="unworry-hero">
     <div class="uh-copy">
-      <strong>神奇的按钮 · 接单四步与创意卡</strong>
-      <span>色系克制、顺势而为，每颗按钮都直接出结果。</span>
+      <strong>神奇的按钮 · 接单创作六连卡</strong>
+      <span>米白玉青香槟色系，点开即见即听。</span>
     </div>
     <div class="uh-grid-covers">
       <button type="button" class="uh-card uh-c-profit" disabled={!canOpenMagicStudio()} onclick={() => openMagic("profit_lab", "利润定价器", "trust_light", "算清再报价：输入成本、人工、平台抽成和售价，马上算出单件净利、净利率和回本单量。")}>
         <strong>利润定价</strong>
-        <span>算净利定好价</span>
+        <span>算净利定价</span>
       </button>
       <button type="button" class="uh-card uh-c-followup" disabled={!canOpenMagicStudio()} onclick={() => openMagic("client_followup", "客户跟进板", "trust_light", "记下意向客户、报价和跟进日期，到期提醒配对应阶段话术，复制即发微信。")}>
         <strong>客户跟进</strong>
@@ -1114,15 +1114,22 @@
       </button>
       <button type="button" class="uh-card uh-c-receipt" disabled={!canOpenMagicStudio()} onclick={() => openMagic("payment_receipt", "收款确认单", "trust_light", "填好总额和本次收款，自动算出待收尾款，直接复制微信确认话术或转成高清凭证图。")}>
         <strong>收款确认</strong>
-        <span>尾款清清楚楚</span>
+        <span>定金尾款单</span>
       </button>
       <button type="button" class="uh-card uh-c-delivery" disabled={!canOpenMagicStudio()} onclick={() => openMagic("delivery_check", "交付验收单", "calm_warm", "按场景选清单，逐项勾选带轻柔提示音，全部通过直接发客户验收或转成交卡。")}>
         <strong>交付验收</strong>
-        <span>勾项听声验收</span>
+        <span>听声核验单</span>
+      </button>
+      <button type="button" class="uh-card uh-c-prompter" disabled={!canOpenMagicStudio()} onclick={() => openMagic("voice_prompter", "口播提词台", "calm_warm", "写好台词调好语速，倒计时听声开滚，边看边录并当场回听。")}>
+        <strong>口播提词</strong>
+        <span>提词录回听</span>
+      </button>
+      <button type="button" class="uh-card uh-c-dealcard" onclick={() => (dealCardOpen = true)}>
+        <strong>成交海报</strong>
+        <span>直出成交图</span>
       </button>
     </div>
     <div class="uh-btns">
-      <button type="button" class="uh-btn uh-monetize" onclick={() => (dealCardOpen = true)}>成交卡</button>
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
       <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
       <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
@@ -2632,23 +2639,33 @@
   }
   .uh-c-profit {
     background:
-      linear-gradient(180deg, rgba(22, 34, 30, 0.36) 0%, rgba(18, 28, 25, 0.84) 100%),
-      url("/assets/xuanji_hero_astrolabe.jpg") center / cover no-repeat;
+      linear-gradient(180deg, rgba(22, 34, 30, 0.24) 0%, rgba(18, 28, 25, 0.80) 100%),
+      url("/assets/xuanji_btn_profit.jpg") center / cover no-repeat;
   }
   .uh-c-followup {
     background:
-      linear-gradient(180deg, rgba(26, 36, 32, 0.36) 0%, rgba(20, 29, 25, 0.84) 100%),
-      url("/assets/xuanji_poster_3x4.jpg") center / cover no-repeat;
+      linear-gradient(180deg, rgba(26, 36, 32, 0.24) 0%, rgba(20, 29, 25, 0.80) 100%),
+      url("/assets/xuanji_btn_followup.jpg") center / cover no-repeat;
   }
   .uh-c-receipt {
     background:
-      linear-gradient(180deg, rgba(36, 30, 22, 0.36) 0%, rgba(24, 21, 17, 0.84) 100%),
-      url("/assets/xuanji_gift_card.jpg") center / cover no-repeat;
+      linear-gradient(180deg, rgba(36, 30, 22, 0.24) 0%, rgba(24, 21, 17, 0.80) 100%),
+      url("/assets/xuanji_btn_receipt.jpg") center / cover no-repeat;
   }
   .uh-c-delivery {
     background:
-      linear-gradient(180deg, rgba(24, 34, 32, 0.36) 0%, rgba(17, 25, 23, 0.86) 100%),
-      url("/assets/xuanji_voice_wave.jpg") center / cover no-repeat;
+      linear-gradient(180deg, rgba(24, 34, 32, 0.24) 0%, rgba(17, 25, 23, 0.82) 100%),
+      url("/assets/xuanji_btn_delivery.jpg") center / cover no-repeat;
+  }
+  .uh-c-prompter {
+    background:
+      linear-gradient(180deg, rgba(32, 28, 22, 0.24) 0%, rgba(20, 24, 21, 0.82) 100%),
+      url("/assets/xuanji_btn_prompter.jpg") center / cover no-repeat;
+  }
+  .uh-c-dealcard {
+    background:
+      linear-gradient(180deg, rgba(28, 34, 29, 0.24) 0%, rgba(19, 25, 22, 0.82) 100%),
+      url("/assets/xuanji_btn_dealcard.jpg") center / cover no-repeat;
   }
 
   /* 0.1.0-24: Harmonious obsidian-gold palette for studio buttons */
