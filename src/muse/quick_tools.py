@@ -1197,6 +1197,7 @@ renderList();
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
     <button class="btn" onclick="copyReceiptMsg()">复制话术</button>
     <button class="btn" onclick="receiptToDeal()">转成交卡</button>
+    <button class="btn" onclick="exportReceiptPng()">直出回执 PNG</button>
     <button class="btn btn-ghost" onclick="saveReceipt()">保存单据</button>
     <button class="btn btn-ghost" onclick="window.print()">打印存图</button>
     <button class="btn btn-ghost" onclick="resetReceipt()">恢复默认</button>
@@ -1212,6 +1213,45 @@ renderList();
 </div>""",
         r"""const PRK="muse_payment_receipt_v1";
 const PRHK="muse_payment_receipt_hist_v1";
+function exportReceiptPng(){
+  const tp=document.getElementById("prType")?.value||"定金确认";
+  const mt=document.getElementById("prMethod")?.value||"微信转账";
+  const cl=(document.getElementById("prClient")?.value||"客户").trim();
+  const pj=(document.getElementById("prProject")?.value||"定制服务").trim();
+  const tot=Math.max(0, Number(document.getElementById("prTotal")?.value)||0);
+  const paid=Math.max(0, Number(document.getElementById("prPaid")?.value)||0);
+  const rem=Math.max(0, tot-paid);
+  const dt=document.getElementById("prDate")?.value||prToday();
+  const sl=(document.getElementById("prSeller")?.value||"璇玑工坊").trim();
+  const nt=(document.getElementById("prNote")?.value||"").trim();
+  const c=document.createElement("canvas"); c.width=1120; c.height=630;
+  const x=c.getContext("2d");
+  x.fillStyle="#f6f3ed"; x.fillRect(0,0,1120,630);
+  x.strokeStyle="#d6cbb8"; x.lineWidth=3; x.strokeRect(24,24,1072,582);
+  x.fillStyle="#3f6659"; x.font="700 18px sans-serif"; x.fillText(sl+" · 正式收款确认回执（"+tp+"）",56,74);
+  x.fillStyle="#24211c"; x.font="700 34px 'Noto Sans SC',sans-serif"; x.fillText(cl+" · "+pj.slice(0,20),56,126);
+  const cols=[
+    {lbl:"合同总额",val:prFmt(tot),bg:"#ffffff",fg:"#24211c"},
+    {lbl:"本次已收（"+mt+"）",val:prFmt(paid),bg:"#1d2924",fg:"#f3d58d",dark:true},
+    {lbl:"待收尾款",val:prFmt(rem),bg:"#ffffff",fg:rem===0?"#3f6659":"#a9874c"},
+  ];
+  cols.forEach((col,i)=>{
+    const bx=56+i*346, by=170, bw=322, bh=208;
+    x.fillStyle=col.bg; x.fillRect(bx,by,bw,bh);
+    x.strokeStyle=col.dark?"#d9bc7a":"#dfd6c5"; x.lineWidth=col.dark?3:2; x.strokeRect(bx,by,bw,bh);
+    x.fillStyle=col.dark?"#c9d6cf":"#7b7265"; x.font="600 17px 'Noto Sans SC',sans-serif"; x.fillText(col.lbl,bx+26,by+58);
+    x.fillStyle=col.fg; x.font="700 44px sans-serif"; x.fillText(col.val,bx+26,by+140);
+  });
+  x.fillStyle="#575046"; x.font="500 18px 'Noto Sans SC',sans-serif";
+  if(nt) x.fillText("备注："+nt.slice(0,48),56,436);
+  x.fillStyle="#7b7265"; x.font="500 16px sans-serif";
+  x.fillText("收款日期："+dt+"   ·   收款方："+sl,56,482);
+  x.fillStyle="#a33329"; x.fillRect(994,506,68,68);
+  x.strokeStyle="#f4e6d2"; x.lineWidth=2; x.strokeRect(999,511,58,58);
+  x.fillStyle="#faf3e6"; x.font="700 22px serif"; x.fillText("璇",1006,537); x.fillText("玑",1030,562);
+  const a=document.createElement("a"); a.download="xuanji-payment-receipt.png"; a.href=c.toDataURL("image/png"); a.click();
+  document.getElementById("prSt").textContent="✓ 已盖印直出高清「收款确认回执」PNG";
+}
 function prToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function prCode(dateStr,idx){const d=String(dateStr||prToday()).replace(/-/g,"");return `XJ-${d}-${String((idx||0)+1).padStart(2,"0")}`;}
 function prFmt(n){return `¥${(Number(n)||0).toLocaleString("zh-CN",{minimumFractionDigits:0,maximumFractionDigits:2})}`;}
