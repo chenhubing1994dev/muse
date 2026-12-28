@@ -177,6 +177,20 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "calm_warm",
         "copy_text": "真正的护城河不是堆功能，而是把你最上头的热爱做成别人拿起来就爽的小工具。",
     },
+    "canto_cinema": {
+        "title": "粤影台词馆",
+        "kicker": "港片台词卡",
+        "subtitle": "挑一句经典粤语对白或自填台词，切换四种港片胶片调色，听声试读并直出 2.39:1 电影宽银幕剧照 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "「唔好问值唔值得，问下自己爽唔爽。」—— 璇玑粤影台词馆",
+    },
+    "oss_radar": {
+        "title": "开源平替库",
+        "kicker": "白嫖开源库",
+        "subtitle": "勾掉每月烧钱的付费订阅，换上本地开源神器，实时算出年度白嫖省钱额，直出省钱战报 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "今年把常用付费订阅换成本地开源平替，一年直接省下 ¥5,000+，算力全握在自己手里。",
+    },
 }
 
 _BODY_MAP: dict[str, tuple[str, str]] = {
@@ -2047,6 +2061,338 @@ try{
   }
 }catch{document.getElementById("spInput").value=SP_DEF;}
 spBuildLocal();
+""",
+    ),
+    "canto_cinema": (
+        """<style>
+.cc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+@media(max-width:640px){.cc-grid{grid-template-columns:1fr}}
+.cc-pills{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.cc-pill{border:1px solid var(--hair);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;transition:.16s}
+.cc-pill.on{background:#3f6659;color:#faf5ea;border-color:#3f6659}
+.cc-stage{width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--hair);background:#121513;margin:10px 0;box-shadow:0 8px 24px rgba(0,0,0,.16)}
+.cc-stage canvas{width:100%;height:auto;display:block}
+.cc-input{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--hair);background:var(--bg);color:var(--ink);font-size:13px;box-sizing:border-box}
+.cc-meta{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}
+</style>
+<div class="card">
+  <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <span class="muted" style="font-size:12px">胶片调色：</span>
+    <div class="cc-pills" id="ccGrades" style="margin:0">
+      <button type="button" class="cc-pill on" data-g="wkw">王家卫暗绿</button>
+      <button type="button" class="cc-pill" data-g="amber">霓虹暖琥珀</button>
+      <button type="button" class="cc-pill" data-g="ivory">暖象牙胶片</button>
+      <button type="button" class="cc-pill" data-g="harbor">深夜港岛蓝</button>
+    </div>
+  </div>
+  <div class="cc-stage"><canvas id="ccCvs" width="960" height="402"></canvas></div>
+  <div class="cc-grid">
+    <div>
+      <label class="muted" style="font-size:12px">粤语台词</label>
+      <input id="ccYue" class="cc-input" type="text" oninput="ccRender()">
+    </div>
+    <div>
+      <label class="muted" style="font-size:12px">普通话字幕 / 英文副标</label>
+      <input id="ccSub" class="cc-input" type="text" oninput="ccRender()">
+    </div>
+    <div>
+      <label class="muted" style="font-size:12px">出处 / 片名</label>
+      <input id="ccFilm" class="cc-input" type="text" oninput="ccRender()">
+    </div>
+    <div>
+      <label class="muted" style="font-size:12px">粤拼注音（可选）</label>
+      <input id="ccJyut" class="cc-input" type="text" oninput="ccRender()">
+    </div>
+  </div>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button type="button" class="btn" onclick="ccNext()">换一句经典</button>
+    <button type="button" class="btn btn-ghost" onclick="ccSpeak()">听粤语试读</button>
+    <button type="button" class="btn" style="background:#a9874c;border-color:#a9874c;color:#fff" onclick="ccExport()">导出剧照 PNG</button>
+    <button type="button" class="btn btn-ghost" onclick="ccToPrompter()">送去口播提词</button>
+    <button type="button" class="btn btn-ghost" onclick="ccToDeal()">转成交海报</button>
+  </div>
+  <div id="ccSt" class="cc-meta">点「换一句经典」听胶片快门声，调色后直接保存 2.39:1 宽银幕剧照。</div>
+</div>""",
+        """const CC_LINES=[
+  {yue:"做人如果冇梦想，同条咸鱼有咩分别呀？",sub:"做人如果没有梦想，跟咸鱼有什么区别？",film:"少林足球 · 2001",jyut:"zou6 jan4 jyu4 gwo2 mou5 mung6 soeng2, tung4 tiu4 haam4 jyu2 jau5 me1 fan1 bit6 aa3?"},
+  {yue:"其实了解一个人并唔代表啲咩，人是会变嘅。",sub:"其实了解一个人并不代表什么，人是会变的。",film:"重庆森林 · 1994",jyut:"kei4 sat6 liu5 gaai2 jat1 go3 jan4 bing6 m4 doi6 biu2 di1 me1"},
+  {yue:"对唔住，我系差人。",sub:"对不起，我是警察。",film:"无间道 · 2002",jyut:"deoi3 m4 zyu6, ngo5 hai6 caai1 jan4"},
+  {yue:"只要用心，人人都可以系食神。",sub:"只要用心，人人都可以是食神。",film:"食神 · 1996",jyut:"zi2 jiu3 jung6 sam1, jan4 jan4 dou1 ho2 ji5 hai6 sik6 san4"},
+  {yue:"如果我有多一张船飞，你会唔会同我一齐走？",sub:"如果我多一张船票，你会不会跟我一起走？",film:"花样年华 · 2000",jyut:"jyu4 gwo2 ngo5 jau5 do1 jat1 zoeng1 syun4 fei1, nei5 wui5 m4 wui5 tung4 ngo5 jat1 cai4 zau2?"},
+  {yue:"能力越大，责任越大；但系技术越强，白嫖越爽。",sub:"极客定制版 · 本地算力自由",film:"璇玑夜场 · 2026",jyut:"gei6 seot6 jyut6 koeng4, bun2 dei6 syun3 lik6 zi6 jau4"}
+];
+const CC_GRADES={
+  wkw:{bg1:"#0d1e19",bg2:"#1c382e",glow:"rgba(182,148,76,.26)",accent:"#e6c97a",text:"#f6eed8",sub:"#c6d5cb",bar:"#070b09",tag:"35MM · KODAK 500T"},
+  amber:{bg1:"#1d130b",bg2:"#3b2413",glow:"rgba(232,162,72,.30)",accent:"#f4c977",text:"#fff4de",sub:"#dfc29a",bar:"#0b0704",tag:"HK NEON · AMBER 800"},
+  ivory:{bg1:"#29241e",bg2:"#463e34",glow:"rgba(235,221,196,.22)",accent:"#e5cfa3",text:"#faf4e6",sub:"#d6cbb8",bar:"#14110e",tag:"ATELIER · WARM IVORY"},
+  harbor:{bg1:"#0c1522",bg2:"#1a2c44",glow:"rgba(116,170,214,.26)",accent:"#c9ddf2",text:"#f3f7fc",sub:"#a9bfd6",bar:"#060a10",tag:"VICTORIA · MIDNIGHT"}
+};
+let ccIdx=0,ccGrade="wkw",ccAc=null;
+function ccClickSfx(){
+  try{
+    ccAc=ccAc||new(window.AudioContext||window.webkitAudioContext)();
+    const t=ccAc.currentTime;
+    const o=ccAc.createOscillator(),g=ccAc.createGain();
+    o.type="triangle";o.frequency.setValueAtTime(190,t);o.frequency.exponentialRampToValueAtTime(58,t+0.055);
+    g.gain.setValueAtTime(0.14,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.065);
+    o.connect(g);g.connect(ccAc.destination);o.start(t);o.stop(t+0.07);
+  }catch{}
+}
+function ccLoad(i){
+  const item=CC_LINES[i%CC_LINES.length];
+  document.getElementById("ccYue").value=item.yue;
+  document.getElementById("ccSub").value=item.sub;
+  document.getElementById("ccFilm").value=item.film;
+  document.getElementById("ccJyut").value=item.jyut;
+  ccRender();
+}
+function ccRender(){
+  const c=document.getElementById("ccCvs"),x=c.getContext("2d");
+  const W=c.width,H=c.height,g=CC_GRADES[ccGrade]||CC_GRADES.wkw;
+  const grd=x.createLinearGradient(0,0,W,H);
+  grd.addColorStop(0,g.bg1);grd.addColorStop(0.55,g.bg2);grd.addColorStop(1,g.bg1);
+  x.fillStyle=grd;x.fillRect(0,0,W,H);
+  const rg=x.createRadialGradient(W*0.76,H*0.36,18,W*0.76,H*0.36,340);
+  rg.addColorStop(0,g.glow);rg.addColorStop(1,"rgba(0,0,0,0)");
+  x.fillStyle=rg;x.fillRect(0,0,W,H);
+  // Subtle anamorphic streak & film grain
+  x.fillStyle=g.glow;x.fillRect(0,H*0.44,W,2);
+  x.fillStyle="rgba(255,255,255,0.035)";
+  for(let i=0;i<160;i++){
+    const rx=(i*73)%W,ry=(i*137)%H;
+    x.fillRect(rx,ry,2,2);
+  }
+  // Cinema letterbox bars
+  x.fillStyle=g.bar;x.fillRect(0,0,W,46);x.fillRect(0,H-46,W,46);
+  // Top film metadata
+  x.fillStyle=g.accent;x.font="600 13px 'Noto Sans SC',sans-serif";x.textAlign="left";
+  x.fillText(g.tag,32,29);
+  const film=(document.getElementById("ccFilm").value||"港片夜场").trim();
+  x.textAlign="right";x.fillStyle="rgba(255,255,255,.72)";
+  x.fillText("璇玑粤影 · "+film,W-32,29);
+  // Main Cantonese subtitle
+  const yue=(document.getElementById("ccYue").value||"").trim();
+  const sub=(document.getElementById("ccSub").value||"").trim();
+  const jyut=(document.getElementById("ccJyut").value||"").trim();
+  x.textAlign="center";
+  if(jyut){
+    x.fillStyle="rgba(255,255,255,.46)";x.font="400 14px monospace";
+    x.fillText(jyut.slice(0,72),W/2,H-148);
+  }
+  x.shadowColor="rgba(0,0,0,.65)";x.shadowBlur=12;
+  x.fillStyle=g.text;x.font="700 32px 'Noto Serif SC','Songti SC',serif";
+  x.fillText(yue.slice(0,30),W/2,H-102);
+  x.shadowBlur=0;
+  x.fillStyle=g.sub;x.font="500 17px 'Noto Sans SC',sans-serif";
+  x.fillText(sub.slice(0,44),W/2,H-66);
+  // Bottom timecode
+  x.fillStyle="rgba(255,255,255,.48)";x.font="500 12px monospace";x.textAlign="left";
+  x.fillText("2.39:1 ANAMORPHIC · 24FPS",32,H-18);
+  x.textAlign="right";x.fillText("REC 00:42:18:09",W-32,H-18);
+}
+function ccNext(){
+  ccClickSfx();
+  ccIdx=(ccIdx+1)%CC_LINES.length;
+  ccLoad(ccIdx);
+  document.getElementById("ccSt").textContent="✓ 已切换经典粤语台词";
+}
+function ccSpeak(){
+  const yue=(document.getElementById("ccYue").value||"").trim();
+  if(!yue)return;
+  ccClickSfx();
+  try{
+    if(window.speechSynthesis){
+      window.speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(yue);
+      u.lang="zh-HK";u.rate=0.95;
+      window.speechSynthesis.speak(u);
+      document.getElementById("ccSt").textContent="♪ 正在以粤语朗读台词（若系统未装粤语语音包将按默认语音朗读）";
+      return;
+    }
+  }catch{}
+  document.getElementById("ccSt").textContent="当前环境无系统语音引擎，已触发快门节拍提示音。";
+}
+function ccExport(){
+  ccRender();ccClickSfx();
+  const a=document.createElement("a");
+  a.download="xuanji-canto-cinema.png";
+  a.href=document.getElementById("ccCvs").toDataURL("image/png");
+  a.click();
+  document.getElementById("ccSt").textContent="✓ 已导出 2.39:1 港片宽银幕剧照 PNG";
+}
+function ccToPrompter(){
+  const yue=document.getElementById("ccYue").value.trim();
+  const sub=document.getElementById("ccSub").value.trim();
+  const film=document.getElementById("ccFilm").value.trim();
+  const txt=`【${film}】\\n${yue}\\n（${sub}）\\n\\n今天借这句老港片台词，聊一个很真实的感受：`;
+  try{localStorage.setItem("muse_flow_bus_v1",JSON.stringify({to:"voice_prompter",text:txt}));}catch{}
+  __museOpenTool("voice_prompter");
+}
+function ccToDeal(){
+  const yue=document.getElementById("ccYue").value.trim();
+  const film=document.getElementById("ccFilm").value.trim();
+  __museToDealCard({sourceTitle:"粤影台词馆",badge:"港片剧照",seal:"粤影",title:yue.slice(0,22),subtitle:film,points:document.getElementById("ccSub").value.trim(),price:""});
+}
+document.querySelectorAll("#ccGrades .cc-pill").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#ccGrades .cc-pill").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on");ccGrade=b.dataset.g;ccClickSfx();ccRender();
+}));
+ccLoad(0);
+""",
+    ),
+    "oss_radar": (
+        """<style>
+.os-hero{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+@media(max-width:600px){.os-hero{grid-template-columns:1fr}}
+.os-kpi{padding:12px 14px;border-radius:12px;border:1px solid var(--hair);background:var(--panel)}
+.os-kpi b{display:block;font-size:22px;color:#3f6659;margin-top:2px}
+.os-kpi span{font-size:12px;color:var(--muted)}
+.os-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+@media(max-width:640px){.os-list{grid-template-columns:1fr}}
+.os-item{text-align:left;padding:11px 13px;border-radius:11px;border:1px solid var(--hair);background:var(--bg);cursor:pointer;transition:.16s;display:flex;flex-direction:column;gap:4px}
+.os-item.on{border-color:#3f6659;background:rgba(63,102,89,.08);box-shadow:0 3px 12px rgba(63,102,89,.10)}
+.os-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.os-paid{font-weight:700;font-size:14px;color:var(--ink)}
+.os-item.on .os-paid{text-decoration:line-through;opacity:.65}
+.os-price{font-size:12px;font-weight:700;color:#a9874c}
+.os-free{font-size:12px;color:#3f6659;font-weight:600}
+.os-add{display:grid;grid-template-columns:1.2fr .7fr 1.3fr auto;gap:6px;margin-top:10px}
+@media(max-width:640px){.os-add{grid-template-columns:1fr}}
+.os-in{padding:8px 10px;border-radius:8px;border:1px solid var(--hair);background:var(--bg);color:var(--ink);font-size:13px}
+</style>
+<div class="card">
+  <div class="os-hero">
+    <div class="os-kpi"><span>每月立省</span><b id="osMon">¥0</b></div>
+    <div class="os-kpi"><span>每年白嫖省下</span><b id="osYr" style="color:#a9874c">¥0</b></div>
+    <div class="os-kpi"><span>已平替神器</span><b id="osCnt">0 项</b></div>
+  </div>
+  <div id="osMile" class="muted" style="font-size:12px;margin-bottom:8px">点选下方付费订阅，换成本地开源平替，听声粉碎月费账单。</div>
+  <div class="os-list" id="osList"></div>
+  <div class="os-add">
+    <input id="osNewPaid" class="os-in" placeholder="自填付费软件（如 Figma）">
+    <input id="osNewFee" class="os-in" type="number" min="1" placeholder="月费 ¥">
+    <input id="osNewFree" class="os-in" placeholder="开源平替（如 Penpot）">
+    <button type="button" class="btn btn-ghost" onclick="osAdd()">加入平替</button>
+  </div>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-top:12px">
+    <button type="button" class="btn" style="background:#3f6659;border-color:#3f6659;color:#faf5ea" onclick="osExport()">导出省钱战报 PNG</button>
+    <button type="button" class="btn btn-ghost" onclick="osToSpar()">去切磋台发帖</button>
+    <button type="button" class="btn btn-ghost" onclick="osToPrompter()">送去口播提词</button>
+    <button type="button" class="btn btn-ghost" onclick="osCopy()">复制平替清单</button>
+  </div>
+  <canvas id="osCvs" width="900" height="1060" style="display:none"></canvas>
+  <div id="osSt" class="muted" style="font-size:12px;margin-top:8px">所有平替均优先本地运行，数据与算力完全握在自己手里。</div>
+</div>""",
+        """const OS_ITEMS=[
+  {paid:"ChatGPT Plus / Claude Pro",fee:145,free:"llama.cpp ROCm + Qwen4 本地直跑",on:true},
+  {paid:"Adobe Premiere + AE",fee:248,free:"FFmpeg + DaVinci / Remotion 自动化",on:true},
+  {paid:"Notion Plus + AI",fee:128,free:"Obsidian + 本地 Markdown 知识库",on:true},
+  {paid:"Midjourney Pro",fee:215,free:"ComfyUI + FLUX 本地生图",on:false},
+  {paid:"Microsoft 365 / Office",fee:49,free:"LibreOffice + 璇玑本地文档工坊",on:false},
+  {paid:"网盘超级会员",fee:25,free:"Syncthing + 本地 NVMe 多端同步",on:true},
+  {paid:"剪映 / 提词器 VIP",fee:38,free:"璇玑口播提词台（离线录制回听）",on:true},
+  {paid:"白噪音 / 冥想订阅 App",fee:30,free:"璇玑 ASMR 声景台（实时合成）",on:true}
+];
+let osAc=null;
+function osChime(up){
+  try{
+    osAc=osAc||new(window.AudioContext||window.webkitAudioContext)();
+    const t=osAc.currentTime;
+    const freqs=up?[523.25,659.25,783.99]:[392,329.63];
+    freqs.forEach((f,idx)=>{
+      const o=osAc.createOscillator(),g=osAc.createGain();
+      o.type="sine";o.frequency.setValueAtTime(f,t+idx*0.05);
+      g.gain.setValueAtTime(0.08,t+idx*0.05);
+      g.gain.exponentialRampToValueAtTime(0.001,t+idx*0.05+0.18);
+      o.connect(g);g.connect(osAc.destination);o.start(t+idx*0.05);o.stop(t+idx*0.05+0.2);
+    });
+  }catch{}
+}
+function osStats(){
+  const sel=OS_ITEMS.filter(x=>x.on);
+  const mon=sel.reduce((s,x)=>s+Number(x.fee||0),0);
+  const yr=mon*12;
+  return {sel,mon,yr};
+}
+function osRender(){
+  const box=document.getElementById("osList");
+  box.innerHTML="";
+  OS_ITEMS.forEach((it,idx)=>{
+    const btn=document.createElement("button");
+    btn.type="button";
+    btn.className="os-item"+(it.on?" on":"");
+    btn.innerHTML=`<div class="os-top"><span class="os-paid">${it.paid}</span><span class="os-price">¥${it.fee}/月</span></div><div class="os-free">→ ${it.free}</div>`;
+    btn.onclick=()=>{it.on=!it.on;osChime(it.on);osRender();};
+    box.appendChild(btn);
+  });
+  const {sel,mon,yr}=osStats();
+  document.getElementById("osMon").textContent="¥"+mon.toLocaleString();
+  document.getElementById("osYr").textContent="¥"+yr.toLocaleString();
+  document.getElementById("osCnt").textContent=sel.length+" 项";
+  const eq=yr>=6000?"≈ 一年白赚一张中高端显卡 + 4TB NVMe":yr>=2500?"≈ 一年省出一张 RX 6750 GRE 显卡":yr>=1000?"≈ 一年省出一块 2TB 固态硬盘":"多勾几项，算算能省出什么硬核装备";
+  document.getElementById("osMile").textContent="硬件换算："+eq;
+}
+function osAdd(){
+  const paid=document.getElementById("osNewPaid").value.trim();
+  const fee=Math.max(1,Number(document.getElementById("osNewFee").value||0));
+  const free=document.getElementById("osNewFree").value.trim()||"开源本地替代方案";
+  if(!paid){document.getElementById("osSt").textContent="先填一个想干掉的付费软件名";return;}
+  OS_ITEMS.unshift({paid,fee,free,on:true});
+  document.getElementById("osNewPaid").value="";
+  document.getElementById("osNewFee").value="";
+  document.getElementById("osNewFree").value="";
+  osChime(true);osRender();
+  document.getElementById("osSt").textContent="✓ 已加入开源平替清单并计入年度省钱";
+}
+function osSummaryText(){
+  const {sel,mon,yr}=osStats();
+  const lines=sel.map((x,i)=>`${i+1}. 干掉 ${x.paid}（¥${x.fee}/月）→ 换用 ${x.free}`);
+  return `【年度开源平替省钱战报】\\n每月立省 ¥${mon}，一年狂省 ¥${yr}！\\n\\n`+lines.join("\\n");
+}
+function osExport(){
+  const {sel,mon,yr}=osStats();
+  const c=document.getElementById("osCvs"),x=c.getContext("2d");
+  const W=c.width,H=c.height;
+  x.fillStyle="#f6f3ed";x.fillRect(0,0,W,H);
+  x.strokeStyle="#d6ccb9";x.lineWidth=2;x.strokeRect(36,36,W-72,H-72);
+  x.fillStyle="#3f6659";x.font="700 18px 'Noto Sans SC',sans-serif";x.fillText("璇玑 · 开源平替库",74,102);
+  x.fillStyle="#24211c";x.font="700 44px 'Noto Serif SC',serif";x.fillText("年度白嫖省钱战报",74,164);
+  x.fillStyle="#a9874c";x.font="700 66px 'Noto Sans SC',sans-serif";x.fillText("¥"+yr.toLocaleString()+" / 年",74,252);
+  x.fillStyle="#665f54";x.font="500 20px 'Noto Sans SC',sans-serif";
+  x.fillText(`已用开源本地方案平替 ${sel.length} 项付费订阅 · 每月立省 ¥${mon}`,74,296);
+  x.strokeStyle="#e0d6c5";x.beginPath();x.moveTo(74,328);x.lineTo(W-74,328);x.stroke();
+  let y=378;
+  sel.slice(0,9).forEach((it,idx)=>{
+    x.fillStyle="#ffffff";x.fillRect(74,y-30,W-148,58);
+    x.strokeStyle="#e4dccd";x.strokeRect(74,y-30,W-148,58);
+    x.fillStyle="#8a8173";x.font="500 17px 'Noto Sans SC',sans-serif";
+    x.fillText(`${idx+1}. ${it.paid}（¥${it.fee}/月）`,94,y-4);
+    x.fillStyle="#3f6659";x.font="700 18px 'Noto Sans SC',sans-serif";
+    x.fillText("→ "+it.free,94,y+19);
+    y+=70;
+  });
+  x.fillStyle="#8a8173";x.font="500 15px 'Noto Sans SC',sans-serif";
+  x.fillText("LOCAL-FIRST · OPEN SOURCE · 算力与数据全归自己",74,H-64);
+  osChime(true);
+  const a=document.createElement("a");
+  a.download="xuanji-oss-savings.png";
+  a.href=c.toDataURL("image/png");
+  a.click();
+  document.getElementById("osSt").textContent="✓ 已直出「年度白嫖省钱战报」PNG";
+}
+function osToSpar(){
+  try{localStorage.setItem("muse_flow_bus_v1",JSON.stringify({to:"idea_spar",text:osSummaryText()}));}catch{}
+  __museOpenTool("idea_spar");
+}
+function osToPrompter(){
+  try{localStorage.setItem("muse_flow_bus_v1",JSON.stringify({to:"voice_prompter",text:osSummaryText()}));}catch{}
+  __museOpenTool("voice_prompter");
+}
+function osCopy(){
+  __museCopy(osSummaryText());
+  document.getElementById("osSt").textContent="✓ 已复制开源平替清单";
+}
+osRender();
 """,
     ),
 }

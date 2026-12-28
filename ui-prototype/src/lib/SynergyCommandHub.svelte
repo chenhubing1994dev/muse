@@ -668,7 +668,7 @@
 
   let magicRealm: "play" | "grow" | "biz" = "play";
 
-  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "inspiration_draw" | "soundscape_mix" | "idea_spar" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "inspiration_draw" | "soundscape_mix" | "idea_spar" | "canto_cinema" | "oss_radar" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (RUST_MAGIC_SLUGS.has(slug)) {
       const rustPayload = await invokeRustMagicStudio(slug, theme);
       if (rustPayload) {
@@ -1122,6 +1122,10 @@
           <strong>声景白噪</strong>
           <span>ASMR调音台</span>
         </button>
+        <button type="button" class="uh-card uh-c-canto" disabled={!canOpenMagicStudio()} onclick={() => openMagic("canto_cinema", "粤影台词馆", "calm_warm", "挑一句经典粤语对白，四种港片胶片调色，听声试读并直出 2.39:1 宽银幕剧照。")}>
+          <strong>粤影台词</strong>
+          <span>港片台词卡</span>
+        </button>
       {:else if magicRealm === "grow"}
         <button type="button" class="uh-card uh-c-prompter" disabled={!canOpenMagicStudio()} onclick={() => openMagic("voice_prompter", "口播提词台", "calm_warm", "写好台词调好语速，倒计时听声开滚，边看边录并当场回听。")}>
           <strong>口播提词</strong>
@@ -1130,6 +1134,10 @@
         <button type="button" class="uh-card uh-c-spar" disabled={!canOpenMagicStudio()} onclick={() => openMagic("idea_spar", "观点切磋台", "calm_warm", "切换极客、架构师、客户视角过两招，直出可发群探讨的观点卡 PNG。")}>
           <strong>观点切磋</strong>
           <span>极客切磋台</span>
+        </button>
+        <button type="button" class="uh-card uh-c-oss" disabled={!canOpenMagicStudio()} onclick={() => openMagic("oss_radar", "开源平替库", "calm_warm", "勾掉付费订阅换成本地开源神器，实时算出年度白嫖省钱额并直出战报图。")}>
+          <strong>开源平替</strong>
+          <span>白嫖开源库</span>
         </button>
       {:else}
         <button type="button" class="uh-card uh-c-dealcard" onclick={() => (dealCardOpen = true)}>
@@ -2734,6 +2742,16 @@
     background:
       linear-gradient(180deg, rgba(32, 28, 22, 0.22) 0%, rgba(20, 24, 21, 0.82) 100%),
       url("/assets/xuanji_btn_spar.jpg") center / cover no-repeat;
+  }
+  .uh-c-canto {
+    background:
+      linear-gradient(180deg, rgba(22, 30, 26, 0.22) 0%, rgba(16, 22, 19, 0.82) 100%),
+      url("/assets/xuanji_btn_canto.jpg") center / cover no-repeat;
+  }
+  .uh-c-oss {
+    background:
+      linear-gradient(180deg, rgba(24, 32, 28, 0.22) 0%, rgba(17, 23, 20, 0.82) 100%),
+      url("/assets/xuanji_btn_oss.jpg") center / cover no-repeat;
   }
   .uh-c-dealcard {
     background:
