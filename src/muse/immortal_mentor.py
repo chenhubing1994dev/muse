@@ -399,7 +399,7 @@ def _synthesize_mentor_plan_local(
         default_model = cfg_model or ""
         if cfg_url:
             candidates.append(str(cfg_url).rstrip("/"))
-        for fallback_url in ("http://127.0.0.1:1234", "http://127.0.0.1:8081", "http://127.0.0.1:11434"):
+        for fallback_url in ("http://127.0.0.1:8081", "http://127.0.0.1:8080", "http://127.0.0.1:1234", "http://127.0.0.1:11434"):
             candidates.append(fallback_url)
 
     # Deduplicate and enforce loopback-only SSRF guard on all candidate URLs
@@ -583,7 +583,7 @@ def discover_local_mentor_models(
     cfg_url, cfg_model = resolve_default_local_model_route(root, strip_v1=True)
     if cfg_url:
         candidates.append(str(cfg_url).rstrip("/"))
-    for fallback_url in ("http://127.0.0.1:1234", "http://127.0.0.1:8081", "http://127.0.0.1:11434"):
+    for fallback_url in ("http://127.0.0.1:8081", "http://127.0.0.1:8080", "http://127.0.0.1:1234", "http://127.0.0.1:11434"):
         candidates.append(fallback_url)
 
     deduped_urls: list[str] = []
