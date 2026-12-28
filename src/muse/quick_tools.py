@@ -1856,15 +1856,77 @@ idRender(ID_POOL[0],0);
     <label class="muted">壁炉微火：<strong id="ssV1">25</strong>%<input id="ssS1" type="range" min="0" max="100" value="25" style="width:100%;margin-top:4px" oninput="ssSync()"></label>
     <label class="muted">颂钵泛音：<strong id="ssV2">20</strong>%<input id="ssS2" type="range" min="0" max="100" value="20" style="width:100%;margin-top:4px" oninput="ssSync()"></label>
     <label class="muted">Alpha脑波：<strong id="ssV3">15</strong>%<input id="ssS3" type="range" min="0" max="100" value="15" style="width:100%;margin-top:4px" oninput="ssSync()"></label>
+    <label class="muted">机械键盘：<strong id="ssV4">35</strong>%<input id="ssS4" type="range" min="0" max="100" value="35" style="width:100%;margin-top:4px" oninput="ssSyncKey()"></label>
   </div>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px">
     <button class="btn btn-ghost" onclick="ssStrike('bowl')">轻敲颂钵</button>
     <button class="btn btn-ghost" onclick="ssStrike('wood')">清敲木鱼</button>
+    <button class="btn btn-ghost" onclick="ssStrikeKey()">敲机械键</button>
+    <button class="btn" onclick="ssExportCard()">直出氛围卡 PNG</button>
     <button class="btn btn-ghost" onclick="__museOpenTool('voice_prompter')">顺流去口播</button>
   </div>
   <div id="ssSt" class="muted" style="font-size:13px">纯 Web Audio 实时物理合成，零外链、零卡顿，调好声景可直接去录口播</div>
 </div>""",
         r"""let ssCtx=null,ssOn=false,ssNodes=null,ssRaf=0,ssPhase=0;
+let ssKeyTimer=0;
+function ssStrikeKey(){
+  if(!ssEnsure()) return;
+  if(ssCtx.state==="suspended") ssCtx.resume();
+  const now=ssCtx.currentTime;
+  const o1=ssCtx.createOscillator(), g1=ssCtx.createGain();
+  o1.type="triangle"; o1.frequency.setValueAtTime(1850+Math.random()*520, now);
+  o1.frequency.exponentialRampToValueAtTime(310, now+0.022);
+  g1.gain.setValueAtTime(0.085, now); g1.gain.exponentialRampToValueAtTime(0.0008, now+0.028);
+  o1.connect(g1); g1.connect(ssCtx.destination); o1.start(now); o1.stop(now+0.03);
+  const o2=ssCtx.createOscillator(), g2=ssCtx.createGain();
+  o2.type="sine"; o2.frequency.setValueAtTime(210+Math.random()*45, now+0.006);
+  o2.frequency.exponentialRampToValueAtTime(78, now+0.055);
+  g2.gain.setValueAtTime(0.11, now+0.006); g2.gain.exponentialRampToValueAtTime(0.0008, now+0.06);
+  o2.connect(g2); g2.connect(ssCtx.destination); o2.start(now+0.006); o2.stop(now+0.065);
+}
+function ssScheduleKeyLoop(){
+  clearTimeout(ssKeyTimer);
+  const v=+(document.getElementById("ssS4")?.value||0);
+  if(!ssOn || v<=0) return;
+  ssStrikeKey();
+  const baseMs=Math.max(115, 760 - v*6.2);
+  ssKeyTimer=setTimeout(ssScheduleKeyLoop, baseMs + Math.random()*baseMs*0.65);
+}
+function ssSyncKey(){
+  const v=+(document.getElementById("ssS4")?.value||0);
+  const el=document.getElementById("ssV4"); if(el) el.textContent=String(v);
+  if(ssOn && v>0) ssScheduleKeyLoop(); else clearTimeout(ssKeyTimer);
+}
+function ssExportCard(){
+  const c=document.createElement("canvas"); c.width=1080; c.height=600;
+  const x=c.getContext("2d");
+  x.fillStyle="#141816"; x.fillRect(0,0,1080,600);
+  x.strokeStyle="#a9874c"; x.lineWidth=3; x.strokeRect(24,24,1032,552);
+  x.fillStyle="#d9bc7a"; x.font="700 18px sans-serif"; x.fillText("璇玑 · 今晚专注声景氛围卡",56,74);
+  x.fillStyle="#faf5ea"; x.font="700 36px 'Noto Sans SC',sans-serif"; x.fillText("深夜极客书桌 · 五轨 ASMR 配方",56,130);
+  const tracks=[
+    ["细雨窗声",+(document.getElementById("ssS0")?.value||0)],
+    ["壁炉微火",+(document.getElementById("ssS1")?.value||0)],
+    ["颂钵泛音",+(document.getElementById("ssS2")?.value||0)],
+    ["Alpha脑波",+(document.getElementById("ssS3")?.value||0)],
+    ["机械键盘",+(document.getElementById("ssS4")?.value||0)],
+  ];
+  let y=200;
+  tracks.forEach(([nm,val])=>{
+    x.fillStyle="#e6dfd0"; x.font="600 19px 'Noto Sans SC',sans-serif"; x.fillText(nm,56,y);
+    x.fillStyle="rgba(255,255,255,0.14)"; x.fillRect(170,y-15,380,14);
+    x.fillStyle=val>45?"#d9bc7a":"#3f6659"; x.fillRect(170,y-15,Math.round(3.8*val),14);
+    x.fillStyle="#d9bc7a"; x.font="600 17px monospace"; x.fillText(val+"%",568,y);
+    y+=50;
+  });
+  x.fillStyle="#c9c0b0"; x.font="500 15px sans-serif";
+  x.fillText("LOCAL-FIRST WEB AUDIO · " + new Date().toLocaleString("zh-CN"),56,542);
+  x.fillStyle="#a33329"; x.fillRect(948,476,72,72);
+  x.strokeStyle="#f4e6d2"; x.lineWidth=2; x.strokeRect(953,481,62,62);
+  x.fillStyle="#faf3e6"; x.font="700 24px serif"; x.fillText("璇",960,508); x.fillText("玑",985,534);
+  const a=document.createElement("a"); a.download="xuanji-asmr-mood.png"; a.href=c.toDataURL("image/png"); a.click();
+  document.getElementById("ssSt").textContent="✓ 已直出「今晚专注氛围卡」PNG";
+}
 function ssEnsure(){
   if(ssCtx)return true;
   const AC=window.AudioContext||window.webkitAudioContext;
@@ -1929,7 +1991,7 @@ function ssToggle(){
   if(!ssEnsure()){document.getElementById("ssSt").textContent="当前环境不支持 Web Audio";return;}
   if(ssCtx.state==="suspended")ssCtx.resume();
   ssOn=!ssOn;
-  document.getElementById("ssPlayBtn").textContent=ssOn?"暂停声场":"开启声场";
+  document.getElementById("ssPlayBtn").textContent=ssOn?"暂停声场":"开启声场"; if(ssOn) ssScheduleKeyLoop(); else clearTimeout(ssKeyTimer);
   document.getElementById("ssBadge").textContent=ssOn?"声场运行中":"静音待命";
   ssSync();
   document.getElementById("ssSt").textContent=ssOn?"✓ 已开启实时合成声场，可拖动滑块微调配方":"已暂停声场";
