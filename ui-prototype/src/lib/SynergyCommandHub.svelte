@@ -312,6 +312,15 @@
   }
 
   onMount(() => {
+    try { atelierNight = localStorage.getItem("xuanji_atelier_night_v1") === "1"; } catch {}
+    window.addEventListener("keydown", handleAtelierHotkeys);
+    return () => {
+      window.removeEventListener("keydown", handleAtelierHotkeys);
+      try { globalRainSrc?.stop(); } catch {}
+    };
+  });
+
+  onMount(() => {
     void refreshRecentKits();
     if (connected && baseUrl) void loadSnapshot();
   });
@@ -667,6 +676,178 @@
   }
 
   let magicRealm: "play" | "grow" | "biz" = "play";
+  let atelierNight = false;
+  let globalRainOn = false;
+  let globalRainCtx: AudioContext | null = null;
+  let globalRainGain: GainNode | null = null;
+  let globalRainSrc: AudioBufferSourceNode | null = null;
+  let atelierStatus = "";
+
+  function playAtelierSealSfx() {
+    try {
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const now = ctx.currentTime;
+      const thud = ctx.createOscillator();
+      const thudG = ctx.createGain();
+      thud.type = "sine";
+      thud.frequency.setValueAtTime(118, now);
+      thud.frequency.exponentialRampToValueAtTime(46, now + 0.16);
+      thudG.gain.setValueAtTime(0.18, now);
+      thudG.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      thud.connect(thudG); thudG.connect(ctx.destination);
+      thud.start(now); thud.stop(now + 0.2);
+
+      const jade = ctx.createOscillator();
+      const jadeG = ctx.createGain();
+      jade.type = "triangle";
+      jade.frequency.setValueAtTime(784, now + 0.05);
+      jadeG.gain.setValueAtTime(0.06, now + 0.05);
+      jadeG.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+      jade.connect(jadeG); jadeG.connect(ctx.destination);
+      jade.start(now + 0.05); jade.stop(now + 0.68);
+    } catch {}
+  }
+
+  function toggleAtelierNight() {
+    atelierNight = !atelierNight;
+    try { localStorage.setItem("xuanji_atelier_night_v1", atelierNight ? "1" : "0"); } catch {}
+  }
+
+  function toggleGlobalRain() {
+    if (globalRainOn) {
+      try { globalRainSrc?.stop(); } catch {}
+      globalRainSrc = null;
+      globalRainOn = false;
+      atelierStatus = "已暂停伴随雨声";
+      return;
+    }
+    try {
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+      globalRainCtx = globalRainCtx || new Ctx();
+      if (globalRainCtx.state === "suspended") globalRainCtx.resume();
+      const sr = globalRainCtx.sampleRate;
+      const buf = globalRainCtx.createBuffer(1, sr * 2, sr);
+      const data = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < data.length; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + w * 0.0555179;
+        b1 = 0.99332 * b1 + w * 0.0750759;
+        b2 = 0.96900 * b2 + w * 0.1538520;
+        b3 = 0.86650 * b3 + w * 0.3104856;
+        b4 = 0.55000 * b4 + w * 0.5329522;
+        b5 = -0.7616 * b5 - w * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.05;
+        b6 = w * 0.115926;
+      }
+      const src = globalRainCtx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const flt = globalRainCtx.createBiquadFilter();
+      flt.type = "lowpass";
+      flt.frequency.value = 1050;
+      const g = globalRainCtx.createGain();
+      g.gain.value = 0.22;
+      src.connect(flt); flt.connect(g); g.connect(globalRainCtx.destination);
+      src.start();
+      globalRainSrc = src;
+      globalRainGain = g;
+      globalRainOn = true;
+      atelierStatus = "♪ 伴随雨声已开启，跨全境持续相伴";
+    } catch {
+      atelierStatus = "音频上下文未就绪，请先点击页面任意处";
+    }
+  }
+
+  function exportAtelierScrollPng() {
+    const c = document.createElement("canvas");
+    c.width = 1080;
+    c.height = 1360;
+    const x = c.getContext("2d");
+    if (!x) return;
+    x.fillStyle = atelierNight ? "#141816" : "#f6f3ed";
+    x.fillRect(0, 0, c.width, c.height);
+    x.strokeStyle = atelierNight ? "#6e5c39" : "#d8ccb8";
+    x.lineWidth = 3;
+    x.strokeRect(32, 32, c.width - 64, c.height - 64);
+
+    x.fillStyle = atelierNight ? "#d9bc7a" : "#3f6659";
+    x.font = "700 22px 'Noto Sans SC', sans-serif";
+    x.fillText("璇玑 · 三境典藏长卷", 72, 98);
+    x.fillStyle = atelierNight ? "#f4eee2" : "#24211c";
+    x.font = "700 42px 'Noto Sans SC', sans-serif";
+    x.fillText("趣玩 · 精进 · 成事", 72, 160);
+    x.fillStyle = atelierNight ? "#a9a091" : "#6c6458";
+    x.font = "500 18px 'Noto Sans SC', sans-serif";
+    x.fillText("15 枚本地工坊按钮 · 纯本地直出 · " + new Date().toLocaleDateString("zh-CN"), 72, 202);
+
+    const blocks = [
+      { tag: "趣玩境", items: "灵感抽签 · 声景白噪 · 粤影台词 · 声纹唱片 · 胶片调色" },
+      { tag: "精进境", items: "口播提词 · 观点切磋 · 开源平替 · 算力罗盘 · 提示词炉" },
+      { tag: "成事境", items: "成交海报 · 利润定价 · 客户跟进 · 收款确认 · 交付验收" },
+    ];
+    let y = 278;
+    blocks.forEach((b) => {
+      x.fillStyle = atelierNight ? "#1d2420" : "#ffffff";
+      x.fillRect(72, y, c.width - 144, 154);
+      x.strokeStyle = atelierNight ? "#3c4b43" : "#e2d9c8";
+      x.lineWidth = 2;
+      x.strokeRect(72, y, c.width - 144, 154);
+      x.fillStyle = atelierNight ? "#d9bc7a" : "#3f6659";
+      x.font = "700 24px 'Noto Sans SC', sans-serif";
+      x.fillText(b.tag, 104, y + 54);
+      x.fillStyle = atelierNight ? "#eae3d5" : "#2e2a24";
+      x.font = "500 22px 'Noto Sans SC', sans-serif";
+      x.fillText(b.items, 104, y + 106);
+      y += 186;
+    });
+
+    // Recent / flow highlight box
+    x.fillStyle = atelierNight ? "#1b211e" : "#efe9dd";
+    x.fillRect(72, y + 20, c.width - 144, 210);
+    x.fillStyle = atelierNight ? "#d9bc7a" : "#a9874c";
+    x.font = "700 20px 'Noto Sans SC', sans-serif";
+    x.fillText("三境顺势心流", 104, y + 68);
+    x.fillStyle = atelierNight ? "#dfd8c8" : "#3a342c";
+    x.font = "500 20px 'Noto Sans SC', sans-serif";
+    x.fillText("① 港片台词 → 口播提词 → 成交海报", 104, y + 114);
+    x.fillText("② 开源平替 → 观点切磋 → 算力罗盘", 104, y + 154);
+    x.fillText("③ 声纹唱片 → 胶片调色 → 成交海报", 104, y + 194);
+
+    // Crimson Xuanji Seal
+    const sx = c.width - 190, sy = c.height - 190;
+    x.fillStyle = "#a33329";
+    x.fillRect(sx, sy, 96, 96);
+    x.strokeStyle = "#f4e6d2";
+    x.lineWidth = 3;
+    x.strokeRect(sx + 6, sy + 6, 84, 84);
+    x.fillStyle = "#faf3e6";
+    x.font = "700 32px 'Noto Serif SC', serif";
+    x.fillText("璇", sx + 16, sy + 44);
+    x.fillText("玑", sx + 48, sy + 78);
+
+    x.fillStyle = atelierNight ? "#8f8779" : "#7e7567";
+    x.font = "500 16px 'Noto Sans SC', sans-serif";
+    x.fillText("XUANJI ATELIER · LOCAL-FIRST · 0.1.0-53", 72, c.height - 76);
+
+    playAtelierSealSfx();
+    const a = document.createElement("a");
+    a.download = "xuanji-atelier-scroll.png";
+    a.href = c.toDataURL("image/png");
+    a.click();
+    atelierStatus = "✓ 已盖印直出「璇玑三境典藏长卷」PNG";
+  }
+
+  function handleAtelierHotkeys(ev: KeyboardEvent) {
+    const tag = (ev.target as HTMLElement | null)?.tagName || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const k = ev.key.toLowerCase();
+    if (k === "q") { magicRealm = "play"; return; }
+    if (k === "w") { magicRealm = "grow"; return; }
+    if (k === "e") { magicRealm = "biz"; return; }
+    if (k === "d") { toggleAtelierNight(); return; }
+    if (k === "r") { toggleGlobalRain(); return; }
+  }
 
   async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "inspiration_draw" | "soundscape_mix" | "idea_spar" | "canto_cinema" | "oss_radar" | "audio_alchemy" | "color_lut" | "gpu_bench" | "prompt_forge" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (RUST_MAGIC_SLUGS.has(slug)) {
@@ -1100,7 +1281,7 @@
   </div>
 
   <!-- Compact Omni Create & Monetize Panel -->
-  <div class="unworry-hero">
+  <div class="unworry-hero" class:uh-night={atelierNight}>
     <div class="uh-head-row">
       <div class="uh-copy">
         <strong>神奇的按钮 · 趣玩 → 精进 → 成事</strong>
@@ -1110,6 +1291,9 @@
         <button type="button" class="uh-realm-tab" class:active={magicRealm === "play"} onclick={() => (magicRealm = "play")}>趣玩</button>
         <button type="button" class="uh-realm-tab" class:active={magicRealm === "grow"} onclick={() => (magicRealm = "grow")}>精进</button>
         <button type="button" class="uh-realm-tab" class:active={magicRealm === "biz"} onclick={() => (magicRealm = "biz")}>成事</button>
+        <button type="button" class="uh-realm-tab uh-util-tab" class:active={globalRainOn} onclick={toggleGlobalRain} title="快捷键 R">{globalRainOn ? "♪ 雨声中" : "♪ 伴随雨声"}</button>
+        <button type="button" class="uh-realm-tab uh-util-tab" onclick={toggleAtelierNight} title="快捷键 D">{atelierNight ? "☀ 暖昼" : "◐ 夜幕"}</button>
+        <button type="button" class="uh-realm-tab uh-util-tab" onclick={exportAtelierScrollPng}>拼长卷</button>
       </div>
     </div>
     <div class="uh-grid-covers">
@@ -1177,6 +1361,13 @@
           <span>听声核验单</span>
         </button>
       {/if}
+    </div>
+    <div class="uh-flow-strip" aria-label="三境心流直通">
+      <span class="uh-flow-lbl">顺势心流</span>
+      <button type="button" class="uh-flow-chip" disabled={!canOpenMagicStudio()} onclick={() => { magicRealm = "play"; openMagic("canto_cinema", "粤影台词馆", "calm_warm", "挑一句经典粤语对白，四种港片胶片调色，听声试读并直出 2.39:1 宽银幕剧照。"); }}>港片台词 → 口播 → 海报</button>
+      <button type="button" class="uh-flow-chip" disabled={!canOpenMagicStudio()} onclick={() => { magicRealm = "grow"; openMagic("oss_radar", "开源平替库", "calm_warm", "勾掉付费订阅换成本地开源神器，实时算出年度白嫖省钱额并直出战报图。"); }}>开源平替 → 切磋 → 算力</button>
+      <button type="button" class="uh-flow-chip" disabled={!canOpenMagicStudio()} onclick={() => { magicRealm = "play"; openMagic("audio_alchemy", "声纹唱片台", "calm_warm", "旋转黑胶同步金绿径向声谱，支持合成与麦克风实录，直出黑胶声纹 PNG。"); }}>声纹唱片 → 调色 → 海报</button>
+      {#if atelierStatus}<span class="uh-flow-st">{atelierStatus}</span>{/if}
     </div>
     <div class="uh-btns">
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
@@ -2818,5 +3009,49 @@
     border-color: rgba(242, 207, 126, 0.78);
     color: #fff6de;
     transform: translateY(-1px);
+  }
+
+  .unworry-hero.uh-night {
+    background: linear-gradient(155deg, #141816 0%, #1c231f 58%, #121614 100%) !important;
+    border-color: rgba(217, 188, 122, 0.36) !important;
+    color: #f3ece0 !important;
+  }
+  .unworry-hero.uh-night .uh-copy strong { color: #f6e7c8 !important; }
+  .unworry-hero.uh-night .uh-copy span { color: rgba(235, 226, 208, 0.78) !important; }
+  .uh-util-tab {
+    border: 1px solid rgba(169, 135, 76, 0.34);
+    font-size: 12px;
+  }
+  .uh-flow-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 8px;
+  }
+  .uh-flow-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: #a9874c;
+  }
+  .uh-flow-chip {
+    font-size: 12px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(63, 102, 89, 0.34);
+    background: rgba(63, 102, 89, 0.10);
+    color: inherit;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .uh-flow-chip:hover:not(:disabled) {
+    background: rgba(63, 102, 89, 0.24);
+    border-color: rgba(217, 188, 122, 0.65);
+  }
+  .uh-flow-st {
+    font-size: 12px;
+    color: #a9874c;
+    margin-left: auto;
   }
 </style>
