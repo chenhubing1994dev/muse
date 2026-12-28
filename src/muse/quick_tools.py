@@ -1541,6 +1541,8 @@ dcRender();
   </div>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
     <button class="btn" onclick="vpCopy()">复制台词</button>
+    <button class="btn" onclick="vpExportCard()">直出脚本卡 PNG</button>
+    <button class="btn btn-ghost" id="vpMetroBtn" onclick="vpToggleMetro()">节拍器：关</button>
     <button class="btn" onclick="vpToDeal()">转成交卡</button>
     <button class="btn btn-ghost" onclick="vpResetPos()">回到开头</button>
     <button class="btn btn-ghost" onclick="vpResetDef()">恢复示例</button>
@@ -1551,6 +1553,45 @@ dcRender();
 const VP_DEF="大家好，今天用 30 秒讲清楚一个接单小习惯。\n\n以前给客户报价，总是发一大段干巴巴的文字，客户看两眼就没下文了。\n\n现在我只做三步：先算清自己的到手净利，再把方案做成一张清清楚楚的确认卡，最后按清单勾项交付。\n\n不花哨、不绕弯，客户觉得省心，成交自然顺得多。";
 let vpPlaying=false,vpRaf=0,vpLastTs=0,vpMirror=false,vpSound=true,vpCounting=false;
 let vpRec=null,vpChunks=[],vpAudioUrl="",vpActx=null;
+let vpMetroOn=false, vpMetroId=0;
+function vpToggleMetro(){
+  vpMetroOn=!vpMetroOn;
+  document.getElementById("vpMetroBtn").textContent=vpMetroOn?"节拍器：开":"节拍器：关";
+  clearInterval(vpMetroId);
+  if(vpMetroOn){
+    vpBeep(520,0.04);
+    vpMetroId=setInterval(()=>{ if(vpMetroOn) vpBeep(520,0.035); }, 1000);
+    document.getElementById("vpSt").textContent="♪ 60 BPM 播音节拍器已开启，稳住口播停顿节奏";
+  } else {
+    document.getElementById("vpSt").textContent="已关闭播音节拍器";
+  }
+}
+function vpExportCard(){
+  const txt=(document.getElementById("vpInput")?.value||"").trim()||VP_DEF;
+  const meta=document.getElementById("vpMeta")?.textContent||"";
+  const c=document.createElement("canvas"); c.width=1120; c.height=630;
+  const x=c.getContext("2d");
+  x.fillStyle="#181d1a"; x.fillRect(0,0,1120,630);
+  x.strokeStyle="#d9bc7a"; x.lineWidth=3; x.strokeRect(24,24,1072,582);
+  x.fillStyle="#d9bc7a"; x.font="700 18px sans-serif"; x.fillText("璇玑 · 播音级口播脚本卡   "+meta,56,74);
+  x.fillStyle="#faf5ea"; x.font="600 24px 'Noto Sans SC',sans-serif";
+  const chars=Array.from(txt); let line="", y=138, lines=0;
+  for(const ch of chars){
+    if(ch==="\n" || line.length>=36){
+      x.fillText(line,56,y); y+=42; line=ch==="\n"?"":ch; lines++;
+      if(lines>=9){ if(line) x.fillText(line+"…",56,y); line=""; break; }
+    } else line+=ch;
+  }
+  if(line && lines<9) x.fillText(line,56,y);
+  x.fillStyle="#c9c0b0"; x.font="500 15px sans-serif";
+  x.fillText("XUANJI BROADCAST STUDIO · "+new Date().toLocaleDateString("zh-CN"),56,568);
+  x.fillStyle="#a33329"; x.fillRect(988,504,72,72);
+  x.strokeStyle="#f4e6d2"; x.lineWidth=2; x.strokeRect(993,509,62,62);
+  x.fillStyle="#faf3e6"; x.font="700 24px serif"; x.fillText("璇",1000,536); x.fillText("玑",1025,562);
+  vpBeep(880,0.09);
+  const a=document.createElement("a"); a.download="xuanji-prompter-script.png"; a.href=c.toDataURL("image/png"); a.click();
+  document.getElementById("vpSt").textContent="✓ 已直出「播音级口播脚本卡」PNG";
+}
 function vpBeep(freq,dur){
   if(!vpSound)return;
   try{
