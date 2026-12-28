@@ -1,0 +1,17 @@
+{
+  "executable": "/home/zll/llama.cpp-rdna-boosts/scripts/start_qwen4_ad_iq3s_therock.sh",
+  "cwd": "/home/zll/llama.cpp-rdna-boosts/scripts",
+  "args": [
+    "--alias",
+    "Qwen4-35B-A3B",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8081"
+  ],
+  "health_url": "http://127.0.0.1:8081/v1",
+  "log_dir": "/home/zll/.local/state/muse/llama-logs",
+  "startup_timeout_seconds": 240,
+  "health_interval_seconds": 30,
+  "max_restarts_per_hour": 3
+}
