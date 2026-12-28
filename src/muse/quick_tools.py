@@ -135,6 +135,13 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "trust_light",
         "copy_text": "你好，前几天聊的需求我这边帮你留着档期，这两天有空的话我们可以把细节定下来。",
     },
+    "payment_receipt": {
+        "title": "收款确认单",
+        "kicker": "账目清清楚楚",
+        "subtitle": "填好总额和本次收款，自动算出待收尾款，直接复制微信确认话术或转成高清凭证图。",
+        "default_theme": "trust_light",
+        "copy_text": "已收到你的款项，金额与交付节点已记录确认，感谢信任，后续按约定推进。",
+    },
 }
 
 _BODY_MAP: dict[str, tuple[str, str]] = {
@@ -1050,6 +1057,205 @@ function copyReport(){
 }
 document.getElementById("cfDate").value=todayStr();
 renderList();
+""",
+    ),
+    "payment_receipt": (
+        """<div class="card">
+  <div class="grid" style="margin-bottom:8px">
+    <label class="muted">单据类型<select id="prType" style="width:100%;margin-top:4px" onchange="updateReceipt()">
+      <option value="定金确认">定金确认</option>
+      <option value="进度款确认">进度款确认</option>
+      <option value="尾款确认">尾款确认</option>
+      <option value="全款收讫">全款收讫</option>
+    </select></label>
+    <label class="muted">收款方式<select id="prMethod" style="width:100%;margin-top:4px" onchange="updateReceipt()">
+      <option value="微信转账">微信转账</option>
+      <option value="支付宝">支付宝</option>
+      <option value="对公转账">对公转账</option>
+      <option value="现金">现金</option>
+    </select></label>
+    <label class="muted">客户称呼<input id="prClient" type="text" placeholder="如：王姐烘焙" style="width:100%;margin-top:4px" oninput="updateReceipt()"></label>
+    <label class="muted">项目/服务<input id="prProject" type="text" placeholder="如：开业短视频 3 条" style="width:100%;margin-top:4px" oninput="updateReceipt()"></label>
+    <label class="muted">合同总额（元）<input id="prTotal" type="number" min="0" step="10" style="width:100%;margin-top:4px" oninput="updateReceipt()"></label>
+    <label class="muted">本次已收（元）<input id="prPaid" type="number" min="0" step="10" style="width:100%;margin-top:4px" oninput="updateReceipt()"></label>
+    <label class="muted">收款日期<input id="prDate" type="date" style="width:100%;margin-top:4px" onchange="updateReceipt()"></label>
+    <label class="muted">收款方署名<input id="prSeller" type="text" placeholder="如：林记影像工作室" style="width:100%;margin-top:4px" oninput="updateReceipt()"></label>
+  </div>
+  <label class="muted" style="display:block;margin-bottom:10px">交付说明/备注<input id="prNote" type="text" placeholder="如：收到定金后安排脚本，3 个工作日出初稿" style="width:100%;margin-top:4px" oninput="updateReceipt()"></label>
+  <div class="card" id="prPreview" style="background:rgba(255,255,255,0.72);box-shadow:none;margin-bottom:12px;border:1.5px solid var(--accent)"></div>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <button class="btn" onclick="copyReceiptMsg()">复制话术</button>
+    <button class="btn" onclick="receiptToDeal()">转成交卡</button>
+    <button class="btn btn-ghost" onclick="saveReceipt()">保存单据</button>
+    <button class="btn btn-ghost" onclick="window.print()">打印存图</button>
+    <button class="btn btn-ghost" onclick="resetReceipt()">恢复默认</button>
+  </div>
+  <div id="prSt" class="muted" style="font-size:13px">单据仅保存在本机浏览器，不上传任何账目信息</div>
+</div>
+<div class="card" style="margin-top:12px">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <strong>已保存单据</strong>
+    <span id="prCount" class="muted" style="font-size:13px">0 张</span>
+  </div>
+  <div id="prHist" style="display:flex;flex-direction:column;gap:8px"></div>
+</div>""",
+        r"""const PRK="muse_payment_receipt_v1";
+const PRHK="muse_payment_receipt_hist_v1";
+function prToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function prCode(dateStr,idx){const d=String(dateStr||prToday()).replace(/-/g,"");return `XJ-${d}-${String((idx||0)+1).padStart(2,"0")}`;}
+function prFmt(n){return `¥${(Number(n)||0).toLocaleString("zh-CN",{minimumFractionDigits:0,maximumFractionDigits:2})}`;}
+function prEsc(s){return String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));}
+const PR_DEF={
+  type:"定金确认",
+  method:"微信转账",
+  client:"城东咖啡小店",
+  project:"开业宣传片 3 条",
+  total:2400,
+  paid:1000,
+  date:prToday(),
+  seller:"个人工作室",
+  note:"收到定金后锁定档期，3 个工作日内提交初稿"
+};
+let prHist=[];
+function prLoadHist(){
+  try{const raw=localStorage.getItem(PRHK);if(raw){const a=JSON.parse(raw);if(Array.isArray(a))return a;}}catch{}
+  return [];
+}
+function prSaveHist(){try{localStorage.setItem(PRHK,JSON.stringify(prHist.slice(0,20)));}catch{}}
+function prGet(){
+  return {
+    type:document.getElementById("prType").value,
+    method:document.getElementById("prMethod").value,
+    client:document.getElementById("prClient").value.trim()||"客户",
+    project:document.getElementById("prProject").value.trim()||"约定服务",
+    total:Math.max(0,+document.getElementById("prTotal").value||0),
+    paid:Math.max(0,+document.getElementById("prPaid").value||0),
+    date:document.getElementById("prDate").value||prToday(),
+    seller:document.getElementById("prSeller").value.trim()||"收款方",
+    note:document.getElementById("prNote").value.trim()
+  };
+}
+function prFill(d){
+  document.getElementById("prType").value=d.type||PR_DEF.type;
+  document.getElementById("prMethod").value=d.method||PR_DEF.method;
+  document.getElementById("prClient").value=d.client||"";
+  document.getElementById("prProject").value=d.project||"";
+  document.getElementById("prTotal").value=d.total??PR_DEF.total;
+  document.getElementById("prPaid").value=d.paid??PR_DEF.paid;
+  document.getElementById("prDate").value=d.date||prToday();
+  document.getElementById("prSeller").value=d.seller||"";
+  document.getElementById("prNote").value=d.note||"";
+}
+function prMsg(d){
+  const remain=Math.max(0,d.total-d.paid);
+  const tail=remain<=0?"本单款项已全部结清，感谢信任！":`待收尾款：${prFmt(remain)}（交付确认后结算）`;
+  const noteLine=d.note?`\n交付说明：${d.note}`:"";
+  return `【${d.type}】\n${d.client}你好，已收到你通过${d.method}支付的款项：\n项目：${d.project}\n合同总额：${prFmt(d.total)}\n本次已收：${prFmt(d.paid)}\n${tail}${noteLine}\n日期：${d.date}\n署名：${d.seller}`;
+}
+function updateReceipt(){
+  const d=prGet();
+  try{localStorage.setItem(PRK,JSON.stringify(d));}catch{}
+  const remain=Math.max(0,d.total-d.paid);
+  const code=prCode(d.date,prHist.length);
+  const statusTxt=remain<=0?"已结清":`待收尾款 ${prFmt(remain)}`;
+  const statusColor=remain<=0?"#15803d":"#b45309";
+  document.getElementById("prPreview").innerHTML=`
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div>
+        <span class="badge">${prEsc(d.type)}</span>
+        <strong style="margin-left:8px;font-size:17px">${prEsc(d.project)}</strong>
+      </div>
+      <span class="muted" style="font-size:12px">编号 ${prEsc(code)}</span>
+    </div>
+    <div class="grid" style="margin-bottom:10px">
+      <div class="card" style="padding:10px;box-shadow:none"><div class="muted" style="font-size:12px">合同总额</div><div class="price" style="font-size:19px;margin-top:2px">${prFmt(d.total)}</div></div>
+      <div class="card" style="padding:10px;box-shadow:none"><div class="muted" style="font-size:12px">本次已收（${prEsc(d.method)}）</div><div class="price" style="font-size:19px;margin-top:2px;color:var(--accent)">${prFmt(d.paid)}</div></div>
+      <div class="card" style="padding:10px;box-shadow:none"><div class="muted" style="font-size:12px">结算状态</div><div style="font-size:17px;font-weight:700;margin-top:4px;color:${statusColor}">${prEsc(statusTxt)}</div></div>
+    </div>
+    <div class="muted" style="font-size:13px;line-height:1.6">
+      客户：<strong>${prEsc(d.client)}</strong> · 日期：${prEsc(d.date)} · 收款方：${prEsc(d.seller)}
+      ${d.note?`<br>备注：${prEsc(d.note)}`:""}
+    </div>`;
+}
+function prRenderHist(){
+  const box=document.getElementById("prHist");
+  document.getElementById("prCount").textContent=`${prHist.length} 张`;
+  if(!prHist.length){
+    box.innerHTML=`<div class="muted" style="font-size:13px;padding:8px 0">暂无保存记录，点上方「保存单据」即可留档。</div>`;
+    return;
+  }
+  box.innerHTML=prHist.map(h=>`
+    <div class="card" style="padding:10px;box-shadow:none">
+      <div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+        <div>
+          <strong>${prEsc(h.client)}</strong> <span class="badge" style="margin-left:4px">${prEsc(h.type)}</span>
+          <div class="muted" style="font-size:12px;margin-top:4px">${prEsc(h.project)} · 已收 ${prFmt(h.paid)} / 总额 ${prFmt(h.total)} · ${prEsc(h.date)}</div>
+        </div>
+        <div class="row" style="gap:6px">
+          <button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="prLoadItem('${h.id}')">载入</button>
+          <button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="prCopyItem('${h.id}')">复制</button>
+          <button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="prDelItem('${h.id}')">删除</button>
+        </div>
+      </div>
+    </div>`).join("");
+}
+function copyReceiptMsg(){
+  const d=prGet();
+  __museCopy(prMsg(d));
+  document.getElementById("prSt").textContent=`✓ 已复制「${d.client}」的${d.type}话术`;
+}
+function receiptToDeal(){
+  const d=prGet();
+  const remain=Math.max(0,d.total-d.paid);
+  const seal=remain<=0?"已清":"收款";
+  const statusLine=remain<=0?"款项已全部结清":`待收尾款：${prFmt(remain)}`;
+  __museToDealCard({
+    sourceTitle:"收款确认单",
+    badge:d.type,
+    seal,
+    title:d.project,
+    subtitle:`客户：${d.client} · ${d.date}`,
+    points:`合同总额：${prFmt(d.total)}\n本次已收：${prFmt(d.paid)}（${d.method}）\n${statusLine}\n${d.note||"按约定推进交付"}`,
+    price:prFmt(d.paid)
+  });
+}
+function saveReceipt(){
+  const d=prGet();
+  const item={...d,id:"pr_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),code:prCode(d.date,prHist.length)};
+  prHist.unshift(item);
+  prSaveHist();
+  prRenderHist();
+  updateReceipt();
+  document.getElementById("prSt").textContent=`✓ 已保存单据 ${item.code}`;
+}
+function prLoadItem(id){
+  const h=prHist.find(x=>x.id===id);if(!h)return;
+  prFill(h);updateReceipt();
+  document.getElementById("prSt").textContent=`✓ 已载入「${h.client}」的单据`;
+}
+function prCopyItem(id){
+  const h=prHist.find(x=>x.id===id);if(!h)return;
+  __museCopy(prMsg(h));
+  document.getElementById("prSt").textContent=`✓ 已复制「${h.client}」的确认话术`;
+}
+function prDelItem(id){
+  prHist=prHist.filter(x=>x.id!==id);
+  prSaveHist();prRenderHist();updateReceipt();
+  document.getElementById("prSt").textContent="✓ 已删除该单据";
+}
+function resetReceipt(){
+  prFill({...PR_DEF,date:prToday()});
+  updateReceipt();
+  document.getElementById("prSt").textContent="✓ 已恢复默认示例";
+}
+prHist=prLoadHist();
+try{
+  const saved=localStorage.getItem(PRK);
+  if(saved)prFill({...PR_DEF,...JSON.parse(saved)});
+  else prFill(PR_DEF);
+}catch{prFill(PR_DEF);}
+updateReceipt();
+prRenderHist();
 """,
     ),
 }
