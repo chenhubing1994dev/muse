@@ -557,6 +557,7 @@ function toDeal(){const grade=document.getElementById("st").textContent;__museTo
   <div class="row" style="justify-content:flex-start">
     <button class="btn" id="cpBtn" onclick="cp()">复制报价</button>
     <button class="btn" onclick="toDeal()">转成交卡</button>
+    <button class="btn" onclick="export3TierQuote()">直出三档报价单 PNG</button>
     <button class="btn btn-ghost" onclick="dl()">保存报价单</button>
   </div>
 </div>""",
@@ -886,6 +887,39 @@ function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new
         r"""const PK="muse_profit_lab_v1";
 const DEF={pName:"手工烘焙礼盒",pCost:38,pLabor:12,pFee:8,pFixed:3000,pPrice:128};
 let lastText="",lastDeal={};
+function export3TierQuote(){
+  const nm=(document.getElementById("pName")?.value||"定制服务").trim();
+  const p=Math.max(1, +(document.getElementById("pPrice")?.value||128));
+  const t1=Math.round(p*0.85), t2=Math.round(p), t3=Math.round(p*1.45);
+  const c=document.createElement("canvas"); c.width=1120; c.height=630;
+  const x=c.getContext("2d");
+  x.fillStyle="#f6f3ed"; x.fillRect(0,0,1120,630);
+  x.strokeStyle="#d6cbb8"; x.lineWidth=3; x.strokeRect(24,24,1072,582);
+  x.fillStyle="#3f6659"; x.font="700 18px sans-serif"; x.fillText("璇玑工坊 · 定制服务三档报价单",56,74);
+  x.fillStyle="#24211c"; x.font="700 34px 'Noto Sans SC',sans-serif"; x.fillText(nm+" · 透明报价方案",56,126);
+  const tiers=[
+    {name:"基础标准版",price:t1,bg:"#ffffff",bd:"#dfd6c5",tag:"核心达标",pts:["完整标准交付","1 次细节微调","快速排期完工"]},
+    {name:"主推旗舰版",price:t2,bg:"#1d2924",bd:"#d9bc7a",dark:true,tag:"性价比首选",pts:["全套精修成品","3 次免费打磨","含源文件与售后"]},
+    {name:"尊享私定版",price:t3,bg:"#ffffff",bd:"#dfd6c5",tag:"加急 1v1 护航",pts:["优先极速排期","不限次细调","长期维护迭代"]},
+  ];
+  tiers.forEach((t,i)=>{
+    const bx=56+i*346, by=166, bw=322, bh=346;
+    x.fillStyle=t.bg; x.fillRect(bx,by,bw,bh);
+    x.strokeStyle=t.bd; x.lineWidth=t.dark?3:2; x.strokeRect(bx,by,bw,bh);
+    x.fillStyle=t.dark?"#d9bc7a":"#3f6659"; x.font="700 15px sans-serif"; x.fillText(t.tag,bx+24,by+40);
+    x.fillStyle=t.dark?"#faf5ea":"#24211c"; x.font="700 24px 'Noto Sans SC',sans-serif"; x.fillText(t.name,bx+24,by+78);
+    x.fillStyle=t.dark?"#f3d58d":"#a9874c"; x.font="700 40px sans-serif"; x.fillText("¥"+t.price,bx+24,by+136);
+    x.fillStyle=t.dark?"#dce4df":"#554e45"; x.font="500 17px 'Noto Sans SC',sans-serif";
+    t.pts.forEach((pt,pi)=>{ x.fillText("✓ "+pt,bx+24,by+192+pi*38); });
+  });
+  x.fillStyle="#7b7265"; x.font="500 15px sans-serif";
+  x.fillText("报价有效期 7 日 · "+new Date().toLocaleDateString("zh-CN"),56,568);
+  x.fillStyle="#a33329"; x.fillRect(994,508,68,68);
+  x.strokeStyle="#f4e6d2"; x.lineWidth=2; x.strokeRect(999,513,58,58);
+  x.fillStyle="#faf3e6"; x.font="700 22px serif"; x.fillText("璇",1006,539); x.fillText("玑",1030,564);
+  const a=document.createElement("a"); a.download="xuanji-3tier-quote.png"; a.href=c.toDataURL("image/png"); a.click();
+  document.getElementById("pSt").textContent="✓ 已直出「三档对外报价单」PNG（已隐藏内部成本）";
+}
 function loadSaved(){
   let d={};try{d=JSON.parse(localStorage.getItem(PK)||"{}");}catch{d={};}
   Object.keys(DEF).forEach(k=>{
