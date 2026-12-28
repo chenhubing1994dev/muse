@@ -142,6 +142,13 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "trust_light",
         "copy_text": "已收到你的款项，金额与交付节点已记录确认，感谢信任，后续按约定推进。",
     },
+    "delivery_check": {
+        "title": "交付验收单",
+        "kicker": "勾项听声验收",
+        "subtitle": "按场景选清单，逐项勾选带轻柔提示音，全部通过直接发客户验收或转成交卡。",
+        "default_theme": "calm_warm",
+        "copy_text": "本次交付已逐项核对通过，请确认查收；后续如需微调随时告诉我。",
+    },
 }
 
 _BODY_MAP: dict[str, tuple[str, str]] = {
@@ -1256,6 +1263,180 @@ try{
 }catch{prFill(PR_DEF);}
 updateReceipt();
 prRenderHist();
+""",
+    ),
+    "delivery_check": (
+        """<div class="card">
+  <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="dcScVideo" onclick="dcSetScene('video')">短视频</button>
+      <button class="btn btn-ghost" id="dcScDesign" onclick="dcSetScene('design')">设计图</button>
+      <button class="btn btn-ghost" id="dcScCopy" onclick="dcSetScene('copy')">文案策划</button>
+      <button class="btn btn-ghost" id="dcScWeb" onclick="dcSetScene('web')">网站工具</button>
+    </div>
+    <button class="btn btn-ghost" id="dcSoundBtn" onclick="dcToggleSound()">声音：开</button>
+  </div>
+  <div class="grid" style="margin-bottom:10px">
+    <label class="muted">客户称呼<input id="dcClient" type="text" placeholder="如：王姐烘焙" style="width:100%;margin-top:4px" oninput="dcSaveMeta()"></label>
+    <label class="muted">项目名称<input id="dcProj" type="text" placeholder="如：开业宣传片 3 条" style="width:100%;margin-top:4px" oninput="dcSaveMeta()"></label>
+  </div>
+  <div style="margin-bottom:12px">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px;font-size:13px">
+      <span id="dcProgTxt" style="font-weight:600">已完成 0 / 0 项</span>
+      <span id="dcPctTxt" style="font-weight:700;color:var(--accent)">0%</span>
+    </div>
+    <div style="height:10px;border-radius:999px;background:rgba(0,0,0,0.08);overflow:hidden">
+      <div id="dcBar" style="height:100%;width:0%;border-radius:999px;background:var(--accent);transition:width 0.25s ease"></div>
+    </div>
+  </div>
+  <div id="dcList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+  <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <input id="dcNew" type="text" placeholder="添加自定义验收项…" style="flex:1;min-width:180px" onkeydown="if(event.key==='Enter')dcAdd()">
+    <button class="btn btn-ghost" onclick="dcAdd()">添加项</button>
+  </div>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <button class="btn" onclick="dcCopy()">复制验收</button>
+    <button class="btn" onclick="dcToDeal()">转成交卡</button>
+    <button class="btn btn-ghost" onclick="window.print()">打印存图</button>
+    <button class="btn btn-ghost" onclick="dcReset()">恢复默认</button>
+  </div>
+  <div id="dcSt" class="muted" style="font-size:13px">勾选时播放轻柔五声音阶，全部完成有和弦提示；数据仅存本机</div>
+</div>""",
+        r"""const DCK="muse_delivery_check_v1";
+const DC_SCENES={
+  video:["画质清晰、无黑边与明显噪点","前 3 秒钩子到位、节奏不拖沓","字幕无错别字、对齐口型","背景音不盖人声、响度舒适","成片格式与时长符合约定"],
+  design:["主视觉配色和谐、不刺眼","文字层级清晰、手机端看得清","尺寸比例与导出清晰度正确","无错字、无版权风险素材","源文件与预览图已归档"],
+  copy:["核心卖点一句话就能看懂","标题自然不夸张、无违禁词","段落呼吸感好、适合直接转发","价格与交付范围表述准确","结尾有清晰的下一步引导"],
+  web:["打开速度顺畅、无报错白屏","手机与电脑端排版均正常","核心按钮字数精简、点按有反馈","本地数据保存正常、刷新不丢","导出或复制结果立即可用"]
+};
+const DC_LABELS={video:"短视频",design:"设计图",copy:"文案策划",web:"网站工具"};
+let dcState={scene:"video",sound:true,client:"城东咖啡小店",proj:"开业宣传片 3 条",items:[]};
+let dcAudioCtx=null;
+function dcChime(idx,isDone){
+  if(!dcState.sound)return;
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    if(!dcAudioCtx)dcAudioCtx=new AC();
+    const now=dcAudioCtx.currentTime;
+    const notes=[523.25,587.33,659.25,783.99,880.0,1046.5];
+    if(isDone){
+      [523.25,659.25,783.99,1046.5].forEach((freq,i)=>{
+        const o=dcAudioCtx.createOscillator(),g=dcAudioCtx.createGain();
+        o.type="sine";o.frequency.value=freq;
+        g.gain.setValueAtTime(0.001,now+i*0.07);
+        g.gain.exponentialRampToValueAtTime(0.08,now+i*0.07+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,now+i*0.07+0.55);
+        o.connect(g);g.connect(dcAudioCtx.destination);
+        o.start(now+i*0.07);o.stop(now+i*0.07+0.6);
+      });
+    }else{
+      const o=dcAudioCtx.createOscillator(),g=dcAudioCtx.createGain();
+      o.type="triangle";o.frequency.value=notes[idx%notes.length];
+      g.gain.setValueAtTime(0.001,now);
+      g.gain.exponentialRampToValueAtTime(0.07,now+0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001,now+0.24);
+      o.connect(g);g.connect(dcAudioCtx.destination);
+      o.start(now);o.stop(now+0.26);
+    }
+  }catch{}
+}
+function dcEsc(s){return String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));}
+function dcSave(){try{localStorage.setItem(DCK,JSON.stringify(dcState));}catch{}}
+function dcSaveMeta(){
+  dcState.client=document.getElementById("dcClient").value.trim();
+  dcState.proj=document.getElementById("dcProj").value.trim();
+  dcSave();
+}
+function dcSetScene(sc){
+  dcState.scene=sc;
+  dcState.items=(DC_SCENES[sc]||DC_SCENES.video).map((t,i)=>({id:"d_"+Date.now()+"_"+i,text:t,done:false}));
+  dcSave();dcRender();
+  document.getElementById("dcSt").textContent=`✓ 已切换「${DC_LABELS[sc]}」验收清单`;
+}
+function dcToggleSound(){
+  dcState.sound=!dcState.sound;
+  dcSave();dcRender();
+  if(dcState.sound)dcChime(2,false);
+}
+function dcToggle(id){
+  const it=dcState.items.find(x=>x.id===id);if(!it)return;
+  it.done=!it.done;
+  const doneCnt=dcState.items.filter(x=>x.done).length;
+  dcSave();dcRender();
+  if(it.done){
+    dcChime(doneCnt-1,doneCnt===dcState.items.length&&dcState.items.length>0);
+    if(doneCnt===dcState.items.length&&dcState.items.length>0){
+      document.getElementById("dcSt").textContent="🎉 全部通过，可放心发送客户确认验收！";
+    }
+  }
+}
+function dcAdd(){
+  const inp=document.getElementById("dcNew");
+  const txt=inp.value.trim();if(!txt)return;
+  dcState.items.push({id:"d_"+Date.now()+"_"+Math.random().toString(36).slice(2,5),text:txt,done:false});
+  inp.value="";dcSave();dcRender();
+  document.getElementById("dcSt").textContent="✓ 已添加自定义验收项";
+}
+function dcDel(id){
+  dcState.items=dcState.items.filter(x=>x.id!==id);
+  dcSave();dcRender();
+}
+function dcRender(){
+  document.getElementById("dcClient").value=dcState.client||"";
+  document.getElementById("dcProj").value=dcState.proj||"";
+  document.getElementById("dcSoundBtn").textContent=dcState.sound?"声音：开":"声音：关";
+  const map={video:"dcScVideo",design:"dcScDesign",copy:"dcScCopy",web:"dcScWeb"};
+  Object.keys(map).forEach(k=>{
+    const b=document.getElementById(map[k]);
+    b.style.borderColor=dcState.scene===k?"var(--accent)":"";
+    b.style.color=dcState.scene===k?"var(--accent)":"";
+  });
+  const total=dcState.items.length,done=dcState.items.filter(x=>x.done).length;
+  const pct=total?Math.round(done/total*100):0;
+  document.getElementById("dcProgTxt").textContent=`已完成 ${done} / ${total} 项`;
+  document.getElementById("dcPctTxt").textContent=`${pct}%`;
+  document.getElementById("dcBar").style.width=`${pct}%`;
+  const box=document.getElementById("dcList");box.innerHTML="";
+  dcState.items.forEach((it,i)=>{
+    const row=document.createElement("div");row.className="card";
+    row.style.cssText=`padding:10px 12px;box-shadow:none;display:flex;align-items:center;justify-content:space-between;gap:10px;border-color:${it.done?"var(--accent)":""};opacity:${it.done?"0.88":"1"}`;
+    row.innerHTML=`<label style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;font-size:14px">
+      <input type="checkbox" ${it.done?"checked":""} onchange="dcToggle('${it.id}')" style="width:18px;height:18px;accent-color:var(--accent)">
+      <span style="${it.done?"text-decoration:line-through;opacity:0.75":""}">${i+1}. ${dcEsc(it.text)}</span>
+    </label>
+    <button class="btn btn-ghost" style="padding:4px 9px;font-size:12px" onclick="dcDel('${it.id}')">删</button>`;
+    box.appendChild(row);
+  });
+}
+function dcCopy(){
+  const c=dcState.client||"客户",p=dcState.proj||"本次项目";
+  const done=dcState.items.filter(x=>x.done).length,total=dcState.items.length;
+  const lines=dcState.items.map((x,i)=>`${x.done?"✓":"○"} ${i+1}. ${x.text}`).join("\n");
+  const txt=`【交付验收 · ${p}】\n${c}你好，以下交付项已核对（${done}/${total}）：\n${lines}\n请确认查收；如需微调请直接告诉我。`;
+  __museCopy(txt);
+  document.getElementById("dcSt").textContent="✓ 已复制验收确认话术";
+}
+function dcToDeal(){
+  const c=dcState.client||"客户",p=dcState.proj||"本次项目";
+  const done=dcState.items.filter(x=>x.done).length,total=dcState.items.length;
+  const status=total&&done===total?"全部通过":"待收尾确认";
+  const pts=dcState.items.slice(0,5).map(x=>`${x.done?"✓":"○"} ${x.text}`).join("\n");
+  __museToDealCard({sourceTitle:"交付验收单",badge:DC_LABELS[dcState.scene]||"交付",seal:status==="全部通过"?"通过":"验收",title:p,subtitle:`客户：${c} · ${done}/${total} 项`,points:pts,price:status});
+}
+function dcReset(){
+  dcState.client="城东咖啡小店";
+  dcState.proj="开业宣传片 3 条";
+  dcSetScene(dcState.scene||"video");
+}
+try{
+  const raw=localStorage.getItem(DCK);
+  if(raw){const s=JSON.parse(raw);if(s&&Array.isArray(s.items))dcState={...dcState,...s};}
+}catch{}
+if(!dcState.items.length){
+  dcState.items=DC_SCENES.video.map((t,i)=>({id:"d_"+i,text:t,done:i<2}));
+}
+dcRender();
 """,
     ),
 }

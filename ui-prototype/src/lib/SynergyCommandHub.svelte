@@ -666,7 +666,7 @@
     return typeof tauriInvoke === "function";
   }
 
-  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (RUST_MAGIC_SLUGS.has(slug)) {
       const rustPayload = await invokeRustMagicStudio(slug, theme);
       if (rustPayload) {
@@ -1100,15 +1100,30 @@
   <!-- Compact Omni Create & Monetize Panel -->
   <div class="unworry-hero">
     <div class="uh-copy">
-      <strong>神奇的按钮 · 节日、男女与人类爽点工坊</strong>
-      <span>四款互动成品即点即发；填好微信与报价即可直出展示版与交付版。</span>
+      <strong>神奇的按钮 · 接单四步与创意卡</strong>
+      <span>色系克制、顺势而为，每颗按钮都直接出结果。</span>
+    </div>
+    <div class="uh-grid-covers">
+      <button type="button" class="uh-card uh-c-profit" disabled={!canOpenMagicStudio()} onclick={() => openMagic("profit_lab", "利润定价器", "trust_light", "算清再报价：输入成本、人工、平台抽成和售价，马上算出单件净利、净利率和回本单量。")}>
+        <strong>利润定价</strong>
+        <span>算净利定好价</span>
+      </button>
+      <button type="button" class="uh-card uh-c-followup" disabled={!canOpenMagicStudio()} onclick={() => openMagic("client_followup", "客户跟进板", "trust_light", "记下意向客户、报价和跟进日期，到期提醒配对应阶段话术，复制即发微信。")}>
+        <strong>客户跟进</strong>
+        <span>跟进不漏单</span>
+      </button>
+      <button type="button" class="uh-card uh-c-receipt" disabled={!canOpenMagicStudio()} onclick={() => openMagic("payment_receipt", "收款确认单", "trust_light", "填好总额和本次收款，自动算出待收尾款，直接复制微信确认话术或转成高清凭证图。")}>
+        <strong>收款确认</strong>
+        <span>尾款清清楚楚</span>
+      </button>
+      <button type="button" class="uh-card uh-c-delivery" disabled={!canOpenMagicStudio()} onclick={() => openMagic("delivery_check", "交付验收单", "calm_warm", "按场景选清单，逐项勾选带轻柔提示音，全部通过直接发客户验收或转成交卡。")}>
+        <strong>交付验收</strong>
+        <span>勾项听声验收</span>
+      </button>
     </div>
     <div class="uh-btns">
       <button type="button" class="uh-btn uh-monetize" onclick={() => (dealCardOpen = true)}>成交卡</button>
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
-      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("profit_lab", "利润定价器", "trust_light", "算清再报价：输入成本、人工、平台抽成和售价，马上算出单件净利、净利率和回本单量。")}>利润定价</button>
-      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("client_followup", "客户跟进板", "trust_light", "记下意向客户、报价和跟进日期，到期提醒配对应阶段话术，复制即发微信。")}>客户跟进</button>
-      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMagicStudio()} onclick={() => openMagic("payment_receipt", "收款确认单", "trust_light", "填好总额和本次收款，自动算出待收尾款，直接复制微信确认话术或转成高清凭证图。")}>收款确认</button>
       <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
       <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
       <button type="button" class="uh-btn uh-spark uh-cover-festival" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>节日炸场</button>
@@ -2566,6 +2581,75 @@
     filter: brightness(1.12);
   }
 
+
+  /* 0.1.0-48: Harmonious editorial cover cards (warm stone / sage jade / champagne) */
+  .uh-grid-covers {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    gap: 10px;
+    margin: 4px 0 2px;
+  }
+  .uh-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 3px;
+    min-height: 76px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(208, 194, 162, 0.44);
+    text-align: left;
+    cursor: pointer;
+    color: #f6efe2;
+    text-shadow: 0 1px 6px rgba(15, 22, 19, 0.68);
+    box-shadow: 0 4px 14px rgba(24, 30, 27, 0.18);
+    transition: transform 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
+  }
+  .uh-card strong {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #fbf5e9;
+  }
+  .uh-card span {
+    font-size: 12px;
+    color: rgba(244, 236, 220, 0.86);
+  }
+  .uh-card:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: rgba(226, 200, 140, 0.78);
+    filter: brightness(1.07);
+  }
+  .uh-card:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .uh-card:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .uh-c-profit {
+    background:
+      linear-gradient(180deg, rgba(22, 34, 30, 0.36) 0%, rgba(18, 28, 25, 0.84) 100%),
+      url("/assets/xuanji_hero_astrolabe.jpg") center / cover no-repeat;
+  }
+  .uh-c-followup {
+    background:
+      linear-gradient(180deg, rgba(26, 36, 32, 0.36) 0%, rgba(20, 29, 25, 0.84) 100%),
+      url("/assets/xuanji_poster_3x4.jpg") center / cover no-repeat;
+  }
+  .uh-c-receipt {
+    background:
+      linear-gradient(180deg, rgba(36, 30, 22, 0.36) 0%, rgba(24, 21, 17, 0.84) 100%),
+      url("/assets/xuanji_gift_card.jpg") center / cover no-repeat;
+  }
+  .uh-c-delivery {
+    background:
+      linear-gradient(180deg, rgba(24, 34, 32, 0.36) 0%, rgba(17, 25, 23, 0.86) 100%),
+      url("/assets/xuanji_voice_wave.jpg") center / cover no-repeat;
+  }
 
   /* 0.1.0-24: Harmonious obsidian-gold palette for studio buttons */
   .uh-btn.uh-monetize,
