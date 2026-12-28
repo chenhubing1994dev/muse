@@ -666,7 +666,9 @@
     return typeof tauriInvoke === "function";
   }
 
-  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+  let magicRealm: "play" | "grow" | "biz" = "play";
+
+  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "inspiration_draw" | "soundscape_mix" | "idea_spar" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (RUST_MAGIC_SLUGS.has(slug)) {
       const rustPayload = await invokeRustMagicStudio(slug, theme);
       if (rustPayload) {
@@ -1099,35 +1101,58 @@
 
   <!-- Compact Omni Create & Monetize Panel -->
   <div class="unworry-hero">
-    <div class="uh-copy">
-      <strong>神奇的按钮 · 接单创作六连卡</strong>
-      <span>米白玉青香槟色系，点开即见即听。</span>
+    <div class="uh-head-row">
+      <div class="uh-copy">
+        <strong>神奇的按钮 · 趣玩 → 精进 → 成事</strong>
+        <span>先因为好玩打开，再切磋沉淀，最后顺势变现。</span>
+      </div>
+      <div class="uh-realm-tabs" role="tablist" aria-label="三境切换">
+        <button type="button" class="uh-realm-tab" class:active={magicRealm === "play"} onclick={() => (magicRealm = "play")}>趣玩</button>
+        <button type="button" class="uh-realm-tab" class:active={magicRealm === "grow"} onclick={() => (magicRealm = "grow")}>精进</button>
+        <button type="button" class="uh-realm-tab" class:active={magicRealm === "biz"} onclick={() => (magicRealm = "biz")}>成事</button>
+      </div>
     </div>
     <div class="uh-grid-covers">
-      <button type="button" class="uh-card uh-c-profit" disabled={!canOpenMagicStudio()} onclick={() => openMagic("profit_lab", "利润定价器", "trust_light", "算清再报价：输入成本、人工、平台抽成和售价，马上算出单件净利、净利率和回本单量。")}>
-        <strong>利润定价</strong>
-        <span>算净利定价</span>
-      </button>
-      <button type="button" class="uh-card uh-c-followup" disabled={!canOpenMagicStudio()} onclick={() => openMagic("client_followup", "客户跟进板", "trust_light", "记下意向客户、报价和跟进日期，到期提醒配对应阶段话术，复制即发微信。")}>
-        <strong>客户跟进</strong>
-        <span>跟进不漏单</span>
-      </button>
-      <button type="button" class="uh-card uh-c-receipt" disabled={!canOpenMagicStudio()} onclick={() => openMagic("payment_receipt", "收款确认单", "trust_light", "填好总额和本次收款，自动算出待收尾款，直接复制微信确认话术或转成高清凭证图。")}>
-        <strong>收款确认</strong>
-        <span>定金尾款单</span>
-      </button>
-      <button type="button" class="uh-card uh-c-delivery" disabled={!canOpenMagicStudio()} onclick={() => openMagic("delivery_check", "交付验收单", "calm_warm", "按场景选清单，逐项勾选带轻柔提示音，全部通过直接发客户验收或转成交卡。")}>
-        <strong>交付验收</strong>
-        <span>听声核验单</span>
-      </button>
-      <button type="button" class="uh-card uh-c-prompter" disabled={!canOpenMagicStudio()} onclick={() => openMagic("voice_prompter", "口播提词台", "calm_warm", "写好台词调好语速，倒计时听声开滚，边看边录并当场回听。")}>
-        <strong>口播提词</strong>
-        <span>提词录回听</span>
-      </button>
-      <button type="button" class="uh-card uh-c-dealcard" onclick={() => (dealCardOpen = true)}>
-        <strong>成交海报</strong>
-        <span>直出成交图</span>
-      </button>
+      {#if magicRealm === "play"}
+        <button type="button" class="uh-card uh-c-inspire" disabled={!canOpenMagicStudio()} onclick={() => openMagic("inspiration_draw", "灵感抽签台", "calm_warm", "摇出极客黑科技、开源白嫖、粤语影视或 ASMR 灵感签，直出日签图并顺流送去口播或切磋。")}>
+          <strong>灵感抽签</strong>
+          <span>极客灵感签</span>
+        </button>
+        <button type="button" class="uh-card uh-c-soundscape" disabled={!canOpenMagicStudio()} onclick={() => openMagic("soundscape_mix", "声景白噪台", "calm_warm", "纯本地实时合成细雨、壁炉、颂钵与 Alpha 脑波，点开即听。")}>
+          <strong>声景白噪</strong>
+          <span>ASMR调音台</span>
+        </button>
+      {:else if magicRealm === "grow"}
+        <button type="button" class="uh-card uh-c-prompter" disabled={!canOpenMagicStudio()} onclick={() => openMagic("voice_prompter", "口播提词台", "calm_warm", "写好台词调好语速，倒计时听声开滚，边看边录并当场回听。")}>
+          <strong>口播提词</strong>
+          <span>提词录回听</span>
+        </button>
+        <button type="button" class="uh-card uh-c-spar" disabled={!canOpenMagicStudio()} onclick={() => openMagic("idea_spar", "观点切磋台", "calm_warm", "切换极客、架构师、客户视角过两招，直出可发群探讨的观点卡 PNG。")}>
+          <strong>观点切磋</strong>
+          <span>极客切磋台</span>
+        </button>
+      {:else}
+        <button type="button" class="uh-card uh-c-dealcard" onclick={() => (dealCardOpen = true)}>
+          <strong>成交海报</strong>
+          <span>直出成交图</span>
+        </button>
+        <button type="button" class="uh-card uh-c-profit" disabled={!canOpenMagicStudio()} onclick={() => openMagic("profit_lab", "利润定价器", "trust_light", "算清再报价：输入成本、人工、平台抽成和售价，马上算出单件净利、净利率和回本单量。")}>
+          <strong>利润定价</strong>
+          <span>算净利定价</span>
+        </button>
+        <button type="button" class="uh-card uh-c-followup" disabled={!canOpenMagicStudio()} onclick={() => openMagic("client_followup", "客户跟进板", "trust_light", "记下意向客户、报价和跟进日期，到期提醒配对应阶段话术，复制即发微信。")}>
+          <strong>客户跟进</strong>
+          <span>跟进不漏单</span>
+        </button>
+        <button type="button" class="uh-card uh-c-receipt" disabled={!canOpenMagicStudio()} onclick={() => openMagic("payment_receipt", "收款确认单", "trust_light", "填好总额和本次收款，自动算出待收尾款，直接复制微信确认话术或转成高清凭证图。")}>
+          <strong>收款确认</strong>
+          <span>定金尾款单</span>
+        </button>
+        <button type="button" class="uh-card uh-c-delivery" disabled={!canOpenMagicStudio()} onclick={() => openMagic("delivery_check", "交付验收单", "calm_warm", "按场景选清单，逐项勾选带轻柔提示音，全部通过直接发客户验收或转成交卡。")}>
+          <strong>交付验收</strong>
+          <span>听声核验单</span>
+        </button>
+      {/if}
     </div>
     <div class="uh-btns">
       <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
@@ -2661,6 +2686,54 @@
     background:
       linear-gradient(180deg, rgba(32, 28, 22, 0.24) 0%, rgba(20, 24, 21, 0.82) 100%),
       url("/assets/xuanji_btn_prompter.jpg") center / cover no-repeat;
+  }
+  .uh-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .uh-realm-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(246, 243, 237, 0.08);
+    border: 1px solid rgba(201, 169, 106, 0.32);
+  }
+  .uh-realm-tab {
+    border: 0;
+    background: transparent;
+    color: rgba(244, 236, 220, 0.78);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+  .uh-realm-tab.active {
+    background: #3f6659;
+    color: #faf5ea;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+  }
+  .uh-c-inspire {
+    background:
+      linear-gradient(180deg, rgba(28, 34, 30, 0.22) 0%, rgba(19, 25, 22, 0.80) 100%),
+      url("/assets/xuanji_btn_inspire.jpg") center / cover no-repeat;
+  }
+  .uh-c-soundscape {
+    background:
+      linear-gradient(180deg, rgba(26, 33, 30, 0.22) 0%, rgba(18, 24, 21, 0.80) 100%),
+      url("/assets/xuanji_btn_soundscape.jpg") center / cover no-repeat;
+  }
+  .uh-c-spar {
+    background:
+      linear-gradient(180deg, rgba(32, 28, 22, 0.22) 0%, rgba(20, 24, 21, 0.82) 100%),
+      url("/assets/xuanji_btn_spar.jpg") center / cover no-repeat;
   }
   .uh-c-dealcard {
     background:

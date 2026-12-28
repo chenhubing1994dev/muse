@@ -156,6 +156,27 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "calm_warm",
         "copy_text": "大家好，今天用 30 秒讲清楚这件事：先看痛点、再看做法、最后直接看结果。",
     },
+    "inspiration_draw": {
+        "title": "灵感抽签台",
+        "kicker": "极客灵感签",
+        "subtitle": "围绕极客黑科技、开源白嫖、粤语影视与 ASMR 声景，摇出高爽感选题，直出日签图并顺流送去口播或切磋。",
+        "default_theme": "calm_warm",
+        "copy_text": "今天抽到一张极客灵感签：把别人花钱订阅的工具，用开源本地版跑出双倍速度，录 45 秒前后对比。",
+    },
+    "soundscape_mix": {
+        "title": "声景白噪台",
+        "kicker": "ASMR调音台",
+        "subtitle": "纯本地实时合成细雨、壁炉、颂钵、木鱼与 Alpha 脑波，拖滑块调出专属心流声场，点开即听。",
+        "default_theme": "calm_warm",
+        "copy_text": "正在用璇玑 ASMR 声景台调一杯深夜写码背景音：细雨 45% + 壁炉 25% + 颂钵微鸣。",
+    },
+    "idea_spar": {
+        "title": "观点切磋台",
+        "kicker": "极客切磋台",
+        "subtitle": "写下你的技术折腾、开源玩法或粤语影评观点，切换对手视角过两招，直出可发群探讨的观点卡 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "真正的护城河不是堆功能，而是把你最上头的热爱做成别人拿起来就爽的小工具。",
+    },
 }
 
 _BODY_MAP: dict[str, tuple[str, str]] = {
@@ -1646,8 +1667,13 @@ function vpToDeal(){
   __museToDealCard({sourceTitle:"口播提词台",badge:"口播稿",seal:"开讲",title:lines[0]?.slice(0,22)||"口播脚本",subtitle:document.getElementById("vpMeta").textContent,points:lines.slice(1,4).join("\n")||raw.slice(0,80),price:"即刻开拍"});
 }
 try{
+  const bus=JSON.parse(localStorage.getItem("muse_flow_bus_v1")||"null");
   const s=JSON.parse(localStorage.getItem(VPK)||"null");
-  if(s){
+  if(bus&&bus.to==="voice_prompter"&&bus.text){
+    document.getElementById("vpInput").value=bus.text;
+    localStorage.removeItem("muse_flow_bus_v1");
+    document.getElementById("vpSt").textContent="✓ 已承接上一境送来的口播脚本";
+  }else if(s){
     document.getElementById("vpInput").value=s.text||VP_DEF;
     if(s.speed)document.getElementById("vpSpeed").value=s.speed;
     if(s.size)document.getElementById("vpSize").value=s.size;
@@ -1658,6 +1684,369 @@ try{
   }
 }catch{document.getElementById("vpInput").value=VP_DEF;}
 vpOnInput();
+""",
+    ),
+    "inspiration_draw": (
+        """<div class="card">
+  <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-bottom:12px" id="idCats">
+    <button class="btn" data-cat="all" onclick="idSetCat('all',this)">全部灵感</button>
+    <button class="btn btn-ghost" data-cat="geek" onclick="idSetCat('geek',this)">极客黑科技</button>
+    <button class="btn btn-ghost" data-cat="oss" onclick="idSetCat('oss',this)">开源白嫖</button>
+    <button class="btn btn-ghost" data-cat="canto" onclick="idSetCat('canto',this)">粤语影视</button>
+    <button class="btn btn-ghost" data-cat="asmr" onclick="idSetCat('asmr',this)">ASMR声景</button>
+  </div>
+  <div id="idStage" style="border-radius:14px;background:linear-gradient(145deg,#202925,#2b251c);color:#f6f1e6;padding:22px;border:1px solid rgba(169,135,76,0.48);margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#d6bc84;letter-spacing:0.08em">
+      <span id="idTag">极客黑科技</span>
+      <span id="idNo">签号 #01</span>
+    </div>
+    <h2 id="idTitle" style="margin:10px 0 8px;font-size:21px;line-height:1.4;color:#faf5ea"></h2>
+    <p id="idHook" style="margin:0 0 10px;font-size:14px;line-height:1.65;color:rgba(246,241,230,0.88)"></p>
+    <div id="idAction" style="font-size:12.5px;color:#c9dfcf;border-top:1px solid rgba(255,255,255,0.12);padding-top:10px"></div>
+  </div>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <button class="btn" onclick="idRoll()">摇一签</button>
+    <button class="btn btn-ghost" onclick="idExportPng()">直出日签图</button>
+    <button class="btn btn-ghost" onclick="idToPrompter()">送去口播</button>
+    <button class="btn btn-ghost" onclick="idToSpar()">送去切磋</button>
+    <button class="btn btn-ghost" onclick="idToDeal()">转成交卡</button>
+  </div>
+  <canvas id="idCanvas" width="900" height="540" style="display:none"></canvas>
+  <div id="idSt" class="muted" style="font-size:13px">摇到上头的灵感，可直接顺流送去「口播提词」或「观点切磋」</div>
+</div>""",
+        r"""const ID_POOL=[
+  {c:"geek",tag:"极客黑科技",t:"旧显卡榨干 50 tok/s：不花一分钱把 35B 大模型塞进 12G 显存",h:"别再被高价云 API 割韭菜，用开源量化 + MoE 缓存直出，实测桌面丝滑还不卡浏览器。",a:"玩法：录一段 20 秒终端跑分 + 显存占用对比，配 3 句反常识开场白。"},
+  {c:"geek",tag:"极客黑科技",t:"把枯燥命令行装进一枚美到窒息的按钮里",h:"真正牛的技术不是炫黑框代码，而是让不懂技术的人点一下就听见声音、看见成品。",a:"玩法：展示点前点后 5 秒对比，评论区最容易问「这软件叫什么」。"},
+  {c:"oss",tag:"开源白嫖",t:"每月省下 300 块订阅费：我用 3 个开源平替搭了私人工作台",h:"白嫖不是贪便宜，是把数据、速度和自由权全部拿回自己本地硬盘里。",a:"玩法：列出 3 个免费开源工具 + 实测耗时，末尾丢出讨论题。"},
+  {c:"oss",tag:"开源白嫖",t:"零云端零抽成：本地直出 PNG 卡片，断网也能接单收款",h:"把高颜值的报价、收款、验收全都做成离线直出，既保护隐私又快到离谱。",a:"玩法：现场演示断网导出高清图，发群里最容易被追问怎么装。"},
+  {c:"canto",tag:"粤语影视",t:"为什么老港片 3 秒就能把人拉进戏里？拆解极致镜头与粤语节奏",h:"不是滤镜贵，是台词短、留白狠、环境音干净——这套节奏直接能套进短视频口播。",a:"玩法：挑一段 10 秒经典粤语对白，配字幕拆解重音与停顿点。"},
+  {c:"canto",tag:"粤语影视",t:"用开源压制与调色参数，把老粤语片修复出胶片级通透感",h:"极致优化的爽点在于肉眼可见的质变：颗粒、暗部、人声齿音一次理顺。",a:"玩法：做左右分屏对比图，配一句「这才是老片该有的样子」。"},
+  {c:"asmr",tag:"ASMR声景",t:"深夜写码防焦虑配方：细雨 45% + 轻壁炉 25% + 颂钵微鸣",h:"人专注不下来往往不是懒，是环境太干太吵。调一杯贴耳声景，30 秒沉进心流。",a:"玩法：直接切到声景白噪台调好参数，录 15 秒贴耳采样配暖金封面。"},
+  {c:"asmr",tag:"ASMR声景",t:"给软件交互加上五声音阶与纸张触感，点按钮本身就会上瘾",h:"美和声音是第一生产力：每勾选一项响起玉磬清音，干活都会变成享受。",a:"玩法：录一段无解说纯交互声效，发出来天然带极客审美滤镜。"}
+];
+let idCat="all",idCur=ID_POOL[0],idActx=null;
+function idChime(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    if(!idActx)idActx=new AC();
+    const now=idActx.currentTime;
+    [523.25,659.25,783.99].forEach((f,i)=>{
+      const o=idActx.createOscillator(),g=idActx.createGain();
+      o.type="triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,now+i*0.05);
+      g.gain.exponentialRampToValueAtTime(0.06,now+i*0.05+0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001,now+i*0.05+0.26);
+      o.connect(g);g.connect(idActx.destination);
+      o.start(now+i*0.05);o.stop(now+i*0.05+0.28);
+    });
+  }catch{}
+}
+function idSetCat(cat,btn){
+  idCat=cat;
+  document.querySelectorAll("#idCats button").forEach(b=>b.className=b===btn?"btn":"btn btn-ghost");
+  idRoll();
+}
+function idRender(item,idx){
+  idCur=item;
+  document.getElementById("idTag").textContent=item.tag;
+  document.getElementById("idNo").textContent="签号 #"+String(idx+1).padStart(2,"0");
+  document.getElementById("idTitle").textContent=item.t;
+  document.getElementById("idHook").textContent=item.h;
+  document.getElementById("idAction").textContent=item.a;
+}
+function idRoll(){
+  const list=idCat==="all"?ID_POOL:ID_POOL.filter(x=>x.c===idCat);
+  let pick=list[Math.floor(Math.random()*list.length)];
+  if(list.length>1&&pick===idCur)pick=list[(list.indexOf(idCur)+1)%list.length];
+  idRender(pick,ID_POOL.indexOf(pick));
+  idChime();
+  document.getElementById("idSt").textContent="✓ 已摇出新签，可直出日签图或顺流送去下一境";
+}
+function idExportPng(){
+  const cv=document.getElementById("idCanvas"),ctx=cv.getContext("2d");
+  ctx.fillStyle="#f6f3ed";ctx.fillRect(0,0,900,540);
+  ctx.strokeStyle="#a9874c";ctx.lineWidth=3;ctx.strokeRect(28,28,844,484);
+  ctx.fillStyle="#3f6659";ctx.fillRect(58,64,120,34);
+  ctx.fillStyle="#f6f3ed";ctx.font="600 16px sans-serif";ctx.fillText(idCur.tag,74,87);
+  ctx.fillStyle="#a9874c";ctx.font="600 15px sans-serif";ctx.fillText("璇玑 · 趣玩灵感签",690,87);
+  ctx.fillStyle="#24211c";ctx.font="700 32px sans-serif";
+  const wrap=(t,x,y,mw,lh)=>{let line="",cy=y;for(const ch of t){if(ctx.measureText(line+ch).width>mw){ctx.fillText(line,x,cy);line=ch;cy+=lh;}else line+=ch;}if(line)ctx.fillText(line,x,cy);return cy+lh;};
+  let y=wrap(idCur.t,58,155,784,46);
+  ctx.fillStyle="#4e493f";ctx.font="400 22px sans-serif";
+  y=wrap(idCur.h,58,y+18,784,34);
+  ctx.strokeStyle="rgba(169,135,76,0.4)";ctx.beginPath();ctx.moveTo(58,415);ctx.lineTo(842,415);ctx.stroke();
+  ctx.fillStyle="#3f6659";ctx.font="600 19px sans-serif";
+  wrap(idCur.a,58,452,784,28);
+  const a=document.createElement("a");a.download=`xuanji-inspire-${Date.now()}.png`;a.href=cv.toDataURL("image/png");a.click();
+  document.getElementById("idSt").textContent="✓ 已直出高清日签 PNG";
+}
+function idToPrompter(){
+  const script=`${idCur.t}\n\n${idCur.h}\n\n${idCur.a}`;
+  try{localStorage.setItem("muse_flow_bus_v1",JSON.stringify({to:"voice_prompter",text:script}));}catch{}
+  __museOpenTool("voice_prompter");
+}
+function idToSpar(){
+  const idea=`${idCur.t}\n${idCur.h}`;
+  try{localStorage.setItem("muse_flow_bus_v1",JSON.stringify({to:"idea_spar",text:idea,tag:idCur.tag}));}catch{}
+  __museOpenTool("idea_spar");
+}
+function idToDeal(){
+  __museToDealCard({sourceTitle:"灵感抽签台",badge:idCur.tag,seal:"趣玩",title:idCur.t.slice(0,22),subtitle:idCur.h.slice(0,30),points:idCur.h+"\n"+idCur.a,price:""});
+}
+idRender(ID_POOL[0],0);
+""",
+    ),
+    "soundscape_mix": (
+        """<div class="card">
+  <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      <button class="btn" id="ssPlayBtn" onclick="ssToggle()">开启声场</button>
+      <button class="btn btn-ghost" onclick="ssPreset('code')">深夜写码</button>
+      <button class="btn btn-ghost" onclick="ssPreset('canto')">粤影配音</button>
+      <button class="btn btn-ghost" onclick="ssPreset('zen')">极速放空</button>
+    </div>
+    <span id="ssBadge" class="badge">静音待命</span>
+  </div>
+  <canvas id="ssWave" width="760" height="84" style="width:100%;height:84px;border-radius:12px;background:#1b2320;border:1px solid rgba(169,135,76,0.4);margin-bottom:12px;display:block"></canvas>
+  <div class="grid" style="margin-bottom:12px">
+    <label class="muted">细雨窗声：<strong id="ssV0">45</strong>%<input id="ssS0" type="range" min="0" max="100" value="45" style="width:100%;margin-top:4px" oninput="ssSync()"></label>
+    <label class="muted">壁炉微火：<strong id="ssV1">25</strong>%<input id="ssS1" type="range" min="0" max="100" value="25" style="width:100%;margin-top:4px" oninput="ssSync()"></label>
+    <label class="muted">颂钵泛音：<strong id="ssV2">20</strong>%<input id="ssS2" type="range" min="0" max="100" value="20" style="width:100%;margin-top:4px" oninput="ssSync()"></label>
+    <label class="muted">Alpha脑波：<strong id="ssV3">15</strong>%<input id="ssS3" type="range" min="0" max="100" value="15" style="width:100%;margin-top:4px" oninput="ssSync()"></label>
+  </div>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+    <button class="btn btn-ghost" onclick="ssStrike('bowl')">轻敲颂钵</button>
+    <button class="btn btn-ghost" onclick="ssStrike('wood')">清敲木鱼</button>
+    <button class="btn btn-ghost" onclick="__museOpenTool('voice_prompter')">顺流去口播</button>
+  </div>
+  <div id="ssSt" class="muted" style="font-size:13px">纯 Web Audio 实时物理合成，零外链、零卡顿，调好声景可直接去录口播</div>
+</div>""",
+        r"""let ssCtx=null,ssOn=false,ssNodes=null,ssRaf=0,ssPhase=0;
+function ssEnsure(){
+  if(ssCtx)return true;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return false;
+  ssCtx=new AC();
+  const sr=ssCtx.sampleRate,len=sr*2;
+  const bRain=ssCtx.createBuffer(1,len,sr),dRain=bRain.getChannelData(0);
+  let last=0;
+  for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+0.08*w)/1.08;dRain[i]=last*2.2;}
+  const rain=ssCtx.createBufferSource();rain.buffer=bRain;rain.loop=true;
+  const fRain=ssCtx.createBiquadFilter();fRain.type="bandpass";fRain.frequency.value=900;fRain.Q.value=0.7;
+  const gRain=ssCtx.createGain();gRain.gain.value=0;
+  rain.connect(fRain);fRain.connect(gRain);gRain.connect(ssCtx.destination);rain.start();
+
+  const bFire=ssCtx.createBuffer(1,len,sr),dFire=bFire.getChannelData(0);
+  let lf=0;
+  for(let i=0;i<len;i++){const w=Math.random()*2-1;lf=(lf+0.02*w)/1.02;dFire[i]=lf*3.2+(Math.random()>0.9992?(Math.random()*2-1)*0.9:0);}
+  const fire=ssCtx.createBufferSource();fire.buffer=bFire;fire.loop=true;
+  const fFire=ssCtx.createBiquadFilter();fFire.type="lowpass";fFire.frequency.value=320;
+  const gFire=ssCtx.createGain();gFire.gain.value=0;
+  fire.connect(fFire);fFire.connect(gFire);gFire.connect(ssCtx.destination);fire.start();
+
+  const bowl=ssCtx.createOscillator();bowl.type="sine";bowl.frequency.value=174;
+  const bowl2=ssCtx.createOscillator();bowl2.type="sine";bowl2.frequency.value=348.6;
+  const gBowl=ssCtx.createGain();gBowl.gain.value=0;
+  bowl.connect(gBowl);bowl2.connect(gBowl);gBowl.connect(ssCtx.destination);bowl.start();bowl2.start();
+
+  const aL=ssCtx.createOscillator();aL.type="sine";aL.frequency.value=200;
+  const aR=ssCtx.createOscillator();aR.type="sine";aR.frequency.value=210;
+  const gAlpha=ssCtx.createGain();gAlpha.gain.value=0;
+  aL.connect(gAlpha);aR.connect(gAlpha);gAlpha.connect(ssCtx.destination);aL.start();aR.start();
+
+  ssNodes={gRain,gFire,gBowl,gAlpha};
+  return true;
+}
+function ssVals(){return [0,1,2,3].map(i=>+document.getElementById("ssS"+i).value);}
+function ssSync(){
+  const v=ssVals();
+  v.forEach((n,i)=>document.getElementById("ssV"+i).textContent=n);
+  if(!ssNodes||!ssCtx)return;
+  const t=ssCtx.currentTime,m=ssOn?1:0;
+  ssNodes.gRain.gain.setTargetAtTime(m*(v[0]/100)*0.22,t,0.08);
+  ssNodes.gFire.gain.setTargetAtTime(m*(v[1]/100)*0.28,t,0.08);
+  ssNodes.gBowl.gain.setTargetAtTime(m*(v[2]/100)*0.045,t,0.08);
+  ssNodes.gAlpha.gain.setTargetAtTime(m*(v[3]/100)*0.035,t,0.08);
+}
+function ssDraw(){
+  const cv=document.getElementById("ssWave"),ctx=cv.getContext("2d");
+  const w=cv.width,h=cv.height;
+  ctx.fillStyle="#1b2320";ctx.fillRect(0,0,w,h);
+  const v=ssVals(),amp=ssOn?((v[0]+v[1]+v[2]+v[3])/400):0.04;
+  ctx.strokeStyle=ssOn?"#c9a96a":"rgba(201,169,106,0.35)";ctx.lineWidth=2;ctx.beginPath();
+  for(let x=0;x<w;x+=4){
+    const y=h/2+Math.sin(x*0.025+ssPhase)*18*amp+Math.sin(x*0.06-ssPhase*1.4)*9*amp;
+    if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ssPhase+=ssOn?0.09:0.015;
+  ssRaf=requestAnimationFrame(ssDraw);
+}
+function ssToggle(){
+  if(!ssEnsure()){document.getElementById("ssSt").textContent="当前环境不支持 Web Audio";return;}
+  if(ssCtx.state==="suspended")ssCtx.resume();
+  ssOn=!ssOn;
+  document.getElementById("ssPlayBtn").textContent=ssOn?"暂停声场":"开启声场";
+  document.getElementById("ssBadge").textContent=ssOn?"声场运行中":"静音待命";
+  ssSync();
+  document.getElementById("ssSt").textContent=ssOn?"✓ 已开启实时合成声场，可拖动滑块微调配方":"已暂停声场";
+}
+function ssPreset(k){
+  const map={code:[45,25,15,20],canto:[20,40,10,0],zen:[55,10,45,30]};
+  const arr=map[k]||[45,25,20,15];
+  arr.forEach((n,i)=>document.getElementById("ssS"+i).value=n);
+  if(!ssOn)ssToggle();else ssSync();
+  document.getElementById("ssSt").textContent="✓ 已切换预设配方，实时生效";
+}
+function ssStrike(kind){
+  if(!ssEnsure())return;
+  if(ssCtx.state==="suspended")ssCtx.resume();
+  const now=ssCtx.currentTime,o=ssCtx.createOscillator(),g=ssCtx.createGain();
+  if(kind==="bowl"){
+    o.type="sine";o.frequency.setValueAtTime(396,now);
+    g.gain.setValueAtTime(0.001,now);g.gain.exponentialRampToValueAtTime(0.14,now+0.02);g.gain.exponentialRampToValueAtTime(0.0001,now+2.4);
+    o.connect(g);g.connect(ssCtx.destination);o.start(now);o.stop(now+2.45);
+  }else{
+    o.type="triangle";o.frequency.setValueAtTime(720,now);o.frequency.exponentialRampToValueAtTime(420,now+0.08);
+    g.gain.setValueAtTime(0.001,now);g.gain.exponentialRampToValueAtTime(0.18,now+0.008);g.gain.exponentialRampToValueAtTime(0.0001,now+0.14);
+    o.connect(g);g.connect(ssCtx.destination);o.start(now);o.stop(now+0.16);
+  }
+}
+ssDraw();
+""",
+    ),
+    "idea_spar": (
+        """<div class="card">
+  <label class="muted" style="display:block;margin-bottom:8px">写下你的想法、折腾心得或待讨论观点：
+    <textarea id="spInput" rows="3" style="width:100%;margin-top:4px" placeholder="例如：用本地 ROCm 跑 35B 开源模型，比花钱买云 API 爽在哪？"></textarea>
+  </label>
+  <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-bottom:12px" id="spRoles">
+    <button class="btn" data-role="geek" onclick="spRole('geek',this)">挑刺极客</button>
+    <button class="btn btn-ghost" data-role="arch" onclick="spRole('arch',this)">开源架构师</button>
+    <button class="btn btn-ghost" data-role="client" onclick="spRole('client',this)">挑剔客户</button>
+    <button class="btn btn-ghost" id="spLlmBtn" onclick="spAskLocal()">调用本地模型深化</button>
+  </div>
+  <div id="spOut" style="border-radius:14px;background:var(--panel);padding:16px;border:1px solid var(--hair);margin-bottom:12px">
+    <div id="spBadge" class="badge" style="margin-bottom:8px">挑刺极客视角</div>
+    <div id="spHook" style="font-size:17px;font-weight:700;margin-bottom:8px;line-height:1.5"></div>
+    <div id="spBody" style="font-size:14px;line-height:1.7;white-space:pre-wrap;margin-bottom:10px"></div>
+    <div id="spQ" class="muted" style="font-size:13.5px;border-top:1px dashed var(--hair);padding-top:8px"></div>
+  </div>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <button class="btn" onclick="spExportPng()">直出观点卡 PNG</button>
+    <button class="btn btn-ghost" onclick="spToPrompter()">送去口播</button>
+    <button class="btn btn-ghost" onclick="spToDeal()">转成交卡</button>
+    <button class="btn btn-ghost" onclick="spCopy()">复制讨论稿</button>
+  </div>
+  <canvas id="spCanvas" width="900" height="580" style="display:none"></canvas>
+  <div id="spSt" class="muted" style="font-size:13px">离线秒出结构化切磋结论；若本机 ROCm (:8081/:8080) 已启动，可点「调用本地模型深化」</div>
+</div>""",
+        r"""let spMode="geek",spLast={hook:"",body:"",q:"",badge:"挑刺极客视角"};
+const SP_DEF="把开源黑科技、粤语影视审美和 ASMR 声效融进一个极简桌面按钮里，让用户先因为好玩爱上，再自然过渡到接单变现。";
+function spRole(r,btn){
+  spMode=r;
+  document.querySelectorAll("#spRoles button[data-role]").forEach(b=>b.className=b===btn?"btn":"btn btn-ghost");
+  spBuildLocal();
+}
+function spBuildLocal(){
+  const raw=(document.getElementById("spInput").value||"").trim()||SP_DEF;
+  const short=raw.slice(0,26)+(raw.length>26?"…":"");
+  const cfg={
+    geek:{
+      badge:"挑刺极客视角",
+      hook:`反常识钩子：别再拼功能数量了——「${short}」真正让人上头的是 3 秒内肉眼可见的质变。`,
+      body:`1. 先拿掉所有空泛术语，只展示一个硬核对比：传统做法要折腾半小时，这里点开直接看图听声。\n2. 挑刺追问：如果断网、没显卡、或者第一次打开的小白，前 10 秒能立刻获得什么爽感？\n3. 升级建议：把你最拿手的极客参数藏在底层，前台只露 1 个最顺手的开关。`,
+      q:`群聊讨论题：你平时用工具，最受不了「功能太少」还是「按钮太多看着头大」？`
+    },
+    arch:{
+      badge:"开源架构师视角",
+      hook:`开源飞轮：用「${short}」做免费高爽感入口，用可复用的本地工作流沉淀信任。`,
+      body:`1. 零门槛引流层：完全本地离线可玩、可导出高清成品图，天然带传播欲。\n2. 技能沉淀层：用户用你的工具做出好看的作品，自然会回头讨论怎么调参数、怎么学方法。\n3. 商业承接层：当别人懒得自己折腾时，直接找你做定制或买成套方案。`,
+      q:`同行切磋题：开源/免费小工具要做到什么程度，才会让你忍不住主动推荐给朋友？`
+    },
+    client:{
+      badge:"挑剔客户视角",
+      hook:`客户大实话：我不在乎底层多牛，我只看「${short}」能不能帮我省时间、有面子。`,
+      body:`1. 第一眼信任感：配色克制、排版像杂志一样高级，发给我的客户显得我很专业。\n2. 零学习成本：别让我看说明书，按钮说明超过 5 个字我就不想点。\n3. 即刻拿走用：不要打包给我一堆看不懂的文件，直接给我能发微信的成品图或音频。`,
+      q:`实战追问：如果明天就要拿这个发朋友圈，你最想先展示哪一张成品图？`
+    }
+  }[spMode];
+  spLast=cfg;
+  document.getElementById("spBadge").textContent=cfg.badge;
+  document.getElementById("spHook").textContent=cfg.hook;
+  document.getElementById("spBody").textContent=cfg.body;
+  document.getElementById("spQ").textContent=cfg.q;
+}
+async function spAskLocal(){
+  const raw=(document.getElementById("spInput").value||"").trim()||SP_DEF;
+  const btn=document.getElementById("spLlmBtn"),st=document.getElementById("spSt");
+  btn.disabled=true;btn.textContent="正在连接本机 ROCm…";
+  const prompt=`你是「${spLast.badge}」。请针对以下观点给出极精炼的中文切磋反馈，严格分三段输出：\n钩子：一句 25 字以内的反常识金句\n论据：3 条硬核要点（每条不超过 28 字）\n讨论题：一句能引发微信群/评论区热议的问题\n\n观点：${raw}`;
+  const urls=["http://127.0.0.1:8081/v1/chat/completions","http://127.0.0.1:8080/v1/chat/completions"];
+  let ok=false;
+  for(const u of urls){
+    try{
+      const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"Qwen4-35B-A3B",messages:[{role:"user",content:prompt}],temperature:0.7,max_tokens:360})});
+      if(!r.ok)continue;
+      const d=await r.json();
+      const txt=(d?.choices?.[0]?.message?.content||"").trim();
+      if(txt){
+        const lines=txt.split(/\n+/).filter(Boolean);
+        spLast={badge:spLast.badge+" · 本地 Qwen4",hook:lines[0]||spLast.hook,body:lines.slice(1,-1).join("\n")||txt,q:lines[lines.length-1]||spLast.q};
+        document.getElementById("spBadge").textContent=spLast.badge;
+        document.getElementById("spHook").textContent=spLast.hook;
+        document.getElementById("spBody").textContent=spLast.body;
+        document.getElementById("spQ").textContent=spLast.q;
+        st.textContent="✓ 已由本机 Linux ROCm 模型完成深化";
+        ok=true;break;
+      }
+    }catch{}
+  }
+  if(!ok){st.textContent="本机 :8081/:8080 暂未启动，已保持离线切磋结论（启动 ROCm 脚本后点此即可深化）";}
+  btn.disabled=false;btn.textContent="调用本地模型深化";
+}
+function spExportPng(){
+  const cv=document.getElementById("spCanvas"),ctx=cv.getContext("2d");
+  ctx.fillStyle="#f6f3ed";ctx.fillRect(0,0,900,580);
+  ctx.strokeStyle="#3f6659";ctx.lineWidth=3;ctx.strokeRect(28,28,844,524);
+  ctx.fillStyle="#3f6659";ctx.fillRect(58,60,180,34);
+  ctx.fillStyle="#f6f3ed";ctx.font="600 16px sans-serif";ctx.fillText(spLast.badge.slice(0,10),72,83);
+  ctx.fillStyle="#a9874c";ctx.font="600 15px sans-serif";ctx.fillText("璇玑 · 精进观点卡",700,83);
+  const wrap=(t,x,y,mw,lh)=>{let line="",cy=y;for(const ch of t){if(ch==="\n"){ctx.fillText(line,x,cy);line="";cy+=lh;continue;}if(ctx.measureText(line+ch).width>mw){ctx.fillText(line,x,cy);line=ch;cy+=lh;}else line+=ch;}if(line)ctx.fillText(line,x,cy);return cy+lh;};
+  ctx.fillStyle="#24211c";ctx.font="700 26px sans-serif";
+  let y=wrap(spLast.hook,58,142,784,38);
+  ctx.fillStyle="#454038";ctx.font="400 20px sans-serif";
+  y=wrap(spLast.body,58,y+14,784,32);
+  ctx.strokeStyle="rgba(169,135,76,0.45)";ctx.beginPath();ctx.moveTo(58,455);ctx.lineTo(842,455);ctx.stroke();
+  ctx.fillStyle="#3f6659";ctx.font="600 19px sans-serif";
+  wrap(spLast.q,58,492,784,28);
+  const a=document.createElement("a");a.download=`xuanji-spar-${Date.now()}.png`;a.href=cv.toDataURL("image/png");a.click();
+  document.getElementById("spSt").textContent="✓ 已直出观点交流卡 PNG，可直接发群讨论";
+}
+function spToPrompter(){
+  const script=`${spLast.hook}\n\n${spLast.body}\n\n${spLast.q}`;
+  try{localStorage.setItem("muse_flow_bus_v1",JSON.stringify({to:"voice_prompter",text:script}));}catch{}
+  __museOpenTool("voice_prompter");
+}
+function spToDeal(){
+  __museToDealCard({sourceTitle:"观点切磋台",badge:spLast.badge,seal:"精进",title:spLast.hook.slice(0,22),subtitle:spLast.q.slice(0,30),points:spLast.body,price:""});
+}
+function spCopy(){
+  __museCopy(`${spLast.hook}\n\n${spLast.body}\n\n${spLast.q}`);
+  document.getElementById("spSt").textContent="✓ 已复制观点讨论稿";
+}
+try{
+  const bus=JSON.parse(localStorage.getItem("muse_flow_bus_v1")||"null");
+  if(bus&&bus.to==="idea_spar"&&bus.text){
+    document.getElementById("spInput").value=bus.text;
+    localStorage.removeItem("muse_flow_bus_v1");
+    document.getElementById("spSt").textContent="✓ 已承接「趣玩灵感签」送来的选题";
+  }else{
+    document.getElementById("spInput").value=SP_DEF;
+  }
+}catch{document.getElementById("spInput").value=SP_DEF;}
+spBuildLocal();
 """,
     ),
 }
@@ -1683,7 +2072,7 @@ def render_quick_tool(slug: str, theme_id: str | None = None) -> dict[str, Any] 
         f"<div class='wrap'><span class='badge'>{escape(meta['kicker'])}</span>"
         f"<h1 style='margin:10px 0 6px'>{escape(meta['title'])}</h1>"
         f"<p class='muted' style='margin:0 0 18px'>{escape(meta['subtitle'])}</p>"
-        f"{body_html}</div><script>" + """function __museCopyFallback(t){try{const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();return ok;}catch{return false;}}function __museCopy(text){const t=String(text??"");if(!t)return Promise.resolve(false);try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true).catch(()=>__museCopyFallback(t));}catch{}return Promise.resolve(__museCopyFallback(t));}function __museToDealCard(p){try{window.parent?.postMessage({type:"muse-send-to-deal-card",payload:p||{}},"*");}catch{}}""" + f"{script_js}</script></body></html>"
+        f"{body_html}</div><script>" + """function __museCopyFallback(t){try{const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();return ok;}catch{return false;}}function __museCopy(text){const t=String(text??"");if(!t)return Promise.resolve(false);try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true).catch(()=>__museCopyFallback(t));}catch{}return Promise.resolve(__museCopyFallback(t));}function __museToDealCard(p){try{window.parent?.postMessage({type:"muse-send-to-deal-card",payload:p||{}},"*");}catch{}}function __museOpenTool(slug){try{window.parent?.postMessage({type:"muse-open-quick-tool",slug:String(slug||"")},"*");}catch{}}""" + f"{script_js}</script></body></html>"
     )
     return {
         "slug": slug,
