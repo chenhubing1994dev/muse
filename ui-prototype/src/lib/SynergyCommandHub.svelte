@@ -668,7 +668,7 @@
 
   let magicRealm: "play" | "grow" | "biz" = "play";
 
-  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "inspiration_draw" | "soundscape_mix" | "idea_spar" | "canto_cinema" | "oss_radar" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "inspiration_draw" | "soundscape_mix" | "idea_spar" | "canto_cinema" | "oss_radar" | "audio_alchemy" | "color_lut" | "gpu_bench" | "prompt_forge" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (RUST_MAGIC_SLUGS.has(slug)) {
       const rustPayload = await invokeRustMagicStudio(slug, theme);
       if (rustPayload) {
@@ -1126,6 +1126,14 @@
           <strong>粤影台词</strong>
           <span>港片台词卡</span>
         </button>
+        <button type="button" class="uh-card uh-c-vinyl" disabled={!canOpenMagicStudio()} onclick={() => openMagic("audio_alchemy", "声纹唱片台", "calm_warm", "旋转黑胶同步金绿径向声谱，支持合成与麦克风实录，直出黑胶声纹 PNG。")}>
+          <strong>声纹唱片</strong>
+          <span>声波唱片机</span>
+        </button>
+        <button type="button" class="uh-card uh-c-lut" disabled={!canOpenMagicStudio()} onclick={() => openMagic("color_lut", "胶片调色台", "calm_warm", "上传照片或用暗房样片，五套像素级胶片滤镜实时对比，直出 2.39:1 剧照 PNG。")}>
+          <strong>胶片调色</strong>
+          <span>电影级调色</span>
+        </button>
       {:else if magicRealm === "grow"}
         <button type="button" class="uh-card uh-c-prompter" disabled={!canOpenMagicStudio()} onclick={() => openMagic("voice_prompter", "口播提词台", "calm_warm", "写好台词调好语速，倒计时听声开滚，边看边录并当场回听。")}>
           <strong>口播提词</strong>
@@ -1138,6 +1146,14 @@
         <button type="button" class="uh-card uh-c-oss" disabled={!canOpenMagicStudio()} onclick={() => openMagic("oss_radar", "开源平替库", "calm_warm", "勾掉付费订阅换成本地开源神器，实时算出年度白嫖省钱额并直出战报图。")}>
           <strong>开源平替</strong>
           <span>白嫖开源库</span>
+        </button>
+        <button type="button" class="uh-card uh-c-compass" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gpu_bench", "算力罗盘", "calm_warm", "选好显卡、模型与量化，秒算显存占用与生成速度，直出 llama-server 启动命令与配置卡 PNG。")}>
+          <strong>算力罗盘</strong>
+          <span>显存算力算</span>
+        </button>
+        <button type="button" class="uh-card uh-c-forge" disabled={!canOpenMagicStudio()} onclick={() => openMagic("prompt_forge", "提示词炉", "calm_warm", "为本地开源模型锻造高信噪比 System+User 提示词，防幻觉约束直出规格卡 PNG。")}>
+          <strong>提示词炉</strong>
+          <span>极客提示炉</span>
         </button>
       {:else}
         <button type="button" class="uh-card uh-c-dealcard" onclick={() => (dealCardOpen = true)}>
@@ -2757,6 +2773,30 @@
     background:
       linear-gradient(180deg, rgba(28, 34, 29, 0.24) 0%, rgba(19, 25, 22, 0.82) 100%),
       url("/assets/xuanji_btn_dealcard.jpg") center / cover no-repeat;
+  }
+  .uh-c-vinyl {
+    background:
+      linear-gradient(180deg, rgba(24, 30, 27, 0.22) 0%, rgba(16, 22, 19, 0.82) 100%),
+      url("/assets/xuanji_btn_vinyl.jpg") center / cover no-repeat,
+      radial-gradient(circle at 72% 30%, #a9874c 0%, #2b3f37 55%, #161c19 100%);
+  }
+  .uh-c-lut {
+    background:
+      linear-gradient(180deg, rgba(26, 28, 24, 0.22) 0%, rgba(17, 21, 19, 0.82) 100%),
+      url("/assets/xuanji_btn_lut.jpg") center / cover no-repeat,
+      radial-gradient(circle at 30% 28%, #b88c4a 0%, #31493f 56%, #181d1a 100%);
+  }
+  .uh-c-compass {
+    background:
+      linear-gradient(180deg, rgba(22, 30, 27, 0.22) 0%, rgba(16, 22, 19, 0.82) 100%),
+      url("/assets/xuanji_btn_compass.jpg") center / cover no-repeat,
+      radial-gradient(circle at 68% 32%, #3f6659 0%, #24332d 58%, #141917 100%);
+  }
+  .uh-c-forge {
+    background:
+      linear-gradient(180deg, rgba(28, 26, 22, 0.22) 0%, rgba(18, 22, 20, 0.82) 100%),
+      url("/assets/xuanji_btn_forge.jpg") center / cover no-repeat,
+      radial-gradient(circle at 64% 34%, #a9874c 0%, #3a3428 56%, #171a18 100%);
   }
 
   /* 0.1.0-24: Harmonious obsidian-gold palette for studio buttons */

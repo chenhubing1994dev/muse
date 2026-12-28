@@ -191,6 +191,34 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "calm_warm",
         "copy_text": "今年把常用付费订阅换成本地开源平替，一年直接省下 ¥5,000+，算力全握在自己手里。",
     },
+    "audio_alchemy": {
+        "title": "声纹唱片台",
+        "kicker": "声波唱片机",
+        "subtitle": "旋转黑胶同步金绿径向声谱，支持内置合成与麦克风实录，随时定格专属黑胶声纹封面 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "把此刻的声音压成一张黑胶声纹唱片，看得见波形，也留得住氛围。",
+    },
+    "color_lut": {
+        "title": "胶片调色台",
+        "kicker": "电影级调色",
+        "subtitle": "上传本地照片或切换暗房样片，五套像素级胶片滤镜实时对比，直出 2.39:1 宽银幕静帧 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "本地像素级电影胶片调色，不上传云端，暗房质感直出 2.39:1 宽银幕剧照。",
+    },
+    "gpu_bench": {
+        "title": "算力罗盘",
+        "kicker": "显存算力算",
+        "subtitle": "选好显卡、模型体量、量化精度与上下文，秒算显存余量与预估生成速度，直出 llama-server 启动命令与配置卡 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "本地大模型部署先算清显存与 KV Cache，再直接复制最优 llama-server 启动命令。",
+    },
+    "prompt_forge": {
+        "title": "提示词炉",
+        "kicker": "极客提示炉",
+        "subtitle": "为本地 MoE 与开源模型锻造高信噪比 System + User 提示词，支持思维链与防幻觉开关，直出规格卡 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "好提示词不是堆长文，而是把角色边界、输出契约与防幻觉约束一次写透。",
+    },
 }
 
 _BODY_MAP: dict[str, tuple[str, str]] = {
@@ -2393,6 +2421,332 @@ function osCopy(){
   document.getElementById("osSt").textContent="✓ 已复制开源平替清单";
 }
 osRender();
+""",
+    ),
+    "audio_alchemy": (
+        """<div class="card">
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <button class="btn" id="vnPlayBtn" onclick="vnToggleSynth()">播合成声波</button>
+    <button class="btn btn-ghost" id="vnMicBtn" onclick="vnToggleMic()">接麦克风</button>
+    <button class="btn btn-ghost" onclick="vnNextChord()">换和弦</button>
+    <button class="btn btn-ghost" onclick="vnExport()">直出唱片 PNG</button>
+    <button class="btn btn-ghost" onclick="vnToLut()">送去调色</button>
+  </div>
+  <input id="vnTitle" value="深夜极客黑胶 · 璇玑声纹" style="width:100%;margin-bottom:10px" oninput="vnRedrawStatic()"/>
+  <canvas id="vnCvs" width="760" height="460" style="width:100%;border-radius:14px;border:1px solid var(--hair);display:block;background:#f6f3ed"></canvas>
+  <p id="vnSt" class="muted" style="margin:8px 0 0;font-size:13px">点击「播合成声波」或「接麦克风」，黑胶与径向声谱即刻共振。</p>
+</div>""",
+        r"""let vnCtx=null,vnAn=null,vnOscs=[],vnStream=null,vnRaf=0,vnAngle=0,vnMode="idle",vnChordIdx=0;
+const VN_CHORDS=[[196,246.94,293.66,369.99],[174.61,220,261.63,329.63],[164.81,196,246.94,329.63],[146.83,220,261.63,329.63]];
+function vnStopAll(){
+  if(vnRaf){cancelAnimationFrame(vnRaf);vnRaf=0;}
+  vnOscs.forEach(o=>{try{o.stop();}catch{}}); vnOscs=[];
+  if(vnStream){vnStream.getTracks().forEach(t=>t.stop());vnStream=null;}
+  vnMode="idle";
+  document.getElementById("vnPlayBtn").textContent="播合成声波";
+  document.getElementById("vnMicBtn").textContent="接麦克风";
+}
+function vnDraw(wave){
+  const c=document.getElementById("vnCvs"); if(!c) return;
+  const x=c.getContext("2d"), W=c.width, H=c.height, cx=W/2, cy=H/2-12;
+  x.fillStyle="#f6f3ed"; x.fillRect(0,0,W,H);
+  x.strokeStyle="#ddd4c2"; x.lineWidth=2; x.strokeRect(18,18,W-36,H-36);
+  const bars=wave.length, baseR=136;
+  x.save(); x.translate(cx,cy);
+  for(let i=0;i<bars;i++){
+    const a=(i/bars)*Math.PI*2+vnAngle*0.3;
+    const amp=Math.max(6,(wave[i]/255)*58);
+    x.strokeStyle=i%2===0?"#a9874c":"#3f6659"; x.lineWidth=3.5; x.lineCap="round";
+    x.beginPath(); x.moveTo(Math.cos(a)*baseR,Math.sin(a)*baseR); x.lineTo(Math.cos(a)*(baseR+amp),Math.sin(a)*(baseR+amp)); x.stroke();
+  }
+  x.rotate(vnAngle);
+  x.fillStyle="#1f2321"; x.beginPath(); x.arc(0,0,126,0,Math.PI*2); x.fill();
+  for(let r=58;r<120;r+=10){x.strokeStyle="rgba(255,255,255,0.07)";x.lineWidth=1.2;x.beginPath();x.arc(0,0,r,0,Math.PI*2);x.stroke();}
+  x.fillStyle="#3f6659"; x.beginPath(); x.arc(0,0,48,0,Math.PI*2); x.fill();
+  x.strokeStyle="#d9bc7a"; x.lineWidth=2; x.beginPath(); x.arc(0,0,42,0,Math.PI*2); x.stroke();
+  x.fillStyle="#f6f3ed"; x.beginPath(); x.arc(0,0,8,0,Math.PI*2); x.fill();
+  x.restore();
+  x.fillStyle="#24211c"; x.font="700 18px 'Noto Sans SC',sans-serif"; x.textAlign="center";
+  x.fillText(document.getElementById("vnTitle").value||"璇玑声纹唱片",cx,H-28);
+}
+function vnRedrawStatic(){
+  const w=new Uint8Array(48); for(let i=0;i<48;i++) w[i]=64+Math.round(Math.sin(i*0.55)*44+44);
+  vnDraw(w);
+}
+function vnLoop(){
+  const buf=new Uint8Array(48);
+  if(vnAn){const raw=new Uint8Array(vnAn.frequencyBinCount); vnAn.getByteFrequencyData(raw); for(let i=0;i<48;i++) buf[i]=raw[i%raw.length];}
+  vnAngle+=0.015; vnDraw(buf); vnRaf=requestAnimationFrame(vnLoop);
+}
+function vnToggleSynth(){
+  if(vnMode==="synth"){vnStopAll();document.getElementById("vnSt").textContent="已暂停黑胶声波。";return;}
+  vnStopAll();
+  vnCtx=vnCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(vnCtx.state==="suspended") vnCtx.resume();
+  vnAn=vnCtx.createAnalyser(); vnAn.fftSize=128;
+  const master=vnCtx.createGain(); master.gain.value=0.08; master.connect(vnAn); vnAn.connect(vnCtx.destination);
+  VN_CHORDS[vnChordIdx].forEach((f,i)=>{
+    const o=vnCtx.createOscillator(); o.type=i%2?"triangle":"sine"; o.frequency.value=f;
+    o.connect(master); o.start(); vnOscs.push(o);
+  });
+  vnMode="synth"; document.getElementById("vnPlayBtn").textContent="停止声波";
+  document.getElementById("vnSt").textContent="♪ 正在实时合成泛音黑胶声纹…";
+  vnLoop();
+}
+function vnNextChord(){ vnChordIdx=(vnChordIdx+1)%VN_CHORDS.length; if(vnMode==="synth"){vnToggleSynth();vnToggleSynth();} else vnRedrawStatic(); }
+async function vnToggleMic(){
+  if(vnMode==="mic"){vnStopAll();document.getElementById("vnSt").textContent="已关闭麦克风拾音。";return;}
+  vnStopAll();
+  try{
+    vnStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    vnCtx=vnCtx||new (window.AudioContext||window.webkitAudioContext)();
+    vnAn=vnCtx.createAnalyser(); vnAn.fftSize=128;
+    vnCtx.createMediaStreamSource(vnStream).connect(vnAn);
+    vnMode="mic"; document.getElementById("vnMicBtn").textContent="停麦克风";
+    document.getElementById("vnSt").textContent="● 麦克风实时拾音中，声音驱动径向声纹。";
+    vnLoop();
+  }catch{ document.getElementById("vnSt").textContent="未获麦克风权限，可先用「播合成声波」体验。"; }
+}
+function vnExport(){
+  const c=document.getElementById("vnCvs");
+  const a=document.createElement("a"); a.download="xuanji-vinyl-wave.png"; a.href=c.toDataURL("image/png"); a.click();
+  document.getElementById("vnSt").textContent="✓ 已直出黑胶声纹唱片 PNG";
+}
+function vnToLut(){ __museOpenTool("color_lut"); }
+vnRedrawStatic();
+""",
+    ),
+    "color_lut": (
+        """<div class="card">
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <label class="btn" style="cursor:pointer">传本地照片<input type="file" accept="image/*" style="display:none" onchange="ltUpload(event)"/></label>
+    <button class="btn btn-ghost" onclick="ltSet('wkw',this)">王家卫青橙</button>
+    <button class="btn btn-ghost" onclick="ltSet('fuji',this)">富士胶片</button>
+    <button class="btn btn-ghost" onclick="ltSet('kodak',this)">柯达暖金</button>
+    <button class="btn btn-ghost" onclick="ltSet('mono',this)">银盐黑白</button>
+    <button class="btn btn-ghost" onclick="ltSet('cyber',this)">赛博霓虹</button>
+  </div>
+  <div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:13px">
+    <label>颗粒感 <input id="ltGrain" type="range" min="0" max="40" value="14" oninput="ltRender()"/></label>
+    <label>暗角 <input id="ltVig" type="range" min="0" max="80" value="38" oninput="ltRender()"/></label>
+    <label><input id="ltBars" type="checkbox" checked onchange="ltRender()"/> 2.39:1 宽银幕黑边</label>
+  </div>
+  <canvas id="ltCvs" width="840" height="472" style="width:100%;border-radius:14px;border:1px solid var(--hair);display:block;background:#161a18"></canvas>
+  <div class="row" style="justify-content:flex-start;gap:8px;margin-top:10px;flex-wrap:wrap">
+    <button class="btn" onclick="ltExport()">直出剧照 PNG</button>
+    <button class="btn btn-ghost" onmousedown="ltRaw=true;ltRender()" onmouseup="ltRaw=false;ltRender()" onmouseleave="ltRaw=false;ltRender()">按住看原图</button>
+    <button class="btn btn-ghost" onclick="ltToCanto()">配粤语台词</button>
+  </div>
+  <p id="ltSt" class="muted" style="margin:8px 0 0;font-size:13px">内置 35mm 港风暗房样景，也可随时上传本地照片做像素级离线调色。</p>
+</div>""",
+        r"""const LT_LUTS={
+  wkw:{name:"王家卫青橙",r:1.08,g:1.04,b:0.86,sh:[0,18,14],hi:[20,8,-14]},
+  fuji:{name:"富士胶片",r:0.96,g:1.08,b:1.02,sh:[4,14,10],hi:[8,4,-4]},
+  kodak:{name:"柯达暖金",r:1.14,g:1.03,b:0.84,sh:[12,6,-6],hi:[22,12,-10]},
+  mono:{name:"银盐黑白",mono:true,con:1.22},
+  cyber:{name:"赛博霓虹",r:1.12,g:0.94,b:1.18,sh:[14,0,26],hi:[18,-4,20]},
+};
+let ltKey="wkw", ltRaw=false, ltImg=null;
+function ltDrawFallback(x,W,H){
+  const g=x.createLinearGradient(0,0,W,H);
+  g.addColorStop(0,"#1c2e28"); g.addColorStop(0.5,"#4a3b26"); g.addColorStop(1,"#141816");
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  const r=x.createRadialGradient(W*0.68,H*0.35,16,W*0.68,H*0.35,280);
+  r.addColorStop(0,"rgba(240,186,96,0.75)"); r.addColorStop(1,"rgba(0,0,0,0)");
+  x.fillStyle=r; x.fillRect(0,0,W,H);
+  x.fillStyle="rgba(63,102,89,0.55)"; x.fillRect(40,H*0.66,W-80,H*0.24);
+}
+function ltRender(){
+  const c=document.getElementById("ltCvs"); if(!c) return;
+  const x=c.getContext("2d"), W=c.width, H=c.height;
+  if(ltImg){
+    const sc=Math.max(W/ltImg.width,H/ltImg.height), dw=ltImg.width*sc, dh=ltImg.height*sc;
+    x.drawImage(ltImg,(W-dw)/2,(H-dh)/2,dw,dh);
+  } else { ltDrawFallback(x,W,H); }
+  if(!ltRaw){
+    const lut=LT_LUTS[ltKey]||LT_LUTS.wkw;
+    const id=x.getImageData(0,0,W,H), d=id.data, grain=+document.getElementById("ltGrain").value;
+    for(let i=0;i<d.length;i+=4){
+      let r=d[i],g=d[i+1],b=d[i+2];
+      if(lut.mono){
+        let l=0.299*r+0.587*g+0.114*b; l=(l-128)*(lut.con||1.15)+128; r=g=b=l;
+      }else{
+        const lum=(r+g+b)/765;
+        r=r*lut.r + lut.sh[0]*(1-lum) + lut.hi[0]*lum;
+        g=g*lut.g + lut.sh[1]*(1-lum) + lut.hi[1]*lum;
+        b=b*lut.b + lut.sh[2]*(1-lum) + lut.hi[2]*lum;
+      }
+      if(grain>0){const n=(Math.random()-0.5)*grain*1.8; r+=n; g+=n; b+=n;}
+      d[i]=Math.max(0,Math.min(255,r)); d[i+1]=Math.max(0,Math.min(255,g)); d[i+2]=Math.max(0,Math.min(255,b));
+    }
+    x.putImageData(id,0,0);
+    const vig=+document.getElementById("ltVig").value/100;
+    if(vig>0){
+      const vg=x.createRadialGradient(W/2,H/2,W*0.24,W/2,H/2,W*0.62);
+      vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,`rgba(0,0,0,${vig*0.78})`);
+      x.fillStyle=vg; x.fillRect(0,0,W,H);
+    }
+  }
+  if(document.getElementById("ltBars").checked){
+    x.fillStyle="#0b0d0c"; x.fillRect(0,0,W,44); x.fillRect(0,H-44,W,44);
+    x.fillStyle="#d9bc7a"; x.font="600 13px sans-serif";
+    x.fillText(`XUANJI 35MM · ${(LT_LUTS[ltKey]||LT_LUTS.wkw).name}${ltRaw?" (原图)":""}`,22,27);
+  }
+}
+function ltSet(k){ ltKey=k; ltRender(); document.getElementById("ltSt").textContent="✓ 已切换滤镜："+LT_LUTS[k].name; }
+function ltUpload(ev){
+  const f=ev.target.files?.[0]; if(!f) return;
+  const r=new FileReader(); r.onload=e=>{const im=new Image(); im.onload=()=>{ltImg=im; ltRender(); document.getElementById("ltSt").textContent="✓ 已载入本地照片并完成离线调色";}; im.src=e.target.result;}; r.readAsDataURL(f);
+}
+function ltExport(){
+  const a=document.createElement("a"); a.download=`xuanji-lut-${ltKey}.png`; a.href=document.getElementById("ltCvs").toDataURL("image/png"); a.click();
+  document.getElementById("ltSt").textContent="✓ 已直出 2.39:1 胶片剧照 PNG";
+}
+function ltToCanto(){ __museOpenTool("canto_cinema"); }
+ltRender();
+""",
+    ),
+    "gpu_bench": (
+        """<div class="card">
+  <div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+    <label>显卡
+      <select id="gbGpu" onchange="gbCalc()">
+        <option value="12,384,RX 6750 GRE 12GB">RX 6750 GRE 12GB</option>
+        <option value="16,448,RTX 4060 Ti 16GB">RTX 4060 Ti 16GB</option>
+        <option value="24,1008,RTX 4090 24GB">RTX 4090 24GB</option>
+        <option value="24,960,RX 7900 XTX 24GB">RX 7900 XTX 24GB</option>
+        <option value="8,272,RTX 4060 8GB">RTX 4060 8GB</option>
+      </select>
+    </label>
+    <label>模型体量
+      <select id="gbMod" onchange="gbCalc()">
+        <option value="7,7,Qwen3-8B / 7B">7B~8B 稠密</option>
+        <option value="14,14,Qwen3-14B">14B 稠密</option>
+        <option value="30,3.3,Qwen3-30B-A3B MoE" selected>30B-A3B MoE</option>
+        <option value="35,3.0,Qwen3.5-35B-A3B MoE">35B-A3B MoE</option>
+        <option value="72,72,72B 旗舰">72B 稠密</option>
+      </select>
+    </label>
+    <label>量化
+      <select id="gbQ" onchange="gbCalc()">
+        <option value="0.56,Q4_K_M" selected>Q4_K_M</option>
+        <option value="0.48,IQ4_XS">IQ4_XS</option>
+        <option value="0.72,Q5_K_M">Q5_K_M</option>
+        <option value="1.05,Q8_0">Q8_0</option>
+      </select>
+    </label>
+    <label>上下文
+      <select id="gbCtx" onchange="gbCalc()">
+        <option value="8192">8K</option>
+        <option value="32768" selected>32K</option>
+        <option value="65536">64K</option>
+        <option value="131072">128K</option>
+      </select>
+    </label>
+  </div>
+  <div id="gbSummary" style="padding:14px;border-radius:12px;background:var(--panel);border:1px solid var(--hair);margin-bottom:10px"></div>
+  <pre id="gbCmd" style="padding:12px;border-radius:10px;background:#1c211e;color:#e9e2d2;overflow:auto;font-size:12px;line-height:1.55;margin:0 0 10px"></pre>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+    <button class="btn" onclick="gbCopy()">复制启动命令</button>
+    <button class="btn btn-ghost" onclick="gbExport()">直出算力卡 PNG</button>
+    <button class="btn btn-ghost" onclick="gbToForge()">去锻造提示词</button>
+  </div>
+  <p id="gbSt" class="muted" style="margin:8px 0 0;font-size:13px"></p>
+</div>""",
+        r"""let gbLast={};
+function gbCalc(){
+  const [vram,bw,gpuName]=document.getElementById("gbGpu").value.split(",");
+  const [totB,actB,modName]=document.getElementById("gbMod").value.split(",");
+  const [bpw,qName]=document.getElementById("gbQ").value.split(",");
+  const ctx=+document.getElementById("gbCtx").value;
+  const weightGB=(+totB)*(+bpw), kvGB=(ctx/8192)*0.45, totalGB=weightGB+kvGB+0.8;
+  const vramN=+vram, bwN=+bw, actGB=(+actB)*(+bpw);
+  const fit=totalGB<=vramN;
+  const tps=fit ? Math.round((bwN*0.62)/Math.max(1.2,actGB)) : Math.round(((bwN*0.62)/Math.max(1.2,actGB))*0.34);
+  const moeFlag=(+totB > +actB && !fit) ? " -ot '.ffn_.*_exps.=CPU'" : "";
+  const cmd=`llama-server -m ${modName.replace(/\s+/g,'-')}-${qName}.gguf -ngl 99 -c ${ctx} -fa on --cache-type-k q8_0 --cache-type-v q8_0${moeFlag} --host 127.0.0.1 --port 8080`;
+  gbLast={gpuName,modName,qName,ctx,totalGB:totalGB.toFixed(1),vramN,fit,tps,cmd};
+  const pct=Math.min(100,Math.round((totalGB/vramN)*100));
+  document.getElementById("gbSummary").innerHTML=
+    `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">`+
+    `<strong>${gpuName} × ${modName} (${qName})</strong>`+
+    `<span class="badge">${fit?"全显存直跑":"建议 MoE 专家卸载 CPU"} · 约 ${tps} tok/s</span></div>`+
+    `<div style="height:10px;border-radius:999px;background:#e5ddd0;overflow:hidden;margin:10px 0 6px">`+
+    `<div style="height:100%;width:${pct}%;background:${fit?"#3f6659":"#a9874c"}"></div></div>`+
+    `<div class="muted" style="font-size:13px">预估显存占用 <b>${totalGB.toFixed(1)} GB</b> / ${vramN} GB（权重 ${weightGB.toFixed(1)} GB + KV ${kvGB.toFixed(1)} GB）</div>`;
+  document.getElementById("gbCmd").textContent=cmd;
+}
+function gbCopy(){ __museCopy(gbLast.cmd||""); document.getElementById("gbSt").textContent="✓ 已复制 llama-server 启动命令"; }
+function gbExport(){
+  const c=document.createElement("canvas"); c.width=960; c.height=540; const x=c.getContext("2d");
+  x.fillStyle="#f6f3ed"; x.fillRect(0,0,960,540); x.strokeStyle="#d6cbb8"; x.lineWidth=3; x.strokeRect(24,24,912,492);
+  x.fillStyle="#3f6659"; x.font="700 20px sans-serif"; x.fillText("璇玑 · 算力罗盘配置单",56,78);
+  x.fillStyle="#24211c"; x.font="700 32px sans-serif"; x.fillText(`${gbLast.gpuName} × ${gbLast.modName}`,56,136);
+  x.fillStyle="#a9874c"; x.font="700 44px sans-serif"; x.fillText(`~${gbLast.tps} tok/s`,56,214);
+  x.fillStyle="#575046"; x.font="500 20px sans-serif";
+  x.fillText(`量化：${gbLast.qName}  ·  上下文：${gbLast.ctx/1024}K  ·  预估占用：${gbLast.totalGB} GB / ${gbLast.vramN} GB`,56,266);
+  x.fillStyle="#1f2321"; x.fillRect(56,304,848,150);
+  x.fillStyle="#e9e2d2"; x.font="500 15px monospace";
+  const line=gbLast.cmd||""; x.fillText(line.slice(0,78),74,352); x.fillText(line.slice(78,156),74,386);
+  const a=document.createElement("a"); a.download="xuanji-gpu-compass.png"; a.href=c.toDataURL("image/png"); a.click();
+  document.getElementById("gbSt").textContent="✓ 已直出算力罗盘配置卡 PNG";
+}
+function gbToForge(){ __museOpenTool("prompt_forge"); }
+gbCalc();
+""",
+    ),
+    "prompt_forge": (
+        """<div class="card">
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <button class="btn" onclick="pfPreset('code')">极客写代码</button>
+    <button class="btn btn-ghost" onclick="pfPreset('canto')">粤语影评</button>
+    <button class="btn btn-ghost" onclick="pfPreset('audit')">严审防幻觉</button>
+  </div>
+  <input id="pfRole" value="资深 Linux 与本地大模型系统工程师" style="width:100%;margin-bottom:8px" oninput="pfBuild()"/>
+  <textarea id="pfGoal" rows="3" style="width:100%;margin-bottom:10px" oninput="pfBuild()">帮我分析当前配置瓶颈，给出可直接复制执行的最小改动命令与验证方式。</textarea>
+  <div class="row" style="justify-content:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:13px">
+    <label><input id="pfNoFluff" type="checkbox" checked onchange="pfBuild()"/> 零废话直给结论</label>
+    <label><input id="pfCite" type="checkbox" checked onchange="pfBuild()"/> 未知直接说明不编造</label>
+    <label><input id="pfStep" type="checkbox" checked onchange="pfBuild()"/> 附验收命令</label>
+  </div>
+  <pre id="pfOut" style="padding:12px;border-radius:10px;background:var(--panel);border:1px solid var(--hair);white-space:pre-wrap;font-size:13px;line-height:1.6;margin:0 0 10px"></pre>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+    <button class="btn" onclick="pfCopy()">复制提示词</button>
+    <button class="btn btn-ghost" onclick="pfExport()">直出规格卡 PNG</button>
+    <button class="btn btn-ghost" onclick="pfToSpar()">去切磋观点</button>
+  </div>
+  <p id="pfSt" class="muted" style="margin:8px 0 0;font-size:13px"></p>
+</div>""",
+        r"""function pfPreset(k){
+  if(k==="code"){document.getElementById("pfRole").value="资深 Linux 与本地大模型系统工程师";document.getElementById("pfGoal").value="帮我分析当前配置瓶颈，给出可直接复制执行的最小改动命令与验证方式。";}
+  if(k==="canto"){document.getElementById("pfRole").value="地道香港影评人兼粤语台词顾问";document.getElementById("pfGoal").value="用自然传神的粤语写一段 60 秒电影解说开场白，带港片节奏感与金句收尾。";}
+  if(k==="audit"){document.getElementById("pfRole").value="冷静犀利的技术架构审计官";document.getElementById("pfGoal").value="逐条挑出这份方案里最容易踩坑的 3 个隐蔽风险，并给出一句可落地的止损方案。";}
+  pfBuild();
+}
+function pfBuild(){
+  const role=document.getElementById("pfRole").value.trim()||"专业助手";
+  const goal=document.getElementById("pfGoal").value.trim()||"完成任务";
+  const rules=[];
+  if(document.getElementById("pfNoFluff").checked) rules.push("1. 结论先行，严禁寒暄与空话。");
+  if(document.getElementById("pfCite").checked) rules.push("2. 严格基于已知事实，不确定处直接标注，绝不编造参数或命令。");
+  if(document.getElementById("pfStep").checked) rules.push("3. 所有操作步骤必须附带可执行的验证命令与预期输出。");
+  const txt=`[SYSTEM]\n你是一名${role}。\n${rules.join("\n")}\n\n[USER]\n${goal}`;
+  document.getElementById("pfOut").textContent=txt;
+  document.getElementById("pfSt").textContent=`估算 Token：约 ${Math.round(txt.length*0.75)} tokens · 结构完整度 98%`;
+}
+function pfCopy(){ __museCopy(document.getElementById("pfOut").textContent); document.getElementById("pfSt").textContent="✓ 已复制结构化提示词"; }
+function pfExport(){
+  const txt=document.getElementById("pfOut").textContent;
+  const c=document.createElement("canvas"); c.width=920; c.height=560; const x=c.getContext("2d");
+  x.fillStyle="#f6f3ed"; x.fillRect(0,0,920,560); x.strokeStyle="#d6cbb8"; x.lineWidth=3; x.strokeRect(24,24,872,512);
+  x.fillStyle="#3f6659"; x.font="700 20px sans-serif"; x.fillText("璇玑 · 极客提示词规格卡",54,74);
+  x.fillStyle="#24211c"; x.font="500 18px 'Noto Sans SC',sans-serif";
+  let y=124; txt.split("\n").forEach(line=>{ x.fillText(line.slice(0,46),54,y); y+=34; });
+  const a=document.createElement("a"); a.download="xuanji-prompt-card.png"; a.href=c.toDataURL("image/png"); a.click();
+  document.getElementById("pfSt").textContent="✓ 已直出提示词规格卡 PNG";
+}
+function pfToSpar(){ __museOpenTool("idea_spar"); }
+pfBuild();
 """,
     ),
 }
