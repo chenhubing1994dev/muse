@@ -2138,6 +2138,7 @@ dcRender();
     <audio id="vpAudio" controls style="width:100%"></audio>
   </div>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <button class="btn" id="vpVidBtn" onclick="vpRecVideo()">录 4.5 秒播音提词片</button>
     <button class="btn" onclick="vpCopy()">复制台词</button>
     <button class="btn" onclick="vpExportCard()">直出脚本卡 PNG</button>
     <button class="btn btn-ghost" id="vpMetroBtn" onclick="vpToggleMetro()">节拍器：关</button>
@@ -2146,6 +2147,7 @@ dcRender();
     <button class="btn btn-ghost" onclick="vpResetDef()">恢复示例</button>
   </div>
   <div id="vpSt" class="muted" style="font-size:13px">点击「开滚提词」会先响 3 声轻柔倒计时再匀速滚动</div>
+  <div id="vpVidBox" style="margin-top:10px"></div>
 </div>""",
         r"""const VPK="muse_voice_prompter_v1";
 const VP_DEF="大家好，今天用 30 秒讲清楚一个接单小习惯。\n\n以前给客户报价，总是发一大段干巴巴的文字，客户看两眼就没下文了。\n\n现在我只做三步：先算清自己的到手净利，再把方案做成一张清清楚楚的确认卡，最后按清单勾项交付。\n\n不花哨、不绕弯，客户觉得省心，成交自然顺得多。";
@@ -2189,6 +2191,82 @@ function vpExportCard(){
   vpBeep(880,0.09);
   const a=document.createElement("a"); a.download="xuanji-prompter-script.png"; a.href=c.toDataURL("image/png"); a.click();
   document.getElementById("vpSt").textContent="✓ 已直出「播音级口播脚本卡」PNG";
+}
+async function vpRecVideo(){
+  const btn=document.getElementById("vpVidBtn"), st=document.getElementById("vpSt"), box=document.getElementById("vpVidBox");
+  if(typeof MediaRecorder==="undefined"){ st.textContent="当前浏览器不支持录制，已改出高清 PNG"; vpExportCard(); return; }
+  btn.disabled=true; btn.textContent="录制中 4.5s…"; st.textContent="正在合成播音提词声画短片…";
+  const txt=(document.getElementById("vpInput")?.value||"").trim()||VP_DEF;
+  const meta=document.getElementById("vpMeta")?.textContent||"";
+  const rawLines=[]; let cur="";
+  for(const ch of Array.from(txt)){
+    if(ch==="\n"||cur.length>=26){ if(cur) rawLines.push(cur); cur=ch==="\n"?"":ch; } else cur+=ch;
+  }
+  if(cur) rawLines.push(cur);
+  const cv=document.createElement("canvas"); cv.width=1280; cv.height=720; const x=cv.getContext("2d");
+  const AC=window.AudioContext||window.webkitAudioContext;
+  const ac=AC?new AC():null; const dest=ac?ac.createMediaStreamDestination():null;
+  if(ac&&dest){
+    const now=ac.currentTime;
+    [523.25,523.25,659.25,783.99,1046.5].forEach((f,i)=>{
+      const t0=now+(i<3?i*0.42:(i===3?2.4:3.65));
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type=i<3?"sine":"triangle"; o.frequency.setValueAtTime(f,t0);
+      g.gain.setValueAtTime(0.001,t0); g.gain.linearRampToValueAtTime(0.09,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0008,t0+0.42);
+      o.connect(g); g.connect(dest); g.connect(ac.destination); o.start(t0); o.stop(t0+0.45);
+    });
+  }
+  const stream=cv.captureStream(30);
+  if(dest) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":(MediaRecorder.isTypeSupported("video/webm")?"video/webm":"");
+  const rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+  const chunks=[]; rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:"video/webm"}); const url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-height:360px;border-radius:12px;border:1px solid rgba(201,169,106,0.45);background:#181d1a"></video>`+
+      `<div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-prompter-clip.webm" style="text-decoration:none">下载播音提词短片 WebM</a></div>`;
+    st.textContent="✓ 4.5 秒播音提词声画短片已直出，页内可播可存";
+    btn.disabled=false; btn.textContent="录 4.5 秒播音提词片";
+    if(ac) setTimeout(()=>{ try{ac.close();}catch{} },300);
+  };
+  rec.start();
+  const dur=4500, tStart=performance.now();
+  function draw(now){
+    const p=Math.min(1,(now-tStart)/dur), ease=1-Math.pow(1-p,2);
+    x.fillStyle="#181d1a"; x.fillRect(0,0,1280,720);
+    x.strokeStyle="#c9a96a"; x.lineWidth=3; x.strokeRect(28,28,1224,664);
+    x.fillStyle="#d9bc7a"; x.font="700 22px 'Noto Sans SC',sans-serif"; x.fillText("璇玑 · 播音提词台",64,82);
+    x.fillStyle="#9fb8ae"; x.font="500 18px 'Noto Sans SC',sans-serif"; x.fillText(meta+" · 匀速视听提词",280,82);
+    x.save(); x.beginPath(); x.rect(64,116,1152,448); x.clip();
+    x.fillStyle="rgba(201,169,106,0.12)"; x.fillRect(64,296,1152,64);
+    x.strokeStyle="rgba(201,169,106,0.65)"; x.lineWidth=2; x.beginPath(); x.moveTo(64,296); x.lineTo(1216,296); x.moveTo(64,360); x.lineTo(1216,360); x.stroke();
+    const totalH=Math.max(220,rawLines.length*62);
+    const yOff=340-ease*Math.max(0,totalH-160);
+    rawLines.forEach((ln,i)=>{
+      const ly=yOff+i*62;
+      const dist=Math.abs(ly-336);
+      const alpha=Math.max(0.22,1-dist/240);
+      x.fillStyle=`rgba(250,245,234,${alpha.toFixed(2)})`;
+      x.font=(dist<42?"700 36px":"500 30px")+" 'Noto Sans SC',sans-serif";
+      x.fillText(ln,88,ly);
+    });
+    x.restore();
+    for(let i=0;i<36;i++){
+      const h=12+Math.abs(Math.sin(p*18+i*0.55))*36*(0.5+0.5*Math.cos(i*0.3));
+      x.fillStyle=i%3===0?"#c9a96a":"#3f6659";
+      x.fillRect(64+i*28,648-h,14,h);
+    }
+    if(p>0.76){
+      const sp=Math.min(1,(p-0.76)/0.16);
+      x.save(); x.translate(1156,608); x.scale(1.3-0.3*sp,1.3-0.3*sp); x.rotate(-0.08); x.globalAlpha=sp;
+      x.strokeStyle="#c04232"; x.lineWidth=4; x.strokeRect(-44,-44,88,88);
+      x.fillStyle="rgba(192,66,50,0.16)"; x.fillRect(-44,-44,88,88);
+      x.fillStyle="#f4e6d2"; x.font="700 28px serif"; x.textAlign="center"; x.fillText("开播",0,10);
+      x.restore();
+    }
+    if(p<1) requestAnimationFrame(draw); else rec.stop();
+  }
+  requestAnimationFrame(draw);
 }
 function vpBeep(freq,dur){
   if(!vpSound)return;
@@ -3326,13 +3404,15 @@ ccLoad(0);
     <button type="button" class="btn btn-ghost" onclick="osAdd()">加入平替</button>
   </div>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-top:12px">
-    <button type="button" class="btn" style="background:#3f6659;border-color:#3f6659;color:#faf5ea" onclick="osExport()">导出省钱战报 PNG</button>
+    <button type="button" class="btn" style="background:#3f6659;border-color:#3f6659;color:#faf5ea" id="osVidBtn" onclick="osRecVideo()">录 4 秒省钱战报片</button>
+    <button type="button" class="btn btn-ghost" onclick="osExport()">导出省钱战报 PNG</button>
     <button type="button" class="btn btn-ghost" onclick="osToSpar()">去切磋台发帖</button>
     <button type="button" class="btn btn-ghost" onclick="osToPrompter()">送去口播提词</button>
     <button type="button" class="btn btn-ghost" onclick="osCopy()">复制平替清单</button>
   </div>
   <canvas id="osCvs" width="900" height="1060" style="display:none"></canvas>
   <div id="osSt" class="muted" style="font-size:12px;margin-top:8px">所有平替均优先本地运行，数据与算力完全握在自己手里。</div>
+  <div id="osVidBox" style="margin-top:10px"></div>
 </div>""",
         """const OS_ITEMS=[
   {paid:"ChatGPT Plus / Claude Pro",fee:145,free:"llama.cpp ROCm + Qwen4 本地直跑",on:true},
@@ -3442,6 +3522,75 @@ function osToPrompter(){
 function osCopy(){
   __museCopy(osSummaryText());
   document.getElementById("osSt").textContent="✓ 已复制开源平替清单";
+}
+async function osRecVideo(){
+  const btn=document.getElementById("osVidBtn"), st=document.getElementById("osSt"), box=document.getElementById("osVidBox");
+  if(typeof MediaRecorder==="undefined"){ st.textContent="当前浏览器不支持录制，已改出高清 PNG"; osExport(); return; }
+  btn.disabled=true; btn.textContent="录制中 4s…"; st.textContent="正在合成年度开源平替声画短片…";
+  const {sel,mon,yr}=osStats();
+  const top=sel.slice(0,5);
+  const cv=document.createElement("canvas"); cv.width=1280; cv.height=720; const x=cv.getContext("2d");
+  const AC=window.AudioContext||window.webkitAudioContext;
+  const ac=AC?new AC():null; const dest=ac?ac.createMediaStreamDestination():null;
+  if(ac&&dest){
+    const now=ac.currentTime;
+    [523.25,587.33,659.25,783.99,1046.5].forEach((f,i)=>{
+      const t0=now+0.25+i*0.62;
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type=i===4?"triangle":"sine"; o.frequency.setValueAtTime(f,t0);
+      g.gain.setValueAtTime(0.001,t0); g.gain.linearRampToValueAtTime(0.09,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0008,t0+0.48);
+      o.connect(g); g.connect(dest); g.connect(ac.destination); o.start(t0); o.stop(t0+0.52);
+    });
+  }
+  const stream=cv.captureStream(30);
+  if(dest) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":(MediaRecorder.isTypeSupported("video/webm")?"video/webm":"");
+  const rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+  const chunks=[]; rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:"video/webm"}); const url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-height:360px;border-radius:12px;border:1px solid rgba(63,102,89,0.35);background:#f6f1e7"></video>`+
+      `<div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-oss-savings-clip.webm" style="text-decoration:none">下载省钱战报短片 WebM</a></div>`;
+    st.textContent="✓ 4 秒开源平替省钱声画短片已直出，页内可播可存";
+    btn.disabled=false; btn.textContent="录 4 秒省钱战报片";
+    if(ac) setTimeout(()=>{ try{ac.close();}catch{} },300);
+  };
+  rec.start();
+  const dur=4000, tStart=performance.now();
+  function draw(now){
+    const p=Math.min(1,(now-tStart)/dur), ease=1-Math.pow(1-p,3);
+    x.fillStyle="#f6f1e7"; x.fillRect(0,0,1280,720);
+    x.strokeStyle="#c9a96a"; x.lineWidth=3; x.strokeRect(28,28,1224,664);
+    x.fillStyle="#3f6659"; x.font="700 22px 'Noto Sans SC',sans-serif"; x.fillText("璇玑 · 开源平替省钱战报",66,86);
+    x.fillStyle="#24211c"; x.font="700 38px 'Noto Serif SC',serif"; x.fillText("本地自主 · 年度实省",66,142);
+    const curYr=Math.round(yr*ease), curMon=Math.round(mon*ease);
+    x.fillStyle="#a9874c"; x.font="700 72px 'Noto Sans SC',sans-serif"; x.fillText("¥"+curYr.toLocaleString()+" / 年",66,232);
+    x.fillStyle="#5f584c"; x.font="500 22px 'Noto Sans SC',sans-serif";
+    x.fillText(`已平替 ${sel.length} 项付费订阅 · 每月立省 ¥${curMon.toLocaleString()}`,66,276);
+    top.forEach((it,i)=>{
+      const lp=Math.max(0,Math.min(1,(p-0.12-i*0.12)/0.2));
+      if(lp<=0) return;
+      const y=314+i*70, ox=(1-lp)*36;
+      x.save(); x.globalAlpha=lp;
+      x.fillStyle="#ffffff"; x.fillRect(66+ox,y,940,56);
+      x.strokeStyle="#dfd6c5"; x.lineWidth=1.5; x.strokeRect(66+ox,y,940,56);
+      x.fillStyle="#8a8173"; x.font="500 18px 'Noto Sans SC',sans-serif";
+      x.fillText(`${it.paid}（¥${it.fee}/月）`,88+ox,y+24);
+      x.fillStyle="#3f6659"; x.font="700 19px 'Noto Sans SC',sans-serif";
+      x.fillText("→ "+it.free,88+ox,y+47);
+      x.restore();
+    });
+    if(p>0.74){
+      const sp=Math.min(1,(p-0.74)/0.16);
+      x.save(); x.translate(1142,168); x.scale(1.3-0.3*sp,1.3-0.3*sp); x.rotate(-0.08); x.globalAlpha=sp;
+      x.strokeStyle="#a63a2b"; x.lineWidth=4; x.strokeRect(-48,-48,96,96);
+      x.fillStyle="rgba(166,58,43,0.12)"; x.fillRect(-48,-48,96,96);
+      x.fillStyle="#a63a2b"; x.font="700 30px serif"; x.textAlign="center"; x.fillText("自主",0,11);
+      x.restore();
+    }
+    if(p<1) requestAnimationFrame(draw); else rec.stop();
+  }
+  requestAnimationFrame(draw);
 }
 osRender();
 """,
@@ -3800,11 +3949,13 @@ ltRender();
   <div id="gbSummary" style="padding:14px;border-radius:12px;background:var(--panel);border:1px solid var(--hair);margin-bottom:10px"></div>
   <pre id="gbCmd" style="padding:12px;border-radius:10px;background:#1c211e;color:#e9e2d2;overflow:auto;font-size:12px;line-height:1.55;margin:0 0 10px"></pre>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
-    <button class="btn" onclick="gbCopy()">复制启动命令</button>
+    <button class="btn" id="gbVidBtn" onclick="gbRecVideo()">录 4 秒算力罗盘片</button>
+    <button class="btn btn-ghost" onclick="gbCopy()">复制启动命令</button>
     <button class="btn btn-ghost" onclick="gbExport()">直出算力卡 PNG</button>
     <button class="btn btn-ghost" onclick="gbToForge()">去锻造提示词</button>
   </div>
   <p id="gbSt" class="muted" style="margin:8px 0 0;font-size:13px"></p>
+  <div id="gbVidBox" style="margin-top:10px"></div>
 </div>""",
         r"""let gbLast={};
 let gbAC=null;
@@ -3874,6 +4025,84 @@ function gbExport(){
   document.getElementById("gbSt").textContent="✓ 已落印直出算力罗盘配置卡 PNG";
 }
 function gbToForge(){ __museOpenTool("prompt_forge"); }
+async function gbRecVideo(){
+  const btn=document.getElementById("gbVidBtn"), st=document.getElementById("gbSt"), box=document.getElementById("gbVidBox");
+  if(typeof MediaRecorder==="undefined"){ st.textContent="当前浏览器不支持录制，已改出高清 PNG"; gbExport(); return; }
+  btn.disabled=true; btn.textContent="录制中 4s…"; st.textContent="正在合成算力罗盘声画短片…";
+  const cv=document.createElement("canvas"); cv.width=1280; cv.height=720; const x=cv.getContext("2d");
+  const AC=window.AudioContext||window.webkitAudioContext;
+  const ac=AC?new AC():null; const dest=ac?ac.createMediaStreamDestination():null;
+  if(ac&&dest){
+    const now=ac.currentTime;
+    const notes=gbLast.fit?[392.0,523.25,659.25,880.0]:[329.63,392.0,493.88,587.33];
+    notes.forEach((f,i)=>{
+      const t0=now+0.2+i*0.78;
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type=i===3?"triangle":"sine"; o.frequency.setValueAtTime(f,t0);
+      g.gain.setValueAtTime(0.001,t0); g.gain.linearRampToValueAtTime(0.09,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0008,t0+0.55);
+      o.connect(g); g.connect(dest); g.connect(ac.destination); o.start(t0); o.stop(t0+0.6);
+    });
+  }
+  const stream=cv.captureStream(30);
+  if(dest) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":(MediaRecorder.isTypeSupported("video/webm")?"video/webm":"");
+  const rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+  const chunks=[]; rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:"video/webm"}); const url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-height:360px;border-radius:12px;border:1px solid rgba(63,102,89,0.35);background:#f6f1e7"></video>`+
+      `<div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-gpu-compass-clip.webm" style="text-decoration:none">下载算力罗盘短片 WebM</a></div>`;
+    st.textContent="✓ 4 秒算力罗盘声画短片已直出，页内可播可存";
+    btn.disabled=false; btn.textContent="录 4 秒算力罗盘片";
+    if(ac) setTimeout(()=>{ try{ac.close();}catch{} },300);
+  };
+  rec.start();
+  const dur=4000, tStart=performance.now();
+  const ratio=Math.min(1,Number(gbLast.totalGB||0)/Math.max(1,Number(gbLast.vramN||12)));
+  function draw(now){
+    const p=Math.min(1,(now-tStart)/dur), ease=1-Math.pow(1-p,3);
+    x.fillStyle="#f6f1e7"; x.fillRect(0,0,1280,720);
+    x.strokeStyle="#c9a96a"; x.lineWidth=3; x.strokeRect(28,28,1224,664);
+    x.fillStyle="#3f6659"; x.font="700 22px 'Noto Sans SC',sans-serif"; x.fillText("璇玑 · 本地算力罗盘",64,86);
+    x.fillStyle="#24211c"; x.font="700 38px 'Noto Sans SC',sans-serif"; x.fillText(`${gbLast.gpuName} × ${gbLast.modName}`,64,146);
+    x.fillStyle="#5f584c"; x.font="500 22px 'Noto Sans SC',sans-serif";
+    x.fillText(`量化 ${gbLast.qName} · 上下文 ${(gbLast.ctx||32768)/1024}K · ${gbLast.fit?"全显存直跑":"MoE 专家卸载 CPU"}`,64,194);
+    x.fillStyle="#a9874c"; x.font="700 68px 'Noto Sans SC',sans-serif";
+    x.fillText(`~${Math.round((gbLast.tps||0)*ease)} tok/s`,64,292);
+    x.fillStyle="#e6ded0"; x.fillRect(64,332,740,24);
+    x.fillStyle=gbLast.fit?"#3f6659":"#a9874c"; x.fillRect(64,332,740*ratio*ease,24);
+    x.fillStyle="#5f584c"; x.font="600 18px 'Noto Sans SC',sans-serif";
+    x.fillText(`预估显存：${(Number(gbLast.totalGB||0)*ease).toFixed(1)} GB / ${gbLast.vramN} GB`,64,386);
+    const cx=1056, cy=258, r=122;
+    x.strokeStyle="#dfd6c5"; x.lineWidth=18; x.beginPath(); x.arc(cx,cy,r,0,Math.PI*2); x.stroke();
+    x.strokeStyle=gbLast.fit?"#3f6659":"#a9874c"; x.lineWidth=18;
+    x.beginPath(); x.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+Math.PI*2*ratio*ease); x.stroke();
+    x.fillStyle="#24211c"; x.font="700 32px 'Noto Sans SC',sans-serif"; x.textAlign="center";
+    x.fillText(`${Math.round(ratio*100*ease)}%`,cx,cy+8);
+    x.fillStyle="#6b6356"; x.font="500 16px 'Noto Sans SC',sans-serif"; x.fillText("VRAM 负载",cx,cy+36);
+    x.textAlign="left";
+    const cmdP=Math.max(0,Math.min(1,(p-0.35)/0.3));
+    if(cmdP>0){
+      x.save(); x.globalAlpha=cmdP;
+      x.fillStyle="#1c211e"; x.fillRect(64,436,1152,188);
+      x.strokeStyle="#c9a96a"; x.lineWidth=2; x.strokeRect(64,436,1152,188);
+      x.fillStyle="#c9a96a"; x.font="700 17px monospace"; x.fillText("LLAMA-SERVER LAUNCH COMMAND",88,476);
+      x.fillStyle="#f3ece0"; x.font="500 18px monospace";
+      const cmd=gbLast.cmd||""; x.fillText(cmd.slice(0,78),88,522); x.fillText(cmd.slice(78,156),88,558);
+      x.restore();
+    }
+    if(p>0.75){
+      const sp=Math.min(1,(p-0.75)/0.16);
+      x.save(); x.translate(1152,542); x.scale(1.3-0.3*sp,1.3-0.3*sp); x.rotate(-0.08); x.globalAlpha=sp;
+      x.strokeStyle="#a63a2b"; x.lineWidth=4; x.strokeRect(-44,-44,88,88);
+      x.fillStyle="rgba(166,58,43,0.16)"; x.fillRect(-44,-44,88,88);
+      x.fillStyle="#f6f1e7"; x.font="700 28px serif"; x.textAlign="center"; x.fillText(gbLast.fit?"稳跑":"卸载",0,10);
+      x.restore();
+    }
+    if(p<1) requestAnimationFrame(draw); else rec.stop();
+  }
+  requestAnimationFrame(draw);
+}
 gbCalc();
 """,
     ),
@@ -3893,11 +4122,13 @@ gbCalc();
   </div>
   <pre id="pfOut" style="padding:12px;border-radius:10px;background:var(--panel);border:1px solid var(--hair);white-space:pre-wrap;font-size:13px;line-height:1.6;margin:0 0 10px"></pre>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
-    <button class="btn" onclick="pfCopy()">复制提示词</button>
+    <button class="btn" id="pfVidBtn" onclick="pfRecVideo()">录 4 秒提示词锻造片</button>
+    <button class="btn btn-ghost" onclick="pfCopy()">复制提示词</button>
     <button class="btn btn-ghost" onclick="pfExport()">直出规格卡 PNG</button>
     <button class="btn btn-ghost" onclick="pfToSpar()">去切磋观点</button>
   </div>
   <p id="pfSt" class="muted" style="margin:8px 0 0;font-size:13px"></p>
+  <div id="pfVidBox" style="margin-top:10px"></div>
 </div>""",
         r"""function pfAnvilChime(){
   try{
@@ -3940,6 +4171,71 @@ function pfExport(){
   document.getElementById("pfSt").textContent="✓ 已直出提示词规格卡 PNG";
 }
 function pfToSpar(){ __museOpenTool("idea_spar"); }
+async function pfRecVideo(){
+  const btn=document.getElementById("pfVidBtn"), st=document.getElementById("pfSt"), box=document.getElementById("pfVidBox");
+  if(typeof MediaRecorder==="undefined"){ st.textContent="当前浏览器不支持录制，已改出高清 PNG"; pfExport(); return; }
+  btn.disabled=true; btn.textContent="录制中 4s…"; st.textContent="正在合成提示词锻造声画短片…";
+  const role=document.getElementById("pfRole").value.trim()||"专业助手";
+  const lines=(document.getElementById("pfOut").textContent||"").split("\n").filter(Boolean);
+  const cv=document.createElement("canvas"); cv.width=1280; cv.height=720; const x=cv.getContext("2d");
+  const AC=window.AudioContext||window.webkitAudioContext;
+  const ac=AC?new AC():null; const dest=ac?ac.createMediaStreamDestination():null;
+  if(ac&&dest){
+    const now=ac.currentTime;
+    [659.25,880.0,1174.66,1318.5].forEach((f,i)=>{
+      const t0=now+0.25+i*0.75;
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type=i===3?"triangle":"sine"; o.frequency.setValueAtTime(f,t0);
+      g.gain.setValueAtTime(0.001,t0); g.gain.linearRampToValueAtTime(0.085,t0+0.018); g.gain.exponentialRampToValueAtTime(0.0008,t0+0.52);
+      o.connect(g); g.connect(dest); g.connect(ac.destination); o.start(t0); o.stop(t0+0.55);
+    });
+  }
+  const stream=cv.captureStream(30);
+  if(dest) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":(MediaRecorder.isTypeSupported("video/webm")?"video/webm":"");
+  const rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+  const chunks=[]; rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:"video/webm"}); const url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-height:360px;border-radius:12px;border:1px solid rgba(63,102,89,0.35);background:#f6f1e7"></video>`+
+      `<div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-prompt-forge-clip.webm" style="text-decoration:none">下载提示词锻造短片 WebM</a></div>`;
+    st.textContent="✓ 4 秒提示词锻造声画短片已直出，页内可播可存";
+    btn.disabled=false; btn.textContent="录 4 秒提示词锻造片";
+    if(ac) setTimeout(()=>{ try{ac.close();}catch{} },300);
+  };
+  rec.start();
+  const dur=4000, tStart=performance.now();
+  function draw(now){
+    const p=Math.min(1,(now-tStart)/dur), ease=1-Math.pow(1-p,3);
+    x.fillStyle="#f6f1e7"; x.fillRect(0,0,1280,720);
+    x.strokeStyle="#c9a96a"; x.lineWidth=3; x.strokeRect(28,28,1224,664);
+    x.fillStyle="#3f6659"; x.font="700 22px 'Noto Sans SC',sans-serif"; x.fillText("璇玑 · 极客提示词锻造炉",64,86);
+    x.fillStyle="#24211c"; x.font="700 36px 'Noto Serif SC',serif"; x.fillText(role.slice(0,26),64,144);
+    x.fillStyle="#e4dccb"; x.fillRect(64,172,1152,8);
+    x.fillStyle="#c9a96a"; x.fillRect(64,172,1152*ease,8);
+    lines.slice(0,8).forEach((ln,i)=>{
+      const lp=Math.max(0,Math.min(1,(p-0.1-i*0.09)/0.18));
+      if(lp<=0) return;
+      const y=224+i*54, ox=(1-lp)*28;
+      x.save(); x.globalAlpha=lp;
+      const isTag=ln.startsWith("[");
+      x.fillStyle=isTag?"#3f6659":"#2c2924";
+      x.font=(isTag?"700 22px":"500 22px")+" 'Noto Sans SC',sans-serif";
+      x.fillText(ln.slice(0,50),68+ox,y);
+      x.restore();
+    });
+    if(p>0.75){
+      const sp=Math.min(1,(p-0.75)/0.16);
+      x.save(); x.translate(1148,596); x.scale(1.3-0.3*sp,1.3-0.3*sp); x.rotate(-0.08); x.globalAlpha=sp;
+      x.strokeStyle="#a63a2b"; x.lineWidth=4; x.strokeRect(-44,-44,88,88);
+      x.fillStyle="rgba(166,58,43,0.12)"; x.fillRect(-44,-44,88,88);
+      x.fillStyle="#a63a2b"; x.font="700 28px serif"; x.textAlign="center"; x.fillText("铸成",0,10);
+      x.restore();
+    }
+    if(p<1) requestAnimationFrame(draw); else rec.stop();
+  }
+  requestAnimationFrame(draw);
+}
 pfBuild();
 """,
     ),
