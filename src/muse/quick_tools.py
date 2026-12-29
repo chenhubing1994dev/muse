@@ -1862,7 +1862,7 @@ vpOnInput();
     <div id="idAction" style="font-size:12.5px;color:#c9dfcf;border-top:1px solid rgba(255,255,255,0.12);padding-top:10px"></div>
   </div>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-    <button class="btn" onclick="idRoll()">摇一签</button>
+    <button class="btn" onclick="idRoll()" onmousedown="idBambooRattle()">摇一签</button>
     <button class="btn btn-ghost" onclick="idExportPng()">直出日签图</button>
     <button class="btn btn-ghost" onclick="idToPrompter()">送去口播</button>
     <button class="btn btn-ghost" onclick="idToSpar()">送去切磋</button>
@@ -1882,6 +1882,23 @@ vpOnInput();
   {c:"asmr",tag:"ASMR声景",t:"给软件交互加上五声音阶与纸张触感，点按钮本身就会上瘾",h:"美和声音是第一生产力：每勾选一项响起玉磬清音，干活都会变成享受。",a:"玩法：录一段无解说纯交互声效，发出来天然带极客审美滤镜。"}
 ];
 let idCat="all",idCur=ID_POOL[0],idActx=null;
+function idBambooRattle(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const ctx=new AC(), now=ctx.currentTime;
+    [0,0.06,0.13,0.21,0.30].forEach(dt=>{
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.type="triangle"; o.frequency.setValueAtTime(680+Math.random()*360, now+dt);
+      o.frequency.exponentialRampToValueAtTime(220, now+dt+0.032);
+      g.gain.setValueAtTime(0.085, now+dt); g.gain.exponentialRampToValueAtTime(0.0008, now+dt+0.038);
+      o.connect(g); g.connect(ctx.destination); o.start(now+dt); o.stop(now+dt+0.042);
+    });
+    const b=ctx.createOscillator(), bg=ctx.createGain();
+    b.type="sine"; b.frequency.setValueAtTime(880, now+0.36);
+    bg.gain.setValueAtTime(0.07, now+0.36); bg.gain.exponentialRampToValueAtTime(0.0008, now+0.88);
+    b.connect(bg); bg.connect(ctx.destination); b.start(now+0.36); b.stop(now+0.90);
+  }catch{}
+}
 function idChime(){
   try{
     const AC=window.AudioContext||window.webkitAudioContext;
