@@ -2386,11 +2386,13 @@ spBuildLocal();
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-top:10px">
     <button type="button" class="btn" onclick="ccNext()">换一句经典</button>
     <button type="button" class="btn btn-ghost" onclick="ccSpeak()">听粤语试读</button>
+    <button type="button" class="btn" id="ccRecBtn" style="background:#3f6659;border-color:#3f6659;color:#faf5ea" onclick="ccRecVideo()">录 5 秒港片短片</button>
     <button type="button" class="btn" style="background:#a9874c;border-color:#a9874c;color:#fff" onclick="ccExport()">导出剧照 PNG</button>
     <button type="button" class="btn btn-ghost" onclick="ccToPrompter()">送去口播提词</button>
     <button type="button" class="btn btn-ghost" onclick="ccToDeal()">转成交海报</button>
   </div>
-  <div id="ccSt" class="cc-meta">点「换一句经典」听胶片快门声，调色后直接保存 2.39:1 宽银幕剧照。</div>
+  <div id="ccVidBox" style="margin-top:10px;display:none"></div>
+  <div id="ccSt" class="cc-meta">点「换一句经典」听胶片快门声，调色后直接录 5 秒带声港片短片或存 2.39:1 剧照。</div>
 </div>""",
         """const CC_LINES=[
   {yue:"做人如果冇梦想，同条咸鱼有咩分别呀？",sub:"做人如果没有梦想，跟咸鱼有什么区别？",film:"少林足球 · 2001",jyut:"zou6 jan4 jyu4 gwo2 mou5 mung6 soeng2, tung4 tiu4 haam4 jyu2 jau5 me1 fan1 bit6 aa3?"},
@@ -2425,20 +2427,23 @@ function ccLoad(i){
   document.getElementById("ccJyut").value=item.jyut;
   ccRender();
 }
-function ccRender(){
+function ccRender(animT){
   const c=document.getElementById("ccCvs"),x=c.getContext("2d");
   const W=c.width,H=c.height,g=CC_GRADES[ccGrade]||CC_GRADES.wkw;
+  const p=(typeof animT==="number")?Math.max(0,Math.min(1,animT)):1;
   const grd=x.createLinearGradient(0,0,W,H);
   grd.addColorStop(0,g.bg1);grd.addColorStop(0.55,g.bg2);grd.addColorStop(1,g.bg1);
   x.fillStyle=grd;x.fillRect(0,0,W,H);
-  const rg=x.createRadialGradient(W*0.76,H*0.36,18,W*0.76,H*0.36,340);
+  const gx=W*(0.66+0.12*Math.sin(p*Math.PI)), gy=H*(0.32+0.06*Math.cos(p*Math.PI*2));
+  const rg=x.createRadialGradient(gx,gy,18,gx,gy,360);
   rg.addColorStop(0,g.glow);rg.addColorStop(1,"rgba(0,0,0,0)");
   x.fillStyle=rg;x.fillRect(0,0,W,H);
-  // Subtle anamorphic streak & film grain
-  x.fillStyle=g.glow;x.fillRect(0,H*0.44,W,2);
-  x.fillStyle="rgba(255,255,255,0.035)";
+  // Subtle anamorphic streak & live film grain
+  x.fillStyle=g.glow;x.fillRect(0,H*(0.43+0.015*Math.sin(p*6.28)),W,2);
+  x.fillStyle="rgba(255,255,255,0.038)";
+  const seed=Math.floor(p*120);
   for(let i=0;i<160;i++){
-    const rx=(i*73)%W,ry=(i*137)%H;
+    const rx=((i*73+seed*29)%W),ry=((i*137+seed*19)%H);
     x.fillRect(rx,ry,2,2);
   }
   // Cinema letterbox bars
@@ -2449,25 +2454,90 @@ function ccRender(){
   const film=(document.getElementById("ccFilm").value||"港片夜场").trim();
   x.textAlign="right";x.fillStyle="rgba(255,255,255,.72)";
   x.fillText("璇玑粤影 · "+film,W-32,29);
-  // Main Cantonese subtitle
+  // Main Cantonese subtitle with staggered fade-in when recording
   const yue=(document.getElementById("ccYue").value||"").trim();
   const sub=(document.getElementById("ccSub").value||"").trim();
   const jyut=(document.getElementById("ccJyut").value||"").trim();
   x.textAlign="center";
+  const aJyut=Math.min(1,Math.max(0,(p-0.08)/0.22));
+  const aYue=Math.min(1,Math.max(0,(p-0.18)/0.28));
+  const aSub=Math.min(1,Math.max(0,(p-0.38)/0.28));
   if(jyut){
-    x.fillStyle="rgba(255,255,255,.46)";x.font="400 14px monospace";
-    x.fillText(jyut.slice(0,72),W/2,H-148);
+    x.save();x.globalAlpha=aJyut;
+    x.fillStyle="rgba(255,255,255,.48)";x.font="400 14px monospace";
+    x.fillText(jyut.slice(0,72),W/2,H-148+(1-aJyut)*6);
+    x.restore();
   }
+  x.save();x.globalAlpha=aYue;
   x.shadowColor="rgba(0,0,0,.65)";x.shadowBlur=12;
   x.fillStyle=g.text;x.font="700 32px 'Noto Serif SC','Songti SC',serif";
-  x.fillText(yue.slice(0,30),W/2,H-102);
-  x.shadowBlur=0;
+  x.fillText(yue.slice(0,30),W/2,H-102+(1-aYue)*8);
+  x.restore();
+  x.save();x.globalAlpha=aSub;
   x.fillStyle=g.sub;x.font="500 17px 'Noto Sans SC',sans-serif";
-  x.fillText(sub.slice(0,44),W/2,H-66);
+  x.fillText(sub.slice(0,44),W/2,H-66+(1-aSub)*6);
+  x.restore();
   // Bottom timecode
   x.fillStyle="rgba(255,255,255,.48)";x.font="500 12px monospace";x.textAlign="left";
   x.fillText("2.39:1 ANAMORPHIC · 24FPS",32,H-18);
-  x.textAlign="right";x.fillText("REC 00:42:18:09",W-32,H-18);
+  const fNum=String(Math.floor(p*120)%24).padStart(2,"0");
+  const sNum=String(18+Math.floor(p*5)).padStart(2,"0");
+  x.textAlign="right";x.fillText(`REC 00:42:${sNum}:${fNum}`,W-32,H-18);
+}
+let ccRecording=false;
+async function ccRecVideo(){
+  if(ccRecording) return;
+  const c=document.getElementById("ccCvs"), btn=document.getElementById("ccRecBtn"), st=document.getElementById("ccSt"), box=document.getElementById("ccVidBox");
+  if(!c||typeof MediaRecorder==="undefined"||!c.captureStream){ st.textContent="当前浏览器不支持直出视频，请点「导出剧照 PNG」。"; return; }
+  ccRecording=true; btn.disabled=true; btn.textContent="正在录制 5 秒…"; box.style.display="none"; box.innerHTML="";
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac=new AC(); if(ac.state==="suspended") await ac.resume();
+    const dest=ac.createMediaStreamDestination();
+    const master=ac.createGain(); master.gain.setValueAtTime(0.001,ac.currentTime);
+    master.gain.linearRampToValueAtTime(0.18,ac.currentTime+0.5);
+    master.gain.setValueAtTime(0.18,ac.currentTime+4.2);
+    master.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+5.0);
+    master.connect(dest); master.connect(ac.destination);
+    // Warm Hong Kong midnight electric-piano chord + rain wash
+    [196,246.94,293.66,369.99,440].forEach((freq,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type=i%2?"triangle":"sine"; o.frequency.value=freq;
+      g.gain.setValueAtTime(0.001,ac.currentTime+i*0.18);
+      g.gain.linearRampToValueAtTime(0.22/(i+1),ac.currentTime+i*0.18+0.12);
+      g.gain.exponentialRampToValueAtTime(0.02,ac.currentTime+4.9);
+      o.connect(g); g.connect(master); o.start(ac.currentTime+i*0.18); o.stop(ac.currentTime+5.1);
+    });
+    const rLen=Math.floor(ac.sampleRate*5.1), rBuf=ac.createBuffer(1,rLen,ac.sampleRate), rd=rBuf.getChannelData(0);
+    for(let i=0;i<rLen;i++) rd[i]=(Math.random()*2-1)*0.12;
+    const rs=ac.createBufferSource(); rs.buffer=rBuf;
+    const lp=ac.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=920;
+    const rg=ac.createGain(); rg.gain.value=0.14;
+    rs.connect(lp); lp.connect(rg); rg.connect(master); rs.start(ac.currentTime);
+    const stream=new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+    const rec=new MediaRecorder(stream,{mimeType:mime}); const chunks=[];
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    rec.onstop=()=>{
+      const blob=new Blob(chunks,{type:mime}), url=URL.createObjectURL(blob);
+      box.style.display="block";
+      box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;border-radius:10px;border:1px solid var(--hair);background:#000"></video><div class="row" style="margin-top:6px;justify-content:flex-start"><a class="btn" href="${url}" download="xuanji-canto-cinema.webm">下载 5 秒港片短片 (.webm)</a></div>`;
+      st.textContent="✓ 5 秒带声港片短片已直出，可直接回看或下载。";
+      btn.disabled=false; btn.textContent="录 5 秒港片短片"; ccRecording=false; ccRender();
+      try{ac.close();}catch{}
+    };
+    rec.start();
+    const t0=performance.now(), dur=5000;
+    const step=(now)=>{
+      const p=Math.min(1,(now-t0)/dur);
+      ccRender(p);
+      if(p<1) requestAnimationFrame(step); else rec.stop();
+    };
+    requestAnimationFrame(step);
+  }catch(_e){
+    st.textContent="录制启动失败，可改用「导出剧照 PNG」。";
+    btn.disabled=false; btn.textContent="录 5 秒港片短片"; ccRecording=false; ccRender();
+  }
 }
 let ccShutterAC=null;
 function ccReelShutter(){
@@ -2697,14 +2767,16 @@ osRender();
     <button class="btn" id="vnPlayBtn" onclick="vnToggleSynth()">播合成声波</button>
     <button class="btn btn-ghost" id="vnMicBtn" onclick="vnToggleMic()">接麦克风</button>
     <button class="btn btn-ghost" onclick="vnNextChord()">换和弦</button>
+    <button class="btn" id="vnRecBtn" style="background:#a9874c;border-color:#a9874c;color:#fff" onclick="vnRecVideo()">录 6 秒黑胶短片</button>
     <button class="btn btn-ghost" onclick="vnExport()">直出唱片 PNG</button>
     <button class="btn btn-ghost" onclick="vnToLut()">送去调色</button>
   </div>
   <input id="vnTitle" value="深夜极客黑胶 · 璇玑声纹" style="width:100%;margin-bottom:10px" oninput="vnRedrawStatic()"/>
   <canvas id="vnCvs" width="760" height="460" style="width:100%;border-radius:14px;border:1px solid var(--hair);display:block;background:#f6f3ed"></canvas>
-  <p id="vnSt" class="muted" style="margin:8px 0 0;font-size:13px">点击「播合成声波」或「接麦克风」，黑胶与径向声谱即刻共振。</p>
+  <div id="vnVidBox" style="margin-top:10px;display:none"></div>
+  <p id="vnSt" class="muted" style="margin:8px 0 0;font-size:13px">点击「播合成声波」或「录 6 秒黑胶短片」，旋转黑胶与径向声谱即刻共振直出。</p>
 </div>""",
-        r"""let vnCtx=null,vnAn=null,vnOscs=[],vnStream=null,vnRaf=0,vnAngle=0,vnMode="idle",vnChordIdx=0;
+        r"""let vnCtx=null,vnAn=null,vnDest=null,vnOscs=[],vnStream=null,vnRaf=0,vnAngle=0,vnMode="idle",vnChordIdx=0,vnRecording=false;
 const VN_CHORDS=[[196,246.94,293.66,369.99],[174.61,220,261.63,329.63],[164.81,196,246.94,329.63],[146.83,220,261.63,329.63]];
 function vnStopAll(){
   if(vnRaf){cancelAnimationFrame(vnRaf);vnRaf=0;}
@@ -2733,6 +2805,15 @@ function vnDraw(wave){
   x.fillStyle="#3f6659"; x.beginPath(); x.arc(0,0,48,0,Math.PI*2); x.fill();
   x.strokeStyle="#d9bc7a"; x.lineWidth=2; x.beginPath(); x.arc(0,0,42,0,Math.PI*2); x.stroke();
   x.fillStyle="#f6f3ed"; x.beginPath(); x.arc(0,0,8,0,Math.PI*2); x.fill();
+  x.restore();
+  // Brushed-brass turntable tonearm
+  x.save(); x.translate(cx+188, cy-116);
+  const armRot = vnMode==="idle" ? -0.18 : 0.12 + Math.sin(vnAngle*2)*0.015;
+  x.rotate(armRot);
+  x.fillStyle="#c9a96a"; x.beginPath(); x.arc(0,0,14,0,Math.PI*2); x.fill();
+  x.strokeStyle="#8f723c"; x.lineWidth=4; x.lineCap="round";
+  x.beginPath(); x.moveTo(0,0); x.lineTo(-18,124); x.lineTo(-44,158); x.stroke();
+  x.fillStyle="#24211c"; x.fillRect(-52,150,14,20);
   x.restore();
   x.fillStyle="#24211c"; x.font="700 18px 'Noto Sans SC',sans-serif"; x.textAlign="center";
   x.fillText(document.getElementById("vnTitle").value||"璇玑声纹唱片",cx,H-28);
@@ -2771,7 +2852,8 @@ function vnToggleSynth(){
   vnCtx=vnCtx||new (window.AudioContext||window.webkitAudioContext)();
   if(vnCtx.state==="suspended") vnCtx.resume();
   vnAn=vnCtx.createAnalyser(); vnAn.fftSize=128;
-  const master=vnCtx.createGain(); master.gain.value=0.08; master.connect(vnAn); vnAn.connect(vnCtx.destination);
+  vnDest=vnCtx.createMediaStreamDestination();
+  const master=vnCtx.createGain(); master.gain.value=0.08; master.connect(vnAn); vnAn.connect(vnCtx.destination); vnAn.connect(vnDest);
   VN_CHORDS[vnChordIdx].forEach((f,i)=>{
     const o=vnCtx.createOscillator(); o.type=i%2?"triangle":"sine"; o.frequency.value=f;
     o.connect(master); o.start(); vnOscs.push(o);
@@ -2806,6 +2888,32 @@ function vnExport(){
   document.getElementById("vnSt").textContent="✓ 已落印直出黑胶声纹唱片 PNG";
 }
 function vnToLut(){ __museOpenTool("color_lut"); }
+function vnRecVideo(){
+  if(vnRecording) return;
+  const c=document.getElementById("vnCvs"), btn=document.getElementById("vnRecBtn"), st=document.getElementById("vnSt"), box=document.getElementById("vnVidBox");
+  if(!c||typeof MediaRecorder==="undefined"||!c.captureStream){ st.textContent="当前浏览器不支持录制视频，请用「直出唱片 PNG」。"; return; }
+  if(vnMode==="idle") vnToggleSynth();
+  vnRecording=true; btn.disabled=true; btn.textContent="录制 6 秒中…"; box.style.display="none"; box.innerHTML="";
+  try{
+    const tracks=[...c.captureStream(30).getVideoTracks()];
+    if(vnDest&&vnDest.stream) tracks.push(...vnDest.stream.getAudioTracks());
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+    const rec=new MediaRecorder(new MediaStream(tracks),{mimeType:mime}); const chunks=[];
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    rec.onstop=()=>{
+      const blob=new Blob(chunks,{type:mime}), url=URL.createObjectURL(blob);
+      box.style.display="block";
+      box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;border-radius:10px;border:1px solid var(--hair);background:#121513"></video><div class="row" style="margin-top:6px;justify-content:flex-start"><a class="btn" href="${url}" download="xuanji-vinyl-wave.webm">下载 6 秒黑胶短片 (.webm)</a></div>`;
+      st.textContent="✓ 6 秒带声黑胶唱片短片已直出，可直接播放或保存。";
+      btn.disabled=false; btn.textContent="录 6 秒黑胶短片"; vnRecording=false;
+    };
+    rec.start();
+    setTimeout(()=>{ try{if(rec.state==="recording")rec.stop();}catch{} }, 6000);
+  }catch(_e){
+    st.textContent="视频录制未能启动，请改用「直出唱片 PNG」。";
+    btn.disabled=false; btn.textContent="录 6 秒黑胶短片"; vnRecording=false;
+  }
+}
 vnRedrawStatic();
 """,
     ),
@@ -2820,17 +2928,20 @@ vnRedrawStatic();
     <button class="btn btn-ghost" onclick="ltSet('cyber',this)">赛博霓虹</button>
   </div>
   <div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:13px">
+    <label>对比拉杆 <input id="ltSplit" type="range" min="0" max="100" value="100" oninput="ltRender()"/></label>
     <label>颗粒感 <input id="ltGrain" type="range" min="0" max="40" value="14" oninput="ltRender()"/></label>
     <label>暗角 <input id="ltVig" type="range" min="0" max="80" value="38" oninput="ltRender()"/></label>
     <label><input id="ltBars" type="checkbox" checked onchange="ltRender()"/> 2.39:1 宽银幕黑边</label>
   </div>
   <canvas id="ltCvs" width="840" height="472" style="width:100%;border-radius:14px;border:1px solid var(--hair);display:block;background:#161a18"></canvas>
   <div class="row" style="justify-content:flex-start;gap:8px;margin-top:10px;flex-wrap:wrap">
+    <button class="btn" id="ltRecBtn" style="background:#3f6659;border-color:#3f6659;color:#faf5ea" onclick="ltRecVideo()">录 4 秒对比短片</button>
     <button class="btn" onclick="ltExport()">直出剧照 PNG</button>
     <button class="btn btn-ghost" onmousedown="ltRaw=true;ltRender()" onmouseup="ltRaw=false;ltRender()" onmouseleave="ltRaw=false;ltRender()">按住看原图</button>
     <button class="btn btn-ghost" onclick="ltToCanto()">配粤语台词</button>
   </div>
-  <p id="ltSt" class="muted" style="margin:8px 0 0;font-size:13px">内置 35mm 港风暗房样景，也可随时上传本地照片做像素级离线调色。</p>
+  <div id="ltVidBox" style="margin-top:10px;display:none"></div>
+  <p id="ltSt" class="muted" style="margin:8px 0 0;font-size:13px">拖动「对比拉杆」左右扫过原图与胶片调色，或直接录出 4 秒扫幕对比短片。</p>
 </div>""",
         r"""const LT_LUTS={
   wkw:{name:"王家卫青橙",r:1.08,g:1.04,b:0.86,sh:[0,18,14],hi:[20,8,-14]},
@@ -2849,16 +2960,18 @@ function ltDrawFallback(x,W,H){
   x.fillStyle=r; x.fillRect(0,0,W,H);
   x.fillStyle="rgba(63,102,89,0.55)"; x.fillRect(40,H*0.66,W-80,H*0.24);
 }
-function ltRender(){
+function ltRender(overrideSplit){
   const c=document.getElementById("ltCvs"); if(!c) return;
   const x=c.getContext("2d"), W=c.width, H=c.height;
   if(ltImg){
     const sc=Math.max(W/ltImg.width,H/ltImg.height), dw=ltImg.width*sc, dh=ltImg.height*sc;
     x.drawImage(ltImg,(W-dw)/2,(H-dh)/2,dw,dh);
   } else { ltDrawFallback(x,W,H); }
-  if(!ltRaw){
+  const splitPct=(typeof overrideSplit==="number")?overrideSplit:(+document.getElementById("ltSplit").value);
+  const splitX=Math.round(W*(splitPct/100));
+  if(!ltRaw && splitX>0){
     const lut=LT_LUTS[ltKey]||LT_LUTS.wkw;
-    const id=x.getImageData(0,0,W,H), d=id.data, grain=+document.getElementById("ltGrain").value;
+    const id=x.getImageData(0,0,splitX,H), d=id.data, grain=+document.getElementById("ltGrain").value;
     for(let i=0;i<d.length;i+=4){
       let r=d[i],g=d[i+1],b=d[i+2];
       if(lut.mono){
@@ -2875,15 +2988,77 @@ function ltRender(){
     x.putImageData(id,0,0);
     const vig=+document.getElementById("ltVig").value/100;
     if(vig>0){
+      x.save(); x.beginPath(); x.rect(0,0,splitX,H); x.clip();
       const vg=x.createRadialGradient(W/2,H/2,W*0.24,W/2,H/2,W*0.62);
       vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,`rgba(0,0,0,${vig*0.78})`);
-      x.fillStyle=vg; x.fillRect(0,0,W,H);
+      x.fillStyle=vg; x.fillRect(0,0,splitX,H);
+      x.restore();
     }
+  }
+  if(!ltRaw && splitPct>2 && splitPct<98){
+    x.strokeStyle="#d9bc7a"; x.lineWidth=2.5;
+    x.beginPath(); x.moveTo(splitX,0); x.lineTo(splitX,H); x.stroke();
+    x.fillStyle="rgba(16,20,18,0.72)";
+    x.fillRect(Math.max(12,splitX-64),H/2-14,54,28);
+    x.fillRect(Math.min(W-66,splitX+10),H/2-14,54,28);
+    x.fillStyle="#f3ead8"; x.font="600 12px sans-serif"; x.textAlign="center";
+    x.fillText("调色",Math.max(39,splitX-37),H/2+4);
+    x.fillText("原图",Math.min(W-39,splitX+37),H/2+4);
+    x.textAlign="left";
   }
   if(document.getElementById("ltBars").checked){
     x.fillStyle="#0b0d0c"; x.fillRect(0,0,W,44); x.fillRect(0,H-44,W,44);
     x.fillStyle="#d9bc7a"; x.font="600 13px sans-serif";
     x.fillText(`XUANJI 35MM · ${(LT_LUTS[ltKey]||LT_LUTS.wkw).name}${ltRaw?" (原图)":""}`,22,27);
+  }
+}
+let ltRecording=false;
+async function ltRecVideo(){
+  if(ltRecording) return;
+  const c=document.getElementById("ltCvs"), btn=document.getElementById("ltRecBtn"), st=document.getElementById("ltSt"), box=document.getElementById("ltVidBox");
+  if(!c||typeof MediaRecorder==="undefined"||!c.captureStream){ st.textContent="当前浏览器不支持录制视频，请用「直出剧照 PNG」。"; return; }
+  ltRecording=true; btn.disabled=true; btn.textContent="录制 4 秒中…"; box.style.display="none"; box.innerHTML="";
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac=new AC(); if(ac.state==="suspended") await ac.resume();
+    const dest=ac.createMediaStreamDestination();
+    const master=ac.createGain(); master.gain.value=0.16; master.connect(dest); master.connect(ac.destination);
+    // Warm camera shutter click + resonant ambient swell
+    const sl=Math.floor(ac.sampleRate*0.03), sb=ac.createBuffer(1,sl,ac.sampleRate), sd=sb.getChannelData(0);
+    for(let i=0;i<sl;i++) sd[i]=(Math.random()*2-1)*Math.exp(-i/(sl*0.25));
+    const ss=ac.createBufferSource(); ss.buffer=sb; ss.connect(master); ss.start(ac.currentTime+0.05);
+    [220,277.18,329.63,440].forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type="sine"; o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,ac.currentTime+0.1);
+      g.gain.linearRampToValueAtTime(0.18/(i+1),ac.currentTime+1.4);
+      g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+4.0);
+      o.connect(g); g.connect(master); o.start(ac.currentTime+0.1); o.stop(ac.currentTime+4.05);
+    });
+    const stream=new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+    const rec=new MediaRecorder(stream,{mimeType:mime}); const chunks=[];
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    rec.onstop=()=>{
+      const blob=new Blob(chunks,{type:mime}), url=URL.createObjectURL(blob);
+      box.style.display="block";
+      box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;border-radius:10px;border:1px solid var(--hair);background:#000"></video><div class="row" style="margin-top:6px;justify-content:flex-start"><a class="btn" href="${url}" download="xuanji-lut-reveal.webm">下载 4 秒调色对比短片 (.webm)</a></div>`;
+      st.textContent="✓ 4 秒胶片调色扫幕对比短片已直出。";
+      btn.disabled=false; btn.textContent="录 4 秒对比短片"; ltRecording=false; ltRender();
+      try{ac.close();}catch{}
+    };
+    rec.start();
+    const t0=performance.now(), dur=4000;
+    const step=(now)=>{
+      const p=Math.min(1,(now-t0)/dur);
+      const pct = p<0.55 ? 8 + (p/0.55)*92 : (p<0.78 ? 100 - ((p-0.55)/0.23)*52 : 48 + ((p-0.78)/0.22)*52);
+      ltRender(pct);
+      if(p<1) requestAnimationFrame(step); else rec.stop();
+    };
+    requestAnimationFrame(step);
+  }catch(_e){
+    st.textContent="视频录制未能启动，请改用「直出剧照 PNG」。";
+    btn.disabled=false; btn.textContent="录 4 秒对比短片"; ltRecording=false; ltRender();
   }
 }
 function ltSet(k){ ltKey=k; ltRender(); document.getElementById("ltSt").textContent="✓ 已切换滤镜："+LT_LUTS[k].name; }
