@@ -2180,7 +2180,21 @@ ssDraw();
 </div>""",
         r"""let spMode="geek",spLast={hook:"",body:"",q:"",badge:"挑刺极客视角"};
 const SP_DEF="把开源黑科技、粤语影视审美和 ASMR 声效融进一个极简桌面按钮里，让用户先因为好玩爱上，再自然过渡到接单变现。";
-function spRole(r,btn){
+function spStoneClack(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const ctx=new AC(), now=ctx.currentTime;
+    const o1=ctx.createOscillator(), g1=ctx.createGain();
+    o1.type="triangle"; o1.frequency.setValueAtTime(2400, now); o1.frequency.exponentialRampToValueAtTime(420, now+0.025);
+    g1.gain.setValueAtTime(0.13, now); g1.gain.exponentialRampToValueAtTime(0.0008, now+0.032);
+    o1.connect(g1); g1.connect(ctx.destination); o1.start(now); o1.stop(now+0.036);
+    const o2=ctx.createOscillator(), g2=ctx.createGain();
+    o2.type="sine"; o2.frequency.setValueAtTime(165, now+0.004); o2.frequency.exponentialRampToValueAtTime(68, now+0.09);
+    g2.gain.setValueAtTime(0.14, now+0.004); g2.gain.exponentialRampToValueAtTime(0.0008, now+0.11);
+    o2.connect(g2); g2.connect(ctx.destination); o2.start(now+0.004); o2.stop(now+0.12);
+  }catch{}
+}
+function spRole(r,btn){ spStoneClack();
   spMode=r;
   document.querySelectorAll("#spRoles button[data-role]").forEach(b=>b.className=b===btn?"btn":"btn btn-ghost");
   spBuildLocal();
@@ -2911,7 +2925,19 @@ gbCalc();
   </div>
   <p id="pfSt" class="muted" style="margin:8px 0 0;font-size:13px"></p>
 </div>""",
-        r"""function pfPreset(k){
+        r"""function pfAnvilChime(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const ctx=new AC(), now=ctx.currentTime;
+    [880,1318.5,2217.4].forEach((f,i)=>{
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.type=i===0?"triangle":"sine"; o.frequency.setValueAtTime(f, now);
+      g.gain.setValueAtTime(0.075/(i+1), now); g.gain.exponentialRampToValueAtTime(0.0006, now+0.65/(i*0.5+1));
+      o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now+0.7);
+    });
+  }catch{}
+}
+function pfPreset(k){ pfAnvilChime();
   if(k==="code"){document.getElementById("pfRole").value="资深 Linux 与本地大模型系统工程师";document.getElementById("pfGoal").value="帮我分析当前配置瓶颈，给出可直接复制执行的最小改动命令与验证方式。";}
   if(k==="canto"){document.getElementById("pfRole").value="地道香港影评人兼粤语台词顾问";document.getElementById("pfGoal").value="用自然传神的粤语写一段 60 秒电影解说开场白，带港片节奏感与金句收尾。";}
   if(k==="audit"){document.getElementById("pfRole").value="冷静犀利的技术架构审计官";document.getElementById("pfGoal").value="逐条挑出这份方案里最容易踩坑的 3 个隐蔽风险，并给出一句可落地的止损方案。";}
