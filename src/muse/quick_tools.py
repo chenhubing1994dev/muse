@@ -1009,11 +1009,13 @@ function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new
     <div class="muted" style="font-size:12px;margin-bottom:4px">定价结论：</div>
     <div id="pAdvice" style="line-height:1.65;white-space:pre-line"></div>
   </div>
-  <div class="row" style="justify-content:flex-start">
-    <button class="btn" id="pCpBtn" onclick="cp()">复制结论</button>
-    <button class="btn" onclick="toDeal()">转成交卡</button>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+    <button class="btn" id="plVidBtn" onclick="plRecVideo()">录 4 秒利润推演片</button>
+    <button class="btn btn-ghost" id="pCpBtn" onclick="cp()">复制结论</button>
+    <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" onclick="resetAll()">恢复默认</button>
   </div>
+  <div id="plVidBox" style="margin-top:10px"></div>
   <div id="pSt" class="muted" style="margin-top:8px;font-size:13px">数值自动保存在本地</div>
 </div>""",
         r"""const PK="muse_profit_lab_v1";
@@ -1051,6 +1053,113 @@ function export3TierQuote(){
   x.fillStyle="#faf3e6"; x.font="700 22px serif"; x.fillText("璇",1006,539); x.fillText("玑",1030,564);
   const a=document.createElement("a"); a.download="xuanji-3tier-quote.png"; a.href=c.toDataURL("image/png"); a.click();
   document.getElementById("pSt").textContent="✓ 已直出「三档对外报价单」PNG（已隐藏内部成本）";
+}
+async function plRecVideo(){
+  const btn=document.getElementById("plVidBtn"), box=document.getElementById("plVidBox");
+  if(!btn||!box||btn.disabled) return;
+  if(typeof MediaRecorder==="undefined"){box.innerHTML='<div class="muted">当前浏览器不支持本地录屏</div>';return;}
+  btn.disabled=true; btn.textContent="正在录制 4s 利润推演片...";
+  try{
+    const name=(document.getElementById("pName")?.value||"主力服务/商品").trim();
+    const cost=Math.max(0,Number(document.getElementById("pCost")?.value)||0);
+    const labor=Math.max(0,Number(document.getElementById("pLabor")?.value)||0);
+    const feePct=Math.max(0,Math.min(50,Number(document.getElementById("pFee")?.value)||0));
+    const fixed=Math.max(0,Number(document.getElementById("pFixed")?.value)||0);
+    const price=Math.max(1,Number(document.getElementById("pPrice")?.value)||0);
+    const fee=price*(feePct/100);
+    const profit=price-cost-labor-fee;
+    const margin=(profit/price)*100;
+    const beUnits=profit>0?Math.ceil(fixed/profit):0;
+    const c=document.createElement("canvas"); c.width=1280; c.height=720;
+    const ctx=c.getContext("2d");
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac=new AC(); const dest=ac.createMediaStreamDestination();
+    const now=ac.currentTime;
+    [392.0,440.0,523.25,659.25].forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type="triangle"; o.frequency.setValueAtTime(f,now+0.35+i*0.42);
+      g.gain.setValueAtTime(0.0001,now+0.35+i*0.42);
+      g.gain.linearRampToValueAtTime(0.09,now+0.38+i*0.42);
+      g.gain.exponentialRampToValueAtTime(0.0001,now+0.95+i*0.42);
+      o.connect(g); g.connect(dest); g.connect(ac.destination);
+      o.start(now+0.35+i*0.42); o.stop(now+1.0+i*0.42);
+    });
+    const thud=ac.createOscillator(), thudG=ac.createGain();
+    thud.type="sine"; thud.frequency.setValueAtTime(128,now+2.2); thud.frequency.exponentialRampToValueAtTime(42,now+2.45);
+    thudG.gain.setValueAtTime(0.0001,now+2.2); thudG.gain.linearRampToValueAtTime(0.32,now+2.22); thudG.gain.exponentialRampToValueAtTime(0.0001,now+2.48);
+    thud.connect(thudG); thudG.connect(dest); thudG.connect(ac.destination); thud.start(now+2.2); thud.stop(now+2.52);
+    const stream=new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+    const rec=new MediaRecorder(stream,{mimeType:mime}); const chunks=[];
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    const done=new Promise(r=>{rec.onstop=r;});
+    rec.start();
+    const t0=performance.now(), dur=4000;
+    const rows=[
+      {lbl:"物料/硬成本",val:cost,color:"#7b7265"},
+      {lbl:"人工与耗时",val:labor,color:"#9c8560"},
+      {lbl:"平台/渠道抽成",val:fee,color:"#c9a96a"},
+      {lbl:"单笔净利润",val:Math.max(0,profit),color:"#3f6659"}
+    ];
+    await new Promise(resolve=>{
+      function frame(ts){
+        const el=ts-t0, p=Math.min(1,el/dur);
+        const ep=1-Math.pow(1-Math.min(1,el/1900),3);
+        ctx.fillStyle="#f7f2e8"; ctx.fillRect(0,0,1280,720);
+        ctx.strokeStyle="rgba(63,102,89,0.28)"; ctx.lineWidth=2; ctx.strokeRect(36,36,1208,648);
+        ctx.strokeStyle="rgba(201,169,106,0.45)"; ctx.lineWidth=1; ctx.strokeRect(48,48,1184,624);
+        ctx.fillStyle="#3f6659"; ctx.font="600 18px sans-serif";
+        ctx.fillText("璇玑 · 利润推演动态简报  XUANJI PROFIT LAB",84,104);
+        ctx.fillStyle="#24211c"; ctx.font="700 40px 'Noto Sans SC',serif";
+        ctx.fillText(name.slice(0,18)+"  ·  定价 ¥"+Math.round(price).toLocaleString("zh-CN"),84,162);
+        rows.forEach((r,i)=>{
+          const y=224+i*88, ratio=Math.max(0,Math.min(1,r.val/price));
+          const w=Math.max(8,560*ratio*ep);
+          ctx.fillStyle="#575046"; ctx.font="600 20px 'Noto Sans SC',sans-serif";
+          ctx.fillText(r.lbl,84,y+24);
+          ctx.fillStyle="#ebe3d5"; ctx.fillRect(256,y,560,34);
+          ctx.fillStyle=r.color; ctx.fillRect(256,y,w,34);
+          ctx.fillStyle="#24211c"; ctx.font="700 22px sans-serif";
+          ctx.fillText("¥"+Math.round(r.val*ep).toLocaleString("zh-CN"),834,y+25);
+        });
+        const cx=1052, cy=340, rad=108;
+        ctx.strokeStyle="#e5dccb"; ctx.lineWidth=16;
+        ctx.beginPath(); ctx.arc(cx,cy,rad,0,Math.PI*2); ctx.stroke();
+        const mRatio=Math.max(0,Math.min(1,margin/100))*ep;
+        ctx.strokeStyle=profit>=0?"#3f6659":"#b83b2a"; ctx.lineWidth=16;
+        ctx.beginPath(); ctx.arc(cx,cy,rad,-Math.PI/2,-Math.PI/2+Math.PI*2*mRatio); ctx.stroke();
+        ctx.fillStyle="#24211c"; ctx.font="700 42px serif"; ctx.textAlign="center";
+        ctx.fillText((margin*ep).toFixed(1)+"%",cx,cy+8);
+        ctx.fillStyle="#6c756d"; ctx.font="500 16px sans-serif";
+        ctx.fillText("净利率",cx,cy+38);
+        ctx.textAlign="left";
+        ctx.fillStyle="#5f6b63"; ctx.font="500 20px 'Noto Sans SC',sans-serif";
+        ctx.fillText(profit>0?("月固定成本 ¥"+Math.round(fixed).toLocaleString("zh-CN")+"  ·  回本需成交 "+beUnits+" 单"):"当前单笔未盈利，建议调高定价或压缩成本",84,606);
+        if(el>2160){
+          const sp=Math.min(1,(el-2160)/220), sc=1.9-0.9*(1-Math.pow(1-sp,3));
+          ctx.save(); ctx.translate(1052,554); ctx.rotate(-0.14); ctx.scale(sc,sc); ctx.globalAlpha=Math.min(1,sp*1.5);
+          ctx.strokeStyle="#b83b2a"; ctx.lineWidth=4.5;
+          ctx.beginPath(); ctx.arc(0,0,58,0,Math.PI*2); ctx.stroke();
+          ctx.fillStyle="#b83b2a"; ctx.font="700 32px serif"; ctx.textAlign="center";
+          ctx.fillText(profit>0?"盈余":"保本",0,10);
+          ctx.font="600 13px sans-serif"; ctx.fillText("XUANJI SEAL",0,32);
+          ctx.restore();
+        }
+        ctx.fillStyle="#8a928a"; ctx.font="400 15px sans-serif";
+        ctx.fillText("纯本地直出音画推演 · 成本与利润不上传云端",84,648);
+        if(p<1) requestAnimationFrame(frame); else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+    rec.stop(); await done; ac.close();
+    const blob=new Blob(chunks,{type:mime}); const url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:560px;border-radius:12px;border:1px solid var(--hair);display:block;margin-bottom:8px"></video><a class="btn" href="${url}" download="xuanji-profit-clip.webm">下载 4 秒利润推演片 (.webm)</a>`;
+    document.getElementById("pSt").textContent="✓ 已直出 4 秒有声「利润推演片」WebM，可直接播放与下载";
+  }catch(e){
+    box.innerHTML='<div class="muted">录制失败：'+(e?.message||e)+'</div>';
+  }finally{
+    btn.disabled=false; btn.textContent="录 4 秒利润推演片";
+  }
 }
 function loadSaved(){
   let d={};try{d=JSON.parse(localStorage.getItem(PK)||"{}");}catch{d={};}
@@ -1153,13 +1262,15 @@ calc();
     <label class="muted">下次跟进日<input id="cfDate" type="date" style="width:100%;margin-top:4px"></label>
     <label class="muted">一句话备注<input id="cfNote" type="text" placeholder="如：怕贵，可先推基础版" style="width:100%;margin-top:4px"></label>
   </div>
-  <div class="row" style="justify-content:flex-start;margin-bottom:12px">
+  <div class="row" style="justify-content:flex-start;margin-bottom:12px;gap:8px;flex-wrap:wrap">
     <button class="btn" id="cfAddBtn" onclick="addLead()">添加客户</button>
+    <button class="btn" id="cfVidBtn" onclick="cfRecVideo()">录 3.5 秒跟进简报</button>
     <button class="btn btn-ghost" onclick="copyReport()">复制清单</button>
     <button class="btn btn-ghost" onclick="filterMode('all')" id="fAll">全部</button>
     <button class="btn btn-ghost" onclick="filterMode('due')" id="fDue">今日待办</button>
     <button class="btn btn-ghost" onclick="filterMode('open')" id="fOpen">进行中</button>
   </div>
+  <div id="cfVidBox" style="margin-bottom:10px"></div>
   <div id="cfList" style="display:flex;flex-direction:column;gap:10px"></div>
   <div id="cfSt" class="muted" style="margin-top:10px;font-size:13px">记录自动保存在本地，不上传任何客户信息</div>
 </div>""",
@@ -1277,6 +1388,108 @@ function stepStage(id){
   if(l.stage!=="已成交")l.date=addDays(2);
   saveLeads();renderList();
   document.getElementById("cfSt").textContent=`✓ 「${l.name}」已切到「${l.stage}」`;
+}
+async function cfRecVideo(){
+  const btn=document.getElementById("cfVidBtn"), box=document.getElementById("cfVidBox");
+  if(!btn||!box||btn.disabled) return;
+  if(typeof MediaRecorder==="undefined"){box.innerHTML='<div class="muted">当前浏览器不支持本地录屏</div>';return;}
+  btn.disabled=true; btn.textContent="正在录制 3.5s 跟进简报...";
+  try{
+    const td=todayStr();
+    const open=leads.filter(l=>l.stage!=="已成交");
+    const done=leads.filter(l=>l.stage==="已成交");
+    const pipeAmt=open.reduce((a,l)=>a+(+l.amt||0),0);
+    const doneAmt=done.reduce((a,l)=>a+(+l.amt||0),0);
+    const top3=open.slice().sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999"))).slice(0,3);
+    const c=document.createElement("canvas"); c.width=1280; c.height=720;
+    const ctx=c.getContext("2d");
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac=new AC(); const dest=ac.createMediaStreamDestination();
+    const now=ac.currentTime;
+    [523.25,587.33,659.25,783.99].forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type="sine"; o.frequency.setValueAtTime(f,now+0.3+i*0.36);
+      g.gain.setValueAtTime(0.0001,now+0.3+i*0.36);
+      g.gain.linearRampToValueAtTime(0.09,now+0.33+i*0.36);
+      g.gain.exponentialRampToValueAtTime(0.0001,now+0.88+i*0.36);
+      o.connect(g); g.connect(dest); g.connect(ac.destination);
+      o.start(now+0.3+i*0.36); o.stop(now+0.92+i*0.36);
+    });
+    const thud=ac.createOscillator(), thudG=ac.createGain();
+    thud.type="sine"; thud.frequency.setValueAtTime(122,now+1.9); thud.frequency.exponentialRampToValueAtTime(42,now+2.14);
+    thudG.gain.setValueAtTime(0.0001,now+1.9); thudG.gain.linearRampToValueAtTime(0.3,now+1.92); thudG.gain.exponentialRampToValueAtTime(0.0001,now+2.18);
+    thud.connect(thudG); thudG.connect(dest); thudG.connect(ac.destination); thud.start(now+1.9); thud.stop(now+2.22);
+    const stream=new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+    const rec=new MediaRecorder(stream,{mimeType:mime}); const chunks=[];
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    const recDone=new Promise(r=>{rec.onstop=r;});
+    rec.start();
+    const t0=performance.now(), dur=3500;
+    const cards=[
+      {lbl:"待跟进客户",val:open.length+" 位",sub:"推进中项目",col:"#24211c"},
+      {lbl:"管道预计金额",val:"¥"+Math.round(pipeAmt).toLocaleString("zh-CN"),sub:"待沟通 / 已报价 / 待回款",col:"#3f6659"},
+      {lbl:"已成交金额",val:"¥"+Math.round(doneAmt).toLocaleString("zh-CN"),sub:"共成交 "+done.length+" 单",col:"#9c6b30"}
+    ];
+    await new Promise(resolve=>{
+      function frame(ts){
+        const el=ts-t0, p=Math.min(1,el/dur);
+        const ep=1-Math.pow(1-Math.min(1,el/1200),3);
+        ctx.fillStyle="#f7f2e8"; ctx.fillRect(0,0,1280,720);
+        ctx.strokeStyle="rgba(63,102,89,0.28)"; ctx.lineWidth=2; ctx.strokeRect(36,36,1208,648);
+        ctx.fillStyle="#3f6659"; ctx.font="600 18px sans-serif";
+        ctx.fillText("璇玑 · 客户推进战报  XUANJI PIPELINE  ·  "+td,84,102);
+        ctx.fillStyle="#24211c"; ctx.font="700 36px 'Noto Sans SC',serif";
+        ctx.fillText("今日商机与跟进优先级",84,154);
+        cards.forEach((k,i)=>{
+          const bx=84+i*378, by=186;
+          ctx.fillStyle="#fbf8f2"; ctx.fillRect(bx,by,352,134);
+          ctx.strokeStyle="rgba(201,169,106,0.5)"; ctx.lineWidth=1.5; ctx.strokeRect(bx,by,352,134);
+          ctx.fillStyle="#7b7265"; ctx.font="600 17px sans-serif"; ctx.fillText(k.lbl,bx+24,by+38);
+          ctx.fillStyle=k.col; ctx.font="700 36px serif"; ctx.fillText(k.val,bx+24,by+90);
+          ctx.fillStyle="#c9a96a"; ctx.fillRect(bx+24,by+108,Math.max(14,190*ep),3);
+        });
+        ctx.fillStyle="#575046"; ctx.font="600 18px sans-serif";
+        ctx.fillText("优先推进清单",84,368);
+        top3.forEach((l,i)=>{
+          const rowP=Math.max(0,Math.min(1,(el-420-i*260)/360));
+          if(rowP<=0) return;
+          const ry=390+i*76;
+          ctx.save(); ctx.globalAlpha=rowP;
+          ctx.fillStyle="#ffffff"; ctx.fillRect(84,ry,930,62);
+          ctx.strokeStyle="rgba(63,102,89,0.2)"; ctx.strokeRect(84,ry,930,62);
+          ctx.fillStyle="#3f6659"; ctx.fillRect(84,ry,6,62);
+          ctx.fillStyle="#24211c"; ctx.font="700 22px 'Noto Sans SC',sans-serif";
+          ctx.fillText((l.name||"").slice(0,12)+" · "+(l.need||"").slice(0,18),110,ry+39);
+          ctx.fillStyle="#9c6b30"; ctx.font="700 21px sans-serif";
+          ctx.fillText("¥"+(Number(l.amt)||0).toLocaleString("zh-CN")+"  ["+l.stage+"]",720,ry+39);
+          ctx.restore();
+        });
+        if(el>1880){
+          const sp=Math.min(1,(el-1880)/220), sc=1.9-0.9*(1-Math.pow(1-sp,3));
+          ctx.save(); ctx.translate(1118,524); ctx.rotate(-0.14); ctx.scale(sc,sc); ctx.globalAlpha=Math.min(1,sp*1.5);
+          ctx.strokeStyle="#b83b2a"; ctx.lineWidth=4.5;
+          ctx.beginPath(); ctx.arc(0,0,58,0,Math.PI*2); ctx.stroke();
+          ctx.fillStyle="#b83b2a"; ctx.font="700 32px serif"; ctx.textAlign="center";
+          ctx.fillText("推进",0,10);
+          ctx.font="600 13px sans-serif"; ctx.fillText("XUANJI SEAL",0,32);
+          ctx.restore();
+        }
+        ctx.fillStyle="#8a928a"; ctx.font="400 15px sans-serif";
+        ctx.fillText("纯本地直出跟进战报 · 客户资料不上传云端",84,650);
+        if(p<1) requestAnimationFrame(frame); else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+    rec.stop(); await recDone; ac.close();
+    const blob=new Blob(chunks,{type:mime}); const url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:560px;border-radius:12px;border:1px solid var(--hair);display:block;margin-bottom:8px"></video><a class="btn" href="${url}" download="xuanji-followup-clip.webm">下载 3.5 秒跟进简报 (.webm)</a>`;
+    document.getElementById("cfSt").textContent="✓ 已直出 3.5 秒有声「客户跟进简报」WebM";
+  }catch(e){
+    box.innerHTML='<div class="muted">录制失败：'+(e?.message||e)+'</div>';
+  }finally{
+    btn.disabled=false; btn.textContent="录 3.5 秒跟进简报";
+  }
 }
 function copyScript(id){
   const l=leads.find(x=>x.id===id);if(!l)return;
@@ -2591,11 +2804,13 @@ ssDraw();
     <div id="spQ" class="muted" style="font-size:13.5px;border-top:1px dashed var(--hair);padding-top:8px"></div>
   </div>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-    <button class="btn" onclick="spExportPng()">直出观点卡 PNG</button>
+    <button class="btn" id="spVidBtn" onclick="isRecVideo()">录 4 秒切磋对弈片</button>
+    <button class="btn btn-ghost" onclick="spExportPng()">直出观点卡 PNG</button>
     <button class="btn btn-ghost" onclick="spToPrompter()">送去口播</button>
     <button class="btn btn-ghost" onclick="spToDeal()">转成交卡</button>
     <button class="btn btn-ghost" onclick="spCopy()">复制讨论稿</button>
   </div>
+  <div id="spVidBox" style="margin-bottom:8px"></div>
   <canvas id="spCanvas" width="900" height="580" style="display:none"></canvas>
   <div id="spSt" class="muted" style="font-size:13px">离线秒出结构化切磋结论；若本机 ROCm (:8081/:8080) 已启动，可点「调用本地模型深化」</div>
 </div>""",
@@ -2694,6 +2909,98 @@ function spExportPng(){
   wrap(spLast.q,58,492,784,28);
   const a=document.createElement("a");a.download=`xuanji-spar-${Date.now()}.png`;a.href=cv.toDataURL("image/png");a.click();
   document.getElementById("spSt").textContent="✓ 已直出观点交流卡 PNG，可直接发群讨论";
+}
+async function isRecVideo(){
+  const btn=document.getElementById("spVidBtn"), box=document.getElementById("spVidBox");
+  if(!btn||!box||btn.disabled) return;
+  if(typeof MediaRecorder==="undefined"){box.innerHTML='<div class="muted">当前浏览器不支持本地录屏</div>';return;}
+  btn.disabled=true; btn.textContent="正在录制 4s 切磋对弈片...";
+  try{
+    const c=document.createElement("canvas"); c.width=1280; c.height=720;
+    const ctx=c.getContext("2d");
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac=new AC(); const dest=ac.createMediaStreamDestination();
+    const now=ac.currentTime;
+    [0.25,1.05,1.85].forEach(dt=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type="triangle"; o.frequency.setValueAtTime(2200,now+dt); o.frequency.exponentialRampToValueAtTime(380,now+dt+0.03);
+      g.gain.setValueAtTime(0.14,now+dt); g.gain.exponentialRampToValueAtTime(0.0008,now+dt+0.04);
+      o.connect(g); g.connect(dest); g.connect(ac.destination); o.start(now+dt); o.stop(now+dt+0.045);
+    });
+    [523.25,659.25,783.99].forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type="sine"; o.frequency.setValueAtTime(f,now+2.4+i*0.1);
+      g.gain.setValueAtTime(0.0001,now+2.4+i*0.1); g.gain.linearRampToValueAtTime(0.09,now+2.43+i*0.1); g.gain.exponentialRampToValueAtTime(0.0001,now+3.6);
+      o.connect(g); g.connect(dest); g.connect(ac.destination); o.start(now+2.4+i*0.1); o.stop(now+3.65);
+    });
+    const stream=new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+    const rec=new MediaRecorder(stream,{mimeType:mime}); const chunks=[];
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    const done=new Promise(r=>{rec.onstop=r;});
+    rec.start();
+    const t0=performance.now(), dur=4000;
+    const badge=spLast.badge||"切磋视角";
+    const hook=(spLast.hook||"以子落盘，过招见真章").slice(0,36);
+    const bodyLines=String(spLast.body||"").split("\n").map(s=>s.trim()).filter(Boolean).slice(0,3);
+    const q=(spLast.q||"如果明天就上线，你会先砍掉哪一步？").slice(0,44);
+    await new Promise(resolve=>{
+      function frame(ts){
+        const el=ts-t0, p=Math.min(1,el/dur);
+        ctx.fillStyle="#f6f1e7"; ctx.fillRect(0,0,1280,720);
+        ctx.strokeStyle="rgba(63,102,89,0.12)"; ctx.lineWidth=1;
+        for(let gx=920;gx<=1200;gx+=40){ctx.beginPath();ctx.moveTo(gx,80);ctx.lineTo(gx,360);ctx.stroke();}
+        for(let gy=80;gy<=360;gy+=40){ctx.beginPath();ctx.moveTo(920,gy);ctx.lineTo(1200,gy);ctx.stroke();}
+        if(el>250){ctx.fillStyle="#1f2421";ctx.beginPath();ctx.arc(1000,160,15,0,Math.PI*2);ctx.fill();}
+        if(el>1050){ctx.fillStyle="#ffffff";ctx.strokeStyle="#c9a96a";ctx.lineWidth=2;ctx.beginPath();ctx.arc(1080,200,15,0,Math.PI*2);ctx.fill();ctx.stroke();}
+        if(el>1850){ctx.fillStyle="#3f6659";ctx.beginPath();ctx.arc(1040,280,15,0,Math.PI*2);ctx.fill();}
+        ctx.strokeStyle="rgba(63,102,89,0.32)"; ctx.lineWidth=2; ctx.strokeRect(36,36,1208,648);
+        ctx.fillStyle="#3f6659"; ctx.font="600 18px sans-serif";
+        ctx.fillText("璇玑 · 观点切磋对弈片  ·  "+badge,84,104);
+        ctx.fillStyle="#24211c"; ctx.font="700 34px 'Noto Sans SC',serif";
+        ctx.fillText(hook,84,168);
+        bodyLines.forEach((ln,i)=>{
+          const lp=Math.max(0,Math.min(1,(el-320-i*420)/380));
+          if(lp<=0) return;
+          ctx.save(); ctx.globalAlpha=lp;
+          ctx.fillStyle="#fbf8f2"; ctx.fillRect(84,212+i*88,800,68);
+          ctx.fillStyle="#c9a96a"; ctx.fillRect(84,212+i*88,5,68);
+          ctx.fillStyle="#3d3830"; ctx.font="500 20px 'Noto Sans SC',sans-serif";
+          ctx.fillText(ln.slice(0,38),108,254+i*88);
+          ctx.restore();
+        });
+        if(el>1750){
+          const qp=Math.min(1,(el-1750)/420);
+          ctx.save(); ctx.globalAlpha=qp;
+          ctx.fillStyle="#2c4f44"; ctx.font="600 22px 'Noto Sans SC',sans-serif";
+          ctx.fillText("追问："+q,84,544);
+          ctx.restore();
+        }
+        if(el>2350){
+          const sp=Math.min(1,(el-2350)/220), sc=1.9-0.9*(1-Math.pow(1-sp,3));
+          ctx.save(); ctx.translate(1088,536); ctx.rotate(-0.14); ctx.scale(sc,sc); ctx.globalAlpha=Math.min(1,sp*1.5);
+          ctx.strokeStyle="#b83b2a"; ctx.lineWidth=4.5;
+          ctx.beginPath(); ctx.arc(0,0,58,0,Math.PI*2); ctx.stroke();
+          ctx.fillStyle="#b83b2a"; ctx.font="700 32px serif"; ctx.textAlign="center";
+          ctx.fillText("精进",0,10);
+          ctx.font="600 13px sans-serif"; ctx.fillText("XUANJI SEAL",0,32);
+          ctx.restore();
+        }
+        ctx.fillStyle="#8a928a"; ctx.font="400 15px sans-serif";
+        ctx.fillText("落子有声 · 纯本地直出对弈观点短视频",84,648);
+        if(p<1) requestAnimationFrame(frame); else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+    rec.stop(); await done; ac.close();
+    const blob=new Blob(chunks,{type:mime}); const url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:560px;border-radius:12px;border:1px solid var(--hair);display:block;margin-bottom:8px"></video><a class="btn" href="${url}" download="xuanji-spar-clip.webm">下载 4 秒切磋对弈片 (.webm)</a>`;
+    document.getElementById("spSt").textContent="✓ 已直出 4 秒有声「切磋对弈片」WebM，可直接发群讨论";
+  }catch(e){
+    box.innerHTML='<div class="muted">录制失败：'+(e?.message||e)+'</div>';
+  }finally{
+    btn.disabled=false; btn.textContent="录 4 秒切磋对弈片";
+  }
 }
 function spToPrompter(){
   const script=`${spLast.hook}\n\n${spLast.body}\n\n${spLast.q}`;
