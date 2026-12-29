@@ -849,7 +849,7 @@
     if (k === "r") { toggleGlobalRain(); return; }
   }
 
-  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "inspiration_draw" | "soundscape_mix" | "idea_spar" | "canto_cinema" | "oss_radar" | "audio_alchemy" | "color_lut" | "gpu_bench" | "prompt_forge" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
+  async function openMagic(slug: "gift_card_studio" | "date_night_wheel" | "fest_redpacket_game" | "destiny_soul_card" | "quote_deal" | "profit_lab" | "client_followup" | "payment_receipt" | "delivery_check" | "voice_prompter" | "inspiration_draw" | "soundscape_mix" | "idea_spar" | "canto_cinema" | "oss_radar" | "audio_alchemy" | "color_lut" | "gpu_bench" | "prompt_forge" | "beat_canvas" | "kinetic_card" | "zen_pulse" | "resume_star" | "viral_script" | "risk_check" | "unworry" | "super_joy" | "liftoff" | "spark" | "rush", title: string, theme: string, copyText: string) {
     if (RUST_MAGIC_SLUGS.has(slug)) {
       const rustPayload = await invokeRustMagicStudio(slug, theme);
       if (rustPayload) {
@@ -1298,27 +1298,35 @@
     </div>
     <div class="uh-grid-covers">
       {#if magicRealm === "play"}
-        <button type="button" class="uh-card uh-c-inspire" disabled={!canOpenMagicStudio()} onclick={() => openMagic("inspiration_draw", "灵感抽签台", "calm_warm", "摇出极客黑科技、开源白嫖、粤语影视或 ASMR 灵感签，直出日签图并顺流送去口播或切磋。")}>
-          <strong>灵感抽签</strong>
-          <span>极客灵感签</span>
+        <button type="button" class="uh-card uh-c-beat" disabled={!canOpenMagicStudio()} onclick={() => openMagic("beat_canvas", "音画节拍", "calm_warm", "纯本地鼓机与青黛声谱实时共振，直出 6 秒有声 WebM 短视频或封面 PNG。")}>
+          <strong>音画节拍</strong>
+          <span>声光节拍器</span>
+        </button>
+        <button type="button" class="uh-card uh-c-kinetic" disabled={!canOpenMagicStudio()} onclick={() => openMagic("kinetic_card", "动态金句", "calm_warm", "60fps 影院逐字入画与五声音阶原声，直出 5 秒有声动效视频或剧照 PNG。")}>
+          <strong>动态金句</strong>
+          <span>影院动效卡</span>
         </button>
         <button type="button" class="uh-card uh-c-soundscape" disabled={!canOpenMagicStudio()} onclick={() => openMagic("soundscape_mix", "声景白噪台", "calm_warm", "纯本地实时合成细雨、壁炉、颂钵与 Alpha 脑波，点开即听。")}>
           <strong>声景白噪</strong>
-          <span>ASMR调音台</span>
-        </button>
-        <button type="button" class="uh-card uh-c-canto" disabled={!canOpenMagicStudio()} onclick={() => openMagic("canto_cinema", "粤影台词馆", "calm_warm", "挑一句经典粤语对白，四种港片胶片调色，听声试读并直出 2.39:1 宽银幕剧照。")}>
-          <strong>粤影台词</strong>
-          <span>港片台词卡</span>
+          <span>白噪调音台</span>
         </button>
         <button type="button" class="uh-card uh-c-vinyl" disabled={!canOpenMagicStudio()} onclick={() => openMagic("audio_alchemy", "声纹唱片台", "calm_warm", "旋转黑胶同步金绿径向声谱，支持合成与麦克风实录，直出黑胶声纹 PNG。")}>
           <strong>声纹唱片</strong>
           <span>声波唱片机</span>
+        </button>
+        <button type="button" class="uh-card uh-c-canto" disabled={!canOpenMagicStudio()} onclick={() => openMagic("canto_cinema", "粤影台词馆", "calm_warm", "挑一句经典粤语对白，四种港片胶片调色，听声试读并直出 2.39:1 宽银幕剧照。")}>
+          <strong>粤影台词</strong>
+          <span>港片台词卡</span>
         </button>
         <button type="button" class="uh-card uh-c-lut" disabled={!canOpenMagicStudio()} onclick={() => openMagic("color_lut", "胶片调色台", "calm_warm", "上传照片或用暗房样片，五套像素级胶片滤镜实时对比，直出 2.39:1 剧照 PNG。")}>
           <strong>胶片调色</strong>
           <span>电影级调色</span>
         </button>
       {:else if magicRealm === "grow"}
+        <button type="button" class="uh-card uh-c-zenpulse" disabled={!canOpenMagicStudio()} onclick={() => openMagic("zen_pulse", "声光呼吸", "calm_warm", "青黛琥珀光环同步 6Hz 双耳节拍与潮汐白噪，直出静心印记卡 PNG。")}>
+          <strong>声光呼吸</strong>
+          <span>视听减压仪</span>
+        </button>
         <button type="button" class="uh-card uh-c-prompter" disabled={!canOpenMagicStudio()} onclick={() => openMagic("voice_prompter", "口播提词台", "calm_warm", "写好台词调好语速，倒计时听声开滚，边看边录并当场回听。")}>
           <strong>口播提词</strong>
           <span>提词录回听</span>
@@ -1360,21 +1368,26 @@
           <strong>交付验收</strong>
           <span>听声核验单</span>
         </button>
+        <button type="button" class="uh-card uh-c-campaign" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>
+          <strong>商家活动</strong>
+          <span>门店拓客卡</span>
+        </button>
       {/if}
     </div>
     <div class="uh-flow-strip" aria-label="三境心流直通">
       <span class="uh-flow-lbl">顺势心流</span>
+      <button type="button" class="uh-flow-chip" disabled={!canOpenMagicStudio()} onclick={() => { magicRealm = "play"; openMagic("beat_canvas", "音画节拍", "calm_warm", "纯本地鼓机与青黛声谱实时共振，直出 6 秒有声 WebM 短视频或封面 PNG。"); }}>音画节拍 → 动态金句 → 海报</button>
       <button type="button" class="uh-flow-chip" disabled={!canOpenMagicStudio()} onclick={() => { magicRealm = "play"; openMagic("canto_cinema", "粤影台词馆", "calm_warm", "挑一句经典粤语对白，四种港片胶片调色，听声试读并直出 2.39:1 宽银幕剧照。"); }}>港片台词 → 口播 → 海报</button>
       <button type="button" class="uh-flow-chip" disabled={!canOpenMagicStudio()} onclick={() => { magicRealm = "grow"; openMagic("oss_radar", "开源平替库", "calm_warm", "勾掉付费订阅换成本地开源神器，实时算出年度白嫖省钱额并直出战报图。"); }}>开源平替 → 切磋 → 算力</button>
       <button type="button" class="uh-flow-chip" disabled={!canOpenMagicStudio()} onclick={() => { magicRealm = "play"; openMagic("audio_alchemy", "声纹唱片台", "calm_warm", "旋转黑胶同步金绿径向声谱，支持合成与麦克风实录，直出黑胶声纹 PNG。"); }}>声纹唱片 → 调色 → 海报</button>
       {#if atelierStatus}<span class="uh-flow-st">{atelierStatus}</span>{/if}
     </div>
     <div class="uh-btns">
-      <button type="button" class="uh-btn uh-monetize" disabled={!canOpenMerchantCampaign()} onclick={openMerchantCampaign}>商家活动</button>
-      <button type="button" class="uh-btn uh-joy uh-cover-gift" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
-      <button type="button" class="uh-btn uh-fly uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
-      <button type="button" class="uh-btn uh-spark uh-cover-festival" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>节日炸场</button>
-      <button type="button" class="uh-btn uh-cover-destiny" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>人格高光</button>
+      <button type="button" class="uh-btn uh-pill" disabled={!canOpenMagicStudio()} onclick={() => openMagic("inspiration_draw", "灵感抽签台", "calm_warm", "摇出极客黑科技、开源白嫖、粤语影视或 ASMR 灵感签，直出日签图并顺流送去口播或切磋。")}>灵感抽签</button>
+      <button type="button" class="uh-btn uh-pill" disabled={!canOpenMagicStudio()} onclick={() => openMagic("gift_card_studio", "送礼神卡", "social_pop", "给你准备了一张专属惊喜卡，点开就能拆信封看隐藏彩蛋。")}>送礼神卡</button>
+      <button type="button" class="uh-btn uh-pill" disabled={!canOpenMagicStudio()} onclick={() => openMagic("date_night_wheel", "约会神策", "social_pop", "今晚安排好了，别再纠结吃啥去哪，直接按这张路线卡走！")}>约会神策</button>
+      <button type="button" class="uh-btn uh-pill" disabled={!canOpenMagicStudio()} onclick={() => openMagic("fest_redpacket_game", "节日炸场", "social_pop", "来刮一张节日幸运卡，看看今晚谁手气最旺！")}>节日炸场</button>
+      <button type="button" class="uh-btn uh-pill" disabled={!canOpenMagicStudio()} onclick={() => openMagic("destiny_soul_card", "人格高光卡", "calm_warm", "刚测出我的灵魂高光卡，五维雷达图和签诗太准了。")}>人格高光</button>
     </div>
   </div>
 
@@ -2245,12 +2258,15 @@
     justify-content: space-between;
     gap: 14px;
     flex-wrap: wrap;
-    padding: 16px 18px;
+    padding: 18px 20px;
     margin: 6px 0 12px;
-    border-radius: 16px;
-    background: #f7f2e8;
-    border: 1px solid #e2d7c3;
-    color: #342a21;
+    border-radius: 18px;
+    background:
+      linear-gradient(150deg, rgba(246, 243, 237, 0.90) 0%, rgba(243, 238, 228, 0.84) 55%, rgba(238, 232, 220, 0.92) 100%),
+      url("/assets/xuanji_hero_banner.jpg") center / cover no-repeat;
+    border: 1px solid rgba(169, 135, 76, 0.34);
+    box-shadow: 0 8px 24px rgba(24, 30, 27, 0.08);
+    color: #2c261f;
   }
   .uh-copy {
     display: flex;
@@ -2289,22 +2305,6 @@
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
-  }
-  .uh-joy {
-    background: #ef5b47;
-    box-shadow: 0 6px 18px rgba(239, 91, 71, 0.28);
-  }
-  .uh-fly {
-    background: #2563eb;
-    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.26);
-  }
-  .uh-spark {
-    background: #7c3aed;
-    box-shadow: 0 6px 18px rgba(124, 58, 237, 0.24);
-  }
-  .uh-monetize {
-    background: #0f766e;
-    box-shadow: 0 6px 18px rgba(15, 118, 110, 0.28);
   }
   .uh-btn:disabled {
     opacity: 0.5;
@@ -2795,47 +2795,20 @@
     box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14);
   }
 
-  .uh-btn.uh-cover-gift {
-    background:
-      linear-gradient(180deg, rgba(12, 14, 20, 0.56) 0%, rgba(12, 14, 20, 0.86) 100%),
-      url("/assets/xuanji_gift_card.jpg") center / cover no-repeat,
-      linear-gradient(135deg, #2b2315, #14110c);
-    color: #f6e3a1;
-    border: 1px solid rgba(218, 176, 84, 0.45);
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
-  }
-  .uh-btn.uh-cover-destiny {
-    background:
-      linear-gradient(180deg, rgba(10, 14, 22, 0.58) 0%, rgba(10, 14, 22, 0.88) 100%),
-      url("/assets/xuanji_destiny_wheel.jpg") center / cover no-repeat,
-      linear-gradient(135deg, #162231, #0e131d);
-    color: #e9eef7;
-    border: 1px solid rgba(152, 186, 210, 0.36);
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
-  }
-  .uh-btn.uh-cover-festival {
-    background:
-      linear-gradient(180deg, rgba(28, 8, 10, 0.50) 0%, rgba(18, 6, 8, 0.86) 100%),
-      url("/assets/xuanji_festival_redpacket.jpg") center / cover no-repeat,
-      linear-gradient(135deg, #3b1014, #18080a);
-    color: #ffe3a8;
-    border: 1px solid rgba(226, 174, 82, 0.52);
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.78);
-  }
-  .uh-btn.uh-cover-gift:hover:not(:disabled),
-  .uh-btn.uh-cover-destiny:hover:not(:disabled),
-  .uh-btn.uh-cover-festival:hover:not(:disabled) {
-    filter: brightness(1.12);
-  }
 
 
   /* 0.1.0-48: Harmonious editorial cover cards (warm stone / sage jade / champagne) */
   .uh-grid-covers {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 11px;
     margin: 4px 0 2px;
+  }
+  @media (max-width: 720px) {
+    .uh-grid-covers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
   .uh-card {
     position: relative;
@@ -2935,11 +2908,6 @@
     color: #faf5ea;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
   }
-  .uh-c-inspire {
-    background:
-      linear-gradient(180deg, rgba(28, 34, 30, 0.22) 0%, rgba(19, 25, 22, 0.80) 100%),
-      url("/assets/xuanji_btn_inspire.jpg") center / cover no-repeat;
-  }
   .uh-c-soundscape {
     background:
       linear-gradient(180deg, rgba(26, 33, 30, 0.22) 0%, rgba(18, 24, 21, 0.80) 100%),
@@ -2989,30 +2957,63 @@
       url("/assets/xuanji_btn_forge.jpg") center / cover no-repeat,
       radial-gradient(circle at 64% 34%, #a9874c 0%, #3a3428 56%, #171a18 100%);
   }
+  .uh-c-beat {
+    background:
+      linear-gradient(180deg, rgba(20, 30, 26, 0.20) 0%, rgba(15, 22, 19, 0.82) 100%),
+      url("/assets/xuanji_btn_beat.jpg") center / cover no-repeat,
+      radial-gradient(circle at 66% 30%, #c9a96a 0%, #2a463c 56%, #141917 100%);
+  }
+  .uh-c-kinetic {
+    background:
+      linear-gradient(180deg, rgba(24, 29, 26, 0.22) 0%, rgba(16, 21, 19, 0.84) 100%),
+      url("/assets/xuanji_btn_kinetic.jpg") center / cover no-repeat,
+      radial-gradient(circle at 34% 32%, #a9874c 0%, #31443c 56%, #161b19 100%);
+  }
+  .uh-c-zenpulse {
+    background:
+      linear-gradient(180deg, rgba(22, 32, 28, 0.20) 0%, rgba(15, 22, 19, 0.82) 100%),
+      url("/assets/xuanji_btn_zenpulse.jpg") center / cover no-repeat,
+      radial-gradient(circle at 50% 34%, #76b5a0 0%, #2b443b 58%, #131917 100%);
+  }
+  .uh-c-campaign {
+    background:
+      linear-gradient(180deg, rgba(30, 26, 20, 0.24) 0%, rgba(19, 22, 19, 0.84) 100%),
+      url("/assets/xuanji_gift_card.jpg") center / cover no-repeat,
+      radial-gradient(circle at 62% 30%, #a9874c 0%, #34443b 56%, #161a18 100%);
+  }
 
-  /* 0.1.0-24: Harmonious obsidian-gold palette for studio buttons */
-  .uh-btn.uh-monetize,
-  .uh-btn.uh-joy,
-  .uh-btn.uh-fly,
-  .uh-btn.uh-spark {
-    background-color: rgba(18, 23, 34, 0.90);
-    color: #f3e4bd;
-    border-color: rgba(230, 190, 108, 0.34);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  /* Unified serene secondary pills (celadon / warm stone, no clashing neon) */
+  .uh-btn.uh-pill {
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: rgba(63, 102, 89, 0.10);
+    color: #2f4d43;
+    border: 1px solid rgba(63, 102, 89, 0.28);
+    box-shadow: none;
   }
-  .uh-btn.uh-monetize {
-    background: linear-gradient(135deg, #3a2f19, #171b26);
-    border-color: rgba(230, 190, 108, 0.58);
-    color: #f8e9c4;
-  }
-  .uh-btn:hover:not(:disabled) {
-    border-color: rgba(242, 207, 126, 0.78);
-    color: #fff6de;
+  .uh-btn.uh-pill:hover:not(:disabled) {
+    background: rgba(63, 102, 89, 0.20);
+    border-color: rgba(169, 135, 76, 0.62);
+    color: #1f362f;
     transform: translateY(-1px);
+  }
+  .unworry-hero.uh-night .uh-btn.uh-pill {
+    background: rgba(246, 243, 237, 0.08);
+    color: #e9dfc9;
+    border-color: rgba(201, 169, 106, 0.30);
+  }
+  .unworry-hero.uh-night .uh-btn.uh-pill:hover:not(:disabled) {
+    background: rgba(63, 102, 89, 0.34);
+    border-color: rgba(217, 188, 122, 0.65);
+    color: #faf4e6;
   }
 
   .unworry-hero.uh-night {
-    background: linear-gradient(155deg, #141816 0%, #1c231f 58%, #121614 100%) !important;
+    background:
+      linear-gradient(155deg, rgba(20, 24, 22, 0.90) 0%, rgba(28, 35, 31, 0.86) 58%, rgba(18, 22, 20, 0.94) 100%),
+      url("/assets/xuanji_hero_banner.jpg") center / cover no-repeat !important;
     border-color: rgba(217, 188, 122, 0.36) !important;
     color: #f3ece0 !important;
   }

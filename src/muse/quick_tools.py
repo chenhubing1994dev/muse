@@ -219,6 +219,27 @@ QUICK_TOOL_META: dict[str, dict[str, str]] = {
         "default_theme": "calm_warm",
         "copy_text": "好提示词不是堆长文，而是把角色边界、输出契约与防幻觉约束一次写透。",
     },
+    "beat_canvas": {
+        "title": "音画节拍",
+        "kicker": "声光节拍器",
+        "subtitle": "纯本地 Web Audio 鼓机与青黛鎏金声谱画布实时共振，所听即所见，直出有声 WebM 短视频或封面 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "点格即响、实时声光共振，直接录出带原声的音画短视频，零云端零压缩包。",
+    },
+    "kinetic_card": {
+        "title": "动态金句",
+        "kicker": "影院动效卡",
+        "subtitle": "60fps 逐字入画与胶片流光引擎，配五声音阶和弦原声，直出 5 秒有声动效视频或电影剧照 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "写一句好话，配宣纸墨韵或港风胶片光影，直出可发朋友圈与小红书的有声动效卡。",
+    },
+    "zen_pulse": {
+        "title": "声光呼吸",
+        "kicker": "视听减压仪",
+        "subtitle": "青黛琥珀光环随吸呼伸缩，同步 6Hz 双耳节拍、颂钵泛音与潮汐白噪，直出静心印记卡 PNG。",
+        "default_theme": "calm_warm",
+        "copy_text": "跟着光环吸气四秒、屏息、缓呼，用实时声光共振把心率稳下来。",
+    },
 }
 
 _BODY_MAP: dict[str, tuple[str, str]] = {
@@ -3060,6 +3081,539 @@ function pfExport(){
 }
 function pfToSpar(){ __museOpenTool("idea_spar"); }
 pfBuild();
+""",
+    ),
+    "beat_canvas": (
+        """<div class="card">
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <button class="btn" id="bcPlayBtn" onclick="bcToggle()">▶ 播放声光</button>
+    <button class="btn btn-ghost" onclick="bcPreset('lofi')">雨夜Lo-Fi</button>
+    <button class="btn btn-ghost" onclick="bcPreset('cyber')">赛博霓虹</button>
+    <button class="btn btn-ghost" onclick="bcPreset('zen')">古刹木鱼</button>
+    <button class="btn btn-ghost" onclick="bcPreset('deep')">深海冥想</button>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-left:auto">
+      <span>BPM</span>
+      <input id="bcBpm" type="range" min="68" max="136" value="94" oninput="bcSetBpm(this.value)" style="width:96px"/>
+      <strong id="bcBpmVal">94</strong>
+    </label>
+  </div>
+  <canvas id="bcCv" width="840" height="360" style="width:100%;height:auto;border-radius:14px;display:block;border:1px solid rgba(201,169,106,0.34);background:#141816;margin-bottom:12px"></canvas>
+  <div id="bcGrid" style="display:grid;gap:6px;margin-bottom:12px"></div>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+    <button class="btn" id="bcRecBtn" onclick="bcRecordVideo()">● 直出 6 秒有声视频</button>
+    <button class="btn btn-ghost" onclick="bcExportPng()">直出封面 PNG</button>
+    <button class="btn btn-ghost" onclick="bcToKinetic()">送去动态金句</button>
+  </div>
+  <p id="bcSt" class="muted" style="margin:8px 0 0;font-size:13px">点下方节拍格随时编曲，点击「播放声光」即听即看。</p>
+  <div id="bcVidWrap" style="display:none;margin-top:12px">
+    <video id="bcVid" controls loop playsinline style="width:100%;border-radius:12px;border:1px solid rgba(201,169,106,0.4)"></video>
+    <div class="row" style="justify-content:flex-start;gap:8px;margin-top:8px">
+      <a id="bcDl" class="btn" download="xuanji-beat-canvas.webm" style="text-decoration:none">下载有声视频 WebM</a>
+    </div>
+  </div>
+</div>""",
+        r"""const bcTracks = [
+  { name:"底鼓", color:"#c9a96a", steps:[1,0,0,0,1,0,0,0] },
+  { name:"军鼓", color:"#58a68e", steps:[0,0,1,0,0,0,1,0] },
+  { name:"铜铃", color:"#e6d4a8", steps:[1,1,0,1,1,0,1,1] },
+  { name:"颂钵", color:"#86b8a8", steps:[1,0,0,0,0,0,1,0] }
+];
+const bcPresets = {
+  lofi:  { bpm:86,  name:"雨夜Lo-Fi", m:[[1,0,0,1,0,0,1,0],[0,0,1,0,0,0,1,0],[1,1,1,0,1,1,0,1],[1,0,0,0,0,1,0,0]] },
+  cyber: { bpm:122, name:"赛博霓虹",  m:[[1,0,1,0,1,0,1,0],[0,0,1,0,0,1,1,0],[1,1,1,1,1,1,1,1],[0,1,0,0,1,0,0,1]] },
+  zen:   { bpm:74,  name:"古刹木鱼",  m:[[1,0,0,0,1,0,0,0],[0,0,0,1,0,0,0,0],[0,1,0,0,0,1,0,1],[1,0,0,0,0,0,1,0]] },
+  deep:  { bpm:80,  name:"深海冥想",  m:[[1,0,0,0,0,0,1,0],[0,0,0,0,1,0,0,0],[0,0,1,0,0,0,1,0],[1,0,1,0,0,1,0,0]] }
+};
+let bcCtx=null, bcAnalyser=null, bcDest=null, bcTimer=null, bcPlaying=false, bcStep=-1, bcBpm=86, bcModeName="雨夜Lo-Fi", bcPulse=0, bcRecObj=null, bcUrl=null;
+function bcEnsureAudio(){
+  if(bcCtx){ if(bcCtx.state==="suspended") bcCtx.resume(); return; }
+  const AC=window.AudioContext||window.webkitAudioContext;
+  bcCtx=new AC();
+  bcAnalyser=bcCtx.createAnalyser(); bcAnalyser.fftSize=128;
+  bcDest=bcCtx.createMediaStreamDestination();
+  const master=bcCtx.createGain(); master.gain.value=0.78;
+  master.connect(bcAnalyser);
+  bcAnalyser.connect(bcCtx.destination);
+  bcAnalyser.connect(bcDest);
+  bcCtx._master=master;
+}
+function bcTrigger(ti, now){
+  const m=bcCtx._master;
+  if(ti===0){
+    const o=bcCtx.createOscillator(), g=bcCtx.createGain();
+    o.type="sine"; o.frequency.setValueAtTime(142, now); o.frequency.exponentialRampToValueAtTime(42, now+0.16);
+    g.gain.setValueAtTime(0.62, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.24);
+    o.connect(g); g.connect(m); o.start(now); o.stop(now+0.25);
+  }else if(ti===1){
+    const len=Math.floor(bcCtx.sampleRate*0.14), buf=bcCtx.createBuffer(1,len,bcCtx.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.exp(-i/(len*0.32));
+    const src=bcCtx.createBufferSource(), f=bcCtx.createBiquadFilter(), g=bcCtx.createGain();
+    src.buffer=buf; f.type="bandpass"; f.frequency.value=1650; g.gain.setValueAtTime(0.38, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.14);
+    src.connect(f); f.connect(g); g.connect(m); src.start(now);
+  }else if(ti===2){
+    const o=bcCtx.createOscillator(), g=bcCtx.createGain();
+    o.type="triangle"; o.frequency.setValueAtTime(4600, now); o.frequency.exponentialRampToValueAtTime(2200, now+0.05);
+    g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.06);
+    o.connect(g); g.connect(m); o.start(now); o.stop(now+0.07);
+  }else{
+    const freqs=[261.6, 392.0, 523.25], f=freqs[bcStep%freqs.length];
+    const o=bcCtx.createOscillator(), g=bcCtx.createGain();
+    o.type="sine"; o.frequency.setValueAtTime(f, now);
+    g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.78);
+    o.connect(g); g.connect(m); o.start(now); o.stop(now+0.8);
+  }
+}
+function bcRenderGrid(){
+  const root=document.getElementById("bcGrid"); root.innerHTML="";
+  bcTracks.forEach((tr, ti)=>{
+    const row=document.createElement("div");
+    row.style.cssText="display:grid;grid-template-columns:46px repeat(8,1fr);gap:6px;align-items:center";
+    const lbl=document.createElement("span"); lbl.textContent=tr.name; lbl.style.cssText="font-size:12px;font-weight:700;opacity:0.85";
+    row.appendChild(lbl);
+    tr.steps.forEach((on, si)=>{
+      const b=document.createElement("button");
+      b.type="button"; b.dataset.ti=ti; b.dataset.si=si;
+      const cur=(bcPlaying && bcStep===si);
+      b.style.cssText=`height:30px;border-radius:8px;cursor:pointer;transition:transform .1s,background .12s;border:1px solid ${cur?"#f0d79b":"rgba(63,102,89,0.34)"};background:${on?tr.color:"rgba(63,102,89,0.09)"};opacity:${on?0.95:0.65};transform:${cur?"scale(1.06)":"scale(1)"}`;
+      b.onclick=()=>{ tr.steps[si]=tr.steps[si]?0:1; bcRenderGrid(); };
+      row.appendChild(b);
+    });
+    root.appendChild(row);
+  });
+}
+function bcTick(){
+  bcStep=(bcStep+1)%8;
+  bcEnsureAudio();
+  const now=bcCtx.currentTime;
+  let hits=0;
+  bcTracks.forEach((tr, ti)=>{ if(tr.steps[bcStep]){ bcTrigger(ti, now); hits++; } });
+  if(hits>0) bcPulse=Math.min(1, bcPulse+0.35*hits);
+  bcRenderGrid();
+}
+function bcToggle(){
+  if(bcPlaying){
+    bcPlaying=false; clearInterval(bcTimer); bcTimer=null; bcStep=-1;
+    document.getElementById("bcPlayBtn").textContent="▶ 播放声光";
+    bcRenderGrid(); return;
+  }
+  bcEnsureAudio(); bcPlaying=true;
+  document.getElementById("bcPlayBtn").textContent="❚❚ 暂停";
+  bcTick();
+  bcTimer=setInterval(bcTick, Math.round((60000/bcBpm)/2));
+}
+function bcSetBpm(v){
+  bcBpm=Number(v)||90; document.getElementById("bcBpmVal").textContent=String(bcBpm);
+  if(bcPlaying){ clearInterval(bcTimer); bcTimer=setInterval(bcTick, Math.round((60000/bcBpm)/2)); }
+}
+function bcPreset(k){
+  const p=bcPresets[k]; if(!p) return;
+  bcModeName=p.name; bcBpm=p.bpm;
+  document.getElementById("bcBpm").value=String(p.bpm); document.getElementById("bcBpmVal").textContent=String(p.bpm);
+  bcTracks.forEach((tr, i)=>{ tr.steps=[...p.m[i]]; });
+  bcRenderGrid();
+  document.getElementById("bcSt").textContent=`已切至「${p.name}」(${p.bpm} BPM)，随时可播放或直出有声视频。`;
+  if(bcPlaying){ clearInterval(bcTimer); bcTimer=setInterval(bcTick, Math.round((60000/bcBpm)/2)); }
+}
+function bcDraw(){
+  const cv=document.getElementById("bcCv"); if(!cv) return;
+  const x=cv.getContext("2d"), w=cv.width, h=cv.height, cx=w/2, cy=h/2, t=performance.now()*0.001;
+  bcPulse*=0.91;
+  const bg=x.createRadialGradient(cx,cy,20,cx,cy,w*0.58);
+  bg.addColorStop(0,"#1f2d27"); bg.addColorStop(0.55,"#151c19"); bg.addColorStop(1,"#0d110f");
+  x.fillStyle=bg; x.fillRect(0,0,w,h);
+  // Subtle astrolabe rings
+  x.strokeStyle="rgba(201,169,106,0.18)"; x.lineWidth=1.2;
+  [68,108,144].forEach((r, idx)=>{
+    x.beginPath(); x.arc(cx,cy,r+bcPulse*(idx===1?12:5),0,Math.PI*2); x.stroke();
+  });
+  // Frequency spectrum rays
+  const bins=new Uint8Array(48);
+  if(bcAnalyser && bcPlaying) bcAnalyser.getByteFrequencyData(bins);
+  else for(let i=0;i<48;i++) bins[i]=24+Math.round(18*Math.sin(t*2.4+i*0.42));
+  for(let i=0;i<48;i++){
+    const ang=(i/48)*Math.PI*2 + t*0.25;
+    const amp=(bins[i]/255)*72 + bcPulse*16;
+    const r0=72, r1=r0+12+amp;
+    x.strokeStyle=i%3===0?"rgba(217,188,122,0.88)":"rgba(88,166,142,0.78)";
+    x.lineWidth=3.2; x.lineCap="round";
+    x.beginPath(); x.moveTo(cx+Math.cos(ang)*r0, cy+Math.sin(ang)*r0); x.lineTo(cx+Math.cos(ang)*r1, cy+Math.sin(ang)*r1); x.stroke();
+  }
+  // 8-step orbit dots
+  for(let s=0;s<8;s++){
+    const ang=(s/8)*Math.PI*2 - Math.PI/2;
+    const active=(s===bcStep);
+    x.beginPath(); x.arc(cx+Math.cos(ang)*144, cy+Math.sin(ang)*144, active?8:4.5, 0, Math.PI*2);
+    x.fillStyle=active?"#f4dfa6":"rgba(201,169,106,0.42)"; x.fill();
+  }
+  // Center jade core
+  const core=x.createRadialGradient(cx,cy,4,cx,cy,46+bcPulse*10);
+  core.addColorStop(0,"rgba(240,215,155,0.92)"); core.addColorStop(0.55,"rgba(63,102,89,0.85)"); core.addColorStop(1,"rgba(20,24,22,0)");
+  x.fillStyle=core; x.beginPath(); x.arc(cx,cy,46+bcPulse*10,0,Math.PI*2); x.fill();
+  x.fillStyle="#f6efe2"; x.font="700 18px 'Noto Serif SC',serif"; x.textAlign="center";
+  x.fillText("璇玑音画", cx, cy+6);
+  x.textAlign="left"; x.fillStyle="rgba(244,236,220,0.76)"; x.font="600 13px sans-serif";
+  x.fillText(`${bcModeName} · ${bcBpm} BPM`, 22, 30);
+  x.textAlign="right"; x.fillStyle="rgba(217,188,122,0.84)";
+  x.fillText(bcPlaying?"LIVE SYNTH":"READY", w-22, 30);
+  requestAnimationFrame(bcDraw);
+}
+function bcRecordVideo(){
+  const st=document.getElementById("bcSt"), btn=document.getElementById("bcRecBtn");
+  if(typeof MediaRecorder==="undefined"){ st.textContent="当前环境不支持录制视频，已为您切换为直出封面 PNG。"; bcExportPng(); return; }
+  bcEnsureAudio();
+  if(!bcPlaying) bcToggle();
+  const cv=document.getElementById("bcCv");
+  const vStream=cv.captureStream(30);
+  const mixed=new MediaStream([...vStream.getVideoTracks(), ...bcDest.stream.getAudioTracks()]);
+  const chunks=[];
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  try{ bcRecObj=new MediaRecorder(mixed, { mimeType:mime }); }catch{ bcRecObj=new MediaRecorder(mixed); }
+  bcRecObj.ondataavailable=(e)=>{ if(e.data && e.data.size>0) chunks.push(e.data); };
+  bcRecObj.onstop=()=>{
+    const blob=new Blob(chunks, { type:"video/webm" });
+    if(bcUrl) URL.revokeObjectURL(bcUrl);
+    bcUrl=URL.createObjectURL(blob);
+    const vid=document.getElementById("bcVid"), dl=document.getElementById("bcDl");
+    vid.src=bcUrl; dl.href=bcUrl;
+    document.getElementById("bcVidWrap").style.display="block";
+    btn.disabled=false; btn.textContent="● 再录 6 秒有声视频";
+    st.textContent=`✓ 已直出 ${(blob.size/1024).toFixed(0)} KB 有声短视频，下方可直接回放或保存！`;
+  };
+  btn.disabled=true; btn.textContent="● 录制中 (6秒)…";
+  st.textContent="正在同步录制 60fps 青黛声谱与实时原声…";
+  bcRecObj.start();
+  setTimeout(()=>{ if(bcRecObj && bcRecObj.state==="recording") bcRecObj.stop(); }, 6000);
+}
+function bcExportPng(){
+  const cv=document.getElementById("bcCv"), a=document.createElement("a");
+  a.download="xuanji-beat-cover.png"; a.href=cv.toDataURL("image/png"); a.click();
+  document.getElementById("bcSt").textContent="✓ 已直出音画节拍封面 PNG";
+}
+function bcToKinetic(){ __museOpenTool("kinetic_card"); }
+bcPreset("lofi");
+requestAnimationFrame(bcDraw);
+""",
+    ),
+    "kinetic_card": (
+        """<div class="card">
+  <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+    <button class="btn btn-ghost" onclick="kcPick(0)">少即是多</button>
+    <button class="btn btn-ghost" onclick="kcPick(1)">深夜破局</button>
+    <button class="btn btn-ghost" onclick="kcPick(2)">港片余韵</button>
+    <button class="btn btn-ghost" onclick="kcPick(3)">极客信条</button>
+    <button class="btn btn-ghost" onclick="kcPick(4)">静水流深</button>
+  </div>
+  <textarea id="kcText" rows="2" style="width:100%;margin-bottom:8px" oninput="kcReplay()">真正的好工具，从不让人思考说明书，一按就见光。</textarea>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <input id="kcSub" value="璇玑 · 器物手记" style="flex:1;min-width:140px" oninput="kcReplay()"/>
+    <select id="kcSkin" onchange="kcReplay()" style="padding:8px 10px;border-radius:10px">
+      <option value="paper">宣纸墨韵</option>
+      <option value="celadon" selected>宋瓷青黛</option>
+      <option value="hk">港风胶片</option>
+      <option value="gold">墨玉鎏金</option>
+    </select>
+    <select id="kcRatio" onchange="kcSetRatio()" style="padding:8px 10px;border-radius:10px">
+      <option value="16:9" selected>16:9 影院横屏</option>
+      <option value="3:4">3:4 竖屏海报</option>
+    </select>
+  </div>
+  <canvas id="kcCv" width="840" height="472" style="width:100%;max-height:460px;object-fit:contain;border-radius:14px;display:block;border:1px solid rgba(201,169,106,0.34);margin-bottom:12px"></canvas>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+    <button class="btn" onclick="kcReplay(true)">▶ 重演并听声</button>
+    <button class="btn" id="kcRecBtn" onclick="kcRecord()">● 直出 5 秒有声视频</button>
+    <button class="btn btn-ghost" onclick="kcExportPng()">直出剧照 PNG</button>
+    <button class="btn btn-ghost" onclick="kcToDeal()">送去成交海报</button>
+  </div>
+  <p id="kcSt" class="muted" style="margin:8px 0 0;font-size:13px">实时 60fps 影院逐字动效，支持直出有声 WebM 视频发圈或做封面。</p>
+  <div id="kcVidWrap" style="display:none;margin-top:12px">
+    <video id="kcVid" controls loop playsinline style="width:100%;max-height:360px;border-radius:12px;border:1px solid rgba(201,169,106,0.4)"></video>
+    <div class="row" style="justify-content:flex-start;gap:8px;margin-top:8px">
+      <a id="kcDl" class="btn" download="xuanji-kinetic-quote.webm" style="text-decoration:none">下载有声动效视频 WebM</a>
+    </div>
+  </div>
+</div>""",
+        r"""const kcQuotes=[
+  ["真正的好工具，从不让人思考说明书，一按就见光。","璇玑 · 器物手记"],
+  ["把复杂留给代码，把呼吸感与从容留给屏幕前的人。","凌晨三点 · 破局录"],
+  ["做人最紧要系有团火，慢唔紧要，唔好熄。","九龙胶片 · 2.39:1"],
+  ["本地算力握在自己手里，才是数字时代真正的自由。","极客工坊 · 本地优先"],
+  ["静水流深，不争喧哗，作品会替你开口。","宋瓷青黛 · 器物志"]
+];
+const kcSkins={
+  paper:   { bg1:"#f7f3eb", bg2:"#ebe2d0", ink:"#231f1a", accent:"#9e3b2e", gold:"#a9874c", bar:"rgba(35,31,26,0.12)" },
+  celadon: { bg1:"#1b2924", bg2:"#111916", ink:"#f6efe2", accent:"#c9a96a", gold:"#76b5a0", bar:"rgba(201,169,106,0.22)" },
+  hk:      { bg1:"#142420", bg2:"#0b1210", ink:"#f7e7b8", accent:"#d46b44", gold:"#e5b968", bar:"rgba(229,185,104,0.22)" },
+  gold:    { bg1:"#171614", bg2:"#0d0c0b", ink:"#f8ebd0", accent:"#c9a96a", gold:"#e4c788", bar:"rgba(228,199,136,0.22)" }
+};
+let kcStart=performance.now(), kcCtx=null, kcDest=null, kcUrl=null;
+function kcAudio(withChime){
+  if(!withChime) return;
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!kcCtx){ kcCtx=new AC(); kcDest=kcCtx.createMediaStreamDestination(); }
+    if(kcCtx.state==="suspended") kcCtx.resume();
+    const now=kcCtx.currentTime;
+    [261.63, 329.63, 392.0, 523.25].forEach((f,i)=>{
+      const o=kcCtx.createOscillator(), g=kcCtx.createGain();
+      o.type=i%2===0?"sine":"triangle"; o.frequency.setValueAtTime(f, now+i*0.18);
+      g.gain.setValueAtTime(0.0001, now+i*0.18);
+      g.gain.linearRampToValueAtTime(0.11/(i*0.3+1), now+i*0.18+0.25);
+      g.gain.exponentialRampToValueAtTime(0.0008, now+4.4);
+      o.connect(g); g.connect(kcCtx.destination); g.connect(kcDest);
+      o.start(now+i*0.18); o.stop(now+4.6);
+    });
+  }catch{}
+}
+function kcPick(i){
+  const q=kcQuotes[i]; if(!q) return;
+  document.getElementById("kcText").value=q[0];
+  document.getElementById("kcSub").value=q[1];
+  kcReplay(true);
+}
+function kcSetRatio(){
+  const cv=document.getElementById("kcCv"), r=document.getElementById("kcRatio").value;
+  if(r==="3:4"){ cv.width=630; cv.height=840; } else { cv.width=840; cv.height=472; }
+  kcReplay(false);
+}
+function kcReplay(sound){ kcStart=performance.now(); if(sound) kcAudio(true); }
+function kcWrap(ctx, text, maxW){
+  const lines=[]; let cur="";
+  for(const ch of text){
+    if(ch==="\n"){ lines.push(cur); cur=""; continue; }
+    if(ctx.measureText(cur+ch).width>maxW && cur){ lines.push(cur); cur=ch; }
+    else cur+=ch;
+  }
+  if(cur) lines.push(cur);
+  return lines;
+}
+function kcDraw(){
+  const cv=document.getElementById("kcCv"); if(!cv) return;
+  const x=cv.getContext("2d"), w=cv.width, h=cv.height;
+  const skin=kcSkins[document.getElementById("kcSkin").value]||kcSkins.celadon;
+  const elapsed=(performance.now()-kcStart)/1000;
+  const g=x.createLinearGradient(0,0,w,h);
+  g.addColorStop(0,skin.bg1); g.addColorStop(1,skin.bg2);
+  x.fillStyle=g; x.fillRect(0,0,w,h);
+  // Floating ambient light dust
+  for(let i=0;i<18;i++){
+    const px=((i*97 + elapsed*16*(i%3+1))%w), py=((i*71 + Math.sin(elapsed+i)*22 + h)%h);
+    x.fillStyle=skin.gold; x.globalAlpha=0.14 + 0.1*Math.sin(elapsed*1.8+i);
+    x.beginPath(); x.arc(px,py,(i%3)+1.2,0,Math.PI*2); x.fill();
+  }
+  x.globalAlpha=1;
+  // Cinema frame border & sweep sheen
+  const pad=28;
+  x.strokeStyle=skin.bar; x.lineWidth=1.5; x.strokeRect(pad,pad,w-pad*2,h-pad*2);
+  const sweep=((elapsed*0.28)%1.4 - 0.2)*w;
+  const sg=x.createLinearGradient(sweep-120,0,sweep+120,h);
+  sg.addColorStop(0,"rgba(255,255,255,0)"); sg.addColorStop(0.5,"rgba(217,188,122,0.09)"); sg.addColorStop(1,"rgba(255,255,255,0)");
+  x.fillStyle=sg; x.fillRect(pad,pad,w-pad*2,h-pad*2);
+  // Staggered kinetic typography
+  const raw=(document.getElementById("kcText").value||"").trim()||"一按见光。";
+  const sub=(document.getElementById("kcSub").value||"").trim()||"璇玑";
+  const fontSize=w<700?34:36;
+  x.font=`600 ${fontSize}px 'Noto Serif SC','Songti SC',serif`;
+  const lines=kcWrap(x, raw, w-pad*4.6);
+  const lineH=fontSize*1.58, startY=(h - lines.length*lineH)/2 + fontSize*0.75;
+  let charIdx=0;
+  lines.forEach((line, li)=>{
+    const lineW=x.measureText(line).width;
+    let cx=(w-lineW)/2;
+    for(const ch of line){
+      const cw=x.measureText(ch).width;
+      const p=Math.max(0, Math.min(1, (elapsed - charIdx*0.075)/0.45));
+      const ease=1-Math.pow(1-p, 3);
+      x.save();
+      x.globalAlpha=ease;
+      x.fillStyle=skin.ink;
+      x.fillText(ch, cx, startY + li*lineH + (1-ease)*18);
+      x.restore();
+      cx+=cw; charIdx++;
+    }
+  });
+  // Subtitle & crimson seal drop-in
+  const subAlpha=Math.max(0, Math.min(1, (elapsed-1.6)/0.7));
+  x.save(); x.globalAlpha=subAlpha*0.82;
+  x.fillStyle=skin.accent; x.font="600 15px sans-serif"; x.textAlign="center";
+  x.fillText("—  "+sub+"  —", w/2, h-pad-34);
+  if(elapsed>2.2){
+    const sp=Math.min(1,(elapsed-2.2)/0.35), sc=1.4-0.4*sp;
+    x.translate(w-pad-46, h-pad-46); x.scale(sc,sc); x.globalAlpha=sp*0.92;
+    x.strokeStyle="#a63429"; x.lineWidth=2.4; x.strokeRect(-18,-18,36,36);
+    x.fillStyle="#a63429"; x.font="700 13px 'Noto Serif SC',serif"; x.fillText("璇玑",0,5);
+  }
+  x.restore();
+  requestAnimationFrame(kcDraw);
+}
+function kcRecord(){
+  const st=document.getElementById("kcSt"), btn=document.getElementById("kcRecBtn");
+  if(typeof MediaRecorder==="undefined"){ st.textContent="当前环境不支持录制视频，已直出剧照 PNG。"; kcExportPng(); return; }
+  kcReplay(true);
+  const cv=document.getElementById("kcCv");
+  const tracks=[...cv.captureStream(30).getVideoTracks()];
+  if(kcDest) tracks.push(...kcDest.stream.getAudioTracks());
+  const chunks=[];
+  let rec;
+  try{ rec=new MediaRecorder(new MediaStream(tracks), { mimeType:"video/webm;codecs=vp9,opus" }); }
+  catch{ rec=new MediaRecorder(new MediaStream(tracks)); }
+  rec.ondataavailable=(e)=>{ if(e.data && e.data.size>0) chunks.push(e.data); };
+  rec.onstop=()=>{
+    const blob=new Blob(chunks, { type:"video/webm" });
+    if(kcUrl) URL.revokeObjectURL(kcUrl);
+    kcUrl=URL.createObjectURL(blob);
+    document.getElementById("kcVid").src=kcUrl;
+    document.getElementById("kcDl").href=kcUrl;
+    document.getElementById("kcVidWrap").style.display="block";
+    btn.disabled=false; btn.textContent="● 再录 5 秒有声视频";
+    st.textContent=`✓ 已直出 ${(blob.size/1024).toFixed(0)} KB 有声影院动效视频，可直接播放保存！`;
+  };
+  btn.disabled=true; btn.textContent="● 录制中 (5秒)…";
+  st.textContent="正在录制逐字入画动效与五声音阶和弦原声…";
+  rec.start();
+  setTimeout(()=>{ if(rec.state==="recording") rec.stop(); }, 5000);
+}
+function kcExportPng(){
+  const cv=document.getElementById("kcCv"), a=document.createElement("a");
+  a.download="xuanji-kinetic-card.png"; a.href=cv.toDataURL("image/png"); a.click();
+  document.getElementById("kcSt").textContent="✓ 已直出影院剧照 PNG";
+}
+function kcToDeal(){
+  __museToDealCard({ title: document.getElementById("kcSub").value||"璇玑金句", offer: document.getElementById("kcText").value||"" });
+  document.getElementById("kcSt").textContent="✓ 已顺流送入成交海报";
+}
+requestAnimationFrame(kcDraw);
+""",
+    ),
+    "zen_pulse": (
+        """<div class="card">
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <button class="btn" id="zpBtn" onclick="zpToggle()">▶ 开始声光共振</button>
+    <button class="btn btn-ghost" onclick="zpMode('sleep')">4-7-8 助眠</button>
+    <button class="btn btn-ghost" onclick="zpMode('box')">4-4-4-4 专注</button>
+    <button class="btn btn-ghost" onclick="zpMode('calm')">5-5 静心</button>
+    <span id="zpMeta" class="muted" style="margin-left:auto;font-size:13px">已完成 0 轮呼吸</span>
+  </div>
+  <canvas id="zpCv" width="840" height="380" style="width:100%;height:auto;border-radius:14px;display:block;border:1px solid rgba(201,169,106,0.34);background:#121916;margin-bottom:12px"></canvas>
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+    <button class="btn btn-ghost" onclick="zpExportCard()">落印静心卡 PNG</button>
+    <button class="btn btn-ghost" onclick="zpToSound()">切去声景台</button>
+  </div>
+  <p id="zpSt" class="muted" style="margin:8px 0 0;font-size:13px">戴上耳机效果更佳：吸气时潮汐升起、转段时颂钵轻鸣。</p>
+</div>""",
+        r"""const zpModes={
+  sleep:{ name:"4-7-8 助眠", seq:[["深吸气",4,1],["静屏息",7,1],["缓呼气",8,0]] },
+  box:  { name:"4-4-4-4 专注", seq:[["吸气",4,1],["屏息",4,1],["呼气",4,0],["止息",4,0]] },
+  calm: { name:"5-5 静心", seq:[["慢吸气",5,1],["长呼气",5,0]] }
+};
+let zpCur="sleep", zpOn=false, zpPhase=0, zpT0=performance.now(), zpCycles=0;
+let zpCtx=null, zpFilter=null, zpNoiseGain=null, zpDroneGain=null;
+function zpAudioStart(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!zpCtx){
+    zpCtx=new AC();
+    // 6Hz binaural theta drone (174Hz L / 180Hz R)
+    const oL=zpCtx.createOscillator(), oR=zpCtx.createOscillator();
+    const pL=zpCtx.createStereoPanner?zpCtx.createStereoPanner():null, pR=zpCtx.createStereoPanner?zpCtx.createStereoPanner():null;
+    zpDroneGain=zpCtx.createGain(); zpDroneGain.gain.value=0.055;
+    oL.type="sine"; oR.type="sine"; oL.frequency.value=174; oR.frequency.value=180;
+    if(pL&&pR){ pL.pan.value=-0.7; pR.pan.value=0.7; oL.connect(pL); pL.connect(zpDroneGain); oR.connect(pR); pR.connect(zpDroneGain); }
+    else { oL.connect(zpDroneGain); oR.connect(zpDroneGain); }
+    zpDroneGain.connect(zpCtx.destination); oL.start(); oR.start();
+    // Tidal pink-ish noise
+    const len=zpCtx.sampleRate*3, buf=zpCtx.createBuffer(1,len,zpCtx.sampleRate), d=buf.getChannelData(0);
+    let b0=0,b1=0,b2=0;
+    for(let i=0;i<len;i++){ const w=Math.random()*2-1; b0=0.997*b0+w*0.029; b1=0.985*b1+w*0.032; b2=0.95*b2+w*0.048; d[i]=(b0+b1+b2)*0.45; }
+    const src=zpCtx.createBufferSource(); src.buffer=buf; src.loop=true;
+    zpFilter=zpCtx.createBiquadFilter(); zpFilter.type="lowpass"; zpFilter.frequency.value=320;
+    zpNoiseGain=zpCtx.createGain(); zpNoiseGain.gain.value=0.06;
+    src.connect(zpFilter); zpFilter.connect(zpNoiseGain); zpNoiseGain.connect(zpCtx.destination); src.start();
+  }
+  if(zpCtx.state==="suspended") zpCtx.resume();
+  zpBowl();
+}
+function zpBowl(){
+  if(!zpCtx) return;
+  const now=zpCtx.currentTime;
+  [288, 576, 864].forEach((f,i)=>{
+    const o=zpCtx.createOscillator(), g=zpCtx.createGain();
+    o.type="sine"; o.frequency.setValueAtTime(f, now);
+    g.gain.setValueAtTime(0.06/(i+1), now); g.gain.exponentialRampToValueAtTime(0.0005, now+2.2/(i*0.4+1));
+    o.connect(g); g.connect(zpCtx.destination); o.start(now); o.stop(now+2.3);
+  });
+}
+function zpMode(k){
+  zpCur=k; zpPhase=0; zpT0=performance.now();
+  document.getElementById("zpSt").textContent=`已切至「${zpModes[k].name}」，点击开始同步声光呼吸。`;
+  if(zpOn) zpBowl();
+}
+function zpToggle(){
+  zpOn=!zpOn;
+  document.getElementById("zpBtn").textContent=zpOn?"❚❚ 暂停共振":"▶ 开始声光共振";
+  if(zpOn){ zpT0=performance.now(); zpAudioStart(); }
+  else if(zpCtx){ zpCtx.suspend(); }
+}
+function zpDraw(){
+  const cv=document.getElementById("zpCv"); if(!cv) return;
+  const x=cv.getContext("2d"), w=cv.width, h=cv.height, cx=w/2, cy=h/2, now=performance.now();
+  const mode=zpModes[zpCur], seg=mode.seq[zpPhase];
+  const dur=seg[1];
+  let prog=0;
+  if(zpOn){
+    const dt=(now-zpT0)/1000;
+    if(dt>=dur){
+      zpPhase=(zpPhase+1)%mode.seq.length; zpT0=now;
+      if(zpPhase===0){ zpCycles++; document.getElementById("zpMeta").textContent=`已完成 ${zpCycles} 轮呼吸`; }
+      zpBowl();
+    }
+    prog=Math.min(1, ((now-zpT0)/1000)/mode.seq[zpPhase][1]);
+  }
+  const curSeg=mode.seq[zpPhase];
+  const label=curSeg[0], target=curSeg[2];
+  const prevTarget=mode.seq[(zpPhase+mode.seq.length-1)%mode.seq.length][2];
+  const breath=zpOn ? (prevTarget===target ? target : prevTarget+(target-prevTarget)*(0.5-0.5*Math.cos(prog*Math.PI))) : (0.5+0.25*Math.sin(now*0.0012));
+  if(zpOn && zpFilter && zpNoiseGain){
+    zpFilter.frequency.setTargetAtTime(220+breath*620, zpCtx.currentTime, 0.08);
+    zpNoiseGain.gain.setTargetAtTime(0.04+breath*0.09, zpCtx.currentTime, 0.08);
+  }
+  const bg=x.createRadialGradient(cx,cy,18,cx,cy,w*0.56);
+  bg.addColorStop(0,"#1f3029"); bg.addColorStop(0.55,"#131b18"); bg.addColorStop(1,"#0c100e");
+  x.fillStyle=bg; x.fillRect(0,0,w,h);
+  // Concentric jade & amber breathing ripples
+  for(let r=4;r>=1;r--){
+    const rad=44 + r*24 + breath*44;
+    x.beginPath(); x.arc(cx,cy,rad,0,Math.PI*2);
+    x.strokeStyle=r%2===0?`rgba(201,169,106,${0.12+breath*0.26})`:`rgba(88,166,142,${0.16+breath*0.32})`;
+    x.lineWidth=r===1?2.6:1.4; x.stroke();
+  }
+  const coreR=48+breath*42;
+  const cg=x.createRadialGradient(cx,cy,6,cx,cy,coreR);
+  cg.addColorStop(0,"rgba(244,223,166,0.92)"); cg.addColorStop(0.52,"rgba(63,102,89,0.78)"); cg.addColorStop(1,"rgba(18,25,22,0)");
+  x.fillStyle=cg; x.beginPath(); x.arc(cx,cy,coreR,0,Math.PI*2); x.fill();
+  x.textAlign="center"; x.fillStyle="#faf5ea"; x.font="700 24px 'Noto Serif SC',serif";
+  x.fillText(zpOn?label:"准备静心", cx, cy-4);
+  const rem=zpOn?Math.max(1, Math.ceil(curSeg[1]-((now-zpT0)/1000))):curSeg[1];
+  x.fillStyle="rgba(244,223,166,0.88)"; x.font="600 15px sans-serif";
+  x.fillText(zpOn?`${rem}s · ${mode.name}`:`${mode.name} · 点上方开始`, cx, cy+26);
+  requestAnimationFrame(zpDraw);
+}
+function zpExportCard(){
+  const c=document.createElement("canvas"); c.width=840; c.height=520; const x=c.getContext("2d");
+  x.fillStyle="#f6f3ed"; x.fillRect(0,0,840,520);
+  x.strokeStyle="#d6cbb8"; x.lineWidth=3; x.strokeRect(26,26,788,468);
+  x.fillStyle="#3f6659"; x.font="700 20px sans-serif"; x.fillText("璇玑 · 声光静心印记卡", 56, 78);
+  x.fillStyle="#24211c"; x.font="600 34px 'Noto Serif SC',serif";
+  x.fillText(`已完成 ${zpCycles} 轮「${zpModes[zpCur].name}」`, 56, 178);
+  x.fillStyle="#6b6052"; x.font="500 20px 'Noto Serif SC',serif";
+  x.fillText("吸气如潮起，呼气如云散，心稳则事成。", 56, 242);
+  x.fillStyle="#a9874c"; x.font="600 15px sans-serif";
+  x.fillText(new Date().toLocaleString("zh-CN"), 56, 444);
+  x.strokeStyle="#a63429"; x.lineWidth=2.6; x.strokeRect(710,398,58,58);
+  x.fillStyle="#a63429"; x.font="700 18px 'Noto Serif SC',serif"; x.fillText("静心", 721, 434);
+  const a=document.createElement("a"); a.download="xuanji-zen-pulse-card.png"; a.href=c.toDataURL("image/png"); a.click();
+  document.getElementById("zpSt").textContent="✓ 已落印直出静心印记卡 PNG";
+}
+function zpToSound(){ __museOpenTool("soundscape_mix"); }
+requestAnimationFrame(zpDraw);
 """,
     ),
 }
