@@ -1281,7 +1281,7 @@
   </div>
 
   <!-- Compact Omni Create & Monetize Panel -->
-  <div class="unworry-hero" class:uh-night={atelierNight}>
+  <div class="unworry-hero" class:uh-night={atelierNight} class:uh-realm-play={magicRealm === "play"} class:uh-realm-grow={magicRealm === "grow"} class:uh-realm-biz={magicRealm === "biz"}>
     <div class="uh-head-row">
       <div class="uh-copy">
         <strong>神奇的按钮 · 趣玩 → 精进 → 成事</strong>
@@ -2253,6 +2253,7 @@
     font-weight: 700;
   }
   .unworry-hero {
+    --uh-realm-bg: url("/assets/xuanji_realm_play.jpg");
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2262,12 +2263,16 @@
     margin: 6px 0 12px;
     border-radius: 18px;
     background:
-      linear-gradient(150deg, rgba(246, 243, 237, 0.90) 0%, rgba(243, 238, 228, 0.84) 55%, rgba(238, 232, 220, 0.92) 100%),
-      url("/assets/xuanji_hero_banner.jpg") center / cover no-repeat;
+      linear-gradient(150deg, rgba(246, 243, 237, 0.86) 0%, rgba(243, 238, 228, 0.76) 55%, rgba(238, 232, 220, 0.88) 100%),
+      var(--uh-realm-bg) center / cover no-repeat;
     border: 1px solid rgba(169, 135, 76, 0.34);
     box-shadow: 0 8px 24px rgba(24, 30, 27, 0.08);
     color: #2c261f;
+    transition: background-image 0.38s ease, border-color 0.25s ease, color 0.25s ease;
   }
+  .unworry-hero.uh-realm-play { --uh-realm-bg: url("/assets/xuanji_realm_play.jpg"); }
+  .unworry-hero.uh-realm-grow { --uh-realm-bg: url("/assets/xuanji_realm_grow.jpg"); }
+  .unworry-hero.uh-realm-biz { --uh-realm-bg: url("/assets/xuanji_realm_biz.jpg"); }
   .uh-copy {
     display: flex;
     flex-direction: column;
@@ -3012,8 +3017,8 @@
 
   .unworry-hero.uh-night {
     background:
-      linear-gradient(155deg, rgba(20, 24, 22, 0.90) 0%, rgba(28, 35, 31, 0.86) 58%, rgba(18, 22, 20, 0.94) 100%),
-      url("/assets/xuanji_hero_banner.jpg") center / cover no-repeat !important;
+      linear-gradient(155deg, rgba(20, 24, 22, 0.86) 0%, rgba(28, 35, 31, 0.78) 58%, rgba(18, 22, 20, 0.90) 100%),
+      var(--uh-realm-bg) center / cover no-repeat !important;
     border-color: rgba(217, 188, 122, 0.36) !important;
     color: #f3ece0 !important;
   }

@@ -303,7 +303,11 @@ _DATE_WHEEL_HTML = r"""
       <canvas id="dwWheel" width="320" height="320"></canvas>
     </div>
     <div class="dw-plan" id="dwResult">点「转一下」，帮你拍板今晚怎么玩，还能导出路线卡发给 TA。</div>
-    <button type="button" class="btn btn-ghost" style="margin-top:8px" id="dwExportPng">存路线卡</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <button type="button" class="btn btn-ghost" id="dwExportPng">存路线卡</button>
+      <button type="button" class="btn btn-ghost" id="dwVidBtn">录 4 秒约会路线片</button>
+    </div>
+    <div id="dwVidBox" style="margin-top:10px"></div>
   </div>
 
   <div class="card">
@@ -420,6 +424,73 @@ _DATE_WHEEL_JS = r"""
     ctx.fillStyle="#ef5b47"; ctx.font="600 20px sans-serif"; ctx.fillText("别纠结了，今晚就按这张卡走！", 76, 434);
     const a=document.createElement("a"); a.href=cv.toDataURL("image/png"); a.download="date-night-plan.png"; a.click();
   };
+  $("dwVidBtn").onclick=async ()=>{
+    const btn=$("dwVidBtn"),box=$("dwVidBox");
+    if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+    btn.disabled=true;btn.textContent="录制中 4s...";
+    const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+    const stream=cv.captureStream(30);
+    let ac=null;
+    try{
+      ac=new (window.AudioContext||window.webkitAudioContext)();
+      const dst=ac.createMediaStreamDestination();
+      [261.63,329.63,392.0,493.88,587.33,783.99].forEach((f,i)=>{
+        const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.15+i*0.52;
+        o.type="triangle";o.frequency.value=f;
+        g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.065,t+0.05);g.gain.exponentialRampToValueAtTime(0.001,t+1.0);
+        o.connect(g);g.connect(dst);o.start(t);o.stop(t+1.05);
+      });
+      dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    }catch{}
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+    const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2600000});
+    const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+    const done=new Promise(r=>{rec.onstop=r;});
+    rec.start();
+    const lines=["18:30 碰面开聊  →  轻松吃饭蓄能量","19:45 核心体验  →  "+curPick,"21:00 彩蛋环节  →  翻 3 张真心话牌"];
+    const t0=performance.now();
+    await new Promise(resolve=>{
+      function frame(now){
+        const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+        const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#f7f1e8");bg.addColorStop(1,"#efe2d2");
+        ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+        ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+        ctx.save();ctx.translate(230,360);
+        ctx.strokeStyle="rgba(63,102,89,0.22)";ctx.lineWidth=10;ctx.beginPath();ctx.arc(0,0,132,0,Math.PI*2);ctx.stroke();
+        ctx.strokeStyle="#c9a96a";ctx.lineWidth=6;ctx.beginPath();ctx.arc(0,0,132,-Math.PI/2,-Math.PI/2+Math.PI*2*p);ctx.stroke();
+        ctx.rotate(el*1.1);
+        ctx.strokeStyle="#3f6659";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-95);ctx.lineTo(0,95);ctx.stroke();
+        ctx.fillStyle="#b64234";ctx.beginPath();ctx.arc(0,-95,9,0,Math.PI*2);ctx.fill();
+        ctx.restore();
+        ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText("璇玑 · 今晚约会拍板路线",420,126);
+        ctx.fillStyle="#2a221b";ctx.font="800 46px serif";ctx.fillText(curPick.slice(0,18),420,196);
+        ctx.fillStyle="#c9a96a";ctx.fillRect(420,218,Math.min(720,el*620),3);
+        lines.forEach((ln,i)=>{
+          const st=0.6+i*0.65;
+          if(el>st){
+            ctx.globalAlpha=Math.min(1,(el-st)/0.4);
+            ctx.fillStyle="rgba(63,102,89,0.08)";ctx.beginPath();ctx.roundRect(420,264+i*104,740,78,14);ctx.fill();
+            ctx.fillStyle="#2c261f";ctx.font="600 26px sans-serif";ctx.fillText(ln.slice(0,32),448,312+i*104);
+          }
+        });
+        ctx.globalAlpha=1;
+        ctx.fillStyle="#8a7452";ctx.font="500 20px sans-serif";ctx.fillText("别纠结了，今晚就按这条路线出发！",420,618);
+        if(el>2.85){
+          const sp=Math.min(1,(el-2.85)/0.25);
+          ctx.save();ctx.translate(1108,582);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.12);
+          ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+          ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("赴约",0,12);
+          ctx.restore();ctx.textAlign="left";
+        }
+        if(p<1)requestAnimationFrame(frame);else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+    rec.stop();await done;if(ac)try{ac.close();}catch{}
+    const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-date-plan-clip.webm">下载 4 秒约会片</a></div>`;
+    btn.disabled=false;btn.textContent="录 4 秒约会路线片";
+  };
   drawWheel();
 })();
 """
@@ -443,10 +514,12 @@ _FEST_GAME_HTML = r"""
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" class="btn btn-ghost" id="fgRevealAll">全部刮开</button>
       <button type="button" class="btn" id="fgReset">重新洗牌</button>
+      <button type="button" class="btn btn-ghost" id="frVidBtn">录 4 秒开奖红金片</button>
       <button type="button" class="btn btn-ghost" id="fgExport">存互动页</button>
     </div>
   </div>
   <div class="fg-grid" id="fgWall"></div>
+  <div id="frVidBox" style="margin-top:10px"></div>
 </div>
 
 <div class="card" style="margin-top:14px">
@@ -537,6 +610,76 @@ _FEST_GAME_JS = r"""
     const list=JSON.stringify(($("fgPrizes").value||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean).slice(0,6));
     const out=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>节日幸运刮刮乐</title><style>body{margin:0;padding:24px 16px;background:#fff4ec;font-family:-apple-system,"PingFang SC",sans-serif;text-align:center}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;max-width:640px;margin:20px auto}.s{position:relative;height:110px;border-radius:14px;overflow:hidden;border:2px solid #f59e0b;background:linear-gradient(135deg,#991b1b,#7f1d1d)}.p{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fef3c7;font-weight:800;font-size:16px;padding:8px}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}</style></head><body><h1>送你一墙节日幸运刮刮乐</h1><p>用手指或鼠标刮开银色涂层</p><div class="g" id="g"></div><script>const pool=${list}.sort(()=>Math.random()-.5);pool.forEach(t=>{const s=document.createElement("div");s.className="s";s.innerHTML='<div class="p">'+t+'</div><canvas width="260" height="120"></canvas>';document.getElementById("g").appendChild(s);const c=s.querySelector("canvas"),x=c.getContext("2d");x.fillStyle="#cbd5e1";x.fillRect(0,0,260,120);x.fillStyle="#475569";x.font="700 18px sans-serif";x.textAlign="center";x.fillText("刮开好运",130,66);let d=false;const m=e=>{if(!d)return;const r=c.getBoundingClientRect(),p=e.touches?e.touches[0]:e;x.globalCompositeOperation="destination-out";x.beginPath();x.arc((p.clientX-r.left)*(260/r.width),(p.clientY-r.top)*(120/r.height),24,0,7);x.fill();};c.onpointerdown=e=>{d=true;m(e)};window.onpointerup=()=>d=false;c.onpointermove=m;c.ontouchstart=e=>{d=true;m(e)};c.ontouchmove=m;c.ontouchend=()=>d=false;});<\/script></body></html>`;
     const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([out],{type:"text/html;charset=utf-8"})); a.download="holiday-scratch-cards.html"; a.click();
+  };
+  $("frVidBtn").onclick=async ()=>{
+    const btn=$("frVidBtn"),box=$("frVidBox");
+    if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+    const pool=($("fgPrizes").value||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    while(pool.length<6)pool.push("好运加倍");
+    const items=pool.slice(0,6);
+    btn.disabled=true;btn.textContent="录制中 4s...";
+    const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+    const stream=cv.captureStream(30);
+    let ac=null;
+    try{
+      ac=new (window.AudioContext||window.webkitAudioContext)();
+      const dst=ac.createMediaStreamDestination();
+      [261.63,329.63,392.0,523.25,659.25].forEach((f,i)=>{
+        const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.2+i*0.55;
+        o.type=i===4?"sine":"triangle";o.frequency.value=f;
+        g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.08,t+0.03);g.gain.exponentialRampToValueAtTime(0.001,t+0.9);
+        o.connect(g);g.connect(dst);o.start(t);o.stop(t+0.95);
+      });
+      dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    }catch{}
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+    const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2800000});
+    const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+    const done=new Promise(r=>{rec.onstop=r;});
+    rec.start();
+    const sparks=Array.from({length:28},(_,i)=>({x:(i*197)%1280,y:(i*131)%720,r:2+(i%4),s:18+(i%24)}));
+    const t0=performance.now();
+    await new Promise(resolve=>{
+      function frame(now){
+        const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+        const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#5c1a17");bg.addColorStop(1,"#340e0c");
+        ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+        ctx.strokeStyle="#d6b26e";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+        sparks.forEach(sp=>{
+          const yy=(sp.y-el*sp.s+720)%720;
+          ctx.fillStyle="rgba(214,178,110,0.45)";ctx.beginPath();ctx.arc(sp.x,yy,sp.r,0,Math.PI*2);ctx.fill();
+        });
+        ctx.fillStyle="#f3dfb6";ctx.font="800 38px serif";ctx.textAlign="center";
+        ctx.fillText("璇玑 · 节日红金开奖墙",640,118);
+        ctx.fillStyle="rgba(243,223,182,0.78)";ctx.font="500 20px sans-serif";
+        ctx.fillText("依次揭晓 6 份好运彩蛋 · 直接发给 TA 或群里炸场",640,156);
+        items.forEach((txt,idx)=>{
+          const col=idx%3,row=Math.floor(idx/3);
+          const x=92+col*372,y=204+row*186,openAt=0.35+idx*0.42;
+          const opened=el>=openAt;
+          ctx.fillStyle=opened?"#f6f1e7":"rgba(214,178,110,0.16)";
+          ctx.strokeStyle="#d6b26e";ctx.lineWidth=2.5;
+          ctx.beginPath();ctx.roundRect(x,y,352,158,18);ctx.fill();ctx.stroke();
+          ctx.fillStyle=opened?"#7f1d1d":"#f3dfb6";
+          ctx.font=opened?"800 24px serif":"700 22px serif";
+          ctx.fillText(opened?txt.slice(0,13):"✦ 待揭晓 ✦",x+176,y+88);
+        });
+        if(el>2.95){
+          const sp=Math.min(1,(el-2.95)/0.25);
+          ctx.save();ctx.translate(1126,600);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+          ctx.fillStyle="#d6b26e";ctx.beginPath();ctx.roundRect(-44,-44,88,88,12);ctx.fill();
+          ctx.fillStyle="#5c1a17";ctx.font="800 34px serif";ctx.fillText("大吉",0,12);
+          ctx.restore();
+        }
+        ctx.textAlign="left";
+        if(p<1)requestAnimationFrame(frame);else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+    rec.stop();await done;if(ac)try{ac.close();}catch{}
+    const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(214,178,110,0.55)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-festival-prize-clip.webm">下载 4 秒开奖片</a></div>`;
+    btn.disabled=false;btn.textContent="录 4 秒开奖红金片";
   };
   buildWall();
 })();

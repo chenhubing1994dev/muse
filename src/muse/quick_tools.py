@@ -770,9 +770,11 @@ gen();
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
     <button class="btn" onclick="gen()">生成脚本</button>
     <button class="btn" onclick="toDeal()">转成交卡</button>
+    <button class="btn btn-ghost" id="vsVidBtn" onclick="vsRecVideo()">录 4 秒口播钩子片</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制脚本</button>
   </div>
   <div id="out" class="card" style="background:var(--panel);box-shadow:none;white-space:pre-line;line-height:1.75"></div>
+  <div id="vsVidBox" style="margin-top:10px"></div>
 </div>""",
         r"""let last="";
 function gen(){
@@ -797,6 +799,95 @@ function gen(){
 }
 function toDeal(){const tp=(document.getElementById("tp").value||"干货分享").trim();const aud=(document.getElementById("aud").value||"目标读者").trim();__museToDealCard({sourceTitle:"爆款脚本",badge:"精选内容",seal:"爆款",title:tp,subtitle:`专为${aud}整理`,points:`砍掉无效准备，先跑通最小结果\n用真实反馈代替空想与焦虑\n评论「开始」领完整自查清单`,price:""});}
 function cp(){__museCopy(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制脚本",1600);}
+async function vsRecVideo(){
+  const btn=document.getElementById("vsVidBtn"),box=document.getElementById("vsVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const tp=(document.getElementById("tp").value||"这个痛点").trim();
+  const aud=(document.getElementById("aud").value||"普通人").trim();
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [261.63,329.63,392.0,523.25].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type=i%2===0?"triangle":"sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,ac.currentTime+i*0.18);
+      g.gain.exponentialRampToValueAtTime(0.06,ac.currentTime+i*0.18+0.08);
+      g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+3.9);
+      o.connect(g);g.connect(dst);o.start(ac.currentTime+i*0.18);o.stop(ac.currentTime+4.0);
+    });
+    [0.3,1.3,2.3,3.15].forEach(t=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type="sine";o.frequency.setValueAtTime(880,ac.currentTime+t);o.frequency.exponentialRampToValueAtTime(420,ac.currentTime+t+0.07);
+      g.gain.setValueAtTime(0.001,ac.currentTime+t);g.gain.linearRampToValueAtTime(0.09,ac.currentTime+t+0.01);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+t+0.09);
+      o.connect(g);g.connect(dst);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+0.1);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2800000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const steps=["01 砍掉 80% 无效准备","02 今天交出 1 个可见结果","03 用真实反馈代替空想"];
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#14201c");bg.addColorStop(1,"#20332c");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.fillStyle="#f6f1e7";ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;
+      ctx.beginPath();ctx.roundRect(56,52,1168,616,24);ctx.fill();ctx.stroke();
+      ctx.fillStyle="#3f6659";ctx.fillRect(56,52,1168,10);
+      ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText("璇玑 · 60 秒爆款口播提词分镜",96,118);
+      ctx.fillStyle="#8a7452";ctx.font="600 20px sans-serif";ctx.fillText("受众："+aud,96,154);
+      const ringP=Math.min(1,el/3.0);
+      ctx.strokeStyle="rgba(63,102,89,0.18)";ctx.lineWidth=8;ctx.beginPath();ctx.arc(1110,124,38,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle="#c9a96a";ctx.beginPath();ctx.arc(1110,124,38,-Math.PI/2,-Math.PI/2+Math.PI*2*ringP);ctx.stroke();
+      ctx.fillStyle="#2c261f";ctx.font="700 22px sans-serif";ctx.textAlign="center";
+      ctx.fillText(Math.max(1,Math.ceil(3-el))+"s",1110,132);ctx.textAlign="left";
+      ctx.globalAlpha=Math.min(1,el/0.6);
+      ctx.fillStyle="#1f2924";ctx.font="800 44px serif";
+      ctx.fillText(("「"+tp+"」黄金 3 秒钩子").slice(0,22),96,244);
+      ctx.fillStyle="#c9a96a";ctx.fillRect(96,262,Math.min(540,el*420),4);
+      if(el>0.7){
+        ctx.globalAlpha=Math.min(1,(el-0.7)/0.5);
+        ctx.fillStyle="#3a4540";ctx.font="600 28px sans-serif";
+        ctx.fillText("你是不是也卡在「"+tp.slice(0,14)+"」里，越想越焦虑？",96,332);
+        ctx.fillText("先别划走，错不在你，是方法太重了。",96,378);
+      }
+      steps.forEach((s,idx)=>{
+        const st=1.45+idx*0.42;
+        if(el>st){
+          const a=Math.min(1,(el-st)/0.35);
+          ctx.globalAlpha=a;
+          const x=96+idx*366;
+          ctx.fillStyle="#eef3f0";ctx.strokeStyle="#3f6659";ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.roundRect(x,438,342,116,14);ctx.fill();ctx.stroke();
+          ctx.fillStyle="#264037";ctx.font="700 22px sans-serif";ctx.fillText(s,x+22,504);
+        }
+      });
+      ctx.globalAlpha=1;
+      ctx.fillStyle="#7b6d5b";ctx.font="500 20px sans-serif";ctx.fillText("置顶引导：评论「开始」领完整自查清单",96,620);
+      if(el>2.9){
+        const sp=Math.min(1,(el-2.9)/0.25);
+        ctx.save();ctx.translate(1090,575);ctx.scale(1.4-0.4*sp,1.4-0.4*sp);ctx.rotate(-0.12);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("开拍",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-viral-hook-clip.webm">下载 4 秒口播片</a></div>`;
+  btn.disabled=false;btn.textContent="录 4 秒口播钩子片";
+}
 gen();
 """,
     ),
@@ -1030,9 +1121,11 @@ gen();""",
   <div class="row" style="margin-top:12px;justify-content:flex-start">
     <button class="btn" onclick="cp()">复制复盘</button>
     <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
+    <button class="btn btn-ghost" id="drVidBtn" onclick="drRecVideo()">录 4 秒日签复盘片</button>
     <button class="btn btn-ghost" onclick="dl()">保存文本</button>
   </div>
   <div id="st" class="muted" style="margin-top:8px;font-size:13px">内容自动保存在本地</div>
+  <div id="drVidBox" style="margin-top:10px"></div>
 </div>""",
         """const K="muse_quick_review_v1";
 let d={};try{d=JSON.parse(localStorage.getItem(K)||"{}");}catch{d={};}
@@ -1041,7 +1134,73 @@ function txt(){return `今日 3 句复盘（${new Date().toLocaleDateString()}�
 function sv(){const o={};["j1","j2","j3"].forEach(id=>o[id]=document.getElementById(id).value);try{localStorage.setItem(K,JSON.stringify(o));}catch{}const n=new Date();document.getElementById("st").textContent=`✓ 已保存 · ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;}
 function cp(){__museCopy(txt());document.getElementById("st").textContent="✓ 已复制，可直接粘贴到备忘录或微信";}
 function toDeal(){const j1=(document.getElementById("j1").value||"稳稳推进手头最要紧的事").trim();const j2=(document.getElementById("j2").value||"先开始比想完美更重要").trim();const j3=(document.getElementById("j3").value||"把最核心的一件事先完成").trim();__museToDealCard({sourceTitle:"今日复盘",badge:"今日日签",seal:"复盘",title:`今日 3 句复盘\n${new Date().toLocaleDateString()}`,subtitle:"不内耗 · 轻装迎接明天",points:`1. 做得不错：${j1}\n2. 小洞察：${j2}\n3. 明天优先：${j3}`,price:""});}
-function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt()],{type:"text/plain;charset=utf-8"}));a.download="今日复盘.txt";a.click();}""",
+function dl(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt()],{type:"text/plain;charset=utf-8"}));a.download="今日复盘.txt";a.click();}
+async function drRecVideo(){
+  const btn=document.getElementById("drVidBtn"),box=document.getElementById("drVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const j1=(document.getElementById("j1").value||"稳稳推进手头最要紧的一件小事").trim();
+  const j2=(document.getElementById("j2").value||"先动手完成比反复空想更轻盈").trim();
+  const j3=(document.getElementById("j3").value||"明早先做完最核心的一件事").trim();
+  const dt=new Date().toLocaleDateString();
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [293.66,329.63,392.0,440.0,587.33].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.25+i*0.65;
+      o.type="triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.07,t+0.04);g.gain.exponentialRampToValueAtTime(0.001,t+1.1);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+1.15);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2600000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const rows=[["壹 · 今日小胜",j1],["贰 · 今日洞察",j2],["叁 · 明日唯一优先",j3]];
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#f6f1e7");bg.addColorStop(1,"#ebe2d0");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(44,44,1192,632);
+      ctx.strokeStyle="rgba(63,102,89,0.35)";ctx.lineWidth=1.5;ctx.strokeRect(56,56,1168,608);
+      ctx.fillStyle="#3f6659";ctx.font="700 24px serif";ctx.fillText("璇玑日签 · 三句轻复盘",96,118);
+      ctx.fillStyle="#8a7452";ctx.font="600 20px sans-serif";ctx.fillText(dt+"  ·  不内耗，轻装迎明天",96,154);
+      ctx.fillStyle="#c9a96a";ctx.fillRect(96,176,Math.min(1088,el*900),2);
+      rows.forEach((rw,i)=>{
+        const st=0.45+i*0.78;
+        if(el>st){
+          const a=Math.min(1,(el-st)/0.45),y=230+i*132;
+          ctx.globalAlpha=a;
+          ctx.fillStyle="rgba(63,102,89,0.08)";ctx.beginPath();ctx.roundRect(96,y-36,1088,104,14);ctx.fill();
+          ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText(rw[0],124,y);
+          ctx.fillStyle="#2c261f";ctx.font="600 28px sans-serif";ctx.fillText(rw[1].slice(0,34),124,y+44);
+        }
+      });
+      ctx.globalAlpha=1;
+      if(el>2.85){
+        const sp=Math.min(1,(el-2.85)/0.25);
+        ctx.save();ctx.translate(1100,572);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("日新",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML="<video controls autoplay loop playsinline src='"+url+"' style='width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)'></video><div style='margin-top:6px'><a class='btn btn-ghost' href='"+url+"' download='xuanji-daily-review-clip.webm'>下载 4 秒日签片</a></div>";
+  btn.disabled=false;btn.textContent="录 4 秒日签复盘片";
+}""",
     ),
     "profit_lab": (
         """<div class="card">
