@@ -587,7 +587,29 @@ function gen(){
   quoteHtml=`<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>${svc} 报价方案</title><body style='font-family:sans-serif;max-width:720px;margin:40px auto;padding:0 18px;color:#0f172a'><h1>${svc} · 报价方案</h1><p style='color:#475569'>适用对象：${cli} · 交付周期：${days}</p><hr>${arr.map(([n,p,d])=>`<div style='border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin:12px 0'><h3>${n} — ¥${p}</h3><p>${d}</p></div>`).join("")}<p style='color:#64748b;font-size:13px'>付款建议：确认方案付 50% 启动金，验收满意付 50% 尾款。</p></body></html>`;
 }
 function cp(){__museCopy(fullCopy);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制报价",1600);}
-function toDeal(){__museToDealCard(lastDeal);}
+let qdAC=null;
+function qdSealPress(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    if(!qdAC) qdAC=new AC(); if(qdAC.state==="suspended") qdAC.resume();
+    const now=qdAC.currentTime;
+    const o=qdAC.createOscillator(), g=qdAC.createGain();
+    o.type="sine"; o.frequency.setValueAtTime(125,now); o.frequency.exponentialRampToValueAtTime(42,now+0.11);
+    g.gain.setValueAtTime(0.28,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.14);
+    o.connect(g); g.connect(qdAC.destination); o.start(now); o.stop(now+0.15);
+    const buf=qdAC.createBuffer(1,Math.floor(qdAC.sampleRate*0.045),qdAC.sampleRate);
+    const ch=buf.getChannelData(0); for(let i=0;i<ch.length;i++) ch[i]=(Math.random()*2-1)*Math.exp(-i/(ch.length*0.35));
+    const ns=qdAC.createBufferSource(); ns.buffer=buf;
+    const flt=qdAC.createBiquadFilter(); flt.type="bandpass"; flt.frequency.value=1800; flt.Q.value=1.4;
+    const ng=qdAC.createGain(); ng.gain.setValueAtTime(0.16,now); ng.gain.exponentialRampToValueAtTime(0.001,now+0.045);
+    ns.connect(flt); flt.connect(ng); ng.connect(qdAC.destination); ns.start(now);
+    const c=qdAC.createOscillator(), cg=qdAC.createGain();
+    c.type="triangle"; c.frequency.setValueAtTime(659.25,now+0.07);
+    cg.gain.setValueAtTime(0.001,now+0.07); cg.gain.linearRampToValueAtTime(0.075,now+0.09); cg.gain.exponentialRampToValueAtTime(0.0008,now+0.42);
+    c.connect(cg); cg.connect(qdAC.destination); c.start(now+0.07); c.stop(now+0.44);
+  }catch(_e){}
+}
+function toDeal(){qdSealPress();__museToDealCard(lastDeal);}
 function dl(){const url=URL.createObjectURL(new Blob([quoteHtml],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="报价方案.html";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 gen();
 """,
@@ -2818,7 +2840,7 @@ ltRender();
         """<div class="card">
   <div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px">
     <label>显卡
-      <select id="gbGpu" onchange="gbCalc()">
+      <select id="gbGpu" onchange="gbCalc(true)">
         <option value="12,384,RX 6750 GRE 12GB">RX 6750 GRE 12GB</option>
         <option value="16,448,RTX 4060 Ti 16GB">RTX 4060 Ti 16GB</option>
         <option value="24,1008,RTX 4090 24GB">RTX 4090 24GB</option>
@@ -2827,7 +2849,7 @@ ltRender();
       </select>
     </label>
     <label>模型体量
-      <select id="gbMod" onchange="gbCalc()">
+      <select id="gbMod" onchange="gbCalc(true)">
         <option value="7,7,Qwen3-8B / 7B">7B~8B 稠密</option>
         <option value="14,14,Qwen3-14B">14B 稠密</option>
         <option value="30,3.3,Qwen3-30B-A3B MoE" selected>30B-A3B MoE</option>
@@ -2836,7 +2858,7 @@ ltRender();
       </select>
     </label>
     <label>量化
-      <select id="gbQ" onchange="gbCalc()">
+      <select id="gbQ" onchange="gbCalc(true)">
         <option value="0.56,Q4_K_M" selected>Q4_K_M</option>
         <option value="0.48,IQ4_XS">IQ4_XS</option>
         <option value="0.72,Q5_K_M">Q5_K_M</option>
@@ -2844,7 +2866,7 @@ ltRender();
       </select>
     </label>
     <label>上下文
-      <select id="gbCtx" onchange="gbCalc()">
+      <select id="gbCtx" onchange="gbCalc(true)">
         <option value="8192">8K</option>
         <option value="32768" selected>32K</option>
         <option value="65536">64K</option>
@@ -2862,7 +2884,29 @@ ltRender();
   <p id="gbSt" class="muted" style="margin:8px 0 0;font-size:13px"></p>
 </div>""",
         r"""let gbLast={};
-function gbCalc(){
+let gbAC=null;
+function gbRadarPing(tier){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    if(!gbAC) gbAC=new AC(); if(gbAC.state==="suspended") gbAC.resume();
+    const now=gbAC.currentTime;
+    const c=gbAC.createOscillator(), cg=gbAC.createGain();
+    c.type="triangle"; c.frequency.setValueAtTime(1650,now); c.frequency.exponentialRampToValueAtTime(240,now+0.028);
+    cg.gain.setValueAtTime(0.14,now); cg.gain.exponentialRampToValueAtTime(0.0008,now+0.032);
+    c.connect(cg); cg.connect(gbAC.destination); c.start(now); c.stop(now+0.035);
+    const notes=tier===0?[587.33,880.0]:(tier===1?[392.0,523.25]:[196.0,146.83]);
+    notes.forEach((hz,i)=>{
+      const o=gbAC.createOscillator(), g=gbAC.createGain();
+      o.type=tier===2?"sawtooth":"sine";
+      const t0=now+0.035+i*0.075;
+      o.frequency.setValueAtTime(hz,t0);
+      g.gain.setValueAtTime(0.001,t0); g.gain.linearRampToValueAtTime(tier===2?0.055:0.085,t0+0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008,t0+0.36);
+      o.connect(g); g.connect(gbAC.destination); o.start(t0); o.stop(t0+0.38);
+    });
+  }catch(_e){}
+}
+function gbCalc(playSound){
   const [vram,bw,gpuName]=document.getElementById("gbGpu").value.split(",");
   const [totB,actB,modName]=document.getElementById("gbMod").value.split(",");
   const [bpw,qName]=document.getElementById("gbQ").value.split(",");
@@ -2883,6 +2927,7 @@ function gbCalc(){
     `<div style="height:100%;width:${pct}%;background:${fit?"#3f6659":"#a9874c"}"></div></div>`+
     `<div class="muted" style="font-size:13px">预估显存占用 <b>${totalGB.toFixed(1)} GB</b> / ${vramN} GB（权重 ${weightGB.toFixed(1)} GB + KV ${kvGB.toFixed(1)} GB）</div>`;
   document.getElementById("gbCmd").textContent=cmd;
+  if(playSound){ const r=totalGB/vramN; gbRadarPing(r<=1.0?0:(r<=1.95?1:2)); }
 }
 function gbCopy(){ __museCopy(gbLast.cmd||""); document.getElementById("gbSt").textContent="✓ 已复制 llama-server 启动命令"; }
 function gbExport(){
@@ -2896,8 +2941,14 @@ function gbExport(){
   x.fillStyle="#1f2321"; x.fillRect(56,304,848,150);
   x.fillStyle="#e9e2d2"; x.font="500 15px monospace";
   const line=gbLast.cmd||""; x.fillText(line.slice(0,78),74,352); x.fillText(line.slice(78,156),74,386);
+  x.save(); x.translate(856,120); x.rotate(-0.06);
+  x.strokeStyle="#a63a2b"; x.lineWidth=2.5; x.strokeRect(-32,-32,64,64);
+  x.fillStyle="rgba(166,58,43,0.10)"; x.fillRect(-32,-32,64,64);
+  x.fillStyle="#a63a2b"; x.font="700 18px serif"; x.textAlign="center";
+  x.fillText("璇玑",0,-5); x.fillText("算力",0,19); x.restore();
+  gbRadarPing(gbLast.fit?0:1);
   const a=document.createElement("a"); a.download="xuanji-gpu-compass.png"; a.href=c.toDataURL("image/png"); a.click();
-  document.getElementById("gbSt").textContent="✓ 已直出算力罗盘配置卡 PNG";
+  document.getElementById("gbSt").textContent="✓ 已落印直出算力罗盘配置卡 PNG";
 }
 function gbToForge(){ __museOpenTool("prompt_forge"); }
 gbCalc();
