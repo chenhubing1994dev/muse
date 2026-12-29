@@ -922,10 +922,12 @@ c();""",
         """<div class="card" style="text-align:center;padding:34px 20px">
   <div id="orb" style="width:150px;height:150px;margin:8px auto 22px;border-radius:999px;background:radial-gradient(circle,var(--accent-soft),var(--card));border:2px solid var(--accent);display:grid;place-items:center;font-size:20px;font-weight:700;transition:transform 3.8s ease-in-out">准备</div>
   <div id="cnt" class="muted" style="margin-bottom:14px">已完成 0 轮 · 建议做 3 轮</div>
-  <div class="row" style="justify-content:center">
+  <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">
     <button class="btn" id="tg" onclick="toggle()">开始呼吸</button>
+    <button class="btn btn-ghost" id="brVidBtn" onclick="brRecVideo()">录 4.5 秒呼吸引导片</button>
     <button class="btn btn-ghost" onclick="resetB()">重置</button>
   </div>
+  <div id="brVidBox" style="margin-top:12px"></div>
 </div>""",
         """const STEPS=[["吸气 4s",1.28,4000],["屏息 4s",1.28,4000],["呼气 4s",0.92,4000],["停顿 2s",0.92,2000]];
 let run=false,t=null,si=0,rounds=0;
@@ -939,7 +941,61 @@ function step(){
 }
 function toggle(){run=!run;tg.textContent=run?"暂停":"继续呼吸";if(run)step();else{clearTimeout(t);orb.textContent="已暂停";orb.style.transform="scale(1)";}}
 function resetB(){run=false;clearTimeout(t);si=0;rounds=0;tg.textContent="开始呼吸";orb.textContent="准备";orb.style.transform="scale(1)";cnt.textContent="已完成 0 轮 · 建议做 3 轮";}
-document.addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!=="INPUT"&&e.target.tagName!=="TEXTAREA"){e.preventDefault();toggle();}});""",
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!=="INPUT"&&e.target.tagName!=="TEXTAREA"){e.preventDefault();toggle();}});
+async function brRecVideo(){
+  const btn=document.getElementById("brVidBtn"), box=document.getElementById("brVidBox");
+  if(typeof MediaRecorder==="undefined"){ cnt.textContent="当前浏览器不支持录制短片"; return; }
+  btn.disabled=true; btn.textContent="录制中 4.5s…"; cnt.textContent="正在合成 4-4-4 呼吸引导声画短片…";
+  const cv=document.createElement("canvas"); cv.width=1280; cv.height=720; const x=cv.getContext("2d");
+  const AC=window.AudioContext||window.webkitAudioContext;
+  const ac=AC?new AC():null; const dest=ac?ac.createMediaStreamDestination():null;
+  if(ac&&dest){
+    const now=ac.currentTime;
+    [220.0,329.63,440.0].forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type="sine"; o.frequency.setValueAtTime(f,now);
+      g.gain.setValueAtTime(0.001,now); g.gain.linearRampToValueAtTime(0.055/(i+1),now+1.4);
+      g.gain.linearRampToValueAtTime(0.04/(i+1),now+3.0); g.gain.exponentialRampToValueAtTime(0.0006,now+4.45);
+      o.connect(g); g.connect(dest); g.connect(ac.destination); o.start(now); o.stop(now+4.5);
+    });
+  }
+  const stream=cv.captureStream(30);
+  if(dest) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":(MediaRecorder.isTypeSupported("video/webm")?"video/webm":"");
+  const rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+  const chunks=[]; rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:"video/webm"}); const url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-height:340px;border-radius:12px;border:1px solid rgba(63,102,89,0.35);background:#18201d"></video>`+
+      `<div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-breath-clip.webm" style="text-decoration:none">下载呼吸引导短片 WebM</a></div>`;
+    cnt.textContent="✓ 4.5 秒呼吸引导声画短片已直出，页内可循环跟练";
+    btn.disabled=false; btn.textContent="录 4.5 秒呼吸引导片";
+    if(ac) setTimeout(()=>{ try{ac.close();}catch{} },300);
+  };
+  rec.start();
+  const dur=4500, tStart=performance.now();
+  function draw(now){
+    const p=Math.min(1,(now-tStart)/dur);
+    const phase=p<0.42?"吸气 · 慢入":(p<0.62?"屏息 · 沉静":"呼气 · 松开");
+    const breath=p<0.42?(p/0.42):(p<0.62?1:1-(p-0.62)/0.38);
+    x.fillStyle="#18201d"; x.fillRect(0,0,1280,720);
+    x.strokeStyle="rgba(201,169,106,0.45)"; x.lineWidth=3; x.strokeRect(28,28,1224,664);
+    x.fillStyle="#c9a96a"; x.font="700 22px 'Noto Sans SC',sans-serif"; x.textAlign="center";
+    x.fillText("璇玑 · 静心呼吸引导",640,86);
+    for(let k=3;k>=1;k--){
+      const r=96+breath*118+k*32;
+      x.beginPath(); x.arc(640,368,r,0,Math.PI*2);
+      x.fillStyle=`rgba(63,102,89,${(0.11+0.06*(4-k)).toFixed(2)})`; x.fill();
+      x.strokeStyle=`rgba(201,169,106,${(0.28+0.12*(4-k)).toFixed(2)})`; x.lineWidth=2; x.stroke();
+    }
+    x.fillStyle="#f6f1e7"; x.font="700 42px 'Noto Serif SC',serif"; x.fillText(phase,640,382);
+    x.fillStyle="#a8c2b7"; x.font="500 20px 'Noto Sans SC',sans-serif";
+    x.fillText("4 秒吸气 · 4 秒屏息 · 4 秒呼气",640,636);
+    x.textAlign="left";
+    if(p<1) requestAnimationFrame(draw); else rec.stop();
+  }
+  requestAnimationFrame(draw);
+}""",
     ),
     "moments_copy": (
         """<div class="card">

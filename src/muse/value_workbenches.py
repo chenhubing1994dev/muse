@@ -81,10 +81,12 @@ _GIFT_CARD_HTML = r"""
       <button type="button" class="gc-dot" data-st="champagne" style="background:linear-gradient(135deg,#f5efe6,#b08968)" title="清透香槟"></button>
       <button type="button" class="gc-dot" data-st="night" style="background:linear-gradient(135deg,#1e293b,#4f46e5)" title="微醺夜色"></button>
     </div>
-    <div class="row" style="margin-top:6px">
-      <button type="button" class="btn" id="gcDlPng">保存贺卡</button>
+    <div class="row" style="margin-top:6px;flex-wrap:wrap">
+      <button type="button" class="btn" id="gcVidBtn">录 4 秒火漆礼卡片</button>
+      <button type="button" class="btn btn-ghost" id="gcDlPng">保存贺卡</button>
       <button type="button" class="btn btn-ghost" id="gcDlHtml">存信封页</button>
     </div>
+    <div id="gcVidBox" style="margin-top:8px"></div>
 
     <div class="gc-gift-box">
       <strong style="font-size:14px">防踩雷送礼转盘</strong>
@@ -187,6 +189,69 @@ _GIFT_CARD_JS = r"""
   ["gcTo","gcHead","gcBody","gcFrom","gcDate"].forEach(id=>$(id).oninput=draw);
   $("gcDlPng").onclick=()=>{
     const a=document.createElement("a"); a.href=cv.toDataURL("image/png"); a.download="surprise-card.png"; a.click();
+  };
+  $("gcVidBtn").onclick=async ()=>{
+    const btn=$("gcVidBtn"), box=$("gcVidBox");
+    if(typeof MediaRecorder==="undefined"){ $("gcDlPng").click(); return; }
+    btn.disabled=true; btn.textContent="录制中 4s…";
+    const s=STYLES[curSt]||STYLES.rose;
+    const to=$("gcTo").value||"你", head=$("gcHead").value||"愿你一切顺遂", body=$("gcBody").value||"", fr=$("gcFrom").value||"";
+    const vc=document.createElement("canvas"); vc.width=1280; vc.height=720; const x=vc.getContext("2d");
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac=AC?new AC():null; const dest=ac?ac.createMediaStreamDestination():null;
+    if(ac&&dest){
+      const now=ac.currentTime;
+      [523.25,659.25,783.99,1046.5].forEach((f,i)=>{
+        const t0=now+0.25+i*0.72;
+        const o=ac.createOscillator(), g=ac.createGain();
+        o.type="sine"; o.frequency.setValueAtTime(f,t0);
+        g.gain.setValueAtTime(0.001,t0); g.gain.linearRampToValueAtTime(0.085,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0008,t0+0.58);
+        o.connect(g); g.connect(dest); g.connect(ac.destination); o.start(t0); o.stop(t0+0.62);
+      });
+    }
+    const stream=vc.captureStream(30);
+    if(dest) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":(MediaRecorder.isTypeSupported("video/webm")?"video/webm":"");
+    const rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+    const chunks=[]; rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+    rec.onstop=()=>{
+      const blob=new Blob(chunks,{type:"video/webm"}); const url=URL.createObjectURL(blob);
+      box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-height:320px;border-radius:12px;border:1px solid rgba(201,169,106,0.45)"></video>`+
+        `<div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-gift-card-clip.webm" style="text-decoration:none">下载火漆礼卡短片 WebM</a></div>`;
+      btn.disabled=false; btn.textContent="录 4 秒火漆礼卡片";
+      if(ac) setTimeout(()=>{ try{ac.close();}catch{} },300);
+    };
+    rec.start();
+    const dur=4000, tStart=performance.now();
+    function frame(now){
+      const p=Math.min(1,(now-tStart)/dur), ease=1-Math.pow(1-p,3);
+      x.fillStyle="#f6f1e7"; x.fillRect(0,0,1280,720);
+      x.strokeStyle="#c9a96a"; x.lineWidth=3; x.strokeRect(28,28,1224,664);
+      x.fillStyle="#fffdf9"; x.fillRect(108,86,1064,548);
+      x.strokeStyle="#3f6659"; x.lineWidth=2; x.strokeRect(108,86,1064,548);
+      x.fillStyle="#3f6659"; x.font="700 22px 'Noto Sans SC',sans-serif"; x.fillText("TO · "+to,164,158);
+      x.save(); x.globalAlpha=Math.min(1,p*2.4);
+      x.fillStyle="#24211c"; x.font="700 48px 'Noto Serif SC',serif"; x.fillText(head.slice(0,20),164,244+(1-ease)*24);
+      x.restore();
+      x.fillStyle="#c9a96a"; x.fillRect(164,274,160*ease,5);
+      const bp=Math.max(0,Math.min(1,(p-0.25)/0.35));
+      if(bp>0){
+        x.save(); x.globalAlpha=bp; x.fillStyle="#524a3f"; x.font="500 28px 'Noto Sans SC',sans-serif";
+        x.fillText(body.slice(0,30),164,344); x.fillText(body.slice(30,60),164,394);
+        x.fillStyle="#3f6659"; x.font="700 24px 'Noto Sans SC',sans-serif"; x.fillText("— "+fr,164,562);
+        x.restore();
+      }
+      if(p>0.68){
+        const sp=Math.min(1,(p-0.68)/0.18);
+        x.save(); x.translate(1042,516); x.scale(1.35-0.35*sp,1.35-0.35*sp); x.globalAlpha=sp;
+        x.beginPath(); x.arc(0,0,54,0,Math.PI*2); x.fillStyle="#a63a2b"; x.fill();
+        x.strokeStyle="#f4e6d2"; x.lineWidth=3; x.beginPath(); x.arc(0,0,44,0,Math.PI*2); x.stroke();
+        x.fillStyle="#f6f1e7"; x.font="700 26px serif"; x.textAlign="center"; x.fillText("心意",0,10);
+        x.restore();
+      }
+      if(p<1) requestAnimationFrame(frame); else rec.stop();
+    }
+    requestAnimationFrame(frame);
   };
   $("gcDlHtml").onclick=()=>{
     const s=STYLES[curSt]||STYLES.rose;
@@ -497,9 +562,11 @@ _SOUL_CARD_HTML = r"""
     <label class="muted">海报昵称</label>
     <input type="text" id="scName" value="我">
     <div id="scQs"></div>
-    <div class="row" style="margin-top:12px">
-      <button type="button" class="btn" id="scDl">保存海报</button>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap">
+      <button type="button" class="btn" id="scVidBtn">录 4 秒人格高光片</button>
+      <button type="button" class="btn btn-ghost" id="scDl">保存海报</button>
     </div>
+    <div id="scVidBox" style="margin-top:8px"></div>
 
     <div class="sc-lot">
       <strong style="font-size:14px">今日好运摇签筒</strong>
@@ -616,6 +683,83 @@ _SOUL_CARD_JS = r"""
   };
   $("scDl").onclick=()=>{
     const a=document.createElement("a"); a.href=cv.toDataURL("image/png"); a.download="soul-portrait.png"; a.click();
+  };
+  $("scVidBtn").onclick=async ()=>{
+    const btn=$("scVidBtn"), box=$("scVidBox");
+    if(typeof MediaRecorder==="undefined"){ $("scDl").click(); return; }
+    btn.disabled=true; btn.textContent="录制中 4s…";
+    const tp=pickType(), who=$("scName").value||"我";
+    const vc=document.createElement("canvas"); vc.width=1280; vc.height=720; const x=vc.getContext("2d");
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac=AC?new AC():null; const dest=ac?ac.createMediaStreamDestination():null;
+    if(ac&&dest){
+      const now=ac.currentTime;
+      [440.0,554.37,659.25,880.0].forEach((f,i)=>{
+        const t0=now+0.2+i*0.72;
+        const o=ac.createOscillator(), g=ac.createGain();
+        o.type=i===3?"triangle":"sine"; o.frequency.setValueAtTime(f,t0);
+        g.gain.setValueAtTime(0.001,t0); g.gain.linearRampToValueAtTime(0.085,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0008,t0+0.54);
+        o.connect(g); g.connect(dest); g.connect(ac.destination); o.start(t0); o.stop(t0+0.58);
+      });
+    }
+    const stream=vc.captureStream(30);
+    if(dest) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+    const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":(MediaRecorder.isTypeSupported("video/webm")?"video/webm":"");
+    const rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+    const chunks=[]; rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+    rec.onstop=()=>{
+      const blob=new Blob(chunks,{type:"video/webm"}); const url=URL.createObjectURL(blob);
+      box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-height:320px;border-radius:12px;border:1px solid rgba(63,102,89,0.35)"></video>`+
+        `<div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-soul-card-clip.webm" style="text-decoration:none">下载人格高光短片 WebM</a></div>`;
+      btn.disabled=false; btn.textContent="录 4 秒人格高光片";
+      if(ac) setTimeout(()=>{ try{ac.close();}catch{} },300);
+    };
+    rec.start();
+    const dur=4000, tStart=performance.now();
+    function frame(now){
+      const p=Math.min(1,(now-tStart)/dur), ease=1-Math.pow(1-p,3);
+      x.fillStyle="#f6f1e7"; x.fillRect(0,0,1280,720);
+      x.strokeStyle="#c9a96a"; x.lineWidth=3; x.strokeRect(28,28,1224,664);
+      x.fillStyle="#3f6659"; x.font="700 22px 'Noto Sans SC',sans-serif"; x.fillText("璇玑 · 灵魂高光图谱 · "+who,68,88);
+      x.fillStyle="#24211c"; x.font="700 54px 'Noto Serif SC',serif"; x.fillText(tp.name,68,164);
+      x.fillStyle="#a9874c"; x.font="700 24px 'Noto Sans SC',sans-serif"; x.fillText(tp.tag,68,214);
+      x.fillStyle="#4a4339"; x.font="500 24px 'Noto Sans SC',sans-serif";
+      x.fillText("“"+tp.quote.slice(0,22),68,304); x.fillText(tp.quote.slice(22)+"”",68,348);
+      x.fillStyle="#3f6659"; x.font="700 22px 'Noto Sans SC',sans-serif"; x.fillText("最佳灵魂搭档："+tp.match,68,434);
+      const rcx=930, rcy=366, R=185;
+      for(let ring=1;ring<=4;ring++){
+        x.beginPath();
+        for(let i=0;i<5;i++){
+          const a=i*2*Math.PI/5-Math.PI/2, rr=R*ring/4;
+          const px=rcx+Math.cos(a)*rr, py=rcy+Math.sin(a)*rr;
+          if(i===0) x.moveTo(px,py); else x.lineTo(px,py);
+        }
+        x.closePath(); x.strokeStyle="rgba(63,102,89,0.22)"; x.lineWidth=2; x.stroke();
+      }
+      x.beginPath();
+      tp.s.forEach((v,i)=>{
+        const a=i*2*Math.PI/5-Math.PI/2, rr=R*(v/100)*ease;
+        const px=rcx+Math.cos(a)*rr, py=rcy+Math.sin(a)*rr;
+        if(i===0) x.moveTo(px,py); else x.lineTo(px,py);
+      });
+      x.closePath(); x.fillStyle="rgba(63,102,89,0.26)"; x.fill(); x.strokeStyle="#3f6659"; x.lineWidth=3.5; x.stroke();
+      x.fillStyle="#24211c"; x.font="700 20px 'Noto Sans SC',sans-serif"; x.textAlign="center";
+      DIMS.forEach((d,i)=>{
+        const a=i*2*Math.PI/5-Math.PI/2;
+        x.fillText(d+" "+Math.round(tp.s[i]*ease),rcx+Math.cos(a)*(R+44),rcy+Math.sin(a)*(R+44)+7);
+      });
+      x.textAlign="left";
+      if(p>0.74){
+        const sp=Math.min(1,(p-0.74)/0.16);
+        x.save(); x.translate(154,578); x.scale(1.3-0.3*sp,1.3-0.3*sp); x.rotate(-0.08); x.globalAlpha=sp;
+        x.strokeStyle="#a63a2b"; x.lineWidth=4; x.strokeRect(-44,-44,88,88);
+        x.fillStyle="rgba(166,58,43,0.12)"; x.fillRect(-44,-44,88,88);
+        x.fillStyle="#a63a2b"; x.font="700 28px serif"; x.textAlign="center"; x.fillText("高光",0,10);
+        x.restore();
+      }
+      if(p<1) requestAnimationFrame(frame); else rec.stop();
+    }
+    requestAnimationFrame(frame);
   };
   renderQs(); draw();
 })();
