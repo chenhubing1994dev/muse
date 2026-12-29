@@ -2448,8 +2448,25 @@ function ccRender(){
   x.fillText("2.39:1 ANAMORPHIC · 24FPS",32,H-18);
   x.textAlign="right";x.fillText("REC 00:42:18:09",W-32,H-18);
 }
+let ccShutterAC=null;
+function ccReelShutter(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    if(!ccShutterAC) ccShutterAC=new AC(); if(ccShutterAC.state==="suspended") ccShutterAC.resume();
+    const now=ccShutterAC.currentTime;
+    [0,0.048].forEach((dt,idx)=>{
+      const len=Math.floor(ccShutterAC.sampleRate*0.024);
+      const buf=ccShutterAC.createBuffer(1,len,ccShutterAC.sampleRate), d=buf.getChannelData(0);
+      for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.exp(-i/(len*0.28));
+      const ns=ccShutterAC.createBufferSource(); ns.buffer=buf;
+      const bp=ccShutterAC.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=idx===0?2200:1550; bp.Q.value=2.0;
+      const g=ccShutterAC.createGain(); g.gain.setValueAtTime(idx===0?0.24:0.17,now+dt);
+      ns.connect(bp); bp.connect(g); g.connect(ccShutterAC.destination); ns.start(now+dt);
+    });
+  }catch(_e){}
+}
 function ccNext(){
-  ccClickSfx();
+  ccReelShutter();
   ccIdx=(ccIdx+1)%CC_LINES.length;
   ccLoad(ccIdx);
   document.getElementById("ccSt").textContent="✓ 已切换经典粤语台词";
@@ -2471,7 +2488,7 @@ function ccSpeak(){
   document.getElementById("ccSt").textContent="当前环境无系统语音引擎，已触发快门节拍提示音。";
 }
 function ccExport(){
-  ccRender();ccClickSfx();
+  ccRender();ccReelShutter();
   const a=document.createElement("a");
   a.download="xuanji-canto-cinema.png";
   a.href=document.getElementById("ccCvs").toDataURL("image/png");
@@ -2708,8 +2725,27 @@ function vnLoop(){
   if(vnAn){const raw=new Uint8Array(vnAn.frequencyBinCount); vnAn.getByteFrequencyData(raw); for(let i=0;i<48;i++) buf[i]=raw[i%raw.length];}
   vnAngle+=0.015; vnDraw(buf); vnRaf=requestAnimationFrame(vnLoop);
 }
+function vnNeedleDrop(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    vnCtx=vnCtx||new AC(); if(vnCtx.state==="suspended") vnCtx.resume();
+    const now=vnCtx.currentTime;
+    const th=vnCtx.createOscillator(), tg=vnCtx.createGain();
+    th.type="sine"; th.frequency.setValueAtTime(115,now); th.frequency.exponentialRampToValueAtTime(38,now+0.09);
+    tg.gain.setValueAtTime(0.22,now); tg.gain.exponentialRampToValueAtTime(0.001,now+0.11);
+    th.connect(tg); tg.connect(vnCtx.destination); th.start(now); th.stop(now+0.12);
+    const len=Math.floor(vnCtx.sampleRate*0.32);
+    const buf=vnCtx.createBuffer(1,len,vnCtx.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<len;i++){ const env=Math.exp(-i/(len*0.55)); const pop=(Math.random()<0.0035)?(Math.random()*2-1)*0.85:0; d[i]=((Math.random()*2-1)*0.07+pop)*env; }
+    const ns=vnCtx.createBufferSource(); ns.buffer=buf;
+    const hp=vnCtx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=1400;
+    const ng=vnCtx.createGain(); ng.gain.value=0.22;
+    ns.connect(hp); hp.connect(ng); ng.connect(vnCtx.destination); ns.start(now+0.02);
+  }catch(_e){}
+}
 function vnToggleSynth(){
   if(vnMode==="synth"){vnStopAll();document.getElementById("vnSt").textContent="已暂停黑胶声波。";return;}
+  vnNeedleDrop();
   vnStopAll();
   vnCtx=vnCtx||new (window.AudioContext||window.webkitAudioContext)();
   if(vnCtx.state==="suspended") vnCtx.resume();
@@ -2738,9 +2774,15 @@ async function vnToggleMic(){
   }catch{ document.getElementById("vnSt").textContent="未获麦克风权限，可先用「播合成声波」体验。"; }
 }
 function vnExport(){
-  const c=document.getElementById("vnCvs");
+  vnNeedleDrop();
+  const c=document.getElementById("vnCvs"), x=c.getContext("2d");
+  x.save(); x.translate(c.width-76, c.height-76); x.rotate(-0.06);
+  x.strokeStyle="#a63a2b"; x.lineWidth=2.5; x.strokeRect(-28,-28,56,56);
+  x.fillStyle="rgba(166,58,43,0.10)"; x.fillRect(-28,-28,56,56);
+  x.fillStyle="#a63a2b"; x.font="700 16px serif"; x.textAlign="center";
+  x.fillText("璇玑",0,-4); x.fillText("声纹",0,17); x.restore();
   const a=document.createElement("a"); a.download="xuanji-vinyl-wave.png"; a.href=c.toDataURL("image/png"); a.click();
-  document.getElementById("vnSt").textContent="✓ 已直出黑胶声纹唱片 PNG";
+  document.getElementById("vnSt").textContent="✓ 已落印直出黑胶声纹唱片 PNG";
 }
 function vnToLut(){ __museOpenTool("color_lut"); }
 vnRedrawStatic();
