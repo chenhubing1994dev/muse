@@ -1906,13 +1906,15 @@ vpOnInput();
   </div>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">
     <button class="btn" onclick="idRoll()" onmousedown="idBambooRattle()">摇一签</button>
+    <button class="btn" id="idRecBtn" onclick="idRecVideo()">录 4 秒抽签短片</button>
     <button class="btn btn-ghost" onclick="idExportPng()">直出日签图</button>
     <button class="btn btn-ghost" onclick="idToPrompter()">送去口播</button>
     <button class="btn btn-ghost" onclick="idToSpar()">送去切磋</button>
     <button class="btn btn-ghost" onclick="idToDeal()">转成交卡</button>
   </div>
   <canvas id="idCanvas" width="900" height="540" style="display:none"></canvas>
-  <div id="idSt" class="muted" style="font-size:13px">摇到上头的灵感，可直接顺流送去「口播提词」或「观点切磋」</div>
+  <div id="idSt" class="muted" style="font-size:13px">摇到上头的灵感，可录 4 秒带声抽签短片或顺流送去下一境</div>
+  <div id="idVidBox" style="margin-top:8px"></div>
 </div>""",
         r"""const ID_POOL=[
   {c:"geek",tag:"极客黑科技",t:"旧显卡榨干 50 tok/s：不花一分钱把 35B 大模型塞进 12G 显存",h:"别再被高价云 API 割韭菜，用开源量化 + MoE 缓存直出，实测桌面丝滑还不卡浏览器。",a:"玩法：录一段 20 秒终端跑分 + 显存占用对比，配 3 句反常识开场白。"},
@@ -1980,23 +1982,81 @@ function idRoll(){
   idChime();
   document.getElementById("idSt").textContent="✓ 已摇出新签，可直出日签图或顺流送去下一境";
 }
-function idExportPng(){
-  const cv=document.getElementById("idCanvas"),ctx=cv.getContext("2d");
-  ctx.fillStyle="#f6f3ed";ctx.fillRect(0,0,900,540);
-  ctx.strokeStyle="#a9874c";ctx.lineWidth=3;ctx.strokeRect(28,28,844,484);
-  ctx.fillStyle="#3f6659";ctx.fillRect(58,64,120,34);
-  ctx.fillStyle="#f6f3ed";ctx.font="600 16px sans-serif";ctx.fillText(idCur.tag,74,87);
-  ctx.fillStyle="#a9874c";ctx.font="600 15px sans-serif";ctx.fillText("璇玑 · 趣玩灵感签",690,87);
-  ctx.fillStyle="#24211c";ctx.font="700 32px sans-serif";
+function idDrawFrame(cv, prog){
+  const ctx=cv.getContext("2d"), w=cv.width, h=cv.height;
+  const bg=ctx.createLinearGradient(0,0,w,h);
+  bg.addColorStop(0,"#f7f3ea"); bg.addColorStop(1,"#ece4d4");
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle="#a9874c"; ctx.lineWidth=3; ctx.strokeRect(26,26,w-52,h-52);
+  ctx.strokeStyle="rgba(63,102,89,0.25)"; ctx.lineWidth=1; ctx.strokeRect(36,36,w-72,h-72);
+  const ease=1-Math.pow(1-Math.min(1,prog*2.2),3);
+  ctx.save(); ctx.globalAlpha=Math.min(1,prog*2.6);
+  ctx.fillStyle="#3f6659"; ctx.fillRect(58,64,126,34);
+  ctx.fillStyle="#f6f3ed"; ctx.font="600 16px sans-serif"; ctx.fillText(idCur.tag,74,87);
+  ctx.fillStyle="#a9874c"; ctx.font="600 15px sans-serif"; ctx.fillText("璇玑 · 灵感抽签",708,87);
+  const slideY=(1-ease)*26;
+  ctx.fillStyle="#24211c"; ctx.font="700 32px 'Noto Serif SC',sans-serif";
   const wrap=(t,x,y,mw,lh)=>{let line="",cy=y;for(const ch of t){if(ctx.measureText(line+ch).width>mw){ctx.fillText(line,x,cy);line=ch;cy+=lh;}else line+=ch;}if(line)ctx.fillText(line,x,cy);return cy+lh;};
-  let y=wrap(idCur.t,58,155,784,46);
-  ctx.fillStyle="#4e493f";ctx.font="400 22px sans-serif";
-  y=wrap(idCur.h,58,y+18,784,34);
-  ctx.strokeStyle="rgba(169,135,76,0.4)";ctx.beginPath();ctx.moveTo(58,415);ctx.lineTo(842,415);ctx.stroke();
-  ctx.fillStyle="#3f6659";ctx.font="600 19px sans-serif";
-  wrap(idCur.a,58,452,784,28);
+  let y=wrap(idCur.t,58,156+slideY,784,46);
+  ctx.globalAlpha=Math.max(0,Math.min(1,(prog-0.18)*2.5));
+  ctx.fillStyle="#4e493f"; ctx.font="400 22px 'Noto Sans SC',sans-serif";
+  y=wrap(idCur.h,58,y+16,784,34);
+  ctx.strokeStyle="rgba(169,135,76,0.42)"; ctx.beginPath(); ctx.moveTo(58,412); ctx.lineTo(58+784*ease,412); ctx.stroke();
+  ctx.globalAlpha=Math.max(0,Math.min(1,(prog-0.36)*2.6));
+  ctx.fillStyle="#3f6659"; ctx.font="600 19px 'Noto Sans SC',sans-serif";
+  wrap(idCur.a,58,448,720,28);
+  ctx.strokeStyle="#a63429"; ctx.lineWidth=2.4; ctx.strokeRect(790,428,54,54);
+  ctx.fillStyle="#a63429"; ctx.font="700 18px 'Noto Serif SC',serif"; ctx.fillText("灵感",799,462);
+  ctx.restore();
+}
+function idExportPng(){
+  const cv=document.getElementById("idCanvas");
+  idDrawFrame(cv, 1);
   const a=document.createElement("a");a.download=`xuanji-inspire-${Date.now()}.png`;a.href=cv.toDataURL("image/png");a.click();
   document.getElementById("idSt").textContent="✓ 已直出高清日签 PNG";
+}
+function idRecVideo(){
+  const btn=document.getElementById("idRecBtn"), st=document.getElementById("idSt"), box=document.getElementById("idVidBox");
+  const cv=document.getElementById("idCanvas");
+  if(!cv.captureStream || typeof MediaRecorder==="undefined"){ st.textContent="当前浏览器不支持录屏，请使用直出日签图"; return; }
+  btn.disabled=true; btn.textContent="录制中 4s..."; st.textContent="正在合成竹签摇响 + 玉磬落签短片...";
+  let ac=null, dest=null;
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    ac=new AC(); dest=ac.createMediaStreamDestination();
+    const now=ac.currentTime;
+    [0,0.07,0.15,0.24,0.34,0.45].forEach(dt=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type="triangle"; o.frequency.setValueAtTime(660+Math.random()*380, now+dt);
+      o.frequency.exponentialRampToValueAtTime(210, now+dt+0.036);
+      g.gain.setValueAtTime(0.09, now+dt); g.gain.exponentialRampToValueAtTime(0.0008, now+dt+0.042);
+      o.connect(g); g.connect(ac.destination); g.connect(dest); o.start(now+dt); o.stop(now+dt+0.048);
+    });
+    [523.25,659.25,783.99,1046.5].forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type="sine"; o.frequency.setValueAtTime(f, now+0.65+i*0.12);
+      g.gain.setValueAtTime(0.06, now+0.65+i*0.12); g.gain.exponentialRampToValueAtTime(0.0006, now+2.6+i*0.2);
+      o.connect(g); g.connect(ac.destination); g.connect(dest); o.start(now+0.65+i*0.12); o.stop(now+2.9+i*0.2);
+    });
+  }catch{}
+  const tracks=[...cv.captureStream(30).getVideoTracks(), ...(dest?dest.stream.getAudioTracks():[])];
+  const stream=new MediaStream(tracks);
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime}); const chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:"video/webm"}), url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;border-radius:12px;border:1px solid rgba(169,135,76,0.4)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-inspire-clip.webm">下载 4 秒抽签短片 (.webm)</a></div>`;
+    btn.disabled=false; btn.textContent="录 4 秒抽签短片"; st.textContent="✓ 抽签短片已就绪，可直接回看或下载";
+    if(ac) try{ac.close();}catch{}
+  };
+  rec.start();
+  const t0=performance.now();
+  (function step(){
+    const el=performance.now()-t0;
+    idDrawFrame(cv, Math.min(1, el/3800));
+    if(el<4000) requestAnimationFrame(step); else rec.stop();
+  })();
 }
 function idToPrompter(){
   const script=`${idCur.t}\n\n${idCur.h}\n\n${idCur.a}`;
@@ -2037,12 +2097,14 @@ idRender(ID_POOL[0],0);
     <button class="btn btn-ghost" onclick="ssStrike('bowl')">轻敲颂钵</button>
     <button class="btn btn-ghost" onclick="ssStrike('wood')">清敲木鱼</button>
     <button class="btn btn-ghost" onclick="ssStrikeKey()">敲机械键</button>
-    <button class="btn" onclick="ssExportCard()">直出氛围卡 PNG</button>
+    <button class="btn" id="ssRecBtn" onclick="ssRecVideo()">录 6 秒声景短片</button>
+    <button class="btn btn-ghost" onclick="ssExportCard()">直出氛围卡 PNG</button>
     <button class="btn btn-ghost" onclick="__museOpenTool('voice_prompter')">顺流去口播</button>
   </div>
-  <div id="ssSt" class="muted" style="font-size:13px">纯 Web Audio 实时物理合成，零外链、零卡顿，调好声景可直接去录口播</div>
+  <div id="ssSt" class="muted" style="font-size:13px">纯 Web Audio 实时物理合成，零外链、零卡顿，可直出 6 秒带声声景短片</div>
+  <div id="ssVidBox" style="margin-top:8px"></div>
 </div>""",
-        r"""let ssCtx=null,ssOn=false,ssNodes=null,ssRaf=0,ssPhase=0;
+        r"""let ssCtx=null,ssDest=null,ssOn=false,ssNodes=null,ssRaf=0,ssPhase=0;
 let ssKeyTimer=0;
 function ssStrikeKey(){
   if(!ssEnsure()) return;
@@ -2052,12 +2114,12 @@ function ssStrikeKey(){
   o1.type="triangle"; o1.frequency.setValueAtTime(1850+Math.random()*520, now);
   o1.frequency.exponentialRampToValueAtTime(310, now+0.022);
   g1.gain.setValueAtTime(0.085, now); g1.gain.exponentialRampToValueAtTime(0.0008, now+0.028);
-  o1.connect(g1); g1.connect(ssCtx.destination); o1.start(now); o1.stop(now+0.03);
+  o1.connect(g1); g1.connect(ssCtx.destination); if(ssDest) g1.connect(ssDest); o1.start(now); o1.stop(now+0.03);
   const o2=ssCtx.createOscillator(), g2=ssCtx.createGain();
   o2.type="sine"; o2.frequency.setValueAtTime(210+Math.random()*45, now+0.006);
   o2.frequency.exponentialRampToValueAtTime(78, now+0.055);
   g2.gain.setValueAtTime(0.11, now+0.006); g2.gain.exponentialRampToValueAtTime(0.0008, now+0.06);
-  o2.connect(g2); g2.connect(ssCtx.destination); o2.start(now+0.006); o2.stop(now+0.065);
+  o2.connect(g2); g2.connect(ssCtx.destination); if(ssDest) g2.connect(ssDest); o2.start(now+0.006); o2.stop(now+0.065);
 }
 function ssScheduleKeyLoop(){
   clearTimeout(ssKeyTimer);
@@ -2107,6 +2169,7 @@ function ssEnsure(){
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC)return false;
   ssCtx=new AC();
+  ssDest=ssCtx.createMediaStreamDestination();
   const sr=ssCtx.sampleRate,len=sr*2;
   const bRain=ssCtx.createBuffer(1,len,sr),dRain=bRain.getChannelData(0);
   let last=0;
@@ -2114,7 +2177,7 @@ function ssEnsure(){
   const rain=ssCtx.createBufferSource();rain.buffer=bRain;rain.loop=true;
   const fRain=ssCtx.createBiquadFilter();fRain.type="bandpass";fRain.frequency.value=900;fRain.Q.value=0.7;
   const gRain=ssCtx.createGain();gRain.gain.value=0;
-  rain.connect(fRain);fRain.connect(gRain);gRain.connect(ssCtx.destination);rain.start();
+  rain.connect(fRain);fRain.connect(gRain);gRain.connect(ssCtx.destination);gRain.connect(ssDest);rain.start();
 
   const bFire=ssCtx.createBuffer(1,len,sr),dFire=bFire.getChannelData(0);
   let lf=0;
@@ -2122,17 +2185,17 @@ function ssEnsure(){
   const fire=ssCtx.createBufferSource();fire.buffer=bFire;fire.loop=true;
   const fFire=ssCtx.createBiquadFilter();fFire.type="lowpass";fFire.frequency.value=320;
   const gFire=ssCtx.createGain();gFire.gain.value=0;
-  fire.connect(fFire);fFire.connect(gFire);gFire.connect(ssCtx.destination);fire.start();
+  fire.connect(fFire);fFire.connect(gFire);gFire.connect(ssCtx.destination);gFire.connect(ssDest);fire.start();
 
   const bowl=ssCtx.createOscillator();bowl.type="sine";bowl.frequency.value=174;
   const bowl2=ssCtx.createOscillator();bowl2.type="sine";bowl2.frequency.value=348.6;
   const gBowl=ssCtx.createGain();gBowl.gain.value=0;
-  bowl.connect(gBowl);bowl2.connect(gBowl);gBowl.connect(ssCtx.destination);bowl.start();bowl2.start();
+  bowl.connect(gBowl);bowl2.connect(gBowl);gBowl.connect(ssCtx.destination);gBowl.connect(ssDest);bowl.start();bowl2.start();
 
   const aL=ssCtx.createOscillator();aL.type="sine";aL.frequency.value=200;
   const aR=ssCtx.createOscillator();aR.type="sine";aR.frequency.value=210;
   const gAlpha=ssCtx.createGain();gAlpha.gain.value=0;
-  aL.connect(gAlpha);aR.connect(gAlpha);gAlpha.connect(ssCtx.destination);aL.start();aR.start();
+  aL.connect(gAlpha);aR.connect(gAlpha);gAlpha.connect(ssCtx.destination);gAlpha.connect(ssDest);aL.start();aR.start();
 
   ssNodes={gRain,gFire,gBowl,gAlpha};
   return true;
@@ -2185,12 +2248,59 @@ function ssStrike(kind){
   if(kind==="bowl"){
     o.type="sine";o.frequency.setValueAtTime(396,now);
     g.gain.setValueAtTime(0.001,now);g.gain.exponentialRampToValueAtTime(0.14,now+0.02);g.gain.exponentialRampToValueAtTime(0.0001,now+2.4);
-    o.connect(g);g.connect(ssCtx.destination);o.start(now);o.stop(now+2.45);
+    o.connect(g);g.connect(ssCtx.destination);if(ssDest)g.connect(ssDest);o.start(now);o.stop(now+2.45);
   }else{
     o.type="triangle";o.frequency.setValueAtTime(720,now);o.frequency.exponentialRampToValueAtTime(420,now+0.08);
     g.gain.setValueAtTime(0.001,now);g.gain.exponentialRampToValueAtTime(0.18,now+0.008);g.gain.exponentialRampToValueAtTime(0.0001,now+0.14);
-    o.connect(g);g.connect(ssCtx.destination);o.start(now);o.stop(now+0.16);
+    o.connect(g);g.connect(ssCtx.destination);if(ssDest)g.connect(ssDest);o.start(now);o.stop(now+0.16);
   }
+}
+function ssRecVideo(){
+  const btn=document.getElementById("ssRecBtn"), st=document.getElementById("ssSt"), box=document.getElementById("ssVidBox");
+  if(!ssEnsure()){ st.textContent="当前环境不支持 Web Audio"; return; }
+  if(!ssOn) ssToggle();
+  const rc=document.createElement("canvas"); rc.width=840; rc.height=472;
+  if(!rc.captureStream || typeof MediaRecorder==="undefined"){ st.textContent="当前浏览器不支持录屏，请使用氛围卡 PNG"; return; }
+  btn.disabled=true; btn.textContent="录制中 6s..."; st.textContent="正在录制 6 秒五轨 ASMR 声景短片...";
+  ssStrike("bowl");
+  const tracks=[...rc.captureStream(30).getVideoTracks(), ...(ssDest?ssDest.stream.getAudioTracks():[])];
+  const stream=new MediaStream(tracks);
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime}); const chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:"video/webm"}), url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;border-radius:12px;border:1px solid rgba(169,135,76,0.4)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-soundscape.webm">下载 6 秒声景短片 (.webm)</a></div>`;
+    btn.disabled=false; btn.textContent="录 6 秒声景短片"; st.textContent="✓ 6 秒声景短片已就绪，可直接试听或下载";
+  };
+  rec.start();
+  const rx=rc.getContext("2d"), t0=performance.now();
+  (function frame(){
+    const el=(performance.now()-t0)/1000, v=ssVals(), kv=+(document.getElementById("ssS4")?.value||0);
+    rx.fillStyle="#141b18"; rx.fillRect(0,0,840,472);
+    rx.strokeStyle="rgba(201,169,106,0.45)"; rx.lineWidth=2; rx.strokeRect(20,20,800,432);
+    for(let k=0;k<4;k++){
+      const r=((el*42+k*52)%185)+18, a=Math.max(0,0.28*(1-r/205));
+      rx.beginPath(); rx.arc(620,236,r,0,Math.PI*2); rx.strokeStyle=`rgba(88,166,142,${a})`; rx.lineWidth=1.6; rx.stroke();
+    }
+    rx.fillStyle="#d9bc7a"; rx.font="600 15px sans-serif"; rx.fillText("璇玑 · 五轨 ASMR 实录声景",46,62);
+    rx.fillStyle="#faf5ea"; rx.font="700 28px 'Noto Serif SC',sans-serif"; rx.fillText("雨声 · 微火 · 颂钵 · 专注心流",46,104);
+    const items=[["细雨窗声",v[0]],["壁炉微火",v[1]],["颂钵泛音",v[2]],["Alpha脑波",v[3]],["机械键盘",kv]];
+    items.forEach(([nm,val],idx)=>{
+      const y=166+idx*42;
+      rx.fillStyle="#e2dacb"; rx.font="500 16px sans-serif"; rx.fillText(nm,46,y);
+      rx.fillStyle="rgba(255,255,255,0.12)"; rx.fillRect(142,y-13,220,10);
+      rx.fillStyle=val>40?"#c9a96a":"#3f6659"; rx.fillRect(142,y-13,Math.round(2.2*val),10);
+      rx.fillStyle="#c9a96a"; rx.font="600 14px monospace"; rx.fillText(val+"%",374,y);
+    });
+    rx.strokeStyle="#c9a96a"; rx.lineWidth=2.2; rx.beginPath();
+    for(let px=46;px<794;px+=6){
+      const py=404+Math.sin(px*0.03+el*4.2)*14+Math.sin(px*0.07-el*2.8)*6;
+      if(px===46)rx.moveTo(px,py);else rx.lineTo(px,py);
+    }
+    rx.stroke();
+    if(el<6.0) requestAnimationFrame(frame); else rec.stop();
+  })();
 }
 ssDraw();
 """,
@@ -3670,10 +3780,12 @@ requestAnimationFrame(kcDraw);
   </div>
   <canvas id="zpCv" width="840" height="380" style="width:100%;height:auto;border-radius:14px;display:block;border:1px solid rgba(201,169,106,0.34);background:#121916;margin-bottom:12px"></canvas>
   <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+    <button class="btn" id="zpRecBtn" onclick="zpRecVideo()">录 8 秒呼吸引导</button>
     <button class="btn btn-ghost" onclick="zpExportCard()">落印静心卡 PNG</button>
     <button class="btn btn-ghost" onclick="zpToSound()">切去声景台</button>
   </div>
-  <p id="zpSt" class="muted" style="margin:8px 0 0;font-size:13px">戴上耳机效果更佳：吸气时潮汐升起、转段时颂钵轻鸣。</p>
+  <p id="zpSt" class="muted" style="margin:8px 0 0;font-size:13px">戴上耳机效果更佳：吸气时潮汐升起、转段时颂钵轻鸣，可直出 8 秒引导短片。</p>
+  <div id="zpVidBox" style="margin-top:8px"></div>
 </div>""",
         r"""const zpModes={
   sleep:{ name:"4-7-8 助眠", seq:[["深吸气",4,1],["静屏息",7,1],["缓呼气",8,0]] },
@@ -3681,11 +3793,12 @@ requestAnimationFrame(kcDraw);
   calm: { name:"5-5 静心", seq:[["慢吸气",5,1],["长呼气",5,0]] }
 };
 let zpCur="sleep", zpOn=false, zpPhase=0, zpT0=performance.now(), zpCycles=0;
-let zpCtx=null, zpFilter=null, zpNoiseGain=null, zpDroneGain=null;
+let zpCtx=null, zpDest=null, zpFilter=null, zpNoiseGain=null, zpDroneGain=null;
 function zpAudioStart(){
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!zpCtx){
     zpCtx=new AC();
+    zpDest=zpCtx.createMediaStreamDestination();
     // 6Hz binaural theta drone (174Hz L / 180Hz R)
     const oL=zpCtx.createOscillator(), oR=zpCtx.createOscillator();
     const pL=zpCtx.createStereoPanner?zpCtx.createStereoPanner():null, pR=zpCtx.createStereoPanner?zpCtx.createStereoPanner():null;
@@ -3693,7 +3806,7 @@ function zpAudioStart(){
     oL.type="sine"; oR.type="sine"; oL.frequency.value=174; oR.frequency.value=180;
     if(pL&&pR){ pL.pan.value=-0.7; pR.pan.value=0.7; oL.connect(pL); pL.connect(zpDroneGain); oR.connect(pR); pR.connect(zpDroneGain); }
     else { oL.connect(zpDroneGain); oR.connect(zpDroneGain); }
-    zpDroneGain.connect(zpCtx.destination); oL.start(); oR.start();
+    zpDroneGain.connect(zpCtx.destination); zpDroneGain.connect(zpDest); oL.start(); oR.start();
     // Tidal pink-ish noise
     const len=zpCtx.sampleRate*3, buf=zpCtx.createBuffer(1,len,zpCtx.sampleRate), d=buf.getChannelData(0);
     let b0=0,b1=0,b2=0;
@@ -3701,7 +3814,7 @@ function zpAudioStart(){
     const src=zpCtx.createBufferSource(); src.buffer=buf; src.loop=true;
     zpFilter=zpCtx.createBiquadFilter(); zpFilter.type="lowpass"; zpFilter.frequency.value=320;
     zpNoiseGain=zpCtx.createGain(); zpNoiseGain.gain.value=0.06;
-    src.connect(zpFilter); zpFilter.connect(zpNoiseGain); zpNoiseGain.connect(zpCtx.destination); src.start();
+    src.connect(zpFilter); zpFilter.connect(zpNoiseGain); zpNoiseGain.connect(zpCtx.destination); zpNoiseGain.connect(zpDest); src.start();
   }
   if(zpCtx.state==="suspended") zpCtx.resume();
   zpBowl();
@@ -3713,7 +3826,7 @@ function zpBowl(){
     const o=zpCtx.createOscillator(), g=zpCtx.createGain();
     o.type="sine"; o.frequency.setValueAtTime(f, now);
     g.gain.setValueAtTime(0.06/(i+1), now); g.gain.exponentialRampToValueAtTime(0.0005, now+2.2/(i*0.4+1));
-    o.connect(g); g.connect(zpCtx.destination); o.start(now); o.stop(now+2.3);
+    o.connect(g); g.connect(zpCtx.destination); if(zpDest) g.connect(zpDest); o.start(now); o.stop(now+2.3);
   });
 }
 function zpMode(k){
@@ -3786,6 +3899,25 @@ function zpExportCard(){
   x.fillStyle="#a63429"; x.font="700 18px 'Noto Serif SC',serif"; x.fillText("静心", 721, 434);
   const a=document.createElement("a"); a.download="xuanji-zen-pulse-card.png"; a.href=c.toDataURL("image/png"); a.click();
   document.getElementById("zpSt").textContent="✓ 已落印直出静心印记卡 PNG";
+}
+function zpRecVideo(){
+  const btn=document.getElementById("zpRecBtn"), st=document.getElementById("zpSt"), box=document.getElementById("zpVidBox");
+  const cv=document.getElementById("zpCv");
+  if(!cv.captureStream || typeof MediaRecorder==="undefined"){ st.textContent="当前浏览器不支持录屏，请使用落印静心卡"; return; }
+  if(!zpOn) zpToggle(); else zpBowl();
+  btn.disabled=true; btn.textContent="录制中 8s..."; st.textContent="正在录制 8 秒双耳声光呼吸引导短片...";
+  const tracks=[...cv.captureStream(30).getVideoTracks(), ...(zpDest?zpDest.stream.getAudioTracks():[])];
+  const stream=new MediaStream(tracks);
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime}); const chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:"video/webm"}), url=URL.createObjectURL(blob);
+    box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;border-radius:12px;border:1px solid rgba(201,169,106,0.4)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-zen-pulse.webm">下载 8 秒呼吸引导 (.webm)</a></div>`;
+    btn.disabled=false; btn.textContent="录 8 秒呼吸引导"; st.textContent="✓ 8 秒呼吸引导短片已就绪，可直接回看或下载";
+  };
+  rec.start();
+  setTimeout(()=>{ if(rec.state==="recording") rec.stop(); }, 8000);
 }
 function zpToSound(){ __museOpenTool("soundscape_mix"); }
 requestAnimationFrame(zpDraw);
