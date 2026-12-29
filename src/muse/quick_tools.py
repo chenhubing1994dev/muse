@@ -732,9 +732,11 @@ gen();
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
     <button class="btn" onclick="gen()">重写亮点</button>
     <button class="btn" onclick="toDeal()">转成交卡</button>
+    <button class="btn btn-ghost" id="rsVidBtn" onclick="rsRecVideo()">录 4 秒高光履历片</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制亮点</button>
   </div>
   <div id="out" class="grid"></div>
+  <div id="rsVidBox" style="margin-top:10px"></div>
 </div>""",
         r"""let last="";
 function gen(){
@@ -758,6 +760,76 @@ function gen(){
 }
 function toDeal(){const role=(document.getElementById("role").value||"核心岗位").trim();const raw=(document.getElementById("raw").value||"").trim().replace(/\s+/g," ").slice(0,48);__museToDealCard({sourceTitle:"简历亮点",badge:"个人名片",seal:"精选",title:`${role}\n能力亮点`,subtitle:raw||"结果导向 · 稳步交付",points:last.split("\n").filter(Boolean).slice(0,3).join("\n").slice(0,120),price:""});}
 function cp(){__museCopy(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制亮点",1600);}
+async function rsRecVideo(){
+  const btn=document.getElementById("rsVidBtn"),box=document.getElementById("rsVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const role=(document.getElementById("role").value||"核心岗位").trim();
+  const raw=(document.getElementById("raw").value||"全链路推进关键项目落地").trim().replace(/\s+/g," ");
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [261.63,329.63,392.0,523.25,659.25].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.15+i*0.58;
+      o.type="triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.065,t+0.04);g.gain.exponentialRampToValueAtTime(0.001,t+1.0);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+1.05);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2700000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const star=[
+    ["S · 场景定位","围绕「"+role+"」重构核心流程"],
+    ["T · 关键攻坚",raw.slice(0,26)],
+    ["A · 标准提效","沉淀 SOP 清单与节点预警机制"],
+    ["R · 量化成果","返工率下降 · 关键交付率 ≥95%"]
+  ];
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#f6f1e7");bg.addColorStop(1,"#e8decb");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+      ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText("璇玑 · STAR 简历高光名片",92,112);
+      ctx.fillStyle="#1f2924";ctx.font="800 44px serif";ctx.fillText(role.slice(0,22),92,174);
+      ctx.fillStyle="#c9a96a";ctx.fillRect(92,194,Math.min(1096,el*960),3);
+      star.forEach((it,i)=>{
+        const st=0.35+i*0.58;
+        if(el>st){
+          const a=Math.min(1,(el-st)/0.35),col=i%2,row=Math.floor(i/2);
+          const x=92+col*556,y=236+row*184;
+          ctx.globalAlpha=a;
+          ctx.fillStyle="#ffffff";ctx.strokeStyle="rgba(63,102,89,0.35)";ctx.lineWidth=2;
+          ctx.beginPath();ctx.roundRect(x,y,532,154,16);ctx.fill();ctx.stroke();
+          ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText(it[0],x+24,y+52);
+          ctx.fillStyle="#2c261f";ctx.font="600 24px sans-serif";ctx.fillText(it[1].slice(0,20),x+24,y+106);
+        }
+      });
+      ctx.globalAlpha=1;
+      if(el>2.9){
+        const sp=Math.min(1,(el-2.9)/0.25);
+        ctx.save();ctx.translate(1118,582);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("录用",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-resume-star-clip.webm">下载 4 秒履历片</a></div>`;
+  btn.disabled=false;btn.textContent="录 4 秒高光履历片";
+}
 gen();
 """,
     ),
@@ -898,9 +970,11 @@ gen();
   <div class="row" style="justify-content:flex-start;margin-bottom:12px">
     <button class="btn" onclick="scan()">扫坑</button>
     <button class="btn" onclick="toDeal()">转成交卡</button>
+    <button class="btn btn-ghost" id="rkVidBtn" onclick="rkRecVideo()">录 4 秒避坑预警片</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制话术</button>
   </div>
   <div id="res"></div>
+  <div id="rkVidBox" style="margin-top:10px"></div>
 </div>""",
         r"""const RISKS=[
   {k:["无限次修改","修改至满意","不限次数"],lv:"高风险",why:"容易陷入无底洞返工，时间成本失控。",ask:"我们把免费修改明确为 2 轮以内，超出部分按工作量另计可以吗？"},
@@ -926,6 +1000,69 @@ function scan(){
 }
 function toDeal(){const s=(document.getElementById("txt").value||"").trim();const hits=RISKS.filter(r=>r.k.some(kw=>s.includes(kw)));__museToDealCard({sourceTitle:"避坑自查",badge:"合作清单",seal:"自查",title:`合作前必看\n${hits.length?hits.length+" 条避坑确认":"条款安全核对"}`,subtitle:"签字前书面确认 · 少踩返工大坑",points:hits.length?hits.slice(0,3).map(h=>h.ask).join("\n"):"明确交付标准与时间节点\n确认修改轮次与超额费用\n约定阶段付款与验收规则",price:""});}
 function cp(){__museCopy(askTxt);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制追问话术";setTimeout(()=>b.textContent="复制话术",1600);}
+async function rkRecVideo(){
+  const btn=document.getElementById("rkVidBtn"),box=document.getElementById("rkVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const s=(document.getElementById("txt").value||"").trim();
+  const hits=RISKS.filter(r=>r.k.some(kw=>s.includes(kw)));
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [392.0,329.63,293.66,440.0].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.2+i*0.72;
+      o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.075,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+0.45);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+0.5);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2700000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const top3=(hits.length?hits:[{lv:"安全",k:["常规核对"],ask:"明确付款节点、交付日期与验收标准"}]).slice(0,3);
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#161c1a");bg.addColorStop(1,"#232d29");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+      ctx.fillStyle="#c9a96a";ctx.font="700 22px serif";ctx.fillText("璇玑 · 合同条款本地避坑预警",92,112);
+      ctx.fillStyle="#f6f1e7";ctx.font="800 44px serif";ctx.fillText(hits.length?"检出 "+hits.length+" 处需书面确认风险":"未命中高频坑词 · 仍建议核对节点",92,176);
+      top3.forEach((h,i)=>{
+        const st=0.45+i*0.72;
+        if(el>st){
+          const a=Math.min(1,(el-st)/0.35),y=228+i*126;
+          ctx.globalAlpha=a;
+          ctx.fillStyle="rgba(246,241,231,0.08)";ctx.strokeStyle=h.lv==="高风险"?"#d15b47":"#c9a96a";ctx.lineWidth=2;
+          ctx.beginPath();ctx.roundRect(92,y,1096,104,14);ctx.fill();ctx.stroke();
+          ctx.fillStyle=h.lv==="高风险"?"#f08c7a":"#e4c88c";ctx.font="700 22px sans-serif";ctx.fillText("["+h.lv+"] "+h.k[0]+"类条款",120,y+40);
+          ctx.fillStyle="#f6f1e7";ctx.font="500 24px sans-serif";ctx.fillText("建议追问："+h.ask.slice(0,38),120,y+80);
+        }
+      });
+      ctx.globalAlpha=1;
+      if(el>2.9){
+        const sp=Math.min(1,(el-2.9)/0.25);
+        ctx.save();ctx.translate(1118,582);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#d15b47";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#d15b47";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("避坑",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(201,169,106,0.45)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-risk-check-clip.webm">下载 4 秒预警片</a></div>`;
+  btn.disabled=false;btn.textContent="录 4 秒避坑预警片";
+}
 scan();
 """,
     ),
@@ -934,11 +1071,13 @@ scan();
   <div class="row" style="margin-bottom:10px;justify-content:flex-start">
     <button class="btn" onclick="roll()">换一道菜</button>
     <button class="btn btn-ghost" onclick="copyList()">复制清单</button>
+    <button class="btn btn-ghost" id="tmVidBtn" onclick="tmRecVideo()">录 4 秒今日开饭片</button>
     <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
   </div>
   <div id="meal" class="price" style="margin:6px 0"></div>
   <div id="ing" class="muted" style="line-height:1.7"></div>
   <div id="tip" class="muted" style="margin-top:8px;font-size:13px"></div>
+  <div id="tmVidBox" style="margin-top:10px"></div>
 </div>""",
         """const M=[
   ["番茄滑蛋拌饭","鸡蛋2个、番茄2个、葱花、生抽、白米饭","10分钟搞定，酸甜开胃"],
@@ -956,10 +1095,76 @@ function roll(){let n=Math.floor(Math.random()*M.length);if(n===cur&&M.length>1)
 function copyList(){const [n,ing]=M[cur];const tx=`今天吃：${n}\n买菜清单：${ing}`;__museCopy(tx);document.getElementById("tip").textContent="✓ 已复制，直接去微信粘贴就行";}
 function toDeal(){const [n,ing,t]=M[cur];__museToDealCard({sourceTitle:"今天吃啥",badge:"今日食谱",seal:"开饭",title:n,subtitle:t,points:`备料：${ing}\n${t}`,price:""});}
 document.addEventListener("keydown",e=>{if((e.key==="r"||e.key==="R")&&e.target.tagName!=="INPUT")roll();});
+async function tmRecVideo(){
+  const btn=document.getElementById("tmVidBtn"),box=document.getElementById("tmVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const [dish,ing,tip]=M[cur];
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [392.0,440.0,523.25,659.25,783.99].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.2+i*0.48;
+      o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.07,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+0.6);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+0.65);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2600000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#f7f1e6");bg.addColorStop(1,"#ece0cc");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+      ctx.save();ctx.translate(250,360);
+      ctx.fillStyle="#ffffff";ctx.strokeStyle="#c9a96a";ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,136,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.strokeStyle="#3f6659";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,112,-Math.PI/2,-Math.PI/2+Math.PI*2*p);ctx.stroke();
+      ctx.fillStyle="#3f6659";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("今日",0,-10);ctx.fillText("拍板",0,34);
+      ctx.restore();ctx.textAlign="left";
+      ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText("璇玑食单 · 告别选择困难",440,148);
+      ctx.fillStyle="#2a221b";ctx.font="800 54px serif";ctx.fillText(dish,440,236);
+      ctx.fillStyle="#c9a96a";ctx.fillRect(440,262,Math.min(720,el*640),3);
+      if(el>0.6){
+        ctx.globalAlpha=Math.min(1,(el-0.6)/0.4);
+        ctx.fillStyle="rgba(63,102,89,0.08)";ctx.beginPath();ctx.roundRect(440,308,730,108,16);ctx.fill();
+        ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText("买菜备料",468,348);
+        ctx.fillStyle="#2c261f";ctx.font="600 26px sans-serif";ctx.fillText(ing.slice(0,28),468,392);
+      }
+      if(el>1.4){
+        ctx.globalAlpha=Math.min(1,(el-1.4)/0.4);
+        ctx.fillStyle="#6c5e4e";ctx.font="600 28px sans-serif";ctx.fillText("亮点："+tip,440,486);
+      }
+      ctx.globalAlpha=1;
+      if(el>2.8){
+        const sp=Math.min(1,(el-2.8)/0.25);
+        ctx.save();ctx.translate(1112,578);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.12);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("开饭",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML="<video controls autoplay loop playsinline src='"+url+"' style='width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)'></video><div style='margin-top:6px'><a class='btn btn-ghost' href='"+url+"' download='xuanji-today-meal-clip.webm'>下载 4 秒开饭片</a></div>";
+  btn.disabled=false;btn.textContent="录 4 秒今日开饭片";
+}
 show(Math.floor(Math.random()*M.length));""",
     ),
     "eq_reply": (
-        """<div class="grid" id="eg"></div>""",
+        """<div id="eqVidBox" style="margin-bottom:10px"></div><div class="grid" id="eg"></div>""",
         """const ITEMS=[
   ["礼貌拒绝帮忙","谢谢想到我呀，不过这周手头事情排得比较满，怕接了做不好耽误你。下次有空我一定优先帮你！"],
   ["温柔催进度","哈喽～跟进一下咱们之前聊的那件事，目前进展到哪一步啦？需要我配合随时跟我说。"],
@@ -968,13 +1173,73 @@ show(Math.floor(Math.random()*M.length));""",
   ["朋友吐槽安慰","听完觉得你真的挺不容易的，换我肯定也烦。你想先歇会儿，还是我陪你一起吐槽/想办法？"],
   ["客户嫌贵","完全理解你的预算考虑！这个价格包含完整交付和后续调整，如果你愿意简化部分范围，我们也可以做个更轻量的方案。"]
 ];
+async function eqRecVideo(title,body,btn){
+  const box=document.getElementById("eqVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [329.63,392.0,493.88,587.33].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.2+i*0.65;
+      o.type="triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.06,t+0.04);g.gain.exponentialRampToValueAtTime(0.001,t+1.0);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+1.05);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2600000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const l1=body.slice(0,22),l2=body.slice(22,44),l3=body.slice(44,66);
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#f6f1e7");bg.addColorStop(1,"#e6dfd1");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+      ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText("璇玑 · 高情商体面话术卡",92,116);
+      ctx.fillStyle="#1f2924";ctx.font="800 44px serif";ctx.fillText("场景："+title,92,182);
+      if(el>0.4){
+        ctx.globalAlpha=Math.min(1,(el-0.4)/0.45);
+        ctx.fillStyle="#3f6659";ctx.beginPath();ctx.roundRect(92,232,1096,296,22);ctx.fill();
+        ctx.fillStyle="#f6f1e7";ctx.font="600 32px sans-serif";
+        ctx.fillText(l1,134,316);
+        if(l2)ctx.fillText(l2,134,380);
+        if(l3)ctx.fillText(l3,134,444);
+      }
+      ctx.globalAlpha=1;
+      ctx.fillStyle="#7c6d58";ctx.font="500 22px sans-serif";ctx.fillText("温和守边界 · 不内耗不伤和气",92,602);
+      if(el>2.85){
+        const sp=Math.min(1,(el-2.85)/0.25);
+        ctx.save();ctx.translate(1112,582);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("稳妥",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML="<div class='card' style='margin-bottom:10px'><video controls autoplay loop playsinline src='"+url+"' style='width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)'></video><div style='margin-top:6px'><a class='btn btn-ghost' href='"+url+"' download='xuanji-eq-reply-clip.webm'>下载 4 秒话术片</a></div></div>";
+  btn.disabled=false;btn.textContent="录 4 秒话术片";
+}
 const eg=document.getElementById("eg");
 ITEMS.forEach(([k,v],idx)=>{
   const c=document.createElement("div");c.className="card";
-  c.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><div class="row" style="justify-content:flex-start"><button class="btn" id="cp-${idx}">复制发微信</button><button class="btn btn-ghost">转成交卡</button></div>`;
+  c.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><div class="row" style="justify-content:flex-start"><button class="btn" id="cp-${idx}">复制发微信</button><button class="btn btn-ghost">录 4 秒话术片</button><button class="btn btn-ghost">转成交卡</button></div>`;
   const btns=c.querySelectorAll("button");
   btns[0].onclick=()=>{__museCopy(v);btns[0].textContent="✓ 已复制";setTimeout(()=>btns[0].textContent="复制发微信",1600);};
-  btns[1].onclick=()=>{__museToDealCard({sourceTitle:"高情商回复",badge:"沟通话术",seal:"体面",title:k,subtitle:"温和守边界 · 直接照着用",points:v,price:""});};
+  btns[1].onclick=()=>eqRecVideo(k,v,btns[1]);
+  btns[2].onclick=()=>{__museToDealCard({sourceTitle:"高情商回复",badge:"沟通话术",seal:"体面",title:k,subtitle:"温和守边界 · 直接照着用",points:v,price:""});};
   eg.appendChild(c);
 });""",
     ),
@@ -1092,9 +1357,71 @@ async function brRecVideo(){
         """<div class="card">
   <label class="muted">写一件你刚完成的小事或想法：</label>
   <input id="topic" type="text" value="理顺了一件拖了好久的小事" style="width:100%;margin:8px 0 12px" oninput="gen()">
+  <div id="mcVidBox" style="margin-bottom:10px"></div>
   <div class="grid" id="out"></div>
 </div>""",
-        """function gen(){
+        """async function mcRecVideo(tag,body,btn){
+  const box=document.getElementById("mcVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const tp=(document.getElementById("topic").value||"今天的小进展").trim();
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [220.0,277.18,329.63,440.0].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.15+i*0.45;
+      o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.06,t+0.08);g.gain.exponentialRampToValueAtTime(0.001,t+2.2);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+2.3);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2600000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const l1=body.slice(0,22),l2=body.slice(22,44),l3=body.slice(44,66);
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#1c2a25");bg.addColorStop(1,"#2f473e");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.fillStyle="#f6f1e7";ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;
+      ctx.beginPath();ctx.roundRect(120,64,1040,592,22);ctx.fill();ctx.stroke();
+      ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText("璇玑 · "+tag,172,138);
+      ctx.fillStyle="#8a7452";ctx.font="600 20px sans-serif";ctx.fillText("主题："+tp.slice(0,26),172,174);
+      ctx.fillStyle="#c9a96a";ctx.fillRect(172,196,Math.min(936,el*820),2);
+      if(el>0.35){
+        ctx.globalAlpha=Math.min(1,(el-0.35)/0.5);
+        ctx.fillStyle="#24201b";ctx.font="700 36px serif";
+        ctx.fillText(l1,172,292);
+        if(l2)ctx.fillText(l2,172,362);
+        if(l3)ctx.fillText(l3,172,432);
+      }
+      ctx.globalAlpha=1;
+      ctx.fillStyle="#7b6d5b";ctx.font="500 20px sans-serif";ctx.fillText(new Date().toLocaleDateString()+"  ·  今日轻记",172,586);
+      if(el>2.85){
+        const sp=Math.min(1,(el-2.85)/0.25);
+        ctx.save();ctx.translate(1056,556);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("定格",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML="<video controls autoplay loop playsinline src='"+url+"' style='width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)'></video><div style='margin-top:6px'><a class='btn btn-ghost' href='"+url+"' download='xuanji-moments-clip.webm'>下载 4 秒氛围片</a></div>";
+  btn.disabled=false;btn.textContent="录 4 秒氛围片";
+}
+function gen(){
   const t=(document.getElementById("topic").value||"今天的小进展").trim();
   const list=[
     ["真诚分享版（朋友圈）",`今天把「${t}」稳稳搞定了。原来很多让人焦虑的事，真坐下来做 10 分钟就顺了一半。`],
@@ -1104,10 +1431,11 @@ async function brRecVideo(){
   const box=document.getElementById("out");box.innerHTML="";
   list.forEach(([k,v])=>{
     const d=document.createElement("div");d.className="card";
-    d.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><div class="row" style="justify-content:flex-start"><button class="btn">复制</button><button class="btn btn-ghost">转成交卡</button></div>`;
+    d.innerHTML=`<span class="badge">${k}</span><p style="margin:10px 0 12px;line-height:1.65">${v}</p><div class="row" style="justify-content:flex-start"><button class="btn">复制</button><button class="btn btn-ghost">录 4 秒氛围片</button><button class="btn btn-ghost">转成交卡</button></div>`;
     const btns=d.querySelectorAll("button");
     btns[0].onclick=()=>{__museCopy(v);btns[0].textContent="✓ 已复制";setTimeout(()=>btns[0].textContent="复制",1500);};
-    btns[1].onclick=()=>{__museToDealCard({sourceTitle:"朋友圈文案",badge:"今日动态",seal:"日签",title:t,subtitle:k,points:v,price:""});};
+    btns[1].onclick=()=>mcRecVideo(k,v,btns[1]);
+    btns[2].onclick=()=>{__museToDealCard({sourceTitle:"朋友圈文案",badge:"今日动态",seal:"日签",title:t,subtitle:k,points:v,price:""});};
     box.appendChild(d);
   });
 }

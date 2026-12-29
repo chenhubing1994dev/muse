@@ -3017,11 +3017,14 @@
 
   .unworry-hero.uh-night {
     background:
-      linear-gradient(155deg, rgba(20, 24, 22, 0.86) 0%, rgba(28, 35, 31, 0.78) 58%, rgba(18, 22, 20, 0.90) 100%),
+      linear-gradient(155deg, rgba(16, 20, 18, 0.72) 0%, rgba(18, 24, 22, 0.44) 55%, rgba(14, 18, 16, 0.60) 100%),
       var(--uh-realm-bg) center / cover no-repeat !important;
     border-color: rgba(217, 188, 122, 0.36) !important;
     color: #f3ece0 !important;
   }
+  .unworry-hero.uh-night.uh-realm-play { --uh-realm-bg: url("/assets/xuanji_realm_play_night.jpg"); }
+  .unworry-hero.uh-night.uh-realm-grow { --uh-realm-bg: url("/assets/xuanji_realm_grow_night.jpg"); }
+  .unworry-hero.uh-night.uh-realm-biz { --uh-realm-bg: url("/assets/xuanji_realm_biz_night.jpg"); }
   .unworry-hero.uh-night .uh-copy strong { color: #f6e7c8 !important; }
   .unworry-hero.uh-night .uh-copy span { color: rgba(235, 226, 208, 0.78) !important; }
   .uh-util-tab {
