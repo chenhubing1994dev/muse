@@ -62,6 +62,218 @@
   export let onRefresh: () => Promise<void> = async () => {};
   let showProStudio = false;
 
+  // ── 影像工坊 · 5 秒 16:9 直出预告片影院（零等待 .webm 音画直出） ──
+  let studioTrailerBusy = false;
+  let studioTrailerUrl = "";
+  let studioTrailerHint = "";
+
+  function closeStudioTrailer(): void {
+    if (studioTrailerUrl) {
+      URL.revokeObjectURL(studioTrailerUrl);
+      studioTrailerUrl = "";
+    }
+    studioTrailerHint = "";
+  }
+
+  async function recordStudioTrailer(): Promise<void> {
+    if (studioTrailerBusy) return;
+    if (typeof window === "undefined" || typeof MediaRecorder === "undefined") {
+      studioTrailerHint = "当前浏览器暂不支持画布音画直出";
+      return;
+    }
+    studioTrailerBusy = true;
+    studioTrailerHint = "正在合成 5 秒 16:9 音画预告片…";
+    if (studioTrailerUrl) {
+      URL.revokeObjectURL(studioTrailerUrl);
+      studioTrailerUrl = "";
+    }
+    try {
+      const W = 960;
+      const H = 540;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("画布初始化失败");
+
+      const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = "/assets/xuanji_studio_cinema.jpg";
+      });
+
+      const videoStream = canvas.captureStream(30);
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      let audioCtx: AudioContext | null = null;
+      const tracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
+
+      if (AudioCtx) {
+        try {
+          audioCtx = new AudioCtx();
+          const dest = audioCtx.createMediaStreamDestination();
+          const master = audioCtx.createGain();
+          master.gain.value = 0.22;
+          master.connect(dest);
+          const now = audioCtx.currentTime;
+          // Deep cinematic celadon-drum pulse + pentatonic chime motif
+          const notes = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 392.0, 523.25];
+          notes.forEach((freq, idx) => {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = idx % 2 === 0 ? "triangle" : "sine";
+            osc.frequency.setValueAtTime(freq, now + idx * 0.56);
+            g.gain.setValueAtTime(0.0001, now + idx * 0.56);
+            g.gain.exponentialRampToValueAtTime(0.32, now + idx * 0.56 + 0.05);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.56 + 0.72);
+            osc.connect(g);
+            g.connect(master);
+            osc.start(now + idx * 0.56);
+            osc.stop(now + idx * 0.56 + 0.76);
+          });
+          [0, 1.6, 3.2].forEach((offset) => {
+            if (!audioCtx) return;
+            const drum = audioCtx.createOscillator();
+            const dg = audioCtx.createGain();
+            drum.type = "sine";
+            drum.frequency.setValueAtTime(118, now + offset);
+            drum.frequency.exponentialRampToValueAtTime(46, now + offset + 0.35);
+            dg.gain.setValueAtTime(0.42, now + offset);
+            dg.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.42);
+            drum.connect(dg);
+            dg.connect(master);
+            drum.start(now + offset);
+            drum.stop(now + offset + 0.45);
+          });
+          tracks.push(...dest.stream.getAudioTracks());
+        } catch {
+          audioCtx = null;
+        }
+      }
+
+      const mixed = new MediaStream(tracks);
+      const mimeCandidates = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+      const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+      const recorder = mimeType ? new MediaRecorder(mixed, { mimeType, videoBitsPerSecond: 2_200_000 }) : new MediaRecorder(mixed);
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      const titleText = (oneClickTopic.trim() || studioIdea.trim() || videoTitle.trim() || products[0]?.name || "璇玑 · 东方青绿影像预告").slice(0, 26);
+      const subText = `${products.length} 件成片在库 · 16:9 宽银幕音画直出`;
+      const durationMs = 5000;
+
+      const done = new Promise<Blob>((resolve, reject) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType || "video/webm" }));
+        recorder.onerror = () => reject(new Error("预告片录制中断"));
+      });
+
+      recorder.start();
+      const t0 = performance.now();
+      await new Promise<void>((resolve) => {
+        const frame = (nowMs: number) => {
+          const p = Math.min(1, (nowMs - t0) / durationMs);
+          ctx.fillStyle = "#162420";
+          ctx.fillRect(0, 0, W, H);
+          if (bgImg) {
+            const scale = 1.02 + p * 0.08;
+            const dw = W * scale;
+            const dh = H * scale;
+            const dx = (W - dw) * 0.5;
+            const dy = (H - dh) * 0.5;
+            ctx.drawImage(bgImg, dx, dy, dw, dh);
+          }
+          const veil = ctx.createLinearGradient(0, 0, 0, H);
+          veil.addColorStop(0, "rgba(18, 30, 26, 0.42)");
+          veil.addColorStop(0.5, "rgba(18, 30, 26, 0.24)");
+          veil.addColorStop(1, "rgba(16, 26, 23, 0.72)");
+          ctx.fillStyle = veil;
+          ctx.fillRect(0, 0, W, H);
+
+          // Cinema letterbox bars
+          ctx.fillStyle = "rgba(12, 20, 18, 0.86)";
+          ctx.fillRect(0, 0, W, 38);
+          ctx.fillRect(0, H - 38, W, 38);
+
+          // Gilded diagonal light sweep
+          const sweepX = -180 + p * (W + 360);
+          const sweep = ctx.createLinearGradient(sweepX - 110, 0, sweepX + 110, H);
+          sweep.addColorStop(0, "rgba(201, 169, 106, 0)");
+          sweep.addColorStop(0.5, "rgba(201, 169, 106, 0.22)");
+          sweep.addColorStop(1, "rgba(201, 169, 106, 0)");
+          ctx.fillStyle = sweep;
+          ctx.fillRect(0, 38, W, H - 76);
+
+          // Inner brass hairline frame
+          ctx.strokeStyle = "rgba(201, 169, 106, 0.42)";
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(28, 54, W - 56, H - 108);
+
+          // Kicker & title
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#e6cfa2";
+          ctx.font = "600 15px 'Noto Serif SC', Georgia, serif";
+          ctx.fillText("XUANJI CINEMA ATELIER · 璇 玑 影 像 工 坊", W / 2, 198);
+
+          ctx.fillStyle = "#f8f3e9";
+          ctx.font = "700 38px 'Noto Serif SC', 'PingFang SC', serif";
+          ctx.fillText(titleText, W / 2, 266);
+
+          // Brass divider
+          const divW = 80 + Math.sin(p * Math.PI) * 140;
+          ctx.fillStyle = "#c9a96a";
+          ctx.fillRect((W - divW) / 2, 294, divW, 2);
+
+          ctx.fillStyle = "rgba(246, 241, 231, 0.86)";
+          ctx.font = "400 18px 'PingFang SC', sans-serif";
+          ctx.fillText(subText, W / 2, 336);
+
+          // Pulsing vermilion seal
+          const sealAlpha = 0.78 + 0.22 * Math.sin(p * Math.PI * 4);
+          ctx.save();
+          ctx.globalAlpha = sealAlpha;
+          ctx.fillStyle = "#b64234";
+          ctx.fillRect(W - 92, H - 104, 42, 42);
+          ctx.strokeStyle = "#f6f1e7";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(W - 88, H - 100, 34, 34);
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 14px 'Noto Serif SC', serif";
+          ctx.fillText("璇玑", W - 71, H - 78);
+          ctx.restore();
+
+          // Bottom progress thread
+          ctx.fillStyle = "rgba(201, 169, 106, 0.28)";
+          ctx.fillRect(28, H - 46, W - 56, 3);
+          ctx.fillStyle = "#c9a96a";
+          ctx.fillRect(28, H - 46, (W - 56) * p, 3);
+
+          if (p < 1) {
+            requestAnimationFrame(frame);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(frame);
+      });
+
+      recorder.stop();
+      const blob = await done;
+      if (audioCtx) {
+        try { await audioCtx.close(); } catch {}
+      }
+      studioTrailerUrl = URL.createObjectURL(blob);
+      studioTrailerHint = "5 秒 16:9 有声预告片已直出，可直接播映或保存";
+    } catch (err) {
+      studioTrailerHint = err instanceof Error ? err.message : "预告片直出失败";
+    } finally {
+      studioTrailerBusy = false;
+    }
+  }
+
   // ── 价值创作台：灵感 → 评分 → 研究 → 视频 → 审片反馈闭环 ──
   let studioIdea = "";
   let studioAudience = "";
@@ -89,7 +301,7 @@
   let videoMessage = "";
   let productDownloadMessage = "";
 
-  // ── 一键极速出片（One-Click Video · Commander 端到端闭环） ──
+  // ── 极速出片（Commander 端到端闭环） ──
   let oneClickTopic = "";
   let oneClickPlatform: "douyin" | "xiaohongshu" | "bilibili" | "youtube" = "douyin";
   let oneClickLanguage: "zh-HK" | "zh-CN" = "zh-HK";
@@ -168,6 +380,7 @@
   let visualQualityReport: VideoVisualQualityReport | null = null;
 
   onDestroy(() => {
+    if (studioTrailerUrl) URL.revokeObjectURL(studioTrailerUrl);
     if (oneClickSubscription) {
       oneClickSubscription.close();
       oneClickSubscription = null;
@@ -225,7 +438,7 @@
     videoTitle = shortTitle;
     videoPrompt = studioCompose().slice(0, 2000);
     studioStage = Math.max(studioStage, 3);
-    studioMessage = "已带入下方一键出片与视频创作表单，点击「一键生成成片」即可直出 MP4。";
+    studioMessage = "已带入下方极速出片与视频创作表单，点击「直出成片」即可生成 MP4。";
     document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -335,7 +548,7 @@
       if (!prod || !prod.ok) {
         const failedList = (prod?.failed_steps ?? []).join(", ");
         const firstError = Object.values(prod?.errors ?? {})[0] || "";
-        oneClickMessage = `一键出片未完成（失败步骤：${failedList || "unknown"}）${firstError ? `：${firstError}` : ""}`;
+        oneClickMessage = `极速出片未完成（失败步骤：${failedList || "unknown"}）${firstError ? `：${firstError}` : ""}`;
         return;
       }
       oneClickResult = prod;
@@ -354,7 +567,7 @@
     } catch (error) {
       stopOneClickTracking();
       oneClickElapsedSec = Number(((Date.now() - startedAt) / 1000).toFixed(1));
-      oneClickMessage = error instanceof Error ? error.message : "一键出片请求失败";
+      oneClickMessage = error instanceof Error ? error.message : "极速出片请求失败";
     } finally {
       stopOneClickTracking();
       oneClickBusy = false;
@@ -383,7 +596,7 @@
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      productDownloadMessage = error instanceof Error ? error.message : `一键成片 ${kind.toUpperCase()} 下载失败`;
+      productDownloadMessage = error instanceof Error ? error.message : `成片 ${kind.toUpperCase()} 下载失败`;
     }
   }
 
@@ -852,17 +1065,42 @@
   }
 </script>
 
-<header class="view-head">
-  <div>
-    <h1>第 2 线 · <em>一键做视频</em></h1>
-    <p>不需要准备任何素材和脚本：写一句话（或直接点按钮随机热门选题），全自动完成写稿、配音、上字幕并输出 1080p 高清竖屏视频。</p>
-  </div>
-  <div class="view-head-meta">
-    <button type="button" class="btn is-sm is-ghost" onclick={() => (showProStudio = !showProStudio)}>
-      {showProStudio ? "收起专业工程面板" : "展开高级剪辑面板"}
-    </button>
+<header class="studio-hero">
+  <div class="studio-hero-copy">
+    <span class="studio-kicker">XUANJI CINEMA ATELIER · 第 2 线</span>
+    <h1>影像<em>工坊</em></h1>
+    <p>写一句灵感即刻成片：自动分镜、配音、字幕与直出有声预告片，所见即所得。</p>
+    <div class="studio-hero-actions">
+      <button type="button" class="sh-btn sh-primary" onclick={recordStudioTrailer} disabled={studioTrailerBusy}>
+        {studioTrailerBusy ? "合成中…" : "直出预告片"}
+      </button>
+      <button type="button" class="sh-btn" onclick={() => (showProStudio = !showProStudio)}>
+        {showProStudio ? "收起剪辑台" : "高级剪辑台"}
+      </button>
+      <button type="button" class="sh-btn sh-ghost" onclick={onRefresh}>
+        刷新片单
+      </button>
+    </div>
+    {#if studioTrailerHint}
+      <p class="sh-hint" role="status">{studioTrailerHint}</p>
+    {/if}
   </div>
 </header>
+
+{#if studioTrailerUrl}
+  <section class="studio-trailer-stage" aria-label="预告片音画影院">
+    <div class="sts-head">
+      <span><strong>直出预告片</strong> · 16:9 有声成片</span>
+      <div class="sts-actions">
+        <a class="sh-btn sh-primary" href={studioTrailerUrl} download="xuanji-studio-trailer.webm">保存 .webm</a>
+        <button type="button" class="sh-btn sh-ghost" onclick={closeStudioTrailer}>收起</button>
+      </div>
+    </div>
+    <video class="sts-video" controls autoplay playsinline src={studioTrailerUrl}>
+      <track kind="captions" />
+    </video>
+  </section>
+{/if}
 
 <OneButtonVideoLine
   {client}
@@ -983,9 +1221,9 @@
   </div>
   <p class="artifact-note">{videoEngineSummary}</p>
 
-  <section class="inspiration-form" id="one-click-video-panel" aria-label="一键极速出片">
-    <b>⚡ 一键极速出片（One-Click Video · Commander 零故障底座）</b>
-    <small>输入一句话选题即可直接由 MuseCommander 全自动完成分镜、本地配音（粤语/国语）、缓动运镜调色、全帧 QA 质检与 MP4+ZIP 打包；ComfyUI 未就绪时自动无感降级为高清图板，绝不阻断出片。</small>
+  <section class="inspiration-form" id="one-click-video-panel" aria-label="极速出片">
+    <b>⚡ 极速出片（Commander 零故障底座）</b>
+    <small>输入一句话选题即可直接由 MuseCommander 全自动完成分镜、本地配音（粤语/国语）、缓动运镜调色、全帧 QA 质检与高清 MP4 直出；ComfyUI 未就绪时自动无感降级为高清图板，绝不阻断出片。</small>
     <label for="oneclick-topic">一句话选题</label>
     <input id="oneclick-topic" type="text" bind:value={oneClickTopic} maxlength="160" placeholder="例如：三个被忽略的效率原则，让你每天多出两小时深度工作" />
     <div class="vs-two-col">
@@ -1061,11 +1299,11 @@
     <div class="inspiration-actions">
       <small>{oneClickBusy ? "正在执行 Commander 6 步 DAG 流水线，请稍候…" : "全程本地运行，无需外部付费 API；成片自动通过全帧解码、响度与 SHA-256 校验。"}</small>
       <button type="button" class="feedback-submit" onclick={runOneClickVideo} disabled={!connected || oneClickBusy || !oneClickTopic.trim()}>
-        {oneClickBusy ? "正在一键出片…" : "一键生成成片"}
+        {oneClickBusy ? "正在出片…" : "直出成片"}
       </button>
     </div>
     {#if oneClickBusy || oneClickProgressPercent > 0}
-      <div class="oneclick-progress-panel" role="region" aria-label="一键出片实时进度">
+      <div class="oneclick-progress-panel" role="region" aria-label="出片实时进度">
         <div class="oneclick-progress-head">
           <div class="oneclick-progress-title">
             <strong>{oneClickProgressPercent}%</strong>
@@ -1111,7 +1349,7 @@
     {/if}
     {#if oneClickMessage}<p class="feedback-message" role="status">{oneClickMessage}</p>{/if}
     {#if oneClickResult}
-      <div class="video-attempt-summary" aria-label="一键成片预览与下载">
+      <div class="video-attempt-summary" aria-label="成片预览与保存">
         <b>成片已就绪 · {oneClickResult.plan_id}</b>
         <small>
           {oneClickResult.width ?? "?"}×{oneClickResult.height ?? "?"} · {oneClickResult.fps ?? "?"} FPS
@@ -1127,7 +1365,7 @@
         {/if}
         <div class="product-actions" style="margin-top:8px;">
           <button type="button" class="radar-scan" onclick={() => downloadOneClickFile("mp4")}>下载 MP4</button>
-          <button type="button" class="radar-scan" onclick={() => downloadOneClickFile("zip")}>下载工程 ZIP</button>
+          <button type="button" class="radar-scan" onclick={recordStudioTrailer}>直出预告片</button>
         </div>
       </div>
     {/if}
@@ -1264,7 +1502,7 @@
             <b>{product.kind === "video_creator" ? "🎬 " : "◇ "}{product.name}</b>
             <small>{product.kind === "video_creator" ? "视频成片" : "离线原型"} · {product.version} · {product.status} · {(product.size_bytes / 1024).toFixed(1)} KB · {relativeTime(product.modified_at)}</small>
             {#if product.kind === "video_creator"}
-              <small class="video-delivery-metrics">MP4 / ZIP 完整性校验通过 · MP4 {(Number(product.video_bytes ?? 0) / 1024 / 1024).toFixed(2)} MB
+              <small class="video-delivery-metrics">MP4 完整性校验通过 · MP4 {(Number(product.video_bytes ?? 0) / 1024 / 1024).toFixed(2)} MB
                 {#if product.video_metrics}
                   · {product.video_metrics.width ?? "?"}×{product.video_metrics.height ?? "?"} · {product.video_metrics.fps ?? "?"} FPS · {Number(product.video_metrics.duration_seconds ?? 0).toFixed(2)} 秒
                 {/if}
@@ -1389,7 +1627,7 @@
             {#if product.kind === "video_creator" && product.video_path}
               <button type="button" class="radar-scan" onclick={() => downloadVideo(product)}>下载 MP4</button>
             {/if}
-            <button type="button" class="radar-scan" onclick={() => downloadProduct(product)}>下载工程 ZIP</button>
+            <button type="button" class="radar-scan" onclick={recordStudioTrailer}>直出预告片</button>
           </div>
         </div>
         {#if product.kind === "video_creator" && selectedVisualReviewProductId === product.id}
@@ -1668,5 +1906,139 @@
     .oneclick-stage-steps {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+  }
+
+  .studio-hero {
+    position: relative;
+    border-radius: 18px;
+    padding: 26px 28px;
+    margin-bottom: 18px;
+    border: 1px solid rgba(63, 102, 89, 0.22);
+    background:
+      linear-gradient(96deg, rgba(246, 241, 231, 0.96) 0%, rgba(246, 241, 231, 0.88) 54%, rgba(246, 241, 231, 0.28) 100%),
+      url("/assets/xuanji_studio_hero.jpg") right center / cover no-repeat;
+    box-shadow: 0 10px 28px rgba(42, 54, 49, 0.08);
+    color: #24332d;
+  }
+
+  .studio-hero-copy {
+    max-width: 560px;
+  }
+
+  .studio-kicker {
+    display: inline-block;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: #3f6659;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .studio-hero h1 {
+    margin: 0 0 8px;
+    font-size: 28px;
+    line-height: 1.2;
+    color: #1f2e28;
+    font-weight: 700;
+  }
+
+  .studio-hero h1 em {
+    font-style: normal;
+    color: #3f6659;
+  }
+
+  .studio-hero p {
+    margin: 0 0 16px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #46574f;
+  }
+
+  .studio-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .sh-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    border: 1px solid rgba(63, 102, 89, 0.28);
+    background: rgba(255, 252, 245, 0.9);
+    color: #24332d;
+    transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
+  }
+
+  .sh-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: #3f6659;
+    background: #fffdf8;
+  }
+
+  .sh-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  .sh-btn.sh-primary {
+    background: linear-gradient(135deg, #3f6659 0%, #2f5146 100%);
+    color: #f8f3e9;
+    border-color: #2f5146;
+  }
+
+  .sh-btn.sh-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #497667 0%, #375f52 100%);
+  }
+
+  .sh-btn.sh-ghost {
+    background: rgba(246, 241, 231, 0.65);
+    border-color: rgba(201, 169, 106, 0.45);
+    color: #4a5a52;
+  }
+
+  .sh-hint {
+    margin: 10px 0 0 !important;
+    font-size: 12px !important;
+    color: #3f6659 !important;
+    font-weight: 500;
+  }
+
+  .studio-trailer-stage {
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    border: 1px solid rgba(201, 169, 106, 0.36);
+    background: linear-gradient(180deg, #f9f5ec 0%, #f2ebe0 100%);
+    box-shadow: 0 8px 24px rgba(34, 48, 43, 0.08);
+  }
+
+  .sts-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: #2c3e37;
+  }
+
+  .sts-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .sts-video {
+    width: 100%;
+    max-height: 360px;
+    border-radius: 12px;
+    background: #14221e;
+    display: block;
   }
 </style>

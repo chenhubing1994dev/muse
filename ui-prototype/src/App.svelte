@@ -158,7 +158,7 @@
 
   // ── 自主运行时（长驻守护进程） ──
   let daemonStatus: import("./lib/api").DaemonStatus | null = null;
-  // ── 一键创作流水线 ──
+  // ── 极速创作流水线 ──
   let pipelineRecipes: import("./lib/api").PipelineRecipe[] = [];
   let pipelineJobs: import("./lib/api").PipelineJob[] = [];
   let selectedRecipe = "high_value_short_v2";
@@ -178,10 +178,10 @@
   type ViewKey = "overview" | "life" | "immortal" | "soul" | "money" | "cantocast" | "fusion" | "system" | "companion" | "tasks" | "agents" | "memory" | "knowledge" | "studio" | "evolve" | "runtime" | "reviews";
   const CORE_PILLAR_KEYS: ViewKey[] = ["overview", "studio", "knowledge", "money", "immortal"];
   const VIEWS: Array<{ key: ViewKey; label: string; icon: string; hint: string; group?: "core" | "cognition" | "ops" | "special" }> = [
-    { key: "overview", label: "造物", icon: "core", hint: "第1线·一键造产品：没想法也能自动找机会，一键出软件+视频+卖货文案", group: "core" },
-    { key: "life", label: "生活", icon: "spark", hint: "一键处理吃饭、预算、日程、沟通、文件等20个高频生活问题", group: "core" },
-    { key: "studio", label: "视频", icon: "studio", hint: "第2线·一键做视频：无需准备素材，一键自动写词配音上字幕生成1080p成片", group: "core" },
-    { key: "knowledge", label: "调研", icon: "knowledge", hint: "第3线·一键做调研：大白话算清能不能做、有什么坑，攒下的点子一键变产品", group: "core" },
+    { key: "overview", label: "造物", icon: "core", hint: "第1线·造物工坊：自动找机会，直出软件、视频与卖货文案", group: "core" },
+    { key: "life", label: "生活", icon: "spark", hint: "高频生活台：顺手解决吃饭、预算、日程、沟通与文件", group: "core" },
+    { key: "studio", label: "视频", icon: "studio", hint: "第2线·影像工坊：无需备素材，自动写词配音上字幕直出成片", group: "core" },
+    { key: "knowledge", label: "调研", icon: "knowledge", hint: "第3线·机会调研：大白话算清值不值得做，好点子直转成品", group: "core" },
     { key: "money", label: "成品", icon: "core", hint: "第4线·我的成品库：所有做好的软件、视频和卖货文案，直接试用、复制或记账", group: "core" },
     { key: "immortal", label: "修真", icon: "flame", hint: "第5线·修真成长记：每做出真成果自动涨修为、升境界、进化灵宠，防拖延", group: "core" },
     { key: "tasks", label: "任务进度", icon: "tasks", hint: "查看后台正在执行的任务与审批记录", group: "ops" },
@@ -332,16 +332,16 @@
   const quickCommands = [
     { id: "wealth-flywheel", label: "创富与普惠价值飞轮", description: "痛点雷达、万次蒙特卡洛收益精算、免费HTML引流工具与五端宣发包", keywords: ["赚钱", "变现", "商业", "飞轮", "引流", "roi", "蒙特卡洛"], target: "#wealth-flywheel" },
     { id: "overview", label: "赛博星环浑天仪", description: "查看三重星环、实时状态与算力护栏", keywords: ["总览", "星环", "状态", "主页"], target: "#overview" },
-    { id: "daily-life", label: "日常生活总台", description: "一键回消息、发内容、报价收钱、给小店获客；完整20项工具按需打开", keywords: ["生活", "日常", "吃饭", "预算", "日程", "文件", "家庭", "社交", "赚钱", "报价"], target: "#life-action-workbench" },
+    { id: "daily-life", label: "日常生活总台", description: "回消息、发内容、报价收钱、给小店获客；完整20项工具按需打开", keywords: ["生活", "日常", "吃饭", "预算", "日程", "文件", "家庭", "社交", "赚钱", "报价"], target: "#life-action-workbench" },
     { id: "celestial", label: "八卦与星宿工坊", description: "易经六十四卦推演、二十八星宿与四体系提问", keywords: ["八卦", "易经", "星宿", "玄学", "假设"], target: "#celestial-lab" },
     { id: "starmap", label: "知识星图", description: "交互式漫游 Research Wiki 星体与治理审计", keywords: ["知识", "星图", "wiki", "图谱", "节点"], target: "#knowledge-starmap" },
     { id: "agents", label: "AI Agent 星系", description: "唯一 Commander、专家行星与路由沙盒预演", keywords: ["agent", "智能体", "星系", "commander", "路由"], target: "#agents" },
     { id: "prometheus", label: "普罗米修斯核心", description: "五阶火种账本、演化原则与现实/愿景矩阵", keywords: ["普罗米修斯", "愿景", "能力", "核心", "哲学"], target: "#prometheus-core" },
     { id: "fascon-core", label: "Fascon 原生内核", description: "查看五支柱实时状态、True-SoA 遥测、seq 调度器与 PQC 后量子自检", keywords: ["fascon", "内核", "原生", "dsp", "soa", "pqc", "mldsa", "dag", "加速"], target: "#fascon-core" },
-    { id: "creative-studio", label: "视频创作工作室", description: "选港风/像素/宇宙风格，生成粤语解说并一键成片", keywords: ["视频", "工作室", "港风", "像素", "宇宙", "粤语", "解说", "风格"], target: "#creative-studio" },
+    { id: "creative-studio", label: "视频创作工作室", description: "选东方青绿/港风/像素风格，配音解说并直出成片", keywords: ["视频", "工作室", "港风", "像素", "宇宙", "粤语", "解说", "风格"], target: "#creative-studio" },
     { id: "studio", label: "价值创作台", description: "评估灵感价值并串起研究、视频与变现假设", keywords: ["价值", "选题", "变现", "创作台", "评分"], target: "#value-studio" },
     { id: "daemon", label: "自主运行时", description: "启动/暂停/恢复 24 小时常驻运行时", keywords: ["运行时", "常驻", "守护", "24小时", "daemon"], target: "#daemon-runtime" },
-    { id: "pipeline", label: "创作流水线", description: "一键运行研究型高价值短片配方", keywords: ["流水线", "一键", "短片", "pipeline", "配方"], target: "#pipeline" },
+    { id: "pipeline", label: "创作流水线", description: "运行研究型高价值短片配方", keywords: ["流水线", "直出", "短片", "pipeline", "配方"], target: "#pipeline" },
     { id: "inspiration", label: "灵感工坊", description: "提交想法，启动本地记录或研究", keywords: ["灵感", "想法", "研究"], target: "#inspirations" },
     { id: "video", label: "视频创作", description: "Wan 2.1 文生视频或 FFmpeg 素材剪辑", keywords: ["视频", "wan", "mp4", "剪辑"], target: "#products" },
     { id: "products", label: "成果产品库", description: "预览、下载 MP4 与工程 ZIP", keywords: ["成果", "产品", "下载", "成片"], target: "#products" },
@@ -657,7 +657,7 @@
 </script>
 <svelte:head>
   <title>璇玑</title>
-  <meta name="description" content="神奇的按钮：一键搞定日常刚需、解压回血、社交文案与副业变现" />
+  <meta name="description" content="神奇的按钮：直出日常刚需、解压回血、社交文案与副业变现" />
 </svelte:head>
 
 <div class="app">
