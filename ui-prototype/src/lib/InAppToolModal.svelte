@@ -48,6 +48,28 @@
   const currentKey = $derived(current ? (current.id || current.slug || current.url) : "");
   const isFav = $derived(Boolean(currentKey && favoriteIds.includes(currentKey)));
 
+  function playJadeChime(freq = 659.25) {
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.008, now + 0.14);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.055, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.26);
+      setTimeout(() => { void ctx.close().catch(() => {}); }, 320);
+    } catch {}
+  }
+
   function showToast(msg: string) {
     toast = msg;
     if (toastTimer) clearTimeout(toastTimer);
@@ -91,6 +113,7 @@
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
+        playJadeChime(784);
         showToast("已复制，直接去微信粘贴就行");
         return;
       }
@@ -113,12 +136,14 @@
   function toggleFav() {
     if (!current) return;
     onToggleFavorite(current);
+    playJadeChime(isFav ? 523.25 : 880);
     showToast(isFav ? "已移出常用" : "已加入常用");
   }
 
   function pickTheme(themeId: string) {
     if (!current) return;
     onThemeChange(themeId, current);
+    playJadeChime(themeId === "night_soft" ? 440 : 659.25);
     const label = THEMES.find((t) => t.id === themeId)?.label ?? themeId;
     showToast(`已切换：${label}`);
   }
@@ -185,7 +210,7 @@
 
 {#if open && current}
   <div class="iat-backdrop" role="dialog" aria-modal="true" aria-label={current.title} tabindex="-1" onclick={(e) => { if (e.target === e.currentTarget) onClose(); }} onkeydown={() => {}}>
-    <div class="iat-shell">
+    <div class="iat-shell" class:is-night={current.theme === "night_soft"}>
       <header class="iat-bar">
         <div class="iat-title-wrap">
           <button
@@ -266,8 +291,8 @@
     position: fixed;
     inset: 0;
     z-index: 1200;
-    background: rgba(15, 23, 42, 0.56);
-    backdrop-filter: blur(6px);
+    background: rgba(24, 32, 28, 0.44);
+    backdrop-filter: blur(8px);
     display: grid;
     place-items: center;
     padding: 16px;
@@ -275,13 +300,13 @@
   .iat-shell {
     width: min(1160px, 100%);
     height: min(88vh, 880px);
-    background: #0e131d;
-    border: 1px solid rgba(226, 190, 108, 0.42);
-    border-radius: 16px;
+    background: #f6f1e7;
+    border: 1px solid rgba(182, 152, 92, 0.45);
+    border-radius: 18px;
     overflow: hidden;
     display: grid;
     grid-template-rows: auto 1fr;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 24px 64px rgba(24, 32, 28, 0.24);
   }
   .iat-bar {
     display: flex;
@@ -290,8 +315,10 @@
     gap: 10px;
     flex-wrap: wrap;
     padding: 10px 14px;
-    background: #131926;
-    border-bottom: 1px solid rgba(226, 190, 108, 0.26);
+    background:
+      linear-gradient(90deg, rgba(246, 241, 231, 0.88), rgba(246, 241, 231, 0.78)),
+      url('/assets/xuanji_modal_ribbon.jpg') center/cover no-repeat;
+    border-bottom: 1px solid rgba(182, 152, 92, 0.28);
   }
   .iat-title-wrap {
     display: flex;
@@ -302,33 +329,37 @@
   .iat-star {
     width: 30px;
     height: 30px;
-    border-radius: 8px;
-    border: 1px solid rgba(226, 190, 108, 0.28);
-    background: #1a2130;
-    color: #9c8f73;
+    border-radius: 9px;
+    border: 1px solid rgba(182, 152, 92, 0.34);
+    background: rgba(255, 252, 245, 0.86);
+    color: #9e8a62;
     font-size: 16px;
     cursor: pointer;
     line-height: 1;
+    transition: all 0.16s ease;
   }
   .iat-star.on {
-    color: #f3d27a;
-    border-color: rgba(226, 190, 108, 0.72);
-    background: rgba(226, 190, 108, 0.16);
+    color: #b64234;
+    border-color: rgba(182, 66, 52, 0.42);
+    background: rgba(182, 66, 52, 0.08);
   }
   .iat-title {
-    color: #f3e2ba;
+    color: #1f2a24;
     font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .iat-count {
-    font-size: 12px;
-    color: #e6c678;
-    background: rgba(226, 190, 108, 0.14);
-    border: 1px solid rgba(226, 190, 108, 0.28);
-    padding: 2px 7px;
+    font-size: 11.5px;
+    color: #3f6659;
+    background: rgba(63, 102, 89, 0.1);
+    border: 1px solid rgba(63, 102, 89, 0.22);
+    padding: 2px 8px;
     border-radius: 999px;
+    font-weight: 600;
   }
   .iat-actions {
     display: flex;
@@ -339,60 +370,69 @@
   .iat-themes {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     padding: 2px;
-    border-radius: 9px;
-    background: #0b0f18;
-    border: 1px solid rgba(226, 190, 108, 0.22);
+    border-radius: 10px;
+    background: rgba(255, 252, 245, 0.78);
+    border: 1px solid rgba(182, 152, 92, 0.28);
   }
   .iat-chip {
     border: none;
     background: transparent;
-    color: #b7ab93;
+    color: #6b6456;
     font-size: 11px;
     font-weight: 600;
     padding: 4px 8px;
     border-radius: 7px;
     cursor: pointer;
+    transition: all 0.15s ease;
   }
   .iat-chip.active {
-    background: linear-gradient(135deg, #c9a24b, #9f792c);
-    color: #141009;
-    box-shadow: none;
+    background: #3f6659;
+    color: #f6f1e7;
   }
   .iat-btn {
-    padding: 6px 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(226, 190, 108, 0.34);
-    background: #1a2130;
-    color: #f3e2ba;
+    padding: 6px 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(182, 152, 92, 0.34);
+    background: rgba(255, 252, 245, 0.88);
+    color: #2b352f;
     font-size: 12px;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .iat-btn:hover:not(:disabled) {
+    border-color: #3f6659;
+    background: #ffffff;
   }
   .iat-btn:disabled {
-    opacity: 0.45;
+    opacity: 0.42;
     cursor: not-allowed;
   }
   .iat-gold-outline {
-    border-color: rgba(226, 190, 108, 0.58);
-    color: #f7df9c;
-    background: rgba(226, 190, 108, 0.14);
+    border-color: rgba(182, 152, 92, 0.62);
+    color: #7c5c1f;
+    background: rgba(201, 169, 106, 0.16);
   }
   .iat-primary {
-    background: linear-gradient(135deg, #dfbc68, #b58c36);
-    border-color: #f0d793;
-    color: #151109;
+    background: #3f6659;
+    border-color: #3f6659;
+    color: #f6f1e7;
+  }
+  .iat-primary:hover:not(:disabled) {
+    background: #335449;
+    border-color: #335449;
   }
   .iat-close {
-    background: #232837;
-    border-color: rgba(148, 163, 184, 0.35);
-    color: #cbd5e1;
+    background: rgba(246, 241, 231, 0.72);
+    border-color: rgba(63, 102, 89, 0.2);
+    color: #5b635d;
   }
   .iat-body {
     position: relative;
-    background: #f8fafc;
+    background: #faf7f0;
     min-height: 0;
   }
   .iat-loading {
@@ -400,22 +440,24 @@
     height: 100%;
     display: grid;
     place-items: center;
-    background: #0f131d;
-    color: #e6c678;
+    background:
+      linear-gradient(180deg, rgba(246, 241, 231, 0.92), rgba(246, 241, 231, 0.96)),
+      url('/assets/xuanji_modal_ribbon.jpg') center/cover no-repeat;
+    color: #3f6659;
     font-size: 14px;
     font-weight: 600;
   }
   .iat-loading-box {
     text-align: center;
     max-width: 420px;
-    padding: 20px;
+    padding: 24px;
     display: grid;
     gap: 10px;
     justify-items: center;
   }
   .iat-loading-box p {
     margin: 0;
-    color: #cbd5e1;
+    color: #6b6456;
     font-size: 13px;
     font-weight: 400;
   }
@@ -423,22 +465,45 @@
     width: 100%;
     height: 100%;
     border: none;
-    background: #ffffff;
+    background: #faf7f0;
   }
   .iat-toast {
     position: absolute;
     left: 50%;
     bottom: 18px;
     transform: translateX(-50%);
-    padding: 8px 14px;
+    padding: 8px 16px;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.88);
-    color: #ffffff;
+    background: rgba(31, 42, 36, 0.92);
+    color: #f6f1e7;
     font-size: 12px;
     font-weight: 600;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+    box-shadow: 0 8px 24px rgba(24, 32, 28, 0.24);
     pointer-events: none;
   }
+  .iat-shell.is-night {
+    background: #161c1a;
+    border-color: rgba(201, 169, 106, 0.36);
+  }
+  .iat-shell.is-night .iat-bar {
+    background:
+      linear-gradient(90deg, rgba(22, 28, 26, 0.94), rgba(28, 36, 33, 0.9)),
+      url('/assets/xuanji_modal_ribbon.jpg') center/cover no-repeat;
+    border-bottom-color: rgba(201, 169, 106, 0.24);
+  }
+  .iat-shell.is-night .iat-title { color: #f1e6cf; }
+  .iat-shell.is-night .iat-star,
+  .iat-shell.is-night .iat-btn,
+  .iat-shell.is-night .iat-themes {
+    background: rgba(31, 40, 36, 0.9);
+    border-color: rgba(201, 169, 106, 0.28);
+    color: #e6dac0;
+  }
+  .iat-shell.is-night .iat-chip { color: #b6ab96; }
+  .iat-shell.is-night .iat-chip.active { background: #c9a96a; color: #161c1a; }
+  .iat-shell.is-night .iat-primary { background: #3f6659; border-color: #558474; color: #f6f1e7; }
+  .iat-shell.is-night .iat-body,
+  .iat-shell.is-night .iat-frame { background: #141917; }
   @media (max-width: 640px) {
     .iat-backdrop { padding: 6px; }
     .iat-shell { height: 94vh; border-radius: 12px; }

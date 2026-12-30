@@ -25,7 +25,9 @@
   let slideUrls: Array<{ name: string; url: string }> = [];
   let playbook: BeginnerMonetizationPlaybook | null = null;
   let selectedChannelId = "xiaohongshu";
-  let downloadingZip = false;
+  let synthReelBusy = false;
+  let synthReelUrl = "";
+  let synthReelProgress = 0;
 
   $: activeChannel =
     playbook?.channels?.find((c) => c.id === selectedChannelId) ??
@@ -36,6 +38,10 @@
     if (videoObjectUrl) {
       URL.revokeObjectURL(videoObjectUrl);
       videoObjectUrl = "";
+    }
+    if (synthReelUrl) {
+      URL.revokeObjectURL(synthReelUrl);
+      synthReelUrl = "";
     }
     for (const s of slideUrls) {
       URL.revokeObjectURL(s.url);
@@ -107,42 +113,218 @@
     }
   }
 
-  async function handleDownloadZip(): Promise<void> {
-    if (downloadingZip) return;
-    downloadingZip = true;
+  function playChime(freq = 740): void {
     try {
-      const zipBlob = await fetchFactoryAssetBlob(
-        baseUrl,
-        token,
-        factoryId,
-        "release_bundle.zip",
-        true,
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.055, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.27);
+      setTimeout(() => { void ctx.close().catch(() => {}); }, 320);
+    } catch {}
+  }
+
+  function loadImg(src: string): Promise<HTMLImageElement | null> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  async function synthPromoReel(): Promise<void> {
+    if (synthReelBusy) return;
+    if (typeof MediaRecorder === "undefined") {
+      noticeMsg = "当前环境暂不支持合成 .webm 视频";
+      return;
+    }
+    synthReelBusy = true;
+    synthReelProgress = 0;
+    noticeMsg = "正在合成 6 秒有声宣传片…";
+    let ac: AudioContext | null = null;
+    try {
+      const W = 720;
+      const H = 960;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas 初始化失败");
+
+      const sources = slideUrls.length
+        ? slideUrls.slice(0, 4).map((s) => s.url)
+        : ["/assets/xuanji_delivery_header.jpg"];
+      const imgs = (await Promise.all(sources.map((u) => loadImg(u)))).filter(
+        (x): x is HTMLImageElement => Boolean(x),
       );
-      const url = URL.createObjectURL(zipBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${factoryId}_完整可售卖成品包.zip`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      noticeMsg = "已开始保存完整交付包";
+
+      const stream = canvas.captureStream(30);
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AC) {
+        ac = new AC();
+        const dest = ac.createMediaStreamDestination();
+        const now = ac.currentTime + 0.05;
+        const notes = [261.63, 329.63, 392.0, 440.0, 523.25, 659.25, 783.99, 523.25];
+        notes.forEach((hz, idx) => {
+          const osc = ac!.createOscillator();
+          const gain = ac!.createGain();
+          osc.type = idx % 2 === 0 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(hz, now + idx * 0.65);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.65);
+          gain.gain.exponentialRampToValueAtTime(0.075, now + idx * 0.65 + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.65 + 0.85);
+          osc.connect(gain);
+          gain.connect(dest);
+          osc.start(now + idx * 0.65);
+          osc.stop(now + idx * 0.65 + 0.9);
+        });
+        const pad = ac.createOscillator();
+        const padG = ac.createGain();
+        pad.type = "sine";
+        pad.frequency.setValueAtTime(196.0, now);
+        padG.gain.setValueAtTime(0.0001, now);
+        padG.gain.linearRampToValueAtTime(0.032, now + 0.8);
+        padG.gain.linearRampToValueAtTime(0.0001, now + 5.9);
+        pad.connect(padG);
+        padG.connect(dest);
+        pad.start(now);
+        pad.stop(now + 6.0);
+        dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+      }
+
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+        ? "video/webm;codecs=vp9,opus"
+        : "video/webm";
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_800_000 });
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+      const done = new Promise<Blob>((resolve) => {
+        rec.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+      });
+      rec.start();
+
+      const topic = String(manifest?.topic || "东方器物数字成品").slice(0, 22);
+      const buyer = String(manifest?.target_buyer || "离线直出 · 即开即用").slice(0, 26);
+      const price = String(activeChannel?.recommended_price || "精选成品").slice(0, 14);
+      const totalMs = 6000;
+      const t0 = performance.now();
+
+      await new Promise<void>((resolve) => {
+        function frame(nowMs: number) {
+          const elapsed = nowMs - t0;
+          const p = Math.min(1, elapsed / totalMs);
+          synthReelProgress = Math.round(p * 100);
+
+          ctx!.fillStyle = "#f6f1e7";
+          ctx!.fillRect(0, 0, W, H);
+
+          if (imgs.length > 0) {
+            const seg = p * imgs.length;
+            const idx = Math.min(imgs.length - 1, Math.floor(seg));
+            const local = seg - idx;
+            const img = imgs[idx];
+            const zoom = 1.03 + local * 0.08;
+            const scale = Math.max(W / img.width, H / img.height) * zoom;
+            const dw = img.width * scale;
+            const dh = img.height * scale;
+            ctx!.save();
+            ctx!.globalAlpha = 0.92;
+            ctx!.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+            ctx!.restore();
+          }
+
+          const grad = ctx!.createLinearGradient(0, H * 0.45, 0, H);
+          grad.addColorStop(0, "rgba(246, 241, 231, 0)");
+          grad.addColorStop(0.58, "rgba(246, 241, 231, 0.88)");
+          grad.addColorStop(1, "rgba(246, 241, 231, 0.98)");
+          ctx!.fillStyle = grad;
+          ctx!.fillRect(0, H * 0.45, W, H * 0.55);
+
+          ctx!.strokeStyle = "rgba(201, 169, 106, 0.65)";
+          ctx!.lineWidth = 2;
+          ctx!.strokeRect(24, 24, W - 48, H - 48);
+
+          const sweepX = -180 + p * (W + 360);
+          const shimmer = ctx!.createLinearGradient(sweepX - 80, 0, sweepX + 80, H);
+          shimmer.addColorStop(0, "rgba(201, 169, 106, 0)");
+          shimmer.addColorStop(0.5, "rgba(255, 245, 214, 0.24)");
+          shimmer.addColorStop(1, "rgba(201, 169, 106, 0)");
+          ctx!.fillStyle = shimmer;
+          ctx!.fillRect(0, 0, W, H);
+
+          ctx!.fillStyle = "#3f6659";
+          ctx!.font = "600 22px 'Noto Serif SC', serif";
+          ctx!.fillText(price, 52, H - 196);
+
+          ctx!.fillStyle = "#1f2a24";
+          ctx!.font = "700 42px 'Noto Serif SC', serif";
+          ctx!.fillText(topic, 52, H - 134);
+
+          ctx!.fillStyle = "#5c645e";
+          ctx!.font = "500 24px 'Noto Sans SC', sans-serif";
+          ctx!.fillText(buyer, 52, H - 84);
+
+          const pulse = 1 + Math.sin(p * Math.PI * 4) * 0.04;
+          ctx!.save();
+          ctx!.translate(W - 86, H - 110);
+          ctx!.scale(pulse, pulse);
+          ctx!.fillStyle = "#b64234";
+          ctx!.fillRect(-28, -28, 56, 56);
+          ctx!.fillStyle = "#f6f1e7";
+          ctx!.font = "700 22px 'Noto Serif SC', serif";
+          ctx!.textAlign = "center";
+          ctx!.textBaseline = "middle";
+          ctx!.fillText("璇玑", 0, 2);
+          ctx!.restore();
+
+          if (elapsed < totalMs) {
+            requestAnimationFrame(frame);
+          } else {
+            resolve();
+          }
+        }
+        requestAnimationFrame(frame);
+      });
+
+      rec.stop();
+      const blob = await done;
+      if (synthReelUrl) URL.revokeObjectURL(synthReelUrl);
+      synthReelUrl = URL.createObjectURL(blob);
+      playChime(880);
+      noticeMsg = "6 秒有声宣传片已直出，可直接播放或保存";
     } catch (err) {
-      noticeMsg = err instanceof Error ? err.message : "下载压缩包失败";
+      noticeMsg = err instanceof Error ? err.message : "合成宣传片失败";
     } finally {
-      downloadingZip = false;
+      if (ac) void ac.close().catch(() => {});
+      synthReelBusy = false;
     }
   }
 
   function copyChannelText(ch: MonetizationChannelCopy, full = true): void {
     const text = full ? `${ch.title}\n\n${ch.copy_text}` : ch.title;
     navigator.clipboard?.writeText(text);
-    noticeMsg = `✓ 已复制【${ch.platform}】${full ? "完整上架标题与文案" : "标题"}！直接去粘贴发布即可。`;
+    playChime(784);
+    noticeMsg = `✓ 已复制【${ch.platform}】${full ? "完整文案" : "标题"}，直接粘贴发布即可`;
   }
 
   function copyHookLine(ch: MonetizationChannelCopy): void {
     const lines = ch.copy_text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const hook = lines.find((l) => l.includes("钩子") || l.includes("置顶")) ?? lines[0] ?? ch.title;
     navigator.clipboard?.writeText(hook);
-    noticeMsg = `✓ 已复制【${ch.platform}】钩子 / 置顶评论！`;
+    playChime(659.25);
+    noticeMsg = `✓ 已复制【${ch.platform}】钩子与置顶语`;
   }
 
   onMount(() => {
@@ -280,21 +462,21 @@
                       class="dm-btn"
                       onclick={() => copyChannelText(activeChannel, false)}
                     >
-                      仅复制标题
+                      复制标题
                     </button>
                     <button
                       type="button"
                       class="dm-btn"
                       onclick={() => copyHookLine(activeChannel)}
                     >
-                      复制钩子/置顶
+                      复制钩子
                     </button>
                     <button
                       type="button"
                       class="dm-btn gold"
                       onclick={() => copyChannelText(activeChannel, true)}
                     >
-                      复制整篇文案
+                      复制全文
                     </button>
                   </div>
                 </div>
@@ -308,23 +490,39 @@
       {:else if activeTab === "media"}
         <div class="media-layout">
           <div class="video-col">
-            <h3>🎬 1080×1920 竖屏带货宣传成片</h3>
-            {#if videoObjectUrl}
+            <h3>有声宣传成片</h3>
+            {#if synthReelUrl}
+              <!-- svelte-ignore a11y_media_has_caption -->
+              <video class="dm-video" controls playsinline src={synthReelUrl}></video>
+              <div class="dm-video-bar">
+                <a href={synthReelUrl} download={`${factoryId || "xuanji-reel"}.webm`} class="slide-dl">保存 .webm</a>
+                <button type="button" class="dm-btn" disabled={synthReelBusy} onclick={synthPromoReel}>重录大片</button>
+              </div>
+            {:else if videoObjectUrl}
               <!-- svelte-ignore a11y_media_has_caption -->
               <video class="dm-video" controls playsinline src={videoObjectUrl}></video>
-              <a href={videoObjectUrl} download={`${factoryId || "video"}.mp4`} class="slide-dl">另存视频 (.mp4)</a>
-              <p class="dm-sub">可直接右键视频选择“另存为”</p>
+              <div class="dm-video-bar">
+                <a href={videoObjectUrl} download={`${factoryId || "video"}.mp4`} class="slide-dl">保存 .mp4</a>
+                <button type="button" class="dm-btn gold" disabled={synthReelBusy} onclick={synthPromoReel}>
+                  {synthReelBusy ? `合成中 ${synthReelProgress}%` : "合成有声片"}
+                </button>
+              </div>
             {:else}
-              <div class="dm-empty">本次构建未勾选生成视频，或仅生成了软件与图文包。</div>
+              <div class="dm-reel-card">
+                <p>将当前图卡与卖点直出为 6 秒有声动效宣传片</p>
+                <button type="button" class="dm-btn gold" disabled={synthReelBusy} onclick={synthPromoReel}>
+                  {synthReelBusy ? `合成中 ${synthReelProgress}%` : "合成宣传片"}
+                </button>
+              </div>
             {/if}
           </div>
           <div class="slides-col">
-            <h3>🖼️ 5 张小红书 / 朋友圈 3:4 高清首图与轮播卡（可直接右键另存或点下方按钮）</h3>
+            <h3>3:4 高清首图与轮播卡</h3>
             <div class="slides-grid">
               {#each slideUrls as sl (sl.name)}
                 <div class="slide-item">
                   <img src={sl.url} alt={sl.name} />
-                  <a href={sl.url} download={sl.name} class="slide-dl">另存图片 {sl.name}</a>
+                  <a href={sl.url} download={sl.name} class="slide-dl">保存图卡</a>
                 </div>
               {/each}
             </div>
@@ -351,8 +549,8 @@
     position: fixed;
     inset: 0;
     z-index: 950;
-    background: rgba(4, 6, 11, 0.82);
-    backdrop-filter: blur(6px);
+    background: rgba(24, 32, 28, 0.46);
+    backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -364,26 +562,28 @@
     margin: 0;
     width: min(1240px, 96vw);
     height: min(860px, 92vh);
-    border: 1px solid rgba(216, 174, 88, 0.5);
-    border-radius: 14px;
-    background: #0d111a;
-    color: var(--ivory, #efebe0);
+    border: 1px solid rgba(182, 152, 92, 0.48);
+    border-radius: 18px;
+    background: #f6f1e7;
+    color: #1f2a24;
     padding: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 28px 72px rgba(24, 32, 28, 0.24);
   }
 
   .dm-head {
-    padding: 16px 20px;
-    border-bottom: 1px solid #222b3d;
+    padding: 18px 22px;
+    border-bottom: 1px solid rgba(182, 152, 92, 0.28);
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     gap: 14px;
     flex-wrap: wrap;
-    background: linear-gradient(180deg, rgba(200, 162, 74, 0.1), rgba(13, 17, 26, 0.98));
+    background:
+      linear-gradient(90deg, rgba(246, 241, 231, 0.94) 0%, rgba(246, 241, 231, 0.84) 55%, rgba(246, 241, 231, 0.56) 100%),
+      url('/assets/xuanji_delivery_header.jpg') right center/cover no-repeat;
   }
 
   .dm-badges {
@@ -400,25 +600,25 @@
   }
 
   .dm-pill.gold {
-    background: rgba(216, 174, 88, 0.18);
-    color: var(--gold-hi, #f0d79b);
+    background: rgba(201, 169, 106, 0.22);
+    color: #7c5c1f;
   }
 
   .dm-pill.ok {
-    background: rgba(69, 196, 158, 0.16);
-    color: var(--jade, #4fb79a);
+    background: rgba(63, 102, 89, 0.14);
+    color: #3f6659;
   }
 
   .dm-head h2 {
     margin: 0;
-    font-size: 19px;
-    color: var(--ivory, #efebe0);
+    font-size: 20px;
+    color: #1f2a24;
   }
 
   .dm-sub {
     margin: 4px 0 0;
     font-size: 12.5px;
-    color: var(--muted, #8d95a3);
+    color: #5c645e;
   }
 
   .dm-actions {
@@ -430,80 +630,99 @@
 
   .dm-btn {
     padding: 8px 13px;
-    border-radius: 8px;
-    border: 1px solid var(--hair, #212734);
-    background: #171f2f;
-    color: var(--ivory, #efebe0);
+    border-radius: 9px;
+    border: 1px solid rgba(182, 152, 92, 0.36);
+    background: rgba(255, 252, 245, 0.92);
+    color: #2b352f;
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  .dm-btn:hover:not(:disabled) {
+    border-color: #3f6659;
+    background: #ffffff;
+  }
+
+  .dm-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 
   .dm-btn.gold {
-    border-color: rgba(224, 180, 86, 0.8);
-    background: linear-gradient(135deg, var(--gold, #c8a24a), #c69232);
-    color: #151006;
+    border-color: #3f6659;
+    background: #3f6659;
+    color: #f6f1e7;
+  }
+
+  .dm-btn.gold:hover:not(:disabled) {
+    background: #335449;
   }
 
   .dm-btn.ghost {
-    background: transparent;
+    background: rgba(246, 241, 231, 0.72);
+    color: #5c645e;
   }
 
   .dm-notice {
-    padding: 8px 20px;
-    background: rgba(69, 196, 158, 0.14);
-    border-bottom: 1px solid rgba(69, 196, 158, 0.35);
-    color: var(--jade, #4fb79a);
+    padding: 8px 22px;
+    background: rgba(63, 102, 89, 0.1);
+    border-bottom: 1px solid rgba(63, 102, 89, 0.22);
+    color: #2e5045;
     font-size: 12.5px;
+    font-weight: 600;
   }
 
   .dm-tabs {
     display: flex;
     gap: 6px;
-    padding: 10px 20px;
-    border-bottom: 1px solid #1f2839;
-    background: #090c13;
+    padding: 10px 22px;
+    border-bottom: 1px solid rgba(182, 152, 92, 0.22);
+    background: #efe8da;
     overflow-x: auto;
   }
 
   .dm-tabs button {
-    padding: 8px 14px;
-    border-radius: 8px;
+    padding: 7px 14px;
+    border-radius: 9px;
     border: 1px solid transparent;
     background: transparent;
-    color: var(--muted, #8d95a3);
+    color: #6b6456;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
+    transition: all 0.15s ease;
   }
 
   .dm-tabs button.is-active {
-    background: rgba(216, 174, 88, 0.16);
-    border-color: rgba(216, 174, 88, 0.55);
-    color: var(--gold-hi, #f0d79b);
+    background: #3f6659;
+    border-color: #3f6659;
+    color: #f6f1e7;
   }
 
   .dm-body {
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 16px 20px;
+    padding: 18px 22px;
+    background: #faf7f0;
   }
 
   .dm-iframe {
     width: 100%;
     height: 100%;
     min-height: 600px;
-    border: 1px solid var(--hair, #212734);
-    border-radius: 10px;
-    background: #0b0e14;
+    border: 1px solid rgba(182, 152, 92, 0.28);
+    border-radius: 12px;
+    background: #ffffff;
   }
 
   .dm-empty {
     padding: 40px;
     text-align: center;
-    color: var(--muted, #8d95a3);
+    color: #6b6456;
   }
 
   .sell-layout {
@@ -513,10 +732,11 @@
 
   .step3-box {
     padding: 14px 16px;
-    border-radius: 10px;
-    border: 1px solid rgba(69, 196, 158, 0.35);
-    background: rgba(69, 196, 158, 0.08);
+    border-radius: 12px;
+    border: 1px solid rgba(63, 102, 89, 0.22);
+    background: rgba(63, 102, 89, 0.06);
     font-size: 13px;
+    color: #2b352f;
   }
 
   .step3-box ol {
@@ -524,7 +744,7 @@
     padding-left: 20px;
     display: grid;
     gap: 4px;
-    color: var(--ivory-2, #cfc9bc);
+    color: #4a534d;
   }
 
   .ch-pills {
@@ -534,27 +754,27 @@
   }
 
   .ch-pill {
-    padding: 7px 13px;
+    padding: 7px 14px;
     border-radius: 999px;
-    border: 1px solid var(--hair, #212734);
-    background: #131926;
-    color: var(--ivory-2, #cfc9bc);
+    border: 1px solid rgba(182, 152, 92, 0.34);
+    background: #ffffff;
+    color: #4a534d;
     font-size: 12.5px;
     cursor: pointer;
   }
 
   .ch-pill.is-active {
-    border-color: var(--gold, #c8a24a);
-    background: rgba(224, 178, 82, 0.18);
-    color: var(--gold-hi, #f0d79b);
+    border-color: #3f6659;
+    background: #3f6659;
+    color: #f6f1e7;
     font-weight: 700;
   }
 
   .ch-card {
-    border: 1px solid var(--hair, #212734);
-    border-radius: 12px;
+    border: 1px solid rgba(182, 152, 92, 0.28);
+    border-radius: 14px;
     padding: 16px;
-    background: #111724;
+    background: #ffffff;
   }
 
   .ch-top {
@@ -568,13 +788,14 @@
 
   .price-tag {
     font-size: 12px;
-    color: var(--jade, #4fb79a);
+    color: #3f6659;
     font-weight: 700;
   }
 
   .ch-top h3 {
     margin: 4px 0 0;
     font-size: 16px;
+    color: #1f2a24;
   }
 
   .ch-btns {
@@ -585,14 +806,14 @@
   .ch-copy {
     margin: 0;
     padding: 14px;
-    border-radius: 8px;
-    background: #090d15;
-    border: 1px solid #222d42;
+    border-radius: 10px;
+    background: #f6f1e7;
+    border: 1px solid rgba(182, 152, 92, 0.24);
     white-space: pre-wrap;
     word-break: break-word;
     font-size: 13.5px;
     line-height: 1.65;
-    color: var(--ivory-2, #cfc9bc);
+    color: #2b352f;
   }
 
   .media-layout {
@@ -611,15 +832,45 @@
   .slides-col h3 {
     margin: 0 0 10px;
     font-size: 14.5px;
-    color: var(--gold-hi, #f0d79b);
+    color: #3f6659;
   }
 
   .dm-video {
     width: 100%;
-    max-height: 540px;
-    border-radius: 10px;
-    border: 1px solid var(--hair, #212734);
-    background: #000;
+    max-height: 520px;
+    border-radius: 12px;
+    border: 1px solid rgba(182, 152, 92, 0.34);
+    background: #1a211d;
+  }
+
+  .dm-video-bar {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    align-items: center;
+  }
+
+  .dm-video-bar .slide-dl {
+    flex: 1;
+  }
+
+  .dm-reel-card {
+    border: 1px solid rgba(182, 152, 92, 0.32);
+    border-radius: 14px;
+    padding: 28px 18px;
+    text-align: center;
+    background:
+      linear-gradient(180deg, rgba(246, 241, 231, 0.88), rgba(246, 241, 231, 0.96)),
+      url('/assets/xuanji_delivery_header.jpg') center/cover no-repeat;
+    display: grid;
+    gap: 14px;
+    justify-items: center;
+  }
+
+  .dm-reel-card p {
+    margin: 0;
+    font-size: 13px;
+    color: #4a534d;
   }
 
   .slides-grid {
@@ -629,51 +880,50 @@
   }
 
   .slide-item {
-    border: 1px solid rgba(200, 162, 74, 0.16);
-    border-radius: 11px;
+    border: 1px solid rgba(182, 152, 92, 0.28);
+    border-radius: 12px;
     padding: 9px;
-    background: linear-gradient(180deg, rgba(20, 26, 40, 0.92), rgba(12, 16, 26, 0.96));
-    box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.045);
+    background: #ffffff;
     display: flex;
     flex-direction: column;
     gap: 7px;
-    transition: border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
   }
 
   .slide-item:hover {
-    border-color: rgba(240, 215, 155, 0.42);
+    border-color: #3f6659;
     transform: translateY(-2px);
-    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 250, 236, 0.08);
+    box-shadow: 0 10px 24px rgba(24, 32, 28, 0.1);
   }
 
   .slide-item img {
     width: 100%;
-    border-radius: 7px;
+    border-radius: 8px;
     display: block;
   }
 
   .slide-dl {
     text-align: center;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
-    color: var(--gold-hi, #f0d79b);
+    color: #3f6659;
     text-decoration: none;
-    padding: 6px 8px;
-    border: 1px solid rgba(216, 174, 88, 0.32);
-    border-radius: 7px;
-    background: linear-gradient(180deg, rgba(216, 174, 88, 0.18), rgba(168, 128, 48, 0.12));
-    box-shadow: inset 0 1px 0 rgba(255, 244, 212, 0.16);
-    transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    padding: 7px 10px;
+    border: 1px solid rgba(63, 102, 89, 0.28);
+    border-radius: 8px;
+    background: rgba(63, 102, 89, 0.08);
+    transition: all 0.16s ease;
   }
 
   .slide-dl:hover {
-    border-color: rgba(248, 224, 162, 0.65);
-    background: linear-gradient(180deg, rgba(216, 174, 88, 0.28), rgba(168, 128, 48, 0.2));
+    border-color: #3f6659;
+    background: #3f6659;
+    color: #f6f1e7;
   }
 
   button:focus-visible {
     outline: none;
-    border-color: rgba(200, 162, 74, 0.72);
-    box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14);
+    border-color: #3f6659;
+    box-shadow: 0 0 0 3px rgba(63, 102, 89, 0.16);
   }
 </style>
