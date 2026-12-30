@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import {
-    fetchFactoryAssetBlob,
     fetchMoneyCenterSnapshot,
     fetchMoneyCenterTimeline,
     fetchSynergySnapshot,
@@ -44,6 +43,231 @@
   let playingVideoTitle = "";
   let readingReportText = "";
   let readingReportTitle = "";
+  let cinemaBusyId = "";
+  let cinemaProgress = 0;
+
+  function playJadeChime(freq = 587.33): void {
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ac = new AC();
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, ac.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, ac.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.001, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.11, ac.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.36);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start();
+      osc.stop(ac.currentTime + 0.38);
+      setTimeout(() => void ac.close().catch(() => {}), 500);
+    } catch { /* ignore */ }
+  }
+
+  async function recordVaultCinema(item: WealthBuildSummary): Promise<void> {
+    if (cinemaBusyId || typeof window === "undefined" || typeof MediaRecorder === "undefined") return;
+    cinemaBusyId = item.factory_id;
+    cinemaProgress = 1;
+    errorMsg = "";
+    const w = 960;
+    const h = 540;
+    const durMs = 5000;
+
+    try {
+      const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = "/assets/xuanji_vault_cinema.jpg";
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("画布初始化失败");
+
+      const vStream = canvas.captureStream(30);
+      let audioCtx: AudioContext | null = null;
+      const tracks: MediaStreamTrack[] = [...vStream.getVideoTracks()];
+      try {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        audioCtx = new AC();
+        const dest = audioCtx.createMediaStreamDestination();
+        const master = audioCtx.createGain();
+        master.gain.value = 0.22;
+        master.connect(dest);
+        const notes = [261.63, 293.66, 392.0, 440.0, 523.25, 587.33, 523.25, 392.0];
+        const t0 = audioCtx.currentTime + 0.05;
+        notes.forEach((freq, i) => {
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = i % 2 === 0 ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(freq, t0 + i * 0.56);
+          g.gain.setValueAtTime(0.001, t0 + i * 0.56);
+          g.gain.exponentialRampToValueAtTime(0.30, t0 + i * 0.56 + 0.08);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.56 + 0.72);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(t0 + i * 0.56);
+          osc.stop(t0 + i * 0.56 + 0.78);
+        });
+        tracks.push(...dest.stream.getAudioTracks());
+      } catch {
+        audioCtx = null;
+      }
+
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+        ? "video/webm;codecs=vp9,opus"
+        : MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+          ? "video/webm;codecs=vp8,opus"
+          : "video/webm";
+      const chunks: BlobPart[] = [];
+      const rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: 2_400_000 });
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      const done = new Promise<void>((resolve) => {
+        rec.onstop = () => resolve();
+      });
+      rec.start(120);
+
+      const badge = (item.archetype_badge ?? "东方雅集成品").replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+\s*/, "");
+      const title = item.topic || "璇玑精品套件";
+      const buyer = item.target_buyer ? `适用人群 · ${item.target_buyer}` : "离线即用 · 边际复制零成本";
+      const highlights = [
+        "离线可交互成品，点开即用",
+        "自带多平台发布文案与视觉首图",
+        "本地有声直出，无需压缩解包",
+      ];
+
+      const startTs = performance.now();
+      await new Promise<void>((resolve) => {
+        const draw = (now: number) => {
+          const elapsed = now - startTs;
+          const p = Math.min(1, elapsed / durMs);
+          cinemaProgress = Math.max(1, Math.min(99, Math.round(p * 100)));
+
+          ctx.fillStyle = "#16221e";
+          ctx.fillRect(0, 0, w, h);
+          if (bgImg) {
+            const scale = 1.0 + p * 0.08;
+            const dw = w * scale;
+            const dh = h * scale;
+            ctx.save();
+            ctx.globalAlpha = 0.90;
+            ctx.drawImage(bgImg, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+            ctx.restore();
+          }
+
+          const scrim = ctx.createLinearGradient(0, 0, w, h);
+          scrim.addColorStop(0, "rgba(18, 29, 25, 0.70)");
+          scrim.addColorStop(0.55, "rgba(21, 33, 28, 0.44)");
+          scrim.addColorStop(1, "rgba(14, 21, 18, 0.78)");
+          ctx.fillStyle = scrim;
+          ctx.fillRect(0, 0, w, h);
+
+          const sweepX = -220 + p * (w + 440);
+          const sweep = ctx.createLinearGradient(sweepX - 110, 0, sweepX + 110, h);
+          sweep.addColorStop(0, "rgba(201, 169, 106, 0)");
+          sweep.addColorStop(0.5, "rgba(226, 200, 140, 0.16)");
+          sweep.addColorStop(1, "rgba(201, 169, 106, 0)");
+          ctx.fillStyle = sweep;
+          ctx.fillRect(0, 0, w, h);
+
+          ctx.strokeStyle = "rgba(201, 169, 106, 0.66)";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(20, 20, w - 40, h - 40);
+          ctx.strokeStyle = "rgba(201, 169, 106, 0.28)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(28, 28, w - 56, h - 56);
+
+          ctx.fillStyle = "#d9bc7a";
+          ctx.font = "600 15px 'Noto Serif SC', Georgia, serif";
+          ctx.fillText(`璇玑藏经阁 · ${badge.slice(0, 14)}`, 56, 86);
+
+          const titleA = Math.min(1, p * 4.5);
+          ctx.save();
+          ctx.globalAlpha = titleA;
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 42px 'Noto Serif SC', 'Songti SC', serif";
+          ctx.fillText(title.slice(0, 18), 56, 152);
+          ctx.fillStyle = "rgba(246, 241, 231, 0.84)";
+          ctx.font = "500 19px 'Noto Sans SC', sans-serif";
+          ctx.fillText(buyer.slice(0, 34), 56, 194);
+          ctx.restore();
+
+          highlights.forEach((line, idx) => {
+            const ip = Math.max(0, Math.min(1, (p - 0.18 - idx * 0.14) * 4));
+            if (ip <= 0) return;
+            const y = 252 + idx * 58;
+            const x = 56 + (1 - ip) * 26;
+            ctx.save();
+            ctx.globalAlpha = ip;
+            ctx.fillStyle = "rgba(246, 241, 231, 0.12)";
+            ctx.strokeStyle = "rgba(201, 169, 106, 0.48)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(x, y, 520, 42, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#d9bc7a";
+            ctx.font = "700 15px monospace";
+            ctx.fillText(`0${idx + 1}`, x + 16, y + 26);
+            ctx.fillStyle = "#f6f1e7";
+            ctx.font = "500 17px 'Noto Sans SC', sans-serif";
+            ctx.fillText(line, x + 52, y + 27);
+            ctx.restore();
+          });
+
+          const pulse = 0.88 + Math.sin(p * Math.PI * 4) * 0.12;
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = "#b64234";
+          ctx.beginPath();
+          ctx.roundRect(w - 118, h - 112, 62, 62, 8);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(246, 241, 231, 0.72)";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(w - 113, h - 107, 52, 52);
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 22px 'Noto Serif SC', serif";
+          ctx.fillText("璇", w - 98, h - 84);
+          ctx.fillText("玑", w - 98, h - 60);
+          ctx.restore();
+
+          if (elapsed < durMs) {
+            requestAnimationFrame(draw);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(draw);
+      });
+
+      rec.stop();
+      await done;
+      if (audioCtx) {
+        try { await audioCtx.close(); } catch { /* ignore */ }
+      }
+      const blob = new Blob(chunks, { type: "video/webm" });
+      if (blob.size > 0) {
+        if (playingVideoUrl) URL.revokeObjectURL(playingVideoUrl);
+        playingVideoUrl = URL.createObjectURL(blob);
+        playingVideoTitle = `${title} · 有声宣传片`;
+        playJadeChime(659.25);
+      }
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "宣传片直出失败";
+    } finally {
+      cinemaBusyId = "";
+      cinemaProgress = 0;
+    }
+  }
 
   async function submitQuickSale(): Promise<void> {
     if (!baseUrl || saleBusy) return;
@@ -57,7 +281,8 @@
         currency: "USD",
         amount: Number(saleAmount) || 39,
       });
-      noticeMsg = `🎉 恭喜开单入账！已记入真实营收账本（$${res.amount.toFixed(2)}），并同步奖励 +${res.cultivation_xp_awarded} 点修真修为！`;
+      noticeMsg = `已记入真实营收账本（$${res.amount.toFixed(2)}），同步奖励 +${res.cultivation_xp_awarded} 点修为。`;
+      playJadeChime(587.33);
       saleTitle = "";
       await loadSnapshot();
       await onRefresh();
@@ -369,17 +594,18 @@
 </script>
 
 <section class="mc-shell">
-  <header class="view-head">
-    <div>
-      <h1>第 4 线 · <em>我的成品库与卖货台</em></h1>
-      <p>你用 璇玑 做出来的所有可交互软件、宣传视频和五大平台卖货文案都存放在这里，随时点开试用、复制文案去发帖，或下载 ZIP 发给买家。</p>
+  <header class="view-head vault-hero">
+    <div class="vault-hero-copy">
+      <span class="vault-kicker">璇玑藏经阁</span>
+      <h1>我的成品库与卖货台</h1>
+      <p>可交互成品、有声宣传片与多平台卖货文案集中陈列，点开即用、即看即听。</p>
     </div>
     <div class="view-head-meta mc-controls">
-      <button type="button" class="btn is-primary" onclick={() => onNavigate("overview")}>
-        ⚡ 去一键再造一套新产品
+      <button type="button" class="v-btn gold" onclick={() => onNavigate("overview")}>
+        再造新品
       </button>
-      <button type="button" class="btn is-ghost" onclick={() => (showAdvancedErp = !showAdvancedErp)}>
-        {showAdvancedErp ? "收起高级店铺账本" : "展开高级店铺账本与CRM"}
+      <button type="button" class="v-btn" onclick={() => (showAdvancedErp = !showAdvancedErp)}>
+        {showAdvancedErp ? "收起账本" : "账本明细"}
       </button>
     </div>
   </header>
@@ -430,7 +656,7 @@
                   vaultModalFactoryId = item.factory_id;
                 }}
               >
-                🖥️ 直接试用软件成品
+                试用成品
               </button>
               <button
                 type="button"
@@ -440,32 +666,25 @@
                   vaultModalFactoryId = item.factory_id;
                 }}
               >
-                💰 一键复制卖货文案
+                卖货文案
               </button>
               <button
                 type="button"
                 class="v-btn"
                 onclick={async () => {
                   const r = await openWealthFactoryFolder(baseUrl, token, item.factory_id);
-                  noticeMsg = `📂 已打开本地文件夹：${r.folder_path}`;
+                  noticeMsg = `已打开本地目录：${r.folder_path}`;
                 }}
               >
-                📂 打开电脑文件夹
+                打开目录
               </button>
               <button
                 type="button"
-                class="v-btn"
-                onclick={async () => {
-                  const b = await fetchFactoryAssetBlob(baseUrl, token, item.factory_id, "release_bundle.zip", true);
-                  const u = URL.createObjectURL(b);
-                  const a = document.createElement("a");
-                  a.href = u;
-                  a.download = `${item.factory_id}_完整可卖成品包.zip`;
-                  a.click();
-                  setTimeout(() => URL.revokeObjectURL(u), 3000);
-                }}
+                class="v-btn jade"
+                disabled={!!cinemaBusyId}
+                onclick={() => recordVaultCinema(item)}
               >
-                📦 下载发货包 (.zip)
+                {cinemaBusyId === item.factory_id ? `直出 ${cinemaProgress}%` : "直出宣传片"}
               </button>
             </div>
           </div>
@@ -473,9 +692,9 @@
       </div>
     {:else}
       <div class="vault-empty">
-        <p>你的成品库还是空的，不需要任何准备，现在点一下按钮就能自动生成第 1 套完整产品！</p>
+        <p>成品库尚未入藏，前往造物台即可直出首套可交互成品与有声宣传片。</p>
         <button type="button" class="v-btn gold lg" onclick={() => onNavigate("overview")}>
-          ⚡ 去「造物」一键生成我的第 1 套赚钱产品
+          去造物台
         </button>
       </div>
     {/if}
@@ -499,7 +718,7 @@
           </select>
           <input type="number" min="1" step="1" bind:value={saleAmount} style="max-width: 96px;" title="入账金额 (USD)" />
           <button type="button" class="v-btn gold" disabled={saleBusy || !connected} onclick={submitQuickSale}>
-            {saleBusy ? "入账中..." : "✓ 确认收款入账"}
+            {saleBusy ? "入账中…" : "确认入账"}
           </button>
         </div>
       </div>
@@ -514,8 +733,8 @@
                 <small>{vp.modified_at?.slice(0, 16).replace("T", " ")}</small>
               </div>
               <div style="display:flex;gap:6px;">
-                <button type="button" class="v-btn" onclick={() => playStandaloneVideo(vp)}>▶️ 播放</button>
-                <button type="button" class="v-btn gold" onclick={() => onLaunchOneClick(vp.name, "full_loop")}>⚡ 升级成产品包</button>
+                <button type="button" class="v-btn" onclick={() => playStandaloneVideo(vp)}>播放</button>
+                <button type="button" class="v-btn gold" onclick={() => onLaunchOneClick(vp.name, "full_loop")}>升级成品</button>
               </div>
             </div>
           {/each}
@@ -542,11 +761,14 @@
     <div class="vault-modal-bg" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) { URL.revokeObjectURL(playingVideoUrl); playingVideoUrl = ""; } }}>
       <dialog open class="vault-sub-dialog">
         <div class="vc-top">
-          <b>🎬 {playingVideoTitle}</b>
-          <button type="button" class="v-btn" onclick={() => { URL.revokeObjectURL(playingVideoUrl); playingVideoUrl = ""; }}>关闭</button>
+          <b>{playingVideoTitle}</b>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <a class="v-btn gold" href={playingVideoUrl} download={`${playingVideoTitle || "璇玑宣传片"}.webm`}>保存 .webm</a>
+            <button type="button" class="v-btn" onclick={() => { URL.revokeObjectURL(playingVideoUrl); playingVideoUrl = ""; }}>关闭</button>
+          </div>
         </div>
         <!-- svelte-ignore a11y_media_has_caption -->
-        <video controls autoplay playsinline src={playingVideoUrl} style="width:100%;max-height:70vh;border-radius:8px;background:#000;"></video>
+        <video controls autoplay loop playsinline src={playingVideoUrl} style="width:100%;max-height:70vh;border-radius:10px;background:#16221e;"></video>
       </dialog>
     </div>
   {/if}
@@ -1000,58 +1222,118 @@
 </section>
 
 <style>
-  .vault-box { display: grid; gap: 12px; }
+  .vault-hero {
+    position: relative;
+    padding: 22px 24px;
+    border-radius: 16px;
+    border: 1px solid rgba(201, 169, 106, 0.48);
+    background:
+      linear-gradient(95deg, rgba(246, 241, 231, 0.94) 0%, rgba(246, 241, 231, 0.82) 52%, rgba(246, 241, 231, 0.34) 100%),
+      url("/assets/xuanji_vault_hero.jpg") right center / cover no-repeat;
+    color: #1f2c27;
+    box-shadow: 0 10px 28px rgba(31, 44, 39, 0.08);
+  }
+  .vault-hero-copy { max-width: 620px; }
+  .vault-kicker {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    color: #8f6b2f;
+    margin-bottom: 4px;
+  }
+  .vault-hero h1 { margin: 0; font-size: 22px; color: #1f2c27; font-family: "Noto Serif SC", Georgia, serif; }
+  .vault-hero p { margin: 6px 0 0; font-size: 13px; color: #475852; line-height: 1.55; }
+  .vault-box { display: grid; gap: 14px; }
   .vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
-  .vault-card { background: var(--panel, #10131c); border: 1px solid var(--hair, #212734); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-  .vc-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); }
-  .vault-card h3 { margin: 2px 0; font-size: 15.5px; line-height: 1.4; color: var(--ivory); }
+  .vault-card {
+    background: linear-gradient(180deg, #faf6ee, #f2ebdc);
+    border: 1px solid rgba(201, 169, 106, 0.42);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #1f2c27;
+    box-shadow: 0 6px 18px rgba(31, 44, 39, 0.06);
+    transition: transform 0.18s ease, border-color 0.18s ease;
+  }
+  .vault-card:hover { transform: translateY(-2px); border-color: rgba(63, 102, 89, 0.55); }
+  .vc-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: #5b6d66; gap: 8px; }
+  .vault-card h3 { margin: 2px 0; font-size: 15.5px; line-height: 1.4; color: #1f2c27; }
   .vc-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 8px; }
-  .v-btn { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--hair, #212734); background: var(--panel-2, #141824); color: var(--ivory-2, #cfc9bc); font-size: 12px; font-weight: 600; cursor: pointer; }
-  .v-btn.gold { border-color: rgba(224, 178, 82, 0.8); background: linear-gradient(135deg, #e8be63, #c69130); color: #120d05; font-weight: 700; }
-  .v-btn.lg { padding: 12px 22px; font-size: 14.5px; }
-  .vault-empty { padding: 40px 20px; text-align: center; border: 1px dashed var(--hair, #212734); border-radius: 12px; background: rgba(13, 18, 28, 0.7); display: grid; justify-items: center; gap: 12px; color: var(--muted, #8d95a3); }
+  .v-btn {
+    padding: 8px 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(63, 102, 89, 0.28);
+    background: rgba(255, 252, 246, 0.88);
+    color: #243731;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    transition: all 0.16s ease;
+  }
+  .v-btn:hover:not(:disabled) { border-color: #c9a96a; background: #fffdf9; }
+  .v-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .v-btn.gold { border-color: rgba(181, 141, 69, 0.78); background: linear-gradient(135deg, #d8b572, #b98f46); color: #1c160b; font-weight: 700; }
+  .v-btn.jade { border-color: rgba(63, 102, 89, 0.72); background: #3f6659; color: #f6f1e7; font-weight: 600; }
+  .v-btn.jade:hover:not(:disabled) { background: #34564a; border-color: #c9a96a; }
+  .v-btn.lg { padding: 11px 22px; font-size: 14px; }
+  .vault-empty {
+    padding: 36px 20px;
+    text-align: center;
+    border: 1px dashed rgba(201, 169, 106, 0.55);
+    border-radius: 14px;
+    background: linear-gradient(180deg, #faf6ee, #f2ebdc);
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    color: #4d5f58;
+  }
   .quick-sale-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .quick-sale-row input, .quick-sale-row select { flex: 1; min-width: 120px; background: rgba(6, 8, 13, 0.92); border: 1px solid var(--hair-soft); color: var(--ivory); padding: 8px 10px; border-radius: 7px; font-size: 12.5px; }
-  .vault-modal-bg { position: fixed; inset: 0; z-index: 945; background: rgba(4, 6, 11, 0.82); display: flex; align-items: center; justify-content: center; padding: 20px; }
-  .vault-sub-dialog { margin: 0; width: min(440px, 92vw); border: 1px solid rgba(224, 178, 82, 0.5); border-radius: 12px; background: var(--ink-2, #0b0e16); color: var(--ivory, #efebe0); padding: 14px; display: grid; gap: 10px; }
+  .quick-sale-row input, .quick-sale-row select { flex: 1; min-width: 120px; background: #fffdf9; border: 1px solid rgba(63, 102, 89, 0.28); color: #1f2c27; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+  .vault-modal-bg { position: fixed; inset: 0; z-index: 945; background: rgba(20, 29, 25, 0.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .vault-sub-dialog { margin: 0; width: min(680px, 94vw); border: 1px solid rgba(201, 169, 106, 0.62); border-radius: 14px; background: #f6f1e7; color: #1f2c27; padding: 16px; display: grid; gap: 12px; box-shadow: 0 20px 48px rgba(15, 24, 20, 0.34); }
   .vault-sub-dialog.wide { width: min(900px, 94vw); max-height: 85vh; }
-  .vault-rep-pre { margin: 0; padding: 14px; background: var(--ink, #080a10); border-radius: 8px; max-height: 70vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.6; }
+  .vault-rep-pre { margin: 0; padding: 14px; background: #fffdf9; border: 1px solid rgba(63, 102, 89, 0.18); color: #1f2c27; border-radius: 10px; max-height: 70vh; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.6; }
   .mc-shell { display: grid; gap: 14px; }
   .mc-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .mc-controls select, .mc-search { background: rgba(6, 8, 13, 0.92); border: 1px solid var(--hair-soft); color: var(--ivory); padding: 6px 10px; border-radius: 6px; font-size: 12px; }
-  .mc-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--hair-soft); padding-bottom: 8px; }
-  .mc-tab { background: transparent; border: 1px solid var(--hair-soft); color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 12px; transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
-  .mc-tab:hover { border-color: rgba(200, 162, 74, 0.35); color: var(--ivory); }
-  .mc-tab.is-active { background: linear-gradient(180deg, rgba(200, 162, 74, 0.2), rgba(140, 108, 36, 0.12)); border-color: rgba(212, 175, 55, 0.58); color: var(--gold-hi, #f0d79b); box-shadow: inset 0 1px 0 rgba(255, 244, 212, 0.18); }
+  .mc-controls select, .mc-search { background: #fffdf9; border: 1px solid rgba(63, 102, 89, 0.28); color: #1f2c27; padding: 6px 10px; border-radius: 7px; font-size: 12px; }
+  .mc-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid rgba(201, 169, 106, 0.34); padding-bottom: 8px; }
+  .mc-tab { background: rgba(246, 241, 231, 0.72); border: 1px solid rgba(63, 102, 89, 0.24); color: #465851; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; transition: all 0.18s ease; }
+  .mc-tab:hover { border-color: #c9a96a; color: #1f2c27; }
+  .mc-tab.is-active { background: #3f6659; border-color: #3f6659; color: #f6f1e7; font-weight: 600; }
   .mc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .mc-kpi, .mc-card { background: linear-gradient(180deg, rgba(16, 20, 31, 0.94), rgba(10, 13, 21, 0.97)); border: 1px solid var(--hair-soft); border-radius: 12px; padding: 15px; box-shadow: inset 0 1px 0 rgba(255, 250, 236, 0.045); transition: border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
-  .mc-kpi:hover, .mc-card:hover { border-color: rgba(200, 162, 74, 0.24); box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 250, 236, 0.06); }
-  .mc-kpi span { font-size: 11px; color: var(--muted); display: block; letter-spacing: 0.03em; }
-  .mc-kpi strong { font-size: 22px; color: var(--ivory); display: block; margin: 6px 0; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
-  .mc-kpi small { font-size: 11px; color: var(--muted); }
+  .mc-kpi, .mc-card { background: linear-gradient(180deg, #faf6ee, #f3ecde); border: 1px solid rgba(201, 169, 106, 0.38); border-radius: 14px; padding: 15px; color: #1f2c27; box-shadow: 0 6px 16px rgba(31, 44, 39, 0.05); transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+  .mc-kpi:hover, .mc-card:hover { border-color: rgba(63, 102, 89, 0.45); box-shadow: 0 10px 24px rgba(31, 44, 39, 0.09); }
+  .mc-kpi span { font-size: 11.5px; color: #5b6d66; display: block; letter-spacing: 0.03em; }
+  .mc-kpi strong { font-size: 22px; color: #1f2c27; display: block; margin: 6px 0; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+  .mc-kpi small { font-size: 11px; color: #677972; }
   .mc-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
   .mc-list { display: grid; gap: 8px; margin-top: 10px; }
-  .mc-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--hair-soft); border-radius: 9px; background: rgba(255,255,255,0.02); transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
-  .mc-row:hover { border-color: rgba(200, 162, 74, 0.28); background: rgba(200, 162, 74, 0.04); }
-  .mc-row strong { display: block; color: var(--ivory); font-size: 13px; }
-  .mc-row small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
-  .mc-badge { font-size: 10.5px; padding: 3px 8px; border-radius: 99px; border: 1px solid rgba(110, 231, 183, 0.4); color: var(--jade, #4fb79a); white-space: nowrap; }
-  .mc-badge.is-sim, .mc-sim-tag { border-color: rgba(251, 191, 36, 0.55); color: var(--amber, #d8a44a); }
+  .mc-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid rgba(63, 102, 89, 0.18); border-radius: 10px; background: rgba(255, 253, 249, 0.72); transition: border-color 0.18s ease, background 0.18s ease; }
+  .mc-row:hover { border-color: rgba(201, 169, 106, 0.55); background: #fffdf9; }
+  .mc-row strong { display: block; color: #1f2c27; font-size: 13px; }
+  .mc-row small { display: block; color: #5d6f68; font-size: 11.5px; margin-top: 2px; }
+  .mc-badge { font-size: 10.5px; padding: 3px 9px; border-radius: 99px; border: 1px solid rgba(63, 102, 89, 0.36); background: rgba(63, 102, 89, 0.10); color: #2f5246; white-space: nowrap; font-weight: 600; }
+  .mc-badge.is-sim, .mc-sim-tag { border-color: rgba(181, 141, 69, 0.55); background: rgba(201, 169, 106, 0.14); color: #8c6626; }
   .mc-kv { display: grid; gap: 8px; margin-top: 10px; }
-  .mc-kv > div { display: flex; justify-content: space-between; font-size: 12.5px; border-bottom: 1px dashed var(--hair-soft); padding-bottom: 4px; }
+  .mc-kv > div { display: flex; justify-content: space-between; font-size: 12.5px; border-bottom: 1px dashed rgba(63, 102, 89, 0.22); padding-bottom: 4px; color: #283a34; }
   .mc-form { display: grid; gap: 8px; margin-top: 10px; }
-  .mc-form input, .mc-form select { background: rgba(6, 8, 13, 0.92); border: 1px solid var(--hair-soft); color: var(--ivory); padding: 8px 10px; border-radius: 6px; font-size: 12.5px; }
-  .mc-banner { padding: 10px 12px; border-radius: 8px; font-size: 12.5px; }
-  .mc-banner.is-error { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #f4b7b0; }
-  .mc-banner.is-ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); color: var(--jade, #4fb79a); }
-  .mc-empty { color: var(--muted); font-size: 13px; padding: 16px 0; }
-  .mc-muted { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .mc-form input, .mc-form select { background: #fffdf9; border: 1px solid rgba(63, 102, 89, 0.28); color: #1f2c27; padding: 8px 10px; border-radius: 7px; font-size: 12.5px; }
+  .mc-banner { padding: 10px 12px; border-radius: 10px; font-size: 12.5px; }
+  .mc-banner.is-error { background: rgba(182, 66, 52, 0.10); border: 1px solid rgba(182, 66, 52, 0.42); color: #8f2d22; }
+  .mc-banner.is-ok { background: rgba(63, 102, 89, 0.12); border: 1px solid rgba(63, 102, 89, 0.42); color: #294c40; }
+  .mc-empty { color: #5d6f68; font-size: 13px; padding: 16px 0; }
+  .mc-muted { color: #5b6d66; font-size: 12px; margin-top: 4px; }
   .mc-mono { font-family: var(--font-data); }
   .quick-sale-row input:focus-visible, .quick-sale-row select:focus-visible,
   .mc-controls select:focus-visible, .mc-search:focus-visible,
   .mc-form input:focus-visible, .mc-form select:focus-visible {
     outline: none;
-    border-color: rgba(200, 162, 74, 0.72);
-    box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.14);
+    border-color: #3f6659;
+    box-shadow: 0 0 0 3px rgba(63, 102, 89, 0.14);
   }
 </style>
