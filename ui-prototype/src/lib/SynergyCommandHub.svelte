@@ -985,6 +985,228 @@
   let dlBusy = false;
   let dlResult: DailyLifeSuiteResult | null = null;
   let lastDailyLifeLaunchId = 0;
+  let suiteVideoKey: "hobby" | "joy" | "wow" | "daily" | null = null;
+  let suiteVideoBusy = false;
+  let suiteVideoUrl = "";
+  let suiteVideoProgress = 0;
+
+  function clearSuiteVideo() {
+    if (suiteVideoUrl) {
+      URL.revokeObjectURL(suiteVideoUrl);
+      suiteVideoUrl = "";
+    }
+    suiteVideoKey = null;
+    suiteVideoProgress = 0;
+  }
+
+  async function recordSuiteCinema(
+    key: "hobby" | "joy" | "wow" | "daily",
+    title: string,
+    subtitle: string,
+    highlights: string[]
+  ) {
+    if (suiteVideoBusy || typeof window === "undefined" || typeof MediaRecorder === "undefined") return;
+    clearSuiteVideo();
+    suiteVideoKey = key;
+    suiteVideoBusy = true;
+    suiteVideoProgress = 1;
+    const w = 960;
+    const h = 540;
+    const durMs = 5000;
+    const bgSrc = key === "joy" || key === "wow"
+      ? "/assets/xuanji_suite_joy.jpg"
+      : "/assets/xuanji_suite_craft.jpg";
+
+    const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = bgSrc;
+    });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      suiteVideoBusy = false;
+      return;
+    }
+
+    const vStream = canvas.captureStream(30);
+    let audioCtx: AudioContext | null = null;
+    const tracks: MediaStreamTrack[] = [...vStream.getVideoTracks()];
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      audioCtx = new AC();
+      const dest = audioCtx.createMediaStreamDestination();
+      const master = audioCtx.createGain();
+      master.gain.value = 0.22;
+      master.connect(dest);
+      const notes = key === "joy" || key === "wow"
+        ? [261.63, 329.63, 392.0, 523.25, 587.33, 659.25, 523.25, 392.0]
+        : [220.0, 261.63, 293.66, 392.0, 440.0, 523.25, 440.0, 329.63];
+      const t0 = audioCtx.currentTime + 0.05;
+      notes.forEach((freq, i) => {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = i % 2 === 0 ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(freq, t0 + i * 0.56);
+        g.gain.setValueAtTime(0.001, t0 + i * 0.56);
+        g.gain.exponentialRampToValueAtTime(0.32, t0 + i * 0.56 + 0.09);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.56 + 0.72);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0 + i * 0.56);
+        osc.stop(t0 + i * 0.56 + 0.78);
+      });
+      tracks.push(...dest.stream.getAudioTracks());
+    } catch {
+      audioCtx = null;
+    }
+
+    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+      ? "video/webm;codecs=vp9,opus"
+      : MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+        ? "video/webm;codecs=vp8,opus"
+        : "video/webm";
+    const chunks: BlobPart[] = [];
+    const rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: 2_400_000 });
+    rec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    const done = new Promise<void>((resolve) => {
+      rec.onstop = () => resolve();
+    });
+    rec.start(120);
+
+    const safeHighlights = highlights.filter(Boolean).slice(0, 4);
+    const startTs = performance.now();
+    await new Promise<void>((resolve) => {
+      const drawFrame = (now: number) => {
+        const elapsed = now - startTs;
+        const p = Math.min(1, elapsed / durMs);
+        suiteVideoProgress = Math.max(1, Math.min(99, Math.round(p * 100)));
+
+        // Background Ken Burns zoom
+        ctx.fillStyle = "#16211d";
+        ctx.fillRect(0, 0, w, h);
+        if (bgImg) {
+          const scale = 1.0 + p * 0.08;
+          const dw = w * scale;
+          const dh = h * scale;
+          ctx.save();
+          ctx.globalAlpha = 0.88;
+          ctx.drawImage(bgImg, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+          ctx.restore();
+        }
+
+        // Serene Eastern ink scrim
+        const scrim = ctx.createLinearGradient(0, 0, w, h);
+        scrim.addColorStop(0, "rgba(18, 28, 24, 0.72)");
+        scrim.addColorStop(0.55, "rgba(20, 31, 27, 0.52)");
+        scrim.addColorStop(1, "rgba(15, 22, 19, 0.82)");
+        ctx.fillStyle = scrim;
+        ctx.fillRect(0, 0, w, h);
+
+        // Diagonal gilded light sweep
+        const sweepX = -240 + p * (w + 480);
+        const sweep = ctx.createLinearGradient(sweepX - 120, 0, sweepX + 120, h);
+        sweep.addColorStop(0, "rgba(201, 169, 106, 0)");
+        sweep.addColorStop(0.5, "rgba(226, 200, 140, 0.14)");
+        sweep.addColorStop(1, "rgba(201, 169, 106, 0)");
+        ctx.fillStyle = sweep;
+        ctx.fillRect(0, 0, w, h);
+
+        // Double brushed brass border
+        ctx.strokeStyle = "rgba(201, 169, 106, 0.62)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(20, 20, w - 40, h - 40);
+        ctx.strokeStyle = "rgba(201, 169, 106, 0.25)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(28, 28, w - 56, h - 56);
+
+        // Kicker badge
+        ctx.fillStyle = "#d9bc7a";
+        ctx.font = "600 15px 'Noto Serif SC', Georgia, serif";
+        ctx.fillText("璇玑 · 东方雅集直出", 56, 86);
+
+        // Main title
+        const titleAlpha = Math.min(1, p * 4.5);
+        ctx.save();
+        ctx.globalAlpha = titleAlpha;
+        ctx.fillStyle = "#f6f1e7";
+        ctx.font = "700 44px 'Noto Serif SC', 'Songti SC', serif";
+        ctx.fillText(title.slice(0, 18), 56, 152);
+        ctx.fillStyle = "rgba(246, 241, 231, 0.80)";
+        ctx.font = "500 20px 'Noto Sans SC', sans-serif";
+        ctx.fillText(subtitle.slice(0, 32), 56, 194);
+        ctx.restore();
+
+        // Highlight pills
+        safeHighlights.forEach((item, idx) => {
+          const itemP = Math.max(0, Math.min(1, (p - 0.16 - idx * 0.12) * 4));
+          if (itemP <= 0) return;
+          const y = 248 + idx * 54;
+          const x = 56 + (1 - itemP) * 28;
+          ctx.save();
+          ctx.globalAlpha = itemP;
+          ctx.fillStyle = "rgba(246, 241, 231, 0.12)";
+          ctx.strokeStyle = "rgba(201, 169, 106, 0.45)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(x, y, 520, 40, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#c9a96a";
+          ctx.font = "700 15px monospace";
+          ctx.fillText(`0${idx + 1}`, x + 16, y + 25);
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "500 17px 'Noto Sans SC', sans-serif";
+          ctx.fillText(item.slice(0, 26), x + 52, y + 26);
+          ctx.restore();
+        });
+
+        // Pulsing vermilion seal
+        const sealPulse = 0.88 + Math.sin(p * Math.PI * 4) * 0.12;
+        ctx.save();
+        ctx.globalAlpha = sealPulse;
+        ctx.fillStyle = "#b64234";
+        ctx.beginPath();
+        ctx.roundRect(w - 118, h - 112, 62, 62, 8);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(246, 241, 231, 0.72)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(w - 113, h - 107, 52, 52);
+        ctx.fillStyle = "#f6f1e7";
+        ctx.font = "700 22px 'Noto Serif SC', serif";
+        ctx.fillText("璇", w - 98, h - 84);
+        ctx.fillText("玑", w - 98, h - 60);
+        ctx.restore();
+
+        if (elapsed < durMs) {
+          requestAnimationFrame(drawFrame);
+        } else {
+          resolve();
+        }
+      };
+      requestAnimationFrame(drawFrame);
+    });
+
+    rec.stop();
+    await done;
+    if (audioCtx) {
+      try { await audioCtx.close(); } catch { /* ignore */ }
+    }
+    const blob = new Blob(chunks, { type: "video/webm" });
+    if (blob.size > 0) {
+      suiteVideoUrl = URL.createObjectURL(blob);
+    }
+    suiteVideoProgress = 100;
+    suiteVideoBusy = false;
+  }
 
   async function triggerDailyLifeSuite() {
     if (!connected || !baseUrl || dlBusy) return;
@@ -1754,13 +1976,28 @@
           {/if}
           <div class="row-actions">
             {#if hobbySuiteResult.preview_url}
-              <button type="button" class="hs-copy-btn" onclick={() => openHobbyList(0)}>立即打开使用</button>
+              <button type="button" class="hs-copy-btn" onclick={() => openHobbyList(0)}>打开套件</button>
             {/if}
             {#if hobbySuiteResult.copy_text}
               <button type="button" class="hs-copy-btn" onclick={() => copyText(hobbySuiteResult?.copy_text || "", "推广文案")}>复制结果</button>
             {/if}
+            <button
+              type="button"
+              class="hs-copy-btn suite-cinema-btn"
+              disabled={suiteVideoBusy}
+              onclick={() => recordSuiteCinema("hobby", hobbySuiteResult?.hobby || "爱好变现套件", `${hobbySuiteResult?.asset_count ?? 0} 件离线作品集`, (hobbySuiteResult?.assets || []).slice(0, 4).map((a) => a.name))}
+            >{suiteVideoBusy && suiteVideoKey === "hobby" ? `直出 ${suiteVideoProgress}%` : "直出宣传片"}</button>
           </div>
-          <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if hobbySuiteResult.download_url}<button type="button" class="hs-copy-btn" onclick={() => downloadAuthorizedFile(hobbySuiteResult?.download_url, "爱好变现套件.zip")}>本地备份</button> · {/if}<small class="omni-path">{hobbySuiteResult.zip_path}</small></details>
+          {#if suiteVideoKey === "hobby" && suiteVideoUrl}
+            <div class="suite-cinema-box">
+              <!-- svelte-ignore a11y_media_has_caption -->
+              <video src={suiteVideoUrl} controls autoplay loop playsinline class="suite-cinema-video"></video>
+              <div class="suite-cinema-bar">
+                <a class="hs-copy-btn" href={suiteVideoUrl} download="爱好变现宣传片.webm">保存 .webm</a>
+                <button type="button" class="hs-copy-btn" onclick={clearSuiteVideo}>收起</button>
+              </div>
+            </div>
+          {/if}
         {/if}
       </div>
     {/if}
@@ -1825,13 +2062,28 @@
         </div>
         <div class="row-actions">
           {#if joyResult.preview_url}
-            <button type="button" class="hs-copy-btn" onclick={() => openJoyList(0)}>立即打开体验</button>
+            <button type="button" class="hs-copy-btn" onclick={() => openJoyList(0)}>打开体验</button>
           {/if}
           {#if joyResult.copy_text}
             <button type="button" class="hs-copy-btn" onclick={() => copyText(joyResult?.copy_text || "", "今日放松小结")}>复制结果</button>
           {/if}
+          <button
+            type="button"
+            class="hs-copy-btn suite-cinema-btn"
+            disabled={suiteVideoBusy}
+            onclick={() => recordSuiteCinema("joy", "解压包爽", joyResult?.mood || "即刻回血", (joyResult?.modules || []).slice(0, 4).map((m) => m.name))}
+          >{suiteVideoBusy && suiteVideoKey === "joy" ? `直出 ${suiteVideoProgress}%` : "直出宣传片"}</button>
         </div>
-        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if joyResult.download_url}<button type="button" class="hs-copy-btn" onclick={() => downloadAuthorizedFile(joyResult?.download_url, "解压爽感套件.zip")}>本地备份</button> · {/if}<small class="omni-path">{joyResult.zip_path}</small></details>
+        {#if suiteVideoKey === "joy" && suiteVideoUrl}
+          <div class="suite-cinema-box">
+            <!-- svelte-ignore a11y_media_has_caption -->
+            <video src={suiteVideoUrl} controls autoplay loop playsinline class="suite-cinema-video"></video>
+            <div class="suite-cinema-bar">
+              <a class="hs-copy-btn" href={suiteVideoUrl} download="解压爽感宣传片.webm">保存 .webm</a>
+              <button type="button" class="hs-copy-btn" onclick={clearSuiteVideo}>收起</button>
+            </div>
+          </div>
+        {/if}
       {/if}
     </div>
 
@@ -1890,13 +2142,28 @@
         </div>
         <div class="row-actions">
           {#if wowResult.preview_url}
-            <button type="button" class="hs-copy-btn" onclick={() => openSingleUrl(`总控星舰舱 · ${wowResult?.topic}`, wowResult?.preview_url, wowResult?.copy_text, wowResult?.download_url)}>在软件内打开总控台</button>
+            <button type="button" class="hs-copy-btn" onclick={() => openSingleUrl(`总控星舰舱 · ${wowResult?.topic}`, wowResult?.preview_url, wowResult?.copy_text, wowResult?.download_url)}>打开总控台</button>
           {/if}
           {#if wowResult.copy_text}
             <button type="button" class="hs-copy-btn" onclick={() => copyText(wowResult?.copy_text || "", "主题分享语")}>复制结果</button>
           {/if}
+          <button
+            type="button"
+            class="hs-copy-btn suite-cinema-btn"
+            disabled={suiteVideoBusy}
+            onclick={() => recordSuiteCinema("wow", wowResult?.topic || "一念造界", `${wowResult?.module_count ?? 9} 个互动模块`, (wowResult?.modules || []).slice(0, 4).map((m) => m.name))}
+          >{suiteVideoBusy && suiteVideoKey === "wow" ? `直出 ${suiteVideoProgress}%` : "直出宣传片"}</button>
         </div>
-        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if wowResult.download_url}<button type="button" class="hs-copy-btn" onclick={() => downloadAuthorizedFile(wowResult?.download_url, "一念造界套件.zip")}>本地备份</button> · {/if}<small class="omni-path">{wowResult.zip_path}</small></details>
+        {#if suiteVideoKey === "wow" && suiteVideoUrl}
+          <div class="suite-cinema-box">
+            <!-- svelte-ignore a11y_media_has_caption -->
+            <video src={suiteVideoUrl} controls autoplay loop playsinline class="suite-cinema-video"></video>
+            <div class="suite-cinema-bar">
+              <a class="hs-copy-btn" href={suiteVideoUrl} download="一念造界宣传片.webm">保存 .webm</a>
+              <button type="button" class="hs-copy-btn" onclick={clearSuiteVideo}>收起</button>
+            </div>
+          </div>
+        {/if}
       {/if}
     </div>
 
@@ -1941,7 +2208,7 @@
               </div>
               <p class="hs-desc">{it.stage}{it.days_since_contact !== null ? ` · ${it.days_since_contact} 天未联系` : ""}</p>
               {#if it.followup_draft}
-                <button type="button" class="hs-copy-btn" onclick={() => copyText(it.followup_draft, `${it.client}跟进草稿`)}>复制温柔跟进话术</button>
+                <button type="button" class="hs-copy-btn" onclick={() => copyText(it.followup_draft, `${it.client}跟进草稿`)}>复制话术</button>
               {/if}
             </div>
           {/each}
@@ -1985,7 +2252,7 @@
         </div>
       </div>
       {#if !connected}
-        <p class="hs-desc">请先启动本地服务；连接成功后，点击「生活」入口即可生成20个离线工具和完整下载包。</p>
+        <p class="hs-desc">请先启动本地服务；连接成功后，点击「生活」入口即可直接使用 20 个离线工具并直出有声宣传片。</p>
       {/if}
       {#if dlResult}
         <div class="omni-formats">
@@ -2009,7 +2276,7 @@
               <p class="hs-desc">{tool.pain} · {tool.highlight}</p>
               <div class="hs-foot">
                 <span class="hs-file">{tool.theme_label}</span>
-                {#if tool.preview_url}<button type="button" class="hs-copy-btn" onclick={() => openSingleUrl(tool.name, tool.preview_url, dlResult?.copy_text, tool.download_url)}>打开就能用</button>{/if}
+                {#if tool.preview_url}<button type="button" class="hs-copy-btn" onclick={() => openSingleUrl(tool.name, tool.preview_url, dlResult?.copy_text, tool.download_url)}>立即打开</button>{/if}
               </div>
             </div>
           {/each}
@@ -2021,8 +2288,23 @@
           {#if dlResult.copy_text}
             <button type="button" class="hs-copy-btn" onclick={() => copyText(dlResult?.copy_text || "", "日常工具总结")}>复制结果</button>
           {/if}
+          <button
+            type="button"
+            class="hs-copy-btn suite-cinema-btn"
+            disabled={suiteVideoBusy}
+            onclick={() => recordSuiteCinema("daily", "日常刚需 20 合 1", dlResult?.theme_label || "离线即用", (dlResult?.tools || []).slice(0, 4).map((t) => t.name))}
+          >{suiteVideoBusy && suiteVideoKey === "daily" ? `直出 ${suiteVideoProgress}%` : "直出宣传片"}</button>
         </div>
-        <details class="adv-details"><summary>高级导出（文件/备份）</summary>{#if dlResult.download_url}<button type="button" class="hs-copy-btn" onclick={() => downloadAuthorizedFile(dlResult?.download_url, "日常刚需套件.zip")}>本地备份</button> · {/if}<small class="omni-path">{dlResult.zip_path}</small></details>
+        {#if suiteVideoKey === "daily" && suiteVideoUrl}
+          <div class="suite-cinema-box">
+            <!-- svelte-ignore a11y_media_has_caption -->
+            <video src={suiteVideoUrl} controls autoplay loop playsinline class="suite-cinema-video"></video>
+            <div class="suite-cinema-bar">
+              <a class="hs-copy-btn" href={suiteVideoUrl} download="日常刚需宣传片.webm">保存 .webm</a>
+              <button type="button" class="hs-copy-btn" onclick={clearSuiteVideo}>收起</button>
+            </div>
+          </div>
+        {/if}
       {/if}
     </div>
     {/if}
@@ -2475,14 +2757,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-  .adv-details {
-    font-size: 11px;
-    color: var(--muted, #8d95a3);
-  }
-  .adv-details summary {
-    cursor: pointer;
-    user-select: none;
   }
   .joy-pulse {
     box-shadow: 0 0 28px rgba(218, 176, 84, 0.36);
@@ -3167,5 +3441,37 @@
     font-size: 12px;
     color: #a9874c;
     margin-left: auto;
+  }
+  .suite-cinema-btn {
+    border-color: rgba(201, 169, 106, 0.56);
+    background: rgba(63, 102, 89, 0.16);
+    color: #3f6659;
+    font-weight: 600;
+  }
+  .suite-cinema-btn:hover:not(:disabled) {
+    background: rgba(63, 102, 89, 0.26);
+    border-color: #c9a96a;
+  }
+  .suite-cinema-box {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(201, 169, 106, 0.42);
+    background: rgba(22, 33, 29, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .suite-cinema-video {
+    width: 100%;
+    max-height: 300px;
+    border-radius: 10px;
+    background: #16211d;
+    display: block;
+  }
+  .suite-cinema-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 </style>

@@ -925,6 +925,7 @@
         <div class="dc-preview-pane">
           {#if videoUrl}
             <div class="dc-video-wrap">
+              <!-- svelte-ignore a11y_media_has_caption -->
               <video src={videoUrl} controls autoplay loop playsinline class="dc-canvas"></video>
               <div class="dc-video-bar">
                 <button type="button" class="dc-btn dc-primary" onclick={downloadDealVideo}>保存 .webm</button>
