@@ -1,0 +1,159 @@
+// ichor/xuanji_brocade_weave.ichor — 璇玑 · 宋代宋锦几何暗纹渲染引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Song-dynasty brocade silk weave synthesizer
+// 4 classical patterns: 0=宣纸万字锦, 1=青瓷回纹锦, 2=墨玉龟背锦, 3=朱砂菱格锦
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+// Woven silk warp/weft sheen modulation
+fn silk_sheen(x: i64, y: i64) -> i64 {
+    let warp = ((x & 1) * 5) - 2
+    let weft = (((x + y) & 3) == 0)
+    if weft { return warp + 4 }
+    warp
+}
+
+// Pattern 0: Song-craft fretwork lattice (万字回纹)
+fn pat_fret(x: i64, y: i64) -> i64 {
+    let u = x & 31
+    let v = y & 31
+    if u == 0 || v == 0 { return 2 }
+    if (u == 8 || u == 24) && v >= 4 && v <= 28 { return 1 }
+    if (v == 8 || v == 24) && u >= 4 && u <= 28 { return 1 }
+    if u == 16 && (v <= 8 || v >= 24) { return 1 }
+    if v == 16 && (u <= 8 || u >= 24) { return 1 }
+    0
+}
+
+// Pattern 1: Concentric key-fret (青瓷回纹)
+fn pat_key(x: i64, y: i64) -> i64 {
+    let u = x & 31
+    let v = y & 31
+    let du = abs_i(u - 16)
+    let dv = abs_i(v - 16)
+    let d = if du > dv { du } else { dv }
+    if d == 14 || d == 9 || d == 4 { return 2 }
+    if d == 13 || d == 8 { return 1 }
+    0
+}
+
+// Pattern 2: Tortoiseshell hex lattice (墨玉龟背锦)
+fn pat_hex(x: i64, y: i64) -> i64 {
+    let row = y / 24
+    let ox = if (row & 1) == 1 { x + 16 } else { x }
+    let u = (ox & 31) - 16
+    let v = (y % 24) - 12
+    let d = abs_i(u) + abs_i(v)
+    if d >= 18 && d <= 20 { return 2 }
+    if d >= 9 && d <= 10 { return 1 }
+    0
+}
+
+// Pattern 3: Diamond brocade (朱砂菱格锦)
+fn pat_diamond(x: i64, y: i64) -> i64 {
+    let u = abs_i((x & 31) - 16)
+    let v = abs_i((y & 31) - 16)
+    let d = u + v
+    if d == 16 || d == 15 { return 2 }
+    if d == 8 || d == 7 { return 1 }
+    if u <= 2 && v <= 2 { return 2 }
+    0
+}
+
+pub fn get_fb_base() -> i64 {
+    FB_BASE
+}
+
+pub fn render_brocade(pattern: i64, seed: i64) -> i64 {
+    let pat = pattern & 3
+    // Base & thread RGB per classical Song brocade
+    var br: i64 = 244
+    var bg: i64 = 238
+    var bb: i64 = 226
+    var tr: i64 = 201
+    var tg: i64 = 169
+    var tb: i64 = 106
+    var ar: i64 = 63
+    var ag: i64 = 102
+    var ab: i64 = 89
+
+    if pat == 1 {
+        // Celadon jade ground + ivory-gold thread
+        br = 54; bg = 88; bb = 78
+        tr = 226; tg = 206; tb = 164
+        ar = 128; ag = 176; ab = 158
+    }
+    if pat == 2 {
+        // Obsidian ink ground + bright antique gold thread
+        br = 18; bg = 23; bb = 32
+        tr = 216; tg = 182; tb = 112
+        ar = 72; ag = 118; ab = 104
+    }
+    if pat == 3 {
+        // Vermilion lacquer ground + warm gold thread
+        br = 136; bg = 48; bb = 38
+        tr = 234; tg = 204; tb = 138
+        ar = 186; ag = 84; ab = 68
+    }
+
+    let shift_x = (seed * 7) & 31
+    let shift_y = (seed * 11) & 31
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let sx = x + shift_x
+            let sy = y + shift_y
+            var hit: i64 = 0
+            if pat == 0 { hit = pat_fret(sx, sy) }
+            if pat == 1 { hit = pat_key(sx, sy) }
+            if pat == 2 { hit = pat_hex(sx, sy) }
+            if pat == 3 { hit = pat_diamond(sx, sy) }
+
+            let sh = silk_sheen(x, y)
+            var r: i64 = br + sh
+            var g: i64 = bg + sh
+            var b: i64 = bb + sh
+
+            if hit == 2 {
+                r = tr + sh
+                g = tg + sh
+                b = tb + sh
+            }
+            if hit == 1 {
+                r = (br * 2 + ar) / 3 + sh
+                g = (bg * 2 + ag) / 3 + sh
+                b = (bb * 2 + ab) / 3 + sh
+            }
+
+            // Subtle woven border frame
+            if x < 6 || x >= W - 6 || y < 6 || y >= H - 6 {
+                r = (r * 3 + tr) / 4
+                g = (g * 3 + tg) / 4
+                b = (b * 3 + tb) / 4
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

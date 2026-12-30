@@ -666,14 +666,14 @@ export function strikeSingingBowl(baseFreq?: number, vol = 0.22): void {
   scheduleSingingBowl(env.ctx, env.dry, env.reverbIn, baseFreq ?? rx.baseHz, env.ctx.currentTime + 0.01, vol, 5.6);
 }
 
-export function playHealingSfx(kind: "tap" | "realm" | "bowl" | "complete"): void {
+export function playHealingSfx(kind: "tap" | "click" | "realm" | "jade" | "bowl" | "complete"): void {
   const env = ensureCtx();
   if (!env) return;
   const now = env.ctx.currentTime + 0.01;
   const rx = getPrescription(state.activeKey);
-  if (kind === "tap") {
+  if (kind === "tap" || kind === "click") {
     scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[2], now, 0.12, 0.99, 1.4);
-  } else if (kind === "realm") {
+  } else if (kind === "realm" || kind === "jade") {
     scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[0], now, 0.14, 0.985, 1.9);
     scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[3], now + 0.12, 0.11, 0.99, 2.0);
   } else if (kind === "bowl") {
@@ -749,7 +749,7 @@ export function getCurrentShichenPrescription(date = new Date()): ShichenPrescri
   return { shichen: "亥时", organ: "三焦入眠", tip: "亥时息念，羽音助眠", tone: "yu", nature: "rain" };
 }
 
-export function readWuyinWaveform(target: Float32Array): number {
+export function readWuyinWaveform(target: Float32Array<ArrayBuffer>): number {
   if (!state.analyser) {
     target.fill(0);
     return 0;

@@ -1,0 +1,155 @@
+// ichor/xuanji_seal_carver.ichor — 璇玑 · 神血金石古印篆刻直绘引擎 (Pure-Ichor Wasm32)
+// Renders a 256x256 RGBA Song-Dynasty cinnabar seal stamp (朱文 / 白文) with
+// organic weathered stone edges & 4-quadrant seal-script geometry in Wasm linear memory.
+
+const FB_BASE: i64 = 4096
+
+fn safe_div(a: i64, b: i64) -> i64 requires b > 0 {
+    a / b
+}
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn hash_i(n: i64, seed: i64) -> i64 {
+    var x = (n * 374761393 + seed * 668265263) ^ 1274126177
+    x = (x ^ (x >> 13)) * 1274126177
+    x = x ^ (x >> 16)
+    x & 65535
+}
+
+// Smooth 2D coarse stone weathering noise in [0..1000]
+fn stone_noise(x: i64, y: i64, seed: i64) -> i64 {
+    let gx = x / 6
+    let gy = y / 6
+    let h = hash_i(gx * 73 + gy * 139, seed)
+    safe_div(h * 1000, 65536)
+}
+
+// Procedural 5x5 seal-script glyph cell per quadrant (symmetric-balanced Han seal strokes)
+fn glyph_stroke(qx: i64, qy: i64, qseed: i64) -> i64 {
+    // qx, qy in [0..79] inside a quadrant; map to 5x5 lattice (each cell 16px)
+    let cx = clamp(qx / 16, 0, 4)
+    let cy = clamp(qy / 16, 0, 4)
+    let lx = qx % 16
+    let ly = qy % 16
+
+    // Symmetric vertical/horizontal stroke bits derived from quadrant seed
+    let h_bar = hash_i(cy * 17 + 3, qseed) % 3
+    let v_bar = hash_i(cx * 29 + 7, qseed) % 3
+    let diag_c = hash_i((cx + cy) * 19 + 11, qseed) % 4
+
+    // Crisp 6px-thick seal-script strokes centered in each 16px lattice cell
+    let on_h = (ly >= 5 && ly <= 10)
+    let on_v = (lx >= 5 && lx <= 10)
+
+    // Outer frame strokes of each character ensure strong Han-seal density
+    if (cy == 0 || cy == 4) && on_h && (cx != 2 || h_bar != 0) { return 1 }
+    if (cx == 0 || cx == 4) && on_v && (cy != 2 || v_bar != 0) { return 1 }
+    if cy == 2 && on_h && h_bar >= 1 { return 1 }
+    if cx == 2 && on_v && v_bar >= 1 { return 1 }
+    if on_h && on_v && diag_c >= 2 { return 1 }
+    if (cx == 1 || cx == 3) && on_v && (hash_i(cx * 7 + cy * 13, qseed) % 5 >= 3) { return 1 }
+    if (cy == 1 || cy == 3) && on_h && (hash_i(cx * 11 + cy * 5, qseed) % 5 >= 3) { return 1 }
+    0
+}
+
+pub fn get_fb_base() -> i64 {
+    FB_BASE
+}
+
+// style: 0 = 朱文 (vermilion relief on ivory), 1 = 白文 (ivory intaglio on vermilion)
+pub fn render_seal(seed: i64, style: i64) -> i64 {
+    let w: i64 = 256
+    let h: i64 = 256
+    let pad: i64 = 24
+    let inner_min: i64 = 38
+    let inner_max: i64 = 217
+
+    var y: i64 = 0
+    while y < h {
+        let row_off = FB_BASE + y * w * 4
+        var x: i64 = 0
+        while x < w {
+            // Warm Xuan-paper ivory base (#f6f1e7)
+            let grain = (hash_i(x * 31 + y * 17, seed) % 9) - 4
+            var r: i64 = 246 + grain
+            var g: i64 = 241 + grain
+            var b: i64 = 231 + grain
+
+            // Rounded-corner seal outer boundary [24..231]
+            let in_box = (x >= pad && x <= 231 && y >= pad && y <= 231)
+            let dx_c = if x < pad + 10 { pad + 10 - x } else if x > 221 { x - 221 } else { 0 }
+            let dy_c = if y < pad + 10 { pad + 10 - y } else if y > 221 { y - 221 } else { 0 }
+            let in_round = in_box && (dx_c * dx_c + dy_c * dy_c <= 100)
+
+            if in_round {
+                let on_border = (x < inner_min || x > inner_max || y < inner_min || y > inner_max)
+                let on_cross = ((x >= 125 && x <= 130) || (y >= 125 && y <= 130))
+
+                var stroke: i64 = 0
+                if on_border {
+                    stroke = 1
+                } else if !on_cross {
+                    // 4 quadrants: TL (0), TR (1), BL (2), BR (3)
+                    let qcol = if x < 128 { 0 } else { 1 }
+                    let qrow = if y < 128 { 0 } else { 1 }
+                    let qidx = qrow * 2 + qcol
+                    let qx = if qcol == 0 { x - inner_min - 4 } else { x - 134 }
+                    let qy = if qrow == 0 { y - inner_min - 4 } else { y - 134 }
+                    if qx >= 0 && qx < 80 && qy >= 0 && qy < 80 {
+                        stroke = glyph_stroke(qx, qy, seed + qidx * 97 + 13)
+                    }
+                }
+
+                // Decide if pixel is cinnabar ink based on style (0=朱文, 1=白文)
+                var is_ink: i64 = 0
+                if style == 0 {
+                    // 朱文: border + strokes are vermilion; subtle center cross divider
+                    if stroke == 1 { is_ink = 1 }
+                    if on_cross && (x == 127 || x == 128 || y == 127 || y == 128) { is_ink = 1 }
+                } else {
+                    // 白文: solid vermilion field, carved strokes are ivory
+                    if stroke == 0 { is_ink = 1 }
+                    if on_border { is_ink = 1 }
+                }
+
+                // Antique weathered stone chipping (仿古斑驳印泥质感)
+                let chip = stone_noise(x, y, seed + 509)
+                let micro = hash_i(x * 13 + y * 41, seed + 77) % 100
+                let edge_dist = clamp(
+                    if x - pad < 231 - x { x - pad } else { 231 - x },
+                    0, 20
+                )
+                let edge_dist_y = clamp(
+                    if y - pad < 231 - y { y - pad } else { 231 - y },
+                    0, 20
+                )
+                let near_edge = (edge_dist < 4 || edge_dist_y < 4)
+
+                if is_ink == 1 {
+                    let chipped = (near_edge && chip > 760) || (chip > 910 && micro > 45)
+                    if !chipped {
+                        // Song-craft cinnabar vermilion (#b64234) with organic ink density
+                        let tone_var = (micro % 17) - 8
+                        r = 182 + tone_var
+                        g = 62 + tone_var / 2
+                        b = 50 + tone_var / 2
+                    }
+                }
+            }
+
+            let off = row_off + x * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    w * h * 4
+}

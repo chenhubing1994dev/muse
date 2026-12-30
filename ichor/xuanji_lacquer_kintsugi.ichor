@@ -1,0 +1,194 @@
+// ichor/xuanji_lacquer_kintsugi.ichor — 璇玑 · 宋代大漆金缮器纹引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Song Dynasty Urushi Lacquer & Kintsugi Gold-Joinery synthesizer
+// 4 classical finishes: 0=黑漆金缮, 1=朱漆螺钿, 2=青漆描金, 3=犀皮斑漆
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+// Fast triangle wave in [-128, 128] with period 256
+fn tri_wave(t: i64) -> i64 {
+    let m = t & 255
+    if m < 64 { return m * 2 }
+    if m < 192 { return 256 - m * 2 }
+    m * 2 - 512
+}
+
+// Organic domain-warped kintsugi fracture distance (0 = directly on seam)
+fn kintsugi_dist(x: i64, y: i64, seed: i64) -> i64 {
+    let s1 = (seed * 17) & 255
+    let s2 = (seed * 31 + 73) & 255
+    let s3 = (seed * 53 + 139) & 255
+
+    let w1 = tri_wave(x * 2 + s1) / 5 + tri_wave(x * 5 + s2) / 14
+    let d1 = abs_i(y - (x * 3) / 4 - 16 - w1)
+
+    let w2 = tri_wave(y * 3 + s2) / 6 + tri_wave(y * 7 + s3) / 16
+    let d2 = abs_i(x - 138 + (y * 2) / 3 - w2)
+
+    let w3 = tri_wave(x * 4 + y + s3) / 9
+    let d3 = abs_i(y - 58 + (x - 140) / 3 - w3)
+
+    var d: i64 = d1
+    if d2 < d { d = d2 }
+    if x > 105 && d3 < d { d = d3 }
+    d
+}
+
+fn render_lacquer_kintsugi(style: i64, seed: i64) -> i64 {
+    let s_off = (seed * 29) & 255
+    var y: i64 = 0
+
+    while y < H {
+        let dy = y - H / 2
+        var x: i64 = 0
+        while x < W {
+            let dx = x - W / 2
+            let rad2 = (dx * dx + dy * dy) / 220
+            let sheen = tri_wave(x + y * 2 + s_off) / 16
+            let h = hash2d(x, y, seed)
+            let g_bits = h & 7
+            let grain = g_bits - 3
+
+            var r: i64 = 24
+            var g: i64 = 21
+            var b: i64 = 19
+
+            if style == 0 {
+                // 黑漆金缮 (Obsidian Urushi + 24K Gold Kintsugi + Maki-e gold dust)
+                r = 28 + sheen / 2 - rad2 / 3 + grain
+                g = 24 + sheen / 2 - rad2 / 3 + grain
+                b = 22 + sheen / 3 - rad2 / 3 + grain
+
+                let d = kintsugi_dist(x, y, seed)
+                if d <= 2 {
+                    let glint = tri_wave(x * 6 - y * 4 + s_off) / 6
+                    r = 232 + glint
+                    g = 192 + glint
+                    b = 104 + glint / 2
+                } else if d <= 5 {
+                    let blend = 6 - d
+                    r = r + blend * 36
+                    g = g + blend * 27
+                    b = b + blend * 11
+                } else if d <= 16 {
+                    let dust = h & 63
+                    if dust == 7 {
+                        r = 228
+                        g = 186
+                        b = 98
+                    }
+                }
+            } else if style == 1 {
+                // 朱漆螺钿 (Song Cinnabar Lacquer + Iridescent Mother-of-Pearl Inlay)
+                r = 138 + sheen - rad2 / 2 + grain
+                g = 40 + sheen / 3 - rad2 / 4 + grain
+                b = 31 + sheen / 4 - rad2 / 4 + grain
+
+                let d = kintsugi_dist(x, y, seed + 11)
+                if d <= 2 {
+                    r = 234
+                    g = 196
+                    b = 114
+                } else {
+                    let gx = (x + seed * 3) & 31
+                    let gy = (y + seed * 5) & 31
+                    let md = abs_i(gx - 16) + abs_i(gy - 16)
+                    if md >= 4 && md <= 7 {
+                        let irid = tri_wave(x * 5 + y * 3 + s_off) / 5
+                        r = 188 + irid / 2
+                        g = 212 + irid / 3
+                        b = 202 - irid / 3
+                    }
+                }
+            } else if style == 2 {
+                // 青漆描金 (Celadon Urushi + Fine Gold Filigree)
+                r = 38 + sheen / 2 - rad2 / 3 + grain
+                g = 64 + sheen - rad2 / 3 + grain
+                b = 56 + sheen / 2 - rad2 / 3 + grain
+
+                let d = kintsugi_dist(x, y, seed + 23)
+                if d <= 1 {
+                    r = 240
+                    g = 204
+                    b = 122
+                } else if d <= 4 {
+                    let blend = 5 - d
+                    r = r + blend * 38
+                    g = g + blend * 30
+                    b = b + blend * 14
+                } else {
+                    let ring = tri_wave((x * 3 + y * 2) + tri_wave(x * 2 - y) / 4)
+                    if abs_i(ring) < 7 {
+                        r = r + 18
+                        g = g + 22
+                        b = b + 14
+                    }
+                }
+            } else {
+                // 犀皮斑漆 (Xipi Marbled Layered Lacquer)
+                let warp_x = x * 2 + tri_wave(y * 3 + s_off) / 3
+                let warp_y = y * 2 + tri_wave(x * 3 + s_off * 2) / 3
+                let layer = tri_wave(warp_x + warp_y + tri_wave(warp_x - warp_y) / 2)
+
+                if layer > 68 {
+                    r = 206 + sheen / 2 + grain
+                    g = 158 + sheen / 2 + grain
+                    b = 82 + grain
+                } else if layer > 12 {
+                    r = 148 + sheen / 2 + grain
+                    g = 52 + grain
+                    b = 38 + grain
+                } else if layer > -48 {
+                    r = 46 + grain
+                    g = 76 + sheen / 2 + grain
+                    b = 64 + grain
+                } else {
+                    r = 26 + grain
+                    g = 24 + grain
+                    b = 22 + grain
+                }
+                r = r - rad2 / 4
+                g = g - rad2 / 4
+                b = b - rad2 / 4
+            }
+
+            // Subtle lacquered gold-rimmed vessel border
+            if x < 4 || x >= W - 4 || y < 4 || y >= H - 4 {
+                r = (r * 2 + 201) / 3
+                g = (g * 2 + 169) / 3
+                b = (b * 2 + 106) / 3
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

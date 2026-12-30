@@ -1,0 +1,185 @@
+// ichor/xuanji_wuyin_dsp.ichor — 璇玑 · 五音疗疾神血声律 DSP 引擎 (Pure-Ichor Wasm32)
+// Synthesizes 432Hz-tuned Pentatonic (宫/商/角/徵/羽) Singing-Bowl + Guqin Harmonic WAV
+// directly into Wasm32 linear memory with ZERO GC, ZERO JS AudioContext, ZERO dependencies.
+//
+// Build:
+//   ichor build --target wasm32 ichor/xuanji_wuyin_dsp.ichor -o ui-prototype/public/wasm/xuanji_wuyin_dsp.wasm
+
+const WAV_BASE: i64    = 4096
+const SAMPLE_RATE: i64 = 22050
+const PHASE_ONE: i64   = 1000000
+const HALF_PHASE: i64  = 500000
+
+fn clamp(x: i64, lo: i64, hi: i64) -> i64 {
+    if x < lo { return lo }
+    if x > hi { return hi }
+    x
+}
+
+fn safe_div(a: i64, b: i64) -> i64 requires b > 0 {
+    a / b
+}
+
+// Fast fixed-point sine via Bhaskara I formula.
+// Input: phase in [0, 1000000) representing [0, 2*pi).
+// Output: signed fixed-point in [-10000, 10000].
+fn sin_fp(phase_in: i64) -> i64 {
+    var p = phase_in % PHASE_ONE
+    if p < 0 { p += PHASE_ONE }
+    var sign: i64 = 1
+    if p >= HALF_PHASE {
+        p -= HALF_PHASE
+        sign = 0 - 1
+    }
+    // Scale p from [0, 500000] -> u in [0, 1800] (tenths of a degree)
+    let u = (p * 1800) / HALF_PHASE
+    let num = 4 * u * (1800 - u)
+    let den = 4050000 - u * (1800 - u)
+    var val: i64 = 0
+    if den > 0 {
+        val = safe_div(num * 10000, den)
+    }
+    val * sign
+}
+
+fn write_u16_le(addr: i64, v: i64) -> i64 {
+    mem.store8(addr, v & 255)
+    mem.store8(addr + 1, (v >> 8) & 255)
+    addr + 2
+}
+
+fn write_u32_le(addr: i64, v: i64) -> i64 {
+    mem.store8(addr, v & 255)
+    mem.store8(addr + 1, (v >> 8) & 255)
+    mem.store8(addr + 2, (v >> 16) & 255)
+    mem.store8(addr + 3, (v >> 24) & 255)
+    addr + 4
+}
+
+fn tone_base_hz_x10(tone_idx: i64) -> i64 {
+    // 432Hz classical pentatonic tuning (Hz * 10 for fixed-point precision)
+    if tone_idx == 0 { return 2560 } // 宫 Gong (C4 @ 432Hz tuning = 256.0 Hz)
+    if tone_idx == 1 { return 2880 } // 商 Shang (D4 = 288.0 Hz)
+    if tone_idx == 2 { return 3240 } // 角 Jue   (E4 = 324.0 Hz)
+    if tone_idx == 3 { return 3840 } // 徵 Zhi   (G4 = 384.0 Hz)
+    4320                             // 羽 Yu    (A4 = 432.0 Hz)
+}
+
+pub fn wav_ptr() -> i64 {
+    WAV_BASE
+}
+
+pub fn sample_rate() -> i64 {
+    SAMPLE_RATE
+}
+
+// Synthesize complete RIFF/WAVE 16-bit mono PCM into linear memory at WAV_BASE.
+// duration_secs clamped to [2, 12] so output stays safely inside default Wasm32 linear memory.
+// Returns total WAV byte length (44 + num_samples * 2).
+pub fn render_wuyin_wav(tone_idx: i64, duration_secs: i64) -> i64 {
+    let secs = clamp(duration_secs, 2, 12)
+    let total_samples = secs * SAMPLE_RATE
+    let data_bytes = total_samples * 2
+    let riff_size = 36 + data_bytes
+
+    // 1. Write 44-byte RIFF/WAVE header directly in linear memory
+    // "RIFF"
+    mem.store8(WAV_BASE + 0, 82)
+    mem.store8(WAV_BASE + 1, 73)
+    mem.store8(WAV_BASE + 2, 70)
+    mem.store8(WAV_BASE + 3, 70)
+    let _ = write_u32_le(WAV_BASE + 4, riff_size)
+    // "WAVE"
+    mem.store8(WAV_BASE + 8, 87)
+    mem.store8(WAV_BASE + 9, 65)
+    mem.store8(WAV_BASE + 10, 86)
+    mem.store8(WAV_BASE + 11, 69)
+    // "fmt "
+    mem.store8(WAV_BASE + 12, 102)
+    mem.store8(WAV_BASE + 13, 109)
+    mem.store8(WAV_BASE + 14, 116)
+    mem.store8(WAV_BASE + 15, 32)
+    let _ = write_u32_le(WAV_BASE + 16, 16)              // PCM chunk size
+    let _ = write_u16_le(WAV_BASE + 20, 1)               // PCM format
+    let _ = write_u16_le(WAV_BASE + 22, 1)               // mono
+    let _ = write_u32_le(WAV_BASE + 24, SAMPLE_RATE)     // sample rate
+    let _ = write_u32_le(WAV_BASE + 28, SAMPLE_RATE * 2) // byte rate
+    let _ = write_u16_le(WAV_BASE + 32, 2)               // block align
+    let _ = write_u16_le(WAV_BASE + 34, 16)              // bits per sample
+    // "data"
+    mem.store8(WAV_BASE + 36, 100)
+    mem.store8(WAV_BASE + 37, 97)
+    mem.store8(WAV_BASE + 38, 116)
+    mem.store8(WAV_BASE + 39, 97)
+    let _ = write_u32_le(WAV_BASE + 40, data_bytes)
+
+    // 2. Phase increments (fixed-point per sample, scaled by PHASE_ONE)
+    let f0_x10 = tone_base_hz_x10(tone_idx)
+    let inc_fund   = (f0_x10 * (PHASE_ONE / 10)) / SAMPLE_RATE
+    let inc_beat   = ((f0_x10 + 15) * (PHASE_ONE / 10)) / SAMPLE_RATE      // +1.5 Hz warm bowl beat
+    let inc_fifth  = ((f0_x10 * 3 / 2) * (PHASE_ONE / 10)) / SAMPLE_RATE   // pure fifth overtone
+    let inc_sub    = ((f0_x10 / 2) * (PHASE_ONE / 10)) / SAMPLE_RATE       // deep octave drone
+    let inc_breath = 12                                                     // ~0.26 Hz calm breath LFO
+
+    var p_fund: i64 = 0
+    var p_beat: i64 = 0
+    var p_fifth: i64 = 0
+    var p_sub: i64 = 0
+    var p_breath: i64 = 0
+
+    let fade_in_samples: i64 = SAMPLE_RATE * 3 / 4
+    let fade_out_samples: i64 = SAMPLE_RATE * 3 / 2
+    let fade_out_start = total_samples - fade_out_samples
+
+    var out_addr = WAV_BASE + 44
+    var i: i64 = 0
+    while i < total_samples {
+        let s_fund  = sin_fp(p_fund)
+        let s_beat  = sin_fp(p_beat)
+        let s_fifth = sin_fp(p_fifth)
+        let s_sub   = sin_fp(p_sub)
+        let breath  = 7800 + (sin_fp(p_breath) * 2000) / 10000
+
+        // Periodic soft guqin pluck shimmer every 2.0 seconds
+        let cycle_pos = i % (SAMPLE_RATE * 2)
+        var pluck_env: i64 = 0
+        if cycle_pos < SAMPLE_RATE {
+            let rem = SAMPLE_RATE - cycle_pos
+            pluck_env = (rem * 1000) / SAMPLE_RATE
+            pluck_env = (pluck_env * pluck_env) / 1000
+        }
+
+        // Mix singing-bowl + sub-octave + fifth pluck shimmer -> [-10000, 10000]
+        var mix = (s_fund * 42 + s_beat * 26 + s_sub * 18 + ((s_fifth * pluck_env) / 1000) * 14) / 100
+        mix = (mix * breath) / 10000
+
+        // Smooth attack & release envelope
+        var env: i64 = 1000
+        if i < fade_in_samples {
+            env = (i * 1000) / fade_in_samples
+        } else if i > fade_out_start {
+            let tail = total_samples - i
+            env = (tail * 1000) / fade_out_samples
+        }
+
+        // Scale to 16-bit signed PCM [-28000, 28000]
+        let sample = clamp((mix * env * 28) / 10000, 0 - 30000, 30000)
+        let _ = write_u16_le(out_addr, sample & 65535)
+        out_addr += 2
+
+        p_fund += inc_fund
+        if p_fund >= PHASE_ONE { p_fund -= PHASE_ONE }
+        p_beat += inc_beat
+        if p_beat >= PHASE_ONE { p_beat -= PHASE_ONE }
+        p_fifth += inc_fifth
+        if p_fifth >= PHASE_ONE { p_fifth -= PHASE_ONE }
+        p_sub += inc_sub
+        if p_sub >= PHASE_ONE { p_sub -= PHASE_ONE }
+        p_breath += inc_breath
+        if p_breath >= PHASE_ONE { p_breath -= PHASE_ONE }
+
+        i += 1
+    }
+
+    44 + data_bytes
+}

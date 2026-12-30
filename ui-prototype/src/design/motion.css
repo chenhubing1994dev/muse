@@ -1,0 +1,510 @@
+/* ==========================================================================
+   Xuanji (璇玑) Unified Motion, Tactile & Song-Craft Glass System
+   Inspired by Motion, NumberFlow, Liquid Glass, Animate UI, Magic UI,
+   React Bits, affectUI, and Bézier Easing — tuned for Svelte 5 + Wayland
+   webkit2gtk-4.1 (zero jank, zero over-animation, prefers-reduced-motion safe).
+   ========================================================================== */
+
+:root {
+  /* Unified duration tokens (replacing 43 ad-hoc durations) */
+  --xj-dur-instant: 110ms;
+  --xj-dur-fast: 180ms;
+  --xj-dur-base: 280ms;
+  --xj-dur-slow: 420ms;
+
+  /* Unified Bézier Easing curves (synced with bezier-easing in xuanjiMotion.ts) */
+  --xj-ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --xj-ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --xj-ease-ink: cubic-bezier(0.16, 1, 0.3, 1);
+  --xj-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Song-Craft Liquid Glass & Specular Rim tokens */
+  --xj-glass-rim: inset 0 1px 0 rgba(255, 251, 240, 0.42), inset 0 -1px 0 rgba(63, 102, 89, 0.12);
+  --xj-glass-rim-dark: inset 0 1px 0 rgba(240, 215, 155, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --xj-spotlight-jade: rgba(63, 102, 89, 0.11);
+  --xj-spotlight-gold: rgba(201, 169, 106, 0.18);
+}
+
+/* ── Animate UI: Tactile Spring Controls ─────────────────────────────────── */
+button:not(:disabled),
+.btn:not(:disabled),
+.dc-btn:not(:disabled),
+.wfp-btn:not(:disabled),
+.xj-save-btn:not(:disabled),
+.mt-btn:not(:disabled),
+.mt-tab,
+.mt-close,
+.rail a,
+.primary-link {
+  transition:
+    transform var(--xj-dur-instant) var(--xj-ease-spring),
+    background-color var(--xj-dur-fast) var(--xj-ease-out-quint),
+    border-color var(--xj-dur-fast) var(--xj-ease-out-quint),
+    box-shadow var(--xj-dur-fast) var(--xj-ease-out-quint),
+    color var(--xj-dur-fast) var(--xj-ease-out-quint),
+    opacity var(--xj-dur-fast) var(--xj-ease-out-quint);
+}
+
+button:not(:disabled):active,
+.mt-btn:not(:disabled):active,
+.mt-tab:active,
+.mt-close:active,
+[data-xj-pressed="true"] {
+  transform: scale(0.968) translateY(0.5px) !important;
+}
+
+.mt-btn:not(:disabled):hover,
+.mt-tab:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(31, 43, 39, 0.12), var(--xj-glass-rim);
+}
+
+/* ── Liquid Glass + Magic UI / React Bits Spotlight Cards ────────────────── */
+.mt-panel {
+  box-shadow:
+    0 28px 72px rgba(18, 28, 24, 0.32),
+    0 0 0 1px rgba(255, 250, 238, 0.55) inset,
+    0 1px 0 rgba(255, 252, 244, 0.85) inset;
+}
+
+.mt-card,
+.agent-card,
+.metrics article {
+  position: relative;
+  overflow: hidden;
+  contain: layout style paint;
+  transition:
+    transform var(--xj-dur-fast) var(--xj-ease-out-quint),
+    border-color var(--xj-dur-fast) var(--xj-ease-out-quint),
+    box-shadow var(--xj-dur-base) var(--xj-ease-out-quint);
+}
+
+.mt-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    260px circle at var(--xj-mx, 50%) var(--xj-my, 50%),
+    var(--xj-spotlight-gold),
+    transparent 68%
+  );
+  transition: opacity var(--xj-dur-base) var(--xj-ease-out-quint);
+}
+
+.mt-card:hover::after {
+  opacity: 1;
+}
+
+.mt-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(201, 169, 106, 0.58);
+  box-shadow: 0 14px 32px rgba(24, 34, 30, 0.1), var(--xj-glass-rim);
+}
+
+.agent-card:hover,
+.metrics article:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.32), var(--xj-glass-rim-dark);
+}
+
+/* ── Song-Craft Liquid Glass Badge & affectUI Live Pulse ─────────────────── */
+.xj-liquid-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 252, 245, 0.82) 0%,
+    rgba(242, 236, 223, 0.68) 100%
+  );
+  border: 1px solid rgba(201, 169, 106, 0.45);
+  box-shadow: var(--xj-glass-rim), 0 4px 12px rgba(31, 43, 39, 0.06);
+}
+
+.xj-agent-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #3f6659;
+  box-shadow: 0 0 0 3px rgba(63, 102, 89, 0.22);
+  animation: xj-affect-pulse 2.6s var(--xj-ease-out-quint) infinite;
+}
+
+@keyframes xj-affect-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ── NumberFlow Tabular Numerals Alignment ───────────────────────────────── */
+number-flow-svelte,
+.xj-numflow {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* ── React Bits: Blur-Fade Heading Reveal & Spotlight Surfaces ───────────── */
+.xj-blur-reveal {
+  animation: xj-blur-in var(--xj-dur-slow) var(--xj-ease-out-quint) both;
+}
+
+@keyframes xj-blur-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card,
+.stat,
+.tele-card {
+  position: relative;
+  overflow: hidden;
+  contain: layout style paint;
+  transition:
+    transform var(--xj-dur-fast) var(--xj-ease-out-quint),
+    border-color var(--xj-dur-fast) var(--xj-ease-out-quint),
+    box-shadow var(--xj-dur-base) var(--xj-ease-out-quint);
+}
+
+.stat::after,
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    240px circle at var(--xj-mx, 50%) var(--xj-my, 50%),
+    rgba(201, 169, 106, 0.12),
+    transparent 68%
+  );
+  transition: opacity var(--xj-dur-base) var(--xj-ease-out-quint);
+}
+
+.stat:hover::after,
+.card:hover::after {
+  opacity: 1;
+}
+
+.stat:hover {
+  transform: translateY(-2px);
+  border-color: rgba(201, 169, 106, 0.45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24), var(--xj-glass-rim-dark);
+}
+
+/* ── Liquid Glass: Floating Surfaces & Modal Shells ──────────────────────── */
+.xj-liquid-surface {
+  box-shadow:
+    0 18px 46px rgba(10, 16, 14, 0.28),
+    inset 0 1px 0 rgba(255, 252, 244, 0.48),
+    inset 0 -1px 0 rgba(63, 102, 89, 0.18) !important;
+  border-color: rgba(201, 169, 106, 0.48) !important;
+}
+
+/* ── Magic UI: Crisp Brass-Gold Specular Rim (Zero Idle Repaint) ─────────── */
+.xj-border-beam {
+  position: relative;
+}
+
+.xj-border-beam::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(201, 169, 106, 0.58) 50%,
+    transparent 100%
+  );
+}
+
+/* ── dnd-kit-inspired Sortable Drag Feedback ─────────────────────────────── */
+.stats > .stat {
+  cursor: grab;
+  user-select: none;
+}
+
+[data-xj-dragging="true"] {
+  cursor: grabbing !important;
+  z-index: 40;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.38), var(--xj-glass-rim-dark) !important;
+  border-color: rgba(201, 169, 106, 0.72) !important;
+}
+
+/* ── Smooth Telemetry Meters, Focus Auras & affectUI Loading Bar ─────────── */
+.meter rect {
+  transition: width var(--xj-dur-slow) var(--xj-ease-out-quint);
+}
+
+.tele-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tele-card:hover {
+  border-color: rgba(201, 169, 106, 0.36);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26), var(--xj-glass-rim-dark);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus,
+select:focus {
+  border-color: rgba(201, 169, 106, 0.72) !important;
+  box-shadow: 0 0 0 3px rgba(201, 169, 106, 0.16) !important;
+  transition:
+    border-color var(--xj-dur-fast) var(--xj-ease-out-quint),
+    box-shadow var(--xj-dur-fast) var(--xj-ease-out-quint);
+}
+
+.view-lazy-shell {
+  position: relative;
+  overflow: hidden;
+}
+
+.view-lazy-shell::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, #c9a96a, #3f6659, transparent);
+  animation: xj-affect-progress 1.4s var(--xj-ease-standard) infinite;
+}
+
+@keyframes xj-affect-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.xj-stage-view {
+  contain: layout style;
+}
+
+/* ── Linux WebKitGTK Software Rasterizer Zero-Jank Scroll Shield ─────────── */
+html.xj-sw-webkit *,
+html.xj-sw-webkit *::before,
+html.xj-sw-webkit *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.xj-sw-webkit .mt-card::after,
+html.xj-sw-webkit .stat::after,
+html.xj-sw-webkit .card::after {
+  display: none !important;
+}
+
+html.xj-sw-webkit .orbit-core,
+html.xj-sw-webkit .satellite-a,
+html.xj-sw-webkit .satellite-b,
+html.xj-sw-webkit .xj-agent-dot,
+html.xj-sw-webkit .wfp-dot,
+html.xj-sw-webkit .co-core-halo,
+html.xj-sw-webkit .co-core-ring,
+html.xj-sw-webkit .xj-affect-pulse {
+  animation: none !important;
+}
+
+html.xj-sw-webkit .mt-panel,
+html.xj-sw-webkit .xj-liquid-surface {
+  box-shadow:
+    0 12px 26px rgba(14, 20, 18, 0.24),
+    0 0 0 1px rgba(201, 169, 106, 0.36) !important;
+}
+
+html.xj-sw-webkit .stage section.card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
+/* Unlock WebKitGTK native scroll-blitting fast path: remove fixed full-viewport overlays, CSS smooth-scroll & SVG drop-shadow filters */
+html.xj-sw-webkit,
+html.xj-sw-webkit .stage {
+  scroll-behavior: auto !important;
+}
+
+html.xj-sw-webkit .stage::before,
+html.xj-sw-webkit .cyber-grid-bg {
+  display: none !important;
+}
+
+html.xj-sw-webkit .tb-mark,
+html.xj-sw-webkit .dock-item.is-key svg {
+  filter: none !important;
+}
+
+html.xj-sw-webkit .card,
+html.xj-sw-webkit .stat,
+html.xj-sw-webkit .mt-card,
+html.xj-sw-webkit .panel,
+html.xj-sw-webkit .tele-card,
+html.xj-sw-webkit .agent-card {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.20) !important;
+}
+
+html.xj-sw-webkit button:not(:disabled),
+html.xj-sw-webkit .btn:not(:disabled),
+html.xj-sw-webkit .mt-btn:not(:disabled) {
+  transition:
+    transform var(--xj-dur-instant) var(--xj-ease-spring),
+    background-color var(--xj-dur-fast) var(--xj-ease-out-quint),
+    border-color var(--xj-dur-fast) var(--xj-ease-out-quint),
+    color var(--xj-dur-fast) var(--xj-ease-out-quint);
+}
+
+/* ── Song-Craft Thin Scrollbars & Brass-Gold Keyboard Focus Ring ─────────── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(201, 169, 106, 0.42) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(201, 169, 106, 0.36);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(201, 169, 106, 0.62);
+}
+
+:where(button, a, [tabindex], summary):focus-visible {
+  outline: 2px solid rgba(201, 169, 106, 0.88) !important;
+  outline-offset: 2px;
+}
+
+/* ── Pure-Ichor Atelier Ink Ledger Breakdown Card ────────────────────────── */
+.xj-ledger-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 252, 245, 0.82);
+  border: 1px solid rgba(201, 169, 106, 0.42);
+  contain: layout style paint;
+}
+
+.xj-ledger-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2d4e43;
+}
+
+.xj-ledger-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.xj-ledger-grid > div {
+  padding: 6px 4px;
+  border-radius: 8px;
+  background: rgba(246, 241, 231, 0.92);
+  border: 1px solid rgba(63, 102, 89, 0.16);
+  text-align: center;
+}
+
+.xj-ledger-grid small {
+  display: block;
+  font-size: 10px;
+  color: #5b6963;
+  margin-bottom: 2px;
+}
+
+::selection {
+  background: rgba(201, 169, 106, 0.30);
+  color: inherit;
+}
+
+.xj-ledger-spark {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(201, 169, 106, 0.34);
+  background: #f6f1e7;
+}
+
+.xj-ledger-grid b {
+  font-size: 14px;
+  color: #1f2b27;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Mobile & Reduced-Motion Performance Safeguards ──────────────────────── */
+/* Linux WebKitGTK software rasterization: strip all residual backdrop-filter blur across modals/overlays */
+html.xj-sw-webkit *,
+html.xj-sw-webkit *::before,
+html.xj-sw-webkit *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (max-width: 768px) {
+  .mt-card::after,
+  .stat::after,
+  .card::after,
+  .xj-border-beam::before {
+    display: none;
+  }
+  .mt-backdrop {
+    backdrop-filter: none !important;
+  }
+  .mt-card:hover,
+  .agent-card:hover,
+  .metrics article:hover,
+  .stat:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xj-agent-dot,
+  .xj-blur-reveal,
+  .xj-border-beam::before,
+  .view-lazy-shell::after {
+    animation: none !important;
+  }
+  button:not(:disabled):active,
+  .mt-btn:not(:disabled):active,
+  .mt-card:hover,
+  .stat:hover {
+    transform: none !important;
+  }
+}

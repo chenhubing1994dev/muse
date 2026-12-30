@@ -1,0 +1,136 @@
+// ichor/xuanji_cymatics.ichor — 璇玑 · 神血 Wasm32 五音声律水纹共振引擎 (Chladni Cymatics)
+// Renders a 256x256 RGBA Song-dynasty celadon-jade / warm-ivory / brass-gold
+// standing-wave water resonance medallion directly into Wasm32 linear memory.
+
+const FB_BASE: i64 = 4096
+
+fn safe_div(a: i64, b: i64) -> i64 requires b > 0 {
+    a / b
+}
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn iabs(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+// Fixed-point Bhaskara sine: angle in [0..1023] (mod 1024), returns [-1024..1024]
+fn sin_q10(angle: i64) -> i64 {
+    var a = angle % 1024
+    if a < 0 { a += 1024 }
+    var sign: i64 = 1
+    if a >= 512 {
+        a -= 512
+        sign = 0 - 1
+    }
+    let num = 4 * a * (512 - a)
+    let den = 327680 - a * (512 - a)
+    if den <= 0 { return 0 }
+    let val = safe_div(num * 1024, den)
+    val * sign
+}
+
+fn cos_q10(angle: i64) -> i64 {
+    sin_q10(angle + 256)
+}
+
+fn isqrt(n: i64) -> i64 {
+    if n <= 0 { return 0 }
+    var x = n
+    var y = (x + 1) / 2
+    while y < x {
+        x = y
+        if x <= 0 { return 0 }
+        y = (x + safe_div(n, x)) / 2
+    }
+    x
+}
+
+pub fn get_fb_base() -> i64 {
+    FB_BASE
+}
+
+// tone: 0=宫(3,5), 1=商(4,5), 2=角(3,7), 3=徵(5,7), 4=羽(4,9)
+pub fn render_cymatics(tone: i64, phase: i64, w: i64, h: i64) -> i64 {
+    if w <= 0 || h <= 0 { return 0 }
+    var m: i64 = 3
+    var n: i64 = 5
+    if tone == 1 { m = 4; n = 5 }
+    if tone == 2 { m = 3; n = 7 }
+    if tone == 3 { m = 5; n = 7 }
+    if tone == 4 { m = 4; n = 9 }
+
+    let cx = w / 2
+    let cy = h / 2
+    let rad = cx - 8
+    let rad2 = rad * rad
+    let inner_rim = (rad - 3) * (rad - 3)
+
+    var y: i64 = 0
+    while y < h {
+        let dy = y - cy
+        let dy2 = dy * dy
+        let sy_m = cos_q10(safe_div(y * m * 512, h) + phase)
+        let sy_n = cos_q10(safe_div(y * n * 512, h) - phase)
+        let row_off = FB_BASE + y * w * 4
+
+        var x: i64 = 0
+        while x < w {
+            let dx = x - cx
+            let dist2 = dx * dx + dy2
+
+            var r: i64 = 246
+            var g: i64 = 241
+            var b: i64 = 231
+
+            if dist2 <= rad2 {
+                if dist2 >= inner_rim {
+                    r = 201
+                    g = 169
+                    b = 106
+                } else {
+                    let sx_m = cos_q10(safe_div(x * m * 512, w) + phase)
+                    let sx_n = cos_q10(safe_div(x * n * 512, w) - phase)
+
+                    let ch = safe_div(sx_m * sy_n - sx_n * sy_m, 1024)
+                    let r_dist = isqrt(dist2)
+                    let ripple = sin_q10(r_dist * 22 - phase * 3)
+                    let wave = safe_div(ch * 75 + ripple * 25, 100)
+                    let abs_w = iabs(wave)
+
+                    if abs_w < 115 {
+                        let glow = 115 - abs_w
+                        r = 216 + safe_div(glow * 30, 115)
+                        g = 186 + safe_div(glow * 42, 115)
+                        b = 122 + safe_div(glow * 55, 115)
+                    } else {
+                        let t = clamp(safe_div((abs_w - 115) * 100, 900), 0, 100)
+                        r = 32 + safe_div(t * 48, 100)
+                        g = 68 + safe_div(t * 58, 100)
+                        b = 60 + safe_div(t * 52, 100)
+                    }
+
+                    if dist2 < 64 {
+                        r = 182
+                        g = 66
+                        b = 52
+                    }
+                }
+            }
+
+            let off = row_off + x * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    w * h * 4
+}

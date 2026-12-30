@@ -2,7 +2,7 @@
 /* MUSE COSMOS COMMAND */
 :root{--void:#050914;--ice:#a8e7e8;--jade:#83d9bb;--starlight:#e8d2a0;--violet:#9b91d8}
 body{background:radial-gradient(ellipse at 76% 7%,#24345a66 0,transparent 32%),radial-gradient(ellipse at 15% 55%,#12283b55 0,transparent 35%),linear-gradient(135deg,#050914,#0a1020 54%,#0a0c1b)}
-.topbar{height:72px;background:#060b17ed;backdrop-filter:blur(18px);border-bottom-color:#34415b}
+.topbar{height:72px;background:#060b17f5;border-bottom-color:#34415b}
 .rail{width:112px;gap:12px;padding:20px 8px;background:#070d1bcc;border-right-color:#283650;position:sticky;top:0;height:calc(100vh - 72px);min-height:600px}
 .rail-mark{width:48px;height:48px;font-size:24px;margin-bottom:14px;background:linear-gradient(145deg,#1b2942,#0b1425);box-shadow:0 0 30px #9b91d822}
 .rail a{width:94px;height:66px;font-size:19px;border:1px solid transparent;transition:background .2s,border-color .2s,color .2s}
@@ -24,3 +24,4 @@ body{background:radial-gradient(ellipse at 76% 7%,#24345a66 0,transparent 32%),r
 @media(max-width:1050px){.cosmos-command{padding:28px 24px 76px;grid-template-columns:1fr 300px}.cosmos-copy h2{font-size:38px}}
 @media(max-width:700px){.rail{width:58px;padding:14px 3px;gap:8px}.rail-mark{width:34px;height:34px;font-size:17px;margin-bottom:6px}.rail a{width:48px;height:52px;font-size:16px}.rail a span{font-size:8px}.rail-bottom{font-size:6px}.content{padding:18px 12px}.cosmos-command{grid-template-columns:1fr;padding:25px 18px 106px;min-height:0}.cosmos-orbit{width:240px;margin:8px auto 0}.cosmos-copy h2{font-size:34px}.cosmos-copy p{font-size:12px}.cosmos-status>div{padding:10px 8px}.cosmos-status small{font-size:8px}.cosmos-status b{font-size:9px}.cosmos-actions{gap:14px;flex-wrap:wrap}.metrics{gap:8px}}
 @media(prefers-reduced-motion:no-preference){.orbit-core{animation:core-breathe 7s ease-in-out infinite}.satellite-a{animation:star-pulse 4s ease-in-out infinite}.satellite-b{animation:star-pulse 5s ease-in-out infinite reverse}@keyframes core-breathe{50%{box-shadow:0 0 48px #68d8e866,inset 0 0 34px #a8e7e833}}@keyframes star-pulse{50%{opacity:.45;transform:scale(.72)}}}
+html{scroll-behavior:auto;overscroll-behavior-y:contain}

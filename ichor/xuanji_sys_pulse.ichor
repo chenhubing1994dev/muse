@@ -1,0 +1,183 @@
+// ichor/xuanji_sys_pulse.ichor — 璇玑 · 神血本机算力与工坊脉象探测器 (Native Pure-Ichor CLI Sidecar)
+// 100% Pure Ichor · Zero GC · Capability-checked `with fs.Read, sys.Args, sys.Exec`
+// Reads Linux /proc/meminfo, /proc/loadavg, /proc/uptime + scans Xuanji local atelier in milliseconds.
+
+fn safe_div(a: i64, b: i64) -> i64 requires b > 0 {
+    a / b
+}
+
+fn is_digit(ch: i64) -> i64 {
+    if ch >= 48 && ch <= 57 { return 1 }
+    0
+}
+
+fn find_substr(text: str, key: str) -> i64 {
+    let tn = str.len(text)
+    let kn = str.len(key)
+    if kn == 0 || kn > tn { return 0 - 1 }
+    let limit = tn - kn
+    var i: i64 = 0
+    while i <= limit {
+        var j: i64 = 0
+        var ok: i64 = 1
+        while j < kn {
+            if str.byte_at(text, i + j) != str.byte_at(key, j) {
+                ok = 0
+                break
+            }
+            j += 1
+        }
+        if ok == 1 { return i }
+        i += 1
+    }
+    0 - 1
+}
+
+fn parse_first_int_after(text: str, key: str) -> i64 {
+    let pos = find_substr(text, key)
+    if pos < 0 { return 0 }
+    let tn = str.len(text)
+    var p = pos + str.len(key)
+    while p < tn && is_digit(str.byte_at(text, p)) == 0 {
+        p += 1
+    }
+    var val: i64 = 0
+    while p < tn && is_digit(str.byte_at(text, p)) == 1 {
+        val = val * 10 + (str.byte_at(text, p) - 48)
+        p += 1
+    }
+    val
+}
+
+fn token_after(text: str, key: str) -> str {
+    let pos = find_substr(text, key)
+    if pos < 0 { return "0.00" }
+    let tn = str.len(text)
+    var p = pos + str.len(key)
+    while p < tn {
+        let ch = str.byte_at(text, p)
+        if ch != 32 && ch != 10 && ch != 13 && ch != 9 { break }
+        p += 1
+    }
+    var sb = StringBuilder.with_capacity(16)
+    while p < tn {
+        let ch = str.byte_at(text, p)
+        if ch == 32 || ch == 10 || ch == 13 || ch == 9 { break }
+        sb.push_byte(ch)
+        p += 1
+    }
+    sb.finish()
+}
+
+fn join_path(dir: str, name: str) -> str {
+    let n = str.len(dir)
+    if n > 0 && str.byte_at(dir, n - 1) == 47 {
+        return str.concat(dir, name)
+    }
+    str.concat(str.concat(dir, "/"), name)
+}
+
+fn dir_bytes(dir: str) -> i64 with fs.Read {
+    if os.stat_kind(dir) != 2 { return 0 }
+    let entries = os.listdir(dir)
+    let n = entries.len()
+    var total: i64 = 0
+    var i: i64 = 0
+    while i < n {
+        let name = entries.get(i)
+        if str.len(name) > 0 && str.byte_at(name, 0) != 46 {
+            let full = join_path(dir, name)
+            if os.stat_kind(full) == 1 {
+                total += os.stat_size(full)
+            }
+        }
+        i += 1
+    }
+    total
+}
+
+fn dir_count(dir: str) -> i64 with fs.Read {
+    if os.stat_kind(dir) != 2 { return 0 }
+    let entries = os.listdir(dir)
+    let n = entries.len()
+    var cnt: i64 = 0
+    var i: i64 = 0
+    while i < n {
+        let name = entries.get(i)
+        if str.len(name) > 0 && str.byte_at(name, 0) != 46 {
+            let full = join_path(dir, name)
+            if os.stat_kind(full) == 1 {
+                cnt += 1
+            }
+        }
+        i += 1
+    }
+    cnt
+}
+
+pub fn main() -> i64 with fs.Read, sys.Args, sys.Exec {
+    let t0 = os.epoch_ms()
+    var data_root = "."
+    if sys.argc() >= 2 {
+        data_root = sys.arg(1)
+    }
+
+    let proc_res = os.exec_capture("head -n 3 /proc/meminfo && echo __LOAD__ && cat /proc/loadavg && echo __UP__ && cat /proc/uptime", "")
+    var proc_txt = ""
+    if proc_res.len() > 1 {
+        proc_txt = proc_res.get(1)
+    }
+
+    let mem_total_kb = parse_first_int_after(proc_txt, "MemTotal:")
+    let mem_avail_kb = parse_first_int_after(proc_txt, "MemAvailable:")
+    let ram_total_mb = mem_total_kb / 1024
+    let ram_avail_mb = mem_avail_kb / 1024
+    var ram_used_pct: i64 = 0
+    if mem_total_kb > 0 {
+        let used_kb = mem_total_kb - mem_avail_kb
+        ram_used_pct = safe_div(used_kb * 100, mem_total_kb)
+    }
+
+    let load_1m = token_after(proc_txt, "__LOAD__")
+    let uptime_sec = parse_first_int_after(proc_txt, "__UP__")
+    let host = os.hostname()
+
+    let works_dir = join_path(data_root, "outputs")
+    let cache_dir = join_path(data_root, "cache")
+    let works_count = dir_count(works_dir)
+    let works_bytes = dir_bytes(works_dir)
+    let cache_bytes = dir_bytes(cache_dir)
+    let elapsed = os.epoch_ms() - t0
+
+    var sb = StringBuilder.with_capacity(512)
+    sb.push_str("{\"engine\":\"ichor-0.4.0\",\"hostname\":\"")
+    sb.push_str(host)
+    sb.push_str("\",\"ram_total_mb\":")
+    sb.push_str(str.from_i64(ram_total_mb))
+    sb.push_str(",\"ram_avail_mb\":")
+    sb.push_str(str.from_i64(ram_avail_mb))
+    sb.push_str(",\"ram_used_pct\":")
+    sb.push_str(str.from_i64(ram_used_pct))
+    sb.push_str(",\"load_1m\":\"")
+    sb.push_str(load_1m)
+    sb.push_str("\",\"uptime_sec\":")
+    sb.push_str(str.from_i64(uptime_sec))
+    sb.push_str(",\"works_count\":")
+    sb.push_str(str.from_i64(works_count))
+    sb.push_str(",\"works_bytes\":")
+    sb.push_str(str.from_i64(works_bytes))
+    sb.push_str(",\"cache_bytes\":")
+    sb.push_str(str.from_i64(cache_bytes))
+    sb.push_str(",\"elapsed_ms\":")
+    sb.push_str(str.from_i64(elapsed))
+    sb.push_str("}")
+
+    let out = sb.finish()
+    let parsed = json.parse(out)
+    if parsed.is_valid() == 0 {
+        eprintln("ichor-sys-pulse: internal json validation failed")
+        return 2
+    }
+    println(out)
+    0
+}

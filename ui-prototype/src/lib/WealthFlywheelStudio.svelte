@@ -269,7 +269,7 @@
     busy = true;
     statusMsg = buildMode === "autonomous"
       ? "璇玑 正在自主寻猎高价值痛点，并全链路编译 1080p 成片视频、5 张小红书高清图卡、可售卖 Web 软件、验证 CLI 与商业交付包…"
-      : "MuseCommander 正在全自动出厂您的专属软件套件、1080p 宣发视频、5 张视觉图卡与成交落地页…";
+      : "璇玑统帅正在全自动出厂您的专属软件套件、1080p 宣发视频、5 张视觉图卡与成交落地页…";
     try {
       const res = await postMoneyCenterAction(baseUrl, token, "/api/v1/money-center/wealth-factory/build", {
         topic: buildMode === "autonomous" ? "" : topic.trim(),

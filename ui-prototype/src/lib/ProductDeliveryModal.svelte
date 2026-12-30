@@ -312,19 +312,27 @@
     }
   }
 
-  function copyChannelText(ch: MonetizationChannelCopy, full = true): void {
+  async function copyChannelText(ch: MonetizationChannelCopy, full = true): Promise<void> {
     const text = full ? `${ch.title}\n\n${ch.copy_text}` : ch.title;
-    navigator.clipboard?.writeText(text);
-    playChime(784);
-    noticeMsg = `✓ 已复制【${ch.platform}】${full ? "完整文案" : "标题"}，直接粘贴发布即可`;
+    try {
+      await navigator.clipboard?.writeText(text);
+      playChime(784);
+      noticeMsg = `✓ 已复制【${ch.platform}】${full ? "完整文案" : "标题"}，直接粘贴发布即可`;
+    } catch {
+      noticeMsg = "剪贴板暂不可用，请手动选中复制";
+    }
   }
 
-  function copyHookLine(ch: MonetizationChannelCopy): void {
+  async function copyHookLine(ch: MonetizationChannelCopy): Promise<void> {
     const lines = ch.copy_text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const hook = lines.find((l) => l.includes("钩子") || l.includes("置顶")) ?? lines[0] ?? ch.title;
-    navigator.clipboard?.writeText(hook);
-    playChime(659.25);
-    noticeMsg = `✓ 已复制【${ch.platform}】钩子与置顶语`;
+    try {
+      await navigator.clipboard?.writeText(hook);
+      playChime(659.25);
+      noticeMsg = `✓ 已复制【${ch.platform}】钩子与置顶语`;
+    } catch {
+      noticeMsg = "剪贴板暂不可用，请手动选中复制";
+    }
   }
 
   onMount(() => {
@@ -637,7 +645,7 @@
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.16s ease;
+    transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   }
 
   .dm-btn:hover:not(:disabled) {
@@ -693,7 +701,7 @@
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
-    transition: all 0.15s ease;
+    transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
 
   .dm-tabs button.is-active {
@@ -912,7 +920,7 @@
     border: 1px solid rgba(63, 102, 89, 0.28);
     border-radius: 8px;
     background: rgba(63, 102, 89, 0.08);
-    transition: all 0.16s ease;
+    transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   }
 
   .slide-dl:hover {

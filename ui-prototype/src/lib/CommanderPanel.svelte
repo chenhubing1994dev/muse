@@ -123,7 +123,7 @@
     if (act.ui_action === "scroll_approvals") {
       approvalRiskFilter = "all";
       approvalQuery = "";
-      document.getElementById("commander-approvals")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("commander-approvals")?.scrollIntoView({ behavior: document.documentElement.classList.contains("xj-sw-webkit") ? "auto" : "smooth", block: "start" });
       message = `已定位至审批中心：${act.summary}`;
       return;
     }
@@ -235,7 +235,7 @@
         requested_by: operator.trim(),
       });
       const d = res.dispatch;
-      message = `SuperAgent 任务已入队 MuseCommander：${d.task_id}（状态：${d.status} · 审批：${d.approval_status}）`;
+      message = `SuperAgent 任务已入队璇玑统帅：${d.task_id}（状态：${d.status} · 审批：${d.approval_status}）`;
       dispatchObjective = "";
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -334,7 +334,7 @@
     finally { busy = false; killArmed = false; await refresh(); }
   }
 
-  onMount(() => { refresh(); timer = setInterval(refresh, 5000); });
+  onMount(() => { refresh(); timer = setInterval(() => { if (!document.hidden) void refresh(); }, 5000); });
   onDestroy(() => { if (timer) clearInterval(timer); });
   $: if (connected && client) refresh();
 </script>
@@ -495,7 +495,7 @@
           <option value="improvement_audit">中风险 · 改进审计 (需人工审批)</option>
           <option value="publish_draft_prep">高风险 · 发布草稿准备 (需人工审批)</option>
         </select>
-        <input bind:value={dispatchObjective} maxlength="300" placeholder="输入 SuperAgent 任务目标（经 MuseCommander 统一调度）" aria-label="SuperAgent 任务目标" />
+        <input bind:value={dispatchObjective} maxlength="300" placeholder="输入 SuperAgent 任务目标（经璇玑统帅统一调度）" aria-label="SuperAgent 任务目标" />
         <button type="button" disabled={busy || !dispatchObjective.trim()} on:click={submitSuperAgentTask}>派发受控任务</button>
       </div>
       <div class="commander-rework">

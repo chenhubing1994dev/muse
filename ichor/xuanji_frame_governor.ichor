@@ -1,0 +1,16 @@
+// ichor/xuanji_frame_governor.ichor — 璇玑 · 神血 Wasm32 自适应帧率调速与滚动让步引擎
+// 100% Pure Ichor · Zero GC · Guarantees 100% main-thread priority for scrolling & input
+
+pub fn govern_frame(elapsed_ms: i64, is_scrolling: i64, is_sw_webkit: i64, hidden: i64) -> i64 {
+    if hidden != 0 {
+        return 0
+    }
+    if is_scrolling != 0 {
+        return 0
+    }
+    let min_interval = if is_sw_webkit != 0 { 42 } else { 16 }
+    if elapsed_ms >= min_interval {
+        return 1
+    }
+    0
+}

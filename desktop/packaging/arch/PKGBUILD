@@ -1,7 +1,7 @@
 # Maintainer: Xuanji Project <xuanji@localhost>
 pkgname=xuanji-desktop
 pkgver=0.1.0
-pkgrel=66
+pkgrel=93
 pkgdesc="璇玑 (Xuanji) local-first Eastern-craft AI workstation & Five-Tone healing studio (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/xuanji"
@@ -37,7 +37,7 @@ build() {
   if [[ ! -f "${_xuanjiroot}/crates/muse-skill-core/target/release/libmuse_skill_core.so" ]]; then
     cargo build --release --manifest-path "${_xuanjiroot}/crates/muse-skill-core/Cargo.toml"
   fi
-  if [[ ! -x "${_xuanjiroot}/desktop/src-tauri/target/release/xuanji-desktop" ]]; then
+  if [[ ! -x "${_xuanjiroot}/desktop/src-tauri/target/release/xuanji-desktop" ]] || [[ "${_xuanjiroot}/ui-prototype/dist/index.html" -nt "${_xuanjiroot}/desktop/src-tauri/target/release/xuanji-desktop" ]] || [[ "${_xuanjiroot}/desktop/src-tauri/src/desktop.rs" -nt "${_xuanjiroot}/desktop/src-tauri/target/release/xuanji-desktop" ]]; then
     cargo build --release --manifest-path "${_xuanjiroot}/desktop/src-tauri/Cargo.toml"
   fi
 }
@@ -62,6 +62,84 @@ package() {
   if [[ -f "${_xuanjiroot}/crates/muse-skill-core/target/release/libmuse_skill_core.so" ]]; then
     install -Dm755 "${_xuanjiroot}/crates/muse-skill-core/target/release/libmuse_skill_core.so" \
       "${pkgdir}/usr/lib/Xuanji/crates/muse-skill-core/target/release/libmuse_skill_core.so"
+  fi
+  if [[ -x "${_xuanjiroot}/ichor/bin/xuanji-vault-audit" ]]; then
+    install -Dm755 "${_xuanjiroot}/ichor/bin/xuanji-vault-audit" \
+      "${pkgdir}/usr/lib/Xuanji/ichor/bin/xuanji-vault-audit"
+    install -Dm755 "${_xuanjiroot}/ichor/bin/xuanji-vault-audit" \
+      "${pkgdir}/usr/bin/xuanji-vault-audit"
+  fi
+  if [[ -x "${_xuanjiroot}/ichor/bin/xuanji-sys-pulse" ]]; then
+    install -Dm755 "${_xuanjiroot}/ichor/bin/xuanji-sys-pulse" \
+      "${pkgdir}/usr/lib/Xuanji/ichor/bin/xuanji-sys-pulse"
+    install -Dm755 "${_xuanjiroot}/ichor/bin/xuanji-sys-pulse" \
+      "${pkgdir}/usr/bin/xuanji-sys-pulse"
+  fi
+  if [[ -x "${_xuanjiroot}/ichor/bin/xuanji-gallery-gen" ]]; then
+    install -Dm755 "${_xuanjiroot}/ichor/bin/xuanji-gallery-gen" \
+      "${pkgdir}/usr/lib/Xuanji/ichor/bin/xuanji-gallery-gen"
+    install -Dm755 "${_xuanjiroot}/ichor/bin/xuanji-gallery-gen" \
+      "${pkgdir}/usr/bin/xuanji-gallery-gen"
+  fi
+  if [[ -x "${_xuanjiroot}/ichor/bin/xuanji-ink-ledger" ]]; then
+    install -Dm755 "${_xuanjiroot}/ichor/bin/xuanji-ink-ledger" \
+      "${pkgdir}/usr/lib/Xuanji/ichor/bin/xuanji-ink-ledger"
+    install -Dm755 "${_xuanjiroot}/ichor/bin/xuanji-ink-ledger" \
+      "${pkgdir}/usr/bin/xuanji-ink-ledger"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-pulse" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-pulse" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-pulse"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-pulse" \
+      "${pkgdir}/usr/bin/xuanji-grace-pulse"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-vault" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-vault" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-vault"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-vault" \
+      "${pkgdir}/usr/bin/xuanji-grace-vault"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-ledger" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-ledger" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-ledger"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-ledger" \
+      "${pkgdir}/usr/bin/xuanji-grace-ledger"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-gallery" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-gallery" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-gallery"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-gallery" \
+      "${pkgdir}/usr/bin/xuanji-grace-gallery"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-audit" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-audit" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-audit"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-audit" \
+      "${pkgdir}/usr/bin/xuanji-grace-audit"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-index" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-index" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-index"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-index" \
+      "${pkgdir}/usr/bin/xuanji-grace-index"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-manifest" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-manifest" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-manifest"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-manifest" \
+      "${pkgdir}/usr/bin/xuanji-grace-manifest"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-rank" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-rank" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-rank"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-rank" \
+      "${pkgdir}/usr/bin/xuanji-grace-rank"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-summary" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-summary" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-summary"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-summary" \
+      "${pkgdir}/usr/bin/xuanji-grace-summary"
   fi
   ln -s Xuanji "${pkgdir}/usr/lib/xuanji-desktop"
 

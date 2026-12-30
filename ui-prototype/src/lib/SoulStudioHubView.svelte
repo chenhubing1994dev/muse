@@ -667,7 +667,7 @@
       const res = resp.result as { chapter?: { chapter_number?: number; title?: string }; chronicle?: SoulChronicleSnapshot };
       if (res.chronicle) soulChronicle = res.chronicle;
       chronicleNoteInput = "";
-      notice = `已通过 MuseCommander 封存灵魂演化年鉴第 ${res.chapter?.chapter_number ?? ""} 章《${res.chapter?.title ?? ""}》（SHA-256 存证 · Agent Track）！`;
+      notice = `已通过璇玑统帅封存灵魂演化年鉴第 ${res.chapter?.chapter_number ?? ""} 章《${res.chapter?.title ?? ""}》（SHA-256 存证 · Agent Track）！`;
       await loadPulse();
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : String(err);
@@ -759,7 +759,7 @@
         if (res.symphony) activeSymphony = res.symphony;
         if (res.telemetry) liveTelemetry = res.telemetry;
         symphonyTopicInput = "";
-        notice = `六幕灵魂自治超级交响完成（${res.symphony?.elapsed_seconds ?? 0}s）：实片与人格年鉴已通过 MuseCommander 存证！`;
+        notice = `六幕灵魂自治超级交响完成（${res.symphony?.elapsed_seconds ?? 0}s）：实片与人格年鉴已通过璇玑统帅存证！`;
         await loadPulse();
       } catch (err) {
         errorMsg = err instanceof Error ? err.message : String(err);
@@ -1296,8 +1296,12 @@
       `【标签】${copy.hashtags.join(" ")}`,
       `【置顶评论】${copy.pinned_comment}`,
     ].join("\n\n");
-    await navigator.clipboard.writeText(text);
-    notice = `已复制「${copy.platform}」完整发布文案、封面 A/B 与置顶评论到剪贴板。`;
+    try {
+      await navigator.clipboard.writeText(text);
+      notice = `已复制「${copy.platform}」完整发布文案、封面 A/B 与置顶评论到剪贴板。`;
+    } catch {
+      errorMsg = "剪贴板写入受限，请手动选中复制。";
+    }
   }
 
   async function runLivingDistillation(overrideFocus?: string): Promise<void> {
@@ -1507,7 +1511,7 @@
         use_local_llm: useLocalLlm,
       });
       activeSparks = resp.result.sparks || [];
-      notice = `已通过 MuseCommander 合成 ${activeSparks.length} 枚灵机妙想（来源：${resp.result.used_local_llm ? "本地 ROCm Qwen4" : "跨界象征引擎"}），已记入 Agent Track。`;
+      notice = `已通过璇玑统帅合成 ${activeSparks.length} 枚灵机妙想（来源：${resp.result.used_local_llm ? "本地 ROCm Qwen4" : "跨界象征引擎"}），已记入 Agent Track。`;
       await loadPulse();
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : String(err);
@@ -1621,7 +1625,7 @@
       await postStudioWorkbenchAction(baseUrl, token, "/api/v1/studio/workbench/sync-ledger", {
         currency: "USD",
       });
-      notice = "已通过 MuseCommander 将创意工坊信号与成本幂等同步至诚实 RevenueLedger（未核验回单绝不虚增已结算收入）。";
+      notice = "已通过璇玑统帅将创意工坊信号与成本幂等同步至诚实 RevenueLedger（未核验回单绝不虚增已结算收入）。";
       await loadPulse();
       await onRefresh?.();
     } catch (err) {
@@ -9064,7 +9068,7 @@
     color: var(--ivory-dim);
     font-size: 11.5px;
     cursor: pointer;
-    transition: all 0.16s ease;
+    transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   }
 
   .realm-pill:hover,

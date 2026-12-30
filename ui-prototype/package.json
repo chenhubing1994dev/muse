@@ -5,10 +5,14 @@
   "scripts": {
     "dev": "vite --configLoader runner --host 127.0.0.1",
     "build": "vite build --configLoader native",
-    "check": "svelte-check --tsconfig ./tsconfig.json --config ./svelte.config.js",    "test": "node --test"
+    "check": "svelte-check --tsconfig ./tsconfig.json --config ./svelte.config.js",
+    "test": "node --test"
   },
   "dependencies": {
+    "@number-flow/svelte": "^0.4.2",
     "@tauri-apps/api": "^2.8.0",
+    "bezier-easing": "^3.2.0",
+    "motion": "^15.0.4",
     "svelte": "^5.38.0"
   },
   "devDependencies": {

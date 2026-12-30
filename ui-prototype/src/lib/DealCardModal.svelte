@@ -2,6 +2,7 @@
 
 <script lang="ts">
   import { tick } from "svelte";
+  import { xuanjiSpringMount } from "./xuanjiMotion";
 
   interface DealPrefill {
     seq?: number;
@@ -120,7 +121,7 @@
     return { ...PRESETS[0] };
   }
 
-  let state = $state<DealState>((() => {
+  let cardState = $state<DealState>((() => {
     const base = loadInitial();
     delete base.watermarkMode;
     delete base.watermarkText;
@@ -184,13 +185,13 @@
     if (p.ratio && p.ratio in RATIOS) patch.ratio = p.ratio;
     if (p.template) patch.template = p.template;
     if (Object.keys(patch).length > 0) {
-      state = { ...state, ...patch };
+      cardState = { ...cardState, ...patch };
       persist();
       showToast(`已从「${p.sourceTitle || "工坊"}」预填内容`);
     }
   });
 
-  const dims = $derived(RATIOS[state.ratio] ?? RATIOS["3x4"]);
+  const dims = $derived(RATIOS[cardState.ratio] ?? RATIOS["3x4"]);
 
   function showToast(msg: string) {
     toast = msg;
@@ -205,7 +206,7 @@
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ ...state, watermarkMode, watermarkText })
+        JSON.stringify({ ...cardState, watermarkMode, watermarkText })
       );
     } catch {}
   }
@@ -249,9 +250,9 @@
     const ctx = canvasEl.getContext("2d");
     if (!ctx) return;
 
-    const th = THEMES[state.theme];
-    const isSquare = state.ratio === "1x1";
-    const isTall = state.ratio === "9x16";
+    const th = THEMES[cardState.theme];
+    const isSquare = cardState.ratio === "1x1";
+    const isTall = cardState.ratio === "9x16";
 
     // Background gradient
     const grad = ctx.createLinearGradient(0, 0, W, H);
@@ -307,7 +308,7 @@
 
     // Badge pill
     ctx.font = "700 30px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
-    const badgeText = (state.badge || "精选").trim();
+    const badgeText = (cardState.badge || "精选").trim();
     const bw = Math.max(164, ctx.measureText(badgeText).width + 60);
     ctx.fillStyle = th.accent;
     roundRect(ctx, padX, topY, bw, 58, 29);
@@ -321,7 +322,7 @@
     ctx.textAlign = "right";
     ctx.fillStyle = th.muted;
     ctx.font = "600 28px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
-    ctx.fillText((state.brand || "璇玑").trim(), W - padX, topY + 30);
+    ctx.fillText((cardState.brand || "璇玑").trim(), W - padX, topY + 30);
 
     // Headline
     ctx.textAlign = "left";
@@ -330,7 +331,7 @@
     const titleSize = isSquare ? 72 : isTall ? 92 : 84;
     const lineStep = isSquare ? 94 : isTall ? 120 : 108;
     ctx.font = `800 ${titleSize}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
-    const titleLines = wrapLines(ctx, state.title || "输入主标题", W - padX * 2).slice(0, 3);
+    const titleLines = wrapLines(ctx, cardState.title || "输入主标题", W - padX * 2).slice(0, 3);
     let y = topY + (isTall ? 140 : isSquare ? 106 : 128);
     for (const line of titleLines) {
       ctx.fillText(line, padX, y);
@@ -347,14 +348,14 @@
     // Subtitle
     ctx.fillStyle = th.accent;
     ctx.font = `600 ${isSquare ? 32 : 38}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
-    const subLines = wrapLines(ctx, state.subtitle || "", W - padX * 2).slice(0, 2);
+    const subLines = wrapLines(ctx, cardState.subtitle || "", W - padX * 2).slice(0, 2);
     for (const line of subLines) {
       ctx.fillText(line, padX, y);
       y += isSquare ? 46 : 54;
     }
 
     // Points panel
-    const pts = state.points
+    const pts = cardState.points
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean)
@@ -391,11 +392,11 @@
     ctx.textBaseline = "bottom";
     ctx.fillStyle = th.accent;
     ctx.font = `800 ${isSquare ? 72 : 86}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
-    ctx.fillText((state.price || "").trim(), padX, footBottom - (isSquare ? 56 : 66));
+    ctx.fillText((cardState.price || "").trim(), padX, footBottom - (isSquare ? 56 : 66));
 
     ctx.fillStyle = th.ink;
     ctx.font = `600 ${isSquare ? 28 : 32}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
-    ctx.fillText((state.contact || "").trim(), padX, footBottom);
+    ctx.fillText((cardState.contact || "").trim(), padX, footBottom);
 
     // Bottom right: real QR code if uploaded, otherwise custom stamp seal
     if (qrImage) {
@@ -413,7 +414,7 @@
       ctx.textBaseline = "bottom";
       ctx.fillStyle = th.muted;
       ctx.font = "600 22px 'Noto Sans CJK SC', 'PingFang SC', sans-serif";
-      ctx.fillText((state.qrCaption || "扫码咨询").slice(0, 8), qx + box / 2, footBottom + 2);
+      ctx.fillText((cardState.qrCaption || "扫码咨询").slice(0, 8), qx + box / 2, footBottom + 2);
     } else {
       const sBox = isSquare ? 104 : 114;
       const sx = W - padX - sBox;
@@ -427,7 +428,7 @@
       ctx.stroke();
       ctx.fillStyle = th.accent;
       ctx.font = `800 ${isSquare ? 34 : 38}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
-      const sealText = (state.seal || "璇玑").trim().slice(0, 2);
+      const sealText = (cardState.seal || "璇玑").trim().slice(0, 2);
       ctx.fillText(sealText, sx + sBox / 2, sy + sBox / 2 + 2);
       ctx.restore();
     }
@@ -440,7 +441,7 @@
       ctx.font = `700 ${isSquare ? 34 : 38}px 'Noto Sans CJK SC', 'PingFang SC', sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const isLight = state.theme === "paper";
+      const isLight = cardState.theme === "paper";
       ctx.fillStyle = isLight ? "rgba(43,33,24,0.12)" : "rgba(247,239,220,0.13)";
       const stepX = isSquare ? 420 : 460;
       const stepY = isSquare ? 220 : 240;
@@ -456,18 +457,18 @@
 
   $effect(() => {
     if (!open || !canvasEl) return;
-    void state.theme;
-    void state.template;
-    void state.ratio;
-    void state.badge;
-    void state.title;
-    void state.subtitle;
-    void state.points;
-    void state.price;
-    void state.contact;
-    void state.brand;
-    void state.seal;
-    void state.qrCaption;
+    void cardState.theme;
+    void cardState.template;
+    void cardState.ratio;
+    void cardState.badge;
+    void cardState.title;
+    void cardState.subtitle;
+    void cardState.points;
+    void cardState.price;
+    void cardState.contact;
+    void cardState.brand;
+    void cardState.seal;
+    void cardState.qrCaption;
     void bgImage;
     void qrImage;
     void watermarkMode;
@@ -477,21 +478,21 @@
   });
 
   function applyTemplate(tpl: TemplateId) {
-    state.template = tpl;
+    cardState.template = tpl;
     const hit = TEMPLATES.find((t) => t.id === tpl);
     if (hit) {
-      state.badge = hit.defaultBadge;
-      state.seal = hit.defaultSeal;
+      cardState.badge = hit.defaultBadge;
+      cardState.seal = hit.defaultSeal;
     }
   }
 
   function saveAsTemplate() {
-    const label = (state.badge || state.title.split("\n")[0] || "我的模板").trim().slice(0, 10);
+    const label = (cardState.badge || cardState.title.split("\n")[0] || "我的模板").trim().slice(0, 10);
     const id = `${Date.now()}`;
     const entry: SavedDealTpl = {
       id,
       name: label,
-      state: { ...state, watermarkMode, watermarkText },
+      state: { ...cardState, watermarkMode, watermarkText },
     };
     savedTpls = [entry, ...savedTpls.filter((t) => t.name !== label)].slice(0, 12);
     try { localStorage.setItem(TPL_KEY, JSON.stringify(savedTpls)); } catch {}
@@ -508,7 +509,7 @@
         : DEFAULT_WATERMARK_TEXT;
     delete nextState.watermarkMode;
     delete nextState.watermarkText;
-    state = nextState;
+    cardState = nextState;
     showToast(`已载入：${tpl.name}`);
   }
 
@@ -522,7 +523,7 @@
     presetIdx = idx;
     const next = PRESETS[idx];
     if (!next) return;
-    state = { ...next };
+    cardState = { ...next };
     showToast(`已切换：${next.badge}`);
   }
 
@@ -543,13 +544,13 @@
   function cyclePreset() {
     presetIdx = (presetIdx + 1) % PRESETS.length;
     const next = PRESETS[presetIdx];
-    state = { ...next };
+    cardState = { ...next };
     showToast(`已切换灵感 ${presetIdx + 1}/${PRESETS.length}：${next.badge}`);
   }
 
   function resetDefault() {
     presetIdx = 0;
-    state = { ...PRESETS[0] };
+    cardState = { ...PRESETS[0] };
     watermarkMode = DEFAULT_WATERMARK_MODE;
     watermarkText = DEFAULT_WATERMARK_TEXT;
     bgImage = null;
@@ -585,11 +586,11 @@
 
   async function exportAllRatios() {
     if (!canvasEl) return;
-    const orig = state.ratio;
+    const orig = cardState.ratio;
     const list: RatioId[] = ["3x4", "9x16", "1x1"];
     const tag = watermarkMode === "proof" ? "样稿" : "交付";
     for (const r of list) {
-      state.ratio = r;
+      cardState.ratio = r;
       canvasEl.width = RATIOS[r].w;
       canvasEl.height = RATIOS[r].h;
       await tick();
@@ -610,7 +611,7 @@
         }, "image/png");
       });
     }
-    state.ratio = orig;
+    cardState.ratio = orig;
     canvasEl.width = RATIOS[orig].w;
     canvasEl.height = RATIOS[orig].h;
     await tick();
@@ -651,8 +652,8 @@
     const rctx = recCanvas.getContext("2d");
     if (!rctx) { videoBusy = false; return; }
 
-    const th = THEMES[state.theme];
-    const sealText = (state.seal || "璇玑").trim().slice(0, 2);
+    const th = THEMES[cardState.theme];
+    const sealText = (cardState.seal || "璇玑").trim().slice(0, 2);
 
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     let actx: AudioContext | null = null;
@@ -802,7 +803,7 @@
     const a = document.createElement("a");
     a.href = videoUrl;
     const tag = watermarkMode === "proof" ? "样稿" : "交付";
-    a.download = `xuanji-deal-${tag}-${state.ratio}-${Date.now()}.webm`;
+    a.download = `xuanji-deal-${tag}-${cardState.ratio}-${Date.now()}.webm`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -821,7 +822,7 @@
       const a = document.createElement("a");
       a.href = url;
       const tag = watermarkMode === "proof" ? "样稿" : "交付";
-      a.download = `xuanji-deal-${tag}-${state.ratio}-${Date.now()}.png`;
+      a.download = `xuanji-deal-${tag}-${cardState.ratio}-${Date.now()}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -851,14 +852,14 @@
   }
 
   function buildCopy(): string {
-    const t = state.title.replace(/\n/g, " ");
-    const pts = state.points
+    const t = cardState.title.replace(/\n/g, " ");
+    const pts = cardState.points
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean)
       .map((s) => `· ${s}`)
       .join("\n");
-    return `${t}\n${state.subtitle}\n\n${pts}\n\n${state.price ? `参考：${state.price}` : ""}\n${state.contact}\n#${state.brand.replace(/\s+/g, "")} #${state.badge.replace(/\s+/g, "")}`;
+    return `${t}\n${cardState.subtitle}\n\n${pts}\n\n${cardState.price ? `参考：${cardState.price}` : ""}\n${cardState.contact}\n#${cardState.brand.replace(/\s+/g, "")} #${cardState.badge.replace(/\s+/g, "")}`;
   }
 
   async function copyPost() {
@@ -902,7 +903,7 @@
     onclick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     onkeydown={() => {}}
   >
-    <div class="dc-shell">
+    <div class="dc-shell xj-liquid-surface" use:xuanjiSpringMount>
       <header class="dc-bar">
         <div>
           <strong>成交卡工坊</strong>
@@ -945,7 +946,7 @@
             <span class="dc-label">商用模板（点一下即套用）</span>
             <div class="dc-chips">
               {#each PRESETS as p, idx (p.badge)}
-                <button type="button" class="dc-chip" class:active={presetIdx === idx && state.badge === p.badge} onclick={() => pickPreset(idx)}>{p.badge}</button>
+                <button type="button" class="dc-chip" class:active={presetIdx === idx && cardState.badge === p.badge} onclick={() => pickPreset(idx)}>{p.badge}</button>
               {/each}
             </div>
           </div>
@@ -968,7 +969,7 @@
             <span class="dc-label">画幅</span>
             <div class="dc-chips">
               {#each Object.entries(RATIOS) as [id, meta] (id)}
-                <button type="button" class="dc-chip" class:active={state.ratio === id} onclick={() => (state.ratio = id as RatioId)}>{meta.label}</button>
+                <button type="button" class="dc-chip" class:active={cardState.ratio === id} onclick={() => (cardState.ratio = id as RatioId)}>{meta.label}</button>
               {/each}
             </div>
           </div>
@@ -977,7 +978,7 @@
             <span class="dc-label">版式</span>
             <div class="dc-chips">
               {#each TEMPLATES as tpl (tpl.id)}
-                <button type="button" class="dc-chip" class:active={state.template === tpl.id} onclick={() => applyTemplate(tpl.id)}>{tpl.label}</button>
+                <button type="button" class="dc-chip" class:active={cardState.template === tpl.id} onclick={() => applyTemplate(tpl.id)}>{tpl.label}</button>
               {/each}
             </div>
           </div>
@@ -986,7 +987,7 @@
             <span class="dc-label">配色</span>
             <div class="dc-chips">
               {#each Object.entries(THEMES) as [id, meta] (id)}
-                <button type="button" class="dc-chip" class:active={state.theme === id} onclick={() => (state.theme = id as ThemeId)}>{meta.label}</button>
+                <button type="button" class="dc-chip" class:active={cardState.theme === id} onclick={() => (cardState.theme = id as ThemeId)}>{meta.label}</button>
               {/each}
             </div>
           </div>
@@ -1008,42 +1009,42 @@
 
           <label class="dc-field">
             <span>主标题（可换行）</span>
-            <textarea rows="2" bind:value={state.title}></textarea>
+            <textarea rows="2" bind:value={cardState.title}></textarea>
           </label>
 
           <label class="dc-field">
             <span>副标题</span>
-            <input type="text" bind:value={state.subtitle} />
+            <input type="text" bind:value={cardState.subtitle} />
           </label>
 
           <label class="dc-field">
             <span>核心卖点（每行一条）</span>
-            <textarea rows="3" bind:value={state.points}></textarea>
+            <textarea rows="3" bind:value={cardState.points}></textarea>
           </label>
 
           <div class="dc-three">
             <label class="dc-field">
               <span>价格/年份</span>
-              <input type="text" bind:value={state.price} />
+              <input type="text" bind:value={cardState.price} />
             </label>
             <label class="dc-field">
               <span>顶部角标</span>
-              <input type="text" bind:value={state.badge} />
+              <input type="text" bind:value={cardState.badge} />
             </label>
             <label class="dc-field">
               <span>印章字</span>
-              <input type="text" maxlength="2" bind:value={state.seal} />
+              <input type="text" maxlength="2" bind:value={cardState.seal} />
             </label>
           </div>
 
           <div class="dc-two">
             <label class="dc-field">
               <span>联系方式</span>
-              <input type="text" bind:value={state.contact} />
+              <input type="text" bind:value={cardState.contact} />
             </label>
             <label class="dc-field">
               <span>品牌署名</span>
-              <input type="text" bind:value={state.brand} />
+              <input type="text" bind:value={cardState.brand} />
             </label>
           </div>
 
@@ -1080,7 +1081,7 @@
           {#if qrImage}
             <label class="dc-field">
               <span>二维码引导词</span>
-              <input type="text" maxlength="8" bind:value={state.qrCaption} />
+              <input type="text" maxlength="8" bind:value={cardState.qrCaption} />
             </label>
           {/if}
         </div>

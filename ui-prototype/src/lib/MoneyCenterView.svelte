@@ -1273,7 +1273,7 @@
     cursor: pointer;
     text-decoration: none;
     text-align: center;
-    transition: all 0.16s ease;
+    transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   }
   .v-btn:hover:not(:disabled) { border-color: #c9a96a; background: #fffdf9; }
   .v-btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -1302,7 +1302,7 @@
   .mc-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .mc-controls select, .mc-search { background: #fffdf9; border: 1px solid rgba(63, 102, 89, 0.28); color: #1f2c27; padding: 6px 10px; border-radius: 7px; font-size: 12px; }
   .mc-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid rgba(201, 169, 106, 0.34); padding-bottom: 8px; }
-  .mc-tab { background: rgba(246, 241, 231, 0.72); border: 1px solid rgba(63, 102, 89, 0.24); color: #465851; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; transition: all 0.18s ease; }
+  .mc-tab { background: rgba(246, 241, 231, 0.72); border: 1px solid rgba(63, 102, 89, 0.24); color: #465851; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease; }
   .mc-tab:hover { border-color: #c9a96a; color: #1f2c27; }
   .mc-tab.is-active { background: #3f6659; border-color: #3f6659; color: #f6f1e7; font-weight: 600; }
   .mc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }

@@ -1,0 +1,192 @@
+// ichor/xuanji_solar_astrolabe.ichor — 璇玑 · 神血二十四节气星盘直绘引擎 (Pure-Ichor Wasm32)
+// Renders a 320x320 RGBA Song-Dynasty brass-gold & celadon-jade armillary astrolabe
+// with 24 solar-term刻度, 12 shichen inner ring, ecliptic sun orb, and vermilion pointer.
+
+const FB_BASE: i64 = 4096
+
+fn safe_div(a: i64, b: i64) -> i64 requires b > 0 {
+    a / b
+}
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn iabs(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn sin_q10(angle: i64) -> i64 {
+    var a = angle % 1024
+    if a < 0 { a += 1024 }
+    var sign: i64 = 1
+    if a >= 512 {
+        a -= 512
+        sign = 0 - 1
+    }
+    let num = 4 * a * (512 - a)
+    let den = 327680 - a * (512 - a)
+    if den <= 0 { return 0 }
+    let val = safe_div(num * 1024, den)
+    val * sign
+}
+
+fn cos_q10(angle: i64) -> i64 {
+    sin_q10(angle + 256)
+}
+
+fn isqrt(n: i64) -> i64 {
+    if n <= 0 { return 0 }
+    var x = n
+    var y = (x + 1) / 2
+    while y < x {
+        x = y
+        if x <= 0 { return 0 }
+        y = (x + safe_div(n, x)) / 2
+    }
+    x
+}
+
+pub fn get_fb_base() -> i64 {
+    FB_BASE
+}
+
+// Returns solar term index [0..23] for day_of_year [1..366] (0=小寒 .. 23=冬至)
+pub fn solar_term_index(day_of_year: i64) -> i64 {
+    let d = clamp(day_of_year, 1, 366)
+    // Approximate 24 solar terms (~15.22 days each, starting near Jan 5 = day 5)
+    var shifted = d - 5
+    if shifted < 0 { shifted += 365 }
+    clamp(safe_div(shifted * 24, 365), 0, 23)
+}
+
+// day_of_year: 1..366, hour: 0..23
+pub fn render_astrolabe(day_of_year: i64, hour: i64) -> i64 {
+    let w: i64 = 320
+    let h: i64 = 320
+    let cx: i64 = 160
+    let cy: i64 = 160
+
+    // Solar angle in [0..1023] (top = -256)
+    let sun_angle = safe_div((day_of_year % 365) * 1024, 365) - 256
+    let sun_r: i64 = 112
+    let sun_x = cx + safe_div(cos_q10(sun_angle) * sun_r, 1024)
+    let sun_y = cy + safe_div(sin_q10(sun_angle) * sun_r, 1024)
+
+    // Hour / Shichen pointer angle in [0..1023]
+    let hr_angle = safe_div((hour % 24) * 1024, 24) - 256
+    let hcos = cos_q10(hr_angle)
+    let hsin = sin_q10(hr_angle)
+
+    var y: i64 = 0
+    while y < h {
+        let dy = y - cy
+        let dy2 = dy * dy
+        let row_off = FB_BASE + y * w * 4
+
+        var x: i64 = 0
+        while x < w {
+            let dx = x - cx
+            let dist2 = dx * dx + dy2
+            let dist = isqrt(dist2)
+
+            // Warm Xuan-paper ivory backdrop (#f6f1e7)
+            var r: i64 = 246
+            var g: i64 = 241
+            var b: i64 = 231
+
+            if dist <= 148 {
+                // Deep Song celadon-ink dial plate (#1b332d -> #2d4e45)
+                let grad = clamp(safe_div(dist * 100, 148), 0, 100)
+                r = 26 + safe_div(grad * 22, 100)
+                g = 48 + safe_div(grad * 32, 100)
+                b = 43 + safe_div(grad * 28, 100)
+
+                // Concentric brass-gold armillary rings (r = 146, 128, 96, 54)
+                let on_ring = (dist >= 144 && dist <= 148)
+                    || (dist >= 127 && dist <= 129)
+                    || (dist >= 95 && dist <= 97)
+                    || (dist >= 53 && dist <= 55)
+                if on_ring {
+                    r = 201
+                    g = 169
+                    b = 106
+                }
+
+                // 24 Solar Term radial ticks between r=129..144 (every 15 deg via dot-product symmetry)
+                if dist >= 131 && dist <= 143 {
+                    // Check alignment with 8 cardinal/ordinal axes + 16 intermediate axes
+                    let ax = iabs(dx)
+                    let ay = iabs(dy)
+                    let on_axis = (ax <= 1 || ay <= 1 || iabs(ax - ay) <= 2)
+                    let on_24 = (iabs(ax * 2 - ay) <= 2 || iabs(ay * 2 - ax) <= 2)
+                    if on_axis {
+                        r = 228
+                        g = 198
+                        b = 132
+                    } else if on_24 {
+                        r = 172
+                        g = 144
+                        b = 92
+                    }
+                }
+
+                // Subtle ecliptic golden crosshairs inside inner jade ring
+                if dist < 53 && (iabs(dx) <= 0 || iabs(dy) <= 0) {
+                    r = 140
+                    g = 128
+                    b = 92
+                }
+
+                // Shichen vermilion pointer needle (from center to r=86)
+                let proj = safe_div(dx * hcos + dy * hsin, 1024)
+                let perp = iabs(safe_div(dx * hsin - dy * hcos, 1024))
+                if proj >= 0 && proj <= 86 && perp <= 2 {
+                    r = 182
+                    g = 66
+                    b = 52
+                }
+
+                // Center brass-vermilion pivot jewel
+                if dist <= 7 {
+                    r = 201
+                    g = 169
+                    b = 106
+                }
+                if dist <= 4 {
+                    r = 182
+                    g = 66
+                    b = 52
+                }
+
+                // Glowing golden sun orb along ecliptic track
+                let sdx = x - sun_x
+                let sdy = y - sun_y
+                let sdist2 = sdx * sdx + sdy * sdy
+                if sdist2 <= 196 {
+                    if sdist2 <= 64 {
+                        r = 248
+                        g = 216
+                        b = 126
+                    } else {
+                        r = 216
+                        g = 176
+                        b = 94
+                    }
+                }
+            }
+
+            let off = row_off + x * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    w * h * 4
+}

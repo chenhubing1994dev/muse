@@ -29,7 +29,13 @@
   ];
 
   let activeTab: TabKey = "realm";
-  let reduceMotion = typeof localStorage !== "undefined" && localStorage.getItem("muse_immortal_reduce_motion") === "1";
+  let reduceMotion = (() => {
+    try {
+      return typeof localStorage !== "undefined" && localStorage.getItem("muse_immortal_reduce_motion") === "1";
+    } catch {
+      return false;
+    }
+  })();
   let loading = false;
   let busy = false;
   let errorMsg = "";
@@ -3058,7 +3064,7 @@
     font-weight: 600;
     font-size: 0.85rem;
     cursor: pointer;
-    transition: all 0.16s ease;
+    transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   }
   .btn-jade:hover:not(:disabled) {
     background: #34564a;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { isWuyinPlaying, playHealingSfx } from "./ancientHealingAudio";
+  import { xuanjiSpringMount } from "./xuanjiMotion";
   export interface ModalToolItem {
     id?: string;
     title: string;
@@ -317,7 +318,7 @@
 
 {#if open && current}
   <div class="iat-backdrop" role="dialog" aria-modal="true" aria-label={current.title} tabindex="-1" onclick={(e) => { if (e.target === e.currentTarget) onClose(); }} onkeydown={() => {}}>
-    <div class="iat-shell" class:is-night={current.theme === "night_soft"}>
+    <div class="iat-shell xj-liquid-surface" class:is-night={current.theme === "night_soft"} use:xuanjiSpringMount>
       <header class="iat-bar">
         <div class="iat-title-wrap">
           <button
@@ -443,7 +444,7 @@
     font-size: 16px;
     cursor: pointer;
     line-height: 1;
-    transition: all 0.16s ease;
+    transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   }
   .iat-star.on {
     color: #b64234;
@@ -492,7 +493,7 @@
     padding: 4px 8px;
     border-radius: 7px;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
   .iat-chip.active {
     background: #3f6659;
@@ -508,7 +509,7 @@
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
   .iat-btn:hover:not(:disabled) {
     border-color: #3f6659;

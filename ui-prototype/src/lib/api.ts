@@ -4,6 +4,15 @@ import {
   resolveDesktopConnection as resolveConnection,
 } from "../../api.js";
 
+function safeParseSseJson(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
 export type AgentStatus = "online" | "busy" | "offline" | "disabled";
 
 export interface AgentEffectiveness {
@@ -2578,7 +2587,8 @@ export async function streamSoulTalk(
         else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
       }
       if (!dataStr) continue;
-      const obj = JSON.parse(dataStr) as Record<string, unknown>;
+      const obj = safeParseSseJson(dataStr);
+      if (!obj) continue;
       if (evName === "delta" && typeof obj.chunk === "string") {
         onDelta(obj.chunk);
       } else if (evName === "done") {
@@ -2695,7 +2705,8 @@ export async function streamSoulParliament(
         else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
       }
       if (!dataStr) continue;
-      const obj = JSON.parse(dataStr) as Record<string, unknown>;
+      const obj = safeParseSseJson(dataStr);
+      if (!obj) continue;
       if (evName === "voice" && obj.voice) {
         onVoice(obj.voice as ParliamentVoice);
       } else if (evName === "done" && obj.session) {
@@ -2944,7 +2955,8 @@ export async function streamSoulSymphony(
         else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
       }
       if (!dataStr) continue;
-      const obj = JSON.parse(dataStr) as Record<string, unknown>;
+      const obj = safeParseSseJson(dataStr);
+      if (!obj) continue;
       if (evName === "act" && obj.act) {
         onAct(obj.act as SymphonyActReceipt);
       } else if (evName === "done" && obj.symphony) {
@@ -4812,7 +4824,8 @@ export async function streamSoul72Swarm(
         else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
       }
       if (!dataLine) continue;
-      const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+      const parsed = safeParseSseJson(dataLine);
+      if (!parsed) continue;
       if (evName === "agent" && parsed.agent) {
         onAgent(parsed.agent as CreativeSwarmAgent);
       } else if (evName === "done" && parsed.swarm) {
@@ -4895,7 +4908,8 @@ export async function streamSoul72Chain(
         else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
       }
       if (!dataLine) continue;
-      const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+      const parsed = safeParseSseJson(dataLine);
+      if (!parsed) continue;
       if (evName === "plan" && parsed.plan) {
         callbacks.onPlan?.(parsed.plan as SkillChainPlan);
       } else if (evName === "step" && parsed.step) {
@@ -4982,7 +4996,8 @@ export async function streamSoul72GrandSymphony(
         else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
       }
       if (!dataLine) continue;
-      const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+      const parsed = safeParseSseJson(dataLine);
+      if (!parsed) continue;
       if (evName === "stage" && parsed.stage) {
         callbacks.onStage?.(parsed.stage as NinePalaceSymphonyStage);
       } else if (evName === "done" && parsed.symphony) {
@@ -5076,7 +5091,8 @@ export async function streamSoul72SeriesSymphony(
         else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
       }
       if (!dataLine) continue;
-      const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+      const parsed = safeParseSseJson(dataLine);
+      if (!parsed) continue;
       if (evName === "episode" && parsed.episode) {
         callbacks.onEpisode?.(parsed.episode as SeriesNinePalaceEpisodeReceipt);
       } else if (evName === "done" && parsed.series_batch) {
@@ -5285,7 +5301,8 @@ export async function streamSoul72SeriesBranch(
         else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
       }
       if (!dataLines.length) continue;
-      const parsed = JSON.parse(dataLines.join("\n"));
+      const parsed = safeParseSseJson(dataLines.join("\n"));
+      if (!parsed) continue;
       if (evName === "episode" && parsed.episode) {
         callbacks.onEpisode?.(parsed.episode as SeriesBranchEpisodeReceipt);
       } else if (evName === "done") {

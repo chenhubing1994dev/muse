@@ -1,0 +1,171 @@
+// ichor/xuanji_bell_chime.ichor — 璇玑 · 曾侯乙青铜编钟引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Marquis Yi Ritual Bronze Chime Bell with directional-light relief & 36 bosses
+// 4 patinas: 0=青铜鎏金, 1=翡翠铜绿, 2=玄铁古钟, 3=朱砂礼器
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+// Compute bell half-width at vertical coordinate y (flares toward mouth)
+fn bell_half_w(y: i64) -> i64 {
+    let dy = y - 42
+    if dy < 0 { return 0 }
+    if dy > 112 { return 0 }
+    let t = (dy * 24) / 112
+    40 + t + (dy * dy) / 2200
+}
+
+// Arched concave mouth (于) of a traditional Song/Zhou bronze yongzhong
+fn bell_bottom_y(dx: i64) -> i64 {
+    152 - (dx * dx) / 260
+}
+
+// Relief height field for bosses (枚), cloud-thunder scroll bands (篆间) & rim frame
+fn bell_relief(x: i64, y: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let dx = x - cx
+    let hw = bell_half_w(y)
+    if hw <= 0 || abs_i(dx) > hw { return 0 }
+    if y > bell_bottom_y(dx) { return 0 }
+
+    // Outer bronze border bead
+    if abs_i(dx) > hw - 5 || y < 48 || y > bell_bottom_y(dx) - 6 {
+        return 14
+    }
+
+    // Center inscription tablet (钲)
+    if abs_i(dx) < 16 && y >= 58 && y <= 134 {
+        let g = ((x * 3 + y * 7 + seed * 11) & 15)
+        if g < 3 && abs_i(dx) < 10 && y > 66 && y < 126 {
+            return 3
+        }
+        return 8
+    }
+
+    // Left & right boss panels (篆间 · 三行三列 乳钉枚)
+    if y >= 56 && y <= 116 && abs_i(dx) >= 20 && abs_i(dx) <= hw - 8 {
+        let bx = (abs_i(dx) - 20) % 14 - 7
+        let by = (y - 56) % 20 - 10
+        let d2 = bx * bx + by * by
+        if d2 < 24 {
+            return 10 + (24 - d2) / 2
+        }
+        return 5
+    }
+
+    // Lower drum striking zone (鼓部) subtle thunder meander
+    if y > 118 && y <= bell_bottom_y(dx) - 8 {
+        let m = ((abs_i(dx) / 6) ^ ((y + seed * 3) / 6)) & 1
+        return 7 + m * 3
+    }
+
+    6
+}
+
+fn render_bell_chime(patina: i64, seed: i64) -> i64 {
+    let cx = W / 2
+
+    // Base bronze RGB & highlight tint
+    var br: i64 = 158; var bg: i64 = 128; var bb: i64 = 72
+    var vr: i64 = 224; var vg: i64 = 192; var vb: i64 = 112
+
+    if patina == 1 {
+        // 翡翠铜绿
+        br = 68;  bg = 118; bb = 102
+        vr = 136; vg = 186; vb = 158
+    } else if patina == 2 {
+        // 玄铁古钟
+        br = 64;  bg = 68;  bb = 72
+        vr = 132; vg = 142; vb = 148
+    } else if patina == 3 {
+        // 朱砂礼器
+        br = 152; bg = 62;  bb = 48
+        vr = 216; vg = 156; vb = 82
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let grain = (hash2d(x, y, seed) & 7) - 3
+            var cr: i64 = 26
+            var cg: i64 = 25
+            var cb: i64 = 24
+
+            let hw = bell_half_w(y)
+            let by_lim = bell_bottom_y(dx)
+            let in_bell = hw > 0 && abs_i(dx) <= hw && y <= by_lim
+
+            // Suspension handle (甬) & crossbeam above bell
+            let in_handle = y >= 18 && y <= 42 && abs_i(dx) <= 9
+            let in_beam = y >= 12 && y <= 20 && x >= 22 && x <= W - 22
+
+            if in_bell {
+                let h0 = bell_relief(x, y, seed)
+                let hx = bell_relief(x + 1, y, seed)
+                let hy = bell_relief(x, y + 1, seed)
+                let light = (h0 - hx) * 3 + (h0 - hy) * 3
+                // Cylindrical specular highlight across curved bronze face
+                let spec = clamp(24 - abs_i(dx + 14) / 2, 0, 24)
+                let age = ((hash2d(x / 3, y / 3, seed + 7) & 31) - 15) / 2
+
+                if h0 >= 12 {
+                    cr = vr + light + spec / 2 + grain
+                    cg = vg + light + spec / 2 + grain
+                    cb = vb + light + spec / 3 + grain
+                } else {
+                    cr = br + light + spec + age + grain
+                    cg = bg + light + spec + age + grain
+                    cb = bb + light + spec / 2 + age + grain
+                }
+            } else if in_handle || in_beam {
+                let sheen = 14 - abs_i(dx)
+                cr = br + sheen + grain
+                cg = bg + sheen + grain
+                cb = bb + sheen / 2 + grain
+            } else {
+                // Dark lacquered museum backdrop with soft top-down vignette
+                let v = (y * 12) / H
+                cr = 32 - v + grain / 2
+                cg = 30 - v + grain / 2
+                cb = 28 - v + grain / 2
+            }
+
+            // Antique brass outer frame
+            if x < 3 || x >= W - 3 || y < 3 || y >= H - 3 {
+                cr = 186; cg = 156; cb = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

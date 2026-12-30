@@ -359,15 +359,18 @@
 
   interface ShowcaseOutputItem {
     name: string;
+    label?: string;
     kind: "video" | "audio" | "image";
     size_bytes: number;
     mtime_iso: string;
     url: string;
+    poster_url?: string;
     download_url: string;
   }
   let showcaseOutputs: ShowcaseOutputItem[] = [];
   let showcaseLoading = false;
   let showcaseLoadedOnce = false;
+  let showcaseError = "";
 
   function formatBytesCompact(bytes: number): string {
     if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
@@ -377,12 +380,13 @@
   async function loadShowcaseOutputs(): Promise<void> {
     if (!connected || !baseUrl || showcaseLoading) return;
     showcaseLoading = true;
+    showcaseError = "";
     try {
       const res = await commanderRequest<{ api_version: number; outputs: ShowcaseOutputItem[] }>("showcase-outputs");
       showcaseOutputs = Array.isArray(res.outputs) ? res.outputs : [];
       showcaseLoadedOnce = true;
-    } catch {
-      showcaseOutputs = [];
+    } catch (err) {
+      showcaseError = err instanceof Error ? err.message : "作品暂时无法读取，请稍后重试。";
     } finally {
       showcaseLoading = false;
     }
@@ -1131,6 +1135,9 @@ ${dmLine}`;
           chosenTopic,
           st.viral_caption || undefined,
         );
+        // The finished render is now available; refresh the direct-output wall
+        // so any exported MP4, poster, or voice asset appears without manual reload.
+        await loadShowcaseOutputs();
         noticeMsg = "1080×1920 母带成片已就绪，可直接预览、下载 MP4 或复制配套文案。";
       } else {
         errorMsg = "视频合成未返回有效文件，请确认本机已安装 ffmpeg。";
@@ -1150,14 +1157,18 @@ ${dmLine}`;
     if (!activeVideoUrl) return;
     const a = document.createElement("a");
     a.href = activeVideoUrl;
-    a.download = `${(activeTitle || "muse_video").slice(0, 24)}.mp4`;
+    a.download = `${(activeTitle || "xuanji_video").slice(0, 24)}.mp4`;
     a.click();
   }
 
-  function copyActiveCaption(): void {
+  async function copyActiveCaption(): Promise<void> {
     if (!activeCaption) return;
-    navigator.clipboard?.writeText(activeCaption);
-    noticeMsg = "已复制配套发布文案与标签，可直接粘贴至抖音、视频号或小红书。";
+    try {
+      await navigator.clipboard?.writeText(activeCaption);
+      noticeMsg = "已复制配套发布文案与标签，可直接粘贴至抖音、视频号或小红书。";
+    } catch {
+      noticeMsg = "当前环境未开启剪贴板权限，请手动选中复制。";
+    }
   }
 
   $: if (
@@ -1880,8 +1891,7 @@ ${dmLine}`;
     {/if}
   </div>
 
-  {#if showcaseOutputs.length > 0}
-    <div class="direct-wall" aria-label="直出成果预览墙">
+  <div class="direct-wall" aria-label="直出成果预览墙">
       <div class="dw-head">
         <div class="tts-title-wrap">
           <span class="tts-title">直出成果预览墙</span>
@@ -1896,40 +1906,44 @@ ${dmLine}`;
           {showcaseLoading ? "刷新中…" : "刷新"}
         </button>
       </div>
+      {#if showcaseError}
+        <p class="dw-state dw-error" role="status">{showcaseOutputs.length ? "暂时无法更新，仍显示上次作品。" : showcaseError}</p>
+      {/if}
+      {#if showcaseLoading && showcaseOutputs.length === 0}
+        <p class="dw-state">正在整理最近的作品…</p>
+      {:else if showcaseOutputs.length === 0}
+        <div class="dw-empty">
+          <span class="dw-empty-mark" aria-hidden="true">✦</span>
+          <strong>{connected ? "你的作品会出现在这里" : "连接本地创作台"}</strong>
+          <p>{connected ? "图片直接看，视频直接播，声音直接听。生成后自动收录，不必先下载 ZIP。" : "连接后自动展示图片、视频和声音作品。"}</p>
+        </div>
+      {:else}
       <div class="dw-grid">
         {#each showcaseOutputs as item (item.name)}
           <article class="dw-card">
             <div class="dw-card-top">
-              <span class="dw-name" title={item.name}>{item.name}</span>
+              <span class="dw-name" title={item.label || item.name}>{item.label || item.name}</span>
               <span class="dw-size">{formatBytesCompact(item.size_bytes)}</span>
             </div>
             {#if item.kind === "video"}
               <!-- svelte-ignore a11y_media_has_caption -->
-              <video class="dw-video" controls preload="metadata" src={commanderMediaUrl(item.url)}></video>
+              <video class="dw-video" controls preload="metadata" poster={item.poster_url ? commanderMediaUrl(item.poster_url) : undefined} src={commanderMediaUrl(item.url)}></video>
             {:else if item.kind === "audio"}
               <audio class="dw-audio" controls preload="metadata" src={commanderMediaUrl(item.url)}></audio>
             {:else}
               <img class="dw-img" src={commanderMediaUrl(item.url)} alt={item.name} loading="lazy" />
             {/if}
-            <div class="dw-actions">
+            <div class="dw-foot">
+              <span>{item.mtime_iso.slice(0, 10)}</span>
               <a class="p-sec-btn dw-save" href={commanderMediaUrl(item.download_url)} download={item.name}>
                 {item.kind === "video" ? "保存视频" : item.kind === "audio" ? "保存音频" : "保存图片"}
               </a>
-              {#if item.kind !== "image"}
-                <button
-                  type="button"
-                  class="p-sec-btn dw-copy"
-                  onclick={() => copyShowcaseScript(item.name)}
-                >
-                  {posterCopiedName === item.name ? "已复制" : "复制台词"}
-                </button>
-              {/if}
             </div>
           </article>
         {/each}
       </div>
+      {/if}
     </div>
-  {/if}
 
   <div class="poster-studio" aria-label="爆款封面直出工坊">
     <div class="dw-head">
@@ -3196,9 +3210,9 @@ ${dmLine}`;
   .direct-wall {
     margin-top: 16px;
     padding: 16px;
-    border: 1px solid rgba(218, 176, 84, 0.2);
+    border: 1px solid rgba(155, 178, 170, 0.16);
     border-radius: 14px;
-    background: rgba(11, 16, 25, 0.82);
+    background: linear-gradient(155deg, rgba(20, 28, 34, 0.94), rgba(13, 19, 25, 0.96));
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -3218,14 +3232,38 @@ ${dmLine}`;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 12px;
   }
+  .dw-state {
+    margin: 0;
+    padding: 14px 4px;
+    color: rgba(244, 241, 234, 0.68);
+    font-size: 13px;
+  }
+  .dw-error { color: #e8b7ad; }
+  .dw-empty {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 28px 18px 30px;
+    text-align: center;
+    border-radius: 10px;
+    background: linear-gradient(145deg, rgba(105, 151, 128, 0.11), rgba(255, 255, 255, 0.018));
+  }
+  .dw-empty-mark { color: #9bb8aa; font-size: 25px; line-height: 1; }
+  .dw-empty strong { color: #edf2ee; font-size: 14px; font-weight: 600; }
+  .dw-empty p { max-width: 38ch; margin: 0; color: rgba(225, 234, 229, 0.62); font-size: 12px; line-height: 1.7; }
   .dw-card {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    gap: 9px;
+    padding: 11px;
+    border-radius: 11px;
+    background: rgba(226, 237, 231, 0.035);
+    border: 1px solid rgba(174, 197, 185, 0.11);
+    transition: border-color 180ms ease-out, background 180ms ease-out;
+  }
+  .dw-card:hover {
+    border-color: rgba(155, 190, 171, 0.28);
+    background: rgba(226, 237, 231, 0.055);
   }
   .dw-card-top {
     display: flex;
@@ -3234,22 +3272,24 @@ ${dmLine}`;
     gap: 8px;
   }
   .dw-name {
-    font-size: 12px;
-    color: var(--ink, #f4f1ea);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink, #edf2ee);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .dw-size {
     font-size: 11px;
-    color: rgba(244, 241, 234, 0.56);
+    color: rgba(218, 230, 222, 0.52);
     white-space: nowrap;
   }
   .dw-video {
     width: 100%;
-    max-height: 280px;
+    max-height: 300px;
     border-radius: 8px;
-    background: #070a10;
+    background: #0a1014;
+    accent-color: #9bb8aa;
   }
   .dw-audio {
     width: 100%;
@@ -3262,25 +3302,23 @@ ${dmLine}`;
     border-radius: 8px;
     background: #070a10;
   }
+  .dw-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: rgba(218, 230, 222, 0.48);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
   .dw-save {
+    min-width: 84px;
     text-decoration: none;
     text-align: center;
     font-size: 12px;
-    padding: 6px 10px;
-  }
-
-
-  .dw-actions {
-    display: flex;
-    gap: 8px;
-  }
-  .dw-actions .dw-save {
-    flex: 1;
-  }
-  .dw-copy {
-    font-size: 12px;
-    padding: 6px 10px;
-    white-space: nowrap;
+    padding: 6px 12px;
+    color: #dce9e1;
+    border-color: rgba(155, 190, 171, 0.22);
   }
   .poster-studio {
     margin-top: 16px;

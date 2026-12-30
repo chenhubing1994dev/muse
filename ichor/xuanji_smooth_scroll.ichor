@@ -1,0 +1,86 @@
+// ichor/xuanji_smooth_scroll.ichor — 璇玑 · 神血 Wasm32 阻尼弹簧平滑滚动微引擎 (Ichor 0.4.0)
+// Fixed-point (1/16 px = 1 unit) critically-damped spring for 60/120Hz silky scrolling.
+// Supports up to 8 concurrent scroll containers (slots 0..7) in Wasm linear memory.
+// Layout per slot (32 bytes starting at STATE_BASE):
+//   [0]=current_q4, [8]=target_q4, [16]=vel_q4, [24]=active
+
+const STATE_BASE: i64 = 4096
+
+fn safe_div(a: i64, b: i64) -> i64 requires b > 0 {
+    a / b
+}
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn iabs(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+pub fn scroll_reset(slot: i64, pos_q4: i64) -> i64 {
+    let s = clamp(slot, 0, 7)
+    let base = STATE_BASE + s * 32
+    mem.store(base, pos_q4)
+    mem.store(base + 8, pos_q4)
+    mem.store(base + 16, 0)
+    mem.store(base + 24, 0)
+    pos_q4
+}
+
+pub fn scroll_impulse(slot: i64, current_q4: i64, delta_q4: i64, max_q4: i64) -> i64 {
+    let s = clamp(slot, 0, 7)
+    let base = STATE_BASE + s * 32
+    let active = mem.load(base + 24)
+    var target = mem.load(base + 8)
+    if active == 0 {
+        mem.store(base, current_q4)
+        mem.store(base + 16, 0)
+        target = current_q4
+    }
+    let next_target = clamp(target + delta_q4, 0, max_q4)
+    mem.store(base + 8, next_target)
+    mem.store(base + 24, 1)
+    next_target
+}
+
+pub fn scroll_step(slot: i64, dt_ms: i64, max_q4: i64) -> i64 {
+    let s = clamp(slot, 0, 7)
+    let base = STATE_BASE + s * 32
+    let active = mem.load(base + 24)
+    if active == 0 {
+        return 0 - 1
+    }
+    var cur = mem.load(base)
+    let tgt = clamp(mem.load(base + 8), 0, max_q4)
+    var vel = mem.load(base + 16)
+    let dt = clamp(dt_ms, 4, 34)
+
+    // Smooth critically-damped exponential spring (zero overshoot, crisp settle)
+    let diff = tgt - cur
+    let force = safe_div(diff * 22, 100)
+    vel = safe_div(vel * 68, 100) + force
+    let step = safe_div(vel * dt, 16)
+    cur = clamp(cur + step, 0, max_q4)
+
+    if iabs(tgt - cur) <= 4 && iabs(vel) <= 4 {
+        mem.store(base, tgt)
+        mem.store(base + 8, tgt)
+        mem.store(base + 16, 0)
+        mem.store(base + 24, 0)
+        return tgt
+    }
+
+    mem.store(base, cur)
+    mem.store(base + 8, tgt)
+    mem.store(base + 16, vel)
+    cur
+}
+
+pub fn scroll_is_active(slot: i64) -> i64 {
+    let s = clamp(slot, 0, 7)
+    mem.load(STATE_BASE + s * 32 + 24)
+}

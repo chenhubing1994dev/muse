@@ -62,13 +62,27 @@
   import CompanionPanel from "./lib/CompanionPanel.svelte";
   import MobileCompanionPanel from "./lib/MobileCompanionPanel.svelte";
   import OverviewView from "./lib/OverviewView.svelte";
+  import NumberFlow from "@number-flow/svelte";
+  import { xuanjiSpringMount, xuanjiStaggerChildren, xuanjiViewEnter } from "./lib/xuanjiMotion";
 import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIONS, type WuyinKey } from "./lib/ancientHealingAudio";
+  import {
+    subscribeAtelierSaveToast,
+    dismissAtelierSaveToast,
+    openAtelierFile,
+    openAtelierWorksFolder,
+    installGlobalAtelierSaveInterceptor,
+    type AtelierSaveToastState,
+  } from "./lib/atelierSave";
   let globalWuyinPlaying = false;
   let globalWuyinKey: WuyinKey = "gong";
   $: globalWuyinRx = WUYIN_PRESCRIPTIONS.find((p) => p.key === globalWuyinKey) ?? WUYIN_PRESCRIPTIONS[0];
   const unsubWuyin = subscribeWuyinState((snap) => {
     globalWuyinPlaying = snap.playing;
     globalWuyinKey = snap.activeKey;
+  });
+  let saveToast: AtelierSaveToastState = { visible: false, filename: "", savedPath: "" };
+  const unsubSaveToast = subscribeAtelierSaveToast((st) => {
+    saveToast = st;
   });
 
   import {
@@ -254,15 +268,18 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
   let dateLabel = "";
 
   function tickClock(): void {
+    if (typeof document !== "undefined" && document.hidden) return;
     const now = new Date();
-    clockLabel = now.toLocaleTimeString("zh-CN", { hour12: false });
-    dateLabel = now.toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit", weekday: "short" });
+    const nextClock = now.toLocaleTimeString("zh-CN", { hour12: false });
+    if (nextClock !== clockLabel) clockLabel = nextClock;
+    const nextDate = now.toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit", weekday: "short" });
+    if (nextDate !== dateLabel) dateLabel = nextDate;
   }
 
   function setView(next: ViewKey): void {
     view = next;
     moreModulesOpen = false;
-    document.querySelector(".stage")?.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".stage")?.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }
 
   function focusAnchor(selector: string): void {
@@ -274,7 +291,7 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
       target?.closest(".pro-cockpit-wrap")?.classList.remove("is-hidden");
       const fold = target?.closest("details");
       if (fold) fold.open = true;
-      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      target?.scrollIntoView({ behavior: document.documentElement.classList.contains("xj-sw-webkit") ? "auto" : "smooth", block: "start" });
     }, 60);
   }
 
@@ -618,6 +635,7 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
     }
   }
   onMount(() => {
+    installGlobalAtelierSaveInterceptor();
     const warmCoreViews = () => {
       prefetchLazyView("studio");
       prefetchLazyView("money");
@@ -652,7 +670,7 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
       }
       void refresh();
       if (eventStreamController) void runEventStream(eventStreamController.signal);
-      pollHandle = window.setInterval(() => void refresh(), POLL_INTERVAL_MS);
+      pollHandle = window.setInterval(() => { if (!document.hidden) void refresh(); }, POLL_INTERVAL_MS);
     })();
     return () => {
       disposed = true;
@@ -913,12 +931,14 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
 <main class="stage" id="overview">
   <div class="stage-inner">
     {#if message}
-      <div class={`notice ${connected && !stale ? "is-ok" : "is-bad"}`} role="status">
+      <div class={`notice ${connected && !stale ? "is-ok" : "is-bad"}`} role="status" use:xuanjiSpringMount={{ y: -6, scale: 0.99 }}>
         <Icon name={connected && !stale ? "shield" : "leave"} size={14} />
         <span>{message}</span>
       </div>
     {/if}
 
+    {#key view}
+    <div class="xj-stage-view" use:xuanjiViewEnter>
     {#if view === "overview" || view === "life"}
       <OverviewView
         {client}
@@ -1176,6 +1196,8 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
         {/await}
       {/if}
     {/if}
+    </div>
+    {/key}
 
     <footer class="stage-foot">
       <span>璇玑 · LOCAL-FIRST SUPER AGENT COMMAND CENTER</span>
@@ -1185,8 +1207,8 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
 </main>
 
 {#if telemetryOpen}
-<aside class="telemetry" aria-label="系统遥测">
-  <div class="tele-head"><b>系统遥测</b><span>LIVE · 5s</span></div>
+<aside class="telemetry" aria-label="系统遥测" use:xuanjiStaggerChildren={":scope > .tele-card"}>
+  <div class="tele-head"><b>系统遥测</b><span><span class="xj-agent-dot" aria-hidden="true"></span>LIVE · 5s</span></div>
 
   <div class="tele-card">
     <div class="kv">
@@ -1205,7 +1227,7 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
           <span class="meter {row.tone}">
             <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width={row.pct} height="6" /></svg>
           </span>
-          <i>{row.value}</i>
+          <i class="xj-numflow"><NumberFlow value={row.value} /></i>
         </div>
       {/each}
     </div>
@@ -1224,10 +1246,10 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
   <div class="tele-card">
     <div class="sect"><b>知识</b><span>WIKI</span></div>
     <div class="kv">
-      <div class="kv-row"><span>星体</span><b>{prometheusCore?.stages.discovery.knowledge_nodes_total ?? 0}</b></div>
-      <div class="kv-row"><span>连边</span><b>{prometheusCore?.stages.synthesis.knowledge_edges_total ?? 0}</b></div>
-      <div class="kv-row"><span>候选证据</span><b>{prometheusCore?.stages.discovery.claim_evidence_count ?? 0}</b></div>
-      <div class="kv-row"><span>已收入库</span><b class="is-dim">{prometheusCore?.stages.transmission.user_track_memories_count ?? 0} / {prometheusCore?.stages.transmission.agent_track_memories_count ?? 0}</b></div>
+      <div class="kv-row"><span>星体</span><b class="xj-numflow"><NumberFlow value={prometheusCore?.stages.discovery.knowledge_nodes_total ?? 0} /></b></div>
+      <div class="kv-row"><span>连边</span><b class="xj-numflow"><NumberFlow value={prometheusCore?.stages.synthesis.knowledge_edges_total ?? 0} /></b></div>
+      <div class="kv-row"><span>候选证据</span><b class="xj-numflow"><NumberFlow value={prometheusCore?.stages.discovery.claim_evidence_count ?? 0} /></b></div>
+      <div class="kv-row"><span>已收入库</span><b class="is-dim xj-numflow"><NumberFlow value={prometheusCore?.stages.transmission.user_track_memories_count ?? 0} /> / <NumberFlow value={prometheusCore?.stages.transmission.agent_track_memories_count ?? 0} /></b></div>
     </div>
   </div>
 
@@ -1282,7 +1304,7 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
 </div>
 
 {#if globalWuyinPlaying}
-  <aside class="wuyin-float-pill" aria-label="五音药乐正在流淌">
+  <aside class="wuyin-float-pill xj-liquid-surface" aria-label="五音药乐正在流淌" use:xuanjiSpringMount={{ y: 16, scale: 0.94 }}>
     <span class="wfp-dot" aria-hidden="true"></span>
     <span class="wfp-title">{globalWuyinRx.char}音 · {globalWuyinRx.effect}</span>
     <button type="button" class="wfp-btn" onclick={() => strikeSingingBowl(globalWuyinRx.baseHz, 0.2)}>叩钵</button>
@@ -1291,7 +1313,7 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
 {/if}
 
 {#if saveToast.visible}
-  <aside class="xj-save-toast" role="status" aria-live="polite">
+  <aside class="xj-save-toast xj-liquid-surface" role="status" aria-live="polite" use:xuanjiSpringMount={{ y: 16, scale: 0.95 }}>
     <div class="xj-save-copy">
       <strong>已存作品匣</strong>
       <span title={saveToast.savedPath}>{saveToast.filename}</span>

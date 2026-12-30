@@ -25,6 +25,18 @@
   let evolvingInspirationId = "";
   let inspirationMessage = "";
   let downloadMessage = "";
+  let copiedPairCode = false;
+
+  async function copyPairingCode(): Promise<void> {
+    if (!pairingCode || typeof navigator === "undefined" || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(pairingCode);
+      copiedPairCode = true;
+      setTimeout(() => { copiedPairCode = false; }, 1800);
+    } catch {
+      copiedPairCode = false;
+    }
+  }
 
   async function submitInspiration(): Promise<void> {
     if (!client || inspirationBusy || !inspirationContent.trim()) return;
@@ -117,7 +129,7 @@
     <div class="lan-share">
       <div><b>局域网共享已开启</b><small>同一 Wi-Fi / 局域网的设备可打开以下地址；首次访问需要输入此配对码。</small></div>
       {#each lanUrls as lanUrl}<a href={lanUrl} target="_blank" rel="noreferrer">{lanUrl}</a>{/each}
-      <div class="pair-code"><span>设备配对码：<strong>{pairingCode}</strong></span><button type="button" class="radar-scan" onclick={() => navigator.clipboard.writeText(pairingCode)}>复制配对码</button></div>
+      <div class="pair-code"><span>设备配对码：<strong>{pairingCode}</strong></span><button type="button" class="radar-scan" onclick={copyPairingCode}>{copiedPairCode ? "已复制" : "复制配对码"}</button></div>
       <small>配对授权有效 12 小时；璇玑 重启后会生成新配对码。</small>
     </div>
   {/if}

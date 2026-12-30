@@ -1,0 +1,230 @@
+// ichor/xuanji_orbit.ichor — 璇玑 · 神血星轨 (Xuanji Ichor Orbit Wasm32 Engine)
+// 100% Pure Ichor -> Zero-Dependency Wasm32 (Fixed-Point 60 FPS Physics & Resonance)
+//
+// Build:
+//   ichor build --target wasm32 ichor/xuanji_orbit.ichor -o ui-prototype/public/wasm/xuanji_orbit.wasm
+
+const S_TICK: i64      = 0
+const S_RNG: i64       = 8
+const S_SCORE: i64     = 16
+const S_ENERGY: i64    = 24
+const S_PULSE_X: i64   = 32
+const S_PULSE_Y: i64   = 40
+const S_PULSE_R: i64   = 48
+const S_MODE: i64      = 56
+
+// 48 celestial ink-gold particles starting at linear address 1024
+// Layout per particle (stride 48 bytes = 6 x i64):
+//   +0: x   (fixed-point, 0..1000000, center 500000)
+//   +8: y   (fixed-point, 0..1000000, center 500000)
+//  +16: vx  (fixed-point velocity)
+//  +24: vy  (fixed-point velocity)
+//  +32: energy (0..1000)
+//  +40: kind   (0=celadon jade, 1=molten brass gold, 2=vermilion ichor)
+const BASE_PART: i64   = 1024
+const NUM_PART: i64    = 48
+const STRIDE_PART: i64 = 48
+
+fn iabs(x: i64) -> i64 {
+    if x < 0 { return 0 - x }
+    x
+}
+
+fn clamp(x: i64, lo: i64, hi: i64) -> i64 {
+    if x < lo { return lo }
+    if x > hi { return hi }
+    x
+}
+
+fn safe_div(a: i64, b: i64) -> i64 requires b > 0 {
+    a / b
+}
+
+fn rng_next() -> i64 {
+    var x = mem.load(S_RNG)
+    if x == 0 { x = 88172645463325252 }
+    x = x ^ (x << 13)
+    x = x ^ ((x >> 7) & 144115188075855871)
+    x = x ^ (x << 17)
+    mem.store(S_RNG, x)
+    x & 2147483647
+}
+
+pub fn particle_count() -> i64 {
+    NUM_PART
+}
+
+pub fn init(seed: i64) -> i64 {
+    var s = seed
+    if s == 0 { s = 20261230 }
+    mem.store(S_RNG, s)
+    mem.store(S_TICK, 0)
+    mem.store(S_SCORE, 0)
+    mem.store(S_ENERGY, 640)
+    mem.store(S_PULSE_X, 500000)
+    mem.store(S_PULSE_Y, 500000)
+    mem.store(S_PULSE_R, 0)
+    mem.store(S_MODE, 0)
+
+    var i: i64 = 0
+    while i < NUM_PART {
+        let base = BASE_PART + i * STRIDE_PART
+        let r1 = rng_next()
+        let r2 = rng_next()
+        let px = 140000 + (r1 % 720000)
+        let py = 140000 + (r2 % 720000)
+        let dx = px - 500000
+        let dy = py - 500000
+        // Tangential initial orbit velocity
+        let vx = (0 - dy) / 72
+        let vy = dx / 72
+        let kind = i % 3
+        let energy = 420 + (r1 % 520)
+
+        mem.store(base, px)
+        mem.store(base + 8, py)
+        mem.store(base + 16, vx)
+        mem.store(base + 24, vy)
+        mem.store(base + 32, energy)
+        mem.store(base + 40, kind)
+        i += 1
+    }
+    NUM_PART
+}
+
+pub fn pulse(x: i64, y: i64) -> i64 {
+    let cx = clamp(x, 40000, 960000)
+    let cy = clamp(y, 40000, 960000)
+    mem.store(S_PULSE_X, cx)
+    mem.store(S_PULSE_Y, cy)
+    mem.store(S_PULSE_R, 18000)
+
+    var i: i64 = 0
+    while i < NUM_PART {
+        let base = BASE_PART + i * STRIDE_PART
+        let px = mem.load(base)
+        let py = mem.load(base + 8)
+        let dx = px - cx
+        let dy = py - cy
+        let manhattan = iabs(dx) + iabs(dy) + 35000
+        if manhattan > 0 {
+            let kick_x = safe_div(dx * 2200, manhattan)
+            let kick_y = safe_div(dy * 2200, manhattan)
+            mem.store(base + 16, mem.load(base + 16) + kick_x)
+            mem.store(base + 24, mem.load(base + 24) + kick_y)
+            let e = clamp(mem.load(base + 32) + 260, 120, 1000)
+            mem.store(base + 32, e)
+        }
+        i += 1
+    }
+    let sc = mem.load(S_SCORE) + 12
+    mem.store(S_SCORE, sc)
+    sc
+}
+
+pub fn step(attractor_x: i64, attractor_y: i64, pulling: i64, mode: i64) -> i64 {
+    let tick = mem.load(S_TICK) + 1
+    mem.store(S_TICK, tick)
+    mem.store(S_MODE, mode)
+
+    let ax = clamp(attractor_x, 0, 1000000)
+    let ay = clamp(attractor_y, 0, 1000000)
+
+    var pr = mem.load(S_PULSE_R)
+    if pr > 0 {
+        pr += 22000
+        if pr > 680000 { pr = 0 }
+        mem.store(S_PULSE_R, pr)
+    }
+
+    var total_energy: i64 = 0
+    var i: i64 = 0
+    while i < NUM_PART {
+        let base = BASE_PART + i * STRIDE_PART
+        var px = mem.load(base)
+        var py = mem.load(base + 8)
+        var vx = mem.load(base + 16)
+        var vy = mem.load(base + 24)
+        var en = mem.load(base + 32)
+        let kind = mem.load(base + 40)
+
+        // Central Xuanji astrolabe harmonic well
+        let cx = 500000 - px
+        let cy = 500000 - py
+        let dist = iabs(cx) + iabs(cy) + 60000
+
+        if dist > 0 {
+            if mode == 0 {
+                // 浑天星轨: gentle orbital swirl + central gravity
+                vx = vx + safe_div(cx * 36, dist) - safe_div(cy * 44, dist)
+                vy = vy + safe_div(cy * 36, dist) + safe_div(cx * 44, dist)
+            } else if mode == 1 {
+                // 熔金聚气: strong molten-gold vortex convergence
+                vx = vx + safe_div(cx * 72, dist) - safe_div(cy * 86, dist)
+                vy = vy + safe_div(cy * 72, dist) + safe_div(cx * 86, dist)
+            } else {
+                // 伏羲波纹: dual-ring counter-rotating harmonic lattice
+                let dir = if (kind & 1) == 0 { 1 } else { 0 - 1 }
+                vx = vx + safe_div(cx * 42, dist) - safe_div(cy * 62 * dir, dist)
+                vy = vy + safe_div(cy * 42, dist) + safe_div(cx * 62 * dir, dist)
+            }
+        }
+
+        // User pointer attraction when hovering/dragging
+        if pulling != 0 {
+            let ux = ax - px
+            let uy = ay - py
+            let ud = iabs(ux) + iabs(uy) + 45000
+            if ud > 0 {
+                vx = vx + safe_div(ux * 165, ud)
+                vy = vy + safe_div(uy * 165, ud)
+            }
+            en = clamp(en + 14, 150, 1000)
+        } else {
+            if en > 480 { en -= 2 }
+        }
+
+        // Viscous silk damping (98.4%)
+        vx = (vx * 984) / 1000
+        vy = (vy * 984) / 1000
+
+        // Speed clamp
+        vx = clamp(vx, 0 - 18000, 18000)
+        vy = clamp(vy, 0 - 18000, 18000)
+
+        px = px + vx
+        py = py + vy
+
+        // Soft jade border reflection
+        if px < 32000 { px = 32000; vx = iabs(vx) }
+        if px > 968000 { px = 968000; vx = 0 - iabs(vx) }
+        if py < 32000 { py = 32000; vy = iabs(vy) }
+        if py > 968000 { py = 968000; vy = 0 - iabs(vy) }
+
+        mem.store(base, px)
+        mem.store(base + 8, py)
+        mem.store(base + 16, vx)
+        mem.store(base + 24, vy)
+        mem.store(base + 32, en)
+        total_energy += en
+        i += 1
+    }
+
+    let avg_e = safe_div(total_energy, NUM_PART)
+    mem.store(S_ENERGY, avg_e)
+    if (tick % 30) == 0 {
+        mem.store(S_SCORE, mem.load(S_SCORE) + 1)
+    }
+    tick
+}
+
+pub fn get_state(slot: i64) -> i64 {
+    if slot < 0 || slot > 7 { return 0 }
+    mem.load(slot * 8)
+}
+
+pub fn get_particle_field(idx: i64, field: i64) -> i64 {
+    if idx < 0 || idx >= NUM_PART { return 0 }
+    if field < 0 || field > 5 { return 0 }
+    mem.load(BASE_PART + idx * STRIDE_PART + field * 8)
+}

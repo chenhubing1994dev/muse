@@ -1,0 +1,180 @@
+// ichor/xuanji_ge_celadon.ichor — 璇玑 · 宋代名窑开片青瓷渲染引擎 (Pure-Ichor Wasm32)
+// Procedural 384x256 RGBA Song-dynasty kiln crackle glaze ("金丝铁线 / 天青开片")
+// 4 classical Song kilns: 0=哥窑金丝铁线, 1=汝窑天青, 2=官窑粉青, 3=钧窑窑变
+
+const FB_BASE: i64 = 4096
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn hash2(gx: i64, gy: i64, seed: i64) -> i64 {
+    var h = (gx * 374761393 + gy * 668265263 + seed * 1442695041) ^ 1274126177
+    h = (h ^ (h >> 13)) * 1274126177
+    h = h ^ (h >> 16)
+    h & 65535
+}
+
+// Primary coarse Voronoi crack edge (44px cell -> iron-wire "铁线")
+fn crack_coarse(px: i64, py: i64, seed: i64) -> i64 {
+    let cx = px / 44
+    let cy = py / 44
+    var f1: i64 = 99999999
+    var f2: i64 = 99999999
+    var oy: i64 = 0
+    while oy < 3 {
+        var ox: i64 = 0
+        while ox < 3 {
+            let nx = cx + ox - 1
+            let ny = cy + oy - 1
+            let fx = nx * 44 + (hash2(nx, ny, seed) % 38) + 3
+            let fy = ny * 44 + (hash2(nx + 17, ny + 31, seed + 7) % 38) + 3
+            let ddx = px - fx
+            let ddy = py - fy
+            let d2 = ddx * ddx + ddy * ddy
+            if d2 < f1 {
+                f2 = f1
+                f1 = d2
+            }
+            if d2 > f1 {
+                if d2 < f2 {
+                    f2 = d2
+                }
+            }
+            ox += 1
+        }
+        oy += 1
+    }
+    (f2 - f1) / 44
+}
+
+// Secondary fine Voronoi crack edge (22px cell -> gold-thread "金丝")
+fn crack_fine(px: i64, py: i64, seed: i64) -> i64 {
+    let cx = px / 22
+    let cy = py / 22
+    var f1: i64 = 99999999
+    var f2: i64 = 99999999
+    var oy: i64 = 0
+    while oy < 3 {
+        var ox: i64 = 0
+        while ox < 3 {
+            let nx = cx + ox - 1
+            let ny = cy + oy - 1
+            let fx = nx * 22 + (hash2(nx, ny, seed) % 18) + 2
+            let fy = ny * 22 + (hash2(nx + 19, ny + 29, seed + 13) % 18) + 2
+            let ddx = px - fx
+            let ddy = py - fy
+            let d2 = ddx * ddx + ddy * ddy
+            if d2 < f1 {
+                f2 = f1
+                f1 = d2
+            }
+            if d2 > f1 {
+                if d2 < f2 {
+                    f2 = d2
+                }
+            }
+            ox += 1
+        }
+        oy += 1
+    }
+    (f2 - f1) / 22
+}
+
+pub fn get_fb_base() -> i64 {
+    FB_BASE
+}
+
+// palette: 0=哥窑金丝铁线, 1=汝窑天青, 2=官窑粉青, 3=钧窑窑变
+pub fn render_celadon(seed: i64, palette: i64) -> i64 {
+    let w: i64 = 384
+    let h: i64 = 256
+
+    var base_r: i64 = 218; var base_g: i64 = 213; var base_b: i64 = 197
+    var iron_r: i64 = 44;  var iron_g: i64 = 39;  var iron_b: i64 = 34
+    var gold_r: i64 = 182; var gold_g: i64 = 132; var gold_b: i64 = 64
+
+    if palette == 1 {
+        base_r = 164; base_g = 196; base_b = 194
+        iron_r = 92;  iron_g = 122; iron_b = 124
+        gold_r = 220; gold_g = 234; gold_b = 230
+    } else if palette == 2 {
+        base_r = 148; base_g = 184; base_b = 170
+        iron_r = 54;  iron_g = 76;  iron_b = 70
+        gold_r = 200; gold_g = 218; gold_b = 208
+    } else if palette == 3 {
+        base_r = 136; base_g = 152; base_b = 180
+        iron_r = 148; iron_g = 62;  iron_b = 78
+        gold_r = 206; gold_g = 168; gold_b = 140
+    }
+
+    var py: i64 = 0
+    while py < h {
+        let row_off = FB_BASE + py * w * 4
+        var px: i64 = 0
+        while px < w {
+            let wx = px + (((py * 3 + (seed & 127)) % 19) - 9) / 3
+            let wy = py + (((px * 5 + (seed & 127)) % 17) - 8) / 3
+
+            let lx = px - 120
+            let ly = py - 80
+            let sheen = clamp(18 - (lx * lx + ly * ly) / 2800, -16, 18)
+            let grain = (hash2(px, py, seed + 99) % 7) - 3
+
+            var jun_r: i64 = 0
+            var jun_b: i64 = 0
+            if palette == 3 {
+                let wave = (px * 2 + py * 3 + (seed & 63)) % 180
+                if wave < 70 {
+                    jun_r = (70 - wave) / 2
+                    jun_b = (70 - wave) / 5
+                }
+            }
+
+            var r = base_r + sheen + grain + jun_r
+            var g = base_g + sheen + grain - (jun_r / 3)
+            var b = base_b + sheen + grain + jun_b
+
+            let e1 = crack_coarse(wx + 44, wy + 44, seed + 11)
+            let e2 = crack_fine(wx + 57, wy + 51, seed + 53)
+
+            if e1 < 3 {
+                let blend = 3 - e1
+                r = (r * (4 - blend) + iron_r * blend) / 4
+                g = (g * (4 - blend) + iron_g * blend) / 4
+                b = (b * (4 - blend) + iron_b * blend) / 4
+            }
+            if e1 >= 3 {
+                if e1 < 6 {
+                    r = r + 10
+                    g = g + 11
+                    b = b + 10
+                }
+            }
+            if e1 >= 6 {
+                if e2 < 2 {
+                    r = (r + gold_r) / 2
+                    g = (g + gold_g) / 2
+                    b = (b + gold_b) / 2
+                }
+            }
+
+            if px < 10 { r = r - 10; g = g - 10; b = b - 10 }
+            if px > w - 11 { r = r - 10; g = g - 10; b = b - 10 }
+            if py < 10 { r = r - 10; g = g - 10; b = b - 10 }
+            if py > h - 11 { r = r - 10; g = g - 10; b = b - 10 }
+
+            let idx = row_off + px * 4
+            mem.store8(idx, clamp(r, 0, 255))
+            mem.store8(idx + 1, clamp(g, 0, 255))
+            mem.store8(idx + 2, clamp(b, 0, 255))
+            mem.store8(idx + 3, 255)
+
+            px += 1
+        }
+        py += 1
+    }
+    w * h * 4
+}

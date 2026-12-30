@@ -62,7 +62,7 @@ export async function saveBase64ToAtelier(dataBase64: string, filename: string):
       filename,
       dataBase64,
     });
-    playHealingSfx("jade");
+    playHealingSfx("complete");
     emitSaveToast(savedPath, filename);
     return { native: true, savedPath };
   } catch {
@@ -78,7 +78,7 @@ export async function saveBlobToAtelier(blob: Blob, filename: string): Promise<A
         filename,
         dataBase64: b64,
       });
-      playHealingSfx("jade");
+      playHealingSfx("complete");
       emitSaveToast(savedPath, filename);
       return { native: true, savedPath };
     } catch {

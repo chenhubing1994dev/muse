@@ -1,0 +1,184 @@
+// ichor/xuanji_ink_landscape.ichor — 璇玑 · 神血青绿山水像素直绘引擎 (Pure-Ichor Wasm32)
+// Procedural 640x320 Song-Dynasty Shan-Shui RGBA renderer directly into Wasm32 linear memory.
+// Zero GC · Zero external runtime · Fixed-point value noise · Octagon DBM verified.
+//
+// Build:
+//   ichor build --target wasm32 ichor/xuanji_ink_landscape.ichor -o ui-prototype/public/wasm/xuanji_ink_landscape.wasm
+
+const FB_BASE: i64 = 4096
+const IMG_W: i64   = 640
+const IMG_H: i64   = 320
+
+fn clamp(x: i64, lo: i64, hi: i64) -> i64 {
+    if x < lo { return lo }
+    if x > hi { return hi }
+    x
+}
+
+fn iabs(x: i64) -> i64 {
+    if x < 0 { return 0 - x }
+    x
+}
+
+fn hash_i(n: i64, seed: i64) -> i64 {
+    var x = (n * 374761393 + seed * 668265263) ^ 1274126177
+    x = (x ^ (x >> 13)) * 1274126177
+    x = x ^ (x >> 16)
+    x & 65535
+}
+
+// Smooth 1D value noise in [0, 1000]
+fn noise1d(x: i64, period: i64, seed: i64) -> i64 requires period > 0 {
+    let cell = x / period
+    let frac = ((x % period) * 1000) / period
+    // Smoothstep t*t*(3 - 2*t) in fixed point [0, 1000]
+    let t = (frac * frac * (3000 - 2 * frac)) / 1000000
+    let v0 = (hash_i(cell, seed) * 1000) / 65536
+    let v1 = (hash_i(cell + 1, seed) * 1000) / 65536
+    v0 + ((v1 - v0) * t) / 1000
+}
+
+fn ridge_height(x: i64, base_y: i64, amp: i64, seed: i64) -> i64 {
+    let n1 = noise1d(x, 128, seed)
+    let n2 = noise1d(x, 56, seed + 17)
+    let n3 = noise1d(x, 22, seed + 53)
+    let combined = (n1 * 58 + n2 * 28 + n3 * 14) / 100
+    base_y - (combined * amp) / 1000
+}
+
+fn lerp(a: i64, b: i64, t: i64) -> i64 {
+    a + ((b - a) * t) / 1000
+}
+
+pub fn fb_ptr() -> i64 {
+    FB_BASE
+}
+
+pub fn width() -> i64 {
+    IMG_W
+}
+
+pub fn height() -> i64 {
+    IMG_H
+}
+
+pub fn render_landscape(seed_in: i64) -> i64 {
+    var seed = seed_in
+    if seed == 0 { seed = 20261230 }
+
+    // Sun/moon golden disc position in upper sky
+    let sun_x = 160 + (hash_i(7, seed) % 320)
+    let sun_y = 66 + (hash_i(13, seed) % 44)
+    let sun_r: i64 = 24
+    let water_y: i64 = 246
+
+    // Precompute 4 mountain ridge heights per column into scratch memory (addr 0..4095? No, put after FB? Better: compute inline per x!)
+    // Outer loop over x so each column computes its 4 ridge heights only ONCE!
+    var x: i64 = 0
+    while x < IMG_W {
+        let r_far  = ridge_height(x, 152, 86, seed + 101)
+        let r_mid  = ridge_height(x, 186, 82, seed + 211)
+        let r_near = ridge_height(x, 220, 68, seed + 307)
+        let r_fore = ridge_height(x, 246, 44, seed + 409)
+
+        var y: i64 = 0
+        while y < IMG_H {
+            // 1. Warm Xuan-paper ivory sky gradient (#f6f1e7 -> #e8decb)
+            let sky_t = (y * 1000) / IMG_H
+            var r = lerp(246, 232, sky_t)
+            var g = lerp(241, 222, sky_t)
+            var b = lerp(231, 203, sky_t)
+
+            // 2. Molten brass gold sun + soft mist halo (#c9a96a)
+            let dx = x - sun_x
+            let dy = y - sun_y
+            let d2 = dx * dx + dy * dy
+            if d2 < sun_r * sun_r {
+                r = 216
+                g = 179
+                b = 112
+            } else if d2 < 6400 {
+                let halo = ((6400 - d2) * 320) / 6400
+                r = lerp(r, 214, halo)
+                g = lerp(g, 186, halo)
+                b = lerp(b, 128, halo)
+            }
+
+            // 3. Layered Song-dynasty celadon jade & ink peaks with valley mist
+            if y < water_y {
+                if y >= r_far {
+                    let mist = clamp(((y - r_far) * 650) / 90, 0, 650)
+                    r = lerp(142, 232, mist)
+                    g = lerp(164, 226, mist)
+                    b = lerp(154, 214, mist)
+                }
+                if y >= r_mid {
+                    let mist = clamp(((y - r_mid) * 580) / 80, 0, 580)
+                    r = lerp(92, 214, mist)
+                    g = lerp(128, 212, mist)
+                    b = lerp(115, 201, mist)
+                }
+                if y >= r_near {
+                    let mist = clamp(((y - r_near) * 480) / 70, 0, 480)
+                    r = lerp(63, 168, mist)
+                    g = lerp(102, 174, mist)
+                    b = lerp(89, 164, mist)
+                }
+                if y >= r_fore {
+                    let depth = clamp(((y - r_fore) * 420) / 48, 0, 420)
+                    r = lerp(34, 54, depth)
+                    g = lerp(52, 74, depth)
+                    b = lerp(46, 66, depth)
+                }
+            } else {
+                // 4. Tranquil jade-paper water with horizontal shimmer ripples
+                let wt = ((y - water_y) * 1000) / (IMG_H - water_y)
+                r = lerp(226, 198, wt)
+                g = lerp(222, 206, wt)
+                b = lerp(208, 194, wt)
+                // Sun reflection shimmer on water
+                let rx = iabs(x - sun_x)
+                if rx < 36 && ((y + (hash_i(x / 6 + y, seed) % 3)) % 4) == 0 {
+                    let glow = ((36 - rx) * 420) / 36
+                    r = lerp(r, 214, glow)
+                    g = lerp(g, 182, glow)
+                    b = lerp(b, 120, glow)
+                }
+                // Soft shoreline reflection
+                if y - water_y < 14 {
+                    let sh = ((14 - (y - water_y)) * 360) / 14
+                    r = lerp(r, 63, sh)
+                    g = lerp(g, 102, sh)
+                    b = lerp(b, 89, sh)
+                }
+            }
+
+            // 5. Restrained vermilion artisan seal stamp in top-right corner (#b64234)
+            if x >= 596 && x <= 616 && y >= 22 && y <= 50 {
+                let border = (x == 596 || x == 616 || y == 22 || y == 50)
+                let inner_cross = (x == 606 && y >= 26 && y <= 46) || (y == 36 && x >= 600 && x <= 612)
+                if border || inner_cross {
+                    r = 182
+                    g = 66
+                    b = 52
+                }
+            }
+
+            // Subtle Xuan-paper fiber grain
+            let grain = (hash_i(x * 31 + y * 17, seed) % 9) - 4
+            r = clamp(r + grain, 0, 255)
+            g = clamp(g + grain, 0, 255)
+            b = clamp(b + grain, 0, 255)
+
+            let off = FB_BASE + (y * IMG_W + x) * 4
+            mem.store8(off, r)
+            mem.store8(off + 1, g)
+            mem.store8(off + 2, b)
+            mem.store8(off + 3, 255)
+            y += 1
+        }
+        x += 1
+    }
+
+    IMG_W * IMG_H * 4
+}

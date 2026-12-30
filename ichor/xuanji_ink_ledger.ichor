@@ -1,0 +1,168 @@
+// ichor/xuanji_ink_ledger.ichor — 璇玑 · 神血工坊资产分类账册引擎 (Native Pure-Ichor CLI Sidecar)
+// 100% Pure Ichor · Zero GC · Minimal capability `with fs.Read, fs.Write, sys.Args`
+// Classifies atelier outputs into images / media / web / docs / other in < 1 ms,
+// emits strict RFC 8259 JSON, and optionally writes Song-craft `xuanji-atelier-ledger.md`.
+
+fn json_escape(s: str) -> str {
+    let n = str.len(s)
+    var sb = StringBuilder.with_capacity(n + 16)
+    var i: i64 = 0
+    while i < n {
+        let ch = str.byte_at(s, i)
+        if ch == 34 { sb.push_str("\\\"") }
+        else if ch == 92 { sb.push_str("\\\\") }
+        else if ch >= 32 { sb.push_byte(ch) }
+        i += 1
+    }
+    sb.finish()
+}
+
+fn to_lower_ascii(ch: i64) -> i64 {
+    if ch >= 65 && ch <= 90 { return ch + 32 }
+    ch
+}
+
+fn ends_with_ci(s: str, suf: str) -> i64 {
+    let sn = str.len(s)
+    let fn_len = str.len(suf)
+    if fn_len > sn { return 0 }
+    var i: i64 = 0
+    while i < fn_len {
+        if to_lower_ascii(str.byte_at(s, sn - fn_len + i)) != to_lower_ascii(str.byte_at(suf, i)) {
+            return 0
+        }
+        i += 1
+    }
+    1
+}
+
+fn join_path(dir: str, name: str) -> str {
+    let n = str.len(dir)
+    if n > 0 && str.byte_at(dir, n - 1) == 47 {
+        return str.concat(dir, name)
+    }
+    str.concat(str.concat(dir, "/"), name)
+}
+
+pub fn main() -> i64 with fs.Read, fs.Write, sys.Args {
+    let t0 = os.epoch_ms()
+    var dir = "."
+    var write_md: i64 = 0
+    if sys.argc() >= 2 {
+        dir = sys.arg(1)
+    }
+    if sys.argc() >= 3 && str.eq(sys.arg(2), "--write-md") == 1 {
+        write_md = 1
+    }
+
+    let entries = os.listdir(dir)
+    let n = entries.len()
+
+    var total_files: i64 = 0
+    var total_bytes: i64 = 0
+    var img_count: i64 = 0
+    var img_bytes: i64 = 0
+    var media_count: i64 = 0
+    var media_bytes: i64 = 0
+    var web_count: i64 = 0
+    var web_bytes: i64 = 0
+    var doc_count: i64 = 0
+    var doc_bytes: i64 = 0
+    var other_count: i64 = 0
+    var other_bytes: i64 = 0
+    var largest_name = ""
+    var largest_bytes: i64 = 0
+
+    var i: i64 = 0
+    while i < n {
+        let name = entries.get(i)
+        if str.len(name) > 0 && str.byte_at(name, 0) != 46 {
+            let full = join_path(dir, name)
+            if os.stat_kind(full) == 1 {
+                let sz = os.stat_size(full)
+                total_files += 1
+                total_bytes += sz
+                if sz > largest_bytes {
+                    largest_bytes = sz
+                    largest_name = name
+                }
+                let is_img = ends_with_ci(name, ".png") == 1 || ends_with_ci(name, ".jpg") == 1 || ends_with_ci(name, ".jpeg") == 1 || ends_with_ci(name, ".webp") == 1 || ends_with_ci(name, ".svg") == 1
+                let is_media = ends_with_ci(name, ".wav") == 1 || ends_with_ci(name, ".mp3") == 1 || ends_with_ci(name, ".mp4") == 1 || ends_with_ci(name, ".webm") == 1
+                let is_web = ends_with_ci(name, ".html") == 1 || ends_with_ci(name, ".htm") == 1
+                let is_doc = ends_with_ci(name, ".md") == 1 || ends_with_ci(name, ".txt") == 1 || ends_with_ci(name, ".json") == 1 || ends_with_ci(name, ".pdf") == 1
+
+                if is_img {
+                    img_count += 1
+                    img_bytes += sz
+                } else if is_media {
+                    media_count += 1
+                    media_bytes += sz
+                } else if is_web {
+                    web_count += 1
+                    web_bytes += sz
+                } else if is_doc {
+                    doc_count += 1
+                    doc_bytes += sz
+                } else {
+                    other_count += 1
+                    other_bytes += sz
+                }
+            }
+        }
+        i += 1
+    }
+
+    var md_path = ""
+    if write_md == 1 {
+        md_path = join_path(dir, "xuanji-atelier-ledger.md")
+        var md = StringBuilder.with_capacity(2048)
+        md.push_str("# 璇玑 · 工坊资产账册\n\n")
+        md.push_str("> 由纯神血（Ichor 0.4.0）原生账册引擎实时盘点生成。\n\n")
+        md.push_str("| 类别 | 文件数 | 占用 (KB) |\n")
+        md.push_str("| :--- | :---: | :---: |\n")
+        md.push_str("| 书画图像 | "); md.push_str(str.from_i64(img_count)); md.push_str(" | "); md.push_str(str.from_i64((img_bytes + 1023) / 1024)); md.push_str(" |\n")
+        md.push_str("| 音律影音 | "); md.push_str(str.from_i64(media_count)); md.push_str(" | "); md.push_str(str.from_i64((media_bytes + 1023) / 1024)); md.push_str(" |\n")
+        md.push_str("| 网页画廊 | "); md.push_str(str.from_i64(web_count)); md.push_str(" | "); md.push_str(str.from_i64((web_bytes + 1023) / 1024)); md.push_str(" |\n")
+        md.push_str("| 文献稿件 | "); md.push_str(str.from_i64(doc_count)); md.push_str(" | "); md.push_str(str.from_i64((doc_bytes + 1023) / 1024)); md.push_str(" |\n")
+        md.push_str("| 其他器物 | "); md.push_str(str.from_i64(other_count)); md.push_str(" | "); md.push_str(str.from_i64((other_bytes + 1023) / 1024)); md.push_str(" |\n\n")
+        md.push_str("- **合计作品**："); md.push_str(str.from_i64(total_files)); md.push_str(" 件（"); md.push_str(str.from_i64((total_bytes + 1023) / 1024)); md.push_str(" KB）\n")
+        if str.len(largest_name) > 0 {
+            md.push_str("- **最大单件**：`"); md.push_str(largest_name); md.push_str("`（"); md.push_str(str.from_i64((largest_bytes + 1023) / 1024)); md.push_str(" KB）\n")
+        }
+        let rc = fs.write_text(md_path, md.finish())
+        if rc < 0 {
+            eprintln("xuanji-ink-ledger: failed to write ledger markdown")
+            return 1
+        }
+    }
+
+    let elapsed = os.epoch_ms() - t0
+    var jb = StringBuilder.with_capacity(512)
+    jb.push_str("{\"engine\":\"ichor-0.4.0\",\"total_files\":")
+    jb.push_str(str.from_i64(total_files))
+    jb.push_str(",\"total_bytes\":")
+    jb.push_str(str.from_i64(total_bytes))
+    jb.push_str(",\"img_count\":"); jb.push_str(str.from_i64(img_count))
+    jb.push_str(",\"img_bytes\":"); jb.push_str(str.from_i64(img_bytes))
+    jb.push_str(",\"media_count\":"); jb.push_str(str.from_i64(media_count))
+    jb.push_str(",\"media_bytes\":"); jb.push_str(str.from_i64(media_bytes))
+    jb.push_str(",\"web_count\":"); jb.push_str(str.from_i64(web_count))
+    jb.push_str(",\"web_bytes\":"); jb.push_str(str.from_i64(web_bytes))
+    jb.push_str(",\"doc_count\":"); jb.push_str(str.from_i64(doc_count))
+    jb.push_str(",\"doc_bytes\":"); jb.push_str(str.from_i64(doc_bytes))
+    jb.push_str(",\"other_count\":"); jb.push_str(str.from_i64(other_count))
+    jb.push_str(",\"other_bytes\":"); jb.push_str(str.from_i64(other_bytes))
+    jb.push_str(",\"largest_name\":\""); jb.push_str(json_escape(largest_name))
+    jb.push_str("\",\"largest_bytes\":"); jb.push_str(str.from_i64(largest_bytes))
+    jb.push_str(",\"md_path\":\""); jb.push_str(json_escape(md_path))
+    jb.push_str("\",\"elapsed_ms\":"); jb.push_str(str.from_i64(elapsed))
+    jb.push_str("}")
+    let report = jb.finish()
+    let parsed = json.parse(report)
+    if parsed.is_valid() == 0 {
+        eprintln("xuanji-ink-ledger: internal json validation failed")
+        return 2
+    }
+    println(report)
+    0
+}

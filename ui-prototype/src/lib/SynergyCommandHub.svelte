@@ -134,7 +134,6 @@
 
   async function loadSnapshot(): Promise<void> {
     if (!connected || !baseUrl) {
-      openKitModal([{ id: slug, slug, title, theme, url: "", error: "本地引擎正在启动，请等待 2 秒后点「重试」。" }], 0);
       return;
     }
     loadingSnapshot = true;
@@ -1245,7 +1244,7 @@
       const panel = document.getElementById("daily-life-suite");
       const fold = panel?.closest("details");
       if (fold instanceof HTMLDetailsElement) fold.open = true;
-      panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+      panel?.scrollIntoView({ behavior: document.documentElement.classList.contains("xj-sw-webkit") ? "auto" : "smooth", block: "start" });
     }, 0);
   }
 
@@ -1998,7 +1997,7 @@
               type="button"
               class="hs-copy-btn suite-cinema-btn"
               disabled={suiteVideoBusy}
-              onclick={() => recordSuiteCinema("hobby", hobbySuiteResult?.hobby || "爱好变现套件", `${hobbySuiteResult?.asset_count ?? 0} 件离线作品集`, (hobbySuiteResult?.assets || []).slice(0, 4).map((a) => a.name))}
+              onclick={() => recordSuiteCinema("hobby", hobbySuiteResult?.hobby || "爱好变现套件", `${hobbySuiteResult?.module_count ?? 0} 件离线作品集`, (hobbySuiteResult?.modules || []).slice(0, 4).map((m) => m.name))}
             >{suiteVideoBusy && suiteVideoKey === "hobby" ? `直出 ${suiteVideoProgress}%` : "直出宣传片"}</button>
           </div>
           {#if suiteVideoKey === "hobby" && suiteVideoUrl}
@@ -3446,7 +3445,7 @@
     background: rgba(63, 102, 89, 0.10);
     color: inherit;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
   }
   .uh-flow-chip:hover:not(:disabled) {
     background: rgba(63, 102, 89, 0.24);

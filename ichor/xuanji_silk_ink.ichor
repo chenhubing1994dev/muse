@@ -1,0 +1,115 @@
+// ichor/xuanji_silk_ink.ichor — 璇玑 · 神血水墨宣纸流云底纹引擎 (Pure-Ichor Wasm32)
+// Procedural 512x256 RGBA Song-Dynasty mineral-pigment silk & ink-wash background renderer
+// 4 classical palettes: 0=青瓷烟雨, 1=金箔宣纸, 2=丹砂暮云, 3=松烟墨韵
+
+const FB_BASE: i64 = 4096
+
+fn safe_div(a: i64, b: i64) -> i64 requires b > 0 {
+    a / b
+}
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn hash_i(n: i64, seed: i64) -> i64 {
+    var x = (n * 374761393 + seed * 668265263) ^ 1274126177
+    x = (x ^ (x >> 13)) * 1274126177
+    x = x ^ (x >> 16)
+    x & 65535
+}
+
+// Smooth 2D value noise in [0..1000]
+fn noise2d(x: i64, y: i64, cell: i64, seed: i64) -> i64 requires cell > 0 {
+    let gx = x / cell
+    let gy = y / cell
+    let fx = safe_div((x % cell) * 1000, cell)
+    let fy = safe_div((y % cell) * 1000, cell)
+    let tx = (fx * fx * (3000 - 2 * fx)) / 1000000
+    let ty = (fy * fy * (3000 - 2 * fy)) / 1000000
+
+    let v00 = safe_div(hash_i(gx * 73 + gy * 151, seed) * 1000, 65536)
+    let v10 = safe_div(hash_i((gx + 1) * 73 + gy * 151, seed) * 1000, 65536)
+    let v01 = safe_div(hash_i(gx * 73 + (gy + 1) * 151, seed) * 1000, 65536)
+    let v11 = safe_div(hash_i((gx + 1) * 73 + (gy + 1) * 151, seed) * 1000, 65536)
+
+    let top = v00 + ((v10 - v00) * tx) / 1000
+    let bot = v01 + ((v11 - v01) * tx) / 1000
+    top + ((bot - top) * ty) / 1000
+}
+
+fn lerp(a: i64, b: i64, t: i64) -> i64 {
+    a + ((b - a) * t) / 1000
+}
+
+pub fn get_fb_base() -> i64 {
+    FB_BASE
+}
+
+// palette: 0=青瓷烟雨, 1=金箔宣纸, 2=丹砂暮云, 3=松烟墨韵
+pub fn render_silk(seed: i64, palette: i64) -> i64 {
+    let w: i64 = 512
+    let h: i64 = 256
+
+    // Base & ink pigment RGB per classical Song palette
+    var r0: i64 = 246; var g0: i64 = 241; var b0: i64 = 231
+    var r1: i64 = 63;  var g1: i64 = 102; var b1: i64 = 89
+    var r2: i64 = 201; var g2: i64 = 169; var b2: i64 = 106
+
+    if palette == 1 {
+        // 金箔宣纸
+        r0 = 248; g0 = 242; b0 = 228
+        r1 = 196; g1 = 160; b1 = 92
+        r2 = 238; g2 = 212; b2 = 148
+    } else if palette == 2 {
+        // 丹砂暮云
+        r0 = 246; g0 = 236; b0 = 228
+        r1 = 182; g1 = 66;  b1 = 52
+        r2 = 214; g2 = 168; b2 = 112
+    } else if palette == 3 {
+        // 松烟墨韵
+        r0 = 238; g0 = 236; b0 = 230
+        r1 = 36;  g1 = 44;  b1 = 42
+        r2 = 118; g2 = 128; b2 = 122
+    }
+
+    var y: i64 = 0
+    while y < h {
+        let row_off = FB_BASE + y * w * 4
+        var x: i64 = 0
+        while x < w {
+            // Domain-warped ink cloud (2-octave fBm + subtle silk weft)
+            let wx = x + (noise2d(x, y, 64, seed + 11) - 500) / 14
+            let wy = y + (noise2d(x, y, 64, seed + 29) - 500) / 14
+            let n1 = noise2d(clamp(wx, 0, w - 1), clamp(wy, 0, h - 1), 72, seed)
+            let n2 = noise2d(x, y, 28, seed + 73)
+            let fbm = (n1 * 68 + n2 * 32) / 100
+
+            // Blend paper -> primary mineral pigment -> gold-leaf fleck highlight
+            var r = lerp(r0, r1, clamp((fbm - 220) * 1000 / 780, 0, 1000))
+            var g = lerp(g0, g1, clamp((fbm - 220) * 1000 / 780, 0, 1000))
+            var b = lerp(b0, b1, clamp((fbm - 220) * 1000 / 780, 0, 1000))
+
+            // Delicate gold-leaf shimmer flecks (洒金宣纸效果)
+            let fleck = hash_i((x / 3) * 197 + (y / 3) * 389, seed + 911)
+            if fleck > 65080 {
+                r = lerp(r, r2, 720)
+                g = lerp(g, g2, 720)
+                b = lerp(b, b2, 720)
+            }
+
+            // Horizontal silk fiber grain
+            let fiber = (hash_i(x * 7 + y * 53, seed) % 7) - 3
+            let off = row_off + x * 4
+            mem.store8(off, clamp(r + fiber, 0, 255))
+            mem.store8(off + 1, clamp(g + fiber, 0, 255))
+            mem.store8(off + 2, clamp(b + fiber, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    w * h * 4
+}

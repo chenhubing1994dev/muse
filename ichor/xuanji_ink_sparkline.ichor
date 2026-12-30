@@ -1,0 +1,164 @@
+// ichor/xuanji_ink_sparkline.ichor — 璇玑 · 宣纸青瓷金箔数据脉动图引擎 (Pure-Ichor Wasm32)
+// Procedural 420x104 RGBA Song-craft ink-wash & brass-gold sparkline synthesizer
+// theme: 0 = 宣纸青瓷金箔 (Atelier Light), 1 = 墨玉鎏金 (Obsidian Dark)
+
+const FB_BASE: i64 = 4096
+const W: i64 = 420
+const H: i64 = 104
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn paper_hash(x: i64, y: i64) -> i64 {
+    var h = (x * 73856093 + y * 19349663) ^ 1274126177
+    h = (h ^ (h >> 13)) * 1274126177
+    let v = (h ^ (h >> 16)) & 7
+    v - 3
+}
+
+// Smoothstep Hermite interpolation between a and b, t in [0..1024]
+fn smooth_lerp(a: i64, b: i64, t: i64) -> i64 {
+    let tc = clamp(t, 0, 1024)
+    let s = (tc * tc * (3072 - 2 * tc)) / 1048576
+    a + ((b - a) * s) / 1024
+}
+
+fn sample_curve_y(x: i64, y0: i64, y1: i64, y2: i64, y3: i64, y4: i64) -> i64 {
+    // 5 nodes at x = 24, 117, 210, 303, 396 (span = 93 px per segment)
+    if x <= 24 { return y0 }
+    if x >= 396 { return y4 }
+    let rel = x - 24
+    let seg = rel / 93
+    let rem = rel - seg * 93
+    let t = (rem * 1024) / 93
+    if seg == 0 { return smooth_lerp(y0, y1, t) }
+    if seg == 1 { return smooth_lerp(y1, y2, t) }
+    if seg == 2 { return smooth_lerp(y2, y3, t) }
+    smooth_lerp(y3, y4, t)
+}
+
+pub fn get_fb_base() -> i64 {
+    FB_BASE
+}
+
+pub fn render_sparkline(v0: i64, v1: i64, v2: i64, v3: i64, v4: i64, theme: i64) -> i64 {
+    var mx: i64 = v0
+    if v1 > mx { mx = v1 }
+    if v2 > mx { mx = v2 }
+    if v3 > mx { mx = v3 }
+    if v4 > mx { mx = v4 }
+    if mx <= 0 { mx = 1 }
+
+    // Map values to y in [18..86] (top=18, bottom=86)
+    let y0 = 86 - (clamp(v0, 0, mx) * 66) / mx
+    let y1 = 86 - (clamp(v1, 0, mx) * 66) / mx
+    let y2 = 86 - (clamp(v2, 0, mx) * 66) / mx
+    let y3 = 86 - (clamp(v3, 0, mx) * 66) / mx
+    let y4 = 86 - (clamp(v4, 0, mx) * 66) / mx
+
+    let dark = theme == 1
+
+    var y: i64 = 0
+    while y < H {
+        let is_grid = (y == 22 || y == 54 || y == 86)
+        var x: i64 = 0
+        while x < W {
+            let grain = paper_hash(x, y)
+            var r: i64 = 246 + grain
+            var g: i64 = 241 + grain
+            var b: i64 = 231 + grain
+
+            if dark {
+                r = 14 + (grain / 2)
+                g = 19 + (grain / 2)
+                b = 29 + (grain / 2)
+            }
+
+            // Hairline Song-craft ledger rules
+            if is_grid && x >= 16 && x <= 404 {
+                if dark {
+                    r = 44
+                    g = 52
+                    b = 64
+                } else {
+                    r = 218
+                    g = 210
+                    b = 194
+                }
+            }
+
+            // Curve area fill & brass-gold / celadon stroke
+            if x >= 24 && x <= 396 {
+                let cy = sample_curve_y(x, y0, y1, y2, y3, y4)
+                let dist = y - cy
+                if dist > 0 && y <= 88 {
+                    let fade = clamp(88 - y, 0, 70)
+                    let alpha = 30 + (fade * 75) / 70
+                    if dark {
+                        r = (r * (255 - alpha) + 63 * alpha) / 255
+                        g = (g * (255 - alpha) + 128 * alpha) / 255
+                        b = (b * (255 - alpha) + 110 * alpha) / 255
+                    } else {
+                        r = (r * (255 - alpha) + 63 * alpha) / 255
+                        g = (g * (255 - alpha) + 102 * alpha) / 255
+                        b = (b * (255 - alpha) + 89 * alpha) / 255
+                    }
+                }
+                let ad = if dist < 0 { -dist } else { dist }
+                if ad <= 2 {
+                    if ad <= 1 {
+                        // Crisp brass-gold core stroke
+                        r = 201
+                        g = 169
+                        b = 106
+                    } else {
+                        // Celadon-jade anti-aliased edge
+                        r = (r + 63) / 2
+                        g = (g + 102) / 2
+                        b = (b + 89) / 2
+                    }
+                }
+            }
+
+            // Stamp 5 vermilion seal nodes (r=4px)
+            var ni: i64 = 0
+            while ni < 5 {
+                let nx = 24 + ni * 93
+                var ny: i64 = y0
+                if ni == 1 { ny = y1 }
+                if ni == 2 { ny = y2 }
+                if ni == 3 { ny = y3 }
+                if ni == 4 { ny = y4 }
+                let dx = x - nx
+                let dy = y - ny
+                let d2 = dx * dx + dy * dy
+                if d2 <= 20 {
+                    if d2 <= 5 {
+                        // Ivory inner dot
+                        r = 250
+                        g = 245
+                        b = 236
+                    } else {
+                        // Vermilion seal ring (#b64234)
+                        r = 182
+                        g = 66
+                        b = 52
+                    }
+                }
+                ni += 1
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

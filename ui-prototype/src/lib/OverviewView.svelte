@@ -1,5 +1,7 @@
 <script lang="ts">
   import CommandOrbit from "./CommandOrbit.svelte";
+  import NumberFlow from "@number-flow/svelte";
+  import { xuanjiStaggerChildren, xuanjiSortable } from "./xuanjiMotion";
   import CommanderPanel from "./CommanderPanel.svelte";
   import Icon from "./Icon.svelte";
   import MemPalacePanel from "./MemPalacePanel.svelte";
@@ -116,10 +118,10 @@
 <header class="view-head">
   <div>
     {#if lifeMode}
-      <h1>今天有什么事，我帮你直接搞定。</h1>
+      <h1 class="xj-blur-reveal">今天有什么事，我帮你直接搞定。</h1>
       <p>一句念头，直接变成精美图片、可分享文案和短视频成品。</p>
     {:else}
-      <h1>第 1 线 · <em>直出造产品</em></h1>
+      <h1 class="xj-blur-reveal">第 1 线 · <em>直出造产品</em></h1>
       <p>无需准备：没想法直接寻猎赚钱机会，有想法写一句话，直出可交互软件、1080p 宣发成片、五张高清图卡与多平台文案。</p>
     {/if}
   </div>
@@ -167,7 +169,7 @@
 {/if}
 
 <div class="pro-cockpit-wrap" class:is-hidden={!proCockpit}>
-<section class="card">
+<section class="card xj-border-beam">
   <div class="card-h">
     <div>
       <h2>璇玑 <em>调度中枢</em></h2>
@@ -200,7 +202,7 @@
                   <rect x="0" y="0" width={stage.pct} height="6" />
                 </svg>
               </span>
-              <i>{stage.value}</i>
+              <i class="xj-numflow"><NumberFlow value={stage.value} /></i>
             </div>
           {/each}
         </div>
@@ -233,35 +235,35 @@
   </div>
 </section>
 
-<section class="stats" aria-label="实时指标">
-  <div class="stat">
+<section class="stats" aria-label="实时指标" use:xuanjiStaggerChildren={":scope > .stat"} use:xuanjiSortable={":scope > .stat"}>
+  <div class="stat" title="拖动卡片可自由排序">
     <small>已登记智能体</small>
-    <b>{agents.length}</b>
+    <b class="xj-numflow"><NumberFlow value={agents.length} /></b>
     <em>Agent Registry 实连记录</em>
   </div>
-  <div class="stat">
+  <div class="stat" title="拖动卡片可自由排序">
     <small>在线 / 执行中</small>
-    <b class="is-jade">{activeCount}</b>
+    <b class="is-jade xj-numflow"><NumberFlow value={activeCount} /></b>
     <em>按最近心跳推导</em>
   </div>
-  <div class="stat">
+  <div class="stat" title="拖动卡片可自由排序">
     <small>任务成功率</small>
-    <b>{percent(successRate)}</b>
+    <b class="xj-numflow">{#if successRate !== null}<NumberFlow value={Math.round(successRate * 100)} suffix="%" />{:else}{percent(successRate)}{/if}</b>
     <em>仅统计真实完成样本</em>
   </div>
-  <div class="stat">
+  <div class="stat" title="拖动卡片可自由排序">
     <small>审查通过率</small>
-    <b>{percent(reviewRate)}</b>
+    <b class="xj-numflow">{#if reviewRate !== null}<NumberFlow value={Math.round(reviewRate * 100)} suffix="%" />{:else}{percent(reviewRate)}{/if}</b>
     <em>仅统计 Reviewer 样本</em>
   </div>
-  <div class="stat">
+  <div class="stat" title="拖动卡片可自由排序">
     <small>排队 / 待批</small>
-    <b class="is-gold">{queueSnapshot?.counts.queued ?? 0}<span class="stat-sep">/</span>{queueSnapshot?.counts.waiting_approval ?? 0}</b>
+    <b class="is-gold xj-numflow"><NumberFlow value={queueSnapshot?.counts.queued ?? 0} /><span class="stat-sep">/</span><NumberFlow value={queueSnapshot?.counts.waiting_approval ?? 0} /></b>
     <em>Commander 队列实时</em>
   </div>
-  <div class="stat">
+  <div class="stat" title="拖动卡片可自由排序">
     <small>已交付产品</small>
-    <b>{products.length}</b>
+    <b class="xj-numflow"><NumberFlow value={products.length} /></b>
     <em>需人工验收后发布</em>
   </div>
 </section>

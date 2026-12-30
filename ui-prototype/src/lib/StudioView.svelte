@@ -439,7 +439,7 @@
     videoPrompt = studioCompose().slice(0, 2000);
     studioStage = Math.max(studioStage, 3);
     studioMessage = "已带入下方极速出片与视频创作表单，点击「直出成片」即可生成 MP4。";
-    document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("products")?.scrollIntoView({ behavior: document.documentElement.classList.contains("xj-sw-webkit") ? "auto" : "smooth", block: "start" });
   }
 
   function stopOneClickTracking(): void {
@@ -478,7 +478,7 @@
     oneClickResult = null;
     oneClickProgressPercent = 2;
     oneClickProgressStage = "plan_script";
-    oneClickProgressMessage = "已提交至 MuseCommander 任务队列，正在启动流水线…";
+    oneClickProgressMessage = "已提交至璇玑统帅任务队列，正在启动流水线…";
     oneClickCacheHit = false;
     oneClickCacheHitCount = 0;
     oneClickStreamMode = "";
@@ -492,7 +492,7 @@
     oneClickElapsedTimer = setInterval(() => {
       oneClickElapsedSec = Number(((Date.now() - startedAt) / 1000).toFixed(1));
     }, 200);
-    oneClickMessage = "MuseCommander 正在依次执行：规划分镜 → 本地配音 → 运镜合成 → 全帧 QA 质检 → 打包成片…";
+    oneClickMessage = "璇玑统帅正在依次执行：规划分镜 → 本地配音 → 运镜合成 → 全帧 QA 质检 → 打包成片…";
     try {
       const response = await client.commanderVideoProduce({
         topic: topicText,
@@ -560,7 +560,7 @@
       } catch (mediaErr) {
         oneClickMessage = `成片已通过 QA 并入库（耗时 ${oneClickElapsedSec}s），但内联预览加载失败：${mediaErr instanceof Error ? mediaErr.message : "未知错误"}`;
       }
-      if (!oneClickMessage || oneClickMessage.startsWith("MuseCommander")) {
+      if (!oneClickMessage || oneClickMessage.startsWith("璇玑统帅")) {
         oneClickMessage = `一次成片成功！耗时 ${oneClickElapsedSec}s · QA 通过 · 已自动入库到成果库（仍需人工审片后发布）。`;
       }
       await onRefresh();
@@ -1223,7 +1223,7 @@
 
   <section class="inspiration-form" id="one-click-video-panel" aria-label="极速出片">
     <b>⚡ 极速出片（Commander 零故障底座）</b>
-    <small>输入一句话选题即可直接由 MuseCommander 全自动完成分镜、本地配音（粤语/国语）、缓动运镜调色、全帧 QA 质检与高清 MP4 直出；ComfyUI 未就绪时自动无感降级为高清图板，绝不阻断出片。</small>
+    <small>输入一句话选题即可直接由璇玑统帅全自动完成分镜、本地配音（粤语/国语）、缓动运镜调色、全帧 QA 质检与高清 MP4 直出；ComfyUI 未就绪时自动无感降级为高清图板，绝不阻断出片。</small>
     <label for="oneclick-topic">一句话选题</label>
     <input id="oneclick-topic" type="text" bind:value={oneClickTopic} maxlength="160" placeholder="例如：三个被忽略的效率原则，让你每天多出两小时深度工作" />
     <div class="vs-two-col">
@@ -1307,7 +1307,7 @@
         <div class="oneclick-progress-head">
           <div class="oneclick-progress-title">
             <strong>{oneClickProgressPercent}%</strong>
-            <span>{oneClickProgressMessage || "等待 MuseCommander 调度…"}</span>
+            <span>{oneClickProgressMessage || "等待璇玑统帅调度…"}</span>
           </div>
           <div class="oneclick-progress-badges">
             {#if oneClickCacheHit || oneClickCacheHitCount > 0}

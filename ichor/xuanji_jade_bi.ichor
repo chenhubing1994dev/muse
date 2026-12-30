@@ -1,0 +1,171 @@
+// ichor/xuanji_jade_bi.ichor — 璇玑 · 良渚宋韵玉璧云雷纹引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Imperial Jade Bi Disc with 3D directional-light relief embossing
+// 4 minerals: 0=和田羊脂, 1=龙泉青玉, 2=墨玉玄璧, 3=古沁黄玉
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+// Fast triangle wave in [-128, 128] with period 256
+fn tri_wave(t: i64) -> i64 {
+    let m = t & 255
+    if m < 64 { return m * 2 }
+    if m < 192 { return 256 - m * 2 }
+    m * 2 - 512
+}
+
+// Integer square root for radial Bi disc geometry
+fn isqrt(n: i64) -> i64 {
+    if n <= 0 { return 0 }
+    var x: i64 = n
+    var y: i64 = (x + 1) / 2
+    var iter: i64 = 0
+    while y < x && iter < 16 {
+        x = y
+        y = (x + n / x) / 2
+        iter += 1
+    }
+    x
+}
+
+// Carved relief heightfield on the Jade Bi disc surface
+fn jade_relief(x: i64, y: i64, r: i64, seed: i64) -> i64 {
+    // Raised inner and outer rims (肉好之廓)
+    if r >= 76 && r <= 82 { return 28 }
+    if r >= 27 && r <= 32 { return 26 }
+    if r >= 51 && r <= 54 { return 20 }
+
+    let sx = x + ((seed * 5) & 31)
+    let sy = y + ((seed * 7) & 31)
+
+    if r > 54 && r < 76 {
+        // Outer band: Yunleiwen (云雷纹) cloud-scroll fretwork
+        let u = sx & 15
+        let v = sy & 15
+        let du = abs_i(u - 8)
+        let dv = abs_i(v - 8)
+        let d = if du > dv { du } else { dv }
+        if d == 6 || d == 3 { return 22 }
+        return 8
+    }
+
+    if r > 32 && r < 51 {
+        // Inner band: Puwen (蒲纹 / 谷纹) rush-mat raised bosses
+        let gx = (sx & 15) - 8
+        let gy = (sy & 15) - 8
+        let boss = 18 - (gx * gx + gy * gy) / 3
+        if boss > 0 { return 10 + boss }
+        return 6
+    }
+    0
+}
+
+fn render_jade_bi(mineral: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2
+    let s_off = (seed * 19) & 255
+
+    // Base mineral RGB
+    var br: i64 = 224
+    var bg: i64 = 216
+    var bb: i64 = 198
+    // Mineral translucency vein tint
+    var vr: i64 = 244
+    var vg: i64 = 238
+    var vb: i64 = 222
+
+    if mineral == 1 {
+        // 龙泉青玉
+        br = 96; bg = 142; bb = 124
+        vr = 148; vg = 192; vb = 172
+    } else if mineral == 2 {
+        // 墨玉玄璧
+        br = 38; bg = 49; bb = 45
+        vr = 198; vg = 168; vb = 104
+    } else if mineral == 3 {
+        // 古沁黄玉
+        br = 188; bg = 152; bb = 90
+        vr = 136; vg = 96; vb = 52
+    }
+
+    var y: i64 = 0
+    while y < H {
+        let dy = y - cy
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let r2 = dx * dx + dy * dy
+            let r = isqrt(r2)
+            let h = hash2d(x, y, seed)
+            let g_bits = h & 7
+            let grain = g_bits - 3
+
+            var cr: i64 = 22
+            var cg: i64 = 25
+            var cb: i64 = 24
+
+            if r >= 27 && r <= 82 {
+                // Inside the carved Jade Bi disc
+                let h0 = jade_relief(x, y, r, seed)
+                let hx = jade_relief(x + 1, y, isqrt((dx + 1) * (dx + 1) + dy * dy), seed)
+                let hy = jade_relief(x, y + 1, isqrt(dx * dx + (dy + 1) * (dy + 1)), seed)
+
+                // Directional Song candlelight from upper-left
+                let light = (h0 - hx) * 3 + (h0 - hy) * 3
+
+                // Organic mineral mottling & subsurface jade glow (玉沁与温润感)
+                let cloud = tri_wave(x * 2 + y + s_off) + tri_wave(y * 3 - x + s_off * 2) / 2
+                let vein = clamp((cloud + 180) / 8, 0, 44)
+                let rim_glow = if r > 74 || r < 33 { 14 } else { 0 }
+
+                cr = (br * (64 - vein) + vr * vein) / 64 + light + rim_glow + grain
+                cg = (bg * (64 - vein) + vg * vein) / 64 + light + rim_glow + grain
+                cb = (bb * (64 - vein) + vb * vein) / 64 + light + rim_glow / 2 + grain
+            } else {
+                // Silk brocade presentation cushion behind & through the Bi aperture
+                let bg_sheen = tri_wave(x + y * 2 + s_off) / 18
+                let dist_shadow = if r > 82 && r < 92 { (92 - r) * 2 } else { 0 }
+                let hole_shadow = if r < 27 && r > 18 { (r - 18) * 2 } else { 0 }
+                let sh = dist_shadow + hole_shadow
+                cr = 30 + bg_sheen - sh + grain / 2
+                cg = 34 + bg_sheen - sh + grain / 2
+                cb = 32 + bg_sheen - sh + grain / 2
+            }
+
+            // Fine antique brass frame around display case
+            if x < 3 || x >= W - 3 || y < 3 || y >= H - 3 {
+                cr = 186; cg = 156; cb = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

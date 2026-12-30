@@ -557,7 +557,7 @@ fn open_path_in_os(path: &Path) -> Result<(), String> {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("调用文件管理器失败: {e}"))?;
-        return Ok(());
+        Ok(())
     }
     #[cfg(target_os = "macos")]
     {
@@ -771,7 +771,7 @@ fn list_local_works(
     let mut items: Vec<LocalWorkItem> = Vec::new();
     collect_works_recursive(&data_root.join("outputs"), &mut items, 0);
     collect_works_recursive(&data_root.join("data").join("products"), &mut items, 0);
-    items.sort_by(|a, b| b.modified_secs.cmp(&a.modified_secs));
+    items.sort_by_key(|a| std::cmp::Reverse(a.modified_secs));
     items.truncate(30);
     Ok(items)
 }
@@ -1039,7 +1039,7 @@ fn invoke_model_chat(
 
     let stdout_txt = String::from_utf8_lossy(&output.stdout).to_string();
     let parsed: serde_json::Value = serde_json::from_str(&stdout_txt)
-        .map_err(|_| format!("接口返回非 JSON 内容：{}", &stdout_txt.chars().take(160).collect::<String>()))?;
+        .map_err(|_| format!("接口返回非 JSON 内容：{}", stdout_txt.chars().take(160).collect::<String>()))?;
     if let Some(err_obj) = parsed.get("error") {
         let msg = err_obj
             .get("message")
@@ -1066,6 +1066,801 @@ fn invoke_model_chat(
         latency_ms,
         endpoint,
     })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IchorVaultAuditItem {
+    name: String,
+    #[serde(alias = "size_bytes")]
+    size_bytes: u64,
+    mtime: i64,
+    sha256: String,
+    crc32c: String,
+    duplicate: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IchorVaultAuditReport {
+    engine: String,
+    dir: String,
+    items: Vec<IchorVaultAuditItem>,
+    #[serde(alias = "file_count")]
+    file_count: u64,
+    #[serde(alias = "unique_count")]
+    unique_count: u64,
+    #[serde(alias = "duplicate_count")]
+    duplicate_count: u64,
+    #[serde(alias = "total_bytes")]
+    total_bytes: u64,
+    #[serde(alias = "reclaimable_bytes")]
+    reclaimable_bytes: u64,
+    #[serde(default, alias = "removed_count")]
+    removed_count: u64,
+    #[serde(default, alias = "freed_bytes")]
+    freed_bytes: u64,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+    #[serde(default)]
+    binary_path: String,
+}
+
+fn resolve_ichor_vault_audit_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    // 1. Prioritize Grace 0.3.8 native audit binary (44 KB, hardware SHA-NI + SSE4.2 CRC32C)
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-audit"));
+            candidates.push(root.join("ichor").join("bin").join("xuanji-vault-audit"));
+        }
+    }
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-audit"));
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-audit"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/ichor/bin/xuanji-vault-audit"));
+    if let Some(home) = env::var_os("HOME") {
+        let home_bin = PathBuf::from(home).join(".local").join("bin");
+        candidates.push(home_bin.join("xuanji-grace-audit"));
+        candidates.push(home_bin.join("xuanji-vault-audit"));
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_ichor_vault_audit(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<IchorVaultAuditReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_ichor_vault_audit_bin(&root_state)
+        .ok_or_else(|| "未找到神血审计程序 xuanji-vault-audit，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .output()
+        .map_err(|e| format!("调用神血审计器失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("神血审计器返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let mut report: IchorVaultAuditReport = serde_json::from_str(stdout.trim())
+        .map_err(|e| format!("解析神血 JSON 报告失败: {e}"))?;
+    report.binary_path = bin.to_string_lossy().into_owned();
+    Ok(report)
+}
+
+#[tauri::command]
+fn dedup_ichor_vault(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<IchorVaultAuditReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_ichor_vault_audit_bin(&root_state)
+        .ok_or_else(|| "未找到神血审计程序 xuanji-vault-audit，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg("--dedup")
+        .output()
+        .map_err(|e| format!("调用神血去重失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("神血去重返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let mut report: IchorVaultAuditReport = serde_json::from_str(stdout.trim())
+        .map_err(|e| format!("解析神血去重 JSON 报告失败: {e}"))?;
+    report.binary_path = bin.to_string_lossy().into_owned();
+    Ok(report)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IchorVaultSearchItem {
+    name: String,
+    path: String,
+    #[serde(alias = "size_bytes")]
+    size_bytes: u64,
+    mtime: u64,
+    #[serde(alias = "match_in")]
+    match_in: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IchorVaultSearchReport {
+    engine: String,
+    dir: String,
+    query: String,
+    items: Vec<IchorVaultSearchItem>,
+    #[serde(alias = "matched_count")]
+    matched_count: usize,
+    #[serde(alias = "scanned_count")]
+    scanned_count: usize,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+}
+
+#[tauri::command]
+fn search_ichor_vault(
+    query: String,
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<IchorVaultSearchReport, String> {
+    let q = query.trim().to_string();
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_ichor_vault_audit_bin(&root_state)
+        .ok_or_else(|| "未找到神血审计程序 xuanji-vault-audit，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg("--search")
+        .arg(&q)
+        .output()
+        .map_err(|e| format!("调用神血极速检索失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("神血检索返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析神血检索报告失败: {e}"))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IchorSysPulseReport {
+    engine: String,
+    hostname: String,
+    #[serde(alias = "ram_total_mb")]
+    ram_total_mb: u64,
+    #[serde(alias = "ram_avail_mb")]
+    ram_avail_mb: u64,
+    #[serde(alias = "ram_used_pct")]
+    ram_used_pct: u64,
+    #[serde(alias = "load_1m")]
+    load_1m: String,
+    #[serde(alias = "uptime_sec")]
+    uptime_sec: u64,
+    #[serde(alias = "works_count")]
+    works_count: usize,
+    #[serde(alias = "works_bytes")]
+    works_bytes: u64,
+    #[serde(alias = "cache_bytes")]
+    cache_bytes: u64,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+}
+
+fn resolve_ichor_sys_pulse_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            // Prefer Grace 0.3.8 native ELF (28 KB, 9.2x smaller) before Ichor fallback
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-pulse"));
+            candidates.push(root.join("ichor").join("bin").join("xuanji-sys-pulse"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(&home).join(".local").join("bin").join("xuanji-grace-pulse"));
+        candidates.push(PathBuf::from(&home).join(".local").join("bin").join("xuanji-sys-pulse"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-pulse"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-pulse"));
+    candidates.push(PathBuf::from("/usr/bin/xuanji-sys-pulse"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/ichor/bin/xuanji-sys-pulse"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn get_ichor_sys_pulse(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<IchorSysPulseReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let bin = resolve_ichor_sys_pulse_bin(&root_state)
+        .ok_or_else(|| "未找到神血脉象程序 xuanji-sys-pulse，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&data_root)
+        .output()
+        .map_err(|e| format!("调用神血脉象失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("神血脉象返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析神血脉象 JSON 失败: {e}"))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IchorGalleryReport {
+    engine: String,
+    #[serde(alias = "output_path")]
+    output_path: String,
+    #[serde(alias = "total_count")]
+    total_count: usize,
+    #[serde(alias = "image_count")]
+    image_count: usize,
+    #[serde(alias = "media_count")]
+    media_count: usize,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+}
+
+fn resolve_ichor_gallery_gen_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            // Prefer Grace 0.3.8 native ELF (28 KB, 9.2x smaller) before Ichor fallback
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-gallery"));
+            candidates.push(root.join("ichor").join("bin").join("xuanji-gallery-gen"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(&home).join(".local").join("bin").join("xuanji-grace-gallery"));
+        candidates.push(PathBuf::from(&home).join(".local").join("bin").join("xuanji-gallery-gen"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-gallery"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-gallery"));
+    candidates.push(PathBuf::from("/usr/bin/xuanji-gallery-gen"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/ichor/bin/xuanji-gallery-gen"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn build_ichor_gallery(
+    open_after: Option<bool>,
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<IchorGalleryReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_ichor_gallery_gen_bin(&root_state)
+        .ok_or_else(|| "未找到神血画廊生成器 xuanji-gallery-gen，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .output()
+        .map_err(|e| format!("调用神血画廊生成器失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("神血画廊生成异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let report: IchorGalleryReport =
+        serde_json::from_str(stdout.trim()).map_err(|e| format!("解析神血画廊报告失败: {e}"))?;
+
+    if open_after.unwrap_or(true) {
+        let _ = open_path_in_os(Path::new(&report.output_path));
+    }
+    Ok(report)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IchorInkLedgerReport {
+    #[serde(alias = "engine")]
+    engine: String,
+    #[serde(alias = "total_files")]
+    total_files: usize,
+    #[serde(alias = "total_bytes")]
+    total_bytes: u64,
+    #[serde(alias = "img_count")]
+    img_count: usize,
+    #[serde(alias = "img_bytes")]
+    img_bytes: u64,
+    #[serde(alias = "media_count")]
+    media_count: usize,
+    #[serde(alias = "media_bytes")]
+    media_bytes: u64,
+    #[serde(alias = "web_count")]
+    web_count: usize,
+    #[serde(alias = "web_bytes")]
+    web_bytes: u64,
+    #[serde(alias = "doc_count")]
+    doc_count: usize,
+    #[serde(alias = "doc_bytes")]
+    doc_bytes: u64,
+    #[serde(alias = "other_count")]
+    other_count: usize,
+    #[serde(alias = "other_bytes")]
+    other_bytes: u64,
+    #[serde(alias = "largest_name")]
+    largest_name: String,
+    #[serde(alias = "largest_bytes")]
+    largest_bytes: u64,
+    #[serde(alias = "md_path")]
+    md_path: String,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+}
+
+fn resolve_ichor_ink_ledger_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            // Prefer Grace 0.3.8 native ELF (28 KB, 9.2x smaller) before Ichor fallback
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-ledger"));
+            candidates.push(root.join("ichor").join("bin").join("xuanji-ink-ledger"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(&home).join(".local").join("bin").join("xuanji-grace-ledger"));
+        candidates.push(PathBuf::from(&home).join(".local").join("bin").join("xuanji-ink-ledger"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-ledger"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-ledger"));
+    candidates.push(PathBuf::from("/usr/bin/xuanji-ink-ledger"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/ichor/bin/xuanji-ink-ledger"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_ichor_ink_ledger(
+    write_md: Option<bool>,
+    open_after: Option<bool>,
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<IchorInkLedgerReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_ichor_ink_ledger_bin(&root_state)
+        .ok_or_else(|| "未找到神血账册引擎 xuanji-ink-ledger，请确认已编译安装".to_string())?;
+
+    let mut cmd = Command::new(&bin);
+    cmd.arg(&works_dir);
+    if write_md.unwrap_or(false) {
+        cmd.arg("--write-md");
+    }
+    let output = cmd
+        .output()
+        .map_err(|e| format!("调用神血账册引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("神血账册盘点异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let report: IchorInkLedgerReport =
+        serde_json::from_str(stdout.trim()).map_err(|e| format!("解析神血账册报告失败: {e}"))?;
+
+    if write_md.unwrap_or(false) && open_after.unwrap_or(true) && !report.md_path.is_empty() {
+        let _ = open_path_in_os(Path::new(&report.md_path));
+    }
+    Ok(report)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceVaultHashReport {
+    engine: String,
+    #[serde(alias = "total_files")]
+    total_files: usize,
+    #[serde(alias = "total_bytes")]
+    total_bytes: u64,
+    #[serde(alias = "unique_hashes")]
+    unique_hashes: usize,
+    #[serde(alias = "duplicate_files")]
+    duplicate_files: usize,
+    #[serde(alias = "reclaimable_bytes")]
+    reclaimable_bytes: u64,
+    #[serde(alias = "vault_fingerprint")]
+    vault_fingerprint: String,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_vault_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-vault"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-vault"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-vault"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-vault"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_vault_hash(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<GraceVaultHashReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_grace_vault_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 硬件指纹引擎 xuanji-grace-vault，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .output()
+        .map_err(|e| format!("调用 Grace 硬件指纹引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 指纹校验返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 指纹报告失败: {e}"))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceIndexMatch {
+    name: String,
+    #[serde(alias = "size_bytes")]
+    size_bytes: u64,
+    #[serde(alias = "match_in")]
+    match_in: String,
+    snippet: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceWorkspaceIndexReport {
+    engine: String,
+    dir: String,
+    query: String,
+    #[serde(alias = "total_files")]
+    total_files: u64,
+    #[serde(alias = "total_bytes")]
+    total_bytes: u64,
+    #[serde(alias = "docs_count")]
+    docs_count: u64,
+    #[serde(alias = "images_count")]
+    images_count: u64,
+    #[serde(alias = "audio_count")]
+    audio_count: u64,
+    #[serde(alias = "video_count")]
+    video_count: u64,
+    #[serde(alias = "other_count")]
+    other_count: u64,
+    #[serde(alias = "matched_count")]
+    matched_count: u64,
+    #[serde(alias = "wyhash_digest")]
+    wyhash_digest: String,
+    matches: Vec<GraceIndexMatch>,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_index_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-index"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-index"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-index"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-index"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_workspace_index(
+    query: Option<String>,
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<GraceWorkspaceIndexReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_grace_index_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace WyHash 索引引擎 xuanji-grace-index，请确认已编译安装".to_string())?;
+
+    let mut cmd = Command::new(&bin);
+    cmd.arg(&works_dir);
+    if let Some(q) = query {
+        let trimmed = q.trim();
+        if !trimmed.is_empty() {
+            cmd.arg("--query").arg(trimmed);
+        }
+    }
+    let output = cmd
+        .output()
+        .map_err(|e| format!("调用 Grace WyHash 索引引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 索引返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 索引报告失败: {e}"))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceManifestItem {
+    name: String,
+    #[serde(alias = "size_bytes")]
+    size_bytes: u64,
+    crc32c: String,
+    sha16: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceAssetManifestReport {
+    engine: String,
+    dir: String,
+    #[serde(alias = "generated_at")]
+    generated_at: i64,
+    #[serde(alias = "file_count")]
+    file_count: u64,
+    #[serde(alias = "total_bytes")]
+    total_bytes: u64,
+    #[serde(alias = "wyhash_digest")]
+    wyhash_digest: String,
+    #[serde(alias = "root_sha256")]
+    root_sha256: String,
+    #[serde(alias = "proof_b64url")]
+    proof_b64url: String,
+    items: Vec<GraceManifestItem>,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_manifest_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-manifest"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-manifest"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-manifest"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-manifest"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_asset_manifest(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<GraceAssetManifestReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_grace_manifest_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 资产清单引擎 xuanji-grace-manifest，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .output()
+        .map_err(|e| format!("调用 Grace 资产清单引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 清单生成返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 清单报告失败: {e}"))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceRankItem {
+    rank: u64,
+    name: String,
+    #[serde(alias = "size_bytes")]
+    size_bytes: u64,
+    mtime: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceRankReport {
+    engine: String,
+    dir: String,
+    #[serde(alias = "sort_mode")]
+    sort_mode: String,
+    #[serde(alias = "total_files")]
+    total_files: u64,
+    #[serde(alias = "total_bytes")]
+    total_bytes: u64,
+    #[serde(alias = "avg_bytes")]
+    avg_bytes: u64,
+    #[serde(alias = "max_bytes")]
+    max_bytes: u64,
+    #[serde(alias = "newest_mtime")]
+    newest_mtime: i64,
+    items: Vec<GraceRankItem>,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_rank_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-rank"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-rank"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-rank"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-rank"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_rank_works(
+    sort_mode: Option<String>,
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<GraceRankReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_grace_rank_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 排序引擎 xuanji-grace-rank，请确认已编译安装".to_string())?;
+
+    let mode = match sort_mode.as_deref().map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        Some("mtime") => "mtime",
+        Some("name") => "name",
+        _ => "size",
+    };
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(mode)
+        .output()
+        .map_err(|e| format!("调用 Grace 排序引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 排序返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 排序报告失败: {e}"))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceSummaryBucket {
+    count: u64,
+    bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceSummaryCategories {
+    image: GraceSummaryBucket,
+    audio: GraceSummaryBucket,
+    video: GraceSummaryBucket,
+    doc: GraceSummaryBucket,
+    other: GraceSummaryBucket,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceSummaryReport {
+    engine: String,
+    dir: String,
+    #[serde(alias = "total_files")]
+    total_files: u64,
+    #[serde(alias = "total_bytes")]
+    total_bytes: u64,
+    #[serde(alias = "elapsed_ms")]
+    elapsed_ms: u64,
+    categories: GraceSummaryCategories,
+}
+
+fn resolve_grace_summary_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-summary"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-summary"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-summary"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-summary"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_workspace_summary(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<GraceSummaryReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_grace_summary_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 分类画像引擎 xuanji-grace-summary，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .output()
+        .map_err(|e| format!("调用 Grace 分类画像引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 分类画像返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 分类画像报告失败: {e}"))
 }
 
 #[tauri::command]
@@ -1157,8 +1952,18 @@ pub fn run() {
     env::set_var("NO_PROXY", "127.0.0.1,localhost,::1,[::1]");
     env::set_var("no_proxy", "127.0.0.1,localhost,::1,[::1]");
     #[cfg(target_os = "linux")]
-    if env::var_os("GIO_USE_PROXY_RESOLVER").is_none() {
-        env::set_var("GIO_USE_PROXY_RESOLVER", "dummy");
+    {
+        if env::var_os("GIO_USE_PROXY_RESOLVER").is_none() {
+            env::set_var("GIO_USE_PROXY_RESOLVER", "dummy");
+        }
+        // Root-fix WebKitGTK 2.42+/2.54+ black-screen rendering on Linux Wayland + Mesa/AMD GPUs.
+        // Users can still override explicitly via environment variables if desired.
+        if env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+            env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
+        if env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
+            env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+        }
     }
 
     let app = tauri::Builder::default()
@@ -1271,7 +2076,18 @@ pub fn run() {
             save_local_work,
             get_model_api_config,
             save_model_api_config,
-            invoke_model_chat
+            invoke_model_chat,
+            run_ichor_vault_audit,
+            dedup_ichor_vault,
+            search_ichor_vault,
+            get_ichor_sys_pulse,
+            build_ichor_gallery,
+            run_ichor_ink_ledger,
+            run_grace_vault_hash,
+            run_grace_workspace_index,
+            run_grace_asset_manifest,
+            run_grace_rank_works,
+            run_grace_workspace_summary
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Xuanji desktop application");

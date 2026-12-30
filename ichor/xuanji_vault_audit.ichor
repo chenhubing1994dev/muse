@@ -1,0 +1,289 @@
+// ichor/xuanji_vault_audit.ichor — 璇玑作品匣神血审计器 (Native Pure-Ichor CLI Sidecar)
+// 100% Pure Ichor · Zero GC · Hardware CRC-32C + SHA-256 + RFC 8259 JSON Output
+//
+// Build:
+//   ichor build --release ichor/xuanji_vault_audit.ichor -o ichor/bin/xuanji-vault-audit
+// Usage:
+//   xuanji-vault-audit <directory>
+
+fn json_escape(s: str) -> str {
+    let n = str.len(s)
+    var sb = StringBuilder.with_capacity(n + 16)
+    var i: i64 = 0
+    while i < n {
+        let ch = str.byte_at(s, i)
+        if ch == 34 {
+            sb.push_str("\\\"")
+        } else if ch == 92 {
+            sb.push_str("\\\\")
+        } else if ch == 10 {
+            sb.push_str("\\n")
+        } else if ch == 13 {
+            sb.push_str("\\r")
+        } else if ch == 9 {
+            sb.push_str("\\t")
+        } else if ch >= 32 {
+            sb.push_byte(ch)
+        }
+        i += 1
+    }
+    sb.finish()
+}
+
+fn str_to_bytes(s: str) -> Bytes {
+    let n = str.len(s)
+    var out = Bytes.with_capacity(n + 1)
+    var i: i64 = 0
+    while i < n {
+        out.push(str.byte_at(s, i))
+        i += 1
+    }
+    out
+}
+
+fn u32_to_hex(val: i64) -> str {
+    let hex = "0123456789abcdef"
+    var sb = StringBuilder.with_capacity(8)
+    var shift: i64 = 28
+    while shift >= 0 {
+        let nib = (val >> shift) & 15
+        sb.push_byte(str.byte_at(hex, nib))
+        shift -= 4
+    }
+    sb.finish()
+}
+
+fn join_path(dir: str, name: str) -> str {
+    let n = str.len(dir)
+    if n > 0 && str.byte_at(dir, n - 1) == 47 {
+        return str.concat(dir, name)
+    }
+    str.concat(str.concat(dir, "/"), name)
+}
+
+fn audit_directory(dir: str, do_dedup: i64) -> str with fs.Read, fs.Write {
+    let t0 = os.epoch_ms()
+    let entries = os.listdir(dir)
+    let total_entries = entries.len()
+
+    var seen = StrMap.new()
+    var sb = StringBuilder.with_capacity(4096)
+    sb.push_str("{\"engine\":\"ichor-0.4.0\",\"dir\":\"")
+    sb.push_str(json_escape(dir))
+    sb.push_str("\",\"items\":[")
+
+    var file_count: i64 = 0
+    var unique_count: i64 = 0
+    var dup_count: i64 = 0
+    var removed_count: i64 = 0
+    var total_bytes: i64 = 0
+    var reclaimable_bytes: i64 = 0
+    var freed_bytes: i64 = 0
+
+    var i: i64 = 0
+    while i < total_entries {
+        let name = entries.get(i)
+        if str.len(name) > 0 && str.byte_at(name, 0) != 46 {
+            let full = join_path(dir, name)
+            let kind = os.stat_kind(full)
+            if kind == 1 {
+                let sz = os.stat_size(full)
+                let mtime = os.stat_mtime(full)
+                let content = fs.read_text(full)
+                let sha = crypto.sha256_str(content)
+                let raw_b = str_to_bytes(content)
+                let crc = hash.crc32c_bytes(raw_b)
+                let crc_hex = u32_to_hex(crc)
+
+                var is_dup: i64 = 0
+                let prev = seen.get_or(sha, 0)
+                if prev > 0 {
+                    is_dup = 1
+                    dup_count += 1
+                    reclaimable_bytes += sz
+                    if do_dedup == 1 {
+                        if os.unlink(full) == 0 {
+                            removed_count += 1
+                            freed_bytes += sz
+                        }
+                    }
+                } else {
+                    seen.insert(sha, 1)
+                    unique_count += 1
+                }
+
+                if file_count > 0 {
+                    sb.push_str(",")
+                }
+                sb.push_str("{\"name\":\"")
+                sb.push_str(json_escape(name))
+                sb.push_str("\",\"size_bytes\":")
+                sb.push_str(str.from_i64(sz))
+                sb.push_str(",\"mtime\":")
+                sb.push_str(str.from_i64(mtime))
+                sb.push_str(",\"sha256\":\"")
+                sb.push_str(sha)
+                sb.push_str("\",\"crc32c\":\"")
+                sb.push_str(crc_hex)
+                sb.push_str("\",\"duplicate\":")
+                if is_dup == 1 {
+                    sb.push_str("true")
+                } else {
+                    sb.push_str("false")
+                }
+                sb.push_str("}")
+
+                file_count += 1
+                total_bytes += sz
+            }
+        }
+        i += 1
+    }
+
+    let elapsed = os.epoch_ms() - t0
+    sb.push_str("],\"file_count\":")
+    sb.push_str(str.from_i64(file_count))
+    sb.push_str(",\"unique_count\":")
+    sb.push_str(str.from_i64(unique_count))
+    sb.push_str(",\"duplicate_count\":")
+    sb.push_str(str.from_i64(dup_count))
+    sb.push_str(",\"total_bytes\":")
+    sb.push_str(str.from_i64(total_bytes))
+    sb.push_str(",\"reclaimable_bytes\":")
+    sb.push_str(str.from_i64(reclaimable_bytes))
+    sb.push_str(",\"removed_count\":")
+    sb.push_str(str.from_i64(removed_count))
+    sb.push_str(",\"freed_bytes\":")
+    sb.push_str(str.from_i64(freed_bytes))
+    sb.push_str(",\"elapsed_ms\":")
+    sb.push_str(str.from_i64(elapsed))
+    sb.push_str("}")
+    sb.finish()
+}
+
+
+fn to_lower_ascii(ch: i64) -> i64 {
+    if ch >= 65 && ch <= 90 { return ch + 32 }
+    ch
+}
+
+fn contains_ci(hay: str, needle: str) -> i64 {
+    let hn = str.len(hay)
+    let nn = str.len(needle)
+    if nn == 0 { return 1 }
+    if nn > hn { return 0 }
+    let limit = hn - nn
+    var i: i64 = 0
+    while i <= limit {
+        var j: i64 = 0
+        var ok: i64 = 1
+        while j < nn {
+            if to_lower_ascii(str.byte_at(hay, i + j)) != to_lower_ascii(str.byte_at(needle, j)) {
+                ok = 0
+                break
+            }
+            j += 1
+        }
+        if ok == 1 { return 1 }
+        i += 1
+    }
+    0
+}
+
+fn is_text_like(name: str) -> i64 {
+    if contains_ci(name, ".html") == 1 { return 1 }
+    if contains_ci(name, ".txt") == 1 { return 1 }
+    if contains_ci(name, ".md") == 1 { return 1 }
+    if contains_ci(name, ".json") == 1 { return 1 }
+    if contains_ci(name, ".svg") == 1 { return 1 }
+    if contains_ci(name, ".csv") == 1 { return 1 }
+    0
+}
+
+fn search_directory(dir: str, query: str) -> str with fs.Read {
+    let t0 = os.epoch_ms()
+    let entries = os.listdir(dir)
+    let total_entries = entries.len()
+
+    var sb = StringBuilder.with_capacity(4096)
+    sb.push_str("{\"engine\":\"ichor-0.4.0\",\"dir\":\"")
+    sb.push_str(json_escape(dir))
+    sb.push_str("\",\"query\":\"")
+    sb.push_str(json_escape(query))
+    sb.push_str("\",\"items\":[")
+
+    var scanned: i64 = 0
+    var matched: i64 = 0
+    var i: i64 = 0
+    while i < total_entries {
+        let name = entries.get(i)
+        if str.len(name) > 0 && str.byte_at(name, 0) != 46 {
+            let full = join_path(dir, name)
+            if os.stat_kind(full) == 1 {
+                scanned += 1
+                let sz = os.stat_size(full)
+                let mt = os.stat_mtime(full)
+                var match_in = ""
+                if contains_ci(name, query) == 1 {
+                    match_in = "name"
+                } else if is_text_like(name) == 1 && sz > 0 && sz <= 2097152 {
+                    let body = fs.read_text(full)
+                    if contains_ci(body, query) == 1 {
+                        match_in = "content"
+                    }
+                }
+                if str.len(match_in) > 0 {
+                    if matched > 0 { sb.push_str(",") }
+                    sb.push_str("{\"name\":\"")
+                    sb.push_str(json_escape(name))
+                    sb.push_str("\",\"path\":\"")
+                    sb.push_str(json_escape(full))
+                    sb.push_str("\",\"size_bytes\":")
+                    sb.push_str(str.from_i64(sz))
+                    sb.push_str(",\"mtime\":")
+                    sb.push_str(str.from_i64(mt))
+                    sb.push_str(",\"match_in\":\"")
+                    sb.push_str(match_in)
+                    sb.push_str("\"}")
+                    matched += 1
+                }
+            }
+        }
+        i += 1
+    }
+
+    let elapsed = os.epoch_ms() - t0
+    sb.push_str("],\"matched_count\":")
+    sb.push_str(str.from_i64(matched))
+    sb.push_str(",\"scanned_count\":")
+    sb.push_str(str.from_i64(scanned))
+    sb.push_str(",\"elapsed_ms\":")
+    sb.push_str(str.from_i64(elapsed))
+    sb.push_str("}")
+    sb.finish()
+}
+
+pub fn main() -> i64 with fs.Read, fs.Write, sys.Args {
+    var target = "."
+    var do_dedup: i64 = 0
+    var do_search: i64 = 0
+    var query = ""
+    if sys.argc() >= 2 {
+        target = sys.arg(1)
+    }
+    if sys.argc() >= 3 && str.eq(sys.arg(2), "--dedup") == 1 {
+        do_dedup = 1
+    }
+    if sys.argc() >= 4 && str.eq(sys.arg(2), "--search") == 1 {
+        do_search = 1
+        query = sys.arg(3)
+    }
+    let report = if do_search == 1 { search_directory(target, query) } else { audit_directory(target, do_dedup) }
+    let parsed = json.parse(report)
+    if parsed.is_valid() == 0 {
+        eprintln("ichor-vault-audit: internal json validation failed")
+        return 2
+    }
+    println(report)
+    0
+}

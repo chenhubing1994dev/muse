@@ -165,7 +165,7 @@
       <circle cx={CX} cy={CY} r="66" class="co-core-halo" />
       <circle cx={CX} cy={CY} r="52" class="co-core-ring" />
       <circle cx={CX} cy={CY} r="43" class="co-core-disc" />
-      <text x={CX} y={CY - 3} class="co-core-mark">Muse</text>
+      <text x={CX} y={CY - 3} class="co-core-mark">璇玑</text>
       <text x={CX} y={CY + 16} class="co-core-state">{coreState}</text>
     </g>
 

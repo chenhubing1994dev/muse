@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import { xuanjiSpringMount } from "./xuanjiMotion";
+  import { shouldRenderCanvasFrame } from "./frameGovernor";
   import { saveUrlToAtelier, openAtelierFile } from "./atelierSave";
   import {
     WUYIN_PRESCRIPTIONS,
@@ -15,6 +17,7 @@
     setWuyinSleepTimer,
     pluckGuqinString,
     strikeSingingBowl,
+    playHealingSfx,
     renderWuyinCinemaAudio,
     getCurrentShichenPrescription,
     readWuyinWaveform,
@@ -390,17 +393,64 @@
     statusText = `子午流注 · ${sc.shichen}（${sc.organ}）：${sc.tip}`;
   }
 
+  interface IchorWuyinDspExports {
+    memory: WebAssembly.Memory;
+    wav_ptr: () => bigint;
+    sample_rate: () => bigint;
+    render_wuyin_wav: (toneIdx: bigint, durationSecs: bigint) => bigint;
+  }
+
+  let ichorDspExports: IchorWuyinDspExports | null = null;
+  let ichorDspBytes = 0;
+
+  async function renderIchorWuyinWavBlob(tone: WuyinKey, durationSecs = 12): Promise<{ blob: Blob; elapsedMs: number; wasmBytes: number }> {
+    const toneMap: Record<WuyinKey, number> = { gong: 0, shang: 1, jue: 2, zhi: 3, yu: 4 };
+    const toneIdx = toneMap[tone] ?? 0;
+    if (!ichorDspExports) {
+      const res = await fetch("/wasm/xuanji_wuyin_dsp.wasm");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = await res.arrayBuffer();
+      ichorDspBytes = buf.byteLength;
+      const inst = await WebAssembly.instantiate(buf);
+      ichorDspExports = inst.instance.exports as unknown as IchorWuyinDspExports;
+    }
+    const e = ichorDspExports;
+    const secs = Math.max(2, Math.min(12, Math.round(durationSecs)));
+    const sr = Number(e.sample_rate());
+    const ptr = Number(e.wav_ptr());
+    const needed = ptr + 44 + secs * sr * 2;
+    if (e.memory.buffer.byteLength < needed) {
+      e.memory.grow(Math.ceil((needed - e.memory.buffer.byteLength) / 65536));
+    }
+    const t0 = performance.now();
+    const wavLen = Number(e.render_wuyin_wav(BigInt(toneIdx), BigInt(secs)));
+    const elapsedMs = Math.max(1, Math.round(performance.now() - t0));
+    const wavCopy = new Uint8Array(e.memory.buffer, ptr, wavLen).slice();
+    return {
+      blob: new Blob([wavCopy], { type: "audio/wav" }),
+      elapsedMs,
+      wasmBytes: ichorDspBytes,
+    };
+  }
+
   async function renderDirectWav(): Promise<void> {
     if (renderingWav) return;
     renderingWav = true;
-    statusText = `正在直出 15 秒 432Hz「${activeRx.title}」无损纯音 .wav…`;
+    statusText = `神血 Wasm32 正在合成 12 秒 432Hz「${activeRx.title}」无损纯音 .wav…`;
     try {
-      const blob = await renderWuyinWavBlob(activeTone, 15.0);
+      const { blob, elapsedMs, wasmBytes } = await renderIchorWuyinWavBlob(activeTone, 12);
       if (wavAudioUrl) URL.revokeObjectURL(wavAudioUrl);
       wavAudioUrl = URL.createObjectURL(blob);
-      statusText = `15 秒「${activeRx.title}」432Hz 纯音 .wav 已直出，可直接试听或保存。`;
+      statusText = `神血 Wasm32（${(wasmBytes / 1024).toFixed(2)} KB）仅用 ${elapsedMs} ms 直出 12 秒「${activeRx.title}」432Hz 无损 .wav，可直接试听或保存。`;
     } catch {
-      statusText = "纯音合成受限，请稍后重试。";
+      try {
+        const blob = await renderWuyinWavBlob(activeTone, 15.0);
+        if (wavAudioUrl) URL.revokeObjectURL(wavAudioUrl);
+        wavAudioUrl = URL.createObjectURL(blob);
+        statusText = `15 秒「${activeRx.title}」432Hz 纯音 .wav 已直出，可直接试听或保存。`;
+      } catch {
+        statusText = "纯音合成受限，请稍后重试。";
+      }
     } finally {
       renderingWav = false;
     }
@@ -411,8 +461,14 @@
     const canvas = pondCanvas;
     const ctx = canvas.getContext("2d");
     let phase = 0;
-    const drawPond = () => {
+    let lastPondTs = 0;
+    const drawPond = (ts: number) => {
       if (!open || !ctx) return;
+      if (!shouldRenderCanvasFrame(lastPondTs, ts)) {
+        pondRaf = requestAnimationFrame(drawPond);
+        return;
+      }
+      lastPondTs = ts;
       const W = canvas.width;
       const H = canvas.height;
       const energy = readWuyinWaveform(waveBuf);
@@ -510,7 +566,10 @@
       if (elapsedInPhase === 0) {
         if (ph.name === "缓吸") playHealingSfx("jade");
         else if (ph.name === "屏息") playHealingSfx("bowl");
-        else if (ph.name === "长呼") playGuqinPluck(WUYIN_PRESCRIPTIONS[pat.tone].baseHz);
+        else if (ph.name === "长呼") {
+          const rxTone = WUYIN_PRESCRIPTIONS.find((p) => p.key === pat.tone) ?? WUYIN_PRESCRIPTIONS[0];
+          pluckGuqinString(rxTone.baseHz);
+        }
       }
       elapsedInPhase += 0.25;
       if (elapsedInPhase >= ph.secs) {
@@ -532,7 +591,7 @@
     renderingBreathWebm = true;
     try {
       const pat = activeBreath;
-      const rx = WUYIN_PRESCRIPTIONS[pat.tone];
+      const rx = WUYIN_PRESCRIPTIONS.find((p) => p.key === pat.tone) ?? WUYIN_PRESCRIPTIONS[0];
       const canvas = document.createElement("canvas");
       canvas.width = 960;
       canvas.height = 540;
@@ -856,7 +915,7 @@
 
 {#if open}
   <div class="wy-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) open = false; }}>
-    <div class="wy-modal" role="dialog" aria-modal="true" aria-label="五音药乐疗愈阁">
+    <div class="wy-modal xj-liquid-surface" role="dialog" aria-modal="true" aria-label="五音药乐疗愈阁" use:xuanjiSpringMount>
       <section class="wy-hero">
         <div class="wy-hero-copy">
           <div class="wy-kicker">
