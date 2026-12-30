@@ -14,6 +14,9 @@
     pluckGuqinString,
     strikeSingingBowl,
     renderWuyinCinemaAudio,
+    getCurrentShichenPrescription,
+    readWuyinWaveform,
+    renderWuyinWavBlob,
     type WuyinKey,
     type NatureKey,
     type MoodPulseSpec,
@@ -33,7 +36,14 @@
   let cinemaProgress = 0;
   let cinemaVideoUrl = "";
   let cardPngUrl = "";
+  let wavAudioUrl = "";
+  let renderingWav = false;
   let statusText = "";
+  let pondCanvas: HTMLCanvasElement | null = null;
+  let pondRaf = 0;
+  let ripplePulse = 0;
+  const waveBuf = new Float32Array(128);
+  const shichenNow = getCurrentShichenPrescription();
 
   $: activeRx = WUYIN_PRESCRIPTIONS.find((p) => p.key === activeTone) ?? WUYIN_PRESCRIPTIONS[0];
   $: activeNatureObj = NATURE_LAYERS.find((n) => n.key === activeNature) ?? NATURE_LAYERS[0];
@@ -100,6 +110,7 @@
   function handlePluck(idx: number, hz: number, name: string): void {
     pluckGuqinString(hz, 0.25);
     lastPluckedIdx = idx;
+    ripplePulse = 1.0;
     statusText = `轻拨「${name}」弦（${Math.round(hz)} Hz）`;
     if (pluckClearTimer) clearTimeout(pluckClearTimer);
     pluckClearTimer = setTimeout(() => {
@@ -109,6 +120,7 @@
 
   function handleBowl(): void {
     strikeSingingBowl(activeRx.baseHz, 0.24);
+    ripplePulse = 1.0;
     statusText = `叩响「${activeRx.char}音」铜颂钵（${Math.round(activeRx.baseHz)} Hz 共振）`;
   }
 
@@ -366,16 +378,95 @@
     statusText = `「${activeRx.title}」8 秒声画药乐片已直出，可直接播放或保存。`;
   }
 
+  function applyShichen(): void {
+    const sc = getCurrentShichenPrescription();
+    activeTone = sc.tone;
+    activeNature = sc.nature;
+    startWuyinBgm(sc.tone, sc.nature);
+    playing = true;
+    ripplePulse = 1.0;
+    statusText = `子午流注 · ${sc.shichen}（${sc.organ}）：${sc.tip}`;
+  }
+
+  async function renderDirectWav(): Promise<void> {
+    if (renderingWav) return;
+    renderingWav = true;
+    statusText = `正在直出 15 秒 432Hz「${activeRx.title}」无损纯音 .wav…`;
+    try {
+      const blob = await renderWuyinWavBlob(activeTone, 15.0);
+      if (wavAudioUrl) URL.revokeObjectURL(wavAudioUrl);
+      wavAudioUrl = URL.createObjectURL(blob);
+      statusText = `15 秒「${activeRx.title}」432Hz 纯音 .wav 已直出，可直接试听或保存。`;
+    } catch {
+      statusText = "纯音合成受限，请稍后重试。";
+    } finally {
+      renderingWav = false;
+    }
+  }
+
+  $: if (open && pondCanvas) {
+    cancelAnimationFrame(pondRaf);
+    const canvas = pondCanvas;
+    const ctx = canvas.getContext("2d");
+    let phase = 0;
+    const drawPond = () => {
+      if (!open || !ctx) return;
+      const W = canvas.width;
+      const H = canvas.height;
+      const energy = readWuyinWaveform(waveBuf);
+      ripplePulse = Math.max(0, ripplePulse * 0.94);
+      const boost = Math.min(1, energy + ripplePulse * 0.7);
+      phase += 0.025 + boost * 0.05;
+
+      ctx.clearRect(0, 0, W, H);
+      const cx = W / 2;
+      const cy = H / 2;
+
+      // Expanding golden-jade water ripples
+      for (let i = 0; i < 4; i++) {
+        const r = ((phase * 26 + i * 32) % 130) + 14;
+        const alpha = Math.max(0, (1 - r / 145) * (0.22 + boost * 0.52));
+        ctx.strokeStyle = i % 2 === 0 ? `rgba(223, 202, 159, ${alpha})` : `rgba(110, 168, 149, ${alpha})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r * 2.2, r * 0.52, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Live real-time silk waveform ribbon
+      ctx.beginPath();
+      for (let i = 0; i < waveBuf.length; i++) {
+        const x = (i / (waveBuf.length - 1)) * W;
+        const sample = waveBuf[i];
+        const idle = Math.sin(phase * 1.4 + i * 0.14) * (playing ? 3.5 : 1.5);
+        const y = cy + sample * H * 1.65 + idle;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = "rgba(231, 207, 160, 0.88)";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      pondRaf = requestAnimationFrame(drawPond);
+    };
+    pondRaf = requestAnimationFrame(drawPond);
+  } else {
+    cancelAnimationFrame(pondRaf);
+  }
+
   function closeMediaPreview(): void {
     if (cinemaVideoUrl) {
       URL.revokeObjectURL(cinemaVideoUrl);
       cinemaVideoUrl = "";
     }
     cardPngUrl = "";
+    if (wavAudioUrl) { URL.revokeObjectURL(wavAudioUrl); wavAudioUrl = ""; }
   }
 
   onDestroy(() => {
     if (cinemaVideoUrl) URL.revokeObjectURL(cinemaVideoUrl);
+    if (wavAudioUrl) URL.revokeObjectURL(wavAudioUrl);
+    cancelAnimationFrame(pondRaf);
     if (pluckClearTimer) clearTimeout(pluckClearTimer);
   });
 </script>
@@ -403,6 +494,9 @@
             </button>
             <button type="button" class="wy-btn wy-btn-jade" onclick={exportPrescriptionCard}>
               存药方卡
+            </button>
+            <button type="button" class="wy-btn wy-btn-jade" disabled={renderingWav} onclick={renderDirectWav}>
+              {renderingWav ? "合成纯音…" : "直出纯音"}
             </button>
             <button type="button" class="wy-btn wy-btn-ghost" onclick={() => (open = false)}>
               收起药乐
@@ -434,6 +528,9 @@
               {mood.label}
             </button>
           {/each}
+          <button type="button" class="wy-pill wy-pill-gold" onclick={applyShichen} title={`当前 ${shichenNow.shichen} · ${shichenNow.organ}`}>
+            顺应时辰
+          </button>
         </div>
       </section>
 
@@ -479,6 +576,11 @@
         </div>
       </section>
 
+      <section class="wy-pond-wrap">
+        <canvas bind:this={pondCanvas} class="wy-pond" width="840" height="96"></canvas>
+        <div class="wy-pond-tag">{shichenNow.shichen} · {shichenNow.organ} · {Math.round(activeRx.baseHz)} Hz 实时声波</div>
+      </section>
+
       <section class="wy-guqin">
         <div class="wy-guqin-head">
           <strong>七弦指尖拨奏</strong>
@@ -499,7 +601,7 @@
         </div>
       </section>
 
-      {#if cinemaVideoUrl || cardPngUrl}
+      {#if cinemaVideoUrl || cardPngUrl || wavAudioUrl}
         <section class="wy-cinema">
           <div class="wy-cinema-head">
             <strong>{activeRx.title} · 直出成品</strong>
@@ -507,6 +609,11 @@
               {#if cinemaVideoUrl}
                 <a class="wy-btn wy-btn-primary" href={cinemaVideoUrl} download={`xuanji-wuyin-${activeRx.key}.webm`}>
                   保存 .webm
+                </a>
+              {/if}
+              {#if wavAudioUrl}
+                <a class="wy-btn wy-btn-gold" href={wavAudioUrl} download={`xuanji-wuyin-${activeRx.key}-432hz.wav`}>
+                  保存 .wav
                 </a>
               {/if}
               <button type="button" class="wy-btn wy-btn-ghost" onclick={closeMediaPreview}>
@@ -521,6 +628,9 @@
           {/if}
           {#if cardPngUrl}
             <img class="wy-card-img" src={cardPngUrl} alt="五音疗愈药方笺" />
+          {/if}
+          {#if wavAudioUrl}
+            <audio class="wy-audio" src={wavAudioUrl} controls autoplay></audio>
           {/if}
         </section>
       {/if}
@@ -951,5 +1061,44 @@
     border-radius: 12px;
     background: #0a1211;
     object-fit: contain;
+  }
+
+  .wy-pill-gold {
+    background: rgba(201, 169, 106, 0.22);
+    border-color: rgba(201, 169, 106, 0.62);
+    color: #4f3d1d;
+  }
+
+  .wy-pond-wrap {
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(201, 169, 106, 0.42);
+    background:
+      linear-gradient(180deg, rgba(19, 33, 30, 0.56), rgba(13, 22, 20, 0.62)),
+      url("/assets/xuanji_wuyin_ripple.jpg") center / cover no-repeat;
+    height: 92px;
+  }
+
+  .wy-pond {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .wy-pond-tag {
+    position: absolute;
+    right: 12px;
+    bottom: 8px;
+    font-size: 11px;
+    color: rgba(223, 202, 159, 0.88);
+    letter-spacing: 0.04em;
+    pointer-events: none;
+  }
+
+  .wy-audio {
+    width: 100%;
+    height: 40px;
+    border-radius: 10px;
   }
 </style>

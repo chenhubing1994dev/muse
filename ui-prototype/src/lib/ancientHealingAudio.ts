@@ -136,6 +136,7 @@ export const SEVEN_STRINGS = [
 interface EngineState {
   ctx: AudioContext | null;
   masterOut: GainNode | null;
+  analyser: AnalyserNode | null;
   dry: GainNode | null;
   reverbIn: GainNode | null;
   droneNodes: AudioNode[];
@@ -153,6 +154,7 @@ interface EngineState {
 const state: EngineState = {
   ctx: null,
   masterOut: null,
+  analyser: null,
   dry: null,
   reverbIn: null,
   droneNodes: [],
@@ -211,7 +213,12 @@ function ensureCtx(): { ctx: AudioContext; dry: GainNode; reverbIn: GainNode; ma
       const ctx = new Ctx();
       const masterOut = ctx.createGain();
       masterOut.gain.value = 0.42 * state.volume;
-      masterOut.connect(ctx.destination);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.84;
+      masterOut.connect(analyser);
+      analyser.connect(ctx.destination);
+      state.analyser = analyser;
       const bus = buildWarmHallBus(ctx, masterOut);
       state.ctx = ctx;
       state.masterOut = masterOut;
@@ -712,4 +719,137 @@ export function renderWuyinCinemaAudio(
       scheduleXiaoBreath(audioCtx, bus.dry, bus.reverbIn, f, st + 0.2, 0.1, 2.5);
     }
   });
+}
+
+
+export interface ShichenPrescription {
+  shichen: string;
+  organ: string;
+  tip: string;
+  tone: WuyinKey;
+  nature: NatureKey;
+}
+
+export function getCurrentShichenPrescription(date = new Date()): ShichenPrescription {
+  const h = date.getHours();
+  if (h >= 23 || h < 1) return { shichen: "子时", organ: "养胆安眠", tip: "夜深藏精，羽音沉眠", tone: "yu", nature: "rain" };
+  if (h < 3) return { shichen: "丑时", organ: "养肝舒气", tip: "深睡养血，羽音静流", tone: "yu", nature: "rain" };
+  if (h < 5) return { shichen: "寅时", organ: "润肺清气", tip: "寅时初醒，商音清虑", tone: "shang", nature: "wind" };
+  if (h < 7) return { shichen: "卯时", organ: "舒木生发", tip: "晨光初起，角音醒神", tone: "jue", nature: "stream" };
+  if (h < 9) return { shichen: "辰时", organ: "健脾稳心", tip: "辰时启程，宫音定神", tone: "gong", nature: "wind" };
+  if (h < 11) return { shichen: "巳时", organ: "运脾专注", tip: "专注成事，宫音聚气", tone: "gong", nature: "none" };
+  if (h < 13) return { shichen: "午时", organ: "养心小憩", tip: "午间温煦，徵音舒心", tone: "zhi", nature: "muyu" };
+  if (h < 15) return { shichen: "未时", organ: "温心提气", tip: "午后提振，徵音暖韵", tone: "zhi", nature: "stream" };
+  if (h < 17) return { shichen: "申时", organ: "清虑高效", tip: "申时清透，商音通气", tone: "shang", nature: "wind" };
+  if (h < 19) return { shichen: "酉时", organ: "滋肾归宁", tip: "日落归静，羽音收心", tone: "yu", nature: "muyu" };
+  if (h < 21) return { shichen: "戌时", organ: "护心安神", tip: "晚间卸压，宫音安神", tone: "gong", nature: "rain" };
+  return { shichen: "亥时", organ: "三焦入眠", tip: "亥时息念，羽音助眠", tone: "yu", nature: "rain" };
+}
+
+export function readWuyinWaveform(target: Float32Array): number {
+  if (!state.analyser) {
+    target.fill(0);
+    return 0;
+  }
+  state.analyser.getFloatTimeDomainData(target);
+  let sum = 0;
+  for (let i = 0; i < target.length; i++) {
+    sum += target[i] * target[i];
+  }
+  return Math.min(1, Math.sqrt(sum / target.length) * 4.5);
+}
+
+function encodeWavFromAudioBuffer(buffer: AudioBuffer): Blob {
+  const numCh = buffer.numberOfChannels;
+  const sr = buffer.sampleRate;
+  const len = buffer.length;
+  const bytesPerSample = 2;
+  const dataSize = len * numCh * bytesPerSample;
+  const ab = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(ab);
+
+  const writeStr = (off: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, numCh, true);
+  view.setUint32(24, sr, true);
+  view.setUint32(28, sr * numCh * bytesPerSample, true);
+  view.setUint16(32, numCh * bytesPerSample, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataSize, true);
+
+  const channels: Float32Array[] = [];
+  for (let c = 0; c < numCh; c++) channels.push(buffer.getChannelData(c));
+
+  let offset = 44;
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < numCh; c++) {
+      const s = Math.max(-1, Math.min(1, channels[c][i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      offset += 2;
+    }
+  }
+  return new Blob([ab], { type: "audio/wav" });
+}
+
+export async function renderWuyinWavBlob(key: WuyinKey, durationSec = 15.0): Promise<Blob> {
+  const sr = 44100;
+  const offline = new OfflineAudioContext(2, Math.floor(sr * durationSec), sr);
+  const rx = getPrescription(key);
+  const master = offline.createGain();
+  master.gain.setValueAtTime(0.45, 0);
+  master.connect(offline.destination);
+  const bus = buildWarmHallBus(offline as unknown as AudioContext, master);
+
+  // Stereo binaural calm bed
+  const leftOsc = offline.createOscillator();
+  const rightOsc = offline.createOscillator();
+  const leftPan = offline.createStereoPanner();
+  const rightPan = offline.createStereoPanner();
+  const bedGain = offline.createGain();
+  leftOsc.type = "sine";
+  rightOsc.type = "sine";
+  leftOsc.frequency.setValueAtTime(rx.baseHz / 2, 0);
+  rightOsc.frequency.setValueAtTime(rx.baseHz / 2 + rx.binauralDiff * 0.5, 0);
+  leftPan.pan.value = -0.65;
+  rightPan.pan.value = 0.65;
+  bedGain.gain.setValueAtTime(0.0001, 0);
+  bedGain.gain.linearRampToValueAtTime(0.11, 1.2);
+  bedGain.gain.linearRampToValueAtTime(0.09, durationSec - 1.8);
+  bedGain.gain.exponentialRampToValueAtTime(0.0001, durationSec);
+  leftOsc.connect(leftPan).connect(bedGain);
+  rightOsc.connect(rightPan).connect(bedGain);
+  bedGain.connect(bus.dry);
+  leftOsc.start(0);
+  rightOsc.start(0);
+  leftOsc.stop(durationSec);
+  rightOsc.stop(durationSec);
+
+  // Singing bowl anchors
+  scheduleSingingBowl(offline as unknown as AudioContext, bus.dry, bus.reverbIn, rx.baseHz, 0.15, 0.24, 5.8);
+  scheduleSingingBowl(offline as unknown as AudioContext, bus.dry, bus.reverbIn, rx.scale[3], 5.6, 0.18, 5.2);
+  scheduleSingingBowl(offline as unknown as AudioContext, bus.dry, bus.reverbIn, rx.baseHz, 10.4, 0.2, 4.4);
+
+  // Evolving 15-second Guqin + Xiao healing phrases
+  const seq = [0, 2, 4, 3, 5, 4, 2, 1, 0, 2, 3, 4, 2, 0];
+  seq.forEach((idx, i) => {
+    const st = 0.55 + i * 0.96;
+    if (st >= durationSec - 0.8) return;
+    const f = rx.scale[idx % rx.scale.length];
+    scheduleGuqinNote(offline as unknown as AudioContext, bus.dry, bus.reverbIn, f, st, 0.22, 0.982, 3.0);
+    if (i % 4 === 2) {
+      scheduleXiaoBreath(offline as unknown as AudioContext, bus.dry, bus.reverbIn, f, st + 0.18, 0.1, 2.8);
+    }
+  });
+
+  const rendered = await offline.startRendering();
+  return encodeWavFromAudioBuffer(rendered);
 }
