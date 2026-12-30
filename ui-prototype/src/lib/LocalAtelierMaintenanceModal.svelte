@@ -30,6 +30,48 @@
     cacheDir: string;
   }
 
+
+  interface LocalWorkItem {
+    name: string;
+    path: string;
+    parentDir: string;
+    kind: string;
+    sizeBytes: number;
+    modifiedSecs: number;
+  }
+
+  let works: LocalWorkItem[] = [];
+
+  function formatTimeAgo(secs: number): string {
+    if (!secs) return "";
+    const diff = Math.max(0, Math.floor(Date.now() / 1000) - secs);
+    if (diff < 60) return "刚刚";
+    if (diff < 3600) return `${Math.floor(diff / 60)}分前`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}时前`;
+    return `${Math.floor(diff / 86400)}天前`;
+  }
+
+  async function openWorkFile(item: LocalWorkItem) {
+    try {
+      await invoke<string>("open_local_file", { path: item.path });
+      playHealingSfx("jade");
+      statusMsg = `已打开：${item.name}`;
+    } catch (err) {
+      statusMsg = err instanceof Error ? err.message : "打开文件失败";
+    }
+  }
+
+  async function removeWorkFile(item: LocalWorkItem) {
+    try {
+      const freed = await invoke<number>("delete_local_work", { path: item.path });
+      playHealingSfx("click");
+      statusMsg = `已移出「${item.name}」，释放 ${formatBytes(freed)}`;
+      await refreshSummary();
+    } catch (err) {
+      statusMsg = err instanceof Error ? err.message : "删除失败";
+    }
+  }
+
   let summary: LocalStorageSummary | null = null;
   let loading = false;
   let clearing = false;
@@ -52,6 +94,7 @@
     loading = true;
     try {
       summary = await invoke<LocalStorageSummary>("get_local_storage_summary");
+      works = await invoke<LocalWorkItem[]>("list_local_works");
       isDesktopRuntime = true;
     } catch {
       isDesktopRuntime = false;
@@ -174,6 +217,31 @@
             </div>
           </article>
         </div>
+
+
+        {#if works.length > 0}
+          <section class="mt-works">
+            <div class="mt-card-head">
+              <strong>本机作品画廊 · 直看直听</strong>
+              <span class="mt-badge">最近 {works.length} 件</span>
+            </div>
+            <div class="mt-works-list">
+              {#each works as item}
+                <div class="mt-work-row">
+                  <span class="mt-kind">{item.kind}</span>
+                  <div class="mt-work-meta">
+                    <strong title={item.path}>{item.name}</strong>
+                    <small>{formatBytes(item.sizeBytes)} · {formatTimeAgo(item.modifiedSecs)}</small>
+                  </div>
+                  <div class="mt-work-btns">
+                    <button type="button" class="mt-btn mt-btn-sm mt-btn-primary" onclick={() => openWorkFile(item)}>打开</button>
+                    <button type="button" class="mt-btn mt-btn-sm mt-btn-warm" onclick={() => removeWorkFile(item)}>删稿</button>
+                  </div>
+                </div>
+              {/each}
+            </div>
+          </section>
+        {/if}
 
         {#if statusMsg}
           <div class="mt-status" role="status">{statusMsg}</div>
@@ -381,4 +449,73 @@
       max-width: 100%;
     }
   }
+
+  .mt-works {
+    background: rgba(255, 252, 246, 0.88);
+    border: 1px solid rgba(63, 102, 89, 0.16);
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mt-works-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 210px;
+    overflow: auto;
+  }
+
+  .mt-work-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(246, 241, 231, 0.78);
+    border: 1px solid rgba(201, 169, 106, 0.22);
+  }
+
+  .mt-kind {
+    flex: none;
+    font-size: 11px;
+    color: #3f6659;
+    background: rgba(63, 102, 89, 0.12);
+    border-radius: 999px;
+    padding: 2px 8px;
+  }
+
+  .mt-work-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mt-work-meta strong {
+    font-size: 12.5px;
+    color: #1f2b27;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mt-work-meta small {
+    font-size: 11px;
+    color: #5b6963;
+  }
+
+  .mt-work-btns {
+    display: flex;
+    gap: 6px;
+    flex: none;
+  }
+
+  .mt-btn-sm {
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+
 </style>

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "璇玑",
   "version": "0.1.0",
-  "identifier": "local.muse.command-center",
+  "identifier": "local.xuanji.command-center",
   "build": {
     "beforeDevCommand": "npm --prefix ../../ui-prototype run dev -- --host 127.0.0.1",
     "devUrl": "http://127.0.0.1:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "璇玑 · 创富修真智能工作台",
+        "title": "璇玑 · Xuanji 东方器物智能工作台",
         "width": 1440,
         "height": 920,
         "minWidth": 380,

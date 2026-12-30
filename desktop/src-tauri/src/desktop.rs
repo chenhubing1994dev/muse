@@ -64,7 +64,7 @@ fn bundled_project_root(resource_dir: Option<&Path>) -> Option<PathBuf> {
 }
 
 fn find_project_root(resource_dir: Option<&Path>) -> Result<PathBuf, String> {
-    if let Ok(value) = env::var("MUSE_PROJECT_ROOT") {
+    if let Ok(value) = env::var("XUANJI_PROJECT_ROOT").or_else(|_| env::var("MUSE_PROJECT_ROOT")) {
         let root = PathBuf::from(value);
         if is_muse_root(&root) {
             return Ok(root);
@@ -85,6 +85,8 @@ fn find_project_root(resource_dir: Option<&Path>) -> Result<PathBuf, String> {
         candidates.push(root);
     }
     for fixed in [
+        "/usr/lib/Xuanji",
+        "/usr/lib/xuanji-desktop",
         "/usr/lib/Muse",
         "/usr/lib/muse-desktop",
         "/usr/lib/神奇的按钮",
@@ -428,12 +430,12 @@ fn get_status_connection(state: tauri::State<'_, ApiState>) -> Result<ApiConnect
     let guard = state
         .0
         .lock()
-        .map_err(|_| "Muse API state is unavailable".to_string())?;
+        .map_err(|_| "Xuanji API state is unavailable".to_string())?;
     guard
         .as_ref()
         .map(|running| running.connection.clone())
         .ok_or_else(|| {
-            "Muse Python API is restarting; the desktop client will reconnect automatically".into()
+            "Xuanji Python API is restarting; the desktop client will reconnect automatically".into()
         })
 }
 
@@ -690,6 +692,132 @@ fn clear_local_cache(
     })
 }
 
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalWorkItem {
+    name: String,
+    path: String,
+    parent_dir: String,
+    kind: String,
+    size_bytes: u64,
+    modified_secs: u64,
+}
+
+fn classify_work_kind(path: &Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    match ext.as_str() {
+        "webm" | "mp4" | "mov" | "mkv" => Some("视频"),
+        "wav" | "mp3" | "flac" | "ogg" => Some("音频"),
+        "png" | "jpg" | "jpeg" | "webp" => Some("图卷"),
+        "html" | "pdf" | "md" => Some("文稿"),
+        _ => None,
+    }
+}
+
+fn collect_works_recursive(root: &Path, out: &mut Vec<LocalWorkItem>, depth: usize) {
+    if !root.exists() || depth > 4 || out.len() > 240 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        if meta.is_dir() {
+            collect_works_recursive(&path, out, depth + 1);
+        } else if meta.is_file() {
+            let Some(kind) = classify_work_kind(&path) else {
+                continue;
+            };
+            let modified_secs = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let name = path
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let parent_dir = path
+                .parent()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            out.push(LocalWorkItem {
+                name,
+                path: path.to_string_lossy().into_owned(),
+                parent_dir,
+                kind: kind.to_string(),
+                size_bytes: meta.len(),
+                modified_secs,
+            });
+        }
+    }
+}
+
+#[tauri::command]
+fn list_local_works(
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<Vec<LocalWorkItem>, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let mut items: Vec<LocalWorkItem> = Vec::new();
+    collect_works_recursive(&data_root.join("outputs"), &mut items, 0);
+    collect_works_recursive(&data_root.join("data").join("products"), &mut items, 0);
+    items.sort_by(|a, b| b.modified_secs.cmp(&a.modified_secs));
+    items.truncate(30);
+    Ok(items)
+}
+
+#[tauri::command]
+fn open_local_file(
+    path: String,
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<String, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let canon_root = std::fs::canonicalize(&data_root).unwrap_or(data_root);
+    let canon_target = std::fs::canonicalize(Path::new(&path))
+        .map_err(|e| format!("文件不存在或无法访问: {e}"))?;
+    if !canon_target.starts_with(&canon_root) {
+        return Err("仅允许打开本应用目录内的文件".into());
+    }
+    open_path_in_os(&canon_target)?;
+    Ok(canon_target.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn delete_local_work(
+    path: String,
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<u64, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_root = std::fs::canonicalize(data_root.join("outputs")).ok();
+    let products_root = std::fs::canonicalize(data_root.join("data").join("products")).ok();
+    let canon_target = std::fs::canonicalize(Path::new(&path))
+        .map_err(|e| format!("目标文件不存在: {e}"))?;
+    let allowed = works_root
+        .as_ref()
+        .is_some_and(|r| canon_target.starts_with(r))
+        || products_root
+            .as_ref()
+            .is_some_and(|r| canon_target.starts_with(r));
+    if !allowed || !canon_target.is_file() {
+        return Err("安全保护：仅允许清理作品匣或成品库中的单个成品文件".into());
+    }
+    let size = std::fs::metadata(&canon_target).map(|m| m.len()).unwrap_or(0);
+    std::fs::remove_file(&canon_target).map_err(|e| format!("删除文件失败: {e}"))?;
+    Ok(size)
+}
+
 #[tauri::command]
 fn is_mobile_companion() -> bool {
     false
@@ -822,6 +950,8 @@ pub fn run() {
                 Ok(root) => {
                     let is_system_install = bundled_root.as_ref() == Some(&root)
                         || [
+                            "/usr/lib/Xuanji",
+                            "/usr/lib/xuanji-desktop",
                             "/usr/lib/Muse",
                             "/usr/lib/muse-desktop",
                             "/usr/lib/神奇的按钮",
@@ -829,7 +959,7 @@ pub fn run() {
                         ]
                         .iter()
                         .any(|p| root == Path::new(p));
-                    if !is_system_install || env::var_os("MUSE_PROJECT_ROOT").is_some() {
+                    if !is_system_install || env::var_os("XUANJI_PROJECT_ROOT").is_some() || env::var_os("MUSE_PROJECT_ROOT").is_some() {
                         data_root = root.clone();
                     }
                     std::fs::create_dir_all(&data_root)?;
@@ -884,10 +1014,13 @@ pub fn run() {
             win_toggle_maximize,
             get_local_storage_summary,
             open_local_folder,
-            clear_local_cache
+            clear_local_cache,
+            list_local_works,
+            open_local_file,
+            delete_local_work
         ])
         .build(tauri::generate_context!())
-        .expect("failed to build Muse desktop application");
+        .expect("failed to build Xuanji desktop application");
 
     app.run(|handle, event| {
         if let RunEvent::WindowEvent {

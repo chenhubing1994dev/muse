@@ -4,5 +4,5 @@
 )]
 
 fn main() {
-    muse_desktop_lib::run();
+    xuanji_desktop_lib::run();
 }

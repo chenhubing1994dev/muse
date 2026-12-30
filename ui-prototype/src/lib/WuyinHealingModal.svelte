@@ -627,6 +627,137 @@
     }
   }
 
+
+  interface IncensePreset {
+    id: string;
+    label: string;
+    mins: number;
+  }
+
+  const INCENSE_PRESETS: IncensePreset[] = [
+    { id: "sit5", label: "静坐5分", mins: 5 },
+    { id: "tea15", label: "半盏茶", mins: 15 },
+    { id: "inc25", label: "一炷香", mins: 25 },
+    { id: "go45", label: "一局棋", mins: 45 },
+  ];
+
+  let incensePresetId = "inc25";
+  let incenseRunning = false;
+  let incenseTotalSecs = 25 * 60;
+  let incenseLeftSecs = 25 * 60;
+  let incenseTimer: number | null = null;
+
+  $: activeIncense = INCENSE_PRESETS.find((x) => x.id === incensePresetId) || INCENSE_PRESETS[2];
+  $: incenseProgress = incenseTotalSecs > 0 ? Math.min(1, Math.max(0, 1 - incenseLeftSecs / incenseTotalSecs)) : 0;
+
+  function formatMmSs(total: number): string {
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function stopIncense() {
+    incenseRunning = false;
+    if (incenseTimer !== null) {
+      window.clearInterval(incenseTimer);
+      incenseTimer = null;
+    }
+  }
+
+  function selectIncensePreset(id: string) {
+    incensePresetId = id;
+    const hit = INCENSE_PRESETS.find((x) => x.id === id) || INCENSE_PRESETS[2];
+    stopIncense();
+    incenseTotalSecs = hit.mins * 60;
+    incenseLeftSecs = hit.mins * 60;
+    playHealingSfx("click");
+  }
+
+  function toggleIncense() {
+    if (incenseRunning) {
+      stopIncense();
+      playHealingSfx("click");
+      return;
+    }
+    if (incenseLeftSecs <= 0) {
+      incenseTotalSecs = activeIncense.mins * 60;
+      incenseLeftSecs = activeIncense.mins * 60;
+    }
+    incenseRunning = true;
+    playHealingSfx("bowl");
+    incenseTimer = window.setInterval(() => {
+      if (incenseLeftSecs > 1) {
+        incenseLeftSecs -= 1;
+      } else {
+        incenseLeftSecs = 0;
+        stopIncense();
+        playHealingSfx("bowl");
+        window.setTimeout(() => playHealingSfx("jade"), 700);
+        window.setTimeout(() => playHealingSfx("bowl"), 1450);
+      }
+    }, 1000);
+  }
+
+  async function exportIncenseCardPng() {
+    const rx = activeRx;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1280;
+    canvas.height = 720;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const bg = new Image();
+    bg.crossOrigin = "anonymous";
+    bg.src = "/assets/xuanji_incense_card.jpg";
+    await new Promise<void>((resolve) => {
+      bg.onload = () => resolve();
+      bg.onerror = () => resolve();
+    });
+    ctx.fillStyle = "#f6f1e7";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (bg.complete && bg.naturalWidth > 0) {
+      ctx.drawImage(bg, 0, 0, canvas.width, canvas.height);
+    }
+
+    const doneMins = Math.max(1, Math.round((incenseTotalSecs - incenseLeftSecs) / 60) || activeIncense.mins);
+    const today = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
+
+    ctx.fillStyle = "#3f6659";
+    ctx.font = '500 22px "Noto Serif SC", serif';
+    ctx.fillText("璇玑 · 焚香静修雅笺", 104, 150);
+
+    ctx.fillStyle = "#1f2b27";
+    ctx.font = '700 62px "Noto Serif SC", serif';
+    ctx.fillText(`${activeIncense.label} · 心定神安`, 104, 248);
+
+    ctx.fillStyle = "#4d5c56";
+    ctx.font = '400 28px "Noto Serif SC", serif';
+    ctx.fillText(`伴乐：${rx.title}（${Math.round(rx.baseHz)} Hz）`, 104, 326);
+    ctx.fillText(`静修时长：${doneMins} 分钟 · 进度 ${Math.round(incenseProgress * 100)}%`, 104, 376);
+    ctx.fillText(`岁次记录：${today}`, 104, 426);
+
+    ctx.fillStyle = "#3f6659";
+    ctx.font = '400 24px "Noto Serif SC", serif';
+    ctx.fillText("「一炷清香伴古韵，心无旁骛自生慧。」", 104, 520);
+
+    // Vermilion Xuanji seal
+    ctx.fillStyle = "#b64234";
+    ctx.fillRect(104, 560, 74, 74);
+    ctx.strokeStyle = "#f6f1e7";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(110, 566, 62, 62);
+    ctx.fillStyle = "#f6f1e7";
+    ctx.font = '700 26px "Noto Serif SC", serif';
+    ctx.fillText("璇", 128, 594);
+    ctx.fillText("玑", 128, 624);
+
+    if (cardPngUrl) URL.revokeObjectURL(cardPngUrl);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+    if (!blob) return;
+    cardPngUrl = URL.createObjectURL(blob);
+    playHealingSfx("jade");
+  }
+
   function closeMediaPreview(): void {
     if (cinemaVideoUrl) {
       URL.revokeObjectURL(cinemaVideoUrl);
@@ -808,6 +939,40 @@
               <span>{breathRunning ? breathPhaseLabel : "静息"}</span>
             </div>
           </div>
+        </div>
+      </section>
+
+
+      <section class="wy-incense">
+        <div class="wy-breath-head">
+          <div>
+            <strong>焚香专注 · 一炷香</strong>
+            <small>{activeIncense.label} · 剩余 {formatMmSs(incenseLeftSecs)} · 配 {activeRx.char}音疗愈</small>
+          </div>
+          <div class="wy-breath-actions">
+            <button type="button" class="wy-btn wy-btn-primary" onclick={toggleIncense}>
+              {incenseRunning ? "熄香暂歇" : "燃香专注"}
+            </button>
+            <button type="button" class="wy-btn wy-btn-gold" onclick={exportIncenseCardPng}>
+              存专注雅笺
+            </button>
+          </div>
+        </div>
+        <div class="wy-breath-pills">
+          {#each INCENSE_PRESETS as item}
+            <button
+              type="button"
+              class="wy-pill"
+              class:active={incensePresetId === item.id}
+              onclick={() => selectIncensePreset(item.id)}
+            >
+              {item.label}
+            </button>
+          {/each}
+        </div>
+        <div class="wy-incense-bar" aria-label="燃香进度">
+          <div class="wy-incense-ash" style={`width: ${(incenseProgress * 100).toFixed(2)}%`}></div>
+          <span class="wy-incense-ember" class:glowing={incenseRunning}></span>
         </div>
       </section>
 
@@ -1378,6 +1543,48 @@
     font-size: 12px;
     color: #213730;
     transition: transform 240ms ease;
+  }
+
+
+  .wy-incense {
+    border-radius: 14px;
+    padding: 14px 16px;
+    border: 1px solid rgba(201, 169, 106, 0.36);
+    background:
+      linear-gradient(96deg, rgba(246, 241, 231, 0.94) 0%, rgba(246, 241, 231, 0.76) 58%, rgba(246, 241, 231, 0.28) 100%),
+      url("/assets/xuanji_incense_hero.jpg") center right / cover no-repeat;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .wy-incense-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(154, 128, 86, 0.26);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  .wy-incense-ash {
+    height: 100%;
+    background: linear-gradient(90deg, rgba(160, 164, 156, 0.68), rgba(63, 102, 89, 0.72));
+    transition: width 350ms linear;
+  }
+
+  .wy-incense-ember {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: #b64234;
+    flex: none;
+    opacity: 0.45;
+  }
+
+  .wy-incense-ember.glowing {
+    opacity: 1;
+    box-shadow: 0 0 10px rgba(182, 66, 52, 0.85);
   }
 
 </style>

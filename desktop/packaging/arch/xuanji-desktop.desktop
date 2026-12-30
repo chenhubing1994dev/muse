@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=璇玑
+Name[zh_CN]=璇玑 · Xuanji
+GenericName=Xuanji Eastern-Craft AI Workstation
+GenericName[zh_CN]=璇玑东方器物与五音古乐智能工作台
+Comment=Local-first Eastern-craft studio with direct video, audio, and Five-Tone healing
+Comment[zh_CN]=东方器物美学 · 五音古乐疗愈 · 声画直出本地工作台
+Exec=xuanji-desktop
+Icon=xuanji-desktop
+Terminal=false
+Categories=AudioVideo;Utility;Office;Development;
+Keywords=AI;Video;Audio;Xuanji;璇玑;五音;古乐;工作台;
+StartupNotify=true
+StartupWMClass=xuanji-desktop
