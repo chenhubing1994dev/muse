@@ -80,6 +80,7 @@
   }
 
   onDestroy(() => {
+    clearFlywheelCinema();
     revokeAssetUrls();
   });
 
@@ -132,20 +133,20 @@
           credible_interval_90: [0.63, 0.88],
           information_gain_bits: 0.41,
           epistemic_verdict: "supported",
-          next_highest_voi_action: "导出全套 ZIP 压缩包后，将免费自检页与 5 张图卡发给首批 20 位精准受众实测咨询率。",
+          next_highest_voi_action: "直出 5 秒路演片与 5 张高清图卡后，发给首批 20 位精准受众实测咨询率。",
         },
         dialectical_seats: [
           { seat_id: "thesis_architect", role_zh: "第一性原理架构师", argument: `围绕「${clean}」，直接交付可离线运行的报价工作台、批量审计脚本与宣发成片。` },
           { seat_id: "red_team_skeptic", role_zh: "红队反证审讯官", argument: "严禁把模拟预期收益当成已入账收入；必须先通过小范围真实受众互动验证需求强度。" },
           { seat_id: "isomorphism_weaver", role_zh: "跨域结构同构师", argument: "80% 算力深耕最高时薪痛点套件，20% 自主寻猎新热点赛道测试破圈弹性。" },
-          { seat_id: "commander_arbiter", role_zh: "统帅贝叶斯裁决官", argument: "全套软件、视频、图卡与落地页一次生成完毕，由人工一键审阅后即可对外发布或销售。" },
+          { seat_id: "commander_arbiter", role_zh: "统帅贝叶斯裁决官", argument: "全套软件、视频、图卡与落地页一次成型，人工审阅后即可对外发布或销售。" },
         ],
         compiled_experiment_spec: {
           title: `48小时首单闭环测试：${clean.slice(0, 26)}`,
           hypothesis: "同时发布 1080p 短片、5 张小红书干货图卡与免费交互工具，可实现零广告费破冰获客。",
           primary_metric: "qualified_leads_and_first_paid_order",
           target_improvement: "前 50 次工具完测产生 >= 3 次付费咨询",
-          kill_criteria: "若完测率低于 20%，立即切换痛点雷达下一顺位赛道重新一键出厂。",
+          kill_criteria: "若完测率低于 20%，立即切换痛点雷达下一顺位赛道重新出厂。",
         },
       },
       offer_and_monte_carlo: {
@@ -262,7 +263,7 @@
     statusMsg = "";
     if (!baseUrl || !connected) {
       activeManifest = buildOfflinePreviewManifest();
-      statusMsg = "当前未连接本地 璇玑 后端，已生成离线精算预览；启动后端后点击即可真实渲染 1080p MP4、5张小红书PNG、可售卖Web软件与ZIP工程包。";
+      statusMsg = "离线精算就绪：可直接点「直出路演片」合成 5 秒声画短片；连接本地后端后可同步渲染 1080p MP4 与 5 张图卡。";
       return;
     }
     busy = true;
@@ -320,20 +321,242 @@
     }
   }
 
-  async function downloadReleaseZip(factoryId: string): Promise<void> {
-    if (!baseUrl || !connected || factoryId === "offline-preview") return;
+  let cinemaBusy = false;
+  let cinemaUrl = "";
+  let cinemaTitle = "";
+
+  function clearFlywheelCinema(): void {
+    if (cinemaUrl) {
+      URL.revokeObjectURL(cinemaUrl);
+      cinemaUrl = "";
+    }
+    cinemaTitle = "";
+  }
+
+  async function recordFlywheelCinema(customRow?: {
+    topic?: string;
+    p50_monthly_usd?: number;
+    hourly_yield_usd?: number;
+    factory_id?: string;
+  }): Promise<void> {
+    if (cinemaBusy) return;
+    cinemaBusy = true;
+    errorMsg = "";
+    clearFlywheelCinema();
     try {
-      const blob = await fetchFactoryAssetBlob(baseUrl, token, factoryId, "release_bundle.zip", true);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${factoryId}-commercial-release.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const m = activeManifest ?? buildOfflinePreviewManifest();
+      const titleText = (customRow?.topic || m.topic || topic || "璇玑财富飞轮").trim();
+      const p50Val = Math.round(customRow?.p50_monthly_usd ?? m.offer_and_monte_carlo.monte_carlo_summary.combined_p50_usd);
+      const hourlyVal = Math.round(customRow?.hourly_yield_usd ?? m.offer_and_monte_carlo.monte_carlo_summary.blended_effective_hourly_yield_usd);
+      const roiVal = m.offer_and_monte_carlo.client_arbitrage.client_roi_multiple;
+      const buyerText = (m.target_buyer || targetBuyer || "独立创作者与中小团队").slice(0, 22);
+      cinemaTitle = titleText.slice(0, 24);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 960;
+      canvas.height = 540;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("浏览器不支持画布合成");
+
+      const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = "/assets/xuanji_flywheel_cinema.jpg";
+      });
+
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const audioCtx = new AudioCtx();
+      const dest = audioCtx.createMediaStreamDestination();
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      master.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + 0.35);
+      master.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 4.95);
+      master.connect(dest);
+
+      // Celadon pentatonic harp arpeggio + warm brass drone
+      const drone = audioCtx.createOscillator();
+      const droneGain = audioCtx.createGain();
+      drone.type = "sine";
+      drone.frequency.setValueAtTime(146.83, audioCtx.currentTime);
+      droneGain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+      drone.connect(droneGain);
+      droneGain.connect(master);
+      drone.start();
+      drone.stop(audioCtx.currentTime + 5.05);
+
+      const notes = [293.66, 329.63, 440.0, 587.33, 659.25, 880.0];
+      notes.forEach((freq, i) => {
+        const t0 = audioCtx.currentTime + 0.15 + i * 0.72;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = i % 2 === 0 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.exponentialRampToValueAtTime(0.28, t0 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 1.15);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + 1.2);
+      });
+
+      const vStream = canvas.captureStream(30);
+      const combined = new MediaStream([
+        ...vStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks(),
+      ]);
+      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+        ? "video/webm;codecs=vp9,opus"
+        : MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+          ? "video/webm;codecs=vp8,opus"
+          : "video/webm";
+      const recorder = new MediaRecorder(combined, { mimeType });
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      const done = new Promise<Blob>((resolve) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+      });
+      recorder.start(100);
+
+      const durationMs = 5000;
+      const startTs = performance.now();
+      await new Promise<void>((resolve) => {
+        const renderFrame = (now: number) => {
+          const p = Math.min(1, (now - startTs) / durationMs);
+          ctx.clearRect(0, 0, 960, 540);
+          ctx.fillStyle = "#162621";
+          ctx.fillRect(0, 0, 960, 540);
+
+          if (bgImg) {
+            const zoom = 1 + p * 0.06;
+            const w = 960 * zoom;
+            const h = 540 * zoom;
+            ctx.drawImage(bgImg, (960 - w) / 2, (540 - h) / 2, w, h);
+          }
+
+          const veil = ctx.createRadialGradient(480, 270, 90, 480, 270, 520);
+          veil.addColorStop(0, "rgba(18, 33, 28, 0.72)");
+          veil.addColorStop(1, "rgba(10, 18, 15, 0.88)");
+          ctx.fillStyle = veil;
+          ctx.fillRect(0, 0, 960, 540);
+
+          // Rotating antique brass dual flywheel orbits
+          ctx.save();
+          ctx.translate(480, 270);
+          ctx.rotate(p * Math.PI * 0.45);
+          ctx.strokeStyle = "rgba(201, 169, 106, 0.36)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, 212, 0, Math.PI * 1.62);
+          ctx.stroke();
+          ctx.rotate(-p * Math.PI * 0.8);
+          ctx.strokeStyle = "rgba(116, 179, 155, 0.28)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 182, 0.4, Math.PI * 1.45);
+          ctx.stroke();
+          ctx.restore();
+
+          // Gilded light sweep
+          const sweepX = -240 + p * 1440;
+          const sweep = ctx.createLinearGradient(sweepX - 90, 0, sweepX + 90, 540);
+          sweep.addColorStop(0, "rgba(201,169,106,0)");
+          sweep.addColorStop(0.5, "rgba(201,169,106,0.12)");
+          sweep.addColorStop(1, "rgba(201,169,106,0)");
+          ctx.fillStyle = sweep;
+          ctx.fillRect(0, 0, 960, 540);
+
+          // Header eyebrow
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#c9a96a";
+          ctx.font = "600 15px 'Noto Serif SC', serif";
+          ctx.fillText("璇玑 · 财富飞轮声画路演", 480, 118);
+
+          // Title
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 32px 'Noto Serif SC', serif";
+          const line1 = titleText.slice(0, 18);
+          const line2 = titleText.slice(18, 36);
+          ctx.fillText(line1, 480, line2 ? 172 : 188);
+          if (line2) {
+            ctx.fillText(line2, 480, 214);
+          }
+
+          // Buyer subtitle
+          ctx.fillStyle = "rgba(246, 241, 231, 0.78)";
+          ctx.font = "400 16px 'Noto Sans SC', sans-serif";
+          ctx.fillText(`服务客群 · ${buyerText}`, 480, 254);
+
+          // Three KPI plaques
+          const kpis = [
+            { label: "月净利 P50", value: `$${p50Val.toLocaleString()}` },
+            { label: "有效时薪", value: `$${hourlyVal}/hr` },
+            { label: "首年回报", value: `${roiVal}x` },
+          ];
+          kpis.forEach((k, idx) => {
+            const x = 230 + idx * 250;
+            const y = 338;
+            ctx.fillStyle = "rgba(246, 241, 231, 0.08)";
+            ctx.strokeStyle = "rgba(201, 169, 106, 0.42)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(x - 104, y - 42, 208, 86, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(246, 241, 231, 0.72)";
+            ctx.font = "500 13px 'Noto Sans SC', sans-serif";
+            ctx.fillText(k.label, x, y - 14);
+            ctx.fillStyle = idx === 0 ? "#e8cc8f" : idx === 2 ? "#8fd3b8" : "#f6f1e7";
+            ctx.font = "700 26px 'Noto Serif SC', serif";
+            ctx.fillText(k.value, x, y + 24);
+          });
+
+          // Pulsing vermilion seal
+          const pulse = 0.85 + Math.sin(p * Math.PI * 4) * 0.15;
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = "#b64234";
+          ctx.beginPath();
+          ctx.roundRect(858, 444, 52, 52, 8);
+          ctx.fill();
+          ctx.strokeStyle = "#f6f1e7";
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(863, 449, 42, 42);
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 18px 'Noto Serif SC', serif";
+          ctx.fillText("璇玑", 884, 477);
+          ctx.restore();
+
+          // Progress hairline
+          ctx.fillStyle = "rgba(201, 169, 106, 0.22)";
+          ctx.fillRect(140, 468, 680, 3);
+          ctx.fillStyle = "#c9a96a";
+          ctx.fillRect(140, 468, 680 * p, 3);
+
+          if (p < 1) {
+            requestAnimationFrame(renderFrame);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(renderFrame);
+      });
+
+      recorder.stop();
+      const blob = await done;
+      await audioCtx.close().catch(() => undefined);
+      cinemaUrl = URL.createObjectURL(blob);
+      statusMsg = `已直出 5 秒声画路演片（${Math.max(1, Math.round(blob.size / 1024))} KB），可直接播放或保存。`;
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : "下载商业交付 ZIP 失败";
+      errorMsg = err instanceof Error ? err.message : "声画路演片合成失败";
+    } finally {
+      cinemaBusy = false;
     }
   }
 
@@ -349,26 +572,48 @@
 
 <section class="wf-stage" aria-label="主权全链路造富与生产力工厂">
   <div class="wf-header">
-    <div>
-      <h2>一键及全自主出厂可售卖软件、成片视频与获客矩阵</h2>
-      <p class="wf-sub">不再停留在纸面方案：单次触发即可自主寻猎高价值痛点，直接编译生成离线可用的生产力 Web 软件、实测通过的 Python 自动化工具、1080p 宣发视频、5 张小红书高清视觉图卡与独立成交落地页。</p>
+    <div class="wf-hero-copy">
+      <span class="wf-eyebrow">璇玑 · 东方雅韵造富工坊</span>
+      <h2>全自主财富飞轮工坊</h2>
+      <p class="wf-sub">自主寻猎高价值痛点，直出声画路演片、1080p 宣发成片、五张高清图卡与可交互 Web 工作台，所见即所得。</p>
     </div>
     <div class="wf-head-controls">
       <label class="wf-autopilot-switch">
         <input type="checkbox" checked={autopilotEnabled} onchange={toggleAutopilot} disabled={!connected || busy} />
-        <span>24h 自主造富巡航守护</span>
+        <span>24h 巡航</span>
       </label>
+      <button type="button" class="wf-cta-cinema" onclick={() => recordFlywheelCinema()} disabled={cinemaBusy}>
+        {cinemaBusy ? "合成中…" : "直出路演片"}
+      </button>
       <button type="button" class="wf-cta" onclick={runFactoryBuild} disabled={busy || (buildMode === "directed" && !topic.trim())}>
         {#if busy}
-          正在全自动编译软件与渲染成片…
+          正在出厂…
         {:else if buildMode === "autonomous"}
-          自主寻猎痛点并全套出厂
+          自主出厂
         {:else}
-          按指定赛道一键全套出厂
+          按赛道出厂
         {/if}
       </button>
     </div>
   </div>
+
+  {#if cinemaUrl}
+    <div class="wf-cinema-deck">
+      <div class="wf-cinema-head">
+        <div>
+          <span class="wf-cinema-tag">5秒声画直出 · 16:9</span>
+          <strong>{cinemaTitle || "财富飞轮路演片"}</strong>
+        </div>
+        <div class="wf-cinema-actions">
+          <a class="wf-cta-secondary" href={cinemaUrl} download={`xuanji-flywheel-${Date.now()}.webm`}>保存 .webm</a>
+          <button type="button" class="wf-cta-ghost" onclick={clearFlywheelCinema}>收起</button>
+        </div>
+      </div>
+      <video class="wf-cinema-video" controls autoplay playsinline src={cinemaUrl}>
+        <track kind="captions" />
+      </video>
+    </div>
+  {/if}
 
   {#if errorMsg}
     <p class="wf-alert is-err" role="alert">{errorMsg}</p>
@@ -382,10 +627,10 @@
       <h3>生产模式与定价杠杆</h3>
       <div class="wf-segmented" role="radiogroup" aria-label="出厂模式">
         <button type="button" class:active={buildMode === "autonomous"} onclick={() => (buildMode = "autonomous")}>
-          全自主寻猎模式
+          自主寻猎
         </button>
         <button type="button" class:active={buildMode === "directed"} onclick={() => (buildMode = "directed")}>
-          指定赛道模式
+          指定赛道
         </button>
       </div>
 
@@ -481,27 +726,25 @@
       <div class="wf-bar-row">
         <div class="wf-segmented" role="tablist" aria-label="出厂真实资产检视">
           <button type="button" role="tab" aria-selected={activeTab === "media"} class:active={activeTab === "media"} onclick={() => (activeTab = "media")}>
-            1080p 成片与五图卡
+            成片与图卡
           </button>
           <button type="button" role="tab" aria-selected={activeTab === "workbench"} class:active={activeTab === "workbench"} onclick={() => (activeTab = "workbench")}>
-            可售卖 Web 工作台
+            Web 工作台
           </button>
           <button type="button" role="tab" aria-selected={activeTab === "storefront"} class:active={activeTab === "storefront"} onclick={() => (activeTab = "storefront")}>
-            独立成交落地页
+            成交落地页
           </button>
           <button type="button" role="tab" aria-selected={activeTab === "economics"} class:active={activeTab === "economics"} onclick={() => (activeTab = "economics")}>
-            阶梯精算与辩证裁决
+            阶梯精算
           </button>
           <button type="button" role="tab" aria-selected={activeTab === "history"} class:active={activeTab === "history"} onclick={() => (activeTab = "history")}>
-            出厂资产库 ({recentBuilds.length})
+            出厂库 ({recentBuilds.length})
           </button>
         </div>
 
-        {#if displayManifest.factory_id !== "offline-preview"}
-          <button type="button" class="wf-cta-secondary" onclick={() => downloadReleaseZip(displayManifest.factory_id)}>
-            下载完整可售卖 ZIP 包 ({Math.max(1, Math.round(displayManifest.deliverables.release_zip_bytes / 1024))} KB)
-          </button>
-        {/if}
+        <button type="button" class="wf-cta-secondary" onclick={() => recordFlywheelCinema()} disabled={cinemaBusy}>
+          {cinemaBusy ? "合成中…" : "直出路演片"}
+        </button>
       </div>
 
       {#if activeTab === "media"}
@@ -539,7 +782,7 @@
         </div>
       {:else if activeTab === "workbench"}
         <div class="wf-iframe-wrap">
-          <p class="wf-dim">以下为您可直接打包出售或交付给客户的纯离线生产力 Web 软件（含实时 SVG 利润曲线、自动保存 SOP 看板、CSV/JSON 导出与一键打印客户 PDF 报告）：</p>
+          <p class="wf-dim">以下为您可直接打包出售或交付给客户的纯离线生产力 Web 软件（含实时 SVG 利润曲线、自动保存 SOP 看板、CSV/JSON 导出与直打客户 PDF 报告）：</p>
           {#if workbenchHtmlText}
             <iframe class="wf-iframe" title="可售卖生产力工作台实机运行" sandbox="allow-scripts allow-modals" srcdoc={workbenchHtmlText}></iframe>
           {:else}
@@ -587,8 +830,8 @@
                   <strong>{row.topic}</strong>
                   <p class="wf-dim">{row.factory_id} · {row.mode === "autonomous_hunt" ? "全自主寻猎" : "指定赛道"} · P50 ${row.p50_monthly_usd} · 时薪 ${row.hourly_yield_usd}/hr</p>
                 </div>
-                <button type="button" class="wf-cta-secondary" onclick={() => downloadReleaseZip(row.factory_id)}>
-                  导出 ZIP ({Math.max(1, Math.round(row.zip_bytes / 1024))} KB)
+                <button type="button" class="wf-cta-secondary" onclick={() => recordFlywheelCinema(row)} disabled={cinemaBusy}>
+                  {cinemaBusy ? "合成中…" : "直出路演片"}
                 </button>
               </div>
             {/each}
@@ -601,33 +844,118 @@
 
 <style>
   .wf-stage {
-    background: linear-gradient(165deg, rgba(20, 25, 38, 0.95), rgba(10, 13, 20, 0.99));
-    border: 1px solid var(--hair);
+    background: linear-gradient(168deg, rgba(246, 241, 231, 0.97), rgba(238, 232, 219, 0.96));
+    border: 1px solid rgba(63, 102, 89, 0.22);
     border-radius: var(--r-lg);
-    padding: 24px;
+    padding: 22px;
     display: grid;
-    gap: 20px;
+    gap: 18px;
+    color: #24332d;
   }
   .wf-header {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: flex-end;
     gap: 16px;
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--hair);
+    padding: 26px 26px 22px;
+    border-radius: 16px;
+    border: 1px solid rgba(201, 169, 106, 0.42);
+    background:
+      linear-gradient(96deg, rgba(246, 241, 231, 0.96) 0%, rgba(246, 241, 231, 0.86) 52%, rgba(246, 241, 231, 0.16) 100%),
+      url("/assets/xuanji_flywheel_hero.jpg") right center / cover no-repeat;
+    box-shadow: 0 10px 26px rgba(42, 62, 54, 0.08);
+  }
+  .wf-hero-copy {
+    max-width: 560px;
+  }
+  .wf-eyebrow {
+    display: inline-block;
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    color: #3f6659;
+    font-weight: 600;
+    margin-bottom: 6px;
   }
   .wf-header h2 {
-    font-size: 1.5rem;
-    line-height: 1.25;
-    letter-spacing: -0.02em;
-    color: var(--ivory);
+    font-size: 1.55rem;
+    line-height: 1.24;
+    letter-spacing: -0.01em;
+    color: #1c2c26;
+    font-family: "Noto Serif SC", Georgia, serif;
   }
   .wf-sub {
-    color: var(--ivory-2);
-    font-size: 0.9375rem;
-    max-width: 64ch;
+    color: #465851;
+    font-size: 0.92rem;
+    max-width: 54ch;
     margin-top: 6px;
+    line-height: 1.55;
+  }
+  .wf-cta-cinema {
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(201, 169, 106, 0.65);
+    background: linear-gradient(135deg, #27443b, #3f6659);
+    color: #f6f1e7;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: transform 160ms ease, box-shadow 160ms ease;
+  }
+  .wf-cta-cinema:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(39, 68, 59, 0.24);
+  }
+  .wf-cta-cinema:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+  .wf-cta-ghost {
+    padding: 7px 13px;
+    border-radius: 8px;
+    border: 1px solid rgba(63, 102, 89, 0.28);
+    background: rgba(246, 241, 231, 0.85);
+    color: #2f4b41;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .wf-cinema-deck {
+    background: #1b2d27;
+    border: 1px solid rgba(201, 169, 106, 0.45);
+    border-radius: 14px;
+    padding: 14px 16px 16px;
+    display: grid;
+    gap: 10px;
+    color: #f6f1e7;
+  }
+  .wf-cinema-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .wf-cinema-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(201, 169, 106, 0.2);
+    color: #e7cb8f;
+    margin-right: 8px;
+  }
+  .wf-cinema-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wf-cinema-video {
+    width: 100%;
+    max-height: 360px;
+    border-radius: 10px;
+    background: #0f1b17;
+    border: 1px solid rgba(201, 169, 106, 0.3);
   }
   .wf-head-controls {
     display: flex;
