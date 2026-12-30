@@ -317,6 +317,8 @@
     return () => {
       window.removeEventListener("keydown", handleAtelierHotkeys);
       try { globalRainSrc?.stop(); } catch {}
+      try { globalToneOscA?.stop(); } catch {}
+      try { globalToneOscB?.stop(); } catch {}
     };
   });
 
@@ -680,8 +682,56 @@
   let globalRainOn = false;
   let globalRainCtx: AudioContext | null = null;
   let globalRainGain: GainNode | null = null;
+  let globalRainFilter: BiquadFilterNode | null = null;
   let globalRainSrc: AudioBufferSourceNode | null = null;
+  let globalToneOscA: OscillatorNode | null = null;
+  let globalToneOscB: OscillatorNode | null = null;
+  let globalToneGain: GainNode | null = null;
   let atelierStatus = "";
+
+  const REALM_AUDIO_CFG = {
+    play: { label: "青雨微澜", cutoff: 1080, f1: 261.63, f2: 392.0, chime: 784, gain: 0.018 },
+    grow: { label: "松风入静", cutoff: 640, f1: 200.0, f2: 210.0, chime: 659.25, gain: 0.022 },
+    biz: { label: "炉火定神", cutoff: 360, f1: 130.81, f2: 196.0, chime: 523.25, gain: 0.024 },
+  } as const;
+
+  function playRealmShiftChime(realm: "play" | "grow" | "biz") {
+    if (!globalRainOn || !globalRainCtx) return;
+    try {
+      const now = globalRainCtx.currentTime;
+      const cfg = REALM_AUDIO_CFG[realm];
+      const o = globalRainCtx.createOscillator();
+      const g = globalRainCtx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(cfg.chime, now);
+      g.gain.setValueAtTime(0.04, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+      o.connect(g);
+      g.connect(globalRainCtx.destination);
+      o.start(now);
+      o.stop(now + 0.58);
+    } catch {}
+  }
+
+  function syncRealmSoundscape(realm: "play" | "grow" | "biz", withChime = true) {
+    if (!globalRainOn || !globalRainCtx) return;
+    const cfg = REALM_AUDIO_CFG[realm];
+    const now = globalRainCtx.currentTime;
+    try {
+      globalRainFilter?.frequency.exponentialRampToValueAtTime(cfg.cutoff, now + 0.55);
+      globalToneOscA?.frequency.exponentialRampToValueAtTime(cfg.f1, now + 0.55);
+      globalToneOscB?.frequency.exponentialRampToValueAtTime(cfg.f2, now + 0.55);
+      globalToneGain?.gain.linearRampToValueAtTime(cfg.gain, now + 0.55);
+      if (withChime) playRealmShiftChime(realm);
+      atelierStatus = `♪ ${cfg.label} · 随境共振中`;
+    } catch {}
+  }
+
+  function switchMagicRealm(next: "play" | "grow" | "biz") {
+    if (magicRealm === next) return;
+    magicRealm = next;
+    syncRealmSoundscape(next, true);
+  }
 
   function playAtelierSealSfx() {
     try {
@@ -716,9 +766,15 @@
   function toggleGlobalRain() {
     if (globalRainOn) {
       try { globalRainSrc?.stop(); } catch {}
+      try { globalToneOscA?.stop(); } catch {}
+      try { globalToneOscB?.stop(); } catch {}
       globalRainSrc = null;
+      globalToneOscA = null;
+      globalToneOscB = null;
+      globalRainFilter = null;
+      globalToneGain = null;
       globalRainOn = false;
-      atelierStatus = "已暂停伴随雨声";
+      atelierStatus = "已暂停三境声景";
       return;
     }
     try {
@@ -740,33 +796,82 @@
         data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.05;
         b6 = w * 0.115926;
       }
+      const cfg = REALM_AUDIO_CFG[magicRealm];
       const src = globalRainCtx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
       const flt = globalRainCtx.createBiquadFilter();
       flt.type = "lowpass";
-      flt.frequency.value = 1050;
+      flt.frequency.value = cfg.cutoff;
       const g = globalRainCtx.createGain();
       g.gain.value = 0.22;
       src.connect(flt); flt.connect(g); g.connect(globalRainCtx.destination);
       src.start();
+
+      // Realm-adaptive harmonic voice (pentatonic shimmer / 10Hz Alpha / brass drone)
+      const oscA = globalRainCtx.createOscillator();
+      const oscB = globalRainCtx.createOscillator();
+      const tg = globalRainCtx.createGain();
+      oscA.type = "sine";
+      oscB.type = "sine";
+      oscA.frequency.value = cfg.f1;
+      oscB.frequency.value = cfg.f2;
+      tg.gain.value = cfg.gain;
+      oscA.connect(tg);
+      oscB.connect(tg);
+      tg.connect(globalRainCtx.destination);
+      oscA.start();
+      oscB.start();
+
       globalRainSrc = src;
+      globalRainFilter = flt;
       globalRainGain = g;
+      globalToneOscA = oscA;
+      globalToneOscB = oscB;
+      globalToneGain = tg;
       globalRainOn = true;
-      atelierStatus = "♪ 伴随雨声已开启，跨全境持续相伴";
+      playRealmShiftChime(magicRealm);
+      atelierStatus = `♪ ${cfg.label} · 随境共振中`;
     } catch {
       atelierStatus = "音频上下文未就绪，请先点击页面任意处";
     }
   }
 
-  function exportAtelierScrollPng() {
+  async function exportAtelierScrollPng() {
     const c = document.createElement("canvas");
     c.width = 1080;
-    c.height = 1360;
+    c.height = 1440;
     const x = c.getContext("2d");
     if (!x) return;
     x.fillStyle = atelierNight ? "#141816" : "#f6f3ed";
     x.fillRect(0, 0, c.width, c.height);
+
+    // Composite active realm Eastern-craft hero banner artwork
+    const bannerSrc = `/assets/xuanji_realm_${magicRealm}${atelierNight ? "_night" : ""}.jpg`;
+    try {
+      const heroImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => resolve(im);
+        im.onerror = () => resolve(null);
+        im.src = bannerSrc;
+      });
+      if (heroImg) {
+        x.save();
+        x.globalAlpha = atelierNight ? 0.42 : 0.34;
+        const scale = Math.max(c.width / heroImg.width, 320 / heroImg.height);
+        const dw = heroImg.width * scale;
+        const dh = heroImg.height * scale;
+        x.drawImage(heroImg, (c.width - dw) / 2, 0, dw, dh);
+        x.restore();
+        const fade = x.createLinearGradient(0, 120, 0, 340);
+        fade.addColorStop(0, atelierNight ? "rgba(20,24,22,0.18)" : "rgba(246,243,237,0.18)");
+        fade.addColorStop(1, atelierNight ? "#141816" : "#f6f3ed");
+        x.fillStyle = fade;
+        x.fillRect(0, 0, c.width, 340);
+      }
+    } catch {}
+
     x.strokeStyle = atelierNight ? "#6e5c39" : "#d8ccb8";
     x.lineWidth = 3;
     x.strokeRect(32, 32, c.width - 64, c.height - 64);
@@ -775,31 +880,31 @@
     x.font = "700 22px 'Noto Sans SC', sans-serif";
     x.fillText("璇玑 · 三境典藏长卷", 72, 98);
     x.fillStyle = atelierNight ? "#f4eee2" : "#24211c";
-    x.font = "700 42px 'Noto Sans SC', sans-serif";
-    x.fillText("趣玩 · 精进 · 成事", 72, 160);
-    x.fillStyle = atelierNight ? "#a9a091" : "#6c6458";
+    x.font = "700 44px 'Noto Sans SC', sans-serif";
+    x.fillText("趣玩 · 精进 · 成事", 72, 162);
+    x.fillStyle = atelierNight ? "#bfb5a2" : "#5e564a";
     x.font = "500 18px 'Noto Sans SC', sans-serif";
-    x.fillText("15 枚本地工坊按钮 · 纯本地直出 · " + new Date().toLocaleDateString("zh-CN"), 72, 202);
+    x.fillText("40 枚全有声直出工坊 · 三境 18 枚核心直通 · " + new Date().toLocaleDateString("zh-CN"), 72, 206);
 
     const blocks = [
-      { tag: "趣玩境", items: "灵感抽签 · 声景白噪 · 粤影台词 · 声纹唱片 · 胶片调色" },
-      { tag: "精进境", items: "口播提词 · 观点切磋 · 开源平替 · 算力罗盘 · 提示词炉" },
-      { tag: "成事境", items: "成交海报 · 利润定价 · 客户跟进 · 收款确认 · 交付验收" },
+      { tag: "趣玩境 · 6 枚", items: "音画节拍 · 动态金句 · 声景白噪 · 声纹唱片 · 粤影台词 · 胶片调色" },
+      { tag: "精进境 · 6 枚", items: "声光呼吸 · 口播提词 · 观点切磋 · 开源平替 · 算力罗盘 · 提示词炉" },
+      { tag: "成事境 · 6 枚", items: "成交海报 · 利润定价 · 客户跟进 · 收款确认 · 交付验收 · 商家活动" },
     ];
-    let y = 278;
+    let y = 290;
     blocks.forEach((b) => {
       x.fillStyle = atelierNight ? "#1d2420" : "#ffffff";
-      x.fillRect(72, y, c.width - 144, 154);
+      x.fillRect(72, y, c.width - 144, 158);
       x.strokeStyle = atelierNight ? "#3c4b43" : "#e2d9c8";
       x.lineWidth = 2;
-      x.strokeRect(72, y, c.width - 144, 154);
+      x.strokeRect(72, y, c.width - 144, 158);
       x.fillStyle = atelierNight ? "#d9bc7a" : "#3f6659";
       x.font = "700 24px 'Noto Sans SC', sans-serif";
       x.fillText(b.tag, 104, y + 54);
       x.fillStyle = atelierNight ? "#eae3d5" : "#2e2a24";
-      x.font = "500 22px 'Noto Sans SC', sans-serif";
-      x.fillText(b.items, 104, y + 106);
-      y += 186;
+      x.font = "500 21px 'Noto Sans SC', sans-serif";
+      x.fillText(b.items, 104, y + 108);
+      y += 192;
     });
 
     // Recent / flow highlight box
@@ -807,12 +912,12 @@
     x.fillRect(72, y + 20, c.width - 144, 210);
     x.fillStyle = atelierNight ? "#d9bc7a" : "#a9874c";
     x.font = "700 20px 'Noto Sans SC', sans-serif";
-    x.fillText("三境顺势心流", 104, y + 68);
+    x.fillText("三境顺势心流 · 音画直出", 104, y + 68);
     x.fillStyle = atelierNight ? "#dfd8c8" : "#3a342c";
     x.font = "500 20px 'Noto Sans SC', sans-serif";
-    x.fillText("① 港片台词 → 口播提词 → 成交海报", 104, y + 114);
-    x.fillText("② 开源平替 → 观点切磋 → 算力罗盘", 104, y + 154);
-    x.fillText("③ 声纹唱片 → 胶片调色 → 成交海报", 104, y + 194);
+    x.fillText("① 音画节拍 → 动态金句 → 成交海报（全有声 .webm）", 104, y + 114);
+    x.fillText("② 开源平替 → 观点切磋 → 算力罗盘（即算即得）", 104, y + 154);
+    x.fillText("③ 声纹唱片 → 胶片调色 → 成交大片（直发微信）", 104, y + 194);
 
     // Crimson Xuanji Seal
     const sx = c.width - 190, sy = c.height - 190;
@@ -828,7 +933,7 @@
 
     x.fillStyle = atelierNight ? "#8f8779" : "#7e7567";
     x.font = "500 16px 'Noto Sans SC', sans-serif";
-    x.fillText("XUANJI ATELIER · LOCAL-FIRST · 0.1.0-53", 72, c.height - 76);
+    x.fillText("XUANJI ATELIER · 40/40 AUDIO-VIDEO · LOCAL-FIRST", 72, c.height - 76);
 
     playAtelierSealSfx();
     const a = document.createElement("a");
@@ -842,9 +947,9 @@
     const tag = (ev.target as HTMLElement | null)?.tagName || "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const k = ev.key.toLowerCase();
-    if (k === "q") { magicRealm = "play"; return; }
-    if (k === "w") { magicRealm = "grow"; return; }
-    if (k === "e") { magicRealm = "biz"; return; }
+    if (k === "q") { switchMagicRealm("play"); return; }
+    if (k === "w") { switchMagicRealm("grow"); return; }
+    if (k === "e") { switchMagicRealm("biz"); return; }
     if (k === "d") { toggleAtelierNight(); return; }
     if (k === "r") { toggleGlobalRain(); return; }
   }
@@ -1288,10 +1393,10 @@
         <span>先因为好玩打开，再切磋沉淀，最后顺势变现。</span>
       </div>
       <div class="uh-realm-tabs" role="tablist" aria-label="三境切换">
-        <button type="button" class="uh-realm-tab" class:active={magicRealm === "play"} onclick={() => (magicRealm = "play")}>趣玩</button>
-        <button type="button" class="uh-realm-tab" class:active={magicRealm === "grow"} onclick={() => (magicRealm = "grow")}>精进</button>
-        <button type="button" class="uh-realm-tab" class:active={magicRealm === "biz"} onclick={() => (magicRealm = "biz")}>成事</button>
-        <button type="button" class="uh-realm-tab uh-util-tab" class:active={globalRainOn} onclick={toggleGlobalRain} title="快捷键 R">{globalRainOn ? "♪ 雨声中" : "♪ 伴随雨声"}</button>
+        <button type="button" class="uh-realm-tab" class:active={magicRealm === "play"} onclick={() => switchMagicRealm("play")}>趣玩</button>
+        <button type="button" class="uh-realm-tab" class:active={magicRealm === "grow"} onclick={() => switchMagicRealm("grow")}>精进</button>
+        <button type="button" class="uh-realm-tab" class:active={magicRealm === "biz"} onclick={() => switchMagicRealm("biz")}>成事</button>
+        <button type="button" class="uh-realm-tab uh-util-tab" class:active={globalRainOn} onclick={toggleGlobalRain} title="快捷键 R（随三境自动切换声景）">{globalRainOn ? `♪ ${REALM_AUDIO_CFG[magicRealm].label}` : "♪ 随境声景"}</button>
         <button type="button" class="uh-realm-tab uh-util-tab" onclick={toggleAtelierNight} title="快捷键 D">{atelierNight ? "☀ 暖昼" : "◐ 夜幕"}</button>
         <button type="button" class="uh-realm-tab uh-util-tab" onclick={exportAtelierScrollPng}>拼长卷</button>
       </div>

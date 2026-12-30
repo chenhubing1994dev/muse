@@ -134,6 +134,24 @@
   let bgName = $state("");
   let qrImage = $state<HTMLImageElement | null>(null);
   let qrName = $state("");
+  let videoBusy = $state(false);
+  let videoUrl = $state("");
+
+  const PRESET_BGS = [
+    { id: "gold_silk", label: "宣纸金箔", url: "/assets/xuanji_deal_gold_silk.jpg" },
+    { id: "obsidian_lacquer", label: "黑金漆器", url: "/assets/xuanji_deal_obsidian_lacquer.jpg" },
+  ] as const;
+
+  function applyPresetBg(item: (typeof PRESET_BGS)[number]) {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      bgImage = img;
+      bgName = item.label;
+      showToast(`已套用底纹：${item.label}`);
+    };
+    img.src = item.url;
+  }
   const initialFull = loadInitial();
   let savedTpls = $state<SavedDealTpl[]>(loadSavedTpls());
   let watermarkMode = $state<WatermarkMode>(
@@ -600,6 +618,197 @@
     showToast(`已存 3 张${tag}图（3:4 / 9:16 / 1:1）`);
   }
 
+  function clearDealVideo() {
+    if (videoUrl) {
+      try { URL.revokeObjectURL(videoUrl); } catch {}
+      videoUrl = "";
+    }
+  }
+
+  async function recordDealVideo() {
+    if (!canvasEl || videoBusy) return;
+    if (typeof MediaRecorder === "undefined") {
+      showToast("当前浏览器不支持直出视频，请改存海报");
+      return;
+    }
+    videoBusy = true;
+    clearDealVideo();
+    drawCard();
+    showToast("正在直出 5 秒有声动态海报大片...");
+
+    const snap = document.createElement("canvas");
+    snap.width = canvasEl.width;
+    snap.height = canvasEl.height;
+    const sctx = snap.getContext("2d");
+    if (!sctx) { videoBusy = false; return; }
+    sctx.drawImage(canvasEl, 0, 0);
+
+    const recW = 720;
+    const recH = Math.round((recW * dims.h) / dims.w);
+    const recCanvas = document.createElement("canvas");
+    recCanvas.width = recW;
+    recCanvas.height = recH;
+    const rctx = recCanvas.getContext("2d");
+    if (!rctx) { videoBusy = false; return; }
+
+    const th = THEMES[state.theme];
+    const sealText = (state.seal || "璇玑").trim().slice(0, 2);
+
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    let actx: AudioContext | null = null;
+    let dest: MediaStreamAudioDestinationNode | null = null;
+    try {
+      actx = new AC();
+      if (actx.state === "suspended") await actx.resume();
+      dest = actx.createMediaStreamDestination();
+      const now = actx.currentTime;
+      // Pentatonic brass-jade opening arpeggio
+      [261.63, 293.66, 329.63, 392.0, 523.25].forEach((f, idx) => {
+        if (!actx || !dest) return;
+        const o = actx.createOscillator();
+        const g = actx.createGain();
+        o.type = idx % 2 === 0 ? "triangle" : "sine";
+        o.frequency.value = f;
+        const t0 = now + 0.15 + idx * 0.24;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.075, t0 + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 1.45);
+        o.connect(g);
+        g.connect(dest);
+        g.connect(actx.destination);
+        o.start(t0);
+        o.stop(t0 + 1.5);
+      });
+      // Tactile seal thud + warm harmonic sustain at t = 2.6s
+      const thud = actx.createOscillator();
+      const thudG = actx.createGain();
+      thud.type = "sine";
+      thud.frequency.setValueAtTime(124, now + 2.6);
+      thud.frequency.exponentialRampToValueAtTime(48, now + 2.82);
+      thudG.gain.setValueAtTime(0.18, now + 2.6);
+      thudG.gain.exponentialRampToValueAtTime(0.001, now + 2.88);
+      thud.connect(thudG);
+      thudG.connect(dest);
+      thudG.connect(actx.destination);
+      thud.start(now + 2.6);
+      thud.stop(now + 2.9);
+
+      const chime = actx.createOscillator();
+      const chimeG = actx.createGain();
+      chime.type = "triangle";
+      chime.frequency.setValueAtTime(784, now + 2.65);
+      chimeG.gain.setValueAtTime(0.06, now + 2.65);
+      chimeG.gain.exponentialRampToValueAtTime(0.0008, now + 4.7);
+      chime.connect(chimeG);
+      chimeG.connect(dest);
+      chimeG.connect(actx.destination);
+      chime.start(now + 2.65);
+      chime.stop(now + 4.8);
+    } catch {}
+
+    const vStream = recCanvas.captureStream(30);
+    const tracks: MediaStreamTrack[] = [...vStream.getVideoTracks()];
+    if (dest) tracks.push(...dest.stream.getAudioTracks());
+    const combined = new MediaStream(tracks);
+    const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
+    const chunks: BlobPart[] = [];
+    const mr = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 2_600_000 });
+    mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+
+    const done = new Promise<void>((resolve) => {
+      mr.onstop = () => {
+        const blob = new Blob(chunks, { type: "video/webm" });
+        videoUrl = URL.createObjectURL(blob);
+        videoBusy = false;
+        showToast("✓ 5 秒有声动态海报大片已直出");
+        try { actx?.close(); } catch {}
+        resolve();
+      };
+    });
+
+    mr.start(120);
+    const dur = 5000;
+    const tStart = performance.now();
+    const renderLoop = (nowTs: number) => {
+      const p = Math.min(1, (nowTs - tStart) / dur);
+      const ease = 1 - Math.pow(1 - p, 3);
+      rctx.clearRect(0, 0, recW, recH);
+
+      // Subtle Ken Burns zoom on the poster
+      const scale = 1.0 + 0.036 * ease;
+      const dw = recW * scale;
+      const dh = recH * scale;
+      rctx.save();
+      rctx.globalAlpha = Math.min(1, p * 4.5);
+      rctx.drawImage(snap, (recW - dw) / 2, (recH - dh) / 2, dw, dh);
+      rctx.restore();
+
+      // Rotating astrolabe brass arc accent
+      rctx.save();
+      rctx.translate(recW - 64, 84);
+      rctx.rotate(p * Math.PI * 0.65);
+      rctx.strokeStyle = th.accent;
+      rctx.globalAlpha = 0.28;
+      rctx.lineWidth = 2;
+      rctx.beginPath();
+      rctx.arc(0, 0, 148, 0, Math.PI * 1.35);
+      rctx.stroke();
+      rctx.restore();
+
+      // Diagonal gilded light shimmer sweep (0.18 -> 0.72)
+      if (p > 0.16 && p < 0.76) {
+        const sp = (p - 0.16) / 0.6;
+        const gx = -recW * 0.4 + sp * (recW * 1.8);
+        const grad = rctx.createLinearGradient(gx - 120, 0, gx + 120, recH);
+        grad.addColorStop(0, "rgba(255,244,210,0)");
+        grad.addColorStop(0.5, "rgba(255,240,196,0.18)");
+        grad.addColorStop(1, "rgba(255,244,210,0)");
+        rctx.fillStyle = grad;
+        rctx.fillRect(0, 0, recW, recH);
+      }
+
+      // Crimson seal drop-in halo pulse around t = 0.52
+      if (p >= 0.52) {
+        const sp = Math.min(1, (p - 0.52) / 0.16);
+        const ringR = 36 + sp * 44;
+        rctx.save();
+        rctx.globalAlpha = (1 - sp) * 0.55;
+        rctx.strokeStyle = "#c9a96a";
+        rctx.lineWidth = 3;
+        rctx.beginPath();
+        rctx.arc(recW - 92, recH - 106, ringR, 0, Math.PI * 2);
+        rctx.stroke();
+        rctx.restore();
+      }
+
+      // Subtle bottom progress hairline
+      rctx.fillStyle = th.accent;
+      rctx.globalAlpha = 0.65;
+      rctx.fillRect(36, recH - 22, (recW - 72) * p, 3);
+      rctx.globalAlpha = 1;
+
+      if (p < 1) {
+        requestAnimationFrame(renderLoop);
+      } else {
+        setTimeout(() => { try { mr.stop(); } catch {} }, 120);
+      }
+    };
+    requestAnimationFrame(renderLoop);
+    await done;
+  }
+
+  function downloadDealVideo() {
+    if (!videoUrl) return;
+    const a = document.createElement("a");
+    a.href = videoUrl;
+    const tag = watermarkMode === "proof" ? "样稿" : "交付";
+    a.download = `xuanji-deal-${tag}-${state.ratio}-${Date.now()}.webm`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast("已保存 5 秒有声动态海报 (.webm)");
+  }
+
   function downloadPng() {
     if (!canvasEl) return;
     drawCard();
@@ -706,6 +915,7 @@
           <button type="button" class="dc-btn" onclick={copyPost}>复制文案</button>
           <button type="button" class="dc-btn" onclick={copyImage}>复制图片</button>
           <button type="button" class="dc-btn" onclick={exportAllRatios}>存三尺寸</button>
+          <button type="button" class="dc-btn" disabled={videoBusy} onclick={recordDealVideo}>{videoBusy ? "录制中..." : "直出大片"}</button>
           <button type="button" class="dc-btn dc-primary" onclick={downloadPng}>保存海报</button>
           <button type="button" class="dc-btn dc-close" onclick={onClose}>关闭</button>
         </div>
@@ -713,7 +923,17 @@
 
       <div class="dc-grid">
         <div class="dc-preview-pane">
-          <canvas bind:this={canvasEl} width={dims.w} height={dims.h} class="dc-canvas"></canvas>
+          {#if videoUrl}
+            <div class="dc-video-wrap">
+              <video src={videoUrl} controls autoplay loop playsinline class="dc-canvas"></video>
+              <div class="dc-video-bar">
+                <button type="button" class="dc-btn dc-primary" onclick={downloadDealVideo}>保存 .webm</button>
+                <button type="button" class="dc-btn" onclick={clearDealVideo}>返回海报</button>
+              </div>
+            </div>
+          {:else}
+            <canvas bind:this={canvasEl} width={dims.w} height={dims.h} class="dc-canvas"></canvas>
+          {/if}
           {#if toast}
             <div class="dc-toast">{toast}</div>
           {/if}
@@ -828,10 +1048,13 @@
 
           <div class="dc-two">
             <div class="dc-row">
-              <span class="dc-label">底图（可选）</span>
+              <span class="dc-label">底图（内置东方纹理或上传）</span>
               <div class="dc-upload">
+                {#each PRESET_BGS as bg (bg.id)}
+                  <button type="button" class="dc-chip" class:active={bgName === bg.label} onclick={() => applyPresetBg(bg)}>{bg.label}</button>
+                {/each}
                 <label class="dc-btn dc-file">
-                  {bgName ? bgName.slice(0, 10) : "上传底图"}
+                  {bgName && !PRESET_BGS.some((b) => b.label === bgName) ? bgName.slice(0, 8) : "上传"}
                   <input type="file" accept="image/*" hidden onchange={(e) => loadImageFile(e, "bg")} />
                 </label>
                 {#if bgImage}
@@ -957,6 +1180,16 @@
     height: auto;
     border-radius: 10px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .dc-video-wrap {
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+  }
+  .dc-video-bar {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
   }
   .dc-toast {
     position: absolute;
