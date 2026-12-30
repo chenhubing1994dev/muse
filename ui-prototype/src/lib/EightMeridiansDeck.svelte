@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import {
     breakHeartDemonAndIgnite,
     runAutonomousCreativeEvolution,
@@ -62,6 +63,234 @@
     }
   }
 
+  let meridianCinemaBusy = false;
+  let meridianCinemaUrl = "";
+
+  function clearMeridianCinema(): void {
+    if (meridianCinemaUrl) {
+      URL.revokeObjectURL(meridianCinemaUrl);
+      meridianCinemaUrl = "";
+    }
+  }
+
+  async function recordMeridianCinema(): Promise<void> {
+    if (!hub || meridianCinemaBusy) return;
+    meridianCinemaBusy = true;
+    clearMeridianCinema();
+    try {
+      const realmName = hub.cultivator.realm.name || "炼气境";
+      const realmLv = hub.cultivator.realm.level ?? 1;
+      const totalScore = hub.cultivator.total_score ?? 0;
+      const litCount = hub.lit_meridians_count ?? 0;
+      const resonancePct = hub.meridian_resonance_pct ?? 0;
+      const companionName = hub.cultivator.spirit_companion.name || "璇玑灵兽";
+      const meritTitle = hub.creator_elevation.altruistic_impact.merit_title || "利他行者";
+      const meridians = hub.eight_meridians ?? [];
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 960;
+      canvas.height = 540;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("浏览器不支持画布合成");
+
+      const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = "/assets/xuanji_meridians_cinema.jpg";
+      });
+
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const audioCtx = new AudioCtx();
+      const dest = audioCtx.createMediaStreamDestination();
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      master.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + 0.35);
+      master.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 4.95);
+      master.connect(dest);
+
+      const drone = audioCtx.createOscillator();
+      const droneGain = audioCtx.createGain();
+      drone.type = "sine";
+      drone.frequency.setValueAtTime(130.81, audioCtx.currentTime);
+      droneGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      drone.connect(droneGain);
+      droneGain.connect(master);
+      drone.start();
+      drone.stop(audioCtx.currentTime + 5.05);
+
+      // Eight-meridian pentatonic pulse sequence
+      const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
+      scale.forEach((freq, i) => {
+        const t0 = audioCtx.currentTime + 0.14 + i * 0.56;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = i % 2 === 0 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.exponentialRampToValueAtTime(0.24, t0 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.92);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + 0.96);
+      });
+
+      const vStream = canvas.captureStream(30);
+      const combined = new MediaStream([
+        ...vStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks(),
+      ]);
+      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+        ? "video/webm;codecs=vp9,opus"
+        : MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+          ? "video/webm;codecs=vp8,opus"
+          : "video/webm";
+      const recorder = new MediaRecorder(combined, { mimeType });
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      const done = new Promise<Blob>((resolve) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+      });
+      recorder.start(100);
+
+      const durationMs = 5000;
+      const startTs = performance.now();
+      await new Promise<void>((resolve) => {
+        const render = (now: number) => {
+          const p = Math.min(1, (now - startTs) / durationMs);
+          ctx.clearRect(0, 0, 960, 540);
+          ctx.fillStyle = "#162621";
+          ctx.fillRect(0, 0, 960, 540);
+
+          if (bgImg) {
+            const zoom = 1 + p * 0.06;
+            const w = 960 * zoom;
+            const h = 540 * zoom;
+            ctx.drawImage(bgImg, (960 - w) / 2, (540 - h) / 2, w, h);
+          }
+
+          const veil = ctx.createRadialGradient(480, 270, 95, 480, 270, 520);
+          veil.addColorStop(0, "rgba(18, 33, 28, 0.72)");
+          veil.addColorStop(1, "rgba(10, 18, 15, 0.88)");
+          ctx.fillStyle = veil;
+          ctx.fillRect(0, 0, 960, 540);
+
+          // Octagonal 8-meridian constellation ring with live node gems
+          ctx.save();
+          ctx.translate(480, 270);
+          ctx.rotate(p * Math.PI * 0.35);
+          ctx.strokeStyle = "rgba(201, 169, 106, 0.35)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 212, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let i = 0; i < 8; i++) {
+            const ang = (i * Math.PI) / 4;
+            const nx = Math.cos(ang) * 212;
+            const ny = Math.sin(ang) * 212;
+            const isLit = meridians[i]?.active ?? i < litCount;
+            ctx.fillStyle = isLit ? "#8fd3b8" : "rgba(201, 169, 106, 0.35)";
+            ctx.beginPath();
+            ctx.arc(nx, ny, isLit ? 6.5 : 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Gilded light sweep
+          const sweepX = -240 + p * 1440;
+          const sweep = ctx.createLinearGradient(sweepX - 90, 0, sweepX + 90, 540);
+          sweep.addColorStop(0, "rgba(201,169,106,0)");
+          sweep.addColorStop(0.5, "rgba(201,169,106,0.12)");
+          sweep.addColorStop(1, "rgba(201,169,106,0)");
+          ctx.fillStyle = sweep;
+          ctx.fillRect(0, 0, 960, 540);
+
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#c9a96a";
+          ctx.font = "600 15px 'Noto Serif SC', serif";
+          ctx.fillText("璇玑 · 奇经八脉声画脉象志", 480, 122);
+
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 34px 'Noto Serif SC', serif";
+          ctx.fillText(`Lv.${realmLv} ${realmName}`, 480, 184);
+
+          ctx.fillStyle = "rgba(246, 241, 231, 0.8)";
+          ctx.font = "400 16px 'Noto Sans SC', sans-serif";
+          ctx.fillText(`本命灵宠 · ${companionName} · ${meritTitle}`, 480, 234);
+
+          const plaques = [
+            { label: "当前总修为", value: `${totalScore}` },
+            { label: "八脉贯通", value: `${litCount} / 8` },
+            { label: "共鸣度", value: `${resonancePct}%` },
+          ];
+          plaques.forEach((k, idx) => {
+            const x = 230 + idx * 250;
+            const y = 336;
+            ctx.fillStyle = "rgba(246, 241, 231, 0.08)";
+            ctx.strokeStyle = "rgba(201, 169, 106, 0.42)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(x - 98, y - 42, 196, 86, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(246, 241, 231, 0.72)";
+            ctx.font = "500 13px 'Noto Sans SC', sans-serif";
+            ctx.fillText(k.label, x, y - 14);
+            ctx.fillStyle = idx === 1 ? "#8fd3b8" : "#e8cc8f";
+            ctx.font = "700 28px 'Noto Serif SC', serif";
+            ctx.fillText(k.value, x, y + 24);
+          });
+
+          // Pulsing vermilion seal
+          const pulse = 0.85 + Math.sin(p * Math.PI * 4) * 0.15;
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = "#b64234";
+          ctx.beginPath();
+          ctx.roundRect(858, 444, 52, 52, 8);
+          ctx.fill();
+          ctx.strokeStyle = "#f6f1e7";
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(863, 449, 42, 42);
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 18px 'Noto Serif SC', serif";
+          ctx.fillText("璇玑", 884, 477);
+          ctx.restore();
+
+          ctx.fillStyle = "rgba(201, 169, 106, 0.22)";
+          ctx.fillRect(140, 468, 680, 3);
+          ctx.fillStyle = "#c9a96a";
+          ctx.fillRect(140, 468, 680 * p, 3);
+
+          if (p < 1) {
+            requestAnimationFrame(render);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(render);
+      });
+
+      recorder.stop();
+      const blob = await done;
+      await audioCtx.close().catch(() => undefined);
+      meridianCinemaUrl = URL.createObjectURL(blob);
+    } catch {
+      blockBrokenTip = "声画脉象片合成受限，请稍后重试。";
+    } finally {
+      meridianCinemaBusy = false;
+    }
+  }
+
+  onDestroy(() => {
+    clearMeridianCinema();
+  });
+
   function runQuest(quest: TieredElevationQuest): void {
     onLaunchGoal(quest.suggested_goal, quest.mode);
   }
@@ -109,7 +338,7 @@
         <span class="comp-tag">奇经八脉贯通度</span>
         <b>{hub.lit_meridians_count} / 8 脉（{hub.meridian_resonance_pct}%）</b>
         <button type="button" class="link-btn" onclick={() => onNavigate("immortal")}>
-          进入宗门与师尊洞府 →
+          进师尊洞府
         </button>
       </div>
     </div>
@@ -124,7 +353,7 @@
           class:is-active={activeTab === "elevation"}
           onclick={() => (activeTab = "elevation")}
         >
-          阶梯升维 · 提升自我与利他价值
+          阶梯升维
         </button>
         <button
           type="button"
@@ -133,7 +362,7 @@
           class:is-active={activeTab === "creativity"}
           onclick={() => (activeTab = "creativity")}
         >
-          自主创造 · 无限想象力裂变
+          自主创造
         </button>
         <button
           type="button"
@@ -142,20 +371,48 @@
           class:is-active={activeTab === "meridians"}
           onclick={() => (activeTab = "meridians")}
         >
-          奇经八脉 · 全能力贯通图 ({hub.lit_meridians_count}/8)
+          奇经八脉 ({hub.lit_meridians_count}/8)
         </button>
       </div>
 
-      <button
-        type="button"
-        class="demon-btn"
-        disabled={!connected || breakingBlock || runningSynergy}
-        onclick={triggerBreakBlock}
-        title="没头绪或启动困难？一键由师尊拆解5分钟最小创富行动"
-      >
-        {breakingBlock ? "正在推演破局点..." : "没灵感 / 卡壳？一键破除心魔"}
-      </button>
+      <div class="deck-right-actions">
+        <button
+          type="button"
+          class="meridian-cinema-btn"
+          disabled={meridianCinemaBusy}
+          onclick={recordMeridianCinema}
+        >
+          {meridianCinemaBusy ? "合成中…" : "直出脉象片"}
+        </button>
+        <button
+          type="button"
+          class="demon-btn"
+          disabled={!connected || breakingBlock || runningSynergy}
+          onclick={triggerBreakBlock}
+          title="由师尊拆解 5 分钟最小创富行动"
+        >
+          {breakingBlock ? "推演中…" : "破除心魔"}
+        </button>
+      </div>
     </div>
+
+    {#if meridianCinemaUrl}
+      <div class="meridian-cinema-deck">
+        <div class="meridian-cinema-head">
+          <div>
+            <span class="meridian-cinema-tag">5秒声画直出 · 16:9</span>
+            <b>奇经八脉声画脉象志</b>
+          </div>
+          <div class="meridian-cinema-ops">
+            <a class="meridian-save-link" href={meridianCinemaUrl} download={`xuanji-meridians-${Date.now()}.webm`}>保存 .webm</a>
+            <button type="button" class="meridian-close-btn" onclick={clearMeridianCinema}>收起</button>
+          </div>
+        </div>
+        <video class="meridian-cinema-video" controls autoplay playsinline src={meridianCinemaUrl}>
+          <track kind="captions" />
+        </video>
+      </div>
+    {/if}
 
     {#if blockBrokenTip}
       <div class="mentor-tip-box" role="status">{blockBrokenTip}</div>
@@ -192,7 +449,7 @@
               disabled={runningSynergy || !connected}
               onclick={() => runQuest(quest)}
             >
-              一键领命历练（填入并准备生成）
+              领命历练
             </button>
           </article>
         {/each}
@@ -214,7 +471,7 @@
             disabled={!connected || evolving}
             onclick={triggerCreativeEvolution}
           >
-            {evolving ? "正在跨界裂变与进化..." : "激发自主创意裂变 + 系统自进化"}
+            {evolving ? "裂变中…" : "创意裂变"}
           </button>
         </div>
 
@@ -241,7 +498,7 @@
                   disabled={runningSynergy || !connected}
                   onclick={() => onLaunchGoal(bp.one_click_goal, "full_loop")}
                 >
-                  一键把这个高价值产品造出来
+                  即刻造物
                 </button>
               </article>
             {/each}
@@ -279,10 +536,14 @@
 
 <style>
   .meridian-deck {
-    padding: 16px 18px;
-    border: 1px solid rgba(200, 162, 74, 0.26);
-    border-radius: var(--r-lg, 12px);
-    background: linear-gradient(170deg, rgba(13, 17, 27, 0.94), rgba(8, 11, 18, 0.97));
+    padding: 18px 20px;
+    border: 1px solid rgba(201, 169, 106, 0.42);
+    border-radius: var(--r-lg, 14px);
+    background:
+      linear-gradient(100deg, rgba(246, 241, 231, 0.96) 0%, rgba(246, 241, 231, 0.88) 58%, rgba(246, 241, 231, 0.25) 100%),
+      url("/assets/xuanji_meridians_hero.jpg") right top / cover no-repeat;
+    box-shadow: 0 10px 26px rgba(42, 62, 54, 0.08);
+    color: #1f302a;
     display: grid;
     gap: 14px;
   }
@@ -729,5 +990,87 @@
     outline: 1.5px solid var(--gold-hi);
     outline-offset: 2px;
     box-shadow: var(--glow-gold);
+  }
+
+  .deck-right-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .meridian-cinema-btn {
+    padding: 8px 14px;
+    border-radius: 9px;
+    border: 1px solid rgba(201, 169, 106, 0.65);
+    background: linear-gradient(135deg, #27443b, #3f6659);
+    color: #f6f1e7;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 150ms ease, box-shadow 150ms ease;
+  }
+  .meridian-cinema-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(39, 68, 59, 0.22);
+  }
+  .meridian-cinema-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+  .meridian-cinema-deck {
+    background: #1b2d27;
+    border: 1px solid rgba(201, 169, 106, 0.45);
+    border-radius: 13px;
+    padding: 13px 15px 15px;
+    margin-bottom: 14px;
+    display: grid;
+    gap: 10px;
+    color: #f6f1e7;
+  }
+  .meridian-cinema-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .meridian-cinema-tag {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(201, 169, 106, 0.2);
+    color: #e7cb8f;
+    margin-right: 8px;
+  }
+  .meridian-cinema-ops {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .meridian-save-link {
+    padding: 5px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(201, 169, 106, 0.55);
+    color: #f6f1e7;
+    text-decoration: none;
+    font-size: 12px;
+    background: rgba(63, 102, 89, 0.45);
+  }
+  .meridian-close-btn {
+    padding: 5px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(246, 241, 231, 0.28);
+    background: transparent;
+    color: #f6f1e7;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .meridian-cinema-video {
+    width: 100%;
+    max-height: 350px;
+    border-radius: 10px;
+    background: #0f1b17;
+    border: 1px solid rgba(201, 169, 106, 0.3);
   }
 </style>
