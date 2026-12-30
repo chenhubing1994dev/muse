@@ -264,10 +264,12 @@ _BODY_MAP: dict[str, tuple[str, str]] = {
     </div>
     <div class="row" style="justify-content:flex-start">
       <button class="btn" id="cpBtn" onclick="cp()">复制这句话</button>
+      <button class="btn btn-ghost" id="uwVidBtn" onclick="uwRecVideo()">录 4 秒解忧安神片</button>
       <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
       <button class="btn btn-ghost" onclick="shredWorry()">撕碎烦恼</button>
       <a class="btn btn-ghost" id="nextTool" href="#">打开配套小工具</a>
     </div>
+    <div id="uwVidBox" style="margin-top:10px"></div>
   </div>
 </div>""",
         r"""const RULES=[
@@ -300,6 +302,68 @@ function cp(){
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制这句话",1600);
 }
 function toDeal(){if(!cur)return;__museToDealCard({sourceTitle:"解忧锦囊",badge:"今日解忧",seal:"宽心",title:cur.cat,subtitle:cur.comfort,points:`${cur.step}\n${cur.reply}`,price:""});}
+async function uwRecVideo(){
+  const btn=document.getElementById("uwVidBtn"),box=document.getElementById("uwVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [220.0,329.63,440.0].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,ac.currentTime+i*0.35);g.gain.exponentialRampToValueAtTime(0.06,ac.currentTime+i*0.35+0.2);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+3.9);
+      o.connect(g);g.connect(dst);o.start(ac.currentTime+i*0.35);o.stop(ac.currentTime+4.0);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2600000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#f6f1e7");bg.addColorStop(1,"#e8efe9");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+      ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText("璇玑 · 解忧锦囊",96,116);
+      ctx.fillStyle="#1f2924";ctx.font="800 44px serif";ctx.fillText(cur.cat,96,180);
+      ctx.fillStyle="#c9a96a";ctx.fillRect(96,204,Math.min(1088,el*920),3);
+      if(el>0.35){
+        ctx.globalAlpha=Math.min(1,(el-0.35)/0.45);
+        ctx.fillStyle="#2c261f";ctx.font="600 28px sans-serif";
+        ctx.fillText(cur.comfort.slice(0,30),96,282);
+        if(cur.comfort.length>30)ctx.fillText(cur.comfort.slice(30,60),96,328);
+      }
+      if(el>1.2){
+        ctx.globalAlpha=Math.min(1,(el-1.2)/0.45);
+        ctx.fillStyle="rgba(63,102,89,0.1)";ctx.beginPath();ctx.roundRect(96,384,1088,128,16);ctx.fill();
+        ctx.fillStyle="#3f6659";ctx.font="700 22px serif";ctx.fillText("此刻送你的一句话",126,426);
+        ctx.fillStyle="#1f2924";ctx.font="600 26px sans-serif";ctx.fillText(cur.reply.slice(0,34),126,474);
+      }
+      ctx.globalAlpha=1;
+      if(el>2.85){
+        const sp=Math.min(1,(el-2.85)/0.25);
+        ctx.save();ctx.translate(1112,582);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("宽心",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-unworry-clip.webm">下载 4 秒解忧片</a></div>`;
+  btn.disabled=false;btn.textContent="录 4 秒解忧安神片";
+}
 try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.getElementById("worry").value=prev;}}catch{}
 """,
     ),
@@ -312,9 +376,11 @@ try{const prev=localStorage.getItem("muse_unworry_last_v1");if(prev){document.ge
   <div id="bubbles" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;max-width:300px;margin:0 auto 18px"></div>
   <div class="row" style="justify-content:center">
     <button class="btn" style="padding:12px 26px;font-size:16px" onclick="blast();resetBubbles()">再爽一次</button>
+    <button class="btn btn-ghost" id="sjVidBtn" onclick="sjRecVideo()">录 4 秒暴爽战报片</button>
     <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制战报</button>
   </div>
+  <div id="sjVidBox" style="margin-top:12px"></div>
 </div>""",
         r"""const LINES=[
   "太棒了，这一刻你就是主角！","又稳稳拿下一局，真带劲！","能量拉满，烦心事靠边站！",
@@ -375,6 +441,65 @@ function toDeal(){const l=document.getElementById("boomText").textContent;const 
 function popSound(){try{ac=ac||new (AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.setValueAtTime(520+Math.random()*220,ac.currentTime);o.frequency.exponentialRampToValueAtTime(140,ac.currentTime+0.07);g.gain.setValueAtTime(0.14,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.08);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+0.09);}catch{}}
 function resetBubbles(){const box=document.getElementById("bubbles");if(!box)return;box.innerHTML="";for(let i=0;i<18;i++){const b=document.createElement("button");b.type="button";b.textContent="○";b.style.cssText="height:40px;border-radius:999px;border:1px solid var(--hair);background:var(--accent-soft);color:var(--accent);font-size:16px;cursor:pointer;transition:transform .1s";b.onclick=()=>{if(b.disabled)return;b.disabled=true;b.textContent="·";b.style.opacity="0.35";b.style.transform="scale(0.84)";popSound();combo++;document.getElementById("cnt").textContent=`连爽次数：${combo}`;};box.appendChild(b);}}
 resetBubbles();
+async function sjRecVideo(){
+  const btn=document.getElementById("sjVidBtn"),box=document.getElementById("sjVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const l=document.getElementById("boomText").textContent||"好心情已到账！";
+  const r=document.getElementById("reward").textContent||"今天继续稳稳发光";
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac2=null;
+  try{
+    ac2=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac2.createMediaStreamDestination();
+    [523.25,659.25,783.99,987.77,1046.5].forEach((f,i)=>{
+      const o=ac2.createOscillator(),g=ac2.createGain(),t=ac2.currentTime+0.12+i*0.35;
+      o.type="triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.08,t+0.03);g.gain.exponentialRampToValueAtTime(0.001,t+0.9);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+0.95);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2700000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(res=>{rec.onstop=res;});
+  rec.start();
+  const bits=Array.from({length:36},(_,i)=>({x:(i*173)%1280,y:(i*97)%720,vx:((i%5)-2)*22,vy:40+(i%4)*25,c:["#c9a96a","#3f6659","#b64234","#e0c07c"][i%4]}));
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#f7f1e6");bg.addColorStop(1,"#efe2cd");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      bits.forEach(b=>{
+        const xx=(b.x+el*b.vx+1280)%1280,yy=(b.y+el*b.vy)%720;
+        ctx.fillStyle=b.c;ctx.globalAlpha=0.55;ctx.fillRect(xx,yy,10,6);
+      });
+      ctx.globalAlpha=1;
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(44,44,1192,632);
+      ctx.fillStyle="#3f6659";ctx.font="700 24px serif";ctx.textAlign="center";
+      ctx.fillText("璇玑 · 元气满格战报  ·  连爽 "+combo+" 次",640,156);
+      ctx.fillStyle="#1f2924";ctx.font="800 50px serif";ctx.fillText(l.slice(0,20),640,320);
+      ctx.fillStyle="#6c5e4e";ctx.font="600 28px sans-serif";ctx.fillText(r.slice(0,32),640,420);
+      if(el>2.75){
+        const sp=Math.min(1,(el-2.75)/0.25);
+        ctx.save();ctx.translate(1090,566);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.12);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.fillText("暴爽",0,12);
+        ctx.restore();
+      }
+      ctx.textAlign="left";
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac2)try{ac2.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-super-joy-clip.webm">下载 4 秒战报片</a></div>`;
+  btn.disabled=false;btn.textContent="录 4 秒暴爽战报片";
+}
 setTimeout(blast,120);
 """,
     ),
@@ -399,10 +524,12 @@ setTimeout(blast,120);
       <div class="price" id="tm" style="font-size:24px">05:00</div>
       <div class="row">
         <button class="btn" id="tBtn" onclick="toggleT()">开始5分钟</button>
+        <button class="btn btn-ghost" id="lfVidBtn" onclick="lfRecVideo()">录 4 秒起飞宣言片</button>
         <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
         <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制计划</button>
       </div>
     </div>
+    <div id="lfVidBox" style="margin-top:10px"></div>
   </div>
 </div>""",
         r"""let lastTxt="",sec=300,running=false,timer=null;
@@ -432,6 +559,71 @@ function cp(){
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制计划",1600);
 }
 function toDeal(){const g=(document.getElementById("goal").value||"今天先起飞一步").trim();__museToDealCard({sourceTitle:"起飞计划",badge:"行动清单",seal:"起飞",title:g,subtitle:"三步破局 · 先赢下今天 5 分钟",points:`1. ${document.getElementById("s1").textContent}\n2. ${document.getElementById("s2").textContent}\n3. ${document.getElementById("s3").textContent}`,price:""});}
+async function lfRecVideo(){
+  const btn=document.getElementById("lfVidBtn"),box=document.getElementById("lfVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const g=(document.getElementById("goal").value||"眼前最重要的那件事").trim();
+  const ss=[document.getElementById("s1").textContent,document.getElementById("s2").textContent,document.getElementById("s3").textContent];
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [261.63,329.63,392.0,523.25,659.25].forEach((f,i)=>{
+      const o=ac.createOscillator(),g2=ac.createGain(),t=ac.currentTime+0.15+i*0.5;
+      o.type="triangle";o.frequency.value=f;
+      g2.gain.setValueAtTime(0.001,t);g2.gain.exponentialRampToValueAtTime(0.07,t+0.04);g2.gain.exponentialRampToValueAtTime(0.001,t+1.0);
+      o.connect(g2);g2.connect(dst);o.start(t);o.stop(t+1.05);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2700000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const labs=["第 1 步 · 现在 5 分钟","第 2 步 · 今天赢一局","第 3 步 · 7 天滚雪球"];
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#14221d");bg.addColorStop(1,"#223830");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+      ctx.strokeStyle="rgba(201,169,106,0.35)";ctx.lineWidth=4;
+      ctx.beginPath();ctx.moveTo(92,620);ctx.quadraticCurveTo(540,580-p*320,1180,140);ctx.stroke();
+      ctx.fillStyle="#c9a96a";ctx.font="700 22px serif";ctx.fillText("璇玑 · 三步起飞宣言",92,112);
+      ctx.fillStyle="#f6f1e7";ctx.font="800 44px serif";ctx.fillText("目标："+g.slice(0,20),92,174);
+      ss.forEach((txt,i)=>{
+        const st=0.45+i*0.72;
+        if(el>st){
+          const a=Math.min(1,(el-st)/0.35),y=228+i*124;
+          ctx.globalAlpha=a;
+          ctx.fillStyle="rgba(246,241,231,0.1)";ctx.strokeStyle="#c9a96a";ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.roundRect(92,y,1096,98,14);ctx.fill();ctx.stroke();
+          ctx.fillStyle="#e6c88a";ctx.font="700 20px serif";ctx.fillText(labs[i],120,y+36);
+          ctx.fillStyle="#f6f1e7";ctx.font="500 24px sans-serif";ctx.fillText(txt.slice(0,38),120,y+76);
+        }
+      });
+      ctx.globalAlpha=1;
+      if(el>2.85){
+        const sp=Math.min(1,(el-2.85)/0.25);
+        ctx.save();ctx.translate(1112,582);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#d15b47";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#d15b47";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("起飞",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(201,169,106,0.45)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-liftoff-clip.webm">下载 4 秒起飞片</a></div>`;
+  btn.disabled=false;btn.textContent="录 4 秒起飞宣言片";
+}
 try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.getElementById("goal").value=prev;launch();}}catch{}
 """,
     ),
@@ -443,9 +635,11 @@ try{const prev=localStorage.getItem("muse_liftoff_goal_v1");if(prev){document.ge
   <input id="ctx" type="text" placeholder="可选：写下你正卡住的事，自动套进去…" style="width:min(460px,100%);margin:0 auto 14px;display:block">
   <div class="row" style="justify-content:center">
     <button class="btn" onclick="draw()">再抽灵光</button>
+    <button class="btn btn-ghost" id="spVidBtn" onclick="spRecVideo()">录 4 秒灵光锦囊片</button>
     <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" id="scp" onclick="cp()">复制灵感</button>
   </div>
+  <div id="spVidBox" style="margin-top:12px"></div>
 </div>""",
         r"""const CARDS=[
   ["做减法","如果必须砍掉一半，你会先留下哪一件？","把剩下的全部先放一边，只把留下来的这一件做到顺眼。"],
@@ -475,6 +669,73 @@ function cp(){
   const b=document.getElementById("scp");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制灵感",1600);
 }
 function toDeal(){__museToDealCard({sourceTitle:"灵光卡",badge:cur[0],seal:"灵光",title:document.getElementById("stxt").textContent,subtitle:"换个角度，思路瞬间打开",points:document.getElementById("sact").textContent,price:""});}
+async function spRecVideo(){
+  const btn=document.getElementById("spVidBtn"),box=document.getElementById("spVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const title=document.getElementById("stxt").textContent||cur[1];
+  const act=document.getElementById("sact").textContent||cur[2];
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [392.0,493.88,587.33,783.99].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.18+i*0.6;
+      o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.065,t+0.03);g.gain.exponentialRampToValueAtTime(0.001,t+1.0);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+1.05);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2600000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#f6f1e7");bg.addColorStop(1,"#ece3d2");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.save();ctx.translate(640,360);
+      for(let i=0;i<12;i++){
+        ctx.rotate(Math.PI/6+el*0.03);
+        ctx.strokeStyle="rgba(201,169,106,0.16)";ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(120,0);ctx.lineTo(420,0);ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(44,44,1192,632);
+      ctx.fillStyle="#3f6659";ctx.font="700 24px serif";ctx.textAlign="center";
+      ctx.fillText("璇玑灵光 · "+cur[0],640,148);
+      ctx.fillStyle="#1f2924";ctx.font="800 40px serif";
+      ctx.fillText(title.slice(0,22),640,290);
+      if(title.length>22)ctx.fillText(title.slice(22,44),640,350);
+      if(el>0.9){
+        ctx.globalAlpha=Math.min(1,(el-0.9)/0.45);
+        ctx.fillStyle="#6c5e4e";ctx.font="600 26px sans-serif";
+        ctx.fillText(act.slice(0,34),640,458);
+      }
+      ctx.globalAlpha=1;
+      if(el>2.85){
+        const sp=Math.min(1,(el-2.85)/0.25);
+        ctx.save();ctx.translate(1096,574);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.fillText("灵光",0,12);
+        ctx.restore();
+      }
+      ctx.textAlign="left";
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-spark-clip.webm">下载 4 秒灵光片</a></div>`;
+  btn.disabled=false;btn.textContent="录 4 秒灵光锦囊片";
+}
 draw();
 """,
     ),
@@ -492,9 +753,11 @@ draw();
   </div>
   <div class="row" style="justify-content:center">
     <button class="btn" id="go" style="padding:12px 26px;font-size:16px" onclick="startRush()">点火开冲</button>
+    <button class="btn btn-ghost" id="rhVidBtn" onclick="rhRecVideo()">录 4 秒战绩点火片</button>
     <button class="btn btn-ghost" onclick="toDeal()">转成交卡</button>
     <button class="btn btn-ghost" id="cpBtn" onclick="cp()">复制战绩</button>
   </div>
+  <div id="rhVidBox" style="margin-top:12px"></div>
 </div>""",
         r"""const arena=document.getElementById("arena"),stage=document.getElementById("stage"),tgt=document.getElementById("tgt"),msg=document.getElementById("msg");
 const st=document.getElementById("st"),sc=document.getElementById("sc"),rt=document.getElementById("rt"),tm=document.getElementById("tm"),go=document.getElementById("go");
@@ -560,6 +823,65 @@ function cp(){
   const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制战绩",1600);
 }
 function toDeal(){const grade=document.getElementById("st").textContent;__museToDealCard({sourceTitle:"开冲战绩",badge:"状态点火",seal:"开冲",title:`${grade}\n15 秒 ${hits} 连击`,subtitle:`最快反应 ${bestMs===9999?"--":bestMs} ms`,points:lastReport,price:""});}
+async function rhRecVideo(){
+  const btn=document.getElementById("rhVidBtn"),box=document.getElementById("rhVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const grade=document.getElementById("st").textContent||"状态拉满";
+  const bms=bestMs===9999?"--":bestMs+" ms";
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac2=null;
+  try{
+    ac2=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac2.createMediaStreamDestination();
+    [329.63,440.0,523.25,659.25,880.0].forEach((f,i)=>{
+      const o=ac2.createOscillator(),g=ac2.createGain(),t=ac2.currentTime+0.15+i*0.42;
+      o.type="triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.08,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+0.55);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+0.6);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2700000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#151d1b");bg.addColorStop(1,"#22302b");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+      ctx.fillStyle="#c9a96a";ctx.font="700 24px serif";ctx.textAlign="center";
+      ctx.fillText("璇玑 · 15 秒状态点火战绩",640,128);
+      ctx.fillStyle="#f6f1e7";ctx.font="800 58px serif";ctx.fillText(grade,640,224);
+      const shownHits=Math.round(hits*Math.min(1,el/1.6));
+      ctx.fillStyle="rgba(246,241,231,0.08)";ctx.strokeStyle="#c9a96a";ctx.lineWidth=2;
+      ctx.beginPath();ctx.roundRect(180,290,420,190,18);ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.roundRect(680,290,420,190,18);ctx.fill();ctx.stroke();
+      ctx.fillStyle="#c9a96a";ctx.font="600 22px sans-serif";ctx.fillText("15 秒连击命中",390,348);ctx.fillText("最快反应速度",890,348);
+      ctx.fillStyle="#f6f1e7";ctx.font="800 56px sans-serif";ctx.fillText(shownHits+" 次",390,432);ctx.fillText(bms,890,432);
+      ctx.fillStyle="rgba(246,241,231,0.78)";ctx.font="500 22px sans-serif";ctx.fillText("大脑已点火 · 顺势投入当下最重要的一件事",640,564);
+      if(el>2.85){
+        const sp=Math.min(1,(el-2.85)/0.25);
+        ctx.save();ctx.translate(1108,582);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#d15b47";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#d15b47";ctx.font="800 32px serif";ctx.fillText("开冲",0,12);
+        ctx.restore();
+      }
+      ctx.textAlign="left";
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac2)try{ac2.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML=`<video controls autoplay loop playsinline src="${url}" style="width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(201,169,106,0.45)"></video><div style="margin-top:6px"><a class="btn btn-ghost" href="${url}" download="xuanji-rush-clip.webm">下载 4 秒战绩片</a></div>`;
+  btn.disabled=false;btn.textContent="录 4 秒战绩点火片";
+}
 """,
     ),
     "quote_deal": (
@@ -1253,7 +1575,8 @@ ITEMS.forEach(([k,v],idx)=>{
   </div>
   <div class="price" id="out" style="margin:12px 0 6px"></div>
   <div id="tip" class="muted" style="line-height:1.7"></div>
-  <div class="row" style="margin-top:12px;justify-content:flex-start"><button class="btn" id="cpBtn" onclick="cp()">复制结论</button><button class="btn btn-ghost" onclick="toDeal()">转成交卡</button></div>
+  <div class="row" style="margin-top:12px;justify-content:flex-start"><button class="btn" id="cpBtn" onclick="cp()">复制结论</button><button class="btn btn-ghost" id="vcVidBtn" onclick="vcRecVideo()">录 4 秒理性账本片</button><button class="btn btn-ghost" onclick="toDeal()">转成交卡</button></div>
+  <div id="vcVidBox" style="margin-top:10px"></div>
 </div>""",
         """let last="",lastDeal={};
 function c(){
@@ -1272,6 +1595,65 @@ function c(){
 }
 function cp(){__museCopy(last);const b=document.getElementById("cpBtn");b.textContent="✓ 已复制";setTimeout(()=>b.textContent="复制结论",1500);}
 function toDeal(){__museToDealCard(lastDeal);}
+async function vcRecVideo(){
+  const btn=document.getElementById("vcVidBtn"),box=document.getElementById("vcVidBox");
+  if(typeof MediaRecorder==="undefined"){box.innerHTML="<span class='muted'>当前浏览器不支持本地视频录制</span>";return;}
+  const outTxt=document.getElementById("out").textContent||"";
+  const tipTxt=document.getElementById("tip").textContent||"";
+  const pr=Math.max(0,+document.getElementById("pr").value||0);
+  btn.disabled=true;btn.textContent="录制中 4s...";
+  const cv=document.createElement("canvas");cv.width=1280;cv.height=720;const ctx=cv.getContext("2d");
+  const stream=cv.captureStream(30);
+  let ac=null;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const dst=ac.createMediaStreamDestination();
+    [329.63,392.0,523.25,659.25].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.18+i*0.55;
+      o.type="triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0.001,t);g.gain.exponentialRampToValueAtTime(0.065,t+0.03);g.gain.exponentialRampToValueAtTime(0.001,t+0.8);
+      o.connect(g);g.connect(dst);o.start(t);o.stop(t+0.85);
+    });
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch{}
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2600000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  const done=new Promise(r=>{rec.onstop=r;});
+  rec.start();
+  const t0=performance.now();
+  await new Promise(resolve=>{
+    function frame(now){
+      const el=(now-t0)/1000,p=Math.min(1,el/4.0);
+      const bg=ctx.createLinearGradient(0,0,1280,720);bg.addColorStop(0,"#f6f1e7");bg.addColorStop(1,"#e9dfd0");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+      ctx.strokeStyle="#c9a96a";ctx.lineWidth=3;ctx.strokeRect(42,42,1196,636);
+      ctx.fillStyle="#3f6659";ctx.font="700 24px serif";ctx.fillText("璇玑 · 理性消费算账卡",96,118);
+      ctx.fillStyle="#8a7452";ctx.font="600 22px sans-serif";ctx.fillText("标的标价：¥"+pr,96,158);
+      ctx.fillStyle="#c9a96a";ctx.fillRect(96,182,Math.min(1088,el*920),3);
+      ctx.fillStyle="#1f2924";ctx.font="800 44px serif";ctx.fillText(outTxt.slice(0,26),96,296);
+      if(el>0.7){
+        ctx.globalAlpha=Math.min(1,(el-0.7)/0.45);
+        ctx.fillStyle="rgba(63,102,89,0.09)";ctx.beginPath();ctx.roundRect(96,356,1088,128,16);ctx.fill();
+        ctx.fillStyle="#3f6659";ctx.font="600 28px sans-serif";ctx.fillText(tipTxt.slice(0,36),126,432);
+      }
+      ctx.globalAlpha=1;
+      if(el>2.85){
+        const sp=Math.min(1,(el-2.85)/0.25);
+        ctx.save();ctx.translate(1112,582);ctx.scale(1.35-0.35*sp,1.35-0.35*sp);ctx.rotate(-0.1);
+        ctx.strokeStyle="#b64234";ctx.lineWidth=4;ctx.strokeRect(-42,-42,84,84);
+        ctx.fillStyle="#b64234";ctx.font="800 32px serif";ctx.textAlign="center";ctx.fillText("明算",0,12);
+        ctx.restore();ctx.textAlign="left";
+      }
+      if(p<1)requestAnimationFrame(frame);else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+  rec.stop();await done;if(ac)try{ac.close();}catch{}
+  const url=URL.createObjectURL(new Blob(chunks,{type:mime}));
+  box.innerHTML="<video controls autoplay loop playsinline src='"+url+"' style='width:100%;max-width:640px;border-radius:14px;border:1px solid rgba(169,135,76,0.4)'></video><div style='margin-top:6px'><a class='btn btn-ghost' href='"+url+"' download='xuanji-value-check-clip.webm'>下载 4 秒算账片</a></div>";
+  btn.disabled=false;btn.textContent="录 4 秒理性账本片";
+}
 c();""",
     ),
     "breath_relax": (
