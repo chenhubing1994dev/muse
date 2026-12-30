@@ -4,6 +4,7 @@
   import InAppToolModal, { type ModalToolItem } from "./InAppToolModal.svelte";
   import DealCardModal from "./DealCardModal.svelte";
   import WuyinHealingModal from "./WuyinHealingModal.svelte";
+  import LocalAtelierMaintenanceModal from "./LocalAtelierMaintenanceModal.svelte";
   import { playHealingSfx, type WuyinKey } from "./ancientHealingAudio";
   let dealCardOpen = false;
   let dealCardPrefillSeq = 0;
@@ -683,6 +684,7 @@
   let atelierNight = false;
   let globalRainOn = false;
   let wuyinOpen = false;
+  let maintenanceOpen = false;
   let wuyinPlaying = false;
   let wuyinTone: WuyinKey = "gong";
   let globalRainCtx: AudioContext | null = null;
@@ -1626,6 +1628,7 @@
         <button type="button" class="uh-realm-tab" class:active={magicRealm === "biz"} onclick={() => switchMagicRealm("biz")}>成事</button>
         <button type="button" class="uh-realm-tab uh-util-tab" class:active={globalRainOn} onclick={toggleGlobalRain} title="快捷键 R（随三境自动切换声景）">{globalRainOn ? `♪ ${REALM_AUDIO_CFG[magicRealm].label}` : "♪ 随境声景"}</button>
         <button type="button" class="uh-realm-tab uh-util-tab" class:active={wuyinPlaying || wuyinOpen} onclick={() => { wuyinOpen = true; playHealingSfx("bowl"); }} title="五音古乐疗愈 · 宫商角徵羽">♪ 五音药乐</button>
+        <button type="button" class="uh-realm-tab uh-util-tab" class:active={maintenanceOpen} onclick={() => { maintenanceOpen = true; playHealingSfx("click"); }} title="打开作品文件夹与清理缓存">器物养护</button>
         <button type="button" class="uh-realm-tab uh-util-tab" onclick={toggleAtelierNight} title="快捷键 D">{atelierNight ? "☀ 暖昼" : "◐ 夜幕"}</button>
         <button type="button" class="uh-realm-tab uh-util-tab" onclick={exportAtelierScrollPng}>拼长卷</button>
       </div>
@@ -2364,6 +2367,7 @@
 <DealCardModal open={dealCardOpen} prefill={dealCardPrefill} onClose={() => (dealCardOpen = false)} />
 
 <WuyinHealingModal bind:open={wuyinOpen} bind:playing={wuyinPlaying} bind:activeTone={wuyinTone} />
+<LocalAtelierMaintenanceModal bind:open={maintenanceOpen} onClose={() => (maintenanceOpen = false)} />
 <style>
 
   .forge-hero.life-mode > :not(.omni-fold) {

@@ -454,6 +454,179 @@
     cancelAnimationFrame(pondRaf);
   }
 
+
+  interface BreathPattern {
+    id: string;
+    label: string;
+    tone: WuyinKey;
+    phases: { name: string; secs: number }[];
+  }
+
+  const BREATH_PATTERNS: BreathPattern[] = [
+    { id: "478", label: "四七八安神", tone: "yu", phases: [{ name: "缓吸", secs: 4 }, { name: "屏息", secs: 7 }, { name: "长呼", secs: 8 }] },
+    { id: "box", label: "方息舒肝", tone: "jue", phases: [{ name: "缓吸", secs: 4 }, { name: "屏息", secs: 4 }, { name: "长呼", secs: 4 }, { name: "静停", secs: 4 }] },
+    { id: "calm", label: "慢吐清心", tone: "gong", phases: [{ name: "缓吸", secs: 4 }, { name: "长呼", secs: 6 }] },
+    { id: "sleep", label: "归元助眠", tone: "yu", phases: [{ name: "缓吸", secs: 5 }, { name: "屏息", secs: 2 }, { name: "长呼", secs: 7 }] },
+  ];
+
+  let activeBreathId = "478";
+  let breathRunning = false;
+  let breathPhaseLabel = "缓吸";
+  let breathRemaining = 4;
+  let breathScale = 0.78;
+  let breathTimer: number | null = null;
+  let renderingBreathWebm = false;
+
+  $: activeBreath = BREATH_PATTERNS.find((b) => b.id === activeBreathId) || BREATH_PATTERNS[0];
+
+  function stopBreathGuide() {
+    breathRunning = false;
+    if (breathTimer !== null) {
+      window.clearInterval(breathTimer);
+      breathTimer = null;
+    }
+    breathScale = 0.78;
+  }
+
+  function startBreathGuide(patternId?: string) {
+    if (patternId) activeBreathId = patternId;
+    const pat = BREATH_PATTERNS.find((b) => b.id === activeBreathId) || BREATH_PATTERNS[0];
+    stopBreathGuide();
+    breathRunning = true;
+    let phaseIdx = 0;
+    let elapsedInPhase = 0;
+    const tickPhase = () => {
+      const ph = pat.phases[phaseIdx];
+      breathPhaseLabel = ph.name;
+      breathRemaining = Math.max(1, Math.ceil(ph.secs - elapsedInPhase));
+      const ratio = Math.min(1, elapsedInPhase / Math.max(1, ph.secs));
+      if (ph.name === "缓吸") breathScale = 0.74 + ratio * 0.34;
+      else if (ph.name === "长呼") breathScale = 1.08 - ratio * 0.34;
+      else if (ph.name === "屏息") breathScale = 1.08;
+      else breathScale = 0.74;
+
+      if (elapsedInPhase === 0) {
+        if (ph.name === "缓吸") playHealingSfx("jade");
+        else if (ph.name === "屏息") playHealingSfx("bowl");
+        else if (ph.name === "长呼") playGuqinPluck(WUYIN_PRESCRIPTIONS[pat.tone].baseHz);
+      }
+      elapsedInPhase += 0.25;
+      if (elapsedInPhase >= ph.secs) {
+        elapsedInPhase = 0;
+        phaseIdx = (phaseIdx + 1) % pat.phases.length;
+      }
+    };
+    tickPhase();
+    breathTimer = window.setInterval(tickPhase, 250);
+  }
+
+  function toggleBreathGuide() {
+    if (breathRunning) stopBreathGuide();
+    else startBreathGuide();
+  }
+
+  async function renderBreathWebm() {
+    if (renderingBreathWebm) return;
+    renderingBreathWebm = true;
+    try {
+      const pat = activeBreath;
+      const rx = WUYIN_PRESCRIPTIONS[pat.tone];
+      const canvas = document.createElement("canvas");
+      canvas.width = 960;
+      canvas.height = 540;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const bgImg = new Image();
+      bgImg.crossOrigin = "anonymous";
+      bgImg.src = "/assets/xuanji_breath_cinema.jpg";
+      await new Promise<void>((resolve) => {
+        bgImg.onload = () => resolve();
+        bgImg.onerror = () => resolve();
+      });
+
+      const DURATION = 10;
+      const audioCtx = new AudioContext();
+      const dest = audioCtx.createMediaStreamDestination();
+      renderWuyinCinemaAudio(audioCtx, dest, pat.tone, DURATION);
+
+      const stream = canvas.captureStream(30);
+      dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+        ? "video/webm;codecs=vp9,opus"
+        : "video/webm";
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_600_000 });
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+      const done = new Promise<Blob>((resolve) => {
+        rec.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+      });
+      rec.start();
+      const t0 = performance.now();
+      const cycleTotal = pat.phases.reduce((s, x) => s + x.secs, 0);
+
+      const drawFrame = () => {
+        const elapsed = (performance.now() - t0) / 1000;
+        if (elapsed >= DURATION) {
+          rec.stop();
+          void audioCtx.close();
+          return;
+        }
+        ctx.fillStyle = "#101b19";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (bgImg.complete && bgImg.naturalWidth > 0) {
+          ctx.globalAlpha = 0.88;
+          ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+          ctx.globalAlpha = 1;
+        }
+        let rem = elapsed % cycleTotal;
+        let cur = pat.phases[0];
+        for (const ph of pat.phases) {
+          if (rem < ph.secs) { cur = ph; break; }
+          rem -= ph.secs;
+        }
+        const ratio = Math.min(1, rem / Math.max(1, cur.secs));
+        const r = cur.name === "缓吸" ? 72 + ratio * 54 : cur.name === "长呼" ? 126 - ratio * 54 : cur.name === "屏息" ? 126 : 72;
+
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        const grad = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.45);
+        grad.addColorStop(0, "rgba(212, 186, 130, 0.34)");
+        grad.addColorStop(0.65, "rgba(63, 102, 89, 0.24)");
+        grad.addColorStop(1, "rgba(16, 27, 25, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(223, 202, 159, 0.82)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#f6f1e7";
+        ctx.textAlign = "center";
+        ctx.font = '600 30px "Noto Serif SC", serif';
+        ctx.fillText(cur.name, cx, cy + 6);
+        ctx.font = '400 15px "Noto Serif SC", serif';
+        ctx.fillStyle = "rgba(223, 202, 159, 0.92)";
+        ctx.fillText(`${pat.label} · ${rx.char}音 ${Math.round(rx.baseHz)}Hz · ${Math.max(1, Math.ceil(cur.secs - rem))}s`, cx, cy + 36);
+
+        requestAnimationFrame(drawFrame);
+      };
+      requestAnimationFrame(drawFrame);
+
+      const blob = await done;
+      if (cinemaVideoUrl) URL.revokeObjectURL(cinemaVideoUrl);
+      cinemaVideoUrl = URL.createObjectURL(blob);
+      playHealingSfx("bowl");
+    } finally {
+      renderingBreathWebm = false;
+    }
+  }
+
   function closeMediaPreview(): void {
     if (cinemaVideoUrl) {
       URL.revokeObjectURL(cinemaVideoUrl);
@@ -598,6 +771,43 @@
               <span class="wy-str-label">{str.name}</span>
             </button>
           {/each}
+        </div>
+      </section>
+
+
+      <section class="wy-breath">
+        <div class="wy-breath-head">
+          <div>
+            <strong>息调雅境 · 古乐调息</strong>
+            <small>{activeBreath.label} · {breathRunning ? `${breathPhaseLabel} ${breathRemaining}s` : "随古琴洞箫节律慢呼吸"}</small>
+          </div>
+          <div class="wy-breath-actions">
+            <button type="button" class="wy-btn wy-btn-primary" onclick={toggleBreathGuide}>
+              {breathRunning ? "暂歇调息" : "开始调息"}
+            </button>
+            <button type="button" class="wy-btn wy-btn-gold" disabled={renderingBreathWebm} onclick={renderBreathWebm}>
+              {renderingBreathWebm ? "录制中…" : "直出调息片"}
+            </button>
+          </div>
+        </div>
+        <div class="wy-breath-row">
+          <div class="wy-breath-pills">
+            {#each BREATH_PATTERNS as pat}
+              <button
+                type="button"
+                class="wy-pill"
+                class:active={activeBreathId === pat.id}
+                onclick={() => { activeBreathId = pat.id; if (breathRunning) startBreathGuide(pat.id); else playHealingSfx("click"); }}
+              >
+                {pat.label}
+              </button>
+            {/each}
+          </div>
+          <div class="wy-breath-orb-wrap" aria-live="polite">
+            <div class="wy-breath-orb" style={`transform: scale(${breathScale.toFixed(3)})`}>
+              <span>{breathRunning ? breathPhaseLabel : "静息"}</span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1101,4 +1311,73 @@
     height: 40px;
     border-radius: 10px;
   }
+
+  .wy-breath {
+    border-radius: 14px;
+    padding: 14px 16px;
+    border: 1px solid rgba(201, 169, 106, 0.36);
+    background:
+      linear-gradient(96deg, rgba(246, 241, 231, 0.94) 0%, rgba(246, 241, 231, 0.78) 58%, rgba(246, 241, 231, 0.32) 100%),
+      url("/assets/xuanji_breath_hero.jpg") center right / cover no-repeat;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .wy-breath-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .wy-breath-head strong {
+    display: block;
+    font-family: "Noto Serif SC", serif;
+    font-size: 14px;
+    color: #1f2d28;
+  }
+
+  .wy-breath-head small {
+    font-size: 12px;
+    color: #4f615a;
+  }
+
+  .wy-breath-actions,
+  .wy-breath-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .wy-breath-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .wy-breath-orb-wrap {
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+  }
+
+  .wy-breath-orb {
+    width: 52px;
+    height: 52px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(201, 169, 106, 0.36), rgba(63, 102, 89, 0.24));
+    border: 1.5px solid rgba(63, 102, 89, 0.56);
+    display: grid;
+    place-items: center;
+    font-family: "Noto Serif SC", serif;
+    font-size: 12px;
+    color: #213730;
+    transition: transform 240ms ease;
+  }
+
 </style>

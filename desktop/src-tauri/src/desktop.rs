@@ -48,6 +48,7 @@ struct RunningApi {
 
 struct ApiState(Arc<Mutex<Option<RunningApi>>>);
 struct ProjectRootState(Arc<Mutex<Option<PathBuf>>>);
+struct DataRootState(Arc<Mutex<Option<PathBuf>>>);
 struct ShutdownState(Arc<AtomicBool>);
 struct SupervisorThread(Mutex<Option<JoinHandle<()>>>);
 
@@ -436,6 +437,259 @@ fn get_status_connection(state: tauri::State<'_, ApiState>) -> Result<ApiConnect
         })
 }
 
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalStorageSummary {
+    works_dir: String,
+    works_files: u64,
+    works_bytes: u64,
+    products_dir: String,
+    products_files: u64,
+    products_bytes: u64,
+    cache_dir: String,
+    cache_files: u64,
+    cache_bytes: u64,
+    logs_dir: String,
+    logs_files: u64,
+    logs_bytes: u64,
+    data_dir: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ClearCacheResult {
+    freed_bytes: u64,
+    removed_files: u64,
+    remaining_cache_bytes: u64,
+    cache_dir: String,
+}
+
+fn dir_stats_safe(root: &Path) -> (u64, u64) {
+    if !root.exists() {
+        return (0, 0);
+    }
+    let mut files: u64 = 0;
+    let mut bytes: u64 = 0;
+    let mut stack: Vec<(PathBuf, usize)> = vec![(root.to_path_buf(), 0)];
+    while let Some((dir, depth)) = stack.pop() {
+        if depth > 10 {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            if meta.is_file() {
+                files += 1;
+                bytes = bytes.saturating_add(meta.len());
+            } else if meta.is_dir() {
+                stack.push((entry.path(), depth + 1));
+            }
+        }
+    }
+    (files, bytes)
+}
+
+fn purge_dir_contents_safe(root: &Path) -> (u64, u64) {
+    if !root.exists() {
+        return (0, 0);
+    }
+    let mut removed_files: u64 = 0;
+    let mut freed_bytes: u64 = 0;
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return (0, 0);
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        if meta.is_file() {
+            let sz = meta.len();
+            if std::fs::remove_file(&path).is_ok() {
+                removed_files += 1;
+                freed_bytes = freed_bytes.saturating_add(sz);
+            }
+        } else if meta.is_dir() {
+            let (f, b) = dir_stats_safe(&path);
+            if std::fs::remove_dir_all(&path).is_ok() {
+                removed_files += f;
+                freed_bytes = freed_bytes.saturating_add(b);
+            }
+        }
+    }
+    (removed_files, freed_bytes)
+}
+
+fn resolve_active_data_root(
+    app: &tauri::AppHandle,
+    state: &tauri::State<'_, DataRootState>,
+) -> Result<PathBuf, String> {
+    if let Ok(guard) = state.0.lock() {
+        if let Some(p) = guard.as_ref() {
+            return Ok(p.clone());
+        }
+    }
+    app.path()
+        .app_data_dir()
+        .map_err(|e| format!("无法解析本地数据目录: {e}"))
+}
+
+fn open_path_in_os(path: &Path) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        Command::new("xdg-open")
+            .arg(path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("调用文件管理器失败: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("调用访达失败: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("explorer")
+            .arg(path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("调用资源管理器失败: {e}"))?;
+        return Ok(());
+    }
+}
+
+#[tauri::command]
+fn get_local_storage_summary(
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<LocalStorageSummary, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    let products_dir = data_root.join("data").join("products");
+    let video_cache_dir = data_root.join("data").join("video_cache");
+    let logs_dir = data_root.join("data").join("diag");
+    let _ = std::fs::create_dir_all(&works_dir);
+    let _ = std::fs::create_dir_all(&video_cache_dir);
+    let _ = std::fs::create_dir_all(&logs_dir);
+
+    let (works_files, works_bytes) = dir_stats_safe(&works_dir);
+    let (products_files, products_bytes) = dir_stats_safe(&products_dir);
+    let (vc_files, vc_bytes) = dir_stats_safe(&video_cache_dir);
+    let (ac_files, ac_bytes) = app
+        .path()
+        .app_cache_dir()
+        .map(|p| dir_stats_safe(&p))
+        .unwrap_or((0, 0));
+    let (logs_files, logs_bytes) = dir_stats_safe(&logs_dir);
+
+    Ok(LocalStorageSummary {
+        works_dir: works_dir.to_string_lossy().into_owned(),
+        works_files,
+        works_bytes,
+        products_dir: products_dir.to_string_lossy().into_owned(),
+        products_files,
+        products_bytes,
+        cache_dir: video_cache_dir.to_string_lossy().into_owned(),
+        cache_files: vc_files + ac_files,
+        cache_bytes: vc_bytes.saturating_add(ac_bytes),
+        logs_dir: logs_dir.to_string_lossy().into_owned(),
+        logs_files,
+        logs_bytes,
+        data_dir: data_root.to_string_lossy().into_owned(),
+    })
+}
+
+#[tauri::command]
+fn open_local_folder(
+    target: String,
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<String, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let path = match target.as_str() {
+        "works" => data_root.join("outputs"),
+        "products" => data_root.join("data").join("products"),
+        "cache" => data_root.join("data").join("video_cache"),
+        "logs" => data_root.join("data").join("diag"),
+        "data" => data_root.clone(),
+        _ => return Err(format!("不支持的目录类型: {target}")),
+    };
+    let _ = std::fs::create_dir_all(&path);
+    open_path_in_os(&path)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn clear_local_cache(
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<ClearCacheResult, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let video_cache_dir = data_root.join("data").join("video_cache");
+    let logs_dir = data_root.join("data").join("diag");
+    let _ = std::fs::create_dir_all(&video_cache_dir);
+
+    let (mut removed_files, mut freed_bytes) = purge_dir_contents_safe(&video_cache_dir);
+    if let Ok(app_cache) = app.path().app_cache_dir() {
+        let (f, b) = purge_dir_contents_safe(&app_cache);
+        removed_files += f;
+        freed_bytes = freed_bytes.saturating_add(b);
+    }
+    if logs_dir.exists() {
+        if let Ok(entries) = std::fs::read_dir(&logs_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
+                if matches!(ext, "tmp" | "log" | "bak") {
+                    if let Ok(meta) = entry.metadata() {
+                        if meta.is_file() && std::fs::remove_file(&path).is_ok() {
+                            removed_files += 1;
+                            freed_bytes = freed_bytes.saturating_add(meta.len());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let (_, vc_rem) = dir_stats_safe(&video_cache_dir);
+    let (_, ac_rem) = app
+        .path()
+        .app_cache_dir()
+        .map(|p| dir_stats_safe(&p))
+        .unwrap_or((0, 0));
+
+    Ok(ClearCacheResult {
+        freed_bytes,
+        removed_files,
+        remaining_cache_bytes: vc_rem.saturating_add(ac_rem),
+        cache_dir: video_cache_dir.to_string_lossy().into_owned(),
+    })
+}
+
 #[tauri::command]
 fn is_mobile_companion() -> bool {
     false
@@ -532,6 +786,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(ApiState(Arc::new(Mutex::new(None))))
         .manage(ProjectRootState(Arc::new(Mutex::new(None))))
+        .manage(DataRootState(Arc::new(Mutex::new(None))))
         .manage(ShutdownState(Arc::new(AtomicBool::new(false))))
         .manage(SupervisorThread(Mutex::new(None)))
         .manage(MaxState::default())
@@ -597,6 +852,9 @@ pub fn run() {
                 }
             }
 
+            if let Ok(mut guard) = app.state::<DataRootState>().0.lock() {
+                *guard = Some(data_root.clone());
+            }
             let supervisor_api = api_state.clone();
             let supervisor_root = root_state.clone();
             let supervisor_data_root = data_root.clone();
@@ -623,7 +881,10 @@ pub fn run() {
             is_mobile_companion,
             win_minimize,
             win_close,
-            win_toggle_maximize
+            win_toggle_maximize,
+            get_local_storage_summary,
+            open_local_folder,
+            clear_local_cache
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Muse desktop application");
