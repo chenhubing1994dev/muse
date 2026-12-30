@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import type { ApiClient, FusionRecord } from "./api";
 
   export let client: ApiClient | null = null;
@@ -97,23 +97,274 @@
     }
   }
 
+  let fusionCinemaBusy = false;
+  let fusionCinemaUrl = "";
+  let fusionCinemaLabel = "";
+
+  function clearFusionCinema(): void {
+    if (fusionCinemaUrl) {
+      URL.revokeObjectURL(fusionCinemaUrl);
+      fusionCinemaUrl = "";
+    }
+    fusionCinemaLabel = "";
+  }
+
+  async function recordFusionCinema(): Promise<void> {
+    if (fusionCinemaBusy) return;
+    fusionCinemaBusy = true;
+    clearFusionCinema();
+    try {
+      const target = fusionResult ?? fusionJobs[0] ?? null;
+      const titleText = target?.source?.label || fusionSourceUrl.trim() || "璇玑 · 万象技能合道";
+      const fileCount = target?.analysis?.file_count ?? 0;
+      const capCount = target?.analysis?.capabilities?.length ?? fusionJobs.length;
+      const edgeCount = target?.analysis?.integration_edges?.length ?? 0;
+      const firstCap = target?.analysis?.capabilities?.[0]?.name || "跨界技能静态解析 · 零执行安全合道";
+      fusionCinemaLabel = titleText.slice(0, 26);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 960;
+      canvas.height = 540;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("浏览器不支持画布合成");
+
+      const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = "/assets/xuanji_fusion_cinema.jpg";
+      });
+
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const audioCtx = new AudioCtx();
+      const dest = audioCtx.createMediaStreamDestination();
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      master.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + 0.35);
+      master.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 4.95);
+      master.connect(dest);
+
+      // Resonant celadon drone
+      const drone = audioCtx.createOscillator();
+      const droneGain = audioCtx.createGain();
+      drone.type = "sine";
+      drone.frequency.setValueAtTime(164.81, audioCtx.currentTime);
+      droneGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      drone.connect(droneGain);
+      droneGain.connect(master);
+      drone.start();
+      drone.stop(audioCtx.currentTime + 5.05);
+
+      // Pentatonic alchemy chime cascade
+      const notes = [329.63, 392.0, 493.88, 587.33, 659.25, 987.77];
+      notes.forEach((freq, i) => {
+        const t0 = audioCtx.currentTime + 0.16 + i * 0.72;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = i % 2 === 0 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.exponentialRampToValueAtTime(0.26, t0 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 1.1);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + 1.15);
+      });
+
+      const vStream = canvas.captureStream(30);
+      const combined = new MediaStream([
+        ...vStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks(),
+      ]);
+      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+        ? "video/webm;codecs=vp9,opus"
+        : MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+          ? "video/webm;codecs=vp8,opus"
+          : "video/webm";
+      const recorder = new MediaRecorder(combined, { mimeType });
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      const done = new Promise<Blob>((resolve) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+      });
+      recorder.start(100);
+
+      const durationMs = 5000;
+      const startTs = performance.now();
+      await new Promise<void>((resolve) => {
+        const draw = (now: number) => {
+          const p = Math.min(1, (now - startTs) / durationMs);
+          ctx.clearRect(0, 0, 960, 540);
+          ctx.fillStyle = "#162621";
+          ctx.fillRect(0, 0, 960, 540);
+
+          if (bgImg) {
+            const zoom = 1 + p * 0.06;
+            const w = 960 * zoom;
+            const h = 540 * zoom;
+            ctx.drawImage(bgImg, (960 - w) / 2, (540 - h) / 2, w, h);
+          }
+
+          const veil = ctx.createRadialGradient(480, 270, 90, 480, 270, 520);
+          veil.addColorStop(0, "rgba(18, 33, 28, 0.72)");
+          veil.addColorStop(1, "rgba(10, 18, 15, 0.88)");
+          ctx.fillStyle = veil;
+          ctx.fillRect(0, 0, 960, 540);
+
+          // Dual counter-rotating interlocking alchemy rings
+          ctx.save();
+          ctx.translate(480, 270);
+          ctx.rotate(p * Math.PI * 0.45);
+          ctx.strokeStyle = "rgba(201, 169, 106, 0.36)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, 210, 0.1, Math.PI * 1.65);
+          ctx.stroke();
+          ctx.rotate(-p * Math.PI * 0.85);
+          ctx.strokeStyle = "rgba(116, 179, 155, 0.3)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 180, 0.5, Math.PI * 1.5);
+          ctx.stroke();
+          ctx.restore();
+
+          // Gilded light sweep
+          const sweepX = -240 + p * 1440;
+          const sweep = ctx.createLinearGradient(sweepX - 90, 0, sweepX + 90, 540);
+          sweep.addColorStop(0, "rgba(201,169,106,0)");
+          sweep.addColorStop(0.5, "rgba(201,169,106,0.12)");
+          sweep.addColorStop(1, "rgba(201,169,106,0)");
+          ctx.fillStyle = sweep;
+          ctx.fillRect(0, 0, 960, 540);
+
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#c9a96a";
+          ctx.font = "600 15px 'Noto Serif SC', serif";
+          ctx.fillText("璇玑 · 万象技能合道简报", 480, 118);
+
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 30px 'Noto Serif SC', serif";
+          ctx.fillText(titleText.slice(0, 24), 480, 184);
+
+          ctx.fillStyle = "rgba(246, 241, 231, 0.78)";
+          ctx.font = "400 16px 'Noto Sans SC', sans-serif";
+          ctx.fillText(firstCap.slice(0, 32), 480, 236);
+
+          const plaques = [
+            { label: "静态扫描文件", value: `${fileCount}` },
+            { label: target ? "识别候选能力" : "已入库融合", value: `${capCount}` },
+            { label: "跨界连接建议", value: `${edgeCount}` },
+          ];
+          plaques.forEach((k, idx) => {
+            const x = 230 + idx * 250;
+            const y = 336;
+            ctx.fillStyle = "rgba(246, 241, 231, 0.08)";
+            ctx.strokeStyle = "rgba(201, 169, 106, 0.42)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(x - 102, y - 42, 204, 86, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(246, 241, 231, 0.72)";
+            ctx.font = "500 13px 'Noto Sans SC', sans-serif";
+            ctx.fillText(k.label, x, y - 14);
+            ctx.fillStyle = idx === 1 ? "#8fd3b8" : "#e8cc8f";
+            ctx.font = "700 28px 'Noto Serif SC', serif";
+            ctx.fillText(k.value, x, y + 24);
+          });
+
+          // Pulsing vermilion seal
+          const pulse = 0.85 + Math.sin(p * Math.PI * 4) * 0.15;
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = "#b64234";
+          ctx.beginPath();
+          ctx.roundRect(858, 444, 52, 52, 8);
+          ctx.fill();
+          ctx.strokeStyle = "#f6f1e7";
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(863, 449, 42, 42);
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 18px 'Noto Serif SC', serif";
+          ctx.fillText("璇玑", 884, 477);
+          ctx.restore();
+
+          ctx.fillStyle = "rgba(201, 169, 106, 0.22)";
+          ctx.fillRect(140, 468, 680, 3);
+          ctx.fillStyle = "#c9a96a";
+          ctx.fillRect(140, 468, 680 * p, 3);
+
+          if (p < 1) {
+            requestAnimationFrame(draw);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(draw);
+      });
+
+      recorder.stop();
+      const blob = await done;
+      await audioCtx.close().catch(() => undefined);
+      fusionCinemaUrl = URL.createObjectURL(blob);
+      fusionMessage = `已直出 5 秒合道声画片（${Math.max(1, Math.round(blob.size / 1024))} KB），可直接播放或保存。`;
+    } catch (err) {
+      fusionMessage = err instanceof Error ? err.message : "合道声画片合成失败";
+    } finally {
+      fusionCinemaBusy = false;
+    }
+  }
+
+  onDestroy(() => {
+    clearFusionCinema();
+  });
+
   onMount(() => {
     void loadFusionJobs();
   });
 </script>
 
-<header class="view-head">
-  <div>
+<header class="fusion-hero">
+  <div class="fusion-hero-copy">
+    <span class="fusion-eyebrow">璇玑 · 本地静态合道 · 零执行边界</span>
     <h1>万象<em>超融合</em></h1>
-    <p>提交一个源码地址或 ZIP。璇玑 会拆解项目、识别能力，并寻找与现有技能和工作流的连接点。</p>
+    <p>接入开源仓库或源码归档，静态拆解核心能力与跨界连接点，直出声画合道简报。</p>
   </div>
-  <div class="view-head-meta"><span class="chip is-live">本地分析 · 不执行外部代码</span></div>
+  <div class="fusion-hero-actions">
+    <button type="button" class="fusion-cinema-btn" onclick={recordFusionCinema} disabled={fusionCinemaBusy}>
+      {fusionCinemaBusy ? "合成中…" : "直出合道片"}
+    </button>
+    <button type="button" class="fusion-refresh-btn" onclick={loadFusionJobs}>刷新记录</button>
+  </div>
 </header>
+
+{#if fusionCinemaUrl}
+  <section class="fusion-cinema-deck" aria-label="万象合道声画简报">
+    <div class="fusion-cinema-head">
+      <div>
+        <span class="fusion-cinema-tag">5秒声画直出 · 16:9</span>
+        <b>{fusionCinemaLabel || "万象技能合道简报"}</b>
+      </div>
+      <div class="fusion-cinema-ops">
+        <a class="fusion-save-link" href={fusionCinemaUrl} download={`xuanji-fusion-${Date.now()}.webm`}>保存 .webm</a>
+        <button type="button" class="fusion-close-btn" onclick={clearFusionCinema}>收起</button>
+      </div>
+    </div>
+    <video class="fusion-cinema-video" controls autoplay playsinline src={fusionCinemaUrl}>
+      <track kind="captions" />
+    </video>
+  </section>
+{/if}
 
 <div class="fusion-grid">
   <section class="card fusion-source-card">
     <div class="card-h">
-      <div><h2>一键<em>接入源代码</em></h2><p>支持 GitHub 仓库地址、GitHub/GitLab ZIP 和本地 ZIP。</p></div>
+      <div><h2>接入<em>源代码</em></h2><p>支持 GitHub / GitLab 仓库地址或本地源码归档。</p></div>
       <span class="chip is-quiet">单次提交</span>
     </div>
     <label class="fusion-field">
@@ -130,7 +381,7 @@
       <div class="fusion-selected"><b>{fusionFile.name}</b><span>{(fusionFile.size / 1024 / 1024).toFixed(2)} MiB</span><button type="button" class="fusion-clear" onclick={() => { fusionFile = null; fusionMessage = ""; }}>移除</button></div>
     {/if}
     <button type="button" class="feedback-submit fusion-submit" onclick={submitFusion} disabled={!connected || fusionBusy || (!fusionSourceUrl.trim() && !fusionFile)}>
-      {fusionBusy ? "正在融合分析…" : "启动一键超融合"}
+      {fusionBusy ? "分析中…" : "开始超融合"}
     </button>
     {#if fusionMessage}<p class="fusion-message" role="status">{fusionMessage}</p>{/if}
     <p class="fusion-note">安全边界：只做静态读取，不安装依赖、不运行脚本、不启动未知服务。来源许可证及信任状态未确认前，不会激活外部代码。</p>
@@ -176,18 +427,18 @@
       </div>
       {#if fusionResult.status === "integrated_unverified"}
         <p class="fusion-note">候选能力及跨技能关系已自动写入 璇玑 能力图；仍为 unverified，不能被 Commander 调度或执行。</p>
-        <button type="button" class="vs-btn" onclick={approveFusion} disabled={fusionBusy}>标记为已审阅</button>
-        <button type="button" class="vs-btn" onclick={rollbackFusion} disabled={fusionBusy}>回滚本次融合</button>
+        <button type="button" class="vs-btn" onclick={approveFusion} disabled={fusionBusy}>标为已审</button>
+        <button type="button" class="vs-btn" onclick={rollbackFusion} disabled={fusionBusy}>回滚融合</button>
       {:else if fusionResult.status === "approved_unverified"}
         <p class="fusion-note">已记录人工审阅，但代码和依赖仍未执行；通过独立测试及信任审查前，不能进入可调度状态。</p>
-        <button type="button" class="vs-btn" onclick={rollbackFusion} disabled={fusionBusy}>回滚本次融合</button>
+        <button type="button" class="vs-btn" onclick={rollbackFusion} disabled={fusionBusy}>回滚融合</button>
       {:else if fusionResult.status === "rolled_back"}
         <p class="fusion-note">本次融合已回滚；相关候选能力均已停用，原始源码压缩包和审计记录仍保留。</p>
       {:else}
         <p class="fusion-note">没有识别到可安全注册的候选能力；源码和分析报告仍保留供复核。</p>
       {/if}
     {:else}
-      <div class="empty fusion-empty"><b>等待第一个融合项目</b><span>提交一个源码仓库或 ZIP，璇玑 会生成能力清单和跨技能连接建议。</span></div>
+      <div class="empty fusion-empty"><b>等待第一个融合项目</b><span>接入源码仓库或归档，璇玑将生成能力图谱与跨技能连接建议。</span></div>
     {/if}
   </section>
 </div>
@@ -209,6 +460,158 @@
 </section>
 
 <style>
+  .fusion-hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    padding: 26px 26px 22px;
+    margin-bottom: 16px;
+    border-radius: 16px;
+    border: 1px solid rgba(201, 169, 106, 0.44);
+    background:
+      linear-gradient(96deg, rgba(246, 241, 231, 0.96) 0%, rgba(246, 241, 231, 0.86) 52%, rgba(246, 241, 231, 0.14) 100%),
+      url("/assets/xuanji_fusion_hero.jpg") right center / cover no-repeat;
+    box-shadow: 0 10px 26px rgba(42, 62, 54, 0.08);
+  }
+
+  .fusion-hero-copy {
+    max-width: 560px;
+  }
+
+  .fusion-eyebrow {
+    display: inline-block;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    color: #3f6659;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .fusion-hero h1 {
+    margin: 0;
+    font-size: 26px;
+    line-height: 1.24;
+    color: #1c2c26;
+    font-family: "Noto Serif SC", Georgia, serif;
+  }
+
+  .fusion-hero h1 em {
+    font-style: normal;
+    color: #3f6659;
+  }
+
+  .fusion-hero p {
+    margin: 6px 0 0;
+    color: #465851;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  .fusion-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .fusion-cinema-btn {
+    padding: 9px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(201, 169, 106, 0.65);
+    background: linear-gradient(135deg, #27443b, #3f6659);
+    color: #f6f1e7;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 160ms ease, box-shadow 160ms ease;
+  }
+
+  .fusion-cinema-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(39, 68, 59, 0.24);
+  }
+
+  .fusion-cinema-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  .fusion-refresh-btn {
+    padding: 9px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(63, 102, 89, 0.32);
+    background: rgba(246, 241, 231, 0.9);
+    color: #27443b;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .fusion-cinema-deck {
+    background: #1b2d27;
+    border: 1px solid rgba(201, 169, 106, 0.45);
+    border-radius: 14px;
+    padding: 14px 16px 16px;
+    margin-bottom: 16px;
+    display: grid;
+    gap: 10px;
+    color: #f6f1e7;
+  }
+
+  .fusion-cinema-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .fusion-cinema-tag {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(201, 169, 106, 0.2);
+    color: #e7cb8f;
+    margin-right: 8px;
+  }
+
+  .fusion-cinema-ops {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .fusion-save-link {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(201, 169, 106, 0.55);
+    color: #f6f1e7;
+    text-decoration: none;
+    font-size: 12px;
+    background: rgba(63, 102, 89, 0.45);
+  }
+
+  .fusion-close-btn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(246, 241, 231, 0.28);
+    background: transparent;
+    color: #f6f1e7;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .fusion-cinema-video {
+    width: 100%;
+    max-height: 360px;
+    border-radius: 10px;
+    background: #0f1b17;
+    border: 1px solid rgba(201, 169, 106, 0.3);
+  }
+
   .fusion-grid {
     display: grid;
     grid-template-columns: minmax(260px, .82fr) minmax(0, 1.18fr);
