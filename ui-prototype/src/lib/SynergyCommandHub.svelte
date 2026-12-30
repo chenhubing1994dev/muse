@@ -133,7 +133,10 @@
   let handledQuickLaunchId = 0;
 
   async function loadSnapshot(): Promise<void> {
-    if (!connected || !baseUrl) return;
+    if (!connected || !baseUrl) {
+      openKitModal([{ id: slug, slug, title, theme, url: "", error: "本地引擎正在启动，请等待 2 秒后点「重试」。" }], 0);
+      return;
+    }
     loadingSnapshot = true;
     try {
       const [res, bRes] = await Promise.all([

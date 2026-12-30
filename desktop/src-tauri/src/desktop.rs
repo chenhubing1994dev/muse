@@ -818,6 +818,73 @@ fn delete_local_work(
     Ok(size)
 }
 
+
+fn decode_base64_simple(input: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    for b in input.bytes() {
+        let val = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => break,
+            b' ' | b'\n' | b'\r' | b'\t' => continue,
+            _ => return Err("无效的 Base64 数据".into()),
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xff) as u8);
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn save_local_work(
+    filename: String,
+    data_base64: String,
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<String, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("创建作品目录失败: {e}"))?;
+
+    let clean_name: String = filename
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '.' | '-' | '_') || ('\u{4e00}'..='\u{9fff}').contains(&c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let final_base = if clean_name.trim_matches('.').is_empty() {
+        "xuanji-work.bin".to_string()
+    } else {
+        clean_name
+    };
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let target = works_dir.join(format!("{ts}_{final_base}"));
+    let payload = if let Some((_, rest)) = data_base64.split_once(",") {
+        rest
+    } else {
+        data_base64.as_str()
+    };
+    let bytes = decode_base64_simple(payload)?;
+    std::fs::write(&target, &bytes).map_err(|e| format!("写入作品文件失败: {e}"))?;
+    Ok(target.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn is_mobile_companion() -> bool {
     false
@@ -1017,7 +1084,8 @@ pub fn run() {
             clear_local_cache,
             list_local_works,
             open_local_file,
-            delete_local_work
+            delete_local_work,
+            save_local_work
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Xuanji desktop application");

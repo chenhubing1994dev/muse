@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { saveUrlToAtelier, openAtelierFile } from "./atelierSave";
   import {
     WUYIN_PRESCRIPTIONS,
     SEVEN_STRINGS,
@@ -758,6 +759,26 @@
     playHealingSfx("jade");
   }
 
+
+  let savedFileToast = "";
+  let lastSavedPath = "";
+
+  async function saveMediaAsset(url: string, filename: string) {
+    if (!url) return;
+    try {
+      const res = await saveUrlToAtelier(url, filename);
+      playHealingSfx("jade");
+      if (res.native && res.savedPath) {
+        lastSavedPath = res.savedPath;
+        savedFileToast = `已存入作品匣：${res.savedPath}`;
+      } else {
+        savedFileToast = `已保存：${filename}`;
+      }
+    } catch {
+      savedFileToast = "保存失败，请重试";
+    }
+  }
+
   function closeMediaPreview(): void {
     if (cinemaVideoUrl) {
       URL.revokeObjectURL(cinemaVideoUrl);
@@ -982,14 +1003,14 @@
             <strong>{activeRx.title} · 直出成品</strong>
             <div class="wy-cinema-actions">
               {#if cinemaVideoUrl}
-                <a class="wy-btn wy-btn-primary" href={cinemaVideoUrl} download={`xuanji-wuyin-${activeRx.key}.webm`}>
+                <button type="button" class="wy-btn wy-btn-primary" onclick={() => saveMediaAsset(cinemaVideoUrl, `xuanji-wuyin-${activeRx.key}.webm`)}>
                   保存 .webm
-                </a>
+                </button>
               {/if}
               {#if wavAudioUrl}
-                <a class="wy-btn wy-btn-gold" href={wavAudioUrl} download={`xuanji-wuyin-${activeRx.key}-432hz.wav`}>
+                <button type="button" class="wy-btn wy-btn-gold" onclick={() => saveMediaAsset(wavAudioUrl, `xuanji-wuyin-${activeRx.key}-432hz.wav`)}>
                   保存 .wav
-                </a>
+                </button>
               {/if}
               <button type="button" class="wy-btn wy-btn-ghost" onclick={closeMediaPreview}>
                 收起成片
@@ -1003,6 +1024,17 @@
           {/if}
           {#if cardPngUrl}
             <img class="wy-card-img" src={cardPngUrl} alt="五音疗愈药方笺" />
+            <div class="wy-cinema-actions">
+              <button type="button" class="wy-btn wy-btn-gold" onclick={() => saveMediaAsset(cardPngUrl, `xuanji-wuyin-card-${activeRx.key}.png`)}>存入作品匣</button>
+            </div>
+          {/if}
+          {#if savedFileToast}
+            <div class="wy-save-note">
+              <span>{savedFileToast}</span>
+              {#if lastSavedPath}
+                <button type="button" class="wy-btn wy-btn-primary" onclick={() => openAtelierFile(lastSavedPath)}>立即打开</button>
+              {/if}
+            </div>
           {/if}
           {#if wavAudioUrl}
             <audio class="wy-audio" src={wavAudioUrl} controls autoplay></audio>
@@ -1587,4 +1619,18 @@
     box-shadow: 0 0 10px rgba(182, 66, 52, 0.85);
   }
 
+
+  .wy-save-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #2f5247;
+    background: rgba(63, 102, 89, 0.1);
+    border: 1px solid rgba(63, 102, 89, 0.24);
+    border-radius: 10px;
+    padding: 8px 12px;
+  }
 </style>
