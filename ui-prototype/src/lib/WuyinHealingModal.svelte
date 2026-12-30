@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import { saveUrlToAtelier, openAtelierFile } from "./atelierSave";
   import {
     WUYIN_PRESCRIPTIONS,
@@ -779,6 +780,63 @@
     }
   }
 
+
+  let aiVerse = "";
+  let aiVerseMeta = "";
+  let generatingVerse = false;
+  let verseFallbackIdx = 0;
+
+  const FALLBACK_VERSES: Record<WuyinKey, string[]> = {
+    gong: [
+      "松风拂案定中宫，一盏清茶万虑空。",
+      "厚土无言承百物，心安处处是晴风。",
+    ],
+    shang: [
+      "秋声入竹洗尘埃，玉露清商自遣怀。",
+      "素月微明收乱绪，静听金石落苍苔。",
+    ],
+    jue: [
+      "春风解冻柳先知，一曲青角舒旧眉。",
+      "疏影横窗生暖意，放怀天地自逶迤。",
+    ],
+    zhi: [
+      "暖日融烟照曲廊，徵音轻动暖心房。",
+      "炉边慢煮半壶雪，笑看流光岁月长。",
+    ],
+    yu: [
+      "夜深泉落静无声，羽调清寒润玉衡。",
+      "归去来兮收倦影，星河低垂枕松风。",
+    ],
+  };
+
+  async function generateAiVerse(): Promise<void> {
+    if (generatingVerse) return;
+    generatingVerse = true;
+    statusText = "正在为当前药乐题诗…";
+    try {
+      const res = await invoke<{ reply: string; model: string; latencyMs: number; endpoint: string }>(
+        "invoke_model_chat",
+        {
+          prompt: `当前五音药方为「${activeRx.title}」（${activeRx.char}音 · ${activeRx.organ} · ${activeRx.effect}），心境为「${activeMoodObj.label}」。请题一首两句七言宋风疗愈清诗，只输出诗句本身，不要标题和解释。`,
+          systemPrompt: "你是精通宋代诗词与《黄帝内经》五音疗愈的雅士，诗句温润克制。",
+        }
+      );
+      aiVerse = res.reply.trim();
+      aiVerseMeta = `${res.model} · ${res.latencyMs} ms`;
+      playHealingSfx("jade");
+      statusText = `已由智脑题诗（${res.latencyMs} ms）`;
+    } catch {
+      const pool = FALLBACK_VERSES[activeTone] || FALLBACK_VERSES.gong;
+      aiVerse = pool[verseFallbackIdx % pool.length];
+      verseFallbackIdx += 1;
+      aiVerseMeta = "雅集词库 · 可在器物养护接入模型 API";
+      playHealingSfx("jade");
+      statusText = "已奉上宋风雅集题诗（接入本地/在线模型后将实时创作）";
+    } finally {
+      generatingVerse = false;
+    }
+  }
+
   function closeMediaPreview(): void {
     if (cinemaVideoUrl) {
       URL.revokeObjectURL(cinemaVideoUrl);
@@ -823,12 +881,21 @@
             <button type="button" class="wy-btn wy-btn-jade" disabled={renderingWav} onclick={renderDirectWav}>
               {renderingWav ? "合成纯音…" : "直出纯音"}
             </button>
+            <button type="button" class="wy-btn wy-btn-gold" disabled={generatingVerse} onclick={generateAiVerse}>
+              {generatingVerse ? "题诗中…" : "AI 题诗"}
+            </button>
             <button type="button" class="wy-btn wy-btn-ghost" onclick={() => (open = false)}>
               收起药乐
             </button>
           </div>
           {#if statusText}
             <p class="wy-status" role="status">{statusText}</p>
+          {/if}
+          {#if aiVerse}
+            <div class="wy-ai-verse">
+              <p>{aiVerse}</p>
+              <small>{aiVerseMeta}</small>
+            </div>
           {/if}
         </div>
         <div class="wy-breath-wrap" class:active={playing} aria-hidden="true">
@@ -1632,5 +1699,27 @@
     border: 1px solid rgba(63, 102, 89, 0.24);
     border-radius: 10px;
     padding: 8px 12px;
+  }
+
+  .wy-ai-verse {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 252, 246, 0.86);
+    border: 1px solid rgba(201, 169, 106, 0.42);
+    color: #1f2d28;
+  }
+
+  .wy-ai-verse p {
+    margin: 0 0 4px;
+    font-family: "Noto Serif SC", serif;
+    font-size: 14.5px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+  }
+
+  .wy-ai-verse small {
+    font-size: 11px;
+    color: #4f635c;
   }
 </style>

@@ -885,6 +885,189 @@ fn save_local_work(
     Ok(target.to_string_lossy().into_owned())
 }
 
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ModelApiConfig {
+    mode: String,
+    preset: String,
+    base_url: String,
+    api_key: String,
+    model: String,
+}
+
+impl Default for ModelApiConfig {
+    fn default() -> Self {
+        Self {
+            mode: "local".into(),
+            preset: "llama_local".into(),
+            base_url: "http://127.0.0.1:8081/v1".into(),
+            api_key: String::new(),
+            model: "Qwen4-35B-A3B".into(),
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ModelChatReply {
+    reply: String,
+    model: String,
+    latency_ms: u64,
+    endpoint: String,
+}
+
+fn model_api_config_path(data_root: &Path) -> PathBuf {
+    data_root.join("data").join("xuanji_model_api.json")
+}
+
+fn load_model_api_config_file(data_root: &Path) -> ModelApiConfig {
+    let path = model_api_config_path(data_root);
+    if let Ok(raw) = std::fs::read_to_string(&path) {
+        if let Ok(cfg) = serde_json::from_str::<ModelApiConfig>(&raw) {
+            return cfg;
+        }
+    }
+    ModelApiConfig::default()
+}
+
+#[tauri::command]
+fn get_model_api_config(
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<ModelApiConfig, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    Ok(load_model_api_config_file(&data_root))
+}
+
+#[tauri::command]
+fn save_model_api_config(
+    config: ModelApiConfig,
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<ModelApiConfig, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let path = model_api_config_path(&data_root);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建配置目录失败: {e}"))?;
+    }
+    let clean = ModelApiConfig {
+        mode: config.mode.trim().to_string(),
+        preset: config.preset.trim().to_string(),
+        base_url: config.base_url.trim().trim_end_matches('/').to_string(),
+        api_key: config.api_key.trim().to_string(),
+        model: config.model.trim().to_string(),
+    };
+    let json = serde_json::to_string_pretty(&clean).map_err(|e| format!("序列化配置失败: {e}"))?;
+    std::fs::write(&path, json).map_err(|e| format!("写入模型配置失败: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(clean)
+}
+
+#[tauri::command]
+fn invoke_model_chat(
+    prompt: String,
+    system_prompt: Option<String>,
+    override_config: Option<ModelApiConfig>,
+    app: tauri::AppHandle,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<ModelChatReply, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let cfg = override_config.unwrap_or_else(|| load_model_api_config_file(&data_root));
+    let base = cfg.base_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("请先填写本地或在线 API 地址".into());
+    }
+    let endpoint = if base.ends_with("/chat/completions") {
+        base.to_string()
+    } else {
+        format!("{base}/chat/completions")
+    };
+    let sys_msg = system_prompt.unwrap_or_else(|| {
+        "你是璇玑东方器物工作台的智能助手，语言温润凝练、务实直接。".to_string()
+    });
+    let model_name = if cfg.model.trim().is_empty() {
+        "default".to_string()
+    } else {
+        cfg.model.trim().to_string()
+    };
+    let body = serde_json::json!({
+        "model": model_name,
+        "messages": [
+            { "role": "system", "content": sys_msg },
+            { "role": "user", "content": prompt }
+        ],
+        "temperature": 0.7,
+        "max_tokens": 512,
+        "stream": false
+    })
+    .to_string();
+
+    let started = std::time::Instant::now();
+    let mut cmd = Command::new("curl");
+    cmd.args([
+        "-sS",
+        "--max-time",
+        "45",
+        "-X",
+        "POST",
+        "-H",
+        "Content-Type: application/json",
+    ]);
+    if !cfg.api_key.trim().is_empty() {
+        cmd.args(["-H", &format!("Authorization: Bearer {}", cfg.api_key.trim())]);
+    }
+    cmd.args(["-d", &body, &endpoint]);
+    cmd.stdin(Stdio::null());
+    let output = cmd
+        .output()
+        .map_err(|e| format!("调用接口失败（请确认已安装 curl）: {e}"))?;
+    let latency_ms = started.elapsed().as_millis() as u64;
+
+    if !output.status.success() {
+        let err_txt = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(if err_txt.is_empty() {
+            format!("无法连接到 {endpoint}，请确认本地模型服务已启动或在线地址正确")
+        } else {
+            format!("连接失败: {err_txt}")
+        });
+    }
+
+    let stdout_txt = String::from_utf8_lossy(&output.stdout).to_string();
+    let parsed: serde_json::Value = serde_json::from_str(&stdout_txt)
+        .map_err(|_| format!("接口返回非 JSON 内容：{}", &stdout_txt.chars().take(160).collect::<String>()))?;
+    if let Some(err_obj) = parsed.get("error") {
+        let msg = err_obj
+            .get("message")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| err_obj.to_string());
+        return Err(format!("模型接口报错: {msg}"));
+    }
+    let reply = parsed
+        .pointer("/choices/0/message/content")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "接口已连通，但未返回正文内容".to_string())?;
+    let actual_model = parsed
+        .get("model")
+        .and_then(|v| v.as_str())
+        .unwrap_or(&model_name)
+        .to_string();
+
+    Ok(ModelChatReply {
+        reply,
+        model: actual_model,
+        latency_ms,
+        endpoint,
+    })
+}
+
 #[tauri::command]
 fn is_mobile_companion() -> bool {
     false
@@ -1085,7 +1268,10 @@ pub fn run() {
             list_local_works,
             open_local_file,
             delete_local_work,
-            save_local_work
+            save_local_work,
+            get_model_api_config,
+            save_model_api_config,
+            invoke_model_chat
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Xuanji desktop application");
