@@ -3,6 +3,8 @@
 <script lang="ts">
   import InAppToolModal, { type ModalToolItem } from "./InAppToolModal.svelte";
   import DealCardModal from "./DealCardModal.svelte";
+  import WuyinHealingModal from "./WuyinHealingModal.svelte";
+  import { playHealingSfx, type WuyinKey } from "./ancientHealingAudio";
   let dealCardOpen = false;
   let dealCardPrefillSeq = 0;
   let dealCardPrefill: Record<string, unknown> | null = null;
@@ -680,6 +682,9 @@
   let magicRealm: "play" | "grow" | "biz" = "play";
   let atelierNight = false;
   let globalRainOn = false;
+  let wuyinOpen = false;
+  let wuyinPlaying = false;
+  let wuyinTone: WuyinKey = "gong";
   let globalRainCtx: AudioContext | null = null;
   let globalRainGain: GainNode | null = null;
   let globalRainFilter: BiquadFilterNode | null = null;
@@ -730,6 +735,7 @@
   function switchMagicRealm(next: "play" | "grow" | "biz") {
     if (magicRealm === next) return;
     magicRealm = next;
+    if (wuyinPlaying || globalRainOn) playHealingSfx("realm");
     syncRealmSoundscape(next, true);
   }
 
@@ -1619,6 +1625,7 @@
         <button type="button" class="uh-realm-tab" class:active={magicRealm === "grow"} onclick={() => switchMagicRealm("grow")}>精进</button>
         <button type="button" class="uh-realm-tab" class:active={magicRealm === "biz"} onclick={() => switchMagicRealm("biz")}>成事</button>
         <button type="button" class="uh-realm-tab uh-util-tab" class:active={globalRainOn} onclick={toggleGlobalRain} title="快捷键 R（随三境自动切换声景）">{globalRainOn ? `♪ ${REALM_AUDIO_CFG[magicRealm].label}` : "♪ 随境声景"}</button>
+        <button type="button" class="uh-realm-tab uh-util-tab" class:active={wuyinPlaying || wuyinOpen} onclick={() => { wuyinOpen = true; playHealingSfx("bowl"); }} title="五音古乐疗愈 · 宫商角徵羽">♪ 五音药乐</button>
         <button type="button" class="uh-realm-tab uh-util-tab" onclick={toggleAtelierNight} title="快捷键 D">{atelierNight ? "☀ 暖昼" : "◐ 夜幕"}</button>
         <button type="button" class="uh-realm-tab uh-util-tab" onclick={exportAtelierScrollPng}>拼长卷</button>
       </div>
@@ -2356,6 +2363,7 @@
 
 <DealCardModal open={dealCardOpen} prefill={dealCardPrefill} onClose={() => (dealCardOpen = false)} />
 
+<WuyinHealingModal bind:open={wuyinOpen} bind:playing={wuyinPlaying} bind:activeTone={wuyinTone} />
 <style>
 
   .forge-hero.life-mode > :not(.omni-fold) {
