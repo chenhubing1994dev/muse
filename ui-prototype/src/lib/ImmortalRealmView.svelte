@@ -649,7 +649,7 @@
       await runAction(
         "/api/v1/immortal/mentor/plan",
         { profile_id: selectedProfileId, wish: preset.wish, create_goal: true, propose_interest_memory: true },
-        "已一键建档并由 AI 师尊生成今日天命",
+        "已建档并由 AI 师尊生成今日天命",
       );
       mentorWish = "";
       activeTab = "realm";
@@ -673,7 +673,7 @@
       label: "晚间轻量复盘锚点",
       title: "为每日天命增加 1 键晚间复盘与道韵沉淀",
       problem: "完成行动后缺少快速复盘入口，经验难沉淀为可复用方法",
-      hypothesis: "通过一键证据芯片完成复盘，可持续积累个人 PhilosophyStore 经验",
+      hypothesis: "通过证据芯片完成复盘，可持续积累个人 PhilosophyStore 经验",
     },
   ] as const;
 
@@ -706,7 +706,7 @@
     noticeMsg = "";
     try {
       const ticketId = chronicleResult.video_ticket.ticket_id;
-      await decideControlApproval(baseUrl, token, ticketId, "approve", "用户在万道仙界一键审批放行渡劫纪录片 Video Factory 工单");
+      await decideControlApproval(baseUrl, token, ticketId, "approve", "用户在万道仙界审批放行渡劫纪录片 Video Factory 工单");
       chronicleResult = {
         ...chronicleResult,
         video_ticket: {
@@ -1624,11 +1624,11 @@
           {/if}
 
           {#if actions.length === 0}
-            <p class="muted">暂无今日行动。可直接点选下方快捷方向一键生成今日天命，或前往「师尊道场」自定义愿望：</p>
+            <p class="muted">暂无今日行动。可直接点选下方快捷方向生成今日天命，或前往「师尊道场」自定义愿望：</p>
             <div class="btn-row">
               {#each QUICK_STARTS as qs}
                 <button type="button" class="btn-gold" onclick={() => planForWishDirect(qs.wish, true)} disabled={busy}>
-                  一键开启：{qs.label}
+                  开启：{qs.label}
                 </button>
               {/each}
             </div>
@@ -1780,7 +1780,7 @@
                               if (!completionReflection) completionReflection = `执行「${act.title}」顺利收尾，保持低阻力节奏有效。`;
                             }}
                           >
-                            一键填入：{chip.slice(0, 14)}…
+                            填入：{chip.slice(0, 14)}…
                           </button>
                         {/each}
                       </div>
@@ -1878,7 +1878,7 @@
                   }}
                   disabled={busy}
                 >
-                  一键拆解：{qs.label}
+                  拆解：{qs.label}
                 </button>
               {/each}
             </div>
@@ -2020,7 +2020,7 @@
             </div>
 
             <div class="provenance-drawer">
-              <strong>心魔试炼 · 温和识别阻力（零羞辱 · 不扣修为 · 一键拆5分钟微步）</strong>
+              <strong>心魔试炼 · 温和识别阻力（零羞辱 · 不扣修为 · 拆5分钟微步）</strong>
               <div class="btn-row">
                 {#each HEART_DEMON_PRESETS as card (card.key)}
                   <button
@@ -2109,7 +2109,7 @@
                       onclick={() => planForWishDirect(g.title, false)}
                       disabled={busy}
                     >
-                      一键拆出今日行动
+                      拆今日行动
                     </button>
                     <button
                       type="button"
@@ -2174,7 +2174,7 @@
                   onclick={() => planForWishDirect(mentorReview?.recommended_breakthrough_wish ?? "", false)}
                   disabled={busy}
                 >
-                  一键按师尊建议生成今日破境天命（补强：{mentorReview.weakest_dimension_name}）
+                  按师尊建议破境（补强：{mentorReview.weakest_dimension_name}）
                 </button>
               </div>
             </div>
@@ -2187,7 +2187,7 @@
           <h3>渡劫成就卡与可核验成长报告</h3>
           <div class="btn-row">
             <button type="button" class="btn-gold" onclick={generateGrowthReport} disabled={busy}>
-              一键生成渡劫成就卡与成长报告
+              生成渡劫成就卡
             </button>
             {#if growthReport}
               <button type="button" class="btn-astral" onclick={downloadGrowthReportMarkdown}>
@@ -2385,7 +2385,7 @@
               }}
               disabled={busy}
             >
-              一键推演：{qs.label}
+              推演：{qs.label}
             </button>
           {/each}
         </div>
@@ -2448,7 +2448,7 @@
           <h3>藏经阁（对接 ResearchKnowledgeStore）</h3>
           <div class="btn-row">
             <button type="button" class="btn-gold" onclick={quickCaptureLatestKnowledge} disabled={busy}>
-              一键收录最近核验成长记录
+              收录成长记录
             </button>
           </div>
           <div class="form-stack">
@@ -2490,7 +2490,7 @@
           <div class="btn-row">
             {#each QUICK_IMPROVEMENTS as qi}
               <button type="button" class="btn-ghost" onclick={() => quickSubmitImprovement(qi)} disabled={busy}>
-                一键提案：{qi.label}
+                提案：{qi.label}
               </button>
             {/each}
           </div>
@@ -2553,16 +2553,16 @@
       </article>
 
       <article class="card">
-        <h3>渡劫成长纪录片 · Video Factory 桥接（免输入一键生成）</h3>
+        <h3>渡劫成长纪录片 · Video Factory 桥接（直出纪录片）</h3>
         <p class="muted small">
           基于已核验成长账本自动生成带 SHA-256 校验的分镜包；派发 Video Factory 渲染仍需人工审批，绝不以分镜冒充成片。
         </p>
         <div class="btn-row">
           <button type="button" class="btn-astral" onclick={() => triggerChronicle(false)} disabled={busy}>
-            一键生成分镜包（SHA-256）
+            生成分镜脚本
           </button>
           <button type="button" class="btn-gold" onclick={() => triggerChronicle(true)} disabled={busy}>
-            一键生成并派发 Video Factory（待审批）
+            派发纪录片工单
           </button>
         </div>
         {#if chronicleResult}
@@ -2578,7 +2578,7 @@
               <div class="actions-row">
                 {#if chronicleResult.video_ticket.requires_approval}
                   <button type="button" class="btn-gold" onclick={approveChronicleTicket} disabled={busy}>
-                    一键审批放行 Video Factory 工单
+                    审批放行工单
                   </button>
                 {:else if chronicleResult.video_ticket.status === "queued"}
                   <button type="button" class="btn-gold" onclick={executeChronicleHandoff} disabled={busy}>
@@ -2603,7 +2603,7 @@
       <article class="card">
         <h3>兴趣宗门 7 日挑战与功法模板阁（本地离线版 · 隐私脱敏 · 不可信输入安全审计）</h3>
         <p class="muted small">
-          当前为本机单用户离线宗门与功法模板阁：一键加入挑战会写入真实道场目标与今日天命，不虚构在线人数或排行榜。
+          当前为本机单用户离线宗门与功法模板阁：加入挑战会写入真实道场目标与今日天命，不虚构在线人数或排行榜。
         </p>
         <div class="btn-row">
           {#each snapshot?.sect_catalog?.length ? snapshot.sect_catalog : FALLBACK_SECTS as s (s.sect_id)}
@@ -2624,7 +2624,7 @@
             <strong>可复用功法模板包（默认隐私脱敏 · 严格安全审计）</strong>
             <div class="btn-row">
               <button type="button" class="btn-gold" onclick={exportMethodPack} disabled={busy}>
-                一键导出脱敏功法包（SHA-256）
+                导出脱敏功法
               </button>
               {#if exportedPackJson}
                 <button type="button" class="btn-astral" onclick={downloadMethodPackJson}>
@@ -2687,7 +2687,7 @@
         <div class="btn-row">
           {#each CUSTOM_SECT_PRESETS as p (p.name)}
             <button type="button" class="btn-ghost" onclick={() => applyCustomSectPreset(p)} disabled={busy}>
-              一键填入：{p.name}
+              填入：{p.name}
             </button>
           {/each}
         </div>
@@ -2749,7 +2749,7 @@
                     onclick={() => recruitDisciple(cs.sect_id, "同修道友", "invited_peer", "内门弟子")}
                     disabled={busy}
                   >
-                    + 一键登记受邀道友
+                    + 登记受邀道友
                   </button>
                   <button
                     type="button"
@@ -2907,7 +2907,7 @@
         {/if}
 
         <div class="provenance-drawer">
-          <strong>本地日历 (.ics) 与活动记录 (.csv) 授权导入（最小范围 · 展示最后同步时间 · 一键撤权）</strong>
+          <strong>本地日历 (.ics) 与活动记录 (.csv) 授权导入（最小范围 · 展示最后同步时间 · 随时撤权）</strong>
           <p class="muted small">
             所有导入记录仅生成未核验候选（0 分），绝不作健康/医学诊断，也绝不自动加分。
           </p>
@@ -2918,7 +2918,7 @@
               onclick={() => importLocalConnector("local_ics_calendar", SAMPLE_ICS)}
               disabled={busy}
             >
-              一键体验导入日历专注片段 (.ics)
+              导入日历片段
             </button>
             <button
               type="button"
@@ -2926,7 +2926,7 @@
               onclick={() => importLocalConnector("local_activity_csv", SAMPLE_CSV)}
               disabled={busy}
             >
-              一键体验导入轻量活动记录 (.csv)
+              导入活动记录
             </button>
             <input type="file" accept=".ics,.csv,.txt" onchange={handleConnectorFileUpload} />
           </div>
@@ -2967,7 +2967,7 @@
                     onclick={() => revokeLocalConnector(cn.connector_id)}
                     disabled={busy}
                   >
-                    一键撤权
+                    撤销授权
                   </button>
                 {/if}
               </div>
