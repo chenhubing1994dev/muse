@@ -1,4 +1,5 @@
 export type WuyinKey = "gong" | "shang" | "jue" | "zhi" | "yu";
+export type NatureKey = "none" | "rain" | "stream" | "wind" | "muyu";
 
 export interface WuyinPrescription {
   key: WuyinKey;
@@ -6,17 +7,44 @@ export interface WuyinPrescription {
   title: string;
   element: string;
   organ: string;
-  effect: string;       // <= 4 chars
+  effect: string;
   poetic: string;
-  baseHz: number;       // 432Hz-referenced fundamental
-  scale: number[];      // pentatonic frequencies
-  binauralDiff: number; // Hz difference for subtle alpha/theta calm (0 if off)
+  baseHz: number;
+  scale: number[];
+  binauralDiff: number;
   tempoMs: number;
   instrument: "guqin" | "xiao" | "guzheng" | "pipa" | "bowl";
   accentHex: string;
 }
 
-// 432Hz-referenced classical Chinese Five-Tone Sonic Medicine (《黄帝内经》五音疗疾)
+export interface NatureLayerSpec {
+  key: NatureKey;
+  label: string;
+}
+
+export interface MoodPulseSpec {
+  id: string;
+  label: string;
+  tone: WuyinKey;
+  nature: NatureKey;
+}
+
+export const NATURE_LAYERS: NatureLayerSpec[] = [
+  { key: "none", label: "纯古乐" },
+  { key: "rain", label: "夜雨竹檐" },
+  { key: "stream", label: "山涧清泉" },
+  { key: "wind", label: "松风竹海" },
+  { key: "muyu", label: "古刹木鱼" },
+];
+
+export const MOOD_PULSES: MoodPulseSpec[] = [
+  { id: "anxious", label: "焦虑紧绷", tone: "gong", nature: "rain" },
+  { id: "irritable", label: "烦躁郁闷", tone: "shang", nature: "wind" },
+  { id: "blocked", label: "压抑卡壳", tone: "jue", nature: "stream" },
+  { id: "tired", label: "疲惫低落", tone: "zhi", nature: "muyu" },
+  { id: "insomnia", label: "难眠多思", tone: "yu", nature: "rain" },
+];
+
 export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
   {
     key: "gong",
@@ -26,9 +54,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     organ: "脾",
     effect: "安神定心",
     poetic: "厚土载物，古琴泛音与颂钵共振，稳住纷乱思绪。",
-    baseHz: 256.87, // C4 @ A4=432Hz
+    baseHz: 256.87,
     scale: [256.87, 288.33, 323.63, 384.87, 432.0, 513.74],
-    binauralDiff: 8.0, // Alpha calm
+    binauralDiff: 8.0,
     tempoMs: 2600,
     instrument: "guqin",
     accentHex: "#c9a96a",
@@ -41,9 +69,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     organ: "肺",
     effect: "清虑通气",
     poetic: "金声玉振，编钟清韵伴洞箫微息，涤荡胸中郁烦。",
-    baseHz: 288.33, // D4 @ 432Hz
+    baseHz: 288.33,
     scale: [288.33, 323.63, 384.87, 432.0, 513.74, 576.65],
-    binauralDiff: 10.0, // Clear Alpha
+    binauralDiff: 10.0,
     tempoMs: 2400,
     instrument: "xiao",
     accentHex: "#9db4ab",
@@ -56,9 +84,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     organ: "肝",
     effect: "舒肝解郁",
     poetic: "春木生发，古筝揉弦如山泉松风，轻盈化解郁结。",
-    baseHz: 323.63, // E4 @ 432Hz
+    baseHz: 323.63,
     scale: [323.63, 384.87, 432.0, 513.74, 576.65, 647.27],
-    binauralDiff: 7.83, // Schumann grounding
+    binauralDiff: 7.83,
     tempoMs: 2100,
     instrument: "guzheng",
     accentHex: "#3f6659",
@@ -71,9 +99,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     organ: "心",
     effect: "温心提气",
     poetic: "暖阳融雪，丝弦温润起落，驱散倦意点亮心气。",
-    baseHz: 384.87, // G4 @ 432Hz
+    baseHz: 384.87,
     scale: [384.87, 432.0, 513.74, 576.65, 647.27, 769.74],
-    binauralDiff: 10.5, // Uplifting Alpha
+    binauralDiff: 10.5,
     tempoMs: 1850,
     instrument: "pipa",
     accentHex: "#b64234",
@@ -86,9 +114,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     organ: "肾",
     effect: "深沉安眠",
     poetic: "静水深流，古琴散音合六赫兹微振，卸下全身紧绷。",
-    baseHz: 216.0, // A3 @ 432Hz
+    baseHz: 216.0,
     scale: [216.0, 256.87, 288.33, 323.63, 384.87, 432.0],
-    binauralDiff: 6.0, // Deep Theta rest
+    binauralDiff: 6.0,
     tempoMs: 3100,
     instrument: "bowl",
     accentHex: "#496973",
@@ -107,23 +135,35 @@ export const SEVEN_STRINGS = [
 
 interface EngineState {
   ctx: AudioContext | null;
-  master: GainNode | null;
+  masterOut: GainNode | null;
+  dry: GainNode | null;
   reverbIn: GainNode | null;
   droneNodes: AudioNode[];
+  natureNodes: AudioNode[];
+  natureTimer: ReturnType<typeof setInterval> | null;
   timer: ReturnType<typeof setInterval> | null;
+  sleepTimeout: ReturnType<typeof setTimeout> | null;
   playing: boolean;
   activeKey: WuyinKey;
+  natureKey: NatureKey;
+  volume: number;
   phraseStep: number;
 }
 
 const state: EngineState = {
   ctx: null,
-  master: null,
+  masterOut: null,
+  dry: null,
   reverbIn: null,
   droneNodes: [],
+  natureNodes: [],
+  natureTimer: null,
   timer: null,
+  sleepTimeout: null,
   playing: false,
   activeKey: "gong",
+  natureKey: "rain",
+  volume: 0.72,
   phraseStep: 0,
 };
 
@@ -139,7 +179,6 @@ function buildWarmHallBus(ctx: AudioContext, dest: AudioNode): { dry: GainNode; 
   const reverbIn = ctx.createGain();
   reverbIn.gain.value = 0.42;
 
-  // Dual damped delay feedback network for serene wooden-courtyard decay
   const d1 = ctx.createDelay(1.0);
   const d2 = ctx.createDelay(1.0);
   d1.delayTime.value = 0.29;
@@ -165,27 +204,152 @@ function buildWarmHallBus(ctx: AudioContext, dest: AudioNode): { dry: GainNode; 
   return { dry, reverbIn };
 }
 
-function ensureCtx(): { ctx: AudioContext; master: GainNode; reverbIn: GainNode } | null {
+function ensureCtx(): { ctx: AudioContext; dry: GainNode; reverbIn: GainNode; masterOut: GainNode } | null {
   try {
     if (!state.ctx) {
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new Ctx();
-      const master = ctx.createGain();
-      master.gain.value = 0.32;
-      master.connect(ctx.destination);
-      const bus = buildWarmHallBus(ctx, master);
+      const masterOut = ctx.createGain();
+      masterOut.gain.value = 0.42 * state.volume;
+      masterOut.connect(ctx.destination);
+      const bus = buildWarmHallBus(ctx, masterOut);
       state.ctx = ctx;
-      state.master = bus.dry;
+      state.masterOut = masterOut;
+      state.dry = bus.dry;
       state.reverbIn = bus.reverbIn;
     }
     if (state.ctx.state === "suspended") {
       void state.ctx.resume();
     }
-    return state.ctx && state.master && state.reverbIn
-      ? { ctx: state.ctx, master: state.master, reverbIn: state.reverbIn }
+    return state.ctx && state.dry && state.reverbIn && state.masterOut
+      ? { ctx: state.ctx, dry: state.dry, reverbIn: state.reverbIn, masterOut: state.masterOut }
       : null;
   } catch {
     return null;
+  }
+}
+
+function createPinkNoiseBuffer(ctx: AudioContext, seconds = 3): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const buf = ctx.createBuffer(1, sr * seconds, sr);
+  const out = buf.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < out.length; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.96900 * b2 + white * 0.1538520;
+    b3 = 0.86650 * b3 + white * 0.3104856;
+    b4 = 0.55000 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.0168980;
+    out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+    b6 = white * 0.115926;
+  }
+  return buf;
+}
+
+function scheduleMuyuTap(ctx: AudioContext, dry: AudioNode, wet: AudioNode, startTime: number): void {
+  const osc = ctx.createOscillator();
+  const body = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = "sine";
+  body.type = "triangle";
+  osc.frequency.setValueAtTime(640, startTime);
+  osc.frequency.exponentialRampToValueAtTime(415, startTime + 0.08);
+  body.frequency.setValueAtTime(210, startTime);
+  body.frequency.exponentialRampToValueAtTime(165, startTime + 0.09);
+
+  g.gain.setValueAtTime(0.0001, startTime);
+  g.gain.linearRampToValueAtTime(0.11, startTime + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.28);
+
+  osc.connect(g);
+  body.connect(g);
+  g.connect(dry);
+  g.connect(wet);
+  osc.start(startTime);
+  body.start(startTime);
+  osc.stop(startTime + 0.32);
+  body.stop(startTime + 0.32);
+}
+
+function stopNatureNodes(): void {
+  if (state.natureTimer) {
+    clearInterval(state.natureTimer);
+    state.natureTimer = null;
+  }
+  state.natureNodes.forEach((n) => {
+    try {
+      if ("stop" in n && typeof (n as OscillatorNode).stop === "function") {
+        (n as OscillatorNode).stop();
+      }
+      n.disconnect();
+    } catch {
+      // ignore
+    }
+  });
+  state.natureNodes = [];
+}
+
+function startNatureNodes(ctx: AudioContext, dry: AudioNode, wet: AudioNode, nature: NatureKey): void {
+  stopNatureNodes();
+  if (nature === "none") return;
+
+  if (nature === "muyu") {
+    scheduleMuyuTap(ctx, dry, wet, ctx.currentTime + 0.05);
+    state.natureTimer = setInterval(() => {
+      if (!state.playing || !state.ctx || !state.dry || !state.reverbIn) return;
+      scheduleMuyuTap(state.ctx, state.dry, state.reverbIn, state.ctx.currentTime + 0.02);
+    }, 1000); // 60 BPM resting heart rate
+    return;
+  }
+
+  const src = ctx.createBufferSource();
+  src.buffer = createPinkNoiseBuffer(ctx, 3);
+  src.loop = true;
+
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  const now = ctx.currentTime;
+
+  if (nature === "rain") {
+    filter.type = "lowpass";
+    filter.frequency.value = 1150;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.24, now + 1.2);
+    src.connect(filter).connect(gain).connect(dry);
+    src.start(now);
+    state.natureNodes.push(src, filter, gain);
+  } else if (nature === "stream") {
+    filter.type = "bandpass";
+    filter.frequency.value = 780;
+    filter.Q.value = 1.4;
+    const lfo = ctx.createOscillator();
+    const lfoG = ctx.createGain();
+    lfo.frequency.value = 0.24;
+    lfoG.gain.value = 260;
+    lfo.connect(lfoG).connect(filter.frequency);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.32, now + 1.2);
+    src.connect(filter).connect(gain).connect(dry);
+    src.start(now);
+    lfo.start(now);
+    state.natureNodes.push(src, filter, gain, lfo, lfoG);
+  } else if (nature === "wind") {
+    filter.type = "bandpass";
+    filter.frequency.value = 460;
+    filter.Q.value = 2.6;
+    const lfo = ctx.createOscillator();
+    const lfoG = ctx.createGain();
+    lfo.frequency.value = 0.12;
+    lfoG.gain.value = 210;
+    lfo.connect(lfoG).connect(filter.frequency);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.28, now + 1.4);
+    src.connect(filter).connect(gain).connect(dry);
+    src.start(now);
+    lfo.start(now);
+    state.natureNodes.push(src, filter, gain, lfo, lfoG);
   }
 }
 
@@ -210,7 +374,6 @@ function scheduleGuqinNote(
   env.gain.exponentialRampToValueAtTime(vol * 0.35, startTime + 0.45);
   env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
 
-  // Silk string body (triangle + warm sine fundamental + gentle octave harmonic)
   const osc1 = ctx.createOscillator();
   osc1.type = "triangle";
   osc1.frequency.setValueAtTime(freq * slideRatio, startTime);
@@ -316,7 +479,7 @@ function stopDrones(): void {
       }
       n.disconnect();
     } catch {
-      // ignore already stopped
+      // ignore
     }
   });
   state.droneNodes = [];
@@ -327,7 +490,6 @@ function startDrones(ctx: AudioContext, dry: AudioNode, wet: AudioNode, rx: Wuyi
   const now = ctx.currentTime;
   const droneFreq = rx.baseHz / 2;
 
-  // Warm stereo binaural healing bed
   const leftOsc = ctx.createOscillator();
   const rightOsc = ctx.createOscillator();
   const leftPan = ctx.createStereoPanner();
@@ -372,31 +534,36 @@ function triggerHealingPhrase(): void {
   const freq = rx.scale[noteIdx % rx.scale.length];
 
   if (state.phraseStep % 4 === 0) {
-    scheduleSingingBowl(env.ctx, env.master, env.reverbIn, rx.baseHz, now, 0.14, 5.2);
+    scheduleSingingBowl(env.ctx, env.dry, env.reverbIn, rx.baseHz, now, 0.14, 5.2);
   }
   if (rx.instrument === "xiao" && state.phraseStep % 2 === 1) {
-    scheduleXiaoBreath(env.ctx, env.master, env.reverbIn, freq, now, 0.095, 3.4);
+    scheduleXiaoBreath(env.ctx, env.dry, env.reverbIn, freq, now, 0.095, 3.4);
   } else {
     const slide = rx.instrument === "guzheng" || rx.instrument === "guqin" ? 0.978 : 1.0;
-    scheduleGuqinNote(env.ctx, env.master, env.reverbIn, freq, now, 0.19, slide, 3.3);
+    scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, freq, now, 0.19, slide, 3.3);
     if (state.phraseStep % 3 === 2) {
       const graceFreq = rx.scale[(noteIdx + 2) % rx.scale.length];
-      scheduleGuqinNote(env.ctx, env.master, env.reverbIn, graceFreq, now + 0.52, 0.11, 0.992, 2.6);
+      scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, graceFreq, now + 0.52, 0.11, 0.992, 2.6);
     }
   }
   state.phraseStep += 1;
 }
 
-export function startWuyinBgm(key: WuyinKey = state.activeKey): void {
+export function startWuyinBgm(key: WuyinKey = state.activeKey, nature: NatureKey = state.natureKey): void {
   const env = ensureCtx();
   if (!env) return;
   state.activeKey = key;
+  state.natureKey = nature;
   state.playing = true;
   state.phraseStep = 0;
   if (state.timer) clearInterval(state.timer);
 
+  env.masterOut.gain.cancelScheduledValues(env.ctx.currentTime);
+  env.masterOut.gain.setTargetAtTime(0.42 * state.volume, env.ctx.currentTime, 0.15);
+
   const rx = getPrescription(key);
-  startDrones(env.ctx, env.master, env.reverbIn, rx);
+  startDrones(env.ctx, env.dry, env.reverbIn, rx);
+  startNatureNodes(env.ctx, env.dry, env.reverbIn, nature);
   triggerHealingPhrase();
   state.timer = setInterval(triggerHealingPhrase, rx.tempoMs);
 }
@@ -404,13 +571,54 @@ export function startWuyinBgm(key: WuyinKey = state.activeKey): void {
 export function switchWuyinBgm(key: WuyinKey): void {
   state.activeKey = key;
   if (state.playing) {
-    startWuyinBgm(key);
+    startWuyinBgm(key, state.natureKey);
   } else {
     const env = ensureCtx();
     if (!env) return;
     const rx = getPrescription(key);
-    scheduleGuqinNote(env.ctx, env.master, env.reverbIn, rx.baseHz, env.ctx.currentTime + 0.01, 0.2, 0.985, 2.8);
+    scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.baseHz, env.ctx.currentTime + 0.01, 0.2, 0.985, 2.8);
   }
+}
+
+export function setNatureLayer(nature: NatureKey): void {
+  state.natureKey = nature;
+  if (state.playing) {
+    const env = ensureCtx();
+    if (env) startNatureNodes(env.ctx, env.dry, env.reverbIn, nature);
+  }
+}
+
+export function getNatureLayer(): NatureKey {
+  return state.natureKey;
+}
+
+export function setWuyinVolume(vol01: number): void {
+  state.volume = Math.max(0.05, Math.min(1, vol01));
+  if (state.ctx && state.masterOut) {
+    state.masterOut.gain.setTargetAtTime(0.42 * state.volume, state.ctx.currentTime, 0.08);
+  }
+}
+
+export function setWuyinSleepTimer(minutes: number, onAutoStop?: () => void): void {
+  if (state.sleepTimeout) {
+    clearTimeout(state.sleepTimeout);
+    state.sleepTimeout = null;
+  }
+  if (minutes <= 0) return;
+  const ms = minutes * 60_000;
+  state.sleepTimeout = setTimeout(() => {
+    if (state.ctx && state.masterOut && state.playing) {
+      const now = state.ctx.currentTime;
+      state.masterOut.gain.linearRampToValueAtTime(0.0001, now + 4.0);
+      setTimeout(() => {
+        stopWuyinBgm();
+        onAutoStop?.();
+      }, 4100);
+    } else {
+      stopWuyinBgm();
+      onAutoStop?.();
+    }
+  }, ms);
 }
 
 export function stopWuyinBgm(): void {
@@ -419,7 +627,12 @@ export function stopWuyinBgm(): void {
     clearInterval(state.timer);
     state.timer = null;
   }
+  if (state.sleepTimeout) {
+    clearTimeout(state.sleepTimeout);
+    state.sleepTimeout = null;
+  }
   stopDrones();
+  stopNatureNodes();
 }
 
 export function isWuyinPlaying(): boolean {
@@ -433,14 +646,14 @@ export function getActiveWuyinKey(): WuyinKey {
 export function pluckGuqinString(freq: number, vol = 0.24): void {
   const env = ensureCtx();
   if (!env) return;
-  scheduleGuqinNote(env.ctx, env.master, env.reverbIn, freq, env.ctx.currentTime + 0.01, vol, 0.982, 3.2);
+  scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, freq, env.ctx.currentTime + 0.01, vol, 0.982, 3.2);
 }
 
 export function strikeSingingBowl(baseFreq?: number, vol = 0.22): void {
   const env = ensureCtx();
   if (!env) return;
   const rx = getPrescription(state.activeKey);
-  scheduleSingingBowl(env.ctx, env.master, env.reverbIn, baseFreq ?? rx.baseHz, env.ctx.currentTime + 0.01, vol, 5.6);
+  scheduleSingingBowl(env.ctx, env.dry, env.reverbIn, baseFreq ?? rx.baseHz, env.ctx.currentTime + 0.01, vol, 5.6);
 }
 
 export function playHealingSfx(kind: "tap" | "realm" | "bowl" | "complete"): void {
@@ -449,15 +662,15 @@ export function playHealingSfx(kind: "tap" | "realm" | "bowl" | "complete"): voi
   const now = env.ctx.currentTime + 0.01;
   const rx = getPrescription(state.activeKey);
   if (kind === "tap") {
-    scheduleGuqinNote(env.ctx, env.master, env.reverbIn, rx.scale[2], now, 0.12, 0.99, 1.4);
+    scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[2], now, 0.12, 0.99, 1.4);
   } else if (kind === "realm") {
-    scheduleGuqinNote(env.ctx, env.master, env.reverbIn, rx.scale[0], now, 0.14, 0.985, 1.9);
-    scheduleGuqinNote(env.ctx, env.master, env.reverbIn, rx.scale[3], now + 0.12, 0.11, 0.99, 2.0);
+    scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[0], now, 0.14, 0.985, 1.9);
+    scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[3], now + 0.12, 0.11, 0.99, 2.0);
   } else if (kind === "bowl") {
-    scheduleSingingBowl(env.ctx, env.master, env.reverbIn, rx.baseHz, now, 0.18, 4.5);
+    scheduleSingingBowl(env.ctx, env.dry, env.reverbIn, rx.baseHz, now, 0.18, 4.5);
   } else {
-    scheduleSingingBowl(env.ctx, env.master, env.reverbIn, rx.baseHz, now, 0.14, 3.8);
-    scheduleGuqinNote(env.ctx, env.master, env.reverbIn, rx.scale[4], now + 0.2, 0.15, 0.99, 2.4);
+    scheduleSingingBowl(env.ctx, env.dry, env.reverbIn, rx.baseHz, now, 0.14, 3.8);
+    scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[4], now + 0.2, 0.15, 0.99, 2.4);
   }
 }
 
@@ -474,7 +687,6 @@ export function renderWuyinCinemaAudio(
   master.connect(dest);
   const bus = buildWarmHallBus(audioCtx, master);
 
-  // Warm resonant drone
   const pad = audioCtx.createOscillator();
   const padG = audioCtx.createGain();
   pad.type = "sine";
@@ -487,11 +699,9 @@ export function renderWuyinCinemaAudio(
   pad.start(now);
   pad.stop(now + durationSec + 0.05);
 
-  // Opening & mid singing bowls
   scheduleSingingBowl(audioCtx, bus.dry, bus.reverbIn, rx.baseHz, now + 0.1, 0.22, 5.2);
   scheduleSingingBowl(audioCtx, bus.dry, bus.reverbIn, rx.scale[3], now + 4.1, 0.16, 4.0);
 
-  // Guqin & Xiao healing melody arc
   const steps = [0, 2, 4, 3, 5, 4, 2, 0];
   steps.forEach((idx, i) => {
     const st = now + 0.45 + i * 0.88;

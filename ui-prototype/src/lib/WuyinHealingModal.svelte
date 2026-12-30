@@ -3,27 +3,41 @@
   import {
     WUYIN_PRESCRIPTIONS,
     SEVEN_STRINGS,
+    NATURE_LAYERS,
+    MOOD_PULSES,
     startWuyinBgm,
     switchWuyinBgm,
     stopWuyinBgm,
+    setNatureLayer,
+    setWuyinVolume,
+    setWuyinSleepTimer,
     pluckGuqinString,
     strikeSingingBowl,
     renderWuyinCinemaAudio,
     type WuyinKey,
+    type NatureKey,
+    type MoodPulseSpec,
   } from "./ancientHealingAudio";
 
   export let open = false;
   export let playing = false;
   export let activeTone: WuyinKey = "gong";
 
+  let activeMoodId = "anxious";
+  let activeNature: NatureKey = "rain";
+  let volumePct = 72;
+  let sleepMins = 0; // 0 = 常伴, 15, 30
   let lastPluckedIdx = -1;
   let pluckClearTimer: ReturnType<typeof setTimeout> | null = null;
   let recordingCinema = false;
   let cinemaProgress = 0;
   let cinemaVideoUrl = "";
+  let cardPngUrl = "";
   let statusText = "";
 
   $: activeRx = WUYIN_PRESCRIPTIONS.find((p) => p.key === activeTone) ?? WUYIN_PRESCRIPTIONS[0];
+  $: activeNatureObj = NATURE_LAYERS.find((n) => n.key === activeNature) ?? NATURE_LAYERS[0];
+  $: activeMoodObj = MOOD_PULSES.find((m) => m.id === activeMoodId) ?? MOOD_PULSES[0];
 
   function togglePlayback(): void {
     if (playing) {
@@ -31,10 +45,27 @@
       playing = false;
       statusText = "古乐已收音，心境留白。";
     } else {
-      startWuyinBgm(activeTone);
+      startWuyinBgm(activeTone, activeNature);
       playing = true;
-      statusText = `正在流淌「${activeRx.title}」· ${activeRx.effect}`;
+      if (sleepMins > 0) {
+        setWuyinSleepTimer(sleepMins, () => {
+          playing = false;
+          statusText = "定时收音已轻柔淡出。";
+        });
+      }
+      statusText = `正在流淌「${activeRx.title}」+ ${activeNatureObj.label}`;
     }
+  }
+
+  function applyMoodPulse(mood: MoodPulseSpec): void {
+    activeMoodId = mood.id;
+    activeTone = mood.tone;
+    activeNature = mood.nature;
+    startWuyinBgm(mood.tone, mood.nature);
+    playing = true;
+    const rx = WUYIN_PRESCRIPTIONS.find((p) => p.key === mood.tone) ?? WUYIN_PRESCRIPTIONS[0];
+    const nat = NATURE_LAYERS.find((n) => n.key === mood.nature) ?? NATURE_LAYERS[0];
+    statusText = `已为「${mood.label}」配药：${rx.title} · ${nat.label}`;
   }
 
   function selectTone(key: WuyinKey): void {
@@ -43,7 +74,27 @@
     switchWuyinBgm(key);
     statusText = playing
       ? `已切换药乐「${rx.title}」· ${rx.effect}`
-      : `已选定「${rx.title}」，点击起乐疗愈即可聆听。`;
+      : `已选定「${rx.title}」，点按起乐疗愈即可聆听。`;
+  }
+
+  function selectNature(key: NatureKey): void {
+    activeNature = key;
+    setNatureLayer(key);
+    const nat = NATURE_LAYERS.find((n) => n.key === key) ?? NATURE_LAYERS[0];
+    statusText = `伴音已切换为「${nat.label}」`;
+  }
+
+  function handleVolumeInput(): void {
+    setWuyinVolume(volumePct / 100);
+  }
+
+  function cycleSleepTimer(): void {
+    sleepMins = sleepMins === 0 ? 15 : sleepMins === 15 ? 30 : 0;
+    setWuyinSleepTimer(sleepMins, () => {
+      playing = false;
+      statusText = "定时收音已轻柔淡出。";
+    });
+    statusText = sleepMins === 0 ? "收音模式：常伴不息" : `已设 ${sleepMins} 分钟后轻柔淡出`;
   }
 
   function handlePluck(idx: number, hz: number, name: string): void {
@@ -71,6 +122,76 @@
     });
   }
 
+  async function exportPrescriptionCard(): Promise<void> {
+    const W = 960;
+    const H = 540;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const bg = await loadImage("/assets/xuanji_wuyin_card.jpg");
+    if (bg) {
+      ctx.drawImage(bg, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = "#f6f1e7";
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Calligraphy prescription layout on Xuan-paper
+    ctx.fillStyle = "#3f6659";
+    ctx.font = "600 15px 'Noto Serif SC', serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`《黄帝内经》五音疗愈药方笺  ·  此刻心境：${activeMoodObj.label}`, 72, 92);
+
+    ctx.fillStyle = "#23201c";
+    ctx.font = "700 46px 'Noto Serif SC', serif";
+    ctx.fillText(`${activeRx.char}音 · ${activeRx.effect}`, 72, 168);
+
+    ctx.fillStyle = "#6a5f51";
+    ctx.font = "500 19px 'Noto Serif SC', serif";
+    ctx.fillText(activeRx.poetic, 72, 224);
+
+    // Three harmonic spec plaques
+    const specs = [
+      { k: "对应五行", v: `${activeRx.element}行 · 调${activeRx.organ}` },
+      { k: "疗愈主频", v: `${Math.round(activeRx.baseHz)} Hz · ${activeRx.binauralDiff} Hz 微振` },
+      { k: "自然伴音", v: activeNatureObj.label },
+    ];
+    specs.forEach((sp, i) => {
+      const bx = 72 + i * 246;
+      const by = 278;
+      ctx.fillStyle = "rgba(255, 253, 248, 0.78)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, 228, 92, 12);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(201, 169, 106, 0.55)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#7a6f61";
+      ctx.font = "500 13px 'Noto Sans SC', system-ui, sans-serif";
+      ctx.fillText(sp.k, bx + 18, by + 32);
+
+      ctx.fillStyle = "#2d4e43";
+      ctx.font = "700 17px 'Noto Serif SC', serif";
+      ctx.fillText(sp.v, bx + 18, by + 64);
+    });
+
+    ctx.fillStyle = "#8a7e6d";
+    ctx.font = "500 14px 'Noto Sans SC', system-ui, sans-serif";
+    ctx.fillText("调息法：吸气三秒纳清，呼气五秒释压 · 璇玑古乐疗愈阁", 72, 434);
+
+    const url = canvas.toDataURL("image/png");
+    cardPngUrl = url;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `xuanji-wuyin-card-${activeRx.key}.png`;
+    a.click();
+    statusText = `已直出「${activeRx.title}」宣纸药方笺 PNG。`;
+  }
+
   function drawCinemaFrame(
     ctx: CanvasRenderingContext2D,
     W: number,
@@ -91,12 +212,10 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Brass hairline frame
     ctx.strokeStyle = "rgba(201, 169, 106, 0.35)";
     ctx.lineWidth = 1.5;
     ctx.strokeRect(22, 22, W - 44, H - 44);
 
-    // Breathing harmonic rings in upper center
     const cx = W / 2;
     const cy = H * 0.44;
     const breath = 0.5 + 0.5 * Math.sin((t / 5.5) * Math.PI * 2 - Math.PI / 2);
@@ -112,7 +231,6 @@
       ctx.stroke();
     }
 
-    // Center Five-Tone glyph
     ctx.fillStyle = "#f6f1e7";
     ctx.font = "700 44px 'Noto Serif SC', serif";
     ctx.textAlign = "center";
@@ -120,16 +238,14 @@
     ctx.fillText(activeRx.char, cx, cy - 4);
     ctx.textBaseline = "alphabetic";
 
-    // Header title & prescription subtitle
     ctx.fillStyle = "#dfca9f";
     ctx.font = "600 15px 'Noto Serif SC', serif";
-    ctx.fillText(`五音疗愈药方 · ${activeRx.title} · ${activeRx.effect}`, cx, 78);
+    ctx.fillText(`五音疗愈药方 · ${activeRx.title} · ${activeRx.effect} · ${activeNatureObj.label}`, cx, 78);
 
     ctx.fillStyle = "rgba(246, 241, 231, 0.88)";
     ctx.font = "500 18px 'Noto Serif SC', serif";
     ctx.fillText(activeRx.poetic, cx, 114);
 
-    // 7 vibrating silk Guqin strings across lower third
     const strTop = H * 0.72;
     for (let s = 0; s < 7; s++) {
       const sy = strTop + s * 13;
@@ -142,14 +258,12 @@
       ctx.stroke();
     }
 
-    // Breath guide & progress
     const phaseLabel = breath > 0.5 ? "吸气 · 纳清入脾肺" : "呼气 · 释压归宁静";
     ctx.fillStyle = "rgba(223, 202, 159, 0.9)";
     ctx.font = "500 14px 'Noto Sans SC', system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(`${phaseLabel}  ·  ${Math.round(activeRx.baseHz)} Hz`, 54, H - 48);
 
-    // Pulsing vermilion Xuanji seal
     const pulse = 0.9 + 0.1 * Math.sin(t * 4);
     ctx.save();
     ctx.translate(W - 64, H - 56);
@@ -252,11 +366,12 @@
     statusText = `「${activeRx.title}」8 秒声画药乐片已直出，可直接播放或保存。`;
   }
 
-  function closeCinema(): void {
+  function closeMediaPreview(): void {
     if (cinemaVideoUrl) {
       URL.revokeObjectURL(cinemaVideoUrl);
       cinemaVideoUrl = "";
     }
+    cardPngUrl = "";
   }
 
   onDestroy(() => {
@@ -286,6 +401,9 @@
             <button type="button" class="wy-btn wy-btn-jade" disabled={recordingCinema} onclick={recordHealingCinema}>
               {recordingCinema ? `合成中 ${cinemaProgress}%` : "直出药乐片"}
             </button>
+            <button type="button" class="wy-btn wy-btn-jade" onclick={exportPrescriptionCard}>
+              存药方卡
+            </button>
             <button type="button" class="wy-btn wy-btn-ghost" onclick={() => (open = false)}>
               收起药乐
             </button>
@@ -303,6 +421,22 @@
         </div>
       </section>
 
+      <section class="wy-strip">
+        <span class="wy-strip-label">此刻心境</span>
+        <div class="wy-pills">
+          {#each MOOD_PULSES as mood}
+            <button
+              type="button"
+              class="wy-pill"
+              class:active={activeMoodId === mood.id}
+              onclick={() => applyMoodPulse(mood)}
+            >
+              {mood.label}
+            </button>
+          {/each}
+        </div>
+      </section>
+
       <section class="wy-tones">
         {#each WUYIN_PRESCRIPTIONS as rx}
           <button
@@ -316,6 +450,33 @@
             <small>{rx.effect}</small>
           </button>
         {/each}
+      </section>
+
+      <section class="wy-strip wy-mix-row">
+        <div class="wy-mix-left">
+          <span class="wy-strip-label">自然伴音</span>
+          <div class="wy-pills">
+            {#each NATURE_LAYERS as nat}
+              <button
+                type="button"
+                class="wy-pill"
+                class:active={activeNature === nat.key}
+                onclick={() => selectNature(nat.key)}
+              >
+                {nat.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+        <div class="wy-mix-right">
+          <label class="wy-vol">
+            <span>音量</span>
+            <input type="range" min="10" max="100" bind:value={volumePct} oninput={handleVolumeInput} />
+          </label>
+          <button type="button" class="wy-pill" class:active={sleepMins > 0} onclick={cycleSleepTimer}>
+            {sleepMins === 0 ? "定时收音" : `${sleepMins}分淡出`}
+          </button>
+        </div>
       </section>
 
       <section class="wy-guqin">
@@ -338,22 +499,29 @@
         </div>
       </section>
 
-      {#if cinemaVideoUrl}
+      {#if cinemaVideoUrl || cardPngUrl}
         <section class="wy-cinema">
           <div class="wy-cinema-head">
-            <strong>{activeRx.title} · 8 秒声画药乐片</strong>
+            <strong>{activeRx.title} · 直出成品</strong>
             <div class="wy-cinema-actions">
-              <a class="wy-btn wy-btn-primary" href={cinemaVideoUrl} download={`xuanji-wuyin-${activeRx.key}.webm`}>
-                保存 .webm
-              </a>
-              <button type="button" class="wy-btn wy-btn-ghost" onclick={closeCinema}>
+              {#if cinemaVideoUrl}
+                <a class="wy-btn wy-btn-primary" href={cinemaVideoUrl} download={`xuanji-wuyin-${activeRx.key}.webm`}>
+                  保存 .webm
+                </a>
+              {/if}
+              <button type="button" class="wy-btn wy-btn-ghost" onclick={closeMediaPreview}>
                 收起成片
               </button>
             </div>
           </div>
-          <video class="wy-video" src={cinemaVideoUrl} controls autoplay loop playsinline>
-            <track kind="captions" />
-          </video>
+          {#if cinemaVideoUrl}
+            <video class="wy-video" src={cinemaVideoUrl} controls autoplay loop playsinline>
+              <track kind="captions" />
+            </video>
+          {/if}
+          {#if cardPngUrl}
+            <img class="wy-card-img" src={cardPngUrl} alt="五音疗愈药方笺" />
+          {/if}
         </section>
       {/if}
     </div>
@@ -369,19 +537,19 @@
     backdrop-filter: blur(8px);
     display: grid;
     place-items: center;
-    padding: 20px;
+    padding: 18px;
     overflow-y: auto;
   }
 
   .wy-modal {
-    width: min(880px, 100%);
+    width: min(900px, 100%);
     background: #f6f1e7;
     border: 1px solid rgba(201, 169, 106, 0.48);
     border-radius: 22px;
-    padding: 20px;
+    padding: 18px 20px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 13px;
     box-shadow: 0 24px 64px rgba(15, 24, 22, 0.28);
     color: #26221e;
     font-family: "Noto Sans SC", system-ui, -apple-system, sans-serif;
@@ -389,7 +557,7 @@
 
   .wy-hero {
     border-radius: 16px;
-    padding: 22px 24px;
+    padding: 20px 22px;
     border: 1px solid rgba(201, 169, 106, 0.36);
     background:
       linear-gradient(96deg, rgba(246, 241, 231, 0.96) 0%, rgba(246, 241, 231, 0.86) 52%, rgba(246, 241, 231, 0.26) 100%),
@@ -397,15 +565,15 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 18px;
+    gap: 16px;
     flex-wrap: wrap;
   }
 
   .wy-hero-copy {
-    max-width: 540px;
+    max-width: 560px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
   }
 
   .wy-kicker {
@@ -434,7 +602,7 @@
   .wy-hero h2 {
     margin: 0;
     font-family: "Noto Serif SC", serif;
-    font-size: 25px;
+    font-size: 24px;
     color: #211d19;
   }
 
@@ -446,7 +614,7 @@
   .wy-poetic {
     margin: 0;
     font-size: 13.5px;
-    line-height: 1.6;
+    line-height: 1.58;
     color: #554d43;
   }
 
@@ -458,7 +626,7 @@
   }
 
   .wy-btn {
-    padding: 8px 14px;
+    padding: 7px 13px;
     border-radius: 999px;
     font-size: 12.5px;
     font-weight: 600;
@@ -509,8 +677,8 @@
 
   .wy-breath-wrap {
     position: relative;
-    width: 108px;
-    height: 108px;
+    width: 102px;
+    height: 102px;
     display: grid;
     place-items: center;
     flex-shrink: 0;
@@ -522,7 +690,6 @@
     border-radius: 50%;
     border: 1.5px solid rgba(201, 169, 106, 0.55);
     background: radial-gradient(circle, rgba(63, 102, 89, 0.16) 0%, rgba(246, 241, 231, 0.02) 70%);
-    transition: transform 0.6s ease;
   }
 
   .wy-breath-wrap.active .wy-breath-ring {
@@ -536,8 +703,8 @@
 
   .wy-breath-core {
     position: relative;
-    width: 74px;
-    height: 74px;
+    width: 70px;
+    height: 70px;
     border-radius: 50%;
     background: rgba(246, 241, 231, 0.92);
     border: 1px solid rgba(63, 102, 89, 0.32);
@@ -550,7 +717,7 @@
 
   .wy-breath-core strong {
     font-family: "Noto Serif SC", serif;
-    font-size: 24px;
+    font-size: 22px;
     line-height: 1;
     color: #3f6659;
   }
@@ -558,6 +725,75 @@
   .wy-breath-core small {
     font-size: 10px;
     color: #6f6457;
+  }
+
+  .wy-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #faf6ee;
+    border: 1px solid rgba(201, 169, 106, 0.3);
+    border-radius: 13px;
+    padding: 9px 13px;
+  }
+
+  .wy-mix-row {
+    justify-content: space-between;
+  }
+
+  .wy-mix-left,
+  .wy-mix-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .wy-strip-label {
+    font-family: "Noto Serif SC", serif;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #3f6659;
+    white-space: nowrap;
+  }
+
+  .wy-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .wy-pill {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid rgba(63, 102, 89, 0.22);
+    background: #f6f1e7;
+    color: #4f483f;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+
+  .wy-pill.active {
+    background: #3f6659;
+    border-color: #3f6659;
+    color: #f6f1e7;
+  }
+
+  .wy-vol {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #5c544a;
+    font-weight: 600;
+  }
+
+  .wy-vol input {
+    width: 78px;
+    accent-color: #3f6659;
   }
 
   .wy-tones {
@@ -576,12 +812,12 @@
     background: #faf6ee;
     border: 1px solid rgba(201, 169, 106, 0.34);
     border-radius: 14px;
-    padding: 12px 10px;
+    padding: 11px 9px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
   }
 
@@ -597,7 +833,7 @@
 
   .wy-tone-char {
     font-family: "Noto Serif SC", serif;
-    font-size: 24px;
+    font-size: 23px;
     font-weight: 700;
     line-height: 1.1;
   }
@@ -616,10 +852,10 @@
     background: #faf6ee;
     border: 1px solid rgba(201, 169, 106, 0.34);
     border-radius: 14px;
-    padding: 14px 16px;
+    padding: 12px 15px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
   }
 
   .wy-guqin-head {
@@ -631,7 +867,7 @@
 
   .wy-guqin-head strong {
     font-family: "Noto Serif SC", serif;
-    font-size: 14.5px;
+    font-size: 14px;
     color: #26221e;
   }
 
@@ -648,7 +884,7 @@
 
   .wy-string-btn {
     position: relative;
-    height: 44px;
+    height: 42px;
     border-radius: 10px;
     border: 1px solid rgba(201, 169, 106, 0.42);
     background: linear-gradient(180deg, #f6f1e7 0%, #efe7d8 100%);
@@ -708,10 +944,12 @@
     gap: 8px;
   }
 
-  .wy-video {
+  .wy-video,
+  .wy-card-img {
     width: 100%;
-    max-height: 320px;
+    max-height: 300px;
     border-radius: 12px;
     background: #0a1211;
+    object-fit: contain;
   }
 </style>

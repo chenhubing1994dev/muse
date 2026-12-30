@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isWuyinPlaying, playHealingSfx } from "./ancientHealingAudio";
   export interface ModalToolItem {
     id?: string;
     title: string;
@@ -10,6 +11,14 @@
     html?: string;
     error?: string;
   }
+
+  let lastChimedOpen = false;
+  $effect(() => {
+    if (open && !lastChimedOpen && isWuyinPlaying()) {
+      playHealingSfx("complete");
+    }
+    lastChimedOpen = open;
+  });
 
   const THEMES: Array<{ id: string; label: string }> = [
     { id: "trust_light", label: "清透白" },
