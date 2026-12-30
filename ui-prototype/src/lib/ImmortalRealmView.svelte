@@ -1161,29 +1161,257 @@
       noticeMsg = `拜师令：${code}`;
     }
   }
+  let chronicleBusy = false;
+  let chronicleProgress = 0;
+  let chronicleVideoUrl = "";
+
+  function clearChronicleVideo(): void {
+    if (chronicleVideoUrl) {
+      URL.revokeObjectURL(chronicleVideoUrl);
+      chronicleVideoUrl = "";
+    }
+    chronicleProgress = 0;
+  }
+
+  async function recordRealmChronicle(): Promise<void> {
+    if (chronicleBusy || typeof window === "undefined" || typeof MediaRecorder === "undefined") return;
+    clearChronicleVideo();
+    chronicleBusy = true;
+    chronicleProgress = 1;
+    errorMsg = "";
+    const w = 960;
+    const h = 540;
+    const durMs = 5000;
+
+    try {
+      const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = "/assets/xuanji_immortal_cinema.jpg";
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("画布初始化失败");
+
+      const vStream = canvas.captureStream(30);
+      let audioCtx: AudioContext | null = null;
+      const tracks: MediaStreamTrack[] = [...vStream.getVideoTracks()];
+      try {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        audioCtx = new AC();
+        const dest = audioCtx.createMediaStreamDestination();
+        const master = audioCtx.createGain();
+        master.gain.value = 0.22;
+        master.connect(dest);
+        const notes = [220.0, 261.63, 329.63, 392.0, 440.0, 523.25, 440.0, 329.63];
+        const t0 = audioCtx.currentTime + 0.05;
+        notes.forEach((freq, i) => {
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = i % 2 === 0 ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(freq, t0 + i * 0.58);
+          g.gain.setValueAtTime(0.001, t0 + i * 0.58);
+          g.gain.exponentialRampToValueAtTime(0.30, t0 + i * 0.58 + 0.09);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.58 + 0.74);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(t0 + i * 0.58);
+          osc.stop(t0 + i * 0.58 + 0.80);
+        });
+        tracks.push(...dest.stream.getAudioTracks());
+      } catch {
+        audioCtx = null;
+      }
+
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+        ? "video/webm;codecs=vp9,opus"
+        : MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+          ? "video/webm;codecs=vp8,opus"
+          : "video/webm";
+      const chunks: BlobPart[] = [];
+      const rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: 2_400_000 });
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      const done = new Promise<void>((resolve) => {
+        rec.onstop = () => resolve();
+      });
+      rec.start(120);
+
+      const snapAny = snapshot as unknown as Record<string, any> | null;
+      const nick = snapAny?.profile?.nickname || "清风道友";
+      const realmName = snapAny?.realm?.name || snapAny?.profile?.realm_name || "炼气初境";
+      const realmLv = snapAny?.realm?.level ?? snapAny?.profile?.realm_level ?? 1;
+      const xp = snapAny?.profile?.total_xp ?? snapAny?.realm?.total_xp ?? 0;
+      const vision = snapAny?.profile?.vision || "以实作证道，每一件真成果皆入成长志";
+      const pills = [
+        `当前境界 · Lv.${realmLv} ${realmName}`,
+        `累计修为 · ${xp} 点真实成果积分`,
+        `今日道心 · ${String(vision).slice(0, 22)}`,
+      ];
+
+      const startTs = performance.now();
+      await new Promise<void>((resolve) => {
+        const draw = (now: number) => {
+          const elapsed = now - startTs;
+          const p = Math.min(1, elapsed / durMs);
+          chronicleProgress = Math.max(1, Math.min(99, Math.round(p * 100)));
+
+          ctx.fillStyle = "#14201c";
+          ctx.fillRect(0, 0, w, h);
+          if (bgImg) {
+            const scale = 1.0 + p * 0.08;
+            const dw = w * scale;
+            const dh = h * scale;
+            ctx.save();
+            ctx.globalAlpha = 0.92;
+            ctx.drawImage(bgImg, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+            ctx.restore();
+          }
+
+          const scrim = ctx.createLinearGradient(0, 0, w, h);
+          scrim.addColorStop(0, "rgba(16, 27, 23, 0.70)");
+          scrim.addColorStop(0.55, "rgba(19, 31, 27, 0.42)");
+          scrim.addColorStop(1, "rgba(13, 20, 17, 0.76)");
+          ctx.fillStyle = scrim;
+          ctx.fillRect(0, 0, w, h);
+
+          const sweepX = -220 + p * (w + 440);
+          const sweep = ctx.createLinearGradient(sweepX - 110, 0, sweepX + 110, h);
+          sweep.addColorStop(0, "rgba(201, 169, 106, 0)");
+          sweep.addColorStop(0.5, "rgba(226, 200, 140, 0.16)");
+          sweep.addColorStop(1, "rgba(201, 169, 106, 0)");
+          ctx.fillStyle = sweep;
+          ctx.fillRect(0, 0, w, h);
+
+          ctx.strokeStyle = "rgba(201, 169, 106, 0.66)";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(20, 20, w - 40, h - 40);
+          ctx.strokeStyle = "rgba(201, 169, 106, 0.28)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(28, 28, w - 56, h - 56);
+
+          ctx.fillStyle = "#d9bc7a";
+          ctx.font = "600 15px 'Noto Serif SC', Georgia, serif";
+          ctx.fillText("璇玑修真成长志 · 有声典藏", 56, 86);
+
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, p * 4.5);
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 42px 'Noto Serif SC', 'Songti SC', serif";
+          ctx.fillText(`${nick} · 破境纪行`.slice(0, 18), 56, 152);
+          ctx.fillStyle = "rgba(246, 241, 231, 0.84)";
+          ctx.font = "500 19px 'Noto Sans SC', sans-serif";
+          ctx.fillText(`Lv.${realmLv} ${realmName} · 修为 ${xp}`, 56, 194);
+          ctx.restore();
+
+          pills.forEach((line, idx) => {
+            const ip = Math.max(0, Math.min(1, (p - 0.18 - idx * 0.14) * 4));
+            if (ip <= 0) return;
+            const y = 252 + idx * 58;
+            const x = 56 + (1 - ip) * 26;
+            ctx.save();
+            ctx.globalAlpha = ip;
+            ctx.fillStyle = "rgba(246, 241, 231, 0.12)";
+            ctx.strokeStyle = "rgba(201, 169, 106, 0.48)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(x, y, 520, 42, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#d9bc7a";
+            ctx.font = "700 15px monospace";
+            ctx.fillText(`0${idx + 1}`, x + 16, y + 26);
+            ctx.fillStyle = "#f6f1e7";
+            ctx.font = "500 17px 'Noto Sans SC', sans-serif";
+            ctx.fillText(line, x + 52, y + 27);
+            ctx.restore();
+          });
+
+          const pulse = 0.88 + Math.sin(p * Math.PI * 4) * 0.12;
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = "#b64234";
+          ctx.beginPath();
+          ctx.roundRect(w - 118, h - 112, 62, 62, 8);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(246, 241, 231, 0.72)";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(w - 113, h - 107, 52, 52);
+          ctx.fillStyle = "#f6f1e7";
+          ctx.font = "700 22px 'Noto Serif SC', serif";
+          ctx.fillText("璇", w - 98, h - 84);
+          ctx.fillText("玑", w - 98, h - 60);
+          ctx.restore();
+
+          if (elapsed < durMs) {
+            requestAnimationFrame(draw);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(draw);
+      });
+
+      rec.stop();
+      await done;
+      if (audioCtx) {
+        try { await audioCtx.close(); } catch { /* ignore */ }
+      }
+      const blob = new Blob(chunks, { type: "video/webm" });
+      if (blob.size > 0) {
+        chronicleVideoUrl = URL.createObjectURL(blob);
+      }
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "成长志直出失败";
+    } finally {
+      chronicleBusy = false;
+      chronicleProgress = 0;
+    }
+  }
 </script>
 
 <section class={`immortal-shell ${reduceMotion ? "reduce-motion" : ""}`}>
   <header class="immortal-hero">
     <div class="hero-left">
-      <div class="eyebrow">第 5 线 · 游戏化防拖延成长系统</div>
-      <h1>修真成长记 · 做一件真成果升一阶修为</h1>
+      <div class="eyebrow">璇玑 · 修真成长记</div>
+      <h1>以实作证道，每件真成果升一阶修为</h1>
       <p class="subtitle">
-        你在「造物 / 视频 / 调研」每做出一件真实产品或视频，这里都会自动给你加修为、突破境界（炼气→筑基→金丹…）并进化灵宠，让努力像打游戏一样上瘾！
+        每完成一件交互成品、宣传视频或深度调研，自动记入修为、突破境界并演化灵宠，亦可直出有声成长志。
       </p>
     </div>
     <div class="hero-right">
       <button class="btn-gold" type="button" onclick={() => onNavigate("overview")}>
-        ⚡ 一键造产品赚修为
+        造物攒修为
       </button>
       <button class="btn-astral" type="button" onclick={() => onLaunchOneClick("", "video_only")}>
-        🎬 一键拍视频赚修为
+        拍片攒修为
+      </button>
+      <button class="btn-jade" type="button" onclick={recordRealmChronicle} disabled={chronicleBusy}>
+        {chronicleBusy ? `直出 ${chronicleProgress}%` : "直出成长志"}
       </button>
       <button class="btn-ghost" type="button" onclick={() => loadSnapshot()} disabled={loading || busy}>
         {loading ? "同步中…" : "刷新修为"}
       </button>
     </div>
   </header>
+
+  {#if chronicleVideoUrl}
+    <div class="chronicle-box">
+      <!-- svelte-ignore a11y_media_has_caption -->
+      <video src={chronicleVideoUrl} controls autoplay loop playsinline class="chronicle-video"></video>
+      <div class="chronicle-bar">
+        <a class="btn-gold" href={chronicleVideoUrl} download="璇玑修真成长志.webm">保存 .webm</a>
+        <button type="button" class="btn-ghost" onclick={clearChronicleVideo}>收起</button>
+      </div>
+    </div>
+  {/if}
 
   {#if errorMsg}
     <div class="banner is-error" role="alert">{errorMsg}</div>
@@ -1196,9 +1424,9 @@
     <div class="card empty-card">正在连接天道中枢与个人成长账本…</div>
   {:else if snapshot?.needs_onboarding}
     <div class="card onboarding-card">
-      <h2>一键开启你的修仙成长档案（免输入快速入道）</h2>
+      <h2>开启你的修真成长档案</h2>
       <p class="muted">
-        直接点选一个当前最感兴趣的方向即可一键建档并生成今日天命；也可以在下方自定义道号与道心。
+        点选一个当前最感兴趣的方向即可建档并生成今日天命，也可在下方自定义道号与道心。
       </p>
       <div class="btn-row">
         {#each QUICK_STARTS as qs}
@@ -2789,31 +3017,80 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    flex-wrap: wrap;
     gap: 1rem;
-    padding: 1.25rem 1.5rem;
+    padding: 1.4rem 1.6rem;
     border-radius: 16px;
-    background: radial-gradient(circle at 18% 15%, rgba(212, 175, 55, 0.16), transparent 45%),
-      radial-gradient(circle at 86% 20%, rgba(56, 189, 248, 0.16), transparent 48%),
-      linear-gradient(135deg, rgba(11, 16, 36, 0.94), rgba(16, 23, 48, 0.92));
-    border: 1px solid rgba(212, 175, 55, 0.28);
+    background:
+      linear-gradient(95deg, rgba(246, 241, 231, 0.95) 0%, rgba(246, 241, 231, 0.84) 55%, rgba(246, 241, 231, 0.30) 100%),
+      url("/assets/xuanji_immortal_hero.jpg") right center / cover no-repeat;
+    border: 1px solid rgba(201, 169, 106, 0.52);
+    color: #1f2c27;
+    box-shadow: 0 10px 28px rgba(31, 44, 39, 0.08);
   }
   .eyebrow {
     font-size: 0.75rem;
+    font-weight: 700;
     letter-spacing: 0.14em;
-    color: var(--gold, #c8a24a);
+    color: #8f6b2f;
     margin-bottom: 0.25rem;
   }
   .immortal-hero h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: 1.45rem;
     font-weight: 700;
-    color: var(--ivory, #efebe0);
+    color: #1f2c27;
+    font-family: "Noto Serif SC", Georgia, serif;
   }
   .subtitle {
     margin: 0.4rem 0 0;
-    color: var(--ivory-dim, #a6a298);
-    font-size: 0.9rem;
-    max-width: 62ch;
+    color: #465851;
+    font-size: 0.88rem;
+    max-width: 58ch;
+    line-height: 1.55;
+  }
+  .btn-jade {
+    padding: 0.52rem 0.95rem;
+    border-radius: 10px;
+    border: 1px solid rgba(63, 102, 89, 0.72);
+    background: #3f6659;
+    color: #f6f1e7;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .btn-jade:hover:not(:disabled) {
+    background: #34564a;
+    border-color: #c9a96a;
+  }
+  .btn-jade:disabled {
+    opacity: 0.58;
+    cursor: not-allowed;
+  }
+  .chronicle-box {
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(201, 169, 106, 0.48);
+    background: linear-gradient(180deg, rgba(246, 241, 231, 0.94), rgba(238, 231, 217, 0.92));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .chronicle-video {
+    width: 100%;
+    max-height: 360px;
+    border-radius: 10px;
+    background: #14201c;
+    display: block;
+  }
+  .chronicle-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .chronicle-bar a {
+    text-decoration: none;
   }
   .subnav {
     display: flex;
