@@ -157,6 +157,104 @@
     showToast(`已切换：${label}`);
   }
 
+
+  function enhanceSrcdocWithXuanjiBridge(rawHtml: string | undefined): string | undefined {
+    if (!rawHtml) return undefined;
+    const bridgeScript = `<script>(function(){
+      if(window.__xuanjiBridgeInstalled) return;
+      window.__xuanjiBridgeInstalled = true;
+      function sendToParent(href, filename){
+        if(!href || (!href.startsWith("blob:") && !href.startsWith("data:"))) return false;
+        var name = (filename || "").trim() || ("xuanji-work-" + Date.now() + ".bin");
+        if(href.startsWith("data:")){
+          var idx = href.indexOf(",");
+          window.parent.postMessage({ type: "xuanji-save-blob", filename: name, dataBase64: idx >= 0 ? href.slice(idx + 1) : href }, "*");
+          return true;
+        }
+        fetch(href).then(function(r){ return r.blob(); }).then(function(blob){
+          var fr = new FileReader();
+          fr.onloadend = function(){
+            var s = typeof fr.result === "string" ? fr.result : "";
+            var idx = s.indexOf(",");
+            window.parent.postMessage({ type: "xuanji-save-blob", filename: name, dataBase64: idx >= 0 ? s.slice(idx + 1) : s }, "*");
+          };
+          fr.readAsDataURL(blob);
+        }).catch(function(){});
+        return true;
+      }
+      document.addEventListener("click", function(ev){
+        var a = ev.target && ev.target.closest ? ev.target.closest("a[download]") : null;
+        if(a){
+          var href = a.getAttribute("href") || a.href || "";
+          if(sendToParent(href, a.getAttribute("download") || a.download)){
+            ev.preventDefault();
+            ev.stopPropagation();
+          }
+        }
+      }, true);
+      var origClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function(){
+        if(this.hasAttribute("download")){
+          var href = this.getAttribute("href") || this.href || "";
+          if(sendToParent(href, this.getAttribute("download") || this.download)) return;
+        }
+        return origClick.call(this);
+      };
+      function extractCleanDefault(ph, type){
+        if(!ph) return "";
+        if(type === "number"){
+          var m = ph.match(/\\d+(\\.\\d+)?/);
+          return m ? m[0] : "1800";
+        }
+        var s = ph.replace(/^(比如|例如|如|可选|示例|输入|填写|添加)[：:\\s]*/g, "").trim();
+        s = s.split(/[\\/｜|、；;]/)[0].replace(/[…\\.]+$/g, "").trim();
+        if(!s || s.length < 2) return "今日灵感与轻盈实践";
+        return s;
+      }
+      function autoProduceOnce(){
+        if(window.__xuanjiAutoProduced) return;
+        window.__xuanjiAutoProduced = true;
+        var filledAny = false;
+        var fields = document.querySelectorAll("input[placeholder], textarea[placeholder]");
+        fields.forEach(function(el){
+          if(el.disabled || el.readOnly) return;
+          var t = (el.getAttribute("type") || "text").toLowerCase();
+          if(["hidden","checkbox","radio","file","range","color","button","submit"].indexOf(t) >= 0) return;
+          if(String(el.value || "").trim()) return;
+          var ph = el.getAttribute("placeholder") || "";
+          if(/自定义|搜索|筛选/.test(ph)) return;
+          var val = extractCleanDefault(ph, t);
+          if(val){
+            el.value = val;
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+            filledAny = true;
+          }
+        });
+        var btns = Array.prototype.slice.call(document.querySelectorAll("button"));
+        var actionBtn = btns.find(function(b){
+          if(b.disabled) return false;
+          var txt = (b.textContent || "").trim();
+          if(!txt || txt.length > 14) return false;
+          if(/清空|删除|重置|关闭|保存|下载|复制|停止|暂停|录音|麦克风|视频|webm|mp4/i.test(txt)) return false;
+          return /生成|拆解|出卡|抽一签|抽取|测算|开转|推演|算一笔|起卦|切磋|换一|刷新|预览|开始/.test(txt);
+        });
+        if(actionBtn && (filledAny || document.querySelectorAll("canvas").length === 0)){
+          setTimeout(function(){ try { actionBtn.click(); } catch(e){} }, 140);
+        }
+      }
+      if(document.readyState === "loading"){
+        document.addEventListener("DOMContentLoaded", function(){ setTimeout(autoProduceOnce, 180); });
+      } else {
+        setTimeout(autoProduceOnce, 180);
+      }
+    })();<\/script>`;
+    if (rawHtml.includes("</body>")) {
+      return rawHtml.replace("</body>", bridgeScript + "</body>");
+    }
+    return rawHtml + bridgeScript;
+  }
+
   async function saveCurrent() {
     if (!current) return;
     const safeName = (current.title || "xuanji-tool").replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 48) || "xuanji-tool";
@@ -285,7 +383,7 @@
           </div>
         {:else}
           <iframe title={current.title} src={current.html ? undefined : current.url}
-              srcdoc={current.html ?? undefined} class="iat-frame"></iframe>
+              srcdoc={enhanceSrcdocWithXuanjiBridge(current.html)} class="iat-frame"></iframe>
         {/if}
         {#if toast}
           <div class="iat-toast" role="status" aria-live="polite">{toast}</div>

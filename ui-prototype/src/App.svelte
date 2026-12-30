@@ -1289,6 +1289,19 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
     <button type="button" class="wfp-btn wfp-stop" onclick={() => stopWuyinBgm()}>暂歇</button>
   </aside>
 {/if}
+
+{#if saveToast.visible}
+  <aside class="xj-save-toast" role="status" aria-live="polite">
+    <div class="xj-save-copy">
+      <strong>已存作品匣</strong>
+      <span title={saveToast.savedPath}>{saveToast.filename}</span>
+    </div>
+    <button type="button" class="xj-save-btn primary" onclick={() => openAtelierFile(saveToast.savedPath)}>打开</button>
+    <button type="button" class="xj-save-btn" onclick={() => openAtelierWorksFolder()}>作品匣</button>
+    <button type="button" class="xj-save-close" onclick={dismissAtelierSaveToast} aria-label="关闭">✕</button>
+  </aside>
+{/if}
+
 <style>
   /* shell-scoped layout details that belong to this view only */
 
@@ -1586,5 +1599,62 @@ import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIO
     border-color: rgba(63, 102, 89, 0.28);
     color: #3f6659;
   }
+
+  .xj-save-toast {
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    z-index: 1250;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 14px;
+    background: rgba(246, 241, 231, 0.96);
+    border: 1px solid rgba(63, 102, 89, 0.34);
+    box-shadow: 0 12px 32px rgba(24, 38, 33, 0.22);
+    color: #1f2d28;
+    max-width: min(440px, calc(100vw - 40px));
+  }
+  .xj-save-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .xj-save-copy strong {
+    font-size: 12px;
+    color: #3f6659;
+  }
+  .xj-save-copy span {
+    font-size: 11.5px;
+    color: #465750;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .xj-save-btn {
+    border: 1px solid rgba(63, 102, 89, 0.3);
+    background: #fbf8f2;
+    color: #253832;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    cursor: pointer;
+    flex: none;
+  }
+  .xj-save-btn.primary {
+    background: #3f6659;
+    border-color: #3f6659;
+    color: #f6f1e7;
+  }
+  .xj-save-close {
+    border: none;
+    background: transparent;
+    color: #5b6a64;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 2px 4px;
+  }
+
 </style>
 
