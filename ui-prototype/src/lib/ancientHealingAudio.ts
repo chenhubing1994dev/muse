@@ -573,6 +573,7 @@ export function startWuyinBgm(key: WuyinKey = state.activeKey, nature: NatureKey
   startNatureNodes(env.ctx, env.dry, env.reverbIn, nature);
   triggerHealingPhrase();
   state.timer = setInterval(triggerHealingPhrase, rx.tempoMs);
+  notifyListeners();
 }
 
 export function switchWuyinBgm(key: WuyinKey): void {
@@ -589,6 +590,7 @@ export function switchWuyinBgm(key: WuyinKey): void {
 
 export function setNatureLayer(nature: NatureKey): void {
   state.natureKey = nature;
+  notifyListeners();
   if (state.playing) {
     const env = ensureCtx();
     if (env) startNatureNodes(env.ctx, env.dry, env.reverbIn, nature);
@@ -640,6 +642,7 @@ export function stopWuyinBgm(): void {
   }
   stopDrones();
   stopNatureNodes();
+  notifyListeners();
 }
 
 export function isWuyinPlaying(): boolean {
@@ -852,4 +855,22 @@ export async function renderWuyinWavBlob(key: WuyinKey, durationSec = 15.0): Pro
 
   const rendered = await offline.startRendering();
   return encodeWavFromAudioBuffer(rendered);
+}
+
+type WuyinListener = (snap: { playing: boolean; activeKey: WuyinKey; natureKey: NatureKey }) => void;
+const listeners = new Set<WuyinListener>();
+
+function notifyListeners(): void {
+  const snap = { playing: state.playing, activeKey: state.activeKey, natureKey: state.natureKey };
+  listeners.forEach((fn) => {
+    try { fn(snap); } catch {}
+  });
+}
+
+export function subscribeWuyinState(fn: WuyinListener): () => void {
+  listeners.add(fn);
+  fn({ playing: state.playing, activeKey: state.activeKey, natureKey: state.natureKey });
+  return () => {
+    listeners.delete(fn);
+  };
 }

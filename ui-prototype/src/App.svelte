@@ -62,6 +62,15 @@
   import CompanionPanel from "./lib/CompanionPanel.svelte";
   import MobileCompanionPanel from "./lib/MobileCompanionPanel.svelte";
   import OverviewView from "./lib/OverviewView.svelte";
+import { subscribeWuyinState, stopWuyinBgm, strikeSingingBowl, WUYIN_PRESCRIPTIONS, type WuyinKey } from "./lib/ancientHealingAudio";
+  let globalWuyinPlaying = false;
+  let globalWuyinKey: WuyinKey = "gong";
+  $: globalWuyinRx = WUYIN_PRESCRIPTIONS.find((p) => p.key === globalWuyinKey) ?? WUYIN_PRESCRIPTIONS[0];
+  const unsubWuyin = subscribeWuyinState((snap) => {
+    globalWuyinPlaying = snap.playing;
+    globalWuyinKey = snap.activeKey;
+  });
+
   import {
     eventSource,
     eventTime,
@@ -1272,6 +1281,14 @@
 </nav>
 </div>
 
+{#if globalWuyinPlaying}
+  <aside class="wuyin-float-pill" aria-label="五音药乐正在流淌">
+    <span class="wfp-dot" aria-hidden="true"></span>
+    <span class="wfp-title">{globalWuyinRx.char}音 · {globalWuyinRx.effect}</span>
+    <button type="button" class="wfp-btn" onclick={() => strikeSingingBowl(globalWuyinRx.baseHz, 0.2)}>叩钵</button>
+    <button type="button" class="wfp-btn wfp-stop" onclick={() => stopWuyinBgm()}>暂歇</button>
+  </aside>
+{/if}
 <style>
   /* shell-scoped layout details that belong to this view only */
 
@@ -1521,6 +1538,53 @@
   @keyframes view-lazy-pulse {
     0%, 100% { opacity: 0.4; transform: scale(0.9); }
     50% { opacity: 1; transform: scale(1.15); }
+  }
+
+  .wuyin-float-pill {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 82;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(246, 241, 231, 0.94);
+    border: 1px solid rgba(201, 169, 106, 0.62);
+    box-shadow: 0 10px 28px rgba(20, 33, 30, 0.18);
+    backdrop-filter: blur(8px);
+    color: #26221e;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .wfp-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3f6659;
+    box-shadow: 0 0 0 4px rgba(63, 102, 89, 0.18);
+    animation: view-lazy-pulse 2.2s ease-in-out infinite;
+  }
+  .wfp-title {
+    font-family: "Noto Serif SC", serif;
+    color: #2d4e43;
+    letter-spacing: 0.04em;
+  }
+  .wfp-btn {
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(201, 169, 106, 0.55);
+    background: rgba(201, 169, 106, 0.18);
+    color: #4f3d1d;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .wfp-stop {
+    background: rgba(63, 102, 89, 0.1);
+    border-color: rgba(63, 102, 89, 0.28);
+    color: #3f6659;
   }
 </style>
 
