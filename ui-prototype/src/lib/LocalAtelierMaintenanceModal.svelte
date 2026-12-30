@@ -2212,6 +2212,79 @@
     }, "image/png");
   }
 
+  interface GraceCraneExports {
+    eval_pixel_rgba: (px: bigint, py: bigint, w: bigint, h: bigint, palette: bigint, pose: bigint) => bigint;
+  }
+
+  const GRACE_CRANE_PALETTES = ["宣纸丹顶", "墨韵松鹤", "金箔御鹤", "青绿仙鹤"] as const;
+  let craneCanvas: HTMLCanvasElement | null = null;
+  let craneExports: GraceCraneExports | null = null;
+  let craneBytes = 0;
+  let craneMs = 0;
+  let cranePalette = 0;
+  let cranePose = 0;
+  let craneError = "";
+
+  async function renderGraceCrane(nextPalette?: number, nextPose?: number) {
+    if (typeof nextPalette === "number") cranePalette = nextPalette;
+    if (typeof nextPose === "number") cranePose = nextPose;
+    craneError = "";
+    if (!craneCanvas) return;
+    try {
+      if (!craneExports) {
+        const res = await fetch("/wasm/xuanji_grace_crane.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        craneBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        craneExports = inst.instance.exports as unknown as GraceCraneExports;
+      }
+      const fn = craneExports.eval_pixel_rgba;
+      const w = 256;
+      const h = 160;
+      const u32 = new Uint32Array(w * h);
+      const palB = BigInt(cranePalette);
+      const psB = BigInt(cranePose);
+      const wB = BigInt(w);
+      const hB = BigInt(h);
+      const t0 = performance.now();
+      for (let y = 0; y < h; y++) {
+        const yB = BigInt(y);
+        const row = y * w;
+        for (let x = 0; x < w; x++) {
+          u32[row + x] = Number(fn(BigInt(x), yB, wB, hB, palB, psB)) >>> 0;
+        }
+      }
+      craneMs = Math.max(1, Math.round(performance.now() - t0));
+      const ctx = craneCanvas.getContext("2d");
+      if (ctx) {
+        const bytes = new Uint8ClampedArray(u32.buffer);
+        ctx.putImageData(new ImageData(bytes, w, h), 0, 0);
+      }
+    } catch (err) {
+      craneError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveCraneSnapshot() {
+    if (!craneCanvas) return;
+    craneCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-grace-crane-p${cranePalette}-s${cranePose}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `Grace 丹顶仙鹤图已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "Grace 丹顶仙鹤图已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存仙鹤图失败";
+      }
+    }, "image/png");
+  }
+
   interface IchorBellChimeExports {
     memory: WebAssembly.Memory;
     render_bell_chime: (patina: bigint, seed: bigint) => bigint;
@@ -2347,6 +2420,7 @@
       () => { if (chrysanthemumCanvas) void renderGraceChrysanthemum(); },
       () => { if (lotusCanvas) void renderGraceLotus(); },
       () => { if (pineCanvas) void renderGracePine(); },
+      () => { if (craneCanvas) void renderGraceCrane(); },
     ];
     let idx = 0;
     const step = () => {
@@ -3644,6 +3718,34 @@
               {/each}
               <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderGracePine(pinePalette, (pineBreeze + 1) & 3); }}>换松风</button>
               <button type="button" class="mt-btn mt-btn-ichor" onclick={savePineSnapshot}>存为松图</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 仙鹤 · 松间鹤影</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {craneBytes > 0 ? `${craneBytes} B Wasm · ${craneMs} ms · ${GRACE_CRANE_PALETTES[cranePalette]}` : "装载中…"}
+              </span>
+            </div>
+            <div class="mt-orbit-stage" style="display:flex;justify-content:center;padding:8px 0;">
+              <canvas bind:this={craneCanvas} width="256" height="160" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Grace 0.3.8 Wasm32 定点丹顶仙鹤 · 鹤姿 #{(cranePose & 3) + 1}</div>
+            </div>
+            {#if craneError}
+              <p class="mt-path">Grace 仙鹤提示：{craneError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each GRACE_CRANE_PALETTES as cLabel, cIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={cranePalette === cIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderGraceCrane(cIdx, cranePose); }}
+                >{cLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderGraceCrane(cranePalette, (cranePose + 1) & 3); }}>换鹤姿</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveCraneSnapshot}>存为鹤图</button>
             </div>
           </article>
 

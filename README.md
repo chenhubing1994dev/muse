@@ -10,18 +10,18 @@
 
 > **让灵感成为问题，让研究沉淀为知识，让知识推动创造与进化。**
 >
-> **39 个零依赖多语言原生与 Wasm32 模块 · 26 台 Wasm32 微引擎合计仅 40.9 KB · 9 个 Zero-LLVM 原生 ELF 合计仅 300.1 KB · 0% LLVM / 0% Clang / 0% GC。**
+> **40 个零依赖多语言原生与 Wasm32 模块 · 27 台 Wasm32 微引擎合计仅 43.2 KB · 9 个 Zero-LLVM 原生 ELF 合计仅 300.1 KB · 0% LLVM / 0% Clang / 0% GC。**
 
 ![Local-First](https://img.shields.io/badge/Mode-Local--First-0f766e)
-![Grace 0.3.8](https://img.shields.io/badge/Grace%200.3.8-9%20Native%20ELFs%20%2B%2011%20Wasm32-3f6659)
+![Grace 0.3.8](https://img.shields.io/badge/Grace%200.3.8-9%20Native%20ELFs%20%2B%2012%20Wasm32-3f6659)
 ![Ichor 0.4.0](https://img.shields.io/badge/Ichor%200.4.0-4%20Native%20ELFs%20%2B%2015%20Wasm32-b64234)
-![Polyglot Stack](https://img.shields.io/badge/Hyper--Fusion-39%20Production%20Modules-c9a96a)
-![Release](https://img.shields.io/badge/Arch%20CachyOS-xuanji--desktop%200.1.0--93-16a34a)
-![Zero Dependencies](https://img.shields.io/badge/Wasm32%20Total-40.9%20KB%20(26%20Engines)-0284c7)
+![Polyglot Stack](https://img.shields.io/badge/Hyper--Fusion-40%20Production%20Modules-c9a96a)
+![Release](https://img.shields.io/badge/Arch%20CachyOS-xuanji--desktop%200.1.0--94-16a34a)
+![Zero Dependencies](https://img.shields.io/badge/Wasm32%20Total-43.2%20KB%20(27%20Engines)-0284c7)
 ![Fascon Native Core](https://img.shields.io/badge/Fascon%20v1.0.0-ABI%20v10007%20%C2%B7%2028%20Pillars-ea580c)
 ![Post-Quantum](https://img.shields.io/badge/PQC-ML--DSA--65%20%2B%20SHA3--256-7c3aed)
 
-**最新状态快照（2026-12-30 · `xuanji-desktop 0.1.0-93`）**：璇玑已完成 **Grace 0.3.8 × 神血 (Ichor 0.4.0) 双引擎超融合架构** 全面落地与 Arch / CachyOS 原生打包安装——全仓共部署 **39 个零依赖生产模块**（**20 个 Grace 0.3.8 模块** + **19 个神血 Ichor 0.4.0 模块**），涵盖 **9 个 `/usr/bin/xuanji-grace-*` 原生 x86-64 ELF（合计 `307,252 B` / `300.1 KB`）**、**4 个 `/usr/bin/xuanji-*` 神血回退 ELF** 与 **26 台实时 Wasm32 微引擎（合计仅 `41,878 B` / `40.9 KB`，不到一张普通 PNG 缩略图大小）**，在 Linux `webkit2gtk-4.1` 软件合成环境下实现零卡顿渐进式水合与毫秒级硬件密码学/声学/东方美学直出。
+**最新状态快照（2026-12-30 · `xuanji-desktop 0.1.0-94` · 40 模块里程碑）**：璇玑已完成 **Grace 0.3.8 × 神血 (Ichor 0.4.0) 双引擎超融合架构** 全面落地与 Arch / CachyOS 原生打包安装——全仓共部署 **40 个零依赖生产模块**（**21 个 Grace 0.3.8 模块** + **19 个神血 Ichor 0.4.0 模块**），涵盖 **9 个 `/usr/bin/xuanji-grace-*` 原生 x86-64 ELF（合计 `307,252 B` / `300.1 KB`）**、**4 个 `/usr/bin/xuanji-*` 神血回退 ELF** 与 **27 台实时 Wasm32 微引擎（合计仅 `44,213 B` / `43.2 KB`，不到一张普通 PNG 缩略图大小）**，在 Linux `webkit2gtk-4.1` 软件合成环境下实现零卡顿渐进式水合与毫秒级硬件密码学/声学/东方美学直出。
 
 ---
 
@@ -35,13 +35,13 @@
 | **原生引擎运行延迟** | Node/Python 扫描与哈希通常数十毫秒 | `xuanji-grace-pulse` / `ledger` / `audit` / `summary` **`0 ms`**、`vault` / `rank` **`1 ms`**、`manifest` **`3 ms`** | **毫秒级甚至亚毫秒级瞬时响应** |
 | **硬件加速密码学与哈希** | 软件实现或外部进程调用 | 原生直调 **SHA-NI 硬件 SHA-256** + **SSE4.2 CRC-32C** + **>20 GB/s WyHash** + **Base64URL** | **零外部依赖、密码级防篡改与去重** |
 | **权限安全隔离** | 传统脚本默认拥有全盘读写权限 | 编译期 **代数效应能力防火墙**（`with fs.Read` 只读探针零写入，审计/账本/画廊按需授予 `fs.Write`） | **最小权限物理级锁死** |
-| **前端 Wasm32 引擎总载荷** | 传统大型图形/音频库动辄数 MB | **26 台 Wasm32 微引擎合计仅 `41,878 B`（`40.9 KB`）**（最小帧控器 **`129 B`**） | **体积缩小百倍级，免下载瞬时装载** |
+| **前端 Wasm32 引擎总载荷** | 传统大型图形/音频库动辄数 MB | **27 台 Wasm32 微引擎合计仅 `44,213 B`（`43.2 KB`）**（最小帧控器 **`129 B`**） | **体积缩小百倍级，免下载瞬时装载** |
 | **Linux WebKitGTK 流畅度** | 切换页签一次性启动全部引擎 + 残留模糊滤镜造成掉帧 | **`runProgressiveAtelierHydration()` 24 ms 错峰渐进水合** + `html.xj-sw-webkit` 全局禁用 `backdrop-filter` + `!document.hidden` 后台休眠 + `xuanji_frame_governor.wasm` 滚动让帧 | **软件渲染下丝滑无尖峰、后台零空转** |
 | **编译构建速度** | 传统 LLVM / Rust 全量构建以秒/分钟计 | Grace Wasm32 **`0.8 ms–7.1 ms`**、Grace 原生 ELF **`33.4 ms–56.3 ms`** | **瞬时编译迭代，Zero-LLVM 无重型依赖** |
 
 ---
 
-## ⚔️ 璇玑 39 大超融合模块全景图（一个不漏）
+## ⚔️ 璇玑 40 大超融合模块全景图（一个不漏）
 
 ### 一、9 大 Grace 0.3.8 Zero-LLVM 原生 x86-64 引擎（合计 `307,252 B` / `300.1 KB`）
 
@@ -59,7 +59,7 @@
 | `xuanji-grace-rank` | `28,680 B` | `with fs.Read` | `1 ms` | 多维 Top-12 作品榜书排序器（`size` / `mtime` / `name`，`run_grace_rank_works`） |
 | `xuanji-grace-summary` | `28,680 B` | `with fs.Read` | `0 ms` | 作品匣五类资产（画作 / 古乐音频 / 影像视频 / 文稿数据 / 其他）分布画像（`run_grace_workspace_summary`） |
 
-### 二、11 台 Grace 0.3.8 Wasm32 东方美学与数理引擎（合计 `18,636 B` / `18.2 KB`）
+### 二、12 台 Grace 0.3.8 Wasm32 东方美学与数理引擎（合计 `20,971 B` / `20.5 KB`）
 
 100% 纯定点整数运算、零浮点误差、零 `requestAnimationFrame` 常驻消耗，集齐**宋代四君子（梅 · 兰 · 竹 · 菊）**与**岁寒三友（松 · 竹 · 梅）**：
 
@@ -76,6 +76,7 @@
 | `xuanji_grace_chrysanthemum.wasm` | `1,579 B` | **四君子·菊** — 东篱寒菊多层辐射花瓣（4 套设色 + 4 档菊姿） |
 | `xuanji_grace_lotus.wasm` | `2,514 B` | **宋韵清供·莲** — 双层莲瓣、缺口莲叶叶脉与同心水波（81 色，4 套设色 + 4 档莲波） |
 | `xuanji_grace_pine.wasm` | `1,963 B` | **岁寒三友·松** — 苍翠老松、扇形针簇与远山淡雾（71 色，4 套设色 + 4 档松风） |
+| `xuanji_grace_crane.wasm` | `2,335 B` | **松鹤延年·鹤** — 丹顶仙鹤、S 型鹤颈、朱砂红日与池水倒影（69 色，4 套设色 + 4 档鹤姿，**第 40 模块**） |
 
 ### 三、15 台神血 (Ichor 0.4.0) Wasm32 物理、声律与浮雕微引擎（合计 `23,242 B` / `22.7 KB`）
 
