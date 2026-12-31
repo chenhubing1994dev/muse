@@ -1,0 +1,164 @@
+// ichor/xuanji_guzheng.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 宋韵雁柱古筝引擎 (古乐七绝 · 80 模块大满贯)
+// Zero-dependency 256x192 RGBA Song-dynasty 21-string Guzheng with arched paulownia soundboard, S-curve goose bridges & golden strings
+// 4 museum finishes: 0=桐木金丝, 1=紫檀螺钿, 2=黑漆嵌金, 3=青瓷雅韵
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_guzheng(style: i64, seed: i64) -> i64 {
+    var bg_r: i64 = 244;  var bg_g: i64 = 238;  var bg_b: i64 = 224
+    var wd_r: i64 = 198;  var wd_g: i64 = 152;  var wd_b: i64 = 96
+    var fr_r: i64 = 96;   var fr_g: i64 = 46;   var fr_b: i64 = 34
+    var gd_r: i64 = 230;  var gd_g: i64 = 192;  var gd_b: i64 = 96
+    var br_r: i64 = 238;  var br_g: i64 = 228;  var br_b: i64 = 204
+
+    if style == 1 {
+        bg_r = 228; bg_g = 236; bg_b = 230
+        wd_r = 166; wd_g = 112; wd_b = 76
+        fr_r = 68;  fr_g = 34;  fr_b = 34
+        gd_r = 236; gd_g = 202; gd_b = 108
+        br_r = 232; br_g = 242; br_b = 238
+    } else if style == 2 {
+        bg_r = 24;  bg_g = 32;  bg_b = 42
+        wd_r = 46;  wd_g = 44;  wd_b = 48
+        fr_r = 26;  fr_g = 24;  fr_b = 28
+        gd_r = 234; gd_g = 192; gd_b = 88
+        br_r = 228; br_g = 196; br_b = 112
+    } else if style == 3 {
+        bg_r = 240; bg_g = 236; bg_b = 226
+        wd_r = 124; wd_g = 166; wd_b = 148
+        fr_r = 66;  fr_g = 96;  fr_b = 84
+        gd_r = 224; gd_g = 186; gd_b = 98
+        br_r = 244; br_g = 240; br_b = 228
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 26) + gr
+            var cg: i64 = bg_g - (y / 28) + gr
+            var cb: i64 = bg_b - (y / 30) + gr
+
+            if y >= 128 && y <= 164 {
+                let st_l = abs_i(x - 54) <= 6
+                let st_r = abs_i(x - 202) <= 6
+                if st_l || st_r {
+                    cr = fr_r + 12; cg = fr_g + 8; cb = fr_b + 6
+                }
+            }
+
+            if x >= 22 && x <= 238 && y >= 126 && y <= 138 {
+                cr = cr - 22; cg = cg - 22; cb = cb - 20
+            }
+
+            if x >= 18 && x <= 238 {
+                let half_h = 26 + ((x - 18) * 10) / 220
+                let cy = 94
+                let dy = y - cy
+                if abs_i(dy) <= half_h {
+                    let arch_lit = 22 - (dy * dy) / 36
+                    let grain_wave = ((hash2d(x / 6, y, seed) & 15) - 7)
+                    var zr: i64 = wd_r + arch_lit + grain_wave
+                    var zg: i64 = wd_g + arch_lit + grain_wave
+                    var zb: i64 = wd_b + arch_lit + grain_wave
+
+                    let is_border = abs_i(dy) >= half_h - 4 || x <= 26 || x >= 230
+                    if is_border {
+                        zr = fr_r + arch_lit / 2 + gr
+                        zg = fr_g + arch_lit / 2 + gr
+                        zb = fr_b + arch_lit / 2 + gr
+                        if abs_i(dy) == half_h - 2 || x == 23 || x == 233 {
+                            zr = gd_r; zg = gd_g; zb = gd_b
+                        }
+                    }
+
+                    if (x >= 34 && x <= 40) || (x >= 208 && x <= 216) {
+                        zr = fr_r + 14; zg = fr_g + 10; zb = fr_b + 8
+                        if x == 37 || x == 212 {
+                            zr = br_r; zg = br_g; zb = br_b
+                        }
+                    }
+
+                    if x >= 38 && x <= 212 {
+                        let sy_off = dy + 24
+                        if sy_off >= 0 && sy_off <= 48 {
+                            let s_idx = sy_off / 4
+                            let s_rem = sy_off % 4
+                            if s_rem == 0 {
+                                let shimmer = ((hash2d(x / 8, s_idx, seed) & 15) - 7)
+                                if s_idx == 2 || s_idx == 7 || s_idx == 12 {
+                                    zr = 86 + shimmer; zg = 164 + shimmer; zb = 128 + shimmer
+                                } else {
+                                    zr = gd_r + shimmer; zg = gd_g + shimmer; zb = gd_b + shimmer
+                                }
+                            }
+
+                            let bridge_x = 176 - s_idx * 9 + (((s_idx - 6) * (s_idx - 6)) / 4)
+                            let bdx = x - bridge_x
+                            let bdy = sy_off - s_idx * 4
+                            if abs_i(bdx) <= 2 && abs_i(bdy) <= 2 {
+                                zr = br_r; zg = br_g; zb = br_b
+                                if bdx == 1 {
+                                    zr = fr_r + 24; zg = fr_g + 20; zb = fr_b + 16
+                                }
+                            }
+                        }
+                    }
+
+                    cr = zr; cg = zg; cb = zb
+                }
+            }
+
+            if y >= 128 && y <= 162 {
+                let ty = y - 128
+                let tdx = abs_i(x - 224)
+                let tw = 2 + ty / 8
+                if tdx <= tw {
+                    let st = (((x * 3 + y) & 3) - 1) * 10
+                    cr = 188 + st; cg = 52 + st / 2; cb = 44 + st / 2
+                    if y <= 132 { cr = gd_r; cg = gd_g; cb = gd_b }
+                }
+            }
+
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    W * H * 4
+}

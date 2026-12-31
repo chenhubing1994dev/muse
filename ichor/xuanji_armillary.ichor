@@ -1,0 +1,170 @@
+// ichor/xuanji_armillary.ichor — 璇玑 · 璇玑玉衡浑天仪引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA imperial armillary sphere (meridian, equatorial & ecliptic rings + central jade orb)
+// 4 imperial finishes: 0=宋铜鎏金, 1=青玉璇玑, 2=玄铁星仪, 3=紫檀玉衡
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_armillary(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2 - 8
+
+    // Default style 0: 宋铜鎏金 (Song gilded bronze rings on deep indigo observatory sky)
+    var sky_r: i64 = 18;  var sky_g: i64 = 24;  var sky_b: i64 = 38
+    var br_r: i64 = 214;  var br_g: i64 = 176;  var br_b: i64 = 94
+    var eq_r: i64 = 188;  var eq_g: i64 = 148;  var eq_b: i64 = 74
+    var jd_r: i64 = 78;   var jd_g: i64 = 146;  var jd_b: i64 = 122
+    var pd_r: i64 = 124;  var pd_g: i64 = 96;   var pd_b: i64 = 58
+
+    if style == 1 {
+        // 青玉璇玑 (Celadon jade rings on misty pine-ink night)
+        sky_r = 22;  sky_g = 34;  sky_b = 34
+        br_r = 126;  br_g = 184;  br_b = 158
+        eq_r = 204;  eq_g = 176;  eq_b = 104
+        jd_r = 232;  jd_g = 226;  jd_b = 206
+        pd_r = 72;   pd_g = 108;  pd_b = 94
+    } else if style == 2 {
+        // 玄铁星仪 (Obsidian & silver-gold star instrument)
+        sky_r = 14;  sky_g = 16;  sky_b = 24
+        br_r = 172;  br_g = 182;  br_b = 196
+        eq_r = 212;  eq_g = 174;  eq_b = 88
+        jd_r = 186;  jd_g = 76;   jd_b = 62
+        pd_r = 76;   pd_g = 82;   pd_b = 94
+    } else if style == 3 {
+        // 紫檀玉衡 (Rosewood & imperial brass)
+        sky_r = 28;  sky_g = 20;  sky_b = 22
+        br_r = 222;  br_g = 182;  br_b = 98
+        eq_r = 158;  eq_g = 92;   eq_b = 72
+        jd_r = 96;   jd_g = 158;  jd_b = 132
+        pd_r = 112;  pd_g = 58;   pd_b = 46
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let dy = y - cy
+            let r2 = dx * dx + dy * dy
+
+            // Night sky gradient with faint radial aura behind armillary
+            let aura = clamp(24 - (r2 / 360), 0, 24)
+            var cr: i64 = sky_r + (y / 14) + aura / 2
+            var cg: i64 = sky_g + (y / 16) + aura / 2
+            var cb: i64 = sky_b + (y / 12) + aura
+
+            // Deterministic starfield backdrop
+            let sh = hash2d(x, y, seed)
+            if (sh & 255) == 0 && y < H - 28 {
+                let lum = 140 + ((sh >> 8) & 111)
+                cr = lum; cg = lum; cb = clamp(lum + 18, 0, 255)
+            }
+
+            // Carved cloud-dragon pedestal base (bottom)
+            if y >= cy + 56 && y <= H - 10 {
+                let row = y - (cy + 56)
+                let half_w = 18 + (row * 22) / 16
+                if abs_i(dx) <= half_w {
+                    let shade = 16 - abs_i(dx) / 3
+                    cr = pd_r + shade; cg = pd_g + shade; cb = pd_b + shade
+                    if row <= 2 || y >= H - 12 || abs_i(dx) >= half_w - 2 {
+                        cr = br_r - 24; cg = br_g - 22; cb = br_b - 18
+                    }
+                }
+            }
+
+            // Vertical pillar connecting sphere to pedestal
+            if abs_i(dx) <= 4 && y >= cy + 48 && y <= cy + 62 {
+                let psh = 18 - abs_i(dx) * 6
+                cr = br_r - 18 + psh; cg = br_g - 16 + psh; cb = br_b - 12 + psh
+            }
+
+            // Polar axis rod tilted ~23.5 deg (2*dx + 5*dy ~= 0)
+            let axis_dist = abs_i(dx * 5 - dy * 2)
+            if r2 <= 3844 && axis_dist <= 8 {
+                cr = br_r - 12; cg = br_g - 12; cb = br_b - 10
+            }
+
+            // Inner tilted ecliptic ring (ellipse rotated +28 deg)
+            let ex1 = (dx * 88 + dy * 47) / 100
+            let ey1 = ((0 - dx) * 47 + dy * 88) / 100
+            let e1_val = (ex1 * ex1) / 34 + (ey1 * ey1) / 8
+            if e1_val >= 82 && e1_val <= 106 {
+                let tick = if ((ex1 + ey1) & 7) == 0 { -28 } else { 0 }
+                let sheen = 20 - (dx + dy) / 6 + tick
+                cr = eq_r + sheen; cg = eq_g + sheen; cb = eq_b + sheen
+            }
+
+            // Counter-tilted equatorial ring (ellipse rotated -26 deg)
+            let ex2 = (dx * 90 - dy * 44) / 100
+            let ey2 = (dx * 44 + dy * 90) / 100
+            let e2_val = (ex2 * ex2) / 36 + (ey2 * ey2) / 10
+            if e2_val >= 80 && e2_val <= 104 {
+                let tick2 = if ((ex2 - ey2) & 7) == 0 { -26 } else { 0 }
+                let sheen2 = 22 - (dx - dy) / 6 + tick2
+                cr = br_r + sheen2; cg = br_g + sheen2; cb = br_b + sheen2
+            }
+
+            // Outer meridian ring (circle r in [56, 62])
+            if r2 >= 3136 && r2 <= 3844 {
+                let tick3 = if (((dx ^ dy) & 7) == 0) { -24 } else { 0 }
+                let sheen3 = 24 - (dx + dy) / 5 + tick3
+                cr = br_r + sheen3; cg = br_g + sheen3; cb = br_b + sheen3
+                if r2 <= 3249 || r2 >= 3721 {
+                    cr = cr - 32; cg = cg - 30; cb = cb - 26
+                }
+            }
+
+            // Central Jade Earth-Sphere (璇玑玉球, radius 16)
+            if r2 <= 256 {
+                let lx = dx + 5
+                let ly = dy + 5
+                let lit = clamp(42 - (lx * lx + ly * ly) / 5, -36, 42)
+                cr = jd_r + lit; cg = jd_g + lit; cb = jd_b + lit
+                // Specular highlight
+                if (dx + 6) * (dx + 6) + (dy + 6) * (dy + 6) <= 14 {
+                    cr = cr + 56; cg = cg + 56; cb = cb + 52
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

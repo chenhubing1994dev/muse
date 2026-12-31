@@ -1,0 +1,189 @@
+// ichor/xuanji_bi_disc.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 礼玉苍璧（良渚/汉代谷纹玉璧）引擎
+// Zero-dependency 256x192 RGBA ceremonial jade Bi disc with beveled rims, grain-pattern (guwen) bosses & crimson silk cord
+// 4 museum jade styles: 0=良渚苍璧, 1=汉代羊脂, 2=青黄古玉, 3=沁色玄璧
+
+const W: i64 = 256
+const H: i64 = 192
+const FB_BASE: i64 = 4096
+
+fn clamp255(v: i64) -> i64 {
+    if v < 0 { return 0 }
+    if v > 255 { return 255 }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, s: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + s * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_bi_disc(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2 + 6
+
+    // Default style 0: 良渚苍璧 (Liangzhu celadon-green jade on dark bronze brocade)
+    var bg_r: i64 = 34;   var bg_g: i64 = 32;   var bg_b: i64 = 28
+    var jd_r: i64 = 114;  var jd_g: i64 = 158;  var jd_b: i64 = 138
+    var sh_r: i64 = 64;   var sh_g: i64 = 96;   var sh_b: i64 = 82
+    var hi_r: i64 = 188;  var hi_g: i64 = 216;  var hi_b: i64 = 198
+    var cd_r: i64 = 182;  var cd_g: i64 = 52;   var cd_b: i64 = 44
+
+    if style == 1 {
+        // 汉代羊脂 (Han mutton-fat white jade on slate-celadon silk)
+        bg_r = 42;  bg_g = 56;  bg_b = 54
+        jd_r = 232; jd_g = 228; jd_b = 214
+        sh_r = 166; sh_g = 164; sh_b = 152
+        hi_r = 252; hi_g = 250; hi_b = 242
+        cd_r = 188; cd_g = 58;  cd_b = 46
+    } else if style == 2 {
+        // 青黄古玉 (Aged celadon-amber jade on ink-indigo brocade)
+        bg_r = 24;  bg_g = 28;  bg_b = 38
+        jd_r = 184; jd_g = 166; jd_b = 108
+        sh_r = 118; sh_g = 102; sh_b = 62
+        hi_r = 232; hi_g = 216; hi_b = 164
+        cd_r = 192; cd_g = 54;  cd_b = 44
+    } else if style == 3 {
+        // 沁色玄璧 (Archaic dark nephrite with cinnabar patina on warm ivory brocade)
+        bg_r = 240; bg_g = 234; bg_b = 222
+        jd_r = 68;  jd_g = 86;  jd_b = 78
+        sh_r = 36;  sh_g = 48;  sh_b = 44
+        hi_r = 132; hi_g = 152; hi_b = 138
+        cd_r = 178; cd_g = 52;  cd_b = 42
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            // Subtle woven silk brocade pattern
+            var weave: i64 = 0
+            if ((x + y) & 3) == 0 { weave = 3 }
+            var cr: i64 = bg_r - (y / 24) + gr + weave
+            var cg: i64 = bg_g - (y / 26) + gr + weave
+            var cb: i64 = bg_b - (y / 28) + gr + weave
+
+            // Soft drop shadow offset down-right
+            let sdx = x - (cx + 5)
+            let sdy = y - (cy + 6)
+            let sd2 = sdx * sdx + sdy * sdy
+            if sd2 <= 5476 && sd2 >= 400 {
+                cr = cr - 22; cg = cg - 22; cb = cb - 20
+            }
+
+            // Crimson braided silk hanging cord from top edge into upper disc rim
+            if y < cy - 58 && abs_i(x - cx) <= 2 {
+                let twist = (((x + y) & 3) - 1) * 14
+                cr = cd_r + twist; cg = cd_g + twist / 2; cb = cd_b + twist / 2
+            }
+
+            let dx = x - cx
+            let dy = y - cy
+            let d2 = dx * dx + dy * dy
+
+            // Jade Bi disc annulus: outer R=72 (d2<=5184), inner aperture R=23 (d2>=529)
+            if d2 <= 5184 && d2 >= 529 {
+                // Upper-left key light direction
+                let light = (0 - dx - dy) / 5
+                let vein = ((hash2d(x / 4, y / 4, seed + 17) & 23) - 11)
+
+                var jr: i64 = jd_r + light + vein + gr
+                var jg: i64 = jd_g + light + vein + gr
+                var jb: i64 = jd_b + light + vein + gr
+
+                // Archaic cinnabar patina accents for style 3
+                if style == 3 && ((hash2d(x / 6, y / 6, seed + 3) & 31) < 5) {
+                    jr = jr + 48; jg = jg + 8; jb = jb - 6
+                }
+
+                // Outer raised beveled rim (R: 66..72 -> d2: 4356..5184)
+                if d2 >= 4356 {
+                    let bevel = (0 - dx - dy) / 3
+                    jr = jr + bevel
+                    jg = jg + bevel
+                    jb = jb + bevel
+                    if d2 >= 4900 {
+                        jr = (jr + sh_r) / 2
+                        jg = (jg + sh_g) / 2
+                        jb = (jb + sh_b) / 2
+                    }
+                } else if d2 <= 784 {
+                    // Inner aperture raised rim (R: 23..28 -> d2: 529..784)
+                    let ibevel = (dx + dy) / 3
+                    jr = jr + ibevel
+                    jg = jg + ibevel
+                    jb = jb + ibevel
+                } else if d2 >= 1681 && d2 <= 1849 {
+                    // Carved mid-divider concentric groove (R: 41..43)
+                    jr = (jr + sh_r) / 2
+                    jg = (jg + sh_g) / 2
+                    jb = (jb + sh_b) / 2
+                } else if d2 > 1849 && d2 < 4225 {
+                    // Outer decorative band: raised grain-pattern (guwen 谷纹) bosses on hexagonal grid
+                    let gx = ((x + 128) % 12) - 6
+                    let gy = ((y + ((x / 12) & 1) * 6 + 128) % 12) - 6
+                    let gd2 = gx * gx + gy * gy
+                    if gd2 <= 11 {
+                        let boss_lit = (0 - gx - gy) * 7
+                        jr = jr + 16 + boss_lit
+                        jg = jg + 16 + boss_lit
+                        jb = jb + 14 + boss_lit
+                    } else if gd2 <= 16 {
+                        jr = jr - 16; jg = jg - 16; jb = jg - 16
+                        jb = jb - 2
+                    }
+                } else if d2 > 841 && d2 < 1600 {
+                    // Inner decorative band: carved cloud-scroll relief
+                    let scroll = ((dx * dx - dy * dy + seed * 37) / 96) & 7
+                    if scroll == 0 || scroll == 1 {
+                        jr = (jr + hi_r) / 2
+                        jg = (jg + hi_g) / 2
+                        jb = (jb + hi_b) / 2
+                    } else if scroll == 4 {
+                        jr = (jr + sh_r) / 2
+                        jg = (jg + sh_g) / 2
+                        jb = (jb + sh_b) / 2
+                    }
+                }
+
+                // Specular jade polish sheen in upper-left quadrant
+                if dx < -10 && dy < -10 && d2 > 2200 && d2 < 3800 {
+                    jr = (jr * 3 + hi_r) / 4
+                    jg = (jg * 3 + hi_g) / 4
+                    jb = (jb * 3 + hi_b) / 4
+                }
+
+                cr = jr; cg = jg; cb = jb
+            }
+
+            // Crimson Chinese knot & gold bead clasping the top rim (y: cy-74..cy-60)
+            let knot_d2 = dx * dx + (y - (cy - 68)) * (y - (cy - 68))
+            if knot_d2 <= 30 {
+                cr = cd_r + 12; cg = cd_g + 6; cb = cd_b + 6
+                if knot_d2 <= 7 {
+                    // Gold bead at knot center
+                    cr = 228; cg = 188; cb = 96
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp255(cr))
+            mem.store8(off + 1, clamp255(cg))
+            mem.store8(off + 2, clamp255(cb))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    W * H * 4
+}

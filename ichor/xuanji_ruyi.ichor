@@ -1,0 +1,160 @@
+// ichor/xuanji_ruyi.ichor — 璇玑 · 玉雕灵芝如意引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA imperial carved Lingzhi Ruyi scepter with silk tassel (50-Wasm32 milestone centerpiece)
+// 4 imperial styles: 0=羊脂白玉, 1=翡翠碧玉, 2=紫檀嵌金, 3=景泰蓝釉
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_ruyi(style: i64, seed: i64) -> i64 {
+    // Default style 0: 羊脂白玉 (Mutton-fat white jade Ruyi on Song celadon-indigo brocade)
+    var bg_r: i64 = 38;   var bg_g: i64 = 58;   var bg_b: i64 = 56
+    var ry_r: i64 = 238;  var ry_g: i64 = 234;  var ry_b: i64 = 220
+    var gd_r: i64 = 216;  var gd_g: i64 = 178;  var gd_b: i64 = 96
+    var ts_r: i64 = 186;  var ts_g: i64 = 64;   var ts_b: i64 = 52
+
+    if style == 1 {
+        // 翡翠碧玉 (Imperial emerald jade on warm ivory silk)
+        bg_r = 242; bg_g = 236; bg_b = 224
+        ry_r = 68;  ry_g = 162; ry_b = 114
+        ts_r = 186; ts_g = 64;  ts_b = 52
+    } else if style == 2 {
+        // 紫檀嵌金 (Imperial rosewood inlaid with gold)
+        bg_r = 236; bg_g = 228; bg_b = 212
+        ry_r = 96;  ry_g = 48;  ry_b = 42
+        ts_r = 214; ts_g = 172; ts_b = 84
+    } else if style == 3 {
+        // 景泰蓝釉 (Cloisonne cobalt enamel with gilt filigree)
+        bg_r = 26;  bg_g = 30;  bg_b = 42
+        ry_r = 46;  ry_g = 102; ry_b = 164
+        ts_r = 196; ts_g = 68;  ts_b = 54
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            // Subtle brocade diamond weave on background
+            let weave = if ((x + y) & 15) == 0 || ((x - y) & 15) == 0 { 8 } else { 0 }
+            var cr: i64 = bg_r - (y / 20) + weave + gr
+            var cg: i64 = bg_g - (y / 22) + weave + gr
+            var cb: i64 = bg_b - (y / 24) + weave + gr
+
+            // S-curved Ruyi shaft centerline from x=46 (tail) to x=196 (neck)
+            // y_curve(x) = 118 - (x - 46) * 28 / 150 + sin-like arch
+            var on_ruyi: i64 = 0
+            var r_depth: i64 = 0
+            var is_rim: i64 = 0
+
+            if x >= 44 && x <= 198 {
+                let t = x - 44
+                let arch = ((t - 77) * (t - 77)) / 320 - 18
+                let yc = 118 - (t * 24) / 154 + arch
+                let dy = abs_i(y - yc)
+                let half_w = 8 + (t * 4) / 154
+                if dy <= half_w {
+                    on_ruyi = 1
+                    r_depth = half_w - dy
+                    if dy >= half_w - 2 { is_rim = 1 }
+                }
+            }
+
+            // Lingzhi cloud-mushroom head on right (three overlapping lobes around x=192, y=82)
+            let h1x = x - 192; let h1y = y - 78
+            let h2x = x - 178; let h2y = y - 92
+            let h3x = x - 208; let h3y = y - 92
+            let d1 = h1x * h1x + h1y * h1y
+            let d2 = h2x * h2x + h2y * h2y
+            let d3 = h3x * h3x + h3y * h3y
+            if d1 <= 676 || d2 <= 400 || d3 <= 400 {
+                on_ruyi = 1
+                var best_d: i64 = 676 - d1
+                if 400 - d2 > best_d { best_d = 400 - d2 }
+                if 400 - d3 > best_d { best_d = 400 - d3 }
+                r_depth = best_d / 36
+                if best_d <= 120 { is_rim = 1 }
+            }
+
+            // Tail scroll lobe on left (x=44, y=118)
+            let tx = x - 44; let ty = y - 118
+            let td = tx * tx + ty * ty
+            if td <= 144 {
+                on_ruyi = 1
+                r_depth = (144 - td) / 16
+                if td >= 96 { is_rim = 1 }
+            }
+
+            // Hanging gold & vermilion silk tassel from tail (x=40..48, y=126..172)
+            if y >= 126 && y <= 172 && abs_i(x - 44) <= 6 {
+                let spread = (y - 126) / 8 + 1
+                if abs_i(x - 44) <= spread {
+                    if y <= 134 {
+                        cr = gd_r; cg = gd_g; cb = gd_b
+                    } else if ((x + seed) & 1) == 0 {
+                        cr = ts_r + 12; cg = ts_g + 8; cb = ts_b + 8
+                    } else {
+                        cr = ts_r - 18; cg = ts_g - 14; cb = ts_b - 12
+                    }
+                }
+            }
+
+            if on_ruyi == 1 {
+                let vein = ((hash2d(x / 3, y / 3, seed) & 15) - 7)
+                let shade = clamp(r_depth * 4 - (y - 90) / 4 + vein, -32, 42)
+                cr = ry_r + shade
+                cg = ry_g + shade
+                cb = ry_b + shade
+
+                // Carved gold auspicious cloud filigree inside head & along rim
+                if is_rim == 1 || (d1 >= 144 && d1 <= 225) {
+                    cr = (cr + gd_r * 2) / 3
+                    cg = (cg + gd_g * 2) / 3
+                    cb = (cb + gd_b * 2) / 3
+                }
+                // Glossy jade highlight on cloud head
+                if (x - 186) * (x - 186) + (y - 72) * (y - 72) <= 36 {
+                    cr = cr + 38; cg = cg + 38; cb = cb + 34
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

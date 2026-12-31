@@ -1,0 +1,174 @@
+// ichor/xuanji_phoenix.ichor — 璇玑 · 商周玉凤佩饰引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Shang/Zhou carved jade phoenix plaque (Yu Feng / 玉凤佩) with red silk knot
+// 72-module Pentads milestone centerpiece for Xuanji (璇玑)
+// 4 imperial jade styles: 0=和田青白, 1=鸡骨白玉, 2=墨玉金丝, 3=翡翠碧凤
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_phoenix(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2 + 8
+
+    // Default style 0: 和田青白 (Hetian celadon-white jade on deep pine-silk cushion)
+    var bg_r: i64 = 34;   var bg_g: i64 = 52;   var bg_b: i64 = 50
+    var jd_r: i64 = 196;  var jd_g: i64 = 212;  var jd_b: i64 = 198
+    var cv_r: i64 = 128;  var cv_g: i64 = 154;  var cv_b: i64 = 138
+    var gd_r: i64 = 216;  var gd_g: i64 = 178;  var gd_b: i64 = 96
+
+    if style == 1 {
+        // 鸡骨白玉 (Antique Han ivory calcified jade on crimson brocade)
+        bg_r = 72;  bg_g = 32;  bg_b = 30
+        jd_r = 236; jd_g = 228; jd_b = 210
+        cv_r = 166; cv_g = 148; cv_b = 118
+    } else if style == 2 {
+        // 墨玉金丝 (Obsidian ink-jade inlaid with gold wire on warm parchment)
+        bg_r = 242; bg_g = 236; bg_b = 224
+        jd_r = 46;  jd_g = 52;  jd_b = 56
+        cv_r = 212; cv_g = 176; cv_b = 92
+    } else if style == 3 {
+        // 翡翠碧凤 (Imperial emerald jade on dark indigo velvet)
+        bg_r = 22;  bg_g = 28;  bg_b = 40
+        jd_r = 66;  jd_g = 168; jd_b = 122
+        cv_r = 142; cv_g = 216; cv_b = 174
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            let weave = if ((x + y) & 15) == 0 || ((x - y) & 15) == 0 { 7 } else { 0 }
+            var cr: i64 = bg_r - (y / 22) + weave + gr
+            var cg: i64 = bg_g - (y / 24) + weave + gr
+            var cb: i64 = bg_b - (y / 26) + weave + gr
+
+            // Red silk suspension cord & gold bead at top (x=cx, y in [0, 56])
+            if abs_i(x - cx) <= 1 && y <= 52 {
+                cr = 186; cg = 64; cb = 52
+            }
+            let bdx = x - cx; let bdy = y - 30
+            if bdx * bdx + bdy * bdy <= 36 {
+                let bsh = 18 - (bdx + bdy) * 2
+                cr = gd_r + bsh; cg = gd_g + bsh; cb = gd_b + bsh
+            }
+
+            // Coiled Shang/Zhou Jade Phoenix (玉凤) composed of sweeping C-arc body, crest, wing & tail plume
+            let dx = x - cx
+            let dy = y - cy
+            let r2 = dx * dx + dy * dy
+
+            var on_jade: i64 = 0
+            var carve: i64 = 0
+            var j_depth: i64 = 0
+
+            // 1. Main sweeping annular phoenix torso & coiled tail (ring r in [24, 54], open on top-left)
+            if r2 >= 576 && r2 <= 2916 {
+                if !(dx < -10 && dy < -14) {
+                    on_jade = 1
+                    let mid_d = abs_i(r2 - 1600)
+                    j_depth = clamp(24 - mid_d / 70, 0, 24)
+                    if mid_d >= 950 { carve = 1 }
+                    // Carved archaic double-line feather scrolls along body
+                    if (r2 >= 1156 && r2 <= 1296) || (r2 >= 2025 && r2 <= 2209) {
+                        carve = 1
+                    }
+                }
+            }
+
+            // 2. Phoenix head & hooked beak facing left (around cx-28, cy-24)
+            let hx = x - (cx - 26); let hy = y - (cy - 22)
+            let hd2 = hx * hx + hy * hy
+            if hd2 <= 256 {
+                on_jade = 1
+                j_depth = clamp((256 - hd2) / 10, 0, 24)
+                if hd2 >= 196 { carve = 1 }
+            }
+            // Hooked beak extending left-down
+            if hx >= -24 && hx <= -10 && hy >= -2 && hy <= 10 && (hy - (0 - hx - 12) / 2) <= 6 {
+                on_jade = 1
+                j_depth = 12
+            }
+
+            // 3. Sweeping royal crest feather curving over top (around cx-6, cy-46)
+            let kx = x - (cx - 4); let ky = y - (cy - 44)
+            let kd2 = (kx * kx) / 3 + ky * ky
+            if kd2 <= 225 && y <= cy - 34 {
+                on_jade = 1
+                j_depth = clamp((225 - kd2) / 10, 0, 22)
+                if kd2 >= 169 { carve = 1 }
+            }
+
+            // 4. Sweeping tail plume flare extending right-up (around cx+52, cy-16)
+            let tx = x - (cx + 48); let ty = y - (cy - 14)
+            let td2 = tx * tx + (ty * ty) / 2
+            if td2 <= 324 && x >= cx + 30 {
+                on_jade = 1
+                j_depth = clamp((324 - td2) / 14, 0, 22)
+                if ((tx + ty) & 7) == 0 { carve = 1 }
+            }
+
+            if on_jade == 1 {
+                let vein = ((hash2d(x / 3, y / 3, seed) & 23) - 11)
+                let sheen = j_depth + 14 - (dx + dy) / 6 + vein
+                cr = jd_r + sheen
+                cg = jd_g + sheen
+                cb = jd_b + sheen
+
+                if carve == 1 {
+                    cr = (cr + cv_r * 2) / 3
+                    cg = (cg + cv_g * 2) / 3
+                    cb = (cb + cv_b * 2) / 3
+                }
+
+                // Carved circular phoenix eye (臣字目)
+                if (hx + 4) * (hx + 4) + (hy + 2) * (hy + 2) <= 12 {
+                    cr = cv_r - 24; cg = cv_g - 24; cb = cv_b - 20
+                }
+                // Suspension perforation hole in crest
+                if (x - cx) * (x - cx) + (y - (cy - 46)) * (y - (cy - 46)) <= 12 {
+                    cr = bg_r; cg = bg_g; cb = bg_b
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

@@ -1,0 +1,190 @@
+// ichor/xuanji_konghou.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 唐韵凤首箜篌引擎 (古乐五绝)
+// Zero-dependency 256x192 RGBA Tang/Dunhuang arched phoenix-head harp (Fengshou Konghou / 凤首箜篌)
+// 4 Tang museum finishes: 0=敦煌朱漆, 1=紫檀鎏金, 2=青玉翠弦, 3=玄墨金丝
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_konghou(style: i64, seed: i64) -> i64 {
+    // Default style 0: 敦煌朱漆 (Dunhuang cinnabar lacquer & gilded phoenix on warm mural ivory)
+    var bg_r: i64 = 242;  var bg_g: i64 = 234;  var bg_b: i64 = 216
+    var bd_r: i64 = 178;  var bd_g: i64 = 56;   var bd_b: i64 = 44
+    var sh_r: i64 = 104;  var sh_g: i64 = 32;   var sh_b: i64 = 28
+    var gd_r: i64 = 228;  var gd_g: i64 = 186;  var gd_b: i64 = 88
+    var st_r: i64 = 236;  var st_g: i64 = 204;  var st_b: i64 = 122
+
+    if style == 1 {
+        // 紫檀鎏金 (Imperial purple sandalwood & bright gold on celadon silk)
+        bg_r = 228; bg_g = 236; bg_b = 230
+        bd_r = 88;  bd_g = 46;  bd_b = 42
+        sh_r = 48;  sh_g = 24;  sh_b = 22
+        gd_r = 236; gd_g = 196; gd_b = 96
+        st_r = 242; st_g = 214; st_b = 132
+    } else if style == 2 {
+        // 青玉翠弦 (Celadon jade harp frame & silver-jade silk strings on deep indigo)
+        bg_r = 24;  bg_g = 34;  bg_b = 44
+        bd_r = 98;  bd_g = 154; bd_b = 134
+        sh_r = 54;  sh_g = 94;  sh_b = 80
+        gd_r = 216; gd_g = 184; gd_b = 104
+        st_r = 218; st_g = 236; st_b = 226
+    } else if style == 3 {
+        // 玄墨金丝 (Jet-black Tang lacquer & gold silk strings on warm parchment)
+        bg_r = 240; bg_g = 236; bg_b = 224
+        bd_r = 42;  bd_g = 44;  bd_b = 48
+        sh_r = 20;  sh_g = 22;  sh_b = 26
+        gd_r = 226; gd_g = 182; gd_b = 84
+        st_r = 234; st_g = 196; st_b = 102
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 26) + gr
+            var cg: i64 = bg_g - (y / 28) + gr
+            var cb: i64 = bg_b - (y / 30) + gr
+
+            // Subtle Dunhuang flying-ribbon cloud wisps in upper-right & lower-left
+            let wisp1 = abs_i((y - 42) - ((x - 160) * (x - 160)) / 420)
+            if x > 140 && x < 238 && wisp1 <= 3 {
+                cr = (cr * 3 + gd_r) / 4
+                cg = (cg * 3 + gd_g) / 4
+                cb = (cb * 3 + gd_b) / 4
+            }
+
+            // Horizontal lower crossbar / resonance foot (x: 78..184, y: 146..158)
+            if x >= 78 && x <= 184 && y >= 146 && y <= 158 {
+                let bsh = 16 - abs_i(y - 151) * 4
+                cr = bd_r + bsh + gr
+                cg = bd_g + bsh + gr
+                cb = bd_b + bsh + gr
+                if y == 146 || y == 158 {
+                    cr = gd_r; cg = gd_g; cb = gd_b
+                }
+            }
+
+            // Carved lotus stand legs below crossbar (y: 159..174)
+            if y >= 159 && y <= 174 {
+                let leg_l = abs_i(x - (94 - (y - 159) / 2)) <= 5
+                let leg_r = abs_i(x - (168 + (y - 159) / 2)) <= 5
+                if leg_l || leg_r {
+                    cr = sh_r + 16; cg = sh_g + 12; cb = sh_b + 10
+                    if y == 174 { cr = gd_r; cg = gd_g; cb = gd_b }
+                }
+            }
+
+            // 11 taut golden silk strings stretched between arched soundbox and crossbar
+            // Soundbox inner curve: x_arch(y) = 76 + ((y - 96)*(y - 96)) / 92 (for y in 36..146)
+            if y >= 38 && y <= 146 && x >= 82 && x <= 180 {
+                // Diagonal string parameter k = (x - 84) + (y - 40)/3
+                let s_val = (x - 84) * 3 + (y - 40)
+                let s_idx = s_val / 28
+                let s_rem = s_val % 28
+                let arch_x = 84 + ((y - 94) * (y - 94)) / 96
+                if x > arch_x + 2 && s_idx >= 1 && s_idx <= 11 && s_rem <= 2 {
+                    let shimmer = ((hash2d(s_idx, y / 4, seed) & 15) - 7) * 2
+                    cr = st_r + shimmer
+                    cg = st_g + shimmer
+                    cb = st_b + shimmer
+                }
+            }
+
+            // Main arched curved soundbox (left/upper crescent body: y in 26..152)
+            if y >= 26 && y <= 152 {
+                let dy = y - 94
+                // Outer & inner crescent spine
+                let spine_x = 76 + (dy * dy) / 96
+                let half_w = 10 - abs_i(dy) / 14
+                let d_spine = x - spine_x
+                if abs_i(d_spine) <= half_w {
+                    let lit = 20 - (d_spine * 24) / (half_w + 1)
+                    cr = bd_r + lit + gr
+                    cg = bd_g + lit + gr
+                    cb = bd_b + lit + gr
+                    // Gilded lacquer edge inlay & decorative gold bands
+                    if abs_i(d_spine) >= half_w - 1 || (y % 18 == 0) {
+                        cr = gd_r; cg = gd_g; cb = gd_b
+                    }
+                }
+            }
+
+            // Sculpted gilded phoenix head crest at upper-right apex (cx=144, cy=28)
+            let px = x - 144
+            let py = y - 28
+            let pd2 = px * px + py * py
+            if pd2 <= 169 {
+                let psh = 18 - (px + py)
+                cr = gd_r + psh; cg = gd_g + psh; cb = gd_b + psh
+                // Phoenix eye
+                let ed2 = (px - 3) * (px - 3) + (py + 2) * (py + 2)
+                if ed2 <= 4 {
+                    cr = 32; cg = 28; cb = 26
+                }
+            }
+            // Phoenix beak extending right (x: 155..168, y: 26..33)
+            if x >= 155 && x <= 168 && y >= 26 && y <= 33 {
+                let bt = (x - 155) / 4
+                if abs_i(y - (29 + bt)) <= 3 - (x - 155) / 5 {
+                    cr = gd_r + 12; cg = gd_g + 10; cb = gd_b + 6
+                }
+            }
+            // Flowing phoenix crown plumes arcing left-upward (x: 112..142, y: 12..24)
+            if x >= 112 && x <= 142 && y >= 12 && y <= 24 {
+                let pl_y = 14 + ((142 - x) * (142 - x)) / 90
+                if abs_i(y - pl_y) <= 2 || abs_i(y - (pl_y + 4)) <= 1 {
+                    cr = gd_r; cg = gd_g; cb = gd_b
+                }
+            }
+
+            // Crimson silk tassel hanging from right tip of crossbar (x: 180, y: 159..180)
+            if y >= 159 && y <= 180 {
+                let tdx = abs_i(x - 180)
+                let tw = 1 + (y - 159) / 6
+                if tdx <= tw {
+                    cr = 188 + gr; cg = 52 + gr; cb = 44 + gr
+                    if y <= 162 { cr = gd_r; cg = gd_g; cb = gd_b }
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    W * H * 4
+}

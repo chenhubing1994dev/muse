@@ -1,0 +1,191 @@
+// ichor/xuanji_guqin.ichor — 璇玑 · 仲尼式七弦古琴引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Song Zhongni Guqin with lacquered wood grain, 7 silk strings & 13 golden hui
+// 4 finishes: 0=玄漆金徽, 1=朱砂古琴, 2=青瓷琴面, 3=琥珀蛇腹
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+// Traditional Zhongni (仲尼式) soundboard half-height at horizontal x in [22, 234]
+fn qin_half_h(x: i64) -> i64 {
+    if x < 22 || x > 234 { return 0 }
+    // Subtle taper from right head (岳山) to left tail (焦尾)
+    var hh: i64 = 34 + ((x - 22) * 10) / 212
+    // Iconic square-softened neck waist notch (项) around x=186..200
+    if x >= 184 && x <= 202 {
+        hh = hh - 7
+    }
+    // Gentle waist indentation (腰) around x=86..106
+    if x >= 86 && x <= 106 {
+        hh = hh - 5
+    }
+    hh
+}
+
+// 13 traditional harmonic inlay (徽位) x-positions along the board
+fn is_hui_dot(x: i64, y: i64, cy: i64) -> i64 {
+    let dy = y - (cy - 22)
+    if dy * dy > 16 { return 0 }
+    // Approximate classical string fraction positions mapped across [40, 212]
+    let span: i64 = 172
+    let p1 = 40 + span / 8
+    let p2 = 40 + span / 6
+    let p3 = 40 + span / 5
+    let p4 = 40 + span / 4
+    let p5 = 40 + span / 3
+    let p6 = 40 + (span * 2) / 5
+    let p7 = 40 + span / 2
+    let p8 = 40 + (span * 3) / 5
+    let p9 = 40 + (span * 2) / 3
+    let p10 = 40 + (span * 3) / 4
+    let p11 = 40 + (span * 4) / 5
+    let p12 = 40 + (span * 5) / 6
+    let p13 = 40 + (span * 7) / 8
+
+    var min_d2: i64 = 999
+    var d: i64 = x - p1; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p2; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p3; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p4; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p5; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p6; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p7; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p8; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p9; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p10; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p11; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p12; if d * d < min_d2 { min_d2 = d * d }
+    d = x - p13; if d * d < min_d2 { min_d2 = d * d }
+
+    let rad2: i64 = if (x - p7) * (x - p7) <= 9 { 9 } else { 5 }
+    if min_d2 + dy * dy <= rad2 { return 1 }
+    0
+}
+
+fn render_guqin(finish: i64, seed: i64) -> i64 {
+    let cy = H / 2
+
+    // Lacquer base RGB & hui inlay RGB
+    var br: i64 = 34;  var bg: i64 = 32;  var bb: i64 = 30
+    var hr: i64 = 224; var hg: i64 = 190; var hb: i64 = 104
+    var sr: i64 = 232; var sg: i64 = 222; var sb: i64 = 198
+    var cr_tint: i64 = 96
+
+    if finish == 1 {
+        // 朱砂古琴
+        br = 138; bg = 46;  bb = 38
+        hr = 236; hg = 204; hb = 112
+        sr = 244; sg = 234; sb = 210
+        cr_tint = 76
+    } else if finish == 2 {
+        // 青瓷琴面
+        br = 63;  bg = 102; bb = 89
+        hr = 234; hg = 224; hb = 196
+        sr = 242; sg = 246; sb = 238
+        cr_tint = 130
+    } else if finish == 3 {
+        // 琥珀蛇腹
+        br = 122; bg = 76;  bb = 42
+        hr = 242; hg = 216; hb = 134
+        sr = 240; sg = 230; sb = 206
+        cr_tint = 64
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x, y, seed) & 7) - 3
+            let dy = y - cy
+            let hh = qin_half_h(x)
+            var cr: i64 = 242
+            var cg: i64 = 236
+            var cb: i64 = 224
+
+            if hh > 0 && abs_i(dy) <= hh {
+                // Curved arched soundboard highlight
+                let arch = 24 - (dy * dy * 24) / (hh * hh + 1)
+                // Snake-belly lacquer crackle (蛇腹断纹)
+                let crackle_hit = ((x * 5 + (hash2d(x / 18, y / 12, seed) & 7)) % 27) == 0 && (abs_i(dy) % 19) < 2
+                cr = br + arch + grain
+                cg = bg + arch + grain
+                cb = bb + arch + grain
+
+                if crackle_hit {
+                    cr = cr_tint; cg = cr_tint - 12; cb = cr_tint - 22
+                }
+
+                // Hardwood bridge (岳山) on the right
+                if x >= 216 && x <= 223 && abs_i(dy) <= hh - 4 {
+                    cr = 188; cg = 148; cb = 78
+                }
+                // Tail binding (龙龈) on the left
+                if x >= 32 && x <= 38 && abs_i(dy) <= hh - 4 {
+                    cr = 172; cg = 134; cb = 68
+                }
+
+                // 13 harmonic hui inlays
+                if is_hui_dot(x, y, cy) == 1 {
+                    cr = hr; cg = hg; cb = hb
+                }
+
+                // 7 taut silk strings spanning [35, 220]
+                if x >= 34 && x <= 220 {
+                    let rel = dy + 12
+                    if rel >= 0 && rel <= 30 {
+                        let slot = rel % 5
+                        if slot == 0 {
+                            let shimmer = ((x + seed * 7) & 15) - 7
+                            cr = sr + shimmer; cg = sg + shimmer; cb = sb + shimmer / 2
+                        }
+                    }
+                }
+            } else {
+                // Warm Song xuan-paper mounting backdrop with subtle shadow beneath the qin
+                let mist = (y * 16) / H
+                let sh = if hh > 0 && dy > hh && dy <= hh + 10 { (10 - (dy - hh)) * 3 } else { 0 }
+                cr = 242 - mist - sh + grain / 2
+                cg = 236 - mist - sh + grain / 2
+                cb = 224 - mist - sh + grain / 2
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

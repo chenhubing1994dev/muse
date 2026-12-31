@@ -1,0 +1,192 @@
+// ichor/xuanji_bronze_mirror.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 汉唐瑞兽青铜镜引擎 (40th Ichor Wasm32 · 64th Wasm32 · 88模块)
+// Zero-dependency 256x192 RGBA Tang/Han bronze mirror with central boss (镜钮), relief zone, inscription band & sawtooth rim
+// 4 museum patinas: 0=黑漆古镜, 1=水银沁镜, 2=翠绿铜锈, 3=鎏金御镜
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_bronze_mirror(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2
+
+    // Default style 0: 黑漆古镜 (Tang glossy black-lacquer bronze patina on warm Song ivory)
+    var bg_r: i64 = 244;  var bg_g: i64 = 238;  var bg_b: i64 = 224
+    var br_r: i64 = 68;   var br_g: i64 = 72;   var br_b: i64 = 66
+    var hi_r: i64 = 158;  var hi_g: i64 = 166;  var hi_b: i64 = 152
+    var pt_r: i64 = 86;   var pt_g: i64 = 128;  var pt_b: i64 = 108
+
+    if style == 1 {
+        // 水银沁镜 (Han silvery-mercury luster mirror on deep indigo silk)
+        bg_r = 24;  bg_g = 34;  bg_b = 44
+        br_r = 164; br_g = 172; br_b = 168
+        hi_r = 236; hi_g = 242; hi_b = 238
+        pt_r = 112; pt_g = 148; pt_b = 136
+    } else if style == 2 {
+        // 翠绿铜锈 (Archaic malachite verdigris bronze on celadon silk)
+        bg_r = 228; bg_g = 236; bg_b = 230
+        br_r = 88;  br_g = 126; br_b = 106
+        hi_r = 164; hi_g = 202; hi_b = 178
+        pt_r = 56;  pt_g = 148; pt_b = 114
+    } else if style == 3 {
+        // 鎏金御镜 (Imperial gilded Tang bronze mirror on dark lacquer)
+        bg_r = 30;  bg_g = 26;  bg_b = 24
+        br_r = 198; br_g = 158; br_b = 76
+        hi_r = 248; hi_g = 224; hi_b = 136
+        pt_r = 142; pt_g = 104; pt_b = 44
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 26) + gr
+            var cg: i64 = bg_g - (y / 28) + gr
+            var cb: i64 = bg_b - (y / 30) + gr
+
+            let dx = x - cx
+            let dy = y - cy
+            let adx = abs_i(dx)
+            let ady = abs_i(dy)
+            let d2 = dx * dx + dy * dy
+
+            // Soft drop shadow offset down-right
+            let sdx = dx - 5
+            let sdy = dy - 6
+            if sdx * sdx + sdy * sdy <= 6400 {
+                cr = cr - 24; cg = cg - 24; cb = cb - 22
+            }
+
+            // Circular bronze mirror body (R = 78 -> d2 <= 6084)
+            if d2 <= 6084 {
+                // Upper-left directional metallic lighting + subtle mineral patina
+                let lit = (0 - dx - dy) / 4
+                let pat_n = hash2d(x / 5, y / 5, seed + 11)
+                var mr: i64 = br_r + lit + gr
+                var mg: i64 = br_g + lit + gr
+                var mb: i64 = br_b + lit + gr
+
+                if pat_n < 36 {
+                    mr = (mr * 2 + pt_r) / 3
+                    mg = (mg * 2 + pt_g) / 3
+                    mb = (mb * 2 + pt_b) / 3
+                }
+
+                // 1. Outer thick beveled rim (R: 70..78 -> d2: 4900..6084)
+                if d2 >= 4900 {
+                    let bevel = (0 - dx - dy) / 3
+                    mr = mr + 16 + bevel
+                    mg = mg + 16 + bevel
+                    mb = mb + 14 + bevel
+                    if d2 >= 5776 {
+                        mr = mr - 28; mg = mg - 28; mb = mb - 24
+                    }
+                } else if d2 >= 3600 && d2 < 4900 {
+                    // 2. Sawtooth & cloud-scroll outer ring (锯齿纹: R: 60..70)
+                    let ang_q = ((dx * 7 + dy * 11) / 14 + (adx - ady) / 6) & 3
+                    if d2 >= 4624 || d2 <= 3844 {
+                        mr = (mr + hi_r) / 2; mg = (mg + hi_g) / 2; mb = (mb + hi_b) / 2
+                    } else if ang_q == 0 || ang_q == 1 {
+                        mr = mr + 18; mg = mg + 18; mb = mb + 14
+                    } else {
+                        mr = mr - 14; mg = mg - 14; mb = mb - 12
+                    }
+                } else if d2 >= 2401 && d2 < 3600 {
+                    // 3. Archaic inscription band (铭文带: R: 49..60)
+                    let glyph = ((hash2d((x + 128) / 4, (y + 128) / 4, seed) & 7) == 0)
+                    if d2 <= 2601 {
+                        mr = (mr + hi_r) / 2; mg = (mg + hi_g) / 2; mb = (mb + hi_b) / 2
+                    } else if glyph {
+                        mr = (mr * 2 + hi_r) / 3; mg = (mg * 2 + hi_g) / 3; mb = (mb * 2 + hi_b) / 3
+                    }
+                } else if d2 >= 400 && d2 < 2401 {
+                    // 4. Main inner mythical beast & grapevine relief zone (瑞兽葡萄纹: R: 20..49)
+                    // 4 raised cardinal relief bosses at (±32, 0) and (0, ±32) + 4 diagonal grape clusters
+                    let c1 = (dx - 32) * (dx - 32) + dy * dy
+                    let c2 = (dx + 32) * (dx + 32) + dy * dy
+                    let c3 = dx * dx + (dy - 32) * (dy - 32)
+                    let c4 = dx * dx + (dy + 32) * (dy + 32)
+                    let diag1 = (adx - 24) * (adx - 24) + (ady - 24) * (ady - 24)
+                    if c1 <= 64 || c2 <= 64 || c3 <= 64 || c4 <= 64 {
+                        mr = (mr + hi_r) / 2 + 10
+                        mg = (mg + hi_g) / 2 + 10
+                        mb = (mb + hi_b) / 2 + 8
+                    } else if diag1 <= 49 {
+                        mr = mr + 20; mg = mg + 20; mb = mb + 16
+                    } else {
+                        // Swirling high-relief grapevine scrolls
+                        let vine = ((dx * dx - dy * dy + dx * dy + seed * 29) / 80) & 7
+                        if vine == 0 || vine == 1 {
+                            mr = (mr + hi_r) / 2; mg = (mg + hi_g) / 2; mb = (mb + hi_b) / 2
+                        } else if vine == 4 {
+                            mr = mr - 18; mg = mg - 18; mb = mb - 16
+                        }
+                    }
+                } else {
+                    // 5. Raised central hemispherical mirror boss (镜钮: R <= 20 -> d2 <= 400)
+                    let boss_lit = 34 - (dx + dy) * 2 - d2 / 14
+                    mr = br_r + boss_lit
+                    mg = br_g + boss_lit
+                    mb = br_b + boss_lit
+                    // Specular highlight dot on upper-left of boss
+                    let sp2 = (dx + 5) * (dx + 5) + (dy + 5) * (dy + 5)
+                    if sp2 <= 25 {
+                        mr = hi_r; mg = hi_g; mb = hi_b
+                    }
+                    // Crimson silk cord loop threading through boss aperture
+                    if adx <= 2 && dy >= 2 && dy <= 14 {
+                        mr = 186; mg = 52; mb = 44
+                    }
+                }
+
+                // Broad upper-left metallic bronze luster sheen
+                if dx < -8 && dy < -8 && d2 > 1400 && d2 < 4600 {
+                    mr = (mr * 3 + hi_r) / 4
+                    mg = (mg * 3 + hi_g) / 4
+                    mb = (mb * 3 + hi_b) / 4
+                }
+
+                cr = mr; cg = mg; cb = mb
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    W * H * 4
+}

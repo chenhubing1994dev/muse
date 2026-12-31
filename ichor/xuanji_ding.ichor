@@ -1,0 +1,186 @@
+// ichor/xuanji_ding.ichor — 璇玑 · 商周青铜礼鼎引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Shang/Zhou imperial bronze three-legged cauldron (Ding / 青铜鼎)
+// 70-module & 30-Ichor-Wasm32 milestone centerpiece for Xuanji (璇玑)
+// 4 bronze patinas: 0=商周绿锈, 1=汉铜鎏金, 2=黑漆古铜, 3=朱砂礼鼎
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_ding(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+
+    // Default style 0: 商周绿锈 (Shang/Zhou oxidized malachite-bronze patina on Song parchment)
+    var bg_r: i64 = 244;  var bg_g: i64 = 239;  var bg_b: i64 = 228
+    var br_r: i64 = 72;   var br_g: i64 = 112;  var br_b: i64 = 96
+    var pt_r: i64 = 114;  var pt_g: i64 = 158;  var pt_b: i64 = 136
+    var gd_r: i64 = 196;  var gd_g: i64 = 164;  var gd_b: i64 = 88
+    var wd_r: i64 = 92;   var wd_g: i64 = 62;   var wd_b: i64 = 42
+
+    if style == 1 {
+        // 汉铜鎏金 (Imperial gilded bronze on dark indigo silk)
+        bg_r = 26;  bg_g = 32;  bg_b = 44
+        br_r = 168; br_g = 132; br_b = 64
+        pt_r = 224; pt_g = 188; pt_b = 102
+        gd_r = 242; gd_g = 212; gd_b = 128
+        wd_r = 78;  wd_g = 50;  wd_b = 36
+    } else if style == 2 {
+        // 黑漆古铜 (Black-lacquer antique bronze on celadon parchment)
+        bg_r = 232; bg_g = 238; bg_b = 232
+        br_r = 56;  br_g = 58;  br_b = 62
+        pt_r = 98;  pt_g = 104; pt_b = 108
+        gd_r = 198; gd_g = 168; gd_b = 92
+        wd_r = 86;  wd_g = 58;  wd_b = 42
+    } else if style == 3 {
+        // 朱砂礼鼎 (Cinnabar-inlaid ritual bronze on antique gold parchment)
+        bg_r = 240; bg_g = 232; bg_b = 214
+        br_r = 126; br_g = 58;  br_b = 46
+        pt_r = 184; pt_g = 76;  pt_b = 58
+        gd_r = 218; gd_g = 180; gd_b = 96
+        wd_r = 72;  wd_g = 48;  wd_b = 38
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 22) + gr
+            var cg: i64 = bg_g - (y / 24) + gr
+            var cb: i64 = bg_b - (y / 26) + gr
+
+            // Ceremonial incense wisps rising above cauldron rim (y in [14, 62])
+            if y >= 14 && y <= 62 {
+                let w1 = ((y + seed * 7) % 24) - 12
+                let sx1 = cx - 14 + (w1 * w1) / 36 - 2
+                let sx2 = cx + 16 + ((y * 2 + seed * 5) % 18) - 9
+                if abs_i(x - sx1) <= 1 || abs_i(x - sx2) <= 1 {
+                    cr = (cr + 228) / 2; cg = (cg + 224) / 2; cb = (cb + 216) / 2
+                }
+            }
+
+            // Carved rosewood plinth base at bottom (y in [156, 174])
+            if y >= 156 && y <= 174 && abs_i(dx) <= 78 {
+                let wsh = 12 - (y - 156) / 2
+                cr = wd_r + wsh; cg = wd_g + wsh; cb = wd_b + wsh
+                if y == 156 || y == 174 || abs_i(dx) >= 76 {
+                    cr = cr - 22; cg = cg - 18; cb = cb - 14
+                }
+            }
+
+            // Three tapered bronze legs (center rear leg + left/right front legs, y in [120, 158])
+            if y >= 120 && y <= 158 {
+                let t = y - 120
+                let leg_w = 8 - t / 12
+                let l_cx = cx - 34 - t / 12
+                let r_cx = cx + 34 + t / 12
+                let on_mid = abs_i(dx) <= leg_w - 1 && y <= 152
+                let on_left = abs_i(x - l_cx) <= leg_w
+                let on_right = abs_i(x - r_cx) <= leg_w
+                if on_mid {
+                    let sh = 6 - abs_i(dx) * 3
+                    cr = br_r - 18 + sh; cg = br_g - 18 + sh; cb = br_b - 16 + sh
+                }
+                if on_left || on_right {
+                    let ldx = if on_left { x - l_cx } else { x - r_cx }
+                    let sh = 18 - abs_i(ldx + 2) * 4
+                    cr = br_r + sh; cg = br_g + sh; cb = br_b + sh
+                    if y >= 126 && y <= 132 {
+                        cr = gd_r - 20; cg = gd_g - 20; cb = gd_b - 16
+                    }
+                }
+            }
+
+            // Twin upright loop ears (立耳) above rim at x = cx +/- 42, y in [34, 68]
+            let elx = abs_i(dx) - 42
+            let ely = y - 50
+            let er2 = elx * elx + (ely * ely * 7) / 10
+            if er2 <= 256 && er2 >= 81 && y <= 68 {
+                let esh = 16 - (elx + ely) / 2
+                cr = br_r + esh; cg = br_g + esh; cb = br_b + esh
+            }
+
+            // Main cauldron belly (deep U-shaped bowl, y in [64, 128])
+            if y >= 64 && y <= 128 {
+                let by = y - 64
+                // Bowl half-width tapers smoothly from 56 at rim down to 44 near bottom curve
+                let half_w = if by <= 36 { 56 - by / 9 } else { 52 - ((by - 36) * (by - 36)) / 24 }
+                if abs_i(dx) <= half_w {
+                    // Cylindrical metallic shading + patina mottling
+                    let pat = ((hash2d(x / 3, y / 3, seed) & 31) - 16)
+                    let cyl = 28 - abs_i(dx + 14) * 5 / 6
+                    cr = br_r + cyl + pat / 3
+                    cg = br_g + cyl + pat / 2
+                    cb = br_b + cyl + pat / 3
+
+                    // Oxidized patina patches
+                    if pat > 8 {
+                        cr = (cr + pt_r) / 2; cg = (cg + pt_g) / 2; cb = (cb + pt_b) / 2
+                    }
+
+                    // Upper Taotie / Yunlei (云雷纹) fretwork band (y in [74, 96])
+                    if y >= 74 && y <= 96 {
+                        let fret = ((x / 4 + y / 4) & 1) == 0 || y == 74 || y == 96
+                        if fret {
+                            cr = (cr + gd_r) / 2; cg = (cg + gd_g) / 2; cb = (cb + gd_b) / 2
+                        }
+                        // Taotie twin bronze boss eyes
+                        if (abs_i(dx - 16) <= 3 || abs_i(dx + 16) <= 3) && abs_i(y - 85) <= 2 {
+                            cr = gd_r + 18; cg = gd_g + 16; cb = gd_b + 10
+                        }
+                    }
+
+                    // Raised central vertical flange (扉棱)
+                    if abs_i(dx) <= 2 && y >= 72 && y <= 116 {
+                        cr = gd_r; cg = gd_g; cb = gd_b
+                    }
+
+                    // Thick flanged upper rim (y in [64, 70])
+                    if y <= 70 {
+                        let rsh = 22 - (y - 64) * 4
+                        cr = br_r + rsh; cg = br_g + rsh; cb = br_b + rsh
+                    }
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

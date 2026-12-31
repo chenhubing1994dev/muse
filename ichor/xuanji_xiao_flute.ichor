@@ -1,0 +1,183 @@
+// ichor/xuanji_xiao_flute.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 湘妃紫竹洞箫引擎 (古乐六绝)
+// Zero-dependency 256x192 RGBA Xiangfei bamboo vertical flute (Dongxiao / 洞箫) with nodes, finger holes & crimson tassel
+// 4 museum finishes: 0=湘妃斑竹, 1=紫竹玄箫, 2=青玉玉箫, 3=老红木箫
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_xiao_flute(style: i64, seed: i64) -> i64 {
+    var bg_r: i64 = 244;  var bg_g: i64 = 238;  var bg_b: i64 = 224
+    var bd_r: i64 = 204;  var bd_g: i64 = 158;  var bd_b: i64 = 84
+    var sp_r: i64 = 126;  var sp_g: i64 = 68;   var sp_b: i64 = 38
+    var gd_r: i64 = 226;  var gd_g: i64 = 186;  var gd_b: i64 = 96
+    var ts_r: i64 = 188;  var ts_g: i64 = 52;   var ts_b: i64 = 44
+
+    if style == 1 {
+        bg_r = 228; bg_g = 236; bg_b = 230
+        bd_r = 78;  bd_g = 48;  bd_b = 46
+        sp_r = 46;  sp_g = 26;  sp_b = 28
+        gd_r = 228; gd_g = 192; gd_b = 104
+        ts_r = 192; ts_g = 56;  ts_b = 46
+    } else if style == 2 {
+        bg_r = 24;  bg_g = 34;  bg_b = 44
+        bd_r = 112; bd_g = 166; bd_b = 144
+        sp_r = 164; sp_g = 208; sp_b = 188
+        gd_r = 232; gd_g = 198; gd_b = 112
+        ts_r = 196; ts_g = 58;  ts_b = 48
+    } else if style == 3 {
+        bg_r = 240; bg_g = 234; bg_b = 220
+        bd_r = 132; bd_g = 56;  bd_b = 44
+        sp_r = 84;  sp_g = 34;  sp_b = 28
+        gd_r = 234; gd_g = 194; gd_b = 94
+        ts_r = 184; ts_g = 48;  ts_b = 42
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 26) + gr
+            var cg: i64 = bg_g - (y / 28) + gr
+            var cb: i64 = bg_b - (y / 30) + gr
+
+            let lf_x = x - 194
+            let lf_y = y - 42
+            if lf_x >= -26 && lf_x <= 34 && abs_i(lf_y - (lf_x / 3)) <= 6 - abs_i(lf_x) / 6 {
+                cr = (cr * 7 + 84) / 8
+                cg = (cg * 7 + 112) / 8
+                cb = (cb * 7 + 98) / 8
+            }
+
+            let dx0 = x - 42
+            let dy0 = y - 34
+            let t = dx0 * 3 + dy0 * 2
+            let d = dy0 * 3 - dx0 * 2
+
+            let ds = d - 22
+            if t >= 0 && t <= 740 && abs_i(ds) <= 28 {
+                cr = cr - 18; cg = cg - 18; cb = cb - 16
+            }
+
+            if t >= 0 && t <= 740 {
+                let node_rem = t % 145
+                var is_node: i64 = 0
+                if t > 35 && t < 710 && (node_rem <= 7 || node_rem >= 139) {
+                    is_node = 1
+                }
+                var rad: i64 = 26
+                if is_node == 1 { rad = 30 }
+
+                if abs_i(d) <= rad {
+                    let cyl = 24 - (d * 34) / (rad + 1)
+                    var fr: i64 = bd_r + cyl + gr
+                    var fg: i64 = bd_g + cyl + gr
+                    var fb: i64 = bd_b + cyl + gr
+
+                    let spot = hash2d(t / 18, (d + 40) / 10, seed)
+                    if spot < 34 {
+                        fr = (fr * 2 + sp_r) / 3
+                        fg = (fg * 2 + sp_g) / 3
+                        fb = (fb * 2 + sp_b) / 3
+                    }
+
+                    if is_node == 1 {
+                        if node_rem <= 3 {
+                            fr = fr - 28; fg = fg - 26; fb = fb - 22
+                        } else {
+                            fr = fr + 22; fg = fg + 20; fb = fb + 14
+                        }
+                    }
+
+                    if t <= 20 {
+                        fr = 242 + cyl / 2; fg = 236 + cyl / 2; fb = 222 + cyl / 2
+                        if t <= 12 && abs_i(d) <= 10 {
+                            fr = 38; fg = 30; fb = 26
+                        }
+                    }
+
+                    if (t >= 21 && t <= 30) || (t >= 716 && t <= 728) {
+                        fr = gd_r + cyl / 2; fg = gd_g + cyl / 2; fb = gd_b + cyl / 2
+                    }
+
+                    var hi: i64 = 0
+                    while hi < 6 {
+                        let ht = 220 + hi * 65
+                        let dt = t - ht
+                        if dt * dt + d * d <= 144 {
+                            fr = 28; fg = 24; fb = 22
+                            if dt * dt + d * d >= 96 {
+                                fr = gd_r - 30; fg = gd_g - 30; fb = gd_b - 20
+                            }
+                        }
+                        hi = hi + 1
+                    }
+
+                    if abs_i(d + 10) <= 3 && is_node == 0 {
+                        fr = fr + 28; fg = fg + 26; fb = fb + 22
+                    }
+
+                    cr = fr; cg = fg; cb = fb
+                }
+            }
+
+            let kx = x - 196
+            let ky = y - 148
+            if kx * kx + ky * ky <= 42 {
+                cr = ts_r + 12; cg = ts_g + 6; cb = ts_b + 6
+                if kx * kx + ky * ky <= 9 {
+                    cr = gd_r; cg = gd_g; cb = gd_b
+                }
+            }
+            if y >= 154 && y <= 184 {
+                let ty = y - 154
+                let sway = ((seed & 3) - 1) * ty / 16
+                let tdx = abs_i(x - (196 + sway))
+                let tw = 2 + ty / 7
+                if tdx <= tw {
+                    let st = (((x * 3 + y) & 3) - 1) * 10
+                    cr = ts_r + st; cg = ts_g + st / 2; cb = ts_b + st / 2
+                    if y <= 157 { cr = gd_r; cg = gd_g; cb = gd_b }
+                }
+            }
+
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    W * H * 4
+}

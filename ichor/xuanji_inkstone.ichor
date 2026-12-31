@@ -1,0 +1,158 @@
+// ichor/xuanji_inkstone.ichor — 璇玑 · 宋代石渠端溪砚引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Song Duan inkstone with carved pool, glossy inkwell, stone eye & gold inkstick
+// 4 famous inkstone stones: 0=老坑紫端, 1=歙砚罗纹, 2=澄泥鳝黄, 3=洮河绿漪
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_inkstone(stone: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2
+
+    // Default stone 0: 老坑紫端 (Purple-brown Duan stone)
+    var bg_r: i64 = 240; var bg_g: i64 = 235; var bg_b: i64 = 224
+    var st_r: i64 = 78;  var st_g: i64 = 58;  var st_b: i64 = 64
+    var rm_r: i64 = 56;  var rm_g: i64 = 42;  var rm_b: i64 = 48
+    var eye_r: i64 = 136; var eye_g: i64 = 166; var eye_b: i64 = 112
+    var gd_r: i64 = 222; var gd_g: i64 = 186; var gd_b: i64 = 96
+
+    if stone == 1 {
+        // 歙砚罗纹 (She inkstone slate black-blue with silk ripple)
+        st_r = 54;  st_g = 60;  st_b = 68
+        rm_r = 36;  rm_g = 40;  rm_b = 46
+        eye_r = 164; eye_g = 176; eye_b = 184
+    } else if stone == 2 {
+        // 澄泥鳝黄 (Chengni eel-yellow fired clay inkstone)
+        st_r = 166; st_g = 132; st_b = 82
+        rm_r = 122; rm_g = 92;  rm_b = 54
+        eye_r = 198; eye_g = 168; eye_b = 104
+    } else if stone == 3 {
+        // 洮河绿漪 (Taohe jade-green river inkstone)
+        st_r = 72;  st_g = 116; st_b = 98
+        rm_r = 46;  rm_g = 78;  rm_b = 66
+        eye_r = 154; eye_g = 196; eye_b = 164
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x, y, seed) & 7) - 3
+            var cr: i64 = bg_r - (y * 12) / H + grain / 2
+            var cg: i64 = bg_g - (y * 12) / H + grain / 2
+            var cb: i64 = bg_b - (y * 12) / H + grain / 2
+
+            // Inkstone slab rect: x in [44, 212], y in [34, 158] with rounded corners
+            let in_slab = x >= 44 && x <= 212 && y >= 34 && y <= 158
+            // Drop shadow below & right of slab
+            if x >= 50 && x <= 218 && y >= 40 && y <= 165 && !in_slab {
+                cr = cr - 32; cg = cg - 32; cb = cb - 28
+            }
+
+            if in_slab {
+                // Stone grain vein wave
+                let vein = abs_i(((x * 2 + y * 3 + seed * 11) % 32) - 16) - 8
+                let bevel = if x < 52 || y < 42 { 16 } else if x > 204 || y > 150 { -16 } else { 0 }
+
+                let on_rim = x < 56 || x > 200 || y < 46 || y > 146
+                if on_rim {
+                    cr = rm_r + bevel + vein / 2 + grain
+                    cg = rm_g + bevel + vein / 2 + grain
+                    cb = rm_b + bevel + vein / 2 + grain
+                    // Subtle carved meander line on outer rim
+                    if x == 51 || x == 205 || y == 41 || y == 151 {
+                        cr = st_r + 18; cg = st_g + 18; cb = st_b + 16
+                    }
+                } else {
+                    // Inner grinding surface (砚堂)
+                    cr = st_r + vein / 2 + grain
+                    cg = st_g + vein / 2 + grain
+                    cb = st_b + vein / 2 + grain
+
+                    // Deep crescent ink pool (砚池) at left side x in [62, 108], y in [56, 136]
+                    let pdx = x - 84
+                    let pdy = y - 96
+                    let pool_d = (pdx * pdx) / 4 + (pdy * pdy) / 14
+                    if pool_d <= 125 {
+                        // Glossy black liquid ink with specular crescent highlight
+                        let spec = if pdx >= -14 && pdx <= -4 && pdy >= -24 && pdy <= 14 {
+                            28 - abs_i(pdx + 9) * 4
+                        } else {
+                            0
+                        }
+                        cr = 18 + spec + grain / 2
+                        cg = 20 + spec + grain / 2
+                        cb = 24 + spec + grain / 2
+                    }
+
+                    // Famous Duan stone "myna-bird eye" mineral inclusion (鸲鹆眼) at (180, 66)
+                    let edx = x - (178 - (seed & 7))
+                    let edy = y - 66
+                    let er2 = edx * edx + edy * edy
+                    if er2 <= 49 {
+                        if er2 <= 9 {
+                            cr = 26; cg = 28; cb = 24
+                        } else if er2 <= 25 {
+                            cr = eye_r + 22; cg = eye_g + 22; cb = eye_b + 18
+                        } else {
+                            cr = eye_r - 12; cg = eye_g - 12; cb = eye_b - 10
+                        }
+                    }
+                }
+
+                // Resting pine-soot inkstick (徽墨锭) diagonally/horizontally across lower-right rim
+                if x >= 122 && x <= 194 && y >= 118 && y <= 138 {
+                    let is_border = x <= 124 || x >= 192 || y <= 120 || y >= 136
+                    if is_border {
+                        cr = gd_r; cg = gd_g; cb = gd_b
+                    } else {
+                        cr = 28 + grain; cg = 28 + grain; cb = 30 + grain
+                        // Gilded calligraphy strokes on inkstick
+                        if (x >= 136 && x <= 178) && (y == 128 || ((x - 136) % 10 == 0 && y >= 124 && y <= 132)) {
+                            cr = gd_r; cg = gd_g; cb = gd_b
+                        }
+                    }
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

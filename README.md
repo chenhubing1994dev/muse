@@ -10,18 +10,18 @@
 
 > **让灵感成为问题，让研究沉淀为知识，让知识推动创造与进化。**
 >
-> **40 个零依赖多语言原生与 Wasm32 模块 · 27 台 Wasm32 微引擎合计仅 43.2 KB · 9 个 Zero-LLVM 原生 ELF 合计仅 300.1 KB · 0% LLVM / 0% Clang / 0% GC。**
+> **90 个零依赖多语言原生与 Wasm32 模块（45 Grace + 45 神血 · 21 个 Grace ELF + 41 台神血 Wasm32） · 65 台 Wasm32 微引擎合计仅 123.8 KB · 21 个 Zero-LLVM 原生 ELF 合计仅 608.2 KB · 0% LLVM / 0% Clang / 0% GC。**
 
 ![Local-First](https://img.shields.io/badge/Mode-Local--First-0f766e)
-![Grace 0.3.8](https://img.shields.io/badge/Grace%200.3.8-9%20Native%20ELFs%20%2B%2012%20Wasm32-3f6659)
-![Ichor 0.4.0](https://img.shields.io/badge/Ichor%200.4.0-4%20Native%20ELFs%20%2B%2015%20Wasm32-b64234)
-![Polyglot Stack](https://img.shields.io/badge/Hyper--Fusion-40%20Production%20Modules-c9a96a)
-![Release](https://img.shields.io/badge/Arch%20CachyOS-xuanji--desktop%200.1.0--94-16a34a)
-![Zero Dependencies](https://img.shields.io/badge/Wasm32%20Total-43.2%20KB%20(27%20Engines)-0284c7)
+![Grace 0.3.8](https://img.shields.io/badge/Grace%200.3.8-21%20Native%20ELFs%20%2B%2024%20Wasm32-3f6659)
+![Ichor 0.4.0](https://img.shields.io/badge/Ichor%200.4.0-4%20Native%20ELFs%20%2B%2041%20Wasm32-b64234)
+![Polyglot Stack](https://img.shields.io/badge/Hyper--Fusion-90%20Production%20Modules-c9a96a)
+![Release](https://img.shields.io/badge/Arch%20CachyOS-xuanji--desktop%200.1.0--119-16a34a)
+![Zero Dependencies](https://img.shields.io/badge/Wasm32%20Total-123.8%20KB%20(65%20Engines)-0284c7)
 ![Fascon Native Core](https://img.shields.io/badge/Fascon%20v1.0.0-ABI%20v10007%20%C2%B7%2028%20Pillars-ea580c)
 ![Post-Quantum](https://img.shields.io/badge/PQC-ML--DSA--65%20%2B%20SHA3--256-7c3aed)
 
-**最新状态快照（2026-12-30 · `xuanji-desktop 0.1.0-94` · 40 模块里程碑）**：璇玑已完成 **Grace 0.3.8 × 神血 (Ichor 0.4.0) 双引擎超融合架构** 全面落地与 Arch / CachyOS 原生打包安装——全仓共部署 **40 个零依赖生产模块**（**21 个 Grace 0.3.8 模块** + **19 个神血 Ichor 0.4.0 模块**），涵盖 **9 个 `/usr/bin/xuanji-grace-*` 原生 x86-64 ELF（合计 `307,252 B` / `300.1 KB`）**、**4 个 `/usr/bin/xuanji-*` 神血回退 ELF** 与 **27 台实时 Wasm32 微引擎（合计仅 `44,213 B` / `43.2 KB`，不到一张普通 PNG 缩略图大小）**，在 Linux `webkit2gtk-4.1` 软件合成环境下实现零卡顿渐进式水合与毫秒级硬件密码学/声学/东方美学直出。
+**最新状态快照（2026-12-31 · `xuanji-desktop 0.1.0-119` · 90 模块九十圆满：璧琮礼天地·良渚玉琮 + Grace 熵态仪）**：璇玑已完成 **Grace 0.3.8 × 神血 (Ichor 0.4.0) 双引擎超融合架构** 全面落地与 Arch / CachyOS 原生打包安装——全仓共部署 **90 个零依赖生产模块**（**45 个 Grace 0.3.8 模块** + **45 个神血 Ichor 0.4.0 模块**），涵盖 **21 个 `/usr/bin/xuanji-grace-*` 原生 x86-64 ELF（合计 `622,760 B` / `608.2 KB`）**、**4 个 `/usr/bin/xuanji-*` 神血回退 ELF** 与 **65 台实时 Wasm32 微引擎（合计仅 `126,750 B` / `123.8 KB`）**，在 Linux `webkit2gtk-4.1` 软件合成环境下实现零卡顿渐进式水合与毫秒级硬件密码学/声学/东方美学直出。
 
 ---
 
@@ -31,19 +31,19 @@
 
 | 核心对比维度 | 优化前（纯 JS / 单引擎 Ichor 原生） | Grace 0.3.8 × Ichor 0.4.0 超融合后 | 实测提升幅度 |
 | :--- | :--- | :--- | :--- |
-| **原生 CLI 二进制体积** | 4 个 Ichor ELF 合计 `1,054,048 B`（单文件 `263,512 B` / 257 KB） | 9 个 Grace ELF 合计 **`307,252 B`**（单文件 **`28,680 B`–`45,064 B`**） | **单模块体积直降 82.9%–89.1%（瘦身 5.8×–9.2×）** |
+| **原生 CLI 二进制体积** | 4 个 Ichor ELF 合计 `1,054,048 B`（单文件 `263,512 B` / 257 KB） | 21 个 Grace ELF 合计 **`622,760 B`**（单文件 **`24,584 B`–`45,064 B`**） | **单模块体积直降 82.9%–90.7%（瘦身 5.8×–10.7×）** |
 | **原生引擎运行延迟** | Node/Python 扫描与哈希通常数十毫秒 | `xuanji-grace-pulse` / `ledger` / `audit` / `summary` **`0 ms`**、`vault` / `rank` **`1 ms`**、`manifest` **`3 ms`** | **毫秒级甚至亚毫秒级瞬时响应** |
 | **硬件加速密码学与哈希** | 软件实现或外部进程调用 | 原生直调 **SHA-NI 硬件 SHA-256** + **SSE4.2 CRC-32C** + **>20 GB/s WyHash** + **Base64URL** | **零外部依赖、密码级防篡改与去重** |
 | **权限安全隔离** | 传统脚本默认拥有全盘读写权限 | 编译期 **代数效应能力防火墙**（`with fs.Read` 只读探针零写入，审计/账本/画廊按需授予 `fs.Write`） | **最小权限物理级锁死** |
-| **前端 Wasm32 引擎总载荷** | 传统大型图形/音频库动辄数 MB | **27 台 Wasm32 微引擎合计仅 `44,213 B`（`43.2 KB`）**（最小帧控器 **`129 B`**） | **体积缩小百倍级，免下载瞬时装载** |
+| **前端 Wasm32 引擎总载荷** | 传统大型图形/音频库动辄数 MB | **65 台 Wasm32 微引擎合计仅 `126,750 B`（`123.8 KB`）**（最小帧控器 **`129 B`**） | **体积缩小百倍级，免下载瞬时装载** |
 | **Linux WebKitGTK 流畅度** | 切换页签一次性启动全部引擎 + 残留模糊滤镜造成掉帧 | **`runProgressiveAtelierHydration()` 24 ms 错峰渐进水合** + `html.xj-sw-webkit` 全局禁用 `backdrop-filter` + `!document.hidden` 后台休眠 + `xuanji_frame_governor.wasm` 滚动让帧 | **软件渲染下丝滑无尖峰、后台零空转** |
 | **编译构建速度** | 传统 LLVM / Rust 全量构建以秒/分钟计 | Grace Wasm32 **`0.8 ms–7.1 ms`**、Grace 原生 ELF **`33.4 ms–56.3 ms`** | **瞬时编译迭代，Zero-LLVM 无重型依赖** |
 
 ---
 
-## ⚔️ 璇玑 40 大超融合模块全景图（一个不漏）
+## ⚔️ 璇玑 90 大超融合模块全景图（45 Grace + 45 神血 · 21 ELF + 65 Wasm32）
 
-### 一、9 大 Grace 0.3.8 Zero-LLVM 原生 x86-64 引擎（合计 `307,252 B` / `300.1 KB`）
+### 一、21 大 Grace 0.3.8 Zero-LLVM 原生 x86-64 引擎（合计 `622,760 B` / `608.2 KB`）
 
 全部由 Grace 0.3.8 静态编译为独立原生 ELF，零 Python/Node/LLVM/libc 额外运行时包袱，安装至 `/usr/bin/xuanji-grace-*`：
 
@@ -58,8 +58,20 @@
 | `xuanji-grace-manifest` | `45,064 B` | `with fs.Read` | `3 ms` | **SHA-NI + CRC-32C + WyHash + Base64URL** 密码学资产清单与可复制证明（`run_grace_asset_manifest`） |
 | `xuanji-grace-rank` | `28,680 B` | `with fs.Read` | `1 ms` | 多维 Top-12 作品榜书排序器（`size` / `mtime` / `name`，`run_grace_rank_works`） |
 | `xuanji-grace-summary` | `28,680 B` | `with fs.Read` | `0 ms` | 作品匣五类资产（画作 / 古乐音频 / 影像视频 / 文稿数据 / 其他）分布画像（`run_grace_workspace_summary`） |
+| `xuanji-grace-health` | `24,584 B` | `with fs.Read` | `0 ms` | 作品匣健康体检引擎（空文件 / 超大文件 / 最大件 / 健康分，`run_grace_workspace_health`） |
+| `xuanji-grace-ext` | `28,680 B` | `with fs.Read` | `1 ms` | 作品匣扩展名精细画像引擎（PNG / JPG / WAV / MP4 / HTML / Wasm 主力格式占比，`run_grace_ext_profile`） |
+| `xuanji-grace-timeline` | `28,680 B` | `with fs.Read` | `0 ms` | 作品匣六段编年演进轴引擎（今日 / 3日 / 7日 / 14日 / 30日 / 更早 + 峰值时段，`run_grace_timeline`） |
+| `xuanji-grace-buckets` | `24,584 B` | `with fs.Read` | `0 ms` | **极小 24 KB** 作品匣五档体积量级与均重分布引擎（微/小/中/大/巨件，`run_grace_size_buckets`） |
+| `xuanji-grace-dups` | `24,584 B` | `with fs.Read` | `0 ms` | **极小 24 KB** 作品匣同字节量级疑似重件排查与可省空间估算引擎（`run_grace_dup_scan`） |
+| `xuanji-grace-depth` | `24,584 B` | `with fs.Read` | `1 ms` | **极小 24 KB** 作品匣目录树深度、根/子层件数与最深路径拓扑测绘引擎（`run_grace_dir_topology`） |
+| `xuanji-grace-stale` | `24,584 B` | `with fs.Read` | `1 ms` | **极小 24 KB** 作品匣零字节空档、微档与超 1 MiB 大档净度巡检引擎（`run_grace_stale_audit`） |
+| `xuanji-grace-namelen` | `24,584 B` | `with fs.Read` | `1 ms` | **极小 24 KB** 作品匣文件名空格、UTF-8 编码与超长路径规范体检引擎（`run_grace_name_hygiene`） |
+| `xuanji-grace-magic` | `28,680 B` | `with fs.Read` | `2 ms` | 作品匣二进制魔数头字节真身校验引擎（PNG/JPG/WebP/WAV/Wasm/ELF/PDF，`run_grace_magic_audit`） |
+| `xuanji-grace-quota` | `28,680 B` | `with fs.Read` | `2 ms` | **20 台 Grace ELF 里程碑** — 作品匣仓容算筹与压缩省空预测引擎（`run_grace_quota_forecast`） |
+| `xuanji-grace-entropy` | `28,680 B` | `with fs.Read` | `2 ms` | **90 模块里程碑** — 作品匣字节熵态与密实度感知引擎（高密/文稿/低熵/空档，`run_grace_entropy_scan`） |
+| `xuanji-grace-recent` | `24,584 B` | `with fs.Read` | `0 ms` | **极小 24 KB** 作品匣近期活跃窗口统计（24h / 7d / 30d + 最新作品，`run_grace_recent_activity`） |
 
-### 二、12 台 Grace 0.3.8 Wasm32 东方美学与数理引擎（合计 `20,971 B` / `20.5 KB`）
+### 二、24 台 Grace 0.3.8 Wasm32 东方美学微引擎（合计 `47,125 B` / `46.0 KB`）
 
 100% 纯定点整数运算、零浮点误差、零 `requestAnimationFrame` 常驻消耗，集齐**宋代四君子（梅 · 兰 · 竹 · 菊）**与**岁寒三友（松 · 竹 · 梅）**：
 
@@ -76,16 +88,54 @@
 | `xuanji_grace_chrysanthemum.wasm` | `1,579 B` | **四君子·菊** — 东篱寒菊多层辐射花瓣（4 套设色 + 4 档菊姿） |
 | `xuanji_grace_lotus.wasm` | `2,514 B` | **宋韵清供·莲** — 双层莲瓣、缺口莲叶叶脉与同心水波（81 色，4 套设色 + 4 档莲波） |
 | `xuanji_grace_pine.wasm` | `1,963 B` | **岁寒三友·松** — 苍翠老松、扇形针簇与远山淡雾（71 色，4 套设色 + 4 档松风） |
-| `xuanji_grace_crane.wasm` | `2,335 B` | **松鹤延年·鹤** — 丹顶仙鹤、S 型鹤颈、朱砂红日与池水倒影（69 色，4 套设色 + 4 档鹤姿，**第 40 模块**） |
+| `xuanji_grace_crane.wasm` | `2,335 B` | **松鹤延年·鹤** — 丹顶仙鹤、S 型鹤颈、朱砂红日与池水倒影（69 色，4 套设色 + 4 档鹤姿） |
+| `xuanji_grace_pagoda.wasm` | `1,933 B` | **宋代铁塔·宝塔** — 五层飞檐塔身、金顶刹尖、灯火拱门与弦月（68 色，4 套设色 + 4 档塔景） |
+| `xuanji_grace_screen.wasm` | `2,694 B` | **宋代四折·屏风** — 漆框铜铰、远山烟雨与孤舟横渡（93 色，4 套设色 + 4 档屏景） |
+| `xuanji_grace_fan.wasm` | `2,167 B` | **清风竹骨·折扇** — 洒金扇面、铜钉扇骨与远山落墨（75 色，4 套设色 + 4 档扇景） |
+| `xuanji_grace_pendant.wasm` | `1,659 B` | **平安云雷·玉佩** — 如意结编绳、金珠流苏与云雷雕纹（83 色，4 套玉质 + 4 档雕纹） |
+| `xuanji_grace_bridge.wasm` | `2,024 B` | **汴河宋韵·虹桥** — 单孔木构拱桥、朱栏垂柳与河波倒影（105 色，4 套设色 + 4 档桥景） |
+| `xuanji_grace_xuanpaper.wasm` | `2,323 B` | **澄心堂泥金宣纸** — 乌丝/朱丝界格、鱼尾暗花与压纸铜镇尺（83 色，**文房四宝·纸**） |
+| `xuanji_grace_sundial.wasm` | `2,123 B` | **汉唐赤道铜日晷** — 256×160 十二时辰赤道晷盘、晷针投影与四时日影（**`8.49 ms` / `285` 色**，**古天仪·日晷**） |
+| `xuanji_grace_teapot.wasm` | `2,065 B` | **宜兴西施紫砂壶** — 256×160 紫砂砂粒、弯流壶把与袅袅茶烟（**`8.57 ms` / `294` 色**，**20 台 Grace Wasm 里程碑**） |
+| `xuanji_grace_scroll.wasm` | `2,177 B` | **宋韵青绿山水手卷** — 256×160 玉轴锦裱、青绿叠嶂与云岚江影（**`8.70 ms` / `275` 色**，4 套设色） |
+| `xuanji_grace_koi.wasm` | `2,219 B` | **宋韵荷塘双鲤图** — 256×160 荷叶清波、丹顶双鲤与同心涟漪（**`7.79 ms` / `224` 色**，4 套池韵） |
+| `xuanji_grace_lantern.wasm` | `2,369 B` | **宋韵上元六角花灯** — 256×160 木格纱灯、暖烛流晕与朱红流苏（**`8.65 ms` / `760` 色**，4 套灯韵） |
+| `xuanji_grace_pavilion.wasm` | `2,401 B` | **宋韵湖心亭** — 256×160 重檐攒尖顶、远山烟岚与湖水倒影（**`8.35 ms` / `297` 色**，**24 台 Grace Wasm32 圆满**） |
 
-### 三、15 台神血 (Ichor 0.4.0) Wasm32 物理、声律与浮雕微引擎（合计 `23,242 B` / `22.7 KB`）
+### 三、41 台神血 (Ichor 0.4.0) Wasm32 物理、声律与浮雕微引擎（合计 `79,625 B` / `77.8 KB`）
 
 全部受 Octagon DBM 静态契约保护（零除零 / 零越界）、零 GC、在线性内存中直出像素或无损 PCM 音频：
 
 | 模块 | 体积 | 核心绝技 |
 | :--- | :--- | :--- |
 | `xuanji_bell_chime.wasm` | `1,886 B` | **曾侯乙青铜编钟** — 256×192 定向光浮雕甬钟、乳钉枚与雷纹鼓部（**`3.92 ms` / `1,403` 色**，4 套包浆） |
+| `xuanji_guqin.wasm` | `2,290 B` | **仲尼式七弦古琴** — 256×192 蛇腹断纹漆面、7 根丝弦与 13 金徽（**`3.84 ms` / `94` 色**，4 套大漆） |
+| `xuanji_pipa.wasm` | `2,036 B` | **紫檀曲项琵琶** — 256×192 梨形共鸣箱、品位竹桁与 4 根丝弦（**`3.49 ms` / `107` 色**，**古乐三绝齐聚**） |
+| `xuanji_blue_white.wasm` | `2,296 B` | **缠枝莲青花梅瓶** — 256×192 高肩御窑瓷器、如意云肩与仰莲瓣纹（**`2.96 ms` / `190` 色**，4 套釉色） |
+| `xuanji_censer.wasm` | `2,493 B` | **博山宣德铜炉** — 256×192 三足桥耳金雪斑古铜炉与篆香青烟（**`2.89 ms` / `191` 色**，4 套包浆） |
+| `xuanji_teabowl.wasm` | `1,630 B` | **建窑兔毫茶盏** — 256×192 辐射兔毫/曜变天目釉与点茶沫饽（**`1.34 ms` / `426` 色**，4 套窑釉） |
+| `xuanji_lantern.wasm` | `1,950 B` | **宋代六角宫灯** — 256×192 暖光烛晕、描金飞檐灯顶与流苏（**`2.13 ms` / `703` 色**，百版庆典） |
+| `xuanji_inkstone.wasm` | `2,107 B` | **宋代石渠端溪砚** — 256×192 砚池墨液高光、鸲鹆石眼与描金徽墨锭（**`2.37 ms` / `133` 色**，4 套名砚） |
+| `xuanji_brush.wasm` | `1,944 B` | **湘妃紫竹湖笔** — 256×192 铜箍斗笔、狼毫锋颖与宣纸墨韵晕染（**`2.59 ms` / `713` 色**，**文房四宝·笔**） |
+| `xuanji_inkstick.wasm` | `2,740 B` | **描金松烟御墨** — 256×192 云龙团花浮雕、朱砂款识与宋锦底衬（**`3.13 ms` / `99` 色**，**文房四宝齐聚**） |
+| `xuanji_compass.wasm` | `2,096 B` | **汉代青铜司南** — 256×192 天圆地方栻盘与磁勺（**`2.13 ms` / `121` 色**，4 套古盘样式，**60 模块一甲子镇馆之作**） |
+| `xuanji_armillary.wasm` | `2,071 B` | **璇玑玉衡浑天仪** — 256×192 黄赤经纬铜环、中央玉球与星宿夜幕（**`2.52 ms` / `549` 色**，**华夏古天仪三绝合璧**） |
+| `xuanji_bagua.wasm` | `2,020 B` | **宋韵太极八卦玉盘** — 256×192 八角玉盘、八宫爻纹与阴阳太极（**`3.08 ms` / `184` 色**，**64 模块六十四卦镇馆之作**） |
+| `xuanji_chime_jade.wasm` | `2,174 B` | **商周玉磬雅乐器** — 256×192 朱漆鎏金磬架、流苏与青白翡翠玉磬（**`2.41 ms` / `182` 色**，**古乐四绝合璧**） |
+| `xuanji_ruyi.wasm` | `1,802 B` | **玉雕灵芝如意** — 256×192 灵芝云头、S 曲玉柄与金穗流苏（**`1.99 ms` / `164` 色**，**50 台 Wasm32 里程碑镇馆之作**） |
+| `xuanji_ding.wasm` | `2,318 B` | **商周青铜礼鼎** — 256×192 立耳三足、饕餮云雷纹与礼香袅袅（**`2.19 ms` / `598` 色**，**70 模块 & 30 台神血 Wasm32 镇馆之作**） |
+| `xuanji_phoenix.wasm` | `1,973 B` | **商周玉凤佩饰** — 256×192 蜷尾凤冠、臣字目与金珠丝绦（**`1.80 ms` / `222` 色**，**72 模块七十二候镇馆之作**） |
+| `xuanji_dragon_seal.wasm` | `2,414 B` | **传国蟠龙玉玺** — 256×192 蟠龙印纽、方台玉玺与朱砂篆印（**`2.02 ms` / `192` 色**，**32 台神血 Wasm32**） |
+| `xuanji_bi_disc.wasm` | `1,960 B` | **汉代礼天谷纹苍璧** — 256×192 谷纹乳丁、云卷内环与朱绳金珠（**`2.38 ms` / `594` 色**，4 套古玉） |
+| `xuanji_konghou.wasm` | `2,357 B` | **唐韵凤首箜篌** — 256×192 敦煌弯弓音箱、鎏金凤首与十一金弦（**`2.37 ms` / `177` 色**，古乐五绝） |
+| `xuanji_xiao_flute.wasm` | `2,202 B` | **湘妃紫竹洞箫** — 256×192 湘妃斑竹竹节、六按音孔与朱红流苏（**`2.25 ms` / `437` 色**，古乐六绝） |
+| `xuanji_guzheng.wasm` | `2,114 B` | **宋韵雁柱古筝** — 256×192 桐木拱面、S 形雁柱与绿弦金丝（**`2.06 ms` / `164` 色**，古乐七绝 · 80 模块满贯） |
+| `xuanji_xun_ocarina.wasm` | `2,514 B` | **商周雅乐陶埙** — 256×192 卵形陶体、云雷肩纹与六按音孔（**`2.72 ms` / `257` 色**，古乐八音 · 60 台 Wasm32） |
+| `xuanji_drum_jiangu.wasm` | `2,274 B` | **战国楚漆建鼓** — 256×192 楚漆鼓架、凤纹鼓面与鎏金鼓钉（**`2.22 ms` / `163` 色**，古乐革音） |
+| `xuanji_sheng_pipes.wasm` | `2,114 B` | **汉唐凤翼芦笙** — 256×192 漆斗吹嘴、双翼十三簧管与鎏金箍圈（**`1.99 ms` / `290` 色**，**古乐十绝 · 八音匏音**） |
 | `xuanji_jade_bi.wasm` | `1,794 B` | 良渚宋韵玉璧云雷纹浮雕（和田羊脂 / 龙泉青玉 / 墨玉玄璧 / 古沁黄玉） |
+| `xuanji_bronze_mirror.wasm` | `2,311 B` | **汉唐瑞兽青铜镜** — 256×192 圆钮、瑞兽浮雕、铭文带与锯齿镜缘（**`1.69 ms` / `1,067` 色**，**40 台神血 Wasm / 64 台 Wasm 满贯**） |
+| `xuanji_jade_cong.wasm` | `2,183 B` | **良渚神人兽面玉琮** — 256×192 外方内圆、转角射面弦纹与神人兽面微雕（**`2.38 ms` / `1,559` 色**，**璧琮礼天地 · 90 模块镇馆礼器**） |
 | `xuanji_lacquer_kintsugi.wasm` | `1,941 B` | 宋代大漆金缮裂缝修复美学引擎 |
 | `xuanji_brocade_weave.wasm` | `1,778 B` | 宋锦经纬织造纹样直绘 |
 | `xuanji_ge_celadon.wasm` | `1,736 B` | 哥窑金丝铁线开片青瓷釉面模拟 |
@@ -100,7 +150,7 @@
 | `xuanji_smooth_scroll.wasm` | `744 B` | 临界阻尼弹簧平滑滚动微引擎（8 路并发容器） |
 | `xuanji_frame_governor.wasm` | `129 B` | 极简滚动让帧调度器（仅 **129 字节**） |
 
-> 另保留 **4 个神血原生 x86-64 ELF 回退引擎**（`xuanji-vault-audit`、`xuanji-sys-pulse`、`xuanji-gallery-gen`、`xuanji-ink-ledger`，单文件 `263,512 B`），与 9 个 Grace 原生引擎构成双保险灾备矩阵。
+> 另保留 **4 个神血原生 x86-64 ELF 回退引擎**（`xuanji-vault-audit`、`xuanji-sys-pulse`、`xuanji-gallery-gen`、`xuanji-ink-ledger`，单文件 `263,512 B`），与 12 个 Grace 原生引擎构成双保险灾备矩阵。
 
 ---
 

@@ -1,0 +1,220 @@
+// ichor/xuanji_xun_ocarina.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 商周雅乐陶埙引擎 (古乐八音 · 60台Wasm32里程碑)
+// Zero-dependency 256x192 RGBA Shang/Zhou ovoid clay Xun ocarina with carved yunlei band, 6 finger holes & rosewood stand
+// 4 museum pottery finishes: 0=黑陶龙山, 1=仰韶红陶, 2=青瓷釉埙, 3=古灰陶韵
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_xun_ocarina(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = 96
+
+    // Default style 0: 黑陶龙山 (Burnished Longshan black pottery on warm Song ivory)
+    var bg_r: i64 = 244;  var bg_g: i64 = 238;  var bg_b: i64 = 224
+    var bd_r: i64 = 52;   var bd_g: i64 = 50;   var bd_b: i64 = 54
+    var hi_r: i64 = 124;  var hi_g: i64 = 122;  var hi_b: i64 = 126
+    var gd_r: i64 = 212;  var gd_g: i64 = 176;  var gd_b: i64 = 96
+
+    if style == 1 {
+        // 仰韶红陶 (Yangshao terracotta red clay on celadon silk)
+        bg_r = 228; bg_g = 236; bg_b = 230
+        bd_r = 178; bd_g = 86;  bd_b = 58
+        hi_r = 228; hi_g = 148; hi_b = 112
+        gd_r = 76;  gd_g = 46;  gd_b = 38
+    } else if style == 2 {
+        // 青瓷釉埙 (Song celadon-glazed porcelain xun on deep indigo)
+        bg_r = 24;  bg_g = 34;  bg_b = 44
+        bd_r = 108; bd_g = 162; bd_b = 142
+        hi_r = 186; hi_g = 222; hi_b = 204
+        gd_r = 224; gd_g = 192; gd_b = 112
+    } else if style == 3 {
+        // 古灰陶韵 (Shang archaic ash-grey earthenware on warm parchment)
+        bg_r = 240; bg_g = 234; bg_b = 220
+        bd_r = 124; bd_g = 122; bd_b = 114
+        hi_r = 176; hi_g = 174; hi_b = 164
+        gd_r = 182; gd_g = 68;  gd_b = 54
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 26) + gr
+            var cg: i64 = bg_g - (y / 28) + gr
+            var cb: i64 = bg_b - (y / 30) + gr
+
+            let dx = x - cx
+            let dy = y - cy
+
+            // Soft oval drop shadow beneath wooden stand
+            let sdx = dx - 4
+            let sdy = y - 166
+            if (sdx * sdx) / 24 + sdy * sdy <= 96 {
+                cr = cr - 22; cg = cg - 22; cb = cb - 20
+            }
+
+            // Carved rosewood crescent pedestal stand (y: 148..166)
+            if y >= 148 && y <= 166 {
+                let sw = 44 + (y - 148) / 2
+                if abs_i(dx) <= sw {
+                    var dip: i64 = 0
+                    if y < 156 && abs_i(dx) < 28 { dip = 1 }
+                    if dip == 0 {
+                        let ssh = 14 - abs_i(dx) / 3
+                        cr = 78 + ssh; cg = 42 + ssh / 2; cb = 34 + ssh / 2
+                        if y == 165 { cr = 188; cg = 152; cb = 82 }
+                    }
+                }
+            }
+
+            // Ovoid / egg-shaped Xun body: y in [28, 156]
+            // Narrower rounded apex at top (y=28), fullest belly around y=112, rounded base at y=156
+            if y >= 28 && y <= 156 {
+                // Smooth asymmetric egg half-width profile
+                let t = y - 28  // 0..128
+                // Approximate egg radius: rises smoothly to max ~52 around t=84, rounds to 0 at t=128
+                var rx: i64 = 0
+                if t <= 84 {
+                    // Upper tapered dome: rx^2 ~ 52^2 * (1 - ((84-t)/84)^2) with slight pear taper
+                    let u = 84 - t
+                    let num = 7056 - u * u
+                    // integer sqrt approximation via scaled linear-quadratic blend
+                    rx = (52 * (t * 2 + 18)) / 186
+                    if num > 0 {
+                        let q = (num * 52) / 7056
+                        rx = (rx + q + 6) / 2
+                    }
+                    if t < 6 { rx = 10 + t * 2 }
+                } else {
+                    // Lower rounded belly (t: 85..128, span 44)
+                    let v = t - 84
+                    let rem = 1936 - v * v
+                    if rem > 0 {
+                        rx = (52 * rem) / 1936 + (12 * (44 - v)) / 44
+                        if rx > 52 { rx = 52 }
+                    }
+                }
+
+                if rx > 0 && abs_i(dx) <= rx {
+                    // 3D spherical-ovoid directional shading from upper-left
+                    let nx = (dx * 64) / (rx + 1)
+                    let ny = (dy * 64) / 68
+                    let lit = 26 - (nx * 2 + ny) / 5
+                    let tex = ((hash2d(x / 2, y / 2, seed) & 15) - 7)
+                    var xr: i64 = bd_r + lit + tex
+                    var xg: i64 = bd_g + lit + tex
+                    var xb: i64 = bd_b + lit + tex
+
+                    // Burnished specular ceramic sheen on upper-left shoulder
+                    let sp_d2 = (dx + 18) * (dx + 18) + (dy + 22) * (dy + 22)
+                    if sp_d2 < 360 {
+                        let sp_w = (360 - sp_d2) / 48
+                        xr = xr + ((hi_r - xr) * sp_w) / 10
+                        xg = xg + ((hi_g - xg) * sp_w) / 10
+                        xb = xb + ((hi_b - xb) * sp_w) / 10
+                    }
+
+                    // Top blow-hole aperture oval (y: 28..35)
+                    if y <= 35 && abs_i(dx) <= 9 {
+                        xr = 22; xg = 20; xb = 22
+                        if y >= 33 || abs_i(dx) >= 8 {
+                            xr = gd_r; xg = gd_g; xb = gd_b
+                        }
+                    }
+
+                    // Carved archaic yunlei (云雷) collar band around upper shoulder (y: 52..66)
+                    if y >= 52 && y <= 66 {
+                        if y == 52 || y == 53 || y == 65 || y == 66 {
+                            xr = (xr + gd_r) / 2
+                            xg = (xg + gd_g) / 2
+                            xb = (xb + gd_b) / 2
+                        } else {
+                            let pat = (((x + seed * 3) / 4) ^ (y / 3)) & 3
+                            if pat == 0 {
+                                xr = (xr * 2 + gd_r) / 3
+                                xg = (xg * 2 + gd_g) / 3
+                                xb = (xb * 2 + gd_b) / 3
+                            }
+                        }
+                    }
+
+                    // Subtle lower incised wave band (y: 132..140)
+                    if y >= 132 && y <= 140 {
+                        if y == 132 || y == 140 {
+                            xr = (xr + gd_r) / 2
+                            xg = (xg + gd_g) / 2
+                            xb = (xb + gd_b) / 2
+                        }
+                    }
+
+                    // 6 symmetrical carved finger holes (2 upper-mid + 4 lower-mid arc)
+                    // Holes at: (-16, 84), (16, 84), (-26, 106), (-9, 110), (9, 110), (26, 106)
+                    var in_hole: i64 = 0
+                    var in_rim: i64 = 0
+                    let h1 = (dx + 16) * (dx + 16) + (y - 84) * (y - 84)
+                    let h2 = (dx - 16) * (dx - 16) + (y - 84) * (y - 84)
+                    let h3 = (dx + 26) * (dx + 26) + (y - 106) * (y - 106)
+                    let h4 = (dx + 9) * (dx + 9) + (y - 110) * (y - 110)
+                    let h5 = (dx - 9) * (dx - 9) + (y - 110) * (y - 110)
+                    let h6 = (dx - 26) * (dx - 26) + (y - 106) * (y - 106)
+
+                    if h1 <= 25 || h2 <= 25 || h3 <= 25 || h4 <= 25 || h5 <= 25 || h6 <= 25 {
+                        in_hole = 1
+                    } else if h1 <= 42 || h2 <= 42 || h3 <= 42 || h4 <= 42 || h5 <= 42 || h6 <= 42 {
+                        in_rim = 1
+                    }
+
+                    if in_hole == 1 {
+                        xr = 18; xg = 16; xb = 18
+                    } else if in_rim == 1 {
+                        xr = (xr + gd_r) / 2
+                        xg = (xg + gd_g) / 2
+                        xb = (xb + gd_b) / 2
+                    }
+
+                    cr = xr; cg = xg; cb = xb
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    W * H * 4
+}

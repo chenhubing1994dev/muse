@@ -1,0 +1,190 @@
+// ichor/xuanji_bagua.ichor — 璇玑 · 宋韵太极八卦玉盘引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA octagonal jade/bronze Bagua mirror & Taiji centerpiece (64-module Hexagram milestone)
+// 4 ancient finishes: 0=青玉鎏金, 1=汉铜古镜, 2=宣纸水墨, 3=玄黑朱砂
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_bagua(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2
+
+    // Default style 0: 青玉鎏金 (Celadon jade octagonal disc with imperial brass rim & trigrams)
+    var bg_r: i64 = 244;  var bg_g: i64 = 239;  var bg_b: i64 = 228
+    var pl_r: i64 = 78;   var pl_g: i64 = 124;  var pl_b: i64 = 108
+    var rm_r: i64 = 212;  var rm_g: i64 = 176;  var rm_b: i64 = 96
+    var yang_r: i64 = 244; var yang_g: i64 = 238; var yang_b: i64 = 224
+    var yin_r: i64 = 34;  var yin_g: i64 = 48;  var yin_b: i64 = 44
+
+    if style == 1 {
+        // 汉铜古镜 (Han antique bronze mirror with verdigris patina)
+        bg_r = 236; bg_g = 230; bg_b = 216
+        pl_r = 124; pl_g = 106; pl_b = 74
+        rm_r = 204; rm_g = 166; rm_b = 88
+        yang_r = 228; yang_g = 202; yang_b = 136
+        yin_r = 52; yin_g = 44; yin_b = 34
+    } else if style == 2 {
+        // 宣纸水墨 (Song ink-wash Bagua chart on ivory xuan paper)
+        bg_r = 248; bg_g = 243; bg_b = 231
+        pl_r = 232; pl_g = 224; pl_b = 208
+        rm_r = 72;  rm_g = 68;  rm_b = 62
+        yang_r = 248; yang_g = 244; yang_b = 236
+        yin_r = 36; yin_g = 36; yin_b = 38
+    } else if style == 3 {
+        // 玄黑朱砂 (Obsidian lacquer with vermilion & gold trigrams)
+        bg_r = 24;  bg_g = 22;  bg_b = 26
+        pl_r = 44;  pl_g = 40;  pl_b = 46
+        rm_r = 186; rm_g = 68;  rm_b = 54
+        yang_r = 226; yang_g = 186; yang_b = 102
+        yin_r = 20; yin_g = 18; yin_b = 22
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let dy = y - cy
+            let ax = abs_i(dx)
+            let ay = abs_i(dy)
+            let r2 = dx * dx + dy * dy
+
+            // Subtle silk/paper grain
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 24) + gr
+            var cg: i64 = bg_g - (y / 26) + gr
+            var cb: i64 = bg_b - (y / 28) + gr
+
+            // Octagonal metric: max(ax, ay, (ax + ay) * 71 / 100)
+            let diag = ((ax + ay) * 71) / 100
+            var oct: i64 = ax
+            if ay > oct { oct = ay }
+            if diag > oct { oct = diag }
+
+            // Soft drop shadow behind octagon
+            let sdx = abs_i(dx - 4)
+            let sdy = abs_i(dy - 5)
+            let sdiag = ((sdx + sdy) * 71) / 100
+            var soct: i64 = sdx
+            if sdy > soct { soct = sdy }
+            if sdiag > soct { soct = sdiag }
+            if soct <= 78 && oct > 76 {
+                cr = cr - 28; cg = cg - 26; cb = cb - 22
+            }
+
+            // Octagonal jade/bronze plate (oct <= 76)
+            if oct <= 76 {
+                let sheen = 18 - (dx + dy) / 6
+                cr = pl_r + sheen + gr
+                cg = pl_g + sheen + gr
+                cb = pl_b + sheen + gr
+
+                // Outer octagonal brass rim (oct in [70, 76]) & inner ring (oct in [44, 47])
+                if oct >= 70 || (oct >= 44 && oct <= 47) {
+                    cr = rm_r + sheen / 2
+                    cg = rm_g + sheen / 2
+                    cb = rm_b + sheen / 2
+                    if oct >= 74 {
+                        cr = cr - 26; cg = cg - 24; cb = cb - 20
+                    }
+                }
+
+                // 8 Trigram Yao bars around oct in [51, 66]
+                if oct >= 51 && oct <= 66 {
+                    let band = (oct - 51) / 5
+                    let in_bar = ((oct - 51) % 5) <= 2
+                    if in_bar && band >= 0 && band <= 2 {
+                        // Determine which of the 8 sectors (0..7)
+                        var sec: i64 = 0
+                        var tang: i64 = 0
+                        if ay >= ax * 2 {
+                            sec = if dy < 0 { 0 } else { 4 }
+                            tang = ax
+                        } else if ax >= ay * 2 {
+                            sec = if dx > 0 { 2 } else { 6 }
+                            tang = ay
+                        } else {
+                            if dx > 0 && dy < 0 { sec = 1 }
+                            else if dx > 0 && dy > 0 { sec = 3 }
+                            else if dx < 0 && dy > 0 { sec = 5 }
+                            else { sec = 7 }
+                            tang = abs_i(ax - ay)
+                        }
+                        if tang <= 14 {
+                            // Trigram bit pattern rotated by seed
+                            let trig = (sec + seed) & 7
+                            let is_yang = ((trig >> band) & 1) == 1
+                            if is_yang || tang >= 3 {
+                                cr = rm_r + 16; cg = rm_g + 14; cb = rm_b + 10
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Central Taiji disc (radius 34, r2 <= 1156)
+            if r2 <= 1156 {
+                // Determine yin vs yang using standard two-semicircle S-curve
+                let d_top = dx * dx + (dy + 17) * (dy + 17)
+                let d_bot = dx * dx + (dy - 17) * (dy - 17)
+                var is_yang_side: i64 = if dx >= 0 { 1 } else { 0 }
+                if d_top <= 289 { is_yang_side = 1 }
+                if d_bot <= 289 { is_yang_side = 0 }
+                // Fish eyes
+                if d_top <= 25 { is_yang_side = 0 }
+                if d_bot <= 25 { is_yang_side = 1 }
+
+                let t_sheen = 14 - (dx + dy) / 5
+                if is_yang_side == 1 {
+                    cr = yang_r + t_sheen; cg = yang_g + t_sheen; cb = yang_b + t_sheen
+                } else {
+                    cr = yin_r + t_sheen / 2; cg = yin_g + t_sheen / 2; cb = yin_b + t_sheen / 2
+                }
+
+                // Thin gold bezel around Taiji
+                if r2 >= 1024 {
+                    cr = rm_r + 8; cg = rm_g + 6; cb = rm_b + 4
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

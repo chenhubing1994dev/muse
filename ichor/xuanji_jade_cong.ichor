@@ -1,0 +1,242 @@
+// ichor/xuanji_jade_cong.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 良渚神人兽面玉琮引擎 (41st Ichor Wasm32 · 65th Wasm32 · 90模块镇馆礼器)
+// Zero-dependency 256x192 RGBA Liangzhu ritual jade Cong (外方内圆, 转角射面, 弦纹, 神人兽面微雕)
+// 4 museum jade patinas: 0=蜜蜡黄琮, 1=鸡骨白沁, 2=青绿古玉, 3=玄墨黑玉
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn max_i(a: i64, b: i64) -> i64 {
+    if a > b { return a }
+    b
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_jade_cong(style: i64, seed: i64) -> i64 {
+    let cx: i64 = 128
+    let cy: i64 = 96
+
+    // Base jade RGB by patina style
+    var jr: i64 = 204
+    var jg: i64 = 172
+    var jb: i64 = 96
+    // Patina vein RGB
+    var vr: i64 = 166
+    var vg: i64 = 122
+    var vb: i64 = 64
+    // Background silk RGB (Song ivory / warm museum mount)
+    var bgr: i64 = 244
+    var bgg: i64 = 238
+    var bgb: i64 = 226
+
+    if style == 1 {
+        // 鸡骨白沁
+        jr = 226
+        jg = 220
+        jb = 206
+        vr = 186
+        vg = 168
+        vb = 136
+        bgr = 236
+        bgg = 232
+        bgb = 224
+    } else if style == 2 {
+        // 青绿古玉
+        jr = 124
+        jg = 168
+        jb = 144
+        vr = 172
+        vg = 152
+        vb = 104
+        bgr = 242
+        bgg = 240
+        bgb = 232
+    } else if style == 3 {
+        // 玄墨黑玉
+        jr = 74
+        jg = 82
+        jb = 80
+        vr = 152
+        vg = 142
+        vb = 112
+        bgr = 234
+        bgg = 228
+        bgb = 216
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let dy = y - cy
+            let ax = abs_i(dx)
+            let ay = abs_i(dy)
+            let cheb = max_i(ax, ay)
+            let r2 = dx * dx + dy * dy
+
+            // Soft silk weave background
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let weave = (((x + y) & 3) == 0)
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+            if weave {
+                r = r - 3
+                g = g - 3
+                b = b - 3
+            }
+
+            // Subtle museum drop shadow around outer square
+            let sdx = dx - 5
+            let sdy = dy - 6
+            let sax = abs_i(sdx)
+            let say = abs_i(sdy)
+            let scheb = max_i(sax, say)
+            if scheb <= 68 && (sax + say) <= 122 {
+                r = (r * 86) / 100
+                g = (g * 86) / 100
+                b = (b * 86) / 100
+            }
+
+            // Outer square Cong prism (外方, chamfered corners: cheb <= 64, ax + ay <= 116)
+            // With shallow vertical central channel grooves on the 4 cardinal sides (正中凹槽)
+            let in_outer = (cheb <= 64) && ((ax + ay) <= 116)
+            let in_bore = r2 <= 1089 // radius 33 inner circular bore (内圆)
+            let in_lip = (r2 > 1089) && (r2 <= 1521) // radius 33..39 projecting circular collar (射口)
+
+            if in_outer && !in_bore {
+                // Jade mineral clouding & patina veins (玉沁)
+                let n1 = hash2d(x / 4, y / 4, seed + 7)
+                let n2 = hash2d((x + y) / 6, (x - y + 256) / 6, seed + 19)
+                let vein = ((n1 + n2) / 2)
+                var shade: i64 = 100
+
+                // Directional top-left lighting across square bevels
+                shade = shade - (dx * 16) / 64 - (dy * 18) / 64
+
+                // Outer bevel highlight/shadow
+                if cheb >= 58 || (ax + ay) >= 110 {
+                    if dx + dy < 0 {
+                        shade = shade + 16
+                    } else {
+                        shade = shade - 18
+                    }
+                }
+
+                // Cardinal central vertical channel (四面正中凹槽, ax < 8 or ay < 8 outside collar)
+                if !in_lip && (ax <= 7 || ay <= 7) {
+                    shade = shade - 14
+                    if ax == 7 || ay == 7 {
+                        shade = shade + 8
+                    }
+                }
+
+                // Projecting circular inner collar (射口玉壁)
+                if in_lip {
+                    shade = shade + 12 - ((dx + dy) * 10) / 40
+                    if r2 >= 1420 && r2 <= 1521 {
+                        shade = shade - 12
+                    }
+                }
+
+                // Four-corner Liangzhu deity-beast mask relief (转角神人兽面微雕)
+                // Symmetric in all 4 quadrants around (ax, ay) in [32..56]
+                if ax >= 24 && ax <= 58 && ay >= 24 && ay <= 58 {
+                    // Horizontal parallel incised bands (弦纹)
+                    if (ay == 28 || ay == 31 || ay == 52 || ay == 55) && ax >= 26 && ax <= 56 {
+                        shade = shade - 15
+                    }
+                    if (ax == 28 || ax == 31 || ax == 52 || ax == 55) && ay >= 26 && ay <= 56 {
+                        shade = shade - 10
+                    }
+
+                    // Iconic twin circular beast eyes near corner diagonal
+                    let ex1 = ax - 42
+                    let ey1 = ay - 38
+                    let er1 = ex1 * ex1 + ey1 * ey1
+                    let ex2 = ax - 38
+                    let ey2 = ay - 46
+                    let er2 = ex2 * ex2 + ey2 * ey2
+
+                    if er1 <= 25 && er1 >= 9 {
+                        shade = shade + 18
+                    } else if er1 < 9 {
+                        shade = shade - 22
+                    }
+                    if er2 <= 16 && er2 >= 4 {
+                        shade = shade + 14
+                    } else if er2 < 4 {
+                        shade = shade - 18
+                    }
+                }
+
+                // Mix base jade and mineral patina vein
+                var mix_v: i64 = 0
+                if vein > 158 {
+                    mix_v = (vein - 158) * 3
+                    if mix_v > 100 { mix_v = 100 }
+                }
+                let mr = (jr * (100 - mix_v) + vr * mix_v) / 100
+                let mg = (jg * (100 - mix_v) + vg * mix_v) / 100
+                let mb = (jb * (100 - mix_v) + vb * mix_v) / 100
+
+                r = (mr * shade) / 100 + (n1 - 128) / 36
+                g = (mg * shade) / 100 + (n1 - 128) / 36
+                b = (mb * shade) / 100 + (n1 - 128) / 36
+            } else if in_bore {
+                // Inner circular bore depth shadow (内圆孔壁阴影)
+                let inner_edge = 1089 - r2
+                if inner_edge < 220 {
+                    // Inner cylindrical wall sheen
+                    var wall_s: i64 = 78 + (dx * 14) / 33 + (dy * 14) / 33
+                    r = (jr * wall_s) / 100
+                    g = (jg * wall_s) / 100
+                    b = (jb * wall_s) / 100
+                } else {
+                    // Recessed silk center inside the bore
+                    r = (bgr * 88) / 100 + grain
+                    g = (bgg * 88) / 100 + grain
+                    b = (bgb * 88) / 100 + grain
+                }
+            }
+
+            // Subtle museum frame border
+            if x == 8 || x == W - 9 || y == 8 || y == H - 9 {
+                r = 201
+                g = 169
+                b = 106
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

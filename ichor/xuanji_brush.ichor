@@ -1,0 +1,163 @@
+// ichor/xuanji_brush.ichor — 璇玑 · 湘妃紫竹湖笔引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Chinese calligraphy brush with bamboo shaft, brass ferrule, wolf-hair tip & ink drop
+// 4 scholar shaft styles: 0=湘妃斑竹, 1=小叶紫檀, 2=青花瓷杆, 3=乌木鎏金
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_brush(shaft: i64, seed: i64) -> i64 {
+    // Default shaft 0: 湘妃斑竹 (Spotted Xiangfei bamboo)
+    var bg_r: i64 = 244; var bg_g: i64 = 239; var bg_b: i64 = 228
+    var sh_r: i64 = 196; var sh_g: i64 = 158; var sh_b: i64 = 98
+    var sp_r: i64 = 112; var sp_g: i64 = 64;  var sp_b: i64 = 42
+    var fr_r: i64 = 216; var fr_g: i64 = 178; var fr_b: i64 = 92
+
+    if shaft == 1 {
+        // 小叶紫檀
+        sh_r = 96;  sh_g = 44;  sh_b = 38
+        sp_r = 62;  sp_g = 28;  sp_b = 24
+        fr_r = 228; fr_g = 192; fr_b = 104
+    } else if shaft == 2 {
+        // 青花瓷杆
+        sh_r = 236; sh_g = 240; sh_b = 242
+        sp_r = 38;  sp_g = 72;  sp_b = 142
+        fr_r = 188; fr_g = 204; fr_b = 198
+    } else if shaft == 3 {
+        // 乌木鎏金
+        bg_r = 238; bg_g = 234; bg_b = 224
+        sh_r = 44;  sh_g = 42;  sh_b = 44
+        sp_r = 222; sp_g = 184; sp_b = 94
+        fr_r = 232; fr_g = 196; fr_b = 102
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x, y, seed) & 7) - 3
+            var cr: i64 = bg_r - (y * 12) / H + grain / 2
+            var cg: i64 = bg_g - (y * 12) / H + grain / 2
+            var cb: i64 = bg_b - (y * 12) / H + grain / 2
+
+            // Wet ink bloom splash on xuan paper at lower-left (62, 138)
+            let bdx = x - 62
+            let bdy = y - 138
+            let br2 = bdx * bdx + bdy * bdy
+            let bloom_jit = (hash2d(x / 4, y / 4, seed) & 15) * 14
+            if br2 + bloom_jit < 780 {
+                let d = clamp(210 - (br2 * 180) / 780, 0, 210)
+                cr = (cr * (255 - d) + 34 * d) / 255
+                cg = (cg * (255 - d) + 38 * d) / 255
+                cb = (cb * (255 - d) + 42 * d) / 255
+            }
+
+            // Diagonal brush axis from upper-right (216, 26) to tip (72, 126)
+            // u = position along shaft, v = perpendicular distance from axis
+            let rx = x - 72
+            let ry = y - 126
+            // Direction vector approx (144, -100) -> normalized scaled by 175
+            let u = (rx * 144 - ry * 100) / 175
+            let v = (rx * 100 + ry * 144) / 175
+            let av = abs_i(v)
+
+            // Soft drop shadow offset below brush
+            let s_u = ((rx - 4) * 144 - (ry - 8) * 100) / 175
+            let s_v = abs_i(((rx - 4) * 100 + (ry - 8) * 144) / 175)
+            if s_u >= 4 && s_u <= 176 && s_v <= 9 {
+                cr = cr - 22; cg = cg - 22; cb = cb - 20
+            }
+
+            if u >= 0 && u <= 176 {
+                if u < 36 {
+                    // Tapered wolf-hair bristle tuft (笔锋, u in [0, 36])
+                    let bw = if u < 18 { (u * 9) / 18 } else { 9 - ((u - 18) * 2) / 18 }
+                    if av <= bw && bw > 0 {
+                        let hair_shade = 16 - (v * v) / 3
+                        // Ink-soaked black tip transitioning to warm tawny wolf hair
+                        if u < 20 {
+                            cr = 26 + hair_shade / 2 + grain
+                            cg = 28 + hair_shade / 2 + grain
+                            cb = 32 + hair_shade / 2 + grain
+                        } else {
+                            let mix = (u - 20) * 14
+                            cr = clamp(32 + (mix * 140) / 224 + hair_shade + grain, 0, 255)
+                            cg = clamp(32 + (mix * 108) / 224 + hair_shade + grain, 0, 255)
+                            cb = clamp(34 + (mix * 68) / 224 + hair_shade + grain, 0, 255)
+                        }
+                    }
+                } else if u < 52 {
+                    // Ornate brass/horn ferrule collar (笔斗, u in [36, 52])
+                    if av <= 8 {
+                        let shade = 22 - (v * v) / 2
+                        cr = fr_r + shade + grain
+                        cg = fr_g + shade + grain
+                        cb = fr_b + shade + grain
+                        if u == 38 || u == 50 {
+                            cr = cr - 28; cg = cg - 28; cb = cb - 24
+                        }
+                    }
+                } else {
+                    // Cylindrical bamboo / rosewood shaft (笔杆, u in [52, 176])
+                    let sw = if u > 168 { 6 } else { 7 }
+                    if av <= sw {
+                        let shade = 20 - (v * v) / 2
+                        cr = sh_r + shade + grain
+                        cg = sh_g + shade + grain
+                        cb = sh_b + shade + grain
+                        // Bamboo joint rings or porcelain floral bands
+                        if u == 92 || u == 93 || u == 138 || u == 139 {
+                            cr = sp_r + shade / 2; cg = sp_g + shade / 2; cb = sp_b + shade / 2
+                        } else if ((hash2d(u / 5, (v + 12) / 3, seed) & 7) == 0) {
+                            cr = (cr + sp_r) / 2
+                            cg = (cg + sp_g) / 2
+                            cb = (cb + sp_b) / 2
+                        }
+                        // Brass hanging loop cap at shaft end (u > 170)
+                        if u > 170 {
+                            cr = fr_r + shade / 2; cg = fr_g + shade / 2; cb = fr_b + shade / 2
+                        }
+                    }
+                }
+            }
+
+            // Vermilion seal chop (lower-right)
+            if x >= W - 32 && x <= W - 18 && y >= H - 30 && y <= H - 16 {
+                let border = x == W - 32 || x == W - 18 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

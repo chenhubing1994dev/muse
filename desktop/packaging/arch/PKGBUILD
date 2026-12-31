@@ -1,7 +1,7 @@
 # Maintainer: Xuanji Project <xuanji@localhost>
 pkgname=xuanji-desktop
 pkgver=0.1.0
-pkgrel=94
+pkgrel=119
 pkgdesc="璇玑 (Xuanji) local-first Eastern-craft AI workstation & Five-Tone healing studio (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/xuanji"
@@ -140,6 +140,78 @@ package() {
       "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-summary"
     install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-summary" \
       "${pkgdir}/usr/bin/xuanji-grace-summary"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-recent" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-recent" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-recent"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-recent" \
+      "${pkgdir}/usr/bin/xuanji-grace-recent"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-health" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-health" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-health"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-health" \
+      "${pkgdir}/usr/bin/xuanji-grace-health"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-ext" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-ext" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-ext"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-ext" \
+      "${pkgdir}/usr/bin/xuanji-grace-ext"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-timeline" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-timeline" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-timeline"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-timeline" \
+      "${pkgdir}/usr/bin/xuanji-grace-timeline"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-buckets" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-buckets" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-buckets"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-buckets" \
+      "${pkgdir}/usr/bin/xuanji-grace-buckets"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-dups" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-dups" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-dups"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-dups" \
+      "${pkgdir}/usr/bin/xuanji-grace-dups"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-depth" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-depth" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-depth"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-depth" \
+      "${pkgdir}/usr/bin/xuanji-grace-depth"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-stale" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-stale" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-stale"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-stale" \
+      "${pkgdir}/usr/bin/xuanji-grace-stale"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-namelen" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-namelen" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-namelen"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-namelen" \
+      "${pkgdir}/usr/bin/xuanji-grace-namelen"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-magic" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-magic" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-magic"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-magic" \
+      "${pkgdir}/usr/bin/xuanji-grace-magic"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-quota" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-quota" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-quota"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-quota" \
+      "${pkgdir}/usr/bin/xuanji-grace-quota"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-entropy" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-entropy" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-entropy"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-entropy" \
+      "${pkgdir}/usr/bin/xuanji-grace-entropy"
   fi
   ln -s Xuanji "${pkgdir}/usr/lib/xuanji-desktop"
 

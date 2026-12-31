@@ -1,0 +1,196 @@
+// ichor/xuanji_sheng_pipes.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 汉唐凤翼芦笙引擎 (古乐十绝 · 八音匏音)
+// Zero-dependency 256x192 RGBA Tang/Song 17-pipe Phoenix-wing Sheng mouth organ with lacquered windchest & gilded bamboo pipes
+// 4 museum finishes: 0=朱漆金笙, 1=黑漆紫竹, 2=青玉翠笙, 3=铜鎏金笙
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_sheng_pipes(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+
+    // Default style 0: 朱漆金笙 (Cinnabar gourd windchest & golden bamboo pipes on Song ivory)
+    var bg_r: i64 = 244;  var bg_g: i64 = 238;  var bg_b: i64 = 224
+    var wc_r: i64 = 178;  var wc_g: i64 = 52;   var wc_b: i64 = 44
+    var pp_r: i64 = 216;  var pp_g: i64 = 174;  var pp_b: i64 = 88
+    var gd_r: i64 = 234;  var gd_g: i64 = 196;  var gd_b: i64 = 96
+
+    if style == 1 {
+        // 黑漆紫竹 (Black lacquer windchest & dark purple-bamboo pipes on celadon silk)
+        bg_r = 228; bg_g = 236; bg_b = 230
+        wc_r = 42;  wc_g = 38;  wc_b = 44
+        pp_r = 104; pp_g = 64;  pp_b = 62
+        gd_r = 236; gd_g = 198; gd_b = 102
+    } else if style == 2 {
+        // 青玉翠笙 (Celadon jade windchest & silver-jade pipes on deep indigo)
+        bg_r = 24;  bg_g = 34;  bg_b = 44
+        wc_r = 98;  wc_g = 154; wc_b = 136
+        pp_r = 166; pp_g = 204; pp_b = 186
+        gd_r = 228; gd_g = 194; gd_b = 108
+    } else if style == 3 {
+        // 铜鎏金笙 (Imperial gilded bronze windchest & warm ivory-bamboo pipes on parchment)
+        bg_r = 240; bg_g = 234; bg_b = 220
+        wc_r = 188; wc_g = 148; wc_b = 68
+        pp_r = 228; pp_g = 212; pp_b = 164
+        gd_r = 244; gd_g = 210; gd_b = 106
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 26) + gr
+            var cg: i64 = bg_g - (y / 28) + gr
+            var cb: i64 = bg_b - (y / 30) + gr
+
+            let dx = x - cx
+            let adx = abs_i(dx)
+
+            // Soft oval drop shadow beneath windchest base (y: 168..178)
+            let sdy = y - 172
+            if (dx * dx) / 20 + sdy * sdy <= 96 {
+                cr = cr - 22; cg = cg - 22; cb = cb - 20
+            }
+
+            // Curved mouthpiece spout extending right from windchest (x: cx+28..cx+72, y: 128..154)
+            if x >= cx + 26 && x <= cx + 72 && y >= 126 && y <= 156 {
+                let mx = x - (cx + 26)
+                let my_center = 148 - (mx * 16) / 46
+                let mhalf = 7 - (mx * 3) / 46
+                if abs_i(y - my_center) <= mhalf {
+                    let msh = 16 - (y - my_center) * 4
+                    cr = wc_r + msh + gr; cg = wc_g + msh + gr; cb = wc_b + msh + gr
+                    // Brass mouthpiece tip
+                    if x >= cx + 64 {
+                        cr = gd_r + msh / 2; cg = gd_g + msh / 2; cb = gd_b + msh / 2
+                    }
+                }
+            }
+
+            // 13 symmetrical vertical bamboo/gold organ pipes in twin phoenix-wing silhouette (y: 16..134)
+            // Pipe columns spaced every 6px: pipe_idx in [-6..+6], center x = cx + pipe_idx * 6
+            if y >= 16 && y <= 134 && adx <= 40 {
+                let sx = dx + 39
+                let p_col = sx / 6        // 0..12
+                let p_loc = (sx % 6) - 3  // -3..+2
+                let p_idx = p_col - 6     // -6..+6
+                let ap = abs_i(p_idx)
+
+                // Twin phoenix-wing top profile: tallest near |p_idx|=2 (y=18), slight center dip (y=30), outer taper (y=68)
+                var top_y: i64 = 18
+                if ap == 0 {
+                    top_y = 32
+                } else if ap == 1 {
+                    top_y = 22
+                } else if ap == 2 {
+                    top_y = 18
+                } else {
+                    top_y = 18 + (ap - 2) * 12
+                }
+
+                if y >= top_y && abs_i(p_loc) <= 2 {
+                    // Cylindrical pipe shading
+                    let psh = 20 - p_loc * 10
+                    let pvar = ((hash2d(p_col, y / 16, seed) & 15) - 7)
+                    var pr: i64 = pp_r + psh + pvar
+                    var pg: i64 = pp_g + psh + pvar
+                    var pb: i64 = pp_b + psh + pvar
+
+                    // Dark acoustic resonance slit near upper quarter of each pipe
+                    let slit_y = top_y + 14 + (ap * 2)
+                    if abs_i(y - slit_y) <= 3 && p_loc == 0 {
+                        pr = 32; pg = 26; pb = 24
+                    }
+                    // Finger hole near lower quarter of pipe
+                    if abs_i(y - 116) <= 2 && p_loc == 0 {
+                        pr = 26; pg = 22; pb = 20
+                    }
+                    // Gilded bevel at pipe top rim
+                    if y <= top_y + 2 {
+                        pr = gd_r; pg = gd_g; pb = gd_b
+                    }
+                    // Specular gloss along left edge of each pipe
+                    if p_loc == -1 {
+                        pr = pr + 22; pg = pg + 20; pb = pb + 16
+                    }
+
+                    cr = pr; cg = pg; cb = pb
+                }
+            }
+
+            // Gilded brass retaining hoop (箍圈) clasping the pipe bundle around y: 78..85
+            if y >= 78 && y <= 85 && adx <= 42 {
+                let hsh = 18 - abs_i(y - 81) * 6 - adx / 4
+                cr = gd_r + hsh + gr
+                cg = gd_g + hsh + gr
+                cb = gd_b + hsh + gr
+            }
+
+            // Lacquered gourd windchest bowl (笙斗: y in 126..172)
+            if y >= 126 && y <= 172 {
+                let wy = y - 146
+                // Bowl profile: neck at y=126 (rx=34), full rounded belly at y=148 (rx=40), flat foot at y=172 (rx=24)
+                var brx: i64 = 38 - (wy * wy) / 48
+                if y < 134 { brx = 34 + (y - 126) / 2 }
+                if adx <= brx {
+                    let bsh = 24 - (dx * 28) / (brx + 1) - (wy / 2)
+                    var wr: i64 = wc_r + bsh + gr
+                    var wg: i64 = wc_g + bsh + gr
+                    var wb: i64 = wc_b + bsh + gr
+
+                    // Gilded collar ring at top & bottom of windchest
+                    if y <= 130 || y >= 168 {
+                        wr = gd_r + bsh / 2; wg = gd_g + bsh / 2; wb = gd_b + bsh / 2
+                    }
+                    // Painted gold cloud band around middle of windchest (y: 146..154)
+                    if y >= 146 && y <= 154 {
+                        if y == 146 || y == 154 || (((x + seed * 3) / 5) & 1) == 0 {
+                            wr = (wr + gd_r) / 2; wg = (wg + gd_g) / 2; wb = (wb + gd_b) / 2
+                        }
+                    }
+
+                    cr = wr; cg = wg; cb = wb
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    W * H * 4
+}

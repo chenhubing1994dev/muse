@@ -1,0 +1,159 @@
+// ichor/xuanji_compass.ichor — 璇玑 · 汉代青铜司南罗盘引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Han dynasty Sinan magnetic compass (square earth plate, round heaven well & lodestone spoon)
+// 60-module Jiazi milestone centerpiece for Xuanji (璇玑)
+// 4 ancient compass styles: 0=汉铜鎏金, 1=青玉栻盘, 2=黑曜玄盘, 3=紫檀嵌金
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_compass(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2
+
+    // Default style 0: 汉铜鎏金 (Han antique bronze earth plate with gold compass rings)
+    var bg_r: i64 = 242; var bg_g: i64 = 237; var bg_b: i64 = 226
+    var pl_r: i64 = 96;  var pl_g: i64 = 74;  var pl_b: i64 = 48
+    var gd_r: i64 = 228; var gd_g: i64 = 190; var gd_b: i64 = 96
+    var wl_r: i64 = 166; var wl_g: i64 = 136; var wl_b: i64 = 74
+    var sp_r: i64 = 54;  var sp_g: i64 = 58;  var sp_b: i64 = 66
+
+    if style == 1 {
+        // 青玉栻盘 (Celadon jade divination plate)
+        pl_r = 72;  pl_g = 114; pl_b = 98
+        gd_r = 224; gd_g = 192; gd_b = 104
+        wl_r = 148; wl_g = 186; wl_b = 168
+        sp_r = 42;  sp_g = 52;  sp_b = 50
+    } else if style == 2 {
+        // 黑曜玄盘 (Obsidian dark plate with bright gold)
+        bg_r = 28;  bg_g = 30;  bg_b = 34
+        pl_r = 42;  pl_g = 44;  pl_b = 50
+        gd_r = 238; gd_g = 200; gd_b = 104
+        wl_r = 68;  wl_g = 72;  wl_b = 80
+        sp_r = 212; sp_g = 176; sp_b = 88
+    } else if style == 3 {
+        // 紫檀嵌金 (Rosewood inlaid with brass gold)
+        pl_r = 88;  pl_g = 44;  pl_b = 38
+        gd_r = 232; gd_g = 196; gd_b = 102
+        wl_r = 142; wl_g = 94;  wl_b = 64
+        sp_r = 38;  sp_g = 36;  sp_b = 40
+    }
+
+    // Spoon orientation: 4 cardinal / intercardinal hints from seed & 3
+    let dir = seed & 3
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let dy = y - cy
+            let adx = abs_i(dx)
+            let ady = abs_i(dy)
+            let r2 = dx * dx + dy * dy
+            let grain = (hash2d(x, y, seed) & 7) - 3
+
+            var cr: i64 = bg_r - (y * 10) / H + grain / 2
+            var cg: i64 = bg_g - (y * 10) / H + grain / 2
+            var cb: i64 = bg_b - (y * 10) / H + grain / 2
+
+            // Square earth plate (地盘方座): half-size 74px
+            let in_plate = adx <= 74 && ady <= 74
+            if !in_plate && x >= cx - 68 && x <= cx + 80 && y >= cy - 68 && y <= cy + 80 {
+                cr = cr - 32; cg = cg - 32; cb = cb - 28
+            }
+
+            if in_plate {
+                let bevel = if dx < -66 || dy < -66 { 18 } else if dx > 66 || dy > 66 { -16 } else { 0 }
+                cr = pl_r + bevel + grain
+                cg = pl_g + bevel + grain
+                cb = pl_b + bevel + grain
+
+                // Outer gilded square frame & 8-trigram corner ticks
+                if adx == 70 || ady == 70 || adx == 66 || ady == 66 {
+                    cr = gd_r; cg = gd_g; cb = gd_b
+                }
+
+                // Concentric 24-direction heaven rings (二十四山向刻度)
+                if (r2 >= 3364 && r2 <= 3600) || (r2 >= 2116 && r2 <= 2304) || (r2 >= 1156 && r2 <= 1296) {
+                    cr = gd_r; cg = gd_g; cb = gd_b
+                } else if r2 > 1296 && r2 < 3364 {
+                    // Radial cardinal & 24-mountain spoke marks
+                    let on_axis = adx <= 1 || ady <= 1 || abs_i(adx - ady) <= 1
+                    let on_sub = abs_i(adx * 2 - ady) <= 1 || abs_i(ady * 2 - adx) <= 1
+                    if on_axis {
+                        cr = gd_r; cg = gd_g; cb = gd_b
+                    } else if on_sub && r2 > 2304 {
+                        cr = (cr + gd_r) / 2; cg = (cg + gd_g) / 2; cb = (cb + gd_b) / 2
+                    }
+                } else if r2 < 1156 {
+                    // Smooth polished central heaven well (天池, radius 34)
+                    let sheen = 22 - ((dx + dy + 16) * (dx + dy + 16)) / 180
+                    cr = wl_r + sheen + grain / 2
+                    cg = wl_g + sheen + grain / 2
+                    cb = wl_b + sheen + grain / 2
+                }
+
+                // Lodestone Sinan spoon (磁石司南杓) rotating by dir
+                var ux: i64 = dx
+                var uy: i64 = dy
+                if dir == 1 { ux = dy; uy = 0 - dx }
+                else if dir == 2 { ux = 0 - dx; uy = 0 - dy }
+                else if dir == 3 { ux = 0 - dy; uy = dx }
+
+                // Bowl of spoon centered at (0, -6) radius 13, handle pointing south (uy in [4, 28])
+                let bdy = uy + 6
+                let in_bowl = ux * ux + bdy * bdy <= 169
+                let in_handle = uy >= 4 && uy <= 28 && abs_i(ux) <= 2 + (28 - uy) / 9
+                if in_bowl || in_handle {
+                    let s_shade = 28 - ((ux + 4) * (ux + 4)) / 12
+                    cr = sp_r + s_shade + grain
+                    cg = sp_g + s_shade + grain
+                    cb = sp_b + s_shade + grain
+                    // Specular highlight dot on spoon bowl
+                    if (ux + 4) * (ux + 4) + (bdy + 4) * (bdy + 4) <= 16 {
+                        cr = cr + 48; cg = cg + 48; cb = cb + 44
+                    }
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

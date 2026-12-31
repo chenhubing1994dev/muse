@@ -1,0 +1,153 @@
+// ichor/xuanji_inkstick.ichor — 璇玑 · 描金松烟御墨引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Huizhou pine-soot inkstick with gilded relief frame, cloud medallion & brocade box
+// Completes 文房四宝 (笔 · 墨 · 纸 · 砚) in Grace 0.3.8 x Ichor 0.4.0
+// 4 imperial ink recipes: 0=松烟描金, 1=油烟漆光, 2=朱砂贡墨, 3=青黛石绿
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_inkstick(recipe: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2
+
+    // Default recipe 0: 松烟描金 (Deep matte pine-soot black with bright gold leaf)
+    var bg_r: i64 = 236; var bg_g: i64 = 228; var bg_b: i64 = 210
+    var ik_r: i64 = 32;  var ik_g: i64 = 32;  var ik_b: i64 = 36
+    var gd_r: i64 = 232; var gd_g: i64 = 192; var gd_b: i64 = 96
+    var ac_r: i64 = 186; var ac_g: i64 = 66;  var ac_b: i64 = 52
+
+    if recipe == 1 {
+        // 油烟漆光 (Glossy tung-oil soot with warm specular sheen)
+        ik_r = 22;  ik_g = 24;  ik_b = 28
+        gd_r = 244; gd_g = 212; gd_b = 118
+        ac_r = 196; ac_g = 86;  ac_b = 58
+    } else if recipe == 2 {
+        // 朱砂贡墨 (Imperial cinnabar vermilion inkstick)
+        bg_r = 242; bg_g = 236; bg_b = 224
+        ik_r = 148; ik_g = 46;  ik_b = 42
+        gd_r = 238; gd_g = 204; gd_b = 108
+        ac_r = 242; ac_g = 226; ac_b = 184
+    } else if recipe == 3 {
+        // 青黛石绿 (Mineral azurite-malachite scholar inkstick)
+        bg_r = 238; bg_g = 236; bg_b = 226
+        ik_r = 44;  ik_g = 86;  ik_b = 76
+        gd_r = 228; gd_g = 194; gd_b = 104
+        ac_r = 186; ac_g = 68;  ac_b = 54
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x, y, seed) & 7) - 3
+            // Subtle Song brocade silk-box background lattice
+            let broc = if ((x + y) % 16 == 0) || ((abs_i(x - y)) % 16 == 0) { -8 } else { 0 }
+            var cr: i64 = bg_r - (y * 10) / H + broc + grain / 2
+            var cg: i64 = bg_g - (y * 10) / H + broc + grain / 2
+            var cb: i64 = bg_b - (y * 10) / H + broc + grain / 2
+
+            // Upright octagonal-bevel imperial inkstick bar: x in [92, 164], y in [22, 170]
+            let in_bar = x >= 92 && x <= 164 && y >= 22 && y <= 170
+            // 3D right & bottom extruded thickness + drop shadow
+            let in_side = (x > 164 && x <= 172 && y >= 28 && y <= 176) || (y > 170 && y <= 176 && x >= 98 && x <= 172)
+            let in_shad = (x > 172 && x <= 182 && y >= 34 && y <= 182) || (y > 176 && y <= 182 && x >= 104 && x <= 182)
+
+            if in_shad {
+                cr = cr - 34; cg = cg - 34; cb = cb - 30
+            } else if in_side {
+                cr = ik_r - 14 + grain; cg = ik_g - 14 + grain; cb = ik_b - 14 + grain
+            } else if in_bar {
+                let dx = x - cx
+                let bevel = if x < 98 || y < 28 { 16 } else if x > 158 || y > 164 { -14 } else { 0 }
+                let sheen = if recipe == 1 {
+                    clamp(24 - (dx * dx) / 36, 0, 24)
+                } else {
+                    clamp(10 - (dx * dx) / 80, 0, 10)
+                }
+                cr = ik_r + bevel + sheen + grain
+                cg = ik_g + bevel + sheen + grain
+                cb = ik_b + bevel + sheen + grain
+
+                // Raised double gilded border frame (描金边栏)
+                let outer_f = (x >= 98 && x <= 158 && y >= 28 && y <= 164) && (x == 98 || x == 99 || x == 157 || x == 158 || y == 28 || y == 29 || y == 163 || y == 164)
+                let inner_f = (x >= 104 && x <= 152 && y >= 34 && y <= 158) && (x == 104 || x == 152 || y == 34 || y == 158)
+                if outer_f || inner_f {
+                    cr = gd_r + grain; cg = gd_g + grain; cb = gd_b + grain
+                }
+
+                // Upper gilded cloud-medallion relief (云龙团花) centered at (128, 62)
+                let mdy = y - 62
+                let mr2 = dx * dx + mdy * mdy
+                if mr2 <= 289 && mr2 >= 169 {
+                    cr = gd_r + grain; cg = gd_g + grain; cb = gd_b + grain
+                } else if mr2 < 144 {
+                    let pat = (abs_i(dx) + abs_i(mdy) + seed * 3) % 7
+                    if pat == 0 || pat == 1 {
+                        cr = gd_r; cg = gd_g; cb = gd_b
+                    }
+                }
+
+                // Vertical gilded calligraphy plaque (御制墨铭) in center x in [120, 136], y in [88, 146]
+                if x >= 119 && x <= 137 && y >= 88 && y <= 146 {
+                    let p_border = x == 119 || x == 137 || y == 88 || y == 146
+                    if p_border {
+                        cr = gd_r; cg = gd_g; cb = gd_b
+                    } else {
+                        // Stylized vertical gold seal-script glyph strokes
+                        let cell_y = (y - 92) % 14
+                        let glyph_bit = (abs_i(dx) <= 4 && (cell_y == 2 || cell_y == 6 || cell_y == 10)) || (abs_i(dx) == 0 && cell_y >= 2 && cell_y <= 10)
+                        if glyph_bit && y >= 92 && y <= 142 {
+                            cr = gd_r; cg = gd_g; cb = gd_b
+                        }
+                    }
+                }
+
+                // Small imperial vermilion seal stamp at bottom of plaque
+                if x >= 123 && x <= 133 && y >= 149 && y <= 155 {
+                    if x == 123 || x == 133 || y == 149 || y == 155 || ((x ^ y) & 1) == 0 {
+                        cr = ac_r; cg = ac_g; cb = ac_b
+                    }
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

@@ -1,0 +1,193 @@
+// ichor/xuanji_blue_white.ichor — 璇玑 · 缠枝莲青花梅瓶引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Meiping porcelain vase with cobalt lotus petals & scrolling floral belly
+// 4 imperial kiln glazes: 0=苏麻青花, 1=霁蓝留白, 2=釉里红莲, 3=粉彩御窑
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+// Meiping vase half-width profile (classic high-shouldered slender Song/Ming silhouette)
+fn meiping_half_w(y: i64) -> i64 {
+    if y < 22 || y > 170 { return 0 }
+    // Small lip & rolled mouth
+    if y < 30 { return 18 - (y - 22) / 3 }
+    // Short narrow neck
+    if y < 38 { return 15 + (y - 30) }
+    // Broad rounded high shoulder expanding smoothly to max width 52 at y=68
+    if y < 68 {
+        let t = y - 38
+        return 23 + (t * 29) / 30
+    }
+    // Slender graceful taper down to foot ring (width 24 at y=166)
+    if y <= 166 {
+        let t = y - 68
+        return 52 - (t * 28) / 98
+    }
+    // Foot ring
+    26
+}
+
+fn render_blue_white(glaze: i64, seed: i64) -> i64 {
+    let cx = W / 2
+
+    // Base porcelain glaze & cobalt pigment RGB
+    var pz_r: i64 = 240; var pz_g: i64 = 242; var pz_b: i64 = 244
+    var cb_r: i64 = 34;  var cb_g: i64 = 66;  var cb_b: i64 = 136
+    var ac_r: i64 = 62;  var ac_g: i64 = 98;  var ac_b: i64 = 164
+    var bg_r: i64 = 244; var bg_g: i64 = 239; var bg_b: i64 = 228
+
+    if glaze == 1 {
+        // 霁蓝留白 (Sacrificial deep blue with white reserved motifs)
+        pz_r = 28;  pz_g = 48;  pz_b = 104
+        cb_r = 238; cb_g = 240; cb_b = 242
+        ac_r = 188; ac_g = 202; ac_b = 222
+        bg_r = 242; bg_g = 237; bg_b = 226
+    } else if glaze == 2 {
+        // 釉里红莲 (Underglaze copper red lotus)
+        pz_r = 242; pz_g = 238; pz_b = 230
+        cb_r = 158; cb_g = 44;  cb_b = 42
+        ac_r = 186; ac_g = 86;  ac_b = 76
+        bg_r = 244; bg_g = 238; bg_b = 226
+    } else if glaze == 3 {
+        // 粉彩御窑 (Famille rose imperial celadon-tint)
+        pz_r = 246; pz_g = 242; pz_b = 234
+        cb_r = 198; cb_g = 94;  cb_b = 112
+        ac_r = 74;  ac_g = 128; ac_b = 98
+        bg_r = 238; bg_g = 236; bg_b = 228
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let grain = (hash2d(x, y, seed) & 7) - 3
+            let mist = (y * 14) / H
+            var cr: i64 = bg_r - mist + grain / 2
+            var cg: i64 = bg_g - mist + grain / 2
+            var cb: i64 = bg_b - mist + grain / 2
+
+            // Subtle display plinth table shadow under foot
+            if y >= 166 && y <= 178 {
+                let d_foot = abs_i(dx)
+                if d_foot <= 46 && y <= 174 {
+                    cr = bg_r - 36 - (y - 166) * 2
+                    cg = bg_g - 38 - (y - 166) * 2
+                    cb = bg_b - 34 - (y - 166) * 2
+                }
+            }
+
+            let hw = meiping_half_w(y)
+            if hw > 0 && abs_i(dx) <= hw {
+                // Cylindrical light shading (soft warm highlight on upper-left)
+                let norm_x = (dx * 100) / (hw + 1)
+                let shade = 24 - (norm_x * norm_x) / 380
+                let spec_dx = norm_x + 38
+                let spec = if abs_i(spec_dx) < 18 && y > 32 && y < 156 {
+                    (18 - abs_i(spec_dx)) * 2
+                } else {
+                    0
+                }
+
+                // Default porcelain body
+                var pr: i64 = pz_r
+                var pg: i64 = pz_g
+                var pb: i64 = pz_b
+
+                // Painted decorative bands (double cobalt lines + motifs)
+                let is_ring = y == 30 || y == 34 || y == 50 || y == 53 || y == 132 || y == 135 || y == 162 || y == 165
+                if is_ring {
+                    pr = cb_r; pg = cb_g; pb = cb_b
+                } else if y >= 38 && y < 50 {
+                    // Shoulder ruyi cloud collar (如意云肩纹)
+                    let u = ((norm_x + 120 + seed * 7) % 40) - 20
+                    let arch = 40 + (u * u) / 48
+                    if y >= arch {
+                        pr = cb_r; pg = cb_g; pb = cb_b
+                    }
+                } else if y > 55 && y < 130 {
+                    // Scrolling lotus belly motif (缠枝莲纹)
+                    let sx = norm_x + 140 + seed * 11
+                    let cell_x = (sx % 56) - 28
+                    let cell_y = y - 92
+                    // Sinusoid-like vine stem approximated with parabola
+                    let vine_y = 92 + ((abs_i((sx % 80) - 40) - 20) * 14) / 20
+                    let near_vine = abs_i(y - vine_y) <= 2
+                    // Stylized lotus flower rosette
+                    let r2 = cell_x * cell_x + cell_y * cell_y
+                    let in_flower = r2 >= 18 && r2 <= 220 && ((abs_i(cell_x) + abs_i(cell_y)) % 9 < 5)
+                    let in_center = r2 < 24
+                    // Secondary leaf buds above/below vine
+                    let bud_x = ((sx + 28) % 56) - 28
+                    let bud_y = abs_i(y - 72)
+                    let bud_y2 = abs_i(y - 114)
+                    let in_bud = (bud_x * bud_x + bud_y * bud_y < 64) || (bud_x * bud_x + bud_y2 * bud_y2 < 64)
+
+                    if in_flower {
+                        pr = cb_r; pg = cb_g; pb = cb_b
+                    } else if in_center || in_bud || near_vine {
+                        pr = ac_r; pg = ac_g; pb = ac_b
+                    }
+                } else if y > 136 && y < 161 {
+                    // Upright lotus-petal foot band (仰莲瓣纹)
+                    let u = ((norm_x + 120 + seed * 5) % 32) - 16
+                    let tip_y = 140 + (u * u) / 14
+                    if y >= tip_y && abs_i(u) <= 13 {
+                        if y == tip_y || abs_i(u) >= 11 {
+                            pr = cb_r; pg = cb_g; pb = cb_b
+                        } else if abs_i(u) <= 4 && y >= 146 && y <= 156 {
+                            pr = ac_r; pg = ac_g; pb = ac_b
+                        }
+                    }
+                }
+
+                // Subtle rim darkening at vase mouth
+                if y < 24 {
+                    pr = pr - 28; pg = pg - 28; pb = pb - 28
+                }
+
+                cr = pr + shade + spec + grain / 2
+                cg = pg + shade + spec + grain / 2
+                cb = pb + shade + spec + grain / 2
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

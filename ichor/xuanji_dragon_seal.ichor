@@ -1,0 +1,161 @@
+// ichor/xuanji_dragon_seal.ichor — 璇玑 · 传国蟠龙玉玺引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA imperial carved jade dragon seal (Panlong Yuxi / 蟠龙玉玺) with cinnabar stamp impression
+// 4 imperial seal stones: 0=和氏白玉, 1=青玉蟠龙, 2=寿山田黄, 3=鸡血赤印
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_dragon_seal(style: i64, seed: i64) -> i64 {
+    let sx = 96
+    let sy = 126
+
+    // Default style 0: 和氏白玉 (Mutton-fat Heshi white jade on Song brocade silk)
+    var bg_r: i64 = 244;  var bg_g: i64 = 238;  var bg_b: i64 = 226
+    var jd_r: i64 = 236;  var jd_g: i64 = 234;  var jd_b: i64 = 222
+    var sh_r: i64 = 178;  var sh_g: i64 = 182;  var sh_b: i64 = 172
+    var gd_r: i64 = 212;  var gd_g: i64 = 174;  var gd_b: i64 = 92
+
+    if style == 1 {
+        // 青玉蟠龙 (Hetian celadon-jade seal on warm ivory silk)
+        bg_r = 240; bg_g = 238; bg_b = 228
+        jd_r = 108; jd_g = 154; jd_b = 136
+        sh_r = 66;  sh_g = 102; sh_b = 88
+    } else if style == 2 {
+        // 寿山田黄 (Imperial golden Tianhuang stone on dark indigo silk)
+        bg_r = 28;  bg_g = 34;  bg_b = 46
+        jd_r = 224; jd_g = 174; jd_b = 76
+        sh_r = 164; sh_g = 114; sh_b = 38
+    } else if style == 3 {
+        // 鸡血赤印 (Changhua chicken-blood cinnabar stone on celadon silk)
+        bg_r = 232; bg_g = 238; bg_b = 232
+        jd_r = 186; jd_g = 64;  jd_b = 52
+        sh_r = 112; sh_g = 42;  sh_b = 38
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 22) + gr
+            var cg: i64 = bg_g - (y / 24) + gr
+            var cb: i64 = bg_b - (y / 26) + gr
+
+            // Right side: Imperial vermilion cinnabar seal impression on xuan paper card (x in [168, 232], y in [78, 142])
+            if x >= 164 && x <= 236 && y >= 74 && y <= 146 {
+                // Xuan paper slip
+                cr = 248 + gr; cg = 243 + gr; cb = 232 + gr
+                if x == 164 || x == 236 || y == 74 || y == 146 {
+                    cr = 196; cg = 184; cb = 160
+                }
+                // Cinnabar stamp square (x in [174, 226], y in [84, 136])
+                if x >= 174 && x <= 226 && y >= 84 && y <= 136 {
+                    let bx = x - 174
+                    let by = y - 84
+                    let is_frame = bx <= 3 || bx >= 49 || by <= 3 || by >= 49
+                    let is_grid = abs_i(bx - 26) <= 1 || abs_i(by - 26) <= 1
+                    // Archaic seal-script strokes (篆文笔画) modulated by seed
+                    let stroke_h = (by % 10 <= 2) && (((bx / 6 + by / 10 + seed) & 1) == 0)
+                    let stroke_v = (bx % 10 <= 2) && (((by / 6 + bx / 10 + seed) & 1) == 1)
+                    if is_frame || is_grid || stroke_h || stroke_v {
+                        let ink_var = (hash2d(x, y, seed) & 15) - 7
+                        cr = 184 + ink_var; cg = 56 + ink_var / 2; cb = 46 + ink_var / 2
+                    }
+                }
+            }
+
+            // Soft drop shadow beneath jade seal plinth
+            if x >= sx - 44 && x <= sx + 54 && y >= sy + 24 && y <= sy + 36 {
+                cr = cr - 28; cg = cg - 26; cb = cb - 22
+            }
+
+            // Square jade seal plinth (印台): front face x in [sx-42, sx+42], y in [sy-12, sy+28]
+            let on_front = x >= sx - 42 && x <= sx + 42 && y >= sy - 12 && y <= sy + 28
+            // Top beveled perspective face: y in [sy-28, sy-13], width tapers slightly
+            let on_top = y >= sy - 28 && y <= sy - 13 && abs_i(x - sx) <= 42 - ((sy - 13 - y) / 2)
+
+            if on_front {
+                let vein = ((hash2d(x / 3, y / 3, seed) & 23) - 11)
+                let shade = 14 - (x - (sx - 42)) / 5 - (y - (sy - 12)) / 4 + vein / 2
+                cr = jd_r + shade; cg = jd_g + shade; cb = jd_b + shade
+                // Carved gold meander border along plinth waist
+                if y == sy - 8 || y == sy + 24 || (y >= sy + 6 && y <= sy + 10 && ((x / 4) & 1) == 0) {
+                    cr = (cr + gd_r) / 2; cg = (cg + gd_g) / 2; cb = (cb + gd_b) / 2
+                }
+                // Red cinnabar trace at very bottom edge of seal base
+                if y >= sy + 26 {
+                    cr = 182; cg = 62; cb = 50
+                }
+            } else if on_top {
+                let tsh = 22 - (sy - 13 - y)
+                cr = jd_r + tsh; cg = jd_g + tsh; cb = jd_b + tsh
+                if y == sy - 28 || y == sy - 13 {
+                    cr = sh_r; cg = sh_g; cb = sh_b
+                }
+            }
+
+            // Coiled Dragon Arch Finial (蟠龙印纽) rising above plinth (centered at sx, sy-44)
+            let dx = x - sx
+            let dy = y - (sy - 36)
+            let dr2 = (dx * dx * 9) / 10 + (dy * dy * 12) / 10
+            if dr2 <= 961 && dr2 >= 256 && y <= sy - 18 {
+                let vein2 = ((hash2d(x / 2, y / 2, seed) & 19) - 9)
+                let dsh = 20 - (dx + dy) / 3 + vein2 / 2
+                cr = jd_r + dsh; cg = jd_g + dsh; cb = jd_b + dsh
+                // Dragon dorsal ridge scales & golden mane accent
+                if dr2 >= 784 && ((dx + dy) & 3) == 0 {
+                    cr = (cr + gd_r * 2) / 3; cg = (cg + gd_g * 2) / 3; cb = (cb + gd_b * 2) / 3
+                }
+            }
+            // Dragon head boss at crest (sx - 12, sy - 60)
+            let hx = x - (sx - 10); let hy = y - (sy - 58)
+            let hd2 = hx * hx + hy * hy
+            if hd2 <= 144 {
+                let hsh = 24 - hd2 / 8
+                cr = jd_r + hsh; cg = jd_g + hsh; cb = jd_b + hsh
+                if (hx + 3) * (hx + 3) + (hy + 2) * (hy + 2) <= 6 {
+                    cr = gd_r; cg = gd_g; cb = gd_b
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

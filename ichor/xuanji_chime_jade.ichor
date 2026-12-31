@@ -1,0 +1,158 @@
+// ichor/xuanji_chime_jade.ichor — 璇玑 · 商周玉磬雅乐器引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA ancient Chinese suspended jade chime stone (Bianqing / 玉磬) on crimson-gold wood rack
+// Completes 古乐四绝 (编钟 · 古琴 · 琵琶 · 玉磬)
+// 4 imperial jade styles: 0=和田青玉, 1=羊脂白玉, 2=墨玉玄磬, 3=翡翠碧磬
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_chime_jade(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+
+    // Default style 0: 和田青玉 (Hetian celadon jade chime stone on Song ivory silk)
+    var bg_r: i64 = 246;  var bg_g: i64 = 241;  var bg_b: i64 = 230
+    var jd_r: i64 = 114;  var jd_g: i64 = 158;  var jd_b: i64 = 138
+    var wk_r: i64 = 112;  var wk_g: i64 = 42;   var wk_b: i64 = 34
+    var gd_r: i64 = 212;  var gd_g: i64 = 176;  var gd_b: i64 = 96
+
+    if style == 1 {
+        // 羊脂白玉 (Mutton-fat white jade on warm celadon-gray silk)
+        bg_r = 230; bg_g = 236; bg_b = 230
+        jd_r = 238; jd_g = 236; jd_b = 224
+        wk_r = 92;  wk_g = 56;  wk_b = 42
+    } else if style == 2 {
+        // 墨玉玄磬 (Black ink-jade on antique gold parchment)
+        bg_r = 238; bg_g = 230; bg_b = 212
+        jd_r = 46;  jd_g = 54;  jd_b = 56
+        wk_r = 128; wk_g = 46;  wk_b = 36
+    } else if style == 3 {
+        // 翡翠碧磬 (Emerald imperial jade on deep obsidian silk)
+        bg_r = 24;  bg_g = 32;  bg_b = 34
+        jd_r = 64;  jd_g = 166; jd_b = 118
+        wk_r = 148; wk_g = 52;  wk_b = 40
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 22) + gr
+            var cg: i64 = bg_g - (y / 24) + gr
+            var cb: i64 = bg_b - (y / 26) + gr
+
+            // Crimson-lacquer wood chime rack (top beam + two side posts + foot stands)
+            let on_beam = y >= 22 && y <= 34 && x >= 24 && x <= W - 24
+            let on_lpost = x >= 38 && x <= 48 && y >= 22 && y <= H - 18
+            let on_rpost = x >= W - 48 && x <= W - 38 && y >= 22 && y <= H - 18
+            let on_lfoot = y >= H - 22 && y <= H - 12 && x >= 24 && x <= 62
+            let on_rfoot = y >= H - 22 && y <= H - 12 && x >= W - 62 && x <= W - 24
+            if on_beam || on_lpost || on_rpost || on_lfoot || on_rfoot {
+                let wsh = 14 - ((x + y) & 15)
+                cr = wk_r + wsh; cg = wk_g + wsh; cb = wk_b + wsh
+                // Gold end-caps on top beam
+                if on_beam && (x <= 34 || x >= W - 34 || y == 22 || y == 34) {
+                    cr = gd_r; cg = gd_g; cb = gd_b
+                }
+            }
+
+            // Gold silk suspension cord from top beam to jade apex
+            if abs_i(x - cx) <= 1 && y >= 34 && y <= 62 {
+                cr = gd_r; cg = gd_g; cb = gd_b
+            }
+
+            // Flanking crimson silk tassels hanging from beam
+            if (abs_i(x - 66) <= 2 || abs_i(x - (W - 66)) <= 2) && y >= 34 && y <= 98 {
+                cr = 182; cg = 66; cb = 52
+                if y >= 54 && y <= 60 {
+                    cr = gd_r; cg = gd_g; cb = gd_b
+                }
+            }
+
+            // Inverted-V / L-shaped ancient Bianqing jade stone (玉磬)
+            // Apex at (cx, 54); left wing slopes down-left to x=62; right wing slopes down-right to x=W-58
+            var in_jade: i64 = 0
+            var edge_dist: i64 = 99
+            if x >= 62 && x <= W - 58 {
+                let dx_apex = x - cx
+                let top_y = if dx_apex < 0 { 54 + (0 - dx_apex) * 42 / 100 } else { 54 + dx_apex * 36 / 100 }
+                let bot_y = if dx_apex < 0 { 104 + (0 - dx_apex) * 28 / 100 } else { 104 + dx_apex * 22 / 100 }
+                if y >= top_y && y <= bot_y {
+                    in_jade = 1
+                    let d1 = y - top_y
+                    let d2 = bot_y - y
+                    let d3 = x - 62
+                    let d4 = (W - 58) - x
+                    edge_dist = d1
+                    if d2 < edge_dist { edge_dist = d2 }
+                    if d3 < edge_dist { edge_dist = d3 }
+                    if d4 < edge_dist { edge_dist = d4 }
+                }
+            }
+
+            if in_jade == 1 {
+                // Translucent jade shading + deterministic mineral veins
+                let vein = ((hash2d(x / 3, y / 2, seed) & 31) - 16) / 2
+                let sheen = 24 - abs_i(x - (cx - 12)) / 3 - abs_i(y - 84) / 3 + vein
+                cr = jd_r + sheen
+                cg = jd_g + sheen
+                cb = jd_b + sheen
+
+                // Carved gold cloud-scroll inner border
+                if edge_dist >= 3 && edge_dist <= 5 {
+                    cr = (cr + gd_r) / 2
+                    cg = (cg + gd_g) / 2
+                    cb = (cb + gd_b) / 2
+                } else if edge_dist <= 1 {
+                    cr = cr - 28; cg = cg - 24; cb = cb - 20
+                }
+
+                // Suspension hole near apex (cx, 66)
+                let hdx = x - cx
+                let hdy = y - 66
+                if hdx * hdx + hdy * hdy <= 14 {
+                    cr = bg_r - 18; cg = bg_g - 18; cb = bg_b - 16
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

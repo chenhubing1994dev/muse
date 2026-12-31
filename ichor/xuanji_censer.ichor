@@ -1,0 +1,173 @@
+// ichor/xuanji_censer.ichor — 璇玑 · 博山宣德炉引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Song/Ming bronze incense censer with loop ears, tripod feet & rising smoke
+// 4 antique bronze patinas: 0=棠梨古铜, 1=宣德金褐, 2=松石青绿, 3=玄铁鎏金
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn censer_half_w(y: i64) -> i64 {
+    if y < 94 || y > 152 { return 0 }
+    // Flared rim lip (口沿)
+    if y < 102 { return 48 - (y - 94) / 2 }
+    // Slightly constricted neck (颈)
+    if y < 108 { return 44 }
+    // Rounded belly (鼓腹)
+    let dy = y - 128
+    let w = 52 - (dy * dy) / 26
+    if w > 24 { return w }
+    24
+}
+
+fn render_censer(patina: i64, seed: i64) -> i64 {
+    let cx = W / 2
+
+    // Default patina 0: 棠梨古铜 (Pear-skin bronze)
+    var bz_r: i64 = 128; var bz_g: i64 = 86;  var bz_b: i64 = 54
+    var gd_r: i64 = 204; var gd_g: i64 = 166; var gd_b: i64 = 88
+    var bg_r: i64 = 242; var bg_g: i64 = 236; var bg_b: i64 = 224
+    var sm_r: i64 = 206; var sm_g: i64 = 212; var sm_b: i64 = 208
+
+    if patina == 1 {
+        // 宣德金褐
+        bz_r = 152; bz_g = 112; bz_b = 58
+        gd_r = 232; gd_g = 196; gd_b = 108
+        bg_r = 244; bg_g = 238; bg_b = 226
+        sm_r = 218; sm_g = 214; sm_b = 204
+    } else if patina == 2 {
+        // 松石青绿
+        bz_r = 62;  bz_g = 108; bz_b = 96
+        gd_r = 192; gd_g = 168; gd_b = 96
+        bg_r = 236; bg_g = 238; bg_b = 228
+        sm_r = 202; sm_g = 218; sm_b = 212
+    } else if patina == 3 {
+        // 玄铁鎏金
+        bz_r = 52;  bz_g = 50;  bz_b = 54
+        gd_r = 224; gd_g = 186; gd_b = 96
+        bg_r = 32;  bg_g = 34;  bg_b = 38
+        sm_r = 162; sm_g = 168; sm_b = 174
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let grain = (hash2d(x, y, seed) & 7) - 3
+            let mist = (y * 14) / H
+            var cr: i64 = bg_r - (if patina == 3 { 0 - mist / 2 } else { mist }) + grain / 2
+            var cg: i64 = bg_g - (if patina == 3 { 0 - mist / 2 } else { mist }) + grain / 2
+            var cb: i64 = bg_b - (if patina == 3 { 0 - mist / 2 } else { mist }) + grain / 2
+
+            // Curling incense smoke ribbon (篆香青烟) rising from mouth y in [18, 94]
+            if y >= 18 && y < 94 {
+                let phase = y + seed * 13
+                let w1 = abs_i((phase % 48) - 24) - 12
+                let w2 = abs_i(((phase * 2 + 12) % 36) - 18) - 9
+                let smoke_x = cx + w1 + w2 / 2
+                let sdist = abs_i(x - smoke_x)
+                let spread = 2 + (94 - y) / 14
+                if sdist <= spread {
+                    let alpha = (spread - sdist + 1) * 18
+                    let blend = clamp(alpha, 0, 120)
+                    cr = (cr * (255 - blend) + sm_r * blend) / 255
+                    cg = (cg * (255 - blend) + sm_g * blend) / 255
+                    cb = (cb * (255 - blend) + sm_b * blend) / 255
+                }
+            }
+
+            // Wooden display stand shadow beneath tripod feet
+            if y >= 162 && y <= 174 && abs_i(dx) <= 58 {
+                if y <= 168 {
+                    cr = cr - 34; cg = cg - 34; cb = cb - 30
+                } else {
+                    cr = cr - 16; cg = cg - 16; cb = cb - 14
+                }
+            }
+
+            // Tripod feet (三足) at y in [150, 166]
+            let in_foot_l = y >= 148 && y <= 166 && dx >= -40 && dx <= -26
+            let in_foot_r = y >= 148 && y <= 166 && dx >= 26 && dx <= 40
+            let in_foot_c = y >= 150 && y <= 164 && abs_i(dx) <= 7
+
+            // Curved bridge handles / ears (桥耳) rising above rim on left & right
+            let ear_l = y >= 82 && y <= 98 && dx >= -48 && dx <= -30
+            let ear_r = y >= 82 && y <= 98 && dx >= 30 && dx <= 48
+            let ear_hole_l = y >= 88 && y <= 96 && dx >= -43 && dx <= -35
+            let ear_hole_r = y >= 88 && y <= 96 && dx >= 35 && dx <= 43
+            let on_ear = (ear_l && !ear_hole_l) || (ear_r && !ear_hole_r)
+
+            let hw = censer_half_w(y)
+            let in_body = hw > 0 && abs_i(dx) <= hw
+
+            if in_body || on_ear || in_foot_l || in_foot_r || in_foot_c {
+                let norm_x = if hw > 0 { (dx * 100) / (hw + 1) } else { dx * 2 }
+                let shade = 24 - (norm_x * norm_x) / 360
+                let spec_dx = norm_x + 34
+                let spec = if in_body && abs_i(spec_dx) < 18 {
+                    (18 - abs_i(spec_dx)) * 2
+                } else {
+                    0
+                }
+
+                // Subtle gilded collar band & mouth lip highlight
+                let is_gold = (in_body && (y == 94 || y == 95 || y == 104 || y == 105 || y == 148))
+                if is_gold {
+                    cr = gd_r + shade / 2 + spec / 2 + grain
+                    cg = gd_g + shade / 2 + spec / 2 + grain
+                    cb = gd_b + shade / 2 + spec / 2 + grain
+                } else {
+                    // Subtle bronze fleck patina (金雪斑)
+                    let fleck = (hash2d(x / 2, y / 2, seed) & 63) == 7
+                    if fleck && in_body {
+                        cr = gd_r + shade / 2
+                        cg = gd_g + shade / 2
+                        cb = gd_b + shade / 2
+                    } else {
+                        cr = bz_r + shade + spec + grain
+                        cg = bz_g + shade + spec + grain
+                        cb = bz_b + shade + spec + grain
+                    }
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

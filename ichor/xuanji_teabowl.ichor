@@ -1,0 +1,151 @@
+// ichor/xuanji_teabowl.ichor — 璇玑 · 建窑兔毫茶盏引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Song Jian ware tea bowl with hare's-fur streaks & matcha foam
+// 4 Song kiln glazes: 0=兔毫玄盏, 1=曜变天目, 2=油滴建盏, 3=影青茶瓯
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+fn render_teabowl(glaze: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = H / 2
+
+    // Default glaze 0: 兔毫玄盏 (Hare's-fur tenmoku)
+    var bg_r: i64 = 240; var bg_g: i64 = 235; var bg_b: i64 = 224
+    var gl_r: i64 = 26;  var gl_g: i64 = 24;  var gl_b: i64 = 26
+    var st_r: i64 = 164; var st_g: i64 = 114; var st_b: i64 = 66
+    var tm_r: i64 = 148; var tm_g: i64 = 172; var tm_b: i64 = 116
+
+    if glaze == 1 {
+        // 曜变天目 (Iridescent sapphire/indigo starlight tenmoku)
+        bg_r = 28;  bg_g = 30;  bg_b = 34
+        gl_r = 20;  gl_g = 24;  gl_b = 42
+        st_r = 88;  st_g = 142; st_b = 204
+        tm_r = 128; tm_g = 158; tm_b = 112
+    } else if glaze == 2 {
+        // 油滴建盏 (Silvery oil-spot iron glaze)
+        bg_r = 234; bg_g = 230; bg_b = 220
+        gl_r = 32;  gl_g = 32;  gl_b = 36
+        st_r = 174; st_g = 182; st_b = 190
+        tm_r = 164; tm_g = 180; tm_b = 126
+    } else if glaze == 3 {
+        // 影青茶瓯 (Song Qingbai translucent celadon tea cup)
+        bg_r = 242; bg_g = 238; bg_b = 228
+        gl_r = 176; gl_g = 206; gl_b = 202
+        st_r = 224; st_g = 238; st_b = 234
+        tm_r = 142; tm_g = 166; tm_b = 114
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let dy = y - cy
+            let r2 = dx * dx + dy * dy
+            let grain = (hash2d(x, y, seed) & 7) - 3
+            var cr: i64 = bg_r - (y * 12) / H + grain / 2
+            var cg: i64 = bg_g - (y * 12) / H + grain / 2
+            var cb: i64 = bg_b - (y * 12) / H + grain / 2
+
+            // Outer drop shadow of ceramic bowl on wooden tray
+            let sdx = dx - 6
+            let sdy = dy - 8
+            let sr2 = sdx * sdx + sdy * sdy
+            if sr2 <= 5476 && r2 > 5184 {
+                cr = cr - 32; cg = cg - 32; cb = cb - 28
+            }
+
+            if r2 <= 5184 {
+                // Within bowl outer rim (radius 72)
+                if r2 >= 4489 {
+                    // Lip rim edge (radius 67..72) — glossy highlight ring
+                    let sheen = 28 - ((dx + dy) * (dx + dy)) / 420
+                    cr = gl_r + sheen + grain
+                    cg = gl_g + sheen + grain
+                    cb = gl_b + sheen + grain
+                } else if r2 >= 1521 {
+                    // Inner glazed wall (radius 39..67) — radial hare's fur or oil spots
+                    let wall_depth = (4489 - r2) / 140
+                    cr = gl_r + wall_depth / 2 + grain
+                    cg = gl_g + wall_depth / 2 + grain
+                    cb = gl_b + wall_depth / 2 + grain
+
+                    if glaze == 0 || glaze == 3 {
+                        // Radiating hare's-fur streaks approximated via polar-like ratio bucket
+                        let ang_key = if abs_i(dx) > abs_i(dy) {
+                            (dy * 48) / (abs_i(dx) + 1)
+                        } else {
+                            (dx * 48) / (abs_i(dy) + 1)
+                        }
+                        let streak = ((ang_key + seed * 5) ^ (ang_key >> 1)) & 7
+                        if streak == 0 || streak == 3 {
+                            let mix = clamp((r2 - 1521) / 36, 0, 120)
+                            cr = (cr * (255 - mix) + st_r * mix) / 255
+                            cg = (cg * (255 - mix) + st_g * mix) / 255
+                            cb = (cb * (255 - mix) + st_b * mix) / 255
+                        }
+                    } else {
+                        // Oil-spot / yohen iridescent star clusters
+                        let cell_h = hash2d(x / 6, y / 6, seed)
+                        if (cell_h & 7) == 0 {
+                            let fx = (x % 6) - 3
+                            let fy = (y % 6) - 3
+                            if fx * fx + fy * fy <= 4 {
+                                cr = st_r + grain
+                                cg = st_g + grain
+                                cb = st_b + grain
+                            }
+                        }
+                    }
+                } else {
+                    // Matcha tea pool in bowl center (radius 0..39)
+                    let foam_noise = (hash2d(x / 2, y / 2, seed) & 15) - 7
+                    let swirl = abs_i(((dx * 2 + dy) % 18) - 9)
+                    let rim_foam = if r2 > 1156 { (r2 - 1156) / 14 } else { 0 }
+                    cr = tm_r + rim_foam + foam_noise + swirl / 2
+                    cg = tm_g + rim_foam + foam_noise + swirl / 2
+                    cb = tm_b + rim_foam + foam_noise + swirl / 2
+                }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}

@@ -1,0 +1,186 @@
+// ichor/xuanji_drum_jiangu.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 战国楚漆建鼓引擎 (古乐革音)
+// Zero-dependency 256x192 RGBA Chu-state ceremonial lacquer drum (Jiangu / 建鼓) with painted medallion, bronze tacks & drumsticks
+// 4 museum lacquer finishes: 0=楚漆朱鼓, 1=玄漆金凤, 2=青铜建鼓, 3=宫廷御鼓
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_drum_jiangu(style: i64, seed: i64) -> i64 {
+    let cx = W / 2
+    let cy = 82
+
+    // Default style 0: 楚漆朱鼓 (Chu cinnabar lacquer frame & warm sheepskin drumhead on Song ivory)
+    var bg_r: i64 = 244;  var bg_g: i64 = 238;  var bg_b: i64 = 224
+    var fr_r: i64 = 178;  var fr_g: i64 = 48;   var fr_b: i64 = 40
+    var sk_r: i64 = 238;  var sk_g: i64 = 220;  var sk_b: i64 = 178
+    var gd_r: i64 = 228;  var gd_g: i64 = 186;  var gd_b: i64 = 84
+
+    if style == 1 {
+        // 玄漆金凤 (Chu black lacquer & gold on celadon silk)
+        bg_r = 228; bg_g = 236; bg_b = 230
+        fr_r = 38;  fr_g = 36;  fr_b = 40
+        sk_r = 236; sk_g = 216; sk_b = 172
+        gd_r = 236; gd_g = 194; gd_b = 88
+    } else if style == 2 {
+        // 青铜建鼓 (Archaic bronze patina on deep indigo)
+        bg_r = 24;  bg_g = 34;  bg_b = 44
+        fr_r = 76;  fr_g = 114; fr_b = 98
+        sk_r = 226; sk_g = 212; sk_b = 178
+        gd_r = 224; gd_g = 188; gd_b = 96
+    } else if style == 3 {
+        // 宫廷御鼓 (Imperial crimson lacquer & bright brass on parchment)
+        bg_r = 240; bg_g = 234; bg_b = 220
+        fr_r = 164; fr_g = 38;  fr_b = 34
+        sk_r = 242; sk_g = 228; sk_b = 190
+        gd_r = 238; gd_g = 202; gd_b = 96
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let gr = ((hash2d(x, y, seed) & 15) - 7) / 2
+            var cr: i64 = bg_r - (y / 26) + gr
+            var cg: i64 = bg_g - (y / 28) + gr
+            var cb: i64 = bg_b - (y / 30) + gr
+
+            let dx = x - cx
+            let dy = y - cy
+            let adx = abs_i(dx)
+            let d2 = dx * dx + dy * dy
+
+            // Carved Chu lacquer stand base (y: 150..170) & flanking curved crane pillars (adx ~ 66)
+            if y >= 150 && y <= 170 {
+                let bw = 78 + (y - 150) / 2
+                if adx <= bw {
+                    let bsh = 14 - abs_i(y - 160) * 2
+                    cr = fr_r + bsh + gr; cg = fr_g + bsh + gr; cb = fr_b + bsh + gr
+                    if y == 150 || y == 169 { cr = gd_r; cg = gd_g; cb = gd_b }
+                }
+            }
+            // Flanking crane/phoenix lacquer posts supporting drum (y: 30..150, adx around 66..76)
+            if y >= 30 && y <= 150 {
+                let post_x = 68 + ((y - 90) * (y - 90)) / 620
+                if abs_i(adx - post_x) <= 5 {
+                    let psh = 16 - abs_i(adx - post_x) * 4
+                    cr = fr_r + psh + gr; cg = fr_g + psh + gr; cb = fr_b + psh + gr
+                    if abs_i(adx - post_x) == 5 || (y % 20 == 0) {
+                        cr = gd_r; cg = gd_g; cb = gd_b
+                    }
+                }
+            }
+            // Top arched lacquer crossbeam & central phoenix finial (y: 18..29)
+            if y >= 18 && y <= 29 && adx <= 78 {
+                let arch_y = 22 + (adx * adx) / 900
+                if abs_i(y - arch_y) <= 4 {
+                    cr = fr_r + 14; cg = fr_g + 10; cb = fr_b + 8
+                    if abs_i(y - arch_y) == 4 { cr = gd_r; cg = gd_g; cb = gd_b }
+                }
+            }
+            // Central drum support pillar down to base (y: 132..150, adx <= 8)
+            if y >= 132 && y <= 150 && adx <= 8 {
+                cr = fr_r + 10; cg = fr_g + 8; cb = fr_b + 6
+                if adx == 8 { cr = gd_r; cg = gd_g; cb = gd_b }
+            }
+
+            // Suspension cords connecting drum to top crossbeam
+            if y >= 24 && y <= 38 && abs_i(adx - 28) <= 1 {
+                cr = gd_r; cg = gd_g; cb = gd_b
+            }
+
+            // Outer lacquered wooden drum barrel rim (R = 54 -> d2 <= 2916)
+            if d2 <= 2916 {
+                // Sheepskin drumhead interior (R = 46 -> d2 <= 2116)
+                if d2 <= 2116 {
+                    let rad_lit = 18 - (d2 / 140) - (dx + dy) / 14
+                    let hide_g = ((hash2d(x / 2, y / 2, seed) & 15) - 7)
+                    var dr: i64 = sk_r + rad_lit + hide_g
+                    var dg: i64 = sk_g + rad_lit + hide_g
+                    var db: i64 = sk_b + rad_lit + hide_g
+
+                    // Painted cinnabar & gold concentric ritual rings on drumhead
+                    if (d2 >= 1521 && d2 <= 1681) || (d2 >= 576 && d2 <= 676) {
+                        dr = (dr + fr_r) / 2
+                        dg = (dg + fr_g) / 2
+                        db = (db + fr_b) / 2
+                    }
+
+                    // Central painted swirling cloud/phoenix medallion (d2 <= 484)
+                    if d2 <= 484 {
+                        let swirl = ((dx * dx - dy * dy + dx * dy + seed * 41) / 64) & 3
+                        if swirl == 0 {
+                            dr = fr_r + 12; dg = fr_g + 8; db = fr_b + 6
+                        } else if swirl == 2 {
+                            dr = gd_r; dg = gd_g; db = gd_b
+                        }
+                    }
+
+                    // 4 cardinal cloud-scroll accents in mid ring (d2: 700..1450)
+                    if d2 > 700 && d2 < 1450 && (abs_i(dx) <= 4 || abs_i(dy) <= 4) {
+                        dr = (dr * 2 + gd_r) / 3
+                        dg = (dg * 2 + gd_g) / 3
+                        db = (db * 2 + gd_b) / 3
+                    }
+
+                    cr = dr; cg = dg; cb = db
+                } else {
+                    // Lacquered drum barrel rim (R: 46..54) with gilded bronze tacks (鼓钉)
+                    let rim_lit = 18 - (dx + dy) / 6
+                    cr = fr_r + rim_lit + gr
+                    cg = fr_g + rim_lit + gr
+                    cb = fr_b + rim_lit + gr
+                    // Bronze tacks around circumference
+                    let tack = ((adx * 3 + abs_i(dy) * 5) % 19)
+                    if d2 >= 2300 && d2 <= 2700 && tack <= 2 {
+                        cr = gd_r + 14; cg = gd_g + 12; cb = gd_b + 8
+                    }
+                }
+            }
+
+            // Hanging crimson silk tassels on left & right crane posts (y: 120..146, adx ~ 74)
+            if y >= 120 && y <= 146 && abs_i(adx - 74) <= 2 + (y - 120) / 8 {
+                cr = 188 + gr; cg = 52 + gr; cb = 44 + gr
+                if y <= 123 { cr = gd_r; cg = gd_g; cb = gd_b }
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+    W * H * 4
+}

@@ -1,0 +1,163 @@
+// ichor/xuanji_pipa.ichor — 璇玑 · 紫檀曲项四弦琵琶引擎 (Pure-Ichor Wasm32)
+// Procedural 256x192 RGBA Song pear-shaped Pipa with frets, 4 silk strings & lacquered wood grain
+// Completes 古乐三绝 (曾侯乙编钟 · 仲尼古琴 · 紫檀琵琶) in Ichor 0.4.0 Wasm32
+// 4 finishes: 0=紫檀金弦, 1=黄花梨, 2=青瓷琴面, 3=乌木鎏金
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return -v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 2147483647
+}
+
+// Pear-shaped Pipa body half-width as a function of y (upright centered at x=128)
+fn pipa_half_w(y: i64) -> i64 {
+    if y < 24 || y > 172 { return 0 }
+    // Bent scroll neck (曲项) top
+    if y < 44 { return 8 + (y - 24) / 5 }
+    // Narrow fretted fingerboard (颈)
+    if y < 86 { return 10 + (y - 44) / 6 }
+    // Full pear-shaped paulownia soundbox (共鸣箱)
+    let dy = y - 134
+    let r2: i64 = 1600 - (dy * dy * 10) / 10
+    if y >= 86 && y <= 172 {
+        // Taper gracefully from neck (17px) into wide pear belly (44px)
+        if y < 126 {
+            let t = y - 86
+            return 16 + (t * 28) / 40
+        }
+        let b = y - 126
+        let w = 44 - (b * b) / 52
+        if w > 0 { return w }
+    }
+    0
+}
+
+fn render_pipa(finish: i64, seed: i64) -> i64 {
+    let cx = W / 2
+
+    // Soundboard (spruce/paulownia) & rim wood RGB
+    var bd_r: i64 = 224; var bd_g: i64 = 196; var bd_b: i64 = 152
+    var rm_r: i64 = 84;  var rm_g: i64 = 38;  var rm_b: i64 = 32
+    var st_r: i64 = 236; var st_g: i64 = 204; var st_b: i64 = 112
+
+    if finish == 1 {
+        // 黄花梨
+        bd_r = 232; bd_g = 204; bd_b = 162
+        rm_r = 148; rm_g = 86;  rm_b = 46
+        st_r = 246; st_g = 236; st_b = 206
+    } else if finish == 2 {
+        // 青瓷琴面
+        bd_r = 136; bd_g = 172; bd_b = 156
+        rm_r = 56;  rm_g = 88;  rm_b = 76
+        st_r = 242; st_g = 236; st_b = 212
+    } else if finish == 3 {
+        // 乌木鎏金
+        bd_r = 62;  bd_g = 58;  bd_b = 56
+        rm_r = 34;  rm_g = 32;  rm_b = 30
+        st_r = 232; st_g = 194; st_b = 98
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let grain = (hash2d(x, y, seed) & 7) - 3
+            let mist = (y * 16) / H
+            var cr: i64 = 244 - mist + grain / 2
+            var cg: i64 = 238 - mist + grain / 2
+            var cb: i64 = 226 - mist + grain / 2
+
+            let hw = pipa_half_w(y)
+            let in_body = hw > 0 && abs_i(dx) <= hw
+
+            // Tuning pegs (轴) projecting from the neck
+            let peg_l = (y == 32 || y == 42) && x >= cx - 22 && x <= cx - 8
+            let peg_r = (y == 36 || y == 46) && x >= cx + 8 && x <= cx + 22
+
+            if in_body {
+                let wood_wave = ((hash2d(x / 4, y / 16, seed) & 15) - 7)
+                // Arch shading across pear body
+                let shade = 18 - (dx * dx * 20) / (hw * hw + 1)
+                if abs_i(dx) >= hw - 4 || y < 52 {
+                    // Rosewood rim & scroll head
+                    cr = rm_r + shade + grain
+                    cg = rm_g + shade + grain
+                    cb = rm_b + shade + grain
+                } else {
+                    cr = bd_r + shade + wood_wave + grain
+                    cg = bd_g + shade + wood_wave + grain
+                    cb = bd_b + shade + wood_wave + grain
+                }
+
+                // Bamboo/ivory frets (品位) along upper fingerboard
+                if y >= 56 && y <= 112 && abs_i(dx) <= hw - 5 && ((y - 56) % 7 == 0) {
+                    cr = rm_r + 28; cg = rm_g + 24; cb = rm_b + 18
+                }
+
+                // Bridge / string holder (覆手) on lower belly
+                if y >= 150 && y <= 156 && abs_i(dx) <= 18 {
+                    cr = rm_r; cg = rm_g; cb = rm_b
+                }
+
+                // Subtle crescent decorative pick-guard accent (护板)
+                if y >= 122 && y <= 144 && (dx >= 18 && dx <= 30) && abs_i(y - 133) <= 8 {
+                    cr = rm_r + 18; cg = rm_g + 12; cb = rm_b + 8
+                }
+
+                // 4 taut silk strings spanning [46, 152]
+                if y >= 46 && y <= 152 {
+                    let s1 = abs_i(dx + 6) == 0
+                    let s2 = abs_i(dx + 2) == 0
+                    let s3 = abs_i(dx - 2) == 0
+                    let s4 = abs_i(dx - 6) == 0
+                    if s1 || s2 || s3 || s4 {
+                        cr = st_r; cg = st_g; cb = st_b
+                    }
+                }
+            } else if peg_l || peg_r {
+                cr = rm_r + 14; cg = rm_g + 10; cb = rm_b + 8
+            } else if hw > 0 && dx > hw && dx <= hw + 8 {
+                // Soft right-side drop shadow on xuan paper
+                let sh = (8 - (dx - hw)) * 3
+                cr = cr - sh; cg = cg - sh; cb = cb - sh
+            }
+
+            // Vermilion seal chop (lower-left)
+            if x >= 16 && x <= 30 && y >= H - 30 && y <= H - 16 {
+                let border = x == 16 || x == 30 || y == H - 30 || y == H - 16
+                if border || ((x ^ y) & 1) == 0 {
+                    cr = 182; cg = 66; cb = 52
+                }
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(cr, 0, 255))
+            mem.store8(off + 1, clamp(cg, 0, 255))
+            mem.store8(off + 2, clamp(cb, 0, 255))
+            mem.store8(off + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    W * H * 4
+}
