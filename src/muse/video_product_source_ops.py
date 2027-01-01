@@ -25,6 +25,67 @@ from muse.video_product_helpers import (
 from muse.video_qa import map_warnings_to_storyboard_scenes
 
 
+def _read_user_storyboard(source: Path, assets: list[Path]) -> tuple[dict[str, Any] | None, list[dict[str, Any]] | None]:
+    """Load the optional first-party storyboard and translate its camera choices to Remotion presets."""
+    manifest_path = source / "storyboard.json"
+    if not manifest_path.exists():
+        return None, None
+    if manifest_path.is_symlink() or not manifest_path.is_file() or manifest_path.stat().st_size > 128 * 1024:
+        raise VideoProductError("storyboard.json must be a regular file no larger than 128 KiB")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise VideoProductError("storyboard.json could not be read as valid UTF-8 JSON") from exc
+    if not isinstance(manifest, dict) or manifest.get("schema") != "magic-button.storyboard.v1":
+        raise VideoProductError("storyboard.json uses an unsupported schema")
+    scenes = manifest.get("scenes")
+    if not isinstance(scenes, list) or len(scenes) != len(assets) or not scenes:
+        raise VideoProductError("storyboard scene count must match the imported image count")
+    expected_names = [path.name for path in assets]
+    if [item.get("file") if isinstance(item, dict) else None for item in scenes] != expected_names:
+        raise VideoProductError("storyboard scene files must match the imported image order")
+    camera_map = {
+        "固定镜头": "none", "快速推近": "push_in", "缓慢推近": "push_in",
+        "缓慢拉远": "pull_out", "轻微横移": "drift_left", "跟随拍摄": "drift_right",
+        "环绕主体": "rise", "俯拍": "rise",
+    }
+    framing_map = {
+        "特写": "close_up", "近景": "close", "中近景": "medium_close",
+        "中景": "medium", "全景": "wide", "远景": "extreme_wide",
+    }
+    vfx_map = {
+        "直接切": "none", "动作匹配": "embers", "叠化": "mist",
+        "节奏切": "ink", "淡出": "moonlight", "闪白": "moonlight",
+    }
+    transition_map = {
+        "直接切": "cut", "动作匹配": "wipe", "叠化": "fade",
+        "节奏切": "cut", "淡出": "fade", "闪白": "wipe",
+    }
+    accents = ["#789b88", "#d8c49a", "#a8cbb4"]
+    directives: list[dict[str, Any]] = []
+    for index, scene in enumerate(scenes):
+        if not isinstance(scene, dict):
+            raise VideoProductError(f"storyboard scene {index + 1} must be an object")
+        movement = scene.get("movement", "固定镜头")
+        framing = scene.get("framing", "中景")
+        transition = scene.get("transition", "直接切")
+        subtitle = scene.get("subtitle", "")
+        seconds = scene.get("seconds", 4)
+        if movement not in camera_map or framing not in framing_map or transition not in vfx_map:
+            raise VideoProductError(f"storyboard scene {index + 1} has an unsupported framing, camera or transition choice")
+        if not isinstance(subtitle, str) or len(subtitle) > 240:
+            raise VideoProductError(f"storyboard scene {index + 1} subtitle must be a string of at most 240 characters")
+        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not math.isfinite(seconds) or not 0.5 <= seconds <= 60:
+            raise VideoProductError(f"storyboard scene {index + 1} duration must be between 0.5 and 60 seconds")
+        directives.append({
+            "camera_move": camera_map[movement], "framing": framing_map[framing],
+            "vfx": vfx_map[transition], "transition": transition_map[transition],
+            "duration_seconds": float(seconds), "subtitle": subtitle.strip(),
+            "accent": accents[index % len(accents)],
+        })
+    return manifest, directives
+
+
 def build_video_product_from_source(
     builder: Any,
     source_key: str,
@@ -72,9 +133,10 @@ def build_video_product_from_source(
     if motion_profile not in {"none", "brand_intro_outro", "brand_scene_transitions"}:
         raise ValueError("motion_profile must be none, brand_intro_outro or brand_scene_transitions")
     source, assets, audio = builder._source(source_key, audio_name)
+    user_storyboard, user_shot_directives = _read_user_storyboard(source, assets)
     analysis_source = "caller_supplied"
     scene_analysis_report = None
-    if motion_profile == "brand_scene_transitions" and scene_analysis_metadata is None:
+    if motion_profile == "brand_scene_transitions" and scene_analysis_metadata is None and user_shot_directives is None:
         try:
             from .scene_analysis import analyze_scene_assets
             analysis = analyze_scene_assets(assets)
@@ -92,7 +154,7 @@ def build_video_product_from_source(
             scene_analysis_metadata = None
             scene_analysis_report = {"status": "unavailable", "reason": "analysis_exception"}
     shot_directives = (
-        _content_aware_scene_motion_directives(
+        user_shot_directives or _content_aware_scene_motion_directives(
             scene_analysis_metadata, scene_count=len(assets), metadata_source=analysis_source,
         )
         if motion_profile == "brand_scene_transitions" else None
@@ -114,6 +176,9 @@ def build_video_product_from_source(
         settings["shot_directives"] = shot_directives
     if scene_analysis_report is not None:
         settings["scene_analysis"] = scene_analysis_report
+    if user_storyboard is not None:
+        settings["user_storyboard_sha256"] = _hash_file(source / "storyboard.json")
+        settings["user_storyboard_schema"] = user_storyboard["schema"]
     fingerprint = hashlib.sha256(_safe_json({"builder_version": builder.BUILDER_VERSION, "assets": source_facts, "audio": audio_fact, "settings": settings})).hexdigest()
     version = fingerprint[:20]
     _, products_root = builder._roots()
@@ -218,8 +283,11 @@ def build_video_product_from_source(
             {"id": f"shot-{index:02d}", "order": index, "source_asset": path.name,
              "source_sha256": fact["sha256"], "generation_status": "imported_asset",
              **({key: directive[key] for key in (
-                 "camera_move", "vfx", "strategy", "metadata_source", "scene_analysis",
-             ) if key in directive} if shot_directives and (directive := shot_directives[index - 1]) else {})}
+                 "camera_move", "framing", "subtitle", "vfx", "transition", "duration_seconds", "strategy", "metadata_source", "scene_analysis",
+             ) if key in directive} if shot_directives and (directive := shot_directives[index - 1]) else {}),
+             **({key: user_scene[key] for key in ("label", "seconds", "framing", "movement", "subtitle", "asset_source")
+                 if key in user_scene} if user_storyboard and (user_scene := user_storyboard["scenes"][index - 1]) else {}),
+             **({"user_transition": user_scene["transition"]} if user_storyboard and "transition" in user_scene else {})}
             for index, (path, fact) in enumerate(zip(assets, source_facts), start=1)
         ]
 

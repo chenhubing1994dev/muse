@@ -1287,7 +1287,7 @@ export interface ApiClient {
     language?: "zh-HK" | "zh-CN";
     shot_source?: "auto" | "pil" | "comfyui" | "wan21" | "hybrid_hook";
     template_id?: string;
-    color_grade?: "obsidian_gold" | "hk_neon_cinema" | "vermilion_ink" | "cinema_teal_orange" | "clean_editorial" | "cyber_emerald" | "none";
+    color_grade?: "obsidian_gold" | "hk_neon_cinema" | "vermilion_ink" | "shanhai_kunlun" | "wuxia_ink_blade" | "xianxia_jade_sword" | "cinema_teal_orange" | "clean_editorial" | "cyber_emerald" | "none";
     allow_studio_guide_fallback?: boolean;
     camera_easing?: "ease_in_out_cubic" | "ease_out_expo" | "linear";
     burn_ass_subtitles?: boolean;

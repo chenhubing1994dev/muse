@@ -13,12 +13,16 @@ import {wipe} from '@remotion/transitions/wipe';
 
 type CameraMove = 'none' | 'push_in' | 'pull_out' | 'drift_left' | 'drift_right' | 'rise';
 type VfxPreset = 'none' | 'embers' | 'mist' | 'moonlight' | 'ink';
+type SceneTransition = 'cut' | 'fade' | 'wipe';
+type SceneFraming = 'close_up' | 'close' | 'medium_close' | 'medium' | 'wide' | 'extreme_wide';
 type Scene = {
   src: string;
   durationInFrames: number;
   cameraMove?: CameraMove;
+  framing?: SceneFraming;
   vfx?: VfxPreset;
   accent?: string;
+  transition?: SceneTransition;
 };
 type Props = {
   scenes: Scene[];
@@ -37,7 +41,7 @@ export const defaultMuseSceneTimelineProps: Props = {
 };
 
 export const calculateMuseSceneTimelineMetadata: CalculateMetadataFunction<Props> = ({props}) => {
-  const transitionCount = Math.max(0, props.scenes.length - 1);
+  const transitionCount = props.scenes.slice(0, -1).filter((scene) => (scene.transition ?? 'fade') !== 'cut').length;
   const sourceFrames = props.scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0);
   const durationInFrames = Math.max(1, sourceFrames - transitionCount * props.transitionDurationInFrames);
   return {
@@ -56,6 +60,15 @@ const SceneVisual: React.FC<{scene: Scene}> = ({scene}) => {
     extrapolateRight: 'clamp',
   });
   const move = scene.cameraMove ?? 'none';
+  const framingScale: Record<SceneFraming, number> = {
+    close_up: 1.42,
+    close: 1.30,
+    medium_close: 1.18,
+    medium: 1.10,
+    wide: 1.03,
+    extreme_wide: 1,
+  };
+  const framingZoom = framingScale[scene.framing ?? 'medium'];
   let zoom = 1;
   let panX = 0;
   let panY = 0;
@@ -64,9 +77,10 @@ const SceneVisual: React.FC<{scene: Scene}> = ({scene}) => {
   if (move === 'drift_left') { zoom = 1.08; panX = 2 - 4 * progress; }
   if (move === 'drift_right') { zoom = 1.08; panX = -2 + 4 * progress; }
   if (move === 'rise') { zoom = 1.08; panY = 2 - 4 * progress; }
+  zoom *= framingZoom;
 
   const vfx = scene.vfx ?? 'none';
-  const accent = scene.accent ?? '#d8b46a';
+  const accent = scene.accent ?? '#d8c49a';
   return (
     <AbsoluteFill style={{overflow: 'hidden', backgroundColor: '#050812'}}>
       <OffthreadVideo
@@ -75,7 +89,7 @@ const SceneVisual: React.FC<{scene: Scene}> = ({scene}) => {
         style={{
           width: '100%',
           height: '100%',
-          objectFit: 'contain',
+          objectFit: 'cover',
           transformOrigin: '50% 50%',
           transform: 'translate3d(' + panX + '%, ' + panY + '%, 0) scale(' + zoom + ')',
         }}
@@ -143,9 +157,10 @@ export const MuseSceneTimeline: React.FC<Props> = ({scenes, transitionDurationIn
         <SceneVisual scene={scene} />
       </TransitionSeries.Sequence>,
     );
-    if (index < scenes.length - 1) {
+    if (index < scenes.length - 1 && (scene.transition ?? (index % 2 === 0 ? 'fade' : 'wipe')) !== 'cut') {
+      const transition = scene.transition ?? (index % 2 === 0 ? 'fade' : 'wipe');
       const timing = linearTiming({durationInFrames: transitionDurationInFrames});
-      if (index % 2 === 0) {
+      if (transition === 'fade') {
         children.push(
           <TransitionSeries.Transition
             key={'transition-' + index}

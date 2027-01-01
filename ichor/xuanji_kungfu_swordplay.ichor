@@ -1,0 +1,124 @@
+// ichor/xuanji_kungfu_swordplay.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《中国功夫·武当太极剑影》引擎 (70th Ichor Wasm32 · 98th Wasm32 · Module #139)
+// Zero-dependency 256x192 RGBA Wudang Taiji Swordplay (游龙惊凤 · 长剑破空弧光 · 朱红剑穗 · 水墨剑气)
+// 4 styles: 0=武当云剑, 1=青萍寒锋, 2=赤霄流光, 3=玄墨剑影
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_kungfu_swordplay(style: i64, seed: i64) -> i64 {
+    var bgr: i64 = 244; var bgg: i64 = 240; var bgb: i64 = 228
+    var sr: i64 = 66;   var sg: i64 = 112;  var sb: i64 = 104
+    var br: i64 = 216;  var bg: i64 = 226;  var bb: i64 = 232
+    var tr: i64 = 196;  var tg: i64 = 54;   var tb: i64 = 44
+    var gr: i64 = 224;  var gg: i64 = 184;  var gb: i64 = 92
+
+    if style == 1 {
+        bgr = 236; bgg = 244; bgb = 242
+        sr = 54;   sg = 144;  sb = 138
+        br = 218;  bg = 240;  bb = 244
+        tr = 62;   tg = 116;  tb = 142
+    } else if style == 2 {
+        bgr = 24;  bgg = 22;  bgb = 30
+        sr = 232;  sg = 96;   sb = 56
+        br = 248;  bg = 222;  bb = 152
+        tr = 238;  tg = 72;   tb = 48
+    } else if style == 3 {
+        bgr = 240; bgg = 238; bgb = 232
+        sr = 42;   sg = 46;   sb = 52
+        br = 186;  bg = 192;  bb = 198
+        tr = 178;  tg = 52;   tb = 44
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 26
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Twin Ink-Brush Taiji Sword Qi Arcs (剑气游龙弧)
+            let arc1 = (x - 132) * (x - 132) + (y - 98) * (y - 98)
+            if arc1 >= 2916 && arc1 <= 3600 && x >= 76 && y <= 136 {
+                r = (r + sr * 2) / 3
+                g = (g + sg * 2) / 3
+                b = (b + sb * 2) / 3
+            }
+            let arc2 = (x - 118) * (x - 118) + (y - 106) * (y - 106)
+            if arc2 >= 1681 && arc2 <= 2116 && x <= 184 && y >= 54 {
+                r = (r * 2 + sr) / 3
+                g = (g * 2 + sg) / 3
+                b = (b * 2 + sb) / 3
+            }
+
+            // 2. Diagonal Jian Blade from (78, 134) to (212, 42)
+            // Line eq: 92*(x - 78) + 134*(y - 134) = 0 -> dist scaled
+            let line_v = (x - 78) * 92 + (y - 134) * 134
+            let dist = abs_i(line_v) / 162
+            if x >= 78 && x <= 214 && y >= 40 && y <= 136 {
+                let half_w = 5 - ((x - 78) * 3) / 136
+                if dist <= half_w {
+                    r = br; g = bg; b = bb
+                    if dist <= 1 {
+                        r = 250; g = 252; b = 255
+                    }
+                }
+            }
+
+            // 3. Brass Lotus Crossguard (铜护手) & Hilt (剑柄) around (76, 136) -> (54, 151)
+            let guard_d = abs_i((x - 78) * 134 - (y - 134) * 92) / 162
+            if guard_d <= 4 && dist <= 16 && x >= 62 && x <= 96 && y >= 118 && y <= 150 {
+                r = gr; g = gg; b = gb
+            }
+            if x >= 52 && x <= 78 && y >= 134 && y <= 154 && dist <= 4 {
+                r = 72; g = 52; b = 42
+            }
+
+            // 4. Flowing Crimson Sword Tassel (飘飞朱红剑穗) from pommel (52, 152)
+            if x >= 24 && x <= 54 && y >= 146 && y <= 174 {
+                let ty = 152 + ((52 - x) * 18) / 28 + (((52 - x) / 6) & 1) * 2
+                if abs_i(y - ty) <= 3 {
+                    r = tr; g = tg; b = tb
+                }
+            }
+
+            // Double Song frame
+            if x == 7 || x == W - 8 || y == 7 || y == H - 8 {
+                r = 206; g = 172; b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

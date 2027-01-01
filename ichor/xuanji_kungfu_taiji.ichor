@@ -1,0 +1,212 @@
+// ichor/xuanji_kungfu_taiji.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《中国功夫·太极八卦行气图》引擎 (58th Ichor Wasm32 · 84th Wasm32 · Module #121)
+// Zero-dependency 256x192 RGBA Chinese Kungfu Martial Artist & Taiji Qi Vortex (武者起势 · 双掌运化太极气劲 · 丹田真气 · 八卦桩印)
+// 4 martial lineages: 0=武当太极, 1=少林易筋, 2=咏春寸劲, 3=形意五行
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_kungfu_taiji(style: i64, seed: i64) -> i64 {
+    // Ink silhouette RGB, qi aura RGB, dantian ember RGB, parchment backdrop RGB
+    var ir: i64 = 34
+    var ig: i64 = 38
+    var ib: i64 = 44
+    var qr: i64 = 62
+    var qg: i64 = 132
+    var qb: i64 = 114
+    var er: i64 = 216
+    var eg: i64 = 176
+    var eb: i64 = 88
+    var bgr: i64 = 244
+    var bgg: i64 = 238
+    var bgb: i64 = 224
+
+    if style == 1 {
+        // 少林易筋 (Shaolin bronze-gold & cinnabar)
+        ir = 46
+        ig = 32
+        ib = 26
+        qr = 216
+        qg = 166
+        qb = 74
+        er = 194
+        eg = 62
+        eb = 46
+        bgr = 246
+        bgg = 236
+        bgb = 216
+    } else if style == 2 {
+        // 咏春寸劲 (Wing Chun razor indigo & silver)
+        ir = 28
+        ig = 34
+        ib = 46
+        qr = 92
+        qg = 134
+        qb = 176
+        er = 236
+        eg = 210
+        eb = 132
+        bgr = 236
+        bgg = 240
+        bgb = 244
+    } else if style == 3 {
+        // 形意五行 (Xingyi obsidian night & blazing crimson-gold)
+        ir = 236
+        ig = 228
+        ib = 212
+        qr = 198
+        qg = 68
+        qb = 52
+        er = 246
+        eg = 204
+        eb = 104
+        bgr = 24
+        bgg = 28
+        bgb = 36
+    }
+
+    let cx: i64 = 128
+    let cy: i64 = 96
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let dy = y - cy
+            let r2 = dx * dx + dy * dy
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Dynamic Taiji Bagua Qi Vortex Rings (太极气劲漩涡)
+            if r2 >= 4200 && r2 <= 4600 {
+                r = er
+                g = eg
+                b = eb
+            } else if r2 >= 2600 && r2 <= 3000 {
+                // Yin-Yang split qi arc
+                let on_yin = (dx + dy + ((seed & 7) - 3) * 4) < 0
+                if on_yin {
+                    r = qr
+                    g = qg
+                    b = qb
+                } else {
+                    r = er
+                    g = eg
+                    b = eb
+                }
+            } else if r2 <= 2600 {
+                let glow = (2600 - r2) / 110
+                r = (r * 3 + qr + glow) / 4
+                g = (g * 3 + qg + glow) / 4
+                b = (b * 3 + qb + glow) / 4
+            }
+
+            // 2. Ink-Brush Sweeping Palm Qi Arcs (双掌运化气浪)
+            let arc_l = ((x - 86) * (x - 86) + (y - 84) * (y - 84))
+            let arc_r = ((x - 170) * (x - 170) + (y - 104) * (y - 104))
+            if (arc_l >= 320 && arc_l <= 520 && x <= 96) || (arc_r >= 320 && arc_r <= 520 && x >= 160) {
+                r = qr
+                g = qg
+                b = qb
+            }
+
+            // 3. Martial Artist Horse-Stance / Cloud-Hands Silhouette (武者起势剪影)
+            // Head (128, 52)
+            let head_r2 = (x - cx) * (x - cx) + (y - 52) * (y - 52)
+            let in_head = head_r2 <= 121
+            // Robe torso (y in 64..118)
+            let in_torso = (y >= 64 && y <= 118 && abs_i(dx) <= (12 + (y - 64) / 4))
+            // Extended left cloud-hand arm (x in 78..118, y around 76..86)
+            let arm_ly = 74 + ((118 - x) * 10) / 40
+            let in_arm_l = (x >= 78 && x <= 118 && abs_i(y - arm_ly) <= 5)
+            // Extended right pushing-palm arm (x in 138..178, y around 78..96)
+            let arm_ry = 76 + ((x - 138) * 16) / 40
+            let in_arm_r = (x >= 138 && x <= 178 && abs_i(y - arm_ry) <= 5)
+            // Low wide kungfu bow-stance legs (y in 116..158)
+            let leg_lx = 116 - ((y - 116) * 26) / 42
+            let leg_rx = 140 + ((y - 116) * 28) / 42
+            let in_legs = (y >= 116 && y <= 158 && (abs_i(x - leg_lx) <= 8 || abs_i(x - leg_rx) <= 8))
+
+            if in_head || in_torso || in_arm_l || in_arm_r || in_legs {
+                r = ir + grain
+                g = ig + grain
+                b = ib + grain
+                // Flowing sash belt at waist (y in 104..109)
+                if y >= 104 && y <= 109 && abs_i(dx) <= 20 {
+                    r = er
+                    g = eg
+                    b = eb
+                }
+            }
+
+            // 4. Glowing Dantian True-Qi Core (丹田真气, center 128, 102)
+            let dt2 = dx * dx + (y - 102) * (y - 102)
+            if dt2 <= 36 {
+                r = er
+                g = eg
+                b = eb
+                if dt2 <= 9 {
+                    r = 255
+                    g = 248
+                    b = 216
+                }
+            }
+
+            // 5. Bagua Ground Plinth (八卦练功台, y in 158..166)
+            if y >= 158 && y <= 165 && abs_i(dx) <= 78 {
+                r = ir
+                g = ig
+                b = ib
+                if y == 158 || y == 165 {
+                    r = er
+                    g = eg
+                    b = eb
+                }
+            }
+
+            // 6. Double Song brass frame
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

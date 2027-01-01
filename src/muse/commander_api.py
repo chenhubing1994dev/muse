@@ -267,7 +267,7 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
         if route == "showcase-outputs":
             import datetime as _dt
             out_root = Path(workspace_root).resolve() / "outputs"
-            allowed_exts = {".mp4": "video", ".wav": "audio", ".jpg": "image", ".jpeg": "image", ".png": "image"}
+            allowed_exts = {".mp4": "video", ".wav": "audio", ".jpg": "image", ".jpeg": "image", ".png": "image", ".webp": "image", ".gif": "image"}
             items: list[dict[str, Any]] = []
             if out_root.is_dir():
                 for fp in out_root.iterdir():
@@ -289,6 +289,76 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
                         "url": url,
                         "download_url": f"{url}?download=1",
                     })
+            # One-click video masters live under data/one_click_video/<plan_id>,
+            # not outputs/. Surface the newest playable version without copying
+            # large MP4s; video-media already provides safe path checks and Range.
+            videos_root = (Path(workspace_root).resolve() / "data" / "one_click_video").resolve()
+            if videos_root.is_dir():
+                try:
+                    run_entries = list(videos_root.iterdir())
+                except OSError:
+                    run_entries = []
+                for run_entry in run_entries:
+                    if run_entry.is_symlink() or not run_entry.is_dir():
+                        continue
+                    plan_id = run_entry.name
+                    if not _TASK_ID_RE.fullmatch(plan_id):
+                        continue
+                    run_dir = run_entry.resolve()
+                    if not run_dir.is_relative_to(videos_root):
+                        continue
+                    candidates: list[tuple[int, Path]] = []
+                    original = run_dir / "final.mp4"
+                    if not original.is_symlink() and original.is_file():
+                        candidates.append((0, original))
+                    try:
+                        rework_entries = list(run_dir.iterdir())
+                    except OSError:
+                        rework_entries = []
+                    for rework_entry in rework_entries:
+                        match = re.fullmatch(r"rework_v([1-9][0-9]{0,2})", rework_entry.name)
+                        if not match or rework_entry.is_symlink() or not rework_entry.is_dir():
+                            continue
+                        version = int(match.group(1))
+                        candidate = rework_entry / f"final_v{version}.mp4"
+                        if not candidate.is_symlink() and candidate.is_file():
+                            candidates.append((version, candidate))
+                    if not candidates:
+                        continue
+                    version, media_path = max(candidates, key=lambda row: row[0])
+                    try:
+                        st = media_path.stat()
+                    except OSError:
+                        continue
+                    if st.st_size <= 0:
+                        continue
+                    label = f"{plan_id[:12]} · v{version}"
+                    plan_meta_path = run_dir / "plan_script.json"
+                    if not plan_meta_path.is_symlink() and plan_meta_path.is_file():
+                        try:
+                            plan_meta = json.loads(plan_meta_path.read_text(encoding="utf-8"))
+                            topic_label = plan_meta.get("topic") if isinstance(plan_meta, dict) else None
+                            if isinstance(topic_label, str) and topic_label.strip():
+                                label = f"{topic_label.strip()[:36]} · v{version}"
+                        except (OSError, ValueError, UnicodeError):
+                            pass
+                    url = f"/api/v1/commander/video-media?plan_id={plan_id}&version={version}"
+                    cover_path = run_dir / "render" / "plate_01.png"
+                    item = {
+                        "name": f"{plan_id}_v{version}.mp4",
+                        "label": label,
+                        "kind": "video",
+                        "size_bytes": st.st_size,
+                        "mtime_epoch": st.st_mtime,
+                        "mtime_iso": _dt.datetime.fromtimestamp(st.st_mtime, tz=_dt.timezone.utc).isoformat(),
+                        "url": url,
+                        "download_url": f"{url}&download=1",
+                    }
+                    # A poster is optional: diffusion-only renders may not create a PIL plate.
+                    # Never advertise a missing or symlinked cover; the video remains playable.
+                    if not cover_path.is_symlink() and cover_path.is_file():
+                        item["poster_url"] = f"/api/v1/commander/video-media?plan_id={plan_id}&artifact=cover"
+                    items.append(item)
             items.sort(key=lambda x: x["mtime_epoch"], reverse=True)
             return 200, {"api_version": 1, "outputs": items[:12]}
         if route == "tts-status":
@@ -786,6 +856,63 @@ def handle_commander(method: str, path: str, raw: bytes, workspace_root: str | P
                     "ok": True,
                     "plan_id": plan_id,
                     "rework_plan_id": res.get("rework_plan_id"),
+                    "commander_task_id": res.get("commander_task_id"),
+                    "approval_status": res.get("approval_status", "approved"),
+                    "execution_status": res.get("execution_status", "succeeded"),
+                    "record": rec,
+                },
+            }
+
+        if route == "video-timeline":
+            import re as _re
+            if body.get("confirmation") != "RENDER-VIDEO-TIMELINE":
+                return 400, {"error": "explicit RENDER-VIDEO-TIMELINE confirmation required"}
+            approved_by = str(body.get("approved_by") or "").strip()
+            if not approved_by.startswith(("user:", "human:")):
+                return 403, {"error": "timeline render requires a human identity"}
+            plan_id = str(body.get("plan_id") or "").strip()
+            if not _re.fullmatch(r"[a-zA-Z0-9_-]{4,64}", plan_id):
+                return 400, {"error": "invalid plan_id"}
+            subtitles = body.get("subtitles")
+            if not isinstance(subtitles, list) or not 1 <= len(subtitles) <= 64:
+                return 400, {"error": "subtitles must contain 1..64 scene entries"}
+            try:
+                from muse.one_click_video_rework import rework_video_timeline_via_commander
+                res = rework_video_timeline_via_commander(
+                    workspace_root,
+                    plan_id,
+                    subtitles=subtitles,
+                    approved_by=approved_by,
+                    commander_root=root,
+                )
+            except (ValueError, PermissionError) as exc:
+                return 400, {"error": str(exc)}
+            except FileNotFoundError as exc:
+                return 404, {"error": str(exc)}
+            if not res.get("ok"):
+                return 422, {
+                    "api_version": 1,
+                    "timeline": {
+                        "ok": False,
+                        "plan_id": plan_id,
+                        "commander_task_id": res.get("commander_task_id"),
+                        "approval_status": res.get("approval_status"),
+                        "execution_status": res.get("execution_status"),
+                        "version": res.get("version"),
+                        "original_final_preserved": res.get("original_final_preserved"),
+                    },
+                }
+            rec = dict(res.get("record") or {})
+            if isinstance(rec.get("new_final_mp4"), str):
+                rec["new_final_mp4"] = Path(rec["new_final_mp4"]).name
+            version = int(rec.get("version") or 0)
+            rec["preview_url"] = f"/api/v1/commander/video-media?plan_id={plan_id}&version={version}"
+            rec["download_url"] = f"/api/v1/commander/video-media?plan_id={plan_id}&version={version}&download=1"
+            return 200, {
+                "api_version": 1,
+                "timeline": {
+                    "ok": True,
+                    "plan_id": plan_id,
                     "commander_task_id": res.get("commander_task_id"),
                     "approval_status": res.get("approval_status", "approved"),
                     "execution_status": res.get("execution_status", "succeeded"),

@@ -1,0 +1,268 @@
+// ichor/xuanji_nine_tail_fox.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《山海经·青丘九尾狐》引擎 (52nd Ichor Wasm32 · 77th Wasm32 · Module #113)
+// Zero-dependency 256x192 RGBA Qingqiu Nine-Tailed Celestial Fox (九尾扇开 · 灵狐踏云 · 悬月灵珠 · 青丘朱印)
+// 4 mystic palettes: 0=青丘霜雪, 1=赤霞丹狐, 2=月华玄狐, 3=鎏金天狐
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_nine_tail_fox(style: i64, seed: i64) -> i64 {
+    // Fur RGB, tail-tip accent RGB, aura/moon RGB, backdrop RGB
+    var fr: i64 = 244
+    var fg: i64 = 240
+    var fb: i64 = 232
+    var tr: i64 = 186
+    var tg: i64 = 66
+    var tb: i64 = 56
+    var ar: i64 = 216
+    var ag: i64 = 180
+    var ab: i64 = 102
+    var bgr: i64 = 244
+    var bgg: i64 = 237
+    var bgb: i64 = 224
+
+    if style == 1 {
+        // 赤霞丹狐
+        fr = 214
+        fg = 86
+        fb = 58
+        tr = 248
+        tg = 228
+        tb = 188
+        ar = 234
+        ag = 182
+        ab = 92
+        bgr = 246
+        bgg = 234
+        bgb = 218
+    } else if style == 2 {
+        // 月华玄狐
+        fr = 62
+        fg = 74
+        fb = 96
+        tr = 172
+        tg = 214
+        tb = 210
+        ar = 222
+        ag = 226
+        ab = 236
+        bgr = 32
+        bgg = 42
+        bgb = 58
+    } else if style == 3 {
+        // 鎏金天狐
+        fr = 226
+        fg = 190
+        fb = 108
+        tr = 184
+        tg = 64
+        tb = 50
+        ar = 246
+        ag = 218
+        ab = 136
+        bgr = 244
+        bgg = 236
+        bgb = 214
+    }
+
+    let cx: i64 = 128
+    let cy: i64 = 124
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let dy = y - cy
+            let d2 = dx * dx + dy * dy
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Sacred Celestial Moon Halo behind the 9 tails (center 128, 86, radius 62)
+            let hx = x - cx
+            let hy = y - 86
+            let hr2 = hx * hx + hy * hy
+            if hr2 <= 3844 {
+                let glow = (3844 - hr2) / 140
+                r = (r * 3 + ar + glow) / 4
+                g = (g * 3 + ag + glow) / 4
+                b = (b * 3 + ab + glow) / 4
+            }
+            if hr2 >= 3600 && hr2 <= 3844 {
+                r = ar
+                g = ag
+                b = ab
+            }
+
+            // 2. Nine Luminous Sweeping Fox Tails arranged in a symmetrical fan (t = -4..4)
+            var t: i64 = -4
+            while t <= 4 {
+                // Target tip for tail t along an upper semicircle
+                let tip_x = cx + t * 22
+                let tip_y = 32 + t * t * 5
+                // Evaluate distance to curved tail axis from base (cx, 134) to (tip_x, tip_y)
+                if y >= tip_y - 10 && y <= 144 {
+                    let span = 138 - tip_y
+                    if span > 0 {
+                        let frac = ((138 - y) * 100) / span
+                        if frac >= 0 && frac <= 112 {
+                            let bend = (t * (frac * (100 - frac))) / 900
+                            let axis_x = cx + (t * 22 * frac) / 100 + bend
+                            let half_w = 5 + (frac * (115 - frac)) / 320
+                            let dist = abs_i(x - axis_x)
+                            if dist <= half_w {
+                                let shade = 100 - (dist * 18) / (half_w + 1)
+                                if frac >= 78 {
+                                    // Flame/crimson tail tip
+                                    r = (tr * shade) / 100 + grain
+                                    g = (tg * shade) / 100 + grain
+                                    b = (tb * shade) / 100 + grain
+                                } else {
+                                    r = (fr * shade) / 100 + grain
+                                    g = (fg * shade) / 100 + grain
+                                    b = (fb * shade) / 100 + grain
+                                }
+                                if dist == half_w {
+                                    r = (r * 2 + ar) / 3
+                                    g = (g * 2 + ag) / 3
+                                    b = (b * 2 + ab) / 3
+                                }
+                            }
+                        }
+                    }
+                }
+                t = t + 1
+            }
+
+            // 3. Qingqiu Cloud Pedestal (青丘祥云台, y in 140..172)
+            if y >= 142 && y <= 170 {
+                let c_wave = ((x / 18 + seed) & 1) * 4
+                let cw = 72 + (y - 142) / 2
+                if abs_i(dx) <= cw && y >= 146 + c_wave {
+                    r = (bgr * 2 + ar) / 3 + grain
+                    g = (bgg * 2 + ag) / 3 + grain
+                    b = (bgb * 2 + ab) / 3 + grain
+                    if y == 146 + c_wave || y == 147 + c_wave {
+                        r = ar
+                        g = ag
+                        b = ab
+                    }
+                }
+            }
+
+            // 4. Seated Celestial Fox Body, Chest Ruff, Head, Pointed Ears & Glowing Eyes
+            let body_r2 = (dx * dx * 100) / 484 + ((y - 134) * (y - 134) * 100) / 676
+            if body_r2 <= 100 {
+                let s = 104 - body_r2 / 5
+                r = (fr * s) / 100 + grain
+                g = (fg * s) / 100 + grain
+                b = (fb * s) / 100 + grain
+                // Chest golden collar
+                if y >= 114 && y <= 122 && abs_i(dx) <= 13 {
+                    r = tr
+                    g = tg
+                    b = tb
+                }
+            }
+
+            // Fox Head (center 128, 98)
+            let head_dx = x - cx
+            let head_dy = y - 98
+            let head_r2 = (head_dx * head_dx * 100) / 324 + (head_dy * head_dy * 100) / 256
+            if head_r2 <= 100 {
+                let s = 105 - head_r2 / 5
+                r = (fr * s) / 100 + grain
+                g = (fg * s) / 100 + grain
+                b = (fb * s) / 100 + grain
+                // Slanted celestial fox eyes (丹凤灵目)
+                let l_eye = (x >= 118 && x <= 124 && abs_i(y - (97 - (124 - x) / 3)) <= 1)
+                let r_eye = (x >= 132 && x <= 138 && abs_i(y - (97 - (x - 132) / 3)) <= 1)
+                if l_eye || r_eye {
+                    r = tr
+                    g = tg
+                    b = tb
+                }
+                // Forehead vermilion spiritual mark (青丘灵纹)
+                if abs_i(head_dx) <= 2 && y >= 87 && y <= 93 {
+                    r = tr
+                    g = tg
+                    b = tb
+                }
+            }
+
+            // Twin Tall Pointed Fox Ears (y in 68..88)
+            if y >= 68 && y <= 88 {
+                let ey = y - 68
+                let ear_w = 2 + ey / 3
+                let l_ear_x = 114 + ey / 4
+                let r_ear_x = 142 - ey / 4
+                if abs_i(x - l_ear_x) <= ear_w || abs_i(x - r_ear_x) <= ear_w {
+                    r = fr
+                    g = fg
+                    b = fb
+                    if abs_i(x - l_ear_x) <= ear_w / 2 || abs_i(x - r_ear_x) <= ear_w / 2 {
+                        r = tr
+                        g = tg
+                        b = tb
+                    }
+                }
+            }
+
+            // Floating Spirit Pearl above head (128, 56)
+            let px2 = (x - cx) * (x - cx) + (y - 54) * (y - 54)
+            if px2 <= 49 {
+                r = 248
+                g = 224
+                b = 148
+                if px2 <= 16 {
+                    r = 255
+                    g = 250
+                    b = 236
+                }
+            }
+
+            // 5. Ceremonial Song brass double border
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

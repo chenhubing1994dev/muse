@@ -154,6 +154,18 @@ COLOR_GRADE_PRESETS: dict[str, str] = {
         "colorbalance=rs=-0.020:gs=-0.010:bs=0.040:rm=-0.006:gm=0.002:bm=0.014:rh=0.012:gh=0.012:bh=0.016,"
         "eq=contrast=1.05:saturation=0.94:gamma=0.99"
     ),
+    "shanhai_kunlun": (
+        "colorbalance=rs=-0.032:gs=0.036:bs=0.024:rm=-0.012:gm=0.026:bm=0.010:rh=0.042:gh=0.028:bh=-0.022,"
+        "eq=contrast=1.07:saturation=1.08:gamma=0.98"
+    ),
+    "wuxia_ink_blade": (
+        "colorbalance=rs=-0.026:gs=-0.018:bs=0.028:rm=-0.010:gm=-0.006:bm=0.008:rh=0.036:gh=0.006:bh=-0.018,"
+        "eq=contrast=1.12:saturation=0.84:gamma=0.96"
+    ),
+    "xianxia_jade_sword": (
+        "colorbalance=rs=-0.028:gs=0.032:bs=0.042:rm=-0.008:gm=0.022:bm=0.026:rh=0.046:gh=0.036:bh=-0.010,"
+        "eq=contrast=1.08:saturation=1.12:gamma=0.97"
+    ),
 }
 
 _CAMERA_MOVE_ALIASES: dict[str, str] = {
@@ -259,6 +271,9 @@ _CINEMA_STYLE_BUNDLES: dict[str, dict[str, str]] = {
     "hk_neon_cinema": {"subtitle_style": "karaoke", "transition_style": "cinema", "bgm_style": "cinema_warm"},
     "cyber_emerald": {"subtitle_style": "karaoke", "transition_style": "auto", "bgm_style": "classic"},
     "vermilion_ink": {"subtitle_style": "editorial", "transition_style": "cinema", "bgm_style": "cinema_warm"},
+    "shanhai_kunlun": {"subtitle_style": "editorial", "transition_style": "cinema", "bgm_style": "cinema_warm"},
+    "wuxia_ink_blade": {"subtitle_style": "editorial", "transition_style": "cinema", "bgm_style": "classic"},
+    "xianxia_jade_sword": {"subtitle_style": "karaoke", "transition_style": "cinema", "bgm_style": "cinema_warm"},
 }
 
 

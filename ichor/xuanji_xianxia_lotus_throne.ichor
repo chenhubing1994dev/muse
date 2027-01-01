@@ -1,0 +1,125 @@
+// ichor/xuanji_xianxia_lotus_throne.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《东方仙术·十二品净世青莲台》引擎 (71st Ichor Wasm32 · 99th Wasm32 · Module #140)
+// Zero-dependency 256x192 RGBA Twelve-Petal Immortal Lotus Throne (十二品青莲 · 功德金光 · 太虚道纹 · 悬浮仙云)
+// 4 styles: 0=十二青莲, 1=功德金莲, 2=净世白莲, 3=业火红莲
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_xianxia_lotus_throne(style: i64, seed: i64) -> i64 {
+    var bgr: i64 = 24;  var bgg: i64 = 32;  var bgb: i64 = 42
+    var lr: i64 = 72;   var lg: i64 = 186;  var lb: i64 = 162
+    var gr: i64 = 242;  var gg: i64 = 204;  var gb: i64 = 104
+    var cr: i64 = 184;  var cg: i64 = 242;  var cb: i64 = 224
+
+    if style == 1 {
+        bgr = 28;  bgg = 24;  bgb = 20
+        lr = 236;  lg = 184;  lb = 68
+        gr = 254;  gg = 234;  gb = 148
+        cr = 252;  cg = 244;  cb = 208
+    } else if style == 2 {
+        bgr = 238; bgg = 242; bgb = 244
+        lr = 216;  lg = 224;  lb = 232
+        gr = 212;  gg = 176;  gb = 88
+        cr = 252;  cg = 254;  cb = 255
+    } else if style == 3 {
+        bgr = 26;  bgg = 18;  bgb = 22
+        lr = 214;  lg = 64;   lb = 52
+        gr = 248;  gg = 196;  gb = 86
+        cr = 252;  cg = 162;  cb = 112
+    }
+
+    let cx: i64 = 128
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let adx = abs_i(dx)
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Sacred Merit Halo Behind Lotus (128, 76)
+            let halo_r2 = dx * dx + (y - 76) * (y - 76)
+            if halo_r2 >= 1849 && halo_r2 <= 2209 {
+                r = gr; g = gg; b = gb
+            } else if halo_r2 <= 1849 {
+                r = (r * 3 + cr) / 4
+                g = (g * 3 + cg) / 4
+                b = (b * 3 + cb) / 4
+            }
+
+            // 2. Floating Immortal Dao Pearl above Lotus Core (128, 68)
+            let orb_r2 = dx * dx + (y - 68) * (y - 68)
+            if orb_r2 <= 169 {
+                r = cr; g = cg; b = cb
+                if orb_r2 <= 49 {
+                    r = gr; g = gg; b = gb
+                }
+            }
+
+            // 3. Twelve-Petal Layered Lotus Throne (y in 84..148)
+            // Outer wide petals (adx in 38..84), Mid petals (adx in 18..54), Center upright petal (adx <= 24)
+            let p_out = ((adx - 56) * (adx - 56) * 100) / 784 + ((y - 120) * (y - 120) * 100) / 484
+            let p_mid = ((adx - 32) * (adx - 32) * 100) / 484 + ((y - 114) * (y - 114) * 100) / 676
+            let p_cen = (adx * adx * 100) / 400 + ((y - 108) * (y - 108) * 100) / 841
+
+            if p_out <= 100 {
+                r = (lr * 82) / 100; g = (lg * 82) / 100; b = (lb * 82) / 100
+                if p_out >= 84 { r = gr; g = gg; b = gb }
+            }
+            if p_mid <= 100 {
+                r = (lr * 96) / 100; g = (lg * 96) / 100; b = (lb * 96) / 100
+                if p_mid >= 84 { r = gr; g = gg; b = gb }
+            }
+            if p_cen <= 100 {
+                r = cr; g = cg; b = cb
+                if p_cen >= 82 { r = gr; g = gg; b = gb }
+            }
+
+            // 4. Golden Pedestal Base & Celestial Cloud Mist (y in 138..154)
+            if y >= 138 && y <= 148 && adx <= 66 - (y - 138) * 2 {
+                r = gr; g = gg; b = gb
+            }
+
+            // Double Song frame
+            if x == 7 || x == W - 8 || y == 7 || y == H - 8 {
+                r = 206; g = 172; b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

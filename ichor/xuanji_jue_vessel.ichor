@@ -1,0 +1,246 @@
+// ichor/xuanji_jue_vessel.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 商周青铜饕餮三足爵杯引擎 (43rd Ichor Wasm32 · 67th Wasm32 · 94模块)
+// Zero-dependency 256x192 RGBA Shang/Zhou ceremonial bronze Jue vessel (长流翘尾 · 双伞柱 · 饕餮云雷纹 · 三锥足)
+// 4 museum bronze patinas: 0=商周翠绿沁, 1=黑漆古铜, 2=朱砂红斑, 3=鎏金礼爵
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_jue_vessel(style: i64, seed: i64) -> i64 {
+    let cx: i64 = 126
+
+    // Base bronze RGB + patina accent RGB
+    var br: i64 = 98
+    var bg: i64 = 124
+    var bb: i64 = 104
+    var pr: i64 = 84
+    var pg: i64 = 164
+    var pb: i64 = 134
+    var bgr: i64 = 244
+    var bgg: i64 = 238
+    var bgb: i64 = 227
+
+    if style == 1 {
+        // 黑漆古铜
+        br = 68
+        bg = 66
+        bb = 62
+        pr = 124
+        pg = 114
+        pb = 92
+    } else if style == 2 {
+        // 朱砂红斑
+        br = 106
+        bg = 96
+        bb = 78
+        pr = 178
+        pg = 72
+        pb = 56
+    } else if style == 3 {
+        // 鎏金礼爵
+        br = 186
+        bg = 148
+        bb = 72
+        pr = 236
+        pg = 204
+        pb = 116
+        bgr = 238
+        bgg = 232
+        bgb = 220
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 30
+
+            // Warm museum silk backdrop
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // Ground shadow oval under the three tripod legs (y around 164..172)
+            let sdx = dx
+            let sdy = (y - 166) * 4
+            if sdx * sdx + sdy * sdy < 2600 {
+                r = (r * 86) / 100
+                g = (g * 86) / 100
+                b = (b * 86) / 100
+            }
+
+            var on_bronze: i64 = 0
+            var shade: i64 = 100
+            var is_relief: i64 = 0
+
+            // 1. Deep U-shaped oval cup belly (爵腹): y in [64..116]
+            if y >= 64 && y <= 116 {
+                let by = y - 64
+                var hw: i64 = 26
+                if by > 34 {
+                    let t = by - 34
+                    hw = 26 - (t * t) / 28
+                } else {
+                    hw = 26 + (34 - by) / 12
+                }
+                if hw > 0 && abs_i(dx) <= hw {
+                    on_bronze = 1
+                    shade = 96 - (dx * 28) / 28 - (by * 10) / 52
+                    // Taotie / cloud-thunder incised band (饕餮云雷纹带) at y in [74..98]
+                    if y >= 74 && y <= 98 {
+                        if y == 74 || y == 75 || y == 97 || y == 98 {
+                            shade = shade + 16
+                            is_relief = 1
+                        } else {
+                            let pat = ((x + (y & 3)) ^ (y * 3 + seed)) & 7
+                            if pat == 0 || pat == 3 {
+                                shade = shade - 16
+                            } else if pat == 5 {
+                                shade = shade + 14
+                                is_relief = 1
+                            }
+                            // Raised central flange (扉棱)
+                            if abs_i(dx) <= 1 {
+                                shade = shade + 22
+                                is_relief = 1
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Long pouring spout (长流) extending left: dx in [-76..-22], rising upward
+            if dx >= -76 && dx <= -22 {
+                let t = -22 - dx // 0..54
+                let top_y = 66 - (t * 22) / 54
+                let bot_y = 78 - (t * 24) / 54
+                if y >= top_y && y <= bot_y {
+                    on_bronze = 1
+                    shade = 108 - ((y - top_y) * 26) / 14
+                    if y == top_y || y == top_y + 1 {
+                        shade = shade + 18
+                    }
+                }
+            }
+
+            // 3. Pointed counterweight tail (翘尾) extending right: dx in [22..68], rising upward
+            if dx >= 22 && dx <= 68 {
+                let t = dx - 22 // 0..46
+                let top_y = 66 - (t * 18) / 46
+                let thick = 11 - (t * 9) / 46
+                if y >= top_y && y <= top_y + thick {
+                    on_bronze = 1
+                    shade = 90 - ((y - top_y) * 20) / 12
+                    if y == top_y { shade = shade + 14 }
+                }
+            }
+
+            // 4. Twin capped vertical ritual posts (双伞柱) at dx around -26 and -10, y in [34..64]
+            let in_post1 = (dx >= -28 && dx <= -24 && y >= 42 && y <= 64)
+            let in_cap1 = (dx >= -33 && dx <= -19 && y >= 35 && y <= 42)
+            let in_post2 = (dx >= -13 && dx <= -9 && y >= 45 && y <= 65)
+            let in_cap2 = (dx >= -18 && dx <= -4 && y >= 38 && y <= 45)
+            if in_post1 || in_cap1 || in_post2 || in_cap2 {
+                on_bronze = 1
+                shade = 104 - (y - 35) / 2
+                if in_cap1 || in_cap2 {
+                    if y <= 39 { shade = shade + 18 }
+                }
+            }
+
+            // 5. Curved side loop handle (兽首鋬) on right belly: dx in [24..44], y in [74..106]
+            if dx >= 24 && dx <= 44 && y >= 74 && y <= 106 {
+                let hcx = 26
+                let hcy = 90
+                let hdx = dx - hcx
+                let hdy = y - hcy
+                let hr2 = hdx * hdx + hdy * hdy
+                if hr2 >= 144 && hr2 <= 289 {
+                    on_bronze = 1
+                    shade = 92 - (hdy * 12) / 16
+                }
+            }
+
+            // 6. Three slender splayed triangular tripod legs (三锥足): y in [112..166]
+            if y >= 112 && y <= 166 {
+                let t = y - 112 // 0..54
+                let leg_w = 5 - (t * 4) / 54
+                if leg_w >= 1 {
+                    let lx1 = -16 - (t * 16) / 54 // front-left splayed leg
+                    let lx2 = 16 + (t * 16) / 54  // front-right splayed leg
+                    let lx3 = 2 - (t * 4) / 54    // rear center leg
+                    if abs_i(dx - lx1) <= leg_w {
+                        on_bronze = 1
+                        shade = 102 - (dx - lx1) * 10
+                    } else if abs_i(dx - lx2) <= leg_w {
+                        on_bronze = 1
+                        shade = 92 - (dx - lx2) * 10
+                    } else if abs_i(dx - lx3) <= leg_w && t < 48 {
+                        on_bronze = 1
+                        shade = 74 - (dx - lx3) * 8
+                    }
+                }
+            }
+
+            if on_bronze == 1 {
+                // Patina mottling (古铜绿锈/红斑)
+                let p1 = hash2d(x / 3, y / 3, seed + 29)
+                let p2 = hash2d((x + y) / 5, (y - x + 256) / 5, seed + 47)
+                let pval = (p1 + p2) / 2
+                var pmix: i64 = 0
+                if pval > 142 {
+                    pmix = (pval - 142) * 2
+                    if pmix > 85 { pmix = 85 }
+                }
+                if is_relief == 1 {
+                    pmix = pmix / 2
+                }
+                let mr = (br * (100 - pmix) + pr * pmix) / 100
+                let mg = (bg * (100 - pmix) + pg * pmix) / 100
+                let mb = (bb * (100 - pmix) + pb * pmix) / 100
+                r = (mr * shade) / 100 + (p1 - 128) / 36
+                g = (mg * shade) / 100 + (p1 - 128) / 36
+                b = (mb * shade) / 100 + (p1 - 128) / 36
+            }
+
+            // Subtle Song brass frame border
+            if x == 8 || x == W - 9 || y == 8 || y == H - 9 {
+                r = 201
+                g = 169
+                b = 106
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

@@ -1,0 +1,236 @@
+// ichor/xuanji_baize.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《山海经·昆仑白泽》引擎 (55th Ichor Wasm32 · 80th Wasm32 · Module #116)
+// Zero-dependency 256x192 RGBA Kunlun Baize Auspicious Guardian Beast (雪狮双角 · 慧目通灵 · 祥云金轮 · 昆仑玉台)
+// 4 mystic palettes: 0=昆仑玉雪, 1=青绿山海, 2=鎏金瑞兽, 3=朱砂镇匣
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_baize(style: i64, seed: i64) -> i64 {
+    // Coat RGB, mane/jade accent RGB, gold horn/halo RGB, backdrop RGB
+    var cr: i64 = 246
+    var cg: i64 = 244
+    var cb: i64 = 236
+    var mr: i64 = 68
+    var mg: i64 = 132
+    var mb: i64 = 114
+    var gr: i64 = 218
+    var gg: i64 = 182
+    var gb: i64 = 98
+    var bgr: i64 = 242
+    var bgg: i64 = 237
+    var bgb: i64 = 224
+
+    if style == 1 {
+        // 青绿山海
+        cr = 226
+        cg = 238
+        cb = 230
+        mr = 48
+        mg = 112
+        mb = 98
+        gr = 216
+        gg = 180
+        gb = 96
+        bgr = 232
+        bgg = 240
+        bgb = 232
+    } else if style == 2 {
+        // 鎏金瑞兽
+        cr = 238
+        cg = 210
+        cb = 142
+        mr = 186
+        mg = 128
+        mb = 52
+        gr = 250
+        gg = 224
+        gb = 132
+        bgr = 246
+        bgg = 236
+        bgb = 216
+    } else if style == 3 {
+        // 朱砂镇匣
+        cr = 244
+        cg = 236
+        cb = 226
+        mr = 182
+        mg = 64
+        mb = 50
+        gr = 226
+        gg = 186
+        gb = 100
+        bgr = 244
+        bgg = 232
+        bgb = 222
+    }
+
+    let cx: i64 = 128
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let adx = abs_i(dx)
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Sacred Concentric Five-Element Halo behind Baize (128, 90)
+            let hx = x - cx
+            let hy = y - 90
+            let hr2 = hx * hx + hy * hy
+            if hr2 <= 3844 {
+                let glow = (3844 - hr2) / 160
+                r = r + glow
+                g = g + glow
+                b = b + glow / 2
+            }
+            if (hr2 >= 3600 && hr2 <= 3844) || (hr2 >= 2400 && hr2 <= 2580) {
+                r = gr
+                g = gg
+                b = gb
+            }
+
+            // 2. Kunlun Jade Cloud Terrace (昆仑玉台, y in 146..172)
+            if y >= 146 && y <= 172 {
+                let tw = 82 + (y - 146) / 2
+                if adx <= tw {
+                    let s = 104 - (y - 146)
+                    r = (mr * s) / 100 + grain
+                    g = (mg * s) / 100 + grain
+                    b = (mb * s) / 100 + grain
+                    if y == 146 || y == 147 || y == 171 {
+                        r = gr
+                        g = gg
+                        b = gb
+                    }
+                }
+            }
+
+            // 3. Flowing Auspicious Mane & Lion-like Guardian Body (x in 86..170, y in 104..150)
+            let body_r2 = (dx * dx * 100) / 1156 + ((y - 128) * (y - 128) * 100) / 484
+            if body_r2 <= 100 {
+                let s = 104 - body_r2 / 5
+                r = (cr * s) / 100 + grain
+                g = (cg * s) / 100 + grain
+                b = (cb * s) / 100 + grain
+                // Flowing celadon/vermilion cloud mane curls along shoulders
+                if y <= 122 && (((x + y) % 9) <= 2) {
+                    r = mr
+                    g = mg
+                    b = mb
+                }
+            }
+
+            // Four sturdy guardian legs standing on Kunlun terrace (y in 134..150)
+            if y >= 134 && y <= 150 {
+                let on_leg = (abs_i(x - 100) <= 6 || abs_i(x - 116) <= 5 || abs_i(x - 140) <= 5 || abs_i(x - 156) <= 6)
+                if on_leg {
+                    r = cr - 10 + grain
+                    g = cg - 10 + grain
+                    b = cb - 10 + grain
+                    if y >= 146 {
+                        r = gr
+                        g = gg
+                        b = gb
+                    }
+                }
+            }
+
+            // 4. Noble Baize Head, Flowing Beard & Wise Third Celestial Eye (center 128, 86)
+            let head_r2 = (dx * dx * 100) / 529 + ((y - 86) * (y - 86) * 100) / 400
+            if head_r2 <= 100 {
+                let s = 106 - head_r2 / 5
+                r = (cr * s) / 100 + grain
+                g = (cg * s) / 100 + grain
+                b = (cb * s) / 100 + grain
+                // Mane crown around head perimeter
+                if head_r2 >= 68 {
+                    r = mr
+                    g = mg
+                    b = mb
+                }
+                // Twin wise eyes
+                if (abs_i(x - 118) <= 3 && abs_i(y - 86) <= 2) || (abs_i(x - 138) <= 3 && abs_i(y - 86) <= 2) {
+                    r = 42
+                    g = 52
+                    b = 58
+                }
+                // Third All-Knowing Celestial Eye on Forehead (慧目通灵)
+                let third_r2 = dx * dx + (y - 76) * (y - 76)
+                if third_r2 <= 16 {
+                    r = gr
+                    g = gg
+                    b = gb
+                    if third_r2 <= 4 {
+                        r = 186
+                        g = 58
+                        b = 46
+                    }
+                }
+                // Flowing Sage Beard below chin
+                if y >= 98 && y <= 114 && adx <= 12 - (y - 98) / 2 {
+                    r = cr
+                    g = cg
+                    b = cb
+                }
+            }
+
+            // Twin Curved Golden Horns (y in 44..68)
+            if y >= 44 && y <= 68 {
+                let hy_h = 68 - y
+                let l_horn = 114 - (hy_h * 5) / 10 + (hy_h * hy_h) / 90
+                let r_horn = 142 + (hy_h * 5) / 10 - (hy_h * hy_h) / 90
+                if abs_i(x - l_horn) <= 3 || abs_i(x - r_horn) <= 3 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+
+            // 5. Ceremonial Song brass double border
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

@@ -181,28 +181,40 @@ class RemotionMotionAdapter:
 
 def _validate_shot_directives(
     value: list[dict[str, Any]] | None, scene_count: int,
-) -> list[dict[str, str]]:
+) -> list[dict[str, Any]]:
     """Validate bounded, deterministic per-shot camera and VFX presets."""
     if value is None:
-        return [{"camera_move": "none", "vfx": "none", "accent": "#d8b46a"} for _ in range(scene_count)]
+        return [{"camera_move": "none", "framing": "medium", "subtitle": "", "vfx": "none", "accent": "#d8b46a", "transition": "fade" if index % 2 == 0 else "wipe"} for index in range(scene_count)]
     if not isinstance(value, list) or len(value) != scene_count:
         raise ValueError("shot_directives must contain exactly one object per scene")
     camera_moves = {"none", "push_in", "pull_out", "drift_left", "drift_right", "rise"}
     vfx_presets = {"none", "embers", "mist", "moonlight", "ink"}
-    normalized: list[dict[str, str]] = []
-    for item in value:
-        if not isinstance(item, dict) or set(item) - {"camera_move", "vfx", "accent"}:
-            raise ValueError("each shot directive must contain only camera_move, vfx and accent")
+    normalized: list[dict[str, Any]] = []
+    for index, item in enumerate(value):
+        if not isinstance(item, dict) or set(item) - {"camera_move", "framing", "subtitle", "vfx", "accent", "transition", "duration_seconds"}:
+            raise ValueError("each shot directive must contain only camera_move, framing, subtitle, vfx, accent, transition and duration_seconds")
         camera_move = item.get("camera_move", "none")
+        framing = item.get("framing", "medium")
+        subtitle = item.get("subtitle", "")
         vfx = item.get("vfx", "none")
         accent = item.get("accent", "#d8b46a")
+        transition = item.get("transition", "fade" if index % 2 == 0 else "wipe")
+        duration_seconds = item.get("duration_seconds")
+        if duration_seconds is not None and (isinstance(duration_seconds, bool) or not isinstance(duration_seconds, (int, float)) or not math.isfinite(duration_seconds) or not 0.5 <= duration_seconds <= 60):
+            raise ValueError("shot duration_seconds must be between 0.5 and 60")
         if not isinstance(camera_move, str) or camera_move not in camera_moves:
             raise ValueError("shot camera_move is not a supported preset")
+        if not isinstance(framing, str) or framing not in {"close_up", "close", "medium_close", "medium", "wide", "extreme_wide"}:
+            raise ValueError("shot framing is not a supported preset")
+        if not isinstance(subtitle, str) or len(subtitle) > 240:
+            raise ValueError("shot subtitle must be a string of at most 240 characters")
         if not isinstance(vfx, str) or vfx not in vfx_presets:
             raise ValueError("shot vfx is not a supported preset")
         if not isinstance(accent, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
             raise ValueError("shot accent must be a six-digit hex color")
-        normalized.append({"camera_move": camera_move, "vfx": vfx, "accent": accent})
+        if not isinstance(transition, str) or transition not in {"cut", "fade", "wipe"}:
+            raise ValueError("shot transition must be cut, fade or wipe")
+        normalized.append({"camera_move": camera_move, "framing": framing, "subtitle": subtitle.strip(), "vfx": vfx, "accent": accent, "transition": transition, **({"duration_seconds": float(duration_seconds)} if duration_seconds is not None else {})})
     return normalized
 
 
@@ -231,8 +243,8 @@ def _scene_timing_records(
     for index, frames in enumerate(frame_counts):
         start_frame = cursor
         end_frame = start_frame + frames
-        transition_in = transition_frames if index > 0 else 0
-        transition_out = transition_frames if index < len(frame_counts) - 1 else 0
+        transition_in = transition_frames if index > 0 and clips[index - 1].get("transition", "fade") != "cut" else 0
+        transition_out = transition_frames if index < len(frame_counts) - 1 and clips[index].get("transition", "fade") != "cut" else 0
         records.append({
             "scene_index": index + 1,
             "start_frame": start_frame,
@@ -246,6 +258,47 @@ def _scene_timing_records(
         })
         cursor = end_frame - transition_out
     return records
+
+
+def _srt_timestamp(seconds: float) -> str:
+    milliseconds = max(0, round(seconds * 1000))
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    whole_seconds, millis = divmod(remainder, 1000)
+    return f"{hours:02d}:{minutes:02d}:{whole_seconds:02d},{millis:03d}"
+
+
+def _write_storyboard_srt(path: Path, directives: list[dict[str, Any]], timings: list[dict[str, Any]]) -> bool:
+    """Write user-authored per-scene captions against the renderer's authoritative timeline."""
+    entries: list[str] = []
+    cue_index = 0
+    for directive, timing in zip(directives, timings):
+        text = directive.get("subtitle", "")
+        if not isinstance(text, str) or not text.strip():
+            continue
+        clean_text = re.sub(r"<[^>]{0,80}>", "", text).replace("\r", " ").replace("\n", " ").strip()[:240]
+        if not clean_text:
+            continue
+        start = float(timing["timeline_start_seconds"])
+        end = float(timing["timeline_end_seconds"])
+        if end <= start:
+            continue
+        cue_index += 1
+        entries.extend([str(cue_index), f"{_srt_timestamp(start)} --> {_srt_timestamp(end)}", clean_text, ""])
+    if not entries:
+        return False
+    path.write_text("\n".join(entries), encoding="utf-8-sig")
+    return True
+
+
+def _subtitle_filter(path: Path, height: int) -> str:
+    """Build an FFmpeg libass filter argument with an escaped, absolute subtitle path."""
+    escaped = path.resolve().as_posix()
+    for source, target in ((":", r"\:"), ("'", r"\'"), (",", r"\,"), ("[", r"\["), ("]", r"\]")):
+        escaped = escaped.replace(source, target)
+    font_size = max(24, round(height * 0.032))
+    margin = max(36, round(height * 0.055))
+    return f"subtitles=filename='{escaped}':charenc=UTF-8:force_style='FontName=Microsoft YaHei,FontSize={font_size},Outline=3,Shadow=1,Alignment=2,MarginV={margin}'"
 
 
 def render_scene_timeline(
@@ -349,8 +402,9 @@ def render_scene_timeline(
                 for index, source in enumerate(sources):
                     normalized = work / f"scene-{index:04d}.mp4"
                     command = [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-nostdin", "-y"]
+                    scene_seconds = float(directives[index].get("duration_seconds", image_seconds))
                     if source.suffix.casefold() in {".png", ".jpg", ".jpeg", ".webp", ".bmp"}:
-                        command.extend(["-loop", "1", "-framerate", str(fps), "-i", str(source), "-t", str(image_seconds)])
+                        command.extend(["-loop", "1", "-framerate", str(fps), "-i", str(source), "-t", str(scene_seconds)])
                     else:
                         command.extend(["-i", str(source)])
                     command.extend(["-vf", filter_value, "-an", "-c:v", "libx264", "-preset", "veryfast",
@@ -366,11 +420,13 @@ def render_scene_timeline(
                     shutil.copyfile(normalized, public_stage / staged_name)
                     directive = directives[index]
                     clips.append({"src": f"{stage_name}/{staged_name}", "durationInFrames": frames,
-                                  "cameraMove": directive["camera_move"], "vfx": directive["vfx"],
-                                  "accent": directive["accent"]})
+                                  "cameraMove": directive["camera_move"], "framing": directive["framing"],
+                                  "vfx": directive["vfx"], "accent": directive["accent"],
+                                  "transition": directive["transition"]})
                 min_frames = min(item["durationInFrames"] for item in clips)
                 transition_frames = min(max(1, round(transition_seconds * fps)), max(1, min_frames // 3))
-                total_frames = sum(item["durationInFrames"] for item in clips) - transition_frames * (len(clips) - 1)
+                transition_count = sum(1 for item in clips[:-1] if item["transition"] != "cut")
+                total_frames = sum(item["durationInFrames"] for item in clips) - transition_frames * transition_count
                 scene_timings = _scene_timing_records(clips, transition_frames=transition_frames, fps=fps)
                 props = {"scenes": clips, "width": width, "height": height, "fps": fps,
                          "transitionDurationInFrames": transition_frames}
@@ -395,14 +451,23 @@ def render_scene_timeline(
                 if abs(timeline_info["duration_seconds"] - expected_duration) > max(0.15, 2 / fps):
                     raise RemotionMotionError("Remotion scene timeline duration does not match its transition frame plan")
                 audio_info = _probe(audio_input, ffprobe_path=ffprobe_path, runner=runner, timeout=timeout_seconds)
+                subtitle_path = work / "storyboard.srt"
+                subtitles_burned_in = _write_storyboard_srt(subtitle_path, directives, scene_timings)
                 command = [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                            "-i", str(timeline)]
+                if subtitles_burned_in:
+                    command.extend(["-vf", _subtitle_filter(subtitle_path, height)])
                 if audio_info["has_audio"]:
                     command.extend(["-i", str(audio_input), "-map", "0:v:0", "-map", "1:a:0",
-                                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-af", "apad",
+                                    "-c:a", "aac", "-b:a", "192k", "-af", "apad",
                                     "-t", f"{expected_duration:.6f}"])
                 else:
-                    command.extend(["-map", "0:v:0", "-c:v", "copy"])
+                    command.extend(["-map", "0:v:0"])
+                if subtitles_burned_in:
+                    command.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+                                    "-r", str(fps), "-pix_fmt", "yuv420p"])
+                else:
+                    command.extend(["-c:v", "copy"])
                 command.extend(["-movflags", "+faststart", str(output)])
                 muxed = _run_process(runner, command, capture_output=True, text=True,
                                      timeout=timeout_seconds, check=False)
@@ -422,9 +487,11 @@ def render_scene_timeline(
             "status": "completed", "profile": "brand_scene_transitions",
             "renderer": "remotion", "remotion_version": remotion_version,
             "composition_id": "MuseSceneTimeline", "scene_count": len(sources),
-            "transition": "alternating_crossfade_wipe", "transition_seconds": round(transition_frames / fps, 3),
+            "transition": "per_scene_cut_fade_wipe", "transition_seconds": round(transition_frames / fps, 3),
             "scene_duration_seconds": round(total_frames / fps, 3),
             "scene_timings": scene_timings, "shot_directives": directives,
+            "subtitles_burned_in": subtitles_burned_in,
+            "framing_applied": any(item.get("framing") != "medium" for item in directives),
             "audio_preserved": final_info["has_audio"], "width": width, "height": height, "fps": fps,
             "bytes": output.stat().st_size,
         }

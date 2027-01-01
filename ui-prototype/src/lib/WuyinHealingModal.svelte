@@ -18,6 +18,7 @@
     pluckGuqinString,
     strikeSingingBowl,
     playHealingSfx,
+    playMeridianResonance,
     renderWuyinCinemaAudio,
     getCurrentShichenPrescription,
     readWuyinWaveform,
@@ -905,6 +906,73 @@
     if (wavAudioUrl) { URL.revokeObjectURL(wavAudioUrl); wavAudioUrl = ""; }
   }
 
+  // 任督二脉 · 五音疗愈跨阁联动 (xuanji_rendu_meridian.wasm + run_grace_rendu_circuit)
+  const WUYIN_RENDU_ACUPOINTS = ["百会", "印堂", "膻中", "气海丹田", "会阴", "命门", "大椎"] as const;
+  let wyRenduCanvas: HTMLCanvasElement | null = null;
+  let wyRenduExports: { memory: WebAssembly.Memory; render_rendu_meridian: (s: bigint, k: bigint) => bigint } | null = null;
+  let wyRenduStep = 0;
+  let wyRenduBusy = false;
+  let wyRenduSummary = "";
+
+  async function renderWuyinRenduCanvas(step = wyRenduStep): Promise<void> {
+    if (!wyRenduCanvas) return;
+    try {
+      if (!wyRenduExports) {
+        const res = await fetch("/wasm/xuanji_rendu_meridian.wasm");
+        if (!res.ok) return;
+        const buf = await res.arrayBuffer();
+        const inst = await WebAssembly.instantiate(buf);
+        wyRenduExports = inst.instance.exports as unknown as {
+          memory: WebAssembly.Memory;
+          render_rendu_meridian: (s: bigint, k: bigint) => bigint;
+        };
+      }
+      const ex = wyRenduExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (ex.memory.buffer.byteLength < needBytes) {
+        ex.memory.grow(Math.ceil((needBytes - ex.memory.buffer.byteLength) / 65536));
+      }
+      const toneStyleMap: Record<WuyinKey, number> = { gong: 0, jue: 1, zhi: 2, shang: 0, yu: 3 };
+      const styleIdx = toneStyleMap[activeTone] ?? 0;
+      const written = Number(ex.render_rendu_meridian(BigInt(styleIdx), BigInt(step)));
+      const pixels = new Uint8ClampedArray(ex.memory.buffer, fbBase, written).slice();
+      const ctx = wyRenduCanvas.getContext("2d");
+      if (ctx) ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+    } catch {
+      // Keep healing modal smooth if wasm unavailable
+    }
+  }
+
+  async function pulseWuyinRendu(): Promise<void> {
+    if (wyRenduBusy) return;
+    wyRenduBusy = true;
+    wyRenduStep = (wyRenduStep + 1) % WUYIN_RENDU_ACUPOINTS.length;
+    playMeridianResonance(activeTone);
+    await renderWuyinRenduCanvas(wyRenduStep);
+    try {
+      if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+        const res = await invoke<{ grandQiScore: number; totalElapsedMs: number; rendu: { renduState: string } }>(
+          "run_grace_rendu_circuit"
+        );
+        wyRenduSummary = `${res.rendu.renduState} · 合道 ${res.grandQiScore} 分（${res.totalElapsedMs} ms）`;
+      } else {
+        wyRenduSummary = `五音共振 · 行气至「${WUYIN_RENDU_ACUPOINTS[wyRenduStep]}」`;
+      }
+    } catch {
+      wyRenduSummary = `五音共振 · 行气至「${WUYIN_RENDU_ACUPOINTS[wyRenduStep]}」`;
+    } finally {
+      statusText = `任督二脉联动：${activeRx.char}音行气至「${WUYIN_RENDU_ACUPOINTS[wyRenduStep]}」穴`;
+      wyRenduBusy = false;
+    }
+  }
+
+  $: if (open && wyRenduCanvas) {
+    void renderWuyinRenduCanvas(wyRenduStep);
+  }
+
   onDestroy(() => {
     if (cinemaVideoUrl) URL.revokeObjectURL(cinemaVideoUrl);
     if (wavAudioUrl) URL.revokeObjectURL(wavAudioUrl);
@@ -1029,7 +1097,22 @@
 
       <section class="wy-pond-wrap">
         <canvas bind:this={pondCanvas} class="wy-pond" width="840" height="96"></canvas>
-        <div class="wy-pond-tag">{shichenNow.shichen} · {shichenNow.organ} · {Math.round(activeRx.baseHz)} Hz 实时声波</div>
+        <div class="wy-pond-tag">{shichenNow.shichen} · {activeRx.guardianBeast} · {activeRx.martialArt} · {activeRx.immortalArt} · {Math.round(activeRx.baseHz)} Hz</div>
+      </section>
+
+      <section class="wy-guqin" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <canvas bind:this={wyRenduCanvas} width="256" height="192" style="width:128px;height:96px;border-radius:10px;border:1px solid rgba(201,169,106,0.35);flex-shrink:0;"></canvas>
+        <div style="flex:1;min-width:200px;">
+          <div class="wy-guqin-head" style="margin-bottom:6px;">
+            <strong>任督二脉 · 周天行气共振</strong>
+            <small>当前穴位：{WUYIN_RENDU_ACUPOINTS[wyRenduStep]} · {wyRenduSummary || `${activeRx.char}音联动 101 台 Wasm32 与五脉 Grace 引擎`}</small>
+          </div>
+          <div class="wy-actions" style="margin-top:6px;">
+            <button type="button" class="wy-btn wy-btn-jade" disabled={wyRenduBusy} onclick={pulseWuyinRendu}>
+              {wyRenduBusy ? "行气中…" : "周天行气"}
+            </button>
+          </div>
+        </div>
       </section>
 
       <section class="wy-guqin">

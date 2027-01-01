@@ -1,0 +1,207 @@
+// ichor/xuanji_jade_flute.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 汉唐白玉龙纹横笛引擎 (45th Ichor Wasm32 · 69th Wasm32 · 98模块)
+// Zero-dependency 256x192 RGBA Tang/Song transverse jade Dizi flute (玉笛飞声 · 吹孔膜孔六音孔 · 鎏金铜箍 · 朱红流苏)
+// 4 museum finishes: 0=羊脂白玉, 1=翠绿翡翠, 2=湘妃斑竹, 3=紫檀金箍
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_jade_flute(style: i64, seed: i64) -> i64 {
+    // Base flute body RGB
+    var fr: i64 = 236
+    var fg: i64 = 234
+    var fb: i64 = 224
+    // Subtle grain/vein RGB
+    var vr: i64 = 204
+    var vg: i64 = 212
+    var vb: i64 = 196
+    // Background silk
+    var bgr: i64 = 242
+    var bgg: i64 = 236
+    var bgb: i64 = 224
+
+    if style == 1 {
+        // 翠绿翡翠
+        fr = 104
+        fg = 172
+        fb = 136
+        vr = 64
+        vg = 128
+        vb = 96
+    } else if style == 2 {
+        // 湘妃斑竹
+        fr = 196
+        fg = 156
+        fb = 98
+        vr = 118
+        vg = 68
+        vb = 46
+    } else if style == 3 {
+        // 紫檀金箍
+        fr = 88
+        fg = 48
+        fb = 42
+        vr = 54
+        vg = 28
+        vb = 26
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 30
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // Soft poetic moon & cloud wisps in upper right background
+            let mdx = x - 196
+            let mdy = y - 48
+            let mr2 = mdx * mdx + mdy * mdy
+            if mr2 < 324 {
+                let mglow = (324 - mr2) / 14
+                r = r + mglow
+                g = g + mglow
+                b = b + (mglow * 3) / 4
+            }
+
+            // Slight diagonal flute centerline: cy(x) = 106 - (x - 128) / 9
+            let fl_cy = 106 - (x - 128) / 9
+            let dy = y - fl_cy
+            let ady = abs_i(dy)
+
+            // Soft cast shadow below flute
+            let sh_dy = y - (fl_cy + 14)
+            if x >= 24 && x <= 232 && abs_i(sh_dy) <= 6 {
+                r = (r * 88) / 100
+                g = (g * 88) / 100
+                b = (b * 88) / 100
+            }
+
+            // Vermilion Chinese knot & flowing silk tassel hanging at left end (x in 30..48, y >= fl_cy + 7)
+            let knot_x = 38
+            let knot_y = fl_cy + 16
+            let kdx = x - knot_x
+            let kdy = y - knot_y
+            let kr2 = kdx * kdx + kdy * kdy
+            if kr2 <= 42 {
+                let ks = 104 - kdx * 4 - kdy * 3
+                r = (188 * ks) / 100
+                g = (52 * ks) / 100
+                b = (44 * ks) / 100
+            } else if y > knot_y + 5 && y <= knot_y + 44 {
+                let sway = ((y - knot_y) * ((seed & 3) - 1)) / 18
+                let tdx = x - (knot_x + sway)
+                let half_t = 3 + (y - knot_y) / 14
+                if abs_i(tdx) <= half_t {
+                    let strand = ((x + (y / 8)) & 1)
+                    var ts: i64 = 96 - abs_i(tdx) * 8
+                    if strand == 0 { ts = ts + 10 }
+                    r = (184 * ts) / 100
+                    g = (54 * ts) / 100
+                    b = (46 * ts) / 100
+                }
+            }
+
+            // Main transverse flute tube (x in [22..234], radius 8 px)
+            if x >= 22 && x <= 234 && ady <= 8 {
+                // Cylindrical shading across tube cross-section
+                var shade: i64 = 96 - dy * 5
+                var spec: i64 = 0
+                if dy == -4 || dy == -3 {
+                    spec = 26
+                } else if dy == -5 || dy == -2 {
+                    spec = 12
+                }
+
+                // Brass-gold end caps & joint ferrules (鎏金铜箍)
+                let is_brass = (x <= 30 || x >= 226 || (x >= 116 && x <= 122) || (x >= 44 && x <= 47))
+                if is_brass {
+                    r = (206 * shade) / 100 + spec
+                    g = (170 * shade) / 100 + spec
+                    b = (94 * shade) / 100 + spec / 2
+                } else {
+                    // Jade clouding / spotted bamboo texture
+                    let n1 = hash2d(x / 3, y / 2, seed + 11)
+                    var vmix: i64 = 0
+                    if style == 2 {
+                        // Spotted Xiangfei bamboo rings
+                        if n1 > 196 { vmix = 75 }
+                    } else if n1 > 165 {
+                        vmix = (n1 - 165)
+                        if vmix > 65 { vmix = 65 }
+                    }
+                    let mr = (fr * (100 - vmix) + vr * vmix) / 100
+                    let mg = (fg * (100 - vmix) + vg * vmix) / 100
+                    let mb = (fb * (100 - vmix) + vb * vmix) / 100
+                    r = (mr * shade) / 100 + spec
+                    g = (mg * shade) / 100 + spec
+                    b = (mb * shade) / 100 + spec
+                }
+
+                // Flute holes along the upper ridge (dy around -1..+1):
+                // Blow hole (x=60), Membrane hole (x=96), 6 finger holes (x=136, 150, 164, 178, 192, 206)
+                var in_hole: i64 = 0
+                let hd_y = dy * dy
+                if (x - 60) * (x - 60) + hd_y <= 9 { in_hole = 1 }
+                if (x - 96) * (x - 96) + hd_y <= 7 { in_hole = 2 }
+                if (x - 136) * (x - 136) + hd_y <= 7 { in_hole = 1 }
+                if (x - 150) * (x - 150) + hd_y <= 7 { in_hole = 1 }
+                if (x - 164) * (x - 164) + hd_y <= 7 { in_hole = 1 }
+                if (x - 178) * (x - 178) + hd_y <= 7 { in_hole = 1 }
+                if (x - 192) * (x - 192) + hd_y <= 7 { in_hole = 1 }
+                if (x - 206) * (x - 206) + hd_y <= 7 { in_hole = 1 }
+
+                if in_hole == 1 {
+                    r = 42
+                    g = 38
+                    b = 34
+                } else if in_hole == 2 {
+                    // Translucent reed membrane glow (笛膜)
+                    r = 242
+                    g = 228
+                    b = 194
+                }
+            }
+
+            // Subtle Song brass frame border
+            if x == 8 || x == W - 9 || y == 8 || y == H - 9 {
+                r = 201
+                g = 169
+                b = 106
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

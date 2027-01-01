@@ -1,0 +1,171 @@
+// ichor/xuanji_kungfu_spear.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《中国功夫·梨花红缨枪法》引擎 (66th Ichor Wasm32 · 93rd Wasm32 · Module #133)
+// Zero-dependency 256x192 RGBA Chinese Kungfu Red-Tassel Spear (百兵之王红缨枪 · 寒铁枪尖 · 朱砂枪缨 · 游龙枪影)
+// 4 spear schools: 0=杨家梨花, 1=岳家沥泉, 2=霸王回马, 3=梅花六合
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_kungfu_spear(style: i64, seed: i64) -> i64 {
+    // Shaft RGB, crimson tassel RGB, steel tip RGB, backdrop RGB
+    var shr: i64 = 84
+    var shg: i64 = 52
+    var shb: i64 = 38
+    var tr: i64 = 198
+    var tg: i64 = 46
+    var tb: i64 = 38
+    var sr: i64 = 212
+    var sg: i64 = 220
+    var sb: i64 = 228
+    var bgr: i64 = 244
+    var bgg: i64 = 238
+    var bgb: i64 = 224
+
+    if style == 1 {
+        // 岳家沥泉
+        shr = 44
+        shg = 52
+        shb = 62
+        tr = 212
+        tg = 52
+        tb = 42
+        sr = 236
+        sg = 212
+        sb = 132
+        bgr = 238
+        bgg = 242
+        bgb = 236
+    } else if style == 2 {
+        // 霸王回马
+        shr = 36
+        shg = 32
+        shb = 34
+        tr = 218
+        tg = 64
+        tb = 44
+        sr = 238
+        sg = 232
+        sb = 216
+        bgr = 28
+        bgg = 26
+        bgb = 34
+    } else if style == 3 {
+        // 梅花六合
+        shr = 96
+        shg = 64
+        shb = 44
+        tr = 186
+        tg = 58
+        tb = 56
+        sr = 204
+        sg = 222
+        sb = 216
+        bgr = 242
+        bgg = 236
+        bgb = 228
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Dynamic Spear-Thrust Qi Shockwave Rings (游龙破空枪影)
+            let sw1 = (x - 196) * (x - 196) + (y - 54) * (y - 54)
+            if (sw1 >= 1400 && sw1 <= 1620) || (sw1 >= 2900 && sw1 <= 3140) {
+                r = (r + tr) / 2
+                g = (g + tg) / 2
+                b = (b + tb) / 2
+            }
+
+            // 2. Diagonal Waxwood Spear Shaft (白蜡杆枪身, from (34, 162) to (180, 66))
+            let shaft_y = 162 - ((x - 34) * 96) / 146
+            if x >= 34 && x <= 182 && abs_i(y - shaft_y) <= 3 {
+                let s = 108 - abs_i(y - shaft_y) * 10
+                r = (shr * s) / 100 + grain
+                g = (shg * s) / 100 + grain
+                b = (shb * s) / 100 + grain
+                // Brass grip rings along shaft
+                if (x >= 96 && x <= 104) || (x >= 172 && x <= 182) {
+                    r = 224; g = 186; b = 96
+                }
+            }
+
+            // 3. Flowing Crimson Horsehair Spear Tassel (朱砂红缨, around (176, 68))
+            if x >= 148 && x <= 194 && y >= 66 && y <= 118 {
+                let dy_t = y - 66
+                let t_cx = 176 - dy_t / 4 + ((dy_t / 6 + seed) % 3)
+                let t_hw = 4 + dy_t / 3
+                if abs_i(x - t_cx) <= t_hw && (((x + dy_t / 3) % 3) != 0) {
+                    let s = 108 - (dy_t * 24) / 54
+                    r = (tr * s) / 100 + grain
+                    g = (tg * s) / 100 + grain
+                    b = (tb * s) / 100 + grain
+                }
+            }
+
+            // 4. Razor Cold-Iron Leaf Spearhead (寒铁梨花枪尖, x in 180..226, along line to (226, 36))
+            if x >= 180 && x <= 226 {
+                let tip_y = 66 - ((x - 180) * 30) / 46
+                let frac = ((x - 180) * 100) / 46
+                let half_w = if frac < 35 { 3 + frac / 5 } else { 10 - ((frac - 35) * 10) / 65 }
+                let d_tip = abs_i(y - tip_y)
+                if d_tip <= half_w {
+                    let s = 114 - (d_tip * 28) / (half_w + 1)
+                    r = (sr * s) / 100 + grain
+                    g = (sg * s) / 100 + grain
+                    b = (sb * s) / 100 + grain
+                    // Central bright metallic ridge
+                    if d_tip <= 1 {
+                        r = 252; g = 252; b = 248
+                    }
+                }
+            }
+
+            // 5. Double Song brass frame
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

@@ -1,0 +1,195 @@
+// ichor/xuanji_xianxia_sword_array.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《东方仙术·周天御剑符阵》引擎 (59th Ichor Wasm32 · 85th Wasm32 · Module #122)
+// Zero-dependency 256x192 RGBA Xianxia Flying-Sword Formation & Immortal Talisman Array (周天飞剑 · 鎏金仙符阵眼 · 紫府星轨 · 丹霞仙雾)
+// 4 immortal arts: 0=青莲剑阵, 1=紫霄雷诀, 2=太虚星阵, 3=丹鼎玄火
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_xianxia_sword_array(style: i64, seed: i64) -> i64 {
+    // Spirit sword cyan/jade RGB, talisman gold RGB, deep sky RGB
+    var sr: i64 = 116
+    var sg: i64 = 224
+    var sb: i64 = 204
+    var gr: i64 = 244
+    var gg: i64 = 208
+    var gb: i64 = 112
+    var bgr: i64 = 18
+    var bgg: i64 = 32
+    var bgb: i64 = 44
+
+    if style == 1 {
+        // 紫霄雷诀 (Purple Celestial Thunder)
+        sr = 196
+        sg = 148
+        sb = 248
+        gr = 246
+        gg = 216
+        gb = 128
+        bgr = 24
+        bgg = 18
+        bgb = 46
+    } else if style == 2 {
+        // 太虚星阵 (Ivory & celadon starlight talisman)
+        sr = 58
+        sg = 132
+        sb = 122
+        gr = 214
+        gg = 176
+        gb = 88
+        bgr = 242
+        bgg = 238
+        bgb = 224
+    } else if style == 3 {
+        // 丹鼎玄火 (Alchemical Crimson-Gold Flame)
+        sr = 246
+        sg = 124
+        sb = 68
+        gr = 252
+        gg = 224
+        gb = 118
+        bgr = 36
+        bgg = 18
+        bgb = 22
+    }
+
+    let cx: i64 = 128
+    let cy: i64 = 96
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 30
+            let dx = x - cx
+            let dy = y - cy
+            let adx = abs_i(dx)
+            let ady = abs_i(dy)
+            let r2 = dx * dx + dy * dy
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Starfield & Immortal Spirit Mist
+            if style != 2 && hash2d(x, y, seed + 31) > 251 {
+                r = 244
+                g = 240
+                b = 222
+            }
+
+            // 2. Concentric Immortal Formation Rings & Octagon Rune Matrix (周天仙符阵)
+            if (r2 >= 4900 && r2 <= 5250) || (r2 >= 2700 && r2 <= 2950) || (r2 >= 900 && r2 <= 1060) {
+                r = gr
+                g = gg
+                b = gb
+            } else if r2 < 4900 {
+                let glow = (4900 - r2) / 140
+                if style == 2 {
+                    r = r - glow / 4
+                    g = g + glow / 4
+                    b = b + glow / 4
+                } else {
+                    r = r + (sr * glow) / 260
+                    g = g + (sg * glow) / 260
+                    b = b + (sb * glow) / 260
+                }
+            }
+
+            // Bagua / Hexagram sacred lines inside the formation
+            let diag1 = abs_i(adx - ady) <= 1 && r2 >= 1060 && r2 <= 4900
+            let axis1 = (adx <= 1 || ady <= 1) && r2 >= 1060 && r2 <= 4900
+            let sq_rune = ((adx == 42 && ady <= 42) || (ady == 42 && adx <= 42))
+            if diag1 || axis1 || sq_rune {
+                r = (r + gr * 2) / 3
+                g = (g + gg * 2) / 3
+                b = (b + gb * 2) / 3
+            }
+
+            // 3. Eight Orbiting Spirit Flying Swords (八方御剑凌空)
+            // Vertical North & South swords
+            let n_sword = (adx <= 2 && y >= 18 && y <= 52) || (y == 44 && adx <= 7)
+            let s_sword = (adx <= 2 && y >= 140 && y <= 174) || (y == 148 && adx <= 7)
+            // Horizontal West & East swords
+            let w_sword = (ady <= 2 && x >= 34 && x <= 74) || (x == 64 && ady <= 7)
+            let e_sword = (ady <= 2 && x >= 182 && x <= 222) || (x == 192 && ady <= 7)
+            // Four diagonal flying swords pointing outward
+            let diag_d = abs_i(adx - ady)
+            let in_diag_sword = (diag_d <= 2 && adx >= 34 && adx <= 62)
+            let in_diag_guard = (abs_i((adx + ady) - 82) <= 2 && diag_d <= 8)
+
+            if n_sword || s_sword || w_sword || e_sword || in_diag_sword || in_diag_guard {
+                r = sr
+                g = sg
+                b = sb
+                if adx == 0 || ady == 0 || diag_d == 0 {
+                    r = 250
+                    g = 252
+                    b = 246
+                }
+                if y == 44 || y == 148 || x == 64 || x == 192 || in_diag_guard {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+
+            // 4. Central Jade Lotus Core & Talisman Eye (紫府阵眼, center 128, 96)
+            if r2 <= 324 {
+                r = sr
+                g = sg
+                b = sb
+                if r2 <= 100 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+                if r2 <= 25 {
+                    r = 255
+                    g = 252
+                    b = 236
+                }
+            }
+
+            // 5. Ceremonial Song brass double border
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

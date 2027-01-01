@@ -1,0 +1,243 @@
+// ichor/xuanji_bronze_bell.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 曾侯乙青铜编钟引擎 (47th Ichor Wasm32 · 71st Wasm32 · Module #102)
+// Zero-dependency 256x192 RGBA Zeng Hou Yi Chime-Bell Rack (朱漆木架 · 三枚甬钟 · 枚乳阵列 · 篆间金纹 · 铜兽足座)
+// 4 ceremonial finishes: 0=曾侯青铜, 1=鎏金礼钟, 2=玄铁古磬, 3=翠锈古钟
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_bronze_bell(style: i64, seed: i64) -> i64 {
+    // Base bronze RGB + accent gold RGB + backdrop RGB
+    var br: i64 = 128
+    var bg: i64 = 114
+    var bb: i64 = 82
+    var gr: i64 = 214
+    var gg: i64 = 178
+    var gb: i64 = 98
+    var bgr: i64 = 244
+    var bgg: i64 = 238
+    var bgb: i64 = 224
+
+    if style == 1 {
+        // 鎏金礼钟
+        br = 204
+        bg = 162
+        bb = 78
+        gr = 246
+        gg = 218
+        gb = 132
+        bgr = 246
+        bgg = 238
+        bgb = 220
+    } else if style == 2 {
+        // 玄铁古磬
+        br = 76
+        bg = 78
+        bb = 80
+        gr = 206
+        gg = 172
+        gb = 102
+        bgr = 238
+        bgg = 232
+        bgb = 220
+    } else if style == 3 {
+        // 翠锈古钟
+        br = 84
+        bg = 136
+        bb = 116
+        gr = 198
+        gg = 170
+        gb = 104
+        bgr = 240
+        bgg = 238
+        bgb = 226
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+
+            // Resonant acoustic halo behind the 3 chime bells
+            let rdx = x - 128
+            let rdy = y - 96
+            let dist2 = rdx * rdx + rdy * rdy
+            var halo: i64 = 0
+            if dist2 < 9000 {
+                halo = (9000 - dist2) / 620
+                if ((dist2 / 420) & 1) == 0 {
+                    halo = halo + 4
+                }
+            }
+            var r: i64 = bgr + halo + grain
+            var g: i64 = bgg + halo + grain
+            var b: i64 = bgb + halo / 2 + grain
+
+            // 1. Ceremonial Vermilion Lacquer Wooden Rack (朱漆木架)
+            let on_beam = (y >= 34 && y <= 45 && x >= 22 && x <= 234)
+            let on_left_pillar = (x >= 34 && x <= 44 && y >= 44 && y <= 160)
+            let on_right_pillar = (x >= 212 && x <= 222 && y >= 44 && y <= 160)
+            let on_base_bar = (y >= 156 && y <= 166 && x >= 24 && x <= 232)
+
+            if on_beam || on_left_pillar || on_right_pillar || on_base_bar {
+                let ws = 96 - ((y - 34) * 14) / 132
+                r = (158 * ws) / 100 + grain
+                g = (44 * ws) / 100 + grain
+                b = (38 * ws) / 100 + grain
+                // Gilded cloud-scroll lacquer trim on beam & base
+                if y == 36 || y == 43 || y == 158 || y == 164 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+                // Brass dragon-head beam endcaps (x in 22..32 or 224..234)
+                if on_beam && (x <= 32 || x >= 224) {
+                    r = (gr * 94) / 100
+                    g = (gg * 94) / 100
+                    b = (gb * 94) / 100
+                }
+            }
+
+            // Twin Bronze Beast-Foot Pedestals (铜兽足座)
+            let in_left_foot = (x >= 26 && x <= 52 && y >= 152 && y <= 172)
+            let in_right_foot = (x >= 204 && x <= 230 && y >= 152 && y <= 172)
+            if in_left_foot || in_right_foot {
+                let fx = if in_left_foot { x - 39 } else { x - 217 }
+                if abs_i(fx) <= 8 + (y - 152) / 3 {
+                    let fs = 96 - (fx * 18) / 14
+                    r = (br * fs) / 100 + grain
+                    g = (bg * fs) / 100 + grain
+                    b = (bb * fs) / 100 + grain
+                    if y == 154 || y == 168 {
+                        r = gr
+                        g = gg
+                        b = gb
+                    }
+                }
+            }
+
+            // 2. Three Graduated Zeng Hou Yi Yongzhong Bells (大、中、小三枚甬钟)
+            // Bell 0 (Large): cx=82, top=62, bot=136, half-w=17..27
+            // Bell 1 (Medium): cx=132, top=66, bot=126, half-w=14..22
+            // Bell 2 (Small): cx=176, top=70, bot=118, half-w=11..17
+            var bi: i64 = 0
+            while bi < 3 {
+                var bcx: i64 = 82
+                var btop: i64 = 62
+                var bbot: i64 = 136
+                var bhw0: i64 = 17
+                if bi == 1 {
+                    bcx = 132
+                    btop = 66
+                    bbot = 126
+                    bhw0 = 14
+                } else if bi == 2 {
+                    bcx = 176
+                    btop = 70
+                    bbot = 118
+                    bhw0 = 11
+                }
+
+                let dx = x - bcx
+                let ax = abs_i(dx)
+
+                // Brass suspension hook & cylindrical shank (挂钩与钟甬)
+                if y >= 45 && y < btop && ax <= 3 {
+                    r = (gr * 92) / 100
+                    g = (gg * 92) / 100
+                    b = (gb * 92) / 100
+                    if y >= btop - 10 && ax <= 5 {
+                        r = (br * 102) / 100
+                        g = (bg * 102) / 100
+                        b = (bb * 102) / 100
+                    }
+                }
+
+                // Bell body with flared trapezoidal profile and arched scalloped lower mouth (于口弧线)
+                if y >= btop && y <= bbot {
+                    let dy = y - btop
+                    let bh = bbot - btop
+                    let hw = bhw0 + (dy * 10) / bh
+                    // Scalloped arch rises slightly at center bottom
+                    let arch_cut = if ax < hw { ((hw - ax) * 5) / hw } else { 0 }
+                    if ax <= hw && y <= bbot - arch_cut {
+                        let bn = hash2d(x / 2, y / 2, seed + bi * 19 + 7)
+                        // Cylindrical bronze specular highlight slightly left of center
+                        let spec = 24 - abs_i(dx + hw / 3) * 24 / (hw + 4)
+                        var shade: i64 = 84 + spec - (dy * 10) / bh
+                        r = (br * shade) / 100 + (bn - 128) / 34
+                        g = (bg * shade) / 100 + (bn - 128) / 34
+                        b = (bb * shade) / 100 + (bn - 128) / 34
+
+                        // Crown collar & waist inscription gold bands (篆间金纹)
+                        if dy <= 3 || (dy >= (bh * 58) / 100 && dy <= (bh * 64) / 100) || y >= bbot - arch_cut - 2 {
+                            r = (gr * (92 + spec / 2)) / 100
+                            g = (gg * (92 + spec / 2)) / 100
+                            b = (gb * (92 + spec / 2)) / 100
+                        }
+
+                        // Raised boss nipples (枚乳阵列) on left/right upper cheeks
+                        if dy >= 8 && dy <= (bh * 52) / 100 && ax >= 5 && ax <= hw - 3 {
+                            let row_mod = (dy - 8) % 9
+                            let col_mod = (ax - 5) % 6
+                            if row_mod <= 2 && col_mod <= 2 {
+                                r = (gr * 106) / 100
+                                g = (gg * 106) / 100
+                                b = (gb * 106) / 100
+                            }
+                        }
+
+                        // Central vertical Zheng ridge (钲部中脊)
+                        if ax <= 2 && dy >= 5 && dy <= (bh * 72) / 100 {
+                            r = (r * 112) / 100
+                            g = (g * 112) / 100
+                            b = (b * 112) / 100
+                        }
+                    }
+                }
+                bi = bi + 1
+            }
+
+            // 3. Double ceremonial Song brass frame border with corner accents (礼乐金框)
+            let on_outer_frame = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner_frame = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer_frame || (on_inner_frame && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 204
+                g = 170
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

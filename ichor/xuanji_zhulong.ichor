@@ -1,0 +1,226 @@
+// ichor/xuanji_zhulong.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《山海经·钟山烛龙》引擎 (54th Ichor Wasm32 · 79th Wasm32 · Module #115)
+// Zero-dependency 256x192 RGBA Mount Zhong Torch Dragon (赤龙衔烛 · 视为昼瞑为夜 · 钟山峻岭 · 鎏金龙鳞)
+// 4 mystic palettes: 0=衔烛朱砂, 1=玄冬晦冥, 2=赤金睁目, 3=青铜古铭
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_zhulong(style: i64, seed: i64) -> i64 {
+    // Dragon crimson RGB, scale gold RGB, day-sky RGB, night-sky RGB
+    var dr: i64 = 186
+    var dg: i64 = 52
+    var db: i64 = 42
+    var gr: i64 = 234
+    var gg: i64 = 188
+    var gb: i64 = 96
+    var day_r: i64 = 244
+    var day_g: i64 = 228
+    var day_b: i64 = 198
+    var ngt_r: i64 = 28
+    var ngt_g: i64 = 36
+    var ngt_b: i64 = 56
+
+    if style == 1 {
+        // 玄冬晦冥
+        dr = 162
+        dg = 46
+        db = 48
+        gr = 226
+        gg = 198
+        gb = 128
+        day_r = 216
+        day_g = 222
+        day_b = 228
+        ngt_r = 18
+        ngt_g = 24
+        ngt_b = 38
+    } else if style == 2 {
+        // 赤金睁目
+        dr = 212
+        dg = 126
+        db = 48
+        gr = 250
+        gg = 224
+        gb = 132
+        day_r = 248
+        day_g = 234
+        day_b = 204
+        ngt_r = 46
+        ngt_g = 34
+        ngt_b = 44
+    } else if style == 3 {
+        // 青铜古铭
+        dr = 74
+        dg = 126
+        db = 108
+        gr = 218
+        gg = 182
+        gb = 98
+        day_r = 238
+        day_g = 234
+        day_b = 220
+        ngt_r = 34
+        ngt_g = 48
+        ngt_b = 52
+    }
+
+    let cx: i64 = 128
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+
+            // 1. Split Day-and-Night Sky (视为昼 · 瞑为夜) across x = 128
+            let blend = clamp(((x - 84) * 100) / 88, 0, 100)
+            var r: i64 = (day_r * (100 - blend) + ngt_r * blend) / 100 + grain
+            var g: i64 = (day_g * (100 - blend) + ngt_g * blend) / 100 + grain
+            var b: i64 = (day_b * (100 - blend) + ngt_b * blend) / 100 + grain
+
+            // Stars on night side (right)
+            if x > 144 && y < 126 && hash2d(x, y, seed + 17) > 251 {
+                r = 246
+                g = 238
+                b = 210
+            }
+            // Sunbeams on day side (left)
+            if x < 116 && y < 130 && (((x + y) % 18) <= 2) {
+                r = r + 10
+                g = g + 8
+                b = b + 2
+            }
+
+            // 2. Mount Zhong Silhouette at base (钟山峻岭, y >= 132)
+            let mt_y = 136 + ((x - 128) * (x - 128)) / 360 - abs_i((x % 48) - 24) / 3
+            if y >= mt_y {
+                r = 44 + (y - mt_y) / 3 + grain
+                g = 48 + (y - mt_y) / 4 + grain
+                b = 58 + (y - mt_y) / 4 + grain
+                if y <= mt_y + 2 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+
+            // 3. Coiling Serpentine Torch Dragon Body (S-curve wave spanning x = 28..228)
+            if x >= 28 && x <= 228 {
+                let phase = (x - 28) % 80
+                let wave_tri = if phase < 40 { phase - 20 } else { 60 - phase }
+                let spine_y = 96 + (wave_tri * 14) / 10
+                let dy_s = abs_i(y - spine_y)
+                let body_half = 14 - (abs_i(x - 128) * 5) / 100
+                if dy_s <= body_half {
+                    let shade = 108 - (dy_s * 24) / (body_half + 1)
+                    r = (dr * shade) / 100 + grain
+                    g = (dg * shade) / 100 + grain
+                    b = (db * shade) / 100 + grain
+                    // Golden dragon scales (鎏金龙鳞)
+                    if (((x + dy_s * 2) % 8) == 0) || dy_s == body_half {
+                        r = gr
+                        g = gg
+                        b = gb
+                    }
+                    // Dorsal flame ridge
+                    if y <= spine_y - body_half + 3 && ((x % 6) <= 2) {
+                        r = 248
+                        g = 210
+                        b = 110
+                    }
+                }
+            }
+
+            // 4. Majestic Dragon Head & Vertical Celestial Eye (直目正乘, center 128, 74)
+            let hx = x - cx
+            let hy = y - 74
+            let head_r2 = (hx * hx * 100) / 484 + (hy * hy * 100) / 361
+            if head_r2 <= 100 {
+                let s = 110 - head_r2 / 4
+                r = (dr * s) / 100 + grain
+                g = (dg * s) / 100 + grain
+                b = (db * s) / 100 + grain
+                // Vertical Celestial Eye (直目)
+                let eye_r2 = (hx * hx * 100) / 25 + ((y - 70) * (y - 70) * 100) / 121
+                if eye_r2 <= 100 {
+                    r = 252
+                    g = 236
+                    b = 166
+                    if abs_i(hx) <= 1 && abs_i(y - 70) <= 6 {
+                        r = 196
+                        g = 48
+                        b = 34
+                    }
+                }
+            }
+
+            // Twin Golden Antler Horns above head (y in 38..60)
+            if y >= 38 && y <= 60 {
+                let hy_a = 60 - y
+                let lx = 114 - hy_a / 2
+                let rx = 142 + hy_a / 2
+                if abs_i(x - lx) <= 2 || abs_i(x - rx) <= 2 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+
+            // 5. Sacred Candle Flame held in Dragon's Mouth (衔烛照九阴, center 128, 108)
+            let fx = x - cx
+            let fy = y - 108
+            let flame_r2 = (fx * fx * 100) / 144 + (fy * fy * 100) / 256
+            if flame_r2 <= 100 {
+                r = 252
+                g = 204 - flame_r2 / 2
+                b = 96
+                if flame_r2 <= 32 {
+                    r = 255
+                    g = 250
+                    b = 224
+                }
+            }
+
+            // 6. Ceremonial Song brass double border
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

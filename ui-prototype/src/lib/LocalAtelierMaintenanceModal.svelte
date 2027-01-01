@@ -2,7 +2,7 @@
   import { onDestroy, tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import NumberFlow from "@number-flow/svelte";
-  import { playHealingSfx } from "./ancientHealingAudio";
+  import { playHealingSfx, playMeridianResonance, type WuyinKey } from "./ancientHealingAudio";
   import { saveBlobToAtelier } from "./atelierSave";
   import { xuanjiSpringMount } from "./xuanjiMotion";
   import { shouldRenderCanvasFrame } from "./frameGovernor";
@@ -4959,6 +4959,1329 @@
       }
     }, "image/png");
   }
+
+  interface IchorCeladonVaseExports {
+    memory: WebAssembly.Memory;
+    render_celadon_vase: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_VASE_STYLES = ["梅子青釉", "粉青玉釉", "米黄官窑", "天青汝瓷"] as const;
+  let vaseCanvas: HTMLCanvasElement | null = null;
+  let vaseExports: IchorCeladonVaseExports | null = null;
+  let vaseBytes = 0;
+  let vaseMs = 0;
+  let vaseStyle = 0;
+  let vaseSeed = 22;
+  let vaseError = "";
+
+  async function renderIchorCeladonVase(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") vaseStyle = nextStyle;
+    if (typeof nextSeed === "number") vaseSeed = nextSeed;
+    vaseError = "";
+    if (!vaseCanvas) return;
+    try {
+      if (!vaseExports) {
+        const res = await fetch("/wasm/xuanji_celadon_vase.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        vaseBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        vaseExports = inst.instance.exports as unknown as IchorCeladonVaseExports;
+      }
+      const e = vaseExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_celadon_vase(BigInt(vaseStyle), BigInt(vaseSeed)));
+      vaseMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = vaseCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      vaseError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveCeladonVaseSnapshot() {
+    if (!vaseCanvas) return;
+    vaseCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-celadon-vase-s${vaseStyle}-k${vaseSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血龙泉贯耳瓶已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血龙泉贯耳瓶已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存青瓷瓶失败";
+      }
+    }, "image/png");
+  }
+
+  interface IchorJueVesselExports {
+    memory: WebAssembly.Memory;
+    render_jue_vessel: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_JUE_STYLES = ["商周翠绿", "黑漆古铜", "朱砂红斑", "鎏金礼爵"] as const;
+  let jueCanvas: HTMLCanvasElement | null = null;
+  let jueExports: IchorJueVesselExports | null = null;
+  let jueBytes = 0;
+  let jueMs = 0;
+  let jueStyle = 0;
+  let jueSeed = 23;
+  let jueError = "";
+
+  async function renderIchorJueVessel(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") jueStyle = nextStyle;
+    if (typeof nextSeed === "number") jueSeed = nextSeed;
+    jueError = "";
+    if (!jueCanvas) return;
+    try {
+      if (!jueExports) {
+        const res = await fetch("/wasm/xuanji_jue_vessel.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        jueBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        jueExports = inst.instance.exports as unknown as IchorJueVesselExports;
+      }
+      const e = jueExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_jue_vessel(BigInt(jueStyle), BigInt(jueSeed)));
+      jueMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = jueCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      jueError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveJueVesselSnapshot() {
+    if (!jueCanvas) return;
+    jueCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-jue-vessel-s${jueStyle}-k${jueSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血青铜三足爵已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血青铜三足爵已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存青铜爵失败";
+      }
+    }, "image/png");
+  }
+
+  interface IchorGourdVaseExports {
+    memory: WebAssembly.Memory;
+    render_gourd_vase: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_GOURD_STYLES = ["苏麻离青", "霁蓝描金", "郎窑红釉", "甜白暗花"] as const;
+  let gourdCanvas: HTMLCanvasElement | null = null;
+  let gourdExports: IchorGourdVaseExports | null = null;
+  let gourdBytes = 0;
+  let gourdMs = 0;
+  let gourdStyle = 0;
+  let gourdSeed = 24;
+  let gourdError = "";
+
+  async function renderIchorGourdVase(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") gourdStyle = nextStyle;
+    if (typeof nextSeed === "number") gourdSeed = nextSeed;
+    gourdError = "";
+    if (!gourdCanvas) return;
+    try {
+      if (!gourdExports) {
+        const res = await fetch("/wasm/xuanji_gourd_vase.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        gourdBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        gourdExports = inst.instance.exports as unknown as IchorGourdVaseExports;
+      }
+      const e = gourdExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_gourd_vase(BigInt(gourdStyle), BigInt(gourdSeed)));
+      gourdMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = gourdCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      gourdError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveGourdVaseSnapshot() {
+    if (!gourdCanvas) return;
+    gourdCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-gourd-vase-s${gourdStyle}-k${gourdSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血青花葫芦瓶已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血青花葫芦瓶已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存葫芦瓶失败";
+      }
+    }, "image/png");
+  }
+
+  interface IchorJadeFluteExports {
+    memory: WebAssembly.Memory;
+    render_jade_flute: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_FLUTE_STYLES = ["羊脂白玉", "翠绿翡翠", "湘妃斑竹", "紫檀金箍"] as const;
+  let fluteCanvas: HTMLCanvasElement | null = null;
+  let fluteExports: IchorJadeFluteExports | null = null;
+  let fluteBytes = 0;
+  let fluteMs = 0;
+  let fluteStyle = 0;
+  let fluteSeed = 25;
+  let fluteError = "";
+
+  async function renderIchorJadeFlute(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") fluteStyle = nextStyle;
+    if (typeof nextSeed === "number") fluteSeed = nextSeed;
+    fluteError = "";
+    if (!fluteCanvas) return;
+    try {
+      if (!fluteExports) {
+        const res = await fetch("/wasm/xuanji_jade_flute.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        fluteBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        fluteExports = inst.instance.exports as unknown as IchorJadeFluteExports;
+      }
+      const e = fluteExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_jade_flute(BigInt(fluteStyle), BigInt(fluteSeed)));
+      fluteMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = fluteCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      fluteError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveJadeFluteSnapshot() {
+    if (!fluteCanvas) return;
+    fluteCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-jade-flute-s${fluteStyle}-k${fluteSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血白玉龙纹横笛已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血白玉龙纹横笛已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存玉笛图失败";
+      }
+    }, "image/png");
+  }
+
+  interface IchorImperialSealExports {
+    memory: WebAssembly.Memory;
+    render_imperial_seal: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_IMPSEAL_STYLES = ["和氏白玉", "御用翠玉", "田黄龙玺", "墨玉金龙"] as const;
+  let impSealCanvas: HTMLCanvasElement | null = null;
+  let impSealExports: IchorImperialSealExports | null = null;
+  let impSealBytes = 0;
+  let impSealMs = 0;
+  let impSealStyle = 0;
+  let impSealSeed = 100;
+  let impSealError = "";
+
+  async function renderIchorImperialSeal(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") impSealStyle = nextStyle;
+    if (typeof nextSeed === "number") impSealSeed = nextSeed;
+    impSealError = "";
+    if (!impSealCanvas) return;
+    try {
+      if (!impSealExports) {
+        const res = await fetch("/wasm/xuanji_imperial_seal.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        impSealBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        impSealExports = inst.instance.exports as unknown as IchorImperialSealExports;
+      }
+      const e = impSealExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_imperial_seal(BigInt(impSealStyle), BigInt(impSealSeed)));
+      impSealMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = impSealCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      impSealError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveImperialSealSnapshot() {
+    if (!impSealCanvas) return;
+    impSealCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-imperial-seal-s${impSealStyle}-k${impSealSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血百器传国玉玺已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血百器传国玉玺已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存玉玺图失败";
+      }
+    }, "image/png");
+  }
+
+  interface IchorBronzeBellExports {
+    memory: WebAssembly.Memory;
+    render_bronze_bell: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_BRONZEBELL_STYLES = ["曾侯青铜", "鎏金礼钟", "玄铁古磬", "翠锈古钟"] as const;
+  let bronzeBellCanvas: HTMLCanvasElement | null = null;
+  let bronzeBellExports: IchorBronzeBellExports | null = null;
+  let bronzeBellBytes = 0;
+  let bronzeBellMs = 0;
+  let bronzeBellStyle = 0;
+  let bronzeBellSeed = 102;
+  let bronzeBellError = "";
+
+  async function renderIchorBronzeBell(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") bronzeBellStyle = nextStyle;
+    if (typeof nextSeed === "number") bronzeBellSeed = nextSeed;
+    bronzeBellError = "";
+    if (!bronzeBellCanvas) return;
+    try {
+      if (!bronzeBellExports) {
+        const res = await fetch("/wasm/xuanji_bronze_bell.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        bronzeBellBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        bronzeBellExports = inst.instance.exports as unknown as IchorBronzeBellExports;
+      }
+      const e = bronzeBellExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_bronze_bell(BigInt(bronzeBellStyle), BigInt(bronzeBellSeed)));
+      bronzeBellMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = bronzeBellCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      bronzeBellError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveBronzeBellSnapshot() {
+    if (!bronzeBellCanvas) return;
+    bronzeBellCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-bronze-bell-s${bronzeBellStyle}-k${bronzeBellSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血曾侯乙编钟已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血曾侯乙编钟已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存编钟图失败";
+      }
+    }, "image/png");
+  }
+
+  interface IchorStoneChimeExports {
+    memory: WebAssembly.Memory;
+    render_stone_chime: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_STONECHIME_STYLES = ["灵璧黑磬", "和田白磬", "碧玉雅磬", "丹霞红磬"] as const;
+  let stoneChimeCanvas: HTMLCanvasElement | null = null;
+  let stoneChimeExports: IchorStoneChimeExports | null = null;
+  let stoneChimeBytes = 0;
+  let stoneChimeMs = 0;
+  let stoneChimeStyle = 0;
+  let stoneChimeSeed = 104;
+  let stoneChimeError = "";
+
+  async function renderIchorStoneChime(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") stoneChimeStyle = nextStyle;
+    if (typeof nextSeed === "number") stoneChimeSeed = nextSeed;
+    stoneChimeError = "";
+    if (!stoneChimeCanvas) return;
+    try {
+      if (!stoneChimeExports) {
+        const res = await fetch("/wasm/xuanji_stone_chime.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        stoneChimeBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        stoneChimeExports = inst.instance.exports as unknown as IchorStoneChimeExports;
+      }
+      const e = stoneChimeExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_stone_chime(BigInt(stoneChimeStyle), BigInt(stoneChimeSeed)));
+      stoneChimeMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = stoneChimeCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      stoneChimeError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveStoneChimeSnapshot() {
+    if (!stoneChimeCanvas) return;
+    stoneChimeCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-stone-chime-s${stoneChimeStyle}-k${stoneChimeSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血华夏特磬已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血华夏特磬已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存特磬图失败";
+      }
+    }, "image/png");
+  }
+
+  interface IchorIncenseBurnerExports {
+    memory: WebAssembly.Memory;
+    render_incense_burner: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_INCENSE_STYLES = ["错金博山", "龙泉青瓷", "宣德紫铜", "羊脂白瓷"] as const;
+  let incenseCanvas: HTMLCanvasElement | null = null;
+  let incenseExports: IchorIncenseBurnerExports | null = null;
+  let incenseBytes = 0;
+  let incenseMs = 0;
+  let incenseStyle = 0;
+  let incenseSeed = 106;
+  let incenseError = "";
+
+  async function renderIchorIncenseBurner(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") incenseStyle = nextStyle;
+    if (typeof nextSeed === "number") incenseSeed = nextSeed;
+    incenseError = "";
+    if (!incenseCanvas) return;
+    try {
+      if (!incenseExports) {
+        const res = await fetch("/wasm/xuanji_incense_burner.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        incenseBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        incenseExports = inst.instance.exports as unknown as IchorIncenseBurnerExports;
+      }
+      const e = incenseExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_incense_burner(BigInt(incenseStyle), BigInt(incenseSeed)));
+      incenseMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = incenseCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      incenseError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveIncenseBurnerSnapshot() {
+    if (!incenseCanvas) return;
+    incenseCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-incense-burner-s${incenseStyle}-k${incenseSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血博山香炉已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血博山香炉已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存香炉图失败";
+      }
+    }, "image/png");
+  }
+
+  interface IchorCelestialGlobeExports {
+    memory: WebAssembly.Memory;
+    render_celestial_globe: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_CELESTIAL_STYLES = ["鎏金璇玑", "沧海青铜", "玄夜星银", "碧玉天仪"] as const;
+  let celestialCanvas: HTMLCanvasElement | null = null;
+  let celestialExports: IchorCelestialGlobeExports | null = null;
+  let celestialBytes = 0;
+  let celestialMs = 0;
+  let celestialStyle = 0;
+  let celestialSeed = 108;
+  let celestialError = "";
+
+  async function renderIchorCelestialGlobe(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") celestialStyle = nextStyle;
+    if (typeof nextSeed === "number") celestialSeed = nextSeed;
+    celestialError = "";
+    if (!celestialCanvas) return;
+    try {
+      if (!celestialExports) {
+        const res = await fetch("/wasm/xuanji_celestial_globe.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        celestialBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        celestialExports = inst.instance.exports as unknown as IchorCelestialGlobeExports;
+      }
+      const e = celestialExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_celestial_globe(BigInt(celestialStyle), BigInt(celestialSeed)));
+      celestialMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = celestialCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      celestialError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveCelestialGlobeSnapshot() {
+    if (!celestialCanvas) return;
+    celestialCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-celestial-globe-s${celestialStyle}-k${celestialSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血浑天璇玑天球仪已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血浑天璇玑天球仪已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存天球仪失败";
+      }
+    }, "image/png");
+  }
+
+  interface IchorBronzeSwordExports {
+    memory: WebAssembly.Memory;
+    render_bronze_sword: (style: bigint, seed: bigint) => bigint;
+  }
+
+  const ICHOR_SWORD_STYLES = ["越王青铜", "龙泉玄铁", "鎏金汉剑", "寒霜玉刃"] as const;
+  let swordCanvas: HTMLCanvasElement | null = null;
+  let swordExports: IchorBronzeSwordExports | null = null;
+  let swordBytes = 0;
+  let swordMs = 0;
+  let swordStyle = 0;
+  let swordSeed = 110;
+  let swordError = "";
+
+  async function renderIchorBronzeSword(nextStyle?: number, nextSeed?: number) {
+    if (typeof nextStyle === "number") swordStyle = nextStyle;
+    if (typeof nextSeed === "number") swordSeed = nextSeed;
+    swordError = "";
+    if (!swordCanvas) return;
+    try {
+      if (!swordExports) {
+        const res = await fetch("/wasm/xuanji_bronze_sword.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        swordBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        swordExports = inst.instance.exports as unknown as IchorBronzeSwordExports;
+      }
+      const e = swordExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (e.memory.buffer.byteLength < needBytes) {
+        e.memory.grow(Math.ceil((needBytes - e.memory.buffer.byteLength) / 65536));
+      }
+      const t0 = performance.now();
+      const written = Number(e.render_bronze_sword(BigInt(swordStyle), BigInt(swordSeed)));
+      swordMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(e.memory.buffer, fbBase, written).slice();
+      const ctx = swordCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      swordError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveBronzeSwordSnapshot() {
+    if (!swordCanvas) return;
+    swordCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-ichor-bronze-sword-s${swordStyle}-k${swordSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `神血越王青铜宝剑已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "神血越王青铜宝剑已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存宝剑图失败";
+      }
+    }, "image/png");
+  }
+
+  // 《山海经 · 上古四神兽图谱》 Ichor 0.4.0 Wasm32 (#52..#55 · 77..80th Wasm32)
+  interface ShanhaiBeastMeta {
+    id: string;
+    name: string;
+    realm: string;
+    wasm: string;
+    fnName: string;
+    excerpt: string;
+    styles: readonly string[];
+  }
+
+  const SHANHAI_BEASTS: readonly ShanhaiBeastMeta[] = [
+    {
+      id: "nine_tail_fox",
+      name: "青丘九尾狐",
+      realm: "南山经 · 青丘之山",
+      wasm: "/wasm/xuanji_nine_tail_fox.wasm",
+      fnName: "render_nine_tail_fox",
+      excerpt: "青丘之山有兽焉，其状如狐而九尾，佩之不蛊。",
+      styles: ["青丘霜雪", "赤霞丹狐", "月华玄狐", "鎏金天狐"],
+    },
+    {
+      id: "kunpeng",
+      name: "北冥鲲鹏",
+      realm: "大荒北经 · 北冥",
+      wasm: "/wasm/xuanji_kunpeng.wasm",
+      fnName: "render_kunpeng",
+      excerpt: "北冥有鱼化而为鹏，翼若垂天之云，扶摇九万里。",
+      styles: ["沧溟碧海", "玄冥墨浪", "扶摇金翼", "丹霞垂云"],
+    },
+    {
+      id: "zhulong",
+      name: "钟山烛龙",
+      realm: "大荒北经 · 钟山",
+      wasm: "/wasm/xuanji_zhulong.wasm",
+      fnName: "render_zhulong",
+      excerpt: "视为昼，瞑为夜，吹为冬，呼为夏，衔烛照九阴。",
+      styles: ["衔烛朱砂", "玄冬晦冥", "赤金睁目", "青铜古铭"],
+    },
+    {
+      id: "baize",
+      name: "昆仑白泽",
+      realm: "西山经 · 昆仑丘",
+      wasm: "/wasm/xuanji_baize.wasm",
+      fnName: "render_baize",
+      excerpt: "白泽能言，通万物之情，晓天下鬼神百器之事。",
+      styles: ["昆仑玉雪", "青绿山海", "鎏金瑞兽", "朱砂镇匣"],
+    },
+    {
+      id: "qinglong",
+      name: "东海青龙",
+      realm: "东山经 · 苍穹木德",
+      wasm: "/wasm/xuanji_qinglong.wasm",
+      fnName: "render_qinglong",
+      excerpt: "苍龙腾云驾沧海，角音木德生万象。",
+      styles: ["苍龙青绿", "金龙破云", "玄墨潜龙", "碧玉苍穹"],
+    },
+    {
+      id: "zhuque",
+      name: "丹穴朱雀",
+      realm: "南山经 · 南明离火",
+      wasm: "/wasm/xuanji_zhuque.wasm",
+      fnName: "render_zhuque",
+      excerpt: "丹穴朱雀浴离火，五采凤翼照九霄。",
+      styles: ["南明离火", "赤金丹羽", "涅槃玄焰", "碧霞灵雀"],
+    },
+    {
+      id: "kungfu_taiji",
+      name: "太极功夫",
+      realm: "中华武道 · 气行周天",
+      wasm: "/wasm/xuanji_kungfu_taiji.wasm",
+      fnName: "render_kungfu_taiji",
+      excerpt: "以意领气，双掌运化太极劲，丹田真气贯八方。",
+      styles: ["武当太极", "少林易筋", "咏春寸劲", "形意五行"],
+    },
+    {
+      id: "xianxia_sword_array",
+      name: "御剑仙阵",
+      realm: "太虚仙术 · 周天符阵",
+      wasm: "/wasm/xuanji_xianxia_sword_array.wasm",
+      fnName: "render_xianxia_sword_array",
+      excerpt: "八方灵剑凌空结阵，紫府金符引星辉。",
+      styles: ["青莲剑阵", "紫霄雷诀", "太虚星阵", "丹鼎玄火"],
+    },
+    {
+      id: "baihu",
+      name: "西极白虎",
+      realm: "西山经 · 庚金锐煞",
+      wasm: "/wasm/xuanji_baihu.wasm",
+      fnName: "render_baihu",
+      excerpt: "西极白虎啸昆仑，商音金德镇八荒。",
+      styles: ["昆仑雪虎", "鎏金庚虎", "玄夜银虎", "朱砂镇煞"],
+    },
+    {
+      id: "xuanwu",
+      name: "北冥玄武",
+      realm: "北山经 · 玄冥镇水",
+      wasm: "/wasm/xuanji_xuanwu.wasm",
+      fnName: "render_xuanwu",
+      excerpt: "玄龟负甲灵蛇盘，羽音水德定沧溟。",
+      styles: ["玄冥镇海", "青铜古龟", "碧玉玄蛇", "鎏金北极"],
+    },
+    {
+      id: "kungfu_bagua",
+      name: "八卦拳谱",
+      realm: "中华武道 · 游身转掌",
+      wasm: "/wasm/xuanji_kungfu_bagua.wasm",
+      fnName: "render_kungfu_bagua",
+      excerpt: "趟泥步走八卦圆，乌丝拳谱演劲道。",
+      styles: ["八卦游身", "八极崩拳", "通背猿击", "螳螂勾手"],
+    },
+    {
+      id: "xianxia_cauldron",
+      name: "太上丹炉",
+      realm: "太虚仙术 · 九转金丹",
+      wasm: "/wasm/xuanji_xianxia_cauldron.wasm",
+      fnName: "render_xianxia_cauldron",
+      excerpt: "三昧真火温宝鼎，九转金丹出太虚。",
+      styles: ["九转金丹", "青莲灵丹", "紫霄雷丹", "太乙玄丹"],
+    },
+    {
+      id: "taotie",
+      name: "商周饕餮",
+      realm: "北山经 · 青铜鼎纹",
+      wasm: "/wasm/xuanji_taotie.wasm",
+      fnName: "render_taotie",
+      excerpt: "钩吾之山有兽焉，羊身人面，青铜夔纹镇九鼎。",
+      styles: ["青铜古鼎", "鎏金饕餮", "玄黑雷纹", "朱砂镇鼎"],
+    },
+    {
+      id: "yinglong",
+      name: "大荒应龙",
+      realm: "大荒东经 · 蓄水行云",
+      wasm: "/wasm/xuanji_yinglong.wasm",
+      fnName: "render_yinglong",
+      excerpt: "应龙处南极，翼展行云布雨，助禹治水通九州。",
+      styles: ["苍溟翼龙", "鎏金行云", "玄雷振翼", "丹霞破雾"],
+    },
+    {
+      id: "kungfu_spear",
+      name: "梨花枪法",
+      realm: "中华武道 · 百兵之王",
+      wasm: "/wasm/xuanji_kungfu_spear.wasm",
+      fnName: "render_kungfu_spear",
+      excerpt: "中平枪出如游龙，梨花红缨舞风雷。",
+      styles: ["红缨梨花", "玄铁霸王", "鎏金龙胆", "青竹点枪"],
+    },
+    {
+      id: "xianxia_talisman",
+      name: "紫微灵符",
+      realm: "太虚仙术 · 朱砂镇宅",
+      wasm: "/wasm/xuanji_xianxia_talisman.wasm",
+      fnName: "render_xianxia_talisman",
+      excerpt: "朱砂云篆敕三清，紫微星官镇八方。",
+      styles: ["黄纸朱砂", "青玉敕令", "玄黑金篆", "紫霄雷符"],
+    },
+    {
+      id: "fenghuang",
+      name: "丹穴凤凰",
+      realm: "南山经 · 丹穴之山",
+      wasm: "/wasm/xuanji_fenghuang.wasm",
+      fnName: "render_fenghuang",
+      excerpt: "丹穴之山有鸟焉，五采而文，见则天下安宁。",
+      styles: ["丹穴火凤", "鎏金梧桐", "青鸾翠羽", "玄夜星凤"],
+    },
+    {
+      id: "xingtian",
+      name: "常羊刑天",
+      realm: "海外西经 · 常羊之山",
+      wasm: "/wasm/xuanji_xingtian.wasm",
+      fnName: "render_xingtian",
+      excerpt: "刑天舞干戚，猛志固常在，青铜方盾镇八荒。",
+      styles: ["常羊青铜", "赤血干戚", "玄铁战魂", "鎏金猛志"],
+    },
+    {
+      id: "kungfu_swordplay",
+      name: "武当剑影",
+      realm: "中华武道 · 太极剑法",
+      wasm: "/wasm/xuanji_kungfu_swordplay.wasm",
+      fnName: "render_kungfu_swordplay",
+      excerpt: "游龙惊凤剑走轻灵，朱红剑穗破长空。",
+      styles: ["武当云剑", "青萍寒锋", "赤霄流光", "玄墨剑影"],
+    },
+    {
+      id: "xianxia_lotus_throne",
+      name: "净世青莲",
+      realm: "太虚仙术 · 十二品莲台",
+      wasm: "/wasm/xuanji_xianxia_lotus_throne.wasm",
+      fnName: "render_xianxia_lotus_throne",
+      excerpt: "十二品净世青莲绽太虚，功德金光护道心。",
+      styles: ["十二青莲", "功德金莲", "净世白莲", "业火红莲"],
+    },
+    {
+      id: "rendu_meridian",
+      name: "任督周天",
+      realm: "中华武道 · 任督二脉",
+      wasm: "/wasm/xuanji_rendu_meridian.wasm",
+      fnName: "render_rendu_meridian",
+      excerpt: "任脉主阴督脉主阳，七大丹穴贯通大周天。",
+      styles: ["太极玄金", "青莲真气", "紫霄纯阳", "玄冥归元"],
+    },
+  ] as const;
+
+  const BEAST_WUYIN_TONES: Record<string, { tone: WuyinKey; label: string; acupoint: string }> = {
+    nine_tail_fox: { tone: "zhi", label: "徵音·火", acupoint: "印堂" },
+    kunpeng: { tone: "yu", label: "羽音·水", acupoint: "涌泉" },
+    zhulong: { tone: "zhi", label: "徵音·火", acupoint: "百会" },
+    baize: { tone: "gong", label: "宫音·土", acupoint: "丹田" },
+    qinglong: { tone: "jue", label: "角音·木", acupoint: "膻中" },
+    zhuque: { tone: "zhi", label: "徵音·火", acupoint: "神门" },
+    kungfu_taiji: { tone: "gong", label: "宫音·土", acupoint: "气海" },
+    xianxia_sword_array: { tone: "shang", label: "商音·金", acupoint: "大椎" },
+    baihu: { tone: "shang", label: "商音·金", acupoint: "肺俞" },
+    xuanwu: { tone: "yu", label: "羽音·水", acupoint: "命门" },
+    kungfu_bagua: { tone: "jue", label: "角音·木", acupoint: "劳宫" },
+    xianxia_cauldron: { tone: "zhi", label: "徵音·火", acupoint: "丹田" },
+    taotie: { tone: "gong", label: "宫音·土", acupoint: "中脘" },
+    yinglong: { tone: "yu", label: "羽音·水", acupoint: "百会" },
+    kungfu_spear: { tone: "shang", label: "商音·金", acupoint: "大椎" },
+    xianxia_talisman: { tone: "zhi", label: "徵音·火", acupoint: "印堂" },
+    fenghuang: { tone: "zhi", label: "徵音·火", acupoint: "膻中" },
+    xingtian: { tone: "shang", label: "商音·金", acupoint: "气海" },
+    kungfu_swordplay: { tone: "jue", label: "角音·木", acupoint: "百会" },
+    xianxia_lotus_throne: { tone: "gong", label: "宫音·土", acupoint: "会阴" },
+    rendu_meridian: { tone: "gong", label: "宫音·大周天", acupoint: "百会→丹田→命门" },
+  };
+
+  function resonateCurrentBeast() {
+    const meta = SHANHAI_BEASTS[shanhaiBeastIdx] ?? SHANHAI_BEASTS[0];
+    const binding = BEAST_WUYIN_TONES[meta.id] ?? { tone: "gong" as WuyinKey, label: "宫音", acupoint: "丹田" };
+    playMeridianResonance(binding.tone);
+    statusMsg = `五音共振：${meta.name} · ${binding.label} · 贯通${binding.acupoint}`;
+  }
+
+  let shanhaiBeastCanvas: HTMLCanvasElement | null = null;
+  let shanhaiBeastExportsMap: Record<string, { memory: WebAssembly.Memory; [k: string]: unknown }> = {};
+  let shanhaiBeastBytesMap: Record<string, number> = {};
+  let shanhaiBeastIdx = 0;
+  let shanhaiBeastStyle = 0;
+  let shanhaiBeastSeed = 130;
+  let shanhaiBeastBytes = 0;
+  let shanhaiBeastMs = 0;
+  let shanhaiBeastError = "";
+
+  async function renderShanhaiBeast(nextIdx?: number, nextStyle?: number, nextSeed?: number) {
+    if (typeof nextIdx === "number") shanhaiBeastIdx = nextIdx;
+    if (typeof nextStyle === "number") shanhaiBeastStyle = nextStyle;
+    if (typeof nextSeed === "number") shanhaiBeastSeed = nextSeed;
+    shanhaiBeastError = "";
+    if (!shanhaiBeastCanvas) return;
+    const meta = SHANHAI_BEASTS[shanhaiBeastIdx] ?? SHANHAI_BEASTS[0];
+    try {
+      let ex = shanhaiBeastExportsMap[meta.id];
+      if (!ex) {
+        const res = await fetch(meta.wasm);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        shanhaiBeastBytesMap[meta.id] = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        ex = inst.instance.exports as unknown as { memory: WebAssembly.Memory; [k: string]: unknown };
+        shanhaiBeastExportsMap[meta.id] = ex;
+      }
+      shanhaiBeastBytes = shanhaiBeastBytesMap[meta.id] ?? 0;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (ex.memory.buffer.byteLength < needBytes) {
+        ex.memory.grow(Math.ceil((needBytes - ex.memory.buffer.byteLength) / 65536));
+      }
+      const renderFn = ex[meta.fnName] as (s: bigint, k: bigint) => bigint;
+      const t0 = performance.now();
+      const written = Number(renderFn(BigInt(shanhaiBeastStyle), BigInt(shanhaiBeastSeed)));
+      shanhaiBeastMs = Math.max(1, Math.round(performance.now() - t0));
+      const pixels = new Uint8ClampedArray(ex.memory.buffer, fbBase, written).slice();
+      const ctx = shanhaiBeastCanvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+      }
+    } catch (err) {
+      shanhaiBeastError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveShanhaiBeastSnapshot() {
+    if (!shanhaiBeastCanvas) return;
+    const meta = SHANHAI_BEASTS[shanhaiBeastIdx] ?? SHANHAI_BEASTS[0];
+    shanhaiBeastCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-shanhai-${meta.id}-s${shanhaiBeastStyle}-k${shanhaiBeastSeed}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `《山海经》${meta.name}已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = `《山海经》${meta.name}已保存`;
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存山海神兽图谱失败";
+      }
+    }, "image/png");
+  }
+
+  // 《山海经 · 四海神山青绿舆图》 Grace 0.3.8 Wasm32 (#25 · 76th Wasm32)
+  interface GraceShanhaiMapExports {
+    eval_pixel_rgba: (px: bigint, py: bigint, w: bigint, h: bigint, palette: bigint, mood: bigint) => bigint;
+  }
+
+  const GRACE_SHANHAI_REALMS = ["南山青丘", "西山昆仑", "北山钟岭", "东海蓬莱"] as const;
+  let shanhaiMapCanvas: HTMLCanvasElement | null = null;
+  let shanhaiMapExports: GraceShanhaiMapExports | null = null;
+  let shanhaiMapBytes = 0;
+  let shanhaiMapMs = 0;
+  let shanhaiMapPalette = 0;
+  let shanhaiMapMood = 1;
+  let shanhaiMapError = "";
+
+  async function renderGraceShanhaiMap(nextPalette?: number, nextMood?: number) {
+    if (typeof nextPalette === "number") shanhaiMapPalette = nextPalette;
+    if (typeof nextMood === "number") shanhaiMapMood = nextMood;
+    shanhaiMapError = "";
+    if (!shanhaiMapCanvas) return;
+    try {
+      if (!shanhaiMapExports) {
+        const res = await fetch("/wasm/xuanji_grace_shanhai_map.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        shanhaiMapBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        shanhaiMapExports = inst.instance.exports as unknown as GraceShanhaiMapExports;
+      }
+      const e = shanhaiMapExports;
+      const w = 256;
+      const h = 160;
+      const img = new ImageData(w, h);
+      const d = img.data;
+      const t0 = performance.now();
+      let idx = 0;
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          const packed = Number(e.eval_pixel_rgba(BigInt(px), BigInt(py), BigInt(w), BigInt(h), BigInt(shanhaiMapPalette), BigInt(shanhaiMapMood)));
+          d[idx++] = packed & 255;
+          d[idx++] = (packed >> 8) & 255;
+          d[idx++] = (packed >> 16) & 255;
+          d[idx++] = 255;
+        }
+      }
+      shanhaiMapMs = Math.max(1, Math.round(performance.now() - t0));
+      const ctx = shanhaiMapCanvas.getContext("2d");
+      if (ctx) ctx.putImageData(img, 0, 0);
+    } catch (err) {
+      shanhaiMapError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveShanhaiMapSnapshot() {
+    if (!shanhaiMapCanvas) return;
+    shanhaiMapCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-grace-shanhai-map-p${shanhaiMapPalette}-m${shanhaiMapMood}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `《山海经》四海舆图已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "《山海经》四海舆图已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存山海舆图失败";
+      }
+    }, "image/png");
+  }
+
+  // 《山海经 · 中央麒麟踏云》 Grace 0.3.8 Wasm32 (#26 · 81st Wasm32)
+  const GRACE_QILIN_STYLES = ["昆仑金麟", "青绿祥瑞", "赤焰火麟", "墨玉镇岳"] as const;
+  let qilinCanvas: HTMLCanvasElement | null = null;
+  let qilinExports: GraceShanhaiMapExports | null = null;
+  let qilinBytes = 0;
+  let qilinMs = 0;
+  let qilinPalette = 0;
+  let qilinMood = 1;
+  let qilinError = "";
+
+  async function renderGraceQilin(nextPalette?: number, nextMood?: number) {
+    if (typeof nextPalette === "number") qilinPalette = nextPalette;
+    if (typeof nextMood === "number") qilinMood = nextMood;
+    qilinError = "";
+    if (!qilinCanvas) return;
+    try {
+      if (!qilinExports) {
+        const res = await fetch("/wasm/xuanji_grace_qilin.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        qilinBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        qilinExports = inst.instance.exports as unknown as GraceShanhaiMapExports;
+      }
+      const e = qilinExports;
+      const w = 256;
+      const h = 160;
+      const img = new ImageData(w, h);
+      const d = img.data;
+      const t0 = performance.now();
+      let idx = 0;
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          const packed = Number(e.eval_pixel_rgba(BigInt(px), BigInt(py), BigInt(w), BigInt(h), BigInt(qilinPalette), BigInt(qilinMood)));
+          d[idx++] = packed & 255;
+          d[idx++] = (packed >> 8) & 255;
+          d[idx++] = (packed >> 16) & 255;
+          d[idx++] = 255;
+        }
+      }
+      qilinMs = Math.max(1, Math.round(performance.now() - t0));
+      const ctx = qilinCanvas.getContext("2d");
+      if (ctx) ctx.putImageData(img, 0, 0);
+    } catch (err) {
+      qilinError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveGraceQilinSnapshot() {
+    if (!qilinCanvas) return;
+    qilinCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-grace-qilin-p${qilinPalette}-m${qilinMood}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `《山海经》中央麒麟已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "《山海经》中央麒麟已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存麒麟瑞兽失败";
+      }
+    }, "image/png");
+  }
+
+  // 《山海仙途 · 周天星宿罗盘》 Grace 0.3.8 Wasm32 (#27 · 90th Wasm32)
+  const GRACE_COMPASS_STYLES = ["紫微星盘", "青绿山海", "鎏金浑天", "朱砂玄盘"] as const;
+  let baguaCompassCanvas: HTMLCanvasElement | null = null;
+  let baguaCompassExports: GraceShanhaiMapExports | null = null;
+  let baguaCompassBytes = 0;
+  let baguaCompassMs = 0;
+  let baguaCompassPalette = 0;
+  let baguaCompassMood = 0;
+  let baguaCompassError = "";
+
+  async function renderGraceBaguaCompass(nextPalette?: number, nextMood?: number) {
+    if (typeof nextPalette === "number") baguaCompassPalette = nextPalette;
+    if (typeof nextMood === "number") baguaCompassMood = nextMood;
+    baguaCompassError = "";
+    if (!baguaCompassCanvas) return;
+    try {
+      if (!baguaCompassExports) {
+        const res = await fetch("/wasm/xuanji_grace_bagua_compass.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        baguaCompassBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        baguaCompassExports = inst.instance.exports as unknown as GraceShanhaiMapExports;
+      }
+      const e = baguaCompassExports;
+      const w = 256;
+      const h = 160;
+      const img = new ImageData(w, h);
+      const d = img.data;
+      const t0 = performance.now();
+      let idx = 0;
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          const packed = Number(e.eval_pixel_rgba(BigInt(px), BigInt(py), BigInt(w), BigInt(h), BigInt(baguaCompassPalette), BigInt(baguaCompassMood)));
+          d[idx++] = packed & 255;
+          d[idx++] = (packed >> 8) & 255;
+          d[idx++] = (packed >> 16) & 255;
+          d[idx++] = 255;
+        }
+      }
+      baguaCompassMs = Math.max(1, Math.round(performance.now() - t0));
+      const ctx = baguaCompassCanvas.getContext("2d");
+      if (ctx) ctx.putImageData(img, 0, 0);
+    } catch (err) {
+      baguaCompassError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveGraceBaguaCompassSnapshot() {
+    if (!baguaCompassCanvas) return;
+    baguaCompassCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-grace-bagua-compass-p${baguaCompassPalette}-m${baguaCompassMood}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `周天星宿罗盘已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "周天星宿罗盘已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存星宿罗盘失败";
+      }
+    }, "image/png");
+  }
+
+  // 《东方仙术 · 紫金红葫芦收气图》 Grace 0.3.8 Wasm32 (#28 · 95th Wasm32)
+  const GRACE_GOURD_STYLES = ["紫金丹葫", "青玉灵葫", "玄墨星葫", "朱砂镇葫"] as const;
+  let gourdTalismanCanvas: HTMLCanvasElement | null = null;
+  let gourdTalismanExports: GraceShanhaiMapExports | null = null;
+  let gourdTalismanBytes = 0;
+  let gourdTalismanMs = 0;
+  let gourdTalismanPalette = 0;
+  let gourdTalismanMood = 1;
+  let gourdTalismanError = "";
+
+  async function renderGraceGourdTalisman(nextPalette?: number, nextMood?: number) {
+    if (typeof nextPalette === "number") gourdTalismanPalette = nextPalette;
+    if (typeof nextMood === "number") gourdTalismanMood = nextMood;
+    gourdTalismanError = "";
+    if (!gourdTalismanCanvas) return;
+    try {
+      if (!gourdTalismanExports) {
+        const res = await fetch("/wasm/xuanji_grace_gourd_talisman.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        gourdTalismanBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        gourdTalismanExports = inst.instance.exports as unknown as GraceShanhaiMapExports;
+      }
+      const e = gourdTalismanExports;
+      const w = 256;
+      const h = 160;
+      const img = new ImageData(w, h);
+      const d = img.data;
+      const t0 = performance.now();
+      let idx = 0;
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          const packed = Number(e.eval_pixel_rgba(BigInt(px), BigInt(py), BigInt(w), BigInt(h), BigInt(gourdTalismanPalette), BigInt(gourdTalismanMood)));
+          d[idx++] = packed & 255;
+          d[idx++] = (packed >> 8) & 255;
+          d[idx++] = (packed >> 16) & 255;
+          d[idx++] = 255;
+        }
+      }
+      gourdTalismanMs = Math.max(1, Math.round(performance.now() - t0));
+      const ctx = gourdTalismanCanvas.getContext("2d");
+      if (ctx) ctx.putImageData(img, 0, 0);
+    } catch (err) {
+      gourdTalismanError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveGraceGourdTalismanSnapshot() {
+    if (!gourdTalismanCanvas) return;
+    gourdTalismanCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-grace-gourd-talisman-p${gourdTalismanPalette}-m${gourdTalismanMood}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `紫金红葫芦收气图已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "紫金红葫芦收气图已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存紫金葫芦失败";
+      }
+    }, "image/png");
+  }
+
+  // 《奇门遁甲 · 九宫八门紫微星阵》 Grace 0.3.8 Wasm32 (#29 · 100th Wasm32 Milestone)
+  const GRACE_QIMEN_STYLES = ["紫微九宫", "青绿奇门", "鎏金八门", "朱砂玄阵"] as const;
+  let qimenArrayCanvas: HTMLCanvasElement | null = null;
+  let qimenArrayExports: GraceShanhaiMapExports | null = null;
+  let qimenArrayBytes = 0;
+  let qimenArrayMs = 0;
+  let qimenArrayPalette = 0;
+  let qimenArrayMood = 1;
+  let qimenArrayError = "";
+
+  async function renderGraceQimenArray(nextPalette?: number, nextMood?: number) {
+    if (typeof nextPalette === "number") qimenArrayPalette = nextPalette;
+    if (typeof nextMood === "number") qimenArrayMood = nextMood;
+    qimenArrayError = "";
+    if (!qimenArrayCanvas) return;
+    try {
+      if (!qimenArrayExports) {
+        const res = await fetch("/wasm/xuanji_grace_qimen_array.wasm");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        qimenArrayBytes = buf.byteLength;
+        const inst = await WebAssembly.instantiate(buf);
+        qimenArrayExports = inst.instance.exports as unknown as GraceShanhaiMapExports;
+      }
+      const e = qimenArrayExports;
+      const w = 256;
+      const h = 160;
+      const img = new ImageData(w, h);
+      const d = img.data;
+      const t0 = performance.now();
+      let idx = 0;
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          const packed = Number(e.eval_pixel_rgba(BigInt(px), BigInt(py), BigInt(w), BigInt(h), BigInt(qimenArrayPalette), BigInt(qimenArrayMood)));
+          d[idx++] = packed & 255;
+          d[idx++] = (packed >> 8) & 255;
+          d[idx++] = (packed >> 16) & 255;
+          d[idx++] = 255;
+        }
+      }
+      qimenArrayMs = Math.max(1, Math.round(performance.now() - t0));
+      const ctx = qimenArrayCanvas.getContext("2d");
+      if (ctx) ctx.putImageData(img, 0, 0);
+    } catch (err) {
+      qimenArrayError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveGraceQimenArraySnapshot() {
+    if (!qimenArrayCanvas) return;
+    qimenArrayCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const res = await saveBlobToAtelier(blob, `xuanji-grace-qimen-array-p${qimenArrayPalette}-m${qimenArrayMood}.png`);
+        if (res.native && res.savedPath) {
+          statusMsg = `奇门九宫星阵已存入作品匣：${res.savedPath}`;
+          await refreshSummary();
+          void runGraceVaultHash();
+        } else {
+          statusMsg = "奇门九宫星阵已保存";
+        }
+      } catch (err) {
+        statusMsg = err instanceof Error ? err.message : "保存奇门星阵失败";
+      }
+    }, "image/png");
+  }
   interface IchorGuqinExports {
     memory: WebAssembly.Memory;
     render_guqin: (finish: bigint, seed: bigint) => bigint;
@@ -5403,6 +6726,548 @@
       graceEntropyBusy = false;
     }
   }
+
+  interface GracePrefixReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    graceCount: number;
+    ichorCount: number;
+    audioCount: number;
+    docCount: number;
+    otherCount: number;
+    topFamily: string;
+    elapsedMs: number;
+  }
+
+  let gracePrefix: GracePrefixReport | null = null;
+  let gracePrefixBusy = false;
+  let gracePrefixError = "";
+
+  async function runGracePrefixFamily() {
+    if (!isDesktopRuntime || gracePrefixBusy) return;
+    gracePrefixBusy = true;
+    gracePrefixError = "";
+    try {
+      gracePrefix = await invoke<GracePrefixReport>("run_grace_prefix_family");
+    } catch (err) {
+      gracePrefixError = err instanceof Error ? err.message : String(err);
+    } finally {
+      gracePrefixBusy = false;
+    }
+  }
+
+  interface GraceBalanceReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    totalBytes: number;
+    minBytes: number;
+    maxBytes: number;
+    avgBytes: number;
+    top1SharePct: number;
+    tinyCount: number;
+    heavyCount: number;
+    balanceScore: number;
+    status: string;
+    elapsedMs: number;
+  }
+
+  let graceBalance: GraceBalanceReport | null = null;
+  let graceBalanceBusy = false;
+  let graceBalanceError = "";
+
+  async function runGraceBalanceAudit() {
+    if (!isDesktopRuntime || graceBalanceBusy) return;
+    graceBalanceBusy = true;
+    graceBalanceError = "";
+    try {
+      graceBalance = await invoke<GraceBalanceReport>("run_grace_balance_audit");
+    } catch (err) {
+      graceBalanceError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceBalanceBusy = false;
+    }
+  }
+
+  interface GraceChecksumReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    totalBytes: number;
+    sampledBytes: number;
+    vaultTag: string;
+    driftStatus: string;
+    elapsedMs: number;
+  }
+
+  let graceChecksum: GraceChecksumReport | null = null;
+  let graceChecksumBusy = false;
+  let graceChecksumError = "";
+
+  async function runGraceVaultChecksum() {
+    if (!isDesktopRuntime || graceChecksumBusy) return;
+    graceChecksumBusy = true;
+    graceChecksumError = "";
+    try {
+      graceChecksum = await invoke<GraceChecksumReport>("run_grace_vault_checksum");
+    } catch (err) {
+      graceChecksumError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceChecksumBusy = false;
+    }
+  }
+
+  interface GraceMediaRadarReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    visualCount: number;
+    visualKb: number;
+    audioCount: number;
+    audioKb: number;
+    engineCount: number;
+    engineKb: number;
+    docCount: number;
+    docKb: number;
+    signature: string;
+    elapsedMs: number;
+  }
+
+  let graceMedia: GraceMediaRadarReport | null = null;
+  let graceMediaBusy = false;
+  let graceMediaError = "";
+
+  async function runGraceMediaRadar() {
+    if (!isDesktopRuntime || graceMediaBusy) return;
+    graceMediaBusy = true;
+    graceMediaError = "";
+    try {
+      graceMedia = await invoke<GraceMediaRadarReport>("run_grace_media_radar");
+    } catch (err) {
+      graceMediaError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceMediaBusy = false;
+    }
+  }
+
+  interface GraceCentennialReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    subDirs: number;
+    totalBytes: number;
+    totalKb: number;
+    largestKb: number;
+    uniqueExts: number;
+    emptyFiles: number;
+    healthScore: number;
+    grade: string;
+    milestone: string;
+    elapsedMs: number;
+  }
+
+  let graceCentennial: GraceCentennialReport | null = null;
+  let graceCentennialBusy = false;
+  let graceCentennialError = "";
+
+  async function runGraceCentennialAudit() {
+    if (!isDesktopRuntime || graceCentennialBusy) return;
+    graceCentennialBusy = true;
+    graceCentennialError = "";
+    try {
+      graceCentennial = await invoke<GraceCentennialReport>("run_grace_centennial_audit");
+    } catch (err) {
+      graceCentennialError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceCentennialBusy = false;
+    }
+  }
+
+  interface GraceHotspotsReport {
+    engine: string;
+    dir: string;
+    subDirCount: number;
+    totalFiles: number;
+    totalKb: number;
+    rootFiles: number;
+    rootKb: number;
+    topDir: string;
+    topDirFiles: number;
+    topDirKb: number;
+    topSharePct: number;
+    profile: string;
+    elapsedMs: number;
+  }
+
+  let graceHotspots: GraceHotspotsReport | null = null;
+  let graceHotspotsBusy = false;
+  let graceHotspotsError = "";
+
+  async function runGraceHotspots() {
+    if (!isDesktopRuntime || graceHotspotsBusy) return;
+    graceHotspotsBusy = true;
+    graceHotspotsError = "";
+    try {
+      graceHotspots = await invoke<GraceHotspotsReport>("run_grace_hotspots");
+    } catch (err) {
+      graceHotspotsError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceHotspotsBusy = false;
+    }
+  }
+
+  interface GraceSparsityReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    totalDirs: number;
+    emptyDirs: number;
+    tinyFiles: number;
+    tinyPct: number;
+    avgFileKb: number;
+    avgFilesPerDir: number;
+    status: string;
+    elapsedMs: number;
+  }
+
+  let graceSparsity: GraceSparsityReport | null = null;
+  let graceSparsityBusy = false;
+  let graceSparsityError = "";
+
+  async function runGraceSparsity() {
+    if (!isDesktopRuntime || graceSparsityBusy) return;
+    graceSparsityBusy = true;
+    graceSparsityError = "";
+    try {
+      graceSparsity = await invoke<GraceSparsityReport>("run_grace_sparsity");
+    } catch (err) {
+      graceSparsityError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceSparsityBusy = false;
+    }
+  }
+
+  interface GraceArchiveRiskReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    zipCount: number;
+    tempCount: number;
+    hugeCount: number;
+    hiddenCount: number;
+    riskScore: number;
+    verdict: string;
+    elapsedMs: number;
+  }
+
+  let graceArchiveRisk: GraceArchiveRiskReport | null = null;
+  let graceArchiveRiskBusy = false;
+  let graceArchiveRiskError = "";
+
+  async function runGraceArchiveRisk() {
+    if (!isDesktopRuntime || graceArchiveRiskBusy) return;
+    graceArchiveRiskBusy = true;
+    graceArchiveRiskError = "";
+    try {
+      graceArchiveRisk = await invoke<GraceArchiveRiskReport>("run_grace_archive_risk");
+    } catch (err) {
+      graceArchiveRiskError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceArchiveRiskBusy = false;
+    }
+  }
+
+  interface GraceLedgerSealReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    totalDirs: number;
+    totalKb: number;
+    mediaFiles: number;
+    codeFiles: number;
+    docFiles: number;
+    treeSealHex: string;
+    milestone: string;
+    elapsedMs: number;
+  }
+
+  let graceLedgerSeal: GraceLedgerSealReport | null = null;
+  let graceLedgerSealBusy = false;
+  let graceLedgerSealError = "";
+
+  async function runGraceLedgerSeal() {
+    if (!isDesktopRuntime || graceLedgerSealBusy) return;
+    graceLedgerSealBusy = true;
+    graceLedgerSealError = "";
+    try {
+      graceLedgerSeal = await invoke<GraceLedgerSealReport>("run_grace_ledger_seal");
+    } catch (err) {
+      graceLedgerSealError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceLedgerSealBusy = false;
+    }
+  }
+
+  interface GraceTiersReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    totalKb: number;
+    microCount: number;
+    standardCount: number;
+    heavyCount: number;
+    giantCount: number;
+    syncMs100m: number;
+    tierProfile: string;
+    elapsedMs: number;
+  }
+
+  let graceTiers: GraceTiersReport | null = null;
+  let graceTiersBusy = false;
+  let graceTiersError = "";
+
+  async function runGraceTiers() {
+    if (!isDesktopRuntime || graceTiersBusy) return;
+    graceTiersBusy = true;
+    graceTiersError = "";
+    try {
+      graceTiers = await invoke<GraceTiersReport>("run_grace_tiers");
+    } catch (err) {
+      graceTiersError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceTiersBusy = false;
+    }
+  }
+
+  interface GraceShanhaiReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    totalKb: number;
+    mediaCount: number;
+    codeCount: number;
+    docCount: number;
+    beastName: string;
+    beastTitle: string;
+    beastRealm: string;
+    classicExcerpt: string;
+    element: string;
+    auspiciousScore: number;
+    elapsedMs: number;
+  }
+
+  let graceShanhai: GraceShanhaiReport | null = null;
+  let graceShanhaiBusy = false;
+  let graceShanhaiError = "";
+
+  async function runGraceShanhai() {
+    if (!isDesktopRuntime || graceShanhaiBusy) return;
+    graceShanhaiBusy = true;
+    graceShanhaiError = "";
+    try {
+      graceShanhai = await invoke<GraceShanhaiReport>("run_grace_shanhai");
+    } catch (err) {
+      graceShanhaiError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceShanhaiBusy = false;
+    }
+  }
+
+  interface GraceShanhaiScrollReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    totalKb: number;
+    woodQinglong: number;
+    fireZhuque: number;
+    earthQilin: number;
+    metalBaihu: number;
+    waterXuanwu: number;
+    dominantBeast: string;
+    martialArt: string;
+    immortalArt: string;
+    cultivationRealm: string;
+    dantianQi: number;
+    wuyinAdvice: string;
+    elapsedMs: number;
+  }
+
+  let graceShanhaiScroll: GraceShanhaiScrollReport | null = null;
+  let graceShanhaiScrollBusy = false;
+  let graceShanhaiScrollError = "";
+
+  async function runGraceShanhaiScroll() {
+    if (!isDesktopRuntime || graceShanhaiScrollBusy) return;
+    graceShanhaiScrollBusy = true;
+    graceShanhaiScrollError = "";
+    try {
+      graceShanhaiScroll = await invoke<GraceShanhaiScrollReport>("run_grace_shanhai_scroll");
+    } catch (err) {
+      graceShanhaiScrollError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceShanhaiScrollBusy = false;
+    }
+  }
+
+  interface GraceElixirForgeReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    totalKb: number;
+    pureMaterials: number;
+    impurityCount: number;
+    essenceCount: number;
+    purityPct: number;
+    elixirGrade: string;
+    furnaceHeat: string;
+    artifactSlot: string;
+    elapsedMs: number;
+  }
+
+  let graceElixirForge: GraceElixirForgeReport | null = null;
+  let graceElixirForgeBusy = false;
+  let graceElixirForgeError = "";
+
+  async function runGraceElixirForge() {
+    if (!isDesktopRuntime || graceElixirForgeBusy) return;
+    graceElixirForgeBusy = true;
+    graceElixirForgeError = "";
+    try {
+      graceElixirForge = await invoke<GraceElixirForgeReport>("run_grace_elixir_forge");
+    } catch (err) {
+      graceElixirForgeError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceElixirForgeBusy = false;
+    }
+  }
+
+  interface GraceMeridianFlowReport {
+    engine: string;
+    dir: string;
+    dirCount: number;
+    fileCount: number;
+    maxDepth: number;
+    blockedNodes: number;
+    meridianScore: number;
+    cycleState: string;
+    breathingMantra: string;
+    elapsedMs: number;
+  }
+
+  let graceMeridianFlow: GraceMeridianFlowReport | null = null;
+  let graceMeridianFlowBusy = false;
+  let graceMeridianFlowError = "";
+
+  async function runGraceMeridianFlow() {
+    if (!isDesktopRuntime || graceMeridianFlowBusy) return;
+    graceMeridianFlowBusy = true;
+    graceMeridianFlowError = "";
+    try {
+      graceMeridianFlow = await invoke<GraceMeridianFlowReport>("run_grace_meridian_flow");
+    } catch (err) {
+      graceMeridianFlowError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceMeridianFlowBusy = false;
+    }
+  }
+
+  interface GraceImmortalTribulationReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    artifactCount: number;
+    visualCount: number;
+    audioCount: number;
+    scrollCount: number;
+    strayTemp: number;
+    tribulationLayer: number;
+    thunderResistance: number;
+    ascensionVerdict: string;
+    daoSeal: string;
+    elapsedMs: number;
+  }
+
+  let graceTribulation: GraceImmortalTribulationReport | null = null;
+  let graceTribulationBusy = false;
+  let graceTribulationError = "";
+
+  async function runGraceImmortalTribulation() {
+    if (!isDesktopRuntime || graceTribulationBusy) return;
+    graceTribulationBusy = true;
+    graceTribulationError = "";
+    try {
+      graceTribulation = await invoke<GraceImmortalTribulationReport>("run_grace_immortal_tribulation");
+    } catch (err) {
+      graceTribulationError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceTribulationBusy = false;
+    }
+  }
+
+  interface GraceRenduAuditReport {
+    engine: string;
+    dir: string;
+    dirCount: number;
+    fileCount: number;
+    maxDepth: number;
+    renMai: number;
+    duMai: number;
+    chongMai: number;
+    daiMai: number;
+    qiCirculationPct: number;
+    renduState: string;
+    acupointFocus: string;
+    elapsedMs: number;
+  }
+
+  interface GraceRenduCircuitReport {
+    rendu: GraceRenduAuditReport;
+    meridian: GraceMeridianFlowReport | null;
+    elixir: GraceElixirForgeReport | null;
+    tribulation: GraceImmortalTribulationReport | null;
+    scroll: GraceShanhaiScrollReport | null;
+    grandQiScore: number;
+    enginesFired: number;
+    totalElapsedMs: number;
+  }
+
+  const RENDU_ACUPOINTS = ["百会", "印堂", "膻中", "气海丹田", "会阴", "命门", "大椎"] as const;
+  let graceRenduCircuit: GraceRenduCircuitReport | null = null;
+  let graceRenduCircuitBusy = false;
+  let graceRenduCircuitError = "";
+  let renduAcupointStep = 0;
+
+  async function runGrandRenduCircuit(withAudio = false) {
+    if (graceRenduCircuitBusy) return;
+    graceRenduCircuitBusy = true;
+    graceRenduCircuitError = "";
+    renduAcupointStep = (renduAcupointStep + 1) % RENDU_ACUPOINTS.length;
+    try {
+      if (isDesktopRuntime) {
+        const res = await invoke<GraceRenduCircuitReport>("run_grace_rendu_circuit");
+        graceRenduCircuit = res;
+        if (res.meridian) graceMeridianFlow = res.meridian;
+        if (res.elixir) graceElixirForge = res.elixir;
+        if (res.tribulation) graceTribulation = res.tribulation;
+        if (res.scroll) graceShanhaiScroll = res.scroll;
+      }
+      const renduIdx = SHANHAI_BEASTS.findIndex((b) => b.id === "rendu_meridian");
+      if (renduIdx >= 0 && shanhaiBeastCanvas) {
+        await renderShanhaiBeast(renduIdx, renduAcupointStep & 3, renduAcupointStep);
+      }
+      if (qimenArrayCanvas) void renderGraceQimenArray(qimenArrayPalette, renduAcupointStep & 3);
+      if (withAudio) {
+        const toneCycle: WuyinKey[] = ["gong", "shang", "jue", "zhi", "yu"];
+        playMeridianResonance(toneCycle[renduAcupointStep % toneCycle.length]);
+        statusMsg = `任督二脉大周天合道：行气至「${RENDU_ACUPOINTS[renduAcupointStep]}」穴`;
+      }
+    } catch (err) {
+      graceRenduCircuitError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceRenduCircuitBusy = false;
+    }
+  }
   function runProgressiveAtelierHydration() {
     const token = ++hydrationToken;
     const tasks: Array<() => void> = [
@@ -5422,6 +7287,22 @@
       () => { if (isDesktopRuntime && !graceMagic) void runGraceMagicAudit(); },
       () => { if (isDesktopRuntime && !graceQuota) void runGraceQuotaForecast(); },
       () => { if (isDesktopRuntime && !graceEntropy) void runGraceEntropyScan(); },
+      () => { if (isDesktopRuntime && !gracePrefix) void runGracePrefixFamily(); },
+      () => { if (isDesktopRuntime && !graceBalance) void runGraceBalanceAudit(); },
+      () => { if (isDesktopRuntime && !graceChecksum) void runGraceVaultChecksum(); },
+      () => { if (isDesktopRuntime && !graceMedia) void runGraceMediaRadar(); },
+      () => { if (isDesktopRuntime && !graceCentennial) void runGraceCentennialAudit(); },
+      () => { if (isDesktopRuntime && !graceHotspots) void runGraceHotspots(); },
+      () => { if (isDesktopRuntime && !graceSparsity) void runGraceSparsity(); },
+      () => { if (isDesktopRuntime && !graceArchiveRisk) void runGraceArchiveRisk(); },
+      () => { if (isDesktopRuntime && !graceLedgerSeal) void runGraceLedgerSeal(); },
+      () => { if (isDesktopRuntime && !graceTiers) void runGraceTiers(); },
+      () => { if (isDesktopRuntime && !graceShanhai) void runGraceShanhai(); },
+      () => { if (isDesktopRuntime && !graceShanhaiScroll) void runGraceShanhaiScroll(); },
+      () => { if (isDesktopRuntime && !graceElixirForge) void runGraceElixirForge(); },
+      () => { if (isDesktopRuntime && !graceMeridianFlow) void runGraceMeridianFlow(); },
+      () => { if (isDesktopRuntime && !graceTribulation) void runGraceImmortalTribulation(); },
+      () => { if (isDesktopRuntime && !graceRenduCircuit) void runGrandRenduCircuit(false); },
       () => { if (isDesktopRuntime && !graceRecent) void runGraceRecentActivity(); },
       () => { if (isDesktopRuntime && !graceIndex) void runGraceWorkspaceIndex(); },
       () => { if (isDesktopRuntime && !graceManifest) void runGraceAssetManifest(); },
@@ -5484,6 +7365,22 @@
       () => { if (shengCanvas) void renderIchorSheng(); },
       () => { if (mirrorCanvas) void renderIchorBronzeMirror(); },
       () => { if (congCanvas) void renderIchorJadeCong(); },
+      () => { if (vaseCanvas) void renderIchorCeladonVase(); },
+      () => { if (jueCanvas) void renderIchorJueVessel(); },
+      () => { if (gourdCanvas) void renderIchorGourdVase(); },
+      () => { if (fluteCanvas) void renderIchorJadeFlute(); },
+      () => { if (impSealCanvas) void renderIchorImperialSeal(); },
+      () => { if (bronzeBellCanvas) void renderIchorBronzeBell(); },
+      () => { if (stoneChimeCanvas) void renderIchorStoneChime(); },
+      () => { if (incenseCanvas) void renderIchorIncenseBurner(); },
+      () => { if (celestialCanvas) void renderIchorCelestialGlobe(); },
+      () => { if (swordCanvas) void renderIchorBronzeSword(); },
+      () => { if (shanhaiBeastCanvas) void renderShanhaiBeast(); },
+      () => { if (shanhaiMapCanvas) void renderGraceShanhaiMap(); },
+      () => { if (qilinCanvas) void renderGraceQilin(); },
+      () => { if (baguaCompassCanvas) void renderGraceBaguaCompass(); },
+      () => { if (gourdTalismanCanvas) void renderGraceGourdTalisman(); },
+      () => { if (qimenArrayCanvas) void renderGraceQimenArray(); },
     ];
     let idx = 0;
     const step = () => {
@@ -8006,6 +9903,861 @@
             <div class="mt-actions">
               <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceEntropyBusy} onclick={() => { playHealingSfx("tap"); void runGraceEntropyScan(); }}>
                 {graceEntropyBusy ? "感知中…" : "熵态感知"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血龙泉贯耳瓶 · 宋韵官窑青瓷</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {vaseBytes ? `${vaseBytes} B · ${vaseMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={vaseCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 宋代弦纹贯耳、紫口铁足与冰裂开片 · 窑变 #{vaseSeed}</div>
+            </div>
+            {#if vaseError}
+              <p class="mt-path">神血青瓷提示：{vaseError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_VASE_STYLES as vsLabel, vsIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={vaseStyle === vsIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorCeladonVase(vsIdx, vaseSeed); }}
+                >{vsLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorCeladonVase(vaseStyle, (vaseSeed % 99) + 1); }}>换窑变</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveCeladonVaseSnapshot}>存为青瓷</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 谱系归族 · 作品前缀画像</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {gracePrefix ? `${gracePrefix.topFamily} · ${gracePrefix.totalFiles} 件 · ${gracePrefix.elapsedMs} ms` : "待归"}
+              </span>
+            </div>
+            {#if gracePrefix}
+              <p class="mt-path">
+                神血 {gracePrefix.ichorCount} / Grace {gracePrefix.graceCount} / 声律 {gracePrefix.audioCount} / 文稿 {gracePrefix.docCount} / 其他 {gracePrefix.otherCount}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 只读作品匣命名谱系与前缀归族引擎。</p>
+            {/if}
+            {#if gracePrefixError}
+              <p class="mt-path">谱系归族提示：{gracePrefixError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || gracePrefixBusy} onclick={() => { playHealingSfx("tap"); void runGracePrefixFamily(); }}>
+                {gracePrefixBusy ? "归族中…" : "谱系归族"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血饕餮三足爵 · 商周青铜礼器</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {jueBytes ? `${jueBytes} B · ${jueMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={jueCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 长流翘尾、双伞柱、饕餮云雷纹与三锥足 · 铭纹 #{jueSeed}</div>
+            </div>
+            {#if jueError}
+              <p class="mt-path">神血青铜爵提示：{jueError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_JUE_STYLES as juLabel, juIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={jueStyle === juIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorJueVessel(juIdx, jueSeed); }}
+                >{juLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorJueVessel(jueStyle, (jueSeed % 99) + 1); }}>换铭纹</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveJueVesselSnapshot}>存为爵杯</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 均衡衡 · 资产重心测绘</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceBalance ? `${graceBalance.status} · ${graceBalance.balanceScore} 分 · ${graceBalance.elapsedMs} ms` : "待衡"}
+              </span>
+            </div>
+            {#if graceBalance}
+              <p class="mt-path">
+                均重 {graceBalance.avgBytes} B / 首件占 {graceBalance.top1SharePct}% / 微档 {graceBalance.tinyCount} / 重档 {graceBalance.heavyCount}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 极小 24 KB 只读作品匣体量均衡度与重心偏斜分析引擎。</p>
+            {/if}
+            {#if graceBalanceError}
+              <p class="mt-path">均衡度提示：{graceBalanceError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceBalanceBusy} onclick={() => { playHealingSfx("tap"); void runGraceBalanceAudit(); }}>
+                {graceBalanceBusy ? "衡算中…" : "均衡衡算"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血青花葫芦瓶 · 福禄双全瓷韵</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {gourdBytes ? `${gourdBytes} B · ${gourdMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={gourdCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 福禄双腹、缠枝青花与束腰朱绦 · 窑纹 #{gourdSeed}</div>
+            </div>
+            {#if gourdError}
+              <p class="mt-path">神血葫芦瓶提示：{gourdError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_GOURD_STYLES as gdLabel, gdIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={gourdStyle === gdIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorGourdVase(gdIdx, gourdSeed); }}
+                >{gdLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorGourdVase(gourdStyle, (gourdSeed % 99) + 1); }}>换窑纹</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveGourdVaseSnapshot}>存为葫芦</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 卷宗印 · 24台ELF满贯指纹</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceChecksum ? `${graceChecksum.driftStatus} · ${graceChecksum.elapsedMs} ms` : "待印"}
+              </span>
+            </div>
+            {#if graceChecksum}
+              <p class="mt-path">
+                FNV-1a64: {graceChecksum.vaultTag} · {graceChecksum.totalFiles} 件 ({graceChecksum.totalBytes} B)
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 只读 FNV-1a 64-bit 卷宗瞬时指纹引擎。</p>
+            {/if}
+            {#if graceChecksumError}
+              <p class="mt-path">卷宗指纹提示：{graceChecksumError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceChecksumBusy} onclick={() => { playHealingSfx("tap"); void runGraceVaultChecksum(); }}>
+                {graceChecksumBusy ? "核验中…" : "卷宗落印"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血白玉横笛 · 玉笛飞声雅乐</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {fluteBytes ? `${fluteBytes} B · ${fluteMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={fluteCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 吹孔膜孔六音孔、鎏金铜箍与朱红流苏 · 笛韵 #{fluteSeed}</div>
+            </div>
+            {#if fluteError}
+              <p class="mt-path">神血玉笛提示：{fluteError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_FLUTE_STYLES as flLabel, flIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={fluteStyle === flIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorJadeFlute(flIdx, fluteSeed); }}
+                >{flLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorJadeFlute(fluteStyle, (fluteSeed % 99) + 1); }}>换笛韵</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveJadeFluteSnapshot}>存为玉笛</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 媒介雷达 · 25台ELF产能画像</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceMedia ? `${graceMedia.signature} · ${graceMedia.totalFiles} 件 · ${graceMedia.elapsedMs} ms` : "待扫"}
+              </span>
+            </div>
+            {#if graceMedia}
+              <p class="mt-path">
+                画卷 {graceMedia.visualCount} ({graceMedia.visualKb}K) / 声律 {graceMedia.audioCount} ({graceMedia.audioKb}K) / 微擎 {graceMedia.engineCount} / 文稿 {graceMedia.docCount}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 只读作品匣四维媒介产能雷达引擎。</p>
+            {/if}
+            {#if graceMediaError}
+              <p class="mt-path">媒介雷达提示：{graceMediaError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceMediaBusy} onclick={() => { playHealingSfx("tap"); void runGraceMediaRadar(); }}>
+                {graceMediaBusy ? "测绘中…" : "媒介测绘"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血传国玉玺 · 百器大成第100模块</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {impSealBytes ? `${impSealBytes} B · ${impSealMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={impSealCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 第70台Wasm · 盘龙玉钮、金镶玉角、朱砂篆徽与锦缎御台 · 玺纹 #{impSealSeed}</div>
+            </div>
+            {#if impSealError}
+              <p class="mt-path">神血玉玺提示：{impSealError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_IMPSEAL_STYLES as isLabel, isIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={impSealStyle === isIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorImperialSeal(isIdx, impSealSeed); }}
+                >{isLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorImperialSeal(impSealStyle, (impSealSeed % 99) + 1); }}>换玺纹</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveImperialSealSnapshot}>存为玉玺</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 百器总检 · 100模块甲等总评</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceCentennial ? `${graceCentennial.grade} · ${graceCentennial.healthScore}分 · ${graceCentennial.elapsedMs} ms` : "待检"}
+              </span>
+            </div>
+            {#if graceCentennial}
+              <p class="mt-path">
+                {graceCentennial.milestone} · {graceCentennial.totalFiles} 件 / {graceCentennial.subDirs} 匣 / {graceCentennial.totalKb} KB / {graceCentennial.uniqueExts} 格式
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 极小 24 KB 只读百器总检与全栈甲等健康总评引擎。</p>
+            {/if}
+            {#if graceCentennialError}
+              <p class="mt-path">百器总检提示：{graceCentennialError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceCentennialBusy} onclick={() => { playHealingSfx("tap"); void runGraceCentennialAudit(); }}>
+                {graceCentennialBusy ? "总检中…" : "百器总检"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血曾侯乙编钟 · 礼乐金声第102模块</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {bronzeBellBytes ? `${bronzeBellBytes} B · ${bronzeBellMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={bronzeBellCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 第71台Wasm · 朱漆木架、三枚甬钟、枚乳阵列与铜兽足座 · 钟纹 #{bronzeBellSeed}</div>
+            </div>
+            {#if bronzeBellError}
+              <p class="mt-path">神血编钟提示：{bronzeBellError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_BRONZEBELL_STYLES as bbLabel, bbIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={bronzeBellStyle === bbIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorBronzeBell(bbIdx, bronzeBellSeed); }}
+                >{bbLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorBronzeBell(bronzeBellStyle, (bronzeBellSeed % 99) + 1); }}>换钟纹</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveBronzeBellSnapshot}>存为编钟</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 热点雷达 · 重仓目录占比</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceHotspots ? `${graceHotspots.profile} · ${graceHotspots.topSharePct}% · ${graceHotspots.elapsedMs} ms` : "待探"}
+              </span>
+            </div>
+            {#if graceHotspots}
+              <p class="mt-path">
+                重仓匣 {graceHotspots.topDir}（{graceHotspots.topDirKb} KB / {graceHotspots.topDirFiles} 件）· 共 {graceHotspots.subDirCount} 子匣 / 根层 {graceHotspots.rootFiles} 件
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 只读目录热点与重仓集中度探测引擎。</p>
+            {/if}
+            {#if graceHotspotsError}
+              <p class="mt-path">热点雷达提示：{graceHotspotsError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceHotspotsBusy} onclick={() => { playHealingSfx("tap"); void runGraceHotspots(); }}>
+                {graceHotspotsBusy ? "探测中…" : "热点探测"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血华夏特磬 · 金声玉振第104模块</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {stoneChimeBytes ? `${stoneChimeBytes} B · ${stoneChimeMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={stoneChimeCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 第72台Wasm · 花梨木架、倨句特磬、朱红丝绦与紫檀磬槌 · 磬纹 #{stoneChimeSeed}</div>
+            </div>
+            {#if stoneChimeError}
+              <p class="mt-path">神血特磬提示：{stoneChimeError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_STONECHIME_STYLES as scLabel, scIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={stoneChimeStyle === scIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorStoneChime(scIdx, stoneChimeSeed); }}
+                >{scLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorStoneChime(stoneChimeStyle, (stoneChimeSeed % 99) + 1); }}>换磬纹</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveStoneChimeSnapshot}>存为特磬</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 碎片巡检 · 空匣与碎档密度</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceSparsity ? `${graceSparsity.status} · ${graceSparsity.tinyPct}% · ${graceSparsity.elapsedMs} ms` : "待巡"}
+              </span>
+            </div>
+            {#if graceSparsity}
+              <p class="mt-path">
+                碎档 {graceSparsity.tinyFiles}/{graceSparsity.totalFiles} 件（均 {graceSparsity.avgFileKb} KB）· 空匣 {graceSparsity.emptyDirs}/{graceSparsity.totalDirs} · 匣均 {graceSparsity.avgFilesPerDir} 件
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 极小 24 KB 只读碎片密度与空匣规整度巡检引擎。</p>
+            {/if}
+            {#if graceSparsityError}
+              <p class="mt-path">碎片巡检提示：{graceSparsityError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceSparsityBusy} onclick={() => { playHealingSfx("tap"); void runGraceSparsity(); }}>
+                {graceSparsityBusy ? "巡检中…" : "碎片巡检"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血博山香炉 · 瑞霭清烟第106模块</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {incenseBytes ? `${incenseBytes} B · ${incenseMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={incenseCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 第73台Wasm · 镂空峰峦盖、承盘莲足、错金云纹与瑞霭清烟 · 烟纹 #{incenseSeed}</div>
+            </div>
+            {#if incenseError}
+              <p class="mt-path">神血香炉提示：{incenseError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_INCENSE_STYLES as ibLabel, ibIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={incenseStyle === ibIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorIncenseBurner(ibIdx, incenseSeed); }}
+                >{ibLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorIncenseBurner(incenseStyle, (incenseSeed % 99) + 1); }}>换烟纹</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveIncenseBurnerSnapshot}>存为香炉</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 合规护盾 · 零压缩包隐患</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceArchiveRisk ? `${graceArchiveRisk.verdict} · 风险${graceArchiveRisk.riskScore} · ${graceArchiveRisk.elapsedMs} ms` : "待核"}
+              </span>
+            </div>
+            {#if graceArchiveRisk}
+              <p class="mt-path">
+                共 {graceArchiveRisk.totalFiles} 件 · 压缩包 {graceArchiveRisk.zipCount} / 临时档 {graceArchiveRisk.tempCount} / 超大档 {graceArchiveRisk.hugeCount} / 隐藏项 {graceArchiveRisk.hiddenCount}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 极小 24 KB 只读零压缩包、零临时杂项合规护盾引擎。</p>
+            {/if}
+            {#if graceArchiveRiskError}
+              <p class="mt-path">合规护盾提示：{graceArchiveRiskError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceArchiveRiskBusy} onclick={() => { playHealingSfx("tap"); void runGraceArchiveRisk(); }}>
+                {graceArchiveRiskBusy ? "核验中…" : "合规核验"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血浑天璇玑 · 第50台神血Wasm</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {celestialBytes ? `${celestialBytes} B · ${celestialMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={celestialCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 第74台Wasm · 第108模块双满贯 · 四龙铜座、子午黄道环与北斗璇玑星仪 · 星纹 #{celestialSeed}</div>
+            </div>
+            {#if celestialError}
+              <p class="mt-path">神血天仪提示：{celestialError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_CELESTIAL_STYLES as cgLabel, cgIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={celestialStyle === cgIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorCelestialGlobe(cgIdx, celestialSeed); }}
+                >{cgLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorCelestialGlobe(celestialStyle, (celestialSeed % 99) + 1); }}>换星纹</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveCelestialGlobeSnapshot}>存为天仪</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 百八封签 · 第30号原生ELF</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceLedgerSeal ? `#${graceLedgerSeal.treeSealHex} · ${graceLedgerSeal.elapsedMs} ms` : "待封"}
+              </span>
+            </div>
+            {#if graceLedgerSeal}
+              <p class="mt-path">
+                {graceLedgerSeal.milestone} · {graceLedgerSeal.totalFiles} 件（媒 {graceLedgerSeal.mediaFiles} / 码 {graceLedgerSeal.codeFiles} / 文 {graceLedgerSeal.docFiles}）· {graceLedgerSeal.totalKb} KB
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 确定性 FNV-1a 目录树封签与百八总账引擎。</p>
+            {/if}
+            {#if graceLedgerSealError}
+              <p class="mt-path">百八封签提示：{graceLedgerSealError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceLedgerSealBusy} onclick={() => { playHealingSfx("tap"); void runGraceLedgerSeal(); }}>
+                {graceLedgerSealBusy ? "封签中…" : "树印封签"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>神血越王青铜剑 · 第75台Wasm</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {swordBytes ? `${swordBytes} B · ${swordMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={swordCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Ichor 0.4.0 Wasm32 第75台Wasm · 第110模块 · 菱格暗纹剑身、嵌松石剑格、玉剑首与朱漆剑架 · 剑纹 #{swordSeed}</div>
+            </div>
+            {#if swordError}
+              <p class="mt-path">神血宝剑提示：{swordError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each ICHOR_SWORD_STYLES as swLabel, swIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={swordStyle === swIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderIchorBronzeSword(swIdx, swordSeed); }}
+                >{swLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderIchorBronzeSword(swordStyle, (swordSeed % 99) + 1); }}>换剑纹</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveBronzeSwordSnapshot}>存为宝剑</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 阶梯带宽 · 体积分层预估</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceTiers ? `${graceTiers.tierProfile} · 同步${graceTiers.syncMs100m}ms · ${graceTiers.elapsedMs} ms` : "待算"}
+              </span>
+            </div>
+            {#if graceTiers}
+              <p class="mt-path">
+                微件 {graceTiers.microCount} / 标准 {graceTiers.standardCount} / 大件 {graceTiers.heavyCount} / 母带 {graceTiers.giantCount} · 共 {graceTiers.totalKb} KB
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 极小 24 KB 体积阶梯分层与局域网同步耗时预估引擎。</p>
+            {/if}
+            {#if graceTiersError}
+              <p class="mt-path">阶梯带宽提示：{graceTiersError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceTiersBusy} onclick={() => { playHealingSfx("tap"); void runGraceTiers(); }}>
+                {graceTiersBusy ? "测算中…" : "阶梯测算"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>任督二脉 · 大周天合道总枢（五脉并行 × 五音共振）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceRenduCircuit ? `合道 ${graceRenduCircuit.grandQiScore}分 · ${graceRenduCircuit.enginesFired}脉并行 · ${graceRenduCircuit.totalElapsedMs} ms` : "待贯通"}
+              </span>
+            </div>
+            {#if graceRenduCircuit}
+              <p class="mt-path">
+                {graceRenduCircuit.rendu.renduState} · 任脉 {graceRenduCircuit.rendu.renMai} / 督脉 {graceRenduCircuit.rendu.duMai} / 冲脉 {graceRenduCircuit.rendu.chongMai} / 带脉 {graceRenduCircuit.rendu.daiMai} · 当前行气穴位：{RENDU_ACUPOINTS[renduAcupointStep]}
+              </p>
+              <p class="mt-path">
+                经脉路线：{graceRenduCircuit.rendu.acupointFocus} · 丹炉 {graceRenduCircuit.elixir?.elixirGrade ?? "已合"} · 雷劫 第{graceRenduCircuit.tribulation?.tribulationLayer ?? 9}重
+              </p>
+            {:else}
+              <p class="mt-path">一键并行拉起 5 大 Grace 原生引擎（督脉），同步联动 101 台 Wasm32 画卷与五音古乐共振（任脉）。</p>
+            {/if}
+            {#if graceRenduCircuitError}
+              <p class="mt-path">周天合道提示：{graceRenduCircuitError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={graceRenduCircuitBusy} onclick={() => void runGrandRenduCircuit(true)}>
+                {graceRenduCircuitBusy ? "行气贯通中…" : "打通任督"}
+              </button>
+              <button type="button" class="mt-btn" onclick={resonateCurrentBeast}>五音共振</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>山海武道仙途 · 二十一奇观图谱</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {shanhaiBeastBytes ? `${SHANHAI_BEASTS[shanhaiBeastIdx]?.name} · ${shanhaiBeastBytes} B · ${shanhaiBeastMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={shanhaiBeastCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">
+                Ichor 0.4.0 Wasm32 二十一奇观谱 · {SHANHAI_BEASTS[shanhaiBeastIdx]?.realm} · {BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.label ?? "宫音"}（{BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.acupoint ?? "丹田"}）· {SHANHAI_BEASTS[shanhaiBeastIdx]?.excerpt}
+              </div>
+            </div>
+            {#if shanhaiBeastError}
+              <p class="mt-path">山海神兽提示：{shanhaiBeastError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each SHANHAI_BEASTS as beast, bIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={shanhaiBeastIdx === bIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderShanhaiBeast(bIdx, 0, shanhaiBeastSeed); }}
+                >{beast.name.slice(-2)}</button>
+              {/each}
+            </div>
+            <div class="mt-actions" style="margin-top:6px;">
+              {#each (SHANHAI_BEASTS[shanhaiBeastIdx]?.styles ?? []) as stLabel, stIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={shanhaiBeastStyle === stIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderShanhaiBeast(shanhaiBeastIdx, stIdx, shanhaiBeastSeed); }}
+                >{stLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderShanhaiBeast((shanhaiBeastIdx + 1) % SHANHAI_BEASTS.length, 0, shanhaiBeastSeed); }}>全谱轮换</button>
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderShanhaiBeast(shanhaiBeastIdx, shanhaiBeastStyle, (shanhaiBeastSeed % 99) + 1); }}>换灵纹</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveShanhaiBeastSnapshot}>存奇观</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>山海经 · 四海神山青绿舆图</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {shanhaiMapBytes ? `${GRACE_SHANHAI_REALMS[shanhaiMapPalette]} · ${shanhaiMapBytes} B · ${shanhaiMapMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={shanhaiMapCanvas} width="256" height="160" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Grace 0.3.8 Wasm32 第25台 · 扶桑日、若木月、昆仑三峰与四海波涛青绿舆图</div>
+            </div>
+            {#if shanhaiMapError}
+              <p class="mt-path">山海舆图提示：{shanhaiMapError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each GRACE_SHANHAI_REALMS as rmLabel, rmIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={shanhaiMapPalette === rmIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderGraceShanhaiMap(rmIdx, shanhaiMapMood); }}
+                >{rmLabel.slice(-2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderGraceShanhaiMap(shanhaiMapPalette, (shanhaiMapMood + 1) & 3); }}>换云势</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveShanhaiMapSnapshot}>存舆图</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 山海定象 · 护匣神兽巡检</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceShanhai ? `${graceShanhai.beastName} · 瑞值${graceShanhai.auspiciousScore} · ${graceShanhai.elapsedMs} ms` : "待占"}
+              </span>
+            </div>
+            {#if graceShanhai}
+              <p class="mt-path">
+                【{graceShanhai.beastTitle}】{graceShanhai.beastRealm}（五行：{graceShanhai.element}）· {graceShanhai.classicExcerpt}
+              </p>
+              <p class="mt-path">
+                匣内 {graceShanhai.totalFiles} 件（{graceShanhai.totalKb} KB · 影音 {graceShanhai.mediaCount} / 码源 {graceShanhai.codeCount} / 典籍 {graceShanhai.docCount}）
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 只读巡检，依作品匣真实灵脉推演护匣上古神兽。</p>
+            {/if}
+            {#if graceShanhaiError}
+              <p class="mt-path">山海定象提示：{graceShanhaiError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceShanhaiBusy} onclick={() => { playHealingSfx("bowl"); void runGraceShanhai(); }}>
+                {graceShanhaiBusy ? "定象中…" : "神兽定象"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>山海经 · 中央麒麟踏云图</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {qilinBytes ? `${GRACE_QILIN_STYLES[qilinPalette]} · ${qilinBytes} B · ${qilinMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={qilinCanvas} width="256" height="160" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Grace 0.3.8 Wasm32 第26台 · 宫音土德中枢镇岳麒麟 · 龙鳞金角踏昆仑云台</div>
+            </div>
+            {#if qilinError}
+              <p class="mt-path">麒麟瑞兽提示：{qilinError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each GRACE_QILIN_STYLES as qLabel, qIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={qilinPalette === qIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderGraceQilin(qIdx, qilinMood); }}
+                >{qLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderGraceQilin(qilinPalette, (qilinMood + 1) & 3); }}>换云步</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveGraceQilinSnapshot}>存麒麟</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 山海武道仙途 · 五行功法总卷</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceShanhaiScroll ? `${graceShanhaiScroll.cultivationRealm} · 真气${graceShanhaiScroll.dantianQi} · ${graceShanhaiScroll.elapsedMs} ms` : "待修"}
+              </span>
+            </div>
+            {#if graceShanhaiScroll}
+              <p class="mt-path">
+                主神兽：{graceShanhaiScroll.dominantBeast} · 功夫：{graceShanhaiScroll.martialArt} · 仙术：{graceShanhaiScroll.immortalArt}
+              </p>
+              <p class="mt-path">
+                五行灵脉：青龙木 {graceShanhaiScroll.woodQinglong} / 朱雀火 {graceShanhaiScroll.fireZhuque} / 麒麟土 {graceShanhaiScroll.earthQilin} / 白虎金 {graceShanhaiScroll.metalBaihu} / 玄武水 {graceShanhaiScroll.waterXuanwu} · {graceShanhaiScroll.wuyinAdvice}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 只读总卷，贯通山海五行神兽、中国功夫与仙途修为境界。</p>
+            {/if}
+            {#if graceShanhaiScrollError}
+              <p class="mt-path">武道仙途提示：{graceShanhaiScrollError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceShanhaiScrollBusy} onclick={() => { playHealingSfx("bowl"); void runGraceShanhaiScroll(); }}>
+                {graceShanhaiScrollBusy ? "参悟中…" : "参悟总卷"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>山海仙途 · 周天星宿罗盘（第90台Wasm）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {baguaCompassBytes ? `${GRACE_COMPASS_STYLES[baguaCompassPalette]} · ${baguaCompassBytes} B · ${baguaCompassMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={baguaCompassCanvas} width="256" height="160" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Grace 0.3.8 Wasm32 第27台 · 二十八宿星环、八卦方位与紫微金针罗盘</div>
+            </div>
+            {#if baguaCompassError}
+              <p class="mt-path">星宿罗盘提示：{baguaCompassError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each GRACE_COMPASS_STYLES as cpLabel, cpIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={baguaCompassPalette === cpIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderGraceBaguaCompass(cpIdx, baguaCompassMood); }}
+                >{cpLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderGraceBaguaCompass(baguaCompassPalette, (baguaCompassMood + 1) & 3); }}>转星针</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveGraceBaguaCompassSnapshot}>存星盘</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 丹炉祭炼 · 灵材成丹审计</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceElixirForge ? `${graceElixirForge.elixirGrade} · 纯度${graceElixirForge.purityPct}% · ${graceElixirForge.elapsedMs} ms` : "待炼"}
+              </span>
+            </div>
+            {#if graceElixirForge}
+              <p class="mt-path">
+                火候：{graceElixirForge.furnaceHeat} · 本命法宝：{graceElixirForge.artifactSlot} · 灵材 {graceElixirForge.pureMaterials} 件 / 精粹 {graceElixirForge.essenceCount} 件 / 杂质 {graceElixirForge.impurityCount} 件
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 只读丹炉审计，按作品匣灵材纯度炼化九转金丹品阶。</p>
+            {/if}
+            {#if graceElixirForgeError}
+              <p class="mt-path">丹炉祭炼提示：{graceElixirForgeError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceElixirForgeBusy} onclick={() => { playHealingSfx("bowl"); void runGraceElixirForge(); }}>
+                {graceElixirForgeBusy ? "开炉中…" : "开炉成丹"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>东方仙术 · 紫金红葫芦收气图（第95台Wasm）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {gourdTalismanBytes ? `${GRACE_GOURD_STYLES[gourdTalismanPalette]} · ${gourdTalismanBytes} B · ${gourdTalismanMs} ms` : "待绘"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={gourdTalismanCanvas} width="256" height="160" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Grace 0.3.8 Wasm32 第28台 · 太上紫金宝葫、吸灵紫霞与星环法阵</div>
+            </div>
+            {#if gourdTalismanError}
+              <p class="mt-path">紫金葫芦提示：{gourdTalismanError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each GRACE_GOURD_STYLES as gdLabel, gdIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={gourdTalismanPalette === gdIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderGraceGourdTalisman(gdIdx, gourdTalismanMood); }}
+                >{gdLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderGraceGourdTalisman(gourdTalismanPalette, (gourdTalismanMood + 1) & 3); }}>转灵霞</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveGraceGourdTalismanSnapshot}>存宝葫</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 功夫经脉 · 任督二脉周天审计</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceMeridianFlow ? `${graceMeridianFlow.cycleState} · 通畅${graceMeridianFlow.meridianScore}分 · ${graceMeridianFlow.elapsedMs} ms` : "待诊"}
+              </span>
+            </div>
+            {#if graceMeridianFlow}
+              <p class="mt-path">
+                吐纳心法：{graceMeridianFlow.breathingMantra} · 经脉目录 {graceMeridianFlow.dirCount} 层（最深 {graceMeridianFlow.maxDepth} 层）/ 节点 {graceMeridianFlow.fileCount} 处 / 淤堵 {graceMeridianFlow.blockedNodes} 处
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 只读经脉巡检，丈量作品匣目录深浅与空滞节点周天畅通度。</p>
+            {/if}
+            {#if graceMeridianFlowError}
+              <p class="mt-path">经脉巡检提示：{graceMeridianFlowError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceMeridianFlowBusy} onclick={() => { playHealingSfx("bowl"); void runGraceMeridianFlow(); }}>
+                {graceMeridianFlowBusy ? "行气中…" : "周天行气"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>奇门遁甲 · 九宫八门紫微星阵（第100台Wasm里程碑）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {qimenArrayBytes ? `${GRACE_QIMEN_STYLES[qimenArrayPalette]} · ${qimenArrayBytes} B · ${qimenArrayMs} ms` : "待布阵"}
+              </span>
+            </div>
+            <div class="mt-orbit-wrap">
+              <canvas bind:this={qimenArrayCanvas} width="256" height="160" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
+              <div class="mt-orbit-hint">Grace 0.3.8 Wasm32 第29台 · 百台Wasm32里程碑 · 洛书九宫、八门金环与中宫紫微星核</div>
+            </div>
+            {#if qimenArrayError}
+              <p class="mt-path">奇门星阵提示：{qimenArrayError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each GRACE_QIMEN_STYLES as qmLabel, qmIdx}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={qimenArrayPalette === qmIdx}
+                  onclick={() => { playHealingSfx("tap"); void renderGraceQimenArray(qmIdx, qimenArrayMood); }}
+                >{qmLabel.slice(0, 2)}</button>
+              {/each}
+              <button type="button" class="mt-btn" onclick={() => { playHealingSfx("bowl"); void renderGraceQimenArray(qimenArrayPalette, (qimenArrayMood + 1) & 3); }}>转八门</button>
+              <button type="button" class="mt-btn mt-btn-ichor" onclick={saveGraceQimenArraySnapshot}>存星阵</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 仙途渡劫 · 九重雷劫承压审计</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceTribulation ? `第${graceTribulation.tribulationLayer}重天劫 · 抗劫${graceTribulation.thunderResistance}% · ${graceTribulation.elapsedMs} ms` : "待渡劫"}
+              </span>
+            </div>
+            {#if graceTribulation}
+              <p class="mt-path">
+                飞升评定：{graceTribulation.ascensionVerdict} · 道印：{graceTribulation.daoSeal} · 法宝 {graceTribulation.artifactCount} / 画卷 {graceTribulation.visualCount} / 音律 {graceTribulation.audioCount} / 典籍 {graceTribulation.scrollCount} / 残砂 {graceTribulation.strayTemp}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 只读渡劫审计，按作品匣法宝画卷均衡度与残砂数量评定九重天劫。</p>
+            {/if}
+            {#if graceTribulationError}
+              <p class="mt-path">渡劫审计提示：{graceTribulationError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceTribulationBusy} onclick={() => { playHealingSfx("bowl"); void runGraceImmortalTribulation(); }}>
+                {graceTribulationBusy ? "渡劫中…" : "九劫验道"}
               </button>
             </div>
           </article>

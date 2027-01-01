@@ -1,0 +1,164 @@
+// ichor/xuanji_yinglong.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《山海经·大荒应龙》引擎 (65th Ichor Wasm32 · 92nd Wasm32 · Module #132)
+// Zero-dependency 256x192 RGBA Winged Yinglong Rain-Maker Dragon (生翼应龙 · 呼风唤雨 · 雷电云翼 · 沧海腾云)
+// 4 mystic styles: 0=沧溟翼龙, 1=紫霄雷龙, 2=赤金应龙, 3=宣纸墨龙
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_yinglong(style: i64, seed: i64) -> i64 {
+    var dr: i64 = 52
+    var dg: i64 = 114
+    var db: i64 = 128
+    var gr: i64 = 232
+    var gg: i64 = 196
+    var gb: i64 = 104
+    var bgr: i64 = 232
+    var bgg: i64 = 238
+    var bgb: i64 = 240
+
+    if style == 1 {
+        // 紫霄雷龙
+        dr = 116
+        dg = 86
+        db = 168
+        gr = 246
+        gg = 218
+        gb = 126
+        bgr = 24
+        bgg = 22
+        bgb = 44
+    } else if style == 2 {
+        // 赤金应龙
+        dr = 196
+        dg = 132
+        db = 52
+        gr = 252
+        gg = 228
+        gb = 136
+        bgr = 246
+        bgg = 236
+        bgb = 214
+    } else if style == 3 {
+        // 宣纸墨龙
+        dr = 44
+        dg = 48
+        db = 54
+        gr = 198
+        gg = 68
+        gb = 52
+        bgr = 244
+        bgg = 238
+        bgb = 224
+    }
+
+    let cx: i64 = 128
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let adx = abs_i(dx)
+
+            var r: i64 = bgr - y / 9 + grain
+            var g: i64 = bgg - y / 9 + grain
+            var b: i64 = bgb - y / 10 + grain
+
+            // 1. Rain-Summoning Diagonal Silver Raindrops & Lightning Fork
+            if ((x * 2 + y + seed * 3) % 23) == 0 && (hash2d(x / 4, y / 8, seed) > 150) {
+                r = (r * 2 + gr) / 3
+                g = (g * 2 + gg) / 3
+                b = (b * 2 + gb) / 3
+            }
+
+            // 2. Twin Great Feathered Dragon Wings (生翼应龙, adx in 12..106, y in 26..104)
+            if adx >= 12 && adx <= 106 && y >= 26 && y <= 104 {
+                let top_y = 74 - (adx * 42) / 106 + ((adx - 62) * (adx - 62)) / 210
+                let bot_y = 96 - (adx * 16) / 106 + abs_i((adx % 14) - 7)
+                if y >= top_y && y <= bot_y {
+                    let s = 110 - ((y - top_y) * 24) / (bot_y - top_y + 1)
+                    r = (dr * s) / 100 + grain
+                    g = (dg * s) / 100 + grain
+                    b = (db * s) / 100 + grain
+                    if y <= top_y + 3 || (adx % 14) == 0 || y >= bot_y - 2 {
+                        r = gr; g = gg; b = gb
+                    }
+                }
+            }
+
+            // 3. Ascending Coiled Dragon Spine (y in 42..168)
+            if y >= 42 && y <= 168 {
+                let p = (y - 42) % 64
+                let sway = if p < 32 { p - 16 } else { 48 - p }
+                let sx = cx + (sway * 16) / 10
+                let d_s = abs_i(x - sx)
+                let hw = 12 - (y - 42) / 22
+                if d_s <= hw {
+                    let s = 112 - (d_s * 22) / (hw + 1)
+                    r = (dr * s) / 100 + grain
+                    g = (dg * s) / 100 + grain
+                    b = (db * s) / 100 + grain
+                    if d_s == hw || ((y % 7) == 0) {
+                        r = gr; g = gg; b = gb
+                    }
+                }
+            }
+
+            // 4. Majestic Dragon Head & Crown Antlers at top (center 128, 44)
+            let h_r2 = (dx * dx * 100) / 361 + ((y - 44) * (y - 44) * 100) / 225
+            if h_r2 <= 100 {
+                r = dr + 16 + grain
+                g = dg + 16 + grain
+                b = db + 16 + grain
+                if (abs_i(x - 120) <= 2 && abs_i(y - 42) <= 2) || (abs_i(x - 136) <= 2 && abs_i(y - 42) <= 2) {
+                    r = gr; g = gg; b = gb
+                }
+            }
+            if y >= 18 && y <= 34 && (abs_i(adx - (10 + (34 - y) / 2)) <= 2) {
+                r = gr; g = gg; b = gb
+            }
+
+            // 5. Double Song brass frame
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

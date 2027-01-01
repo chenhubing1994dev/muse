@@ -1,0 +1,223 @@
+// ichor/xuanji_xianxia_cauldron.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《东方仙术·太上八卦炼丹炉》引擎 (63rd Ichor Wasm32 · 89th Wasm32 · Module #128)
+// Zero-dependency 256x192 RGBA Immortal Alchemy Cauldron (青铜八卦丹炉 · 三昧真火 · 九转金丹升腾 · 祥云符篆)
+// 4 elixir arts: 0=九转金丹, 1=青莲灵丹, 2=紫霄雷丹, 3=太乙玄丹
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_xianxia_cauldron(style: i64, seed: i64) -> i64 {
+    // Bronze cauldron RGB, gold inlay RGB, elixir/flame RGB, backdrop RGB
+    var br: i64 = 78
+    var bg: i64 = 104
+    var bb: i64 = 92
+    var gr: i64 = 236
+    var gg: i64 = 198
+    var gb: i64 = 102
+    var er: i64 = 248
+    var eg: i64 = 152
+    var eb: i64 = 64
+    var bgr: i64 = 26
+    var bgg: i64 = 28
+    var bgb: i64 = 38
+
+    if style == 1 {
+        // 青莲灵丹
+        br = 54
+        bg = 108
+        bb = 98
+        gr = 228
+        gg = 204
+        gb = 118
+        er = 116
+        eg = 232
+        eb = 198
+        bgr = 20
+        bgg = 36
+        bgb = 38
+    } else if style == 2 {
+        // 紫霄雷丹
+        br = 72
+        bg = 64
+        bb = 96
+        gr = 242
+        gg = 208
+        gb = 120
+        er = 198
+        eg = 144
+        eb = 250
+        bgr = 24
+        bgg = 18
+        bgb = 44
+    } else if style == 3 {
+        // 太乙玄丹 (Ivory daylight temple alchemy)
+        br = 96
+        bg = 86
+        bb = 68
+        gr = 216
+        gg = 176
+        gb = 88
+        er = 204
+        eg = 68
+        eb = 48
+        bgr = 244
+        bgg = 237
+        bgb = 222
+    }
+
+    let cx: i64 = 128
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let adx = abs_i(dx)
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Ascending Elixir Spirit Aura & Halo above Cauldron (center 128, 52)
+            let ex2 = dx * dx + (y - 46) * (y - 46)
+            if ex2 <= 2200 {
+                let glow = (2200 - ex2) / 68
+                if style == 3 {
+                    r = r + glow / 3
+                    g = g - glow / 5
+                    b = b - glow / 4
+                } else {
+                    r = r + (er * glow) / 220
+                    g = g + (eg * glow) / 220
+                    b = b + (eb * glow) / 220
+                }
+            }
+            if ex2 >= 900 && ex2 <= 1060 {
+                r = gr; g = gg; b = gb
+            }
+
+            // 2. Samadhi True-Fire Flames beneath Cauldron (三昧真火, y in 144..176)
+            if y >= 144 && y <= 176 && adx <= 46 {
+                let fl_h = 176 - y
+                let wave = abs_i(((x + seed * 3) % 16) - 8)
+                if fl_h <= 28 - adx / 2 + wave {
+                    r = er
+                    g = eg
+                    b = eb
+                    if fl_h <= 14 && adx <= 20 {
+                        r = 255
+                        g = 244
+                        b = 186
+                    }
+                }
+            }
+
+            // 3. Three Sturdy Bronze Cauldron Legs (三足, y in 132..166)
+            if y >= 132 && y <= 166 {
+                let on_leg = (abs_i(x - 94) <= 6 || abs_i(x - 128) <= 6 || abs_i(x - 162) <= 6)
+                if on_leg {
+                    r = br + grain
+                    g = bg + grain
+                    b = bb + grain
+                    if y == 164 || y == 165 {
+                        r = gr; g = gg; b = gb
+                    }
+                }
+            }
+
+            // 4. Twin Ceremonial Side Ears (双耳, x in 72..86 and 170..184, y in 84..108)
+            if y >= 84 && y <= 108 && ((adx >= 44 && adx <= 56)) {
+                let in_hole = (y >= 90 && y <= 102 && adx >= 47 && adx <= 53)
+                if !in_hole {
+                    r = gr; g = gg; b = gb
+                }
+            }
+
+            // 5. Rounded Bronze Bagua Alchemy Cauldron Belly (center 128, 114)
+            let b_r2 = (dx * dx * 100) / 2116 + ((y - 114) * (y - 114) * 100) / 1024
+            if b_r2 <= 100 {
+                let s = 114 - (adx * 26) / 48
+                r = (br * s) / 100 + grain
+                g = (bg * s) / 100 + grain
+                b = (bb * s) / 100 + grain
+                // Horizontal gold bands + central Taiji-Bagua emblem
+                if y == 92 || y == 94 || y == 134 || y == 136 {
+                    r = gr; g = gg; b = gb
+                }
+                let emb_r2 = dx * dx + (y - 114) * (y - 114)
+                if emb_r2 >= 144 && emb_r2 <= 196 {
+                    r = gr; g = gg; b = gb
+                } else if emb_r2 < 144 {
+                    if dx < 0 {
+                        r = er; g = eg; b = eb
+                    } else {
+                        r = gr; g = gg; b = gb
+                    }
+                }
+            }
+            // Flared Cauldron Neck & Rim (y in 76..92)
+            if y >= 76 && y <= 92 && adx <= 34 {
+                r = br + 10 + grain
+                g = bg + 10 + grain
+                b = bb + 10 + grain
+                if y == 76 || y == 77 || y == 84 {
+                    r = gr; g = gg; b = gb
+                }
+            }
+
+            // 6. Floating Nine-Revolution Golden Elixir Pill (九转金丹, center 128, 46)
+            if ex2 <= 196 {
+                r = er
+                g = eg
+                b = eb
+                if ex2 <= 81 {
+                    r = gr; g = gg; b = gb
+                }
+                if ex2 <= 25 {
+                    r = 255; g = 252; b = 232
+                }
+            }
+
+            // 7. Double Song brass frame
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

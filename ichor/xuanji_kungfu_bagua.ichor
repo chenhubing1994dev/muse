@@ -1,0 +1,189 @@
+// ichor/xuanji_kungfu_bagua.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《中国功夫·八卦游身拳谱图》引擎 (62nd Ichor Wasm32 · 88th Wasm32 · Module #127)
+// Zero-dependency 256x192 RGBA Antique Woodblock Martial Manual (宣纸古籍拳谱 · 八卦游身步法 · 招式劲力轨迹 · 朱砂武印)
+// 4 martial manuals: 0=八卦游身, 1=八极崩拳, 2=通背猿击, 3=螳螂勾手
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_kungfu_bagua(style: i64, seed: i64) -> i64 {
+    // Antique xuan paper RGB, ink RGB, cinnabar force-line RGB, brass accent RGB
+    var bgr: i64 = 242
+    var bgg: i64 = 232
+    var bgb: i64 = 208
+    var ir: i64 = 38
+    var ig: i64 = 34
+    var ib: i64 = 30
+    var cr: i64 = 188
+    var cg: i64 = 58
+    var cb: i64 = 44
+    var gr: i64 = 196
+    var gg: i64 = 156
+    var gb: i64 = 78
+
+    if style == 1 {
+        // 八极崩拳 (Deep ochre manual & fierce crimson force)
+        bgr = 244
+        bgg = 228
+        bgb = 196
+        ir = 34
+        ig = 26
+        ib = 22
+        cr = 206
+        cg = 52
+        cb = 38
+        gr = 184
+        gg = 132
+        gb = 58
+    } else if style == 2 {
+        // 通背猿击 (Celadon scroll & pine ink)
+        bgr = 234
+        bgg = 240
+        bgb = 228
+        ir = 32
+        ig = 46
+        ib = 42
+        cr = 178
+        cg = 66
+        cb = 52
+        gr = 72
+        gg = 128
+        gb = 108
+    } else if style == 3 {
+        // 螳螂勾手 (Night-scroll gold-on-obsidian manual)
+        bgr = 28
+        bgg = 32
+        bgb = 38
+        ir = 234
+        ig = 222
+        ib = 196
+        cr = 216
+        cg = 74
+        cb = 54
+        gr = 224
+        gg = 186
+        gb = 98
+    }
+
+    let cx: i64 = 128
+    let cy: i64 = 112
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 26
+            let dx = x - cx
+            let dy = y - cy
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Vertical Classical Book-Column Ruling Lines (古籍乌丝栏)
+            if x >= 22 && x <= 234 && y >= 18 && y <= 174 {
+                if ((x - 22) % 26) == 0 {
+                    r = (r * 4 + gr) / 5
+                    g = (g * 4 + gg) / 5
+                    b = (b * 4 + gb) / 5
+                }
+            }
+
+            // 2. Bagua Circle-Walking Footwork Ring on ground (八卦游身步法圆阵)
+            let foot_r2 = (dx * dx * 100) / 4225 + ((y - 146) * (y - 146) * 100) / 484
+            if foot_r2 >= 84 && foot_r2 <= 104 {
+                r = cr
+                g = cg
+                b = cb
+            } else if foot_r2 >= 42 && foot_r2 <= 54 {
+                r = gr
+                g = gg
+                b = gb
+            }
+
+            // 3. Cinnabar Strike-Force Trajectory Arc (劲力行气朱砂弧线)
+            let arc_r2 = (x - 128) * (x - 128) + (y - 84) * (y - 84)
+            if arc_r2 >= 2300 && arc_r2 <= 2580 && y <= 106 {
+                r = cr
+                g = cg
+                b = cb
+            }
+
+            // 4. Woodblock Martial Artist in Bagua Palm-Change Stance (游身转掌招式)
+            let head_r2 = (x - 122) * (x - 122) + (y - 52) * (y - 52)
+            let in_head = head_r2 <= 100
+            let in_torso = (y >= 62 && y <= 112 && abs_i(x - (122 + (y - 62) / 6)) <= 11)
+            // Forward piercing palm (right)
+            let arm_ry = 76 - ((x - 134) * 12) / 48
+            let in_arm_r = (x >= 134 && x <= 184 && abs_i(y - arm_ry) <= 4)
+            // Guarding rear palm (left)
+            let arm_ly = 82 + ((114 - x) * 10) / 34
+            let in_arm_l = (x >= 80 && x <= 114 && abs_i(y - arm_ly) <= 4)
+            // Agile stepping legs (mud-stepping gait 趟泥步)
+            let leg_lx = 118 - ((y - 110) * 32) / 40
+            let leg_rx = 132 + ((y - 110) * 28) / 40
+            let in_legs = (y >= 110 && y <= 150 && (abs_i(x - leg_lx) <= 7 || abs_i(x - leg_rx) <= 7))
+
+            if in_head || in_torso || in_arm_r || in_arm_l || in_legs {
+                r = ir + grain
+                g = ig + grain
+                b = ib + grain
+                if y >= 98 && y <= 103 && abs_i(x - 128) <= 14 {
+                    r = cr; g = cg; b = cb
+                }
+            }
+
+            // 5. Vermilion Martial Manual Seal Cartouche (武道朱砂印, top-right)
+            if x >= 206 && x <= 226 && y >= 24 && y <= 56 {
+                r = cr
+                g = cg
+                b = cb
+                if x == 206 || x == 226 || y == 24 || y == 56 {
+                    r = gr; g = gg; b = gb
+                } else if (((x + y) % 5) == 0) {
+                    r = bgr; g = bgg; b = bgb
+                }
+            }
+
+            // 6. Double Song brass frame
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

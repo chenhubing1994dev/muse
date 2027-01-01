@@ -1,0 +1,175 @@
+// ichor/xuanji_xianxia_talisman.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《东方仙术·紫微镇宅灵符》引擎 (67th Ichor Wasm32 · 94th Wasm32 · Module #134)
+// Zero-dependency 256x192 RGBA Taoist Immortal Talisman Scroll (黄表灵纸 · 朱砂云篆符头 · 紫微八卦符胆 · 七星步罡)
+// 4 talismans: 0=紫微镇匣, 1=青龙招瑞, 2=太极安神, 3=玄武辟邪
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_xianxia_talisman(style: i64, seed: i64) -> i64 {
+    // Talisman paper RGB, cinnabar ink RGB, gold seal RGB, outer silk RGB
+    var pr: i64 = 242
+    var pg: i64 = 204
+    var pb: i64 = 104
+    var ir: i64 = 194
+    var ig: i64 = 42
+    var ib: i64 = 34
+    var gr: i64 = 248
+    var gg: i64 = 224
+    var gb: i64 = 134
+    var bgr: i64 = 34
+    var bgg: i64 = 28
+    var bgb: i64 = 36
+
+    if style == 1 {
+        // 青龙招瑞
+        pr = 216
+        pg = 236
+        pb = 218
+        ir = 42
+        ig = 112
+        ib = 88
+        gr = 224
+        gg = 186
+        gb = 92
+        bgr = 24
+        bgg = 38
+        bgb = 36
+    } else if style == 2 {
+        // 太极安神
+        pr = 244
+        pg = 238
+        pb = 222
+        ir = 44
+        ig = 48
+        ib = 58
+        gr = 198
+        gg = 58
+        gb = 44
+        bgr = 42
+        bgg = 48
+        bgb = 58
+    } else if style == 3 {
+        // 玄武辟邪
+        pr = 32
+        pg = 42
+        pb = 62
+        ir = 244
+        ig = 204
+        ib = 102
+        gr = 204
+        gg = 64
+        gb = 48
+        bgr = 18
+        bgg = 22
+        bgb = 34
+    }
+
+    let cx: i64 = 128
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let adx = abs_i(dx)
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Floating Golden Spirit Sparks around Talisman
+            if adx > 46 && hash2d(x, y, seed + 13) > 251 {
+                r = gr; g = gg; b = gb
+            }
+
+            // 2. Vertical Sacred Talisman Paper Strip (x in 86..170, y in 16..176)
+            if adx <= 42 && y >= 16 && y <= 176 {
+                r = pr + grain
+                g = pg + grain
+                b = pb + grain
+
+                // Inner cinnabar border of the talisman
+                if adx == 36 || y == 22 || y == 170 {
+                    r = ir; g = ig; b = ib
+                }
+
+                // Three Sacred Sanqing Check-Ticks at Head (三清符头, y in 30..44)
+                if y >= 30 && y <= 44 {
+                    if abs_i(dx) <= 2 || abs_i(dx - 16) <= 2 || abs_i(dx + 16) <= 2 || (y == 42 && adx <= 24) {
+                        r = ir; g = ig; b = ib
+                    }
+                }
+
+                // Spiraling Cloud-Seal Rune Body (云篆符身, y in 52..126)
+                if y >= 52 && y <= 126 {
+                    let wave_x = ((y * 3 + seed * 5) % 44) - 22
+                    let on_spine = (adx <= 2) || (abs_i(dx - wave_x) <= 2 && ((y % 12) <= 7))
+                    let on_bars = (adx <= 24 && (y == 62 || y == 78 || y == 96 || y == 114))
+                    let on_ring = (dx * dx + (y - 88) * (y - 88) >= 225 && dx * dx + (y - 88) * (y - 88) <= 324)
+                    if on_spine || on_bars || on_ring {
+                        r = ir; g = ig; b = ib
+                    }
+                }
+
+                // Seven-Star Big Dipper Foot-Seal (七星步罡符脚, y in 134..162)
+                if y >= 134 && y <= 162 {
+                    let s1 = (dx + 16) * (dx + 16) + (y - 140) * (y - 140) <= 9
+                    let s2 = (dx + 6) * (dx + 6) + (y - 144) * (y - 144) <= 9
+                    let s3 = (dx - 6) * (dx - 6) + (y - 142) * (y - 142) <= 9
+                    let s4 = (dx - 16) * (dx - 16) + (y - 148) * (y - 148) <= 9
+                    let s5 = (dx - 12) * (dx - 12) + (y - 158) * (y - 158) <= 9
+                    let s6 = (dx + 2) * (dx + 2) + (y - 156) * (y - 156) <= 9
+                    let s7 = (dx + 14) * (dx + 14) + (y - 154) * (y - 154) <= 9
+                    if s1 || s2 || s3 || s4 || s5 || s6 || s7 {
+                        r = gr; g = gg; b = gb
+                        if style != 3 {
+                            r = ir; g = ig; b = ib
+                        }
+                    }
+                }
+            }
+
+            // 3. Double Song brass frame
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

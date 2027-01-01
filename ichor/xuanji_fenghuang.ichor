@@ -1,0 +1,138 @@
+// ichor/xuanji_fenghuang.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《山海经·丹穴凤凰》引擎 (68th Ichor Wasm32 · 96th Wasm32 · Module #137)
+// Zero-dependency 256x192 RGBA Shanhaijing Fenghuang Phoenix (丹穴五采凤羽 · 展翼朝阳 · 尾翎如霞 · 见则天下安宁)
+// 4 styles: 0=丹穴火凤, 1=鎏金梧桐, 2=青鸾翠羽, 3=玄夜星凤
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_fenghuang(style: i64, seed: i64) -> i64 {
+    var bgr: i64 = 246; var bgg: i64 = 238; var bgb: i64 = 222
+    var fr: i64 = 208;  var fg: i64 = 62;   var fb: i64 = 46
+    var gr: i64 = 244;  var gg: i64 = 196;  var gb: i64 = 84
+    var tr: i64 = 64;   var tg: i64 = 148;  var tb: i64 = 132
+
+    if style == 1 {
+        bgr = 244; bgg = 236; bgb = 216
+        fr = 218;  fg = 162;  fb = 54
+        gr = 252;  gg = 226;  gb = 128
+        tr = 186;  tg = 78;   tb = 48
+    } else if style == 2 {
+        bgr = 236; bgg = 244; bgb = 238
+        fr = 48;   fg = 138;  fb = 122
+        gr = 224;  gg = 194;  gb = 96
+        tr = 88;   tg = 178;  tb = 166
+    } else if style == 3 {
+        bgr = 22;  bgg = 24;  bgb = 38
+        fr = 228;  fg = 86;   fb = 64
+        gr = 250;  gg = 212;  gb = 104
+        tr = 92;   tg = 188;  tb = 214
+    }
+
+    let cx: i64 = 128
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 26
+            let dx = x - cx
+            let adx = abs_i(dx)
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Rising Sun Halo behind Phoenix (128, 86)
+            let sun_r2 = dx * dx + (y - 86) * (y - 86)
+            if sun_r2 <= 2116 {
+                r = (r * 2 + gr) / 3
+                g = (g * 2 + gg) / 3
+                b = (b * 2 + gb) / 3
+                if sun_r2 >= 1849 {
+                    r = gr; g = gg; b = gb
+                }
+            }
+
+            // 2. Sweeping Five-Color Phoenix Wings (adx in 12..94, y in 42..118)
+            if adx >= 12 && adx <= 94 && y >= 42 && y <= 118 {
+                let wing_top = 86 - (adx * 38) / 84 + ((adx - 44) * (adx - 44)) / 140
+                let wing_bot = wing_top + 28 - (adx * 16) / 94
+                if y >= wing_top && y <= wing_bot {
+                    let stripe = (adx + y) % 10
+                    if stripe <= 2 {
+                        r = gr; g = gg; b = gb
+                    } else if stripe <= 4 {
+                        r = tr; g = tg; b = tb
+                    } else {
+                        r = fr; g = fg; b = fb
+                    }
+                }
+            }
+
+            // 3. Phoenix Body, Graceful Neck & Crown Crest (adx <= 18, y in 36..118)
+            let body_r2 = (dx * dx * 100) / 256 + ((y - 92) * (y - 92) * 100) / 676
+            let head_r2 = (dx * dx * 100) / 100 + ((y - 54) * (y - 54) * 100) / 100
+            if body_r2 <= 100 || head_r2 <= 100 || (adx <= 6 && y >= 56 && y <= 84) {
+                r = fr; g = fg; b = fb
+                if adx <= 3 && y >= 62 && y <= 104 {
+                    r = gr; g = gg; b = gb
+                }
+            }
+            // Three-plume Phoenix Crown (凤冠三羽)
+            if y >= 28 && y <= 46 && (adx <= 2 || abs_i(adx - (46 - y) / 2) <= 2) {
+                r = gr; g = gg; b = gb
+            }
+
+            // 4. Five Long Flowing Tail Plumes (五彩长尾翎, y in 114..174)
+            if y >= 114 && y <= 174 {
+                let t = y - 114
+                let sway = ((t * t) / 160)
+                if abs_i(dx) <= 3 || abs_i(dx - (10 + sway / 2)) <= 3 || abs_i(dx + (10 + sway / 2)) <= 3 || abs_i(dx - (22 + sway)) <= 3 || abs_i(dx + (22 + sway)) <= 3 {
+                    if (y % 8) <= 2 {
+                        r = tr; g = tg; b = tb
+                    } else if (y % 8) <= 4 {
+                        r = gr; g = gg; b = gb
+                    } else {
+                        r = fr; g = fg; b = fb
+                    }
+                }
+            }
+
+            // Double Song frame
+            if x == 7 || x == W - 8 || y == 7 || y == H - 8 {
+                r = 206; g = 172; b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

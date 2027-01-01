@@ -74,6 +74,14 @@ def handle_commander_video_media_get(
         delivery_headers["X-Muse-Final-Qualified"] = (
             "true" if d_status["final_qualified_product"] else "false"
         )
+    elif artifact_kind == "cover":
+        cover_candidate = run_dir / "render" / "plate_01.png"
+        if cover_candidate.is_symlink():
+            self._send(404, {"error": "video cover not found"})
+            return
+        media_path = cover_candidate.resolve()
+        download_name = f"{plan_id}_cover.png"
+        content_type = "image/png"
     elif scene_id:
         if not _re.fullmatch(r"[a-zA-Z0-9_-]{2,64}", scene_id):
             self._send(400, {"error": "invalid scene_id"})
@@ -436,7 +444,7 @@ def handle_commander_tts_file_get(
         return
     prefix = "/api/v1/commander/tts-file/"
     raw_name = parsed.path[len(prefix):].strip() if parsed.path.startswith(prefix) else ""
-    if not re.fullmatch(r"[a-zA-Z0-9._-]{4,96}\.(?:wav|mp4|png|jpe?g)", raw_name, re.IGNORECASE) or ".." in raw_name:
+    if not re.fullmatch(r"[a-zA-Z0-9._-]{4,96}\.(?:wav|mp4|png|jpe?g|webp|gif)", raw_name, re.IGNORECASE) or ".." in raw_name:
         self._send(400, {"error": "invalid media filename"})
         return
     ext = Path(raw_name).suffix.lower()
@@ -446,6 +454,8 @@ def handle_commander_tts_file_get(
         ".png": "image/png",
         ".jpg": "image/jpeg",
         ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
     }
     media_mime = mime_map.get(ext, "application/octet-stream")
     qs = parse_qs(parsed.query)

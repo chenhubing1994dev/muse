@@ -1,7 +1,7 @@
 # Maintainer: Xuanji Project <xuanji@localhost>
 pkgname=xuanji-desktop
 pkgver=0.1.0
-pkgrel=119
+pkgrel=136
 pkgdesc="璇玑 (Xuanji) local-first Eastern-craft AI workstation & Five-Tone healing studio (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/xuanji"
@@ -212,6 +212,102 @@ package() {
       "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-entropy"
     install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-entropy" \
       "${pkgdir}/usr/bin/xuanji-grace-entropy"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-prefix" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-prefix" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-prefix"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-prefix" \
+      "${pkgdir}/usr/bin/xuanji-grace-prefix"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-balance" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-balance" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-balance"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-balance" \
+      "${pkgdir}/usr/bin/xuanji-grace-balance"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-checksum" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-checksum" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-checksum"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-checksum" \
+      "${pkgdir}/usr/bin/xuanji-grace-checksum"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-media" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-media" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-media"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-media" \
+      "${pkgdir}/usr/bin/xuanji-grace-media"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-centennial" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-centennial" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-centennial"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-centennial" \
+      "${pkgdir}/usr/bin/xuanji-grace-centennial"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-hotspots" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-hotspots" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-hotspots"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-hotspots" \
+      "${pkgdir}/usr/bin/xuanji-grace-hotspots"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-sparsity" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-sparsity" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-sparsity"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-sparsity" \
+      "${pkgdir}/usr/bin/xuanji-grace-sparsity"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-archive-risk" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-archive-risk" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-archive-risk"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-archive-risk" \
+      "${pkgdir}/usr/bin/xuanji-grace-archive-risk"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-ledger-seal" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-ledger-seal" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-ledger-seal"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-ledger-seal" \
+      "${pkgdir}/usr/bin/xuanji-grace-ledger-seal"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-tiers" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-tiers" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-tiers"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-tiers" \
+      "${pkgdir}/usr/bin/xuanji-grace-tiers"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-shanhai" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-shanhai" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-shanhai"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-shanhai" \
+      "${pkgdir}/usr/bin/xuanji-grace-shanhai"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-shanhai-scroll" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-shanhai-scroll" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-shanhai-scroll"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-shanhai-scroll" \
+      "${pkgdir}/usr/bin/xuanji-grace-shanhai-scroll"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-elixir-forge" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-elixir-forge" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-elixir-forge"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-elixir-forge" \
+      "${pkgdir}/usr/bin/xuanji-grace-elixir-forge"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-meridian-flow" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-meridian-flow" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-meridian-flow"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-meridian-flow" \
+      "${pkgdir}/usr/bin/xuanji-grace-meridian-flow"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-immortal-tribulation" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-immortal-tribulation" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-immortal-tribulation"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-immortal-tribulation" \
+      "${pkgdir}/usr/bin/xuanji-grace-immortal-tribulation"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-rendu-audit" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-rendu-audit" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-rendu-audit"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-rendu-audit" \
+      "${pkgdir}/usr/bin/xuanji-grace-rendu-audit"
   fi
   ln -s Xuanji "${pkgdir}/usr/lib/xuanji-desktop"
 

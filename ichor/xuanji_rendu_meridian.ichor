@@ -1,0 +1,155 @@
+// ichor/xuanji_rendu_meridian.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《中华武道·任督二脉大周天经络图》引擎 (72nd Ichor Wasm32 · 101st Wasm32 · Module #142)
+// Zero-dependency 256x192 RGBA Ren-Du Meridian Microcosmic Orbit (任督二脉双环 · 百会/印堂/膻中/丹田/会阴/命门/大椎七大穴位 · 金光行气珠)
+// 4 styles: 0=太极玄金, 1=青莲真气, 2=紫霄纯阳, 3=玄冥归元
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_rendu_meridian(style: i64, seed: i64) -> i64 {
+    // Backdrop, Ren (Yin Cyan/Jade), Du (Yang Gold/Crimson), Acupoint Core
+    var bgr: i64 = 22;  var bgg: i64 = 26;  var bgb: i64 = 36
+    var ren_r: i64 = 78; var ren_g: i64 = 198; var ren_b: i64 = 182
+    var du_r: i64 = 244; var du_g: i64 = 196;  var du_b: i64 = 88
+    var qi_r: i64 = 252; var qi_g: i64 = 112;  var qi_b: i64 = 72
+
+    if style == 1 {
+        bgr = 238; bgg = 244; bgb = 236
+        ren_r = 54;  ren_g = 148; ren_b = 122
+        du_r = 208;  du_g = 158;  du_b = 64
+        qi_r = 204;  qi_g = 62;   qi_b = 48
+    } else if style == 2 {
+        bgr = 26;  bgg = 18;  bgb = 38
+        ren_r = 168; ren_g = 126; ren_b = 244
+        du_r = 252;  du_g = 216;  du_b = 112
+        qi_r = 254;  qi_g = 242;  qi_b = 196
+    } else if style == 3 {
+        bgr = 16;  bgg = 22;  bgb = 30
+        ren_r = 92;  ren_g = 184; ren_b = 228
+        du_r = 218;  du_g = 186;  du_b = 118
+        qi_r = 126;  qi_g = 242;  qi_b = 212
+    }
+
+    let cx: i64 = 128
+    let cy: i64 = 96
+    let active_pt = abs_i(seed) % 7
+
+    // Active acupoint coordinate for golden qi pulse
+    var ax: i64 = 128; var ay: i64 = 28
+    if active_pt == 1 { ax = 100; ay = 52 }
+    else if active_pt == 2 { ax = 86; ay = 94 }
+    else if active_pt == 3 { ax = 96; ay = 132 }
+    else if active_pt == 4 { ax = 128; ay = 162 }
+    else if active_pt == 5 { ax = 164; ay = 126 }
+    else if active_pt == 6 { ax = 166; ay = 62 }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let dy = y - cy
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Subtle Meditating Silhouette Halo & Central Chong-Mai Spine (冲脉中轴)
+            if abs_i(dx) <= 2 && y >= 32 && y <= 160 {
+                r = (r * 2 + du_r) / 3
+                g = (g * 2 + du_g) / 3
+                b = (b * 2 + du_b) / 3
+            }
+
+            // 2. Microcosmic Orbit Ellipse (rx=44, ry=66) — Left = Ren-Mai (任脉·阴), Right = Du-Mai (督脉·阳)
+            let ell = (dx * dx * 100) / 1936 + (dy * dy * 100) / 4356
+            if ell >= 86 && ell <= 116 {
+                if dx <= 0 {
+                    r = ren_r; g = ren_g; b = ren_b
+                } else {
+                    r = du_r; g = du_g; b = du_b
+                }
+            }
+
+            // 3. Outer Macrocosmic Qi Ring (大周天光环, rx=78, ry=72)
+            let outer = (dx * dx * 100) / 6084 + (dy * dy * 100) / 5184
+            if outer >= 94 && outer <= 106 {
+                if dx <= 0 {
+                    r = (r + ren_r) / 2; g = (g + ren_g) / 2; b = (b + ren_b) / 2
+                } else {
+                    r = (r + du_r) / 2; g = (g + du_g) / 2; b = (b + du_b) / 2
+                }
+            }
+
+            // 4. Lower Dantian Golden Elixir Core (气海丹田, 128, 124)
+            let dt_r2 = dx * dx + (y - 124) * (y - 124)
+            if dt_r2 <= 256 {
+                r = (r + du_r * 2) / 3
+                g = (g + du_g * 2) / 3
+                b = (b + du_b * 2) / 3
+                if dt_r2 <= 81 {
+                    r = qi_r; g = qi_g; b = qi_b
+                }
+            }
+
+            // 5. Seven Sacred Acupoints (百会/印堂/膻中/气海/会阴/命门/大椎)
+            let p0 = (x - 128) * (x - 128) + (y - 28) * (y - 28)
+            let p1 = (x - 100) * (x - 100) + (y - 52) * (y - 52)
+            let p2 = (x - 86) * (x - 86) + (y - 94) * (y - 94)
+            let p3 = (x - 96) * (x - 96) + (y - 132) * (y - 132)
+            let p4 = (x - 128) * (x - 128) + (y - 162) * (y - 162)
+            let p5 = (x - 164) * (x - 164) + (y - 126) * (y - 126)
+            let p6 = (x - 166) * (x - 166) + (y - 62) * (y - 62)
+            if p0 <= 25 || p1 <= 25 || p2 <= 25 || p3 <= 25 || p4 <= 25 || p5 <= 25 || p6 <= 25 {
+                r = 252; g = 244; b = 212
+            }
+
+            // 6. Active Flowing Qi Pearl on current acupoint
+            let ap_r2 = (x - ax) * (x - ax) + (y - ay) * (y - ay)
+            if ap_r2 <= 121 {
+                if ap_r2 <= 36 {
+                    r = 255; g = 250; b = 232
+                } else {
+                    r = qi_r; g = qi_g; b = qi_b
+                }
+            }
+
+            // Double Song frame
+            if x == 7 || x == W - 8 || y == 7 || y == H - 8 {
+                r = 206; g = 172; b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

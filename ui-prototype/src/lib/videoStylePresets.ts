@@ -21,6 +21,9 @@ export const GRADE_STYLE_BUNDLES: Readonly<Record<string, VideoStyleBundle>> = {
   hk_neon_cinema: { subtitleStyle: "karaoke", transitionStyle: "cinema", bgmStyle: "cinema_warm" },
   cyber_emerald: { subtitleStyle: "karaoke", transitionStyle: "auto", bgmStyle: "classic" },
   vermilion_ink: { subtitleStyle: "editorial", transitionStyle: "cinema", bgmStyle: "cinema_warm" },
+  shanhai_kunlun: { subtitleStyle: "editorial", transitionStyle: "cinema", bgmStyle: "cinema_warm" },
+  wuxia_ink_blade: { subtitleStyle: "editorial", transitionStyle: "cinema", bgmStyle: "classic" },
+  xianxia_jade_sword: { subtitleStyle: "karaoke", transitionStyle: "cinema", bgmStyle: "cinema_warm" },
 };
 
 const DEFAULT_STYLE_BUNDLE: VideoStyleBundle = {

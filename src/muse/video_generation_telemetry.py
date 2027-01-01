@@ -180,6 +180,28 @@ def read_video_generation_telemetry(
             compose = json.loads(compose_path.read_text(encoding="utf-8")) if compose_path.is_file() else {}
             qa = json.loads(qa_path.read_text(encoding="utf-8")) if qa_path.is_file() else {}
             reworks_raw = json.loads(rework_path.read_text(encoding="utf-8")) if rework_path.is_file() else []
+            narration_path = pdir / "synthesize_narration.json"
+            narration_data = json.loads(narration_path.read_text(encoding="utf-8")) if narration_path.is_file() else {}
+            narration_segments = narration_data.get("segments") or []
+            segment_by_id = {
+                str(segment.get("scene_id")): segment
+                for segment in narration_segments
+                if isinstance(segment, dict) and segment.get("scene_id")
+            }
+            latest_timeline = next(
+                (
+                    record for record in reversed(reworks_raw if isinstance(reworks_raw, list) else [])
+                    if isinstance(record, dict)
+                    and record.get("revision_type") == "subtitle_timeline"
+                    and record.get("execution_status") == "succeeded"
+                ),
+                None,
+            )
+            latest_subtitles = {
+                str(item.get("scene_id")): str(item.get("subtitle_text") or "")
+                for item in (latest_timeline or {}).get("timeline_subtitles", [])
+                if isinstance(item, dict) and item.get("scene_id")
+            }
 
             scene_sources = compose.get("scene_sources") or []
             src_by_id = {
@@ -200,9 +222,15 @@ def read_video_generation_telemetry(
                 sinfo = src_by_id.get(sid) or {}
                 clip_p = pdir / "render" / f"scene_{idx:02d}.mp4"
                 clip_exists = clip_p.is_file()
+                timed = segment_by_id.get(sid) or {}
                 shots.append({
                     "scene_id": sid,
                     "scene_name": str(sc.get("title") or sid),
+                    "start_seconds": timed.get("start_seconds"),
+                    "end_seconds": timed.get("end_seconds"),
+                    "duration_seconds": timed.get("duration_seconds"),
+                    "narration_text": str(timed.get("text") or ""),
+                    "subtitle_text": latest_subtitles.get(sid, str(timed.get("text") or "")),
                     "shot_source": sinfo.get("actual_source") or compose.get("shot_source_requested") or "unknown",
                     "provenance_category": sinfo.get("provenance_category") or "UNKNOWN_SOURCE",
                     "generator_name": sinfo.get("generator_name"),
@@ -229,6 +257,8 @@ def read_video_generation_telemetry(
                 reworks.append({
                     "version": ver,
                     "scene_id": r.get("scene_id"),
+                    "revision_type": r.get("revision_type") or "single_shot",
+                    "edited_scene_count": r.get("edited_scene_count"),
                     "revision_reason": r.get("revision_reason"),
                     "revision_prompt": r.get("revision_prompt"),
                     "shot_source_used": r.get("shot_source_used"),
@@ -239,7 +269,7 @@ def read_video_generation_telemetry(
                     "original_scene_sha256": r.get("original_scene_sha256"),
                     "new_scene_sha256": r.get("new_scene_sha256") or r.get("regenerated_clip_sha256"),
                     "untouched_scenes_preserved": r.get("untouched_scenes_preserved", True),
-                    "untouched_scene_count": len(untouched_map) if isinstance(untouched_map, dict) else 0,
+                    "untouched_scene_count": len(untouched_map) if isinstance(untouched_map, dict) else int(r.get("untouched_scene_count") or 0),
                     "original_final_sha256": r.get("original_final_sha256"),
                     "new_final_sha256": r.get("new_final_sha256"),
                     "ffprobe_summary": r.get("ffprobe_summary") or {

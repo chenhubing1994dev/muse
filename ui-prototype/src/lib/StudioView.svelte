@@ -306,7 +306,7 @@
   let oneClickPlatform: "douyin" | "xiaohongshu" | "bilibili" | "youtube" = "douyin";
   let oneClickLanguage: "zh-HK" | "zh-CN" = "zh-HK";
   let oneClickShotSource: "auto" | "pil" | "comfyui" | "wan21" | "hybrid_hook" = "auto";
-  let oneClickColorGrade: "obsidian_gold" | "cinema_teal_orange" | "hk_neon_cinema" | "vermilion_ink" | "clean_editorial" | "cyber_emerald" | "none" = "obsidian_gold";
+  let oneClickColorGrade: "obsidian_gold" | "cinema_teal_orange" | "hk_neon_cinema" | "vermilion_ink" | "shanhai_kunlun" | "wuxia_ink_blade" | "xianxia_jade_sword" | "clean_editorial" | "cyber_emerald" | "none" = "obsidian_gold";
   let oneClickTemplateId = "";
   let oneClickCameraEasing: "ease_in_out_cubic" | "ease_out_expo" | "linear" = "ease_in_out_cubic";
   let oneClickTransitionSeconds = 0.35;
@@ -1257,6 +1257,9 @@
           <option value="obsidian_gold">黑金编辑风 (obsidian_gold)</option>
           <option value="hk_neon_cinema">港风霓虹电影感 (hk_neon_cinema)</option>
           <option value="vermilion_ink">朱砂东方暗调 (vermilion_ink)</option>
+          <option value="shanhai_kunlun">山海昆仑青绿 (shanhai_kunlun)</option>
+          <option value="wuxia_ink_blade">侠影水墨功夫 (wuxia_ink_blade)</option>
+          <option value="xianxia_jade_sword">太虚御剑仙术 (xianxia_jade_sword)</option>
           <option value="cinema_teal_orange">青橙电影感 (cinema_teal_orange)</option>
           <option value="clean_editorial">清爽编辑风 (clean_editorial)</option>
           <option value="cyber_emerald">赛博翡翠 (cyber_emerald)</option>

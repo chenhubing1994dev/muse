@@ -1,0 +1,228 @@
+// ichor/xuanji_gourd_vase.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 景德镇青花葫芦瓶引擎 (44th Ichor Wasm32 · 68th Wasm32 · 96模块)
+// Zero-dependency 256x192 RGBA Jingdezhen double-gourd porcelain vase (福禄双腹 · 缠枝青花 · 束腰朱绦)
+// 4 imperial glazes: 0=苏麻离青, 1=霁蓝描金, 2=郎窑红釉, 3=甜白暗花
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+// Double-gourd vase half-width for y in [26..162]
+fn gourd_half_width(y: i64) -> i64 {
+    if y < 26 || y > 162 { return 0 }
+    // Small mouth neck (26..38)
+    if y <= 38 {
+        return 11 + (38 - y) / 6
+    }
+    // Upper gourd bulb (39..84, center y=62, max hw=28)
+    if y <= 84 {
+        let d = y - 62
+        let w = 28 - (d * d) / 36
+        if w < 12 { return 12 }
+        return w
+    }
+    // Pinched waist (85..92)
+    if y <= 92 {
+        let d = y - 88
+        return 14 + (d * d) / 4
+    }
+    // Lower gourd bulb (93..154, center y=124, max hw=44)
+    if y <= 154 {
+        let d = y - 124
+        let w = 44 - (d * d) / 34
+        if w < 18 { return 18 }
+        return w
+    }
+    // Ring foot (155..162)
+    return 23 + (y - 154) / 3
+}
+
+fn render_gourd_vase(style: i64, seed: i64) -> i64 {
+    let cx: i64 = 128
+
+    // Porcelain base RGB + motif RGB
+    var br: i64 = 238
+    var bg: i64 = 240
+    var bb: i64 = 236
+    var mr: i64 = 38
+    var mg: i64 = 72
+    var mb: i64 = 148
+    // Silk background
+    var bgr: i64 = 244
+    var bgg: i64 = 239
+    var bgb: i64 = 229
+
+    if style == 1 {
+        // 霁蓝描金
+        br = 34
+        bg = 56
+        bb = 114
+        mr = 222
+        mg = 186
+        mb = 98
+        bgr = 240
+        bgg = 236
+        bgb = 226
+    } else if style == 2 {
+        // 郎窑红釉
+        br = 158
+        bg = 38
+        bb = 42
+        mr = 224
+        mg = 196
+        mb = 142
+        bgr = 242
+        bgg = 237
+        bgb = 228
+    } else if style == 3 {
+        // 甜白暗花
+        br = 244
+        bg = 242
+        bb = 236
+        mr = 204
+        mg = 208
+        mb = 198
+        bgr = 232
+        bgg = 228
+        bgb = 220
+    }
+
+    var y: i64 = 0
+    while y < H {
+        let hw = gourd_half_width(y)
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let ax = abs_i(dx)
+
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 30
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // Rosewood stand (y in 161..173)
+            if y >= 161 && y <= 173 && ax <= 40 {
+                let in_top = (y < 167)
+                let in_leg = (y >= 167 && ax >= 24 && ax <= 36)
+                if in_top || in_leg {
+                    let ws = 94 - (dx * 16) / 40
+                    r = (74 * ws) / 100
+                    g = (42 * ws) / 100
+                    b = (32 * ws) / 100
+                }
+            }
+
+            // Crimson waist silk tassel hanging down right side (y in 88..134, dx in 14..24)
+            let in_tassel = (y >= 90 && y <= 128 && dx >= 16 && dx <= 22 && (y > 96 || ax > hw))
+            if in_tassel && !(hw > 0 && ax <= hw) {
+                let ts = 96 - (dx - 19) * 8
+                r = (182 * ts) / 100
+                g = (52 * ts) / 100
+                b = (48 * ts) / 100
+            }
+
+            if hw > 0 && ax <= hw {
+                let nx = (dx * 100) / hw
+                // Spherical-cylindrical porcelain shading
+                var shade: i64 = 96 - (nx * 24) / 100
+                if y < 88 {
+                    shade = shade - ((y - 62) * 10) / 30
+                } else {
+                    shade = shade - ((y - 124) * 10) / 36
+                }
+
+                // Glossy ceramic specular highlight on left shoulder
+                let sp_d = abs_i(nx + 40)
+                var spec: i64 = 0
+                if sp_d < 16 {
+                    spec = ((16 - sp_d) * (16 - sp_d)) / 9
+                }
+
+                // Crimson silk ribbon around pinched waist (y in 86..90)
+                if y >= 86 && y <= 90 {
+                    let rs = 96 - (nx * 18) / 100
+                    r = (184 * rs) / 100 + spec / 2
+                    g = (54 * rs) / 100 + spec / 3
+                    b = (48 * rs) / 100 + spec / 3
+                } else {
+                    // Cobalt blue-and-white / imperial scrolling floral motif (缠枝莲纹 + 如意云肩 + 仰莲瓣)
+                    var is_motif: i64 = 0
+                    // Double horizontal cobalt rings at rim, shoulder, waist, foot
+                    if y == 36 || y == 38 || y == 82 || y == 94 || y == 152 || y == 154 {
+                        is_motif = 1
+                    }
+                    // Upper bulb medallions & vines (y in 46..76)
+                    if y >= 46 && y <= 76 {
+                        let ux = (dx * 2 + seed * 3)
+                        let uy = (y - 61) * 2
+                        let ring = (ux * ux + uy * uy)
+                        if (ring >= 220 && ring <= 360) || ((abs_i(dx) + abs_i(y - 61)) & 15) == 0 {
+                            is_motif = 1
+                        }
+                    }
+                    // Lower bulb scrolling lotus vine & ruyi blossoms (y in 100..146)
+                    if y >= 100 && y <= 146 {
+                        let ly = y - 123
+                        let wave = ((dx * dx) / 36 + (ly * ly) / 28 + seed) & 15
+                        if wave == 3 || wave == 4 || wave == 11 {
+                            is_motif = 1
+                        }
+                        // Central lotus rosette on lower belly
+                        let ldist = dx * dx + ly * ly
+                        if ldist <= 169 && (ldist >= 81 || ldist <= 25) {
+                            is_motif = 1
+                        }
+                    }
+
+                    if is_motif == 1 {
+                        let m_noise = (hash2d(x / 2, y / 2, seed + 17) - 128) / 20
+                        r = (mr * shade) / 100 + spec + m_noise
+                        g = (mg * shade) / 100 + spec + m_noise
+                        b = (mb * shade) / 100 + spec + m_noise
+                    } else {
+                        r = (br * shade) / 100 + spec
+                        g = (bg * shade) / 100 + spec
+                        b = (bb * shade) / 100 + spec
+                    }
+                }
+            }
+
+            // Subtle Song brass border
+            if x == 8 || x == W - 9 || y == 8 || y == H - 9 {
+                r = 201
+                g = 169
+                b = 106
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

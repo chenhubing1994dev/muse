@@ -1,0 +1,243 @@
+// ichor/xuanji_incense_burner.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 博山香炉·瑞霭清烟引擎 (49th Ichor Wasm32 · 73rd Wasm32 · Module #106)
+// Zero-dependency 256x192 RGBA Boshan Mountain Censer (错金博山炉 · 镂空峰峦盖 · 承盘莲足 · 错金云纹 · 瑞霭清烟)
+// 4 ceremonial finishes: 0=错金博山, 1=龙泉青瓷, 2=宣德紫铜, 3=羊脂白瓷
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_incense_burner(style: i64, seed: i64) -> i64 {
+    let cx: i64 = 128
+
+    // Body RGB + gold inlay RGB + backdrop RGB
+    var br: i64 = 112
+    var bg: i64 = 104
+    var bb: i64 = 82
+    var gr: i64 = 216
+    var gg: i64 = 180
+    var gb: i64 = 98
+    var bgr: i64 = 244
+    var bgg: i64 = 238
+    var bgb: i64 = 224
+
+    if style == 1 {
+        // 龙泉青瓷
+        br = 118
+        bg = 158
+        bb = 142
+        gr = 198
+        gg = 216
+        gb = 204
+        bgr = 242
+        bgg = 238
+        bgb = 226
+    } else if style == 2 {
+        // 宣德紫铜
+        br = 146
+        bg = 84
+        bb = 62
+        gr = 224
+        gg = 184
+        gb = 104
+        bgr = 244
+        bgg = 236
+        bgb = 222
+    } else if style == 3 {
+        // 羊脂白瓷
+        br = 232
+        bg = 228
+        bb = 216
+        gr = 208
+        gg = 176
+        gb = 108
+        bgr = 236
+        bgg = 232
+        bgb = 220
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let ax = abs_i(dx)
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+
+            // Soft warm halo around the mountain censer
+            let d2 = dx * dx + (y - 102) * (y - 102)
+            var aura: i64 = 0
+            if d2 < 8800 {
+                aura = (8800 - d2) / 600
+            }
+            var r: i64 = bgr + aura + grain
+            var g: i64 = bgg + aura + grain
+            var b: i64 = bgb + aura / 2 + grain
+
+            // 1. Rising Sandalwood Incense Smoke Wisps (瑞霭清烟, y in 16..76)
+            if y >= 16 && y <= 76 && ax <= 44 {
+                // Two sinuous rising smoke ribbons
+                let phase1 = ((y + seed * 5) * 3) / 10
+                let sway1 = ((phase1 % 16) - 8)
+                let sway1_tri = if sway1 < 0 { 0 - sway1 } else { sway1 }
+                let sx1 = (sway1_tri - 4) * 3
+                let dist_s1 = abs_i(dx - sx1)
+
+                let phase2 = ((y + seed * 9 + 14) * 2) / 9
+                let sway2 = ((phase2 % 14) - 7)
+                let sway2_tri = if sway2 < 0 { 0 - sway2 } else { sway2 }
+                let sx2 = (sway2_tri - 3) * 4 + 8
+                let dist_s2 = abs_i(dx - sx2)
+
+                let fade = (y - 14) * 100 / 64
+                if dist_s1 <= 4 + (76 - y) / 18 {
+                    let sm = (30 * fade) / 100
+                    r = (r * (100 - sm) + 252 * sm) / 100
+                    g = (g * (100 - sm) + 248 * sm) / 100
+                    b = (b * (100 - sm) + 240 * sm) / 100
+                }
+                if dist_s2 <= 3 + (76 - y) / 22 {
+                    let sm2 = (22 * fade) / 100
+                    r = (r * (100 - sm2) + 248 * sm2) / 100
+                    g = (g * (100 - sm2) + 244 * sm2) / 100
+                    b = (b * (100 - sm2) + 236 * sm2) / 100
+                }
+            }
+
+            // 2. Bronze Catch Tray (承盘, y in 154..170)
+            if y >= 154 && y <= 170 {
+                let tray_hw = 54 - abs_i(y - 160) * 2
+                if ax <= tray_hw {
+                    let ts = 96 - (dx * 16) / 56 - ((y - 154) * 12) / 16
+                    r = (br * ts) / 100 + grain
+                    g = (bg * ts) / 100 + grain
+                    b = (bb * ts) / 100 + grain
+                    if y == 156 || y == 157 || y == 167 {
+                        r = gr
+                        g = gg
+                        b = gb
+                    }
+                }
+            }
+
+            // 3. Flared Lotus-Petal Stem (莲瓣高足, y in 126..156)
+            if y >= 126 && y <= 156 {
+                let dy_stem = y - 126
+                // Narrow waist at y=134 (hw=9), flares out to hw=22 at base y=156
+                let stem_hw = 9 + (abs_i(y - 134) * 13) / 22
+                if ax <= stem_hw {
+                    let spec = 22 - abs_i(dx + stem_hw / 3) * 22 / (stem_hw + 3)
+                    let ss = 84 + spec - (dy_stem * 8) / 30
+                    r = (br * ss) / 100 + grain
+                    g = (bg * ss) / 100 + grain
+                    b = (bb * ss) / 100 + grain
+                    // Lotus petal gold collar rings
+                    if y == 133 || y == 134 || y == 152 {
+                        r = gr
+                        g = gg
+                        b = gb
+                    }
+                }
+            }
+
+            // 4. Hemispherical Censer Bowl (炉身, y in 98..128)
+            if y >= 98 && y <= 128 {
+                let dy_b = y - 98
+                // Wide rim at y=98 (hw=40), tapers down to hw=15 at y=128
+                let bowl_hw = 40 - (dy_b * dy_b * 25) / 900
+                if ax <= bowl_hw {
+                    let bn = hash2d(x / 2, y / 2, seed + 17)
+                    let spec = 26 - abs_i(dx + bowl_hw / 3) * 26 / (bowl_hw + 4)
+                    var bs: i64 = 84 + spec - (dy_b * 12) / 30
+                    r = (br * bs) / 100 + (bn - 128) / 34
+                    g = (bg * bs) / 100 + (bn - 128) / 34
+                    b = (bb * bs) / 100 + (bn - 128) / 34
+
+                    // Gold-inlaid cloud-scroll collar & waist bands (错金云气纹)
+                    if dy_b <= 3 || (dy_b >= 12 && dy_b <= 15 && ((x / 4 + dy_b) & 1) == 0) || dy_b >= 26 {
+                        r = (gr * (92 + spec / 2)) / 100
+                        g = (gg * (92 + spec / 2)) / 100
+                        b = (gb * (92 + spec / 2)) / 100
+                    }
+                }
+            }
+
+            // 5. Layered Conical Mountain-Peak Pierced Lid (博山镂空峰峦盖, y in 48..98)
+            if y >= 48 && y <= 98 {
+                let dy_lid = y - 48
+                // Base cone half-width + scalloped mountain peak ridges
+                let base_hw = 3 + (dy_lid * 36) / 50
+                let ridge_wave = ((ax * 3 + dy_lid * 2) % 12) - 6
+                let ridge_bump = if ridge_wave < 0 { 0 - ridge_wave } else { ridge_wave }
+                let lid_hw = base_hw + (6 - ridge_bump) / 2
+                if ax <= lid_hw {
+                    let ln = hash2d(x / 2, y / 2, seed + 41)
+                    let spec = 24 - abs_i(dx + lid_hw / 3) * 24 / (lid_hw + 4)
+                    var ls: i64 = 88 + spec - (dy_lid * 8) / 50
+                    // Carved mountain ridge shading
+                    if ridge_bump <= 1 { ls = ls + 16 }
+                    r = (br * ls) / 100 + (ln - 128) / 32
+                    g = (bg * ls) / 100 + (ln - 128) / 32
+                    b = (bb * ls) / 100 + (ln - 128) / 32
+
+                    // Gilded mountain peak highlights & Phoenix finial at summit (y in 48..56)
+                    if y <= 55 || (ridge_bump == 0 && dy_lid >= 14 && dy_lid <= 42) {
+                        r = (gr * (94 + spec / 2)) / 100
+                        g = (gg * (94 + spec / 2)) / 100
+                        b = (gb * (94 + spec / 2)) / 100
+                    }
+
+                    // Glowing pierced incense ember vents (镂空香孔)
+                    if dy_lid >= 18 && dy_lid <= 40 && ax <= lid_hw - 4 {
+                        let vent_y = (dy_lid - 18) % 11
+                        let vent_x = (ax + 3) % 10
+                        if vent_y <= 2 && vent_x <= 2 {
+                            r = 198
+                            g = 86
+                            b = 46
+                        }
+                    }
+                }
+            }
+
+            // 6. Double ceremonial Song brass frame border (博山金框)
+            let on_outer_frame = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner_frame = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer_frame || (on_inner_frame && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 204
+                g = 170
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

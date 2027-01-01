@@ -1,0 +1,128 @@
+// ichor/xuanji_xingtian.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《山海经·常羊刑天干戚》引擎 (69th Ichor Wasm32 · 97th Wasm32 · Module #138)
+// Zero-dependency 256x192 RGBA Shanhaijing Xingtian Battle-Axe & Bronze Shield (刑天舞干戚 · 猛志固常在 · 青铜方盾与巨斧)
+// 4 styles: 0=常羊青铜, 1=赤血干戚, 2=玄铁战魂, 3=鎏金猛志
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_xingtian(style: i64, seed: i64) -> i64 {
+    var bgr: i64 = 240; var bgg: i64 = 234; var bgb: i64 = 220
+    var br: i64 = 66;   var bg: i64 = 96;   var bb: i64 = 84
+    var gr: i64 = 228;  var gg: i64 = 186;  var gb: i64 = 92
+    var wr: i64 = 196;  var wg: i64 = 56;   var wb: i64 = 44
+
+    if style == 1 {
+        bgr = 244; bgg = 232; bgb = 222
+        br = 128;  bg = 48;   bb = 42
+        gr = 242;  gg = 198;  gb = 98
+        wr = 224;  wg = 68;   wb = 48
+    } else if style == 2 {
+        bgr = 24;  bgg = 26;  bgb = 34
+        br = 58;   bg = 64;   bb = 76
+        gr = 216;  gg = 184;  gb = 108
+        wr = 222;  wg = 78;   wb = 54
+    } else if style == 3 {
+        bgr = 246; bgg = 240; bgb = 222
+        br = 166;  bg = 128;  bb = 54
+        gr = 252;  gg = 226;  gb = 132
+        wr = 184;  wg = 54;   wb = 42
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 26
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. War-Spirit Crimson Aura Ring (center 128, 96)
+            let cr2 = (x - 128) * (x - 128) + (y - 96) * (y - 96)
+            if cr2 >= 3600 && cr2 <= 4225 {
+                r = (r + wr * 2) / 3
+                g = (g + wg * 2) / 3
+                b = (b + wb * 2) / 3
+            }
+
+            // 2. Left Bronze War Shield — 干 (x in 52..116, y in 48..148)
+            if x >= 52 && x <= 116 && y >= 48 && y <= 148 {
+                let on_rim = (x <= 57 || x >= 111 || y <= 53 || y >= 143)
+                let on_cross = (abs_i(x - 84) <= 3 || abs_i(y - 98) <= 3)
+                let boss_r2 = (x - 84) * (x - 84) + (y - 98) * (y - 98)
+                r = br + grain; g = bg + grain; b = bb + grain
+                if on_rim || on_cross {
+                    r = gr; g = gg; b = gb
+                }
+                if boss_r2 <= 144 {
+                    r = wr; g = wg; b = wb
+                    if boss_r2 <= 36 {
+                        r = gr; g = gg; b = gb
+                    }
+                }
+            }
+
+            // 3. Right Great Battle-Axe — 戚 (shaft along x = 166 + (y - 96)/4, blade x in 134..210, y in 44..104)
+            let shaft_x = 162 + (y - 96) / 5
+            if y >= 34 && y <= 162 && abs_i(x - shaft_x) <= 4 {
+                r = 92; g = 62; b = 42
+                if abs_i(x - shaft_x) <= 1 {
+                    r = gr; g = gg; b = gb
+                }
+            }
+            // Curved Bronze Axe Blade (巨戚利刃)
+            if x >= 134 && x <= 212 && y >= 46 && y <= 104 {
+                let ady = abs_i(y - 74)
+                let left_edge = 158 - (ady * 12) / 30
+                let right_edge = 204 - (ady * ady) / 32
+                if x >= left_edge && x <= right_edge {
+                    r = br + 16 + grain; g = bg + 16 + grain; b = bb + 14 + grain
+                    if x >= right_edge - 6 {
+                        r = gr; g = gg; b = gb
+                    }
+                    // Axe eye hole
+                    if (x - 178) * (x - 178) + (y - 74) * (y - 74) <= 64 {
+                        r = wr; g = wg; b = wb
+                    }
+                }
+            }
+
+            // Double Song frame
+            if x == 7 || x == W - 8 || y == 7 || y == H - 8 {
+                r = 206; g = 172; b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

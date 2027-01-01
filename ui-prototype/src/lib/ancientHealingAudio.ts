@@ -15,6 +15,9 @@ export interface WuyinPrescription {
   tempoMs: number;
   instrument: "guqin" | "xiao" | "guzheng" | "pipa" | "bowl";
   accentHex: string;
+  guardianBeast: string;
+  martialArt: string;
+  immortalArt: string;
 }
 
 export interface NatureLayerSpec {
@@ -43,6 +46,9 @@ export const MOOD_PULSES: MoodPulseSpec[] = [
   { id: "blocked", label: "压抑卡壳", tone: "jue", nature: "stream" },
   { id: "tired", label: "疲惫低落", tone: "zhi", nature: "muyu" },
   { id: "insomnia", label: "难眠多思", tone: "yu", nature: "rain" },
+  { id: "taiji_qi", label: "太极行气", tone: "gong", nature: "wind" },
+  { id: "jian_xin", label: "御剑明心", tone: "shang", nature: "stream" },
+  { id: "shanhai_dream", label: "山海入定", tone: "yu", nature: "muyu" },
 ];
 
 export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
@@ -60,6 +66,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     tempoMs: 2600,
     instrument: "guqin",
     accentHex: "#c9a96a",
+    guardianBeast: "中央麒麟",
+    martialArt: "武当太极云手",
+    immortalArt: "紫府固元诀",
   },
   {
     key: "shang",
@@ -75,6 +84,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     tempoMs: 2400,
     instrument: "xiao",
     accentHex: "#9db4ab",
+    guardianBeast: "西极白虎",
+    martialArt: "咏春寸劲破风",
+    immortalArt: "太虚剑心诀",
   },
   {
     key: "jue",
@@ -90,6 +102,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     tempoMs: 2100,
     instrument: "guzheng",
     accentHex: "#3f6659",
+    guardianBeast: "东海青龙",
+    martialArt: "少林易筋行气",
+    immortalArt: "青莲生发诀",
   },
   {
     key: "zhi",
@@ -105,6 +120,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     tempoMs: 1850,
     instrument: "pipa",
     accentHex: "#b64234",
+    guardianBeast: "丹穴朱雀",
+    martialArt: "形意五行炮拳",
+    immortalArt: "南明离火诀",
   },
   {
     key: "yu",
@@ -120,6 +138,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     tempoMs: 3100,
     instrument: "bowl",
     accentHex: "#496973",
+    guardianBeast: "北冥玄武",
+    martialArt: "八卦游身掌",
+    immortalArt: "玄冥归元诀",
   },
 ];
 
@@ -682,6 +703,18 @@ export function playHealingSfx(kind: "tap" | "click" | "realm" | "jade" | "bowl"
     scheduleSingingBowl(env.ctx, env.dry, env.reverbIn, rx.baseHz, now, 0.14, 3.8);
     scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[4], now + 0.2, 0.15, 0.99, 2.4);
   }
+}
+
+export function playMeridianResonance(key: WuyinKey): void {
+  const env = ensureCtx();
+  if (!env) return;
+  const now = env.ctx.currentTime + 0.01;
+  const rx = getPrescription(key);
+  scheduleSingingBowl(env.ctx, env.dry, env.reverbIn, rx.baseHz, now, 0.15, 4.0);
+  scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[0], now + 0.04, 0.13, 0.988, 2.2);
+  scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[2], now + 0.22, 0.12, 0.99, 2.0);
+  scheduleGuqinNote(env.ctx, env.dry, env.reverbIn, rx.scale[4], now + 0.42, 0.13, 0.99, 2.4);
+  scheduleXiaoBreath(env.ctx, env.dry, env.reverbIn, rx.scale[3], now + 0.26, 0.07, 2.1);
 }
 
 export function renderWuyinCinemaAudio(

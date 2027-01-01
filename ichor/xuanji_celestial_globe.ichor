@@ -1,0 +1,241 @@
+// ichor/xuanji_celestial_globe.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 浑天璇玑·鎏金天球仪引擎 (50th Ichor Wasm32 · 74th Wasm32 · Module #108)
+// Zero-dependency 256x192 RGBA Xuanji Celestial Armillary Sphere (四龙铜座 · 地平环 · 子午环 · 黄道斜环 · 璇玑星仪)
+// 4 imperial astronomical finishes: 0=鎏金璇玑, 1=沧海青铜, 2=玄夜星银, 3=碧玉天仪
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_celestial_globe(style: i64, seed: i64) -> i64 {
+    let cx: i64 = 128
+    let cy: i64 = 88
+
+    // Ring metal RGB + core globe RGB + star highlight RGB + backdrop RGB
+    var mr: i64 = 212
+    var mg: i64 = 176
+    var mb: i64 = 96
+    var cr: i64 = 38
+    var cg: i64 = 58
+    var cb: i64 = 78
+    var sr: i64 = 252
+    var sg: i64 = 232
+    var sb: i64 = 152
+    var bgr: i64 = 244
+    var bgg: i64 = 238
+    var bgb: i64 = 224
+
+    if style == 1 {
+        // 沧海青铜
+        mr = 132
+        mg = 148
+        mb = 122
+        cr = 46
+        cg = 74
+        cb = 70
+        sr = 232
+        sg = 208
+        sb = 132
+        bgr = 240
+        bgg = 238
+        bgb = 226
+    } else if style == 2 {
+        // 玄夜星银
+        mr = 188
+        mg = 196
+        mb = 208
+        cr = 26
+        cg = 34
+        cb = 56
+        sr = 246
+        sg = 248
+        sb = 255
+        bgr = 234
+        bgg = 232
+        bgb = 226
+    } else if style == 3 {
+        // 碧玉天仪
+        mr = 206
+        mg = 174
+        mb = 98
+        cr = 58
+        cg = 114
+        cb = 92
+        sr = 248
+        sg = 228
+        sb = 146
+        bgr = 242
+        bgg = 238
+        bgb = 226
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let dy = y - cy
+            let ax = abs_i(dx)
+            let ay = abs_i(dy)
+            let r2 = dx * dx + dy * dy
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+
+            // Celestial radiant Song-craft backdrop
+            var aura: i64 = 0
+            if r2 < 9600 {
+                aura = (9600 - r2) / 560
+            }
+            var r: i64 = bgr + aura + grain
+            var g: i64 = bgg + aura + grain
+            var b: i64 = bgb + aura / 2 + grain
+
+            // 1. Stepped Bronze Dragon Pedestal (四龙铜座与基台, y in 136..172)
+            if y >= 156 && y <= 170 {
+                let base_hw = 62 - abs_i(y - 163) * 2
+                if ax <= base_hw {
+                    let bs = 92 - (dx * 16) / 64 - ((y - 156) * 12) / 14
+                    r = (mr * bs) / 110 + grain
+                    g = (mg * bs) / 110 + grain
+                    b = (mb * bs) / 110 + grain
+                    if y == 158 || y == 168 {
+                        r = mr
+                        g = mg
+                        b = mb
+                    }
+                }
+            }
+            // Twin curved dragon support columns (y in 126..158)
+            if y >= 126 && y <= 158 {
+                let col_x = 24 + ((y - 126) * 18) / 32
+                if abs_i(ax - col_x) <= 5 || ax <= 5 {
+                    let cs = 98 - (dx * 14) / 48
+                    r = (mr * cs) / 100 + grain
+                    g = (mg * cs) / 100 + grain
+                    b = (mb * cs) / 100 + grain
+                }
+            }
+
+            // 2. Polar Axis Spindle (北极玉轴, tilted diagonal through center)
+            // Line: dx * 5 + dy * 12 ~ 0, within radius 60
+            let axis_dist = abs_i(dx * 5 + dy * 12)
+            if r2 <= 3600 && axis_dist <= 28 {
+                r = (mr * 104) / 100
+                g = (mg * 104) / 100
+                b = (mb * 104) / 100
+            }
+
+            // 3. Central Celestial Star-Globe (璇玑玉衡天球, radius 32 -> r2 <= 1024)
+            if r2 <= 1024 {
+                let gn = hash2d(x / 2, y / 2, seed + 19)
+                // Spherical shading with upper-left highlight
+                let hl = (dx + 12) * (dx + 12) + (dy + 12) * (dy + 12)
+                var shade: i64 = 128 - (hl * 56) / 1600
+                if shade < 55 { shade = 55 }
+                r = (cr * shade) / 100 + (gn - 128) / 36
+                g = (cg * shade) / 100 + (gn - 128) / 36
+                b = (cb * shade) / 100 + (gn - 128) / 36
+
+                // Engraved celestial latitude/longitude grid on globe
+                if abs_i(dy) == 10 || abs_i(dy) == 20 || abs_i(dx) == 12 || abs_i(dx) == 22 {
+                    r = (r * 75 + mr * 25) / 100
+                    g = (g * 75 + mg * 25) / 100
+                    b = (b * 75 + mb * 25) / 100
+                }
+
+                // Golden Big Dipper / Xuanji 7-Star Asterism (北斗七星 · 天枢至摇光)
+                let star_h = hash2d(x, y, seed + 73)
+                let is_dipper = (
+                    (abs_i(dx + 16) <= 1 && abs_i(dy + 8) <= 1) ||
+                    (abs_i(dx + 9) <= 1 && abs_i(dy + 10) <= 1) ||
+                    (abs_i(dx + 2) <= 1 && abs_i(dy + 5) <= 1) ||
+                    (abs_i(dx - 5) <= 1 && abs_i(dy + 2) <= 1) ||
+                    (abs_i(dx - 13) <= 1 && abs_i(dy - 2) <= 1) ||
+                    (abs_i(dx - 12) <= 1 && abs_i(dy - 10) <= 1) ||
+                    (abs_i(dx - 3) <= 1 && abs_i(dy - 11) <= 1)
+                )
+                if is_dipper || (star_h >= 251 && r2 <= 840) {
+                    r = sr
+                    g = sg
+                    b = sb
+                }
+            }
+
+            // 4. Outer Meridian Ring (子午环: circular annulus r in 50..56 -> r2 in 2500..3136)
+            let on_meridian = (r2 >= 2500 && r2 <= 3136)
+            // Inner Equatorial Ring (赤道环: horizontal ellipse (dx/46)^2 + (dy/16)^2 ~ 1)
+            let eq_val = (dx * dx * 100) / 2116 + (dy * dy * 100) / 256
+            let on_equator = (eq_val >= 82 && eq_val <= 118)
+            // Tilted Ecliptic Band (黄道斜环: rotated coordinates u = (dx*8 - dy*5)/10, v = (dx*5 + dy*8)/10)
+            let u = (dx * 8 - dy * 5) / 10
+            let v = (dx * 5 + dy * 8) / 10
+            let ec_val = (u * u * 100) / 2304 + (v * v * 100) / 361
+            let on_ecliptic = (ec_val >= 80 && ec_val <= 120)
+            // Horizon Ring (地平环: wide flat ring at cy+36, y in 120..128, ax <= 64)
+            let on_horizon = (y >= 120 && y <= 128 && ax <= 64)
+
+            if on_meridian || on_equator || on_ecliptic || on_horizon {
+                let rn = hash2d(x / 2, y / 2, seed + 31)
+                var rs: i64 = 104 - (dx * 16) / 64 - (dy * 12) / 64
+                // Engraved degree tick marks (周天刻度)
+                if ((x + y) % 6) == 0 { rs = rs + 14 }
+                // Vermilion cardinal markers at N/S/E/W compass points
+                if (on_meridian && (ax <= 2 || ay <= 2)) || (on_horizon && (ax == 0 || ax == 58)) {
+                    r = 186
+                    g = 56
+                    b = 44
+                } else {
+                    r = (mr * rs) / 100 + (rn - 128) / 34
+                    g = (mg * rs) / 100 + (rn - 128) / 34
+                    b = (mb * rs) / 100 + (rn - 128) / 34
+                }
+            }
+
+            // 5. Top Celestial Finial Pearl (天顶玉珠, cx=128, cy=28, r=5)
+            let fin_d2 = dx * dx + (y - 28) * (y - 28)
+            if fin_d2 <= 25 {
+                r = sr
+                g = sg
+                b = sb
+            }
+
+            // 6. Double ceremonial Song brass frame border (璇玑金框)
+            let on_outer_frame = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner_frame = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer_frame || (on_inner_frame && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 204
+                g = 170
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

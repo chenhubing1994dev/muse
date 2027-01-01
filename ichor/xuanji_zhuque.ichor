@@ -1,0 +1,198 @@
+// ichor/xuanji_zhuque.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《山海经·丹穴朱雀》引擎 (57th Ichor Wasm32 · 83rd Wasm32 · Module #120)
+// Zero-dependency 256x192 RGBA Vermilion Bird of the South (南明离火 · 焚天凤翼 · 尾羽流霞 · 徵音火德)
+// 4 mystic palettes: 0=南明离火, 1=赤金丹羽, 2=涅槃玄焰, 3=碧霞灵雀
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_zhuque(style: i64, seed: i64) -> i64 {
+    var fr: i64 = 198
+    var fg: i64 = 58
+    var fb: i64 = 44
+    var gr: i64 = 248
+    var gg: i64 = 206
+    var gb: i64 = 98
+    var bgr: i64 = 246
+    var bgg: i64 = 236
+    var bgb: i64 = 220
+
+    if style == 1 {
+        // 赤金丹羽
+        fr = 222
+        fg = 112
+        fb = 46
+        gr = 252
+        gg = 228
+        gb = 128
+        bgr = 248
+        bgg = 238
+        bgb = 216
+    } else if style == 2 {
+        // 涅槃玄焰
+        fr = 212
+        fg = 66
+        fb = 44
+        gr = 252
+        gg = 212
+        gb = 104
+        bgr = 30
+        bgg = 24
+        bgb = 34
+    } else if style == 3 {
+        // 碧霞灵雀
+        fr = 186
+        fg = 64
+        fb = 58
+        gr = 96
+        gg = 178
+        gb = 158
+        bgr = 236
+        bgg = 242
+        bgb = 234
+    }
+
+    let cx: i64 = 128
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let adx = abs_i(dx)
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Blazing Southern Sun Halo behind Zhuque (128, 84)
+            let hr2 = dx * dx + (y - 84) * (y - 84)
+            if hr2 <= 3600 {
+                let glow = (3600 - hr2) / 110
+                r = r + glow
+                g = g + (glow * 3) / 4
+                b = b + glow / 4
+            }
+            if hr2 >= 3300 && hr2 <= 3600 {
+                r = gr
+                g = gg
+                b = gb
+            }
+
+            // 2. Sweeping Flame Wings (焚天凤翼, adx in 8..108, y in 24..108)
+            if adx >= 8 && adx <= 108 && y >= 24 && y <= 112 {
+                let top_y = 74 - (adx * 46) / 108 + ((adx - 74) * (adx - 74)) / 220
+                let notch = ((adx % 12) - 6)
+                let bot_y = 100 - (adx * 20) / 108 + (notch * notch) / 8
+                if y >= top_y && y <= bot_y {
+                    let frac = ((y - top_y) * 100) / (bot_y - top_y + 1)
+                    let s = 112 - frac / 3
+                    r = (fr * s) / 100 + grain
+                    g = (fg * s) / 100 + grain
+                    b = (fb * s) / 100 + grain
+                    if frac <= 18 || frac >= 84 || (adx % 12) == 0 {
+                        r = gr
+                        g = gg
+                        b = gb
+                    }
+                }
+            }
+
+            // 3. Five Flowing Flame Tail Plumes (尾羽流霞, y in 98..178)
+            if y >= 98 && y <= 178 {
+                let ty = y - 98
+                var t: i64 = -2
+                while t <= 2 {
+                    let sway = ((ty / 8 + seed) % 3) - 1
+                    let tx = cx + (t * ty * 5) / 10 + sway * 2
+                    let tw = 4 - ty / 32
+                    if abs_i(x - tx) <= tw {
+                        r = fr
+                        g = fg
+                        b = fb
+                        if ty >= 58 || abs_i(x - tx) == 0 {
+                            r = gr
+                            g = gg
+                            b = gb
+                        }
+                    }
+                    t = t + 1
+                }
+            }
+
+            // 4. Vermilion Bird Torso, Crown Crest & Head (center 128, 76)
+            let body_r2 = (dx * dx * 100) / 225 + ((y - 84) * (y - 84) * 100) / 484
+            if body_r2 <= 100 {
+                let s = 110 - body_r2 / 4
+                r = (fr * s) / 100 + grain
+                g = (fg * s) / 100 + grain
+                b = (fb * s) / 100 + grain
+                if body_r2 <= 30 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+            let head_r2 = dx * dx + (y - 52) * (y - 52)
+            if head_r2 <= 121 {
+                r = fr + 14
+                g = fg + 14
+                b = fb + 10
+                if abs_i(dx) <= 2 && abs_i(y - 50) <= 2 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+            // Triple Phoenix Crown Plumes (y in 26..44)
+            if y >= 26 && y <= 44 {
+                if abs_i(dx) <= 1 || abs_i(dx - (44 - y) / 2) <= 1 || abs_i(dx + (44 - y) / 2) <= 1 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+
+            // 5. Double Song brass frame
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

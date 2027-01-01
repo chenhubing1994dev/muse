@@ -1,0 +1,200 @@
+// ichor/xuanji_xuanwu.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《山海经·北冥玄武》引擎 (61st Ichor Wasm32 · 87th Wasm32 · Module #126)
+// Zero-dependency 256x192 RGBA Black Tortoise & Coiling Serpent of the North (羽音水德 · 玄龟负甲 · 灵蛇盘绕 · 北冥镇水)
+// 4 mystic palettes: 0=玄冥镇海, 1=青铜古龟, 2=碧玉玄蛇, 3=鎏金北极
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_xuanwu(style: i64, seed: i64) -> i64 {
+    // Shell RGB, serpent RGB, gold hex-line RGB, backdrop RGB
+    var shr: i64 = 36
+    var shg: i64 = 54
+    var shb: i64 = 66
+    var snr: i64 = 66
+    var sng: i64 = 132
+    var snb: i64 = 118
+    var gr: i64 = 218
+    var gg: i64 = 182
+    var gb: i64 = 96
+    var bgr: i64 = 28
+    var bgg: i64 = 38
+    var bgb: i64 = 52
+
+    if style == 1 {
+        // 青铜古龟
+        shr = 64
+        shg = 96
+        shb = 86
+        snr = 188
+        sng = 152
+        snb = 74
+        gr = 236
+        gg = 204
+        gb = 116
+        bgr = 240
+        bgg = 236
+        bgb = 222
+    } else if style == 2 {
+        // 碧玉玄蛇
+        shr = 44
+        shg = 86
+        shb = 94
+        snr = 92
+        sng = 178
+        snb = 154
+        gr = 228
+        gg = 210
+        gb = 136
+        bgr = 232
+        bgg = 242
+        bgb = 238
+    } else if style == 3 {
+        // 鎏金北极
+        shr = 156
+        shg = 122
+        shb = 58
+        snr = 224
+        sng = 186
+        snb = 92
+        gr = 252
+        gg = 228
+        gb = 138
+        bgr = 24
+        bgg = 28
+        bgb = 38
+    }
+
+    let cx: i64 = 128
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let adx = abs_i(dx)
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Northern Dipper Starfield & Lunar Water Halo (128, 86)
+            if (style == 0 || style == 3) && hash2d(x, y, seed + 19) > 251 {
+                r = 244; g = 240; b = 222
+            }
+            let hr2 = dx * dx + (y - 86) * (y - 86)
+            if hr2 >= 3500 && hr2 <= 3800 {
+                r = gr; g = gg; b = gb
+            }
+
+            // 2. Dark Northern Sea Waves at bottom (y >= 142)
+            if y >= 142 {
+                let wy = y - 142
+                let wave = ((x / 14 + seed) % 3) * 2
+                r = (shr * 80) / 100 + grain
+                g = (shg * 90) / 100 + grain
+                b = (shb * 110) / 100 + grain
+                if wy <= 2 + wave {
+                    r = gr; g = gg; b = gb
+                }
+            }
+
+            // 3. Mighty Xuanwu Tortoise Domed Shell with Hexagonal Bagua Plates (center 124, 122)
+            let tdx = x - 124
+            let tdy = y - 126
+            let shell_r2 = (tdx * tdx * 100) / 2304 + (tdy * tdy * 100) / 900
+            if shell_r2 <= 100 && y <= 142 {
+                let s = 112 - shell_r2 / 4
+                r = (shr * s) / 100 + grain
+                g = (shg * s) / 100 + grain
+                b = (shb * s) / 100 + grain
+                // Golden hexagonal carapace grid (龟甲八卦纹)
+                if ((x % 16) == 0) || ((y % 12) == 0) || (shell_r2 >= 86) {
+                    r = gr; g = gg; b = gb
+                }
+            }
+            // Tortoise head extending right (x in 168..194, y in 122..138)
+            let th_r2 = ((x - 180) * (x - 180) * 100) / 196 + ((y - 128) * (y - 128) * 100) / 81
+            if th_r2 <= 100 {
+                r = shr + 14 + grain
+                g = shg + 14 + grain
+                b = shb + 14 + grain
+                if abs_i(x - 186) <= 2 && abs_i(y - 126) <= 1 {
+                    r = gr; g = gg; b = gb
+                }
+            }
+            // Sturdy tortoise legs in water
+            if y >= 136 && y <= 152 && (abs_i(x - 94) <= 7 || abs_i(x - 152) <= 7) {
+                r = shr; g = shg; b = shb
+            }
+
+            // 4. Coiling Spirit Serpent Rising from Tortoise Shell (灵蛇盘绕, y in 42..126)
+            if y >= 42 && y <= 126 {
+                let p = (y - 42) % 44
+                let sway = if p < 22 { p - 11 } else { 33 - p }
+                let sx = 122 + (sway * 18) / 10
+                let d_s = abs_i(x - sx)
+                if d_s <= 6 {
+                    let s = 108 - d_s * 5
+                    r = (snr * s) / 100 + grain
+                    g = (sng * s) / 100 + grain
+                    b = (snb * s) / 100 + grain
+                    if d_s == 6 || ((y % 6) == 0 && d_s <= 2) {
+                        r = gr; g = gg; b = gb
+                    }
+                }
+            }
+            // Serpent head facing left-upward (center 110, 46)
+            let sh_r2 = ((x - 110) * (x - 110) * 100) / 169 + ((y - 46) * (y - 46) * 100) / 81
+            if sh_r2 <= 100 {
+                r = snr + 14
+                g = sng + 14
+                b = snb + 14
+                if abs_i(x - 104) <= 2 && abs_i(y - 44) <= 1 {
+                    r = 250; g = 228; b = 120
+                }
+            }
+
+            // 5. Double Song brass frame
+            let on_outer = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer || (on_inner && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 206
+                g = 172
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

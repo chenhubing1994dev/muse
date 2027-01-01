@@ -1,0 +1,257 @@
+// ichor/xuanji_bronze_sword.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 越王青铜宝剑引擎 (51st Ichor Wasm32 · 75th Wasm32 · Module #110)
+// Zero-dependency 256x192 RGBA Goujian Ceremonial Bronze Sword (菱格暗纹剑身 · 错金剑格 · 缠丝剑茎 · 玉剑首 · 朱漆剑架)
+// 4 ceremonial finishes: 0=越王青铜, 1=龙泉玄铁, 2=鎏金汉剑, 3=寒霜玉刃
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_bronze_sword(style: i64, seed: i64) -> i64 {
+    // Blade RGB + lattice inlay RGB + gold guard RGB + backdrop RGB
+    var br: i64 = 166
+    var bg: i64 = 148
+    var bb: i64 = 104
+    var lr: i64 = 74
+    var lg: i64 = 66
+    var lb: i64 = 52
+    var gr: i64 = 216
+    var gg: i64 = 180
+    var gb: i64 = 98
+    var bgr: i64 = 244
+    var bgg: i64 = 238
+    var bgb: i64 = 224
+
+    if style == 1 {
+        // 龙泉玄铁
+        br = 132
+        bg = 138
+        bb = 146
+        lr = 62
+        lg = 66
+        lb = 74
+        gr = 208
+        gg = 176
+        gb = 102
+        bgr = 238
+        bgg = 234
+        bgb = 224
+    } else if style == 2 {
+        // 鎏金汉剑
+        br = 214
+        bg = 180
+        bb = 96
+        lr = 142
+        lg = 104
+        lb = 46
+        gr = 246
+        gg = 216
+        gb = 128
+        bgr = 246
+        bgg = 238
+        bgb = 220
+    } else if style == 3 {
+        // 寒霜玉刃
+        br = 186
+        bg = 214
+        bb = 206
+        lr = 92
+        lg = 142
+        lb = 126
+        gr = 212
+        gg = 178
+        gb = 102
+        bgr = 240
+        bgg = 238
+        bgb = 228
+    }
+
+    let cy: i64 = 94
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dy = y - cy
+            let ay = abs_i(dy)
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+
+            // Subtle sword-aura horizontal glow along blade axis
+            var aura: i64 = 0
+            if ay < 52 {
+                aura = (52 - ay) / 6
+            }
+            var r: i64 = bgr + aura + grain
+            var g: i64 = bgg + aura + grain
+            var b: i64 = bgb + aura / 2 + grain
+
+            // 1. Twin Vermilion Lacquer Sword Stand Pillars (朱漆剑架, x around 88 and 188, y in 94..158)
+            let on_stand_l = (x >= 84 && x <= 92 && y >= 100 && y <= 156)
+            let on_stand_r = (x >= 182 && x <= 190 && y >= 100 && y <= 156)
+            let on_stand_bar = (y >= 146 && y <= 156 && x >= 72 && x <= 202)
+            if on_stand_l || on_stand_r || on_stand_bar {
+                let ws = 96 - ((y - 100) * 16) / 58
+                r = (146 * ws) / 100 + grain
+                g = (42 * ws) / 100 + grain
+                b = (36 * ws) / 100 + grain
+                if y == 148 || y == 154 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+
+            // 2. Jade Pommel Disc (玉剑首, x in 20..30, ay <= 14)
+            let pdx = x - 25
+            if pdx * pdx * 2 + dy * dy <= 196 {
+                let ps = 104 - (dy * 18) / 14
+                r = (224 * ps) / 100 + grain
+                g = (226 * ps) / 100 + grain
+                b = (212 * ps) / 100 + grain
+                if abs_i(pdx) <= 2 && ay <= 6 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+
+            // 3. Silk-Wrapped Cylindrical Grip (缠丝剑茎, x in 30..68, ay <= 7)
+            if x >= 30 && x <= 68 && ay <= 7 {
+                let wrap = ((x + dy) % 6)
+                let gs = 96 - (dy * 22) / 8
+                if wrap <= 2 {
+                    r = (156 * gs) / 100
+                    g = (46 * gs) / 100
+                    b = (40 * gs) / 100
+                } else {
+                    r = (gr * gs) / 115
+                    g = (gg * gs) / 115
+                    b = (gb * gs) / 115
+                }
+                // Twin bronze grip rings (双箍)
+                if x == 42 || x == 43 || x == 56 || x == 57 {
+                    r = gr
+                    g = gg
+                    b = gb
+                }
+            }
+
+            // 4. Turquoise-Inlaid Gold Crossguard (错金嵌绿松石剑格, x in 68..80, ay <= 20)
+            if x >= 68 && x <= 80 {
+                let ghw = 20 - abs_i(x - 74) * 2
+                if ay <= ghw {
+                    let cs = 104 - (dy * 18) / 20
+                    r = (gr * cs) / 100 + grain
+                    g = (gg * cs) / 100 + grain
+                    b = (gb * cs) / 100 + grain
+                    // Central inlaid turquoise/lapis jewel cabochon (嵌绿松石)
+                    if abs_i(x - 74) <= 2 && ay <= 5 {
+                        r = 52
+                        g = 152
+                        b = 136
+                    }
+                    // Twin vermilion lacquer inlays on guard wings
+                    if abs_i(x - 74) <= 1 && ay >= 10 && ay <= 14 {
+                        r = 186
+                        g = 56
+                        b = 44
+                    }
+                }
+            }
+
+            // 5. Double-Edged Diamond-Lattice Bronze Blade (八面汉剑/越王菱格剑身, x in 80..236)
+            if x >= 80 && x <= 236 {
+                var bh: i64 = 12
+                if x <= 206 {
+                    // Subtle taper from hw=12 at guard to hw=9 near tip
+                    bh = 12 - ((x - 80) * 3) / 126
+                } else {
+                    // Sharp leaf-point tip from x=206..236
+                    bh = ((236 - x) * 9) / 30
+                }
+                if ay <= bh {
+                    let bn = hash2d(x / 2, y / 2, seed + 29)
+                    // 8-facet ridge lighting: upper bevel brighter, lower bevel darker, razor edge brightest
+                    var shade: i64 = 102
+                    if dy < 0 {
+                        shade = 114 - (ay * 10) / (bh + 1)
+                    } else {
+                        shade = 86 + (ay * 12) / (bh + 1)
+                    }
+                    if ay >= bh - 1 {
+                        shade = 124
+                    }
+
+                    // Iconic Goujian dark-bronze rhombic diamond-lattice pattern (越王暗格菱纹) along center fuller
+                    let in_lattice = (x >= 86 && x <= 202 && ay <= bh - 3)
+                    let diag1 = abs_i(((x + dy * 2 + seed) % 12) - 6)
+                    let diag2 = abs_i(((x - dy * 2 + seed + 6) % 12) - 6)
+                    let on_rhombus = (in_lattice && (diag1 <= 1 || diag2 <= 1))
+
+                    if on_rhombus {
+                        r = (lr * shade) / 100 + (bn - 128) / 38
+                        g = (lg * shade) / 100 + (bn - 128) / 38
+                        b = (lb * shade) / 100 + (bn - 128) / 38
+                    } else {
+                        r = (br * shade) / 100 + (bn - 128) / 34
+                        g = (bg * shade) / 100 + (bn - 128) / 34
+                        b = (bb * shade) / 100 + (bn - 128) / 34
+                    }
+
+                    // Raised central spine ridge (剑脊金线)
+                    if dy == 0 && x <= 228 {
+                        r = (gr * 104) / 100
+                        g = (gg * 104) / 100
+                        b = (gb * 104) / 100
+                    }
+
+                    // Bird-script gold inscription cartouche near hilt (鸟篆铭文, x in 90..118, ay <= 3)
+                    if x >= 90 && x <= 118 && ay <= 3 && ((x % 4) == 0 || (ay == 2 && (x % 3) == 0)) {
+                        r = gr
+                        g = gg
+                        b = gb
+                    }
+                }
+            }
+
+            // 6. Double ceremonial Song brass frame border (宝剑金框)
+            let on_outer_frame = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner_frame = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer_frame || (on_inner_frame && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 204
+                g = 170
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

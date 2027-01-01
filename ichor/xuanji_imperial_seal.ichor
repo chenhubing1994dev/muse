@@ -1,0 +1,223 @@
+// ichor/xuanji_imperial_seal.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 百器大成传国玉玺引擎 (46th Ichor Wasm32 · 70th Wasm32 · Module #100)
+// Zero-dependency 256x192 RGBA Imperial Jade Seal (和氏璧传国玉玺 · 盘龙玉钮 · 锦缎玉台 · 朱砂印徽 · 祥云金框)
+// 4 imperial jade finishes: 0=和氏白玉, 1=御用翠玉, 2=田黄龙玺, 3=墨玉金龙
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_imperial_seal(style: i64, seed: i64) -> i64 {
+    let cx: i64 = 128
+
+    // Base jade RGB + dragon highlight RGB + silk background RGB
+    var jr: i64 = 236
+    var jg: i64 = 234
+    var jb: i64 = 222
+    var dr: i64 = 212
+    var dg: i64 = 186
+    var db: i64 = 122
+    var bgr: i64 = 244
+    var bgg: i64 = 236
+    var bgb: i64 = 220
+
+    if style == 1 {
+        // 御用翠玉
+        jr = 96
+        jg = 166
+        jb = 128
+        dr = 162
+        dg = 216
+        db = 176
+        bgr = 240
+        bgg = 236
+        bgb = 224
+    } else if style == 2 {
+        // 田黄龙玺
+        jr = 216
+        jg = 164
+        jb = 68
+        dr = 246
+        dg = 216
+        db = 128
+        bgr = 236
+        bgg = 228
+        bgb = 212
+    } else if style == 3 {
+        // 墨玉金龙
+        jr = 64
+        jg = 70
+        jb = 68
+        dr = 222
+        dg = 184
+        db = 96
+        bgr = 234
+        bgg = 226
+        bgb = 212
+    }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let dx = x - cx
+            let ax = abs_i(dx)
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+
+            // Imperial golden-ivory brocade backdrop with subtle radiant aura behind the seal
+            let ar2 = dx * dx + (y - 96) * (y - 96)
+            var aura: i64 = 0
+            if ar2 < 9600 {
+                aura = (9600 - ar2) / 560
+            }
+            var r: i64 = bgr + aura + grain
+            var g: i64 = bgg + aura + grain
+            var b: i64 = bgb + aura / 2 + grain
+
+            // Imperial crimson silk cushion beneath seal (y in 148..172, ax <= 74)
+            if y >= 148 && y <= 172 && ax <= 74 - (y - 148) / 2 {
+                let cs = 96 - (dx * 16) / 74 - (y - 148) / 2
+                r = (162 * cs) / 100
+                g = (44 * cs) / 100
+                b = (38 * cs) / 100
+                if y == 151 || y == 152 || y == 168 {
+                    r = 212
+                    g = 176
+                    b = 98
+                }
+            }
+
+            // Cast shadow on cushion
+            if y >= 146 && y <= 154 && ax <= 58 {
+                r = (r * 78) / 100
+                g = (g * 78) / 100
+                b = (b * 78) / 100
+            }
+
+            // 1. Imperial Square Jade Plinth (方玺玉台):
+            // Top bevel face: y in [88..106], trapezoidal perspective
+            // Front vertical face: y in [107..148], ax <= 52
+            let in_top = (y >= 88 && y <= 106 && ax <= 40 + ((y - 88) * 12) / 18)
+            let in_front = (y >= 107 && y <= 148 && ax <= 52)
+
+            if in_top || in_front {
+                let n1 = hash2d(x / 3, y / 3, seed + 11)
+                var shade: i64 = 102
+                if in_top {
+                    shade = 114 - (dx * 10) / 52 - ((y - 88) * 6) / 18
+                } else {
+                    shade = 94 - (dx * 18) / 52 - ((y - 107) * 10) / 42
+                }
+                // Carved double step molding at y == 107..109 and y == 144..148
+                if y == 107 || y == 108 || y == 145 || y == 146 {
+                    shade = shade + 12
+                }
+                // Golden-corner repair band (金镶玉角, iconic Heshi Bi legend!) at top-right corner
+                let in_gold_corner = (dx >= 34 && dx <= 52 && y >= 94 && y <= 116)
+                if in_gold_corner {
+                    r = (218 * shade) / 100
+                    g = (180 * shade) / 100
+                    b = (94 * shade) / 100
+                } else {
+                    r = (jr * shade) / 100 + (n1 - 128) / 36
+                    g = (jg * shade) / 100 + (n1 - 128) / 36
+                    b = (jb * shade) / 100 + (n1 - 128) / 36
+                }
+
+                // Vermilion cinnabar seal-paste reflection along bottom edge (朱砂印泥余韵, y in 146..148)
+                if y >= 147 && ax <= 48 {
+                    r = 186
+                    g = 58
+                    b = 46
+                }
+
+                // Front carved imperial seal cartouche (正面阳刻「百」/ 印徽几何篆纹): ax <= 18, y in [114..140]
+                if in_front && ax <= 18 && y >= 114 && y <= 140 {
+                    let on_border = (ax == 18 || ax == 17 || y == 114 || y == 115 || y == 139 || y == 140)
+                    let on_glyph = (
+                        (y == 120 && ax <= 12) ||
+                        (ax <= 1 && y >= 120 && y <= 134) ||
+                        ((ax == 10 || ax == 11) && y >= 124 && y <= 135) ||
+                        ((y == 124 || y == 129 || y == 134) && ax <= 10)
+                    )
+                    if on_border || on_glyph {
+                        r = 184
+                        g = 54
+                        b = 44
+                    }
+                }
+            }
+
+            // 2. Coiled Dragon Imperial Knob (盘龙玉钮) atop plinth: y in [34..92], ax <= 36
+            if y >= 34 && y <= 92 && ax <= 38 {
+                // Arching dragon spine curve + twin coiled loops
+                let arch_y = 46 + (ax * ax) / 34
+                let dy_arch = abs_i(y - arch_y)
+                let in_arch = (dy_arch <= 9 && ax <= 32)
+                // Central dragon head crest at (dx in -12..12, y in 36..58)
+                let hd2 = dx * dx + (y - 48) * (y - 48)
+                let in_head = (hd2 <= 144)
+                // Left/right coiled dragon claws resting on plinth (ax in 18..34, y in 66..92)
+                let in_claws = (ax >= 18 && ax <= 33 && y >= 68 && y <= 92)
+                // Central pierced aperture under dragon arch (钮穿孔, ax <= 12, y in 64..84)
+                let in_hole = (ax <= 12 && y >= 64 && y <= 84)
+
+                if (in_arch || in_head || in_claws) && !in_hole {
+                    let dn = hash2d(x / 2, y / 2, seed + 37)
+                    var dshade: i64 = 104 - (dx * 16) / 36 - ((y - 54) * 10) / 38
+                    // Carved dragon scales & dorsal ridge
+                    if ((x + y) & 5) == 0 { dshade = dshade + 12 }
+                    if abs_i(dx) <= 2 && y <= 52 { dshade = dshade + 18 }
+                    r = (dr * dshade) / 100 + (dn - 128) / 30
+                    g = (dg * dshade) / 100 + (dn - 128) / 30
+                    b = (db * dshade) / 100 + (dn - 128) / 30
+                    // Twin imperial dragon eyes (点睛朱砂/翠目)
+                    if (abs_i(dx - 5) <= 1 || abs_i(dx + 5) <= 1) && abs_i(y - 45) <= 1 {
+                        r = 188
+                        g = 52
+                        b = 42
+                    }
+                }
+            }
+
+            // Double ceremonial Song brass frame border with corner accents (祥云金框)
+            let on_outer_frame = (x == 7 || x == W - 8 || y == 7 || y == H - 8)
+            let on_inner_frame = (x == 11 || x == W - 12 || y == 11 || y == H - 12)
+            if on_outer_frame || (on_inner_frame && (x <= 26 || x >= W - 27 || y <= 26 || y >= H - 27)) {
+                r = 204
+                g = 170
+                b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}
