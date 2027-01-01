@@ -7665,6 +7665,93 @@
       graceTaskTriageBusy = false;
     }
   }
+
+  interface GraceKnowledgeVaultReport {
+    engine: string;
+    dir: string;
+    action: string;
+    notes: number;
+    links: number;
+    distilled: number;
+    mastery: number;
+    insight: string;
+    elapsedMs: number;
+  }
+
+  let graceKnowledgeVault: GraceKnowledgeVaultReport | null = null;
+  let graceKnowledgeVaultBusy = false;
+  let graceKnowledgeVaultError = "";
+
+  async function runGraceKnowledgeVault(action: "status" | "capture" | "distill" | "link" | "review" | "reset" = "status") {
+    if (!isDesktopRuntime || graceKnowledgeVaultBusy) return;
+    graceKnowledgeVaultBusy = true;
+    graceKnowledgeVaultError = "";
+    try {
+      graceKnowledgeVault = await invoke<GraceKnowledgeVaultReport>("run_grace_knowledge_vault", { action });
+    } catch (err) {
+      graceKnowledgeVaultError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceKnowledgeVaultBusy = false;
+    }
+  }
+
+  interface GraceMemoryKeeperReport {
+    engine: string;
+    dir: string;
+    action: string;
+    pinned: number;
+    audits: number;
+    hygiene: number;
+    recalls: number;
+    verdict: string;
+    elapsedMs: number;
+  }
+
+  let graceMemoryKeeper: GraceMemoryKeeperReport | null = null;
+  let graceMemoryKeeperBusy = false;
+  let graceMemoryKeeperError = "";
+
+  async function runGraceMemoryKeeper(action: "status" | "pin" | "audit" | "compress" | "recall" | "reset" = "status") {
+    if (!isDesktopRuntime || graceMemoryKeeperBusy) return;
+    graceMemoryKeeperBusy = true;
+    graceMemoryKeeperError = "";
+    try {
+      graceMemoryKeeper = await invoke<GraceMemoryKeeperReport>("run_grace_memory_keeper", { action });
+    } catch (err) {
+      graceMemoryKeeperError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceMemoryKeeperBusy = false;
+    }
+  }
+
+  interface GraceEvolutionPulseReport {
+    engine: string;
+    dir: string;
+    action: string;
+    proposals: number;
+    merged: number;
+    fitness: number;
+    generation: number;
+    summary: string;
+    elapsedMs: number;
+  }
+
+  let graceEvolutionPulse: GraceEvolutionPulseReport | null = null;
+  let graceEvolutionPulseBusy = false;
+  let graceEvolutionPulseError = "";
+
+  async function runGraceEvolutionPulse(action: "status" | "propose" | "benchmark" | "approve" | "mutate" | "reset" = "status") {
+    if (!isDesktopRuntime || graceEvolutionPulseBusy) return;
+    graceEvolutionPulseBusy = true;
+    graceEvolutionPulseError = "";
+    try {
+      graceEvolutionPulse = await invoke<GraceEvolutionPulseReport>("run_grace_evolution_pulse", { action });
+    } catch (err) {
+      graceEvolutionPulseError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceEvolutionPulseBusy = false;
+    }
+  }
   function runProgressiveAtelierHydration() {
     const token = ++hydrationToken;
     const tasks: Array<() => void> = [
@@ -7710,6 +7797,9 @@
       () => { if (isDesktopRuntime && !graceForgeSpark) void runGraceForgeSpark("status"); },
       () => { if (isDesktopRuntime && !graceSoulResonance) void runGraceSoulResonance("status"); },
       () => { if (isDesktopRuntime && !graceTaskTriage) void runGraceTaskTriage("status"); },
+      () => { if (isDesktopRuntime && !graceKnowledgeVault) void runGraceKnowledgeVault("status"); },
+      () => { if (isDesktopRuntime && !graceMemoryKeeper) void runGraceMemoryKeeper("status"); },
+      () => { if (isDesktopRuntime && !graceEvolutionPulse) void runGraceEvolutionPulse("status"); },
       () => { if (isDesktopRuntime && !graceRecent) void runGraceRecentActivity(); },
       () => { if (isDesktopRuntime && !graceIndex) void runGraceWorkspaceIndex(); },
       () => { if (isDesktopRuntime && !graceManifest) void runGraceAssetManifest(); },
@@ -11068,6 +11158,75 @@
               <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceTaskTriageBusy} onclick={() => { playHealingSfx("bowl"); void runGraceTaskTriage("complete"); }}>打卡完结</button>
               <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceTaskTriageBusy} onclick={() => { playMeridianResonance("jue"); void runGraceTaskTriage("sprint"); }}>心流冲刺</button>
               <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceTaskTriageBusy} onclick={() => { playHealingSfx("tap"); void runGraceTaskTriage("defer"); }}>温和复盘</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 知识藏经阁 · 洞察账本（第 48 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceKnowledgeVault ? `卡片${graceKnowledgeVault.notes} · 关联${graceKnowledgeVault.links} · 掌握${graceKnowledgeVault.mastery}% · ${graceKnowledgeVault.elapsedMs} ms` : "待沉淀"}
+              </span>
+            </div>
+            {#if graceKnowledgeVault}
+              <p class="mt-path">{graceKnowledgeVault.insight}</p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 知识藏经阁引擎，0 ms 沉淀洞察卡片、提炼精华与图谱串联。</p>
+            {/if}
+            {#if graceKnowledgeVaultError}
+              <p class="mt-path">知识藏经阁提示：{graceKnowledgeVaultError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceKnowledgeVaultBusy} onclick={() => { playHealingSfx("tap"); void runGraceKnowledgeVault("capture"); }}>沉淀洞察</button>
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceKnowledgeVaultBusy} onclick={() => { playHealingSfx("bowl"); void runGraceKnowledgeVault("distill"); }}>提炼精华</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceKnowledgeVaultBusy} onclick={() => { playMeridianResonance("shang"); void runGraceKnowledgeVault("link"); }}>图谱串联</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceKnowledgeVaultBusy} onclick={() => { playHealingSfx("tap"); void runGraceKnowledgeVault("review"); }}>温故知新</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 记忆守夜人 · 双轨审计（第 49 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceMemoryKeeper ? `铭记${graceMemoryKeeper.pinned} · 审计${graceMemoryKeeper.audits} · 洁净${graceMemoryKeeper.hygiene}% · ${graceMemoryKeeper.elapsedMs} ms` : "待守夜"}
+              </span>
+            </div>
+            {#if graceMemoryKeeper}
+              <p class="mt-path">{graceMemoryKeeper.verdict}</p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 记忆守夜人引擎，0 ms 铭刻偏好、双轨隐私审计与脉络召回。</p>
+            {/if}
+            {#if graceMemoryKeeperError}
+              <p class="mt-path">记忆守夜人提示：{graceMemoryKeeperError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceMemoryKeeperBusy} onclick={() => { playHealingSfx("tap"); void runGraceMemoryKeeper("pin"); }}>铭刻偏好</button>
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceMemoryKeeperBusy} onclick={() => { playHealingSfx("bowl"); void runGraceMemoryKeeper("audit"); }}>边界审计</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceMemoryKeeperBusy} onclick={() => { playMeridianResonance("yu"); void runGraceMemoryKeeper("compress"); }}>压缩归档</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceMemoryKeeperBusy} onclick={() => { playHealingSfx("tap"); void runGraceMemoryKeeper("recall"); }}>脉络召回</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 进化脉冲 · 五十玄枢里程碑（第 50 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceEvolutionPulse ? `第${graceEvolutionPulse.generation}代 · 提案${graceEvolutionPulse.proposals} · 适应${graceEvolutionPulse.fitness} · ${graceEvolutionPulse.elapsedMs} ms` : "待进化"}
+              </span>
+            </div>
+            {#if graceEvolutionPulse}
+              <p class="mt-path">{graceEvolutionPulse.summary}</p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生第 50 号里程碑引擎，0 ms 生成提案、基准压测、人工批准合入与基因变异。</p>
+            {/if}
+            {#if graceEvolutionPulseError}
+              <p class="mt-path">进化脉冲提示：{graceEvolutionPulseError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceEvolutionPulseBusy} onclick={() => { playHealingSfx("tap"); void runGraceEvolutionPulse("propose"); }}>生成提案</button>
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceEvolutionPulseBusy} onclick={() => { playHealingSfx("bowl"); void runGraceEvolutionPulse("benchmark"); }}>基准压测</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceEvolutionPulseBusy} onclick={() => { playMeridianResonance("gong"); void runGraceEvolutionPulse("approve"); }}>批准合入</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceEvolutionPulseBusy} onclick={() => { playHealingSfx("tap"); void runGraceEvolutionPulse("mutate"); }}>基因变异</button>
             </div>
           </article>
 

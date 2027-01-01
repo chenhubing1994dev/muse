@@ -4345,6 +4345,207 @@ fn run_grace_task_triage(
     serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 任务分诊报告失败: {e}"))
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceKnowledgeVaultReport {
+    engine: String,
+    dir: String,
+    action: String,
+    notes: u64,
+    links: u64,
+    distilled: u64,
+    mastery: u64,
+    insight: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_knowledge_vault_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-knowledge-vault"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-knowledge-vault"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-knowledge-vault"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-knowledge-vault"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_knowledge_vault(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    action: Option<String>,
+) -> Result<GraceKnowledgeVaultReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_action = match action.as_deref().unwrap_or("status") {
+        "capture" => "capture",
+        "distill" => "distill",
+        "link" => "link",
+        "review" => "review",
+        "reset" => "reset",
+        _ => "status",
+    };
+
+    let bin = resolve_grace_knowledge_vault_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 知识藏经阁引擎 xuanji-grace-knowledge-vault，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_action)
+        .output()
+        .map_err(|e| format!("调用 Grace 知识藏经阁引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 知识藏经阁引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 知识藏经阁报告失败: {e}"))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceMemoryKeeperReport {
+    engine: String,
+    dir: String,
+    action: String,
+    pinned: u64,
+    audits: u64,
+    hygiene: u64,
+    recalls: u64,
+    verdict: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_memory_keeper_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-memory-keeper"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-memory-keeper"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-memory-keeper"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-memory-keeper"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_memory_keeper(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    action: Option<String>,
+) -> Result<GraceMemoryKeeperReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_action = match action.as_deref().unwrap_or("status") {
+        "pin" => "pin",
+        "audit" => "audit",
+        "compress" => "compress",
+        "recall" => "recall",
+        "reset" => "reset",
+        _ => "status",
+    };
+
+    let bin = resolve_grace_memory_keeper_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 记忆守夜人引擎 xuanji-grace-memory-keeper，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_action)
+        .output()
+        .map_err(|e| format!("调用 Grace 记忆守夜人引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 记忆守夜人引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 记忆守夜人报告失败: {e}"))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceEvolutionPulseReport {
+    engine: String,
+    dir: String,
+    action: String,
+    proposals: u64,
+    merged: u64,
+    fitness: u64,
+    generation: u64,
+    summary: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_evolution_pulse_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-evolution-pulse"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-evolution-pulse"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-evolution-pulse"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-evolution-pulse"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_evolution_pulse(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    action: Option<String>,
+) -> Result<GraceEvolutionPulseReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_action = match action.as_deref().unwrap_or("status") {
+        "propose" => "propose",
+        "benchmark" => "benchmark",
+        "approve" => "approve",
+        "mutate" => "mutate",
+        "reset" => "reset",
+        _ => "status",
+    };
+
+    let bin = resolve_grace_evolution_pulse_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 进化脉冲引擎 xuanji-grace-evolution-pulse，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_action)
+        .output()
+        .map_err(|e| format!("调用 Grace 进化脉冲引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 进化脉冲引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 进化脉冲报告失败: {e}"))
+}
+
 #[tauri::command]
 fn is_mobile_companion() -> bool {
     false
@@ -4608,7 +4809,10 @@ pub fn run() {
             run_grace_wealth_ledger,
             run_grace_forge_spark,
             run_grace_soul_resonance,
-            run_grace_task_triage
+            run_grace_task_triage,
+            run_grace_knowledge_vault,
+            run_grace_memory_keeper,
+            run_grace_evolution_pulse
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Xuanji desktop application");

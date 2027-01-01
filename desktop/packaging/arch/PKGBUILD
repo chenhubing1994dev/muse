@@ -1,7 +1,7 @@
 # Maintainer: Xuanji Project <xuanji@localhost>
 pkgname=xuanji-desktop
 pkgver=0.1.0
-pkgrel=142
+pkgrel=143
 pkgdesc="璇玑 (Xuanji) local-first Eastern-craft AI workstation & Five-Tone healing studio (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/xuanji"
@@ -368,6 +368,24 @@ package() {
       "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-task-triage"
     install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-task-triage" \
       "${pkgdir}/usr/bin/xuanji-grace-task-triage"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-knowledge-vault" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-knowledge-vault" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-knowledge-vault"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-knowledge-vault" \
+      "${pkgdir}/usr/bin/xuanji-grace-knowledge-vault"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-memory-keeper" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-memory-keeper" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-memory-keeper"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-memory-keeper" \
+      "${pkgdir}/usr/bin/xuanji-grace-memory-keeper"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-evolution-pulse" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-evolution-pulse" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-evolution-pulse"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-evolution-pulse" \
+      "${pkgdir}/usr/bin/xuanji-grace-evolution-pulse"
   fi
   ln -s Xuanji "${pkgdir}/usr/lib/xuanji-desktop"
 
