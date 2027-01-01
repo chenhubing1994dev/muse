@@ -5850,6 +5850,15 @@
       excerpt: "子午流注按时循经，精气神三宝应十二时辰。",
       styles: ["黄庭青玉", "千金朱砂", "玄门墨金", "抱朴青瓷"],
     },
+    {
+      id: "wuxing_bagua_seal",
+      name: "五行八卦印",
+      realm: "融会贯通 · 五行生克",
+      wasm: "/wasm/xuanji_wuxing_bagua_seal.wasm",
+      fnName: "render_wuxing_bagua_seal",
+      excerpt: "木火土金水相生合道，山海功夫仙术道医一印统摄。",
+      styles: ["宋韵合道", "玄夜紫微", "青绿丹青", "朱砂大印"],
+    },
   ] as const;
 
   const BEAST_WUYIN_TONES: Record<string, { tone: WuyinKey; label: string; acupoint: string }> = {
@@ -5875,6 +5884,7 @@
     xianxia_lotus_throne: { tone: "gong", label: "宫音·土", acupoint: "会阴" },
     rendu_meridian: { tone: "gong", label: "宫音·大周天", acupoint: "百会→丹田→命门" },
     daoyi_ziwu_clock: { tone: "yu", label: "子午流注·三宝", acupoint: "十二经络当令" },
+    wuxing_bagua_seal: { tone: "gong", label: "五音和鸣·中宫", acupoint: "五行生克合道" },
   };
 
   function resonateCurrentBeast() {
@@ -7237,6 +7247,8 @@
     elixir: GraceElixirForgeReport | null;
     tribulation: GraceImmortalTribulationReport | null;
     scroll: GraceShanhaiScrollReport | null;
+    daoyi: GraceDaoyiSanbaoReport | null;
+    wuxing: GraceWuxingHarmonyReport | null;
     grandQiScore: number;
     enginesFired: number;
     totalElapsedMs: number;
@@ -7261,16 +7273,18 @@
         if (res.elixir) graceElixirForge = res.elixir;
         if (res.tribulation) graceTribulation = res.tribulation;
         if (res.scroll) graceShanhaiScroll = res.scroll;
+        if (res.daoyi) graceDaoyiSanbao = res.daoyi;
+        if (res.wuxing) graceWuxingHarmony = res.wuxing;
       }
-      const renduIdx = SHANHAI_BEASTS.findIndex((b) => b.id === "rendu_meridian");
-      if (renduIdx >= 0 && shanhaiBeastCanvas) {
-        await renderShanhaiBeast(renduIdx, renduAcupointStep & 3, renduAcupointStep);
+      const sealIdx = SHANHAI_BEASTS.findIndex((b) => b.id === "wuxing_bagua_seal");
+      if (sealIdx >= 0 && shanhaiBeastCanvas) {
+        await renderShanhaiBeast(sealIdx, renduAcupointStep & 3, renduAcupointStep);
       }
       if (qimenArrayCanvas) void renderGraceQimenArray(qimenArrayPalette, renduAcupointStep & 3);
       if (withAudio) {
         const toneCycle: WuyinKey[] = ["gong", "shang", "jue", "zhi", "yu"];
         playMeridianResonance(toneCycle[renduAcupointStep % toneCycle.length]);
-        statusMsg = `任督二脉大周天合道：行气至「${RENDU_ACUPOINTS[renduAcupointStep]}」穴`;
+        statusMsg = `融会贯通七脉合道：行气至「${RENDU_ACUPOINTS[renduAcupointStep]}」穴`;
       }
     } catch (err) {
       graceRenduCircuitError = err instanceof Error ? err.message : String(err);
@@ -7311,6 +7325,39 @@
       graceDaoyiSanbaoBusy = false;
     }
   }
+
+  interface GraceWuxingHarmonyReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    wood: number;
+    fire: number;
+    earth: number;
+    metal: number;
+    water: number;
+    harmonyScore: number;
+    wuxingCycle: string;
+    dominantElement: string;
+    grandMantra: string;
+    elapsedMs: number;
+  }
+
+  let graceWuxingHarmony: GraceWuxingHarmonyReport | null = null;
+  let graceWuxingHarmonyBusy = false;
+  let graceWuxingHarmonyError = "";
+
+  async function runGraceWuxingHarmony() {
+    if (!isDesktopRuntime || graceWuxingHarmonyBusy) return;
+    graceWuxingHarmonyBusy = true;
+    graceWuxingHarmonyError = "";
+    try {
+      graceWuxingHarmony = await invoke<GraceWuxingHarmonyReport>("run_grace_wuxing_harmony");
+    } catch (err) {
+      graceWuxingHarmonyError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceWuxingHarmonyBusy = false;
+    }
+  }
   function runProgressiveAtelierHydration() {
     const token = ++hydrationToken;
     const tasks: Array<() => void> = [
@@ -7347,6 +7394,7 @@
       () => { if (isDesktopRuntime && !graceTribulation) void runGraceImmortalTribulation(); },
       () => { if (isDesktopRuntime && !graceRenduCircuit) void runGrandRenduCircuit(false); },
       () => { if (isDesktopRuntime && !graceDaoyiSanbao) void runGraceDaoyiSanbao(); },
+      () => { if (isDesktopRuntime && !graceWuxingHarmony) void runGraceWuxingHarmony(); },
       () => { if (isDesktopRuntime && !graceRecent) void runGraceRecentActivity(); },
       () => { if (isDesktopRuntime && !graceIndex) void runGraceWorkspaceIndex(); },
       () => { if (isDesktopRuntime && !graceManifest) void runGraceAssetManifest(); },
@@ -10473,29 +10521,56 @@
 
           <article class="mt-card mt-ichor-card">
             <div class="mt-card-head">
-              <strong>任督二脉 · 大周天合道总枢（五脉并行 × 五音共振）</strong>
+              <strong>融会贯通 · 七脉并行合道总枢（山海×功夫×仙术×道医×五行）</strong>
               <span class="mt-badge mt-badge-ichor">
                 {graceRenduCircuit ? `合道 ${graceRenduCircuit.grandQiScore}分 · ${graceRenduCircuit.enginesFired}脉并行 · ${graceRenduCircuit.totalElapsedMs} ms` : "待贯通"}
               </span>
             </div>
             {#if graceRenduCircuit}
               <p class="mt-path">
-                {graceRenduCircuit.rendu.renduState} · 任脉 {graceRenduCircuit.rendu.renMai} / 督脉 {graceRenduCircuit.rendu.duMai} / 冲脉 {graceRenduCircuit.rendu.chongMai} / 带脉 {graceRenduCircuit.rendu.daiMai} · 当前行气穴位：{RENDU_ACUPOINTS[renduAcupointStep]}
+                {graceRenduCircuit.rendu.renduState} · 任脉 {graceRenduCircuit.rendu.renMai} / 督脉 {graceRenduCircuit.rendu.duMai} / 冲脉 {graceRenduCircuit.rendu.chongMai} / 带脉 {graceRenduCircuit.rendu.daiMai} · 行气穴位：{RENDU_ACUPOINTS[renduAcupointStep]}
               </p>
               <p class="mt-path">
-                经脉路线：{graceRenduCircuit.rendu.acupointFocus} · 丹炉 {graceRenduCircuit.elixir?.elixirGrade ?? "已合"} · 雷劫 第{graceRenduCircuit.tribulation?.tribulationLayer ?? 9}重
+                丹炉 {graceRenduCircuit.elixir?.elixirGrade ?? "已合"} · 雷劫 第{graceRenduCircuit.tribulation?.tribulationLayer ?? 9}重 · 道医 {graceRenduCircuit.daoyi ? `精${graceRenduCircuit.daoyi.jingScore}/气${graceRenduCircuit.daoyi.qiScore}/神${graceRenduCircuit.daoyi.shenScore}` : "已诊"} · 五行 {graceRenduCircuit.wuxing ? `${graceRenduCircuit.wuxing.harmonyScore}分` : "已合"}
               </p>
             {:else}
-              <p class="mt-path">一键并行拉起 5 大 Grace 原生引擎（督脉），同步联动 101 台 Wasm32 画卷与五音古乐共振（任脉）。</p>
+              <p class="mt-path">并行拉起 7 大 Grace 原生引擎（督脉），同步联动 103 台 Wasm32 奇观图谱与五音古乐共振（任脉）。</p>
             {/if}
             {#if graceRenduCircuitError}
               <p class="mt-path">周天合道提示：{graceRenduCircuitError}</p>
             {/if}
             <div class="mt-actions">
               <button type="button" class="mt-btn mt-btn-ichor" disabled={graceRenduCircuitBusy} onclick={() => void runGrandRenduCircuit(true)}>
-                {graceRenduCircuitBusy ? "行气贯通中…" : "打通任督"}
+                {graceRenduCircuitBusy ? "贯通中…" : "融会贯通"}
               </button>
               <button type="button" class="mt-btn" onclick={resonateCurrentBeast}>五音共振</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 五行生克 · 山海仙医总纲</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceWuxingHarmony ? `${graceWuxingHarmony.wuxingCycle} · ${graceWuxingHarmony.harmonyScore}分 · ${graceWuxingHarmony.elapsedMs} ms` : "待合五行"}
+              </span>
+            </div>
+            {#if graceWuxingHarmony}
+              <p class="mt-path">
+                木 {graceWuxingHarmony.wood} / 火 {graceWuxingHarmony.fire} / 土 {graceWuxingHarmony.earth} / 金 {graceWuxingHarmony.metal} / 水 {graceWuxingHarmony.water} · 主势：{graceWuxingHarmony.dominantElement}
+              </p>
+              <p class="mt-path">
+                总纲：{graceWuxingHarmony.grandMantra}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 只读五行生克审计引擎，以木火土金水统摄山海、武道、仙术与道医脉象。</p>
+            {/if}
+            {#if graceWuxingHarmonyError}
+              <p class="mt-path">五行总纲提示：{graceWuxingHarmonyError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceWuxingHarmonyBusy} onclick={() => { playHealingSfx("bowl"); void runGraceWuxingHarmony(); }}>
+                {graceWuxingHarmonyBusy ? "推演中…" : "五行合道"}
+              </button>
             </div>
           </article>
 
@@ -10528,7 +10603,7 @@
 
           <article class="mt-card mt-ichor-card">
             <div class="mt-card-head">
-              <strong>山海武道仙途 · 二十二奇观图谱</strong>
+              <strong>山海武道仙途 · 二十三奇观图谱</strong>
               <span class="mt-badge mt-badge-ichor">
                 {shanhaiBeastBytes ? `${SHANHAI_BEASTS[shanhaiBeastIdx]?.name} · ${shanhaiBeastBytes} B · ${shanhaiBeastMs} ms` : "待绘"}
               </span>
@@ -10536,7 +10611,7 @@
             <div class="mt-orbit-wrap">
               <canvas bind:this={shanhaiBeastCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
               <div class="mt-orbit-hint">
-                Ichor 0.4.0 Wasm32 二十二奇观谱 · {SHANHAI_BEASTS[shanhaiBeastIdx]?.realm} · {BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.label ?? "宫音"}（{BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.acupoint ?? "丹田"}）· {SHANHAI_BEASTS[shanhaiBeastIdx]?.excerpt}
+                Ichor 0.4.0 Wasm32 二十三奇观谱 · {SHANHAI_BEASTS[shanhaiBeastIdx]?.realm} · {BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.label ?? "宫音"}（{BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.acupoint ?? "丹田"}）· {SHANHAI_BEASTS[shanhaiBeastIdx]?.excerpt}
               </div>
             </div>
             {#if shanhaiBeastError}

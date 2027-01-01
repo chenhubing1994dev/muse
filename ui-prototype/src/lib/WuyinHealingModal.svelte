@@ -906,10 +906,12 @@
     if (wavAudioUrl) { URL.revokeObjectURL(wavAudioUrl); wavAudioUrl = ""; }
   }
 
-  // 任督二脉 · 五音疗愈跨阁联动 (xuanji_rendu_meridian.wasm + run_grace_rendu_circuit)
+  // 融会贯通 · 任督二脉 × 子午流注双盘联动 (xuanji_rendu_meridian.wasm + xuanji_daoyi_ziwu_clock.wasm + run_grace_rendu_circuit)
   const WUYIN_RENDU_ACUPOINTS = ["百会", "印堂", "膻中", "气海丹田", "会阴", "命门", "大椎"] as const;
   let wyRenduCanvas: HTMLCanvasElement | null = null;
+  let wyZiwuCanvas: HTMLCanvasElement | null = null;
   let wyRenduExports: { memory: WebAssembly.Memory; render_rendu_meridian: (s: bigint, k: bigint) => bigint } | null = null;
+  let wyZiwuExports: { memory: WebAssembly.Memory; render_daoyi_ziwu_clock: (s: bigint, k: bigint) => bigint } | null = null;
   let wyRenduStep = 0;
   let wyRenduBusy = false;
   let wyRenduSummary = "";
@@ -946,31 +948,74 @@
     }
   }
 
+  async function renderWuyinZiwuCanvas(): Promise<void> {
+    if (!wyZiwuCanvas) return;
+    try {
+      if (!wyZiwuExports) {
+        const res = await fetch("/wasm/xuanji_daoyi_ziwu_clock.wasm");
+        if (!res.ok) return;
+        const buf = await res.arrayBuffer();
+        const inst = await WebAssembly.instantiate(buf);
+        wyZiwuExports = inst.instance.exports as unknown as {
+          memory: WebAssembly.Memory;
+          render_daoyi_ziwu_clock: (s: bigint, k: bigint) => bigint;
+        };
+      }
+      const ex = wyZiwuExports;
+      const fbBase = 4096;
+      const w = 256;
+      const h = 192;
+      const needBytes = fbBase + w * h * 4;
+      if (ex.memory.buffer.byteLength < needBytes) {
+        ex.memory.grow(Math.ceil((needBytes - ex.memory.buffer.byteLength) / 65536));
+      }
+      const toneStyleMap: Record<WuyinKey, number> = { gong: 0, jue: 0, zhi: 1, shang: 2, yu: 3 };
+      const styleIdx = toneStyleMap[activeTone] ?? 0;
+      const shichenIdx = Math.floor(((new Date().getHours() + 1) % 24) / 2);
+      const written = Number(ex.render_daoyi_ziwu_clock(BigInt(styleIdx), BigInt(shichenIdx)));
+      const pixels = new Uint8ClampedArray(ex.memory.buffer, fbBase, written).slice();
+      const ctx = wyZiwuCanvas.getContext("2d");
+      if (ctx) ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+    } catch {
+      // Keep healing modal smooth if wasm unavailable
+    }
+  }
+
   async function pulseWuyinRendu(): Promise<void> {
     if (wyRenduBusy) return;
     wyRenduBusy = true;
     wyRenduStep = (wyRenduStep + 1) % WUYIN_RENDU_ACUPOINTS.length;
     playMeridianResonance(activeTone);
-    await renderWuyinRenduCanvas(wyRenduStep);
+    await Promise.all([renderWuyinRenduCanvas(wyRenduStep), renderWuyinZiwuCanvas()]);
     try {
       if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-        const res = await invoke<{ grandQiScore: number; totalElapsedMs: number; rendu: { renduState: string } }>(
-          "run_grace_rendu_circuit"
-        );
-        wyRenduSummary = `${res.rendu.renduState} · 合道 ${res.grandQiScore} 分（${res.totalElapsedMs} ms）`;
+        const res = await invoke<{
+          grandQiScore: number;
+          enginesFired: number;
+          totalElapsedMs: number;
+          rendu: { renduState: string };
+          daoyi?: { jingScore: number; qiScore: number; shenScore: number } | null;
+          wuxing?: { harmonyScore: number } | null;
+        }>("run_grace_rendu_circuit");
+        const sanbaoStr = res.daoyi ? ` · 精${res.daoyi.jingScore}/气${res.daoyi.qiScore}/神${res.daoyi.shenScore}` : "";
+        const wxStr = res.wuxing ? ` · 五行${res.wuxing.harmonyScore}` : "";
+        wyRenduSummary = `${res.rendu.renduState} · ${res.enginesFired}脉合道 ${res.grandQiScore}分${sanbaoStr}${wxStr}（${res.totalElapsedMs} ms）`;
       } else {
-        wyRenduSummary = `五音共振 · 行气至「${WUYIN_RENDU_ACUPOINTS[wyRenduStep]}」`;
+        wyRenduSummary = `五音共振 · ${shichenNow.shichen}行气至「${WUYIN_RENDU_ACUPOINTS[wyRenduStep]}」`;
       }
     } catch {
-      wyRenduSummary = `五音共振 · 行气至「${WUYIN_RENDU_ACUPOINTS[wyRenduStep]}」`;
+      wyRenduSummary = `五音共振 · ${shichenNow.shichen}行气至「${WUYIN_RENDU_ACUPOINTS[wyRenduStep]}」`;
     } finally {
-      statusText = `任督二脉联动：${activeRx.char}音行气至「${WUYIN_RENDU_ACUPOINTS[wyRenduStep]}」穴`;
+      statusText = `融会贯通：${shichenNow.shichen} ${activeRx.char}音行气至「${WUYIN_RENDU_ACUPOINTS[wyRenduStep]}」穴`;
       wyRenduBusy = false;
     }
   }
 
   $: if (open && wyRenduCanvas) {
     void renderWuyinRenduCanvas(wyRenduStep);
+  }
+  $: if (open && wyZiwuCanvas) {
+    void renderWuyinZiwuCanvas();
   }
 
   onDestroy(() => {
@@ -1100,16 +1145,19 @@
         <div class="wy-pond-tag">{shichenNow.shichen} · {activeRx.guardianBeast} · {activeRx.martialArt} · {activeRx.immortalArt} · {Math.round(activeRx.baseHz)} Hz</div>
       </section>
 
-      <section class="wy-guqin" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-        <canvas bind:this={wyRenduCanvas} width="256" height="192" style="width:128px;height:96px;border-radius:10px;border:1px solid rgba(201,169,106,0.35);flex-shrink:0;"></canvas>
+      <section class="wy-guqin" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-shrink:0;">
+          <canvas bind:this={wyRenduCanvas} width="256" height="192" style="width:116px;height:87px;border-radius:10px;border:1px solid rgba(201,169,106,0.38);"></canvas>
+          <canvas bind:this={wyZiwuCanvas} width="256" height="192" style="width:116px;height:87px;border-radius:10px;border:1px solid rgba(63,102,89,0.45);"></canvas>
+        </div>
         <div style="flex:1;min-width:200px;">
           <div class="wy-guqin-head" style="margin-bottom:6px;">
-            <strong>任督二脉 · 周天行气共振</strong>
-            <small>当前穴位：{WUYIN_RENDU_ACUPOINTS[wyRenduStep]} · {wyRenduSummary || `${activeRx.char}音联动 101 台 Wasm32 与五脉 Grace 引擎`}</small>
+            <strong>融会贯通 · 任督二脉 × 子午流注双盘联动</strong>
+            <small>当前穴位：{WUYIN_RENDU_ACUPOINTS[wyRenduStep]} · {shichenNow.shichen} · {wyRenduSummary || `${activeRx.char}音联动 103 台 Wasm32 与七脉 Grace 引擎`}</small>
           </div>
           <div class="wy-actions" style="margin-top:6px;">
             <button type="button" class="wy-btn wy-btn-jade" disabled={wyRenduBusy} onclick={pulseWuyinRendu}>
-              {wyRenduBusy ? "行气中…" : "周天行气"}
+              {wyRenduBusy ? "贯通中…" : "融会贯通"}
             </button>
           </div>
         </div>

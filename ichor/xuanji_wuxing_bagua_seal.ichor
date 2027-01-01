@@ -1,0 +1,137 @@
+// ichor/xuanji_wuxing_bagua_seal.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《融会贯通·五行生克八卦合道印》引擎 (74th Ichor Wasm32 · 103rd Wasm32 · Module #146)
+// Zero-dependency 256x192 RGBA Wu-Xing Generating Cycle & Bagua Harmony Seal (木火土金水五色灵珠 · 八卦金环 · 璇玑中宫印)
+// 4 styles: 0=宋韵合道, 1=玄夜紫微, 2=青绿丹青, 3=朱砂大印
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_wuxing_bagua_seal(style: i64, seed: i64) -> i64 {
+    var bgr: i64 = 244; var bgg: i64 = 238; var bgb: i64 = 224
+    var gr: i64 = 216;  var gg: i64 = 176;  var gb: i64 = 84
+    var ring_r: i64 = 62; var ring_g: i64 = 104; var ring_b: i64 = 92
+
+    if style == 1 {
+        bgr = 20;  bgg = 22;  bgb = 36
+        gr = 244;  gg = 206;  gb = 104
+        ring_r = 76; ring_g = 152; ring_b = 148
+    } else if style == 2 {
+        bgr = 234; bgg = 242; bgb = 236
+        gr = 204;  gg = 166;  gb = 82
+        ring_r = 52; ring_g = 128; ring_b = 108
+    } else if style == 3 {
+        bgr = 246; bgg = 234; bgb = 218
+        gr = 196;  gg = 58;   gb = 46
+        ring_r = 168; ring_g = 54; ring_b = 44
+    }
+
+    let cx: i64 = 128
+    let cy: i64 = 96
+    let rot = abs_i(seed) % 5
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let dy = y - cy
+            let adx = abs_i(dx)
+            let ady = abs_i(dy)
+            let r2 = dx * dx + dy * dy
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Outer Bagua Octagonal Ring (r in 64..74) & Inner Wu-Xing Generating Circle (r in 44..48)
+            if r2 >= 4096 && r2 <= 5476 {
+                r = ring_r + grain; g = ring_g + grain; b = ring_b + grain
+                if r2 <= 4356 || r2 >= 5184 {
+                    r = gr; g = gg; b = gb
+                }
+                if adx <= 2 || ady <= 2 || abs_i(adx - ady) <= 2 {
+                    r = gr; g = gg; b = gb
+                }
+            }
+            if r2 >= 1936 && r2 <= 2304 {
+                r = gr; g = gg; b = gb
+            }
+
+            // 2. Central Xuanji Taiji & Crimson Seal Core (r <= 22)
+            if r2 <= 484 {
+                r = 186; g = 58; b = 46
+                if r2 >= 361 {
+                    r = gr; g = gg; b = gb
+                } else if adx <= 2 || ady <= 2 {
+                    r = 248; g = 240; b = 220
+                }
+            }
+
+            // 3. Five Elemental Orbs on Pentagon (r=46):
+            // Top=Fire(朱雀红), RightUp=Earth(麒麟金), RightDn=Metal(白虎银), LeftDn=Water(玄武玄青), LeftUp=Wood(青龙翠绿)
+            let d_fire  = (x - 128) * (x - 128) + (y - 50) * (y - 50)
+            let d_earth = (x - 172) * (x - 172) + (y - 82) * (y - 82)
+            let d_metal = (x - 155) * (x - 155) + (y - 133) * (y - 133)
+            let d_water = (x - 101) * (x - 101) + (y - 133) * (y - 133)
+            let d_wood  = (x - 84) * (x - 84) + (y - 82) * (y - 82)
+
+            if d_fire <= 144 {
+                r = 204; g = 64; b = 50
+                if d_fire >= 100 || (rot == 1 && d_fire <= 36) { r = 250; g = 224; b = 132 }
+            }
+            if d_earth <= 144 {
+                r = 224; g = 180; b = 78
+                if d_earth >= 100 || (rot == 2 && d_earth <= 36) { r = 254; g = 244; b = 204 }
+            }
+            if d_metal <= 144 {
+                r = 214; g = 222; b = 228
+                if d_metal >= 100 || (rot == 3 && d_metal <= 36) { r = 248; g = 212; b = 112 }
+            }
+            if d_water <= 144 {
+                r = 58; g = 104; b = 128
+                if d_water >= 100 || (rot == 4 && d_water <= 36) { r = 164; g = 228; b = 236 }
+            }
+            if d_wood <= 144 {
+                r = 56; g = 142; b = 112
+                if d_wood >= 100 || (rot == 0 && d_wood <= 36) { r = 236; g = 206; b = 108 }
+            }
+
+            // Double Song frame
+            if x == 7 || x == W - 8 || y == 7 || y == H - 8 {
+                r = 206; g = 172; b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

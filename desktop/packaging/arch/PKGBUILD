@@ -1,7 +1,7 @@
 # Maintainer: Xuanji Project <xuanji@localhost>
 pkgname=xuanji-desktop
 pkgver=0.1.0
-pkgrel=137
+pkgrel=138
 pkgdesc="璇玑 (Xuanji) local-first Eastern-craft AI workstation & Five-Tone healing studio (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/xuanji"
@@ -314,6 +314,12 @@ package() {
       "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-daoyi-sanbao"
     install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-daoyi-sanbao" \
       "${pkgdir}/usr/bin/xuanji-grace-daoyi-sanbao"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-wuxing-harmony" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-wuxing-harmony" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-wuxing-harmony"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-wuxing-harmony" \
+      "${pkgdir}/usr/bin/xuanji-grace-wuxing-harmony"
   fi
   ln -s Xuanji "${pkgdir}/usr/lib/xuanji-desktop"
 
