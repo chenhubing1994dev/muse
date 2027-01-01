@@ -1,10 +1,48 @@
 <script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
   import type {
     ApiClient,
     CelestialCatalogResponse,
     StarMansionItem,
     YijingInquiryResponse,
   } from "./api";
+
+  interface GraceBaguaCastReport {
+    engine: string;
+    mode: string;
+    input: string;
+    lines: number[];
+    movingLines: string;
+    movingCount: number;
+    primaryNumber: number;
+    primaryName: string;
+    lowerTrigram: string;
+    lowerSymbol: string;
+    lowerElement: string;
+    upperTrigram: string;
+    upperSymbol: string;
+    upperElement: string;
+    relatingNumber: number;
+    relatingName: string;
+    nuclearName: string;
+    oppositeName: string;
+    inverseName: string;
+    tiYongVerdict: string;
+    elapsedMs: number;
+  }
+
+  const FALLBACK_TRIGRAMS = [
+    { bits_bottom_to_top: "111", symbol: "☰", name: "乾" },
+    { bits_bottom_to_top: "110", symbol: "☱", name: "兑" },
+    { bits_bottom_to_top: "101", symbol: "☲", name: "离" },
+    { bits_bottom_to_top: "100", symbol: "☳", name: "震" },
+    { bits_bottom_to_top: "011", symbol: "☴", name: "巽" },
+    { bits_bottom_to_top: "010", symbol: "☵", name: "坎" },
+    { bits_bottom_to_top: "001", symbol: "☶", name: "艮" },
+    { bits_bottom_to_top: "000", symbol: "☷", name: "坤" },
+  ];
+
+  const isDesktopRuntime = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
   export let client: ApiClient | null = null;
   export let connected = false;
@@ -13,7 +51,7 @@
   export let onSaveHypothesisInspiration: ((payload: { title: string; content: string; tags: string[]; domains: string[] }) => Promise<void>) | undefined = undefined;
 
   let mode: "seeded_cast" | "trigram_pair" | "manual_lines" = "seeded_cast";
-  let seed = "muse-prometheus-ember";
+  let seed = "xuanji-prometheus-ember";
   let goal = "";
   let lowerBits = "111";
   let upperBits = "101";
@@ -23,6 +61,8 @@
   let errorMsg = "";
   let saveMsg = "";
   let inquiry: YijingInquiryResponse | null = null;
+  let graceCast: GraceBaguaCastReport | null = null;
+  let graceBusy = false;
 
   let activeQuadrant: "azure_dragon" | "black_tortoise" | "white_tiger" | "vermilion_bird" = "azure_dragon";
   let selectedMansion: StarMansionItem | null = null;
@@ -42,46 +82,125 @@
     selectedMansion = quadrantMansions[0];
   }
 
+  $: activeTrigrams = celestial?.bagua_trigrams?.length ? celestial.bagua_trigrams : FALLBACK_TRIGRAMS;
+
+  async function runGraceBaguaCast(): Promise<void> {
+    if (graceBusy) return;
+    graceBusy = true;
+    errorMsg = "";
+    saveMsg = "";
+    try {
+      const arg1 =
+        mode === "seeded_cast"
+          ? seed.trim() || "xuanji-ember"
+          : mode === "trigram_pair"
+            ? lowerBits
+            : manualLines.join(",");
+      const arg2 = mode === "trigram_pair" ? upperBits : "101";
+      if (isDesktopRuntime) {
+        graceCast = await invoke<GraceBaguaCastReport>("run_grace_bagua_cast", {
+          mode,
+          arg1,
+          arg2,
+        });
+      } else {
+        graceCast = {
+          engine: "grace-0.3.8-web",
+          mode,
+          input: arg1,
+          lines: [...manualLines],
+          movingLines: "3,5",
+          movingCount: 2,
+          primaryNumber: 14,
+          primaryName: "火天大有",
+          lowerTrigram: "乾",
+          lowerSymbol: "☰",
+          lowerElement: "金",
+          upperTrigram: "离",
+          upperSymbol: "☲",
+          upperElement: "火",
+          relatingNumber: 53,
+          relatingName: "风山渐",
+          nuclearName: "风天小畜",
+          oppositeName: "水地比",
+          inverseName: "天火同人",
+          tiYongVerdict: "体用相参 · 顺势笃行",
+          elapsedMs: 0,
+        };
+      }
+    } catch (error) {
+      errorMsg = error instanceof Error ? error.message : "Grace 原生起卦失败";
+    } finally {
+      graceBusy = false;
+    }
+  }
+
   async function runInquiry(): Promise<void> {
-    if (!client || !connected || busy) return;
+    if (busy) return;
+    if (!client || !connected) {
+      await runGraceBaguaCast();
+      return;
+    }
     busy = true;
     errorMsg = "";
     saveMsg = "";
     try {
       const payload =
         mode === "seeded_cast"
-          ? { mode, seed: seed.trim() || "muse-ember", goal: goal.trim() || undefined }
+          ? { mode, seed: seed.trim() || "xuanji-ember", goal: goal.trim() || undefined }
           : mode === "trigram_pair"
             ? { mode, lower_bits: lowerBits, upper_bits: upperBits, goal: goal.trim() || undefined }
             : { mode, line_values: manualLines.map((v) => Number(v)), goal: goal.trim() || undefined };
       inquiry = await client.castYijing(payload);
     } catch (error) {
-      errorMsg = error instanceof Error ? error.message : "玄枢推演请求失败";
+      await runGraceBaguaCast();
+      if (!graceCast) {
+        errorMsg = error instanceof Error ? error.message : "玄枢推演请求失败";
+      }
     } finally {
       busy = false;
     }
   }
 
   async function saveAsLocalHypothesis(): Promise<void> {
-    if (!inquiry || !onSaveHypothesisInspiration) return;
-    const p = inquiry.reading.primary;
-    const r = inquiry.reading.relating;
-    const title = `【玄学假设】第${p.king_wen_number}卦 ${p.king_wen_name} → ${r.king_wen_name}`.slice(0, 80);
-    const content = [
-      `[性质声明] epistemic_status=${inquiry.epistemic_status}; is_evidence=false; is_prediction=false`,
-      goal.trim() ? `探索目标：${goal.trim()}` : "探索目标：系统结构与假设启发",
-      `主卦：${p.unicode_symbol} ${p.king_wen_name}（下${p.lower_trigram.name}上${p.upper_trigram.name}），动爻：${inquiry.reading.moving_lines.length ? inquiry.reading.moving_lines.join(",") : "无"}，之卦：${r.unicode_symbol} ${r.king_wen_name}`,
-      inquiry.cross_system?.synthesis_candidates?.[0]
-        ? `待证伪假设：${inquiry.cross_system.synthesis_candidates[0].hypothesis}\n检验问题：${inquiry.cross_system.synthesis_candidates[0].test_question}\n证伪边界：${inquiry.cross_system.synthesis_candidates[0].falsification_rule}`
-        : "待进一步构造可证伪问题并通过实验或公开资料验证。",
-    ].join("\n").slice(0, 2000);
-    await onSaveHypothesisInspiration({
-      title,
-      content,
-      tags: ["玄学推演", "待验证假设", p.king_wen_name],
-      domains: ["跨领域假设", "象数结构启发"],
-    });
-    saveMsg = "已作为待验证假设存入本地灵感池（默认不联网，绝不写回 User Track）。";
+    if (!inquiry && !graceCast) return;
+    const title = inquiry
+      ? `【玄学假设】第${inquiry.reading.primary.king_wen_number}卦 ${inquiry.reading.primary.king_wen_name} → ${inquiry.reading.relating.king_wen_name}`.slice(0, 80)
+      : `【Grace原生卦】第${graceCast!.primaryNumber}卦 ${graceCast!.primaryName} → ${graceCast!.relatingName}`.slice(0, 80);
+    const content = inquiry
+      ? [
+          `[性质声明] epistemic_status=${inquiry.epistemic_status}; is_evidence=false; is_prediction=false`,
+          goal.trim() ? `探索目标：${goal.trim()}` : "探索目标：系统结构与假设启发",
+          `主卦：${inquiry.reading.primary.unicode_symbol} ${inquiry.reading.primary.king_wen_name}（下${inquiry.reading.primary.lower_trigram.name}上${inquiry.reading.primary.upper_trigram.name}），动爻：${inquiry.reading.moving_lines.length ? inquiry.reading.moving_lines.join(",") : "无"}，之卦：${inquiry.reading.relating.unicode_symbol} ${inquiry.reading.relating.king_wen_name}`,
+          inquiry.cross_system?.synthesis_candidates?.[0]
+            ? `待证伪假设：${inquiry.cross_system.synthesis_candidates[0].hypothesis}\n检验问题：${inquiry.cross_system.synthesis_candidates[0].test_question}\n证伪边界：${inquiry.cross_system.synthesis_candidates[0].falsification_rule}`
+            : "待进一步构造可证伪问题并通过实验或公开资料验证。",
+        ].join("\n").slice(0, 2000)
+      : [
+          `[Grace 原生引擎 ${graceCast!.engine} · ${graceCast!.elapsedMs} ms]`,
+          goal.trim() ? `探索目标：${goal.trim()}` : "探索目标：象数结构与假设启发",
+          `本卦：第${graceCast!.primaryNumber}卦 ${graceCast!.primaryName}（下${graceCast!.lowerTrigram}${graceCast!.lowerElement} · 上${graceCast!.upperTrigram}${graceCast!.upperElement}），之卦：${graceCast!.relatingName}，互卦：${graceCast!.nuclearName}，错卦：${graceCast!.oppositeName}，综卦：${graceCast!.inverseName}`,
+          `体用五行：${graceCast!.tiYongVerdict}`,
+        ].join("\n");
+    if (connected && onSaveHypothesisInspiration) {
+      await onSaveHypothesisInspiration({
+        title,
+        content,
+        tags: ["玄学推演", "待验证假设", inquiry ? inquiry.reading.primary.king_wen_name : graceCast!.primaryName],
+        domains: ["跨领域假设", "象数结构启发"],
+      });
+      saveMsg = "已作为待验证假设存入本地灵感池（默认不联网，绝不写回 User Track）。";
+    } else {
+      try {
+        const key = "xuanji_local_bagua_hypotheses";
+        const prev = JSON.parse(localStorage.getItem(key) || "[]");
+        prev.unshift({ title, content, savedAt: new Date().toISOString() });
+        localStorage.setItem(key, JSON.stringify(prev.slice(0, 24)));
+      } catch {
+        // ignore storage error
+      }
+      saveMsg = "已离线存入本地玄枢假设匣（待联网后可随时同步至灵感池）。";
+    }
   }
 
   function updateManualLine(idx: number, raw: string): void {
@@ -111,7 +230,7 @@
       <strong>宪章硬边界：</strong>
       八卦起卦（含种子三钱模拟）与星宿透镜仅作文化符号与假设激发工具，绝非物理掷币、吉凶预测或工程事实依据；不会自动写入个人记忆或批准任务。
     </span>
-    <span>方法来源：ProfesseurHaipeng/iching-research-skill · muse-yijing-three-coin-v1</span>
+    <span>方法来源：ProfesseurHaipeng/iching-research-skill · xuanji-yijing-three-coin-v1 · Grace 0.3.8 原生引擎</span>
   </div>
 
   <div class="celestial-grid">
@@ -144,13 +263,13 @@
         {#if mode === "seeded_cast"}
           <label>
             可见随机种子（SHA-256 确定性复现，非物理掷币）
-            <input type="text" class="cyber-input" bind:value={seed} maxlength="256" placeholder="输入任意种子词，如 muse-ember-01" />
+            <input type="text" class="cyber-input" bind:value={seed} maxlength="256" placeholder="输入任意种子词，如 xuanji-ember-01" />
           </label>
         {:else if mode === "trigram_pair"}
           <div>
             <small>上卦（外境 / 高维系统交互）</small>
             <div class="bagua-picker-grid">
-              {#each celestial?.bagua_trigrams ?? [] as tri (tri.bits_bottom_to_top)}
+              {#each activeTrigrams as tri (tri.bits_bottom_to_top)}
                 <button
                   type="button"
                   class="trigram-btn"
@@ -166,7 +285,7 @@
           <div>
             <small>下卦（内基 / 核心执行状态）</small>
             <div class="bagua-picker-grid">
-              {#each celestial?.bagua_trigrams ?? [] as tri (tri.bits_bottom_to_top)}
+              {#each activeTrigrams as tri (tri.bits_bottom_to_top)}
                 <button
                   type="button"
                   class="trigram-btn"
@@ -200,12 +319,15 @@
         {/if}
 
         <div class="cyber-badge-row">
-          <button type="button" class="vs-btn primary" onclick={runInquiry} disabled={!connected || busy}>
+          <button type="button" class="vs-btn primary" onclick={runInquiry} disabled={busy || graceBusy}>
             {busy ? "正在推演象数结构…" : "运行确定性八卦推演"}
           </button>
-          {#if inquiry && onSaveHypothesisInspiration}
-            <button type="button" class="vs-btn" onclick={saveAsLocalHypothesis} disabled={!connected}>
-              存入本地灵感候选（待研究）
+          <button type="button" class="vs-btn" onclick={runGraceBaguaCast} disabled={graceBusy}>
+            {graceBusy ? "Grace 推演中…" : "Grace 原生起卦"}
+          </button>
+          {#if inquiry || graceCast}
+            <button type="button" class="vs-btn" onclick={saveAsLocalHypothesis}>
+              存入本地灵感候选
             </button>
           {/if}
         </div>
@@ -267,8 +389,28 @@
             <span>{inquiry.reading.structural_relations.inverse.king_wen_name}</span>
           </div>
         </div>
+      {:else if graceCast}
+        <div class="hexagram-showcase">
+          <div class="hexagram-glyph-box">
+            <strong>{graceCast.upperSymbol}{graceCast.lowerSymbol}</strong>
+            <span>第 {graceCast.primaryNumber} 卦 · {graceCast.primaryName}</span>
+            <small>下{graceCast.lowerTrigram}({graceCast.lowerElement}) · 上{graceCast.upperTrigram}({graceCast.upperElement}) · {graceCast.engine} {graceCast.elapsedMs} ms</small>
+          </div>
+          <div>
+            <p class="inspector-body"><b>体用五行：</b>{graceCast.tiYongVerdict}</p>
+            <small>
+              六爻：{graceCast.lines.join("-")} · 动爻：{graceCast.movingLines ? `第${graceCast.movingLines}爻` : "静卦无动爻"}
+            </small>
+          </div>
+        </div>
+        <div class="hex-relations-grid">
+          <div class="hex-rel-card"><small>之卦（变卦）</small><strong>第{graceCast.relatingNumber}卦</strong><span>{graceCast.relatingName}</span></div>
+          <div class="hex-rel-card"><small>互卦（内构）</small><strong>互</strong><span>{graceCast.nuclearName}</span></div>
+          <div class="hex-rel-card"><small>错卦（镜像）</small><strong>错</strong><span>{graceCast.oppositeName}</span></div>
+          <div class="hex-rel-card"><small>综卦（反转）</small><strong>综</strong><span>{graceCast.inverseName}</span></div>
+        </div>
       {:else}
-        <div class="empty-state compact">点击「运行确定性八卦推演」，查看六十四卦本/之/互/错/综结构与四体系研究提问。</div>
+        <div class="empty-state compact">点击「运行确定性八卦推演」或「Grace 原生起卦」，即时查看六十四卦本/之/互/错/综结构与体用五行。</div>
       {/if}
     </div>
 

@@ -7466,6 +7466,82 @@
       graceWanxiangOracleBusy = false;
     }
   }
+
+  interface GraceBaguaCastReport {
+    engine: string;
+    mode: string;
+    input: string;
+    lines: number[];
+    movingLines: string;
+    movingCount: number;
+    primaryNumber: number;
+    primaryName: string;
+    lowerTrigram: string;
+    lowerSymbol: string;
+    lowerElement: string;
+    upperTrigram: string;
+    upperSymbol: string;
+    upperElement: string;
+    relatingNumber: number;
+    relatingName: string;
+    nuclearName: string;
+    oppositeName: string;
+    inverseName: string;
+    tiYongVerdict: string;
+    elapsedMs: number;
+  }
+
+  let graceBaguaCast: GraceBaguaCastReport | null = null;
+  let graceBaguaCastBusy = false;
+  let graceBaguaCastError = "";
+
+  async function runGraceBaguaCast(mode = "seeded_cast", arg1 = "xuanji-prometheus-ember", arg2 = "101") {
+    if (!isDesktopRuntime || graceBaguaCastBusy) return;
+    graceBaguaCastBusy = true;
+    graceBaguaCastError = "";
+    try {
+      graceBaguaCast = await invoke<GraceBaguaCastReport>("run_grace_bagua_cast", { mode, arg1, arg2 });
+    } catch (err) {
+      graceBaguaCastError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceBaguaCastBusy = false;
+    }
+  }
+
+  interface GraceImmortalTrialReport {
+    engine: string;
+    dir: string;
+    action: string;
+    realmIndex: number;
+    realmName: string;
+    xp: number;
+    nextRealmXp: number;
+    progressPct: number;
+    daoHeart: number;
+    spiritPower: number;
+    demonsSlain: number;
+    breakthroughs: number;
+    powerIndex: number;
+    actionNote: string;
+    elapsedMs: number;
+  }
+
+  let graceImmortalTrial: GraceImmortalTrialReport | null = null;
+  let graceImmortalTrialBusy = false;
+  let graceImmortalTrialError = "";
+
+  async function runGraceImmortalTrial(action: "status" | "meditate" | "trial" | "spirit" | "breakthrough" | "reset" = "status") {
+    if (!isDesktopRuntime || graceImmortalTrialBusy) return;
+    graceImmortalTrialBusy = true;
+    graceImmortalTrialError = "";
+    try {
+      graceImmortalTrial = await invoke<GraceImmortalTrialReport>("run_grace_immortal_trial", { action });
+    } catch (err) {
+      graceImmortalTrialError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceImmortalTrialBusy = false;
+    }
+  }
   function runProgressiveAtelierHydration() {
     const token = ++hydrationToken;
     const tasks: Array<() => void> = [
@@ -7505,6 +7581,8 @@
       () => { if (isDesktopRuntime && !graceWuxingHarmony) void runGraceWuxingHarmony(); },
       () => { if (!graceSanbaoRecharge) void runGraceSanbaoRecharge("status"); },
       () => { if (isDesktopRuntime && !graceWanxiangOracle) void runGraceWanxiangOracle("career"); },
+      () => { if (isDesktopRuntime && !graceBaguaCast) void runGraceBaguaCast("seeded_cast", "xuanji-prometheus-ember", "101"); },
+      () => { if (isDesktopRuntime && !graceImmortalTrial) void runGraceImmortalTrial("status"); },
       () => { if (isDesktopRuntime && !graceRecent) void runGraceRecentActivity(); },
       () => { if (isDesktopRuntime && !graceIndex) void runGraceWorkspaceIndex(); },
       () => { if (isDesktopRuntime && !graceManifest) void runGraceAssetManifest(); },
@@ -10713,6 +10791,59 @@
                   onclick={() => { playHealingSfx("bowl"); void runGraceWanxiangOracle(it.key); }}
                 >{it.label}</button>
               {/each}
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 赛博玄枢 · 六十四卦（第 42 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceBaguaCast ? `第${graceBaguaCast.primaryNumber}卦 ${graceBaguaCast.primaryName} → ${graceBaguaCast.relatingName} · ${graceBaguaCast.elapsedMs} ms` : "待起卦"}
+              </span>
+            </div>
+            {#if graceBaguaCast}
+              <p class="mt-path">
+                下{graceBaguaCast.lowerTrigram}({graceBaguaCast.lowerElement})上{graceBaguaCast.upperTrigram}({graceBaguaCast.upperElement}) · 互:{graceBaguaCast.nuclearName} · 错:{graceBaguaCast.oppositeName} · 综:{graceBaguaCast.inverseName}
+              </p>
+              <p class="mt-path">体用五行：{graceBaguaCast.tiYongVerdict}（六爻 {graceBaguaCast.lines.join("-")}）</p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 确定性六十四卦引擎，0 ms 算出本/之/互/错/综与体用生克。</p>
+            {/if}
+            {#if graceBaguaCastError}
+              <p class="mt-path">玄枢起卦提示：{graceBaguaCastError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceBaguaCastBusy} onclick={() => { playHealingSfx("bowl"); void runGraceBaguaCast("seeded_cast", `xuanji-${Date.now() % 997}`, "101"); }}>种子起卦</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceBaguaCastBusy} onclick={() => { playHealingSfx("tap"); void runGraceBaguaCast("trigram_pair", "111", "101"); }}>火天大有</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceBaguaCastBusy} onclick={() => { playHealingSfx("tap"); void runGraceBaguaCast("trigram_pair", "101", "010"); }}>水火既济</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceBaguaCastBusy} onclick={() => { playHealingSfx("tap"); void runGraceBaguaCast("manual_lines", "7,8,9,7,6,8", "101"); }}>六爻动变</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 修仙功法 · 心魔试炼（第 43 号 ELF · 150 模块）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceImmortalTrial ? `${graceImmortalTrial.realmName} · 修为${graceImmortalTrial.xp}/${graceImmortalTrial.nextRealmXp} · ${graceImmortalTrial.elapsedMs} ms` : "待修炼"}
+              </span>
+            </div>
+            {#if graceImmortalTrial}
+              <p class="mt-path">
+                道心 {graceImmortalTrial.daoHeart} · 灵力 {graceImmortalTrial.spiritPower} · 斩魔 {graceImmortalTrial.demonsSlain} · 渡劫 {graceImmortalTrial.breakthroughs} · 战力 {graceImmortalTrial.powerIndex}
+              </p>
+              <p class="mt-path">{graceImmortalTrial.actionNote}</p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 持久化修仙功法账本，零延迟推进境界与心魔试炼。</p>
+            {/if}
+            {#if graceImmortalTrialError}
+              <p class="mt-path">修仙试炼提示：{graceImmortalTrialError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceImmortalTrialBusy} onclick={() => { playMeridianResonance("jue"); void runGraceImmortalTrial("meditate"); }}>打坐吐纳</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceImmortalTrialBusy} onclick={() => { playMeridianResonance("shang"); void runGraceImmortalTrial("trial"); }}>斩心魔劫</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceImmortalTrialBusy} onclick={() => { playMeridianResonance("yu"); void runGraceImmortalTrial("spirit"); }}>调和灵根</button>
+              <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceImmortalTrialBusy} onclick={() => { playMeridianResonance("gong"); void runGraceImmortalTrial("breakthrough"); }}>破境渡劫</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceImmortalTrialBusy} onclick={() => { playHealingSfx("tap"); void runGraceImmortalTrial("reset"); }}>重修道基</button>
             </div>
           </article>
 

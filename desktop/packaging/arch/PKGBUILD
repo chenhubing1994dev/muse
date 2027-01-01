@@ -1,7 +1,7 @@
 # Maintainer: Xuanji Project <xuanji@localhost>
 pkgname=xuanji-desktop
 pkgver=0.1.0
-pkgrel=139
+pkgrel=140
 pkgdesc="璇玑 (Xuanji) local-first Eastern-craft AI workstation & Five-Tone healing studio (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/xuanji"
@@ -332,6 +332,18 @@ package() {
       "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-wanxiang-oracle"
     install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-wanxiang-oracle" \
       "${pkgdir}/usr/bin/xuanji-grace-wanxiang-oracle"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-bagua-cast" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-bagua-cast" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-bagua-cast"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-bagua-cast" \
+      "${pkgdir}/usr/bin/xuanji-grace-bagua-cast"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-immortal-trial" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-immortal-trial" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-immortal-trial"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-immortal-trial" \
+      "${pkgdir}/usr/bin/xuanji-grace-immortal-trial"
   fi
   ln -s Xuanji "${pkgdir}/usr/lib/xuanji-desktop"
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import {
     decideControlApproval,
     fetchImmortalExport,
@@ -1381,6 +1382,103 @@
       chronicleProgress = 0;
     }
   }
+
+  interface GraceImmortalTrialReport {
+    engine: string;
+    dir: string;
+    action: string;
+    realmIndex: number;
+    realmName: string;
+    xp: number;
+    nextRealmXp: number;
+    progressPct: number;
+    daoHeart: number;
+    spiritPower: number;
+    demonsSlain: number;
+    breakthroughs: number;
+    powerIndex: number;
+    actionNote: string;
+    elapsedMs: number;
+  }
+
+  const isDesktopRuntime = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  let graceImmortal: GraceImmortalTrialReport | null = null;
+  let graceImmortalBusy = false;
+
+  async function runGraceImmortalAction(
+    action: "status" | "meditate" | "trial" | "spirit" | "breakthrough" | "reset",
+  ): Promise<void> {
+    if (graceImmortalBusy) return;
+    graceImmortalBusy = true;
+    try {
+      if (isDesktopRuntime) {
+        graceImmortal = await invoke<GraceImmortalTrialReport>("run_grace_immortal_trial", { action });
+      } else {
+        const cur = graceImmortal ?? {
+          engine: "grace-0.3.8-web",
+          dir: "browser",
+          action: "status",
+          realmIndex: 0,
+          realmName: "炼气期",
+          xp: 30,
+          nextRealmXp: 100,
+          progressPct: 30,
+          daoHeart: 72,
+          spiritPower: 70,
+          demonsSlain: 0,
+          breakthroughs: 0,
+          powerIndex: 71,
+          actionNote: "仙途脉象已同步",
+          elapsedMs: 0,
+        };
+        const realms = ["炼气期", "筑基期", "金丹期", "元婴期", "化神期", "合体期", "大乘期", "渡劫飞升"];
+        const needs = [100, 160, 240, 340, 460, 600, 780, 999];
+        let r = cur.realmIndex;
+        let xp = cur.xp;
+        let dh = cur.daoHeart;
+        let sp = cur.spiritPower;
+        let ds = cur.demonsSlain;
+        let bt = cur.breakthroughs;
+        let note = cur.actionNote;
+        if (action === "meditate") { xp += 18; dh = Math.min(100, dh + 6); sp = Math.min(100, sp + 5); note = "打坐吐纳圆满：修为+18"; }
+        else if (action === "trial") { xp += 24; dh = Math.min(100, dh + 12); ds += 1; note = "心魔试炼获胜：斩魔+1"; }
+        else if (action === "spirit") { xp += 16; sp = Math.min(100, sp + 14); dh = Math.min(100, dh + 4); note = "五行灵根调和：灵力+14"; }
+        else if (action === "breakthrough") {
+          const need = needs[r] ?? 999;
+          if (r < 7 && xp >= need) { xp -= need; r += 1; bt += 1; dh = Math.min(100, dh + 10); sp = Math.min(100, sp + 10); note = `成功破境晋升「${realms[r]}」`; }
+          else { xp += 28; note = "蓄力冲击境界：修为+28"; }
+        } else if (action === "reset") { r = 0; xp = 30; dh = 72; sp = 70; ds = 0; bt = 0; note = "已重修道基"; }
+        const nextNeed = needs[r] ?? 999;
+        graceImmortal = {
+          ...cur,
+          action,
+          realmIndex: r,
+          realmName: realms[r] ?? "渡劫飞升",
+          xp,
+          nextRealmXp: nextNeed,
+          progressPct: Math.min(100, Math.floor((xp * 100) / nextNeed)),
+          daoHeart: dh,
+          spiritPower: sp,
+          demonsSlain: ds,
+          breakthroughs: bt,
+          powerIndex: Math.min(100, Math.floor((dh + sp) / 2 + r * 4)),
+          actionNote: note,
+          elapsedMs: 0,
+        };
+      }
+      if (action !== "status" && graceImmortal) {
+        noticeMsg = `[Grace 原生修仙枢] ${graceImmortal.actionNote}`;
+      }
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "Grace 修仙功法引擎调用失败";
+    } finally {
+      graceImmortalBusy = false;
+    }
+  }
+
+  onMount(() => {
+    void runGraceImmortalAction("status");
+  });
 </script>
 
 <section class={`immortal-shell ${reduceMotion ? "reduce-motion" : ""}`}>
@@ -1425,6 +1523,28 @@
   {#if noticeMsg}
     <div class="banner is-ok" role="status">{noticeMsg}</div>
   {/if}
+
+  <div class="card" style="margin-bottom:14px;border:1px solid rgba(201,169,106,0.45);background:linear-gradient(135deg,rgba(246,241,231,0.92),rgba(236,244,239,0.92));">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <strong style="color:#3f6659;">Grace 原生修仙功法枢 · 第 43 号 ELF（150 模块里程碑）</strong>
+        <p class="muted" style="margin:4px 0 0;">
+          {#if graceImmortal}
+            {graceImmortal.realmName} · 修为 {graceImmortal.xp}/{graceImmortal.nextRealmXp}（{graceImmortal.progressPct}%）· 道心 {graceImmortal.daoHeart} · 灵力 {graceImmortal.spiritPower} · 斩魔 {graceImmortal.demonsSlain} · 渡劫 {graceImmortal.breakthroughs} · {graceImmortal.elapsedMs} ms
+          {:else}
+            零依赖 Grace 0.3.8 原生修仙账本，离线亦可随时吐纳、斩心魔、调灵根与破境渡劫。
+          {/if}
+        </p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button type="button" class="btn-jade" disabled={graceImmortalBusy} onclick={() => void runGraceImmortalAction("meditate")}>打坐吐纳</button>
+        <button type="button" class="btn-gold" disabled={graceImmortalBusy} onclick={() => void runGraceImmortalAction("trial")}>斩心魔劫</button>
+        <button type="button" class="btn-astral" disabled={graceImmortalBusy} onclick={() => void runGraceImmortalAction("spirit")}>调和灵根</button>
+        <button type="button" class="btn-gold" disabled={graceImmortalBusy} onclick={() => void runGraceImmortalAction("breakthrough")}>破境渡劫</button>
+        <button type="button" class="btn-ghost" disabled={graceImmortalBusy} onclick={() => void runGraceImmortalAction("reset")}>重修道基</button>
+      </div>
+    </div>
+  </div>
 
   {#if !snapshot && loading}
     <div class="card empty-card">正在连接天道中枢与个人成长账本…</div>

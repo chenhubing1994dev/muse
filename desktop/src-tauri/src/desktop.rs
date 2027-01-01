@@ -3917,6 +3917,154 @@ fn run_grace_wanxiang_oracle(
     serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 万象玄学报告失败: {e}"))
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceBaguaCastReport {
+    engine: String,
+    mode: String,
+    input: String,
+    lines: Vec<u8>,
+    moving_lines: String,
+    moving_count: u64,
+    primary_number: u64,
+    primary_name: String,
+    lower_trigram: String,
+    lower_symbol: String,
+    lower_element: String,
+    upper_trigram: String,
+    upper_symbol: String,
+    upper_element: String,
+    relating_number: u64,
+    relating_name: String,
+    nuclear_name: String,
+    opposite_name: String,
+    inverse_name: String,
+    ti_yong_verdict: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_bagua_cast_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-bagua-cast"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-bagua-cast"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-bagua-cast"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-bagua-cast"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_bagua_cast(
+    root_state: tauri::State<'_, ProjectRootState>,
+    mode: Option<String>,
+    arg1: Option<String>,
+    arg2: Option<String>,
+) -> Result<GraceBaguaCastReport, String> {
+    let safe_mode = match mode.as_deref().unwrap_or("seeded_cast") {
+        "trigram_pair" => "trigram_pair",
+        "manual_lines" => "manual_lines",
+        _ => "seeded_cast",
+    };
+    let safe_arg1 = arg1.unwrap_or_else(|| "xuanji-prometheus-ember".to_string());
+    let safe_arg2 = arg2.unwrap_or_else(|| "101".to_string());
+
+    let bin = resolve_grace_bagua_cast_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 六十四卦引擎 xuanji-grace-bagua-cast，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(safe_mode)
+        .arg(&safe_arg1)
+        .arg(&safe_arg2)
+        .output()
+        .map_err(|e| format!("调用 Grace 六十四卦引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 六十四卦引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 六十四卦报告失败: {e}"))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceImmortalTrialReport {
+    engine: String,
+    dir: String,
+    action: String,
+    realm_index: u64,
+    realm_name: String,
+    xp: u64,
+    next_realm_xp: u64,
+    progress_pct: u64,
+    dao_heart: u64,
+    spirit_power: u64,
+    demons_slain: u64,
+    breakthroughs: u64,
+    power_index: u64,
+    action_note: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_immortal_trial_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-immortal-trial"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-immortal-trial"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-immortal-trial"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-immortal-trial"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_immortal_trial(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    action: Option<String>,
+) -> Result<GraceImmortalTrialReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_action = match action.as_deref().unwrap_or("status") {
+        "meditate" => "meditate",
+        "trial" => "trial",
+        "spirit" => "spirit",
+        "breakthrough" => "breakthrough",
+        "reset" => "reset",
+        _ => "status",
+    };
+
+    let bin = resolve_grace_immortal_trial_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 修仙功法引擎 xuanji-grace-immortal-trial，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_action)
+        .output()
+        .map_err(|e| format!("调用 Grace 修仙功法引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 修仙功法引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 修仙功法报告失败: {e}"))
+}
+
 #[tauri::command]
 fn is_mobile_companion() -> bool {
     false
@@ -4174,7 +4322,9 @@ pub fn run() {
             run_grace_daoyi_sanbao,
             run_grace_wuxing_harmony,
             run_grace_sanbao_recharge,
-            run_grace_wanxiang_oracle
+            run_grace_wanxiang_oracle,
+            run_grace_bagua_cast,
+            run_grace_immortal_trial
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Xuanji desktop application");
