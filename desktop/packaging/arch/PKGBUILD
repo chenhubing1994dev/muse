@@ -1,7 +1,7 @@
 # Maintainer: Xuanji Project <xuanji@localhost>
 pkgname=xuanji-desktop
 pkgver=0.1.0
-pkgrel=141
+pkgrel=142
 pkgdesc="璇玑 (Xuanji) local-first Eastern-craft AI workstation & Five-Tone healing studio (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/xuanji"
@@ -356,6 +356,18 @@ package() {
       "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-forge-spark"
     install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-forge-spark" \
       "${pkgdir}/usr/bin/xuanji-grace-forge-spark"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-soul-resonance" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-soul-resonance" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-soul-resonance"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-soul-resonance" \
+      "${pkgdir}/usr/bin/xuanji-grace-soul-resonance"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-task-triage" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-task-triage" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-task-triage"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-task-triage" \
+      "${pkgdir}/usr/bin/xuanji-grace-task-triage"
   fi
   ln -s Xuanji "${pkgdir}/usr/lib/xuanji-desktop"
 

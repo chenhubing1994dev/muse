@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import { filterQueueTasks } from "../../queue-filter.js";
   import PlanProgressView from "./PlanProgressView.svelte";
   import { relativeTime } from "./appFormatters";
@@ -19,6 +21,64 @@
   let queueStatusFilter = "all";
 
   $: filteredQueueTasks = filterQueueTasks(queueSnapshot?.active ?? [], queueQuery, queueStatusFilter);
+
+  interface GraceTaskTriageReport {
+    engine: string;
+    dir: string;
+    action: string;
+    completedCount: number;
+    sprintCount: number;
+    deferredCount: number;
+    focusScore: number;
+    priorityTask: string;
+    triageAdvice: string;
+    elapsedMs: number;
+  }
+
+  const isDesktopRuntime = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  let graceTriage: GraceTaskTriageReport | null = null;
+  let graceTriageBusy = false;
+
+  async function runGraceTaskTriage(action: "status" | "focus" | "complete" | "sprint" | "defer" | "reset"): Promise<void> {
+    if (graceTriageBusy) return;
+    graceTriageBusy = true;
+    try {
+      if (isDesktopRuntime) {
+        graceTriage = await invoke<GraceTaskTriageReport>("run_grace_task_triage", { action });
+      } else {
+        const cur = graceTriage ?? {
+          engine: "grace-0.3.8-web",
+          dir: "browser",
+          action: "status",
+          completedCount: 0,
+          sprintCount: 0,
+          deferredCount: 0,
+          focusScore: 75,
+          priorityTask: "聚焦当前最高杠杆成品，先闭环一件最小可交付物",
+          triageAdvice: "任务分诊已同步",
+          elapsedMs: 0,
+        };
+        let comp = cur.completedCount;
+        let spr = cur.sprintCount;
+        let def = cur.deferredCount;
+        let foc = cur.focusScore;
+        let pri = cur.priorityTask;
+        let adv = cur.triageAdvice;
+        if (action === "focus") { foc = Math.min(100, foc + 8); pri = "P0 首务：完成当前核心功能实测并交付"; adv = "已锁定最高优先级（专注度+8）"; }
+        else if (action === "complete") { comp += 1; foc = Math.min(100, foc + 6); pri = `已达成 ${comp} 项闭环成果`; adv = "打卡完结 +1！"; }
+        else if (action === "sprint") { spr += 1; foc = Math.min(100, foc + 10); pri = `第 ${spr} 轮 25 分钟心流冲刺中`; adv = "心流冲刺启动（专注度+10）"; }
+        else if (action === "defer") { def += 1; foc = Math.min(100, foc + 3); pri = "已将低优先级支线延后复盘"; adv = "温和减负 +1"; }
+        else if (action === "reset") { comp = 0; spr = 0; def = 0; foc = 75; pri = "今日任务队列已清零"; adv = "心流计数已重置"; }
+        graceTriage = { ...cur, action, completedCount: comp, sprintCount: spr, deferredCount: def, focusScore: foc, priorityTask: pri, triageAdvice: adv, elapsedMs: 0 };
+      }
+    } finally {
+      graceTriageBusy = false;
+    }
+  }
+
+  onMount(() => {
+    void runGraceTaskTriage("status");
+  });
 </script>
 
 <header class="view-head">
@@ -31,6 +91,28 @@
     <span class="chip is-quiet">{workflowRuns.length} 工作流</span>
   </div>
 </header>
+
+<section class="card" style="margin-bottom:14px;border:1px solid rgba(201,169,106,0.45);background:linear-gradient(135deg,rgba(246,241,231,0.95),rgba(236,244,239,0.9));">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+    <div style="min-width:240px;flex:1;">
+      <strong style="color:#3f6659;">Grace 任务心流分诊 · 第 47 号 ELF（0 ms 本地执行账本）</strong>
+      <p style="margin:4px 0 0;font-size:12px;color:#5a5448;">
+        {#if graceTriage}
+          专注度 {graceTriage.focusScore} · 已完结 {graceTriage.completedCount} · 冲刺 {graceTriage.sprintCount} 轮 · 延期 {graceTriage.deferredCount} · {graceTriage.elapsedMs} ms — <b>{graceTriage.priorityTask}</b>（{graceTriage.triageAdvice}）
+        {:else}
+          零依赖 Grace 0.3.8 任务心流分诊引擎，离线也可即时排定首务、打卡完结与开启 25 分钟深度冲刺。
+        {/if}
+      </p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      <button type="button" class="btn is-sm is-primary" disabled={graceTriageBusy} onclick={() => void runGraceTaskTriage("focus")}>排定首务</button>
+      <button type="button" class="btn is-sm" disabled={graceTriageBusy} onclick={() => void runGraceTaskTriage("complete")}>打卡完结</button>
+      <button type="button" class="btn is-sm" disabled={graceTriageBusy} onclick={() => void runGraceTaskTriage("sprint")}>心流冲刺</button>
+      <button type="button" class="btn is-sm" disabled={graceTriageBusy} onclick={() => void runGraceTaskTriage("defer")}>温和复盘</button>
+      <button type="button" class="btn is-sm" disabled={graceTriageBusy} onclick={() => void runGraceTaskTriage("reset")}>清空计数</button>
+    </div>
+  </div>
+</section>
 
 <PlanProgressView queue={queueSnapshot} {workflowRuns} commanderStatus={commanderStatusSnapshot} {connected} />
 

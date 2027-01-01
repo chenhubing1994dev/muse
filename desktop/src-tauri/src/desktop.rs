@@ -4209,6 +4209,142 @@ fn run_grace_forge_spark(
     serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 灵感锻造炉报告失败: {e}"))
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceSoulResonanceReport {
+    engine: String,
+    dir: String,
+    mode: String,
+    vitality: u64,
+    resonance: u64,
+    clarity: u64,
+    sessions: u64,
+    soul_state: String,
+    insight: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_soul_resonance_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-soul-resonance"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-soul-resonance"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-soul-resonance"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-soul-resonance"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_soul_resonance(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    mode: Option<String>,
+) -> Result<GraceSoulResonanceReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_mode = match mode.as_deref().unwrap_or("status") {
+        "pulse" => "pulse",
+        "dream" => "dream",
+        "parliament" => "parliament",
+        "symphony" => "symphony",
+        "reset" => "reset",
+        _ => "status",
+    };
+
+    let bin = resolve_grace_soul_resonance_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 灵枢共振引擎 xuanji-grace-soul-resonance，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_mode)
+        .output()
+        .map_err(|e| format!("调用 Grace 灵枢共振引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 灵枢共振引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 灵枢共振报告失败: {e}"))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceTaskTriageReport {
+    engine: String,
+    dir: String,
+    action: String,
+    completed_count: u64,
+    sprint_count: u64,
+    deferred_count: u64,
+    focus_score: u64,
+    priority_task: String,
+    triage_advice: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_task_triage_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-task-triage"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-task-triage"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-task-triage"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-task-triage"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_task_triage(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    action: Option<String>,
+) -> Result<GraceTaskTriageReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_action = match action.as_deref().unwrap_or("status") {
+        "focus" => "focus",
+        "complete" => "complete",
+        "sprint" => "sprint",
+        "defer" => "defer",
+        "reset" => "reset",
+        _ => "status",
+    };
+
+    let bin = resolve_grace_task_triage_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 任务分诊引擎 xuanji-grace-task-triage，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_action)
+        .output()
+        .map_err(|e| format!("调用 Grace 任务分诊引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 任务分诊引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 任务分诊报告失败: {e}"))
+}
+
 #[tauri::command]
 fn is_mobile_companion() -> bool {
     false
@@ -4470,7 +4606,9 @@ pub fn run() {
             run_grace_bagua_cast,
             run_grace_immortal_trial,
             run_grace_wealth_ledger,
-            run_grace_forge_spark
+            run_grace_forge_spark,
+            run_grace_soul_resonance,
+            run_grace_task_triage
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Xuanji desktop application");

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import {
     fetchEvolutionWorkshop,
     fetchPublishPacks,
@@ -3939,6 +3940,79 @@
     pulse?.vram_ecosystem?.vram_utilization_pct != null
       ? Math.max(0, Math.min(100, pulse.vram_ecosystem.vram_utilization_pct))
       : 0;
+
+  interface GraceSoulResonanceReport {
+    engine: string;
+    dir: string;
+    mode: string;
+    vitality: number;
+    resonance: number;
+    clarity: number;
+    sessions: number;
+    soulState: string;
+    insight: string;
+    elapsedMs: number;
+  }
+
+  const isDesktopRuntime = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  let graceSoul: GraceSoulResonanceReport | null = null;
+  let graceSoulBusy = false;
+
+  async function runGraceSoulAction(mode: "status" | "pulse" | "dream" | "parliament" | "symphony" | "reset"): Promise<void> {
+    if (graceSoulBusy) return;
+    graceSoulBusy = true;
+    try {
+      if (isDesktopRuntime) {
+        graceSoul = await invoke<GraceSoulResonanceReport>("run_grace_soul_resonance", { mode });
+      } else {
+        const cur = graceSoul ?? {
+          engine: "grace-0.3.8-web",
+          dir: "browser",
+          mode: "status",
+          vitality: 74,
+          resonance: 78,
+          clarity: 76,
+          sessions: 0,
+          soulState: "澄明初启 · 蓄势待发",
+          insight: "灵枢脉搏平稳，可随时开启灵机梦境或三省议事",
+          elapsedMs: 0,
+        };
+        let v = cur.vitality;
+        let r = cur.resonance;
+        let c = cur.clarity;
+        let s = cur.sessions;
+        let ins = cur.insight;
+        if (mode === "pulse") { v = Math.min(100, v + 8); c = Math.min(100, c + 5); s += 1; ins = "灵魂脉搏校准完成：生命力+8 · 清明度+5"; }
+        else if (mode === "dream") { r = Math.min(100, r + 12); v = Math.min(100, v + 4); s += 1; ins = "反常识灵机：用 0 ms 本地引擎把复杂流程压缩为单屏成品"; }
+        else if (mode === "parliament") { c = Math.min(100, c + 12); r = Math.min(100, r + 5); s += 1; ins = "三省议事裁决：实干、审美与本地风控三权协同"; }
+        else if (mode === "symphony") { v = Math.min(100, v + 7); r = Math.min(100, r + 8); c = Math.min(100, c + 7); s += 1; ins = "五音灵韵交响合鸣：创意势能全链路拉满"; }
+        else if (mode === "reset") { v = 74; r = 78; c = 76; s = 0; ins = "灵枢已静心复位"; }
+        const avg = Math.floor((v + r + c) / 3);
+        graceSoul = {
+          ...cur,
+          mode,
+          vitality: v,
+          resonance: r,
+          clarity: c,
+          sessions: s,
+          soulState: avg >= 92 ? "天人合一 · 灵思泉涌" : avg >= 82 ? "神清气朗 · 共振巅峰" : "澄明初启 · 蓄势待发",
+          insight: ins,
+          elapsedMs: 0,
+        };
+      }
+      if (mode !== "status" && graceSoul) {
+        notice = `[Grace 灵枢共振] ${graceSoul.insight}`;
+      }
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "Grace 灵枢共振引擎调用失败";
+    } finally {
+      graceSoulBusy = false;
+    }
+  }
+
+  onMount(() => {
+    void runGraceSoulAction("status");
+  });
 </script>
 
 <section class="soul-hub" id="soul-hub">
@@ -3949,11 +4023,33 @@
     </div>
     <div class="soul-head-actions">
       <span class="chip is-live">{pulse?.sovereignty_badge ?? "LOCAL-FIRST · COMMANDER-GATED"}</span>
-      <button type="button" class="soul-btn" onclick={loadPulse} disabled={loading || !baseUrl}>
+      <button type="button" class="soul-btn" onclick={() => (baseUrl ? void loadPulse() : void runGraceSoulAction("pulse"))} disabled={loading || graceSoulBusy}>
         {loading ? "同步中…" : "刷新灵魂脉搏"}
       </button>
     </div>
   </header>
+
+  <div class="card" style="margin-bottom:14px;border:1px solid rgba(201,169,106,0.45);background:linear-gradient(135deg,rgba(246,241,231,0.94),rgba(236,244,239,0.9));">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <div style="min-width:240px;flex:1;">
+        <strong style="color:#3f6659;">Grace 灵枢共振 · 第 46 号 ELF（0 ms 原生意识脉搏）</strong>
+        <p style="margin:4px 0 0;font-size:12px;color:#5a5448;">
+          {#if graceSoul}
+            {graceSoul.soulState} · 生命力 {graceSoul.vitality} · 共振 {graceSoul.resonance} · 清明 {graceSoul.clarity} · {graceSoul.sessions}轮 · {graceSoul.elapsedMs} ms — {graceSoul.insight}
+          {:else}
+            零依赖 Grace 0.3.8 原生灵枢共振引擎，离线也可即时校准灵魂脉搏、开启反常识梦境与三省议事。
+          {/if}
+        </p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button type="button" class="soul-btn is-primary" disabled={graceSoulBusy} onclick={() => void runGraceSoulAction("pulse")}>校准脉搏</button>
+        <button type="button" class="soul-btn" disabled={graceSoulBusy} onclick={() => void runGraceSoulAction("dream")}>灵机梦境</button>
+        <button type="button" class="soul-btn" disabled={graceSoulBusy} onclick={() => void runGraceSoulAction("parliament")}>三省议事</button>
+        <button type="button" class="soul-btn" disabled={graceSoulBusy} onclick={() => void runGraceSoulAction("symphony")}>灵韵交响</button>
+        <button type="button" class="soul-btn" disabled={graceSoulBusy} onclick={() => void runGraceSoulAction("reset")}>静心复位</button>
+      </div>
+    </div>
+  </div>
 
   {#if errorMsg}
     <div class="soul-banner is-err" role="alert">{errorMsg}</div>

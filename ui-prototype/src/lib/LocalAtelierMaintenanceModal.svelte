@@ -7605,6 +7605,66 @@
       graceForgeSparkBusy = false;
     }
   }
+
+  interface GraceSoulResonanceReport {
+    engine: string;
+    dir: string;
+    mode: string;
+    vitality: number;
+    resonance: number;
+    clarity: number;
+    sessions: number;
+    soulState: string;
+    insight: string;
+    elapsedMs: number;
+  }
+
+  let graceSoulResonance: GraceSoulResonanceReport | null = null;
+  let graceSoulResonanceBusy = false;
+  let graceSoulResonanceError = "";
+
+  async function runGraceSoulResonance(mode: "status" | "pulse" | "dream" | "parliament" | "symphony" | "reset" = "status") {
+    if (!isDesktopRuntime || graceSoulResonanceBusy) return;
+    graceSoulResonanceBusy = true;
+    graceSoulResonanceError = "";
+    try {
+      graceSoulResonance = await invoke<GraceSoulResonanceReport>("run_grace_soul_resonance", { mode });
+    } catch (err) {
+      graceSoulResonanceError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceSoulResonanceBusy = false;
+    }
+  }
+
+  interface GraceTaskTriageReport {
+    engine: string;
+    dir: string;
+    action: string;
+    completedCount: number;
+    sprintCount: number;
+    deferredCount: number;
+    focusScore: number;
+    priorityTask: string;
+    triageAdvice: string;
+    elapsedMs: number;
+  }
+
+  let graceTaskTriage: GraceTaskTriageReport | null = null;
+  let graceTaskTriageBusy = false;
+  let graceTaskTriageError = "";
+
+  async function runGraceTaskTriage(action: "status" | "focus" | "complete" | "sprint" | "defer" | "reset" = "status") {
+    if (!isDesktopRuntime || graceTaskTriageBusy) return;
+    graceTaskTriageBusy = true;
+    graceTaskTriageError = "";
+    try {
+      graceTaskTriage = await invoke<GraceTaskTriageReport>("run_grace_task_triage", { action });
+    } catch (err) {
+      graceTaskTriageError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceTaskTriageBusy = false;
+    }
+  }
   function runProgressiveAtelierHydration() {
     const token = ++hydrationToken;
     const tasks: Array<() => void> = [
@@ -7648,6 +7708,8 @@
       () => { if (isDesktopRuntime && !graceImmortalTrial) void runGraceImmortalTrial("status"); },
       () => { if (isDesktopRuntime && !graceWealthLedger) void runGraceWealthLedger("status", 99); },
       () => { if (isDesktopRuntime && !graceForgeSpark) void runGraceForgeSpark("status"); },
+      () => { if (isDesktopRuntime && !graceSoulResonance) void runGraceSoulResonance("status"); },
+      () => { if (isDesktopRuntime && !graceTaskTriage) void runGraceTaskTriage("status"); },
       () => { if (isDesktopRuntime && !graceRecent) void runGraceRecentActivity(); },
       () => { if (isDesktopRuntime && !graceIndex) void runGraceWorkspaceIndex(); },
       () => { if (isDesktopRuntime && !graceManifest) void runGraceAssetManifest(); },
@@ -10960,6 +11022,52 @@
               <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceForgeSparkBusy} onclick={() => { playHealingSfx("tap"); void runGraceForgeSpark("research"); }}>深研选题</button>
               <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceForgeSparkBusy} onclick={() => { playHealingSfx("bowl"); void runGraceForgeSpark("wealth"); }}>变现方案</button>
               <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceForgeSparkBusy} onclick={() => { playMeridianResonance("gong"); void runGraceForgeSpark("healing"); }}>东方疗愈</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 灵枢共振 · 灵魂脉搏（第 46 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceSoulResonance ? `生命力${graceSoulResonance.vitality} · 共振${graceSoulResonance.resonance} · 清明${graceSoulResonance.clarity} · ${graceSoulResonance.elapsedMs} ms` : "待校准"}
+              </span>
+            </div>
+            {#if graceSoulResonance}
+              <p class="mt-path">{graceSoulResonance.soulState}（第 {graceSoulResonance.sessions} 轮）· {graceSoulResonance.insight}</p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 灵枢共振引擎，0 ms 校准灵魂脉搏、灵机梦境与三省议事。</p>
+            {/if}
+            {#if graceSoulResonanceError}
+              <p class="mt-path">灵枢共振提示：{graceSoulResonanceError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceSoulResonanceBusy} onclick={() => { playMeridianResonance("gong"); void runGraceSoulResonance("pulse"); }}>校准脉搏</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceSoulResonanceBusy} onclick={() => { playHealingSfx("bowl"); void runGraceSoulResonance("dream"); }}>灵机梦境</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceSoulResonanceBusy} onclick={() => { playHealingSfx("tap"); void runGraceSoulResonance("parliament"); }}>三省议事</button>
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceSoulResonanceBusy} onclick={() => { playMeridianResonance("zhi"); void runGraceSoulResonance("symphony"); }}>灵韵交响</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 任务分诊 · 心流执行（第 47 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceTaskTriage ? `专注${graceTaskTriage.focusScore} · 完结${graceTaskTriage.completedCount} · 冲刺${graceTaskTriage.sprintCount} · ${graceTaskTriage.elapsedMs} ms` : "待分诊"}
+              </span>
+            </div>
+            {#if graceTaskTriage}
+              <p class="mt-path">{graceTaskTriage.priorityTask} · {graceTaskTriage.triageAdvice}</p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 任务心流分诊账本，0 ms 排定首务、打卡完结与深度冲刺。</p>
+            {/if}
+            {#if graceTaskTriageError}
+              <p class="mt-path">任务分诊提示：{graceTaskTriageError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceTaskTriageBusy} onclick={() => { playHealingSfx("tap"); void runGraceTaskTriage("focus"); }}>排定首务</button>
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceTaskTriageBusy} onclick={() => { playHealingSfx("bowl"); void runGraceTaskTriage("complete"); }}>打卡完结</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceTaskTriageBusy} onclick={() => { playMeridianResonance("jue"); void runGraceTaskTriage("sprint"); }}>心流冲刺</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceTaskTriageBusy} onclick={() => { playHealingSfx("tap"); void runGraceTaskTriage("defer"); }}>温和复盘</button>
             </div>
           </article>
 
