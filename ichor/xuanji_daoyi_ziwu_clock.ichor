@@ -1,0 +1,147 @@
+// ichor/xuanji_daoyi_ziwu_clock.ichor — 璇玑 · 神血 Ichor 0.4.0 Wasm32 《道医·子午流注十二经络罗盘图》引擎 (73rd Ichor Wasm32 · 102nd Wasm32 · Module #144)
+// Zero-dependency 256x192 RGBA Daoist Medicine Ziwu Liuzhu 12-Meridian Clock (子午流注十二时辰 · 三宝太极核 · 当令经脉金针)
+// 4 styles: 0=黄庭青玉, 1=千金朱砂, 2=玄门墨金, 3=抱朴青瓷
+
+const FB_BASE: i64 = 4096
+const W: i64 = 256
+const H: i64 = 192
+
+fn clamp(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+fn abs_i(v: i64) -> i64 {
+    if v < 0 { return 0 - v }
+    v
+}
+
+fn hash2d(x: i64, y: i64, seed: i64) -> i64 {
+    var h: i64 = x * 374761393 + y * 668265263 + seed * 1442695041
+    let s1 = h >> 13
+    let x1 = h ^ s1
+    h = x1 * 1274126177
+    let s2 = h >> 16
+    let x2 = h ^ s2
+    return x2 & 255
+}
+
+fn render_daoyi_ziwu_clock(style: i64, seed: i64) -> i64 {
+    // Backdrop, Jade Ring, Gold Dial, Crimson Meridian Needle
+    var bgr: i64 = 240; var bgg: i64 = 242; var bgb: i64 = 232
+    var jr: i64 = 62;   var jg: i64 = 118;  var jb: i64 = 102
+    var gr: i64 = 216;  var gg: i64 = 176;  var gb: i64 = 86
+    var cr: i64 = 186;  var cg: i64 = 58;   var cb: i64 = 48
+
+    if style == 1 {
+        bgr = 246; bgg = 236; bgb = 220
+        jr = 176;  jg = 62;   jb = 48
+        gr = 234;  gg = 192;  gb = 96
+        cr = 54;   cg = 106;  cb = 96
+    } else if style == 2 {
+        bgr = 20;  bgg = 24;  bgb = 32
+        jr = 68;   jg = 148;  jb = 136
+        gr = 244;  gg = 208;  gb = 108
+        cr = 224;  cg = 86;   cb = 64
+    } else if style == 3 {
+        bgr = 232; bgg = 240; bgb = 238
+        jr = 78;   jg = 136;  jb = 128
+        gr = 204;  gg = 166;  gb = 88
+        cr = 188;  cg = 72;   cb = 56
+    }
+
+    let cx: i64 = 128
+    let cy: i64 = 96
+    let hour_slot = abs_i(seed) % 12
+
+    // Precomputed 12-shichen pointer direction (dx, dy) scaled by 64
+    var px_dir: i64 = 0; var py_dir: i64 = -64
+    if hour_slot == 1 { px_dir = 32; py_dir = -55 }
+    else if hour_slot == 2 { px_dir = 55; py_dir = -32 }
+    else if hour_slot == 3 { px_dir = 64; py_dir = 0 }
+    else if hour_slot == 4 { px_dir = 55; py_dir = 32 }
+    else if hour_slot == 5 { px_dir = 32; py_dir = 55 }
+    else if hour_slot == 6 { px_dir = 0; py_dir = 64 }
+    else if hour_slot == 7 { px_dir = -32; py_dir = 55 }
+    else if hour_slot == 8 { px_dir = -55; py_dir = 32 }
+    else if hour_slot == 9 { px_dir = -64; py_dir = 0 }
+    else if hour_slot == 10 { px_dir = -55; py_dir = -32 }
+    else if hour_slot == 11 { px_dir = -32; py_dir = -55 }
+
+    var y: i64 = 0
+    while y < H {
+        var x: i64 = 0
+        while x < W {
+            let grain = (hash2d(x / 2, y / 2, seed) - 128) / 28
+            let dx = x - cx
+            let dy = y - cy
+            let adx = abs_i(dx)
+            let ady = abs_i(dy)
+            let r2 = dx * dx + dy * dy
+
+            var r: i64 = bgr + grain
+            var g: i64 = bgg + grain
+            var b: i64 = bgb + grain
+
+            // 1. Outer 12-Meridian Ring (r in 62..76) & Inner Ring (r in 40..44)
+            if r2 >= 3844 && r2 <= 5776 {
+                r = jr + grain; g = jg + grain; b = jb + grain
+                if r2 <= 4096 || r2 >= 5476 {
+                    r = gr; g = gg; b = gb
+                }
+                // 12-spoke meridian dividers (0, 30, 60, 90 deg approx)
+                let on_axis = (adx <= 1) || (ady <= 1)
+                let on_30 = abs_i(adx * 10 - ady * 17) <= 18
+                let on_60 = abs_i(adx * 17 - ady * 10) <= 18
+                if on_axis || on_30 || on_60 {
+                    r = gr; g = gg; b = gb
+                }
+            }
+            if r2 >= 1600 && r2 <= 1936 {
+                r = gr; g = gg; b = gb
+            }
+
+            // 2. Central Sanbao (精·气·神) Taiji Core (r <= 36)
+            if r2 <= 1296 {
+                if dx <= 0 {
+                    r = (bgr + jr) / 2; g = (bgg + jg) / 2; b = (bgb + jb) / 2
+                } else {
+                    r = (bgr * 2 + gr) / 3; g = (bgg * 2 + gg) / 3; b = (bgb * 2 + gb) / 3
+                }
+                // Three Sanbao Dots (精/气/神)
+                let s1 = dx * dx + (dy + 16) * (dy + 16)
+                let s2 = (dx + 14) * (dx + 14) + (dy - 10) * (dy - 10)
+                let s3 = (dx - 14) * (dx - 14) + (dy - 10) * (dy - 10)
+                if s1 <= 36 || s2 <= 36 || s3 <= 36 {
+                    r = gr; g = gg; b = gb
+                }
+            }
+
+            // 3. Active Ziwu Liuzhu Meridian Pointer Needle (子午流注当令金针)
+            let dot = dx * px_dir + dy * py_dir
+            let cross = abs_i(dx * py_dir - dy * px_dir)
+            if dot >= 0 && dot <= 4400 && cross <= 190 && r2 <= 4900 {
+                r = cr; g = cg; b = cb
+            }
+            if r2 <= 36 {
+                r = gr; g = gg; b = gb
+            }
+
+            // Double Song frame
+            if x == 7 || x == W - 8 || y == 7 || y == H - 8 {
+                r = 206; g = 172; b = 98
+            }
+
+            let off = FB_BASE + (y * W + x) * 4
+            mem.store8(off, clamp(r, 0, 255))
+            mem.store8(off + 1, clamp(g, 0, 255))
+            mem.store8(off + 2, clamp(b, 0, 255))
+            mem.store8(off + 3, 255)
+            x = x + 1
+        }
+        y = y + 1
+    }
+
+    W * H * 4
+}

@@ -1117,6 +1117,18 @@
 
       <section class="wy-guqin">
         <div class="wy-guqin-head">
+          <strong>道医子午流注 · 六字诀导引</strong>
+          <small>{shichenNow.shichen}当令：{shichenNow.meridian}（传统道医养生文化参考）</small>
+        </div>
+        <div style="display:grid;gap:6px;font-size:12.5px;line-height:1.55;opacity:0.92;">
+          <div><strong>子午起居：</strong>{shichenNow.daoyiRegimen}</div>
+          <div><strong>六字诀吐纳：</strong>{activeRx.liuzijue} · <strong>配穴导引：</strong>{activeRx.acupointGuide}</div>
+          <div><strong>道医精义：</strong>{activeRx.daoyiTip}</div>
+        </div>
+      </section>
+
+      <section class="wy-guqin">
+        <div class="wy-guqin-head">
           <strong>七弦指尖拨奏</strong>
           <small>轻点丝弦，当场听见古琴泛音</small>
         </div>

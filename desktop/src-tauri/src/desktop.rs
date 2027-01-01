@@ -3627,6 +3627,66 @@ fn run_grace_rendu_circuit(
     })
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceDaoyiSanbaoReport {
+    engine: String,
+    dir: String,
+    total_files: u64,
+    jing_assets: u64,
+    qi_engines: u64,
+    shen_works: u64,
+    jing_score: u64,
+    qi_score: u64,
+    shen_score: u64,
+    sanbao_state: String,
+    liuzijue_advice: String,
+    daoyi_classic_quote: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_daoyi_sanbao_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-daoyi-sanbao"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-daoyi-sanbao"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-daoyi-sanbao"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-daoyi-sanbao"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_daoyi_sanbao(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+) -> Result<GraceDaoyiSanbaoReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let bin = resolve_grace_daoyi_sanbao_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 道医三宝引擎 xuanji-grace-daoyi-sanbao，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .output()
+        .map_err(|e| format!("调用 Grace 道医三宝引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 道医三宝引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 道医三宝报告失败: {e}"))
+}
+
 #[tauri::command]
 fn is_mobile_companion() -> bool {
     false
@@ -3880,7 +3940,8 @@ pub fn run() {
             run_grace_meridian_flow,
             run_grace_immortal_tribulation,
             run_grace_rendu_audit,
-            run_grace_rendu_circuit
+            run_grace_rendu_circuit,
+            run_grace_daoyi_sanbao
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Xuanji desktop application");

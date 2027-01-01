@@ -5841,6 +5841,15 @@
       excerpt: "任脉主阴督脉主阳，七大丹穴贯通大周天。",
       styles: ["太极玄金", "青莲真气", "紫霄纯阳", "玄冥归元"],
     },
+    {
+      id: "daoyi_ziwu_clock",
+      name: "子午流注",
+      realm: "道医典籍 · 十二经络",
+      wasm: "/wasm/xuanji_daoyi_ziwu_clock.wasm",
+      fnName: "render_daoyi_ziwu_clock",
+      excerpt: "子午流注按时循经，精气神三宝应十二时辰。",
+      styles: ["黄庭青玉", "千金朱砂", "玄门墨金", "抱朴青瓷"],
+    },
   ] as const;
 
   const BEAST_WUYIN_TONES: Record<string, { tone: WuyinKey; label: string; acupoint: string }> = {
@@ -5865,6 +5874,7 @@
     kungfu_swordplay: { tone: "jue", label: "角音·木", acupoint: "百会" },
     xianxia_lotus_throne: { tone: "gong", label: "宫音·土", acupoint: "会阴" },
     rendu_meridian: { tone: "gong", label: "宫音·大周天", acupoint: "百会→丹田→命门" },
+    daoyi_ziwu_clock: { tone: "yu", label: "子午流注·三宝", acupoint: "十二经络当令" },
   };
 
   function resonateCurrentBeast() {
@@ -7268,6 +7278,39 @@
       graceRenduCircuitBusy = false;
     }
   }
+
+  interface GraceDaoyiSanbaoReport {
+    engine: string;
+    dir: string;
+    totalFiles: number;
+    jingAssets: number;
+    qiEngines: number;
+    shenWorks: number;
+    jingScore: number;
+    qiScore: number;
+    shenScore: number;
+    sanbaoState: string;
+    liuzijueAdvice: string;
+    daoyiClassicQuote: string;
+    elapsedMs: number;
+  }
+
+  let graceDaoyiSanbao: GraceDaoyiSanbaoReport | null = null;
+  let graceDaoyiSanbaoBusy = false;
+  let graceDaoyiSanbaoError = "";
+
+  async function runGraceDaoyiSanbao() {
+    if (!isDesktopRuntime || graceDaoyiSanbaoBusy) return;
+    graceDaoyiSanbaoBusy = true;
+    graceDaoyiSanbaoError = "";
+    try {
+      graceDaoyiSanbao = await invoke<GraceDaoyiSanbaoReport>("run_grace_daoyi_sanbao");
+    } catch (err) {
+      graceDaoyiSanbaoError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceDaoyiSanbaoBusy = false;
+    }
+  }
   function runProgressiveAtelierHydration() {
     const token = ++hydrationToken;
     const tasks: Array<() => void> = [
@@ -7303,6 +7346,7 @@
       () => { if (isDesktopRuntime && !graceMeridianFlow) void runGraceMeridianFlow(); },
       () => { if (isDesktopRuntime && !graceTribulation) void runGraceImmortalTribulation(); },
       () => { if (isDesktopRuntime && !graceRenduCircuit) void runGrandRenduCircuit(false); },
+      () => { if (isDesktopRuntime && !graceDaoyiSanbao) void runGraceDaoyiSanbao(); },
       () => { if (isDesktopRuntime && !graceRecent) void runGraceRecentActivity(); },
       () => { if (isDesktopRuntime && !graceIndex) void runGraceWorkspaceIndex(); },
       () => { if (isDesktopRuntime && !graceManifest) void runGraceAssetManifest(); },
@@ -10457,7 +10501,34 @@
 
           <article class="mt-card mt-ichor-card">
             <div class="mt-card-head">
-              <strong>山海武道仙途 · 二十一奇观图谱</strong>
+              <strong>Grace 道医三宝 · 精气神全息脉象</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceDaoyiSanbao ? `${graceDaoyiSanbao.sanbaoState} · ${graceDaoyiSanbao.elapsedMs} ms` : "待诊三宝"}
+              </span>
+            </div>
+            {#if graceDaoyiSanbao}
+              <p class="mt-path">
+                精 {graceDaoyiSanbao.jingScore} / 气 {graceDaoyiSanbao.qiScore} / 神 {graceDaoyiSanbao.shenScore} · {graceDaoyiSanbao.daoyiClassicQuote}
+              </p>
+              <p class="mt-path">
+                六字诀：{graceDaoyiSanbao.liuzijueAdvice}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 只读道医三宝引擎，参照《黄帝内经》《黄庭经》《抱朴子》评定精气神三宝脉象。</p>
+            {/if}
+            {#if graceDaoyiSanbaoError}
+              <p class="mt-path">道医三宝提示：{graceDaoyiSanbaoError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceDaoyiSanbaoBusy} onclick={() => { playHealingSfx("bowl"); void runGraceDaoyiSanbao(); }}>
+                {graceDaoyiSanbaoBusy ? "切脉中…" : "三宝切脉"}
+              </button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>山海武道仙途 · 二十二奇观图谱</strong>
               <span class="mt-badge mt-badge-ichor">
                 {shanhaiBeastBytes ? `${SHANHAI_BEASTS[shanhaiBeastIdx]?.name} · ${shanhaiBeastBytes} B · ${shanhaiBeastMs} ms` : "待绘"}
               </span>
@@ -10465,7 +10536,7 @@
             <div class="mt-orbit-wrap">
               <canvas bind:this={shanhaiBeastCanvas} width="256" height="192" class="mt-orbit-canvas" style="max-width:320px;border-radius:10px;"></canvas>
               <div class="mt-orbit-hint">
-                Ichor 0.4.0 Wasm32 二十一奇观谱 · {SHANHAI_BEASTS[shanhaiBeastIdx]?.realm} · {BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.label ?? "宫音"}（{BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.acupoint ?? "丹田"}）· {SHANHAI_BEASTS[shanhaiBeastIdx]?.excerpt}
+                Ichor 0.4.0 Wasm32 二十二奇观谱 · {SHANHAI_BEASTS[shanhaiBeastIdx]?.realm} · {BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.label ?? "宫音"}（{BEAST_WUYIN_TONES[SHANHAI_BEASTS[shanhaiBeastIdx]?.id ?? ""]?.acupoint ?? "丹田"}）· {SHANHAI_BEASTS[shanhaiBeastIdx]?.excerpt}
               </div>
             </div>
             {#if shanhaiBeastError}

@@ -18,6 +18,9 @@ export interface WuyinPrescription {
   guardianBeast: string;
   martialArt: string;
   immortalArt: string;
+  liuzijue: string;
+  acupointGuide: string;
+  daoyiTip: string;
 }
 
 export interface NatureLayerSpec {
@@ -69,6 +72,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     guardianBeast: "中央麒麟",
     martialArt: "武当太极云手",
     immortalArt: "紫府固元诀",
+    liuzijue: "呼（Hū）· 健脾培土",
+    acupointGuide: "足三里 · 太白穴（顺时针轻揉中脘）",
+    daoyiTip: "《黄庭经》云脾长一尺掩太仓，思虑过劳宜以宫音合「呼」字吐纳固中焦。",
   },
   {
     key: "shang",
@@ -87,6 +93,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     guardianBeast: "西极白虎",
     martialArt: "咏春寸劲破风",
     immortalArt: "太虚剑心诀",
+    liuzijue: "呬（Sī）· 润肺清金",
+    acupointGuide: "太渊 · 合谷穴（展肩扩胸宣降肺气）",
+    daoyiTip: "道医重肺为华盖、朝百脉，秋燥悲忧时缓念「呬」字吐浊纳清。",
   },
   {
     key: "jue",
@@ -105,6 +114,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     guardianBeast: "东海青龙",
     martialArt: "少林易筋行气",
     immortalArt: "青莲生发诀",
+    liuzijue: "嘘（Xū）· 疏肝理木",
+    acupointGuide: "太冲 · 期门穴（两手摩胁舒达少阳）",
+    daoyiTip: "《千金方》载春宜嘘气以明目疏肝，怒郁卡壳时慢呼「嘘」字条达气机。",
   },
   {
     key: "zhi",
@@ -123,6 +135,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     guardianBeast: "丹穴朱雀",
     martialArt: "形意五行炮拳",
     immortalArt: "南明离火诀",
+    liuzijue: "呵（Hē）· 泻火养心",
+    acupointGuide: "神门 · 内关穴（轻叩膻中安君火）",
+    daoyiTip: "道医以心为君主之官、藏神之府，午间静坐合「呵」字调和心肾相交。",
   },
   {
     key: "yu",
@@ -141,6 +156,9 @@ export const WUYIN_PRESCRIPTIONS: WuyinPrescription[] = [
     guardianBeast: "北冥玄武",
     martialArt: "八卦游身掌",
     immortalArt: "玄冥归元诀",
+    liuzijue: "吹（Chuī）· 固肾藏水",
+    acupointGuide: "涌泉 · 太溪穴（搓热掌心温敷命门）",
+    daoyiTip: "《抱朴子》言上药三品神与气精，夜深轻吐「吹」字引火归元、藏精安眠。",
   },
 ];
 
@@ -761,6 +779,8 @@ export function renderWuyinCinemaAudio(
 export interface ShichenPrescription {
   shichen: string;
   organ: string;
+  meridian: string;
+  daoyiRegimen: string;
   tip: string;
   tone: WuyinKey;
   nature: NatureKey;
@@ -768,18 +788,18 @@ export interface ShichenPrescription {
 
 export function getCurrentShichenPrescription(date = new Date()): ShichenPrescription {
   const h = date.getHours();
-  if (h >= 23 || h < 1) return { shichen: "子时", organ: "养胆安眠", tip: "夜深藏精，羽音沉眠", tone: "yu", nature: "rain" };
-  if (h < 3) return { shichen: "丑时", organ: "养肝舒气", tip: "深睡养血，羽音静流", tone: "yu", nature: "rain" };
-  if (h < 5) return { shichen: "寅时", organ: "润肺清气", tip: "寅时初醒，商音清虑", tone: "shang", nature: "wind" };
-  if (h < 7) return { shichen: "卯时", organ: "舒木生发", tip: "晨光初起，角音醒神", tone: "jue", nature: "stream" };
-  if (h < 9) return { shichen: "辰时", organ: "健脾稳心", tip: "辰时启程，宫音定神", tone: "gong", nature: "wind" };
-  if (h < 11) return { shichen: "巳时", organ: "运脾专注", tip: "专注成事，宫音聚气", tone: "gong", nature: "none" };
-  if (h < 13) return { shichen: "午时", organ: "养心小憩", tip: "午间温煦，徵音舒心", tone: "zhi", nature: "muyu" };
-  if (h < 15) return { shichen: "未时", organ: "温心提气", tip: "午后提振，徵音暖韵", tone: "zhi", nature: "stream" };
-  if (h < 17) return { shichen: "申时", organ: "清虑高效", tip: "申时清透，商音通气", tone: "shang", nature: "wind" };
-  if (h < 19) return { shichen: "酉时", organ: "滋肾归宁", tip: "日落归静，羽音收心", tone: "yu", nature: "muyu" };
-  if (h < 21) return { shichen: "戌时", organ: "护心安神", tip: "晚间卸压，宫音安神", tone: "gong", nature: "rain" };
-  return { shichen: "亥时", organ: "三焦入眠", tip: "亥时息念，羽音助眠", tone: "yu", nature: "rain" };
+  if (h >= 23 || h < 1) return { shichen: "子时", organ: "养胆安眠", meridian: "足少阳胆经", daoyiRegimen: "一阳初生，宜静卧养胆气、忌熬夜耗精", tip: "夜深藏精，羽音沉眠", tone: "yu", nature: "rain" };
+  if (h < 3) return { shichen: "丑时", organ: "养肝舒气", meridian: "足厥阴肝经", daoyiRegimen: "人卧血归于肝，深眠以推陈出新", tip: "深睡养血，羽音静流", tone: "yu", nature: "rain" };
+  if (h < 5) return { shichen: "寅时", organ: "润肺清气", meridian: "手太阴肺经", daoyiRegimen: "肺朝百脉，气血始布周身，宜安睡保暖", tip: "寅时初醒，商音清虑", tone: "shang", nature: "wind" };
+  if (h < 7) return { shichen: "卯时", organ: "舒木生发", meridian: "手阳明大肠经", daoyiRegimen: "晨起叩齿咽津、饮温水以通腑气", tip: "晨光初起，角音醒神", tone: "jue", nature: "stream" };
+  if (h < 9) return { shichen: "辰时", organ: "健脾稳心", meridian: "足阳明胃经", daoyiRegimen: "阳气渐旺，宜温热早餐、细嚼培中气", tip: "辰时启程，宫音定神", tone: "gong", nature: "wind" };
+  if (h < 11) return { shichen: "巳时", organ: "运脾专注", meridian: "足太阴脾经", daoyiRegimen: "脾主运化清阳，乃日间思虑创作黄金时", tip: "专注成事，宫音聚气", tone: "gong", nature: "none" };
+  if (h < 13) return { shichen: "午时", organ: "养心小憩", meridian: "手少阴心经", daoyiRegimen: "心肾相交之刻，闭目养神一刻钟胜服参", tip: "午间温煦，徵音舒心", tone: "zhi", nature: "muyu" };
+  if (h < 15) return { shichen: "未时", organ: "温心提气", meridian: "手太阳小肠经", daoyiRegimen: "分清泌浊，宜小口饮温茶助水谷精微输布", tip: "午后提振，徵音暖韵", tone: "zhi", nature: "stream" };
+  if (h < 17) return { shichen: "申时", organ: "清虑高效", meridian: "足太阳膀胱经", daoyiRegimen: "津液上承入脑，宜舒展背脊通督脉", tip: "申时清透，商音通气", tone: "shang", nature: "wind" };
+  if (h < 19) return { shichen: "酉时", organ: "滋肾归宁", meridian: "足少阴肾经", daoyiRegimen: "肾藏五脏之精，宜轻食缓步、忌剧烈耗气", tip: "日落归静，羽音收心", tone: "yu", nature: "muyu" };
+  if (h < 21) return { shichen: "戌时", organ: "护心安神", meridian: "手厥阴心包经", daoyiRegimen: "代心受邪之经当令，宜静坐听琴卸烦虑", tip: "晚间卸压，宫音安神", tone: "gong", nature: "rain" };
+  return { shichen: "亥时", organ: "三焦入眠", meridian: "手少阳三焦经", daoyiRegimen: "百脉通于三焦，亥时入寝则百脉休养生息", tip: "亥时息念，羽音助眠", tone: "yu", nature: "rain" };
 }
 
 export function readWuyinWaveform(target: Float32Array<ArrayBuffer>): number {
