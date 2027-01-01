@@ -7249,6 +7249,7 @@
     scroll: GraceShanhaiScrollReport | null;
     daoyi: GraceDaoyiSanbaoReport | null;
     wuxing: GraceWuxingHarmonyReport | null;
+    wanxiang: GraceWanxiangOracleReport | null;
     grandQiScore: number;
     enginesFired: number;
     totalElapsedMs: number;
@@ -7275,6 +7276,7 @@
         if (res.scroll) graceShanhaiScroll = res.scroll;
         if (res.daoyi) graceDaoyiSanbao = res.daoyi;
         if (res.wuxing) graceWuxingHarmony = res.wuxing;
+        if (res.wanxiang) graceWanxiangOracle = res.wanxiang;
       }
       const sealIdx = SHANHAI_BEASTS.findIndex((b) => b.id === "wuxing_bagua_seal");
       if (sealIdx >= 0 && shanhaiBeastCanvas) {
@@ -7358,6 +7360,112 @@
       graceWuxingHarmonyBusy = false;
     }
   }
+
+  interface GraceSanbaoRechargeReport {
+    engine: string;
+    dir: string;
+    mode: string;
+    jing: number;
+    qi: number;
+    shen: number;
+    rounds: number;
+    sanbaoAverage: number;
+    realmState: string;
+    actionNote: string;
+    elapsedMs: number;
+  }
+
+  let graceSanbaoRecharge: GraceSanbaoRechargeReport | null = null;
+  let graceSanbaoRechargeBusy = false;
+  let graceSanbaoRechargeError = "";
+
+  async function runGraceSanbaoRecharge(mode: "status" | "jing" | "qi" | "shen" | "boost" | "reset" = "status") {
+    if (graceSanbaoRechargeBusy) return;
+    graceSanbaoRechargeBusy = true;
+    graceSanbaoRechargeError = "";
+    try {
+      if (isDesktopRuntime) {
+        graceSanbaoRecharge = await invoke<GraceSanbaoRechargeReport>("run_grace_sanbao_recharge", { mode });
+      } else {
+        const cur = graceSanbaoRecharge ?? {
+          engine: "grace-0.3.8", dir: "local", mode: "status", jing: 68, qi: 66, shen: 70, rounds: 0,
+          sanbaoAverage: 68, realmState: "初养元气 · 渐入佳境", actionNote: "本地预览模式", elapsedMs: 1,
+        };
+        const map: Record<string, [number, number, number, string]> = {
+          jing: [12, 3, 4, "采精微休圆满（精+12 气+3 神+4）"],
+          qi: [2, 10, 3, "丹田吐纳圆满（气+10 精+2 神+3）"],
+          shen: [4, 5, 15, "颂钵养神圆满（神+15 气+5 精+4）"],
+          boost: [8, 8, 8, "三宝合充圆满（精+8 气+8 神+8）"],
+        };
+        if (mode === "reset") {
+          graceSanbaoRecharge = { ...cur, mode, jing: 60, qi: 60, shen: 60, rounds: 0, sanbaoAverage: 60, realmState: "初养元气 · 渐入佳境", actionNote: "已归零重修" };
+        } else if (map[mode]) {
+          const [dj, dq, ds, note] = map[mode];
+          const jing = Math.min(100, cur.jing + dj);
+          const qi = Math.min(100, cur.qi + dq);
+          const shen = Math.min(100, cur.shen + ds);
+          const avg = Math.round((jing + qi + shen) / 3);
+          graceSanbaoRecharge = { ...cur, mode, jing, qi, shen, rounds: cur.rounds + 1, sanbaoAverage: avg, realmState: avg >= 92 ? "三宝圆满 · 精气神合道" : "气血充盈 · 神清气爽", actionNote: note };
+        } else {
+          graceSanbaoRecharge = cur;
+        }
+      }
+      if (mode !== "status" && graceSanbaoRecharge) {
+        statusMsg = graceSanbaoRecharge.actionNote;
+      }
+    } catch (err) {
+      graceSanbaoRechargeError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceSanbaoRechargeBusy = false;
+    }
+  }
+
+  interface GraceWanxiangOracleReport {
+    engine: string;
+    dir: string;
+    intent: string;
+    intentLabel: string;
+    totalFiles: number;
+    shichen: string;
+    qimenJu: string;
+    liurenKeti: string;
+    hexagram: string;
+    huangli: string;
+    jiCount: number;
+    pingCount: number;
+    shenCount: number;
+    grandScore: number;
+    verdict: string;
+    elapsedMs: number;
+  }
+
+  const WANXIANG_INTENTS = [
+    { key: "career", label: "事业" },
+    { key: "wealth", label: "求财" },
+    { key: "health", label: "养生" },
+    { key: "study", label: "学业" },
+    { key: "love", label: "姻缘" },
+    { key: "travel", label: "出行" },
+  ] as const;
+
+  let graceWanxiangOracle: GraceWanxiangOracleReport | null = null;
+  let graceWanxiangOracleBusy = false;
+  let graceWanxiangOracleError = "";
+  let wanxiangIntentKey = "career";
+
+  async function runGraceWanxiangOracle(intent = wanxiangIntentKey) {
+    if (!isDesktopRuntime || graceWanxiangOracleBusy) return;
+    wanxiangIntentKey = intent;
+    graceWanxiangOracleBusy = true;
+    graceWanxiangOracleError = "";
+    try {
+      graceWanxiangOracle = await invoke<GraceWanxiangOracleReport>("run_grace_wanxiang_oracle", { intent });
+    } catch (err) {
+      graceWanxiangOracleError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceWanxiangOracleBusy = false;
+    }
+  }
   function runProgressiveAtelierHydration() {
     const token = ++hydrationToken;
     const tasks: Array<() => void> = [
@@ -7395,6 +7503,8 @@
       () => { if (isDesktopRuntime && !graceRenduCircuit) void runGrandRenduCircuit(false); },
       () => { if (isDesktopRuntime && !graceDaoyiSanbao) void runGraceDaoyiSanbao(); },
       () => { if (isDesktopRuntime && !graceWuxingHarmony) void runGraceWuxingHarmony(); },
+      () => { if (!graceSanbaoRecharge) void runGraceSanbaoRecharge("status"); },
+      () => { if (isDesktopRuntime && !graceWanxiangOracle) void runGraceWanxiangOracle("career"); },
       () => { if (isDesktopRuntime && !graceRecent) void runGraceRecentActivity(); },
       () => { if (isDesktopRuntime && !graceIndex) void runGraceWorkspaceIndex(); },
       () => { if (isDesktopRuntime && !graceManifest) void runGraceAssetManifest(); },
@@ -10521,7 +10631,7 @@
 
           <article class="mt-card mt-ichor-card">
             <div class="mt-card-head">
-              <strong>融会贯通 · 七脉并行合道总枢（山海×功夫×仙术×道医×五行）</strong>
+              <strong>奇经八脉 · 万象合道总枢（八脉并行 × 玄学道医 × 五音共振）</strong>
               <span class="mt-badge mt-badge-ichor">
                 {graceRenduCircuit ? `合道 ${graceRenduCircuit.grandQiScore}分 · ${graceRenduCircuit.enginesFired}脉并行 · ${graceRenduCircuit.totalElapsedMs} ms` : "待贯通"}
               </span>
@@ -10531,10 +10641,10 @@
                 {graceRenduCircuit.rendu.renduState} · 任脉 {graceRenduCircuit.rendu.renMai} / 督脉 {graceRenduCircuit.rendu.duMai} / 冲脉 {graceRenduCircuit.rendu.chongMai} / 带脉 {graceRenduCircuit.rendu.daiMai} · 行气穴位：{RENDU_ACUPOINTS[renduAcupointStep]}
               </p>
               <p class="mt-path">
-                丹炉 {graceRenduCircuit.elixir?.elixirGrade ?? "已合"} · 雷劫 第{graceRenduCircuit.tribulation?.tribulationLayer ?? 9}重 · 道医 {graceRenduCircuit.daoyi ? `精${graceRenduCircuit.daoyi.jingScore}/气${graceRenduCircuit.daoyi.qiScore}/神${graceRenduCircuit.daoyi.shenScore}` : "已诊"} · 五行 {graceRenduCircuit.wuxing ? `${graceRenduCircuit.wuxing.harmonyScore}分` : "已合"}
+                丹炉 {graceRenduCircuit.elixir?.elixirGrade ?? "已合"} · 雷劫 第{graceRenduCircuit.tribulation?.tribulationLayer ?? 9}重 · 道医 {graceRenduCircuit.daoyi ? `精${graceRenduCircuit.daoyi.jingScore}/气${graceRenduCircuit.daoyi.qiScore}/神${graceRenduCircuit.daoyi.shenScore}` : "已诊"} · 五行 {graceRenduCircuit.wuxing ? `${graceRenduCircuit.wuxing.harmonyScore}分` : "已合"} · 万象 {graceRenduCircuit.wanxiang ? `${graceRenduCircuit.wanxiang.grandScore}分` : "已参"}
               </p>
             {:else}
-              <p class="mt-path">并行拉起 7 大 Grace 原生引擎（督脉），同步联动 103 台 Wasm32 奇观图谱与五音古乐共振（任脉）。</p>
+              <p class="mt-path">并行拉起 8 大 Grace 原生引擎（奇经八脉），同步联动 103 台 Wasm32 奇观图谱与五音古乐共振。</p>
             {/if}
             {#if graceRenduCircuitError}
               <p class="mt-path">周天合道提示：{graceRenduCircuitError}</p>
@@ -10544,6 +10654,65 @@
                 {graceRenduCircuitBusy ? "贯通中…" : "融会贯通"}
               </button>
               <button type="button" class="mt-btn" onclick={resonateCurrentBeast}>五音共振</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 三宝充能 · 精气神修养账本（第 40 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceSanbaoRecharge ? `精${graceSanbaoRecharge.jing} 气${graceSanbaoRecharge.qi} 神${graceSanbaoRecharge.shen} · ${graceSanbaoRecharge.rounds}轮 · ${graceSanbaoRecharge.elapsedMs} ms` : "待充能"}
+              </span>
+            </div>
+            {#if graceSanbaoRecharge}
+              <p class="mt-path">
+                {graceSanbaoRecharge.realmState}（均分 {graceSanbaoRecharge.sanbaoAverage}）· {graceSanbaoRecharge.actionNote}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 精气神充能账本，点击下方任意修养按钮即可持久化积累精气神。</p>
+            {/if}
+            {#if graceSanbaoRechargeError}
+              <p class="mt-path">三宝充能提示：{graceSanbaoRechargeError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={graceSanbaoRechargeBusy} onclick={() => { playMeridianResonance("yu"); void runGraceSanbaoRecharge("jing"); }}>采精微休</button>
+              <button type="button" class="mt-btn" disabled={graceSanbaoRechargeBusy} onclick={() => { playMeridianResonance("jue"); void runGraceSanbaoRecharge("qi"); }}>丹田吐纳</button>
+              <button type="button" class="mt-btn" disabled={graceSanbaoRechargeBusy} onclick={() => { playMeridianResonance("zhi"); void runGraceSanbaoRecharge("shen"); }}>颂钵养神</button>
+              <button type="button" class="mt-btn mt-btn-primary" disabled={graceSanbaoRechargeBusy} onclick={() => { playMeridianResonance("gong"); void runGraceSanbaoRecharge("boost"); }}>三宝合充</button>
+              <button type="button" class="mt-btn" disabled={graceSanbaoRechargeBusy} onclick={() => { playHealingSfx("tap"); void runGraceSanbaoRecharge("reset"); }}>归零重修</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 万象归元 · 玄学九脉合参（第 41 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceWanxiangOracle ? `${graceWanxiangOracle.intentLabel} · ${graceWanxiangOracle.grandScore}分 · ${graceWanxiangOracle.jiCount}吉${graceWanxiangOracle.pingCount}平${graceWanxiangOracle.shenCount}慎 · ${graceWanxiangOracle.elapsedMs} ms` : "待合参"}
+              </span>
+            </div>
+            {#if graceWanxiangOracle}
+              <p class="mt-path">
+                {graceWanxiangOracle.shichen} · {graceWanxiangOracle.qimenJu} · {graceWanxiangOracle.liurenKeti}
+              </p>
+              <p class="mt-path">
+                周易：{graceWanxiangOracle.hexagram} · 黄历：{graceWanxiangOracle.huangli} · {graceWanxiangOracle.verdict}
+              </p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 28 KB 只读玄学九脉合参引擎，按所问事项毫秒推演奇门、六壬、周易与黄历。</p>
+            {/if}
+            {#if graceWanxiangOracleError}
+              <p class="mt-path">万象合参提示：{graceWanxiangOracleError}</p>
+            {/if}
+            <div class="mt-actions">
+              {#each WANXIANG_INTENTS as it}
+                <button
+                  type="button"
+                  class="mt-btn"
+                  class:mt-btn-primary={wanxiangIntentKey === it.key}
+                  disabled={!isDesktopRuntime || graceWanxiangOracleBusy}
+                  onclick={() => { playHealingSfx("bowl"); void runGraceWanxiangOracle(it.key); }}
+                >{it.label}</button>
+              {/each}
             </div>
           </article>
 

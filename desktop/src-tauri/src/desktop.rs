@@ -3548,6 +3548,7 @@ struct GraceRenduCircuitReport {
     scroll: Option<GraceShanhaiScrollReport>,
     daoyi: Option<GraceDaoyiSanbaoReport>,
     wuxing: Option<GraceWuxingHarmonyReport>,
+    wanxiang: Option<GraceWanxiangOracleReport>,
     grand_qi_score: u64,
     engines_fired: u64,
     total_elapsed_ms: u64,
@@ -3581,8 +3582,9 @@ fn run_grace_rendu_circuit(
     let b_scroll = resolve_grace_shanhai_scroll_bin(&root_state);
     let b_daoyi = resolve_grace_daoyi_sanbao_bin(&root_state);
     let b_wuxing = resolve_grace_wuxing_harmony_bin(&root_state);
+    let b_wanxiang = resolve_grace_wanxiang_oracle_bin(&root_state);
 
-    let (rendu_opt, meridian, elixir, tribulation, scroll, daoyi, wuxing) = std::thread::scope(|s| {
+    let (rendu_opt, meridian, elixir, tribulation, scroll, daoyi, wuxing, wanxiang) = std::thread::scope(|s| {
         let wd = works_dir.as_path();
         let h1 = s.spawn(move || run_grace_json::<GraceRenduAuditReport>(b_rendu, wd));
         let h2 = s.spawn(move || run_grace_json::<GraceMeridianFlowReport>(b_meridian, wd));
@@ -3591,6 +3593,7 @@ fn run_grace_rendu_circuit(
         let h5 = s.spawn(move || run_grace_json::<GraceShanhaiScrollReport>(b_scroll, wd));
         let h6 = s.spawn(move || run_grace_json::<GraceDaoyiSanbaoReport>(b_daoyi, wd));
         let h7 = s.spawn(move || run_grace_json::<GraceWuxingHarmonyReport>(b_wuxing, wd));
+        let h8 = s.spawn(move || run_grace_json::<GraceWanxiangOracleReport>(b_wanxiang, wd));
         (
             h1.join().ok().flatten(),
             h2.join().ok().flatten(),
@@ -3599,6 +3602,7 @@ fn run_grace_rendu_circuit(
             h5.join().ok().flatten(),
             h6.join().ok().flatten(),
             h7.join().ok().flatten(),
+            h8.join().ok().flatten(),
         )
     });
 
@@ -3629,6 +3633,10 @@ fn run_grace_rendu_circuit(
         sum += w.harmony_score;
         cnt += 1;
     }
+    if let Some(ref wx) = wanxiang {
+        sum += wx.grand_score;
+        cnt += 1;
+    }
     let grand_qi_score = sum / cnt;
 
     Ok(GraceRenduCircuitReport {
@@ -3639,6 +3647,7 @@ fn run_grace_rendu_circuit(
         scroll,
         daoyi,
         wuxing,
+        wanxiang,
         grand_qi_score,
         engines_fired: cnt,
         total_elapsed_ms: t0.elapsed().as_millis() as u64,
@@ -3763,6 +3772,149 @@ fn run_grace_wuxing_harmony(
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 五行总纲报告失败: {e}"))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceSanbaoRechargeReport {
+    engine: String,
+    dir: String,
+    mode: String,
+    jing: u64,
+    qi: u64,
+    shen: u64,
+    rounds: u64,
+    sanbao_average: u64,
+    realm_state: String,
+    action_note: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_sanbao_recharge_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-sanbao-recharge"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-sanbao-recharge"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-sanbao-recharge"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-sanbao-recharge"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_sanbao_recharge(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    mode: Option<String>,
+) -> Result<GraceSanbaoRechargeReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_mode = match mode.as_deref().unwrap_or("status") {
+        "jing" => "jing",
+        "qi" => "qi",
+        "shen" => "shen",
+        "boost" => "boost",
+        "reset" => "reset",
+        _ => "status",
+    };
+
+    let bin = resolve_grace_sanbao_recharge_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 三宝充能引擎 xuanji-grace-sanbao-recharge，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_mode)
+        .output()
+        .map_err(|e| format!("调用 Grace 三宝充能引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 三宝充能引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 三宝充能报告失败: {e}"))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceWanxiangOracleReport {
+    engine: String,
+    dir: String,
+    intent: String,
+    intent_label: String,
+    total_files: u64,
+    shichen: String,
+    qimen_ju: String,
+    liuren_keti: String,
+    hexagram: String,
+    huangli: String,
+    ji_count: u64,
+    ping_count: u64,
+    shen_count: u64,
+    grand_score: u64,
+    verdict: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_wanxiang_oracle_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-wanxiang-oracle"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-wanxiang-oracle"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-wanxiang-oracle"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-wanxiang-oracle"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_wanxiang_oracle(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    intent: Option<String>,
+) -> Result<GraceWanxiangOracleReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_intent = match intent.as_deref().unwrap_or("career") {
+        "wealth" => "wealth",
+        "health" => "health",
+        "study" => "study",
+        "love" => "love",
+        "travel" => "travel",
+        _ => "career",
+    };
+
+    let bin = resolve_grace_wanxiang_oracle_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 万象玄学引擎 xuanji-grace-wanxiang-oracle，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_intent)
+        .output()
+        .map_err(|e| format!("调用 Grace 万象玄学引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 万象玄学引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 万象玄学报告失败: {e}"))
 }
 
 #[tauri::command]
@@ -4020,7 +4172,9 @@ pub fn run() {
             run_grace_rendu_audit,
             run_grace_rendu_circuit,
             run_grace_daoyi_sanbao,
-            run_grace_wuxing_harmony
+            run_grace_wuxing_harmony,
+            run_grace_sanbao_recharge,
+            run_grace_wanxiang_oracle
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Xuanji desktop application");

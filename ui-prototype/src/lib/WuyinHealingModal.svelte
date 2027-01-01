@@ -1018,6 +1018,50 @@
     void renderWuyinZiwuCanvas();
   }
 
+  let wySanbao = { jing: 68, qi: 66, shen: 70, rounds: 0, realmState: "初养元气 · 渐入佳境", actionNote: "可随时采精微休、丹田吐纳或颂钵养神" };
+  let wySanbaoBusy = false;
+
+  async function triggerWySanbao(mode: "status" | "jing" | "qi" | "shen" | "boost"): Promise<void> {
+    if (wySanbaoBusy) return;
+    wySanbaoBusy = true;
+    const toneMap: Record<string, WuyinKey> = { jing: "yu", qi: "jue", shen: "zhi", boost: "gong", status: activeTone };
+    if (mode !== "status") playMeridianResonance(toneMap[mode] ?? activeTone);
+    try {
+      if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+        const res = await invoke<{
+          jing: number; qi: number; shen: number; rounds: number; realmState: string; actionNote: string;
+        }>("run_grace_sanbao_recharge", { mode });
+        wySanbao = res;
+      } else if (mode !== "status") {
+        const delta: Record<string, [number, number, number, string]> = {
+          jing: [12, 3, 4, "采精微休圆满（精+12 气+3 神+4）"],
+          qi: [2, 10, 3, "丹田吐纳圆满（气+10 精+2 神+3）"],
+          shen: [4, 5, 15, "颂钵养神圆满（神+15 气+5 精+4）"],
+          boost: [8, 8, 8, "三宝合充圆满（精+8 气+8 神+8）"],
+        };
+        const [dj, dq, ds, note] = delta[mode] ?? [0, 0, 0, ""];
+        const jing = Math.min(100, wySanbao.jing + dj);
+        const qi = Math.min(100, wySanbao.qi + dq);
+        const shen = Math.min(100, wySanbao.shen + ds);
+        const avg = Math.round((jing + qi + shen) / 3);
+        wySanbao = {
+          jing, qi, shen, rounds: wySanbao.rounds + 1,
+          realmState: avg >= 92 ? "三宝圆满 · 精气神合道" : avg >= 80 ? "气血充盈 · 神清气爽" : "阴阳调和 · 稳步培元",
+          actionNote: note,
+        };
+      }
+      if (mode !== "status") statusText = wySanbao.actionNote;
+    } catch {
+      // Keep UI responsive
+    } finally {
+      wySanbaoBusy = false;
+    }
+  }
+
+  $: if (open) {
+    void triggerWySanbao("status");
+  }
+
   onDestroy(() => {
     if (cinemaVideoUrl) URL.revokeObjectURL(cinemaVideoUrl);
     if (wavAudioUrl) URL.revokeObjectURL(wavAudioUrl);
@@ -1160,6 +1204,20 @@
               {wyRenduBusy ? "贯通中…" : "融会贯通"}
             </button>
           </div>
+        </div>
+      </section>
+
+      <section class="wy-guqin">
+        <div class="wy-guqin-head" style="margin-bottom:6px;">
+          <strong>三宝充能 · 实时获取精气神（Grace 原生账本）</strong>
+          <small>精 {wySanbao.jing}% · 气 {wySanbao.qi}% · 神 {wySanbao.shen}% · 已修 {wySanbao.rounds} 轮 · {wySanbao.realmState}</small>
+        </div>
+        <div style="font-size:12px;opacity:0.86;margin-bottom:8px;">{wySanbao.actionNote}</div>
+        <div class="wy-actions">
+          <button type="button" class="wy-btn wy-btn-jade" disabled={wySanbaoBusy} onclick={() => void triggerWySanbao("jing")}>采精微休</button>
+          <button type="button" class="wy-btn" disabled={wySanbaoBusy} onclick={() => void triggerWySanbao("qi")}>丹田吐纳</button>
+          <button type="button" class="wy-btn wy-btn-gold" disabled={wySanbaoBusy} onclick={() => void triggerWySanbao("shen")}>颂钵养神</button>
+          <button type="button" class="wy-btn wy-btn-primary" disabled={wySanbaoBusy} onclick={() => void triggerWySanbao("boost")}>三宝合充</button>
         </div>
       </section>
 
