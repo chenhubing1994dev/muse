@@ -7542,6 +7542,69 @@
       graceImmortalTrialBusy = false;
     }
   }
+
+  interface GraceWealthLedgerReport {
+    engine: string;
+    dir: string;
+    action: string;
+    totalRevenue: number;
+    totalCost: number;
+    netProfit: number;
+    orderCount: number;
+    avgTicket: number;
+    marginPct: number;
+    streak: number;
+    wealthGrade: string;
+    actionNote: string;
+    elapsedMs: number;
+  }
+
+  let graceWealthLedger: GraceWealthLedgerReport | null = null;
+  let graceWealthLedgerBusy = false;
+  let graceWealthLedgerError = "";
+
+  async function runGraceWealthLedger(action: "status" | "sale" | "cost" | "reset" = "status", amount = 99) {
+    if (!isDesktopRuntime || graceWealthLedgerBusy) return;
+    graceWealthLedgerBusy = true;
+    graceWealthLedgerError = "";
+    try {
+      graceWealthLedger = await invoke<GraceWealthLedgerReport>("run_grace_wealth_ledger", { action, amount });
+    } catch (err) {
+      graceWealthLedgerError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceWealthLedgerBusy = false;
+    }
+  }
+
+  interface GraceForgeSparkReport {
+    engine: string;
+    dir: string;
+    mode: string;
+    topic: string;
+    archetype: string;
+    blueprint: string;
+    nextStep: string;
+    forgedCount: number;
+    momentum: number;
+    elapsedMs: number;
+  }
+
+  let graceForgeSpark: GraceForgeSparkReport | null = null;
+  let graceForgeSparkBusy = false;
+  let graceForgeSparkError = "";
+
+  async function runGraceForgeSpark(mode: "status" | "app" | "video" | "research" | "wealth" | "healing" | "reset" = "status") {
+    if (!isDesktopRuntime || graceForgeSparkBusy) return;
+    graceForgeSparkBusy = true;
+    graceForgeSparkError = "";
+    try {
+      graceForgeSpark = await invoke<GraceForgeSparkReport>("run_grace_forge_spark", { mode, topic: "" });
+    } catch (err) {
+      graceForgeSparkError = err instanceof Error ? err.message : String(err);
+    } finally {
+      graceForgeSparkBusy = false;
+    }
+  }
   function runProgressiveAtelierHydration() {
     const token = ++hydrationToken;
     const tasks: Array<() => void> = [
@@ -7583,6 +7646,8 @@
       () => { if (isDesktopRuntime && !graceWanxiangOracle) void runGraceWanxiangOracle("career"); },
       () => { if (isDesktopRuntime && !graceBaguaCast) void runGraceBaguaCast("seeded_cast", "xuanji-prometheus-ember", "101"); },
       () => { if (isDesktopRuntime && !graceImmortalTrial) void runGraceImmortalTrial("status"); },
+      () => { if (isDesktopRuntime && !graceWealthLedger) void runGraceWealthLedger("status", 99); },
+      () => { if (isDesktopRuntime && !graceForgeSpark) void runGraceForgeSpark("status"); },
       () => { if (isDesktopRuntime && !graceRecent) void runGraceRecentActivity(); },
       () => { if (isDesktopRuntime && !graceIndex) void runGraceWorkspaceIndex(); },
       () => { if (isDesktopRuntime && !graceManifest) void runGraceAssetManifest(); },
@@ -10844,6 +10909,57 @@
               <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceImmortalTrialBusy} onclick={() => { playMeridianResonance("yu"); void runGraceImmortalTrial("spirit"); }}>调和灵根</button>
               <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceImmortalTrialBusy} onclick={() => { playMeridianResonance("gong"); void runGraceImmortalTrial("breakthrough"); }}>破境渡劫</button>
               <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceImmortalTrialBusy} onclick={() => { playHealingSfx("tap"); void runGraceImmortalTrial("reset"); }}>重修道基</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 聚宝账本 · 成交与净利（第 44 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceWealthLedger ? `净利 ¥${graceWealthLedger.netProfit} · ${graceWealthLedger.orderCount}单 · ${graceWealthLedger.marginPct}% · ${graceWealthLedger.elapsedMs} ms` : "待记账"}
+              </span>
+            </div>
+            {#if graceWealthLedger}
+              <p class="mt-path">
+                {graceWealthLedger.wealthGrade} · 实收 ¥{graceWealthLedger.totalRevenue} · 成本 ¥{graceWealthLedger.totalCost} · 客单 ¥{graceWealthLedger.avgTicket}
+              </p>
+              <p class="mt-path">{graceWealthLedger.actionNote}</p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 持久化聚宝账本，0 ms 登记实收/成本并实时核算净利率。</p>
+            {/if}
+            {#if graceWealthLedgerError}
+              <p class="mt-path">聚宝账本提示：{graceWealthLedgerError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceWealthLedgerBusy} onclick={() => { playHealingSfx("bowl"); void runGraceWealthLedger("sale", 99); }}>记收 ¥99</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceWealthLedgerBusy} onclick={() => { playHealingSfx("bowl"); void runGraceWealthLedger("sale", 299); }}>记收 ¥299</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceWealthLedgerBusy} onclick={() => { playHealingSfx("tap"); void runGraceWealthLedger("cost", 50); }}>记成本 ¥50</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceWealthLedgerBusy} onclick={() => { playHealingSfx("tap"); void runGraceWealthLedger("reset", 0); }}>归零重算</button>
+            </div>
+          </article>
+
+          <article class="mt-card mt-ichor-card">
+            <div class="mt-card-head">
+              <strong>Grace 灵感锻造炉 · 造物蓝图（第 45 号 ELF）</strong>
+              <span class="mt-badge mt-badge-ichor">
+                {graceForgeSpark ? `${graceForgeSpark.archetype} · 势能${graceForgeSpark.momentum} · ${graceForgeSpark.forgedCount}次 · ${graceForgeSpark.elapsedMs} ms` : "待锻造"}
+              </span>
+            </div>
+            {#if graceForgeSpark}
+              <p class="mt-path">{graceForgeSpark.blueprint}</p>
+              <p class="mt-path">{graceForgeSpark.nextStep}</p>
+            {:else}
+              <p class="mt-path">Grace 0.3.8 原生 24 KB 灵感锻造引擎，0 ms 产出交互应用、短片分镜、研究与变现蓝图。</p>
+            {/if}
+            {#if graceForgeSparkError}
+              <p class="mt-path">灵感锻造提示：{graceForgeSparkError}</p>
+            {/if}
+            <div class="mt-actions">
+              <button type="button" class="mt-btn mt-btn-primary" disabled={!isDesktopRuntime || graceForgeSparkBusy} onclick={() => { playHealingSfx("bowl"); void runGraceForgeSpark("app"); }}>造交互工具</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceForgeSparkBusy} onclick={() => { playHealingSfx("tap"); void runGraceForgeSpark("video"); }}>拍宣传短片</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceForgeSparkBusy} onclick={() => { playHealingSfx("tap"); void runGraceForgeSpark("research"); }}>深研选题</button>
+              <button type="button" class="mt-btn mt-btn-ichor" disabled={!isDesktopRuntime || graceForgeSparkBusy} onclick={() => { playHealingSfx("bowl"); void runGraceForgeSpark("wealth"); }}>变现方案</button>
+              <button type="button" class="mt-btn" disabled={!isDesktopRuntime || graceForgeSparkBusy} onclick={() => { playMeridianResonance("gong"); void runGraceForgeSpark("healing"); }}>东方疗愈</button>
             </div>
           </article>
 

@@ -1,7 +1,7 @@
 # Maintainer: Xuanji Project <xuanji@localhost>
 pkgname=xuanji-desktop
 pkgver=0.1.0
-pkgrel=140
+pkgrel=141
 pkgdesc="璇玑 (Xuanji) local-first Eastern-craft AI workstation & Five-Tone healing studio (Tauri v2)"
 arch=('x86_64')
 url="https://github.com/chenhubing1994dev/xuanji"
@@ -344,6 +344,18 @@ package() {
       "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-immortal-trial"
     install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-immortal-trial" \
       "${pkgdir}/usr/bin/xuanji-grace-immortal-trial"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-wealth-ledger" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-wealth-ledger" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-wealth-ledger"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-wealth-ledger" \
+      "${pkgdir}/usr/bin/xuanji-grace-wealth-ledger"
+  fi
+  if [[ -x "${_xuanjiroot}/grace/bin/xuanji-grace-forge-spark" ]]; then
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-forge-spark" \
+      "${pkgdir}/usr/lib/Xuanji/grace/bin/xuanji-grace-forge-spark"
+    install -Dm755 "${_xuanjiroot}/grace/bin/xuanji-grace-forge-spark" \
+      "${pkgdir}/usr/bin/xuanji-grace-forge-spark"
   fi
   ln -s Xuanji "${pkgdir}/usr/lib/xuanji-desktop"
 

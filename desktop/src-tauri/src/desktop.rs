@@ -4065,6 +4065,150 @@ fn run_grace_immortal_trial(
     serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 修仙功法报告失败: {e}"))
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceWealthLedgerReport {
+    engine: String,
+    dir: String,
+    action: String,
+    total_revenue: i64,
+    total_cost: i64,
+    net_profit: i64,
+    order_count: u64,
+    avg_ticket: i64,
+    margin_pct: i64,
+    streak: u64,
+    wealth_grade: String,
+    action_note: String,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_wealth_ledger_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-wealth-ledger"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-wealth-ledger"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-wealth-ledger"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-wealth-ledger"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_wealth_ledger(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    action: Option<String>,
+    amount: Option<u64>,
+) -> Result<GraceWealthLedgerReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_action = match action.as_deref().unwrap_or("status") {
+        "sale" => "sale",
+        "cost" => "cost",
+        "reset" => "reset",
+        _ => "status",
+    };
+    let safe_amount = amount.unwrap_or(99).to_string();
+
+    let bin = resolve_grace_wealth_ledger_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 聚宝账本引擎 xuanji-grace-wealth-ledger，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_action)
+        .arg(&safe_amount)
+        .output()
+        .map_err(|e| format!("调用 Grace 聚宝账本引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 聚宝账本引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 聚宝账本报告失败: {e}"))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraceForgeSparkReport {
+    engine: String,
+    dir: String,
+    mode: String,
+    topic: String,
+    archetype: String,
+    blueprint: String,
+    next_step: String,
+    forged_count: u64,
+    momentum: u64,
+    elapsed_ms: u64,
+}
+
+fn resolve_grace_forge_spark_bin(root_state: &tauri::State<'_, ProjectRootState>) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(guard) = root_state.0.lock() {
+        if let Some(root) = guard.as_ref() {
+            candidates.push(root.join("grace").join("bin").join("xuanji-grace-forge-spark"));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        candidates.push(PathBuf::from(home).join(".local").join("bin").join("xuanji-grace-forge-spark"));
+    }
+    candidates.push(PathBuf::from("/usr/bin/xuanji-grace-forge-spark"));
+    candidates.push(PathBuf::from("/usr/lib/Xuanji/grace/bin/xuanji-grace-forge-spark"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+fn run_grace_forge_spark(
+    app: tauri::AppHandle,
+    root_state: tauri::State<'_, ProjectRootState>,
+    data_root_state: tauri::State<'_, DataRootState>,
+    mode: Option<String>,
+    topic: Option<String>,
+) -> Result<GraceForgeSparkReport, String> {
+    let data_root = resolve_active_data_root(&app, &data_root_state)?;
+    let works_dir = data_root.join("outputs");
+    std::fs::create_dir_all(&works_dir).map_err(|e| format!("无法准备作品匣目录: {e}"))?;
+
+    let safe_mode = match mode.as_deref().unwrap_or("status") {
+        "app" => "app",
+        "video" => "video",
+        "research" => "research",
+        "wealth" => "wealth",
+        "healing" => "healing",
+        "reset" => "reset",
+        _ => "status",
+    };
+    let safe_topic = topic.unwrap_or_default();
+
+    let bin = resolve_grace_forge_spark_bin(&root_state)
+        .ok_or_else(|| "未找到 Grace 灵感锻造炉引擎 xuanji-grace-forge-spark，请确认已编译安装".to_string())?;
+
+    let output = Command::new(&bin)
+        .arg(&works_dir)
+        .arg(safe_mode)
+        .arg(&safe_topic)
+        .output()
+        .map_err(|e| format!("调用 Grace 灵感锻造炉引擎失败: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("Grace 灵感锻造炉引擎返回异常: {}", stderr.trim()));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("解析 Grace 灵感锻造炉报告失败: {e}"))
+}
+
 #[tauri::command]
 fn is_mobile_companion() -> bool {
     false
@@ -4324,7 +4468,9 @@ pub fn run() {
             run_grace_sanbao_recharge,
             run_grace_wanxiang_oracle,
             run_grace_bagua_cast,
-            run_grace_immortal_trial
+            run_grace_immortal_trial,
+            run_grace_wealth_ledger,
+            run_grace_forge_spark
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Xuanji desktop application");

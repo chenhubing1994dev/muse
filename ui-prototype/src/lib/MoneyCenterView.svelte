@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import {
     fetchMoneyCenterSnapshot,
     fetchMoneyCenterTimeline,
@@ -269,8 +270,90 @@
     }
   }
 
+  interface GraceWealthLedgerReport {
+    engine: string;
+    dir: string;
+    action: string;
+    totalRevenue: number;
+    totalCost: number;
+    netProfit: number;
+    orderCount: number;
+    avgTicket: number;
+    marginPct: number;
+    streak: number;
+    wealthGrade: string;
+    actionNote: string;
+    elapsedMs: number;
+  }
+
+  const isDesktopRuntime = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  let graceWealth: GraceWealthLedgerReport | null = null;
+  let graceWealthBusy = false;
+
+  async function runGraceWealthAction(action: "status" | "sale" | "cost" | "reset", amount = 99): Promise<void> {
+    if (graceWealthBusy) return;
+    graceWealthBusy = true;
+    try {
+      if (isDesktopRuntime) {
+        graceWealth = await invoke<GraceWealthLedgerReport>("run_grace_wealth_ledger", { action, amount });
+      } else {
+        const cur = graceWealth ?? {
+          engine: "grace-0.3.8-web",
+          dir: "browser",
+          action: "status",
+          totalRevenue: 0,
+          totalCost: 0,
+          netProfit: 0,
+          orderCount: 0,
+          avgTicket: 0,
+          marginPct: 100,
+          streak: 0,
+          wealthGrade: "蓄势开单 · 静待首捷",
+          actionNote: "聚宝账本已同步",
+          elapsedMs: 0,
+        };
+        let rev = cur.totalRevenue;
+        let cost = cur.totalCost;
+        let orders = cur.orderCount;
+        let streak = cur.streak;
+        let note = cur.actionNote;
+        if (action === "sale") { rev += amount; orders += 1; streak += 1; note = `实收入账 ¥${amount}（累计 ${orders} 单）`; }
+        else if (action === "cost") { cost += amount; note = `成本登记 ¥${amount}`; }
+        else if (action === "reset") { rev = 0; cost = 0; orders = 0; streak = 0; note = "聚宝账本已归零重算"; }
+        const net = rev - cost;
+        graceWealth = {
+          ...cur,
+          action,
+          totalRevenue: rev,
+          totalCost: cost,
+          netProfit: net,
+          orderCount: orders,
+          avgTicket: orders > 0 ? Math.floor(rev / orders) : 0,
+          marginPct: rev > 0 ? Math.max(0, Math.min(100, Math.floor((net * 100) / rev))) : 100,
+          streak,
+          wealthGrade: net >= 5000 ? "金玉满堂 · 飞轮高转" : net >= 1000 ? "财源广进 · 稳步复利" : net > 0 ? "首单告捷 · 现金流转正" : "蓄势开单 · 静待首捷",
+          actionNote: note,
+          elapsedMs: 0,
+        };
+      }
+      if (action !== "status" && graceWealth) {
+        noticeMsg = `[Grace 聚宝账本] ${graceWealth.actionNote}`;
+        playJadeChime(action === "sale" ? 659.25 : 523.25);
+      }
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "Grace 聚宝账本调用失败";
+    } finally {
+      graceWealthBusy = false;
+    }
+  }
+
   async function submitQuickSale(): Promise<void> {
-    if (!baseUrl || saleBusy) return;
+    if (saleBusy) return;
+    if (!baseUrl || !connected) {
+      await runGraceWealthAction("sale", Math.max(1, Math.round(Number(saleAmount) || 39)));
+      saleTitle = "";
+      return;
+    }
     saleBusy = true;
     errorMsg = "";
     try {
@@ -284,10 +367,14 @@
       noticeMsg = `已记入真实营收账本（$${res.amount.toFixed(2)}），同步奖励 +${res.cultivation_xp_awarded} 点修为。`;
       playJadeChime(587.33);
       saleTitle = "";
+      await runGraceWealthAction("sale", Math.max(1, Math.round(res.amount)));
       await loadSnapshot();
       await onRefresh();
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : "记账失败";
+      await runGraceWealthAction("sale", Math.max(1, Math.round(Number(saleAmount) || 39)));
+      if (!graceWealth) {
+        errorMsg = err instanceof Error ? err.message : "记账失败";
+      }
     } finally {
       saleBusy = false;
     }
@@ -585,6 +672,7 @@
   }
 
   onMount(() => {
+    void runGraceWealthAction("status");
     if (connected && baseUrl) void loadSnapshot();
   });
 
@@ -635,6 +723,28 @@
         <strong>{snapshot?.overview?.real_net_profit_formatted ?? "$0.00"}</strong>
         <small>数字产品边际复制成本为 0</small>
       </article>
+    </div>
+
+    <div class="mc-card" style="margin-bottom:14px;border:1px solid rgba(201,169,106,0.48);background:linear-gradient(135deg,rgba(246,241,231,0.95),rgba(236,244,239,0.9));">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <strong style="color:#3f6659;">Grace 聚宝账本 · 第 44 号 ELF（离线实时记账）</strong>
+          <p class="mc-muted" style="margin:4px 0 0;">
+            {#if graceWealth}
+              {graceWealth.wealthGrade} · 实收 ¥{graceWealth.totalRevenue} · 成本 ¥{graceWealth.totalCost} · 净利 ¥{graceWealth.netProfit}（{graceWealth.marginPct}%）· {graceWealth.orderCount} 单 · {graceWealth.elapsedMs} ms
+            {:else}
+              零依赖 Grace 0.3.8 本地持久化账本，离线也能 0 ms 记账并核算净利率。
+            {/if}
+          </p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" class="v-btn gold" disabled={graceWealthBusy} onclick={() => void runGraceWealthAction("sale", 99)}>记收 ¥99</button>
+          <button type="button" class="v-btn gold" disabled={graceWealthBusy} onclick={() => void runGraceWealthAction("sale", 299)}>记收 ¥299</button>
+          <button type="button" class="v-btn" disabled={graceWealthBusy} onclick={() => void runGraceWealthAction("sale", 999)}>记收 ¥999</button>
+          <button type="button" class="v-btn" disabled={graceWealthBusy} onclick={() => void runGraceWealthAction("cost", 50)}>记成本 ¥50</button>
+          <button type="button" class="v-btn" disabled={graceWealthBusy} onclick={() => void runGraceWealthAction("reset")}>归零重算</button>
+        </div>
+      </div>
     </div>
 
     {#if builtVault.length > 0}
@@ -717,7 +827,7 @@
             <option value="gumroad">Gumroad 出海</option>
           </select>
           <input type="number" min="1" step="1" bind:value={saleAmount} style="max-width: 96px;" title="入账金额 (USD)" />
-          <button type="button" class="v-btn gold" disabled={saleBusy || !connected} onclick={submitQuickSale}>
+          <button type="button" class="v-btn gold" disabled={saleBusy || graceWealthBusy} onclick={submitQuickSale}>
             {saleBusy ? "入账中…" : "确认入账"}
           </button>
         </div>

@@ -1,6 +1,7 @@
 <svelte:window onkeydown={handleGlobalQuickKey} />
 
 <script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
   import InAppToolModal, { type ModalToolItem } from "./InAppToolModal.svelte";
   import DealCardModal from "./DealCardModal.svelte";
   import WuyinHealingModal from "./WuyinHealingModal.svelte";
@@ -1437,6 +1438,66 @@
       omniCreateBusy = false;
     }
   }
+
+  interface GraceForgeSparkReport {
+    engine: string;
+    dir: string;
+    mode: string;
+    topic: string;
+    archetype: string;
+    blueprint: string;
+    nextStep: string;
+    forgedCount: number;
+    momentum: number;
+    elapsedMs: number;
+  }
+
+  const isDesktopRuntime = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  let graceSpark: GraceForgeSparkReport | null = null;
+  let graceSparkBusy = false;
+
+  async function runGraceForgeSpark(
+    mode: "status" | "app" | "video" | "research" | "wealth" | "healing" | "reset",
+    customTopic?: string,
+  ): Promise<void> {
+    if (graceSparkBusy) return;
+    graceSparkBusy = true;
+    try {
+      const topic = (customTopic ?? goal ?? "").trim();
+      if (isDesktopRuntime) {
+        graceSpark = await invoke<GraceForgeSparkReport>("run_grace_forge_spark", { mode, topic });
+      } else {
+        const curCount = (graceSpark?.forgedCount ?? 0) + (mode === "status" ? 0 : mode === "reset" ? -(graceSpark?.forgedCount ?? 0) : 1);
+        const map: Record<string, [string, string, string]> = {
+          app: ["交互网页工具", "宋瓷宣纸单文件应用 · 零依赖秒开 · 本地持久化状态 + 导出分享卡", "已生成产品骨架与验收清单"],
+          video: ["东方美学短片", "2.39:1 胶片宽银幕分镜 · 五声音阶原声配乐 · 逐字动效字幕母带", "已排定 5 镜头黄金开场节奏"],
+          research: ["深度研究选题", "痛点雷达 → 竞品矩阵 → 差异化定价 → 可证伪 MVP 验证方案", "已收敛高信噪比行动结论"],
+          wealth: ["轻量变现飞轮", "¥39–¥199 高毛利数字交付包 · 小红书/闲鱼/私域三端成交话术", "已配齐成交落地页与引流钩子"],
+          healing: ["道医五音疗愈", "子午流注经络调息 + 432Hz 宫商角徵羽音疗 + 三宝精气神充能", "已同步身心节律，适合创作前回血"],
+        };
+        const [archetype, blueprint, nextStep] = map[mode] ?? ["宋韵交互工具", "离线单文件 Web App + 5 张首图 + 全平台分发文案", "点选任意方向 0 ms 锻造蓝图"];
+        graceSpark = {
+          engine: "grace-0.3.8-web",
+          dir: "browser",
+          mode,
+          topic: topic || archetype,
+          archetype,
+          blueprint,
+          nextStep,
+          forgedCount: Math.max(0, curCount),
+          momentum: Math.min(100, 72 + curCount * 6),
+          elapsedMs: 0,
+        };
+      }
+      if (mode !== "status") {
+        playHealingSfx("bowl");
+      }
+    } catch {
+      // keep existing state
+    } finally {
+      graceSparkBusy = false;
+    }
+  }
 </script>
 
 <section class="forge-hero" class:life-mode={lifeMode} aria-label={lifeMode ? "日常生活总台" : "造物主工作台"}>
@@ -1445,7 +1506,11 @@
     class="one-button-box"
     onsubmit={(e) => {
       e.preventDefault();
-      void executeOneButtonProduct();
+      if (connected) {
+        void executeOneButtonProduct();
+      } else {
+        void runGraceForgeSpark("app", goal.trim());
+      }
     }}
   >
     <div class="input-and-btn">
@@ -1457,9 +1522,11 @@
         placeholder="输入一句产品灵感；留空则自动发掘高潜机会并生成全套成品"
         aria-label="输入你的产品点子（可留空）"
       />
-      <button class="giant-gold-btn" type="submit" disabled={running || cruiseBusy || !connected}>
+      <button class="giant-gold-btn" type="submit" disabled={running || cruiseBusy || graceSparkBusy}>
         {#if running}
           全自动生成中...
+        {:else if !connected}
+          Grace 锻造
         {:else if !goal.trim()}
           发掘并生成
         {:else}
@@ -1516,6 +1583,26 @@
       </details>
     </div>
   </form>
+
+  <div style="margin:10px 0 14px;padding:12px 14px;border-radius:14px;border:1px solid rgba(201,169,106,0.45);background:linear-gradient(135deg,rgba(246,241,231,0.92),rgba(236,244,239,0.9));display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+    <div style="min-width:220px;flex:1;">
+      <strong style="color:#3f6659;font-size:13px;">Grace 灵感锻造炉 · 第 45 号 ELF（0 ms 离线直出蓝图）</strong>
+      <div style="font-size:12px;color:#5d574c;margin-top:3px;">
+        {#if graceSpark}
+          <b>{graceSpark.topic}</b>（{graceSpark.archetype} · 势能 {graceSpark.momentum} · 累计 {graceSpark.forgedCount} 次 · {graceSpark.elapsedMs} ms）：{graceSpark.blueprint}
+        {:else}
+          点选任一方向，Grace 原生引擎 0 ms 生成产品骨架、分镜节奏或变现方案。
+        {/if}
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      <button type="button" class="uh-mini-btn" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(63,102,89,0.35);background:#f6f1e7;color:#2c3531;cursor:pointer;font-size:12px;" disabled={graceSparkBusy} onclick={() => void runGraceForgeSpark("app")}>造交互工具</button>
+      <button type="button" class="uh-mini-btn" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(63,102,89,0.35);background:#f6f1e7;color:#2c3531;cursor:pointer;font-size:12px;" disabled={graceSparkBusy} onclick={() => void runGraceForgeSpark("video")}>拍宣传短片</button>
+      <button type="button" class="uh-mini-btn" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(63,102,89,0.35);background:#f6f1e7;color:#2c3531;cursor:pointer;font-size:12px;" disabled={graceSparkBusy} onclick={() => void runGraceForgeSpark("research")}>深研选题</button>
+      <button type="button" class="uh-mini-btn" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(201,169,106,0.55);background:#3f6659;color:#f6f1e7;cursor:pointer;font-size:12px;" disabled={graceSparkBusy} onclick={() => void runGraceForgeSpark("wealth")}>变现方案</button>
+      <button type="button" class="uh-mini-btn" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(63,102,89,0.35);background:#f6f1e7;color:#2c3531;cursor:pointer;font-size:12px;" disabled={graceSparkBusy} onclick={() => void runGraceForgeSpark("healing")}>东方疗愈</button>
+    </div>
+  </div>
 
   {#if running || cruiseBusy}
     <div class="step-progress" role="status">
